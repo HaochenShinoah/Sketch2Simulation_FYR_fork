@@ -158,14 +158,14 @@ A simulator-in-the-loop, multi-objective optimization layer is being built on to
 |---|---|
 | `docs/optimization/AGENT_STRUCTURE_PLAN.md` | the plan of record (v0.6, 2026-11-11): scope, the gap, block diagram, agent table, inputs and outputs, the hard parts, build order (section 8), the thirteen decisions and the change list of 2026-11-11 (section 9.4), evidence |
 | `docs/optimization/MANIFEST_SCHEMAS.md` | the data contracts (v0.5): design basis, specification manifest, variables, spec edits, optimizer configuration, gate record, ledger row, Pareto point, knowledge-base rows, the settings workbook (section 10), the question and answer files, and the run folder with its stored stages and the search identity (section 12) |
-| `docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md` | what probes 1–9 verified live on HYSYS V11 on 2026-10-29 for specifying, solving, reading, failing and resetting a case through COM; the companion of `docs/HYSYS_COM_FACTS.md` |
+| `docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md` | what probes 1–9 (2026-10-29) and probe 10 (2026-11-12) verified live on HYSYS V11 for specifying, solving, reading, failing and resetting a case through COM; the companion of `docs/HYSYS_COM_FACTS.md` |
 | `docs/optimization/PROPOSED_CHANGES_v0.6.md` | the change list of 2026-11-11 (A1–A18, B1–B10) with the argument for each item |
 | `docs/optimization/agent_structure.svg` | the block diagram |
 | `docs/optimization/archive_v0.5/` | the plan (v0.5), the schemas (v0.4), the figure and the old workspace readme as of 2026-11-09, cited by line ("P l.N", "S l.N") in the change list; they are records, so the paths inside them name the old workspace `C:\work\s2s_optimization` |
-| `tools/hysys_probes/` | the nine probes of 2026-10-29 and `results/` (one JSONL log and one stdout log per run; the saved `.hsc` cases are git-ignored); kept byte-identical to the runs the facts rest on, so ruff skips this folder |
+| `tools/hysys_probes/` | the nine probes of 2026-10-29, probe 10 of 2026-11-12 and `results/` (one JSONL log and one stdout log per run; the saved `.hsc` cases are git-ignored); kept byte-identical to the runs the facts rest on (probe 10 as of its run 2; its run 1 ran an earlier version, not kept, that never wrote E′ and β′), so ruff skips this folder |
 | `sketch2sim/optim/`, `tests/optim/` | the layer's code and its tests (no HYSYS, no API key needed) |
 
-**Status.** The build order is M1, M2, M4, M3, M5, M6 (plan section 8). Done: the first action of M1 (2026-11-12): the documents and probes moved here, `sketch2sim/optim/`, the optional dependency group `optim`, the settings workbook template and its loader C0. Next in M1: probe 10, a kinetic reactor (PFR with the HDA rate law) solved through COM, including a reactor-volume write with the solver held and then a re-solve (A2: the volume is a search variable only if this works; if it fails, the volume is declared `fixed` and the report says reactor size was not searched); then the afternoons in the GUI on cs4 and cs5, `HysysSession`, D0, D1 and D1.1. The probes:
+**Status.** The build order is M1, M2, M4, M3, M5, M6 (plan section 8). Done: the first action of M1 (2026-11-12): the documents and probes moved here, `sketch2sim/optim/`, the optional dependency group `optim`, the settings workbook template and its loader C0; probe 10 (2026-11-12): a kinetic PFR with the HDA rate law solved through COM, and its volume written with the solver held, then re-solved, so the reactor volume is a search variable (A2). Next in M1: the afternoons in the GUI on cs4 and cs5, `HysysSession`, D0, D1 and D1.1. The probes:
 
 | probe | what it established |
 |---|---|
@@ -175,6 +175,7 @@ A simulator-in-the-loop, multi-objective optimization layer is being built on to
 | `hysys_metric_reads_probe.py`, `hysys_metric_reads_probe2.py` | 4, 5: the read paths of the metrics engine (compressor and pump power, exchanger UA / duty / LMTD, air cooler, stream enthalpy flow, column internals), Recycle defaults, Adjust re-solves, the fired heater replaced by a heater with fuel accounting |
 | `hysys_firedheater_effect_probe.py` | 6: whether an unsolved dynamic fired heater stops the rest of a case; the heater replacement; compressor efficiency re-solve |
 | `hysys_spec_add_probe.py`, `hysys_spec_bind_probe.py`, `hysys_spec_draw_probe.py` | 7–9: recovery and purity column specs, moving a feed stage, inserting a Recycle into a wired loop, adding a component to a live package |
+| `hysys_kinetic_pfr_probe.py` | 10: a kinetic PFR with the HDA rate law (A, E and A′ = 0 alone do not solve; E′ is needed even at A′ = 0; the probe writes all six Arrhenius parameters), the reactor volume written through the tube length with the solver held and re-solved (A2), exact scaling, bad volumes, the reversible side reaction; `--selftest` checks its constants without HYSYS |
 
 Running a probe (HYSYS closed; `PROBE_VISIBLE=1` shows the HYSYS window, `PROBE_WATCHDOG=<seconds>` bounds the run):
 
@@ -216,7 +217,7 @@ pip install -e ".[optim]"
 ├── requirements.txt / pyproject.toml   # dependencies, ruff, pytest; `pip install -e .`
 ├── images/                             # case-study sketches cs1–cs4
 ├── tools/hysys_discover_com_api.py     # HYSYS COM probe with read-back (Windows; re-run on a new HYSYS version)
-├── tools/hysys_probes/                 # optimization layer: the nine probes of 2026-10-29 and their results
+├── tools/hysys_probes/                 # optimization layer: the probes (1–9 of 2026-10-29, 10 of 2026-11-12) and their results
 ├── tools/optim/                        # optimization layer: builder of the settings workbook template
 ├── docs/HYSYS_COM_FACTS.md             # COM facts verified on Aspen HYSYS V11 (2026-10-22), incl. negative results
 ├── docs/optimization/                  # optimization layer: plan, schemas, facts, change list, figure, archive
