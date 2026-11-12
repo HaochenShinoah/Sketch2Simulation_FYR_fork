@@ -1,0 +1,14 @@
+[    0.00s] start: {}
+[   17.70s] dispatch: {"seconds": 17.42, "new_pids": [20692]}
+[   27.71s] caseA.column_alone: {"result": {"converged": true, "iter": 3, "dof": 0, "cond_kW": 1249.3964417237244, "reb_kW": 1333.9075230514143, "internals": {"Internals-1@Main Tower@COL1": {"type": "tpsartraysizingutility", "DiameterValue": [], "SectionHeightValue": [], "TraySpacingValue": [], "FloodingPercentValue": {"error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"}, "MaxFloodingPercentCalcdValue": [], "CalculationStatusValue": [], "SectionPressureDropValue": [], "CrossSectionAreaValue": []}, "tray_ColumnDiameter_m": 1.5, "top_stage_T": 104.16554562153107}}}
+[   28.77s] caseA.after_adding_fired_heater: {"column_converged": true, "dist_T": 102.15707820720661, "fh_out_F": -32767.0, "flue_F": -32767.0, "is_solving": false}
+[   28.79s] caseA.column_rerun_with_fired_heater_present: {"result": {"converged": true, "iter": 2, "dof": 0, "cond_kW": 1249.4888898463237, "reb_kW": 1333.715555999255}}
+[   28.83s] caseA.spec_change_with_fired_heater: {"converged": true, "reb_kW": 1538.878700440241}
+[   28.86s] caseA.after_removing_fired_heater: {"remove": null, "ops": ["T-100"], "result": {"converged": true, "iter": 2, "dof": 0, "cond_kW": 1453.5193387887755, "reb_kW": 1538.878244920826}}
+[   30.62s] caseB.fired_heater_then_column: {"result": {"converged": true, "iter": 3, "dof": 0, "cond_kW": 1249.3964417237244, "reb_kW": 1333.9075230514143}, "fh_out_F": -32767.0}
+[   31.18s] caseB.heater_replacement: {"result": {"converged": true, "iter": 2, "dof": 0, "cond_kW": 1249.4888898463237, "reb_kW": 1333.715555999255}, "duty_kW": 4891.058446720935, "duty_kW_after_wait": 4891.058446720935, "H_in": 1249.9893842033673, "H_out": 6141.047830924302, "out_T": 600.0, "ops": ["T-100", "H-100R"]}
+[   31.73s] compressor_efficiency: {"ok": true, "seconds": 0.548, "result": {"power_75": 169.71336902701478, "eff": 75.0, "power_after_set_no_toggle": 159.10628346282647, "power_after_85_with_toggle": 149.7470903179542, "eff_readback": 85.0, "SetValue_pct": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"}}
+[   31.73s] quit: {"ok": true}
+[   38.92s] exit: {"still_alive": [], "seconds_since_quit": 7.2}
+[   38.93s] done: {"exit_code": 0, "log": "C:\\work\\s2s_optimization\\probe\\results\\probe6_20261029_051101.jsonl"}
+exit=0

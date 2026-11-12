@@ -150,6 +150,64 @@ Decoding follows the paper where the API allows it (temperature 0, seed 42 in Ch
 
 ---
 
+## Optimization layer (in progress)
+
+A simulator-in-the-loop, multi-objective optimization layer is being built on top of the pipeline (final-year project, Imperial College London; the brief is Dr A. del Rio Chanona's project 24). It starts from the `.hsc` that Step 9 saves, completes, specifies and converges the case, and searches the design with Aspen HYSYS deciding every number: *the LLM proposes, deterministic code validates, the simulator decides*. It tracks CapEx, OpEx, energy, CO2e per tonne of product and product purity; the optimizer drives on CapEx, OpEx and CO2e per tonne, and a run delivers a Pareto set with a saved `.hsc` and a results record per point, plus one recommended case. The fork's nine steps stay as they are: the layer is the sub-package `sketch2sim/optim/` and, from M3, new one-node agents in `sketch2sim/agents/`.
+
+| path | what it is |
+|---|---|
+| `docs/optimization/AGENT_STRUCTURE_PLAN.md` | the plan of record (v0.6, 2026-11-11): scope, the gap, block diagram, agent table, inputs and outputs, the hard parts, build order (section 8), the thirteen decisions and the change list of 2026-11-11 (section 9.4), evidence |
+| `docs/optimization/MANIFEST_SCHEMAS.md` | the data contracts (v0.5): design basis, specification manifest, variables, spec edits, optimizer configuration, gate record, ledger row, Pareto point, knowledge-base rows, the settings workbook (section 10), the question and answer files, and the run folder with its stored stages and the search identity (section 12) |
+| `docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md` | what probes 1–9 verified live on HYSYS V11 on 2026-10-29 for specifying, solving, reading, failing and resetting a case through COM; the companion of `docs/HYSYS_COM_FACTS.md` |
+| `docs/optimization/PROPOSED_CHANGES_v0.6.md` | the change list of 2026-11-11 (A1–A18, B1–B10) with the argument for each item |
+| `docs/optimization/agent_structure.svg` | the block diagram |
+| `docs/optimization/archive_v0.5/` | the plan (v0.5), the schemas (v0.4), the figure and the old workspace readme as of 2026-11-09, cited by line ("P l.N", "S l.N") in the change list; they are records, so the paths inside them name the old workspace `C:\work\s2s_optimization` |
+| `tools/hysys_probes/` | the nine probes of 2026-10-29 and `results/` (one JSONL log and one stdout log per run; the saved `.hsc` cases are git-ignored); kept byte-identical to the runs the facts rest on, so ruff skips this folder |
+| `sketch2sim/optim/`, `tests/optim/` | the layer's code and its tests (no HYSYS, no API key needed) |
+
+**Status.** The build order is M1, M2, M4, M3, M5, M6 (plan section 8). Done: the first action of M1 (2026-11-12): the documents and probes moved here, `sketch2sim/optim/`, the optional dependency group `optim`, the settings workbook template and its loader C0. Next in M1: probe 10, a kinetic reactor (PFR with the HDA rate law) solved through COM, including a reactor-volume write with the solver held and then a re-solve (A2: the volume is a search variable only if this works; if it fails, the volume is declared `fixed` and the report says reactor size was not searched); then the afternoons in the GUI on cs4 and cs5, `HysysSession`, D0, D1 and D1.1. The probes:
+
+| probe | what it established |
+|---|---|
+| `hysys_loop_probe.py` | 1: stream and unit specification, solve timing, failure signals, reopen |
+| `hysys_column_rxn_probe.py` | 2: a converging column, specs, an infeasible spec, Reset, stage count, reaction sets, reactor, Adjust, utility tags, snapshot |
+| `hysys_hda_loop_probe.py` | 3: an HDA-like recycle flowsheet as a black box (timing, no-purge failure, conversion change, Adjust) |
+| `hysys_metric_reads_probe.py`, `hysys_metric_reads_probe2.py` | 4, 5: the read paths of the metrics engine (compressor and pump power, exchanger UA / duty / LMTD, air cooler, stream enthalpy flow, column internals), Recycle defaults, Adjust re-solves, the fired heater replaced by a heater with fuel accounting |
+| `hysys_firedheater_effect_probe.py` | 6: whether an unsolved dynamic fired heater stops the rest of a case; the heater replacement; compressor efficiency re-solve |
+| `hysys_spec_add_probe.py`, `hysys_spec_bind_probe.py`, `hysys_spec_draw_probe.py` | 7–9: recovery and purity column specs, moving a feed stage, inserting a Recycle into a wired loop, adding a component to a live package |
+
+Running a probe (HYSYS closed; `PROBE_VISIBLE=1` shows the HYSYS window, `PROBE_WATCHDOG=<seconds>` bounds the run):
+
+```bash
+.venv/Scripts/python.exe -X utf8 tools/hysys_probes/hysys_hda_loop_probe.py
+```
+
+**Settings workbook and the loader C0 (decision 13).** Every number a user may set (run inputs, cost basis, economic set values, utilities, prices, emission factors, reference carbon prices, sizing constants, cost correlations, optimizer settings) lives in one workbook, never in code. The template ships at `sketch2sim/optim/settings/optim_settings.xlsx` with sourced defaults (its `readme` sheet lists every key, its range and the values still to check against the books). Start a workbook from it, name the run in the `run` sheet (`run_name`, plus the production target, the product and, optionally, the purity) and check it:
+
+```bash
+python -m sketch2sim.optim.settings new my_run.xlsx
+```
+
+```bash
+python -m sketch2sim.optim.settings check my_run.xlsx
+```
+
+C0 reads the workbook once with openpyxl and refuses, listing every cell problem at once, a formula cell, an Excel error value, a number shown through a percent or thousands-scaling format, text or a unit typed into a numeric cell, a number stored as text, a date in any locale's format where a number belongs, a merged or hidden row inside a Table, a hidden data sheet, a duplicate key (case and spaces ignored), a value outside a Table, an unknown or missing sheet, Table, column or key, and a blank `run_name` (decided 2026-11-12). It then validates ranges, units and relations with a pydantic model and lists blank required rows for the Knowledge Agent C1.1 (built at M3; until then fill them by hand). Every list in the frozen file has one canonical order, so sorting a Table in Excel changes nothing. For one invocation:
+
+```bash
+python -m sketch2sim.optim.settings run images/cs4.png my_run.xlsx
+```
+
+This resolves the run folder `runs/<run_name>/` (git-ignored), refuses an image or Descriptor text that differs from the one the folder recorded at first use, copies the workbook in and freezes `settings_resolved.json` with its sha256, then says which settings keys changed since the last frozen state and whether they start a new search. The folder holds `run_manifest.json`, the workbook copy, `settings_resolved.json`, every frozen state under `settings/<sha256>.json`, and (decided 2026-11-12) the fork's IR and `.hsc` themselves under `fork/logs` and `fork/outputs`; later stages add `llm/`, `base/<base key>/` and `search/<search id>/` (MANIFEST_SCHEMAS.md section 12).
+
+The numeric toolchain of the later milestones (botorch, scipy's COBYQA, pymoo, moocore, SALib, plotly; M2 pins the versions) is the optional dependency group `optim`; C0 needs only the core dependencies:
+
+```bash
+pip install -e ".[optim]"
+```
+
+---
+
 ## Project structure
 
 ```text
@@ -158,8 +216,13 @@ Decoding follows the paper where the API allows it (temperature 0, seed 42 in Ch
 ├── requirements.txt / pyproject.toml   # dependencies, ruff, pytest; `pip install -e .`
 ├── images/                             # case-study sketches cs1–cs4
 ├── tools/hysys_discover_com_api.py     # HYSYS COM probe with read-back (Windows; re-run on a new HYSYS version)
+├── tools/hysys_probes/                 # optimization layer: the nine probes of 2026-10-29 and their results
+├── tools/optim/                        # optimization layer: builder of the settings workbook template
 ├── docs/HYSYS_COM_FACTS.md             # COM facts verified on Aspen HYSYS V11 (2026-10-22), incl. negative results
+├── docs/optimization/                  # optimization layer: plan, schemas, facts, change list, figure, archive
 ├── tests/                              # offline test-suite (fake LLM, fake COM); no API key needed
+│   └── optim/                          # tests of the optimization layer
+├── runs/                               # optimization runs, one folder per run_name (git-ignored)
 └── sketch2sim/
     ├── config.py                       # models, decoding, timeouts (env-driven)
     ├── llm.py                          # the only module that talks to the OpenAI API
@@ -170,7 +233,9 @@ Decoding follows the paper where the API allows it (temperature 0, seed 42 in Ch
     │   merge_simulation_scripts.py
     ├── utils/                          # orchestration, logging, unit-view helpers
     ├── RAG/                            # components_list.xlsx, mixture_recipes.txt, embedding cache
-    └── instructions/                   # hysys_template_base.py + the two instruction files
+    ├── instructions/                   # hysys_template_base.py + the two instruction files
+    └── optim/                          # optimization layer: run folder, economics helpers and
+        └── settings/                   # the settings workbook template + loader C0
 ```
 
 ## Development
@@ -182,4 +247,4 @@ pytest -q      # runs the whole pipeline on case study 1 with a fake model, and 
 
 ## Status
 
-Research/prototype workflow, ported to the OpenAI API. Steps 1–8 are exercised offline by the tests; Step 9 and the HYSYS COM type strings and member names were confirmed live on Aspen HYSYS V11 on 2026-10-22 (`docs/HYSYS_COM_FACTS.md`); re-run `tools/hysys_discover_com_api.py` before trusting them on another HYSYS version.
+Research/prototype workflow, ported to the OpenAI API. Steps 1–8 are exercised offline by the tests; Step 9 and the HYSYS COM type strings and member names were confirmed live on Aspen HYSYS V11 on 2026-10-22 (`docs/HYSYS_COM_FACTS.md`); re-run `tools/hysys_discover_com_api.py` before trusting them on another HYSYS version. The optimization layer is at milestone M1 ([Optimization layer](#optimization-layer-in-progress)).

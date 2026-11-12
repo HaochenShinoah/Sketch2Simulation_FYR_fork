@@ -1,6 +1,7 @@
 # Run artefacts
 logs/
 outputs/
+runs/
 *.hsc
 *.hsc.bak
 

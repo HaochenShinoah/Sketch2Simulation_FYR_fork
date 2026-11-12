@@ -1,0 +1,221 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="700" viewBox="0 0 1800 700" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2c3e50"/>
+    </marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#c0392b"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#00897b"/>
+    </marker>
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6a1b9a"/>
+    </marker>
+  </defs>
+  <style>
+    .title { font-size: 18px; font-weight: 600; fill: #1f2d3d; }
+    .layer { font-size: 14px; font-weight: 600; fill: #1f2d3d; }
+    .sub { font-size: 10.5px; fill: #5f6b7a; }
+    .lbl { font-size: 12px; fill: #1f2d3d; text-anchor: middle; }
+    .kind { font-size: 10.5px; fill: #5f6b7a; text-anchor: middle; }
+    .stop { font-size: 10.5px; fill: #6a1b9a; text-anchor: middle; font-weight: 600; }
+    .note { font-size: 10.5px; fill: #5f6b7a; }
+    .id { font-size: 12px; font-weight: 700; text-anchor: middle; fill: #1f2d3d; }
+    .small { font-size: 11.5px; fill: #1f2d3d; }
+    .store { font-size: 11.5px; fill: #5b4a00; text-anchor: middle; }
+    .flow { stroke: #2c3e50; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+    .loop { stroke: #c0392b; stroke-width: 1.6; fill: none; stroke-dasharray: 6 4; marker-end: url(#arrowRed); }
+    .loopTxt { font-size: 10.5px; fill: #c0392b; }
+    .com { stroke: #00897b; stroke-width: 1.6; fill: none; stroke-dasharray: 3 3; marker-end: url(#arrowTeal); }
+    .comTxt { font-size: 10.5px; fill: #00897b; }
+    .hook { stroke: #6a1b9a; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; marker-end: url(#arrowPurple); }
+    .hookTxt { font-size: 10.5px; fill: #6a1b9a; }
+    .ragLink { stroke: #b8860b; stroke-width: 1.4; fill: none; stroke-dasharray: 3 3; }
+    .llm { fill: #dbe8f7; stroke: #2b5797; stroke-width: 1.6; }
+    .det { fill: #e6f2e6; stroke: #2e7d32; stroke-width: 1.6; }
+    .num { fill: #d5ece0; stroke: #1b5e20; stroke-width: 1.6; }
+    .hum { fill: #f3e5f5; stroke: #6a1b9a; stroke-width: 1.6; }
+    .sto { fill: #fff4d6; stroke: #b8860b; stroke-width: 1.4; }
+    .sim { fill: #e0f7f4; stroke: #00897b; stroke-width: 1.6; }
+    .box { fill: #f8fafc; stroke: #8da2b8; stroke-width: 1.4; }
+    .boxC { fill: #f4f8fd; stroke: #2b5797; stroke-width: 1.4; }
+    .boxD { fill: #f3f9f3; stroke: #2e7d32; stroke-width: 1.4; }
+    .boxE { fill: #f3f9f3; stroke: #1b5e20; stroke-width: 1.4; }
+    .boxF { fill: #f4f8fd; stroke: #2b5797; stroke-width: 1.4; }
+    .boxG { fill: #fdeeee; stroke: #c0392b; stroke-width: 1.4; }
+  </style>
+
+  <text x="20" y="34" class="title">Agent structure — Sketch2Simulation → simulator-in-the-loop optimization (plan v0.5, 2026-11-09)</text>
+
+  <!-- ===== Row 1: main flow (circles at y = 175) ===== -->
+  <rect x="20" y="100" width="130" height="158" rx="10" class="hum"/>
+  <text x="85" y="123" class="id">Inputs (user)</text>
+  <text x="30" y="147" class="small">• process diagram</text>
+  <text x="30" y="163" class="small">  (image)</text>
+  <text x="30" y="183" class="small">• settings workbook</text>
+  <text x="30" y="199" class="small">  (.xlsx): target,</text>
+  <text x="30" y="215" class="small">  i and n, prices,</text>
+  <text x="30" y="231" class="small">  factors, budget</text>
+  <text x="30" y="249" class="small">• answers (re-run)</text>
+
+  <rect x="170" y="80" width="160" height="220" rx="10" class="box"/>
+  <text x="250" y="102" class="layer" text-anchor="middle">Sketch2Simulation</text>
+  <text x="250" y="117" class="sub" text-anchor="middle">existing pipeline, unchanged</text>
+  <text x="182" y="142" class="small">A1 Descriptor</text>
+  <text x="182" y="158" class="small">A1.1 Description validation</text>
+  <text x="182" y="174" class="small">A2 Extractor · A3 Normalization</text>
+  <text x="182" y="190" class="small">B1 Basis · B2 Instantiation</text>
+  <text x="182" y="206" class="small">B3 Configuration</text>
+  <text x="182" y="222" class="small">B4 Execution · B4.1 Fixer</text>
+  <rect x="180" y="246" width="140" height="44" rx="6" class="sto"/>
+  <text x="250" y="263" class="store">built case .hsc</text>
+  <text x="250" y="278" class="store">+ IR + topology JSON</text>
+
+  <!-- C layer -->
+  <rect x="350" y="80" width="450" height="220" rx="10" class="boxC"/>
+  <text x="362" y="102" class="layer">C · Design basis &amp; variables</text>
+  <text x="362" y="117" class="sub">brief: agent 1 · no review stage · workbook → C0 · .hsc + IR → C1, C2, D0</text>
+  <circle cx="395" cy="175" r="24" class="det"/><text x="395" y="179" class="id">C0</text>
+  <text x="395" y="215" class="lbl">Settings</text><text x="395" y="229" class="lbl">loader</text><text x="395" y="243" class="kind">rules</text>
+  <circle cx="480" cy="175" r="24" class="llm"/><text x="480" y="179" class="id">C1</text>
+  <text x="480" y="215" class="lbl">Design-basis</text><text x="480" y="229" class="lbl">extractor</text><text x="480" y="243" class="kind">LLM</text>
+  <circle cx="565" cy="175" r="24" class="llm"/><text x="565" y="179" class="id">C1.1</text>
+  <text x="565" y="215" class="lbl">Knowledge</text><text x="565" y="229" class="lbl">agent</text><text x="565" y="243" class="kind">LLM · RAG</text>
+  <text x="565" y="257" class="stop">no source → stop</text>
+  <circle cx="650" cy="175" r="24" class="llm"/><text x="650" y="179" class="id">C2</text>
+  <text x="650" y="215" class="lbl">Spec</text><text x="650" y="229" class="lbl">synthesizer</text><text x="650" y="243" class="kind">LLM + rules</text>
+  <circle cx="735" cy="175" r="24" class="llm"/><text x="735" y="179" class="id">C3</text>
+  <text x="735" y="215" class="lbl">Variables</text><text x="735" y="229" class="lbl">&amp; bounds</text><text x="735" y="243" class="kind">rules · LLM</text>
+  <line x1="419" y1="175" x2="456" y2="175" class="flow"/>
+  <line x1="504" y1="175" x2="541" y2="175" class="flow"/>
+  <line x1="589" y1="175" x2="626" y2="175" class="flow"/>
+  <line x1="674" y1="175" x2="711" y2="175" class="flow"/>
+  <rect x="352" y="262" width="126" height="34" rx="6" class="sto"/>
+  <text x="415" y="276" class="store">settings_resolved</text>
+  <text x="415" y="289" class="store">.json → E2 · E4 · F1 · F2</text>
+  <rect x="484" y="262" width="306" height="34" rx="6" class="sto"/>
+  <text x="637" y="276" class="store">RAG knowledge base: equipment constraints</text>
+  <text x="637" y="289" class="store">· reaction data · process cards (sourced)</text>
+  <line x1="545" y1="190" x2="512" y2="262" class="ragLink"/>
+  <line x1="756" y1="190" x2="786" y2="262" class="ragLink"/>
+
+  <!-- D layer -->
+  <rect x="820" y="80" width="280" height="220" rx="10" class="boxD"/>
+  <text x="832" y="102" class="layer">D · Completion, specification, base case</text>
+  <text x="832" y="117" class="sub">from the built topology to a converged case</text>
+  <circle cx="860" cy="175" r="24" class="det"/><text x="860" y="179" class="id">D0</text>
+  <text x="860" y="215" class="lbl">Case</text><text x="860" y="229" class="lbl">completion</text><text x="860" y="243" class="kind">rules</text>
+  <text x="868" y="257" class="stop">preflight → stop</text>
+  <circle cx="930" cy="175" r="24" class="det"/><text x="930" y="179" class="id">D1</text>
+  <text x="930" y="215" class="lbl">Spec</text><text x="930" y="229" class="lbl">writer</text><text x="930" y="243" class="kind">rules</text>
+  <circle cx="1000" cy="175" r="24" class="det"/><text x="1000" y="179" class="id">D1.1</text>
+  <text x="1000" y="215" class="lbl">Convergence</text><text x="1000" y="229" class="lbl">gate</text><text x="1000" y="243" class="kind">rules</text>
+  <circle cx="1070" cy="175" r="24" class="llm"/><text x="1070" y="179" class="id">D1.2</text>
+  <text x="1070" y="215" class="lbl">Spec</text><text x="1070" y="229" class="lbl">fixer</text><text x="1070" y="243" class="kind">LLM</text>
+  <text x="1070" y="257" class="stop">then stop</text>
+  <line x1="884" y1="175" x2="906" y2="175" class="flow"/>
+  <line x1="954" y1="175" x2="976" y2="175" class="flow"/>
+  <line x1="1024" y1="175" x2="1046" y2="175" class="loop"/>
+  <text x="1035" y="166" class="loopTxt" text-anchor="middle">fail</text>
+  <path d="M 1065 152 Q 1000 118 937 152" class="loop"/>
+  <text x="1000" y="129" class="loopTxt" text-anchor="middle">spec_edit (≤ 3 rounds)</text>
+  <rect x="840" y="262" width="240" height="34" rx="6" class="sto"/>
+  <text x="960" y="276" class="store">base.hsc (base_case_id) + spec manifest</text>
+  <text x="960" y="289" class="store">+ gate record with signed slacks</text>
+
+  <!-- E layer -->
+  <rect x="1120" y="80" width="300" height="220" rx="10" class="boxE"/>
+  <text x="1132" y="102" class="layer">E · Optimization loop</text>
+  <text x="1132" y="117" class="sub">brief: agent 2 — HYSYS as a black box, sequential</text>
+  <circle cx="1158" cy="175" r="24" class="llm"/><text x="1158" y="179" class="id">E4</text>
+  <text x="1158" y="215" class="lbl">Search</text><text x="1158" y="229" class="lbl">strategist</text><text x="1158" y="243" class="kind">LLM</text>
+  <circle cx="1226" cy="175" r="24" class="num"/><text x="1226" y="179" class="id">E3</text>
+  <text x="1226" y="215" class="lbl">Optimizer</text><text x="1226" y="229" class="lbl">one engine</text><text x="1226" y="243" class="kind">numeric</text>
+  <circle cx="1300" cy="175" r="24" class="det"/><text x="1300" y="179" class="id">E1</text>
+  <text x="1300" y="215" class="lbl">Evaluator</text><text x="1300" y="229" class="lbl">solve · gate</text><text x="1300" y="243" class="kind">rules</text>
+  <circle cx="1370" cy="175" r="24" class="det"/><text x="1370" y="179" class="id">E2</text>
+  <text x="1370" y="215" class="lbl">Metrics</text><text x="1370" y="229" class="lbl">engine</text><text x="1370" y="243" class="kind">rules</text>
+  <line x1="1182" y1="175" x2="1202" y2="175" class="flow"/>
+  <line x1="1250" y1="175" x2="1276" y2="175" class="flow"/>
+  <line x1="1324" y1="175" x2="1346" y2="175" class="flow"/>
+  <path d="M 1365 152 Q 1300 118 1233 152" class="loop"/>
+  <text x="1300" y="129" class="loopTxt" text-anchor="middle">Morris · Sobol → COBYQA → qLogNEHVI</text>
+  <rect x="1140" y="262" width="260" height="34" rx="6" class="sto"/>
+  <text x="1270" y="276" class="store">ledger: x, slacks, 5 metrics, TAC columns</text>
+  <text x="1270" y="289" class="store">+ point_k.hsc for archive candidates</text>
+
+  <!-- F layer -->
+  <rect x="1440" y="80" width="160" height="220" rx="10" class="boxF"/>
+  <text x="1452" y="102" class="layer">F · Pareto frontier</text>
+  <text x="1452" y="117" class="sub">brief: agent 3</text>
+  <circle cx="1480" cy="175" r="24" class="det"/><text x="1480" y="179" class="id">F1</text>
+  <text x="1480" y="215" class="lbl">Archive &amp;</text><text x="1480" y="229" class="lbl">verifier</text><text x="1480" y="243" class="kind">rules + critic</text>
+  <circle cx="1555" cy="175" r="24" class="llm"/><text x="1555" y="179" class="id">F2</text>
+  <text x="1555" y="215" class="lbl">Trade-off</text><text x="1555" y="229" class="lbl">reporter</text><text x="1555" y="243" class="kind">LLM · plots</text>
+  <line x1="1504" y1="175" x2="1531" y2="175" class="flow"/>
+  <text x="1520" y="276" class="store">ε-non-dominated, re-verified,</text>
+  <text x="1520" y="289" class="store">one reference point per problem</text>
+
+  <rect x="1620" y="100" width="160" height="150" rx="10" class="hum"/>
+  <text x="1700" y="123" class="id">Outputs</text>
+  <text x="1630" y="147" class="small">• Pareto set:</text>
+  <text x="1630" y="163" class="small">  point_k.hsc + metrics</text>
+  <text x="1630" y="183" class="small">• trade-off report</text>
+  <text x="1630" y="201" class="small">• recommended case</text>
+  <text x="1630" y="223" class="small">or, when a run stops:</text>
+  <text x="1630" y="239" class="small">• questions.json</text>
+
+  <line x1="150" y1="175" x2="168" y2="175" class="flow"/>
+  <line x1="330" y1="175" x2="348" y2="175" class="flow"/>
+  <line x1="800" y1="175" x2="818" y2="175" class="flow"/>
+  <line x1="1100" y1="175" x2="1118" y2="175" class="flow"/>
+  <line x1="1420" y1="175" x2="1438" y2="175" class="flow"/>
+  <line x1="1600" y1="175" x2="1618" y2="175" class="flow"/>
+
+  <path d="M 85 100 L 85 62 L 395 62 L 395 149" class="hook"/>
+  <path d="M 395 62 L 480 62 L 480 149" class="hook"/>
+  <text x="240" y="56" class="hookTxt" text-anchor="middle">image → C1 (the one upstream hook) · workbook → C0 (a new input)</text>
+
+  <!-- ===== Row 2: HYSYS and the self-correction layer ===== -->
+  <rect x="1000" y="330" width="200" height="60" rx="10" class="sim"/>
+  <text x="1100" y="355" class="id">Aspen HYSYS V11</text>
+  <text x="1100" y="374" class="kind">HysysSession: one process, one open case · COM</text>
+  <path d="M 930 199 L 930 360 L 998 360" class="com"/>
+  <path d="M 1300 199 L 1300 360 L 1202 360" class="com"/>
+  <text x="938" y="322" class="comTxt">D0 · D1: complete · specify · solve · read</text>
+  <text x="1343" y="322" class="comTxt">E1 · F1 (re-verify): set x · solve · gate · read</text>
+
+  <rect x="350" y="420" width="1250" height="200" rx="10" class="boxG"/>
+  <text x="362" y="442" class="layer">G · Self-correction &amp; convergence layer</text>
+  <text x="362" y="457" class="sub">brief: agent 4 — watches every evaluation; escalates only when cheap retries fail; every diagnoser action is a spec_edit record</text>
+  <circle cx="1080" cy="510" r="24" class="det"/><text x="1080" y="514" class="id">G1</text>
+  <text x="1080" y="550" class="lbl">Run monitor</text><text x="1080" y="564" class="lbl">timeouts · crashes · labels</text><text x="1080" y="578" class="kind">rules</text>
+  <circle cx="1230" cy="510" r="24" class="det"/><text x="1230" y="514" class="id">G2</text>
+  <text x="1230" y="550" class="lbl">Recovery ladder</text><text x="1230" y="564" class="lbl">retry · step back · reopen</text><text x="1230" y="578" class="kind">rules</text>
+  <circle cx="1380" cy="510" r="24" class="llm"/><text x="1380" y="514" class="id">G3</text>
+  <text x="1380" y="550" class="lbl">Convergence diagnoser</text><text x="1380" y="564" class="lbl">closed action menu</text><text x="1380" y="578" class="kind">LLM · rare</text>
+  <text x="1380" y="591" class="stop">menu exhausted → stop</text>
+  <line x1="1104" y1="510" x2="1204" y2="510" class="flow"/>
+  <line x1="1254" y1="510" x2="1354" y2="510" class="flow"/>
+  <text x="1154" y="502" class="kind">every failure</text>
+  <text x="1304" y="502" class="kind">repeat / cluster</text>
+
+  <path d="M 1335 296 L 1335 400 L 1080 400 L 1080 484" class="loop"/>
+  <text x="1088" y="412" class="loopTxt">hidden failures (label)</text>
+  <path d="M 1230 484 L 1230 302" class="loop"/>
+  <text x="1238" y="345" class="loopTxt">retry / reset</text>
+  <path d="M 1404 510 L 1450 510 L 1450 600 L 690 600 L 690 302" class="loop"/>
+  <text x="710" y="594" class="loopTxt">bound change → C3 · spec or structural edit from the menu → router → D1 (new base_case_id)</text>
+
+  <rect x="20" y="640" width="14" height="14" class="llm"/><text x="40" y="652" class="small">LLM agent (gpt-6-astra, effort max)</text>
+  <rect x="250" y="640" width="14" height="14" class="det"/><text x="270" y="652" class="small">deterministic rules</text>
+  <rect x="400" y="640" width="14" height="14" class="num"/><text x="420" y="652" class="small">numeric optimizer</text>
+  <rect x="540" y="640" width="14" height="14" class="sto"/><text x="560" y="652" class="small">store / artifact</text>
+  <rect x="670" y="640" width="14" height="14" class="hum"/><text x="690" y="652" class="small">user input · stop</text>
+  <rect x="800" y="640" width="14" height="14" class="sim"/><text x="820" y="652" class="small">simulator</text>
+  <line x1="900" y1="647" x2="940" y2="647" class="flow"/><text x="948" y="652" class="small">data flow of one run</text>
+  <line x1="1090" y1="647" x2="1130" y2="647" class="loop"/><text x="1138" y="652" class="small">feedback loop</text>
+  <line x1="1240" y1="647" x2="1280" y2="647" class="com"/><text x="1288" y="652" class="small">COM calls (verified 2026-10-29)</text>
+  <text x="20" y="684" class="note">Ids: C/D/E/F/G are the new layers; A/B are the existing Sketch2Simulation agents (paper figure). No human in the loop after the inputs: a stop writes questions.json, answered in the workbook or answers.json. One evaluation at a time. Set values (i and n, prices, factors, coefficients, budget) come from one workbook read by C0. Nodes: AGENT_STRUCTURE_PLAN.md section 5.</text>
+</svg>
