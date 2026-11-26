@@ -1,0 +1,1493 @@
+{
+ "probe": "P11",
+ "stamp": "20261113_011736",
+ "case": "probe11_cs4_oracle.hsc",
+ "source_build": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4_oracle\\fork\\outputs\\Toluene Hydrodealkylation.hsc",
+ "recipe": "tools/hysys_probes/hysys_cs4_oracle.py",
+ "data": "Turton et al. 4th ed. (2012) ch. 1, Tables 1.5 and 1.7; Luyben 2002 HDA kinetics (probe 10)",
+ "notes": {
+  "condenser_T": "80 C is a chosen value, above the cooling-water limit (30 + 10 C). Turton's 112 C is benzene's bubble point at 2.5 bar (vapour pressure about 246-250 kPa): an equilibrium partial condenser there vents nearly all the overhead benzene and cannot meet recovery 0.99. At 80 C some benzene leaves with the vent and some methane dissolves in the product.",
+  "reactor": "adiabatic PFR, Heated Feed and Quench Gas both at the inlet (a PFR has no side nozzle); Luyben's 2002 homogeneous rate law per unit of reactor volume (probe 10), so the volume is not comparable with Turton's catalyst bed (turton_comparison.reactor)",
+  "tear_estimates": {
+   "Separator Gas RCY": "801.4 kmol/h, 38 C, 2390 kPa, Turton S8 composition",
+   "Column Bottoms RCY": "35.7 kmol/h, 147 C, 280 kPa, Turton S11 composition"
+  },
+  "recycles": "sensitivities 1.0 on all six members (HYSYS default 10) and MaximumIterationsValue 100, written before closing",
+  "reflux": "HYSYS's Reflux Ratio is reflux / (distillate + vent); Turton's 1.75 is L/D on 42 real trays (turton_comparison.reflux)"
+ },
+ "close_steps": [
+  {
+   "recycle": "RCY-1",
+   "label": "close RCY-1",
+   "call_s": 0.063,
+   "idle_s": 0.003,
+   "total_s": 0.068,
+   "state": {
+    "ignored": false,
+    "convergence": 1,
+    "iterations": [
+     1.0
+    ],
+    "max": 100.0,
+    "sensitivities": {
+     "Flow": 1.0,
+     "Temp": 1.0,
+     "Pres": 1.0,
+     "Comp": 1.0,
+     "Enth": 1.0,
+     "VapFrac": 1.0
+    }
+   },
+   "column": true,
+   "unknown": [],
+   "conversion": 0.7479900630484216,
+   "tears": {
+    "Separator Gas": {
+     "F": 802.41557670782,
+     "T": 38.0
+    },
+    "Separator Gas RCY": {
+     "F": 802.2000943349973,
+     "T": 38.0
+    },
+    "Column Bottoms": {
+     "F": 35.65249722956289,
+     "T": 149.72345382262722
+    },
+    "Column Bottoms RCY": {
+     "F": 35.7,
+     "T": 147.0
+    }
+   }
+  },
+  {
+   "recycle": "RCY-2",
+   "label": "close RCY-2",
+   "call_s": 0.398,
+   "idle_s": 0.001,
+   "total_s": 0.4,
+   "state": {
+    "ignored": false,
+    "convergence": 1,
+    "iterations": [
+     5.0
+    ],
+    "max": 100.0,
+    "sensitivities": {
+     "Flow": 1.0,
+     "Temp": 1.0,
+     "Pres": 1.0,
+     "Comp": 1.0,
+     "Enth": 1.0,
+     "VapFrac": 1.0
+    }
+   },
+   "column": true,
+   "unknown": [],
+   "conversion": 0.7482169142400719,
+   "tears": {
+    "Separator Gas": {
+     "F": 802.983252499232,
+     "T": 38.0
+    },
+    "Separator Gas RCY": {
+     "F": 802.9835689043084,
+     "T": 38.0
+    },
+    "Column Bottoms": {
+     "F": 35.725476555367315,
+     "T": 149.72834289815393
+    },
+    "Column Bottoms RCY": {
+     "F": 35.743437422147345,
+     "T": 149.72935948862363
+    }
+   }
+  }
+ ],
+ "volume_tuning": [
+  {
+   "V": 180.0,
+   "X": 0.696148130859076,
+   "label": "volume",
+   "call_s": 0.647,
+   "idle_s": 0.001,
+   "total_s": 0.649,
+   "recycle_iterations": {
+    "RCY-1": [
+     6.0
+    ],
+    "RCY-2": [
+     6.0
+    ]
+   }
+  },
+  {
+   "V": 220.0,
+   "X": 0.8016385004100227,
+   "label": "volume",
+   "call_s": 0.728,
+   "idle_s": 0.001,
+   "total_s": 0.731,
+   "recycle_iterations": {
+    "RCY-1": [
+     0.0
+    ],
+    "RCY-2": [
+     7.0
+    ]
+   }
+  },
+  {
+   "V": 200.4196,
+   "X": 0.7540970831557258,
+   "label": "volume",
+   "call_s": 0.773,
+   "idle_s": 0.001,
+   "total_s": 0.775,
+   "recycle_iterations": {
+    "RCY-1": [
+     6.0
+    ],
+    "RCY-2": [
+     6.0
+    ]
+   }
+  },
+  {
+   "V": 198.9759,
+   "X": 0.7504126188450209,
+   "label": "volume",
+   "call_s": 0.431,
+   "idle_s": 0.001,
+   "total_s": 0.433,
+   "recycle_iterations": {
+    "RCY-1": [
+     2.0
+    ],
+    "RCY-2": [
+     2.0
+    ]
+   }
+  },
+  {
+   "V": 198.6895,
+   "X": 0.7496673544703083,
+   "label": "volume",
+   "call_s": 0.266,
+   "idle_s": 0.001,
+   "total_s": 0.268,
+   "recycle_iterations": {
+    "RCY-1": [
+     1.0
+    ],
+    "RCY-2": [
+     0.0
+    ]
+   }
+  },
+  {
+   "V": 198.8174,
+   "X": 0.7498520384547892,
+   "label": "volume",
+   "call_s": 0.261,
+   "idle_s": 0.001,
+   "total_s": 0.263,
+   "recycle_iterations": {
+    "RCY-1": [
+     1.0
+    ],
+    "RCY-2": [
+     1.0
+    ]
+   }
+  },
+  {
+   "V": 198.8836,
+   "X": 0.7501327157917443,
+   "label": "volume",
+   "call_s": 0.088,
+   "idle_s": 0.004,
+   "total_s": 0.094,
+   "recycle_iterations": {
+    "RCY-1": [
+     0.0
+    ],
+    "RCY-2": [
+     0.0
+    ]
+   }
+  },
+  {
+   "V": 198.8523,
+   "X": 0.7500000164303807,
+   "label": "volume",
+   "call_s": 0.086,
+   "idle_s": 0.006,
+   "total_s": 0.092,
+   "recycle_iterations": {
+    "RCY-1": [
+     0.0
+    ],
+    "RCY-2": [
+     0.0
+    ]
+   }
+  }
+ ],
+ "snapshot": {
+  "components": [
+   "Toluene",
+   "Hydrogen",
+   "Methane",
+   "Benzene"
+  ],
+  "streams": {
+   "Toluene": {
+    "T_C": 25.0,
+    "P_kPa": 190.0,
+    "F_kgmole_h": 108.7,
+    "VF": 0.0,
+    "flows_kgmole_h": {
+     "Toluene": 108.7,
+     "Hydrogen": 0.0,
+     "Methane": 0.0,
+     "Benzene": 0.0
+    }
+   },
+   "Hydrogen": {
+    "T_C": 25.0,
+    "P_kPa": 2550.0,
+    "F_kgmole_h": 301.0,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 0.0,
+     "Hydrogen": 286.0,
+     "Methane": 15.0,
+     "Benzene": 0.0
+    }
+   },
+   "Drum Liquid": {
+    "T_C": 59.280664349913025,
+    "P_kPa": 190.0,
+    "F_kgmole_h": 144.09946579485106,
+    "VF": 0.0,
+    "flows_kgmole_h": {
+     "Toluene": 143.389304002416,
+     "Hydrogen": 3.542357257537263e-29,
+     "Methane": 3.5308855906433225e-29,
+     "Benzene": 0.710161792435092
+    }
+   },
+   "Toluene Feed": {
+    "T_C": 60.39125085320745,
+    "P_kPa": 2580.0,
+    "F_kgmole_h": 144.09946579485106,
+    "VF": 0.0,
+    "flows_kgmole_h": {
+     "Toluene": 143.389304002416,
+     "Hydrogen": 3.542357257537263e-29,
+     "Methane": 3.5308855906433225e-29,
+     "Benzene": 0.710161792435092
+    }
+   },
+   "Preheated Feed": {
+    "T_C": 225.0,
+    "P_kPa": 2520.0,
+    "F_kgmole_h": 1205.4664961388671,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 144.19084781982937,
+     "Hydrogen": 735.063641451957,
+     "Methane": 318.5292108902805,
+     "Benzene": 7.682795976800263
+    }
+   },
+   "Recycle Gas": {
+    "T_C": 44.99698546493357,
+    "P_kPa": 2550.0,
+    "F_kgmole_h": 760.3670303440161,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 0.8015438174133886,
+     "Hydrogen": 449.063641451957,
+     "Methane": 303.5292108902805,
+     "Benzene": 6.9726341843651705
+    }
+   },
+   "Heated Feed": {
+    "T_C": 600.0,
+    "P_kPa": 2500.0,
+    "F_kgmole_h": 1205.4664961388671,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 144.19084781982937,
+     "Hydrogen": 735.063641451957,
+     "Methane": 318.5292108902805,
+     "Benzene": 7.682795976800263
+    }
+   },
+   "Quench Gas": {
+    "T_C": 44.99698546493357,
+    "P_kPa": 2550.0,
+    "F_kgmole_h": 42.68797508257128,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 0.04499969243781018,
+     "Hydrogen": 25.211005700913773,
+     "Methane": 17.04051711113067,
+     "Benzene": 0.3914525780890304
+    }
+   },
+   "Separator Gas": {
+    "T_C": 38.0,
+    "P_kPa": 2390.0,
+    "F_kgmole_h": 803.0474629678924,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 0.847196768936267,
+     "Hydrogen": 474.2418857563242,
+     "Methane": 320.5961617965867,
+     "Benzene": 7.3622186460452
+    }
+   },
+   "Reactor Effluent": {
+    "T_C": 653.8899972114144,
+    "P_kPa": 2400.0,
+    "F_kgmole_h": 1248.154597417435,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 36.05895950821691,
+     "Hydrogen": 652.0979955150806,
+     "Methane": 443.7464489217102,
+     "Benzene": 116.2511934724274
+    }
+   },
+   "Cooled Reactor Effluent": {
+    "T_C": 38.0,
+    "P_kPa": 2390.0,
+    "F_kgmole_h": 1248.154597417435,
+    "VF": 0.8837550662118531,
+    "flows_kgmole_h": {
+     "Toluene": 36.05895950821691,
+     "Hydrogen": 652.0979955150806,
+     "Methane": 443.7464489217102,
+     "Benzene": 116.2511934724274
+    }
+   },
+   "Separator Liquid": {
+    "T_C": 38.0,
+    "P_kPa": 2390.0,
+    "F_kgmole_h": 145.09164853416092,
+    "VF": 0.0,
+    "flows_kgmole_h": {
+     "Toluene": 34.89525324012972,
+     "Hydrogen": 0.6811402111604261,
+     "Methane": 3.376777215093439,
+     "Benzene": 106.13847786777735
+    }
+   },
+   "Liquid Feed": {
+    "T_C": 38.368491219814814,
+    "P_kPa": 300.0,
+    "F_kgmole_h": 141.62704944334416,
+    "VF": 0.0,
+    "flows_kgmole_h": {
+     "Toluene": 34.87145165565375,
+     "Hydrogen": 0.026694338552406084,
+     "Methane": 0.8035220553802688,
+     "Benzene": 105.92538139375773
+    }
+   },
+   "Column Bottoms": {
+    "T_C": 149.71756665566915,
+    "P_kPa": 280.0,
+    "F_kgmole_h": 35.389906780162505,
+    "VF": 0.0,
+    "flows_kgmole_h": {
+     "Toluene": 34.68018665765027,
+     "Hydrogen": 3.521660018784636e-29,
+     "Methane": 3.5416434240399816e-29,
+     "Benzene": 0.7097201225122318
+    }
+   },
+   "Benzene Product": {
+    "T_C": 79.99994580298085,
+    "P_kPa": 250.0,
+    "F_kgmole_h": 105.3930339069419,
+    "VF": 0.0,
+    "flows_kgmole_h": {
+     "Toluene": 0.19100164865814218,
+     "Hydrogen": 0.0031294105771295573,
+     "Methane": 0.33284511484768514,
+     "Benzene": 104.86605773285895
+    }
+   },
+   "Mixer outlet to E-101": {
+    "T_C": 48.07375486249725,
+    "P_kPa": 2550.0,
+    "F_kgmole_h": 1205.4664961388671,
+    "VF": 0.8764515137251996,
+    "flows_kgmole_h": {
+     "Toluene": 144.19084781982937,
+     "Hydrogen": 735.063641451957,
+     "Methane": 318.5292108902805,
+     "Benzene": 7.682795976800263
+    }
+   },
+   "C-101A/B outlet to tee": {
+    "T_C": 44.99698546493357,
+    "P_kPa": 2550.0,
+    "F_kgmole_h": 803.0550054265874,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 0.8465435098511989,
+     "Hydrogen": 474.2746471528707,
+     "Methane": 320.5697280014112,
+     "Benzene": 7.3640867624542015
+    }
+   },
+   "V-102 outlet to tee (overhead)": {
+    "T_C": 38.0,
+    "P_kPa": 2390.0,
+    "F_kgmole_h": 1103.0629488832744,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 1.163706268087151,
+     "Hydrogen": 651.4168553039202,
+     "Methane": 440.3696717066168,
+     "Benzene": 10.112715604650058
+    }
+   },
+   "S16": {
+    "T_C": 38.0,
+    "P_kPa": 2390.0,
+    "F_kgmole_h": 300.0154859153819,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 0.31650949915088394,
+     "Hydrogen": 177.17496954759608,
+     "Methane": 119.77350991003006,
+     "Benzene": 2.7504969586048578
+    }
+   },
+   "Flash Gas": {
+    "T_C": 38.368491219814814,
+    "P_kPa": 300.0,
+    "F_kgmole_h": 3.4645990908167668,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 0.02380158447599206,
+     "Hydrogen": 0.6544458726080009,
+     "Methane": 2.5732551597130953,
+     "Benzene": 0.21309647401967863
+    }
+   },
+   "Drum Gas": {
+    "T_C": 79.99994580295356,
+    "P_kPa": 250.0,
+    "F_kgmole_h": 0.844108756239457,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 0.00026334934521885607,
+     "Hydrogen": 0.023564927975276546,
+     "Methane": 0.4706769405325842,
+     "Benzene": 0.3496035383863774
+    }
+   },
+   "Benzene": {
+    "T_C": 38.0,
+    "P_kPa": 230.0,
+    "F_kgmole_h": 105.3930339069419,
+    "VF": 0.0,
+    "flows_kgmole_h": {
+     "Toluene": 0.19100164865814218,
+     "Hydrogen": 0.0031294105771295573,
+     "Methane": 0.33284511484768514,
+     "Benzene": 104.86605773285895
+    }
+   },
+   "Separator Gas RCY": {
+    "T_C": 38.0,
+    "P_kPa": 2390.0,
+    "F_kgmole_h": 803.0550054265874,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 0.8465435098511989,
+     "Hydrogen": 474.2746471528707,
+     "Methane": 320.5697280014112,
+     "Benzene": 7.3640867624542015
+    }
+   },
+   "Column Bottoms RCY": {
+    "T_C": 149.71724161337715,
+    "P_kPa": 280.0,
+    "F_kgmole_h": 35.39946579485108,
+    "VF": 0.0,
+    "flows_kgmole_h": {
+     "Toluene": 34.68930400241599,
+     "Hydrogen": 3.542357257537263e-29,
+     "Methane": 3.5308855906433225e-29,
+     "Benzene": 0.710161792435092
+    }
+   },
+   "Column Feed": {
+    "T_C": 90.0,
+    "P_kPa": 270.0,
+    "F_kgmole_h": 141.62704944334416,
+    "VF": 0.0046730862510449,
+    "flows_kgmole_h": {
+     "Toluene": 34.87145165565375,
+     "Hydrogen": 0.026694338552406084,
+     "Methane": 0.8035220553802688,
+     "Benzene": 105.92538139375773
+    }
+   },
+   "V-101 Vent": {
+    "T_C": 59.280664349913025,
+    "P_kPa": 190.0,
+    "F_kgmole_h": 0.0,
+    "VF": 1.0,
+    "flows_kgmole_h": {
+     "Toluene": 0.0,
+     "Hydrogen": 0.0,
+     "Methane": 0.0,
+     "Benzene": 0.0
+    }
+   }
+  },
+  "duties_kW": {
+   "Q-P-101AB": 14.112978892084168,
+   "Q-E-101": 4142.1921660944745,
+   "Q-H-101": 7497.393865398509,
+   "Q-C-101AB": 50.12679420361383,
+   "Q-E-102": 12919.103989630155,
+   "Q-E-103": 284.32894148449304,
+   "Q-E-105": 160.543227690717,
+   "Q-Condenser": 2146.766805139322,
+   "Q-Reboiler": 2211.4642058581394
+  },
+  "reactor": {
+   "conversion": 0.7500000164303807,
+   "V_m3": 198.85227732851965,
+   "L_m": 18.494271954369225,
+   "D_m": 3.7,
+   "dP_kPa": 100.0
+  },
+  "column": {
+   "converged": true,
+   "trays": 42,
+   "feed_stages": [
+    "20__Main Tower"
+   ],
+   "top_kPa": 250.0,
+   "bottom_kPa": 280.0,
+   "active": [
+    "Benzene Purity",
+    "Benzene Recovery",
+    "Condenser Temperature"
+   ],
+   "specs": {
+    "Reflux Ratio": {
+     "type": "clmrefluxspec",
+     "active": false,
+     "current": 1.1764716877310923
+    },
+    "Ovhd Vap Rate": {
+     "type": "clmdrawspec",
+     "active": false,
+     "current": 0.0002344746545109603
+    },
+    "Distillate Rate": {
+     "type": "clmdrawspec",
+     "active": false,
+     "current": 0.029275842751928304
+    },
+    "Reflux Rate": {
+     "type": "clmliquidflowspec",
+     "active": false,
+     "current": 0.034718052924633834
+    },
+    "Btms Prod Rate": {
+     "type": "clmdrawspec",
+     "active": false,
+     "current": 0.00983052966115625
+    },
+    "Benzene Purity": {
+     "type": "clmcompfracspec",
+     "active": true,
+     "current": 0.9949998955856205
+    },
+    "Benzene Recovery": {
+     "type": "clmcomprecoveryspec",
+     "active": true,
+     "current": 0.9899993406022213
+    },
+    "Condenser Temperature": {
+     "type": "clmtempspec",
+     "active": true,
+     "current": 79.99994580295339
+    },
+    "Methane to Vent": {
+     "type": "clmcomprecoveryspec",
+     "active": false,
+     "current": 0.5857672946013103
+    }
+   },
+   "condenser_T_C": 79.99994580295339
+  },
+  "recycles": {
+   "RCY-1": {
+    "ignored": false,
+    "convergence": 1,
+    "iterations": [
+     0.0
+    ],
+    "max": 100.0,
+    "sensitivities": {
+     "Flow": 1.0,
+     "Temp": 1.0,
+     "Pres": 1.0,
+     "Comp": 1.0,
+     "Enth": 1.0,
+     "VapFrac": 1.0
+    }
+   },
+   "RCY-2": {
+    "ignored": false,
+    "convergence": 1,
+    "iterations": [
+     0.0
+    ],
+    "max": 100.0,
+    "sensitivities": {
+     "Flow": 1.0,
+     "Temp": 1.0,
+     "Pres": 1.0,
+     "Comp": 1.0,
+     "Enth": 1.0,
+     "VapFrac": 1.0
+    }
+   }
+  },
+  "unknown_streams": []
+ },
+ "turton_comparison": {
+  "streams": {
+   "S1": {
+    "stream": "Toluene",
+    "T_C": [
+     25,
+     25.0
+    ],
+    "P_bar": [
+     1.9,
+     1.9
+    ],
+    "F_kgmole_h": [
+     108.7,
+     108.7
+    ],
+    "flows": {
+     "Toluene": [
+      108.7,
+      108.7
+     ],
+     "Hydrogen": [
+      0,
+      0.0
+     ],
+     "Methane": [
+      0,
+      0.0
+     ],
+     "Benzene": [
+      0,
+      0.0
+     ]
+    }
+   },
+   "S2": {
+    "stream": "Toluene Feed",
+    "T_C": [
+     59,
+     60.39125085320745
+    ],
+    "P_bar": [
+     25.8,
+     25.8
+    ],
+    "F_kgmole_h": [
+     144.2,
+     144.09946579485106
+    ],
+    "flows": {
+     "Toluene": [
+      143.2,
+      143.389304002416
+     ],
+     "Hydrogen": [
+      0,
+      3.542357257537263e-29
+     ],
+     "Methane": [
+      0,
+      3.5308855906433225e-29
+     ],
+     "Benzene": [
+      1.0,
+      0.710161792435092
+     ]
+    }
+   },
+   "S3": {
+    "stream": "Hydrogen",
+    "T_C": [
+     25,
+     25.0
+    ],
+    "P_bar": [
+     25.5,
+     25.5
+    ],
+    "F_kgmole_h": [
+     301.0,
+     301.0
+    ],
+    "flows": {
+     "Toluene": [
+      0,
+      0.0
+     ],
+     "Hydrogen": [
+      286.0,
+      286.0
+     ],
+     "Methane": [
+      15.0,
+      15.0
+     ],
+     "Benzene": [
+      0,
+      0.0
+     ]
+    }
+   },
+   "S4": {
+    "stream": "Preheated Feed",
+    "T_C": [
+     225,
+     225.0
+    ],
+    "P_bar": [
+     25.2,
+     25.2
+    ],
+    "F_kgmole_h": [
+     1204.3,
+     1205.4664961388671
+    ],
+    "flows": {
+     "Toluene": [
+      144.0,
+      144.19084781982937
+     ],
+     "Hydrogen": [
+      735.4,
+      735.063641451957
+     ],
+     "Methane": [
+      317.3,
+      318.5292108902805
+     ],
+     "Benzene": [
+      7.6,
+      7.682795976800263
+     ]
+    }
+   },
+   "S5": {
+    "stream": "Recycle Gas",
+    "T_C": [
+     41,
+     44.99698546493357
+    ],
+    "P_bar": [
+     25.5,
+     25.5
+    ],
+    "F_kgmole_h": [
+     758.9,
+     760.3670303440161
+    ],
+    "flows": {
+     "Toluene": [
+      0.7,
+      0.8015438174133886
+     ],
+     "Hydrogen": [
+      449.4,
+      449.063641451957
+     ],
+     "Methane": [
+      302.2,
+      303.5292108902805
+     ],
+     "Benzene": [
+      6.6,
+      6.9726341843651705
+     ]
+    }
+   },
+   "S6": {
+    "stream": "Heated Feed",
+    "T_C": [
+     600,
+     600.0
+    ],
+    "P_bar": [
+     25.0,
+     25.0
+    ],
+    "F_kgmole_h": [
+     1204.3,
+     1205.4664961388671
+    ],
+    "flows": {
+     "Toluene": [
+      144.0,
+      144.19084781982937
+     ],
+     "Hydrogen": [
+      735.4,
+      735.063641451957
+     ],
+     "Methane": [
+      317.3,
+      318.5292108902805
+     ],
+     "Benzene": [
+      7.6,
+      7.682795976800263
+     ]
+    }
+   },
+   "S7": {
+    "stream": "Quench Gas",
+    "T_C": [
+     41,
+     44.99698546493357
+    ],
+    "P_bar": [
+     25.5,
+     25.5
+    ],
+    "F_kgmole_h": [
+     42.56,
+     42.68797508257128
+    ],
+    "flows": {
+     "Toluene": [
+      0.04,
+      0.04499969243781018
+     ],
+     "Hydrogen": [
+      25.2,
+      25.211005700913773
+     ],
+     "Methane": [
+      16.95,
+      17.04051711113067
+     ],
+     "Benzene": [
+      0.37,
+      0.3914525780890304
+     ]
+    }
+   },
+   "S8": {
+    "stream": "V-102 outlet to tee (overhead)",
+    "T_C": [
+     38,
+     38.0
+    ],
+    "P_bar": [
+     23.9,
+     23.9
+    ],
+    "F_kgmole_h": [
+     1100.8,
+     1103.0629488832744
+    ],
+    "flows": {
+     "Toluene": [
+      1.05,
+      1.163706268087151
+     ],
+     "Hydrogen": [
+      651.9,
+      651.4168553039202
+     ],
+     "Methane": [
+      438.3,
+      440.3696717066168
+     ],
+     "Benzene": [
+      9.55,
+      10.112715604650058
+     ]
+    }
+   },
+   "S9": {
+    "stream": "Reactor Effluent",
+    "T_C": [
+     654,
+     653.8899972114144
+    ],
+    "P_bar": [
+     24.0,
+     24.0
+    ],
+    "F_kgmole_h": [
+     1246.9,
+     1248.154597417435
+    ],
+    "flows": {
+     "Toluene": [
+      36.0,
+      36.05895950821691
+     ],
+     "Hydrogen": [
+      652.6,
+      652.0979955150806
+     ],
+     "Methane": [
+      442.3,
+      443.7464489217102
+     ],
+     "Benzene": [
+      116.0,
+      116.2511934724274
+     ]
+    }
+   },
+   "S10": {
+    "stream": "Column Feed",
+    "T_C": [
+     90,
+     90.0
+    ],
+    "P_bar": [
+     2.6,
+     2.7
+    ],
+    "F_kgmole_h": [
+     142.2,
+     141.62704944334416
+    ],
+    "flows": {
+     "Toluene": [
+      35.0,
+      34.87145165565375
+     ],
+     "Hydrogen": [
+      0.02,
+      0.026694338552406084
+     ],
+     "Methane": [
+      0.88,
+      0.8035220553802688
+     ],
+     "Benzene": [
+      106.3,
+      105.92538139375773
+     ]
+    }
+   },
+   "S11": {
+    "stream": "Column Bottoms",
+    "T_C": [
+     147,
+     149.71756665566915
+    ],
+    "P_bar": [
+     2.8,
+     2.8
+    ],
+    "F_kgmole_h": [
+     35.7,
+     35.389906780162505
+    ],
+    "flows": {
+     "Toluene": [
+      34.6,
+      34.68018665765027
+     ],
+     "Hydrogen": [
+      0,
+      3.521660018784636e-29
+     ],
+     "Methane": [
+      0,
+      3.5416434240399816e-29
+     ],
+     "Benzene": [
+      1.1,
+      0.7097201225122318
+     ]
+    }
+   },
+   "S15": {
+    "stream": "Benzene",
+    "T_C": [
+     38,
+     38.0
+    ],
+    "P_bar": [
+     2.3,
+     2.3
+    ],
+    "F_kgmole_h": [
+     105.6,
+     105.3930339069419
+    ],
+    "flows": {
+     "Toluene": [
+      0.4,
+      0.19100164865814218
+     ],
+     "Hydrogen": [
+      0,
+      0.0031294105771295573
+     ],
+     "Methane": [
+      0,
+      0.33284511484768514
+     ],
+     "Benzene": [
+      105.2,
+      104.86605773285895
+     ]
+    }
+   },
+   "S17": {
+    "stream": "Flash Gas",
+    "T_C": [
+     38,
+     38.368491219814814
+    ],
+    "P_bar": [
+     2.8,
+     3.0
+    ],
+    "F_kgmole_h": [
+     4.06,
+     3.4645990908167668
+    ],
+    "flows": {
+     "Toluene": [
+      0.03,
+      0.02380158447599206
+     ],
+     "Hydrogen": [
+      0.67,
+      0.6544458726080009
+     ],
+     "Methane": [
+      3.1,
+      2.5732551597130953
+     ],
+     "Benzene": [
+      0.26,
+      0.21309647401967863
+     ]
+    }
+   },
+   "S18": {
+    "stream": "Liquid Feed",
+    "T_C": [
+     38,
+     38.368491219814814
+    ],
+    "P_bar": [
+     2.9,
+     3.0
+    ],
+    "F_kgmole_h": [
+     142.2,
+     141.62704944334416
+    ],
+    "flows": {
+     "Toluene": [
+      35.0,
+      34.87145165565375
+     ],
+     "Hydrogen": [
+      0.02,
+      0.026694338552406084
+     ],
+     "Methane": [
+      0.88,
+      0.8035220553802688
+     ],
+     "Benzene": [
+      106.3,
+      105.92538139375773
+     ]
+    }
+   },
+   "S19": {
+    "stream": "Drum Gas",
+    "T_C": [
+     112,
+     79.99994580295356
+    ],
+    "P_bar": [
+     2.5,
+     2.5
+    ],
+    "F_kgmole_h": [
+     0.9,
+     0.844108756239457
+    ],
+    "flows": {
+     "Toluene": [
+      0.0,
+      0.00026334934521885607
+     ],
+     "Hydrogen": [
+      0.02,
+      0.023564927975276546
+     ],
+     "Methane": [
+      0.88,
+      0.4706769405325842
+     ],
+     "Benzene": [
+      0.0,
+      0.3496035383863774
+     ]
+    }
+   }
+  },
+  "duties_kW": {
+   "Q-P-101AB": [
+    14.2,
+    14.112978892084168
+   ],
+   "Q-E-101": [
+    4219.0,
+    4142.1921660944745
+   ],
+   "Q-H-101": [
+    7511.0,
+    7497.393865398509
+   ],
+   "Q-C-101AB": [
+    49.1,
+    50.12679420361383
+   ],
+   "Q-E-102": [
+    12961.0,
+    12919.103989630155
+   ],
+   "Q-E-103": [
+    293.0,
+    284.32894148449304
+   ],
+   "Q-E-105": [
+    301.0,
+    160.543227690717
+   ],
+   "Q-Condenser": [
+    2315.3,
+    2146.766805139322
+   ],
+   "Q-Reboiler": [
+    2512.5,
+    2211.4642058581394
+   ]
+  },
+  "reactor": {
+   "turton_R101": {
+    "D_m": 2.3,
+    "H_m": 14.2,
+    "vessel_m3": 59.0,
+    "catalyst_bed_m3": 41.5
+   },
+   "oracle_V_m3": 198.85227732851965,
+   "ratio_to_vessel": 3.3703775818393162,
+   "ratio_to_catalyst_bed": 4.7916211404462565,
+   "why": "Luyben's homogeneous (thermal) rate law, written per unit of reactor volume, against Turton's catalytic bed; and the quench mixed at the PFR inlet"
+  },
+  "reflux": {
+   "reflux_kmol_h": 124.9849905286818,
+   "distillate_kmol_h": 105.3930339069419,
+   "vent_kmol_h": 0.844108756239457,
+   "hysys_reflux_ratio": 1.1764716877310923,
+   "L_over_D_plus_vent": 1.1764716877310926,
+   "L_over_D": 1.1858942274974158,
+   "turton_L_over_D": 1.75,
+   "note": "the reflux returns subcooled from the 80 C condenser"
+  }
+ },
+ "acceptance_tolerance": {
+  "tightened": {
+   "X": [
+    0.7500000164303807,
+    0.7499754001770402,
+    0.7500327873333353,
+    0.7500399959126409,
+    0.7498529739440819
+   ],
+   "min": 0.7498529739440819,
+   "max": 0.7500399959126409,
+   "spread": 0.0001870219685590202
+  },
+  "default": {
+   "X": [
+    0.7510202008809548,
+    0.7489738382017782,
+    0.750995071244521,
+    0.7483255174839919
+   ],
+   "min": 0.7483255174839919,
+   "max": 0.7510202008809548,
+   "spread": 0.0026946833969628825
+  },
+  "dX_dV_per_m3": {
+   "tightened": 0.002621347948061637,
+   "default": 0.002226708623743275
+  },
+  "V_base_m3": 198.85227732851965,
+  "how": "every return to the oracle's inputs (H-101 outlet 600 C, the oracle's volume) after a move away; 'tightened' includes the reading on reopening"
+ },
+ "measurements": {
+  "reopened": {
+   "conversion": 0.7500000164303807,
+   "column": true,
+   "recycles": {
+    "RCY-1": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 100.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    },
+    "RCY-2": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 100.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    }
+   }
+  },
+  "warm_solve_s": [
+   1.021,
+   1.468,
+   1.146,
+   1.25,
+   0.788,
+   0.798,
+   0.819,
+   0.78,
+   0.822,
+   0.703,
+   0.623,
+   0.781,
+   0.356,
+   0.255,
+   0.264,
+   0.302
+  ],
+  "fails": [
+   {
+    "label": "purity 0.99999 (infeasible)",
+    "release_s": 39.793,
+    "column_run_s": 39.335,
+    "attempts": 2,
+    "point_s": 79.128,
+    "converged": false,
+    "column_cap": 10000
+   },
+   {
+    "label": "purity 0.995 restored",
+    "release_s": 0.021,
+    "column_run_s": null,
+    "attempts": 1,
+    "point_s": 0.021,
+    "converged": true,
+    "column_cap": 10000
+   },
+   {
+    "label": "purity 0.99999 (infeasible), column cap 1000",
+    "release_s": 3.6,
+    "column_run_s": 3.98,
+    "attempts": 2,
+    "point_s": 7.58,
+    "converged": false,
+    "column_cap": 1000
+   },
+   {
+    "label": "purity 0.995 restored, column cap 1000",
+    "release_s": 0.027,
+    "column_run_s": null,
+    "attempts": 1,
+    "point_s": 0.027,
+    "converged": true,
+    "column_cap": 1000
+   },
+   {
+    "label": "tube length 0",
+    "release_s": 0.01,
+    "column_run_s": 0.007,
+    "attempts": 2,
+    "point_s": 0.017,
+    "converged": false,
+    "column_cap": 10000
+   },
+   {
+    "label": "tube length restored",
+    "release_s": 0.146,
+    "column_run_s": null,
+    "attempts": 1,
+    "point_s": 0.146,
+    "converged": true,
+    "column_cap": 10000
+   }
+  ],
+  "column_cap": {
+   "read": 10000,
+   "write_1000": {
+    "write": "ok",
+    "readback": 1000
+   },
+   "writable": true,
+   "restore": {
+    "write": "ok",
+    "readback": 10000
+   }
+  },
+  "log": "probe11_20261113_011736.jsonl",
+  "orders": {
+   "turton estimates": {
+    "RCY-2 then RCY-1": {
+     "conversion": 0.7482842859852511,
+     "column": true,
+     "solve_s": 1.195,
+     "recycles": {
+      "RCY-1": {
+       "convergence": 1,
+       "iterations": [
+        3.0
+       ]
+      },
+      "RCY-2": {
+       "convergence": 1,
+       "iterations": [
+        5.0
+       ]
+      }
+     }
+    },
+    "both at once": {
+     "conversion": 0.74832136008806,
+     "column": true,
+     "solve_s": 0.806,
+     "recycles": {
+      "RCY-1": {
+       "convergence": 1,
+       "iterations": [
+        4.0
+       ]
+      },
+      "RCY-2": {
+       "convergence": 1,
+       "iterations": [
+        3.0
+       ]
+      }
+     }
+    }
+   },
+   "schema placeholders": {
+    "RCY-1 then RCY-2": {
+     "conversion": 0.7487744507850632,
+     "column": true,
+     "solve_s": 8.979,
+     "recycles": {
+      "RCY-1": {
+       "convergence": 1,
+       "iterations": [
+        1.0
+       ]
+      },
+      "RCY-2": {
+       "convergence": 1,
+       "iterations": [
+        2.0
+       ]
+      }
+     }
+    },
+    "RCY-2 then RCY-1": {
+     "conversion": 0.7493344318779213,
+     "column": true,
+     "solve_s": 10.051,
+     "recycles": {
+      "RCY-1": {
+       "convergence": 1,
+       "iterations": [
+        10.0
+       ]
+      },
+      "RCY-2": {
+       "convergence": 1,
+       "iterations": [
+        1.0
+       ]
+      }
+     }
+    },
+    "both at once": {
+     "conversion": 0.7461698335259161,
+     "column": true,
+     "solve_s": 9.013,
+     "recycles": {
+      "RCY-1": {
+       "convergence": 1,
+       "iterations": [
+        1.0
+       ]
+      },
+      "RCY-2": {
+       "convergence": 1,
+       "iterations": [
+        0.0
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}
