@@ -7,8 +7,8 @@ that the files he reviewed are those this sheet names (`probe11_cs4_oracle.hsc` 
 and `probe12_cs5_at_purity.hsc` for cs5). His decisions of 2026-11-26 are in the review record at the end of this
 sheet; a citation such as "(W12)" names an item of the change list he approved that day,
 `PROPOSED_CHANGES_v0.8.md`. The text between this note and that record is that of 2026-11-13, with dated pointers
-to the record added; the edits made to this sheet on 2026-11-15 are archived in `archive_v0.7_proposal/` and not
-adopted (W1).
+to the record and dated notes from the check against Turton's full text added; the edits made to this sheet on
+2026-11-15 are archived in `archive_v0.7_proposal/` and not adopted (W1).
 
 The two "afternoons in the GUI" of M1 (plan section 8) were done through COM on 2026-11-13 by two scripts:
 `tools/hysys_probes/hysys_cs4_oracle.py` (P11) and `tools/hysys_probes/hysys_cs5_absorber.py` (P12). The values
@@ -57,6 +57,9 @@ differently: its S8 is *Separator Gas*, the branch after the purge tee.
 | Drum Gas (S19) | vent | 0.84 kmol/h at **80 °C**: methane 0.47, **benzene 0.35** | 0.90 kmol/h at 112 °C, no benzene |
 | Flash Gas (S17) | V-103 gas | 3.46 kmol/h, 38.4 °C, 3.0 bar | 4.06 kmol/h, 38 °C, 2.8 bar |
 
+*2026-11-26: S16 here is the fork's IR number for the purge. Turton's stream 16 is the fuel gas, 304.2 kmol/h: the
+purge plus S17 and S19 (Table 1.5 and Figure 1.5, checked in the full text).*
+
 **4. Reactor R-101 (a PFR in place of the fork's conversion reactor).**
 - Adiabatic, with no energy stream.
 - 198.85 m³ (D 3.7 m, L 18.49 m), ΔP 100 kPa.
@@ -64,6 +67,8 @@ differently: its S8 is *Separator Gas*, the branch after the purge tee.
 - Heated Feed and Quench Gas both enter at the inlet. Turton injects the quench at the side; a PFR cannot.
 - Turton's Table 1.7 gives a 2.3 m × 14.2 m vessel (59.0 m³, derived) with a 10 m catalyst bed (41.5 m³ at the
   vessel diameter, derived). The oracle's reactor is 3.4 times the vessel and 4.8 times the bed: see choice (h).
+
+  *2026-11-26: Turton's section 23.5.1 prints the 41.5 m³ for the catalytic reactor (checked in the full text).*
 
 **5. Column T-101.**
 - 42 stages with the feed on stage 20 (Turton's tray 20); top 250 kPa, bottom 280 kPa.
@@ -97,6 +102,9 @@ differently: its S8 is *Separator Gas*, the branch after the purge tee.
 E-105 is lower because the product leaves the condenser at 80 °C, not 112 °C. The lower condenser and reboiler
 duties are consistent with the lower reflux (item 5), but no run separates the causes.
 
+*2026-11-26: Turton's E-104 + E-105 is 9420 MJ/h, or 2617 kW (Table 1.7, checked in the full text); the 2616
+above is the sum of the two rounded rows.*
+
 **7. Modelling choices to judge** (say if any is wrong for the oracle):
 - (a) H-101 is a plain heater. The fork built a dynamic fired heater, which never solves in steady state.
 - (b) The quench enters at the PFR inlet.
@@ -117,6 +125,8 @@ duties are consistent with the lower reflux (item 5), but no run separates the c
 - (g) V-103 runs at 3.0 bar, Turton's vessel pressure. Turton's S17 is at 2.8 bar.
 - (h) R-101 is 198.85 m³, against Turton's 59.0 m³ vessel. There are two likely causes (not tested):
   - Luyben's rate law is homogeneous: it is written per unit of reactor volume, not for Turton's catalyst bed;
+    *2026-11-26: Turton's catalytic law (his Problem 13.11) is written per m³ of reactor too; what differs is the
+    kinetics (facts file section 17.5, finding 4).*
   - the quench mixed at the inlet lowers the inlet temperature below 600 °C, and with it the rate.
 
   CapEx costs this volume. Should the oracle keep the inlet quench, or use two PFRs in series with the quench
@@ -254,7 +264,7 @@ close it. This record gives what the list decides for the two cases of this shee
 **No HYSYS run was made in the review.** The values above are those the probes recorded on 2026-11-13. Where this
 record adds a calculated number, it is a desk calculation (`desk_checks_2026-11-26/`) and is marked as such. Book
 pages read as Google Books snippets are marked "read as snippets"; Haochen confirms them on the page (for Turton,
-the pages are listed below).
+the pages were checked in the full text of the 4th edition on 2026-11-26: see below).
 
 **cs4: choices (a) to (h).** Part 7 is the first version of the cs4 register of modelling choices,
 `modelling_register.json` (W5; its schema is `MANIFEST_SCHEMAS.md` section 13). A modelling choice belongs to one
@@ -269,12 +279,12 @@ of four classes, and the class says who decides (rule 8, W2). Three of them occu
 | choice, as the saved case shows it | class | decided on 2026-11-26 | item |
 |---|---|---|---|
 | (a) H-101 is a plain heater, in place of a fired heater | `representation` | Kept. Invariant: the duty is the furnace's; fuel, efficiency, furnace cost and emissions are E2's (the metrics engine's). | W14 |
-| (b) *Quench Gas* enters R-101 at the inlet, with *Heated Feed* | `representation` | Kept. Turton's own reactor analysis uses the mixed inlet, 588 °C (read as snippets). The register records that a quench inside the reactor would need 12 to 28 % less volume (desk calculation; see (h) below). | W14, W12 |
+| (b) *Quench Gas* enters R-101 at the inlet, with *Heated Feed* | `representation` | Kept. Turton's own reactor analysis uses the mixed inlet, 588 °C (section 23.5.1; his simulation of section 13.5 mixes the streams too; checked in the full text). The register records that a quench inside the reactor would need 12 to 28 % less volume (desk calculation; see (h) below). | W14, W12 |
 | (c) the letdown to V-103 is a vessel pressure drop of 2090 kPa, not a valve | `representation` | Kept. Invariant: adiabatic, no work. | W14 |
 | (d) V-101 has the vapour outlet *V-101 Vent*, which carries no flow | `representation` | Kept. D0 adds the missing outlet of a vessel built with only its drawn outlet and records it in the completion block (`add_outlets`); the preflight no longer stops on it. Invariant: no flow, at the base case; the flow is read on every evaluated point and reported as a measurable slack, never as a hidden failure (the type, the tolerance and the scale of that slack are fixed with the constraint catalogue at M1). | W14, W16.1 |
 | (e) the condenser of T-101 runs at 80 °C | `design_alternative` | Kept as the base value. The proposal of item (e) is approved: D1's cs4 manifest carries 80 °C with its reason. Desk calculation (an estimate): with 80 °C fixed, the column-pressure variable is feasible only between about 170 and 340 kPa. Whether the temperature becomes a variable or follows the pressure is settled with the cs4 variables at M2. | W14, W16.9 |
-| (f) T-101 has 42 stages, for Turton's 42 trays | `uncertain_physics` | A tray efficiency is a workbook constant, never a search variable: `sizing.tray_efficiency_distillation`, 0.7, shipped flagged (to be checked against the books). E2 costs real trays, `ceil(N / efficiency)` with N the stage count of the tray section. Turton's 42 sieve trays are about 25 to 29 theoretical stages at 0.6 to 0.7; the oracle's 42 stages are costed as 60 trays and a column about 40 m high at 0.7, against Turton's 29 m (desk calculation). Probe 13 ran on 2026-11-26 (W17; facts file section 16): at 29 stages L/D is 1.44 and the reboiler duty within 2 % of Turton's, and, by W13's rule, 29 stages at 0.7 are costed as 42 trays. On these results Haochen decided on 2026-11-26 that T-101 is re-based at 25 to 29 stages (open point 3). | W13 |
-| (g) V-103 runs at 3.0 bar; Turton's S17 is at 2.8 bar | none | No conflict: Turton's Table 1.7 gives the vessel value and Table 1.5 the stream value. | W14 |
+| (f) T-101 has 42 stages, for Turton's 42 trays | `uncertain_physics` | A tray efficiency is a workbook constant, never a search variable: `sizing.tray_efficiency_distillation`, 0.7, shipped flagged (rule 4 of Turton's Table 11.14 gives 60 to 90 % for distillation, checked in the full text; for T-101 he assumes 0.6 in Problem 13.7 and Example 11.2, so 0.7 is not yet confirmed for cs4: facts file section 17.5). E2 costs real trays, `ceil(N / efficiency)` with N the stage count of the tray section. Turton's 42 sieve trays are about 25 to 29 theoretical stages at 0.6 to 0.7; the oracle's 42 stages are costed as 60 trays and a column about 40 m high at 0.7, against Turton's 29 m (desk calculation). Probe 13 ran on 2026-11-26 (W17; facts file section 16): at 29 stages L/D is 1.44 and the reboiler duty within 2 % of Turton's, and, by W13's rule, 29 stages at 0.7 are costed as 42 trays. On these results Haochen decided on 2026-11-26 that T-101 is re-based at 25 to 29 stages (open point 3). | W13 |
+| (g) V-103 runs at 3.0 bar; Turton's S17 is at 2.8 bar | none | No conflict: Turton's Table 1.7 gives the vessel value and Table 1.5 the stream value (his simulation flashes V-103 at 2.8 bar: facts file section 17.5, finding 3). | W14 |
 | (h) R-101 is 198.85 m³; Turton's vessel is 59.0 m³ | `uncertain_physics` (the rate law) | The oracle is kept, with the inlet quench of (b). In the optimization model R-101 is a non-catalytic adiabatic plug-flow reactor, Turton's own alternative at his stream conditions. The answer and the numbers follow this table. | W12 |
 
 No decision of 2026-11-26 changes the saved case: the oracle is kept (W12, point 1); the review made no HYSYS
@@ -282,19 +292,20 @@ run, and probe 13 worked on copies and left the oracle unchanged.
 
 **(h): the answer, and what the reactor now is (W12; decided on 2026-11-26).**
 - **The question of item (h): keep the inlet quench (W14, choice (b)).** Turton's own reactor analysis (his
-  section 23.5.1; read as snippets) uses the mixed inlet, 588 °C, and the oracle is kept. Two PFRs in series are
-  not acceptance work. The register records what a quench inside the reactor would change (the third number
-  below).
+  section 23.5.1; checked in the full text) uses the mixed inlet, 588 °C, and the oracle is kept. Two PFRs in
+  series are not acceptance work. The register records what a quench inside the reactor would change (the third
+  number below).
 - **What the reactor now is (W12, point 1).** In the optimization model R-101 is a non-catalytic adiabatic
-  plug-flow reactor, Turton's own alternative of section 23.5.1 at his stream conditions. Its volume and cost are
-  results of that model and not those of Turton's R-101; the report says so (W3, W11). The bases not taken are
-  listed in W12, point 4. Its rate constants are Luyben's 2002 set, not Turton's law of Table 23.1 (the kinetics
-  record below).
+  plug-flow reactor, Turton's own alternative of section 23.5.1 at his stream conditions (he judges the
+  replacement unattractive for the existing plant). Its volume and cost are results of that model and not those
+  of Turton's R-101; the report says so (W3, W11). The bases not taken are listed in W12, point 4. Its rate
+  constants are Luyben's 2002 set, not the law of Turton's Table 23.1 (the kinetics record below).
 - **The three numbers that matter.** They are desk calculations, except 198.85 m³ itself, which probe 11 recorded.
   - **198.85 m³** is the oracle's volume for 75 % conversion (part 4). In the desk calculations the coded law
     needs 198.8 to 203 m³ at Turton's streams.
-  - **176 m³** is what Turton's own law (his Table 23.1; read as snippets) needs at the same streams (desk
-    calculation).
+  - **176 m³** is what the law of Turton's Table 23.1 (checked in the full text) needs at the same streams (desk
+    calculation; Turton's section 23.5.1 reports 257 m³ for it, which the desk does not reproduce: facts file
+    section 17.4).
   - **12 to 28 % less volume** is what a quench inside the reactor, at 25 to 75 % of its volume, would need (desk
     calculation; with no quench in the reactor, 34 % less). The quench position therefore explains at most a
     factor 1.5 of the gap to Turton's vessel.
@@ -304,21 +315,23 @@ run, and probe 13 worked on copies and left the oracle unchanged.
   close to Douglas's (section 13.2.2; read as snippets). The rate form of part 2, first order in toluene and half
   order in hydrogen, is that of the homogeneous reaction (Silsby and Sawyer 1956, abstract; Tsuchiya et al. 1959
   and Matsui et al. 1959, read in full). Turton's R-101 is a catalyst packed bed (4th edition, Table 1.7,
-  publisher's sample).
+  checked in the full text).
 - **The kinetics record of cs4 (W12, point 2; W4).** `regime` is `homogeneous_gas`, `rate_basis` is
   `reactor_volume` and `catalyst` is `false`; the `nominal` set is Luyben 2002, with the role
   `simulator_calibrated`. The alternatives are Luyben, Tyreus and Luyben 1999 (`converted` from Zimmerman and
-  York; volume × 1.27, desk calculation) and Turton Table 23.1 (volume × 0.88, desk calculation). The base case
-  lies outside the range in which the lineage of the nominal set was measured: it descends, through the constants
-  of 1999, from Zimmerman and York's law, measured at 700 to 950 °C and 1 atm (title and abstracts; the paper
-  itself was not opened), while R-101 runs from 588.5 °C at the mixed inlet (desk calculation) to 653.9 °C at the
-  outlet, at 2500 to 2400 kPa (probe 11). Haochen accepted this on 2026-11-26 on the basis of point 1, and
-  confirmed it the same day when it was put to him as a question of its own; the register records it (W6).
-- **What opposes conversion (W12, point 3).** The model has one irreversible reaction, as Turton's Table 6.6 has
-  (no side reactions; read as snippets). Only the reactor's cost and the effluent temperature limit oppose
-  conversion. By a desk estimate a search inside the bounds of the schemas example moves away from the handbook
-  point (75 % conversion) until the effluent reaches the 700 °C limit, where it ends at 96 to 99 % conversion and
-  100 to 130 m³. The report states this with the bound's source (W8).
+  York; volume × 1.27, desk calculation) and Turton Table 23.1 (volume × 0.88 at the base case, desk calculation).
+  The base case lies outside the range in which the lineage of the nominal set was measured: it descends, through
+  the constants of 1999, from Zimmerman and York's law, measured at 700 to 950 °C and 1 atm (title and abstracts;
+  the paper itself was not opened; the temperature range is also in Turton's Table 23.1, which credits them),
+  while R-101 runs from 588.5 °C at the mixed inlet (desk calculation) to 653.9 °C at the outlet, at 2500 to
+  2400 kPa (probe 11). Haochen accepted this on 2026-11-26 on the basis of point 1, and confirmed it the same day
+  when it was put to him as a question of its own; the register records it (W6).
+- **What opposes conversion (W12, point 3).** The model has one reaction, as Turton's Table 6.6 has (no side
+  reactions), and makes it irreversible (Table 6.6 gives an equilibrium constant; checked in the full text). In
+  the model only the reactor's cost and the effluent temperature limit oppose conversion. By a desk estimate a
+  search inside the bounds of the schemas example moves away from the handbook point (75 % conversion) until the
+  effluent reaches the 700 °C limit, where it ends at 96 to 99 % conversion and 100 to 130 m³. The report states
+  this with the bound's source (W8).
 
 **cs5: points 4(a) to 4(f).** cs5 is a fixed-recipe case (W15; decided on 2026-11-26). This is reviewed at M3,
 where cs5 first gets a base case.
@@ -347,13 +360,24 @@ outlet *Liquid from reactor* of part 1 is one that D0 adds, under the no-flow in
   column takes its efficiency row by unit type; on a re-run the register's stored decisions are merged by entry
   id) and **the acceptance of W12, point 2** (the kinetics record above): confirmed.
 
+**Checked on 2026-11-26 in the full text of Turton's 4th edition** (open point 10; facts file section 17).
+- The page ranges of open point 10, pp. 151–156 (section 6.4.1, Table 6.6), pp. 800–804 (section 23.5.1, Table
+  23.1) and pp. 414–416 (section 13.5), are confirmed by the book's index. Sections 6.4.1 and 23.5.1, Tables 1.5,
+  1.7, 6.6 and 23.1 and Figure 1.5 say what this sheet cites. Two corrections are of substance: Table 6.6 gives an
+  equilibrium constant and no rate constants, and section 23.5.1 reports 257 m³ for the law of Table 23.1, where
+  the desk calculation gets 176 m³. Smaller ones are made in place: as dated notes in parts 3 to 7, and in the text
+  of this record.
+- Turton's own simulation of T-101 (section 13.5, Table 13.1) is a shortcut column with no stage count; for T-101
+  he assumes an efficiency of 0.6 (Problem 13.7, Example 11.2). The efficiency ranges are rule 4 of Table 11.14.
+- For Haochen (facts file section 17.5): Turton's results of chapter 1 are SRK, the oracle's Peng-Robinson; his
+  simulation flashes V-103 at 2.8 bar; his Problem 13.11 gives a catalytic law for R-101 (148.1 kJ/mol, two beds,
+  at most 655 °C).
+
 **Still open for Haochen** (the open points of the change list that concern this sheet).
-- **Turton, 4th edition, to confirm on the page** (open point 10): pp. 151–156 (section 6.4.1, Table 6.6),
-  pp. 800–804 (section 23.5.1, Table 23.1), pp. 414–416 (the stage count his own simulation of T-101 uses) and the
-  heuristics table of chapter 11 (tray efficiencies).
 - **cs4, settled with the cs4 variables at M2** (open points 2, 4 and 5):
-  - whether per-pass conversion gets a sourced upper limit, whether the effluent limit is Turton's 660 °C
-    (Table 1.7) or the 700 °C of the thermal-process literature, and the bounds of the reactor volume (W12);
+  - whether per-pass conversion gets a sourced upper limit, whether the effluent limit is the 660 °C Turton's
+    Table 1.7 lists for R-101 or the 700 °C of the thermal-process literature, and the bounds of the reactor
+    volume (W12);
   - where the hydrogen-to-aromatics ratio is read, and whether its limit stays hard: the oracle has 4.840 on
     *Heated Feed* and 4.992 with the quench gas (desk calculation from the recorded streams), against the hard
     minimum 5 of the schemas example; Turton's own streams give 4.851 and 5.004;
@@ -376,7 +400,7 @@ run through COM; the oracle file itself was not opened and is unchanged (same sh
 | 29 (14) | 1.442 | 2398 | 2463 |
 | 27 (13) | 1.530 | 2485 | 2550 |
 | 25 (12) | 1.650 | 2603 | 2668 |
-| Turton, 42 sieve trays (Table 1.7) | 1.75 | 2315 | 2513 |
+| Turton, 42 sieve trays (Table 1.7; L/D from Example 11.2(e) and his streams 12 and 15) | 1.75 | 2315 | 2513 |
 
 Fewer stages close much of the reflux gap of part 5 (45 % of it at 29 stages, 82 % at 25); how the rest divides
 with the subcooled reflux was not measured. At 27 to 29 stages the reboiler duty is within 2 %

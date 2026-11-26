@@ -99,24 +99,25 @@ UTILITIES = {  # name -> price method (fixed per row)
     "Fired Heat": None,
 }
 # W13: the two tray efficiencies with their shipped values, and what the source of
-# each row has to say: the ranges are those of the heuristics reproduced in
-# Turton's chapter 11, restated and still to be checked against the book; the
-# shipped value is a project choice inside its range; an efficiency is a set
-# value and never a search variable.
+# each row has to say: the ranges are rule 4 of Turton's Table 11.14, checked in
+# the full text of the 4th edition on 2026-11-26; the shipped value is a project
+# choice inside its range; an efficiency is a set value and never a search
+# variable. The distillation row stays flagged, because Turton assumes 0.6 for
+# T-101 of cs4 (facts file section 17.5, finding 1).
 TRAY_EFFICIENCIES = {
     "tray_efficiency_distillation": 0.7,
     "tray_efficiency_absorption": 0.15,
 }
 TRAY_SOURCE_PHRASES = (
     "W13",
-    "Turton et al., chapter 11",
+    "rule 4 of Table 11.14 of Turton et al., 4th ed.",
     "60 to 90 % for distillation of light hydrocarbons and aqueous solutions",
     "10 to 20 % for gas absorption and stripping",
-    "restated",
-    "checked against the book",
+    "checked in the full text",
     "project choice",
     "never a search variable",
 )
+TRAY_FLAGGED = "tray_efficiency_distillation"
 
 
 @pytest.fixture(scope="module")
@@ -341,13 +342,20 @@ def test_the_tray_efficiencies_load_with_their_shipped_values_and_sources(
         assert loaded.ranges[f"sizing.{key}"] == (0.0, 1.0)
 
 
-def test_the_readme_names_the_tray_efficiencies_among_the_values_to_check(template):
+def test_the_readme_names_the_distillation_efficiency_among_the_values_to_check(
+    template,
+):
     lines = values_to_check(template)
     # the list the rows flagged before W13 are on
     assert any(line.startswith("economics.contingency_fee_factor: ") for line in lines)
     sizing = long_values(template, "sizing")
     for key in TRAY_EFFICIENCIES:
-        assert f"sizing.{key}: {sizing[key]['source']}" in lines, key
+        listed = f"sizing.{key}: {sizing[key]['source']}" in lines
+        # the book check confirmed both ranges; the distillation value is not yet
+        # confirmed for cs4, whose T-101 Turton gives an efficiency of 0.6
+        assert listed == (key == TRAY_FLAGGED), key
+    assert "Turton assumes 0.6" in sizing[TRAY_FLAGGED]["source"]
+    assert "not yet confirmed" in sizing[TRAY_FLAGGED]["source"]
 
 
 def test_the_shipped_efficiency_makes_the_42_stages_of_cs4_60_trays(cs4_workbook):

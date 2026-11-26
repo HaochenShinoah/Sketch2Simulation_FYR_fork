@@ -1017,8 +1017,12 @@ TABLES: tuple[TableSpec, ...] = (
         "tbl_correlations",
         "wide",
         "Purchased-cost correlations, one row per Turton Appendix A entry: "
-        "log10 Cp0 = K1 + K2 log10 S + K3 (log10 S)^2; F_P from C1-C3; bare "
-        "module Cp0 (B1 + B2 F_M F_P).",
+        "log10 Cp0 = K1 + K2 log10 S + K3 (log10 S)^2; F_P from C1-C3 (Eq. A.3); "
+        "bare module Cp0 (B1 + B2 F_M F_P) for exchangers, vessels and pumps "
+        "(Eq. A.4). Not in these columns: the F_P of process vessels and towers "
+        "(Eq. A.2, from diameter and pressure; Table A.2 gives them no C1-C3) and "
+        "the F_BM of the other equipment (the forms of Table A.5 with Figure A.19, "
+        "or Table A.7) (4th ed., checked in the full text on 2026-11-26).",
         columns=(
             _col("equipment_class", "text", "Equipment class and type.", True),
             _col("size_basis", "text", "Size attribute S.", True),

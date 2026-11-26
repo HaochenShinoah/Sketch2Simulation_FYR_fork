@@ -13,7 +13,10 @@ from "spacing x stages" to "spacing x real trays" (W13), and the source of
 flooding_fraction no longer naming Duss and Taylor, whose paper is on tray efficiency
 (Part C of that list). Until then the shipped template
 equalled a fresh build of the script as it stood, cell by cell, so the rebuild dropped
-no edit made in Excel.
+no edit made in Excel. Later that day, after the check of Turton's 4th edition in the
+full text (facts file section 17), it rebuilt the template once more, again from a
+template equal to a fresh build: the two tray-efficiency rows now cite rule 4 of
+Turton's Table 11.14, and only the distillation row stays flagged.
 
 Once shipped, the template is the master: edit it in Excel (LibreOffice round trips of
 Excel Tables are untested). Running this script regenerates the template from scratch
@@ -274,15 +277,21 @@ ECONOMICS = {
 }
 
 PLAN_73 = f"{PLAN} section 7.3: shipped default"
-# Tray efficiencies (W13 of the change list of 2026-11-26). The ranges are restated: the
-# heuristics table of Turton's chapter 11 was not read on the page. The min / max cells
-# only exclude impossible values, so a sourced value outside the heuristic's range needs
-# no edit of them; the loader's own limit is 0 < efficiency <= 1.
+# Tray efficiencies (W13 of the change list of 2026-11-26). The ranges were checked in the
+# full text of Turton's 4th edition on 2026-11-26 (rule 4 of Table 11.14; facts file
+# section 17). The distillation row stays flagged ("not yet confirmed"): for T-101 Turton
+# assumes 0.6, against the shipped 0.7 (finding 1 of facts file section 17.5). The min /
+# max cells only exclude impossible values, so a sourced value outside the heuristic's
+# range needs no edit of them; the loader's own limit is 0 < efficiency <= 1.
 TRAY_HEURISTICS = (
-    "the equipment heuristics reproduced in Turton et al., chapter 11, give a tray "
-    "efficiency of 60 to 90 % for distillation of light hydrocarbons and aqueous "
-    "solutions and of 10 to 20 % for gas absorption and stripping (restated; to be "
-    "checked against the book)"
+    "rule 4 of Table 11.14 of Turton et al., 4th ed. (2012; adapted from Walas, 1988; "
+    "checked in the full text on 2026-11-26), gives a tray efficiency of 60 to 90 % for "
+    "distillation of light hydrocarbons and aqueous solutions and of 10 to 20 % for gas "
+    "absorption and stripping"
+)
+TRAY_T101 = (
+    "for T-101 of cs4 Turton assumes 0.6 (Problem 13.7, Example 11.2), so the shipped "
+    "value is not yet confirmed for cs4"
 )
 TRAY_SET_VALUE = "an efficiency is a set value, never a search variable"
 TRAY_NOTE = (
@@ -320,7 +329,7 @@ SIZING = {
         0,
         1,
         "W13 (change list of 2026-11-26): the shipped 0.7 is a project choice inside "
-        f"the range for distillation; {TRAY_HEURISTICS}; {TRAY_SET_VALUE}",
+        f"the range for distillation; {TRAY_HEURISTICS}; {TRAY_T101}; {TRAY_SET_VALUE}",
         2026,
         TRAY_NOTE,
     ),

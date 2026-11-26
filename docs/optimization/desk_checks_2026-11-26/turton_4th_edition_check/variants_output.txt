@@ -1,0 +1,90 @@
+Desk re-calculation of Turton 4th ed., section 23.5.1 (Table 23.1 law), one change at a time.
+Book: 257 m3 (7800 ft3 = 220.9 m3) at the catalytic inlet; about 5 m3 and 814 C (813 C in Figure 23.4(b)) at 750 C.
+
+variant              group                             Tin C  V_low m3   Tout C  V_750 m3   Tout C  matches
+-----------------------------------------------------------------------------------------------------------
+base                 base                             588.46     175.8    654.8      3.07    814.0  814
+T588                 inlet temperature                588.00     178.2    654.4      3.07    814.0  814
+T585                 inlet temperature                585.00     194.9    651.4      3.07    814.0  814
+T600                 inlet temperature                600.00     125.2    666.2      3.07    814.0  814
+T600_s6              inlet temperature                600.00     118.5    667.8      2.92    815.6  
+T7_40.8              inlet temperature                588.46     175.8    654.8      3.07    814.0  814
+P25                  pressure                         588.46     170.5    654.8      2.98    814.0  814
+P24                  pressure                         588.46     181.3    654.8      3.17    814.0  814
+P25.5_24             pressure                         588.46     173.1    654.8      3.02    814.0  814
+Pgauge               pressure                         588.46     165.4    654.8      2.89    814.0  814
+F6b                  composition                      588.46     175.8    654.8      3.07    814.0  814
+X0.749               conversion                       588.46     175.6    654.8      3.06    813.9  814
+X36.1                conversion                       588.46     175.6    654.8      3.07    813.9  814
+Cp_const             heat capacity                    588.46     178.9    653.9      2.96    817.9  
+dHr_652.5            heat of reaction                 588.46     180.9    652.5      3.13    811.8  
+dHr_653.5            heat of reaction                 588.46     177.6    653.5      3.09    812.7  814
+isothermal           heat of reaction                 588.46     518.2    588.5      6.67    750.0  
+c_inlet              concentrations                   588.46     162.2    654.8      2.84    814.0  814
+c_localT_P25         concentrations                   588.46     170.5    654.8      2.98    814.0  814
+reversible           reversible                       588.46     176.3    654.8      3.10    814.0  814
+eps0.5               rate basis                       588.46     351.5    654.8      6.14    814.0  814
+eps0.4               rate basis                       588.46     439.4    654.8      7.67    814.0  814
+rate_per_m3          rate units                       588.46  175774.5    654.8   3069.34    814.0  814
+c_mol_m3             rate units                       588.46       5.6    654.8      0.10    814.0  814
+c_lbmol_ft3          rate units                       588.46     703.5    654.8     12.28    814.0  814
+nH1                  H2 order                         588.46     404.8    654.8      7.72    814.0  814
+nH0                  H2 order                         588.46      76.4    654.8      1.22    814.0  814
+R_bar_as_atm         unit slip                        588.46     172.3    654.8      3.01    814.0  814
+R_atm_with_0.08314   unit slip                        588.46     179.3    654.8      3.13    814.0  814
+T_rankine_in_c       unit slip                        588.46     424.5    654.8      7.41    814.0  814
+T_celsius_in_c       unit slip                        588.46     101.5    654.8      1.96    814.0  814
+R_10.73              unit slip                        588.46     257.8    654.8      4.50    814.0  257,~5,814  BOOK
+Vm_22.4_noT          unit slip                        588.46      29.8    654.8      0.40    814.0  814
+T_273                unit slip                        588.46     176.6    654.8      3.08    814.0  814
+E_25667              rate constant                    588.46     309.2    654.8      4.94    814.0  ~5,814
+E_25616_A3.0         rate constant (not this book)    588.46     292.0    654.8      4.71    814.0  ~5,814
+E_25616_A3.5         rate constant (not this book)    588.46     250.3    654.8      4.04    814.0  257,814
+fit_factor_257       fit (diagnostic)                 588.46     257.0    654.8      4.49    814.0  257,814
+fit_factor_221       fit (diagnostic)                 588.46     220.9    654.8      3.86    814.0  221,814
+fit_Peff_257         fit (diagnostic)                 588.46     257.0    654.8      4.49    814.0  257,814
+fig235_factor        fit (diagnostic)                 588.46     252.6    654.8      4.41    814.0  257,814
+fig235_dT12          fit (diagnostic)                 588.46     250.9    654.8      3.92    814.0  257,814
+
+base                 Table 1.5 streams mixed (588.5 C), 25 -> 24 bar, X 0.75, local T and P, Cp polynomials
+T588                 inlet 588.0 C (the text of 23.5.1)
+T585                 inlet 585.0 C (title of Figure 23.5)
+T600                 inlet 600.0 C, mixed composition (no cooling by the quench)
+T600_s6              stream 6 alone at 600 C (quench not fed)
+T7_40.8              stream 7 at 40.8 C (Figure 23.4): mixed 588.46 C
+P25                  25 bar, no pressure drop
+P24                  24 bar, no pressure drop
+P25.5_24             25.5 -> 24 bar (stream 7's pressure at the inlet)
+Pgauge               25 and 24 bar read as gauge (absolute 26.01 -> 25.01 bar)
+F6b                  Figure 23.4(a) stream 6b: H2 760.6, CH4 334.3, B 8.0, T 144.0
+X0.749               X = 0.749 (text of 23.5.1)
+X36.1                X = 1 - 36.1/144.0 = 0.7493
+Cp_const             heat capacities constant at their inlet values (861.6 K)
+dHr_652.5            heats of formation scaled x0.9589 so the outlet is 652.5 C at X 0.749 (Figure 23.4(a))
+dHr_653.5            heats of formation scaled x0.9803 so the outlet is 653.5 C at X 0.747 (Figure 23.5)
+isothermal           isothermal at the inlet temperature (no temperature rise; a bound)
+c_inlet              concentrations at the inlet T and P throughout (constant density)
+c_localT_P25         concentrations at the local T and the inlet P
+reversible           reversible, K(T) from the same Cp data and recalled entropies (K = 269 at 862 K, 61 at 1087 K)
+eps0.5               rate per litre of gas in a packed bed of voidage 0.5 (rate x 0.5)
+eps0.4               rate per litre of gas in a packed bed of voidage 0.4 (rate x 0.4)
+rate_per_m3          rate read as mol/(m3 s) instead of mol/(L s) (x 1e-3)
+c_mol_m3             c in mol/m3 put in the law, rate read as mol/(m3 s) (x 1000^1.5/1000)
+c_lbmol_ft3          c in lbmol/ft3 with k unconverted, rate converted back (x 1/4.0)
+nH1                  first order in H2
+nH0                  zero order in H2
+R_bar_as_atm         bar read as atm with R = 0.08206 L atm/(mol K) (c x 1.013)
+R_atm_with_0.08314   P in atm with R = 0.08314 L bar/(mol K) (c x 0.987)
+T_rankine_in_c       T in degrees Rankine in c = P/(RT) (c x 1/1.8)
+T_celsius_in_c       T in degrees Celsius in c = P/(RT) (k with T in K)
+R_10.73              R = 10.73 (psia ft3/(lbmol R)) with kPa and K (c x 0.775)
+Vm_22.4_noT          molar volume 22.414 L/mol corrected for P but not for T (c at 273.15 K)
+T_273                K = C + 273 in the rate constant
+E_25667              E/R = 25,667 K (the by-product exponent of Table 23.1, item 6)
+E_25616_A3.0         E/R = 25,616 K (Luyben, Tyreus and Luyben 1999) with A = 3.0e10
+E_25616_A3.5         E/R = 25,616 K with A = 3.5e10 (Zimmerman and York as quoted by Roberts, per the documents)
+fit_factor_257       constant rate factor x0.6839 chosen to give 257 m3 (25 -> 24 bar)
+fit_factor_221       constant rate factor x0.7958 chosen to give 220.9 m3 = 7800 ft3
+fit_Peff_257         constant pressure 1902 kPa chosen to give 257 m3
+fig235_factor        25 bar, no drop, rate x0.675 (Figure 23.5's plotted rate / law, mean along its path)
+fig235_dT12          25 bar, no drop, rate constant at 12 K below the local temperature (fits Figure 23.5's ends)

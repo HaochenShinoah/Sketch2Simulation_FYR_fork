@@ -1,0 +1,12 @@
+mixed inlet (6 + 7): 588.46 C
+== Problem 13.11 catalytic law : k at 588.5 C = 0.02972, at 655 C = 0.1309 (m^1.5/(kmol^0.5 s) form: 0.02972)
+  (a) one bed, mixed inlet, 25 bar: V(75 %) = 47.96 m3, outlet 654.8 C
+  (a) one bed, mixed inlet, 24 bar: V(75 %) = 50.99 m3, outlet 654.8 C
+  (b) bed 1: stream 6 at 600 C -> 655 C: 28.63 m3, conversion 0.608 of all toluene; quench to 642.3 C;
+      bed 2 -> 655 C: 10.40 m3; total 39.03 m3, overall conversion 0.752
+== Table 23.1 thermal law : k at 588.5 C = 0.006211, at 655 C = 0.05041 (m^1.5/(kmol^0.5 s) form: 0.006211)
+  (a) one bed, mixed inlet, 25 bar: V(75 %) = 170.54 m3, outlet 654.8 C
+  (a) one bed, mixed inlet, 24 bar: V(75 %) = 181.31 m3, outlet 654.8 C
+  (b) bed 1: stream 6 at 600 C -> 655 C: 96.49 m3, conversion 0.608 of all toluene; quench to 642.3 C;
+      bed 2 -> 655 C: 28.47 m3; total 124.97 m3, overall conversion 0.752
+Turton Table 1.7: catalyst bed 10 m x 2.3 m = 41.5 m3 (section 23.5.1 prints 41.5 m3); vessel 14.2 m: 59.0 m3
