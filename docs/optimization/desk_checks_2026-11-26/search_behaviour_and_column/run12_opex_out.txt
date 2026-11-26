@@ -1,0 +1,4 @@
+toluene 0.90 USD/kg, hydrogen 1.50 USD/kg: raw materials 81.9 MUSD/y, purge credit 5.1, utilities 4.97 (fuel 1.05, hp 1.55, mp 0.67, cw 1.65, el 0.04) -> OpEx 81.8 MUSD/y; utilities = 6.1 % of OpEx; 5 % of OpEx = 4.09 MUSD/y = 82 % of all utilities
+toluene 0.45 USD/kg, hydrogen 0.75 USD/kg: raw materials 41.0 MUSD/y, purge credit 5.1, utilities 4.97 (fuel 1.05, hp 1.55, mp 0.67, cw 1.65, el 0.04) -> OpEx 40.9 MUSD/y; utilities = 12.2 % of OpEx; 5 % of OpEx = 2.04 MUSD/y = 41 % of all utilities
+1 % of the toluene feed at 0.90 USD/kg = 0.72 MUSD/y
+CO2e at the oracle: fired 1781, steam 1604 (reboiler part 558), grid 22 kg/h -> reboiler share 16 %, H-101 share 52 %

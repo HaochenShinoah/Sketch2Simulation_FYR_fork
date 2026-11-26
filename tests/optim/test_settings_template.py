@@ -3,7 +3,8 @@
 The sheets, the Table columns and the bracketed defaults are literal data taken
 from the schemas (and the decisions of 2026-11-12), not read from the catalogue
 that the template builder also uses, so the template and the catalogue cannot
-drift together away from the contract.
+drift together away from the contract. The two tray efficiencies of W13 (change
+list of 2026-11-26) are written out the same way, with what their sources say.
 """
 
 from __future__ import annotations
@@ -12,14 +13,20 @@ import openpyxl
 import pytest
 from openpyxl.utils import range_boundaries
 
-from sketch2sim.optim.settings import TEMPLATE_PATH, SettingsError, load_settings
+from sketch2sim.optim.economics import real_trays
+from sketch2sim.optim.settings import (
+    TEMPLATE_PATH,
+    SettingsError,
+    load_settings,
+    run_c0,
+)
 from sketch2sim.optim.settings.catalogue import (
     README_REFUSALS,
     README_RULES,
     readme_rows,
 )
 
-from .conftest import fill_run
+from .conftest import FIXED_NOW, WorkbookEditor, fill_run
 
 SECTION_10_SHEETS = [
     "readme",
@@ -67,6 +74,7 @@ SECTION_10_DEFAULTS = {
                   "n_payback": 3},
     "sizing": {"tray_spacing_m": 0.6, "column_top_allowance_m": 1.27,
                "column_bottom_allowance_m": 3, "flooding_fraction": 0.80,
+               "tray_efficiency_distillation": 0.7, "tray_efficiency_absorption": 0.15,
                "vessel_L_over_D": 3, "holdup_min_reflux": 5, "holdup_min_feed": 10,
                "design_pressure_margin_fraction": 0.10,
                "design_pressure_margin_kPa": 170, "dT_min_C": 10,
@@ -90,6 +98,25 @@ UTILITIES = {  # name -> price method (fixed per row)
     "Electricity": "market",
     "Fired Heat": None,
 }
+# W13: the two tray efficiencies with their shipped values, and what the source of
+# each row has to say: the ranges are those of the heuristics reproduced in
+# Turton's chapter 11, restated and still to be checked against the book; the
+# shipped value is a project choice inside its range; an efficiency is a set
+# value and never a search variable.
+TRAY_EFFICIENCIES = {
+    "tray_efficiency_distillation": 0.7,
+    "tray_efficiency_absorption": 0.15,
+}
+TRAY_SOURCE_PHRASES = (
+    "W13",
+    "Turton et al., chapter 11",
+    "60 to 90 % for distillation of light hydrocarbons and aqueous solutions",
+    "10 to 20 % for gas absorption and stripping",
+    "restated",
+    "checked against the book",
+    "project choice",
+    "never a search variable",
+)
 
 
 @pytest.fixture(scope="module")
@@ -118,6 +145,22 @@ def table_rows(wb, name):
 
 def long_values(wb, sheet):
     return {r["key"]: r for r in table_rows(wb, f"tbl_{sheet}")}
+
+
+def values_to_check(wb) -> list[str]:
+    """The readme's list of the values still to be checked against their sources."""
+    rows = wb["readme"].iter_rows(min_col=1, max_col=2, values_only=True)
+    for title, _ in rows:
+        if isinstance(title, str) and title.startswith("Values to check"):
+            break
+    else:
+        raise AssertionError("the readme sheet has no list of values to check")
+    lines = []
+    for title, line in rows:  # the lines follow their title, down to a blank row
+        if title is not None or line is None:
+            break
+        lines.append(line)
+    return lines
 
 
 def test_template_is_package_data():
@@ -274,3 +317,97 @@ def test_the_filled_template_is_accepted(cs4_workbook):
     assert data["prices"]["natural_gas"]["role"] == "fuel"
     assert set(data["emissions"]) == {"natural_gas_combustion", "grid_electricity"}
     assert len(data["correlations"]) == 94
+
+
+# ---------------------------------------------------------------------------
+# W13: the two tray efficiencies of the sizing sheet
+# ---------------------------------------------------------------------------
+
+
+def test_the_tray_efficiencies_load_with_their_shipped_values_and_sources(
+    cs4_workbook,
+):
+    loaded = load_settings(cs4_workbook)
+    for key, shipped in TRAY_EFFICIENCIES.items():
+        setting = loaded.data["sizing"][key]
+        assert setting["value"] == shipped and isinstance(setting["value"], float)
+        assert setting["unit"] == "-"
+        assert setting["provenance"] == f"workbook:sizing.{key}"
+        assert setting["source_year"] == 2026
+        for phrase in TRAY_SOURCE_PHRASES:
+            assert phrase in setting["source"], (key, phrase)
+        assert f"the shipped {shipped:g} is a project choice" in setting["source"]
+        # the row's min and max exclude impossible values only
+        assert loaded.ranges[f"sizing.{key}"] == (0.0, 1.0)
+
+
+def test_the_readme_names_the_tray_efficiencies_among_the_values_to_check(template):
+    lines = values_to_check(template)
+    # the list the rows flagged before W13 are on
+    assert any(line.startswith("economics.contingency_fee_factor: ") for line in lines)
+    sizing = long_values(template, "sizing")
+    for key in TRAY_EFFICIENCIES:
+        assert f"sizing.{key}: {sizing[key]['source']}" in lines, key
+
+
+def test_the_shipped_efficiency_makes_the_42_stages_of_cs4_60_trays(cs4_workbook):
+    sizing = load_settings(cs4_workbook).data["sizing"]
+    assert real_trays(42, sizing["tray_efficiency_distillation"]["value"]) == 60
+
+
+def test_an_efficiency_outside_the_heuristics_ranges_needs_no_new_min_or_max(
+    cs4_workbook,
+):
+    with WorkbookEditor(cs4_workbook) as wb:
+        wb.set("sizing", "tray_efficiency_distillation", 1)  # ideal trays
+        wb.set("sizing", "tray_efficiency_absorption", 0.5)
+    sizing = load_settings(cs4_workbook).data["sizing"]
+    assert sizing["tray_efficiency_distillation"]["value"] == 1.0
+    assert sizing["tray_efficiency_absorption"]["value"] == 0.5
+    # every efficiency C0 accepts is one real_trays takes
+    assert real_trays(42, sizing["tray_efficiency_distillation"]["value"]) == 42
+    assert real_trays(10, sizing["tray_efficiency_absorption"]["value"]) == 20
+
+
+@pytest.mark.parametrize("key", sorted(TRAY_EFFICIENCIES))
+@pytest.mark.parametrize(
+    ("value", "message"), [(0, "0.0 must be > 0"), (1.2, "1.2 must be <= 1")]
+)
+def test_an_impossible_tray_efficiency_is_refused_whatever_min_and_max_say(
+    cs4_workbook, key, value, message
+):
+    with WorkbookEditor(cs4_workbook) as wb:
+        wb.set("sizing", key, None, column="min")
+        wb.set("sizing", key, None, column="max")
+        wb.set("sizing", key, value)
+    with pytest.raises(SettingsError) as info:
+        load_settings(cs4_workbook)
+    (problem,) = info.value.problems
+    assert problem.where.endswith(f"[sizing.{key}]")
+    assert message in problem.message
+
+
+def test_a_changed_tray_efficiency_starts_a_new_search(cs4_workbook, image, runs_root):
+    run_c0(image, cs4_workbook, runs_root, now=FIXED_NOW, echo=None, run_id="r1")
+    with WorkbookEditor(cs4_workbook) as wb:
+        wb.set("sizing", "tray_efficiency_distillation", 0.6)
+    again = run_c0(
+        image, cs4_workbook, runs_root, now=FIXED_NOW, echo=None, run_id="r2"
+    )
+    assert [
+        (c.path, c.old, c.new, c.in_search_identity) for c in again.report.changes
+    ] == [("sizing.tray_efficiency_distillation", 0.7, 0.6, True)]
+    assert again.report.new_search is True
+
+
+def test_a_workbook_copied_before_w13_is_refused_until_it_has_the_two_rows(
+    cs4_workbook,
+):
+    with WorkbookEditor(cs4_workbook) as wb:
+        for key in TRAY_EFFICIENCIES:
+            wb.clear_row("tbl_sizing", {"key": key})
+    with pytest.raises(SettingsError) as info:
+        load_settings(cs4_workbook)
+    assert sorted(str(p) for p in info.value.problems) == sorted(
+        f"sizing: the row '{key}' is missing" for key in TRAY_EFFICIENCIES
+    )

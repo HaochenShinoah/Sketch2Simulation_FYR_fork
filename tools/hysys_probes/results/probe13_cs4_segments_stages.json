@@ -1,0 +1,900 @@
+{
+ "probe": "P13",
+ "stamp": "20261126_131901",
+ "item": "W17 of docs/optimization/PROPOSED_CHANGES_v0.8.md",
+ "script": "tools/hysys_probes/hysys_cs4_segments_stages.py",
+ "script_sha256": "22f88645b94864102d4a65904b40f073b46fab300193da477057145a4b859a26",
+ "log": "probe13_20261126_131901.jsonl",
+ "oracle": {
+  "case": "probe11_cs4_oracle.hsc",
+  "record": "probe11_cs4_oracle.json",
+  "record_stamp": "20261113_011736",
+  "sha256_before": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+  "sha256_after": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+  "unchanged": true,
+  "opened_by_this_probe": false,
+  "saved_by_this_probe": false
+ },
+ "work_copies": [
+  {
+   "file": "probe13_work_A_20261126_131901.hsc",
+   "tag": "A",
+   "identical_after_copy": true,
+   "identical_at_end": true
+  },
+  {
+   "file": "probe13_work_B29_20261126_131901.hsc",
+   "tag": "B29",
+   "identical_after_copy": true,
+   "identical_at_end": true
+  },
+  {
+   "file": "probe13_work_B27_20261126_131901.hsc",
+   "tag": "B27",
+   "identical_after_copy": true,
+   "identical_at_end": true
+  },
+  {
+   "file": "probe13_work_B25_20261126_131901.hsc",
+   "tag": "B25",
+   "identical_after_copy": true,
+   "identical_at_end": true
+  }
+ ],
+ "expected_values": {
+  "note": "never asserted",
+  "source": "desk calculation of 2026-11-26 (PROPOSED_CHANGES_v0.8.md, W17 and W10; docs/optimization/desk_checks_2026-11-26); logged beside the readings, not asserted",
+  "conversion_at_the_oracle_volume": {
+   "recycles closed": {
+    "20": 0.75,
+    "40": 0.746,
+    "80": 0.744
+   },
+   "fixed reactor feed": {
+    "20": 0.75,
+    "40": 0.744,
+    "80": 0.741
+   }
+  },
+  "volume_for_75_m3": {
+   "20": 198.85,
+   "plug_flow_limit": 201.6,
+   "40_if_the_error_falls_as_1_over_n": 200.2,
+   "80_if_the_error_falls_as_1_over_n": 200.9
+  }
+ },
+ "part_A": {
+  "status": "completed",
+  "what": "R-101: NumberOfSegments 20 (as saved), 40, 80, 20 again at the oracle volume; the volume for 75 % at 40 and 80; restore",
+  "reference": {
+   "components": [
+    "Toluene",
+    "Hydrogen",
+    "Methane",
+    "Benzene"
+   ],
+   "components_as_recorded": true,
+   "can_solve": true,
+   "segments_read_as": "float",
+   "tubes": 1.0,
+   "dP_kPa": 100.0,
+   "reactor_settings": {
+    "NumberOfTubes": 1.0,
+    "NumberOfSegments": 20.0,
+    "VoidFraction": 1.0,
+    "PressureDropType": 0,
+    "HeatTransfer": 0,
+    "PhaseType": 5,
+    "SegmentInitialization": 0,
+    "MinimumStepFraction": 1e-06
+   },
+   "sensitivity_setting": "tightened",
+   "tolerance": 0.0001870219685590202,
+   "X_record": 0.7500000164303807,
+   "V_record_m3": 198.85227732851965,
+   "T_effluent_record_C": 653.8899972114144,
+   "X_minus_record": 0.0,
+   "segments_expected": 20,
+   "expected": {
+    "X": 0.75,
+    "source": "desk calculation of 2026-11-26 (PROPOSED_CHANGES_v0.8.md, W17 and W10; docs/optimization/desk_checks_2026-11-26); logged beside the readings, not asserted"
+   },
+   "reading": {
+    "segments": 20.0,
+    "V_m3": 198.85227732851965,
+    "conversion": 0.7500000164303807,
+    "T_effluent_C": 653.8899972114144,
+    "toluene_to_reactor_kmol_h": 144.23584751226718,
+    "column": true,
+    "converged": true,
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 1
+    },
+    "recycle_iterations": {
+     "RCY-1": [
+      0.0
+     ],
+     "RCY-2": [
+      0.0
+     ]
+    },
+    "unknown": []
+   }
+  },
+  "write": {
+   "member": "NumberOfSegments",
+   "accepted": {
+    "40": true,
+    "80": true,
+    "20": true
+   },
+   "accepted_note": "None: the count already read the requested value before the write, so that write shows nothing",
+   "route": "solver running",
+   "attempts": {
+    "40": [
+     {
+      "mode": "solver running",
+      "writes": [
+       {
+        "written": 40.0,
+        "as": "float",
+        "write": "ok",
+        "readback": 40.0
+       }
+      ],
+      "readback_held": null,
+      "readback": 40.0,
+      "accepted": true
+     }
+    ],
+    "80": [
+     {
+      "mode": "solver running",
+      "writes": [
+       {
+        "written": 80.0,
+        "as": "float",
+        "write": "ok",
+        "readback": 80.0
+       }
+      ],
+      "readback_held": null,
+      "readback": 80.0,
+      "accepted": true
+     }
+    ],
+    "20": [
+     {
+      "mode": "solver running",
+      "writes": [
+       {
+        "written": 20.0,
+        "as": "float",
+        "write": "ok",
+        "readback": 20.0
+       }
+      ],
+      "readback_held": null,
+      "readback": 20.0,
+      "accepted": true
+     }
+    ]
+   }
+  },
+  "readings": [
+   {
+    "phase": "as saved (no write, no solve)",
+    "requested": null,
+    "accepted": null,
+    "already_at_request": null,
+    "route": null,
+    "segments": 20.0,
+    "V_m3": 198.85227732851965,
+    "conversion": 0.7500000164303807,
+    "T_effluent_C": 653.8899972114144,
+    "column": true,
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 1
+    },
+    "converged": true,
+    "wall_s": null,
+    "delta_X": null,
+    "kicked": false,
+    "expected": {
+     "X_recycles_closed": 0.75,
+     "X_fixed_reactor_feed": 0.75,
+     "source": "desk calculation of 2026-11-26 (PROPOSED_CHANGES_v0.8.md, W17 and W10; docs/optimization/desk_checks_2026-11-26); logged beside the readings, not asserted"
+    },
+    "toluene_to_reactor_kmol_h": 144.23584751226718,
+    "recycle_iterations": {
+     "RCY-1": [
+      0.0
+     ],
+     "RCY-2": [
+      0.0
+     ]
+    },
+    "unknown": []
+   },
+   {
+    "phase": "sequence at the oracle volume",
+    "requested": 40,
+    "accepted": true,
+    "already_at_request": false,
+    "route": "solver running",
+    "segments": 40.0,
+    "V_m3": 198.85227732851965,
+    "conversion": 0.7465577963168986,
+    "T_effluent_C": 653.8076682225864,
+    "column": true,
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 1
+    },
+    "converged": true,
+    "wall_s": 1.565,
+    "delta_X": -0.003442220113482164,
+    "kicked": false,
+    "expected": {
+     "X_recycles_closed": 0.746,
+     "X_fixed_reactor_feed": 0.744,
+     "which": "the toluene fed and the recycles' iterations tell which of the two a reading is",
+     "source": "desk calculation of 2026-11-26 (PROPOSED_CHANGES_v0.8.md, W17 and W10; docs/optimization/desk_checks_2026-11-26); logged beside the readings, not asserted"
+    },
+    "toluene_to_reactor_kmol_h": 144.84513622234948,
+    "recycle_iterations": {
+     "RCY-1": [
+      3.0
+     ],
+     "RCY-2": [
+      2.0
+     ]
+    },
+    "unknown": []
+   },
+   {
+    "phase": "sequence at the oracle volume",
+    "requested": 80,
+    "accepted": true,
+    "already_at_request": false,
+    "route": "solver running",
+    "segments": 80.0,
+    "V_m3": 198.85227732851965,
+    "conversion": 0.7441967913453028,
+    "T_effluent_C": 653.6878159451173,
+    "column": true,
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 1
+    },
+    "converged": true,
+    "wall_s": 2.189,
+    "delta_X": -0.002361004971595748,
+    "kicked": false,
+    "expected": {
+     "X_recycles_closed": 0.744,
+     "X_fixed_reactor_feed": 0.741,
+     "which": "the toluene fed and the recycles' iterations tell which of the two a reading is",
+     "source": "desk calculation of 2026-11-26 (PROPOSED_CHANGES_v0.8.md, W17 and W10; docs/optimization/desk_checks_2026-11-26); logged beside the readings, not asserted"
+    },
+    "toluene_to_reactor_kmol_h": 145.32960204462617,
+    "recycle_iterations": {
+     "RCY-1": [
+      2.0
+     ],
+     "RCY-2": [
+      2.0
+     ]
+    },
+    "unknown": []
+   },
+   {
+    "phase": "sequence at the oracle volume",
+    "requested": 20,
+    "accepted": true,
+    "already_at_request": false,
+    "route": "solver running",
+    "segments": 20.0,
+    "V_m3": 198.85227732851965,
+    "conversion": 0.7498802885366588,
+    "T_effluent_C": 653.8878463873045,
+    "column": true,
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 1
+    },
+    "converged": true,
+    "wall_s": 0.74,
+    "delta_X": 0.005683497191355968,
+    "kicked": false,
+    "expected": {
+     "X_recycles_closed": 0.75,
+     "X_fixed_reactor_feed": 0.75,
+     "which": "the toluene fed and the recycles' iterations tell which of the two a reading is",
+     "source": "desk calculation of 2026-11-26 (PROPOSED_CHANGES_v0.8.md, W17 and W10; docs/optimization/desk_checks_2026-11-26); logged beside the readings, not asserted"
+    },
+    "toluene_to_reactor_kmol_h": 144.2932736774863,
+    "recycle_iterations": {
+     "RCY-1": [
+      3.0
+     ],
+     "RCY-2": [
+      2.0
+     ]
+    },
+    "unknown": []
+   },
+   {
+    "phase": "before the volume search",
+    "requested": 40,
+    "accepted": true,
+    "already_at_request": false,
+    "route": "solver running",
+    "segments": 40.0,
+    "V_m3": 198.85227732851965,
+    "conversion": 0.7465911020534794,
+    "T_effluent_C": 653.816926076721,
+    "column": true,
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 1
+    },
+    "converged": true,
+    "wall_s": 1.053,
+    "delta_X": -0.0032891864831793294,
+    "kicked": false,
+    "expected": {
+     "X_recycles_closed": 0.746,
+     "X_fixed_reactor_feed": 0.744,
+     "which": "the toluene fed and the recycles' iterations tell which of the two a reading is",
+     "source": "desk calculation of 2026-11-26 (PROPOSED_CHANGES_v0.8.md, W17 and W10; docs/optimization/desk_checks_2026-11-26); logged beside the readings, not asserted"
+    },
+    "toluene_to_reactor_kmol_h": 144.86246372119703,
+    "recycle_iterations": {
+     "RCY-1": [
+      2.0
+     ],
+     "RCY-2": [
+      2.0
+     ]
+    },
+    "unknown": []
+   },
+   {
+    "phase": "before the volume search",
+    "requested": 80,
+    "accepted": true,
+    "already_at_request": false,
+    "route": "solver running",
+    "segments": 80.0,
+    "V_m3": 200.11748739703955,
+    "conversion": 0.7476672331986304,
+    "T_effluent_C": 653.7955818446397,
+    "column": true,
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 1
+    },
+    "converged": true,
+    "wall_s": 1.776,
+    "delta_X": -0.0023331398981975005,
+    "kicked": false,
+    "expected": {
+     "note": "not at the oracle volume: the desk values do not apply"
+    },
+    "toluene_to_reactor_kmol_h": 144.67639048415214,
+    "recycle_iterations": {
+     "RCY-1": [
+      2.0
+     ],
+     "RCY-2": [
+      2.0
+     ]
+    },
+    "unknown": []
+   },
+   {
+    "phase": "restore",
+    "requested": 20,
+    "accepted": true,
+    "already_at_request": false,
+    "route": "solver running",
+    "segments": 20.0,
+    "V_m3": 198.85227732851965,
+    "conversion": 0.7498797906557518,
+    "T_effluent_C": 653.8882295438287,
+    "column": true,
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 1
+    },
+    "converged": true,
+    "wall_s": 0.81,
+    "delta_X": 0.0056951428929544745,
+    "kicked": false,
+    "expected": {
+     "X_recycles_closed": 0.75,
+     "X_fixed_reactor_feed": 0.75,
+     "which": "the toluene fed and the recycles' iterations tell which of the two a reading is",
+     "source": "desk calculation of 2026-11-26 (PROPOSED_CHANGES_v0.8.md, W17 and W10; docs/optimization/desk_checks_2026-11-26); logged beside the readings, not asserted"
+    },
+    "toluene_to_reactor_kmol_h": 144.29537130106476,
+    "recycle_iterations": {
+     "RCY-1": [
+      3.0
+     ],
+     "RCY-2": [
+      2.0
+     ]
+    },
+    "unknown": []
+   }
+  ],
+  "return_check": {
+   "pass": true,
+   "X": 0.7498802885366588,
+   "X_record": 0.7500000164303807,
+   "abs_diff": 0.0001197278937219437,
+   "tolerance": 0.0001870219685590202,
+   "tolerance_from": "probe11_cs4_oracle.json, acceptance_tolerance.tightened.spread (the repeatability at the oracle's inputs)",
+   "inside_recorded_band": true,
+   "recorded_band": [
+    0.7498529739440819,
+    0.7500399959126409
+   ],
+   "sensitivity_setting_read": "tightened",
+   "segments": 20.0,
+   "V_m3": 198.85227732851965,
+   "V_as_opened_m3": 198.85227732851965,
+   "T_effluent_C": 653.8878463873045,
+   "T_effluent_record_C": 653.8899972114144,
+   "converged": true,
+   "moved_away": true,
+   "criteria": "20 segments read back, the volume as opened, T-101 and both recycles converged, and |X - X_record| <= tolerance"
+  },
+  "volume_for_75": {
+   "20": {
+    "V75_m3": 198.85227732851965,
+    "source": "the oracle record (probe 11)"
+   },
+   "40": {
+    "V75_m3": 200.11748739703955,
+    "X": 0.7500003730968279,
+    "met_tune_tolerance": true,
+    "tune_tolerance": 0.0001,
+    "V_last_m3": 200.11748739703955,
+    "L_m": 18.611942917965763,
+    "segments": 40.0,
+    "T_effluent_C": 653.920680613705,
+    "converged": true,
+    "solves": 8,
+    "wall_s": 9.337,
+    "errors": [],
+    "expected": {
+     "V75_m3_if_the_error_falls_as_1_over_n": 200.2,
+     "plug_flow_limit_m3": 201.6,
+     "at_20_segments_m3": 198.85,
+     "source": "desk calculation of 2026-11-26 (PROPOSED_CHANGES_v0.8.md, W17 and W10; docs/optimization/desk_checks_2026-11-26); logged beside the readings, not asserted; the 1/n value is derived in this script from those two"
+    },
+    "resolution_m3": 0.07134572451448656
+   },
+   "80": {
+    "V75_m3": 200.99911207438865,
+    "X": 0.7499928993891161,
+    "met_tune_tolerance": true,
+    "tune_tolerance": 0.0001,
+    "V_last_m3": 200.99911207438865,
+    "L_m": 18.693938491582657,
+    "segments": 80.0,
+    "T_effluent_C": 653.8582659097884,
+    "converged": true,
+    "solves": 6,
+    "wall_s": 19.232,
+    "errors": [],
+    "expected": {
+     "V75_m3_if_the_error_falls_as_1_over_n": 200.9,
+     "plug_flow_limit_m3": 201.6,
+     "at_20_segments_m3": 198.85,
+     "source": "desk calculation of 2026-11-26 (PROPOSED_CHANGES_v0.8.md, W17 and W10; docs/optimization/desk_checks_2026-11-26); logged beside the readings, not asserted; the 1/n value is derived in this script from those two"
+    },
+    "resolution_m3": 0.07134572451448656
+   }
+  },
+  "final_return": {
+   "pass": true,
+   "X": 0.7498797906557518,
+   "X_record": 0.7500000164303807,
+   "abs_diff": 0.00012022577462889039,
+   "tolerance": 0.0001870219685590202,
+   "tolerance_from": "probe11_cs4_oracle.json, acceptance_tolerance.tightened.spread (the repeatability at the oracle's inputs)",
+   "inside_recorded_band": true,
+   "recorded_band": [
+    0.7498529739440819,
+    0.7500399959126409
+   ],
+   "sensitivity_setting_read": "tightened",
+   "segments": 20.0,
+   "V_m3": 198.85227732851965,
+   "V_as_opened_m3": 198.85227732851965,
+   "T_effluent_C": 653.8882295438287,
+   "T_effluent_record_C": 653.8899972114144,
+   "converged": true,
+   "moved_away": true,
+   "criteria": "20 segments read back, the volume as opened, T-101 and both recycles converged, and |X - X_record| <= tolerance"
+  }
+ },
+ "part_B": {
+  "status": "completed",
+  "what": "T-101 at 42 (as saved), 29, 27 and 25 stages with the oracle's three specifications; each stage count from the saved state on a fresh copy",
+  "feed_stage_rule": "round(20 * N / 42)",
+  "column_cap": 1000,
+  "turton": {
+   "L_over_D": 1.75,
+   "Q-Condenser_kW": 2315.3,
+   "Q-Reboiler_kW": 2512.5,
+   "note": "Turton Table 1.7 (E-104, E-106) and his reflux as L/D on 42 real trays, as probe 11 recorded them"
+  },
+  "oracle_record_42": {
+   "L_over_D": 1.1858942274974158,
+   "L_over_D_plus_vent": 1.1764716877310926,
+   "hysys_reflux_ratio": 1.1764716877310923,
+   "Q-Condenser_kW": 2146.766805139322,
+   "Q-Reboiler_kW": 2211.4642058581394,
+   "purity": 0.9949998955856205,
+   "recovery": 0.9899993406022213,
+   "condenser_T_C": 79.99994580295339,
+   "conversion": 0.7500000164303807
+  },
+  "rows": [
+   {
+    "N": 42,
+    "converged": true,
+    "column": true,
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 1
+    },
+    "L_over_D": 1.1858942274974158,
+    "L_over_D_plus_vent": 1.1764716877310926,
+    "hysys_reflux_ratio": 1.1764716877310923,
+    "Q-Condenser_kW": 2146.766805139322,
+    "Q-Reboiler_kW": 2211.4642058581394,
+    "purity": 0.9949998955856205,
+    "recovery": 0.9899993406022213,
+    "purity_from_streams": 0.9949998955856205,
+    "recovery_from_streams": 0.9899993406022213,
+    "condenser_T_C": 79.99994580295339,
+    "conversion": 0.7500000164303807,
+    "trays": 42,
+    "feed_stages": [
+     "20__Main Tower"
+    ],
+    "column_iterations": 2,
+    "active": [
+     "Benzene Purity",
+     "Benzene Recovery",
+     "Condenser Temperature"
+    ],
+    "turton": {
+     "L_over_D": 1.75,
+     "Q-Condenser_kW": 2315.3,
+     "Q-Reboiler_kW": 2512.5,
+     "note": "Turton Table 1.7 (E-104, E-106) and his reflux as L/D on 42 real trays, as probe 11 recorded them"
+    },
+    "oracle_record_42": {
+     "L_over_D": 1.1858942274974158,
+     "L_over_D_plus_vent": 1.1764716877310926,
+     "hysys_reflux_ratio": 1.1764716877310923,
+     "Q-Condenser_kW": 2146.766805139322,
+     "Q-Reboiler_kW": 2211.4642058581394,
+     "purity": 0.9949998955856205,
+     "recovery": 0.9899993406022213,
+     "condenser_T_C": 79.99994580295339,
+     "conversion": 0.7500000164303807
+    },
+    "copy": "probe13_work_B29_20261126_131901.hsc",
+    "as_saved": true,
+    "wall_s": null
+   },
+   {
+    "N": 29,
+    "converged": true,
+    "column": true,
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 1
+    },
+    "L_over_D": 1.441708340965232,
+    "L_over_D_plus_vent": 1.4302380075331798,
+    "hysys_reflux_ratio": 1.4302380075331798,
+    "Q-Condenser_kW": 2397.7105039526896,
+    "Q-Reboiler_kW": 2462.702815011146,
+    "purity": 0.9950022778464036,
+    "recovery": 0.98998550818062,
+    "purity_from_streams": 0.9950022778464036,
+    "recovery_from_streams": 0.98998550818062,
+    "condenser_T_C": 80.02761620858337,
+    "conversion": 0.7500000164303807,
+    "trays": 29,
+    "feed_stages": [
+     "14__Main Tower"
+    ],
+    "column_iterations": 2,
+    "active": [
+     "Benzene Purity",
+     "Benzene Recovery",
+     "Condenser Temperature"
+    ],
+    "turton": {
+     "L_over_D": 1.75,
+     "Q-Condenser_kW": 2315.3,
+     "Q-Reboiler_kW": 2512.5,
+     "note": "Turton Table 1.7 (E-104, E-106) and his reflux as L/D on 42 real trays, as probe 11 recorded them"
+    },
+    "oracle_record_42": {
+     "L_over_D": 1.1858942274974158,
+     "L_over_D_plus_vent": 1.1764716877310926,
+     "hysys_reflux_ratio": 1.1764716877310923,
+     "Q-Condenser_kW": 2146.766805139322,
+     "Q-Reboiler_kW": 2211.4642058581394,
+     "purity": 0.9949998955856205,
+     "recovery": 0.9899993406022213,
+     "condenser_T_C": 79.99994580295339,
+     "conversion": 0.7500000164303807
+    },
+    "copy": "probe13_work_B29_20261126_131901.hsc",
+    "feed_stage_target": 14,
+    "feed_at_target": true,
+    "specs_kept": true,
+    "wall_s": 0.544,
+    "resize_call_s": 0.044,
+    "as_resized_s": 0.088,
+    "feed_s": 0.051,
+    "release_s": 0.035,
+    "column_run_s": 0.018,
+    "column_run": true,
+    "second_release": false,
+    "column_cap": 1000,
+    "wall_note": "wall_s runs from the NumberOfTrays write to the last release and holds the as-resized reading of step 2 (as_resized_s)",
+    "as_resized": {
+     "converged": true,
+     "column": true,
+     "recycles": {
+      "RCY-1": 1,
+      "RCY-2": 1
+     },
+     "L_over_D": 1.44182487104673,
+     "L_over_D_plus_vent": 1.4303685248359235,
+     "hysys_reflux_ratio": 1.4303685248359232,
+     "Q-Condenser_kW": 2398.110862089721,
+     "Q-Reboiler_kW": 2462.9235906604263,
+     "purity": 0.9949997815756942,
+     "recovery": 0.9899931820910229,
+     "condenser_T_C": 80.00025566960988,
+     "conversion": 0.7500000164303807,
+     "trays": 29,
+     "feed_stages": [
+      "14__Main Tower"
+     ],
+     "column_iterations": 4,
+     "active": [
+      "Benzene Purity",
+      "Benzene Recovery",
+      "Condenser Temperature"
+     ],
+     "seconds": 0.088,
+     "column_run": true
+    }
+   },
+   {
+    "N": 27,
+    "converged": true,
+    "column": true,
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 1
+    },
+    "L_over_D": 1.5304001116387573,
+    "L_over_D_plus_vent": 1.5182241631103928,
+    "hysys_reflux_ratio": 1.5182241631103928,
+    "Q-Condenser_kW": 2484.8077124851197,
+    "Q-Reboiler_kW": 2549.815412043602,
+    "purity": 0.9950022731071756,
+    "recovery": 0.9899852823277652,
+    "purity_from_streams": 0.9950022731071755,
+    "recovery_from_streams": 0.9899852823277651,
+    "condenser_T_C": 80.02757339413074,
+    "conversion": 0.7500000164303807,
+    "trays": 27,
+    "feed_stages": [
+     "13__Main Tower"
+    ],
+    "column_iterations": 2,
+    "active": [
+     "Benzene Purity",
+     "Benzene Recovery",
+     "Condenser Temperature"
+    ],
+    "turton": {
+     "L_over_D": 1.75,
+     "Q-Condenser_kW": 2315.3,
+     "Q-Reboiler_kW": 2512.5,
+     "note": "Turton Table 1.7 (E-104, E-106) and his reflux as L/D on 42 real trays, as probe 11 recorded them"
+    },
+    "oracle_record_42": {
+     "L_over_D": 1.1858942274974158,
+     "L_over_D_plus_vent": 1.1764716877310926,
+     "hysys_reflux_ratio": 1.1764716877310923,
+     "Q-Condenser_kW": 2146.766805139322,
+     "Q-Reboiler_kW": 2211.4642058581394,
+     "purity": 0.9949998955856205,
+     "recovery": 0.9899993406022213,
+     "condenser_T_C": 79.99994580295339,
+     "conversion": 0.7500000164303807
+    },
+    "copy": "probe13_work_B27_20261126_131901.hsc",
+    "feed_stage_target": 13,
+    "feed_at_target": true,
+    "specs_kept": true,
+    "wall_s": 0.515,
+    "resize_call_s": 0.043,
+    "as_resized_s": 0.075,
+    "feed_s": 0.046,
+    "release_s": 0.029,
+    "column_run_s": 0.018,
+    "column_run": true,
+    "second_release": false,
+    "column_cap": 1000,
+    "wall_note": "wall_s runs from the NumberOfTrays write to the last release and holds the as-resized reading of step 2 (as_resized_s)",
+    "as_resized": {
+     "converged": true,
+     "column": true,
+     "recycles": {
+      "RCY-1": 1,
+      "RCY-2": 1
+     },
+     "L_over_D": 1.5304840623425642,
+     "L_over_D_plus_vent": 1.5183230831466894,
+     "hysys_reflux_ratio": 1.5183230831466894,
+     "Q-Condenser_kW": 2485.1764511003885,
+     "Q-Reboiler_kW": 2550.055572269469,
+     "purity": 0.9949996177685257,
+     "recovery": 0.9899895369508028,
+     "condenser_T_C": 80.00041203236225,
+     "conversion": 0.7500000164303807,
+     "trays": 27,
+     "feed_stages": [
+      "13__Main Tower"
+     ],
+     "column_iterations": 4,
+     "active": [
+      "Benzene Purity",
+      "Benzene Recovery",
+      "Condenser Temperature"
+     ],
+     "seconds": 0.075,
+     "column_run": true
+    }
+   },
+   {
+    "N": 25,
+    "converged": true,
+    "column": true,
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 1
+    },
+    "L_over_D": 1.6503317993282853,
+    "L_over_D_plus_vent": 1.6372016840864931,
+    "hysys_reflux_ratio": 1.6372016840864934,
+    "Q-Condenser_kW": 2602.583196289919,
+    "Q-Reboiler_kW": 2667.6104179285344,
+    "purity": 0.9950022647332382,
+    "recovery": 0.989985088036663,
+    "purity_from_streams": 0.9950022647332382,
+    "recovery_from_streams": 0.989985088036663,
+    "condenser_T_C": 80.02754248383184,
+    "conversion": 0.7500000164303807,
+    "trays": 25,
+    "feed_stages": [
+     "12__Main Tower"
+    ],
+    "column_iterations": 2,
+    "active": [
+     "Benzene Purity",
+     "Benzene Recovery",
+     "Condenser Temperature"
+    ],
+    "turton": {
+     "L_over_D": 1.75,
+     "Q-Condenser_kW": 2315.3,
+     "Q-Reboiler_kW": 2512.5,
+     "note": "Turton Table 1.7 (E-104, E-106) and his reflux as L/D on 42 real trays, as probe 11 recorded them"
+    },
+    "oracle_record_42": {
+     "L_over_D": 1.1858942274974158,
+     "L_over_D_plus_vent": 1.1764716877310926,
+     "hysys_reflux_ratio": 1.1764716877310923,
+     "Q-Condenser_kW": 2146.766805139322,
+     "Q-Reboiler_kW": 2211.4642058581394,
+     "purity": 0.9949998955856205,
+     "recovery": 0.9899993406022213,
+     "condenser_T_C": 79.99994580295339,
+     "conversion": 0.7500000164303807
+    },
+    "copy": "probe13_work_B25_20261126_131901.hsc",
+    "feed_stage_target": 12,
+    "feed_at_target": true,
+    "specs_kept": true,
+    "wall_s": 0.526,
+    "resize_call_s": 0.044,
+    "as_resized_s": 0.08,
+    "feed_s": 0.047,
+    "release_s": 0.03,
+    "column_run_s": 0.019,
+    "column_run": true,
+    "second_release": false,
+    "column_cap": 1000,
+    "wall_note": "wall_s runs from the NumberOfTrays write to the last release and holds the as-resized reading of step 2 (as_resized_s)",
+    "as_resized": {
+     "converged": true,
+     "column": true,
+     "recycles": {
+      "RCY-1": 1,
+      "RCY-2": 1
+     },
+     "L_over_D": 1.6503852706437374,
+     "L_over_D_plus_vent": 1.6372714376081408,
+     "hysys_reflux_ratio": 1.6372714376081403,
+     "Q-Condenser_kW": 2602.9264912973895,
+     "Q-Reboiler_kW": 2667.8676904363188,
+     "purity": 0.9949995362632524,
+     "recovery": 0.9899862624101124,
+     "condenser_T_C": 80.00050206431422,
+     "conversion": 0.7500000164303807,
+     "trays": 25,
+     "feed_stages": [
+      "12__Main Tower"
+     ],
+     "column_iterations": 4,
+     "active": [
+      "Benzene Purity",
+      "Benzene Recovery",
+      "Condenser Temperature"
+     ],
+     "seconds": 0.08,
+     "column_run": true
+    }
+   }
+  ],
+  "rows_note": "a row is the reading after the feed was re-created at the target stage; its as_resized is the reading taken before that, with the feed where the resize left it (not asked for by W17: kept in case the re-creation fails)",
+  "reference_repeats": [
+   {
+    "copy": "probe13_work_B27_20261126_131901.hsc",
+    "same": {
+     "L_over_D": true,
+     "L_over_D_plus_vent": true,
+     "Q-Condenser_kW": true,
+     "Q-Reboiler_kW": true,
+     "purity": true,
+     "recovery": true,
+     "conversion": true
+    }
+   },
+   {
+    "copy": "probe13_work_B25_20261126_131901.hsc",
+    "same": {
+     "L_over_D": true,
+     "L_over_D_plus_vent": true,
+     "Q-Condenser_kW": true,
+     "Q-Reboiler_kW": true,
+     "purity": true,
+     "recovery": true,
+     "conversion": true
+    }
+   }
+  ]
+ }
+}

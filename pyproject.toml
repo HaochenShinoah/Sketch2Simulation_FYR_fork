@@ -57,7 +57,7 @@ include = ["sketch2sim*"]
 [tool.ruff]
 target-version = "py310"
 line-length = 88
-# tools/hysys_probes: the probes of 2026-10-29, kept byte-identical to the scripts
+# tools/hysys_probes: the probes (1 to 9 of 2026-10-29, 10 to 13 of 2026-11-12 to 2026-11-26), kept byte-identical to the scripts
 # whose runs the verified facts rest on (docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md)
 extend-exclude = ["*.ipynb", "tools/hysys_probes"]
 

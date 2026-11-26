@@ -1,0 +1,97 @@
+1. project constants
+   A = 5.4356e+04 kmol/(m3 s kPa^1.5); E(2002) = 211200.8 kJ/kmol -> E/R = 25402 K = 50478 cal/mol
+   E/R(1999) = 25616 K -> E = 50899 cal/mol (R = 1.987) = 91618 Btu/lbmol
+   k2002/k1999 at 589.0 C = 1.282
+   k2002/k1999 at 600.0 C = 1.278
+   k2002/k1999 at 621.1 C = 1.271
+   k2002/k1999 at 654.0 C = 1.260
+   k2002/k1999 at 700.0 C = 1.246
+2. the 1999 A as a concentration-based constant kc0 [(L/mol)^0.5 / s], kc0 = A (Rp T)^1.5 / conv
+   T_ref = 1150.0 F ( 894.26 K): kc0 = 3.4847e+10
+   T_ref = 1155.0 F ( 897.04 K): kc0 = 3.5010e+10
+   T_ref = 1200.0 F ( 922.04 K): kc0 = 3.6484e+10
+   T_ref = 1225.0 F ( 935.93 K): kc0 = 3.7311e+10
+   T_ref = 1300.0 F ( 977.59 K): kc0 = 3.9830e+10
+   3.5e10 at 1150 F -> A2 = 3.7019e+06 lbmol/(ft3 min psia^1.5)  (the 1999 book prints 3.6858e6)
+   10^10.5 = 3.162e+10; 50,900/1.987 = 25616.5 K; 50,000/1.987 = 25163.6 K; 52,000 cal = 217.6 kJ/mol; 54,500 cal = 228.0 kJ/mol
+3. k [kmol/(m3 s kPa^1.5)] and ratio to the project value
+                                                          589.0 C               600.0 C               621.1 C               654.0 C               700.0 C
+   Luyben 2002 (project)                      8.701e-09 (1.00)     1.261e-08 (1.00)     2.506e-08 (1.00)     6.865e-08 (1.00)     2.507e-07 (1.00)  
+   Luyben, Tyreus & Luyben 1999               6.786e-09 (0.78)     9.866e-09 (0.78)     1.971e-08 (0.79)     5.448e-08 (0.79)     2.011e-07 (0.80)  
+   Zimmerman & York 1964 (3.5e10; 50.9)       7.195e-09 (0.83)     1.026e-08 (0.81)     1.979e-08 (0.79)     5.180e-08 (0.75)     1.778e-07 (0.71)  
+   Silsby & Sawyer 1956 (10^10.5; 50.0)       1.099e-08 (1.26)     1.558e-08 (1.24)     2.967e-08 (1.18)     7.628e-08 (1.11)     2.559e-07 (1.02)  
+   Tsuchiya et al. 1959 (3.55e5; 54.5)        5.310e-09 (0.61)     7.928e-09 (0.63)     1.664e-08 (0.66)     4.940e-08 (0.72)     2.000e-07 (0.80)  
+   Shull & Hixson 1966 via COMSOL             4.415e-09 (0.51)     6.469e-09 (0.51)     1.310e-08 (0.52)     3.688e-08 (0.54)     1.390e-07 (0.55)  
+   Douglas 1988 as recalled (6.3e10; 52)      6.815e-09 (0.78)     9.801e-09 (0.78)     1.918e-08 (0.77)     5.132e-08 (0.75)     1.812e-07 (0.72)  
+4. mixing: feed heat capacity flow 79944 kJ/(h K), quench 1649; mixed inlet T = 588.7 C (estimate)
+   adiabatic rise calibrated to the 654 C outlet: 87.1 K per unit conversion; toluene in 144.04 kmol/h; total 1246.9 kmol/h
+5. volume for 75 % conversion, quench mixed at the inlet (the layout of the cs4 model), 2500 -> 2400 kPa
+   Luyben 2002 (project)                    V =   200.3 m3   gas residence time  191.4 s
+   Luyben, Tyreus & Luyben 1999             V =   254.8 m3   gas residence time  243.5 s
+   Zimmerman & York 1964 (3.5e10; 50.9)     V =   252.3 m3   gas residence time  240.9 s
+   Silsby & Sawyer 1956 (10^10.5; 50.0)     V =   167.9 m3   gas residence time  160.3 s
+   Tsuchiya et al. 1959 (3.55e5; 54.5)      V =   305.2 m3   gas residence time  292.0 s
+   Shull & Hixson 1966 via COMSOL           V =   384.5 m3   gas residence time  367.6 s
+   Douglas 1988 as recalled (6.3e10; 52)    V =   260.9 m3   gas residence time  249.3 s
+6. conversion the project rate law gives in the volumes of Turton (inlet quench, 2500 -> 2400 kPa)
+   bed voids, 0.40 x 41.5     V =   16.60 m3 -> X =   4.1 %  outlet  592.2 C  residence   16.4 s
+   catalyst bed 41.5          V =   41.50 m3 -> X =  10.8 %  outlet  598.1 C  residence   40.8 s
+   vessel 59.0                V =   59.00 m3 -> X =  16.0 %  outlet  602.6 C  residence   57.8 s
+   Luyben reactor 115.13      V =  115.13 m3 -> X =  36.1 %  outlet  620.2 C  residence  111.8 s
+   oracle 198.85              V =  198.85 m3 -> X =  74.4 %  outlet  653.5 C  residence  190.1 s
+   rate multiplier for 75 % in 41.5 m3: 4.83
+   rate multiplier for 75 % in 59.0 m3: 3.39
+7. what moves the volume (project rate law, 75 %)
+   inlet quench (model):  200.3 m3;  no quench in the reactor (S6 alone, 600 C in):  132.9 m3  -> the quench position can explain at most a factor 1.51
+   S6 alone, inlet 600.0 C, 25.00 bar: V(75 %) =  132.9 m3, outlet 666.6 C, residence 129.8 s
+   S6 alone, inlet 621.1 C, 25.00 bar: V(75 %) =   69.8 m3, outlet 687.7 C, residence  66.6 s
+   S6 alone, inlet 621.1 C, 34.50 bar: V(75 %) =   42.7 m3, outlet 687.7 C, residence  56.5 s
+   S6 alone, inlet 650.0 C, 25.00 bar: V(75 %) =   30.3 m3, outlet 716.6 C, residence  28.0 s
+   S6 alone, inlet 650.0 C, 34.50 bar: V(75 %) =   18.6 m3, outlet 716.6 C, residence  23.8 s
+   S6 alone, inlet 621.1 C, 35.92 bar: V(75 %) =   40.2 m3, outlet 687.7 C, residence  55.4 s
+   thermal kinetics, 25 bar, S6 alone: inlet T for 75 % in 41.5 m3 = 639 C (outlet 706 C)
+   thermal kinetics, 25 bar, S6 alone: inlet T for 75 % in 59.0 m3 = 627 C (outlet 693 C)
+8. check case (the Luyben reactor as printed by Kristanto & Hermawan 2020): 5000 lbmol/h, 1150 F, 521 psia, 115.13 m3, dP 17 psi
+   X = 68.73 % (published 69.60 %, HYSYS in probe 10: 70.56 %), residence 85.0 s
+9. catalytic rate law as taught from Papp, Kallo & Schay 1971 (clinoptilolite, 600 C): r = 1.45e-8 pH pT/(1+1.39 pB+1.038 pT) mol/(g s), p in atm
+   inlet pT 2.85 atm, pH2 15.05 atm: r = 1.489e-07 mol/(g s) -> 5.956e-05 kmol/(m3 bed s) at bulk density 400 kg/m3
+   inlet pT 2.85 atm, pH2 15.05 atm: r = 1.489e-07 mol/(g s) -> 1.191e-04 kmol/(m3 bed s) at bulk density 800 kg/m3
+   inlet pT 2.85 atm, pH2 15.05 atm: r = 1.489e-07 mol/(g s) -> 1.489e-04 kmol/(m3 bed s) at bulk density 1000 kg/m3
+   thermal rate at the same inlet (588.7 C): 9.715e-05 kmol/(m3 s);  average rate the 41.5 m3 bed needs: 7.231e-04 kmol/(m3 bed s)
+   liquid hourly space velocity of the 41.5 m3 bed on toluene: 0.37 1/h; gas flow at inlet 0.993 m3/s
+
+S6 alone at 600 C (no quench inside), 2500 -> 2400 kPa, project rate law
+  V =  16.6 m3 -> X =   6.3 %, outlet  605.6 C, residence  16.7 s
+  V =  41.5 m3 -> X =  17.2 %, outlet  615.3 C, residence  41.5 s
+  V =  59.0 m3 -> X =  26.2 %, outlet  623.2 C, residence  58.8 s
+  rate multiplier for 75 % in 41.5 m3 without inlet quench: 3.20
+  rate multiplier for 75 % in 59.0 m3 without inlet quench: 2.25
+range over the published thermal laws, inlet quench layout, conversion in 41.5 and 59.0 m3
+  Luyben 2002 (project)                    X(41.5) = 10.8 %  X(59.0) = 16.0 %
+  Luyben, Tyreus & Luyben 1999             X(41.5) =  8.2 %  X(59.0) = 12.1 %
+  Zimmerman & York 1964 (3.5e10; 50.9)     X(41.5) =  8.7 %  X(59.0) = 12.8 %
+  Silsby & Sawyer 1956 (10^10.5; 50.0)     X(41.5) = 13.8 %  X(59.0) = 20.6 %
+  Tsuchiya et al. 1959 (3.55e5; 54.5)      X(41.5) =  6.4 %  X(59.0) =  9.3 %
+  Shull & Hixson 1966 via COMSOL           X(41.5) =  5.2 %  X(59.0) =  7.6 %
+  Douglas 1988 as recalled (6.3e10; 52)    X(41.5) =  8.2 %  X(59.0) = 12.1 %
+sensitivity of the mixed-inlet estimate: T_MIX +/- 3 K
+  T_mix =  585.7 C -> V(75 %) =  211.7 m3
+  T_mix =  588.7 C -> V(75 %) =  200.3 m3
+  T_mix =  591.7 C -> V(75 %) =  189.6 m3
+d ln k / dT at 900 K for E/R = 25402 K: 0.031360493827160496 per K -> doubling every 22.102559493486954 K
+space-time yields, kmol toluene converted per h per m3:
+  Luyben reactor 115.13 m3: 1.1366078629722922  Turton bed 41.5: 2.6031325301204817  vessel 59.0: 1.8310169491525423  cs4 oracle 198.85: 0.5432738244908223
+Gulf US3340318 reactors, ft3 -> m3: [31.9, 17.7, 24.1] sum 73.6
+pressures: 400-600 psig = [28.592569719999997, 42.38208972] bar abs; 300-1000 psig = [21.69780972, 69.96112972] ; 500 psia = 34.4738 ; 521 psia = 35.9216996 ; 800 psig = 56.17160972
+temps: 1100-1350 F = [593.3333333333334, 732.2222222222222] ; 1150, 1300, 1346 F = [621.1111111111111, 704.4444444444445, 730.0]
+H2/toluene at Turton inlet (S6): 5.106944444444444  H2/aromatics: 4.850923482849605  mixed: 5.280477645098584
+
+open loop (fixed feeds), HYSYS values from HYSYS_COM_OPTIMIZATION_FACTS.md line 231
+  V =   150.00 m3: this script X = 51.49 %, HYSYS X = 52.30 %, difference -0.81 points
+  V =   240.00 m3: this script X = 89.18 %, HYSYS X = 89.10 %, difference +0.08 points
+  V =   198.18 m3: this script X = 74.09 %, HYSYS X = 75.00 %, difference -0.91 points
+closed loop (feeds move with the recycles), HYSYS values from probe11_cs4_oracle.json volume_tuning
+  V =   180.00 m3: this script X = 65.73 %, HYSYS X = 69.61 %, difference -3.88 points
+  V =   220.00 m3: this script X = 82.90 %, HYSYS X = 80.16 %, difference +2.74 points
+  V =   200.42 m3: this script X = 75.07 %, HYSYS X = 75.41 %, difference -0.34 points
+  V =   198.85 m3: this script X = 74.39 %, HYSYS X = 75.00 %, difference -0.61 points

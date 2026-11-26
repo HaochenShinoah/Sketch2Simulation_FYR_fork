@@ -411,7 +411,8 @@ KEYS: tuple[KeySpec, ...] = (
         ("m",),
         True,
         ("sizing", "tray_spacing_m"),
-        "Tray spacing: column height = spacing x stages + the two allowances.",
+        "Tray spacing: column height = spacing x real trays + the two allowances, "
+        "with real trays = ceil(stages / tray efficiency).",
         POSITIVE,
     ),
     _key(
@@ -442,6 +443,29 @@ KEYS: tuple[KeySpec, ...] = (
         True,
         ("sizing", "flooding_fraction"),
         "Design vapour velocity as a fraction of the flooding velocity.",
+        OPEN_FRACTION,
+    ),
+    _key(
+        "sizing",
+        "tray_efficiency_distillation",
+        "number",
+        ("-",),
+        True,
+        ("sizing", "tray_efficiency_distillation"),
+        "Overall tray efficiency of distillation columns: real trays = ceil(stages "
+        "/ efficiency), counting the stages of the tray section (condenser and "
+        "reboiler excluded). A set value, never a search variable (W13).",
+        OPEN_FRACTION,
+    ),
+    _key(
+        "sizing",
+        "tray_efficiency_absorption",
+        "number",
+        ("-",),
+        True,
+        ("sizing", "tray_efficiency_absorption"),
+        "Overall tray efficiency of gas absorbers and strippers: real trays = "
+        "ceil(stages / efficiency). A set value, never a search variable (W13).",
         OPEN_FRACTION,
     ),
     _key(

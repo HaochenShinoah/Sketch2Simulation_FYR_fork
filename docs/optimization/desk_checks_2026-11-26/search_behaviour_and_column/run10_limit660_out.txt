@@ -1,0 +1,14 @@
+== effluent limit 660 C: heater outlet at which the limit is reached, and the state there
+  V  100.00: heater 612.8 C, X 58.0 %, toluene to heater 186.4 kmol/h, H2/aromatics (gas flows held) 3.91
+  V  150.00: heater 607.6 C, X 72.1 %, toluene to heater 149.9 kmol/h, H2/aromatics (gas flows held) 4.81
+  V  198.85: heater 604.5 C, X 82.0 %, toluene to heater 131.9 kmol/h, H2/aromatics (gas flows held) 5.43
+  V  250.00: heater 602.5 C, X 89.3 %, toluene to heater 121.1 kmol/h, H2/aromatics (gas flows held) 5.88
+  V  300.00: heater 601.3 C, X 94.0 %, toluene to heater 115.0 kmol/h, H2/aromatics (gas flows held) 6.17
+  V  400.00: heater 600.3 C, X 98.5 %, toluene to heater 109.8 kmol/h, H2/aromatics (gas flows held) 6.45
+== effluent limit 700 C: heater outlet at which the limit is reached, and the state there
+  V  100.00: heater 642.4 C, X 96.2 %, toluene to heater 112.5 kmol/h, H2/aromatics (gas flows held) 6.31
+  V  150.00: heater 641.6 C, X 99.6 %, toluene to heater 108.5 kmol/h, H2/aromatics (gas flows held) 6.52
+  V  198.85: heater 641.6 C, X 100.0 %, toluene to heater 108.2 kmol/h, H2/aromatics (gas flows held) 6.54
+  V  250.00: heater 641.5 C, X 100.0 %, toluene to heater 108.1 kmol/h, H2/aromatics (gas flows held) 6.54
+  V  300.00: heater 641.5 C, X 100.0 %, toluene to heater 108.1 kmol/h, H2/aromatics (gas flows held) 6.54
+  V  400.00: heater 641.5 C, X 100.0 %, toluene to heater 108.1 kmol/h, H2/aromatics (gas flows held) 6.54

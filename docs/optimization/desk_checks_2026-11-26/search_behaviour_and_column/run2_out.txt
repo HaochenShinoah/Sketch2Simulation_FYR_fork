@@ -1,0 +1,62 @@
+solver check: toluene out 1.015093364e-02 (bisection) 1.015093364e-02 (fast); T 926.464034 926.464034
+== check of the loop emulation against HYSYS closed-loop points (probe 11)
+  V 180.00, heater 600 C: loop model X = 69.19 % (HYSYS 69.61), effluent 651.7 C
+  V 220.00, heater 600 C: loop model X = 80.11 % (HYSYS 80.16), effluent 655.1 C
+  V 198.85, heater 605 C: loop model X = 82.71 % (HYSYS 82.69), effluent 660.7 C
+  V 198.85, heater 595 C: loop model X = 65.86 % (HYSYS 66.41), effluent 645.8 C
+  V 198.85, heater 600 C: loop model X = 74.78 % (HYSYS 75.00), effluent 653.5 C
+== fixed feed: conversion % / effluent C over the example window (* = effluent above 700 C)
+   V m3             600           610           620           625           630           640           650
+   100.00   30.2/614.7    45.9/638.1    68.3/667.1    80.0/682.0    89.3/694.8    98.0/711.8*   99.7/722.9*
+   150.00   51.9/633.6    76.8/664.8    94.4/689.6    97.8/697.3    99.2/703.3*   99.9/713.5*  100.0/723.2*
+   198.85   74.7/653.3    94.0/679.6    99.2/693.7    99.8/699.0    99.9/703.9*  100.0/713.6*  100.0/723.2*
+   250.00   90.9/667.3    98.8/683.8    99.9/694.3   100.0/699.2   100.0/704.0*  100.0/713.6*  100.0/723.2*
+   300.00   97.2/672.8    99.7/684.6   100.0/694.4   100.0/699.2   100.0/704.0*  100.0/713.6*  100.0/723.2*
+   400.00   99.7/675.0   100.0/684.8   100.0/694.4   100.0/699.2   100.0/704.0*  100.0/713.6*  100.0/723.2*
+== loop emulation: conversion % / effluent C (* = effluent above 700 C)
+   100.00   35.2/636.1    53.0/655.1    70.5/671.5    78.4/678.7    85.3/685.4    94.8/697.4    98.8/707.9*
+   150.00   58.5/647.8    76.2/663.6    89.8/676.9    94.3/682.8    97.1/688.3    99.5/698.4    99.9/708.1*
+   198.85   74.8/653.5    89.2/667.2    97.1/678.6    98.7/683.8    99.5/688.8    99.9/698.5   100.0/708.1*
+   250.00   86.1/656.8    95.9/668.8    99.3/679.1    99.7/684.0    99.9/688.9   100.0/698.5   100.0/708.1*
+   300.00   92.9/658.5    98.5/669.4    99.8/679.3    99.9/684.1   100.0/688.9   100.0/698.5   100.0/708.1*
+   400.00   98.4/659.7    99.8/669.6   100.0/679.3   100.0/684.1   100.0/688.9   100.0/698.5   100.0/708.1*
+== heater outlet at which the effluent reaches 700 C, and the conversion there
+  V  100.00: fixed feed 632.5 C (X 92.6 %) ; loop 642.4 C (X 96.2 %)
+  V  150.00: fixed feed 627.1 C (X 98.6 %) ; loop 641.6 C (X 99.6 %)
+  V  198.85: fixed feed 626.0 C (X 99.8 %) ; loop 641.6 C (X 100.0 %)
+  V  250.00: fixed feed 625.9 C (X 100.0 %) ; loop 641.5 C (X 100.0 %)
+  V  300.00: fixed feed 625.8 C (X 100.0 %) ; loop 641.5 C (X 100.0 %)
+  V  400.00: fixed feed 625.8 C (X 100.0 %) ; loop 641.5 C (X 100.0 %)
+== loop emulation along the 700 C limit: the volume needed for a given conversion
+  X 0.60: heater 653.4 C (mixed inlet 642.1 C), V 31.6 m3, effluent 700.0 C, toluene in Heated Feed 180.2 kmol/h
+  X 0.75: heater 648.1 C (mixed inlet 635.7 C), V 48.2 m3, effluent 700.0 C, toluene in Heated Feed 144.2 kmol/h
+  X 0.85: heater 645.2 C (mixed inlet 632.2 C), V 64.5 m3, effluent 700.0 C, toluene in Heated Feed 127.2 kmol/h
+  X 0.90: heater 643.9 C (mixed inlet 630.6 C), V 76.1 m3, effluent 700.0 C, toluene in Heated Feed 120.2 kmol/h
+  X 0.95: heater 642.7 C (mixed inlet 629.2 C), V 93.8 m3, effluent 700.0 C, toluene in Heated Feed 113.8 kmol/h
+  X 0.97: heater 642.2 C (mixed inlet 628.6 C), V 105.6 m3, effluent 700.0 C, toluene in Heated Feed 111.5 kmol/h
+  X 0.98: heater 642.0 C (mixed inlet 628.3 C), V 114.6 m3, effluent 700.0 C, toluene in Heated Feed 110.3 kmol/h
+  X 0.99: heater 641.8 C (mixed inlet 628.0 C), V 129.4 m3, effluent 700.0 C, toluene in Heated Feed 109.2 kmol/h
+== loop emulation at fixed heater outlets: volume for a given conversion, and the effluent
+  heater 600 C, X 0.75: V 199.6 m3, effluent 653.6 C
+  heater 600 C, X 0.90: V 275.2 m3, effluent 657.8 C
+  heater 600 C, X 0.95: V 324.7 m3, effluent 659.0 C
+  heater 600 C, X 0.98: V 384.9 m3, effluent 659.6 C
+  heater 620 C, X 0.75: V 108.6 m3, effluent 672.9 C
+  heater 620 C, X 0.90: V 150.9 m3, effluent 677.0 C
+  heater 620 C, X 0.95: V 178.8 m3, effluent 678.2 C
+  heater 620 C, X 0.98: V 213.2 m3, effluent 678.9 C
+  heater 630 C, X 0.75: V 80.9 m3, effluent 682.5 C
+  heater 630 C, X 0.90: V 112.8 m3, effluent 686.6 C
+  heater 630 C, X 0.95: V 134.0 m3, effluent 687.8 C
+  heater 630 C, X 0.98: V 160.2 m3, effluent 688.5 C
+== a design on the 700 C limit (X 0.97) re-evaluated as a FIXED design under other rate constants (loop emulation)
+  heater 642.2 C, V 105.6 m3 under project      : X = 97.0 %, effluent 700.0 C
+  heater 642.2 C, V 105.6 m3 under E/R 25,616 K : X = 91.7 %, effluent 698.8 C
+  heater 642.2 C, V 105.6 m3 under k x0.5       : X = 71.0 %, effluent 693.1 C
+  heater 642.2 C, V 105.6 m3 under k x0.8       : X = 91.9 %, effluent 698.8 C
+  heater 642.2 C, V 105.6 m3 under k x1.25      : X = 99.2 %, effluent 700.5 C
+== the oracle (600 C, 198.85 m3) as a fixed design under other rate constants (loop emulation)
+  project       X = 74.8 %, effluent 653.5 C, toluene in Heated Feed 144.6 kmol/h
+  E/R 25,616 K  X = 60.9 %, effluent 648.8 C, toluene in Heated Feed 177.5 kmol/h
+  k x0.5        X = 34.9 %, effluent 635.9 C, toluene in Heated Feed 309.9 kmol/h
+  k x1.25       X = 85.9 %, effluent 656.7 C, toluene in Heated Feed 125.9 kmol/h

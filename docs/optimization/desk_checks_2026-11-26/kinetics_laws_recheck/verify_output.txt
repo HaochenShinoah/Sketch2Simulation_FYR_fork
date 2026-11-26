@@ -1,0 +1,74 @@
+A = 5.43559e+04 kmol/(m3 s kPa^1.5); E2002 = 211200.8 kJ/kmol; E/R = 25401.6 K = 50478 cal/mol
+25616 K * 1.987 = 50899 cal/mol; 25616 K * R = 212983 kJ/kmol = 91566 Btu/lbmol; ratio 25616/25402 = 1.0084
+
+k ratios to the project value
+  Luyben 2002 (project)             589.0C  1.00  600.0C  1.00  621.1C  1.00  654.0C  1.00  700.0C  1.00
+  LTL 1999 (E/R 25616 K)            589.0C  0.78  600.0C  0.78  621.1C  0.79  654.0C  0.79  700.0C  0.80
+  Zimmerman & York (3.5e10; 50.9)   589.0C  0.83  600.0C  0.81  621.1C  0.79  654.0C  0.75  700.0C  0.71
+  Silsby & Sawyer (10^10.5; 50)     589.0C  1.26  600.0C  1.24  621.1C  1.18  654.0C  1.11  700.0C  1.02
+  Tsuchiya 1959 (3.55e5; 54.5)      589.0C  0.61  600.0C  0.63  621.1C  0.66  654.0C  0.72  700.0C  0.80
+  Shull & Hixson via COMSOL         589.0C  0.51  600.0C  0.51  621.1C  0.52  654.0C  0.54  700.0C  0.55
+  Douglas lineage (6.3e10; 52)      589.0C  0.78  600.0C  0.78  621.1C  0.77  654.0C  0.75  700.0C  0.72
+k2002/k1999: [1.282, 1.271, 1.26]
+kc0 from A=3.6858e6 at 1150 F: 3.4847e+10 (L/mol)^0.5/s
+kc0 from A=3.6858e6 at 1155 F: 3.5010e+10 (L/mol)^0.5/s
+kc0 from A=3.6858e6 at 1200 F: 3.6484e+10 (L/mol)^0.5/s
+kc0 from A=3.6858e6 at 1250 F: 3.8145e+10 (L/mol)^0.5/s
+pressure-form vs concentration-form deviation (T/894.26)^1.5 - 1 at 589, 654, 700 C: [-0.053, 0.056, 0.135]
+
+mixed inlet T (enthalpy balance) = 588.5 C; Cp flow S6 at 873 K = 79753 kJ/h/K
+dH_rxn at 298 K = -42.11 kJ/mol; at 900 K = -50.43 kJ/mol
+
+A. project law, inlet quench (MIX at Tmix), 2500->2400 kPa
+  V =   16.60 m3: X =  4.03 %, outlet  592.0 C, tau =   16.4 s
+  V =   41.50 m3: X = 10.70 %, outlet  597.9 C, tau =   40.8 s
+  V =   59.00 m3: X = 15.91 %, outlet  602.6 C, tau =   57.8 s
+  V =  115.13 m3: X = 36.15 %, outlet  620.5 C, tau =  111.8 s
+  V =  150.00 m3: X = 51.71 %, outlet  634.2 C, tau =  144.8 s
+  V =  198.18 m3: X = 74.74 %, outlet  654.6 C, tau =  189.4 s
+  V =  198.85 m3: X = 75.04 %, outlet  654.9 C, tau =  190.0 s
+  V =  240.00 m3: X = 89.86 %, outlet  668.0 C, tau =  227.5 s
+   (HYSYS open loop, facts file: 150 -> 52.3 %, 198.18 -> 75.00 %, 240 -> 89.1 %; oracle outlet 653.9 C at 75 %)
+  V(75 %) = 198.8 m3, tau = 190 s, outlet 654.8 C
+
+B. V(75 %) and X in 41.5 / 59.0 m3 across the laws (inlet quench)
+  Luyben 2002 (project)              V75 =  198.8 m3, tau =   190 s; X(41.5) = 10.7 %, X(59.0) = 15.9 %
+  LTL 1999 (E/R 25616 K)             V75 =  252.9 m3, tau =   242 s; X(41.5) =  8.2 %, X(59.0) = 12.0 %
+  Zimmerman & York (3.5e10; 50.9)    V75 =  250.4 m3, tau =   239 s; X(41.5) =  8.6 %, X(59.0) = 12.7 %
+  Silsby & Sawyer (10^10.5; 50)      V75 =  166.7 m3, tau =   159 s; X(41.5) = 13.7 %, X(59.0) = 20.5 %
+  Tsuchiya 1959 (3.55e5; 54.5)       V75 =  302.9 m3, tau =   290 s; X(41.5) =  6.3 %, X(59.0) =  9.3 %
+  Shull & Hixson via COMSOL          V75 =  381.7 m3, tau =   365 s; X(41.5) =  5.2 %, X(59.0) =  7.5 %
+  Douglas lineage (6.3e10; 52)       V75 =  259.0 m3, tau =   247 s; X(41.5) =  8.2 %, X(59.0) = 12.0 %
+
+C. rate multipliers for 75 %
+  inlet quench     V = 41.5 m3: X = 10.7 %, multiplier for 75 % = 4.79
+  inlet quench     V = 59.0 m3: X = 15.9 %, multiplier for 75 % = 3.37
+  S6 alone 600 C   V = 41.5 m3: X = 17.3 %, multiplier for 75 % = 3.15
+  S6 alone 600 C   V = 59.0 m3: X = 26.4 %, multiplier for 75 % = 2.22
+
+D. decomposition of the volume gap (project law, 75 %)
+  as modelled: inlet quench, 600 C heater outlet, 25 bar     V =  198.8 m3, tau =   190 s, outlet 654.8 C
+  no quench in the reactor: S6 alone, 600 C, 25 bar          V =  130.8 m3, tau =   128 s, outlet 667.8 C
+  S6 alone, 621.1 C, 25 bar                                  V =   69.1 m3, tau =    66 s, outlet 688.5 C
+  S6 alone, 621.1 C, 34.5 bar                                V =   42.3 m3, tau =    56 s, outlet 688.5 C
+  S6 alone, 600 C, 34.5 bar (pressure before temperature)    V =   80.0 m3, tau =   108 s, outlet 667.8 C
+  inlet quench kept, 34.5 bar                                V =  121.6 m3, tau =   161 s, outlet 654.8 C
+
+E. inlet T needed at 25 bar, S6 alone, thermal law, for 75 %
+  V = 41.5 m3: inlet 639 C, outlet 706 C
+  V = 59.0 m3: inlet 626 C, outlet 694 C
+
+F. Luyben reactor (Kristanto and Hermawan): 5000 lbmol/h, 1150 F, 521 psia, 115.13 m3, dP 17 psi
+  X = 71.32 %, outlet 1229 F, tau = 85 s (published 69.60 %, 1222 F; main reaction only here)
+  with E/R = 25616 K: X = 56.95 %
+
+G. misc
+  bed volume 41.547562843725004 vessel 58.9975392380895
+  LHSV on toluene, 41.5 m3: 0.3688621781242617
+  space-time yield kmol/h/m3: bed 2.6031325301204817 vessel 1.8310169491525423 oracle 0.5432738244908223 Luyben 1.136608790115869
+  4743 ft3 = 134.30680338585603 m3
+  doubling interval at 900 K: 22.10289222600287 K
+  H2/toluene S6: 5.106944444444444  H2/aromatics S6: 4.850923482849605  mixed H2/tol: 5.280477645098584  mixed H2/aromatics: 5.003618183014276
+  Papp-type law at inlet: pT 2.85 atm, pH 15.05 atm, pB 0.158 atm -> 1.489e-07 mol/(g s); at 400..1000 kg/m3 = 5.96e-05..1.49e-04 kmol/(m3 s)
+  thermal rate at the mixed inlet: 9.634e-05 kmol/(m3 s); bed-average needed: 7.231e-04
+  Gulf single reactor 2600 ft3 = 73.62380113920001 m3; 500 psig = 35.48703999764583 bar abs; 1110 F = 598.8888888888889 C; 1330 F = 721.1111111111111 C

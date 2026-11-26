@@ -1,0 +1,68 @@
+[
+  {
+    "archived_as": "AGENT_STRUCTURE_PLAN.md",
+    "from": "docs/optimization/AGENT_STRUCTURE_PLAN.md",
+    "bytes": 321645,
+    "sha256": "a4d156f77fcef4a5916c9d39094dec9ade9d55ed80b711fa3efe2554e663dc53"
+  },
+  {
+    "archived_as": "MANIFEST_SCHEMAS.md",
+    "from": "docs/optimization/MANIFEST_SCHEMAS.md",
+    "bytes": 125276,
+    "sha256": "e4475a4989ad8c646c988a2e509bc2a88fbc3c7d374fbc413ce85fe6cdef65f9"
+  },
+  {
+    "archived_as": "HYSYS_COM_OPTIMIZATION_FACTS.md",
+    "from": "docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md",
+    "bytes": 75270,
+    "sha256": "2509bf6e777e43a8f86074169ac225d9aba498b48bca047d67930696eac29368"
+  },
+  {
+    "archived_as": "M1_GUI_CHECK.md",
+    "from": "docs/optimization/M1_GUI_CHECK.md",
+    "bytes": 19377,
+    "sha256": "08c186d9de3870d6b5202e2a6f07aa8e60f559a16fc772dd49239ef37fefd05d"
+  },
+  {
+    "archived_as": "agent_structure.svg",
+    "from": "docs/optimization/agent_structure.svg",
+    "bytes": 20042,
+    "sha256": "c0e9ab4c899c44c31a551446be7e5f0c333a359aa1a8b5c67e51943a80782740"
+  },
+  {
+    "archived_as": "MODEL_ADEQUACY_POLICY.md",
+    "from": "docs/optimization/MODEL_ADEQUACY_POLICY.md",
+    "bytes": 24258,
+    "sha256": "2ac641688eb8bbe15c49b737c626f057b3073c20e0ef5d862977c7e54a74f604"
+  },
+  {
+    "archived_as": "REFERENCE_LIST.md",
+    "from": "docs/optimization/REFERENCE_LIST.md",
+    "bytes": 28446,
+    "sha256": "6718ee3ada24b250353699f6ecf179eb62ee078a7d6000e9c349b2e0a4c1a6fd"
+  },
+  {
+    "archived_as": "agent_structure.html",
+    "from": "docs/optimization/agent_structure.html",
+    "bytes": 109358,
+    "sha256": "d784d449d23f984092c34e1f965e9b5db0cbf0c5d0a0ce6a57d07ae437cf434d"
+  },
+  {
+    "archived_as": "fork_README.md",
+    "from": "README.md",
+    "bytes": 29891,
+    "sha256": "d10fce8bf2a81ceb13bf184a26644aea58e5f37b6fcbe3c459b80ea9970c6262"
+  },
+  {
+    "archived_as": "generate_architecture.py",
+    "from": "tools/optim/generate_architecture.py",
+    "bytes": 77499,
+    "sha256": "a0bd4a97c882e17284e07ffb05c5944b031afcbd25a15690f9c54f442c4b443a"
+  },
+  {
+    "archived_as": "architecture_figure.py",
+    "from": "tools/optim/architecture_figure.py",
+    "bytes": 14150,
+    "sha256": "1770281762b356e1172fdca3702ba9857cca65eee41b046c59e3fac8f331a473"
+  }
+]

@@ -7,6 +7,14 @@ exchange rates, carbon prices) and the Turton Table A.1 coefficients seeded from
 Each row says where its value comes from; "restated" marks a value not yet read at its
 source, which is checked against the book (plan section 10.2).
 
+The script rebuilt the template on 2026-11-26 with the two tray-efficiency rows of the
+sizing sheet (W13 of the change list of that day), the source of tray_spacing_m reworded
+from "spacing x stages" to "spacing x real trays" (W13), and the source of
+flooding_fraction no longer naming Duss and Taylor, whose paper is on tray efficiency
+(Part C of that list). Until then the shipped template
+equalled a fresh build of the script as it stood, cell by cell, so the rebuild dropped
+no edit made in Excel.
+
 Once shipped, the template is the master: edit it in Excel (LibreOffice round trips of
 Excel Tables are untested). Running this script regenerates the template from scratch
 and overwrites it; ``--readme-only`` rewrites only the readme sheet from the loader's
@@ -266,6 +274,22 @@ ECONOMICS = {
 }
 
 PLAN_73 = f"{PLAN} section 7.3: shipped default"
+# Tray efficiencies (W13 of the change list of 2026-11-26). The ranges are restated: the
+# heuristics table of Turton's chapter 11 was not read on the page. The min / max cells
+# only exclude impossible values, so a sourced value outside the heuristic's range needs
+# no edit of them; the loader's own limit is 0 < efficiency <= 1.
+TRAY_HEURISTICS = (
+    "the equipment heuristics reproduced in Turton et al., chapter 11, give a tray "
+    "efficiency of 60 to 90 % for distillation of light hydrocarbons and aqueous "
+    "solutions and of 10 to 20 % for gas absorption and stripping (restated; to be "
+    "checked against the book)"
+)
+TRAY_SET_VALUE = "an efficiency is a set value, never a search variable"
+TRAY_NOTE = (
+    "Real trays = ceil(stages / efficiency), the stages of the tray section (condenser "
+    "and reboiler excluded); column height and tray cost use them. C0 refuses 0 and "
+    "any value above 1."
+)
 SIZING = {
     "tray_spacing_m": (
         0.6,
@@ -273,7 +297,7 @@ SIZING = {
         "columns",
         0.15,
         1.5,
-        f"{PLAN_73} (column height = spacing x stages + allowances)",
+        f"{PLAN_73} (column height = spacing x real trays + allowances)",
         2026,
         "",
     ),
@@ -285,9 +309,32 @@ SIZING = {
         "columns",
         0.5,
         0.95,
-        f"{PLAN_73} (Duss-Taylor / BioSTEAM flooding equations)",
+        f"{PLAN_73} (BioSTEAM flooding equations; their source is pinned when E2 is built)",
         2026,
         "",
+    ),
+    "tray_efficiency_distillation": (
+        0.7,
+        "-",
+        "columns",
+        0,
+        1,
+        "W13 (change list of 2026-11-26): the shipped 0.7 is a project choice inside "
+        f"the range for distillation; {TRAY_HEURISTICS}; {TRAY_SET_VALUE}",
+        2026,
+        TRAY_NOTE,
+    ),
+    "tray_efficiency_absorption": (
+        0.15,
+        "-",
+        "columns",
+        0,
+        1,
+        "W13 (change list of 2026-11-26): the shipped 0.15 is a project choice inside "
+        "the range for gas absorption and stripping; "
+        f"{TRAY_HEURISTICS}; {TRAY_SET_VALUE}",
+        2026,
+        TRAY_NOTE,
     ),
     "vessel_L_over_D": (3, "-", "vessels", 1, 10, f"{PLAN_73} (drum sizing)", 2026, ""),
     "holdup_min_reflux": (

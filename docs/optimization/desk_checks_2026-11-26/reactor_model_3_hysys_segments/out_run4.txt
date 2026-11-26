@@ -1,0 +1,15 @@
+[K] probe-10 feed, ODE, side reaction on: T_max - T_out (K) for several volumes and two diphenyl formation enthalpies
+  HF_BP 180, V x1.0: X1 0.7053, T_out 663.378 C, T_max 663.378 C at 100 % of the length, T_max - T_out = 0.000 K
+  HF_BP 180, V x1.5: X1 0.9163, T_out 675.370 C, T_max 675.370 C at 100 % of the length, T_max - T_out = 0.000 K
+  HF_BP 180, V x2.0: X1 0.9816, T_out 678.832 C, T_max 678.832 C at 100 % of the length, T_max - T_out = 0.000 K
+  HF_BP 180, V x3.0: X1 0.9992, T_out 679.685 C, T_max 679.685 C at 100 % of the length, T_max - T_out = 0.000 K
+  HF_BP 180, V x5.0: X1 1.0000, T_out 679.717 C, T_max 679.717 C at 100 % of the length, T_max - T_out = 0.000 K
+  HF_BP 300, V x1.0: X1 0.6971, T_out 661.095 C, T_max 661.095 C at 100 % of the length, T_max - T_out = 0.000 K
+  HF_BP 300, V x1.5: X1 0.9014, T_out 669.873 C, T_max 669.873 C at 100 % of the length, T_max - T_out = 0.000 K
+  HF_BP 300, V x2.0: X1 0.9721, T_out 671.651 C, T_max 671.651 C at 100 % of the length, T_max - T_out = 0.000 K
+  HF_BP 300, V x3.0: X1 0.9979, T_out 671.739 C, T_max 671.791 C at 80 % of the length, T_max - T_out = 0.052 K
+  HF_BP 300, V x5.0: X1 1.0000, T_out 671.681 C, T_max 671.787 C at 48 % of the length, T_max - T_out = 0.105 K
+[K2] cs4 feed (inlet quench), main reaction only: profile monotone? heated feed 600/620/640 C at 198.85 m3
+  heated 600 C: T_in 588.52, T_out 652.80, T_max - T_out 0.0000 K, monotone True
+  heated 620 C: T_in 608.14, T_out 694.35, T_max - T_out 0.0000 K, monotone True
+  heated 640 C: T_in 627.77, T_out 713.89, T_max - T_out 0.0000 K, monotone True
