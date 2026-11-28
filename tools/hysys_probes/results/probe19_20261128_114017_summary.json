@@ -1,0 +1,2349 @@
+{
+ "probe": "P19",
+ "stamp": "20261128_114017",
+ "run_plan": "docs/optimization/M1_RUN_PLAN.md, run 1d",
+ "script": "tools/hysys_probes/hysys_cs4_srk_release_watch.py",
+ "script_sha256": "ccd2b38cee94425157c8fc003cc56d1cbb54c80416e4e086213f1ae447c67666",
+ "log": "probe19_20261128_114017.jsonl",
+ "status": "completed: the release returned",
+ "deadline_s": 330.0,
+ "call_deadline_s": 120.0,
+ "caps": {
+  "column": 1000,
+  "recycles": 20
+ },
+ "monitor_s": 5.0,
+ "deadline_step": null,
+ "outcomes": {
+  "1.open": {
+   "status": "ok"
+  },
+  "2.caps": {
+   "status": "ok"
+  },
+  "2.release": {
+   "status": "returned",
+   "total_s": 0.004,
+   "idle_s": 0.0
+  },
+  "2.follow_up": {
+   "status": "not needed",
+   "converged": null
+  },
+  "2.after": {
+   "status": "converged"
+  },
+  "3.before": {
+   "status": "read",
+   "package": "Peng-Robinson",
+   "components": [
+    "Toluene",
+    "Hydrogen",
+    "Methane",
+    "Benzene"
+   ],
+   "package_sets": [
+    "HDA Set"
+   ],
+   "R-101_set": "HDA Set",
+   "case_sets": [
+    "HDA Set"
+   ],
+   "case_reactions": [
+    "HDA"
+   ],
+   "reaction": {
+    "Basis": 2,
+    "BasisUnits": "kPa",
+    "RateUnits": "kgmole/m3-s",
+    "ReactionPhase": 0,
+    "BaseComponent": "<COMObject <unknown>>",
+    "ReactantStoichCoefValue": [
+     -1.0,
+     -1.0,
+     1.0,
+     1.0
+    ],
+    "ComponentForwardOrderValue": [
+     1.0,
+     0.5,
+     0.0,
+     0.0
+    ],
+    "ComponentReverseOrderValue": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "ForwardFrequencyFactor": {
+     "plain": 54355.87092846534
+    },
+    "ForwardActivationEnergy": {
+     "plain": 211200.80000000002
+    },
+    "ForwardTemperatureExponent": {
+     "plain": 0.0
+    },
+    "ReverseFrequencyFactor": {
+     "plain": 0.0
+    },
+    "ReverseActivationEnergy": {
+     "plain": 211200.80000000002
+    },
+    "ReverseTemperatureExponent": {
+     "plain": 0.0
+    },
+    "HeatOfReactionValue": {
+     "plain": -41952.0
+    }
+   },
+   "package_sets_count": 1,
+   "case_sets_count": 1
+  },
+  "3.hold": {
+   "status": "held",
+   "can_solve_held": false
+  },
+  "3.start_basis_change": {
+   "status": "ok",
+   "returned": null
+  },
+  "3.remove": {
+   "status": "ok",
+   "form": "name",
+   "reaction_kept": false,
+   "package_sets": [],
+   "case_sets": [],
+   "case_reactions": [],
+   "reactions_count": 0,
+   "reaction_item": {
+    "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+   },
+   "case_set_item": {
+    "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+   },
+   "package_sets_count": 0,
+   "case_sets_count": 0,
+   "R-101_set": {
+    "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+   },
+   "R-101_set_fresh": {
+    "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+   }
+  },
+  "3.switch": {
+   "status": "ok",
+   "package": "SRK",
+   "package_sets": [],
+   "components": [
+    "Toluene",
+    "Hydrogen",
+    "Methane",
+    "Benzene"
+   ]
+  },
+  "3.recreate": {
+   "status": "re-created",
+   "matches_original": true,
+   "active_reactions": [
+    "HDA"
+   ],
+   "case_sets": [
+    "HDA Set"
+   ],
+   "package_sets_before_associate": []
+  },
+  "3.associate": {
+   "status": "ok",
+   "returned": null,
+   "package_sets": [
+    "HDA Set"
+   ],
+   "case_sets": [
+    "HDA Set"
+   ]
+  },
+  "3.end_basis_change": {
+   "status": "ok",
+   "returned": null
+  },
+  "3.after_reads": {
+   "status": "ok",
+   "package": "SRK",
+   "package_sets": [
+    "HDA Set"
+   ],
+   "case_sets": [
+    "HDA Set"
+   ],
+   "set_active": [
+    "HDA"
+   ],
+   "can_solve": false,
+   "caps": {
+    "T-101 MaximumIterations": 1000,
+    "RCY-1 MaximumIterationsValue": 20.0,
+    "RCY-2 MaximumIterationsValue": 20.0
+   },
+   "r101_set": {
+    "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+   },
+   "matches_original": [
+    {
+     "member": "ReactantStoichCoefValue",
+     "original": [
+      -1.0,
+      -1.0,
+      1.0,
+      1.0
+     ],
+     "now": [
+      -32767.0,
+      -32767.0,
+      -32767.0,
+      -32767.0
+     ]
+    },
+    {
+     "member": "ForwardFrequencyFactor",
+     "original": {
+      "plain": 54355.87092846534
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ForwardActivationEnergy",
+     "original": {
+      "plain": 211200.80000000002
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ForwardTemperatureExponent",
+     "original": {
+      "plain": 0.0
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ReverseFrequencyFactor",
+     "original": {
+      "plain": 0.0
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ReverseActivationEnergy",
+     "original": {
+      "plain": 211200.80000000002
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ReverseTemperatureExponent",
+     "original": {
+      "plain": 0.0
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    }
+   ],
+   "law": "differs from the original in ReactantStoichCoefValue, ForwardFrequencyFactor, ForwardActivationEnergy, ForwardTemperatureExponent, ReverseFrequencyFactor, ReverseActivationEnergy, ReverseTemperatureExponent",
+   "matches_original_build_handle": [
+    {
+     "member": "ReactantStoichCoefValue",
+     "original": [
+      -1.0,
+      -1.0,
+      1.0,
+      1.0
+     ],
+     "now": [
+      -32767.0,
+      -32767.0,
+      -32767.0,
+      -32767.0
+     ]
+    },
+    {
+     "member": "ForwardFrequencyFactor",
+     "original": {
+      "plain": 54355.87092846534
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ForwardActivationEnergy",
+     "original": {
+      "plain": 211200.80000000002
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ForwardTemperatureExponent",
+     "original": {
+      "plain": 0.0
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ReverseFrequencyFactor",
+     "original": {
+      "plain": 0.0
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ReverseActivationEnergy",
+     "original": {
+      "plain": 211200.80000000002
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ReverseTemperatureExponent",
+     "original": {
+      "plain": 0.0
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    }
+   ]
+  },
+  "3.r101_set": {
+   "status": "written; the read-back does not read HDA Set (recorded, not a stop)",
+   "reads_back": false,
+   "read": {
+    "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+   },
+   "handle": "ok",
+   "write": "ok",
+   "readback": {
+    "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+   },
+   "readback_old": {
+    "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+   },
+   "s": 0.036
+  },
+  "3.release": {
+   "status": "returned",
+   "call_s": 28.964,
+   "idle_s": 0.001,
+   "total_s": 28.966,
+   "can_solve": true
+  },
+  "4.reads_after_release": {
+   "status": "read",
+   "law": {
+    "lookup": "ok",
+    "answer": "yes",
+    "not_back": null,
+    "heat_of_reaction": {
+     "plain": -41952.0
+    },
+    "build_handle": {
+     "answer": "yes",
+     "not_back": null,
+     "heat_of_reaction": {
+      "plain": -41952.0
+     }
+    }
+   },
+   "links": {
+    "answer": "no",
+    "read": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "calls": {
+     "lookup": "ok",
+     "set": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     },
+     "name": null
+    },
+    "old_handle": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "set_active": [
+     "HDA"
+    ],
+    "package_sets": [
+     "HDA Set"
+    ],
+    "case_sets": [
+     "HDA Set"
+    ]
+   },
+   "state": {
+    "state": "ok",
+    "column": {
+     "converged": false,
+     "products_known": false,
+     "iterations": 1000
+    },
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 0
+    },
+    "converged": false,
+    "unknown_streams": [
+     "Benzene",
+     "Benzene Product",
+     "Column Bottoms",
+     "Drum Gas"
+    ],
+    "conversion": 1.9468808696498678e-16,
+    "streams": {
+     "read": 26,
+     "raised": [],
+     "no_flow": [
+      "Benzene",
+      "Benzene Product",
+      "Column Bottoms",
+      "Drum Gas"
+     ]
+    },
+    "answer": "no"
+   },
+   "new_windows": []
+  },
+  "4.after_release": {
+   "status": "not converged",
+   "column": false,
+   "recycles": {
+    "RCY-1": 1,
+    "RCY-2": 0
+   }
+  },
+  "4.retry": {
+   "status": "not converged"
+  },
+  "4.after_retry": {
+   "status": "not converged"
+  },
+  "4.reads_after_sequence": {
+   "status": "read",
+   "law": {
+    "lookup": "ok",
+    "answer": "yes",
+    "not_back": null,
+    "heat_of_reaction": {
+     "plain": -41952.0
+    },
+    "build_handle": {
+     "answer": "yes",
+     "not_back": null,
+     "heat_of_reaction": {
+      "plain": -41952.0
+     }
+    }
+   },
+   "links": {
+    "answer": "no",
+    "read": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "calls": {
+     "lookup": "ok",
+     "set": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     },
+     "name": null
+    },
+    "old_handle": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "set_active": [
+     "HDA"
+    ],
+    "package_sets": [
+     "HDA Set"
+    ],
+    "case_sets": [
+     "HDA Set"
+    ]
+   },
+   "state": {
+    "state": "ok",
+    "column": {
+     "converged": false,
+     "products_known": false,
+     "iterations": 1000
+    },
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 0
+    },
+    "converged": false,
+    "unknown_streams": [
+     "Benzene",
+     "Benzene Product",
+     "Column Bottoms",
+     "Drum Gas"
+    ],
+    "conversion": 1.9468808696498678e-16,
+    "streams": {
+     "read": 26,
+     "raised": [],
+     "no_flow": [
+      "Benzene",
+      "Benzene Product",
+      "Column Bottoms",
+      "Drum Gas"
+     ]
+    },
+    "answer": "no"
+   },
+   "new_windows": []
+  }
+ },
+ "reads": {
+  "4.reads_after_release": {
+   "law": {
+    "lookup": "ok",
+    "answer": "yes",
+    "not_back": null,
+    "heat_of_reaction": {
+     "plain": -41952.0
+    },
+    "build_handle": {
+     "answer": "yes",
+     "not_back": null,
+     "heat_of_reaction": {
+      "plain": -41952.0
+     }
+    }
+   },
+   "links": {
+    "answer": "no",
+    "read": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "calls": {
+     "lookup": "ok",
+     "set": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     },
+     "name": null
+    },
+    "old_handle": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "set_active": [
+     "HDA"
+    ],
+    "package_sets": [
+     "HDA Set"
+    ],
+    "case_sets": [
+     "HDA Set"
+    ]
+   },
+   "state": {
+    "state": "ok",
+    "column": {
+     "converged": false,
+     "products_known": false,
+     "iterations": 1000
+    },
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 0
+    },
+    "converged": false,
+    "unknown_streams": [
+     "Benzene",
+     "Benzene Product",
+     "Column Bottoms",
+     "Drum Gas"
+    ],
+    "conversion": 1.9468808696498678e-16,
+    "streams": {
+     "read": 26,
+     "raised": [],
+     "no_flow": [
+      "Benzene",
+      "Benzene Product",
+      "Column Bottoms",
+      "Drum Gas"
+     ]
+    },
+    "answer": "no"
+   }
+  },
+  "4.reads_after_sequence": {
+   "law": {
+    "lookup": "ok",
+    "answer": "yes",
+    "not_back": null,
+    "heat_of_reaction": {
+     "plain": -41952.0
+    },
+    "build_handle": {
+     "answer": "yes",
+     "not_back": null,
+     "heat_of_reaction": {
+      "plain": -41952.0
+     }
+    }
+   },
+   "links": {
+    "answer": "no",
+    "read": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "calls": {
+     "lookup": "ok",
+     "set": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     },
+     "name": null
+    },
+    "old_handle": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "set_active": [
+     "HDA"
+    ],
+    "package_sets": [
+     "HDA Set"
+    ],
+    "case_sets": [
+     "HDA Set"
+    ]
+   },
+   "state": {
+    "state": "ok",
+    "column": {
+     "converged": false,
+     "products_known": false,
+     "iterations": 1000
+    },
+    "recycles": {
+     "RCY-1": 1,
+     "RCY-2": 0
+    },
+    "converged": false,
+    "unknown_streams": [
+     "Benzene",
+     "Benzene Product",
+     "Column Bottoms",
+     "Drum Gas"
+    ],
+    "conversion": 1.9468808696498678e-16,
+    "streams": {
+     "read": 26,
+     "raised": [],
+     "no_flow": [
+      "Benzene",
+      "Benzene Product",
+      "Column Bottoms",
+      "Drum Gas"
+     ]
+    },
+    "answer": "no"
+   }
+  }
+ },
+ "questions": {
+  "law_after_release": {
+   "answer": "yes",
+   "not_back": null,
+   "build_handle": "yes",
+   "heat_of_reaction": {
+    "plain": -41952.0
+   },
+   "after_sequence": "yes",
+   "build_handle_after_sequence": "yes"
+  },
+  "r101_after_release": {
+   "answer": "no",
+   "read": {
+    "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+   },
+   "calls": {
+    "lookup": "ok",
+    "set": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "name": null
+   },
+   "old_handle": {
+    "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+   },
+   "after_sequence": "no"
+  },
+  "loop_converges": {
+   "answer": "no",
+   "conversion": 1.9468808696498678e-16,
+   "column": {
+    "converged": false,
+    "products_known": false,
+    "iterations": 1000
+   },
+   "recycles": {
+    "RCY-1": 1,
+    "RCY-2": 0
+   },
+   "unknown_streams": [
+    "Benzene",
+    "Benzene Product",
+    "Column Bottoms",
+    "Drum Gas"
+   ],
+   "streams": {
+    "read": 26,
+    "raised": [],
+    "no_flow": [
+     "Benzene",
+     "Benzene Product",
+     "Column Bottoms",
+     "Drum Gas"
+    ]
+   }
+  }
+ },
+ "purpose_met": {
+  "met": true,
+  "reached": [
+   "1.open",
+   "2.caps",
+   "2.release",
+   "2.follow_up",
+   "2.after",
+   "3.before",
+   "3.hold",
+   "3.start_basis_change",
+   "3.remove",
+   "3.switch",
+   "3.recreate",
+   "3.associate",
+   "3.end_basis_change",
+   "3.after_reads",
+   "3.r101_set",
+   "3.release",
+   "4.reads_after_release",
+   "4.after_release",
+   "4.retry",
+   "4.after_retry",
+   "4.reads_after_sequence"
+  ],
+  "without_outcome": [],
+  "questions": {
+   "law_after_release": "yes",
+   "r101_after_release": "no",
+   "loop_converges": "no"
+  },
+  "unanswered": []
+ },
+ "oracle11": {
+  "case": "probe11_cs4_oracle.hsc",
+  "record_stamp": "20261113_011736",
+  "sha256_before": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+  "sha256_after": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+  "unchanged": true
+ },
+ "step_1": {
+  "what": "the probe-11 oracle as saved",
+  "status": "completed",
+  "checks": {
+   "components_as_recorded": true,
+   "conversion": 0.7500000164303807,
+   "conversion_record": 0.7500000164303807,
+   "conversion_within_tolerance": true,
+   "trays": 42,
+   "feed_stages": [
+    "20__Main Tower"
+   ],
+   "cap": 10000,
+   "converged": true,
+   "sensitivity_setting": "tightened",
+   "recycle_max": {
+    "RCY-1": 100.0,
+    "RCY-2": 100.0
+   },
+   "package": "Peng-Robinson"
+  },
+  "state": {
+   "package": "Peng-Robinson",
+   "column": {
+    "converged": true,
+    "iterations": 2,
+    "cap": 10000,
+    "trays": 42,
+    "feed_stages": [
+     "20__Main Tower"
+    ],
+    "products_known": true,
+    "active": [
+     "Benzene Purity",
+     "Benzene Recovery",
+     "Condenser Temperature"
+    ]
+   },
+   "recycles": {
+    "RCY-1": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 100.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    },
+    "RCY-2": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 100.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    }
+   },
+   "unknown_streams": [],
+   "conversion": 0.7500000164303807,
+   "converged": true
+  },
+  "copy": "probe19_work_main_20261128_114017.hsc"
+ },
+ "step_2": {
+  "what": "the caps, the baseline release and its follow-up",
+  "status": "completed",
+  "can_solve_held": false,
+  "writes": {
+   "T-101 MaximumIterations": {
+    "write": "ok",
+    "readback": 1000
+   },
+   "RCY-1 MaximumIterationsValue": {
+    "write": "ok",
+    "readback": 20.0
+   },
+   "RCY-2 MaximumIterationsValue": {
+    "write": "ok",
+    "readback": 20.0
+   }
+  },
+  "release": {
+   "label": "the baseline: the caps written, nothing else",
+   "call_s": 0.003,
+   "idle_s": 0.0,
+   "total_s": 0.004,
+   "can_solve": true
+  },
+  "follow_up": null,
+  "caps_read_back": true,
+  "state": {
+   "package": "Peng-Robinson",
+   "column": {
+    "converged": true,
+    "iterations": 2,
+    "cap": 1000,
+    "trays": 42,
+    "feed_stages": [
+     "20__Main Tower"
+    ],
+    "products_known": true,
+    "active": [
+     "Benzene Purity",
+     "Benzene Recovery",
+     "Condenser Temperature"
+    ]
+   },
+   "recycles": {
+    "RCY-1": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 20.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    },
+    "RCY-2": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 20.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    }
+   },
+   "unknown_streams": [],
+   "conversion": 0.7500000164303807,
+   "converged": true
+  }
+ },
+ "step_3": {
+  "what": "probe 18's re-creation of HDA Set on SRK and the release, watched: 3.before, 3.hold, 3.start_basis_change, 3.remove (HDA Set removed), 3.switch (SRK), 3.recreate (probe 11's build), 3.associate, 3.end_basis_change, 3.after_reads (the law and R-101's set recorded), 3.r101_set (R-101 written after EndBasisChange; its read-back recorded), 3.pre_release_windows, 3.release",
+  "status": "completed",
+  "calls": {
+   "hold": {
+    "write": "ok",
+    "can_solve_held": false,
+    "s": 0.005
+   },
+   "start_basis_change": {
+    "result": "ok",
+    "returned": null,
+    "s": 0.038
+   },
+   "remove": {
+    "tries": [
+     {
+      "form": "name",
+      "argument": "HDA Set",
+      "result": "ok",
+      "returned": null
+     }
+    ],
+    "package_sets": [],
+    "case_sets": [],
+    "case_reactions": [],
+    "reactions_count": 0,
+    "reaction_item": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "case_set_item": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "package_sets_count": 0,
+    "case_sets_count": 0,
+    "R-101_set": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "R-101_set_fresh": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "s": 0.111,
+    "reaction_kept": false
+   },
+   "switch": {
+    "write": {
+     "write": "ok",
+     "readback": "SRK"
+    },
+    "package_sets": [],
+    "components": [
+     "Toluene",
+     "Hydrogen",
+     "Methane",
+     "Benzene"
+    ],
+    "s": 0.006
+   },
+   "recreate": {
+    "reaction_kept": false,
+    "calls": [
+     {
+      "call": "ReactionSets.Add",
+      "argument": "HDA Set",
+      "result": "ok"
+     },
+     {
+      "call": "Reactions.Add",
+      "argument": [
+       "HDA",
+       "kineticrxn"
+      ],
+      "result": "ok"
+     },
+     {
+      "call": "Reactants.Add",
+      "argument": "Toluene",
+      "result": "ok"
+     },
+     {
+      "call": "Reactants.Add",
+      "argument": "Hydrogen",
+      "result": "ok"
+     },
+     {
+      "call": "Reactants.Add",
+      "argument": "Benzene",
+      "result": "ok"
+     },
+     {
+      "call": "Reactants.Add",
+      "argument": "Methane",
+      "result": "ok"
+     },
+     {
+      "call": "write",
+      "member": "ReactantStoichCoefValue",
+      "value": [
+       -1.0,
+       -1.0,
+       1.0,
+       1.0
+      ],
+      "write": "ok",
+      "readback": [
+       -1.0,
+       -1.0,
+       1.0,
+       1.0
+      ],
+      "reads_back": true
+     },
+     {
+      "call": "write",
+      "member": "ComponentForwardOrderValue",
+      "value": [
+       1.0,
+       0.5,
+       0.0,
+       0.0
+      ],
+      "write": "ok",
+      "readback": [
+       1.0,
+       0.5,
+       0.0,
+       0.0
+      ],
+      "reads_back": true
+     },
+     {
+      "call": "write",
+      "member": "ComponentReverseOrderValue",
+      "value": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "write": "ok",
+      "readback": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "reads_back": true
+     },
+     {
+      "call": "ActiveReactions.Add",
+      "argument": "HDA",
+      "result": "ok"
+     },
+     {
+      "call": "write",
+      "member": "Basis",
+      "value": 2,
+      "write": "ok",
+      "readback": 2,
+      "reads_back": true
+     },
+     {
+      "call": "write",
+      "member": "ForwardFrequencyFactor",
+      "value": 54355.87092846534,
+      "write": "ok",
+      "readback": 54355.87092846534,
+      "reads_back": true
+     },
+     {
+      "call": "write",
+      "member": "ForwardActivationEnergy",
+      "value": 211200.80000000002,
+      "write": "ok",
+      "readback": 211200.80000000002,
+      "reads_back": true
+     },
+     {
+      "call": "write",
+      "member": "ForwardTemperatureExponent",
+      "value": 0.0,
+      "write": "ok",
+      "readback": 0.0,
+      "reads_back": true
+     },
+     {
+      "call": "write",
+      "member": "ReverseFrequencyFactor",
+      "value": 0.0,
+      "write": "ok",
+      "readback": 0.0,
+      "reads_back": true
+     },
+     {
+      "call": "write",
+      "member": "ReverseActivationEnergy",
+      "value": 211200.80000000002,
+      "write": "ok",
+      "readback": 211200.80000000002,
+      "reads_back": true
+     },
+     {
+      "call": "write",
+      "member": "ReverseTemperatureExponent",
+      "value": 0.0,
+      "write": "ok",
+      "readback": 0.0,
+      "reads_back": true
+     },
+     {
+      "call": "write",
+      "member": "ReactionPhase",
+      "value": 0,
+      "write": "ok",
+      "readback": 0,
+      "reads_back": true
+     }
+    ],
+    "failed": null,
+    "set_name": "HDA Set",
+    "reaction_name": "HDA",
+    "package_sets_before_associate": [],
+    "active_reactions": [
+     "HDA"
+    ],
+    "case_sets": [
+     "HDA Set"
+    ],
+    "reaction": {
+     "Basis": 2,
+     "BasisUnits": "kPa",
+     "RateUnits": "kgmole/m3-s",
+     "ReactionPhase": 0,
+     "BaseComponent": "<COMObject <unknown>>",
+     "ReactantStoichCoefValue": [
+      -1.0,
+      -1.0,
+      1.0,
+      1.0
+     ],
+     "ComponentForwardOrderValue": [
+      1.0,
+      0.5,
+      0.0,
+      0.0
+     ],
+     "ComponentReverseOrderValue": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "ForwardFrequencyFactor": {
+      "plain": 54355.87092846534
+     },
+     "ForwardActivationEnergy": {
+      "plain": 211200.80000000002
+     },
+     "ForwardTemperatureExponent": {
+      "plain": 0.0
+     },
+     "ReverseFrequencyFactor": {
+      "plain": 0.0
+     },
+     "ReverseActivationEnergy": {
+      "plain": 211200.80000000002
+     },
+     "ReverseTemperatureExponent": {
+      "plain": 0.0
+     },
+     "HeatOfReactionValue": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    "matches_original": true,
+    "s": 0.044
+   },
+   "associate": {
+    "result": "ok",
+    "returned": null,
+    "package_sets": [
+     "HDA Set"
+    ],
+    "case_sets": [
+     "HDA Set"
+    ],
+    "s": 0.005
+   },
+   "end_basis_change": {
+    "result": "ok",
+    "returned": null,
+    "s": 0.055
+   },
+   "r101_set": {
+    "read": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "handle": "ok",
+    "write": "ok",
+    "readback": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "readback_old": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "s": 0.036
+   }
+  },
+  "before": {
+   "package": "Peng-Robinson",
+   "components": [
+    "Toluene",
+    "Hydrogen",
+    "Methane",
+    "Benzene"
+   ],
+   "package_sets": [
+    "HDA Set"
+   ],
+   "R-101_set": "HDA Set",
+   "case_sets": [
+    "HDA Set"
+   ],
+   "case_reactions": [
+    "HDA"
+   ],
+   "reaction": {
+    "Basis": 2,
+    "BasisUnits": "kPa",
+    "RateUnits": "kgmole/m3-s",
+    "ReactionPhase": 0,
+    "BaseComponent": "<COMObject <unknown>>",
+    "ReactantStoichCoefValue": [
+     -1.0,
+     -1.0,
+     1.0,
+     1.0
+    ],
+    "ComponentForwardOrderValue": [
+     1.0,
+     0.5,
+     0.0,
+     0.0
+    ],
+    "ComponentReverseOrderValue": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "ForwardFrequencyFactor": {
+     "plain": 54355.87092846534
+    },
+    "ForwardActivationEnergy": {
+     "plain": 211200.80000000002
+    },
+    "ForwardTemperatureExponent": {
+     "plain": 0.0
+    },
+    "ReverseFrequencyFactor": {
+     "plain": 0.0
+    },
+    "ReverseActivationEnergy": {
+     "plain": 211200.80000000002
+    },
+    "ReverseTemperatureExponent": {
+     "plain": 0.0
+    },
+    "HeatOfReactionValue": {
+     "plain": -41952.0
+    }
+   },
+   "package_sets_count": 1,
+   "case_sets_count": 1
+  },
+  "reaction_kept": false,
+  "matches_original": true,
+  "after": {
+   "can_solve": false,
+   "package": "SRK",
+   "package_sets": [
+    "HDA Set"
+   ],
+   "case_sets": [
+    "HDA Set"
+   ],
+   "case_reactions": [
+    "HDA"
+   ],
+   "set_active": [
+    "HDA"
+   ],
+   "caps": {
+    "T-101 MaximumIterations": 1000,
+    "RCY-1 MaximumIterationsValue": 20.0,
+    "RCY-2 MaximumIterationsValue": 20.0
+   },
+   "R-101_set": {
+    "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+   },
+   "reaction": {
+    "Basis": 2,
+    "BasisUnits": "kPa",
+    "RateUnits": "kgmole/m3-s",
+    "ReactionPhase": 0,
+    "BaseComponent": "<COMObject <unknown>>",
+    "ReactantStoichCoefValue": [
+     -32767.0,
+     -32767.0,
+     -32767.0,
+     -32767.0
+    ],
+    "ComponentForwardOrderValue": [
+     1.0,
+     0.5,
+     0.0,
+     0.0
+    ],
+    "ComponentReverseOrderValue": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "ForwardFrequencyFactor": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "ForwardActivationEnergy": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "ForwardTemperatureExponent": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "ReverseFrequencyFactor": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "ReverseActivationEnergy": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "ReverseTemperatureExponent": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "HeatOfReactionValue": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    }
+   },
+   "matches_original": [
+    {
+     "member": "ReactantStoichCoefValue",
+     "original": [
+      -1.0,
+      -1.0,
+      1.0,
+      1.0
+     ],
+     "now": [
+      -32767.0,
+      -32767.0,
+      -32767.0,
+      -32767.0
+     ]
+    },
+    {
+     "member": "ForwardFrequencyFactor",
+     "original": {
+      "plain": 54355.87092846534
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ForwardActivationEnergy",
+     "original": {
+      "plain": 211200.80000000002
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ForwardTemperatureExponent",
+     "original": {
+      "plain": 0.0
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ReverseFrequencyFactor",
+     "original": {
+      "plain": 0.0
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ReverseActivationEnergy",
+     "original": {
+      "plain": 211200.80000000002
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ReverseTemperatureExponent",
+     "original": {
+      "plain": 0.0
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    }
+   ],
+   "reaction_build_handle": {
+    "Basis": 2,
+    "BasisUnits": "kPa",
+    "RateUnits": "kgmole/m3-s",
+    "ReactionPhase": 0,
+    "BaseComponent": "<COMObject <unknown>>",
+    "ReactantStoichCoefValue": [
+     -32767.0,
+     -32767.0,
+     -32767.0,
+     -32767.0
+    ],
+    "ComponentForwardOrderValue": [
+     1.0,
+     0.5,
+     0.0,
+     0.0
+    ],
+    "ComponentReverseOrderValue": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "ForwardFrequencyFactor": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "ForwardActivationEnergy": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "ForwardTemperatureExponent": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "ReverseFrequencyFactor": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "ReverseActivationEnergy": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "ReverseTemperatureExponent": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "HeatOfReactionValue": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    }
+   },
+   "matches_original_build_handle": [
+    {
+     "member": "ReactantStoichCoefValue",
+     "original": [
+      -1.0,
+      -1.0,
+      1.0,
+      1.0
+     ],
+     "now": [
+      -32767.0,
+      -32767.0,
+      -32767.0,
+      -32767.0
+     ]
+    },
+    {
+     "member": "ForwardFrequencyFactor",
+     "original": {
+      "plain": 54355.87092846534
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ForwardActivationEnergy",
+     "original": {
+      "plain": 211200.80000000002
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ForwardTemperatureExponent",
+     "original": {
+      "plain": 0.0
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ReverseFrequencyFactor",
+     "original": {
+      "plain": 0.0
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ReverseActivationEnergy",
+     "original": {
+      "plain": 211200.80000000002
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    },
+    {
+     "member": "ReverseTemperatureExponent",
+     "original": {
+      "plain": 0.0
+     },
+     "now": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     }
+    }
+   ]
+  },
+  "switched": true,
+  "on_package": true,
+  "one_set": true,
+  "release": {
+   "label": "the package switched to SRK, HDA Set re-created and attached to R-101",
+   "put": "ok",
+   "call_s": 28.964,
+   "idle_s": 0.001,
+   "total_s": 28.966,
+   "can_solve": true
+  }
+ },
+ "step_4": {
+  "what": "after the release, each part in its own block: 4.reads_after_release, probe 14's part 2 (4.after_release, 4.retry, 4.after_retry), 4.reads_after_sequence",
+  "status": "completed",
+  "reads_after_release": {
+   "law": {
+    "lookup": "ok",
+    "reaction": {
+     "Basis": 2,
+     "BasisUnits": "kPa",
+     "RateUnits": "kgmole/m3-s",
+     "ReactionPhase": 0,
+     "BaseComponent": "<COMObject <unknown>>",
+     "ReactantStoichCoefValue": [
+      -1.0,
+      -1.0,
+      1.0,
+      1.0
+     ],
+     "ComponentForwardOrderValue": [
+      1.0,
+      0.5,
+      0.0,
+      0.0
+     ],
+     "ComponentReverseOrderValue": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "ForwardFrequencyFactor": {
+      "plain": 54355.87092846534
+     },
+     "ForwardActivationEnergy": {
+      "plain": 211200.80000000002
+     },
+     "ForwardTemperatureExponent": {
+      "plain": 0.0
+     },
+     "ReverseFrequencyFactor": {
+      "plain": 0.0
+     },
+     "ReverseActivationEnergy": {
+      "plain": 211200.80000000002
+     },
+     "ReverseTemperatureExponent": {
+      "plain": 0.0
+     },
+     "HeatOfReactionValue": {
+      "plain": -41952.0
+     }
+    },
+    "matches_original": true,
+    "law_back": true
+   },
+   "law_build_handle": {
+    "reaction": {
+     "Basis": 2,
+     "BasisUnits": "kPa",
+     "RateUnits": "kgmole/m3-s",
+     "ReactionPhase": 0,
+     "BaseComponent": "<COMObject <unknown>>",
+     "ReactantStoichCoefValue": [
+      -1.0,
+      -1.0,
+      1.0,
+      1.0
+     ],
+     "ComponentForwardOrderValue": [
+      1.0,
+      0.5,
+      0.0,
+      0.0
+     ],
+     "ComponentReverseOrderValue": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "ForwardFrequencyFactor": {
+      "plain": 54355.87092846534
+     },
+     "ForwardActivationEnergy": {
+      "plain": 211200.80000000002
+     },
+     "ForwardTemperatureExponent": {
+      "plain": 0.0
+     },
+     "ReverseFrequencyFactor": {
+      "plain": 0.0
+     },
+     "ReverseActivationEnergy": {
+      "plain": 211200.80000000002
+     },
+     "ReverseTemperatureExponent": {
+      "plain": 0.0
+     },
+     "HeatOfReactionValue": {
+      "plain": -41952.0
+     }
+    },
+    "matches_original": true,
+    "law_back": true,
+    "answer": "yes",
+    "not_back": null,
+    "heat_of_reaction": {
+     "plain": -41952.0
+    }
+   },
+   "links": {
+    "R-101_set_fresh": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "R-101_fresh_calls": {
+     "lookup": "ok",
+     "set": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     },
+     "name": null
+    },
+    "R-101_set": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "set_active": [
+     "HDA"
+    ],
+    "package_sets": [
+     "HDA Set"
+    ],
+    "case_sets": [
+     "HDA Set"
+    ]
+   },
+   "state": {
+    "package": "SRK",
+    "column": {
+     "converged": false,
+     "iterations": 1000,
+     "cap": 1000,
+     "trays": 42,
+     "feed_stages": [
+      "20__Main Tower"
+     ],
+     "products_known": false,
+     "active": [
+      "Benzene Purity",
+      "Benzene Recovery",
+      "Condenser Temperature"
+     ]
+    },
+    "recycles": {
+     "RCY-1": {
+      "ignored": false,
+      "convergence": 1,
+      "iterations": [
+       6.0
+      ],
+      "max": 20.0,
+      "sensitivities": {
+       "Flow": 1.0,
+       "Temp": 1.0,
+       "Pres": 1.0,
+       "Comp": 1.0,
+       "Enth": 1.0,
+       "VapFrac": 1.0
+      }
+     },
+     "RCY-2": {
+      "ignored": false,
+      "convergence": 0,
+      "iterations": [
+       0.0
+      ],
+      "max": 20.0,
+      "sensitivities": {
+       "Flow": 1.0,
+       "Temp": 1.0,
+       "Pres": 1.0,
+       "Comp": 1.0,
+       "Enth": 1.0,
+       "VapFrac": 1.0
+      }
+     }
+    },
+    "unknown_streams": [
+     "Benzene",
+     "Benzene Product",
+     "Column Bottoms",
+     "Drum Gas"
+    ],
+    "conversion": 1.9468808696498678e-16,
+    "converged": false
+   },
+   "flows": {
+    "streams": [
+     "Toluene",
+     "Hydrogen",
+     "Drum Liquid",
+     "Toluene Feed",
+     "Preheated Feed",
+     "Recycle Gas",
+     "Heated Feed",
+     "Quench Gas",
+     "Separator Gas",
+     "Reactor Effluent",
+     "Cooled Reactor Effluent",
+     "Separator Liquid",
+     "Liquid Feed",
+     "Column Bottoms",
+     "Benzene Product",
+     "Mixer outlet to E-101",
+     "C-101A/B outlet to tee",
+     "V-102 outlet to tee (overhead)",
+     "S16",
+     "Flash Gas",
+     "Drum Gas",
+     "Benzene",
+     "Separator Gas RCY",
+     "Column Bottoms RCY",
+     "Column Feed",
+     "V-101 Vent"
+    ],
+    "flows": {
+     "Toluene": 108.7,
+     "Hydrogen": 301.0,
+     "Drum Liquid": 144.09946579485106,
+     "Toluene Feed": 144.09946579485106,
+     "Preheated Feed": 1207.1107441978693,
+     "Recycle Gas": 762.0112784030183,
+     "Heated Feed": 1207.1107441978693,
+     "Quench Gas": 42.780285266168406,
+     "Separator Gas": 804.7916020248814,
+     "Reactor Effluent": 1249.8910294640377,
+     "Cooled Reactor Effluent": 1249.8910294640377,
+     "Separator Liquid": 144.43233778823358,
+     "Liquid Feed": 143.40022572892985,
+     "Column Bottoms": -32767.0,
+     "Benzene Product": -32767.0,
+     "Mixer outlet to E-101": 1207.1107441978693,
+     "C-101A/B outlet to tee": 804.7915636691866,
+     "V-102 outlet to tee (overhead)": 1105.4586916758042,
+     "S16": 300.6670896509227,
+     "Flash Gas": 1.0321120593037025,
+     "Drum Gas": -32767.0,
+     "Benzene": -32767.0,
+     "Separator Gas RCY": 804.7915636691866,
+     "Column Bottoms RCY": 35.39946579485108,
+     "Column Feed": 143.40022572892985,
+     "V-101 Vent": 0.0
+    }
+   },
+   "new_windows": []
+  },
+  "end": {
+   "column_run": null,
+   "extra_passes": [],
+   "state": {
+    "package": "SRK",
+    "column": {
+     "converged": false,
+     "iterations": 1000,
+     "cap": 1000,
+     "trays": 42,
+     "feed_stages": [
+      "20__Main Tower"
+     ],
+     "products_known": false,
+     "active": [
+      "Benzene Purity",
+      "Benzene Recovery",
+      "Condenser Temperature"
+     ]
+    },
+    "recycles": {
+     "RCY-1": {
+      "ignored": false,
+      "convergence": 1,
+      "iterations": [
+       6.0
+      ],
+      "max": 20.0,
+      "sensitivities": {
+       "Flow": 1.0,
+       "Temp": 1.0,
+       "Pres": 1.0,
+       "Comp": 1.0,
+       "Enth": 1.0,
+       "VapFrac": 1.0
+      }
+     },
+     "RCY-2": {
+      "ignored": false,
+      "convergence": 0,
+      "iterations": [
+       0.0
+      ],
+      "max": 20.0,
+      "sensitivities": {
+       "Flow": 1.0,
+       "Temp": 1.0,
+       "Pres": 1.0,
+       "Comp": 1.0,
+       "Enth": 1.0,
+       "VapFrac": 1.0
+      }
+     }
+    },
+    "unknown_streams": [
+     "Benzene",
+     "Benzene Product",
+     "Column Bottoms",
+     "Drum Gas"
+    ],
+    "conversion": 1.9468808696498678e-16,
+    "converged": false
+   }
+  },
+  "retry": {
+   "goals": {
+    "Reflux Ratio": 2.0,
+    "Distillate Rate": 0.029333333333333333,
+    "Ovhd Vap Rate": 0.0002777777777777778
+   },
+   "startup_active": {
+    "Reflux Ratio": "ok",
+    "Ovhd Vap Rate": "ok",
+    "Distillate Rate": "ok",
+    "Reflux Rate": "ok",
+    "Btms Prod Rate": "ok",
+    "Benzene Purity": "ok",
+    "Benzene Recovery": "ok",
+    "Condenser Temperature": "ok",
+    "Methane to Vent": "ok"
+   },
+   "startup": {
+    "label": "SRK: start-up specifications",
+    "run": "ok",
+    "idle": 0.001,
+    "s": 3.761,
+    "converged": false,
+    "iterations": 1000,
+    "active": [
+     "Reflux Ratio",
+     "Ovhd Vap Rate",
+     "Distillate Rate"
+    ],
+    "specs": {
+     "Reflux Ratio": {
+      "current": 0.05879500387421223,
+      "goal": 2.0
+     },
+     "Ovhd Vap Rate": {
+      "current": 8.699398376305789e-05,
+      "goal": 0.0002777777777777778
+     },
+     "Distillate Rate": {
+      "current": 4.54740876473831e-06,
+      "goal": 0.029333333333333333
+     }
+    }
+   },
+   "final_active": {
+    "Reflux Ratio": "ok",
+    "Ovhd Vap Rate": "ok",
+    "Distillate Rate": "ok",
+    "Reflux Rate": "ok",
+    "Btms Prod Rate": "ok",
+    "Benzene Purity": "ok",
+    "Benzene Recovery": "ok",
+    "Condenser Temperature": "ok",
+    "Methane to Vent": "ok"
+   },
+   "final": {
+    "label": "SRK: final specifications",
+    "run": "ok",
+    "idle": 0.001,
+    "s": 4.019,
+    "converged": false,
+    "iterations": 1000,
+    "active": [
+     "Benzene Purity",
+     "Benzene Recovery",
+     "Condenser Temperature"
+    ],
+    "specs": {
+     "Benzene Purity": {
+      "current": 0.9921064875984735,
+      "goal": 0.995
+     },
+     "Benzene Recovery": {
+      "current": 0.02798479651449467,
+      "goal": 0.99
+     },
+     "Condenser Temperature": {
+      "current": -31.9673753557571,
+      "goal": 80.0
+     }
+    }
+   },
+   "converged": false
+  },
+  "final": {
+   "package": "SRK",
+   "column": {
+    "converged": false,
+    "iterations": 1000,
+    "cap": 1000,
+    "trays": 42,
+    "feed_stages": [
+     "20__Main Tower"
+    ],
+    "products_known": false,
+    "active": [
+     "Benzene Purity",
+     "Benzene Recovery",
+     "Condenser Temperature"
+    ]
+   },
+   "recycles": {
+    "RCY-1": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      6.0
+     ],
+     "max": 20.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    },
+    "RCY-2": {
+     "ignored": false,
+     "convergence": 0,
+     "iterations": [
+      0.0
+     ],
+     "max": 20.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    }
+   },
+   "unknown_streams": [
+    "Benzene",
+    "Benzene Product",
+    "Column Bottoms",
+    "Drum Gas"
+   ],
+   "conversion": 1.9468808696498678e-16,
+   "converged": false
+  },
+  "reads_after_sequence": {
+   "law": {
+    "lookup": "ok",
+    "reaction": {
+     "Basis": 2,
+     "BasisUnits": "kPa",
+     "RateUnits": "kgmole/m3-s",
+     "ReactionPhase": 0,
+     "BaseComponent": "<COMObject <unknown>>",
+     "ReactantStoichCoefValue": [
+      -1.0,
+      -1.0,
+      1.0,
+      1.0
+     ],
+     "ComponentForwardOrderValue": [
+      1.0,
+      0.5,
+      0.0,
+      0.0
+     ],
+     "ComponentReverseOrderValue": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "ForwardFrequencyFactor": {
+      "plain": 54355.87092846534
+     },
+     "ForwardActivationEnergy": {
+      "plain": 211200.80000000002
+     },
+     "ForwardTemperatureExponent": {
+      "plain": 0.0
+     },
+     "ReverseFrequencyFactor": {
+      "plain": 0.0
+     },
+     "ReverseActivationEnergy": {
+      "plain": 211200.80000000002
+     },
+     "ReverseTemperatureExponent": {
+      "plain": 0.0
+     },
+     "HeatOfReactionValue": {
+      "plain": -41952.0
+     }
+    },
+    "matches_original": true,
+    "law_back": true
+   },
+   "law_build_handle": {
+    "reaction": {
+     "Basis": 2,
+     "BasisUnits": "kPa",
+     "RateUnits": "kgmole/m3-s",
+     "ReactionPhase": 0,
+     "BaseComponent": "<COMObject <unknown>>",
+     "ReactantStoichCoefValue": [
+      -1.0,
+      -1.0,
+      1.0,
+      1.0
+     ],
+     "ComponentForwardOrderValue": [
+      1.0,
+      0.5,
+      0.0,
+      0.0
+     ],
+     "ComponentReverseOrderValue": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "ForwardFrequencyFactor": {
+      "plain": 54355.87092846534
+     },
+     "ForwardActivationEnergy": {
+      "plain": 211200.80000000002
+     },
+     "ForwardTemperatureExponent": {
+      "plain": 0.0
+     },
+     "ReverseFrequencyFactor": {
+      "plain": 0.0
+     },
+     "ReverseActivationEnergy": {
+      "plain": 211200.80000000002
+     },
+     "ReverseTemperatureExponent": {
+      "plain": 0.0
+     },
+     "HeatOfReactionValue": {
+      "plain": -41952.0
+     }
+    },
+    "matches_original": true,
+    "law_back": true,
+    "answer": "yes",
+    "not_back": null,
+    "heat_of_reaction": {
+     "plain": -41952.0
+    }
+   },
+   "links": {
+    "R-101_set_fresh": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "R-101_fresh_calls": {
+     "lookup": "ok",
+     "set": {
+      "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+     },
+     "name": null
+    },
+    "R-101_set": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "set_active": [
+     "HDA"
+    ],
+    "package_sets": [
+     "HDA Set"
+    ],
+    "case_sets": [
+     "HDA Set"
+    ]
+   },
+   "state": {
+    "package": "SRK",
+    "column": {
+     "converged": false,
+     "iterations": 1000,
+     "cap": 1000,
+     "trays": 42,
+     "feed_stages": [
+      "20__Main Tower"
+     ],
+     "products_known": false,
+     "active": [
+      "Benzene Purity",
+      "Benzene Recovery",
+      "Condenser Temperature"
+     ]
+    },
+    "recycles": {
+     "RCY-1": {
+      "ignored": false,
+      "convergence": 1,
+      "iterations": [
+       6.0
+      ],
+      "max": 20.0,
+      "sensitivities": {
+       "Flow": 1.0,
+       "Temp": 1.0,
+       "Pres": 1.0,
+       "Comp": 1.0,
+       "Enth": 1.0,
+       "VapFrac": 1.0
+      }
+     },
+     "RCY-2": {
+      "ignored": false,
+      "convergence": 0,
+      "iterations": [
+       0.0
+      ],
+      "max": 20.0,
+      "sensitivities": {
+       "Flow": 1.0,
+       "Temp": 1.0,
+       "Pres": 1.0,
+       "Comp": 1.0,
+       "Enth": 1.0,
+       "VapFrac": 1.0
+      }
+     }
+    },
+    "unknown_streams": [
+     "Benzene",
+     "Benzene Product",
+     "Column Bottoms",
+     "Drum Gas"
+    ],
+    "conversion": 1.9468808696498678e-16,
+    "converged": false
+   },
+   "flows": {
+    "streams": [
+     "Toluene",
+     "Hydrogen",
+     "Drum Liquid",
+     "Toluene Feed",
+     "Preheated Feed",
+     "Recycle Gas",
+     "Heated Feed",
+     "Quench Gas",
+     "Separator Gas",
+     "Reactor Effluent",
+     "Cooled Reactor Effluent",
+     "Separator Liquid",
+     "Liquid Feed",
+     "Column Bottoms",
+     "Benzene Product",
+     "Mixer outlet to E-101",
+     "C-101A/B outlet to tee",
+     "V-102 outlet to tee (overhead)",
+     "S16",
+     "Flash Gas",
+     "Drum Gas",
+     "Benzene",
+     "Separator Gas RCY",
+     "Column Bottoms RCY",
+     "Column Feed",
+     "V-101 Vent"
+    ],
+    "flows": {
+     "Toluene": 108.7,
+     "Hydrogen": 301.0,
+     "Drum Liquid": 144.09946579485106,
+     "Toluene Feed": 144.09946579485106,
+     "Preheated Feed": 1207.1107441978693,
+     "Recycle Gas": 762.0112784030183,
+     "Heated Feed": 1207.1107441978693,
+     "Quench Gas": 42.780285266168406,
+     "Separator Gas": 804.7916020248814,
+     "Reactor Effluent": 1249.8910294640377,
+     "Cooled Reactor Effluent": 1249.8910294640377,
+     "Separator Liquid": 144.43233778823358,
+     "Liquid Feed": 143.40022572892985,
+     "Column Bottoms": -32767.0,
+     "Benzene Product": -32767.0,
+     "Mixer outlet to E-101": 1207.1107441978693,
+     "C-101A/B outlet to tee": 804.7915636691866,
+     "V-102 outlet to tee (overhead)": 1105.4586916758042,
+     "S16": 300.6670896509227,
+     "Flash Gas": 1.0321120593037025,
+     "Drum Gas": -32767.0,
+     "Benzene": -32767.0,
+     "Separator Gas RCY": 804.7915636691866,
+     "Column Bottoms RCY": 35.39946579485108,
+     "Column Feed": 143.40022572892985,
+     "V-101 Vent": 0.0
+    }
+   },
+   "new_windows": []
+  }
+ },
+ "monitor": {
+  "samples": 15,
+  "sqlservr_pids": [
+   4048,
+   7032
+  ],
+  "label_at_end": "close",
+  "gone_at": null,
+  "stopped_at": null,
+  "release": {
+   "label": "3.release",
+   "samples": 6,
+   "rule": "over the last 60 s: solving at >= 0.5 CPU s per s; waiting below 0.05",
+   "note": "derived from the monitor's samples (a rule of this probe), not a HYSYS reading",
+   "new_windows": [],
+   "cpu_rate_whole": 0.936,
+   "cpu_rate": 0.936,
+   "series": [
+    {
+     "t": 36.9,
+     "cpu_rate": 0.93
+    },
+    {
+     "t": 41.9,
+     "cpu_rate": 0.928
+    },
+    {
+     "t": 46.91,
+     "cpu_rate": 0.945
+    },
+    {
+     "t": 51.92,
+     "cpu_rate": 0.942
+    },
+    {
+     "t": 56.93,
+     "cpu_rate": 0.936
+    }
+   ],
+   "verdict": "not needed: the release returned in 28.966 s",
+   "release_returned_s": 28.966
+  }
+ },
+ "session_exit": {
+  "quit": true,
+  "killed": false,
+  "pid": 56844
+ },
+ "work_copies": [
+  {
+   "file": "probe19_work_main_20261128_114017.hsc",
+   "identical_after_copy": true,
+   "identical_at_end": true
+  }
+ ],
+ "still_running": [],
+ "exit_code": 0
+}

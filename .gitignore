@@ -6,6 +6,8 @@ runs/
 *.hsc.bak
 # the cs4 oracle of M1 (probe 11) is D1's acceptance target, so it is kept
 !tools/hysys_probes/results/probe11_cs4_oracle.hsc
+# the acceptance oracle at the basis of decision 15 (probe 14, run 1 of docs/optimization/M1_RUN_PLAN.md), kept likewise
+!tools/hysys_probes/results/probe14_cs4_oracle.hsc
 
 # RAG embedding cache and legacy root junction
 sketch2sim/RAG/cache/

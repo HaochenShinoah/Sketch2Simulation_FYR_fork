@@ -1,0 +1,297 @@
+{
+  "variables": [
+    {
+      "id": "H101_Tout",
+      "equipment": "H-101",
+      "kind": "continuous",
+      "unit": "C",
+      "hysys_handle": {
+        "object": "stream",
+        "name": "Heated Feed",
+        "member": "Temperature",
+        "setter": "SetValue"
+      },
+      "justification": "furnace outlet is the reactor inlet temperature; the reactor is adiabatic",
+      "note": "Raises conversion, which in this model only the cost of R-101 and the effluent limits oppose (W12, point 3). The probe-11 oracle, at the basis before decision 15, has 600 C here, on the lower bound of the schemas' example (open point 5 of PROPOSED_CHANGES_v0.8.md; M2). Left out at M1 (orch_decisions_e_variables.md, point 2): initial, which code reads back from the gated base case (A8b), which does not exist yet at decision 15's basis; the bounds with their provenance, confidence and class, which are settled at M2 with \"a separate search base or changed bounds\" (MANIFEST_SCHEMAS.md section 3); and opposed_by (M2, W8)."
+    },
+    {
+      "id": "purge",
+      "equipment": "TEE_FROM_V-102_OVERHEAD",
+      "kind": "continuous",
+      "unit": "-",
+      "hysys_handle": {
+        "object": "operation",
+        "name": "Tee from V-102 (overhead)",
+        "member": "SplitsValue",
+        "index": 1
+      },
+      "justification": "methane build-up vs hydrogen loss",
+      "note": "Left out at M1 (orch_decisions_e_variables.md, point 2): initial, which code reads back from the gated base case (A8b), which does not exist yet at decision 15's basis; the bounds with their provenance, confidence and class, which are settled at M2 with \"a separate search base or changed bounds\" (MANIFEST_SCHEMAS.md section 3); and opposed_by (M2, W8)."
+    },
+    {
+      "id": "H2_to_tol_fresh",
+      "equipment": "S3",
+      "kind": "continuous",
+      "unit": "mol/mol",
+      "hysys_handle": {
+        "object": "stream",
+        "name": "Hydrogen",
+        "member": "MolarFlow",
+        "setter": "SetValue",
+        "written_as": "ratio x the reference toluene feed (108.7 kgmole/h), so the written flow is 150-600 kgmole/h and the variable stays intensive"
+      },
+      "justification": "fresh hydrogen per fresh toluene; the reactor-inlet H2/aromatics ratio >= 5 is an outcome constraint, not a specification",
+      "note": "The variable is intensive; the manifest writes it as a flow, the ratio times the reference toluene feed (written_as; MANIFEST_SCHEMAS.md section 3). Left out at M1 (orch_decisions_e_variables.md, point 2): initial, which code reads back from the gated base case (A8b), which does not exist yet at decision 15's basis; the bounds with their provenance, confidence and class, which are settled at M2 with \"a separate search base or changed bounds\" (MANIFEST_SCHEMAS.md section 3); and opposed_by (M2, W8)."
+    },
+    {
+      "id": "T101_rec",
+      "equipment": "T-101",
+      "kind": "continuous",
+      "unit": "-",
+      "hysys_handle": {
+        "object": "column_spec",
+        "name": "T-101 Benzene Column",
+        "spec": "Benzene Recovery",
+        "member": "GoalValue"
+      },
+      "justification": "purity is pinned, so the recovery is the column's remaining operational degree of freedom: product loss (raw-material cost) against reboiler duty; the reflux ratio is an output",
+      "note": "The spec is named Benzene Recovery, as session F's manifest names it (orch_decisions_e_variables.md, point 2). The probe-11 oracle has 0.99 here, on the upper bound of the schemas' example (open point 5 of PROPOSED_CHANGES_v0.8.md; M2). Left out at M1 (orch_decisions_e_variables.md, point 2): initial, which code reads back from the gated base case (A8b), which does not exist yet at decision 15's basis; the bounds with their provenance, confidence and class, which are settled at M2 with \"a separate search base or changed bounds\" (MANIFEST_SCHEMAS.md section 3); and opposed_by (M2, W8)."
+    },
+    {
+      "id": "T101_P",
+      "equipment": "T-101",
+      "kind": "continuous",
+      "unit": "kPa",
+      "hysys_handle": {
+        "object": "tray_section",
+        "name": "T-101 Benzene Column/Main Tower",
+        "member": "TopStagePressure",
+        "setter": "SetValue"
+      },
+      "justification": "condenser must be served by cooling water",
+      "note": "condenser_utility is not named: at the specified condenser temperature its slack does not move with x (plan section 9.4, item 3); whether the condenser temperature becomes a variable or follows the pressure is settled with the cs4 variables at M2 (W14 (e); MANIFEST_SCHEMAS.md section 2). Left out at M1 (orch_decisions_e_variables.md, point 2): initial, which code reads back from the gated base case (A8b), which does not exist yet at decision 15's basis; the bounds with their provenance, confidence and class, which are settled at M2 with \"a separate search base or changed bounds\" (MANIFEST_SCHEMAS.md section 3); and opposed_by (M2, W8)."
+    },
+    {
+      "id": "E102_Tout",
+      "equipment": "E-102",
+      "kind": "continuous",
+      "unit": "C",
+      "hysys_handle": {
+        "object": "stream",
+        "name": "Cooled Reactor Effluent",
+        "member": "Temperature",
+        "setter": "SetValue"
+      },
+      "justification": "separator temperature; the lower bound keeps E-102 on cooling water",
+      "note": "The probe-11 oracle has 38 C here, below the lower bound of 40 C of the schemas' example (open point 5 of PROPOSED_CHANGES_v0.8.md; M2; facts file section 17.5, finding 11). Left out at M1 (orch_decisions_e_variables.md, point 2): initial, which code reads back from the gated base case (A8b), which does not exist yet at decision 15's basis; the bounds with their provenance, confidence and class, which are settled at M2 with \"a separate search base or changed bounds\" (MANIFEST_SCHEMAS.md section 3); and opposed_by (M2, W8)."
+    },
+    {
+      "id": "R101_V1",
+      "equipment": "R-101",
+      "kind": "continuous",
+      "unit": "m3",
+      "hysys_handle": {
+        "object": "operation",
+        "name": "R-101 Bed 1",
+        "member": "TubeLengthValue (written as V / (pi/4 x D^2 x N) at the fixed TubeDiameterValue, 2.3 m; verified for one PFR in M1 probe 10, where TotalVolume was refused while length and diameter were the specified pair)",
+        "written_as": "the volume of the bed at the reference feed; the costed volume is the written volume x scale_factor"
+      },
+      "justification": "kinetic reactor only (decided policy), its first bed; conversion is an output",
+      "status": "a continuous variable: M1 probe 10 showed the volume write of one PFR with the solver held, then a re-solve, on 2026-11-12, so the condition of A2 holds (facts file section 12); on the beds of R-101 the write is a first execution, still to come: probe 14 stopped before the beds (facts file section 18)",
+      "note": "With R101_V2, in place of the one reactor volume R101_V (decision 15 (1)); raises conversion, which in this model only the cost of R-101 and the effluent limits oppose (W12, point 3). The bed is sized so that its exit reaches 655 C (Problem 13.11's design rule) by the oracle probe, which has not built the beds yet (probe 14 stopped before them: facts file section 18). The bounds of the two bed volumes, \"…\" in the schemas' example, are open until M2 (decision 15 (1); open point 2 of PROPOSED_CHANGES_v0.8.md). Left out at M1 (orch_decisions_e_variables.md, point 2): initial, which code reads back from the gated base case (A8b), which does not exist yet at decision 15's basis; the bounds with their provenance, confidence and class, which are settled at M2 with \"a separate search base or changed bounds\" (MANIFEST_SCHEMAS.md section 3); and opposed_by (M2, W8)."
+    },
+    {
+      "id": "R101_V2",
+      "equipment": "R-101",
+      "kind": "continuous",
+      "unit": "m3",
+      "hysys_handle": {
+        "object": "operation",
+        "name": "R-101 Bed 2",
+        "member": "TubeLengthValue (as for R101_V1)",
+        "written_as": "the volume of the bed at the reference feed; the costed volume is the written volume x scale_factor"
+      },
+      "justification": "kinetic reactor only (decided policy), its second bed; conversion is an output",
+      "status": "as for R101_V1",
+      "note": "As for R101_V1, for the second bed, whose inlet the quench sets (decision 15 (1)). Left out at M1 (orch_decisions_e_variables.md, point 2): initial, which code reads back from the gated base case (A8b), which does not exist yet at decision 15's basis; the bounds with their provenance, confidence and class, which are settled at M2 with \"a separate search base or changed bounds\" (MANIFEST_SCHEMAS.md section 3); and opposed_by (M2, W8)."
+    }
+  ],
+  "structural_tier": [
+    {
+      "id": "T101_N",
+      "equipment": "T-101",
+      "kind": "integer",
+      "unit": "stages",
+      "hysys_handle": {
+        "object": "tray_section",
+        "name": "T-101 Benzene Column/Main Tower",
+        "member": "NumberOfTrays"
+      },
+      "status": "stage count verified writable; the feed is re-created at N/2 (delete and re-add, verified in probe 8); N changes between runs (G3) in round one",
+      "note": "N is stated in theoretical stages of the tray section (condenser and reboiler excluded), not in the real trays E2 costs: ceil(N / efficiency), the efficiency being workbook:sizing.tray_efficiency_distillation, 0.6 (decision 15 (2); W13). The write is made with the solver running, outside the hold (W16.6; M1 probe 11). cs4's T-101 has 25 stages (decision 15 (3), plan section 9.7), which E2 costs as ceil(25 / 0.6) = 42 trays. Left out at M1 (orch_decisions_e_variables.md, point 2): initial, which code reads back from the gated base case (A8b), and the bounds, stated in stages, which are M2's."
+    }
+  ],
+  "constraints": [
+    {
+      "id": "purity_spec_met",
+      "kind": "check",
+      "class": "hidden",
+      "handled_by": "stage-1 gate (label spec_not_met), which runs this test only where a pin exists (A1) and, during the base-case build, reads the pin from the manifest (A8c): the mole fraction of Benzene in S15 must be within 1e-4 of the pinned purity_min (design_basis.product.purity_min, workbook:run.purity_min); purity is pinned as a column spec, so a mismatch means the spec is inactive; never a slack"
+    },
+    {
+      "id": "reactor_bed1_T_max",
+      "kind": "outcome",
+      "type": "upper_limit",
+      "class": "measurable",
+      "read": {
+        "object": "stream",
+        "name": "R-101 Bed 1 Outlet",
+        "member": "Temperature",
+        "unit": "C",
+        "note": "the product of R-101 Bed 1, which enters R-101 Quench Mixer: the name D0 gives that stream by default (internal_streams.bed_1_outlet of the completion block; d0_handback.md, item 4); if the block names it otherwise, this file follows the block (orch_decisions_e_variables.md, point 2 and \"For other sessions\")"
+      },
+      "limit": {
+        "value": 655,
+        "unit": "C",
+        "note": "decided on 2026-11-26 (decision 15 (1), plan section 9.7): 655 C at the exit of each bed, the maximum that Turton's Problem 13.11 sets for its catalytic beds (checked in the full text) and its design rule, by which each bed is sized so that its exit reaches 655 C; this settles for cs4 whether the limit is the 660 C Turton's Table 1.7 lists for R-101 or the 700 C of the thermal-process literature (W12; open point 2 of PROPOSED_CHANGES_v0.8.md); whether per-pass conversion gets a sourced upper limit stays open until the cs4 variables.json is written at M2 (facts file section 17.5, finding 6)"
+      },
+      "source": "operating_windows (hard; lit:Turton et al., 4th edition, Problem 13.11)",
+      "slack_scale": {
+        "value": 10,
+        "unit": "K",
+        "from": "design_basis.utilities.dT_min (workbook:sizing.dT_min_C)"
+      }
+    },
+    {
+      "id": "reactor_bed2_T_max",
+      "kind": "outcome",
+      "type": "upper_limit",
+      "class": "measurable",
+      "read": {
+        "object": "stream",
+        "name": "Reactor Effluent",
+        "member": "Temperature",
+        "unit": "C",
+        "note": "the product of R-101 Bed 2"
+      },
+      "limit": {
+        "value": 655,
+        "unit": "C",
+        "note": "as at bed 1 (decision 15 (1))"
+      },
+      "source": "operating_windows (hard; lit:Turton et al., 4th edition, Problem 13.11)",
+      "slack_scale": {
+        "value": 10,
+        "unit": "K",
+        "from": "design_basis.utilities.dT_min (workbook:sizing.dT_min_C)"
+      }
+    },
+    {
+      "id": "h2_ratio",
+      "kind": "outcome",
+      "type": "ratio_limit",
+      "class": "measurable",
+      "read": {
+        "numerator": {
+          "object": "stream",
+          "name": "Heated Feed",
+          "member": "ComponentMolarFlowValue",
+          "components": [
+            "Hydrogen"
+          ]
+        },
+        "denominator": {
+          "object": "stream",
+          "name": "Heated Feed",
+          "member": "ComponentMolarFlowValue",
+          "components": [
+            "Toluene",
+            "Benzene"
+          ]
+        },
+        "unit": "mol/mol",
+        "note": "H2 / aromatics at the reactor inlet; the M1 oracle (probe 11) gives 4.840 on Heated Feed and 4.992 with the quench gas, against this hard minimum of 5 (Turton's own streams give 4.851 and 5.004); where the ratio is read, and whether the limit stays hard, is settled with the cs4 variables at M2 (open point 4 of PROPOSED_CHANGES_v0.8.md; Turton explains the 5:1 ratio of his catalytic system, the regime of R-101 under decision 15 (1), by carbon on the catalyst, and requires 2.0 for the non-catalytic reactor: facts file section 17.5, finding 7)"
+      },
+      "limit": {
+        "min": 5,
+        "unit": "mol/mol"
+      },
+      "source": "operating_windows (hard)",
+      "slack_scale": {
+        "value": 5,
+        "unit": "mol/mol",
+        "from": "the limit itself"
+      }
+    },
+    {
+      "id": "condenser_utility",
+      "kind": "outcome",
+      "type": "temperature_approach",
+      "class": "measurable",
+      "read": {
+        "object": "stream",
+        "name": "Benzene Product",
+        "member": "Temperature",
+        "unit": "C",
+        "note": "the column-internal copy of the liquid distillate (cf.MaterialStreams.Item), which leaves the condenser at the condenser temperature; with that temperature an active specification (A3) the read is a specified value, and what the constraint then measures is still open after the M1 column test, which made cs4's condenser temperature an active specification at 80 C (plan section 9.4, item 3); at that specification the read is 80 C, so the slack is 80 - 30 - 10 = 40 K at every point"
+      },
+      "limit": {
+        "supply_T": {
+          "value": 30,
+          "unit": "C",
+          "from": "design_basis.utilities.cooling_water.supply_T (workbook:utilities.Cooling Water)"
+        },
+        "dT_min": {
+          "value": 10,
+          "unit": "K",
+          "from": "design_basis.utilities.dT_min (workbook:sizing.dT_min_C)"
+        },
+        "side": "above"
+      },
+      "source": "plausibility rule",
+      "slack_scale": {
+        "value": 10,
+        "unit": "K",
+        "from": "design_basis.utilities.dT_min (workbook:sizing.dT_min_C)"
+      }
+    },
+    {
+      "id": "production",
+      "kind": "equality",
+      "enforced_by": "evaluator:exact scaling of the reference feed, so that the mass flow of Benzene in S15 equals the target (all tunables are intensive, except the reactor volumes, on cs4 the volumes of the two beds (decision 15 (1)), which are written at the reference feed and costed x scale_factor, A2; assert at validation)"
+    },
+    {
+      "id": "convergence",
+      "kind": "hidden",
+      "class": "hidden",
+      "handled_by": "stage 1 of the gate passes; feasibility classifier (labels from every phase; steers the Bayesian phase)"
+    }
+  ],
+  "objectives": [
+    {
+      "id": "capex_MUSD",
+      "direction": "min",
+      "unit": "MUSD (total module cost in the workbook's economics.cost_year; not annualized)"
+    },
+    {
+      "id": "opex_MUSD_y",
+      "direction": "min",
+      "unit": "MUSD/y (utilities + raw materials - by-product credits at the workbook's run.operating_hours)"
+    },
+    {
+      "id": "co2e_kg_t",
+      "direction": "min",
+      "unit": "kg CO2e per tonne of Benzene (scope 1 + 2)"
+    }
+  ],
+  "reported": [
+    "energy_GJ_t",
+    "purity",
+    "recovery",
+    "co2e_annual_t_y"
+  ],
+  "identifier_rule": "one name per quantity everywhere: the objective ids are the ledger and Pareto-record metric keys",
+  "reference_point": {
+    "policy": "per problem, frozen when phase 1 ends (A15): component-wise worst feasible value over the rows of phases 0 and 1 and the base row + 10 % of the range, minimization convention; with fewer than 10 feasible rows the worst values and the range behind the 10 % margin both come from the converged rows; in a benchmark it is frozen when phase 1 of every seed has ended, over these rows of all seeds and engines; stored in search.json; run_manifest.json records the rule that set the point"
+  }
+}

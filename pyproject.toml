@@ -53,6 +53,7 @@ include = ["sketch2sim*"]
 "sketch2sim.RAG" = ["components_list.xlsx", "mixture_recipes.txt"]
 "sketch2sim.instructions" = ["*.txt", "hysys_template_base.py"]
 "sketch2sim.optim.settings" = ["optim_settings.xlsx", "THIRD_PARTY_NOTICES.md"]
+"sketch2sim.optim.hysys" = ["hysys_com_facts.json"]
 
 [tool.ruff]
 target-version = "py310"

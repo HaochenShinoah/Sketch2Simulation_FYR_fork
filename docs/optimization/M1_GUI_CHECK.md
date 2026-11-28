@@ -6,8 +6,10 @@ Turton." He named no file. Asked on 2026-11-26 which files he opened, he did not
 that the files he reviewed are those this sheet names (`probe11_cs4_oracle.hsc` for cs4; `probe12_cs5_drawn.hsc`
 and `probe12_cs5_at_purity.hsc` for cs5). His decisions of 2026-11-26 are in the review record at the end of this
 sheet; a citation such as "(W12)" names an item of the change list he approved that day,
-`PROPOSED_CHANGES_v0.8.md`. The text between this note and that record is that of 2026-11-13, with dated pointers
-to the record and dated notes from the check against Turton's full text added; the edits made to this sheet on
+`PROPOSED_CHANGES_v0.8.md`. Decision 15, which he approved the same evening after the check against Turton's full
+text (plan section 9.7; cited as "decision 15 (1)" and so on), is recorded at the end of the review record. The text
+between this note and that record is that of 2026-11-13, with dated pointers to the record, dated notes from the
+check against Turton's full text and dated notes of 2026-11-27 on decision 15 added; the edits made to this sheet on
 2026-11-15 are archived in `archive_v0.7_proposal/` and not adopted (W1).
 
 The two "afternoons in the GUI" of M1 (plan section 8) were done through COM on 2026-11-13 by two scripts:
@@ -17,6 +19,10 @@ after a review of the first runs. This sheet lists what to open and what to look
 the script recorded, so a mismatch is easy to spot. Open the cases in HYSYS V11 with File > Open.
 **Do not save over them.** If you change anything, use File > Save As with a new name, because
 `probe11_cs4_oracle.hsc` is D1's acceptance target.
+
+*2026-11-27: since decision 15 (4) of 2026-11-26 (plan section 9.7), D1's acceptance target is a new oracle that
+probe 14 is to build on a copy of `probe11_cs4_oracle.hsc`; this file is kept unchanged, as the record of the basis
+of W12 and the evidence of the register's alternatives, so the rule above stands.*
 
 ## cs4 (HDA): `tools/hysys_probes/results/probe11_cs4_oracle.hsc`
 
@@ -108,7 +114,16 @@ above is the sum of the two rounded rows.*
 **7. Modelling choices to judge** (say if any is wrong for the oracle):
 - (a) H-101 is a plain heater. The fork built a dynamic fired heater, which never solves in steady state.
 - (b) The quench enters at the PFR inlet.
+
+  *2026-11-27: decided on 2026-11-26 by decision 15 (1) (plan section 9.7): in the optimization model R-101 is
+  Turton's catalytic reactor of his Problem 13.11, two adiabatic beds (in HYSYS two PFRs with a mixer between them)
+  with Quench Gas mixed in as a cold shot at the inlet of the second; this case keeps the inlet quench, as the
+  evidence of the register's alternative of the reactor type.*
 - (c) The letdown to V-103 is a vessel pressure drop of 2090 kPa on V-103, not a valve. The fork built no valve.
+
+  *2026-11-27: decided on 2026-11-26 by decision 15 (6) (plan section 9.7): with V-103 at 2.8 bar (choice (g)) the
+  vessel pressure drop becomes 2110 kPa, from 2390 to 280 kPa; the column feed then reaches T-101 at 250 kPa, about
+  14 kPa below its feed stage, which the register records with the letdown.*
 - (d) V-101 got a vapour outlet, *V-101 Vent*, which carries no flow. P11 logged the case without it: the drum's
   liquid and 17 more streams stayed unknown.
 - (e) The condenser runs at 80 °C, a chosen value. Turton's 112 °C was not run, and a desk estimate rules it out:
@@ -122,7 +137,15 @@ above is the sum of the two rounded rows.*
 
   *2026-11-26: the decision on this proposal is in the review record at the end of this sheet (W14, W16.9).*
 - (f) Turton's 42 trays are used as equilibrium stages.
+
+  *2026-11-27: decided on 2026-11-26 by decision 15 (2) and (3) (plan section 9.7): the tray efficiency is 0.6,
+  shipped unflagged, and T-101 has 25 stages with the feed at stage 12, which E2 costs as ceil(25 / 0.6) = 42 trays,
+  Turton's count; this case keeps its 42 stages.*
 - (g) V-103 runs at 3.0 bar, Turton's vessel pressure. Turton's S17 is at 2.8 bar.
+
+  *2026-11-27: decided on 2026-11-26 by decision 15 (6) (plan section 9.7): V-103 runs at 2.8 bar: Turton's
+  simulation input (Table 13.1) flashes it at 2.8 (no unit printed), and Table 1.5 gives S17 at 2.8 bar; 3.0 bar,
+  this case's value, is the register's alternative.*
 - (h) R-101 is 198.85 m³, against Turton's 59.0 m³ vessel. There are two likely causes (not tested):
   - Luyben's rate law is homogeneous: it is written per unit of reactor volume, not for Turton's catalyst bed;
     *2026-11-26: Turton's catalytic law (his Problem 13.11) is written per m³ of reactor too; what differs is the
@@ -133,6 +156,12 @@ above is the sum of the two rounded rows.*
   between them?
 
   *2026-11-26: the answer to this question is in the review record at the end of this sheet (W12, W14).*
+
+  *2026-11-27: decided on 2026-11-26 by decision 15 (1) and (4) (plan section 9.7): R-101 of the optimization model
+  is two PFRs in series with the quench between them, Turton's two catalytic beds of Problem 13.11 with his
+  catalytic law, each bed sized so that its exit reaches 655 °C (41.0 m³ in all by a desk calculation, against his
+  41.5 m³ bed); this case is kept unchanged, and D1's acceptance target is a new oracle that probe 14 is to build at
+  the decided basis.*
 
 **8. Optional live test.** Change *Heated Feed* to 605 °C, then back to 600 °C. Each change re-converges in about
 1 s. The conversion moves from 75.00 to about 82.7 %, then back to 74.998 %.
@@ -279,18 +308,22 @@ of four classes, and the class says who decides (rule 8, W2). Three of them occu
 | choice, as the saved case shows it | class | decided on 2026-11-26 | item |
 |---|---|---|---|
 | (a) H-101 is a plain heater, in place of a fired heater | `representation` | Kept. Invariant: the duty is the furnace's; fuel, efficiency, furnace cost and emissions are E2's (the metrics engine's). | W14 |
-| (b) *Quench Gas* enters R-101 at the inlet, with *Heated Feed* | `representation` | Kept. Turton's own reactor analysis uses the mixed inlet, 588 °C (section 23.5.1; his simulation of section 13.5 mixes the streams too; checked in the full text). The register records that a quench inside the reactor would need 12 to 28 % less volume (desk calculation; see (h) below). | W14, W12 |
-| (c) the letdown to V-103 is a vessel pressure drop of 2090 kPa, not a valve | `representation` | Kept. Invariant: adiabatic, no work. | W14 |
+| (b) *Quench Gas* enters R-101 at the inlet, with *Heated Feed* | `representation` | Kept. Turton's own reactor analysis uses the mixed inlet, 588 °C (section 23.5.1; his simulation of section 13.5 mixes the streams too; checked in the full text). The register records that a quench inside the reactor would need 12 to 28 % less volume (desk calculation; see (h) below). *2026-11-27: superseded by decision 15 (1): two beds, with the quench at the inlet of the second (at the end of this record).* | W14, W12; decision 15 (1) |
+| (c) the letdown to V-103 is a vessel pressure drop of 2090 kPa, not a valve | `representation` | Kept. Invariant: adiabatic, no work. *2026-11-27: decision 15 (6) makes the drop 2110 kPa, from 2390 to 280 kPa (at the end of this record).* | W14; decision 15 (6) |
 | (d) V-101 has the vapour outlet *V-101 Vent*, which carries no flow | `representation` | Kept. D0 adds the missing outlet of a vessel built with only its drawn outlet and records it in the completion block (`add_outlets`); the preflight no longer stops on it. Invariant: no flow, at the base case; the flow is read on every evaluated point and reported as a measurable slack, never as a hidden failure (the type, the tolerance and the scale of that slack are fixed with the constraint catalogue at M1). | W14, W16.1 |
 | (e) the condenser of T-101 runs at 80 °C | `design_alternative` | Kept as the base value. The proposal of item (e) is approved: D1's cs4 manifest carries 80 °C with its reason. Desk calculation (an estimate): with 80 °C fixed, the column-pressure variable is feasible only between about 170 and 340 kPa. Whether the temperature becomes a variable or follows the pressure is settled with the cs4 variables at M2. | W14, W16.9 |
-| (f) T-101 has 42 stages, for Turton's 42 trays | `uncertain_physics` | A tray efficiency is a workbook constant, never a search variable: `sizing.tray_efficiency_distillation`, 0.7, shipped flagged (rule 4 of Turton's Table 11.14 gives 60 to 90 % for distillation, checked in the full text; for T-101 he assumes 0.6 in Problem 13.7 and Example 11.2, so 0.7 is not yet confirmed for cs4: facts file section 17.5). E2 costs real trays, `ceil(N / efficiency)` with N the stage count of the tray section. Turton's 42 sieve trays are about 25 to 29 theoretical stages at 0.6 to 0.7; the oracle's 42 stages are costed as 60 trays and a column about 40 m high at 0.7, against Turton's 29 m (desk calculation). Probe 13 ran on 2026-11-26 (W17; facts file section 16): at 29 stages L/D is 1.44 and the reboiler duty within 2 % of Turton's, and, by W13's rule, 29 stages at 0.7 are costed as 42 trays. On these results Haochen decided on 2026-11-26 that T-101 is re-based at 25 to 29 stages (open point 3). | W13 |
-| (g) V-103 runs at 3.0 bar; Turton's S17 is at 2.8 bar | none | No conflict: Turton's Table 1.7 gives the vessel value and Table 1.5 the stream value (his simulation flashes V-103 at 2.8 bar: facts file section 17.5, finding 3). | W14 |
-| (h) R-101 is 198.85 m³; Turton's vessel is 59.0 m³ | `uncertain_physics` (the rate law) | The oracle is kept, with the inlet quench of (b). In the optimization model R-101 is a non-catalytic adiabatic plug-flow reactor, Turton's own alternative at his stream conditions. The answer and the numbers follow this table. | W12 |
+| (f) T-101 has 42 stages, for Turton's 42 trays | `uncertain_physics` | A tray efficiency is a workbook constant, never a search variable: `sizing.tray_efficiency_distillation`, 0.7, shipped flagged (rule 4 of Turton's Table 11.14 gives 60 to 90 % for distillation, checked in the full text; for T-101 he assumes 0.6 in Problem 13.7 and Example 11.2, so 0.7 is not yet confirmed for cs4: facts file section 17.5). E2 costs real trays, `ceil(N / efficiency)` with N the stage count of the tray section. Turton's 42 sieve trays are about 25 to 29 theoretical stages at 0.6 to 0.7; the oracle's 42 stages are costed as 60 trays and a column about 40 m high at 0.7, against Turton's 29 m (desk calculation). Probe 13 ran on 2026-11-26 (W17; facts file section 16): at 29 stages L/D is 1.44 and the reboiler duty within 2 % of Turton's, and, by W13's rule, 29 stages at 0.7 are costed as 42 trays. On these results Haochen decided on 2026-11-26 that T-101 is re-based at 25 to 29 stages (open point 3). *2026-11-27: decision 15 (2) and (3) set the efficiency at 0.6, shipped unflagged, and the count at 25 (at the end of this record).* | W13; decision 15 (2), (3) |
+| (g) V-103 runs at 3.0 bar; Turton's S17 is at 2.8 bar | none | No conflict: Turton's Table 1.7 gives the vessel value and Table 1.5 the stream value (his simulation flashes V-103 at 2.8 bar: facts file section 17.5, finding 3). *2026-11-27: superseded by decision 15 (6): V-103 runs at 2.8 bar, and 3.0 bar is the register's alternative (at the end of this record).* | W14; decision 15 (6) |
+| (h) R-101 is 198.85 m³; Turton's vessel is 59.0 m³ | `uncertain_physics` (the rate law) | The oracle is kept, with the inlet quench of (b). In the optimization model R-101 is a non-catalytic adiabatic plug-flow reactor, Turton's own alternative at his stream conditions. The answer and the numbers follow this table. *2026-11-27: superseded by decision 15 (1) and (4) (at the end of this record).* | W12; decision 15 (1), (4) |
 
 No decision of 2026-11-26 changes the saved case: the oracle is kept (W12, point 1); the review made no HYSYS
-run, and probe 13 worked on copies and left the oracle unchanged.
+run, and probe 13 worked on copies and left the oracle unchanged. Decision 15 (4) keeps it unchanged too: probe 14
+is to build the new oracle on a copy. (2026-11-27: probe 14 worked on a copy, and the oracle's sha256 was the same
+before and after its run; the run stopped in its part 2, before it built the new oracle: facts file section 18.)
 
-**(h): the answer, and what the reactor now is (W12; decided on 2026-11-26).**
+**(h): the answer, and what the reactor now is (W12; decided on 2026-11-26).** *2026-11-27: superseded for the
+optimization model and for D1's target by decision 15 (1) and (4), at the end of this record; this part stays as the
+record of W12.*
 - **The question of item (h): keep the inlet quench (W14, choice (b)).** Turton's own reactor analysis (his
   section 23.5.1; checked in the full text) uses the mixed inlet, 588 °C, and the oracle is kept. Two PFRs in
   series are not acceptance work. The register records what a quench inside the reactor would change (the third
@@ -355,10 +388,12 @@ outlet *Liquid from reactor* of part 1 is one that D0 adds, under the no-flow in
 - **The files** (open point 1 of the change list): he did not recall the names, and confirmed that the files he
   reviewed are those this sheet names. With W12 to W16 this closes the plan's open item on his manual check.
 - **T-101** (open point 3): re-based at 25 to 29 stages, on the results of probe 13 below (W13). The count within
-  that range is fixed when the acceptance manifest of cs4 is written at M1.
+  that range is fixed when the acceptance manifest of cs4 is written at M1 (2026-11-27: decision 15 (3) of the same
+  evening fixed it at 25 for that manifest; at the end of this record).
 - **The three renderings** of plan section 9.5 (a candidate that is not searched is held at its manifest value; a
   column takes its efficiency row by unit type; on a re-run the register's stored decisions are merged by entry
-  id) and **the acceptance of W12, point 2** (the kinetics record above): confirmed.
+  id) and **the acceptance of W12, point 2** (the kinetics record above): confirmed (2026-11-27: the acceptance that
+  decision 15 (1) needs replaces it; at the end of this record).
 
 **Checked on 2026-11-26 in the full text of Turton's 4th edition** (open point 10; facts file section 17).
 - The page ranges of open point 10, pp. 151–156 (section 6.4.1, Table 6.6), pp. 800–804 (section 23.5.1, Table
@@ -369,15 +404,18 @@ outlet *Liquid from reactor* of part 1 is one that D0 adds, under the no-flow in
   of this record.
 - Turton's own simulation of T-101 (section 13.5, Table 13.1) is a shortcut column with no stage count; for T-101
   he assumes an efficiency of 0.6 (Problem 13.7, Example 11.2). The efficiency ranges are rule 4 of Table 11.14.
+  (2026-11-27: decision 15 (2) takes 0.6; at the end of this record.)
 - For Haochen (facts file section 17.5): Turton's results of chapter 1 are SRK, the oracle's Peng-Robinson; his
   simulation flashes V-103 at 2.8 bar; his Problem 13.11 gives a catalytic law for R-101 (148.1 kJ/mol, two beds,
   at most 655 °C).
+  (2026-11-27: decided the same evening by decision 15 (1), (5) and (6); at the end of this record.)
 
 **Still open for Haochen** (the open points of the change list that concern this sheet).
 - **cs4, settled with the cs4 variables at M2** (open points 2, 4 and 5):
   - whether per-pass conversion gets a sourced upper limit, whether the effluent limit is the 660 °C Turton's
     Table 1.7 lists for R-101 or the 700 °C of the thermal-process literature, and the bounds of the reactor
-    volume (W12);
+    volume (W12; 2026-11-27: of these, the effluent limit is settled by decision 15 (1), 655 °C at the exit of each
+    bed, and the volume bounds are now those of the two bed volumes; at the end of this record);
   - where the hydrogen-to-aromatics ratio is read, and whether its limit stays hard: the oracle has 4.840 on
     *Heated Feed* and 4.992 with the quench gas (desk calculation from the recorded streams), against the hard
     minimum 5 of the schemas example; Turton's own streams give 4.851 and 5.004;
@@ -406,4 +444,48 @@ Fewer stages close much of the reflux gap of part 5 (45 % of it at 29 stages, 82
 with the subcooled reflux was not measured. At 27 to 29 stages the reboiler duty is within 2 %
 of Turton's, and by W13's rule (arithmetic, not a run) 29 stages at the shipped tray efficiency of 0.7 are costed as
 ceil(29 / 0.7) = 42 trays, Turton's number. On these results Haochen decided on 2026-11-26 that T-101 is
-re-based at 25 to 29 stages (open point 3; above).
+re-based at 25 to 29 stages (open point 3; above); decision 15 (3) then fixed the count at 25, and decision 15 (2)
+the efficiency at 0.6 (below).
+
+**Decided by Haochen on 2026-11-26, after the book check** (decision 15; plan section 9.7). On the findings of the
+check (facts file section 17.5) a brief put seven recommendations to him that day, each with its reasons and its
+cost, and he approved all seven the same evening ("I approve 1-7"): points 1 to 6 are decision 15, the basis of cs4;
+point 7, decision 16, is the start check of `HysysSession` and does not concern this sheet. No HYSYS run was made
+for them: the numbers below that no probe recorded are desk calculations
+(`desk_checks_2026-11-26/turton_4th_edition_check/`) or facts of the book, checked in the full text, and nothing of
+decision 15 is verified until probe 14 runs (2026-11-27: probe 14 ran and stopped in its part 2; only its part 0 is
+verified, SRK read back on a new package and the catalytic law solved on both bases in a standalone PFR: facts file
+section 18). For the choices of part 7:
+- **(b) and (h), the reactor (decision 15 (1)).** In the optimization model R-101 is Turton's catalytic reactor of
+  his Problem 13.11: two adiabatic packed beds, *Quench Gas* mixed in as a cold shot at the inlet of the second,
+  each bed sized so that its exit reaches 655 °C; the per-pass conversion is a result, compared with Turton's 75 %
+  as a reference gap. In HYSYS the beds are two kinetic PFRs with no energy stream and a mixer between them, a
+  substitution of D0's closed list with its invariant, each of 20 segments, 2.3 m in diameter and with 50 kPa of
+  pressure drop. The law is that of Problem 13.11 (148.1 kJ/mol, per m³ of reactor), the only set of the kinetics
+  record of cs4, `turton_problem_13_11`, whose role and fitted range are `unknown`: C3.1 raises `basis_unknown` on
+  it, and Haochen's acceptance is read from his approval of point 1 (W6) and confirmed by him on 2026-11-27 as a
+  question of its own. By desk calculation the two beds need 41.0 m³ (29.8 and 11.2 m³; 76.3 % overall), against the
+  41.5 m³ catalyst bed of Table 1.7. The model of W12 (one PFR without catalyst, the inlet quench of this case,
+  Luyben's 2002 law) stays as the register's alternative of the reactor type, with this case as its evidence. The
+  effluent limit is settled: 655 °C at the exit of each bed. At M2 the two bed volumes take the place of the reactor
+  volume, and the quench split becomes a candidate.
+- **(c) and (g), V-103 (decision 15 (6)).** V-103 runs at 2.8 bar: Turton's simulation input (Table 13.1) flashes it
+  at 2.8 (no unit printed), and Table 1.5 gives its flash gas S17 at 2.8 bar. The letdown becomes a vessel pressure
+  drop of 2110 kPa (2390 to 280 kPa); the column feed then reaches T-101 at 250 kPa, about 14 kPa below its feed
+  stage, which the register records with the letdown. W14 (g) is superseded on this point: 3.0 bar is this case's
+  value and the register's alternative.
+- **(f), T-101 (decision 15 (2) and (3)).** The tray efficiency is 0.6, shipped unflagged (Turton's Problem 13.7,
+  Example 11.2(e) and section 21.3.2, checked in the full text), and T-101 has 25 stages with the feed at stage 12,
+  which E2 costs as ceil(25 / 0.6) = 42 trays, Turton's count. At 25 stages probe 13 measured L/D 1.650, the
+  condenser at 2603 kW and the reboiler at 2668 kW (table above), against Turton's 1.75, 2315 and 2513 kW: reference
+  gaps of the register.
+- **The property package (decision 15 (5)).** SRK: Turton's section 13.5 states that the results of chapter 1 were
+  computed with SRK (checked in the full text). Peng-Robinson, this case's package, is the register's alternative;
+  D0 sets the package that the design basis names.
+- **D1's match (decision 15 (4)).** D1's acceptance target is a new oracle that probe 14 is to build on a copy of
+  this case at the decided basis (the two catalytic beds, T-101 at 25 stages with the feed at stage 12, SRK, V-103
+  at 2.8 bar), with both recycles closed and its repeatability measured; D1 matches it within that repeatability
+  (W16.7). This case is kept unchanged, as the record of the basis of W12 and the evidence of the register's
+  alternatives; a second regression, D1 rebuilt at the old basis against this case, is optional. Probe 14 is a HYSYS
+  run, and its plan is put to Haochen before it runs; he may look at its case in the GUI, as he did on 2026-11-15,
+  and D1 does not need it.

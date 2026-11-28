@@ -1,0 +1,327 @@
+{
+  "feed_streams": [
+    {
+      "stage": null,
+      "id": "S1",
+      "name": "Toluene",
+      "connect_point": "overhead",
+      "to_unit": "V-101"
+    },
+    {
+      "stage": null,
+      "id": "S3",
+      "name": "Hydrogen",
+      "connect_point": "unknown",
+      "to_unit": "MIXER_TO_E-101"
+    },
+    {
+      "stage": null,
+      "id": "Fuel gas",
+      "name": "Fuel Gas",
+      "connect_point": "bottom",
+      "to_unit": "MIXER_TO_H-101_BURNER"
+    },
+    {
+      "stage": null,
+      "id": "Air",
+      "name": "Air",
+      "connect_point": "bottom",
+      "to_unit": "MIXER_TO_H-101_BURNER"
+    }
+  ],
+  "intermediate_streams": [
+    {
+      "id": "Storage drum outlet",
+      "name": "Drum Liquid",
+      "connect_point": "bottom",
+      "stage": null,
+      "from_unit": "V-101",
+      "to_unit": "P-101A/B"
+    },
+    {
+      "id": "S2",
+      "name": "Toluene Feed",
+      "connect_point": "unknown",
+      "stage": null,
+      "from_unit": "P-101A/B",
+      "to_unit": "MIXER_TO_E-101"
+    },
+    {
+      "id": "S4",
+      "name": "Preheated Feed",
+      "connect_point": "unknown",
+      "stage": null,
+      "from_unit": "E-101",
+      "to_unit": "H-101"
+    },
+    {
+      "id": "S5",
+      "name": "Recycle Gas",
+      "connect_point": "unknown",
+      "stage": null,
+      "from_unit": "C-101A/B",
+      "to_unit": "MIXER_TO_E-101"
+    },
+    {
+      "id": "S6",
+      "name": "Heated Feed",
+      "connect_point": "overhead",
+      "stage": null,
+      "from_unit": "H-101",
+      "to_unit": "R-101"
+    },
+    {
+      "id": "S7",
+      "name": "Quench Gas",
+      "connect_point": "side",
+      "stage": null,
+      "from_unit": "C-101A/B",
+      "to_unit": "R-101"
+    },
+    {
+      "id": "S8",
+      "name": "Separator Gas",
+      "connect_point": "overhead",
+      "stage": null,
+      "from_unit": "V-102",
+      "to_unit": "C-101A/B"
+    },
+    {
+      "id": "S9",
+      "name": "Reactor Effluent",
+      "connect_point": "bottom",
+      "stage": null,
+      "from_unit": "R-101",
+      "to_unit": "E-102"
+    },
+    {
+      "id": "Effluent cooler outlet",
+      "name": "Cooled Reactor Effluent",
+      "connect_point": "side",
+      "stage": null,
+      "from_unit": "E-102",
+      "to_unit": "V-102"
+    },
+    {
+      "id": "Separator liquid",
+      "name": "Separator Liquid",
+      "connect_point": "bottom",
+      "stage": null,
+      "from_unit": "V-102",
+      "to_unit": "V-103"
+    },
+    {
+      "id": "S18",
+      "name": "Liquid Feed",
+      "connect_point": "bottom",
+      "stage": null,
+      "from_unit": "V-103",
+      "to_unit": "E-103"
+    },
+    {
+      "id": "S10",
+      "name": "Column Feed",
+      "connect_point": "side",
+      "stage": null,
+      "from_unit": "E-103",
+      "to_unit": "T-101"
+    },
+    {
+      "id": "S11",
+      "name": "Column Bottoms",
+      "connect_point": "bottom",
+      "stage": null,
+      "from_unit": "T-101",
+      "to_unit": "V-101"
+    },
+    {
+      "id": "Benzene product",
+      "name": "Benzene Product",
+      "connect_point": "unknown",
+      "stage": null,
+      "from_unit": "T-101",
+      "to_unit": "E-105",
+      "integrated_via": "P-102A/B"
+    },
+    {
+      "id": "S_MIXER_TO_E-101",
+      "from_unit": "MIXER_TO_E-101",
+      "to_unit": "E-101",
+      "name": "Mixer outlet to E-101",
+      "connect_point": "side"
+    },
+    {
+      "id": "S_MIXER_TO_H-101_BURNER",
+      "from_unit": "MIXER_TO_H-101_BURNER",
+      "to_unit": "H-101",
+      "name": "Burner feed to H-101",
+      "connect_point": "side"
+    }
+  ],
+  "units": [
+    {
+      "id": "V-101",
+      "tags": [
+        "V-101"
+      ],
+      "name": "V-101 Toluene Storage Drum"
+    },
+    {
+      "id": "P-101A/B",
+      "tags": [
+        "P-101A/B"
+      ],
+      "name": "P-101A/B Toluene Feed Pumps"
+    },
+    {
+      "id": "MIXER_TO_E-101",
+      "name": "Mixer to E-101",
+      "tags": [
+        "mixer"
+      ]
+    },
+    {
+      "id": "E-101",
+      "tags": [
+        "E-101"
+      ],
+      "name": "E-101 Feed Preheater"
+    },
+    {
+      "id": "MIXER_TO_H-101_BURNER",
+      "name": "Burner mixer to H-101",
+      "tags": [
+        "mixer"
+      ]
+    },
+    {
+      "id": "H-101",
+      "tags": [
+        "H-101",
+        "fired heater"
+      ],
+      "name": "H-101 Feed Heater"
+    },
+    {
+      "id": "R-101",
+      "tags": [
+        "R-101"
+      ],
+      "name": "R-101 Reactor"
+    },
+    {
+      "id": "C-101A/B",
+      "tags": [
+        "C-101A/B"
+      ],
+      "name": "C-101A/B Recycle Gas Compressor"
+    },
+    {
+      "id": "E-102",
+      "tags": [
+        "E-102"
+      ],
+      "name": "E-102 Reactor Effluent Cooler"
+    },
+    {
+      "id": "V-102",
+      "tags": [
+        "V-102"
+      ],
+      "name": "V-102 High-Pressure Phase Separator"
+    },
+    {
+      "id": "V-103",
+      "tags": [
+        "V-103"
+      ],
+      "name": "V-103 Low-Pressure Phase Separator"
+    },
+    {
+      "id": "E-103",
+      "tags": [
+        "E-103"
+      ],
+      "name": "E-103 Tower Feed Heater"
+    },
+    {
+      "id": "T-101",
+      "tags": [
+        "T-101"
+      ],
+      "name": "T-101 Benzene Column",
+      "hysys_overrides": {
+        "integrated_reboiler": {
+          "unit_id": "E-106",
+          "evidence_streams": [
+            "Reboiler feed"
+          ]
+        },
+        "integrated_overhead_system": {
+          "unit_ids": [
+            "E-104",
+            "V-104",
+            "P-102A/B"
+          ],
+          "evidence_streams": [
+            "S13",
+            "Condenser discharge",
+            "S14",
+            "S12"
+          ]
+        },
+        "skip_unit_ids": [
+          "E-106",
+          "E-104",
+          "V-104",
+          "P-102A/B"
+        ]
+      }
+    },
+    {
+      "id": "E-105",
+      "tags": [
+        "E-105"
+      ],
+      "name": "E-105 Product Cooler"
+    }
+  ],
+  "product_streams": [
+    {
+      "stage": null,
+      "from_unit": "H-101",
+      "id": "Flue gas",
+      "name": "Combustion Products",
+      "connect_point": "overhead"
+    },
+    {
+      "stage": null,
+      "from_unit": "V-102",
+      "id": "S16",
+      "name": "Fuel Gas",
+      "connect_point": "overhead"
+    },
+    {
+      "stage": null,
+      "from_unit": "V-103",
+      "id": "S17",
+      "name": "Flash Gas",
+      "connect_point": "overhead"
+    },
+    {
+      "stage": null,
+      "from_unit": "T-101",
+      "id": "S19",
+      "name": "Drum Gas",
+      "connect_point": "overhead",
+      "integrated_via": "V-104"
+    },
+    {
+      "stage": null,
+      "from_unit": "E-105",
+      "id": "S15",
+      "name": "Benzene",
+      "connect_point": "unknown"
+    }
+  ]
+}

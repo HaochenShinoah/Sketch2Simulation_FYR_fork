@@ -1,0 +1,414 @@
+{
+ "probe": "P15",
+ "stamp": "20261127_230549",
+ "run_plan": "docs/optimization/M1_RUN_PLAN.md, run 1a",
+ "script": "tools/hysys_probes/hysys_cs4_srk_switch_watch.py",
+ "script_sha256": "850b25928397a64333d94163bfc32f20617e340dc10d9d8395d89d8d671827b8",
+ "log": "probe15_20261127_230549.jsonl",
+ "status": "deadline in 3.write: no answer within 120.0 s: PID 29144 killed",
+ "deadline_s": 330.0,
+ "call_deadline_s": 120.0,
+ "caps": {
+  "column": 1000,
+  "recycles": 20
+ },
+ "monitor_s": 5.0,
+ "deadline_step": "3.write",
+ "oracle11": {
+  "case": "probe11_cs4_oracle.hsc",
+  "record_stamp": "20261113_011736",
+  "sha256_before": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+  "sha256_after": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+  "unchanged": true
+ },
+ "step_1": {
+  "what": "the probe-11 oracle as saved",
+  "status": "completed",
+  "checks": {
+   "components_as_recorded": true,
+   "conversion": 0.7500000164303807,
+   "conversion_record": 0.7500000164303807,
+   "conversion_within_tolerance": true,
+   "trays": 42,
+   "feed_stages": [
+    "20__Main Tower"
+   ],
+   "cap": 10000,
+   "converged": true,
+   "sensitivity_setting": "tightened",
+   "recycle_max": {
+    "RCY-1": 100.0,
+    "RCY-2": 100.0
+   },
+   "package": "Peng-Robinson"
+  },
+  "state": {
+   "package": "Peng-Robinson",
+   "column": {
+    "converged": true,
+    "iterations": 2,
+    "cap": 10000,
+    "trays": 42,
+    "feed_stages": [
+     "20__Main Tower"
+    ],
+    "products_known": true,
+    "active": [
+     "Benzene Purity",
+     "Benzene Recovery",
+     "Condenser Temperature"
+    ]
+   },
+   "recycles": {
+    "RCY-1": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 100.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    },
+    "RCY-2": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 100.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    }
+   },
+   "unknown_streams": [],
+   "conversion": 0.7500000164303807,
+   "converged": true
+  },
+  "copy": "probe15_work_main_20261127_230549.hsc"
+ },
+ "step_2": {
+  "what": "the caps, the baseline release and its follow-up",
+  "status": "completed",
+  "can_solve_held": false,
+  "writes": {
+   "T-101 MaximumIterations": {
+    "write": "ok",
+    "readback": 1000
+   },
+   "RCY-1 MaximumIterationsValue": {
+    "write": "ok",
+    "readback": 20.0
+   },
+   "RCY-2 MaximumIterationsValue": {
+    "write": "ok",
+    "readback": 20.0
+   }
+  },
+  "release": {
+   "label": "the baseline: the caps written, nothing else",
+   "call_s": 0.003,
+   "idle_s": 0.0,
+   "total_s": 0.004,
+   "can_solve": true
+  },
+  "follow_up": null,
+  "caps_read_back": true,
+  "state": {
+   "package": "Peng-Robinson",
+   "column": {
+    "converged": true,
+    "iterations": 2,
+    "cap": 1000,
+    "trays": 42,
+    "feed_stages": [
+     "20__Main Tower"
+    ],
+    "products_known": true,
+    "active": [
+     "Benzene Purity",
+     "Benzene Recovery",
+     "Condenser Temperature"
+    ]
+   },
+   "recycles": {
+    "RCY-1": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 20.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    },
+    "RCY-2": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 20.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    }
+   },
+   "unknown_streams": [],
+   "conversion": 0.7500000164303807,
+   "converged": true
+  }
+ },
+ "step_3": {
+  "what": "the switch to SRK and its release, watched",
+  "status": "ended by the deadline in 3.write: no answer within 120.0 s: PID 29144 killed",
+  "before": {
+   "package": "Peng-Robinson",
+   "components": [
+    "Toluene",
+    "Hydrogen",
+    "Methane",
+    "Benzene"
+   ],
+   "package_sets": [
+    "HDA Set"
+   ],
+   "R-101_set": "HDA Set"
+  },
+  "calls": {
+   "hold": {
+    "can_solve_held": false,
+    "s": 0.005
+   },
+   "start_basis_change": {
+    "result": "ok",
+    "s": 0.056
+   },
+   "write": {
+    "write": {
+     "write": "(-2147023170, '远程过程调用失败。', None, None)",
+     "readback": {
+      "error": "(-2147023174, 'RPC 服务器不可用。', None, None)"
+     }
+    },
+    "s": 120.894
+   },
+   "end_basis_change": {
+    "result": {
+     "error": "<unknown>.EndBasisChange"
+    },
+    "s": 0.0
+   },
+   "after_reads_s": 0.001
+  },
+  "write": {
+   "write": "(-2147023170, '远程过程调用失败。', None, None)",
+   "readback": {
+    "error": "(-2147023174, 'RPC 服务器不可用。', None, None)"
+   }
+  },
+  "after": {
+   "package": {
+    "error": "(-2147023174, 'RPC 服务器不可用。', None, None)"
+   },
+   "components": {
+    "error": "(-2147023174, 'RPC 服务器不可用。', None, None)"
+   },
+   "package_sets": {
+    "error": "(-2147023174, 'RPC 服务器不可用。', None, None)"
+   },
+   "R-101_set": {
+    "error": "(-2147023174, 'RPC 服务器不可用。', None, None)"
+   },
+   "thermal_reaction": {
+    "error": "<unknown>.ReactionPackageManager"
+   }
+  },
+  "switched": false,
+  "associated": false
+ },
+ "step_4": {
+  "what": "probe 14's part 2 after its release",
+  "status": "not run"
+ },
+ "monitor": {
+  "samples": 25,
+  "sqlservr_pids": [
+   20968,
+   26272
+  ],
+  "label_at_end": "3.after_reads",
+  "gone_at": "3.write",
+  "release": {
+   "label": "3.release",
+   "samples": 0,
+   "rule": "over the last 60 s: solving at >= 0.5 CPU s per s; waiting below 0.05",
+   "note": "derived from the monitor's samples (a rule of this probe), not a HYSYS reading",
+   "new_windows": [],
+   "cpu_rate": null,
+   "cpu_rate_whole": null,
+   "verdict": "unclear: fewer than two samples during the step"
+  },
+  "at_end": {
+   "label": "3.write",
+   "samples": 24,
+   "rule": "over the last 60 s: solving at >= 0.5 CPU s per s; waiting below 0.05",
+   "note": "derived from the monitor's samples (a rule of this probe), not a HYSYS reading",
+   "new_windows": [
+    {
+     "hwnd": 38469976,
+     "class": "#32770",
+     "title": "Aspen HYSYS",
+     "title_read": "GetWindowTextW",
+     "visible": true,
+     "children": [
+      {
+       "class": "Button",
+       "text": "确定",
+       "read": "GetWindowTextW"
+      },
+      {
+       "class": "Static",
+       "text": "",
+       "read": null
+      },
+      {
+       "class": "Static",
+       "text": "The attached reaction set (HDA Set) is not supported for the selected property package; it will be detached.",
+       "read": "GetWindowTextW"
+      }
+     ]
+    }
+   ],
+   "cpu_rate_whole": 0.029,
+   "cpu_rate": 0.038,
+   "series": [
+    {
+     "t": 45.38,
+     "cpu_rate": 0.044
+    },
+    {
+     "t": 50.39,
+     "cpu_rate": 0.016
+    },
+    {
+     "t": 55.4,
+     "cpu_rate": 0.025
+    },
+    {
+     "t": 60.41,
+     "cpu_rate": 0.009
+    },
+    {
+     "t": 65.41,
+     "cpu_rate": 0.019
+    },
+    {
+     "t": 70.42,
+     "cpu_rate": 0.016
+    },
+    {
+     "t": 75.42,
+     "cpu_rate": 0.022
+    },
+    {
+     "t": 80.42,
+     "cpu_rate": 0.025
+    },
+    {
+     "t": 85.44,
+     "cpu_rate": 0.047
+    },
+    {
+     "t": 90.45,
+     "cpu_rate": 0.009
+    },
+    {
+     "t": 95.45,
+     "cpu_rate": 0.009
+    },
+    {
+     "t": 100.47,
+     "cpu_rate": 0.003
+    },
+    {
+     "t": 105.48,
+     "cpu_rate": 0.028
+    },
+    {
+     "t": 110.48,
+     "cpu_rate": 0.031
+    },
+    {
+     "t": 115.48,
+     "cpu_rate": 0.044
+    },
+    {
+     "t": 120.49,
+     "cpu_rate": 0.053
+    },
+    {
+     "t": 125.49,
+     "cpu_rate": 0.031
+    },
+    {
+     "t": 130.49,
+     "cpu_rate": 0.025
+    },
+    {
+     "t": 135.5,
+     "cpu_rate": 0.031
+    },
+    {
+     "t": 140.5,
+     "cpu_rate": 0.05
+    },
+    {
+     "t": 145.51,
+     "cpu_rate": 0.044
+    },
+    {
+     "t": 150.52,
+     "cpu_rate": 0.05
+    },
+    {
+     "t": 155.54,
+     "cpu_rate": 0.034
+    }
+   ],
+   "verdict": "waiting: a dialog (#32770)"
+  }
+ },
+ "work_copies": [
+  {
+   "file": "probe15_work_main_20261127_230549.hsc",
+   "identical_after_copy": true,
+   "identical_at_end": true
+  }
+ ],
+ "still_running": [],
+ "exit_code": 8
+}

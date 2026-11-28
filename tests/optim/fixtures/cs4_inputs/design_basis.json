@@ -1,0 +1,61 @@
+{
+  "case": "Toluene Hydrodealkylation",
+  "components": {
+    "feeds": ["Toluene", "Hydrogen", "Methane"],
+    "reaction_species": ["Toluene", "Hydrogen", "Benzene", "Methane"],
+    "products": ["Benzene"],
+    "combustion": [],
+    "required": ["Hydrogen", "Methane", "Benzene", "Toluene"],
+    "note": "the four components of Turton's chapter-1 HDA case; no biphenyl, because the design basis has the single HDA reaction and the drawn flowsheet recycles the column bottoms to V-101, so a heavy by-product would have no outlet; Turton's section 2.4.2 notes that diphenyl, being limited by equilibrium, can be recycled without a purge (facts file section 17.5, finding 10). The fork's cs4 package holds Toluene, Hydrogen, Methane, Ethane, Propane, n-Butane, Nitrogen and Air (M1 probe 11): D0 adds Benzene and removes the other five, working the lists out from this list and the names read back from the package (W16.3)"
+  },
+  "property_package": {
+    "name": "SRK",
+    "provenance": "lit:Turton et al., 4th edition, section 13.5 and Problem 13.12: the results of chapter 1 were computed with SRK for enthalpy and phase equilibria; checked in the full text",
+    "note": "decided on 2026-11-26 (decision 15 (5), plan section 9.7): W3 (1) points to the package of the reference case. Class uncertain_physics: a sourced value, never a search variable (W2). D0 sets it on the live package inside the basis change in which it adds and removes the components, and records the change in the manifest's completion block. Peng-Robinson, the package of the fork's build and of the probe-11 oracle, is the register's alternative. It stays data: run 1a's outcome may reopen it (M1_RUN_PLAN.md section 2.2)"
+  },
+  "reactions": [
+    {
+      "name": "HDA",
+      "type": "kinetic",
+      "stoichiometry": {"Toluene": -1, "Hydrogen": -1, "Benzene": 1, "Methane": 1},
+      "base_component": "Toluene",
+      "kinetics": {
+        "form": "r = k0 exp(-E_over_R / T) c_Toluene c_Hydrogen^0.5, with the concentrations c in kmol/m3, the rate r in kmol per m3 of reactor per s and T in K (Turton's Problem 13.11)",
+        "orders": {"Toluene": 1, "Hydrogen": 0.5},
+        "regime": "heterogeneous_catalytic",
+        "rate_basis": "bed_volume",
+        "reactor": {
+          "unit_id": "R-101",
+          "catalyst": true,
+          "provenance": "user",
+          "note": "decided on 2026-11-26 (decision 15 (1), plan section 9.7): in the optimization model R-101 is Turton's catalytic reactor as his Problem 13.11 sets it, two adiabatic packed beds with Quench Gas (his stream 7) mixed in as a cold shot at the inlet of the second. The flag's source is his Table 1.7, where R-101 is a catalyst packed bed (4th edition, checked in the full text), and the basis was decided by Haochen"
+        },
+        "nominal": "turton_problem_13_11",
+        "parameter_sets": [
+          {
+            "id": "turton_problem_13_11",
+            "role": "unknown",
+            "constants": {
+              "k0": {"value": 2.833e7, "unit": "m^1.5 kmol^-0.5 s^-1"},
+              "E_over_R": {"value": 17814, "unit": "K"}
+            },
+            "fitted_range": "unknown",
+            "provenance": "lit:Turton et al., 4th edition, Problem 13.11; checked in the full text: -r_tol = k c_tol c_H2^0.5 in kmol per m3 of reactor per s, k = 2.833e7 exp(-17,814/T), c in kmol/m3 and T in K, an activation energy of 148.1 kJ/mol, the value of Example 6.5, which cites Tarhan's Catalytic Reactor Design (1983); the problem cites no source and states no range",
+            "note": "the only set of the record (decision 15 (1)). Role unknown, since the problem cites no source. fitted_range unknown, since the problem states its design conditions (600 C at the inlet of the first bed, 655 C at most, 25 bar), which are not a fitted range. On this law, which sizes costed equipment, C3.1 raises basis_unknown; Haochen's acceptance, confirmed on 2026-11-27 as a question of its own, is recorded in modelling_register.json (W6)"
+          }
+        ],
+        "provenance": "lit:Turton et al., 4th edition, Problem 13.11 and Table 1.7; checked in the full text: the problem gives the law of the catalytic hydrodealkylation, written per m3 of reactor, and Table 1.7 lists R-101 as a catalyst packed bed. Decided on 2026-11-26 (decision 15 (1), plan section 9.7); written by hand for cs4 at M1 (W4)",
+        "confidence": null,
+        "note": "rate_basis bed_volume: the law is written per m3 of reactor, and C3.1 compares it with the volume basis the manifest hands to HYSYS, a void fraction of 1 on each bed (MANIFEST_SCHEMAS.md sections 2 and 13). The three thermal sets of W12 (luyben_2002, luyben_tyreus_luyben_1999 and turton_table_23_1), of regime homogeneous_gas, are not sets of this record: the register's alternative of the reactor type holds them (decision 15 (1))",
+        "policy": "decided: kinetics with a source -> kinetic reactor, only if the basis check C3.1 finds no contradiction or the user has accepted it (W6, decided on 2026-11-26); its volume at the reference feed a continuous variable (A2), conversion an output"
+      },
+      "conversion": {
+        "value": 75,
+        "unit": "%",
+        "provenance": "lit:Douglas 1988",
+        "confidence": 0.6,
+        "role": "the reference conversion, which is Turton's too: under decision 15 (1) the per-pass conversion of R-101 is a result, compared with this 75 % as a reference gap of the register (W3); never a specification and never a metric input"
+      }
+    }
+  ]
+}

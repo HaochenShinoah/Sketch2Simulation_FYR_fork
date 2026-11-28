@@ -8,11 +8,10 @@ the file. After the structure, the root model's validator checks the values
 * ranges: the ``min`` / ``max`` cells of each long-form row and the hard limits
   of the catalogue (0 <= interest_rate < 1, operating_hours <= 8760, ...);
 * a unit allow-list per key, and the unit of each utility's price;
-* relations: n_dep <= n_life; cobyqa_radius_final < cobyqa_radius_init; the
-  weights are not all zero; one region across the prices and the grid
-  emission factor; the price method fixed per utility row; a declared
-  heating-value basis on every per-GJ fuel quantity, with the fuel's
-  ``ncv_over_gcv`` present.
+* relations: n_dep <= n_life; the weights are not all zero; one region
+  across the prices and the grid emission factor; the price method fixed per
+  utility row; a declared heating-value basis on every per-GJ fuel quantity,
+  with the fuel's ``ncv_over_gcv`` present.
 
 The same model re-validates the file once the Knowledge Agent C1.1 has added
 its fills; any problem is raised as :class:`SettingsError` (or
@@ -314,15 +313,6 @@ def _check_relations(data: dict, where) -> list[Problem]:
     if n_life is not None and n_dep is not None and n_dep > n_life:
         problems.append(
             Problem(where("economics.n_dep"), f"n_dep {n_dep} exceeds n_life {n_life}")
-        )
-    r_init = _value(data, "optimizer", "cobyqa_radius_init")
-    r_final = _value(data, "optimizer", "cobyqa_radius_final")
-    if r_init is not None and r_final is not None and not r_final < r_init:
-        problems.append(
-            Problem(
-                where("optimizer.cobyqa_radius_final"),
-                "cobyqa_radius_final must be below cobyqa_radius_init",
-            )
         )
     weights = [
         _value(data, "run", "weights", k)

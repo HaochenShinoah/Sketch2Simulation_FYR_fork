@@ -56,8 +56,14 @@ def test_payback_charge():
 @pytest.mark.parametrize(
     ("n_stages", "efficiency", "expected"),
     [
-        (42, 0.7, 60),  # the stages of cs4's T-101 at the shipped efficiency (W13)
+        (
+            42,
+            0.7,
+            60,
+        ),  # the probe-11 oracle's 42 stages at 0.7: the guard's example (W13)
         (21, 0.7, 30),
+        (25, 0.6, 42),  # cs4's T-101 under decision 15 (3), at the shipped 0.6
+        (42, 0.6, 70),
         (30, 0.6, 50),  # an exact division
         (10, 0.15, 67),  # 66.67 is rounded up
         (42, 1.0, 42),  # ideal trays: one tray per stage

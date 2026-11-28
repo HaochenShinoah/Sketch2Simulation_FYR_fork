@@ -16,7 +16,11 @@ equalled a fresh build of the script as it stood, cell by cell, so the rebuild d
 no edit made in Excel. Later that day, after the check of Turton's 4th edition in the
 full text (facts file section 17), it rebuilt the template once more, again from a
 template equal to a fresh build: the two tray-efficiency rows now cite rule 4 of
-Turton's Table 11.14, and only the distillation row stays flagged.
+Turton's Table 11.14, and only the distillation row stays flagged. On 2026-11-27 it
+rebuilt the template again, from a template checked to equal a fresh build cell by
+cell, for decision 15 (2) of the plan (approved by Haochen on 2026-11-26): the
+distillation row ships 0.6, the efficiency Turton assumes for T-101 of cs4 and reports
+for an operating benzene-toluene column, and is no longer flagged.
 
 Once shipped, the template is the master: edit it in Excel (LibreOffice round trips of
 Excel Tables are untested). Running this script regenerates the template from scratch
@@ -279,10 +283,13 @@ ECONOMICS = {
 PLAN_73 = f"{PLAN} section 7.3: shipped default"
 # Tray efficiencies (W13 of the change list of 2026-11-26). The ranges were checked in the
 # full text of Turton's 4th edition on 2026-11-26 (rule 4 of Table 11.14; facts file
-# section 17). The distillation row stays flagged ("not yet confirmed"): for T-101 Turton
-# assumes 0.6, against the shipped 0.7 (finding 1 of facts file section 17.5). The min /
-# max cells only exclude impossible values, so a sourced value outside the heuristic's
-# range needs no edit of them; the loader's own limit is 0 < efficiency <= 1.
+# section 17). The distillation row ships 0.6 and is no longer flagged (decision 15 (2)
+# of the plan, approved by Haochen on 2026-11-26, plan section 9.7): 0.6 is the efficiency
+# Turton assumes for T-101 of cs4 and the one he reports for an operating benzene-toluene
+# column (finding 1 of facts file section 17.5), where the former 0.7 had no source beyond
+# lying inside the range. The min / max cells only exclude impossible values, so a sourced
+# value outside the heuristic's range needs no edit of them; the loader's own limit is
+# 0 < efficiency <= 1.
 TRAY_HEURISTICS = (
     "rule 4 of Table 11.14 of Turton et al., 4th ed. (2012; adapted from Walas, 1988; "
     "checked in the full text on 2026-11-26), gives a tray efficiency of 60 to 90 % for "
@@ -290,8 +297,11 @@ TRAY_HEURISTICS = (
     "absorption and stripping"
 )
 TRAY_T101 = (
-    "for T-101 of cs4 Turton assumes 0.6 (Problem 13.7, Example 11.2), so the shipped "
-    "value is not yet confirmed for cs4"
+    "the shipped 0.6 is the efficiency Turton assumes for T-101 of cs4 (Problem 13.7, "
+    "and Example 11.2(e) with a margin of 10 %) and the average plate efficiency he "
+    "reports for an operating benzene-toluene column, a value he places within the range "
+    "found for such columns (section 21.3.2, Figures 21.16 and 21.18); Turton et al., 4th "
+    "ed. (2012), checked in the full text on 2026-11-26; decision 15 (2) of the plan"
 )
 TRAY_SET_VALUE = "an efficiency is a set value, never a search variable"
 TRAY_NOTE = (
@@ -323,13 +333,13 @@ SIZING = {
         "",
     ),
     "tray_efficiency_distillation": (
-        0.7,
+        0.6,
         "-",
         "columns",
         0,
         1,
-        "W13 (change list of 2026-11-26): the shipped 0.7 is a project choice inside "
-        f"the range for distillation; {TRAY_HEURISTICS}; {TRAY_T101}; {TRAY_SET_VALUE}",
+        f"W13 (change list of 2026-11-26): {TRAY_T101}; it lies inside the range for "
+        f"distillation: {TRAY_HEURISTICS}; {TRAY_SET_VALUE}",
         2026,
         TRAY_NOTE,
     ),
@@ -430,9 +440,9 @@ OPTIMIZER = {
         "budget",
         10,
         100000,
-        f"{PLAN_71}; {PLAN} section 9.4 (a healthy cs4 run at budget 400)",
+        f"{PLAN_71}; {PLAN} section 9.6 (a healthy cs4 run at budget 400)",
         2026,
-        "Counts search rows (origins base, screening, init, backbone, densify); "
+        "Counts search rows (origins base, screening, init, bayes); "
         "check rows are not counted (B2). A stop limit: outside the search "
         "identity (A11b).",
     ),
@@ -456,38 +466,6 @@ OPTIMIZER = {
         f"{PLAN_71}: Sobol at 2(d + 1)",
         2026,
         "",
-    ),
-    "backbone_evals_per_run": (
-        30,
-        "-",
-        "backbone",
-        5,
-        1000,
-        f"{PLAN_71}: 30 evaluations per backbone run",
-        2026,
-        "",
-    ),
-    "augmentation_delta": (0.001, "-", "backbone", 1e-6, 0.1, PLAN_71, 2026, ""),
-    "cap_fraction_capex": (0.5, "-", "backbone", 0.05, 0.95, PLAN_71, 2026, ""),
-    "cobyqa_radius_init": (
-        0.1,
-        "-",
-        "backbone",
-        0.001,
-        1,
-        f"{PLAN_71}: in scaled variables",
-        2026,
-        "",
-    ),
-    "cobyqa_radius_final": (
-        0.001,
-        "-",
-        "backbone",
-        1e-8,
-        0.1,
-        f"{PLAN_71}: in scaled variables",
-        2026,
-        "M2 sets it from the measured HYSYS repeatability.",
     ),
     "hv_plateau_pct": (
         1.0,

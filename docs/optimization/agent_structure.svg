@@ -47,7 +47,7 @@
     .boxG { fill: #fdeeee; stroke: #c0392b; stroke-width: 1.4; }
   </style>
 
-  <text x="20" y="34" class="title">Agent structure — Sketch2Simulation → simulator-in-the-loop optimization (plan v0.8, 2026-11-26)</text>
+  <text x="20" y="34" class="title">Agent structure — Sketch2Simulation → simulator-in-the-loop optimization (plan v0.10, 2026-11-27)</text>
 
   <!-- ===== Row 1: main flow (circles at y = 175) ===== -->
   <rect x="20" y="100" width="130" height="176" rx="10" class="hum"/>
@@ -150,7 +150,7 @@
   <line x1="1370" y1="175" x2="1396" y2="175" class="flow"/>
   <line x1="1444" y1="175" x2="1466" y2="175" class="flow"/>
   <path d="M 1485 152 Q 1420 118 1353 152" class="loop"/>
-  <text x="1420" y="129" class="loopTxt" text-anchor="middle">Morris · Sobol → COBYQA → qLogNEHVI</text>
+  <text x="1420" y="129" class="loopTxt" text-anchor="middle">Morris · Sobol → qLogNEHVI</text>
   <rect x="1250" y="262" width="280" height="34" rx="6" class="sto"/>
   <text x="1390" y="276" class="store">ledger: one row per solved point, failures too</text>
   <text x="1390" y="289" class="store">search rows + check rows · lookup before a solve</text>

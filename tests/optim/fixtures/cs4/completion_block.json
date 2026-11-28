@@ -1,0 +1,111 @@
+{
+ "_fixture": "Structural copy of the cs4 completion block of docs/optimization/MANIFEST_SCHEMAS.md v0.9, section 2 (read on 2026-11-27). Kept: unit ids, from/to types, object names, tears with their estimates, the preflight list. Dropped: every prose field (reason, layout, status, source, cuts, fuel_accounting, the invariant prose of H-101 and R-101) and property_package's from and step, which the schemas own.",
+ "add_components": [
+  "Benzene"
+ ],
+ "remove_components": [
+  "Ethane",
+  "Propane",
+  "n-Butane",
+  "Nitrogen",
+  "Air"
+ ],
+ "property_package": {
+  "fluid_package": "Basis-1",
+  "to": "SRK"
+ },
+ "substitute_units": [
+  {
+   "unit_id": "H-101",
+   "from": "dynamicfiredheaterop",
+   "to": "heaterop"
+  },
+  {
+   "unit_id": "R-101",
+   "from": "conversionreactorop",
+   "to": [
+    "pfreactorop",
+    "mixerop",
+    "pfreactorop"
+   ],
+   "hysys_names": [
+    "R-101 Bed 1",
+    "R-101 Quench Mixer",
+    "R-101 Bed 2"
+   ]
+  }
+ ],
+ "add_outlets": [
+  {
+   "unit_id": "V-101",
+   "outlet": "vapour",
+   "hysys_name": "V-101 Vent",
+   "invariant": "no_flow"
+  }
+ ],
+ "energy_streams": [
+  {
+   "unit_id": "P-101A/B"
+  },
+  {
+   "unit_id": "E-101"
+  },
+  {
+   "unit_id": "H-101"
+  },
+  {
+   "unit_id": "C-101A/B"
+  },
+  {
+   "unit_id": "E-102"
+  },
+  {
+   "unit_id": "E-103"
+  },
+  {
+   "unit_id": "E-105"
+  }
+ ],
+ "tears": [
+  {
+   "stream_id": "S8",
+   "name": "Separator Gas",
+   "recycle_unit": "RCY-1",
+   "estimate": {
+    "T": 38,
+    "P": 2390,
+    "unit_T": "C",
+    "unit_P": "kPa",
+    "molar_flow": 801.4,
+    "composition": {
+     "Hydrogen": 0.59221,
+     "Methane": 0.39816,
+     "Benzene": 0.00868,
+     "Toluene": 0.00095
+    }
+   }
+  },
+  {
+   "stream_id": "S11",
+   "name": "Column Bottoms",
+   "recycle_unit": "RCY-2",
+   "estimate": {
+    "T": 147,
+    "P": 280,
+    "unit_T": "C",
+    "unit_P": "kPa",
+    "molar_flow": 35.7,
+    "composition": {
+     "Toluene": 0.9692,
+     "Benzene": 0.0308
+    }
+   }
+  }
+ ],
+ "preflight": [
+  "no column with external condenser or reboiler units",
+  "no unattached streams",
+  "every product and reaction species in the package",
+  "every tear cuts a cycle of the IR graph"
+ ]
+}

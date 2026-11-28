@@ -1,0 +1,329 @@
+{
+ "_fixture": "The fork's unsolved cs4 build as HYSYS shows it when it is opened, for the stand-in of tests/optim/standin_fork_build.py: operations in creation order (the order of Flowsheet.Operations.Names is not recorded), each with its TypeName (not read back on this build: the type string, which equals TypeName, docs/HYSYS_COM_FACTS.md section 1), AttachedFeeds.Names and AttachedProducts.Names in the order of the fork's read-back step9_topology.json (energy streams included, as HYSYS lists them), and the stream on each port member: a list for a collection port, a name or null for a single-valued one (null: nothing put there; what a get returns on such a port is not recorded). Ports and streams from cs4_fork_build.json; the property package read back as 'Peng-Robinson' after 'PengRob' was written (runs/m1_cs4_oracle/fork/logs/executor_run_20261024_165652.log, line 3); the components before completion from probe 11's record A.basis, components_before (tools/hysys_probes/results/probe11_20261113_011736.jsonl). The column's own operations and streams (Q-Condenser, Q-Reboiler among them) lie in T-101's ColumnFlowsheet, not here. Generated from cs4_fork_build.json and step9_topology.json on 2026-11-27.",
+ "operations": [
+  {
+   "name": "V-101 Toluene Storage Drum",
+   "type": "tankop",
+   "attached_feeds": [
+    "Toluene",
+    "Column Bottoms"
+   ],
+   "attached_products": [
+    "Drum Liquid"
+   ],
+   "ports": {
+    "Feeds": [
+     "Toluene",
+     "Column Bottoms"
+    ],
+    "VapourProduct": null,
+    "LiquidProduct": "Drum Liquid"
+   }
+  },
+  {
+   "name": "P-101AB Toluene Feed Pumps",
+   "type": "pumpop",
+   "attached_feeds": [
+    "Drum Liquid"
+   ],
+   "attached_products": [
+    "Toluene Feed"
+   ],
+   "ports": {
+    "FeedStream": "Drum Liquid",
+    "ProductStream": "Toluene Feed"
+   }
+  },
+  {
+   "name": "Mixer to E-101",
+   "type": "mixerop",
+   "attached_feeds": [
+    "Hydrogen",
+    "Toluene Feed",
+    "Recycle Gas"
+   ],
+   "attached_products": [
+    "Mixer outlet to E-101"
+   ],
+   "ports": {
+    "Feeds": [
+     "Hydrogen",
+     "Toluene Feed",
+     "Recycle Gas"
+    ],
+    "Product": "Mixer outlet to E-101"
+   }
+  },
+  {
+   "name": "E-101 Feed Preheater",
+   "type": "heaterop",
+   "attached_feeds": [
+    "Mixer outlet to E-101"
+   ],
+   "attached_products": [
+    "Preheated Feed"
+   ],
+   "ports": {
+    "FeedStream": "Mixer outlet to E-101",
+    "ProductStream": "Preheated Feed"
+   }
+  },
+  {
+   "name": "Burner mixer to H-101",
+   "type": "mixerop",
+   "attached_feeds": [
+    "Fuel gas",
+    "Air"
+   ],
+   "attached_products": [
+    "Burner feed to H-101"
+   ],
+   "ports": {
+    "Feeds": [
+     "Fuel gas",
+     "Air"
+    ],
+    "Product": "Burner feed to H-101"
+   }
+  },
+  {
+   "name": "H-101 Feed Heater",
+   "type": "dynamicfiredheaterop",
+   "attached_feeds": [
+    "Preheated Feed",
+    "Burner feed to H-101"
+   ],
+   "attached_products": [
+    "Heated Feed",
+    "Combustion Products"
+   ],
+   "ports": {
+    "RadInlet": [
+     "Preheated Feed"
+    ],
+    "BurnerFeed": "Burner feed to H-101",
+    "RadOutlet": [
+     "Heated Feed"
+    ],
+    "CombustionProduct": "Combustion Products"
+   }
+  },
+  {
+   "name": "R-101 Reactor",
+   "type": "conversionreactorop",
+   "attached_feeds": [
+    "Heated Feed",
+    "Quench Gas",
+    "E-R-101 Reactor"
+   ],
+   "attached_products": [
+    "Reactor Effluent",
+    "E-R-101 Reactor"
+   ],
+   "ports": {
+    "Feeds": [
+     "Heated Feed",
+     "Quench Gas"
+    ],
+    "VapourProduct": "Reactor Effluent",
+    "LiquidProduct": null
+   }
+  },
+  {
+   "name": "C-101AB Recycle Gas Compressor",
+   "type": "compressor",
+   "attached_feeds": [
+    "Separator Gas"
+   ],
+   "attached_products": [
+    "C-101A/B outlet to tee"
+   ],
+   "ports": {
+    "FeedStream": "Separator Gas",
+    "ProductStream": "C-101A/B outlet to tee"
+   }
+  },
+  {
+   "name": "Tee from C-101AB",
+   "type": "teeop",
+   "attached_feeds": [
+    "C-101A/B outlet to tee"
+   ],
+   "attached_products": [
+    "Recycle Gas",
+    "Quench Gas"
+   ],
+   "ports": {
+    "FeedStream": "C-101A/B outlet to tee",
+    "Products": [
+     "Recycle Gas",
+     "Quench Gas"
+    ]
+   }
+  },
+  {
+   "name": "E-102 Reactor Effluent Cooler",
+   "type": "coolerop",
+   "attached_feeds": [
+    "Reactor Effluent"
+   ],
+   "attached_products": [
+    "Cooled Reactor Effluent"
+   ],
+   "ports": {
+    "FeedStream": "Reactor Effluent",
+    "ProductStream": "Cooled Reactor Effluent"
+   }
+  },
+  {
+   "name": "V-102 High-Pressure Phase Separator",
+   "type": "flashtank",
+   "attached_feeds": [
+    "Cooled Reactor Effluent"
+   ],
+   "attached_products": [
+    "Separator Liquid",
+    "V-102 outlet to tee (overhead)"
+   ],
+   "ports": {
+    "Feeds": [
+     "Cooled Reactor Effluent"
+    ],
+    "VapourProduct": "V-102 outlet to tee (overhead)",
+    "LiquidProduct": "Separator Liquid"
+   }
+  },
+  {
+   "name": "Tee from V-102 (overhead)",
+   "type": "teeop",
+   "attached_feeds": [
+    "V-102 outlet to tee (overhead)"
+   ],
+   "attached_products": [
+    "Separator Gas",
+    "S16"
+   ],
+   "ports": {
+    "FeedStream": "V-102 outlet to tee (overhead)",
+    "Products": [
+     "Separator Gas",
+     "S16"
+    ]
+   }
+  },
+  {
+   "name": "V-103 Low-Pressure Phase Separator",
+   "type": "flashtank",
+   "attached_feeds": [
+    "Separator Liquid"
+   ],
+   "attached_products": [
+    "Liquid Feed",
+    "Flash Gas"
+   ],
+   "ports": {
+    "Feeds": [
+     "Separator Liquid"
+    ],
+    "VapourProduct": "Flash Gas",
+    "LiquidProduct": "Liquid Feed"
+   }
+  },
+  {
+   "name": "E-103 Tower Feed Heater",
+   "type": "heaterop",
+   "attached_feeds": [
+    "Liquid Feed"
+   ],
+   "attached_products": [
+    "Column Feed"
+   ],
+   "ports": {
+    "FeedStream": "Liquid Feed",
+    "ProductStream": "Column Feed"
+   }
+  },
+  {
+   "name": "T-101 Benzene Column",
+   "type": "distillation",
+   "attached_feeds": [
+    "Column Feed"
+   ],
+   "attached_products": [
+    "Column Bottoms",
+    "Drum Gas",
+    "Benzene Product"
+   ],
+   "ports": {
+    "Feeds": [
+     "Column Feed"
+    ],
+    "TopVapourProduct": "Drum Gas",
+    "TopLiquidProduct": "Benzene Product",
+    "TopWaterProduct": null,
+    "BtmLiquidProduct": "Column Bottoms"
+   }
+  },
+  {
+   "name": "E-105 Product Cooler",
+   "type": "coolerop",
+   "attached_feeds": [
+    "Benzene Product"
+   ],
+   "attached_products": [
+    "Benzene"
+   ],
+   "ports": {
+    "FeedStream": "Benzene Product",
+    "ProductStream": "Benzene"
+   }
+  }
+ ],
+ "material_streams": [
+  "Toluene",
+  "Hydrogen",
+  "Fuel gas",
+  "Air",
+  "Drum Liquid",
+  "Toluene Feed",
+  "Preheated Feed",
+  "Recycle Gas",
+  "Heated Feed",
+  "Quench Gas",
+  "Separator Gas",
+  "Reactor Effluent",
+  "Cooled Reactor Effluent",
+  "Separator Liquid",
+  "Liquid Feed",
+  "Column Feed",
+  "Column Bottoms",
+  "Benzene Product",
+  "Mixer outlet to E-101",
+  "Burner feed to H-101",
+  "C-101A/B outlet to tee",
+  "V-102 outlet to tee (overhead)",
+  "Combustion Products",
+  "S16",
+  "Flash Gas",
+  "Drum Gas",
+  "Benzene"
+ ],
+ "energy_streams": [
+  "E-R-101 Reactor"
+ ],
+ "fluid_packages": [
+  {
+   "property_package": "Peng-Robinson",
+   "components": [
+    "Toluene",
+    "Hydrogen",
+    "Methane",
+    "Ethane",
+    "Propane",
+    "n-Butane",
+    "Nitrogen",
+    "Air"
+   ]
+  }
+ ]
+}

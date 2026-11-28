@@ -1,0 +1,137 @@
+{
+  "entries": [
+    {
+      "id": "uncertain_physics:HDA:kinetics",
+      "class": "uncertain_physics",
+      "object": "HDA",
+      "statement": "choice (h): the rate law of the reaction HDA, bound to R-101, is Turton's catalytic law of Problem 13.11: regime heterogeneous_catalytic, rate basis bed_volume, catalyst true. Its nominal and only parameter set is turton_problem_13_11, whose role and fitted_range are unknown (decision 15 (1), which supersedes W12, points 1 and 2). The thermal law of W12 and its three parameter sets are recorded with the entry design_alternative:R-101:reactor_type",
+      "source": "the kinetics record of the design basis (design_basis.json, reaction HDA; W4). Turton et al., 4th edition, Problem 13.11 (checked in the full text): -r_tol = k c_tol c_H2^0.5 in kmol per m3 of reactor per s, with k = 2.833e7 exp(-17,814/T) m^1.5 kmol^-0.5 s^-1, c in kmol/m3 and T in K, and an activation energy of 148.1 kJ/mol, the value of Example 6.5, which cites Tarhan's Catalytic Reactor Design (1983); the problem cites no source and states no range. The catalyst flag: Turton's Table 1.7, a catalyst packed bed (checked in the full text), the basis decided by Haochen (provenance user)",
+      "alternatives": [],
+      "decision": {
+        "kind": "accept",
+        "trigger": "basis_unknown",
+        "parameter_set": "turton_problem_13_11",
+        "fields": ["fitted_range"],
+        "reason": "read from Haochen's approval of point 1 of the brief of 2026-11-26 (decision 15 (1)), which named this acceptance among its costs, and confirmed by him on 2026-11-27 as a question of its own (\"Yes, accept it\"): the law is the reference book's own law for this reactor, used at its own design conditions; the problem cites no source and states no range",
+        "provenance": "user"
+      }
+    },
+    {
+      "id": "representation:H-101:substitute_units",
+      "class": "representation",
+      "object": "H-101",
+      "statement": "choice (a), kept (W14): a heater (heaterop) stands for the fired heater H-101. Its invariant: the duty is the furnace's; fuel, efficiency, furnace cost and emissions are E2's. D0 holds it as typed terms (member fired_heater_as_heater of its closed list)",
+      "source": "D0's substitution, recorded in spec_manifest.completion.substitute_units: the dynamic fired heater never solves in steady state (verified)",
+      "alternatives": [],
+      "invariant": {"file": "d0_record.json", "key": "completion.substitute_units.H-101.invariant"}
+    },
+    {
+      "id": "representation:R-101:two_beds",
+      "class": "representation",
+      "object": "R-101",
+      "statement": "choice (b), decided by decision 15 (1): Turton's two adiabatic packed beds, with Quench Gas (his stream 7, which Figure 1.5 draws into the side of R-101) mixed in as a cold shot at the inlet of the second, are two kinetic PFRs with no energy stream (W16.2), R-101 Bed 1 and R-101 Bed 2, and the mixer R-101 Quench Mixer between them. Each bed has a fixed diameter of 2.3 m (Turton's vessel, Table 1.7) and a pressure drop of 50 kPa (100 kPa in all, as the probe-11 oracle has over its one PFR); the product of the second bed stays Reactor Effluent. The names are the renderings of probe 14's part 5, which has not run. Its invariant: both beds and the mixer adiabatic with no work; all of Quench Gas enters the mixer, and nothing else enters it besides the product of bed 1. D0 holds it as typed terms (member conversion_reactor_as_two_beds of its closed list). It replaces the inlet quench of the basis of W12, whose model is the alternative of the entry design_alternative:R-101:reactor_type",
+      "source": "D0's substitution, from its closed list (W2), recorded in spec_manifest.completion.substitute_units: two PFRs and a mixer for a two-bed reactor with an interbed cold shot; Turton et al., 4th edition, Problem 13.11, Figure 1.5 and Table 1.7 (checked in the full text)",
+      "alternatives": [],
+      "invariant": {"file": "d0_record.json", "key": "completion.substitute_units.R-101.invariant"}
+    },
+    {
+      "id": "representation:V-103:letdown",
+      "class": "representation",
+      "object": "V-103",
+      "statement": "choice (c), kept (W14), at the pressure of decision 15 (6): the letdown to V-103 is a vessel pressure drop on V-103, not a valve (the fork built no valve), of 2110 kPa, from 2390 to 280 kPa, so that V-103 is at 2.8 bar, the pressure at which Turton's simulation flashes it (Table 13.1) and that of his flash gas S17 (Table 1.5). The column feed then reaches T-101 at 250 kPa after E-103, about 14 kPa below the pressure of its feed stage (stage 12 of 25, in a column from 250 to 280 kPa); the steady-state column accepts that, and Turton's own S10 (2.6 bar) also lies slightly below the pressure of his feed tray. The letdown is not on D0's closed list, so its invariant has no typed terms",
+      "source": "decision 15 (6): Turton et al., 4th edition, Table 13.1 (the input data of his simulation, which flashes V-103 at 2.8, no unit printed) and Table 1.5 (S17 at 2.8 bar, S18 at 2.9 bar, S10 at 2.6 bar), checked in the full text; the vessel pressure drop: M1 probe 11 (VesselPressureDrop)",
+      "alternatives": [
+        {"statement": "V-103 at 3.0 bar, the vessel's listed value in Turton's Table 1.7, with a vessel pressure drop of 2090 kPa (from 2390 to 300 kPa): the probe-11 oracle's value, which is its evidence (M1 probe 11, verified); W14 (g), superseded on this point by decision 15 (6)", "needs": "HYSYS"}
+      ],
+      "invariant": "adiabatic, no work"
+    },
+    {
+      "id": "representation:V-101:add_outlets",
+      "class": "representation",
+      "object": "V-101",
+      "statement": "choice (d), kept (W14): the vapour outlet V-101 Vent, which D0 adds to a vessel built with only its drawn outlet and records in the completion block (add_outlets; W16.1). Without it Drum Liquid and 17 streams after it stayed unknown (M1 probe 11). Its invariant: no flow at the base case, within a tolerance of 1e-6 times the base-case flow of Drum Liquid, the outlet the fork attached (approved by Haochen on 2026-11-27); D0 holds it as typed terms (member added_outlet). On every evaluated point the outlet's flow is a measurable slack, an upper_limit of the constraint catalogue, written with the cs4 variables at M2",
+      "source": "D0's substitution, recorded in spec_manifest.completion.add_outlets; V-101 Vent carries 0.0 kgmole/h in the probe-11 oracle and in part 1 of probe 14",
+      "alternatives": [],
+      "invariant": {"file": "d0_record.json", "key": "completion.add_outlets.V-101:VapourProduct.invariant"}
+    },
+    {
+      "id": "design_alternative:T-101:condenser_temperature",
+      "class": "design_alternative",
+      "object": "T-101",
+      "statement": "choice (e), kept as the base value with its reason (W14, W16.9): the condenser runs at 80 C, a chosen value above the cooling-water limit (30 + 10 C). Turton's 112 C is benzene's boiling point at 2.5 bar, where an equilibrium partial condenser would vent a large part of the overhead benzene and could not meet recovery 0.99 (desk calculation, an estimate; 112 C was not run)",
+      "source": "the Condenser temperature specification of T-101 in the manifest (MANIFEST_SCHEMAS.md section 2); M1 probe 11",
+      "alternatives": [
+        {"statement": "the condenser temperature as a search variable, or made to follow the column pressure: settled with the cs4 variables at M2 (W14). With 80 C fixed the column-pressure variable is feasible only between about 170 and 340 kPa (desk calculation, an estimate, made on the basis of the probe-11 oracle (Peng-Robinson, V-103 at 3.0 bar, 42 stages) and to be read again on probe 14's oracle (decision 15))", "needs": "HYSYS"}
+      ]
+    },
+    {
+      "id": "uncertain_physics:T-101:tray_efficiency",
+      "class": "uncertain_physics",
+      "object": "T-101",
+      "statement": "choice (f): Turton's 42 trays are modelled as 25 equilibrium stages, round(42 x 0.6) (decision 15 (3)), and E2 costs real trays, ceil(N / efficiency), with a tray efficiency of 0.6 (W13; decision 15 (2)): the 25 stages are costed as ceil(25 / 0.6) = 42 trays, the count of Turton's Table 1.7, and the column is about 29.5 m high, against Turton's 29 m (desk calculation)",
+      "source": "workbook:sizing.tray_efficiency_distillation, shipped unflagged (decision 15 (2)): Turton et al., 4th edition, Problem 13.7 (the actual plates of Table 1.7 at an assumed efficiency of 0.6), Example 11.2(e) (0.6 with a margin of 10 %) and section 21.3.2 (an average plate efficiency of 60 % measured on an operating benzene-toluene column), inside rule 4 of Table 11.14 (60 to 90 %); checked in the full text",
+      "alternatives": [
+        {"statement": "0.7, the value shipped before decision 15 (2), inside the range of rule 4 of Table 11.14 but with no source beyond it: the 25 stages would be costed as ceil(25 / 0.7) = 36 trays (facts file section 17.5, finding 1)", "needs": "E2"}
+      ]
+    },
+    {
+      "id": "uncertain_physics:Basis-1:property_package",
+      "class": "uncertain_physics",
+      "object": "Basis-1",
+      "statement": "the property package of the fluid package Basis-1 is SRK (decision 15 (5)), which the design basis names with its source (property_package) and D0 sets inside the basis change in which it adds and removes the components, recording the change in the completion block of the manifest. The write of PropertyPackageName on the live package is verified for NRTL (M1 probe 12); on a new package SRK read back as SRK (probe 14, 2026-11-27), and on the live package of the converged cs4 case the read-back is not in the log, because the release after the write did not return (facts file section 18). No check against reference data exists yet, so the entry holds no measured deviation (W4)",
+      "source": "Turton et al., 4th edition, section 13.5: the results of chapter 1 were computed with SRK for enthalpy and phase equilibria (Problem 13.12 repeats it; checked in the full text), so W3 (1) points to SRK",
+      "alternatives": [
+        {"statement": "Peng-Robinson, the package of the fork's build and of the probe-11 oracle, which is its evidence (M1 probe 11, verified). The effect of the change is not known: probe 14 stopped on 2026-11-27 in the step that makes it (facts file section 18). Its candidates are the light gases dissolved in V-102's liquid (the flash gas S17 is 3.46 kmol/h at 3.0 bar in the probe-11 oracle, against Turton's 4.06 at 2.8 bar) and the column duties", "needs": "HYSYS"}
+      ]
+    },
+    {
+      "id": "numerical_method:R-101:segments",
+      "class": "numerical_method",
+      "object": "R-101",
+      "statement": "each bed of R-101 is solved in HYSYS's scheme of well-mixed segments with 20 segments, the probe-11 oracle's value: a fixed manifest field of each bed (segments, MANIFEST_SCHEMAS.md section 2; decision 15 (1)); changing it is a manifest edit and a new base case (W2)",
+      "source": "M1 probe 10 read the HYSYS default, NumberOfSegments 20, and M1 probe 11 built the oracle's R-101, one PFR, without changing it. For the two beds, by desk calculation (turton_4th_edition_check/cat_segments.py), 41.0 m3 at 20 segments per bed against 40.97 m3 as plug flow",
+      "alternatives": [
+        {"statement": "40 or 80 segments per bed; the evidence is that of the probe-11 oracle's one PFR, run by M1 probe 13 on 2026-11-26 (W17; facts file section 16; verified): at the oracle's volume, with both recycles closed, conversion 0.7466 at 40 segments and 0.7442 at 80; the volume for 75 % is 200.12 m3 at 40 segments and 201.00 m3 at 80", "needs": "HYSYS"}
+      ]
+    },
+    {
+      "id": "numerical_method:RCY-1:closure_order",
+      "class": "numerical_method",
+      "object": "RCY-1",
+      "statement": "RCY-1, the gas loop, is closed first in D1's protocol (W16.10)",
+      "source": "M1 probe 11: from Turton-valued estimates the three orders tried (RCY-1 first, RCY-2 first, both at once) ended within about 1e-4 in conversion; from the earlier placeholder estimates all three converged, but closing RCY-2 first passed through an unconverged column",
+      "alternatives": [
+        {"statement": "RCY-2 first, or both at once", "needs": "HYSYS"}
+      ]
+    },
+    {
+      "id": "design_alternative:R-101:reactor_type",
+      "class": "design_alternative",
+      "object": "R-101",
+      "statement": "the reactor type of R-101: Turton's catalytic reactor as his Problem 13.11 sets it up, two adiabatic packed beds with Quench Gas as a cold shot at the inlet of the second and a maximum of 655 C at the exit of each (decision 15 (1); the entries uncertain_physics:HDA:kinetics, representation:R-101:two_beds and design_alternative:R-101:bed_volumes)",
+      "source": "decision 15 (1): W3 (1) asks that the reference's inputs be reproduced where the model uses them, and Turton's R-101 is a catalyst packed bed (Table 1.7) whose law and design rule the book gives (Problem 13.11; checked in the full text)",
+      "alternatives": [
+        {"statement": "the model of W12 (its points 1 and 2, superseded by decision 15 (1)): one PFR without catalyst, Quench Gas mixed at its inlet, with the thermal law of Luyben 2002 as its nominal set (luyben_2002, simulator_calibrated: section 13.2.2, read as snippets, states that the reactor has no catalyst and that the pre-exponential factors were varied until the outlet flows were close to Douglas's) and, beside it, the sets of Luyben, Tyreus and Luyben 1999 (luyben_tyreus_luyben_1999, converted from Zimmerman and York's; volume x 1.27) and of Turton's Table 23.1 (turton_table_23_1, measured: facts file section 17.5, finding 8; volume x 0.88 at the base case), all of regime homogeneous_gas (the volume factors are desk calculations against the set of Luyben 2002). It is Turton's non-catalytic alternative of his section 23.5.1, which he judges unattractive unless the catalyst is very costly, with a thermal law used outside its data: its base case lies outside the measured range of the lineage, Zimmerman and York's 700 to 950 C and 1 atm (title and abstracts; the paper itself was not opened), which Haochen accepted on 2026-11-26 (W12, point 2, recorded in plan section 9.5 as history). Its evidence is the probe-11 oracle, kept unchanged (M1 probe 11, verified): 198.85 m3 for 75 % conversion, about 4.8 times Turton's bed, at 25 bar and 650 C", "needs": "HYSYS"}
+      ]
+    },
+    {
+      "id": "design_alternative:R-101:bed_volumes",
+      "class": "design_alternative",
+      "object": "R-101",
+      "statement": "choice (h): the volumes of the two beds at the reference feed, two continuous variables of the search (R101_V1 and R101_V2, renderings; A2), which take the place of R101_V at M2 (decision 15 (1)). Each bed is sized so that its exit reaches 655 C, the design rule of Problem 13.11, and the per-pass conversion is a result; each bed takes the volume write of A2 (TubeLengthValue at a fixed TubeDiameterValue, verified for one PFR in M1 probe 10). Its reference gap (the catalyst volume of the two beds and the per-pass conversion, against the 41.5 m3 bed of Turton's Table 1.7 and his 75 %) is not written in this first version: it is written when probe 14's oracle gives the volumes (W3; decision 15 (4))",
+      "source": "variables.json (R101_V1, R101_V2; their bounds are M2's, open point 2 of plan section 9.5); Turton et al., 4th edition, Problem 13.11 (checked in the full text); probe 14 sizes the beds (it stopped on 2026-11-27 in its part 2, before the beds: facts file section 18)",
+      "alternatives": []
+    },
+    {
+      "id": "design_alternative:T-101:T101_N",
+      "class": "design_alternative",
+      "object": "T-101",
+      "statement": "the stage count of T-101, a variable of the structural tier (T101_N), stated in stages: 25 at the base case, round(42 x 0.6), with the feed at stage 12, as the acceptance manifest carries them (decision 15 (3)); its bounds are M2's. E2 costs the 25 stages as 42 trays, the count of Turton's Table 1.7 (W13; decision 15 (2)). Its reference gap (the reflux ratio and the condenser and reboiler duties of T-101, against Turton's L/D of 1.75 and the 2315.3 kW and 2512.5 kW of his Table 1.7) is not written in this first version: it is read on probe 14's oracle (W3; decision 15 (4))",
+      "source": "variables.json (T101_N); decision 15 (3): Turton Problem 13.7 and Table 1.7 (checked in the full text); the feed stage: M1 probe 13, where HYSYS moved the feed from stage 20 to 12 on the resize to 25 stages (Turton's tray 20 of 42 at 0.6 is stage 12)",
+      "alternatives": [
+        {"statement": "42 stages, Turton's trays taken as stages, the basis of the probe-11 oracle, which is its evidence (M1 probe 11, verified): L/D 1.186, condenser 2147 kW, reboiler 2211 kW; costed as 70 trays at 0.6", "needs": "HYSYS"},
+        {"statement": "27 or 29 stages, run by M1 probe 13 on 2026-11-26 with the probe-11 oracle's three specifications (W17; facts file section 16; verified): converged, with L/D 1.53 and 1.44, condenser 2485 and 2398 kW and reboiler 2550 and 2463 kW; a count chosen to close the gap to Turton's duties would set the efficiency to close a gap with a reference output, which W3 (3) forbids (decision 15 (3))", "needs": "HYSYS"}
+      ]
+    }
+  ]
+}

@@ -74,17 +74,15 @@ SECTION_10_DEFAULTS = {
                   "n_payback": 3},
     "sizing": {"tray_spacing_m": 0.6, "column_top_allowance_m": 1.27,
                "column_bottom_allowance_m": 3, "flooding_fraction": 0.80,
-               "tray_efficiency_distillation": 0.7, "tray_efficiency_absorption": 0.15,
+               "tray_efficiency_distillation": 0.6, "tray_efficiency_absorption": 0.15,
                "vessel_L_over_D": 3, "holdup_min_reflux": 5, "holdup_min_feed": 10,
                "design_pressure_margin_fraction": 0.10,
                "design_pressure_margin_kPa": 170, "dT_min_C": 10,
                "refrigeration_cop_fraction": 0.6,
                "primary_energy_factor_electricity": 1.9},
     "optimizer": {"solve_budget": 400, "morris_r": 10, "sobol_factor": 2,
-                  "backbone_evals_per_run": 30, "augmentation_delta": 0.001,
-                  "cap_fraction_capex": 0.5, "cobyqa_radius_init": 0.1,
-                  "cobyqa_radius_final": 0.001, "hv_plateau_pct": 1.0, "hv_window": 30,
-                  "eval_timeout_s": 60, "seed": 0},
+                  "hv_plateau_pct": 1.0, "hv_window": 30, "eval_timeout_s": 60,
+                  "seed": 0},
 }  # fmt: skip
 # the run inputs with no default (run_name is required; a blank one is refused)
 RUN_BLANK = ["run_name", "production_target", "product_name", "purity_min", "notes",
@@ -100,12 +98,13 @@ UTILITIES = {  # name -> price method (fixed per row)
 }
 # W13: the two tray efficiencies with their shipped values, and what the source of
 # each row has to say: the ranges are rule 4 of Turton's Table 11.14, checked in
-# the full text of the 4th edition on 2026-11-26; the shipped value is a project
-# choice inside its range; an efficiency is a set value and never a search
-# variable. The distillation row stays flagged, because Turton assumes 0.6 for
-# T-101 of cs4 (facts file section 17.5, finding 1).
+# the full text of the 4th edition on 2026-11-26; an efficiency is a set value and
+# never a search variable. The distillation row ships 0.6 with three sources in
+# the book for this column and is not flagged (decision 15 (2) of the plan,
+# section 9.7; facts file section 17.5, finding 1); the absorption row's 0.15 is a
+# project choice inside its range.
 TRAY_EFFICIENCIES = {
-    "tray_efficiency_distillation": 0.7,
+    "tray_efficiency_distillation": 0.6,
     "tray_efficiency_absorption": 0.15,
 }
 TRAY_SOURCE_PHRASES = (
@@ -114,10 +113,23 @@ TRAY_SOURCE_PHRASES = (
     "60 to 90 % for distillation of light hydrocarbons and aqueous solutions",
     "10 to 20 % for gas absorption and stripping",
     "checked in the full text",
-    "project choice",
     "never a search variable",
 )
-TRAY_FLAGGED = "tray_efficiency_distillation"
+# what the source says about the shipped value itself, row by row
+TRAY_SHIPPED_PHRASES = {
+    "tray_efficiency_distillation": (
+        "the shipped 0.6 is the efficiency Turton assumes for T-101 of cs4",
+        "Problem 13.7",
+        "Example 11.2(e)",
+        "section 21.3.2, Figures 21.16 and 21.18",
+        "decision 15 (2)",
+    ),
+    "tray_efficiency_absorption": ("the shipped 0.15 is a project choice",),
+}
+# the optimizer rows of the COBYQA backbone, removed with it by decision 14
+REMOVED_BY_DECISION_14 = ("backbone_evals_per_run", "augmentation_delta",
+                          "cap_fraction_capex", "cobyqa_radius_init",
+                          "cobyqa_radius_final")  # fmt: skip
 
 
 @pytest.fixture(scope="module")
@@ -193,6 +205,8 @@ def test_the_bracketed_defaults_of_section_10(template):
     optimizer = long_values(template, "optimizer")
     assert optimizer["eval_timeout_s"]["unit"] == "s"  # B7; the 60 s placeholder
     assert "tr_collapses" not in optimizer  # deleted by A14b
+    for key in REMOVED_BY_DECISION_14:  # the COBYQA backbone (plan section 9.6)
+        assert key not in optimizer, key
 
 
 def test_the_tables_of_section_10(template):
@@ -335,32 +349,34 @@ def test_the_tray_efficiencies_load_with_their_shipped_values_and_sources(
         assert setting["unit"] == "-"
         assert setting["provenance"] == f"workbook:sizing.{key}"
         assert setting["source_year"] == 2026
-        for phrase in TRAY_SOURCE_PHRASES:
+        for phrase in TRAY_SOURCE_PHRASES + TRAY_SHIPPED_PHRASES[key]:
             assert phrase in setting["source"], (key, phrase)
-        assert f"the shipped {shipped:g} is a project choice" in setting["source"]
+        assert f"the shipped {shipped:g} is " in setting["source"]
         # the row's min and max exclude impossible values only
         assert loaded.ranges[f"sizing.{key}"] == (0.0, 1.0)
 
 
-def test_the_readme_names_the_distillation_efficiency_among_the_values_to_check(
-    template,
-):
+def test_the_readme_lists_no_tray_efficiency_among_the_values_to_check(template):
     lines = values_to_check(template)
     # the list the rows flagged before W13 are on
     assert any(line.startswith("economics.contingency_fee_factor: ") for line in lines)
     sizing = long_values(template, "sizing")
     for key in TRAY_EFFICIENCIES:
-        listed = f"sizing.{key}: {sizing[key]['source']}" in lines
-        # the book check confirmed both ranges; the distillation value is not yet
-        # confirmed for cs4, whose T-101 Turton gives an efficiency of 0.6
-        assert listed == (key == TRAY_FLAGGED), key
-    assert "Turton assumes 0.6" in sizing[TRAY_FLAGGED]["source"]
-    assert "not yet confirmed" in sizing[TRAY_FLAGGED]["source"]
+        # the book check confirmed both ranges, and decision 15 (2) sourced the
+        # distillation value for cs4: neither row is flagged
+        assert f"sizing.{key}: {sizing[key]['source']}" not in lines, key
+        assert not any(line.startswith(f"sizing.{key}: ") for line in lines), key
+    assert "not yet" not in sizing["tray_efficiency_distillation"]["source"]
 
 
-def test_the_shipped_efficiency_makes_the_42_stages_of_cs4_60_trays(cs4_workbook):
-    sizing = load_settings(cs4_workbook).data["sizing"]
-    assert real_trays(42, sizing["tray_efficiency_distillation"]["value"]) == 60
+def test_the_shipped_efficiency_makes_the_25_stages_of_cs4_42_trays(cs4_workbook):
+    # decision 15 (3): T-101 of cs4 has 25 stages, costed as Turton's 42 trays
+    efficiency = load_settings(cs4_workbook).data["sizing"][
+        "tray_efficiency_distillation"
+    ]["value"]
+    assert real_trays(25, efficiency) == 42
+    # the probe-11 oracle's 42 stages would be 70 trays at this efficiency
+    assert real_trays(42, efficiency) == 70
 
 
 def test_an_efficiency_outside_the_heuristics_ranges_needs_no_new_min_or_max(
@@ -398,13 +414,13 @@ def test_an_impossible_tray_efficiency_is_refused_whatever_min_and_max_say(
 def test_a_changed_tray_efficiency_starts_a_new_search(cs4_workbook, image, runs_root):
     run_c0(image, cs4_workbook, runs_root, now=FIXED_NOW, echo=None, run_id="r1")
     with WorkbookEditor(cs4_workbook) as wb:
-        wb.set("sizing", "tray_efficiency_distillation", 0.6)
+        wb.set("sizing", "tray_efficiency_distillation", 0.7)
     again = run_c0(
         image, cs4_workbook, runs_root, now=FIXED_NOW, echo=None, run_id="r2"
     )
     assert [
         (c.path, c.old, c.new, c.in_search_identity) for c in again.report.changes
-    ] == [("sizing.tray_efficiency_distillation", 0.7, 0.6, True)]
+    ] == [("sizing.tray_efficiency_distillation", 0.6, 0.7, True)]
     assert again.report.new_search is True
 
 

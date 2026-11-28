@@ -1,0 +1,1 @@
+PROBE 17 ended with exit code 7 (stopped: a step's outcome is not the one the next step needs (the summary's outcomes)): see C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe17_20261128_050039.jsonl

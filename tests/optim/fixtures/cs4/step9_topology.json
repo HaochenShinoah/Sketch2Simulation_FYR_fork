@@ -1,0 +1,171 @@
+{
+ "units": {
+  "V-101": {
+   "name": "V-101 Toluene Storage Drum",
+   "feeds": [
+    "Toluene",
+    "Column Bottoms"
+   ],
+   "products": [
+    "Drum Liquid"
+   ]
+  },
+  "P-101A/B": {
+   "name": "P-101AB Toluene Feed Pumps",
+   "feeds": [
+    "Drum Liquid"
+   ],
+   "products": [
+    "Toluene Feed"
+   ]
+  },
+  "MIXER_TO_E-101": {
+   "name": "Mixer to E-101",
+   "feeds": [
+    "Hydrogen",
+    "Toluene Feed",
+    "Recycle Gas"
+   ],
+   "products": [
+    "Mixer outlet to E-101"
+   ]
+  },
+  "E-101": {
+   "name": "E-101 Feed Preheater",
+   "feeds": [
+    "Mixer outlet to E-101"
+   ],
+   "products": [
+    "Preheated Feed"
+   ]
+  },
+  "MIXER_TO_H-101_BURNER": {
+   "name": "Burner mixer to H-101",
+   "feeds": [
+    "Fuel gas",
+    "Air"
+   ],
+   "products": [
+    "Burner feed to H-101"
+   ]
+  },
+  "H-101": {
+   "name": "H-101 Feed Heater",
+   "feeds": [
+    "Preheated Feed",
+    "Burner feed to H-101"
+   ],
+   "products": [
+    "Heated Feed",
+    "Combustion Products"
+   ]
+  },
+  "R-101": {
+   "name": "R-101 Reactor",
+   "feeds": [
+    "Heated Feed",
+    "Quench Gas",
+    "E-R-101 Reactor"
+   ],
+   "products": [
+    "Reactor Effluent",
+    "E-R-101 Reactor"
+   ]
+  },
+  "C-101A/B": {
+   "name": "C-101AB Recycle Gas Compressor",
+   "feeds": [
+    "Separator Gas"
+   ],
+   "products": [
+    "C-101A/B outlet to tee"
+   ]
+  },
+  "TEE_FROM_C-101A/B": {
+   "name": "Tee from C-101AB",
+   "feeds": [
+    "C-101A/B outlet to tee"
+   ],
+   "products": [
+    "Recycle Gas",
+    "Quench Gas"
+   ]
+  },
+  "E-102": {
+   "name": "E-102 Reactor Effluent Cooler",
+   "feeds": [
+    "Reactor Effluent"
+   ],
+   "products": [
+    "Cooled Reactor Effluent"
+   ]
+  },
+  "V-102": {
+   "name": "V-102 High-Pressure Phase Separator",
+   "feeds": [
+    "Cooled Reactor Effluent"
+   ],
+   "products": [
+    "Separator Liquid",
+    "V-102 outlet to tee (overhead)"
+   ]
+  },
+  "TEE_FROM_V-102_OVERHEAD": {
+   "name": "Tee from V-102 (overhead)",
+   "feeds": [
+    "V-102 outlet to tee (overhead)"
+   ],
+   "products": [
+    "Separator Gas",
+    "S16"
+   ]
+  },
+  "V-103": {
+   "name": "V-103 Low-Pressure Phase Separator",
+   "feeds": [
+    "Separator Liquid"
+   ],
+   "products": [
+    "Liquid Feed",
+    "Flash Gas"
+   ]
+  },
+  "E-103": {
+   "name": "E-103 Tower Feed Heater",
+   "feeds": [
+    "Liquid Feed"
+   ],
+   "products": [
+    "Column Feed"
+   ]
+  },
+  "T-101": {
+   "name": "T-101 Benzene Column",
+   "feeds": [
+    "Column Feed"
+   ],
+   "products": [
+    "Column Bottoms",
+    "Drum Gas",
+    "Benzene Product"
+   ]
+  },
+  "E-105": {
+   "name": "E-105 Product Cooler",
+   "feeds": [
+    "Benzene Product"
+   ],
+   "products": [
+    "Benzene"
+   ]
+  }
+ },
+ "failed": [],
+ "notes": [],
+ "energy": [
+  [
+   "R-101",
+   "E-R-101 Reactor"
+  ]
+ ]
+}

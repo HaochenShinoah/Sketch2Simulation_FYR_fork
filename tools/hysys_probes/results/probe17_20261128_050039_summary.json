@@ -1,0 +1,330 @@
+{
+ "probe": "P17",
+ "stamp": "20261128_050039",
+ "run_plan": "docs/optimization/M1_RUN_PLAN.md, run 1b",
+ "script": "tools/hysys_probes/hysys_cs4_srk_remedy_watch.py",
+ "script_sha256": "4ee68b30bc3f9d5b256412f0a7aea2187abed5b13af8e4f9ac9c40883aed13cd",
+ "log": "probe17_20261128_050039.jsonl",
+ "status": "stopped: 3.remove: read-back shows HDA Set gone from the case",
+ "deadline_s": 330.0,
+ "call_deadline_s": 120.0,
+ "caps": {
+  "column": 1000,
+  "recycles": 20
+ },
+ "monitor_s": 5.0,
+ "deadline_step": null,
+ "outcomes": {
+  "1.open": {
+   "status": "ok"
+  },
+  "2.caps": {
+   "status": "ok"
+  },
+  "2.release": {
+   "status": "returned",
+   "total_s": 0.004,
+   "idle_s": 0.0
+  },
+  "2.follow_up": {
+   "status": "not needed",
+   "converged": null
+  },
+  "2.after": {
+   "status": "converged"
+  },
+  "3.before": {
+   "status": "read",
+   "package": "Peng-Robinson",
+   "components": [
+    "Toluene",
+    "Hydrogen",
+    "Methane",
+    "Benzene"
+   ],
+   "package_sets": [
+    "HDA Set"
+   ],
+   "R-101_set": "HDA Set",
+   "case_sets": [
+    "HDA Set"
+   ]
+  },
+  "3.hold": {
+   "status": "held",
+   "can_solve_held": false
+  },
+  "3.start_basis_change": {
+   "status": "ok"
+  },
+  "3.remove": {
+   "status": "read-back shows HDA Set gone from the case",
+   "form": "name",
+   "package_sets": [],
+   "case_sets": [],
+   "R-101_set": {
+    "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+   }
+  }
+ },
+ "purpose_met": {
+  "met": true,
+  "reached": [
+   "1.open",
+   "2.caps",
+   "2.release",
+   "2.follow_up",
+   "2.after",
+   "3.before",
+   "3.hold",
+   "3.start_basis_change",
+   "3.remove"
+  ],
+  "without_outcome": []
+ },
+ "oracle11": {
+  "case": "probe11_cs4_oracle.hsc",
+  "record_stamp": "20261113_011736",
+  "sha256_before": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+  "sha256_after": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+  "unchanged": true
+ },
+ "step_1": {
+  "what": "the probe-11 oracle as saved",
+  "status": "completed",
+  "checks": {
+   "components_as_recorded": true,
+   "conversion": 0.7500000164303807,
+   "conversion_record": 0.7500000164303807,
+   "conversion_within_tolerance": true,
+   "trays": 42,
+   "feed_stages": [
+    "20__Main Tower"
+   ],
+   "cap": 10000,
+   "converged": true,
+   "sensitivity_setting": "tightened",
+   "recycle_max": {
+    "RCY-1": 100.0,
+    "RCY-2": 100.0
+   },
+   "package": "Peng-Robinson"
+  },
+  "state": {
+   "package": "Peng-Robinson",
+   "column": {
+    "converged": true,
+    "iterations": 2,
+    "cap": 10000,
+    "trays": 42,
+    "feed_stages": [
+     "20__Main Tower"
+    ],
+    "products_known": true,
+    "active": [
+     "Benzene Purity",
+     "Benzene Recovery",
+     "Condenser Temperature"
+    ]
+   },
+   "recycles": {
+    "RCY-1": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 100.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    },
+    "RCY-2": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 100.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    }
+   },
+   "unknown_streams": [],
+   "conversion": 0.7500000164303807,
+   "converged": true
+  },
+  "copy": "probe17_work_main_20261128_050039.hsc"
+ },
+ "step_2": {
+  "what": "the caps, the baseline release and its follow-up",
+  "status": "completed",
+  "can_solve_held": false,
+  "writes": {
+   "T-101 MaximumIterations": {
+    "write": "ok",
+    "readback": 1000
+   },
+   "RCY-1 MaximumIterationsValue": {
+    "write": "ok",
+    "readback": 20.0
+   },
+   "RCY-2 MaximumIterationsValue": {
+    "write": "ok",
+    "readback": 20.0
+   }
+  },
+  "release": {
+   "label": "the baseline: the caps written, nothing else",
+   "call_s": 0.003,
+   "idle_s": 0.0,
+   "total_s": 0.004,
+   "can_solve": true
+  },
+  "follow_up": null,
+  "caps_read_back": true,
+  "state": {
+   "package": "Peng-Robinson",
+   "column": {
+    "converged": true,
+    "iterations": 2,
+    "cap": 1000,
+    "trays": 42,
+    "feed_stages": [
+     "20__Main Tower"
+    ],
+    "products_known": true,
+    "active": [
+     "Benzene Purity",
+     "Benzene Recovery",
+     "Condenser Temperature"
+    ]
+   },
+   "recycles": {
+    "RCY-1": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 20.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    },
+    "RCY-2": {
+     "ignored": false,
+     "convergence": 1,
+     "iterations": [
+      0.0
+     ],
+     "max": 20.0,
+     "sensitivities": {
+      "Flow": 1.0,
+      "Temp": 1.0,
+      "Pres": 1.0,
+      "Comp": 1.0,
+      "Enth": 1.0,
+      "VapFrac": 1.0
+     }
+    }
+   },
+   "unknown_streams": [],
+   "conversion": 0.7500000164303807,
+   "converged": true
+  }
+ },
+ "step_3": {
+  "what": "the remedy (HDA Set off the package, SRK, HDA Set back) and the release, watched",
+  "status": "failed",
+  "calls": {
+   "hold": {
+    "can_solve_held": false,
+    "s": 0.005
+   },
+   "start_basis_change": {
+    "result": "ok",
+    "s": 0.06
+   },
+   "remove": {
+    "tries": [
+     {
+      "form": "name",
+      "argument": "HDA Set",
+      "result": "ok"
+     }
+    ],
+    "package_sets": [],
+    "case_sets": [],
+    "R-101_set": {
+     "error": "(-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"
+    },
+    "s": 0.105
+   }
+  },
+  "before": {
+   "package": "Peng-Robinson",
+   "components": [
+    "Toluene",
+    "Hydrogen",
+    "Methane",
+    "Benzene"
+   ],
+   "package_sets": [
+    "HDA Set"
+   ],
+   "R-101_set": "HDA Set",
+   "case_sets": [
+    "HDA Set"
+   ]
+  }
+ },
+ "step_4": {
+  "what": "probe 14's part 2 after its release",
+  "status": "not run"
+ },
+ "monitor": {
+  "samples": 4,
+  "sqlservr_pids": [
+   7256,
+   29772
+  ],
+  "label_at_end": "close",
+  "gone_at": null,
+  "release": {
+   "label": "3.release",
+   "samples": 0,
+   "rule": "over the last 60 s: solving at >= 0.5 CPU s per s; waiting below 0.05",
+   "note": "derived from the monitor's samples (a rule of this probe), not a HYSYS reading",
+   "new_windows": [],
+   "cpu_rate": null,
+   "cpu_rate_whole": null,
+   "verdict": "unclear: fewer than two samples during the step"
+  }
+ },
+ "work_copies": [
+  {
+   "file": "probe17_work_main_20261128_050039.hsc",
+   "identical_after_copy": true,
+   "identical_at_end": true
+  }
+ ],
+ "still_running": [],
+ "exit_code": 7
+}

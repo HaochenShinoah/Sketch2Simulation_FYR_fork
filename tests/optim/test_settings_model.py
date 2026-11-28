@@ -57,10 +57,6 @@ CASES = {
         lambda wb: wb.set("economics", "n_dep", 12),
         "n_dep 12 exceeds n_life 10",
     ),
-    "radii inverted": (
-        lambda wb: wb.set("optimizer", "cobyqa_radius_final", 0.2),
-        "cobyqa_radius_final must be below cobyqa_radius_init",
-    ),
     "all weights zero": (
         lambda wb: [
             wb.set("run", k, 0) for k in ("weight_capex", "weight_opex", "weight_co2e")

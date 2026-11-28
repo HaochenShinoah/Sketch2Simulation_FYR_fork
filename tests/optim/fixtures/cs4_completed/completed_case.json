@@ -1,0 +1,314 @@
+{
+ "note": "D0's completed cs4 case as the stand-in of D1's tests holds it: the operations, their streams and energy streams as the tracked d0 record sample (tests/optim/fixtures/cs4/d0_record_sample.json, structure_operations) reads them after completion; the fluid package as D0 leaves it (SRK, the four components, no reaction set); T-101's column flowsheet after D0's resize to 25 stages with the feed at stage 12, its template specifications (as probe 11's record lists them) and D0's two; the defaults HYSYS gives a new PFR and a new Recycle (facts file sections 7 and 12). The stage pressures read unknown on the never-solved case: a test value, since no record of D0's stage 2b exists yet. No physics: the stand-in proves order, connections and refusals, not HYSYS.",
+ "package": {
+  "name": "SRK",
+  "components": [
+   "Toluene",
+   "Hydrogen",
+   "Methane",
+   "Benzene"
+  ],
+  "reaction_sets": []
+ },
+ "operations": {
+  "V-101 Toluene Storage Drum": {
+   "type": "tankop",
+   "feeds": [
+    "Toluene",
+    "Column Bottoms RCY"
+   ],
+   "products": [
+    "Drum Liquid",
+    "V-101 Vent"
+   ],
+   "energy": []
+  },
+  "P-101AB Toluene Feed Pumps": {
+   "type": "pumpop",
+   "feeds": [
+    "Drum Liquid"
+   ],
+   "products": [
+    "Toluene Feed"
+   ],
+   "energy": [
+    "Q-P-101AB"
+   ]
+  },
+  "Mixer to E-101": {
+   "type": "mixerop",
+   "feeds": [
+    "Hydrogen",
+    "Toluene Feed",
+    "Recycle Gas"
+   ],
+   "products": [
+    "Mixer outlet to E-101"
+   ],
+   "energy": []
+  },
+  "E-101 Feed Preheater": {
+   "type": "heaterop",
+   "feeds": [
+    "Mixer outlet to E-101"
+   ],
+   "products": [
+    "Preheated Feed"
+   ],
+   "energy": [
+    "Q-E-101"
+   ]
+  },
+  "C-101AB Recycle Gas Compressor": {
+   "type": "compressor",
+   "feeds": [
+    "Separator Gas RCY"
+   ],
+   "products": [
+    "C-101A/B outlet to tee"
+   ],
+   "energy": [
+    "Q-C-101AB"
+   ]
+  },
+  "Tee from C-101AB": {
+   "type": "teeop",
+   "feeds": [
+    "C-101A/B outlet to tee"
+   ],
+   "products": [
+    "Recycle Gas",
+    "Quench Gas"
+   ],
+   "energy": []
+  },
+  "E-102 Reactor Effluent Cooler": {
+   "type": "coolerop",
+   "feeds": [
+    "Reactor Effluent"
+   ],
+   "products": [
+    "Cooled Reactor Effluent"
+   ],
+   "energy": [
+    "Q-E-102"
+   ]
+  },
+  "V-102 High-Pressure Phase Separator": {
+   "type": "flashtank",
+   "feeds": [
+    "Cooled Reactor Effluent"
+   ],
+   "products": [
+    "Separator Liquid",
+    "V-102 outlet to tee (overhead)"
+   ],
+   "energy": []
+  },
+  "Tee from V-102 (overhead)": {
+   "type": "teeop",
+   "feeds": [
+    "V-102 outlet to tee (overhead)"
+   ],
+   "products": [
+    "Separator Gas",
+    "S16"
+   ],
+   "energy": []
+  },
+  "V-103 Low-Pressure Phase Separator": {
+   "type": "flashtank",
+   "feeds": [
+    "Separator Liquid"
+   ],
+   "products": [
+    "Liquid Feed",
+    "Flash Gas"
+   ],
+   "energy": []
+  },
+  "E-103 Tower Feed Heater": {
+   "type": "heaterop",
+   "feeds": [
+    "Liquid Feed"
+   ],
+   "products": [
+    "Column Feed"
+   ],
+   "energy": [
+    "Q-E-103"
+   ]
+  },
+  "T-101 Benzene Column": {
+   "type": "distillation",
+   "feeds": [
+    "Column Feed"
+   ],
+   "products": [
+    "Column Bottoms",
+    "Drum Gas",
+    "Benzene Product"
+   ],
+   "energy": []
+  },
+  "E-105 Product Cooler": {
+   "type": "coolerop",
+   "feeds": [
+    "Benzene Product"
+   ],
+   "products": [
+    "Benzene"
+   ],
+   "energy": [
+    "Q-E-105"
+   ]
+  },
+  "H-101 Feed Heater": {
+   "type": "heaterop",
+   "feeds": [
+    "Preheated Feed"
+   ],
+   "products": [
+    "Heated Feed"
+   ],
+   "energy": [
+    "Q-H-101"
+   ]
+  },
+  "R-101 Bed 1": {
+   "type": "pfreactorop",
+   "feeds": [
+    "Heated Feed"
+   ],
+   "products": [
+    "R-101 Bed 1 Outlet"
+   ],
+   "energy": []
+  },
+  "R-101 Quench Mixer": {
+   "type": "mixerop",
+   "feeds": [
+    "R-101 Bed 1 Outlet",
+    "Quench Gas"
+   ],
+   "products": [
+    "R-101 Bed 2 Inlet"
+   ],
+   "energy": []
+  },
+  "R-101 Bed 2": {
+   "type": "pfreactorop",
+   "feeds": [
+    "R-101 Bed 2 Inlet"
+   ],
+   "products": [
+    "Reactor Effluent"
+   ],
+   "energy": []
+  },
+  "RCY-1": {
+   "type": "recycle",
+   "feeds": [
+    "Separator Gas"
+   ],
+   "products": [
+    "Separator Gas RCY"
+   ],
+   "energy": []
+  },
+  "RCY-2": {
+   "type": "recycle",
+   "feeds": [
+    "Column Bottoms"
+   ],
+   "products": [
+    "Column Bottoms RCY"
+   ],
+   "energy": []
+  }
+ },
+ "material_streams": [
+  "Toluene",
+  "Column Bottoms RCY",
+  "Drum Liquid",
+  "V-101 Vent",
+  "Toluene Feed",
+  "Hydrogen",
+  "Recycle Gas",
+  "Mixer outlet to E-101",
+  "Preheated Feed",
+  "Separator Gas RCY",
+  "C-101A/B outlet to tee",
+  "Quench Gas",
+  "Reactor Effluent",
+  "Cooled Reactor Effluent",
+  "Separator Liquid",
+  "V-102 outlet to tee (overhead)",
+  "Separator Gas",
+  "S16",
+  "Liquid Feed",
+  "Flash Gas",
+  "Column Feed",
+  "Column Bottoms",
+  "Drum Gas",
+  "Benzene Product",
+  "Benzene",
+  "Heated Feed",
+  "R-101 Bed 1 Outlet",
+  "R-101 Bed 2 Inlet"
+ ],
+ "energy_streams": [
+  "Q-P-101AB",
+  "Q-E-101",
+  "Q-C-101AB",
+  "Q-E-102",
+  "Q-E-103",
+  "Q-E-105",
+  "Q-H-101"
+ ],
+ "pfr_defaults": {
+  "NumberOfSegments": 20,
+  "VoidFraction": 1.0,
+  "NumberOfTubes": 1,
+  "PressureDropValue": null,
+  "TubeDiameterValue": null,
+  "TubeLengthValue": null
+ },
+ "recycle_defaults": {
+  "IsIgnored": true,
+  "MaximumIterationsValue": 10.0,
+  "FlowSensitivityValue": 10.0,
+  "TempSensitivityValue": 10.0,
+  "PresSensitivityValue": 10.0,
+  "CompSensitivityValue": 10.0,
+  "EnthSensitivityValue": 10.0,
+  "VapFracSensitivityValue": 10.0
+ },
+ "columns": {
+  "T-101 Benzene Column": {
+   "tray_section": "Main Tower",
+   "trays": 25,
+   "feed_stages": [
+    "12__Main Tower"
+   ],
+   "top_kPa": null,
+   "bottom_kPa": null,
+   "condenser": "Condenser",
+   "reboiler": "Reboiler",
+   "energy_streams": [
+    "Q-Condenser",
+    "Q-Reboiler"
+   ],
+   "specs": {
+    "Reflux Ratio": "clmrefluxspec",
+    "Ovhd Vap Rate": "clmdrawspec",
+    "Distillate Rate": "clmdrawspec",
+    "Reflux Rate": "clmliquidflowspec",
+    "Btms Prod Rate": "clmdrawspec",
+    "Benzene Purity": "clmcompfracspec",
+    "Benzene Recovery": "clmcomprecoveryspec"
+   },
+   "active_specs": []
+  }
+ }
+}

@@ -1,0 +1,116 @@
+{
+ "property_package": {
+  "fluid_package": "Basis-1",
+  "from": "Peng-Robinson (the fork's build)",
+  "to": "SRK",
+  "source": "design_basis.property_package (decision 15 (5))",
+  "step": "inside the basis change in which D0 adds and removes the components",
+  "status": "the write of PropertyPackageName on the live package is verified for NRTL by M1 probe 12; SRK is a first execution in probe 14, which reads the name back (run on 2026-11-27: on a new package SRK reads back as SRK; on the live package of the converged closed-loop cs4 case the write was not logged and the release of the solver after it did not return. D0 writes the package on the fork's unsolved build, in the basis change that adds and removes components, before it inserts the tears (plan section 8, the M1 cell); probe 12 switched a package on the fork's cs5 build before its first solve, and the release returned. Whether D0's switch on cs4 behaves the same is not known, since the cause of the stall is untested: facts file section 18)"
+ },
+ "substitute_units": [
+  {
+   "unit_id": "H-101",
+   "from": "dynamicfiredheaterop",
+   "to": "heaterop",
+   "reason": "the dynamic furnace never solves in steady state (verified)",
+   "invariant": "the duty is the furnace's; fuel, efficiency, furnace cost and emissions are E2's (W2, W14 (a))",
+   "fuel_accounting": "metrics engine: duty / furnace efficiency (workbook:utilities.Fired Heat), fuel priced at workbook:prices.natural_gas"
+  },
+  {
+   "unit_id": "R-101",
+   "from": "conversionreactorop",
+   "to": [
+    "pfreactorop",
+    "mixerop",
+    "pfreactorop"
+   ],
+   "hysys_names": [
+    "R-101 Bed 1",
+    "R-101 Quench Mixer",
+    "R-101 Bed 2"
+   ],
+   "streams": {
+    "feed": "S6",
+    "cold_shot": "S7",
+    "product": "S9"
+   },
+   "internal_streams": {
+    "bed_1_outlet": "R-101 Bed 1 Outlet",
+    "bed_2_inlet": "R-101 Bed 2 Inlet"
+   },
+   "layout": "Heated Feed enters R-101 Bed 1; the product of bed 1 and Quench Gas (Turton's stream 7) enter R-101 Quench Mixer, whose product enters R-101 Bed 2; the product of bed 2 is Reactor Effluent",
+   "reason": "kinetics with a source found (decided policy), and the source sets R-101 as two adiabatic packed beds with a cold shot of Quench Gas at the inlet of the second (Turton's Problem 13.11; decision 15 (1)): two kinetic PFRs and a mixer between them, the substitution D0's closed list gains for a two-bed reactor with an interbed cold shot (W2); each bed's volume at the reference feed a continuous variable (A2)",
+   "invariant": "both beds and the mixer adiabatic with no work; all of Quench Gas enters the mixer, and nothing else enters it besides the product of bed 1",
+   "status": "not yet executed: probe 14 first builds it (decision 15 (4)); for one PFR the COM path is verified by M1 probe 10 on 2026-11-12: pfreactorop solved with a kinetic reaction set once E' was written besides A, E, beta and A' = 0 (beta' was not needed; the base case writes all six), and the volume written with the solver held re-solves, so A2 holds (facts file section 12); the PFRs have no energy stream (W16.2), so the fork's E-R-101 Reactor is removed with the conversion reactor, as M1 probe 11 did (facts file section 13)"
+  }
+ ],
+ "energy_streams": [
+  {
+   "unit_id": "P-101A/B"
+  },
+  {
+   "unit_id": "E-101"
+  },
+  {
+   "unit_id": "H-101"
+  },
+  {
+   "unit_id": "C-101A/B"
+  },
+  {
+   "unit_id": "E-102"
+  },
+  {
+   "unit_id": "E-103"
+  },
+  {
+   "unit_id": "E-105"
+  }
+ ],
+ "tears": [
+  {
+   "stream_id": "S8",
+   "name": "Separator Gas",
+   "cuts": "recycle gas + quench gas loop",
+   "recycle_unit": "RCY-1",
+   "estimate": {
+    "T": 38,
+    "P": 2390,
+    "unit_T": "C",
+    "unit_P": "kPa",
+    "molar_flow": 801.4,
+    "composition": {
+     "Hydrogen": 0.59221,
+     "Methane": 0.39816,
+     "Benzene": 0.00868,
+     "Toluene": 0.00095
+    },
+    "source": "Turton Table 1.5: S8's composition (rounded to five decimals, which sum to 1) at the flow after the purge (S5 + S7); the estimate of the M1 oracle (probe 11), which also converged in every closure order from the earlier placeholder of 2000 kgmole/h at 40 C"
+   }
+  },
+  {
+   "stream_id": "S11",
+   "name": "Column Bottoms",
+   "cuts": "toluene recycle to V-101",
+   "recycle_unit": "RCY-2",
+   "estimate": {
+    "T": 147,
+    "P": 280,
+    "unit_T": "C",
+    "unit_P": "kPa",
+    "molar_flow": 35.7,
+    "composition": {
+     "Toluene": 0.9692,
+     "Benzene": 0.0308
+    },
+    "source": "Turton Table 1.5: S11; the estimate of the M1 oracle (probe 11)"
+   }
+  }
+ ],
+ "preflight": [
+  "no column with external condenser or reboiler units",
+  "no unattached streams",
+  "every product and reaction species in the package",
+  "every tear cuts a cycle of the IR graph"
+ ]
+}
