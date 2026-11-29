@@ -1085,3 +1085,162 @@ def test_metrics_imports_only_what_the_brief_allows():
             else:
                 imported.add(node.module)
     assert imported <= allowed, imported - allowed
+
+
+# ---------------------------------------------------------------------------
+# Session K's additions (orch_decisions_k_e2_part2.md): the shared table and
+# conversion, the public accessors, and ledger_derived on a null metric
+# ---------------------------------------------------------------------------
+
+
+class TestSessionKAdditions:
+    def test_the_family_table_equals_the_catalogue(self):
+        from sketch2sim.optim.settings.catalogue import UTILITY_RULES
+
+        assert metrics.UTILITY_FAMILIES == {
+            n: r.family for n, r in UTILITY_RULES.items()
+        }
+        assert metrics.utility_family("MP Steam") == "steam"
+        with pytest.raises(MetricsError, match="not a utility row"):
+            metrics.utility_family("Hot Oil")
+
+    def test_the_heating_value_conversion(self):
+        # identities of the one-basis rule: E_NCV = E_HHV x (NCV/GCV), and back
+        assert metrics.convert_heating_value(
+            10.0, "HHV", "NCV", 0.9025
+        ) == pytest.approx(9.025)
+        assert metrics.convert_heating_value(
+            9.025, "NCV", "HHV", 0.9025
+        ) == pytest.approx(10.0)
+        assert metrics.convert_heating_value(10.0, "NCV", "NCV", 0.9025) == 10.0
+        for bad in (
+            {"from_basis": "LHV"},
+            {"ncv_over_gcv": 1.2},
+            {"ncv_over_gcv": 0.0},
+        ):
+            args = {
+                "energy": 1.0,
+                "from_basis": "HHV",
+                "to_basis": "NCV",
+                "ncv_over_gcv": 0.9,
+                **bad,
+            }
+            with pytest.raises(MetricsError):
+                metrics.convert_heating_value(**args)
+
+    def test_the_public_accessors(self, cs4):
+        assert metrics.setting_value(cs4, "economics", "cepci_target") == (800.2, "-")
+        assert (
+            metrics.setting_number(cs4, "sizing", "primary_energy_factor_electricity")
+            == 1.9
+        )
+        assert metrics.wide_row(cs4, "utilities", "Hot Oil") is None
+        row = metrics.wide_row(cs4, "utilities", "LP Steam")
+        assert metrics.row_value(row, "pressure_barg", path="utilities.LP Steam") == 5.0
+        assert metrics.row_value(row, "return_T_C", path="utilities.LP Steam") is None
+        with pytest.raises(MetricsError, match="must be finite"):
+            metrics.row_value({"x": float("nan")}, "x", path="p")
+        with pytest.raises(MetricsError, match="no section"):
+            metrics.wide_row({"utilities": None}, "utilities", "LP Steam")
+
+    def test_ledger_derived_is_none_when_capex_or_opex_is_none(self, cs4):
+        frozen = {**cs4, "sha256": settings_sha256(cs4)}
+        breakdown = {
+            "A": {"bare_module": 9.8 / 1.18, "base_bare_module": 7.0}
+        }  # identity sums
+        assert (
+            metrics.ledger_derived(
+                frozen,
+                capex_MUSD=None,
+                opex_MUSD_y=1.0,
+                capex_by_unit_MUSD=None,
+                prices_used=[],
+            )
+            is None
+        )
+        assert (
+            metrics.ledger_derived(
+                frozen,
+                capex_MUSD=9.8,
+                opex_MUSD_y=None,
+                capex_by_unit_MUSD=breakdown,
+                prices_used=[],
+            )
+            is None
+        )
+        assert (
+            metrics.ledger_derived(
+                frozen,
+                capex_MUSD=None,
+                opex_MUSD_y=None,
+                capex_by_unit_MUSD=None,
+                prices_used=[],
+            )
+            is None
+        )
+        block = metrics.ledger_derived(
+            frozen,
+            capex_MUSD=9.8,
+            opex_MUSD_y=123.1,
+            capex_by_unit_MUSD=breakdown,
+            prices_used=[],
+        )
+        assert block["capex_grassroots_MUSD"] == pytest.approx(9.8 + 0.5 * 7.0)
+
+    def test_ledger_derived_keeps_its_other_refusals(self, cs4):
+        frozen = {**cs4, "sha256": settings_sha256(cs4)}
+        with pytest.raises(MetricsError, match="not frozen"):
+            metrics.ledger_derived(
+                cs4,
+                capex_MUSD=None,
+                opex_MUSD_y=None,
+                capex_by_unit_MUSD=None,
+                prices_used=[],
+            )
+        with pytest.raises(MetricsError, match="only when capex_MUSD is None"):
+            metrics.ledger_derived(
+                frozen,
+                capex_MUSD=9.8,
+                opex_MUSD_y=1.0,
+                capex_by_unit_MUSD=None,
+                prices_used=[],
+            )
+        with pytest.raises(MetricsError, match="finite"):
+            metrics.ledger_derived(
+                frozen,
+                capex_MUSD=None,
+                opex_MUSD_y=float("nan"),
+                capex_by_unit_MUSD=None,
+                prices_used=[],
+            )
+        with pytest.raises(MetricsError, match="positive"):
+            metrics.ledger_derived(
+                frozen,
+                capex_MUSD=-1.0,
+                opex_MUSD_y=None,
+                capex_by_unit_MUSD={},
+                prices_used=[],
+            )
+        with pytest.raises(MetricsError, match="list of settings paths"):
+            metrics.ledger_derived(
+                frozen,
+                capex_MUSD=None,
+                opex_MUSD_y=None,
+                capex_by_unit_MUSD=None,
+                prices_used="prices.x",
+            )
+        with pytest.raises(MetricsError, match="mapping or None"):
+            metrics.ledger_derived(
+                frozen,
+                capex_MUSD=None,
+                opex_MUSD_y=1.0,
+                capex_by_unit_MUSD=[1],
+                prices_used=[],
+            )
+
+    def test_the_shared_defaults(self):
+        assert metrics.DRIVE_EFFICIENCY == 1.0
+        assert metrics.KW_TO_GJ_PER_H == 0.0036
+        assert metrics.HEATING_FAMILIES == ("steam", "fired_heat")
+        assert metrics.COOLING_FAMILIES == ("cooling_water", "refrigeration")
+        assert metrics.POWER_FAMILIES == ("electricity",)

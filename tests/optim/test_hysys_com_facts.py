@@ -404,6 +404,19 @@ def test_an_end_marker_quoted_before_the_block_does_not_hide_it(tmp_path, regist
     assert cf.rendered_block(raw) == cf.render_markdown(registry)
 
 
+def test_the_token_of_run_2_is_accepted_and_no_other_run(tmp_path):
+    # R2: run 2 of M1_RUN_PLAN.md (D0 on the cs4 build); Haochen approved the token on 2026-11-28
+    data = copy.deepcopy(SYNTHETIC)
+    data["members"][0].update(probes=["P11", "R2"])
+    assert load(tmp_path, data).members[0].probes == ("P11", "R2")
+    for token in ("R1", "R3", "R20", "r2", "R2 "):
+        data["members"][0].update(probes=[token])
+        path = tmp_path / "bad.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with pytest.raises(cf.RegistryError, match="P1 ... P19, R2 or TLB"):
+            cf.load_registry(path)
+
+
 # --------------------------------------------------------------------------- the shipped registry
 @pytest.fixture(scope="module")
 def shipped():
@@ -414,8 +427,9 @@ def test_the_shipped_registry_loads_and_names_its_version(shipped):
     assert shipped.hysys == "Aspen HYSYS V11 (build 110395)"
     statuses = {m.status for m in shipped.members}
     assert statuses == {"verified", "negative", "tlb"}
-    # the facts file has sections 1 to 22 (18: probe 14; 19: probe 15; 20: probe 17; 21: probe 18; 22: probe 19)
-    assert all(1 <= s <= 22 for m in shipped.members for s in m.sections)
+    # the facts file has sections 1 to 24 (18: probe 14; 19: probe 15; 20: probe 17; 21: probe 18; 22: probe 19;
+    # 23: run 2, D0 on the cs4 build; 24: probe 16, the acceptance oracle)
+    assert all(1 <= s <= 24 for m in shipped.members for s in m.sections)
 
 
 # The COM members HysysSession uses (sketch2sim/optim/hysys/session.py): each must be

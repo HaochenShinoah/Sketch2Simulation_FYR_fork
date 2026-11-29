@@ -16,6 +16,7 @@ import math
 import pytest
 
 from sketch2sim.optim import gate
+from sketch2sim.optim import spec_manifest as sm
 from sketch2sim.optim import specification as sp
 from sketch2sim.optim import specification_exec as sx
 from sketch2sim.optim.design_basis import load_design_basis
@@ -85,8 +86,23 @@ def test_the_guard_refuses_a_session_with_the_real_process_table():
 # -- the full run ---------------------------------------------------------------------
 
 
+def no_oracle(tmp_path, monkeypatch):
+    """The no-oracle case, whatever the real results folder holds: the oracle's path,
+    the one named setting ``spec_manifest.ORACLE_RECORD_PATH``, at a file that does not
+    exist."""
+    monkeypatch.setattr(sm, "ORACLE_RECORD_PATH", tmp_path / "no_oracle_record.json")
+
+
+@pytest.fixture(autouse=True)
+def _isolated_from_the_results_folder(tmp_path, monkeypatch):
+    """Every test here starts in the no-oracle case; a test of the match against a
+    record passes its own record through the same setting."""
+    no_oracle(tmp_path, monkeypatch)
+
+
 @pytest.mark.parametrize("basis", sp.RATE_BASES)
 def test_the_protocol_runs_gates_and_saves_the_base_case(tmp_path, monkeypatch, basis):
+    no_oracle(tmp_path, monkeypatch)
     plan = make_plan(tmp_path, monkeypatch, basis)
     session, world = start(plan)
     result, logs = run(session, world, plan, tmp_path)
@@ -103,6 +119,9 @@ def test_the_protocol_runs_gates_and_saves_the_base_case(tmp_path, monkeypatch, 
         plan.manifest
     )
     assert result.verdict == "waits"  # no oracle record, no tolerance
+    report = load(result.match_report)
+    assert report["record_exists"] is False and report["oracle_record_read"] is None
+    assert load(result.d1_record)["oracle_record"] is None
     record = load(result.d1_record)
     assert record["outcome"]["status"] == "ok" and record["run_id"] == "run-1"
     assert record["inputs"]["base_key_inputs"]["d1_version"] == sp.D1_VERSION
@@ -449,6 +468,7 @@ def test_the_quiescence_wait_polls_until_two_identical_snapshots(tmp_path, monke
 def test_a_reactor_check_mismatch_fails_the_match_and_keeps_the_base_case(
     tmp_path, monkeypatch
 ):
+    no_oracle(tmp_path, monkeypatch)
     plan = make_plan(tmp_path, monkeypatch)
 
     def hotter(world):  # after each solve, bed 1's outlet 2 K off the module's
@@ -908,3 +928,106 @@ def test_a_fresh_item_that_raises_is_recorded_after_the_add_handles_reads(
     after = load(tmp_path / "d1" / "run-1" / sp.D1_RECORD_FILE)["law_after_end"]
     assert set(after["the Add handle"]) == set(sp.LAW_MEMBERS)
     assert "error" in after["a fresh Item"]
+
+
+# -- the match against an oracle's record (point 7, the record exists) ---------------------------
+
+
+def _flat_key(key):
+    """The record's flat key of one of D1's reading keys (the inverse of the adapter)."""
+    rule, _sep, rest = key.partition(":")
+    if rule == "conversion":
+        return "conversion"
+    if rule == "duty_kW":
+        return f"duty/{rest}"
+    if rule == "bed_exit_T_C":
+        return f"bed/{rest}/T_out_C"
+    if ":flow:" in rest:
+        name, component = rest.split(":flow:")
+        return f"stream/{name}/flow/{component}"
+    name, word = rest.rsplit(":", 1)
+    return f"stream/{name}/{word}"
+
+
+def _record_from(snapshot, law, *, tolerance=0.0):
+    """A record in the oracle's form whose readings are ``snapshot``'s own, each with
+    ``tolerance``, and whose law is ``law`` (D1's ``HysysLaw``): test data."""
+    readings = sp.snapshot_readings(snapshot)
+    tight = {
+        _flat_key(k): {"n": 9, "oracle": v, "max_abs_from_oracle": tolerance}
+        for k, v in readings.items()
+        if v is not None
+    }
+    read = {
+        "Basis": law.basis_code,
+        "BasisUnits": law.basis_units,
+        "RateUnits": law.rate_units,
+        "ReactionPhase": law.phase,
+        **{m: list(getattr(law, k)) for k, m in sp.ORACLE_LAW_VECTORS.items()},
+        **{m: {"plain": getattr(law, k)} for k, m in sp.ORACLE_LAW_MEMBERS.items()},
+    }
+    found = {
+        "law_written_values": {"reactants": list(law.reactants)},
+        "before_save": {"lookup": "ok", "reaction": read},
+    }
+    return {
+        "hysys_rate_basis": {"value": law.basis},
+        "snapshot": {"components": list(snapshot["components"])},
+        "acceptance_tolerance": {"per_reading": {"tightened": tight}},
+        "basis": {"R-101": {"catalytic_reaction_as_read": found}},
+    }
+
+
+def test_a_base_case_that_matches_the_oracles_record_passes(tmp_path, monkeypatch):
+    no_oracle(tmp_path, monkeypatch)
+    plan = make_plan(tmp_path, monkeypatch)
+    session, world = start(plan)
+    first, _logs = run(session, world, plan, tmp_path)
+    assert first.verdict == "waits"
+    snapshot = load(first.match_report)["snapshot"]
+    record = tmp_path / "oracle_record.json"
+    record.write_text(json.dumps(_record_from(snapshot, plan.law)), encoding="utf-8")
+    monkeypatch.setattr(sm, "ORACLE_RECORD_PATH", record)
+    other = tmp_path / "second"
+    other.mkdir()
+    plan = make_plan(other, monkeypatch)
+    session, world = start(plan)
+    result, _logs = run(session, world, plan, other)
+    report = load(result.match_report)
+    assert (result.status, result.verdict) == ("ok", "pass"), report["failed"]
+    assert report["record_exists"] is True and report["waits"] == []
+    read = load(result.d1_record)["oracle_record"]
+    assert read["path"] == str(record) and len(read["sha256"]) == 64
+    # a reading outside its tolerance fails the match, and so does another law
+    data = _record_from(snapshot, plan.law)
+    data["acceptance_tolerance"]["per_reading"]["tightened"]["conversion"][
+        "oracle"
+    ] += 0.01
+    data["basis"]["R-101"]["catalytic_reaction_as_read"]["before_save"]["reaction"][
+        "ForwardFrequencyFactor"
+    ]["plain"] *= 1.1
+    record.write_text(json.dumps(data), encoding="utf-8")
+    third = tmp_path / "third"
+    third.mkdir()
+    plan = make_plan(third, monkeypatch)
+    session, world = start(plan)
+    result, _logs = run(session, world, plan, third)
+    failed = load(result.match_report)["failed"]
+    assert result.verdict == "failed"
+    assert "conversion" in failed and "the reaction set" in failed
+
+
+def test_an_oracle_record_d1_cannot_read_refuses_before_any_access(
+    tmp_path, monkeypatch
+):
+    record = tmp_path / "oracle_record.json"
+    record.write_text('{"acceptance_tolerance": null}', encoding="utf-8")
+    monkeypatch.setattr(sm, "ORACLE_RECORD_PATH", record)
+    plan = make_plan(tmp_path, monkeypatch)
+    session, world = start(plan)
+    with pytest.raises(SpecificationError, match="part 8 did not complete"):
+        run(session, world, plan, tmp_path)
+    assert world.accesses == [] and not (tmp_path / "d1" / "run-1").exists()
+    record.write_text("not json", encoding="utf-8")
+    with pytest.raises(SpecificationError, match="is not UTF-8 JSON"):
+        run(session, world, plan, tmp_path)

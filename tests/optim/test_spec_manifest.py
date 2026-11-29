@@ -683,7 +683,7 @@ def test_the_cs4_beds_compositions_splits_and_goals():
         assert specs["segments"]["value"] == 20
         assert specs["diameter"] == {**specs["diameter"], "value": 2.3, "unit": "m"}
         assert specs["void_fraction"]["value"] == 1
-        assert "value" not in specs["volume"]
+        assert specs["volume"]["unit"] == "m3" and specs["volume"]["value"] > 0
     assert raw["streams"]["S1"]["composition"] == {"Toluene": 1.0}
     assert raw["streams"]["S3"]["composition"] == {
         "Hydrogen": 286 / 301,
@@ -715,14 +715,10 @@ def test_the_cs4_beds_compositions_splits_and_goals():
     ]
 
 
-def test_the_cs4_file_holds_no_number_for_what_waits():
+def test_nothing_waits_in_the_cs4_file_and_the_volumes_name_the_record():
     spec = cs4()
-    assert sm.waiting(spec) == [
-        {"path": ["units", "R-101", "beds", 0, "specs", "volume"], "what": "value"},
-        {"path": ["units", "R-101", "beds", 1, "specs", "volume"], "what": "value"},
-        {"path": ["units", "E-103", "energy_stream"], "what": "utility"},
-        {"path": ["units", "T-101", "energy_streams", "reboiler"], "what": "utility"},
-    ]
+    # the volumes: probe 16's record; the utilities: Turton's Figure 1.5 (Haochen)
+    assert sm.waiting(spec) == []
     for bed in cs4_raw()["units"]["R-101"]["beds"]:
         assert (
             str(sm.ORACLE_RECORD_PATH.as_posix())
@@ -731,14 +727,12 @@ def test_the_cs4_file_holds_no_number_for_what_waits():
     assert "R-101" not in {e.unit_id for e in spec.dof_ledger}
 
 
-def test_the_cs4_manifest_is_refused_for_hysys_while_a_value_waits():
-    problems = problems_of(sm.check_ready, cs4())
-    assert problems == (
-        "units.R-101.beds[0].specs.volume: waits (value left out)",
-        "units.R-101.beds[1].specs.volume: waits (value left out)",
-        "units.E-103.energy_stream: waits (utility left out)",
-        "units.T-101.energy_streams.reboiler: waits (utility left out)",
-    )
+def test_the_cs4_manifest_is_ready_and_refused_once_a_value_waits():
+    sm.check_ready(cs4())
+    data = cs4_raw()
+    del data["units"]["R-101"]["beds"][1]["specs"]["volume"]["value"]
+    problems = problems_of(sm.check_ready, sm.parse_specification(data))
+    assert problems == ("units.R-101.beds[1].specs.volume: waits (value left out)",)
 
 
 def test_a_missing_ledger_entry_keeps_a_manifest_from_hysys():
@@ -754,16 +748,47 @@ def test_a_missing_ledger_entry_keeps_a_manifest_from_hysys():
     reason="probe 16 has not written its oracle record yet",
 )
 def test_the_cs4_file_against_the_probe16_record():
-    # Point 5: once probe 16 has written its record, the cs4 file takes the two bed
-    # volumes from it, and these comparisons are written against the record's keys,
-    # which no script fixes yet: the volumes; max_iterations 100 on RCY-1 and RCY-2;
-    # T-101's 25 stages and the feed at stage 12; V-103's drop of 2110 kPa; each bed's
-    # 2.3 m, 20 segments, 50 kPa and void fraction 1, read back.
+    # Point 5: the cs4 file takes the two bed volumes from probe 16's record, and the
+    # values the oracle was built on agree with the record's keys: max_iterations 100 on
+    # RCY-1 and RCY-2; T-101's 25 stages, the feed at stage 12 and its pressures; V-103's
+    # drop of 2110 kPa; each bed's 2.3 m, 20 segments, 50 kPa and void fraction 1, read
+    # back; and the oracle's basis and package.
     record = json.loads((ROOT / sm.ORACLE_RECORD_PATH).read_text(encoding="utf-8"))
-    assert record
-    values = [w for w in sm.waiting(cs4()) if w["what"] == "value"]
-    assert values == [], "write the two bed volumes from probe 16's record"
-    pytest.fail("write the comparisons above against the record's keys")
+    raw = cs4_raw()
+    beds = raw["units"]["R-101"]["beds"]
+    assert [b["hysys_name"] for b in beds] == list(record["bed_volumes_m3"])
+    for bed in beds:
+        specs, read = bed["specs"], record["beds"][bed["hysys_name"]]
+        assert specs["volume"]["value"] == record["bed_volumes_m3"][bed["hysys_name"]]
+        assert specs["volume"]["value"] == read["V_m3"]
+        assert (specs["diameter"]["value"], specs["diameter"]["unit"]) == (
+            read["D_m"],
+            "m",
+        )
+        assert specs["segments"]["value"] == read["segments"]
+        assert (specs["PressureDrop"]["value"], specs["PressureDrop"]["unit"]) == (
+            read["dP_kPa"],
+            "kPa",
+        )
+        assert specs["void_fraction"]["value"] == read["void_fraction"]
+    for unit in ("RCY-1", "RCY-2"):
+        cap = record["caps_at_save"][f"{unit} MaximumIterationsValue"]
+        assert raw["units"][unit]["max_iterations"] == cap == 100
+        assert record["snapshot"]["recycles"][unit]["max"] == cap
+    column, oracle = raw["units"]["T-101"], record["basis"]["T-101"]
+    assert (
+        column["stages"]["value"]
+        == oracle["stages"]
+        == record["snapshot"]["column"]["trays"]
+    )
+    assert column["feed_stage"]["value"] == oracle["feed_stage"]
+    assert column["pressures"]["top"]["value"] == oracle["top_kPa"]
+    assert column["pressures"]["bottom"]["value"] == oracle["bottom_kPa"]
+    drop = raw["units"]["V-103"]["specs"]["VesselPressureDrop"]["value"]
+    assert drop == record["basis"]["V-103"]["drop_kPa"]
+    inputs = ROOT / "tests" / "optim" / "fixtures" / "cs4_inputs"
+    basis = json.loads((inputs / "design_basis.json").read_text(encoding="utf-8"))
+    assert record["basis"]["package"]["reads"] == basis["property_package"]["name"]
 
 
 # -- the hand-overs on the cs4 file ---------------------------------------------------------
@@ -787,7 +812,8 @@ def test_the_marks_carry_the_nine_ids():
     by_id = {r["variable_id"]: r for r in records}
     assert by_id["H2_to_tol_fresh"]["list_entry"] == "feed_molar_flow"
     assert by_id["R101_V1"]["list_entry"] == "bed_volume"
-    assert by_id["R101_V1"]["value"] is None and by_id["R101_V1"]["extensive"]
+    assert by_id["R101_V1"]["value"] == 31.038073392511983  # the oracle's
+    assert by_id["R101_V1"]["extensive"]
     assert by_id["R101_V1"]["path"] == ["units", "R-101", "beds", 0, "specs", "volume"]
     assert by_id["T101_rec"]["path"] == ["units", "T-101", "specs", 1, "goal"]
     assert by_id["purge"]["path"] == [
@@ -895,14 +921,16 @@ def test_a_utility_tag_is_refused_without_its_row(utilities, utility, message):
 
 
 def test_d0_needs_every_utility_and_gets_its_items():
-    assert problems_of(
-        sm.d0_arguments, cs4(), energy_units=ENERGY_UNITS, utilities=UTILITIES
-    ) == ("units.E-103.energy_stream: D0 needs its utility",)
     data = cs4_raw()
-    data["units"]["E-103"]["energy_stream"]["utility"] = "MP Steam"  # test data only
-    out = sm.d0_arguments(
-        sm.parse_specification(data), energy_units=ENERGY_UNITS, utilities=UTILITIES
-    )
+    del data["units"]["E-103"]["energy_stream"]["utility"]
+    del data["units"]["E-103"]["energy_stream"]["provenance"]
+    assert problems_of(
+        sm.d0_arguments,
+        sm.parse_specification(data),
+        energy_units=ENERGY_UNITS,
+        utilities=UTILITIES,
+    ) == ("units.E-103.energy_stream: D0 needs its utility",)
+    out = sm.d0_arguments(cs4(), energy_units=ENERGY_UNITS, utilities=UTILITIES)
     assert out["columns"] == {
         "T-101": {
             "specs": [
@@ -941,7 +969,7 @@ def test_d0_needs_every_utility_and_gets_its_items():
         "H-101": "Fired Heat (1000)",
         "C-101A/B": None,
         "E-102": "Cooling Water",
-        "E-103": "MP Steam",
+        "E-103": "LP Steam",
         "E-105": "Cooling Water",
     }
     assert sorted(out["energy_streams"]) == sorted(ENERGY_UNITS)
@@ -1576,13 +1604,21 @@ def test_the_cs4_file_holds_point_5s_sources():
         "H-101": "Fired Heat",
         "C-101A/B": "Electricity",
         "E-102": "Cooling Water",
-        "E-103": None,
+        "E-103": "LP Steam",
         "E-105": "Cooling Water",
     }
     for unit in ENERGY_UNITS:
         energy = raw["units"][unit]["energy_stream"]
         if "utility" in energy:
             assert energy["provenance"].startswith("lit:Turton et al., 4th edition")
+    reboiler = raw["units"]["T-101"]["energy_streams"]["reboiler"]
+    assert reboiler["utility"] == "MP Steam"
+    e103 = raw["units"]["E-103"]["energy_stream"]
+    for given, label in ((e103, "lps"), (reboiler, "mps")):
+        provenance = given["provenance"]
+        assert "Figure 1.5" in provenance and f"is labelled {label}" in provenance
+        assert "confirmed by Haochen on 2026-11-28" in provenance
+        assert "Table 1.7 agrees" in provenance and "orchestrator" not in provenance
     for bed in raw["units"]["R-101"]["beds"]:
         provenance = bed["specs"]["volume"]["provenance"]
         assert "655 C" in provenance and "Problem 13.11" in provenance

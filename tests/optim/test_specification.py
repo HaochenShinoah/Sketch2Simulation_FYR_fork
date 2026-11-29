@@ -11,6 +11,7 @@ import ast
 import copy
 import dataclasses
 import inspect
+import json
 import math
 from pathlib import Path
 
@@ -168,25 +169,25 @@ def test_the_conversion_refuses_an_unknown_basis_and_a_conversion_reaction():
     )
 
 
-def test_the_rate_basis_is_one_constant_unset_until_the_oracle_probe():
-    assert sp.HYSYS_RATE_BASIS is None
-    source = inspect.getsource(sp)
-    assert source.count("HYSYS_RATE_BASIS: str | None = None") == 1
-    rule = source[source.index("HYSYS_RATE_BASIS: str | None = None") :][:700]
+def test_the_rate_basis_is_one_constant_copied_from_the_oracle():
     assert (
-        "run plan section 2.1" in rule
-        and "The oracle takes the concentration basis" in rule
+        sp.HYSYS_RATE_BASIS == "concentration" and sp.HYSYS_RATE_BASIS in sp.RATE_BASES
     )
+    source = inspect.getsource(sp)
+    assert source.count('HYSYS_RATE_BASIS: str | None = "concentration"') == 1
+    start = source.index('HYSYS_RATE_BASIS: str | None = "concentration"')
+    rule = source[start:][:900]
+    assert "run plan section 2.1" in rule
+    assert "The oracle takes the concentration basis" in rule
+    assert "hysys_rate_basis.value" in rule
 
 
 def test_the_rate_basis_against_the_oracle_record():
-    record = ROOT / sm.ORACLE_RECORD_PATH
-    if not record.exists():
-        pytest.skip("probe16_cs4_oracle.json does not exist yet (run 1d)")
-    pytest.fail(  # pragma: no cover - fails by design once the record exists
-        "the oracle's record exists: copy the basis its part 0 chose into "
-        "specification.HYSYS_RATE_BASIS and compare it here with the record's key"
-    )
+    path = ROOT / sm.ORACLE_RECORD_PATH
+    if not path.exists():
+        pytest.skip("probe16_cs4_oracle.json does not exist (run 1e)")
+    record = json.loads(path.read_text(encoding="utf-8"))
+    assert sp.HYSYS_RATE_BASIS == record["hysys_rate_basis"]["value"]
 
 
 # -- the table of COM members (point 2) ----------------------------------------------------
@@ -469,11 +470,10 @@ def test_the_gate_inputs_refuse_a_feed_or_a_product_they_cannot_place():
 # -- the planner (points 1, 4, 5 and 12) -----------------------------------------------------
 
 
-def test_the_tracked_cs4_file_is_refused_naming_what_waits(tmp_path):
+def test_the_tracked_cs4_file_plans_with_nothing_waiting(tmp_path):
     session, world = st.standin_session()
     case = st.write_case(tmp_path)
-    problems = problems_of(
-        sp.plan_d1,
+    plan = sp.plan_d1(
         st.whole(st.load_json(st.SPEC_FILE)),
         st.d0_record(case),
         BASIS,
@@ -482,17 +482,13 @@ def test_the_tracked_cs4_file_is_refused_naming_what_waits(tmp_path):
         utilities=st.UTILITIES,
         case_file=case,
     )
-    assert problems == (
-        "the manifest is not ready: units.R-101.beds[0].specs.volume: waits (value left out)",
-        "the manifest is not ready: units.R-101.beds[1].specs.volume: waits (value left out)",
-        "the manifest is not ready: units.E-103.energy_stream: waits (utility left out)",
-        "the manifest is not ready: units.T-101.energy_streams.reboiler: waits (utility left out)",
-        "HYSYS_RATE_BASIS waits for the oracle probe P16 (run 1d), part 0: the rate basis is not set",
-    )
-    assert world.accesses == []
+    assert plan.law.basis == sp.HYSYS_RATE_BASIS == "concentration"
+    assert [b.volume for b in plan.beds] == [31.038073392511983, 12.428427836366676]
+    assert world.accesses == []  # the plan is pure
 
 
-def test_a_filled_manifest_with_no_rate_basis_is_refused(tmp_path):
+def test_a_filled_manifest_with_no_rate_basis_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(sp, "HYSYS_RATE_BASIS", None)
     assert problems_of(make_plan, tmp_path) == (
         "HYSYS_RATE_BASIS waits for the oracle probe P16 (run 1d), part 0: the rate basis is not set",
     )
@@ -593,8 +589,8 @@ def test_the_writes_follow_solve_order_and_read_every_value_back(plan):
     assert all(s.read_back for s in writes if isinstance(s, sp.Write))
     beds = [s for s in writes if isinstance(s, sp.BedGeometry)]
     assert [(b.bed, b.volume, b.diameter) for b in beds] == [
-        ("R-101 Bed 1", 30.0, 2.3),
-        ("R-101 Bed 2", 11.0, 2.3),
+        ("R-101 Bed 1", 31.038073392511983, 2.3),  # the oracle's volumes
+        ("R-101 Bed 2", 12.428427836366676, 2.3),
     ]
     assert [s.bed for s in writes if isinstance(s, sp.BedSet)] == [
         "R-101 Bed 1",
@@ -1328,3 +1324,183 @@ def test_the_law_after_endbasischange_is_every_member_d1_writes(plan):
     for member in sp.LAW_MEMBERS:
         row = rows[f"kinetic_reaction.{member}.get@after_end"]
         assert row.status == sp.FIRST_EXECUTION and row.use in sp.FIRST_EXECUTIONS_RUN3
+
+
+# -- the adapter to the oracle's record (point 7) ------------------------------------------
+
+
+def _record(**changes):
+    """A record in the oracle's form (probe 16's ``acceptance_tolerance`` and law), test
+    data: a stream whose name holds '/', a bed exit, a duty, the conversion, and keys off
+    D1's list."""
+    entry = {"n": 9, "values": [], "oracle": 1.0, "max_abs_from_oracle": 0.5}
+    readings = {
+        "conversion": {**entry, "oracle": 0.78, "max_abs_from_oracle": 1.6e-4},
+        "stream/C-101A/B outlet to tee/T_C": {**entry, "oracle": 280.0},
+        "stream/C-101A/B outlet to tee/flow/Hydrogen": {**entry, "oracle": 7.0},
+        "bed/R-101 Bed 1/T_out_C": {
+            **entry,
+            "oracle": 655.0,
+            "max_abs_from_oracle": 0.008,
+        },
+        "bed/R-101 Bed 1/V_m3": {**entry, "oracle": 31.0, "max_abs_from_oracle": 0.0},
+        "duty/Q-Reboiler": {**entry, "oracle": 2590.0},
+        "column/reflux/L_over_D": {**entry, "oracle": 1.5},
+    }
+    read = {
+        "Basis": 3,
+        "BasisUnits": "kgmole/m3",
+        "RateUnits": "kgmole/m3-s",
+        "ReactionPhase": 0,
+        "ReactantStoichCoefValue": [-1.0, -1.0, 1.0, 1.0],
+        "ComponentForwardOrderValue": [1.0, 0.5, 0.0, 0.0],
+        "ComponentReverseOrderValue": [0.0, 0.0, 0.0, 0.0],
+        **{m: {"plain": 1.0} for m in sp.ORACLE_LAW_MEMBERS.values()},
+    }
+    reactants = ["Toluene", "Hydrogen", "Benzene", "Methane"]
+    record = {
+        "hysys_rate_basis": {"value": "concentration"},
+        "snapshot": {"components": ["Toluene", "Hydrogen", "Methane", "Benzene"]},
+        "acceptance_tolerance": {"per_reading": {"tightened": readings, "default": {}}},
+        "basis": {
+            "R-101": {
+                "catalytic_reaction_as_read": {
+                    "law_written_values": {"reactants": reactants},
+                    "before_save": {"lookup": "ok", "reaction": read},
+                }
+            }
+        },
+    }
+    record.update(changes)
+    return record
+
+
+def test_the_adapter_maps_the_records_keys_to_d1s_readings():
+    inputs = sp.oracle_match_inputs(_record())
+    assert inputs.readings == {
+        "conversion": 0.78,
+        "stream:C-101A/B outlet to tee:T_C": 280.0,
+        "stream:C-101A/B outlet to tee:flow:Hydrogen": 7.0,
+        "bed_exit_T_C:R-101 Bed 1": 655.0,
+        "duty_kW:Q-Reboiler": 2590.0,
+    }
+    assert inputs.tolerances["conversion"] == 1.6e-4  # max_abs_from_oracle at 1
+    assert inputs.tolerances["bed_exit_T_C:R-101 Bed 1"] == 0.008
+    assert inputs.unmapped == ("bed/R-101 Bed 1/V_m3", "column/reflux/L_over_D")
+    assert inputs.bad == ()
+    assert inputs.law["basis"] == "concentration" and inputs.law["basis_code"] == 3
+    assert inputs.law["reactants"] == ["Toluene", "Hydrogen", "Benzene", "Methane"]
+    assert inputs.law["base_component"] == "Toluene"
+    assert inputs.law["forward_orders"] == [1.0, 0.5, 0.0, 0.0]
+    assert set(inputs.law) == {
+        *sp.ORACLE_LAW_MEMBERS,
+        *sp.ORACLE_LAW_VECTORS,
+        "reactants",
+        "base_component",
+        "basis_code",
+        "basis_units",
+        "rate_units",
+        "phase",
+        "basis",
+    }
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"acceptance_tolerance": None}, "part 8 did not complete"),
+        ({"snapshot": {}}, "snapshot.components"),
+        ({"hysys_rate_basis": {"value": "molar"}}, "hysys_rate_basis.value"),
+        ({"basis": {}}, "before_save.reaction: is missing"),
+    ],
+)
+def test_the_adapter_refuses_a_record_it_cannot_read(changes, message):
+    problems = problems_of(sp.oracle_match_inputs, _record(**changes))
+    assert any(message in p for p in problems), problems
+
+
+def test_a_bad_reading_is_listed_and_fails_the_match_and_a_stream_must_map():
+    bad = _record()
+    tight = bad["acceptance_tolerance"]["per_reading"]["tightened"]
+    tight["conversion"]["max_abs_from_oracle"] = -1.0
+    tight["duty/Q-Reboiler"]["oracle"] = None
+    inputs = sp.oracle_match_inputs(bad)
+    assert "conversion" not in inputs.readings
+    assert "duty_kW:Q-Reboiler" not in inputs.tolerances
+    assert any("is negative" in b for b in inputs.bad), inputs.bad
+    assert any("duty/Q-Reboiler.oracle: is not a number" in b for b in inputs.bad)
+    report = sp.match_report(
+        {"conversion": 0.78},
+        oracle=inputs.readings,
+        tolerances=inputs.tolerances,
+        record_exists=True,
+        reactor={"passed": True},
+    )
+    assert "conversion" in report["failed"]  # no tolerance once the record exists
+    unknown = _record()
+    tight = unknown["acceptance_tolerance"]["per_reading"]["tightened"]
+    tight["stream/S1/flow/Xylene"] = {"oracle": 0.0, "max_abs_from_oracle": 0.0}
+    problems = problems_of(sp.oracle_match_inputs, unknown)
+    assert any("stream/S1/flow/Xylene: maps to no reading" in p for p in problems)
+
+
+def test_an_empty_oracle_law_compares_nothing():
+    report = sp.match_report(
+        {},
+        oracle=None,
+        tolerances=None,
+        record_exists=True,
+        reactor={"passed": True},
+        law={"A": 1.0},
+        oracle_law={},
+    )
+    assert "the reaction set: not compared" in report["failed"]
+
+
+def test_the_adapter_reads_the_oracles_record_and_its_law_is_d1s(plan):
+    path = ROOT / sm.ORACLE_RECORD_PATH
+    if not path.exists():
+        pytest.skip("probe16_cs4_oracle.json does not exist (run 1e)")
+    record = json.loads(path.read_text(encoding="utf-8"))
+    inputs = sp.oracle_match_inputs(record)
+    tight = record["acceptance_tolerance"]["per_reading"]["tightened"]
+    assert inputs.readings["conversion"] == tight["conversion"]["oracle"]
+    assert inputs.tolerances["conversion"] == tight["conversion"]["max_abs_from_oracle"]
+    assert "stream:C-101A/B outlet to tee:T_C" in inputs.readings  # a name with '/'
+    assert len(inputs.readings) + len(inputs.unmapped) == len(tight)
+    report = sp.match_report(
+        {},
+        oracle=None,
+        tolerances=None,
+        record_exists=True,
+        reactor={"passed": True},
+        law=plan.law.as_json(),
+        oracle_law=inputs.law,
+    )
+    assert all(row["same"] for row in report["reaction_set"].values()), report
+    assert {"reactants", "stoichiometry", "forward_orders"} <= set(
+        report["reaction_set"]
+    )
+    swapped = dataclasses.replace(plan.law, forward_orders=(0.5, 1.0, 0.0, 0.0))
+    report = sp.match_report(
+        {},
+        oracle=None,
+        tolerances=None,
+        record_exists=True,
+        reactor={"passed": True},
+        law=swapped.as_json(),
+        oracle_law=inputs.law,
+    )
+    assert report["reaction_set"]["forward_orders"]["same"] is False
+    assert "the reaction set" in report["failed"]
+
+
+def test_a_manifest_that_is_not_ready_is_refused_before_hysys_starts(
+    tmp_path, monkeypatch
+):
+    rest = st.filled_rest()
+    del rest["units"]["R-101"]["beds"][1]["specs"]["volume"]["value"]
+    problems = problems_of(make_plan, tmp_path, rest=rest, monkeypatch=monkeypatch)
+    assert problems == (
+        "the manifest is not ready: units.R-101.beds[1].specs.volume: waits (value left out)",
+    )

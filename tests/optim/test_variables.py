@@ -1614,8 +1614,10 @@ def test_the_cs4_marks_of_session_fs_manifest_agree_one_to_one():
     structural = {i for i, r in marked.items() if r["mark"] == "structural"}
     assert tunable == {v.id for v in file.variables}
     assert structural == {v.id for v in file.structural_tier} == {"T101_N"}
-    for bed in ("R101_V1", "R101_V2"):  # the two bed volumes wait
-        assert (marked[bed]["value"], marked[bed]["list_entry"]) == (None, BED_VOLUME)
+    # the two bed volumes: probe 16's record (they waited for it until 2026-11-29)
+    volumes = {"R101_V1": 31.038073392511983, "R101_V2": 12.428427836366676}
+    for bed, volume in volumes.items():
+        assert (marked[bed]["value"], marked[bed]["list_entry"]) == (volume, BED_VOLUME)
     assert marked["H2_to_tol_fresh"]["list_entry"] == FEED_MOLAR_FLOW
     others = set(marked) - {"R101_V1", "R101_V2", "H2_to_tol_fresh"}
     assert all(marked[i]["list_entry"] is None for i in others)

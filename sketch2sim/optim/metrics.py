@@ -19,6 +19,17 @@ frozen file's JSON):
 - :func:`column_size`: the real trays and the height of a column (W13).
 - :func:`derived_columns` and :func:`ledger_derived`: the derived reporting
   columns of decision 12 (schemas sections 7 and 8); never objectives.
+  :func:`ledger_derived` returns None when CapEx or OpEx is None (session K,
+  ``orch_decisions_k_e2_part2.md``, point 3): a metric the settings cannot
+  give yet is null, never an error exit of E1.
+
+Session K's part of E2 (OpEx, energy, CO2e, sizing and the engine E1 calls)
+lives in ``opex.py``, ``energy_co2e.py``, ``sizing.py`` and
+``metrics_engine.py``; this module holds what they share: the family of each
+utility row (:data:`UTILITY_FAMILIES`), the heating-value conversion
+(:func:`convert_heating_value`) and public accessors of the settings
+(:func:`setting_value`, :func:`setting_number`, :func:`wide_row`,
+:func:`row_value`).
 
 The cost dataclasses hold USD; the derived columns work in the ledger's MUSD,
 because E1 and F1 give them ledger values. Every default the orchestrator
@@ -49,29 +60,47 @@ from sketch2sim.optim import economics
 __all__ = [
     "ABSORPTION_EFFICIENCY",
     "CAPEX_SUM_REL_TOL",
+    "COOLING_FAMILIES",
     "CRF_REL_TOL",
     "DISTILLATION_EFFICIENCY",
+    "DRIVE_EFFICIENCY",
     "EQ_A2_GAP_CLASSES",
     "EQ_A4_CLASS_PREFIXES",
+    "FLAG_DRIVE_EFFICIENCY",
+    "FLAG_DUTY_SIGN",
     "FLAG_PRESSURE_FACTOR_GAP_EQ_A2",
     "FLAG_SIZE_ABOVE_S_MAX",
     "FLAG_SIZE_BELOW_S_MIN",
+    "HEATING_FAMILIES",
+    "HEATING_VALUE_BASES",
+    "KW_TO_GJ_PER_H",
+    "POWER_FAMILIES",
     "PRESSURE_FACTOR_FROM_BLANK_CELLS",
+    "UTILITY_FAMILIES",
     "CapexResult",
     "ColumnSize",
     "CostItem",
     "DerivedColumns",
     "ItemCost",
+    "Load",
     "MetricsError",
     "PurchasedCost",
     "capex",
     "column_size",
+    "convert_heating_value",
     "correlation_row",
     "derived_columns",
+    "finite",
     "item_cost",
     "ledger_derived",
+    "positive",
     "production_t_y",
     "purchased_cost",
+    "row_value",
+    "setting_number",
+    "setting_value",
+    "utility_family",
+    "wide_row",
 ]
 
 
@@ -154,9 +183,70 @@ _EXPECTED_UNITS: dict[tuple[str, ...], tuple[str, ...]] = {
     ABSORPTION_EFFICIENCY: ("-",),
     ("run", "production_target"): ("t/y", "kg/h"),
     ("run", "operating_hours"): ("h/y",),
+    # Session K's reads (energy, CO2e, sizing): the catalogue's units of these rows.
+    ("sizing", "primary_energy_factor_electricity"): ("-",),
+    ("sizing", "refrigeration_cop_fraction"): ("-",),
+    ("sizing", "flooding_fraction"): ("-",),
+    ("sizing", "vessel_L_over_D"): ("-",),
+    ("sizing", "holdup_min_feed"): ("min",),
+    ("sizing", "holdup_min_reflux"): ("min",),
 }
 
 _USD_PER_MUSD = 1e6
+
+# ---------------------------------------------------------------------------
+# Shared by session K's modules (orch_decisions_k_e2_part2.md, points 2, 5, 9)
+# ---------------------------------------------------------------------------
+
+# Point 2: the family of each utility row, by its row name. One named table,
+# which a test compares with the settings catalogue's UTILITY_RULES (E2 does
+# not import the settings package).
+UTILITY_FAMILIES: dict[str, str] = {
+    "LP Steam": "steam",
+    "MP Steam": "steam",
+    "HP Steam": "steam",
+    "Cooling Water": "cooling_water",
+    "Refrigeration": "refrigeration",
+    "Electricity": "electricity",
+    "Fired Heat": "fired_heat",
+}
+
+# Point 5: a duty is classified by its utility's family, never by its sign.
+HEATING_FAMILIES: tuple[str, ...] = ("steam", "fired_heat")
+COOLING_FAMILIES: tuple[str, ...] = ("cooling_water", "refrigeration")
+POWER_FAMILIES: tuple[str, ...] = ("electricity",)
+
+# 1 kW sustained for one hour is 3600 kJ = 0.0036 GJ (a unit identity).
+KW_TO_GJ_PER_H = 0.0036
+
+# The heating-value bases the workbook declares; GCV and HHV name the same
+# basis (plan 10.2 puts HHV quantities on the NCV basis "by the fuel's NCV/GCV
+# ratio").
+HEATING_VALUE_BASES: tuple[str, ...] = ("NCV", "HHV")
+
+# Point 9: the electricity a pump or compressor draws is its energy stream's
+# power / this efficiency. No workbook row gives a drive efficiency (H8), so it
+# is 1.0 and every power is flagged.
+DRIVE_EFFICIENCY = 1.0
+FLAG_DRIVE_EFFICIENCY = "drive_efficiency: 1.0 assumed, no workbook row (H8)"
+
+# Point 5: a negative duty or power read is counted as its magnitude and flagged.
+FLAG_DUTY_SIGN = "duty_sign: negative read, |Q| counted"
+
+
+@dataclass(frozen=True)
+class Load:
+    """One energy stream's scaled read for OpEx, energy and CO2e.
+
+    ``key`` is the raw key (the manifest's unit id, ``T-101/cond`` and
+    ``T-101/reb`` for a column's two duties), ``utility`` the workbook row name
+    the engine resolved, ``kW`` the value as read times s, or None when the raw
+    row lacks it.
+    """
+
+    key: str
+    utility: str
+    kW: float | None
 
 
 # ---------------------------------------------------------------------------
@@ -360,6 +450,103 @@ def _number(settings: Mapping[str, Any], *path: str) -> float:
 def _integer(settings: Mapping[str, Any], *path: str) -> int:
     value, _ = _scalar(settings, *path)
     return _whole(".".join(path), value)
+
+
+# ---------------------------------------------------------------------------
+# Public accessors and checks for session K's modules (point 2: they import
+# this module, never the settings package)
+# ---------------------------------------------------------------------------
+
+
+def finite(name: str, value: Any) -> float:
+    """A finite real number as a float (a bool refused), else MetricsError."""
+    return _finite(name, value)
+
+
+def positive(name: str, value: Any) -> float:
+    """A finite real number above 0 as a float, else MetricsError."""
+    return _positive(name, value)
+
+
+def setting_value(settings: Mapping[str, Any], *path: str) -> tuple[Any, Any]:
+    """The value and unit of one long-form scalar: the accessor of point 2.
+
+    The same checks as the arithmetic's own reads: a dict with ``value`` and
+    ``unit``, a None value refused (naming C1.1 when the row is listed in
+    ``blank_required``), and the unit C0 allows for the keys E2 reads.
+    """
+    return _scalar(settings, *path)
+
+
+def setting_number(settings: Mapping[str, Any], *path: str) -> float:
+    """A long-form scalar's value as a finite float (see :func:`setting_value`)."""
+    return _number(settings, *path)
+
+
+def wide_row(settings: Mapping[str, Any], section: str, name: str) -> Mapping | None:
+    """One row of a wide section (``utilities``, ``prices``, ``emissions``) by its key.
+
+    None when the section holds no such row; a section that is not a mapping, or
+    a row that is not one, is refused.
+    """
+    _check_settings(settings)
+    table = settings.get(section)
+    if not isinstance(table, Mapping):
+        raise MetricsError(f"settings have no section {section!r}")
+    row = table.get(name)
+    if row is None:
+        return None
+    if not isinstance(row, Mapping):
+        raise MetricsError(f"{section}.{name} is not a row: {row!r}")
+    return row
+
+
+def row_value(row: Mapping, column: str, *, path: str) -> float | None:
+    """A wide row's numeric cell: None when absent or blank, else a finite float.
+
+    A present cell that is not a finite real number is refused, so a blank and
+    a bad value stay apart: a blank is a missing row of the settings, a bad
+    value a broken settings file.
+    """
+    value = row.get(column)
+    if value is None:
+        return None
+    return _finite(f"{path}.{column}", value)
+
+
+def utility_family(name: str) -> str:
+    """The family of a utility row (:data:`UTILITY_FAMILIES`); an unknown row is refused."""
+    family = UTILITY_FAMILIES.get(name)
+    if family is None:
+        raise MetricsError(
+            f"{name!r} is not a utility row; the rows are {', '.join(UTILITY_FAMILIES)}"
+        )
+    return family
+
+
+def convert_heating_value(
+    energy: float, from_basis: str, to_basis: str, ncv_over_gcv: float
+) -> float:
+    """A fuel energy (or a per-energy quantity's denominator) moved between bases.
+
+    E_NCV = E_HHV x (NCV/GCV), and E_HHV = E_NCV / (NCV/GCV): the one-basis rule
+    of plan 7.3 (row CO2e) and 10.2, with the fuel's ``ncv_over_gcv`` from its
+    ``<fuel>_combustion`` row (schemas 10, sheet ``emissions``).
+    """
+    for label, basis in (("from_basis", from_basis), ("to_basis", to_basis)):
+        if basis not in HEATING_VALUE_BASES:
+            raise MetricsError(
+                f"{label} must be one of {', '.join(HEATING_VALUE_BASES)}, got {basis!r}"
+            )
+    ratio = _finite("ncv_over_gcv", ncv_over_gcv)
+    if not 0.0 < ratio <= 1.0:
+        raise MetricsError(f"ncv_over_gcv must be in (0, 1], got {ncv_over_gcv!r}")
+    energy = _finite("energy", energy)
+    if from_basis == to_basis:
+        return energy
+    if from_basis == "HHV":
+        return energy * ratio
+    return energy / ratio
 
 
 def correlation_row(settings: Mapping[str, Any], equipment_class: str) -> Mapping:
@@ -962,17 +1149,23 @@ def derived_columns(
 def ledger_derived(
     settings: Mapping[str, Any],
     *,
-    capex_MUSD: float,
-    opex_MUSD_y: float,
-    capex_by_unit_MUSD: Mapping[str, Mapping[str, float]],
+    capex_MUSD: float | None,
+    opex_MUSD_y: float | None,
+    capex_by_unit_MUSD: Mapping[str, Mapping[str, float]] | None,
     prices_used: Sequence[str],
-) -> dict[str, Any]:
+) -> dict[str, Any] | None:
     """The ledger row's ``derived`` block (schemas section 7), for E1.
 
     The block of :func:`derived_columns` with ``annualization.settings_sha256``
     from the frozen settings' ``sha256``; a settings dict that is not frozen
     (``sha256`` None) is refused. E2 does not recompute the hash (it may not
     import the loader): E1, which reads the frozen file, checks it.
+
+    When ``capex_MUSD`` or ``opex_MUSD_y`` is None (a metric the settings cannot
+    give yet), the block is None, all-null and never partial
+    (``orch_decisions_k_e2_part2.md``, point 3); ``capex_by_unit_MUSD`` may be
+    None only when CapEx is. Every other refusal stays: unfrozen settings, a
+    number that is not finite, a breakdown that does not sum to CapEx.
     """
     _check_settings(settings)
     digest = settings.get("sha256")
@@ -981,6 +1174,26 @@ def ledger_derived(
             "settings are not frozen (sha256 is None): a ledger row needs the "
             "settings_sha256 of the frozen settings_resolved.json"
         )
+    if isinstance(prices_used, (str, bytes)) or not isinstance(
+        prices_used, (list, tuple)
+    ):
+        raise MetricsError(
+            f"prices_used must be a list of settings paths, got {prices_used!r}"
+        )
+    if capex_MUSD is not None:
+        _positive("capex_MUSD", capex_MUSD)
+        if capex_by_unit_MUSD is None:
+            raise MetricsError(
+                "capex_by_unit_MUSD may be None only when capex_MUSD is None"
+            )
+    elif capex_by_unit_MUSD is not None and not isinstance(capex_by_unit_MUSD, Mapping):
+        raise MetricsError(
+            f"capex_by_unit_MUSD must be a mapping or None, got {capex_by_unit_MUSD!r}"
+        )
+    if opex_MUSD_y is not None:
+        _finite("opex_MUSD_y", opex_MUSD_y)
+    if capex_MUSD is None or opex_MUSD_y is None:
+        return None
     block = derived_columns(
         settings,
         capex_MUSD=capex_MUSD,

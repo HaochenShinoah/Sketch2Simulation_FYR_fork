@@ -1,0 +1,38 @@
+{
+ "seed": 0,
+ "stop_limits": {
+  "solve_budget": 50,
+  "hv_plateau_pct": 1.0,
+  "hv_window": 30
+ },
+ "e4": {
+  "active_variables": [
+   "x1",
+   "x2"
+  ],
+  "scaling": {},
+  "source": "default",
+  "rules": {
+   "kept": "phase 0 empty (harness): every searched candidate kept"
+  }
+ },
+ "reference_point": {
+  "values": {
+   "f": 34.35565823859546
+  },
+  "rule": "converged",
+  "n_rows": 4
+ },
+ "frame": {
+  "ideal": {
+   "f": 16.724176339760596
+  },
+  "nadir": {
+   "f": 32.75279624779229
+  },
+  "rule": "feasible",
+  "n_rows": 4,
+  "flat": []
+ },
+ "stop_rule": "plateau"
+}

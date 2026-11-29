@@ -26,17 +26,21 @@ dependencies = [
 dev = ["pytest>=8", "ruff>=0.17,<0.18"]
 notebook = ["jupyterlab", "ipykernel"]
 # Optimization layer (sketch2sim.optim; docs/optimization/AGENT_STRUCTURE_PLAN.md
-# section 7.1, toolchain). Lower bounds from the October 2026 research; milestone
-# M2 pins the exact versions after checking the cp313 Windows wheels. The settings
-# loader C0 needs only the core openpyxl and pydantic.
+# section 7.1, toolchain). M2 pinned botorch, torch, gpytorch, linear_operator,
+# scipy, SALib and scikit-learn on 2026-11-28 to the versions installed in the
+# fork's .venv (cp313 Windows wheels from PyPI; torch's is the CPU build); pymoo,
+# moocore and plotly keep open bounds until the milestone that uses them. The
+# settings loader C0 needs only the core openpyxl and pydantic.
 optim = [
-    "botorch>=0.18.1",
-    "torch>=2.4",
-    "gpytorch>=1.15.2",
-    "scipy>=1.14",
+    "botorch==0.18.1",
+    "torch==2.15.0",
+    "gpytorch==1.15.2",
+    "linear_operator==0.6.1",
+    "scipy==1.18.1",
     "pymoo",
     "moocore",
-    "SALib",
+    "SALib==1.6.0",
+    "scikit-learn==1.9.1",
     "plotly",
     # optional single-objective baselines
     "Py-BOBYQA>=1.5.0",

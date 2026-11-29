@@ -54,6 +54,7 @@ nothing of ``basis_check``.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import time
@@ -62,9 +63,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import gate
+from . import gate, spec_manifest
 from .hysys import HysysSession, SessionError, SessionTimeout
-from .spec_manifest import ORACLE_RECORD_PATH
 from .specification import (
     BASE_CASE_FILE,
     D1_RECORD_FILE,
@@ -87,6 +87,7 @@ from .specification import (
     D1Timeouts,
     Goal,
     Hold,
+    OracleInputs,
     ReadGoals,
     RecycleTest,
     Release,
@@ -98,6 +99,7 @@ from .specification import (
     Write,
     _thaw,
     match_report,
+    oracle_match_inputs,
     reactor_check,
     same_value,
 )
@@ -310,6 +312,8 @@ class _Run:
     law_after_end: dict[str, Any] = field(default_factory=dict)
     set_handle: Any = None
     last_polls: int = 0
+    oracle: OracleInputs | None = None
+    oracle_record: dict[str, Any] | None = None
     tags: list[dict[str, Any]] = field(default_factory=list)
 
     # -- the log
@@ -1574,8 +1578,10 @@ def run_d1(
         raise SpecificationError(
             "the solver is held: run 3's caller hands D1 the case with the solver free"
         )
+    oracle, oracle_record = _read_oracle()
     out.mkdir(parents=True)
     run = _Run(session, plan, timeouts, log, sleep, clock, poll_s, out)
+    run.oracle, run.oracle_record = oracle, oracle_record
     outcome: gate.SolveOutcome | None = None
     stop: _ProtocolStop | None = None
     begun = clock()
@@ -1695,15 +1701,21 @@ def _finish(
             with session.deadline(timeouts.snapshot_s):
                 snapshot, reads = _snapshot(run)
             check = reactor_check(plan.law, plan.beds, reads)
+            oracle = run.oracle
             report = match_report(
                 snapshot,
-                oracle=None,
-                tolerances=None,
-                record_exists=(FORK_ROOT / ORACLE_RECORD_PATH).exists(),
+                oracle=None if oracle is None else oracle.readings,
+                tolerances=None if oracle is None else oracle.tolerances,
+                record_exists=oracle is not None,
                 reactor=check,
                 law=plan.law.as_json(),
-                oracle_law=None,
+                oracle_law=None if oracle is None else oracle.law,
             )
+            report["oracle_record_read"] = run.oracle_record
+            report["oracle_keys_unmapped"] = (
+                None if oracle is None else list(oracle.unmapped)
+            )
+            report["oracle_readings_bad"] = None if oracle is None else list(oracle.bad)
             report["snapshot"] = snapshot
             _write_json(match_path, report)
         except BaseException as error:
@@ -1745,6 +1757,26 @@ def _finish(
         base_case=base,
         verdict=json.loads(match_path.read_text(encoding="utf-8")).get("verdict"),
     )
+
+
+def _read_oracle() -> tuple[OracleInputs | None, dict[str, Any] | None]:
+    """The oracle's record at ``spec_manifest.ORACLE_RECORD_PATH``, the one named
+    setting, read when D1 is called (a test passes another path through it): its match
+    inputs (``specification.oracle_match_inputs``), and its path and sha256; ``(None,
+    None)`` while it does not exist. A record D1 cannot read refuses before any COM
+    access and before ``out_dir`` is made."""
+    path = FORK_ROOT / spec_manifest.ORACLE_RECORD_PATH
+    if not path.exists():
+        return None, None
+    data = path.read_bytes()
+    try:
+        record = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as error:
+        raise SpecificationError(
+            f"the oracle's record {path} is not UTF-8 JSON: {error}"
+        ) from error
+    inputs = oracle_match_inputs(record)
+    return inputs, {"path": str(path), "sha256": hashlib.sha256(data).hexdigest()}
 
 
 def _wait_for_file(run: _Run, path: Path) -> None:
@@ -1810,6 +1842,7 @@ def _write_record(
             "size": base.stat().st_size,
             "sha256": "taken by run 3's caller after its Close",
         },
+        "oracle_record": run.oracle_record,
         "uses": sorted(used),
         "first_executions_used": [u for u in FIRST_EXECUTIONS_RUN3 if u in used],
         "since_verified": list(plan.since_verified),

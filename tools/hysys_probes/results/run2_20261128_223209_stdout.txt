@@ -1,0 +1,287 @@
+[    0.07s] start: {"run": "run 2", "stamp": "20261128_223209", "script_sha256": "5f2268895e51a73eaf0e883262c621ca830ea07ddf53abec136053e430cc9592", "timeouts": {"open_s": 120.0, "read_s": 120.0, "change_s": 120.0, "basis_release_s": 330.0, "structure_s": 120.0, "structure_release_s": 330.0, "tags_s": 120.0, "column_s": 330.0, "specs_s": 330.0, "save_s": 120.0, "save_wait_s": 30.0, "close_s": 120.0}, "watchdog_s": 3100.0, "watchdog_floor_s": 2830.0, "monitor_s": 5.0, "config": {"runs_root": "C:\\work\\Sketch2Simulation_FYR_fork\\runs", "run_name": "m1_cs4", "sources": {"outputs": "C:\\work\\Archive\\outputs\\cs4_v12", "logs": "C:\\work\\Archive\\logs\\cs4_v12"}, "oracle": "C:\\work\\Sketch2Simulation_FYR_fork\
+[    0.87s] outcome: {"step": "0.inputs", "status": "ok", "e103": {"utility": "LP Steam", "hysys_utility_tag": "LP Steam", "needs_tag": true, "hysys_name": "Q-E-103"}}
+[    1.59s] outcome: {"step": "0.census", "status": "ok", "running": [], "ended": [16716, 24848], "unreadable": [], "may_start": true, "error": null}
+[    2.00s] outcome: {"step": "0.copy", "status": "ok", "mode": "copied"}
+[    2.73s] session.ended_listed: {"pids": [16716, 24848], "note": "listed entries with no thread: not running HYSYS processes; not touched and left out when the session's own process is identified"}
+[   60.23s] session.start: {"pid": 42564, "started": 134403787331697920, "seconds": 57.5}
+[   60.23s] outcome: {"step": "1.start", "status": "ok", "pid": 42564, "started": 134403787331697920, "seconds": 58.24}
+[   60.57s] monitor.start: {"pid": 42564, "interval_s": 5.0, "sqlservr_pids": [29492, 49796], "sqlservr_error": null}
+[   60.57s] monitor: {"label": "1.start", "age_s": 0.33, "pid": 42564, "cpu_s": 20.125, "exited": false, "working_set_mb": 569.2, "windows": [{"hwnd": 18746500, "class": "HardwareMonitorWindowClass", "title": "HardwareMonitorWindow", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 17895074, "class": "OleDdeWndClass", "title": "DDE Server Window", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 17893312, "class": ".NET-BroadcastEventWindow.4.0.0.0.28e13d8.0", "title": ".NET-BroadcastEventWindow.4.0.0.0.28e13d8.0", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 61607228, "class": "HwndWrapper[aspenhysys.exe;;eac21e54-a892-4f66-9426-0b883c66f0e9]", "title": "", "title_read": nul
+[   60.57s] monitor.baseline: {"why": "after the start", "windows": 19}
+[   60.58s] d0: {"step": "inputs", "case_path": "fork/outputs/Toluene Hydrodealkylation.hsc", "sha256": "69743bce0dc02c8a2fb533a354a1e53c5f95f5cce11581fddff71b2eb22910c6", "hashes": {"case": "e4286f9fd70c3d36e7adf35406033e4e0a1579e682e395fcef9733351642d2ec", "unit_view": "57a5750155791aa7d508e1a4afe5d63679cbdfafc7fc90d6cb41d03b4c1c6171", "topology": "fe912f17d1f4d47b859edc64b2e14f0c87874fba4c142bb91b51033cff9e1fa5", "completion_block": "93f3d89934ec7464e36f380390790b7a6f1b196111790732179b41cbe7430162", "design_basis": "767b8867c75cbde0a76029bc4143e1bbdf55e1ea4a5314f178734ce6a0ae9caa", "arguments": "53e238a0fcb97d015d1567cb428a2707e1b94652c713b8271a87ee0b3dbd0a0e"}, "d0_version": "m1-d0-stage2-2", "design_ba
+[   60.58s] outcome: {"step": "d0.inputs", "status": "ok"}
+[   65.57s] monitor: {"label": "d0.open", "age_s": 4.99, "pid": 42564, "cpu_s": 23.75, "exited": false, "working_set_mb": 648.7, "windows": [{"hwnd": 18746500, "class": "HardwareMonitorWindowClass", "title": "HardwareMonitorWindow", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 17895074, "class": "OleDdeWndClass", "title": "DDE Server Window", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 17893312, "class": ".NET-BroadcastEventWindow.4.0.0.0.28e13d8.0", "title": ".NET-BroadcastEventWindow.4.0.0.0.28e13d8.0", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 61607228, "class": "HwndWrapper[aspenhysys.exe;;eac21e54-a892-4f66-9426-0b883c66f0e9]", "title": "", "title_read": null
+[   69.55s] session.open: {"path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\fork\\outputs\\Toluene Hydrodealkylation.hsc"}
+[   69.55s] d0: {"step": "open", "path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\fork\\outputs\\Toluene Hydrodealkylation.hsc"}
+[   69.55s] outcome: {"step": "d0.open", "status": "ok", "path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\fork\\outputs\\Toluene Hydrodealkylation.hsc"}
+[   69.56s] monitor: {"label": "d0.read", "age_s": 0.0, "pid": 42564, "cpu_s": 27.438, "exited": false, "working_set_mb": 772.1, "windows": [{"hwnd": 18746500, "class": "HardwareMonitorWindowClass", "title": "HardwareMonitorWindow", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 32573148, "class": "WinWrapBasicTimerWindow.10", "title": "", "title_read": null, "visible": false, "children": []}, {"hwnd": 17895074, "class": "OleDdeWndClass", "title": "DDE Server Window", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 17893312, "class": ".NET-BroadcastEventWindow.4.0.0.0.28e13d8.0", "title": ".NET-BroadcastEventWindow.4.0.0.0.28e13d8.0", "title_read": "GetWindowTextW", "visible": false}, {"
+[   69.56s] monitor.baseline: {"why": "D0 has opened the case", "windows": 20}
+[   69.88s] d0.read: {"call": "Flowsheet", "result": "ok"}
+[   69.89s] d0.read: {"read": "MaterialStreams.Names", "value": ["Toluene", "Hydrogen", "Fuel gas", "Air", "Drum Liquid", "Toluene Feed", "Preheated Feed", "Recycle Gas", "Heated Feed", "Quench Gas", "Separator Gas", "Reactor Effluent", "Cooled Reactor Effluent", "Separator Liquid", "Liquid Feed", "Column Bottoms", "Benzene Product", "Mixer outlet to E-101", "Burner feed to H-101", "C-101A/B outlet to tee", "V-102 outlet to tee (overhead)", "Combustion Products", "S16", "Flash Gas", "Drum Gas", "Benzene", "Column Feed"]}
+[   69.89s] d0.read: {"read": "EnergyStreams.Names", "value": ["E-R-101 Reactor"]}
+[   69.91s] d0.read: {"call": "Flowsheet.Operations", "result": "ok"}
+[   69.91s] d0.read: {"read": "Operations.Names", "value": ["V-101 Toluene Storage Drum", "P-101AB Toluene Feed Pumps", "Mixer to E-101", "E-101 Feed Preheater", "Burner mixer to H-101", "H-101 Feed Heater", "R-101 Reactor", "C-101AB Recycle Gas Compressor", "Tee from C-101AB", "E-102 Reactor Effluent Cooler", "V-102 High-Pressure Phase Separator", "Tee from V-102 (overhead)", "V-103 Low-Pressure Phase Separator", "E-103 Tower Feed Heater", "T-101 Benzene Column", "E-105 Product Cooler"]}
+[   69.93s] d0.read: {"read": "operation 'V-101 Toluene Storage Drum'", "value": {"type": "tankop", "feeds": ["Toluene", "Column Bottoms"], "products": ["Drum Liquid"], "energy": [], "ports": {"Feeds": ["Toluene", "Column Bottoms"], "VapourProduct": [], "LiquidProduct": ["Drum Liquid"]}, "placed_by": {"Feeds": "side", "LiquidProduct": "get", "VapourProduct": "elimination"}, "gets": {"VapourProduct": "raised com_error: (-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)", "LiquidProduct": "stream Drum Liquid"}}}
+[   69.94s] d0.read: {"read": "operation 'P-101AB Toluene Feed Pumps'", "value": {"type": "pumpop", "feeds": ["Drum Liquid"], "products": ["Toluene Feed"], "energy": [], "ports": {"FeedStream": ["Drum Liquid"], "ProductStream": ["Toluene Feed"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   69.94s] d0.read: {"read": "operation 'Mixer to E-101'", "value": {"type": "mixerop", "feeds": ["Hydrogen", "Toluene Feed", "Recycle Gas"], "products": ["Mixer outlet to E-101"], "energy": [], "ports": {"Feeds": ["Hydrogen", "Toluene Feed", "Recycle Gas"], "Product": ["Mixer outlet to E-101"]}, "placed_by": {"Feeds": "side", "Product": "side"}, "gets": {}}}
+[   69.95s] d0.read: {"read": "operation 'E-101 Feed Preheater'", "value": {"type": "heaterop", "feeds": ["Mixer outlet to E-101"], "products": ["Preheated Feed"], "energy": [], "ports": {"FeedStream": ["Mixer outlet to E-101"], "ProductStream": ["Preheated Feed"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   69.96s] d0.read: {"read": "operation 'Burner mixer to H-101'", "value": {"type": "mixerop", "feeds": ["Fuel gas", "Air"], "products": ["Burner feed to H-101"], "energy": [], "ports": {"Feeds": ["Fuel gas", "Air"], "Product": ["Burner feed to H-101"]}, "placed_by": {"Feeds": "side", "Product": "side"}, "gets": {}}}
+[   69.98s] d0.read: {"read": "operation 'H-101 Feed Heater'", "value": {"type": "dynamicfiredheaterop", "feeds": ["Preheated Feed", "Burner feed to H-101"], "products": ["Heated Feed", "Combustion Products"], "energy": [], "ports": {"RadInlet": ["Preheated Feed"], "BurnerFeed": ["Burner feed to H-101"], "RadOutlet": ["Heated Feed"], "CombustionProduct": ["Combustion Products"]}, "placed_by": {"RadInlet": "names", "BurnerFeed": "elimination", "RadOutlet": "names", "CombustionProduct": "elimination"}, "gets": {}}}
+[   69.99s] d0.read: {"read": "operation 'R-101 Reactor'", "value": {"type": "conversionreactorop", "feeds": ["Heated Feed", "Quench Gas"], "products": ["Reactor Effluent"], "energy": ["E-R-101 Reactor"], "ports": {"Feeds": ["Heated Feed", "Quench Gas"], "VapourProduct": ["Reactor Effluent"], "LiquidProduct": []}, "placed_by": {"Feeds": "side", "VapourProduct": "get", "LiquidProduct": "elimination"}, "gets": {"VapourProduct": "stream Reactor Effluent", "LiquidProduct": "raised com_error: (-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)"}}}
+[   70.00s] d0.read: {"read": "operation 'C-101AB Recycle Gas Compressor'", "value": {"type": "compressor", "feeds": ["Separator Gas"], "products": ["C-101A/B outlet to tee"], "energy": [], "ports": {"FeedStream": ["Separator Gas"], "ProductStream": ["C-101A/B outlet to tee"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   70.01s] d0.read: {"read": "operation 'Tee from C-101AB'", "value": {"type": "teeop", "feeds": ["C-101A/B outlet to tee"], "products": ["Recycle Gas", "Quench Gas"], "energy": [], "ports": {"FeedStream": ["C-101A/B outlet to tee"], "Products": ["Recycle Gas", "Quench Gas"]}, "placed_by": {"FeedStream": "side", "Products": "side"}, "gets": {}}}
+[   70.02s] d0.read: {"read": "operation 'E-102 Reactor Effluent Cooler'", "value": {"type": "coolerop", "feeds": ["Reactor Effluent"], "products": ["Cooled Reactor Effluent"], "energy": [], "ports": {"FeedStream": ["Reactor Effluent"], "ProductStream": ["Cooled Reactor Effluent"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   70.03s] d0.read: {"read": "operation 'V-102 High-Pressure Phase Separator'", "value": {"type": "flashtank", "feeds": ["Cooled Reactor Effluent"], "products": ["Separator Liquid", "V-102 outlet to tee (overhead)"], "energy": [], "ports": {"Feeds": ["Cooled Reactor Effluent"], "VapourProduct": ["V-102 outlet to tee (overhead)"], "LiquidProduct": ["Separator Liquid"]}, "placed_by": {"Feeds": "side", "VapourProduct": "get", "LiquidProduct": "get"}, "gets": {"VapourProduct": "stream V-102 outlet to tee (overhead)", "LiquidProduct": "stream Separator Liquid"}}}
+[   70.04s] d0.read: {"read": "operation 'Tee from V-102 (overhead)'", "value": {"type": "teeop", "feeds": ["V-102 outlet to tee (overhead)"], "products": ["Separator Gas", "S16"], "energy": [], "ports": {"FeedStream": ["V-102 outlet to tee (overhead)"], "Products": ["Separator Gas", "S16"]}, "placed_by": {"FeedStream": "side", "Products": "side"}, "gets": {}}}
+[   70.05s] d0.read: {"read": "operation 'V-103 Low-Pressure Phase Separator'", "value": {"type": "flashtank", "feeds": ["Separator Liquid"], "products": ["Liquid Feed", "Flash Gas"], "energy": [], "ports": {"Feeds": ["Separator Liquid"], "VapourProduct": ["Flash Gas"], "LiquidProduct": ["Liquid Feed"]}, "placed_by": {"Feeds": "side", "VapourProduct": "get", "LiquidProduct": "get"}, "gets": {"VapourProduct": "stream Flash Gas", "LiquidProduct": "stream Liquid Feed"}}}
+[   70.06s] d0.read: {"read": "operation 'E-103 Tower Feed Heater'", "value": {"type": "heaterop", "feeds": ["Liquid Feed"], "products": ["Column Feed"], "energy": [], "ports": {"FeedStream": ["Liquid Feed"], "ProductStream": ["Column Feed"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   70.08s] d0.read: {"read": "operation 'T-101 Benzene Column'", "value": {"type": "distillation", "feeds": ["Column Feed"], "products": ["Column Bottoms", "Drum Gas", "Benzene Product"], "energy": [], "ports": {"Feeds": ["Column Feed"], "TopVapourProduct": ["Drum Gas"], "TopLiquidProduct": ["Benzene Product"], "TopWaterProduct": [], "BtmLiquidProduct": ["Column Bottoms"], "SideDraws": []}, "placed_by": {"Feeds": "side", "TopVapourProduct": "get", "TopLiquidProduct": "get", "BtmLiquidProduct": "get", "SideDraws": "rest", "TopWaterProduct": "elimination"}, "gets": {"TopVapourProduct": "stream Drum Gas", "TopLiquidProduct": "stream Benzene Product", "TopWaterProduct": "raised com_error: (-2147352567, '发生意外。', (0,
+[   70.09s] d0.read: {"read": "operation 'E-105 Product Cooler'", "value": {"type": "coolerop", "feeds": ["Benzene Product"], "products": ["Benzene"], "energy": [], "ports": {"FeedStream": ["Benzene Product"], "ProductStream": ["Benzene"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   70.09s] d0.read: {"call": "BasisManager.FluidPackages.Item(0)", "result": "ok"}
+[   70.09s] d0.read: {"read": "Components.Names", "value": ["Toluene", "Hydrogen", "Methane", "Ethane", "Propane", "n-Butane", "Nitrogen", "Air"]}
+[   70.10s] d0.read: {"read": "PropertyPackageName", "value": "Peng-Robinson"}
+[   70.10s] d0: {"step": "read", "reading": {"operations": {"V-101 Toluene Storage Drum": {"type": "tankop", "feeds": ["Toluene", "Column Bottoms"], "products": ["Drum Liquid"], "energy": [], "ports": {"Feeds": ["Toluene", "Column Bottoms"], "VapourProduct": [], "LiquidProduct": ["Drum Liquid"]}, "placed_by": {"Feeds": "side", "LiquidProduct": "get", "VapourProduct": "elimination"}, "gets": {"VapourProduct": "raised com_error: (-2147352567, '发生意外。', (0, None, None, None, 0, -2147467259), None)", "LiquidProduct": "stream Drum Liquid"}}, "P-101AB Toluene Feed Pumps": {"type": "pumpop", "feeds": ["Drum Liquid"], "products": ["Toluene Feed"], "energy": [], "ports": {"FeedStream": ["Drum Liquid"], "ProductStream
+[   70.10s] d0.read: {"call": "Flowsheet", "result": "ok"}
+[   70.10s] d0.read: {"call": "Flowsheet.Operations", "result": "ok"}
+[   70.11s] d0.read: {"read": "T-101 Benzene Column.Specifications.Names", "value": ["Reflux Ratio", "Ovhd Vap Rate", "Distillate Rate", "Reflux Rate", "Btms Prod Rate"]}
+[   70.11s] d0: {"step": "read_specs", "specs": {"T-101": ["Reflux Ratio", "Ovhd Vap Rate", "Distillate Rate", "Reflux Rate", "Btms Prod Rate"]}}
+[   70.11s] outcome: {"step": "d0.read", "status": "ok", "specs": {"T-101": ["Reflux Ratio", "Ovhd Vap Rate", "Distillate Rate", "Reflux Rate", "Btms Prod Rate"]}}
+[   70.11s] d0: {"step": "plan", "preflight": {"passed": false, "checks": [{"id": "P1", "item": {"plan": "no standalone condenser / reboiler units", "schemas": "no column with external condenser or reboiler units"}, "passed": true, "objects": [], "detail": {}}, {"id": "P2", "item": {"plan": "no unattached ports", "schemas": "no unattached streams"}, "passed": true, "objects": [], "detail": {"added_outlets": [{"unit_id": "V-101", "port": "VapourProduct", "outlet": "vapour", "hysys_name": "V-101 Vent", "invariant": "no_flow"}]}}, {"id": "P3", "item": {"plan": "every required species present or addable", "schemas": "every product and reaction species in the package"}, "passed": null, "objects": [], "detail": {
+[   70.11s] outcome: {"step": "d0.plan", "status": "ok", "preflight_stopped": false}
+[   70.11s] d0: {"step": "build", "build": {"energy": [{"unit_id": "P-101A/B", "operation": "P-101AB Toluene Feed Pumps", "hysys_name": "Q-P-101AB", "source": "manifest", "utility": "Electricity", "tag": null, "needs_tag": false}, {"unit_id": "E-101", "operation": "E-101 Feed Preheater", "hysys_name": "Q-E-101", "source": "manifest", "utility": "HP Steam", "tag": "HP Steam", "needs_tag": true}, {"unit_id": "H-101", "operation": "H-101 Feed Heater", "hysys_name": "Q-H-101", "source": "manifest", "utility": "Fired Heat", "tag": "Fired Heat (1000)", "needs_tag": true}, {"unit_id": "C-101A/B", "operation": "C-101AB Recycle Gas Compressor", "hysys_name": "Q-C-101AB", "source": "manifest", "utility": "Electricity
+[   70.11s] outcome: {"step": "d0.build", "status": "ok"}
+[   70.12s] d0.basis_change: {"read": "components_before", "components": ["Toluene", "Hydrogen", "Methane", "Ethane", "Propane", "n-Butane", "Nitrogen", "Air"]}
+[   70.29s] d0.basis_change: {"read": "package_before", "package": "Peng-Robinson"}
+[   70.57s] d0.basis_change: {"read": "reaction_sets", "sets": []}
+[   70.58s] monitor: {"label": "d0.basis_change", "age_s": 0.46, "pid": 42564, "cpu_s": 28.156, "exited": false, "working_set_mb": 863.8, "windows": [{"hwnd": 18746500, "class": "HardwareMonitorWindowClass", "title": "HardwareMonitorWindow", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 32573148, "class": "WinWrapBasicTimerWindow.10", "title": "", "title_read": null, "visible": false}, {"hwnd": 17895074, "class": "OleDdeWndClass", "title": "DDE Server Window", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 17893312, "class": ".NET-BroadcastEventWindow.4.0.0.0.28e13d8.0", "title": ".NET-BroadcastEventWindow.4.0.0.0.28e13d8.0", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 
+[   70.59s] d0.basis_change: {"call": "hold", "result": "ok"}
+[   70.69s] d0.basis_change: {"call": "StartBasisChange", "result": "ok"}
+[   70.93s] d0.basis_change: {"call": "add:Benzene", "result": "ok"}
+[   70.94s] d0.basis_change: {"call": "remove:Ethane", "result": "ok"}
+[   70.94s] d0.basis_change: {"call": "remove:Propane", "result": "ok"}
+[   70.95s] d0.basis_change: {"call": "remove:n-Butane", "result": "ok"}
+[   70.95s] d0.basis_change: {"call": "remove:Nitrogen", "result": "ok"}
+[   70.95s] d0.basis_change: {"call": "remove:Air", "result": "ok"}
+[   70.96s] d0.basis_change: {"call": "package", "result": "ok"}
+[   70.98s] d0.basis_change: {"call": "EndBasisChange", "result": "returned"}
+[   71.03s] d0.basis_change: {"read": "components_after", "components": ["Toluene", "Hydrogen", "Methane", "Benzene"]}
+[   71.05s] d0.basis_change: {"read": "package_after", "package": "SRK"}
+[   71.06s] outcome: {"step": "d0.basis_change", "status": "ok"}
+[   71.25s] d0.basis_change: {"call": "release", "result": "ok"}
+[   71.25s] outcome: {"step": "d0.basis_release", "status": "ok"}
+[   71.26s] d0: {"step": "verdict", "preflight": {"passed": true, "checks": [{"id": "P1", "item": {"plan": "no standalone condenser / reboiler units", "schemas": "no column with external condenser or reboiler units"}, "passed": true, "objects": [], "detail": {}}, {"id": "P2", "item": {"plan": "no unattached ports", "schemas": "no unattached streams"}, "passed": true, "objects": [], "detail": {"added_outlets": [{"unit_id": "V-101", "port": "VapourProduct", "outlet": "vapour", "hysys_name": "V-101 Vent", "invariant": "no_flow"}]}}, {"id": "P3", "item": {"plan": "every required species present or addable", "schemas": "every product and reaction species in the package"}, "passed": true, "objects": [], "detail":
+[   71.26s] outcome: {"step": "d0.verdict", "status": "ok", "preflight_stopped": false}
+[   71.27s] d0.structure: {"call": "hold", "result": "ok"}
+[   71.28s] d0.structure: {"call": "Flowsheet", "result": "ok"}
+[   71.28s] d0.structure: {"call": "Flowsheet.Operations", "result": "ok"}
+[   71.29s] d0.structure: {"call": "Flowsheet.MaterialStreams", "result": "ok"}
+[   71.29s] d0.structure: {"call": "Flowsheet.EnergyStreams", "result": "ok"}
+[   71.30s] d0.structure: {"call": "Operations.Remove('H-101 Feed Heater')", "result": "ok"}
+[   71.31s] d0.structure: {"call": "Operations.Remove('Burner mixer to H-101')", "result": "ok"}
+[   71.31s] d0.structure: {"call": "Operations.Remove('R-101 Reactor')", "result": "ok"}
+[   71.32s] d0.structure: {"call": "MaterialStreams.Remove('Fuel gas')", "result": "ok"}
+[   71.32s] d0.structure: {"call": "MaterialStreams.Remove('Air')", "result": "ok"}
+[   71.32s] d0.structure: {"call": "MaterialStreams.Remove('Burner feed to H-101')", "result": "ok"}
+[   71.32s] d0.structure: {"call": "MaterialStreams.Remove('Combustion Products')", "result": "ok"}
+[   71.33s] d0.structure: {"call": "EnergyStreams.Remove('E-R-101 Reactor')", "result": "ok"}
+[   71.33s] d0.structure: {"call": "Operations.Add('H-101 Feed Heater', 'heaterop')", "result": "ok"}
+[   71.33s] d0.structure: {"call": "MaterialStreams.Item('Preheated Feed')", "result": "ok"}
+[   71.34s] d0.structure: {"call": "H-101 Feed Heater.FeedStream", "result": "ok"}
+[   71.34s] d0.structure: {"call": "MaterialStreams.Item('Heated Feed')", "result": "ok"}
+[   71.34s] d0.structure: {"call": "H-101 Feed Heater.ProductStream", "result": "ok"}
+[   71.40s] d0.structure: {"call": "MaterialStreams.Add('R-101 Bed 1 Outlet')", "result": "ok"}
+[   71.41s] d0.structure: {"call": "MaterialStreams.Add('R-101 Bed 2 Inlet')", "result": "ok"}
+[   71.41s] d0.structure: {"call": "Operations.Add('R-101 Bed 1', 'pfreactorop')", "result": "ok"}
+[   71.41s] d0.structure: {"call": "MaterialStreams.Item('Heated Feed')", "result": "ok"}
+[   71.43s] d0.structure: {"call": "R-101 Bed 1.Feeds.Add", "result": "ok"}
+[   71.44s] d0.structure: {"call": "R-101 Bed 1.Product", "result": "ok"}
+[   71.44s] d0.structure: {"call": "Operations.Add('R-101 Quench Mixer', 'mixerop')", "result": "ok"}
+[   71.44s] d0.structure: {"call": "MaterialStreams.Item('Quench Gas')", "result": "ok"}
+[   71.45s] d0.structure: {"call": "R-101 Quench Mixer.Feeds.Add", "result": "ok"}
+[   71.45s] d0.structure: {"call": "R-101 Quench Mixer.Feeds.Add", "result": "ok"}
+[   71.46s] d0.structure: {"call": "R-101 Quench Mixer.Product", "result": "ok"}
+[   71.46s] d0.structure: {"call": "Operations.Add('R-101 Bed 2', 'pfreactorop')", "result": "ok"}
+[   71.47s] d0.structure: {"call": "R-101 Bed 2.Feeds.Add", "result": "ok"}
+[   71.48s] d0.structure: {"call": "MaterialStreams.Item('Reactor Effluent')", "result": "ok"}
+[   71.48s] d0.structure: {"call": "R-101 Bed 2.Product", "result": "ok"}
+[   71.54s] d0.structure: {"call": "Operations.Item('P-101AB Toluene Feed Pumps')", "result": "ok"}
+[   71.54s] d0.structure: {"call": "EnergyStreams.Add('Q-P-101AB')", "result": "ok"}
+[   71.55s] d0.structure: {"call": "P-101AB Toluene Feed Pumps.EnergyStream", "result": "ok"}
+[   71.55s] d0.structure: {"call": "Operations.Item('E-101 Feed Preheater')", "result": "ok"}
+[   71.55s] d0.structure: {"call": "EnergyStreams.Add('Q-E-101')", "result": "ok"}
+[   71.56s] d0.structure: {"call": "E-101 Feed Preheater.EnergyStream", "result": "ok"}
+[   71.56s] d0.structure: {"call": "Operations.Item('H-101 Feed Heater')", "result": "ok"}
+[   71.56s] d0.structure: {"call": "EnergyStreams.Add('Q-H-101')", "result": "ok"}
+[   71.57s] d0.structure: {"call": "H-101 Feed Heater.EnergyStream", "result": "ok"}
+[   71.57s] d0.structure: {"call": "Operations.Item('C-101AB Recycle Gas Compressor')", "result": "ok"}
+[   71.57s] d0.structure: {"call": "EnergyStreams.Add('Q-C-101AB')", "result": "ok"}
+[   71.58s] d0.structure: {"call": "C-101AB Recycle Gas Compressor.EnergyStream", "result": "ok"}
+[   71.58s] d0.structure: {"call": "Operations.Item('E-102 Reactor Effluent Cooler')", "result": "ok"}
+[   71.59s] d0.structure: {"call": "EnergyStreams.Add('Q-E-102')", "result": "ok"}
+[   71.59s] d0.structure: {"call": "E-102 Reactor Effluent Cooler.EnergyStream", "result": "ok"}
+[   71.59s] d0.structure: {"call": "Operations.Item('E-103 Tower Feed Heater')", "result": "ok"}
+[   71.60s] d0.structure: {"call": "EnergyStreams.Add('Q-E-103')", "result": "ok"}
+[   71.60s] d0.structure: {"call": "E-103 Tower Feed Heater.EnergyStream", "result": "ok"}
+[   71.60s] d0.structure: {"call": "Operations.Item('E-105 Product Cooler')", "result": "ok"}
+[   71.61s] d0.structure: {"call": "EnergyStreams.Add('Q-E-105')", "result": "ok"}
+[   71.61s] d0.structure: {"call": "E-105 Product Cooler.EnergyStream", "result": "ok"}
+[   71.61s] d0.structure: {"call": "Operations.Item('V-101 Toluene Storage Drum')", "result": "ok"}
+[   71.62s] d0.structure: {"call": "MaterialStreams.Add('V-101 Vent')", "result": "ok"}
+[   71.62s] d0.structure: {"call": "V-101 Toluene Storage Drum.VapourProduct", "result": "ok"}
+[   71.64s] d0.structure: {"call": "Operations.Item('C-101AB Recycle Gas Compressor')", "result": "ok"}
+[   71.64s] d0.structure: {"call": "MaterialStreams.Add('Separator Gas RCY')", "result": "ok"}
+[   71.64s] d0.structure: {"call": "C-101AB Recycle Gas Compressor.FeedStream", "result": "ok"}
+[   71.67s] d0.structure: {"call": "Operations.Add('RCY-1', 'recycle')", "result": "ok"}
+[   71.67s] d0.structure: {"call": "MaterialStreams.Item('Separator Gas')", "result": "ok"}
+[   71.67s] d0.structure: {"call": "RCY-1.FeedStream", "result": "ok"}
+[   71.73s] d0.structure: {"call": "RCY-1.ProductStream", "result": "ok"}
+[   71.74s] d0.structure: {"call": "Operations.Item('V-101 Toluene Storage Drum')", "result": "ok"}
+[   71.74s] d0.structure: {"call": "MaterialStreams.Item('Column Bottoms')", "result": "ok"}
+[   71.74s] d0.structure: {"call": "V-101 Toluene Storage Drum.Feeds.Remove('Column Bottoms')", "result": "ok"}
+[   71.75s] d0.structure: {"call": "MaterialStreams.Add('Column Bottoms RCY')", "result": "ok"}
+[   71.75s] d0.structure: {"call": "V-101 Toluene Storage Drum.Feeds.Add('Column Bottoms RCY')", "result": "ok"}
+[   71.75s] d0.structure: {"call": "Operations.Add('RCY-2', 'recycle')", "result": "ok"}
+[   71.75s] d0.structure: {"call": "MaterialStreams.Item('Column Bottoms')", "result": "ok"}
+[   71.76s] d0.structure: {"call": "RCY-2.FeedStream", "result": "ok"}
+[   71.79s] d0.structure: {"call": "RCY-2.ProductStream", "result": "ok"}
+[   71.80s] d0.structure: {"call": "Operations.Item('RCY-1')", "result": "ok"}
+[   71.80s] d0.structure: {"call": "RCY-1.IsIgnored = True", "result": "ok"}
+[   71.80s] d0.structure: {"read": "RCY-1.IsIgnored", "value": true}
+[   71.80s] d0.structure: {"call": "Operations.Item('RCY-2')", "result": "ok"}
+[   71.81s] d0.structure: {"call": "RCY-2.IsIgnored = True", "result": "ok"}
+[   71.81s] d0.structure: {"read": "RCY-2.IsIgnored", "value": true}
+[   71.81s] d0: {"step": "structure"}
+[   71.81s] outcome: {"step": "d0.structure", "status": "ok"}
+[   71.82s] d0.release: {"call": "release", "result": "ok"}
+[   71.83s] d0.release: {"call": "Solver", "result": "ok"}
+[   71.83s] d0.release: {"read": "Solver.IsSolving", "value": false}
+[   71.84s] d0.release: {"call": "Flowsheet", "result": "ok"}
+[   71.84s] d0.release: {"call": "Flowsheet.Operations", "result": "ok"}
+[   71.84s] d0.release: {"call": "Operations.Item('RCY-1')", "result": "ok"}
+[   71.85s] d0.release: {"read": "RCY-1.RecycleConvergence", "value": 2}
+[   71.85s] d0.release: {"read": "RCY-1.IsIgnored", "value": true}
+[   71.85s] d0.release: {"call": "Operations.Item('RCY-2')", "result": "ok"}
+[   71.85s] d0.release: {"read": "RCY-2.RecycleConvergence", "value": 2}
+[   71.86s] d0.release: {"read": "RCY-2.IsIgnored", "value": true}
+[   71.86s] d0: {"step": "release", "recycles": {"RCY-1": {"hysys_name": "RCY-1", "recycle_convergence": 2, "is_ignored": true}, "RCY-2": {"hysys_name": "RCY-2", "recycle_convergence": 2, "is_ignored": true}}}
+[   71.86s] outcome: {"step": "d0.structure_release", "status": "ok", "recycles": {"RCY-1": {"hysys_name": "RCY-1", "recycle_convergence": 2, "is_ignored": true}, "RCY-2": {"hysys_name": "RCY-2", "recycle_convergence": 2, "is_ignored": true}}}
+[   71.86s] d0.tags: {"call": "Flowsheet", "result": "ok"}
+[   71.87s] d0.tags: {"call": "Flowsheet.EnergyStreams", "result": "ok"}
+[   71.87s] d0.tags: {"skipped": "Q-P-101AB", "utility": "Electricity"}
+[   71.87s] d0.tags: {"call": "EnergyStreams.Item('Q-E-101')", "result": "ok"}
+[   71.87s] d0.tags: {"call": "Q-E-101.SetUtilityTagName('HP Steam')", "result": "ok"}
+[   71.88s] d0.tags: {"read": "Q-E-101.GetUtilityTagName", "value": "HP Steam"}
+[   71.88s] d0.tags: {"call": "EnergyStreams.Item('Q-H-101')", "result": "ok"}
+[   71.88s] d0.tags: {"call": "Q-H-101.SetUtilityTagName('Fired Heat (1000)')", "result": "ok"}
+[   71.89s] d0.tags: {"read": "Q-H-101.GetUtilityTagName", "value": "Fired Heat (1000)"}
+[   71.89s] d0.tags: {"skipped": "Q-C-101AB", "utility": "Electricity"}
+[   71.89s] d0.tags: {"call": "EnergyStreams.Item('Q-E-102')", "result": "ok"}
+[   71.89s] d0.tags: {"call": "Q-E-102.SetUtilityTagName('Cooling Water')", "result": "ok"}
+[   71.91s] d0.tags: {"read": "Q-E-102.GetUtilityTagName", "value": "Cooling Water"}
+[   71.91s] d0.tags: {"call": "EnergyStreams.Item('Q-E-103')", "result": "ok"}
+[   71.91s] d0.tags: {"call": "Q-E-103.SetUtilityTagName('LP Steam')", "result": "ok"}
+[   71.91s] d0.tags: {"read": "Q-E-103.GetUtilityTagName", "value": "LP Steam"}
+[   71.91s] d0.tags: {"call": "EnergyStreams.Item('Q-E-105')", "result": "ok"}
+[   71.92s] d0.tags: {"call": "Q-E-105.SetUtilityTagName('Cooling Water')", "result": "ok"}
+[   71.92s] d0.tags: {"read": "Q-E-105.GetUtilityTagName", "value": "Cooling Water"}
+[   71.92s] d0: {"step": "tags", "tags": {"P-101A/B": {"hysys_name": "Q-P-101AB", "utility": "Electricity", "hysys_utility_tag": null, "needs_tag": false, "outcome": "skipped", "read_back": null}, "E-101": {"hysys_name": "Q-E-101", "utility": "HP Steam", "hysys_utility_tag": "HP Steam", "needs_tag": true, "outcome": "written", "read_back": "HP Steam"}, "H-101": {"hysys_name": "Q-H-101", "utility": "Fired Heat", "hysys_utility_tag": "Fired Heat (1000)", "needs_tag": true, "outcome": "written", "read_back": "Fired Heat (1000)"}, "C-101A/B": {"hysys_name": "Q-C-101AB", "utility": "Electricity", "hysys_utility_tag": null, "needs_tag": false, "outcome": "skipped", "read_back": null}, "E-102": {"hysys_name": "Q-E
+[   71.92s] outcome: {"step": "d0.tags", "status": "ok", "tags": {"P-101A/B": {"hysys_name": "Q-P-101AB", "utility": "Electricity", "hysys_utility_tag": null, "needs_tag": false, "outcome": "skipped", "read_back": null}, "E-101": {"hysys_name": "Q-E-101", "utility": "HP Steam", "hysys_utility_tag": "HP Steam", "needs_tag": true, "outcome": "written", "read_back": "HP Steam"}, "H-101": {"hysys_name": "Q-H-101", "utility": "Fired Heat", "hysys_utility_tag": "Fired Heat (1000)", "needs_tag": true, "outcome": "written", "read_back": "Fired Heat (1000)"}, "C-101A/B": {"hysys_name": "Q-C-101AB", "utility": "Electricity", "hysys_utility_tag": null, "needs_tag": false, "outcome": "skipped", "read_back": null}, "E-102": 
+[   71.92s] d0.column: {"call": "Flowsheet", "result": "ok"}
+[   71.93s] d0.column: {"call": "Flowsheet.Operations", "result": "ok"}
+[   71.93s] d0.column: {"call": "Flowsheet.MaterialStreams", "result": "ok"}
+[   71.93s] d0.column: {"call": "Operations.Item('T-101 Benzene Column')", "result": "ok"}
+[   71.94s] d0.column: {"call": "T-101 Benzene Column.ColumnFlowsheet", "result": "ok"}
+[   71.95s] d0.column: {"call": "ColumnFlowsheet.Operations.Item('Main Tower')", "result": "ok"}
+[   71.95s] d0.column: {"read": "NumberOfTrays", "value": 10}
+[   71.95s] d0.column: {"read": "FeedStages", "value": ["5__Main Tower"]}
+[   71.97s] d0.column: {"call": "NumberOfTrays = 25", "result": "ok"}
+[   71.97s] d0.column: {"read": "NumberOfTrays", "value": 25}
+[   71.98s] d0.column: {"read": "FeedStages", "value": ["12__Main Tower"]}
+[   71.99s] d0.column: {"call": "ColumnFlowsheet.FeedStreams.Item('Column Feed')", "result": "ok"}
+[   72.00s] d0.column: {"call": "DeleteFeedStream('Column Feed')", "result": "ok"}
+[   72.01s] d0.column: {"call": "AddFeedStream('Column Feed', 12, False)", "result": "ok"}
+[   72.01s] d0.column: {"call": "Operations.Item('E-103 Tower Feed Heater')", "result": "ok"}
+[   72.04s] d0.column: {"call": "MaterialStreams.Item('Column Feed')", "result": "ok"}
+[   72.06s] d0.column: {"call": "E-103 Tower Feed Heater.ProductStream", "result": "ok"}
+[   72.06s] d0.column: {"read": "NumberOfTrays", "value": 25}
+[   72.07s] d0.column: {"read": "FeedStages", "value": ["12__Main Tower"]}
+[   72.08s] d0.column: {"read": "T-101 Benzene Column.AttachedFeeds", "value": ["Column Feed"]}
+[   72.09s] d0.column: {"read": "TopStagePressure", "value": null}
+[   72.10s] d0.column: {"read": "BottomStagePressure", "value": null}
+[   72.10s] d0: {"step": "column", "unit_id": "T-101", "column": {"hysys_name": "T-101 Benzene Column", "tray_section": "Main Tower", "trays_before": 10, "feed_stages_before": ["5__Main Tower"], "trays_after_resize": 25, "feed_stages_after_resize": ["12__Main Tower"], "feed": "Column Feed", "feed_stage": 12, "trays": 25, "feed_stages": ["12__Main Tower"], "attached_feeds": ["Column Feed"], "top_kPa": null, "bottom_kPa": null}}
+[   72.10s] outcome: {"step": "d0.column", "status": "ok", "column": {"hysys_name": "T-101 Benzene Column", "tray_section": "Main Tower", "trays_before": 10, "feed_stages_before": ["5__Main Tower"], "trays_after_resize": 25, "feed_stages_after_resize": ["12__Main Tower"], "feed": "Column Feed", "feed_stage": 12, "trays": 25, "feed_stages": ["12__Main Tower"], "attached_feeds": ["Column Feed"], "top_kPa": null, "bottom_kPa": null}, "unit_id": "T-101"}
+[   72.11s] d0.specs: {"call": "Flowsheet", "result": "ok"}
+[   72.11s] d0.specs: {"call": "Flowsheet.Operations", "result": "ok"}
+[   72.12s] d0.specs: {"call": "Operations.Item('T-101 Benzene Column')", "result": "ok"}
+[   72.13s] d0.specs: {"call": "T-101 Benzene Column.ColumnFlowsheet", "result": "ok"}
+[   72.14s] d0.specs: {"call": "Specifications", "result": "ok"}
+[   72.14s] d0.specs: {"read": "Specifications.Names", "value": ["Reflux Ratio", "Ovhd Vap Rate", "Distillate Rate", "Reflux Rate", "Btms Prod Rate"]}
+[   72.17s] d0.specs: {"call": "Specifications.Add('Benzene Purity', 'clmcompfracspec')", "result": "ok"}
+[   72.17s] d0.specs: {"read": "Specifications.Names", "value": ["Reflux Ratio", "Ovhd Vap Rate", "Distillate Rate", "Reflux Rate", "Btms Prod Rate", "Benzene Purity"]}
+[   72.17s] d0.specs: {"read": "Benzene Purity.TypeName", "value": "clmcompfracspec"}
+[   72.18s] d0.specs: {"call": "Benzene Purity.IncludedComponents.Add('Benzene')", "result": "ok"}
+[   72.19s] d0.specs: {"read": "Benzene Purity.IncludedComponents.Names", "value": ["Benzene"]}
+[   72.20s] d0.specs: {"call": "ColumnFlowsheet.MaterialStreams.Item('Benzene Product')", "result": "ok"}
+[   72.21s] d0.specs: {"call": "Benzene Purity.SpecifiedDraw", "result": "ok"}
+[   72.21s] d0.specs: {"read": "Benzene Purity.SpecifiedDraw.name", "value": "Benzene Product"}
+[   72.21s] d0.specs: {"call": "Benzene Purity.IsActive = False", "result": "ok"}
+[   72.22s] d0.specs: {"read": "ActiveSpecifications.Names", "value": ["Reflux Ratio", "Ovhd Vap Rate", "Distillate Rate"]}
+[   72.22s] d0.specs: {"call": "Specifications.Add('Benzene Recovery', 'clmcomprecoveryspec')", "result": "ok"}
+[   72.22s] d0.specs: {"read": "Specifications.Names", "value": ["Reflux Ratio", "Ovhd Vap Rate", "Distillate Rate", "Reflux Rate", "Btms Prod Rate", "Benzene Purity", "Benzene Recovery"]}
+[   72.23s] d0.specs: {"read": "Benzene Recovery.TypeName", "value": "clmcomprecoveryspec"}
+[   72.23s] d0.specs: {"call": "Benzene Recovery.IncludedComponents.Add('Benzene')", "result": "ok"}
+[   72.24s] d0.specs: {"read": "Benzene Recovery.IncludedComponents.Names", "value": ["Benzene"]}
+[   72.24s] d0.specs: {"call": "ColumnFlowsheet.MaterialStreams.Item('Benzene Product')", "result": "ok"}
+[   72.28s] d0.specs: {"call": "Benzene Recovery.SpecifiedDraw", "result": "ok"}
+[   72.29s] d0.specs: {"read": "Benzene Recovery.SpecifiedDraw.name", "value": "Benzene Product"}
+[   72.29s] d0.specs: {"call": "Benzene Recovery.IsActive = False", "result": "ok"}
+[   72.31s] d0.specs: {"read": "ActiveSpecifications.Names", "value": ["Reflux Ratio", "Ovhd Vap Rate", "Distillate Rate"]}
+[   72.32s] d0: {"step": "specs", "unit_id": "T-101", "specs": [{"name": "Benzene Purity", "type": "clmcompfracspec", "component": ["Benzene"], "draw": "Benzene Product", "active": false}, {"name": "Benzene Recovery", "type": "clmcomprecoveryspec", "component": ["Benzene"], "draw": "Benzene Product", "active": false}]}
+[   72.32s] outcome: {"step": "d0.specs", "status": "ok", "specs": [{"name": "Benzene Purity", "type": "clmcompfracspec", "component": ["Benzene"], "draw": "Benzene Product", "active": false}, {"name": "Benzene Recovery", "type": "clmcomprecoveryspec", "component": ["Benzene"], "draw": "Benzene Product", "active": false}], "unit_id": "T-101"}
+[   72.32s] d0.read: {"call": "Flowsheet", "result": "ok"}
+[   72.33s] d0.read: {"read": "MaterialStreams.Names", "value": ["Toluene", "Hydrogen", "Drum Liquid", "Toluene Feed", "Preheated Feed", "Recycle Gas", "Heated Feed", "Quench Gas", "Separator Gas", "Reactor Effluent", "Cooled Reactor Effluent", "Separator Liquid", "Liquid Feed", "Column Bottoms", "Benzene Product", "Mixer outlet to E-101", "C-101A/B outlet to tee", "V-102 outlet to tee (overhead)", "S16", "Flash Gas", "Drum Gas", "Benzene", "R-101 Bed 1 Outlet", "R-101 Bed 2 Inlet", "V-101 Vent", "Separator Gas RCY", "Column Bottoms RCY", "Column Feed"]}
+[   72.34s] d0.read: {"read": "EnergyStreams.Names", "value": ["Q-P-101AB", "Q-E-101", "Q-H-101", "Q-C-101AB", "Q-E-102", "Q-E-103", "Q-E-105"]}
+[   72.34s] d0.read: {"call": "Flowsheet.Operations", "result": "ok"}
+[   72.35s] d0.read: {"read": "Operations.Names", "value": ["V-101 Toluene Storage Drum", "P-101AB Toluene Feed Pumps", "Mixer to E-101", "E-101 Feed Preheater", "C-101AB Recycle Gas Compressor", "Tee from C-101AB", "E-102 Reactor Effluent Cooler", "V-102 High-Pressure Phase Separator", "Tee from V-102 (overhead)", "V-103 Low-Pressure Phase Separator", "E-103 Tower Feed Heater", "T-101 Benzene Column", "E-105 Product Cooler", "H-101 Feed Heater", "R-101 Bed 1", "R-101 Quench Mixer", "R-101 Bed 2", "RCY-1", "RCY-2"]}
+[   72.38s] d0.read: {"read": "operation 'V-101 Toluene Storage Drum'", "value": {"type": "tankop", "feeds": ["Toluene", "Column Bottoms RCY"], "products": ["Drum Liquid", "V-101 Vent"], "energy": [], "ports": {"Feeds": ["Toluene", "Column Bottoms RCY"], "VapourProduct": ["V-101 Vent"], "LiquidProduct": ["Drum Liquid"]}, "placed_by": {"Feeds": "side", "VapourProduct": "get", "LiquidProduct": "get"}, "gets": {"VapourProduct": "stream V-101 Vent", "LiquidProduct": "stream Drum Liquid"}}}
+[   72.39s] d0.read: {"read": "operation 'P-101AB Toluene Feed Pumps'", "value": {"type": "pumpop", "feeds": ["Drum Liquid"], "products": ["Toluene Feed"], "energy": ["Q-P-101AB"], "ports": {"FeedStream": ["Drum Liquid"], "ProductStream": ["Toluene Feed"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   72.41s] d0.read: {"read": "operation 'Mixer to E-101'", "value": {"type": "mixerop", "feeds": ["Hydrogen", "Toluene Feed", "Recycle Gas"], "products": ["Mixer outlet to E-101"], "energy": [], "ports": {"Feeds": ["Hydrogen", "Toluene Feed", "Recycle Gas"], "Product": ["Mixer outlet to E-101"]}, "placed_by": {"Feeds": "side", "Product": "side"}, "gets": {}}}
+[   72.42s] d0.read: {"read": "operation 'E-101 Feed Preheater'", "value": {"type": "heaterop", "feeds": ["Mixer outlet to E-101"], "products": ["Preheated Feed"], "energy": ["Q-E-101"], "ports": {"FeedStream": ["Mixer outlet to E-101"], "ProductStream": ["Preheated Feed"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   72.44s] d0.read: {"read": "operation 'C-101AB Recycle Gas Compressor'", "value": {"type": "compressor", "feeds": ["Separator Gas RCY"], "products": ["C-101A/B outlet to tee"], "energy": ["Q-C-101AB"], "ports": {"FeedStream": ["Separator Gas RCY"], "ProductStream": ["C-101A/B outlet to tee"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   72.45s] d0.read: {"read": "operation 'Tee from C-101AB'", "value": {"type": "teeop", "feeds": ["C-101A/B outlet to tee"], "products": ["Recycle Gas", "Quench Gas"], "energy": [], "ports": {"FeedStream": ["C-101A/B outlet to tee"], "Products": ["Recycle Gas", "Quench Gas"]}, "placed_by": {"FeedStream": "side", "Products": "side"}, "gets": {}}}
+[   72.47s] d0.read: {"read": "operation 'E-102 Reactor Effluent Cooler'", "value": {"type": "coolerop", "feeds": ["Reactor Effluent"], "products": ["Cooled Reactor Effluent"], "energy": ["Q-E-102"], "ports": {"FeedStream": ["Reactor Effluent"], "ProductStream": ["Cooled Reactor Effluent"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   72.49s] d0.read: {"read": "operation 'V-102 High-Pressure Phase Separator'", "value": {"type": "flashtank", "feeds": ["Cooled Reactor Effluent"], "products": ["Separator Liquid", "V-102 outlet to tee (overhead)"], "energy": [], "ports": {"Feeds": ["Cooled Reactor Effluent"], "VapourProduct": ["V-102 outlet to tee (overhead)"], "LiquidProduct": ["Separator Liquid"]}, "placed_by": {"Feeds": "side", "VapourProduct": "get", "LiquidProduct": "get"}, "gets": {"VapourProduct": "stream V-102 outlet to tee (overhead)", "LiquidProduct": "stream Separator Liquid"}}}
+[   72.51s] d0.read: {"read": "operation 'Tee from V-102 (overhead)'", "value": {"type": "teeop", "feeds": ["V-102 outlet to tee (overhead)"], "products": ["Separator Gas", "S16"], "energy": [], "ports": {"FeedStream": ["V-102 outlet to tee (overhead)"], "Products": ["Separator Gas", "S16"]}, "placed_by": {"FeedStream": "side", "Products": "side"}, "gets": {}}}
+[   72.53s] d0.read: {"read": "operation 'V-103 Low-Pressure Phase Separator'", "value": {"type": "flashtank", "feeds": ["Separator Liquid"], "products": ["Liquid Feed", "Flash Gas"], "energy": [], "ports": {"Feeds": ["Separator Liquid"], "VapourProduct": ["Flash Gas"], "LiquidProduct": ["Liquid Feed"]}, "placed_by": {"Feeds": "side", "VapourProduct": "get", "LiquidProduct": "get"}, "gets": {"VapourProduct": "stream Flash Gas", "LiquidProduct": "stream Liquid Feed"}}}
+[   72.54s] d0.read: {"read": "operation 'E-103 Tower Feed Heater'", "value": {"type": "heaterop", "feeds": ["Liquid Feed"], "products": ["Column Feed"], "energy": ["Q-E-103"], "ports": {"FeedStream": ["Liquid Feed"], "ProductStream": ["Column Feed"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   72.57s] d0.read: {"read": "operation 'T-101 Benzene Column'", "value": {"type": "distillation", "feeds": ["Column Feed"], "products": ["Column Bottoms", "Drum Gas", "Benzene Product"], "energy": [], "ports": {"Feeds": ["Column Feed"], "TopVapourProduct": ["Drum Gas"], "TopLiquidProduct": ["Benzene Product"], "TopWaterProduct": [], "BtmLiquidProduct": ["Column Bottoms"], "SideDraws": []}, "placed_by": {"Feeds": "side", "TopVapourProduct": "get", "TopLiquidProduct": "get", "BtmLiquidProduct": "get", "SideDraws": "rest", "TopWaterProduct": "elimination"}, "gets": {"TopVapourProduct": "stream Drum Gas", "TopLiquidProduct": "stream Benzene Product", "TopWaterProduct": "raised com_error: (-2147352567, '发生意外。', (0,
+[   72.59s] d0.read: {"read": "operation 'E-105 Product Cooler'", "value": {"type": "coolerop", "feeds": ["Benzene Product"], "products": ["Benzene"], "energy": ["Q-E-105"], "ports": {"FeedStream": ["Benzene Product"], "ProductStream": ["Benzene"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   72.60s] d0.read: {"read": "operation 'H-101 Feed Heater'", "value": {"type": "heaterop", "feeds": ["Preheated Feed"], "products": ["Heated Feed"], "energy": ["Q-H-101"], "ports": {"FeedStream": ["Preheated Feed"], "ProductStream": ["Heated Feed"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   72.61s] d0.read: {"read": "operation 'R-101 Bed 1'", "value": {"type": "pfreactorop", "feeds": ["Heated Feed"], "products": ["R-101 Bed 1 Outlet"], "energy": [], "ports": {"Feeds": ["Heated Feed"], "Product": ["R-101 Bed 1 Outlet"]}, "placed_by": {"Feeds": "side", "Product": "side"}, "gets": {}}}
+[   72.62s] d0.read: {"read": "operation 'R-101 Quench Mixer'", "value": {"type": "mixerop", "feeds": ["R-101 Bed 1 Outlet", "Quench Gas"], "products": ["R-101 Bed 2 Inlet"], "energy": [], "ports": {"Feeds": ["R-101 Bed 1 Outlet", "Quench Gas"], "Product": ["R-101 Bed 2 Inlet"]}, "placed_by": {"Feeds": "side", "Product": "side"}, "gets": {}}}
+[   72.63s] d0.read: {"read": "operation 'R-101 Bed 2'", "value": {"type": "pfreactorop", "feeds": ["R-101 Bed 2 Inlet"], "products": ["Reactor Effluent"], "energy": [], "ports": {"Feeds": ["R-101 Bed 2 Inlet"], "Product": ["Reactor Effluent"]}, "placed_by": {"Feeds": "side", "Product": "side"}, "gets": {}}}
+[   72.64s] d0.read: {"read": "operation 'RCY-1'", "value": {"type": "recycle", "feeds": ["Separator Gas"], "products": ["Separator Gas RCY"], "energy": [], "ports": {"FeedStream": ["Separator Gas"], "ProductStream": ["Separator Gas RCY"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   72.65s] d0.read: {"read": "operation 'RCY-2'", "value": {"type": "recycle", "feeds": ["Column Bottoms"], "products": ["Column Bottoms RCY"], "energy": [], "ports": {"FeedStream": ["Column Bottoms"], "ProductStream": ["Column Bottoms RCY"]}, "placed_by": {"FeedStream": "side", "ProductStream": "side"}, "gets": {}}}
+[   72.66s] d0.read: {"call": "BasisManager.FluidPackages.Item(0)", "result": "ok"}
+[   72.66s] d0.read: {"read": "Components.Names", "value": ["Toluene", "Hydrogen", "Methane", "Benzene"]}
+[   72.66s] d0.read: {"read": "PropertyPackageName", "value": "SRK"}
+[   72.67s] d0: {"step": "read_completed", "reading": {"operations": {"V-101 Toluene Storage Drum": {"type": "tankop", "feeds": ["Toluene", "Column Bottoms RCY"], "products": ["Drum Liquid", "V-101 Vent"], "energy": [], "ports": {"Feeds": ["Toluene", "Column Bottoms RCY"], "VapourProduct": ["V-101 Vent"], "LiquidProduct": ["Drum Liquid"]}, "placed_by": {"Feeds": "side", "VapourProduct": "get", "LiquidProduct": "get"}, "gets": {"VapourProduct": "stream V-101 Vent", "LiquidProduct": "stream Drum Liquid"}}, "P-101AB Toluene Feed Pumps": {"type": "pumpop", "feeds": ["Drum Liquid"], "products": ["Toluene Feed"], "energy": ["Q-P-101AB"], "ports": {"FeedStream": ["Drum Liquid"], "ProductStream": ["Toluene Feed"]},
+[   72.67s] outcome: {"step": "d0.read_completed", "status": "ok"}
+[   72.67s] d0: {"step": "inventory", "problems": []}
+[   72.67s] outcome: {"step": "d0.inventory", "status": "ok", "problems": []}
+[   72.89s] session.save_as: {"path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\d0\\20261128T223211Z-aa7563\\completed.hsc"}
+[   72.89s] d0: {"step": "save_as", "path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\d0\\20261128T223211Z-aa7563\\completed.hsc", "outcome": "returned"}
+[   72.89s] outcome: {"step": "d0.save", "status": "ok", "path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\d0\\20261128T223211Z-aa7563\\completed.hsc", "outcome": "returned"}
+[   72.89s] d0: {"step": "saved", "waited_s": 0.0}
+[   72.89s] outcome: {"step": "d0.save_wait", "status": "ok", "waited_s": 0.0}
+[   72.98s] d0: {"step": "close", "outcome": "returned"}
+[   72.98s] outcome: {"step": "d0.close", "status": "ok", "outcome": "returned"}
+[   72.99s] d0: {"step": "record", "path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\d0\\20261128T223211Z-aa7563\\d0_record.json", "completed_case": {"path": "d0/20261128T223211Z-aa7563/completed.hsc", "size": 576422, "sha256": "1d0309f90da040c129aa1d8cbb02d95675ec804fce34b134bf6a3fa21f6aca20"}}
+[   72.99s] outcome: {"step": "d0.record", "status": "ok", "path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\d0\\20261128T223211Z-aa7563\\d0_record.json", "completed_case": {"path": "d0/20261128T223211Z-aa7563/completed.hsc", "size": 576422, "sha256": "1d0309f90da040c129aa1d8cbb02d95675ec804fce34b134bf6a3fa21f6aca20"}}
+[   75.90s] monitor: {"label": "3.quit", "age_s": 2.91, "pid": 42564, "cpu_s": 30.469, "exited": false, "working_set_mb": 782.3, "windows": [{"hwnd": 18746500, "class": "HardwareMonitorWindowClass", "title": "HardwareMonitorWindow", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 32573148, "class": "WinWrapBasicTimerWindow.10", "title": "", "title_read": null, "visible": false}, {"hwnd": 17895074, "class": "OleDdeWndClass", "title": "DDE Server Window", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 17893312, "class": ".NET-BroadcastEventWindow.4.0.0.0.28e13d8.0", "title": ".NET-BroadcastEventWindow.4.0.0.0.28e13d8.0", "title_read": "GetWindowTextW", "visible": false}, {"hwnd": 58855450,
+[   79.39s] session.exit: {"quit": true, "killed": false, "pid": 42564}
+[   79.40s] outcome: {"step": "3.quit", "status": "ok", "exit": {"quit": true, "killed": false, "pid": 42564}}
+[   80.07s] oracle11.after: {"where": "after HYSYS has gone", "sha256": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60", "unchanged": true}
+[   80.14s] outcome: {"step": "3.checks", "status": "ok", "inputs_changed_after_their_read": []}
+[   80.15s] outcome: {"step": "3.reference", "status": "compared (recorded, never judged)", "differences": 4, "unexpected": 0}
+[   80.15s] summary: {"status": "D0 completed", "exit_code": 0, "purpose_met": true, "outcomes": {"0.inputs": "ok", "0.census": "ok", "0.copy": "ok", "1.start": "ok", "d0.inputs": "ok", "d0.open": "ok", "d0.read": "ok", "d0.plan": "ok", "d0.build": "ok", "d0.basis_change": "ok", "d0.basis_release": "ok", "d0.verdict": "ok", "d0.structure": "ok", "d0.structure_release": "ok", "d0.tags": "ok", "d0.column": "ok", "d0.specs": "ok", "d0.read_completed": "ok", "d0.inventory": "ok", "d0.save": "ok", "d0.save_wait": "ok", "d0.close": "ok", "d0.record": "ok", "3.quit": "ok", "3.checks": "ok", "3.reference": "compared (recorded, never judged)"}}

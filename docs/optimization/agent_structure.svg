@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="748" viewBox="0 0 1920 748" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="762" viewBox="0 0 1920 762" font-family="Segoe UI, Arial, sans-serif" font-size="13">
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#2c3e50"/>
@@ -47,13 +47,13 @@
     .boxG { fill: #fdeeee; stroke: #c0392b; stroke-width: 1.4; }
   </style>
 
-  <text x="20" y="34" class="title">Agent structure — Sketch2Simulation → simulator-in-the-loop optimization (plan v0.10, 2026-11-27)</text>
+  <text x="20" y="34" class="title">Agent structure — Sketch2Simulation → simulator-in-the-loop optimization (plan v0.12, 2026-11-29)</text>
 
   <!-- ===== Row 1: main flow (circles at y = 175) ===== -->
   <rect x="20" y="100" width="130" height="176" rx="10" class="hum"/>
   <text x="85" y="123" class="id">Inputs (user)</text>
   <text x="30" y="147" class="small">• process diagram</text>
-  <text x="30" y="163" class="small">  (image)</text>
+  <text x="30" y="163" class="small">  (image; also a BFD)</text>
   <text x="30" y="183" class="small">• settings workbook</text>
   <text x="30" y="199" class="small">  (.xlsx): run name,</text>
   <text x="30" y="215" class="small">  target, i and n,</text>
@@ -63,13 +63,16 @@
 
   <rect x="170" y="80" width="160" height="220" rx="10" class="box"/>
   <text x="250" y="102" class="layer" text-anchor="middle">Sketch2Simulation</text>
-  <text x="250" y="117" class="sub" text-anchor="middle">existing pipeline, unchanged</text>
-  <text x="182" y="142" class="small">A1 Descriptor</text>
-  <text x="182" y="158" class="small">A1.1 Description validation</text>
-  <text x="182" y="174" class="small">A2 Extractor · A3 Normalization</text>
-  <text x="182" y="190" class="small">B1 Basis · B2 Instantiation</text>
-  <text x="182" y="206" class="small">B3 Configuration</text>
-  <text x="182" y="222" class="small">B4 Execution · B4.1 Fixer</text>
+  <text x="250" y="117" class="sub" text-anchor="middle">two halves since decision 18</text>
+  <text x="182" y="132" class="note">reading half, before C1:</text>
+  <text x="182" y="145" class="small">A1 Descriptor</text>
+  <text x="182" y="158" class="small">A1.1 Validation</text>
+  <text x="182" y="171" class="small">A2 Extractor</text>
+  <text x="182" y="184" class="small">A3 Normalization</text>
+  <text x="182" y="199" class="note">building half, after C1.1:</text>
+  <text x="182" y="212" class="small">B1 Basis · B2 Instantiation</text>
+  <text x="182" y="225" class="small">B3 Configuration</text>
+  <text x="182" y="238" class="small">B4 Execution · B4.1 Fixer</text>
   <rect x="180" y="246" width="140" height="44" rx="6" class="sto"/>
   <text x="250" y="263" class="store">built case .hsc</text>
   <text x="250" y="278" class="store">+ IR + topology JSON</text>
@@ -77,11 +80,11 @@
   <!-- C layer -->
   <rect x="350" y="80" width="375" height="220" rx="10" class="boxC"/>
   <text x="362" y="102" class="layer">C · Design basis &amp; variables</text>
-  <text x="362" y="117" class="sub">brief: agent 1 · no review stage · workbook → C0 · .hsc + IR → C1, C2, D0</text>
+  <text x="362" y="117" class="sub">brief: agent 1 · workbook → C0 · IR → C1 · C1.1 → B1 · .hsc → C2, D0</text>
   <circle cx="395" cy="175" r="24" class="det"/><text x="395" y="179" class="id">C0</text>
   <text x="395" y="215" class="lbl">Settings</text><text x="395" y="229" class="lbl">loader</text><text x="395" y="243" class="kind">rules</text>
   <circle cx="480" cy="175" r="24" class="llm"/><text x="480" y="179" class="id">C1</text>
-  <text x="480" y="215" class="lbl">Design-basis</text><text x="480" y="229" class="lbl">extractor</text><text x="480" y="243" class="kind">LLM</text>
+  <text x="480" y="215" class="lbl">Design-basis</text><text x="480" y="229" class="lbl">extractor</text><text x="480" y="243" class="kind">LLM + rules</text>
   <circle cx="565" cy="175" r="24" class="llm"/><text x="565" y="179" class="id">C1.1</text>
   <text x="565" y="215" class="lbl">Knowledge</text><text x="565" y="229" class="lbl">agent</text><text x="565" y="243" class="kind">LLM · RAG</text>
   <text x="565" y="257" class="stop">no source → stop</text>
@@ -150,7 +153,7 @@
   <line x1="1370" y1="175" x2="1396" y2="175" class="flow"/>
   <line x1="1444" y1="175" x2="1466" y2="175" class="flow"/>
   <path d="M 1485 152 Q 1420 118 1353 152" class="loop"/>
-  <text x="1420" y="129" class="loopTxt" text-anchor="middle">Morris · Sobol → qLogNEHVI</text>
+  <text x="1420" y="129" class="loopTxt" text-anchor="middle">Morris · Sobol → COBYQA → qLogNEHVI</text>
   <rect x="1250" y="262" width="280" height="34" rx="6" class="sto"/>
   <text x="1390" y="276" class="store">ledger: one row per solved point, failures too</text>
   <text x="1390" y="289" class="store">search rows + check rows · lookup before a solve</text>
@@ -180,7 +183,8 @@
   <text x="1750" y="283" class="small">error exit: asks nothing</text>
 
   <line x1="150" y1="175" x2="168" y2="175" class="flow"/>
-  <line x1="330" y1="175" x2="348" y2="175" class="flow"/>
+  <line x1="330" y1="158" x2="348" y2="158" class="flow"/>
+  <line x1="350" y1="204" x2="332" y2="204" class="flow"/>
   <line x1="725" y1="175" x2="743" y2="175" class="flow"/>
   <line x1="1025" y1="175" x2="1048" y2="175" class="flow"/>
   <line x1="1096" y1="175" x2="1148" y2="175" class="flow"/>
@@ -192,7 +196,7 @@
 
   <path d="M 85 100 L 85 62 L 395 62 L 395 149" class="hook"/>
   <path d="M 395 62 L 480 62 L 480 149" class="hook"/>
-  <text x="240" y="56" class="hookTxt" text-anchor="middle">image → C1 (the one upstream hook) · workbook → C0 (a new input)</text>
+  <text x="240" y="56" class="hookTxt" text-anchor="middle">image → C1 (reads the printed data, with the IR) · workbook → C0 (a new input)</text>
 
   <!-- ===== Row 2: HYSYS and the self-correction layer ===== -->
   <rect x="1120" y="330" width="200" height="60" rx="10" class="sim"/>
@@ -242,4 +246,5 @@
   <text x="20" y="706" class="note">C3 keeps its id and runs after the gate; at the base-case build the gate applies stage 1 only. E4 runs once after each screening and writes two fields (the kept subset, the log-scaling flags); code fills the rest of optimizer_config.json.</text>
   <text x="20" y="720" class="note">F1 has no COM path: it verifies its candidates through E1. A ledger row holds x, slacks, 5 metrics and the TAC columns. Nodes: AGENT_STRUCTURE_PLAN.md section 5.</text>
   <text x="20" y="734" class="note">C3.1 writes each entry's check in modelling_register.json; an acceptance rebuilds nothing (W6).</text>
+  <text x="20" y="748" class="note">Decisions 19 and 20 (plan section 9.9): the drawing may be a block diagram (BFD) in which every unit is drawn as its own box. Not drawn: the arrange command, which on request arranges a copy of a saved case as in the drawing (&lt;case&gt;_view.hsc), outside every run; no run and no code of the layer reads the copy.</text>
 </svg>

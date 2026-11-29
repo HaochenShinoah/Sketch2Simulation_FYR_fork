@@ -17,8 +17,9 @@ Each default sits in one named place below, and the code reads it from there.
 What the module holds:
 
 * :func:`plan_d1`, the planner. It refuses, naming every problem: a manifest that is
-  not ready (``spec_manifest.check_ready``; on cs4 the two bed volumes and two utilities
-  wait); an unset rate basis (:data:`HYSYS_RATE_BASIS`); a d0 record that lacks or
+  not ready (``spec_manifest.check_ready``; on cs4 nothing waits since the oracle's
+  record gave the two bed volumes); an unset rate basis (:data:`HYSYS_RATE_BASIS`); a d0
+  record that lacks or
   contradicts what D1 needs; a member table that the registry no longer verifies; a
   completed case whose sha256 is not the record's. Otherwise it returns the plan
   (:class:`D1Plan`), the protocol's steps 1 to 9 as data (:class:`Block`).
@@ -108,6 +109,11 @@ __all__ = [
     "MATCH_READINGS",
     "MATCH_REPORT_FILE",
     "MATCH_TOLERANCE_STATISTIC",
+    "ORACLE_LAW_MEMBERS",
+    "ORACLE_LAW_VECTORS",
+    "ORACLE_STATISTIC_FIELD",
+    "ORACLE_TOLERANCE_SET",
+    "OracleInputs",
     "MEMBERS",
     "RATE_BASES",
     "REACTION_SET_CALLS",
@@ -153,6 +159,7 @@ __all__ = [
     "invariant_reads",
     "listed_readings",
     "match_report",
+    "oracle_match_inputs",
     "molecular_weights",
     "plan_d1",
     "reactor_check",
@@ -198,13 +205,14 @@ GATED_MANIFEST_FILE = "spec_manifest.json"
 """The files of ``d1/<run_id>/`` (point 9). The manifest D1 built from is copied there as
 M1's gated manifest, beside ``base.hsc``, when stage 1 passes (no D1.2 at M1)."""
 
-HYSYS_RATE_BASIS: str | None = None
+HYSYS_RATE_BASIS: str | None = "concentration"
 """The basis on which D1 writes the kinetic law: ``"concentration"`` (HYSYS's ``Basis``
 3) or ``"partial_pressure"`` (``Basis`` 2) (point 3). Its rule is run plan section 2.1,
 item 1: "The oracle takes the concentration basis if it passes, else the
-partial-pressure basis if that passes". It is None until the oracle probe P16 (run 1d)
-has chosen in its part 0: then the value is copied here by hand from P16's record, and a
-test checks it against the record. While it is None, :func:`plan_d1` refuses."""
+partial-pressure basis if that passes". Copied by hand from the oracle's record
+(probe 16, run 1e, stamp 20261129_203638), its key ``hysys_rate_basis.value``: both
+bases passed in part 0, and the oracle took the concentration basis. A test checks it
+against the record. While it is None, :func:`plan_d1` refuses."""
 
 RATE_BASES: tuple[str, ...] = ("concentration", "partial_pressure")
 BASIS_CODES: Mapping[str, int] = MappingProxyType(
@@ -3426,14 +3434,14 @@ def match_report(
         rows.append(row)
     off_list = sorted(set(oracle) - set(listed))
     law_rows = None
-    if law is not None and oracle_law is not None:
+    if law is not None and oracle_law:
         law_rows = {
             key: {
                 "d1": law.get(key),
                 "oracle": oracle_law.get(key),
                 "same": same_value(law.get(key), oracle_law.get(key)),
             }
-            for key in sorted(set(law) | set(oracle_law))
+            for key in sorted(oracle_law)
         }
         if not all(r["same"] for r in law_rows.values()):
             failed.append("the reaction set")
@@ -3462,6 +3470,239 @@ def match_report(
         "reaction_set": law_rows,
         "reactor_check": reactor,
     }
+
+
+# -- the adapter to the oracle's record (point 7: "waits for the record") ------------------
+
+ORACLE_TOLERANCE_SET = "tightened"
+"""The set of part 8 of the oracle's record whose statistic is each reading's tolerance:
+``"tightened"``, all six sensitivities of both recycles at 1 (the record's
+``notes.tolerance``), the base case's sensitivity of :data:`MATCH_TOLERANCE_STATISTIC`."""
+
+ORACLE_STATISTIC_FIELD = "max_abs_from_oracle"
+"""The field of a reading in part 8 of the record that :data:`MATCH_TOLERANCE_STATISTIC`
+names: the largest distance from the oracle's own value (the record's
+``acceptance_tolerance.how``). The oracle's value is the reading's ``oracle`` field, the
+reading on reopening, that each distance is measured from."""
+
+ORACLE_LAW_MEMBERS: Mapping[str, str] = MappingProxyType(
+    {
+        "A": "ForwardFrequencyFactor",
+        "E": "ForwardActivationEnergy",
+        "beta": "ForwardTemperatureExponent",
+        "A_reverse": "ReverseFrequencyFactor",
+        "E_reverse": "ReverseActivationEnergy",
+        "beta_reverse": "ReverseTemperatureExponent",
+    }
+)
+"""The six Arrhenius members of the law as the record read it before the save
+(``basis.R-101.catalytic_reaction_as_read.before_save.reaction``, the set the record
+names for the comparison), by the key of :meth:`HysysLaw.as_json`."""
+
+ORACLE_LAW_VECTORS: Mapping[str, str] = MappingProxyType(
+    {
+        "stoichiometry": "ReactantStoichCoefValue",
+        "forward_orders": "ComponentForwardOrderValue",
+        "reverse_orders": "ComponentReverseOrderValue",
+    }
+)
+"""The law's vectors in the same read, in the order of the reactants the record wrote
+(``law_written_values.reactants``, the base component first). With them and
+:data:`ORACLE_LAW_MEMBERS`, the reactants, the base component, the basis, its units and
+the phase are compared: run plan section 4's "its reaction, orders, basis and Arrhenius
+parameters"."""
+
+_STREAM_SUFFIXES: tuple[tuple[str, str], ...] = (
+    ("/T_C", "T_C"),
+    ("/P_kPa", "P_kPa"),
+    ("/F_kgmole_h", "F_kgmole_h"),
+)
+
+
+class OracleInputs(NamedTuple):
+    """What the match takes from the oracle's record: the oracle's readings and their
+    tolerances keyed as :func:`listed_readings`, the law on the keys the record holds,
+    the record keys that map to no reading of D1's list (they are not compared), and the
+    readings whose value or tolerance D1 cannot use (each then fails the match as having
+    no tolerance, as point 7 has it)."""
+
+    readings: dict[str, float]
+    tolerances: dict[str, float]
+    law: dict[str, Any]
+    unmapped: tuple[str, ...]
+    bad: tuple[str, ...]
+
+
+def _reading_key(key: str, components: Sequence[str]) -> str | None:
+    """D1's key of one flat key of the record (its ``notes.flat_keys``): a stream's name
+    may hold '/', so a key is split by its known prefix and suffix."""
+    if key == "conversion":
+        return "conversion"
+    if key.startswith("duty/") and len(key) > len("duty/"):
+        return f"duty_kW:{key[len('duty/') :]}"
+    if key.startswith("bed/") and key.endswith("/T_out_C"):
+        name = key[len("bed/") : -len("/T_out_C")]
+        return f"bed_exit_T_C:{name}" if name else None
+    if key.startswith("stream/"):
+        rest = key[len("stream/") :]
+        for component in components:
+            suffix = f"/flow/{component}"
+            if rest.endswith(suffix) and len(rest) > len(suffix):
+                return f"stream:{rest[: -len(suffix)]}:flow:{component}"
+        for suffix, word in _STREAM_SUFFIXES:
+            if rest.endswith(suffix) and len(rest) > len(suffix):
+                return f"stream:{rest[: -len(suffix)]}:{word}"
+    return None
+
+
+def _number_at(value: Any, where: str, problems: list[str]) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        problems.append(f"{where}: is not a number ({value!r})")
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        number = math.inf
+    if not math.isfinite(number):
+        problems.append(f"{where}: is not finite ({value!r})")
+        return None
+    return number
+
+
+def oracle_match_inputs(record: Mapping[str, Any]) -> OracleInputs:
+    """The adapter to the oracle's record (point 7): each reading of part 8's
+    :data:`ORACLE_TOLERANCE_SET`, keyed as :func:`listed_readings`, with its ``oracle``
+    value and its :data:`ORACLE_STATISTIC_FIELD` as the tolerance; and the law as the
+    record read it before the save. A reading whose value or tolerance is not a finite
+    number (a negative tolerance too) is listed in ``bad`` and left out, so that it
+    fails the match. Raises :class:`SpecificationError` naming every problem of the
+    record's form: part 8 missing (a record whose part 8 did not complete holds no
+    tolerances: the record's ``notes.tolerance``), the components, a stream reading
+    that maps to no reading of D1's (a component or a suffix D1 does not know), the law."""
+    problems: list[str] = []
+    if not isinstance(record, Mapping):
+        raise SpecificationError("the oracle's record must be a JSON object")
+    tolerance = record.get("acceptance_tolerance")
+    per_reading = (
+        tolerance.get("per_reading") if isinstance(tolerance, Mapping) else None
+    )
+    chosen = (
+        per_reading.get(ORACLE_TOLERANCE_SET)
+        if isinstance(per_reading, Mapping)
+        else None
+    )
+    if not isinstance(chosen, Mapping) or not chosen:
+        problems.append(
+            f"acceptance_tolerance.per_reading.{ORACLE_TOLERANCE_SET}: is missing "
+            "(part 8 did not complete)"
+        )
+        chosen = {}
+    snapshot = record.get("snapshot")
+    components = snapshot.get("components") if isinstance(snapshot, Mapping) else None
+    if not isinstance(components, list | tuple) or not all(
+        isinstance(c, str) and c for c in components
+    ):
+        problems.append("snapshot.components: must be a list of component names")
+        components = []
+    readings: dict[str, float] = {}
+    tolerances: dict[str, float] = {}
+    unmapped, bad, seen = [], [], set()
+    for key, entry in chosen.items():
+        key = str(key)
+        mapped = _reading_key(key, components)
+        where = f"acceptance_tolerance.per_reading.{ORACLE_TOLERANCE_SET}.{key}"
+        if mapped is None:
+            if key.startswith("stream/"):
+                problems.append(f"{where}: maps to no reading of D1's")
+            unmapped.append(key)
+            continue
+        if mapped in seen:
+            problems.append(f"{where}: maps to {mapped!r} a second time")
+            continue
+        seen.add(mapped)
+        found: list[str] = []
+        if isinstance(entry, Mapping):
+            value = _number_at(entry.get("oracle"), f"{where}.oracle", found)
+            spread = _number_at(
+                entry.get(ORACLE_STATISTIC_FIELD),
+                f"{where}.{ORACLE_STATISTIC_FIELD}",
+                found,
+            )
+        else:
+            value = spread = None
+            found.append(f"{where}: is not an object")
+        if spread is not None and spread < 0:
+            found.append(f"{where}.{ORACLE_STATISTIC_FIELD}: is negative")
+        if found or value is None or spread is None:
+            bad.append("; ".join(found))
+            continue
+        readings[mapped] = value
+        tolerances[mapped] = spread
+    law = _oracle_law(record, problems)
+    if problems:
+        raise SpecificationError([f"the oracle's record: {p}" for p in problems])
+    return OracleInputs(readings, tolerances, law, tuple(sorted(unmapped)), tuple(bad))
+
+
+def _whole(value: Any, where: str, problems: list[str]) -> Any:
+    if isinstance(value, bool) or not isinstance(value, int):
+        problems.append(f"{where}: is not a whole number ({value!r})")
+    return value
+
+
+def _oracle_law(record: Mapping[str, Any], problems: list[str]) -> dict[str, Any]:
+    """The law as the record read it before the save (``before_save.reaction``, the set
+    it names for run 3's comparison): :data:`ORACLE_LAW_MEMBERS`,
+    :data:`ORACLE_LAW_VECTORS` in the order of ``law_written_values.reactants``, the
+    reactants and the base component (the first), the basis's name, code and units, and
+    the phase."""
+    root = "basis.R-101.catalytic_reaction_as_read"
+    node: Any = record
+    for part in ("basis", "R-101", "catalytic_reaction_as_read"):
+        node = node.get(part) if isinstance(node, Mapping) else None
+    saved = node.get("before_save") if isinstance(node, Mapping) else None
+    read = saved.get("reaction") if isinstance(saved, Mapping) else None
+    written = node.get("law_written_values") if isinstance(node, Mapping) else None
+    if not isinstance(read, Mapping):
+        problems.append(f"{root}.before_save.reaction: is missing")
+        return {}
+    where = f"{root}.before_save.reaction"
+    reactants = written.get("reactants") if isinstance(written, Mapping) else None
+    if (
+        not isinstance(reactants, list)
+        or not reactants
+        or not all(isinstance(r, str) and r for r in reactants)
+    ):
+        problems.append(f"{root}.law_written_values.reactants: is not a list of names")
+        reactants = []
+    law: dict[str, Any] = {
+        "reactants": list(reactants),
+        "base_component": reactants[0] if reactants else None,
+    }
+    for key, member in ORACLE_LAW_MEMBERS.items():
+        entry = read.get(member)
+        value = entry.get("plain") if isinstance(entry, Mapping) else None
+        law[key] = _number_at(value, f"{where}.{member}.plain", problems)
+    for key, member in ORACLE_LAW_VECTORS.items():
+        vector = read.get(member)
+        if not isinstance(vector, list) or len(vector) != len(reactants):
+            problems.append(f"{where}.{member}: is not one number per reactant")
+            law[key] = None
+            continue
+        law[key] = [_number_at(v, f"{where}.{member}", problems) for v in vector]
+    law["basis_code"] = _whole(read.get("Basis"), f"{where}.Basis", problems)
+    law["phase"] = _whole(read.get("ReactionPhase"), f"{where}.ReactionPhase", problems)
+    for key, member in (("basis_units", "BasisUnits"), ("rate_units", "RateUnits")):
+        law[key] = read.get(member)
+        if not isinstance(law[key], str):
+            problems.append(f"{where}.{member}: is not a text")
+    chosen = record.get("hysys_rate_basis")
+    law["basis"] = chosen.get("value") if isinstance(chosen, Mapping) else None
+    if law["basis"] not in RATE_BASES:
+        problems.append(
+            f"hysys_rate_basis.value: is not one of {', '.join(RATE_BASES)}"
+        )
+    return law
 
 
 # -- run 3's caller: the arguments of basis_check.validate (point 8) ---------------------

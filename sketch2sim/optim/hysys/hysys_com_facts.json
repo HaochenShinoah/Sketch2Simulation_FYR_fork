@@ -605,21 +605,23 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Closes the basis change. The flowsheet does not re-solve by itself (P2: products -32767 at once); CanSolve = True then re-solves it (P3: 0.36–0.40 s; P10: 0.16 s); the column re-converged after a component add (P8).",
+   "result": "Closes the basis change. The flowsheet does not re-solve by itself (P2: products -32767 at once); CanSolve = True then re-solves it (P3: 0.36–0.40 s; P10: 0.16 s); the column re-converged after a component add (P8). (2026-11-28: R2, D0's basis change on the fork's unsolved build, after the SRK write)",
    "probes": [
     "P2",
     "P3",
     "P7",
     "P8",
     "P10",
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
     6,
     9,
     10,
     12,
-    13
+    13,
+    23
    ]
   },
   {
@@ -638,13 +640,28 @@
    ]
   },
   {
+   "id": "basis_manager.EndBasisChange.call.3",
+   "object": "basis_manager",
+   "member": "EndBasisChange",
+   "access": "call",
+   "status": "verified",
+   "condition": "on the live converged closed-loop cs4 case with the solver held, after ReactionSets.Remove(\"HDA Set\") on the package's collection, the switch to SRK, a new catalytic set and its reaction built (HDA Catalytic Set, HDA Catalytic) and the set's AssociateFluidPackage returned, all in one basis change",
+   "result": "Returned None in 0.023 s. After it, outside the basis change with the solver still held, CanSolve read False, the package SRK, the package's and the case's sets [\"HDA Catalytic Set\"] (the case's exactly so), the case's reactions [\"HDA Catalytic\"], the reaction active in the set and the caps 1000, 20 and 20; R-101's set, read through the handle taken before the hold, raised E_FAIL. The law, read through a new lookup and through the handle Reactions.Add returned alike, had its stoichiometry at the sentinel and its six Arrhenius parameters and heat of reaction raising, as HDA's after call.2 (P18, P19); in part 0 of the same run, in a new SRK case with no hold written, the same law read as written after EndBasisChange, only its heat of reaction raising (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
+   ]
+  },
+  {
    "id": "basis_manager.StartBasisChange.call",
    "object": "basis_manager",
    "member": "StartBasisChange",
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Opens a basis change, inside which reactions were created (P2, P10), conversions and factors changed at run time (P2, P3, P10), Biphenyl added to a live package (P7, P8), cs4's package and kinetic set edited (P11) and cs5's package switched to NRTL with its components added and removed (P12). (2026-11-27: P15 opened one on the converged closed-loop cs4 case with the solver held, in 0.056 s, before its package write.) (2026-11-28, later: in the same state P18's returned None in 0.064 s, the first record of its return value.)",
+   "result": "Opens a basis change, inside which reactions were created (P2, P10), conversions and factors changed at run time (P2, P3, P10), Biphenyl added to a live package (P7, P8), cs4's package and kinetic set edited (P11) and cs5's package switched to NRTL with its components added and removed (P12). (2026-11-27: P15 opened one on the converged closed-loop cs4 case with the solver held, in 0.056 s, before its package write.) (2026-11-28, later: in the same state P18's returned None in 0.064 s, the first record of its return value.) (2026-11-28: R2, D0's basis change on the fork's unsolved build)",
    "probes": [
     "P2",
     "P3",
@@ -654,7 +671,8 @@
     "P11",
     "P12",
     "P15",
-    "P18"
+    "P18",
+    "R2"
    ],
    "sections": [
     6,
@@ -664,7 +682,8 @@
     13,
     14,
     19,
-    21
+    21,
+    23
    ]
   },
   {
@@ -674,14 +693,18 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "S.Add(name), S being the flowsheet's MaterialStreams in the probe scripts, creates a material stream to attach as a missing outlet: V-101 Vent (P11), Liquid from reactor (P12).",
+   "result": "S.Add(name), S being the flowsheet's MaterialStreams in the probe scripts, creates a material stream to attach as a missing outlet: V-101 Vent (P11), Liquid from reactor (P12). (2026-11-28: R2, under D0's structural hold after the switch to SRK: R-101 Bed 1 Outlet, R-101 Bed 2 Inlet, V-101 Vent and the estimate streams Separator Gas RCY and Column Bottoms RCY, each returning) (2026-11-29: P16, under the hold after R-101's removal on the converged closed-loop cs4 case switched to SRK: R-101 Bed 1 Outlet and R-101 Bed 2 Inlet, each returning: section 24.)",
    "probes": [
     "P11",
-    "P12"
+    "P12",
+    "P16",
+    "R2"
    ],
    "sections": [
     13,
-    14
+    14,
+    23,
+    24
    ]
   },
   {
@@ -706,12 +729,31 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads Column Feed after the feed was re-created on stage 20 with E-103 still attached.",
+   "result": "Reads Column Feed after the feed was re-created on stage 20 with E-103 still attached. (2026-11-28: R2, reads Column Feed after the feed was re-created on stage 12 of 25 and E-103's ProductStream put back on it, with the solver free)",
    "probes": [
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
-    13
+    13,
+    23
+   ]
+  },
+  {
+   "id": "column.BtmLiquidProduct.get",
+   "object": "column",
+   "member": "BtmLiquidProduct",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "Returns T-101's Column Bottoms on the fork's unsolved cs4 build and again on the completed case (R2). (2026-11-29: P16, Column Bottoms on the solved oracle case before its save: section 24.)",
+   "probes": [
+    "P16",
+    "R2"
+   ],
+   "sections": [
+    23,
+    24
    ]
   },
   {
@@ -777,18 +819,71 @@
    ]
   },
   {
+   "id": "column.TopLiquidProduct.get",
+   "object": "column",
+   "member": "TopLiquidProduct",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "Returns T-101's Benzene Product on the fork's unsolved cs4 build and again on the completed case (R2). (2026-11-29: P16, Benzene Product on the solved oracle case before its save: section 24.)",
+   "probes": [
+    "P16",
+    "R2"
+   ],
+   "sections": [
+    23,
+    24
+   ]
+  },
+  {
+   "id": "column.TopVapourProduct.get",
+   "object": "column",
+   "member": "TopVapourProduct",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "Returns T-101's Drum Gas on the fork's unsolved cs4 build and again on the completed case (R2). (2026-11-29: P16, Drum Gas on the solved oracle case before its save, T-101 at 25 stages: section 24.)",
+   "probes": [
+    "P16",
+    "R2"
+   ],
+   "sections": [
+    23,
+    24
+   ]
+  },
+  {
+   "id": "column.TopWaterProduct.get",
+   "object": "column",
+   "member": "TopWaterProduct",
+   "access": "get",
+   "status": "negative",
+   "condition": "on a column with no water draw (T-101 of the fork's cs4 build)",
+   "result": "The read raised com_error -2147352567 (DISP_E_EXCEPTION, scode -2147467259, E_FAIL). D0 reads str(getattr(op, port).name), so whether the get raised or the name of what it returned is not separated; D0 placed the port by elimination, as empty, on the unsolved build and again on the completed case (R2). (2026-11-29: P16, raised again on the solved oracle case before its save, T-101 at 25 stages; D0 placed the port by elimination, and its read of the case's 19 operations completed with no read error: section 24.)",
+   "probes": [
+    "P16",
+    "R2"
+   ],
+   "sections": [
+    23,
+    24
+   ]
+  },
+  {
    "id": "column_flowsheet.ActiveSpecifications.Names.get",
    "object": "column_flowsheet",
    "member": "ActiveSpecifications.Names",
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Lists the names of the active specifications.",
+   "result": "Lists the names of the active specifications. (2026-11-28: R2, the read-back of IsActive False on D0's two specifications)",
    "probes": [
-    "P2"
+    "P2",
+    "R2"
    ],
    "sections": [
-    5
+    5,
+    23
    ]
   },
   {
@@ -1270,14 +1365,16 @@
    "access": "call",
    "status": "verified",
    "condition": "after the release",
-   "result": "One cf.Run() solved T-101 and the open cs4 flowsheet (P11) and the cs5 absorber (P12); after each absorber resize, re-writing both stage pressures and cf.Run() solved every point.",
+   "result": "One cf.Run() solved T-101 and the open cs4 flowsheet (P11) and the cs5 absorber (P12); after each absorber resize, re-writing both stage pressures and cf.Run() solved every point. (2026-11-29: P16, after the first release on SRK with R-101's two catalytic beds: T-101 converged in 2 iterations in 0.014 s, on its three final specifications: section 24.)",
    "probes": [
     "P11",
-    "P12"
+    "P12",
+    "P16"
    ],
    "sections": [
     13,
-    14
+    14,
+    24
    ]
   },
   {
@@ -1287,12 +1384,14 @@
    "access": "call",
    "status": "verified",
    "condition": "after the release, following the feed re-creation under the hold",
-   "result": "Converged in 2 iterations; readings equal the as-resized ones within 0.02 % (condenser duty differs most, by up to 0.017 %; condenser temperature by 0.03 K).",
+   "result": "Converged in 2 iterations; readings equal the as-resized ones within 0.02 % (condenser duty differs most, by up to 0.017 %; condenser temperature by 0.03 K). (2026-11-29: P16, at 25 stages on SRK with the two beds, the feed re-created straight after the resize: converged in 4 iterations in 0.019 s: section 24.)",
    "probes": [
-    "P13"
+    "P13",
+    "P16"
    ],
    "sections": [
-    16
+    16,
+    24
    ]
   },
   {
@@ -1333,14 +1432,16 @@
    "access": "call",
    "status": "negative",
    "condition": "on a column that is not converged (an unmeetable goal or a tube length of 0)",
-   "result": "Returns with no exception. At purity 0.99999 it reruns T-101 to the cap, about 4 ms per iteration: 39.3 s at 10,000, 4.0 s at 1000 (79.1 s per point); at length 0, 0.007 s. P2's infeasible spec stopped after 2.",
+   "result": "Returns with no exception. At purity 0.99999 it reruns T-101 to the cap, about 4 ms per iteration: 39.3 s at 10,000, 4.0 s at 1000 (79.1 s per point); at length 0, 0.007 s. P2's infeasible spec stopped after 2. (2026-11-29: P16 at purity 0.99999, T-101 at 25 stages on SRK with the two beds, on a copy of the new oracle at sensitivity 10: 25.1 s at the cap 10,000 and 2.5 s at 1000, about 2.5 ms per iteration, unconverged: section 24.)",
    "probes": [
     "P2",
-    "P11"
+    "P11",
+    "P16"
    ],
    "sections": [
     11,
-    13
+    13,
+    24
    ]
   },
   {
@@ -1410,17 +1511,19 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Creates a spec by type string: \"clmcomprecoveryspec\" and \"clmcompfracspec\" (P7–P9; listed in Specifications.Names), \"clmtempspec\" (P11); cs4's purity, recovery and 80 °C condenser specs converged; other classes untested.",
+   "result": "Creates a spec by type string: \"clmcomprecoveryspec\" and \"clmcompfracspec\" (P7–P9; listed in Specifications.Names), \"clmtempspec\" (P11); cs4's purity, recovery and 80 °C condenser specs converged; other classes untested. (2026-11-28: R2, purity and recovery on T-101 of the unsolved cs4 build, with no goal; the column's convergence was not read in R2)",
    "probes": [
     "P7",
     "P8",
     "P9",
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
     5,
     10,
-    13
+    13,
+    23
    ]
   },
   {
@@ -1461,12 +1564,14 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Lists the newly added spec.",
+   "result": "Lists the newly added spec. (2026-11-28: R2, on T-101 of the unsolved cs4 build: the five of the fork's build, Reflux Ratio, Ovhd Vap Rate, Distillate Rate, Reflux Rate and Btms Prod Rate, then Benzene Purity and Benzene Recovery appended, each after its Add)",
    "probes": [
-    "P7"
+    "P7",
+    "R2"
    ],
    "sections": [
-    10
+    10,
+    23
    ]
   },
   {
@@ -1701,15 +1806,17 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "IncludedComponents is a collection: Add(\"Benzene\") put the component on the recovery and fraction specs (P8, P9) and on cs4's purity and recovery specs (P11).",
+   "result": "IncludedComponents is a collection: Add(\"Benzene\") put the component on the recovery and fraction specs (P8, P9) and on cs4's purity and recovery specs (P11). (2026-11-28: R2, Benzene on both of D0's specifications)",
    "probes": [
     "P8",
     "P9",
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
     10,
-    13
+    13,
+    23
    ]
   },
   {
@@ -1735,12 +1842,14 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "True/False switches a spec on or off; ActiveSpecifications.Names lists the active set.",
+   "result": "True/False switches a spec on or off; ActiveSpecifications.Names lists the active set. (2026-11-28: R2, False on both of D0's specifications)",
    "probes": [
-    "P2"
+    "P2",
+    "R2"
    ],
    "sections": [
-    5
+    5,
+    23
    ]
   },
   {
@@ -1799,12 +1908,14 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "On the template Distillate Rate spec, SpecifiedDraw.name reads \"Dist\": the draw is the column-internal copy of the product stream.",
+   "result": "On the template Distillate Rate spec, SpecifiedDraw.name reads \"Dist\": the draw is the column-internal copy of the product stream. (2026-11-28: R2, SpecifiedDraw.name reads \"Benzene Product\" after the write on both of D0's specifications of T-101: put.2)",
    "probes": [
-    "P9"
+    "P9",
+    "R2"
    ],
    "sections": [
-    10
+    10,
+    23
    ]
   },
   {
@@ -1829,14 +1940,16 @@
    "access": "put",
    "status": "verified",
    "condition": "with the column-internal product stream",
-   "result": "Binds the draw: SpecifiedDraw = cf.MaterialStreams.Item(\"Dist\"), after which recovery 0.99 converged in 14 ms (P9); Item(\"Benzene Product\") for cs4's purity and recovery specs (P11).",
+   "result": "Binds the draw: SpecifiedDraw = cf.MaterialStreams.Item(\"Dist\"), after which recovery 0.99 converged in 14 ms (P9); Item(\"Benzene Product\") for cs4's purity and recovery specs (P11). (2026-11-28: R2, the column-internal Benzene Product on both of D0's specifications)",
    "probes": [
     "P9",
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
     10,
-    13
+    13,
+    23
    ]
   },
   {
@@ -2070,13 +2183,15 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "C-101's feed becomes a new estimate stream, the product of RCY-1, tearing the gas loop at Separator Gas.",
+   "result": "C-101's feed becomes a new estimate stream, the product of RCY-1, tearing the gas loop at Separator Gas. (2026-11-28: R2, under D0's structural hold after the switch to SRK: C-101AB's feed became the estimate stream Separator Gas RCY)",
    "probes": [
     "P8",
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
-    13
+    13,
+    23
    ]
   },
   {
@@ -2579,6 +2694,21 @@
    ]
   },
   {
+   "id": "conversion_reactor.LiquidProduct.get",
+   "object": "conversion_reactor",
+   "member": "LiquidProduct",
+   "access": "get",
+   "status": "negative",
+   "condition": "on a conversion reactor whose liquid port is empty (R-101 on the fork's unsolved cs4 build)",
+   "result": "The read raised com_error -2147352567 (DISP_E_EXCEPTION, scode -2147467259, E_FAIL). D0 reads str(getattr(op, port).name), so whether the get raised or the name of what it returned is not separated; D0 placed the port by elimination, as empty (R2).",
+   "probes": [
+    "R2"
+   ],
+   "sections": [
+    23
+   ]
+  },
+  {
    "id": "conversion_reactor.LiquidProduct.put",
    "object": "conversion_reactor",
    "member": "LiquidProduct",
@@ -2651,6 +2781,21 @@
    ],
    "sections": [
     6
+   ]
+  },
+  {
+   "id": "conversion_reactor.VapourProduct.get",
+   "object": "conversion_reactor",
+   "member": "VapourProduct",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "Returns the stream on the reactor's vapour port: R-101's Reactor Effluent on the fork's unsolved cs4 build (R2).",
+   "probes": [
+    "R2"
+   ],
+   "sections": [
+    23
    ]
   },
   {
@@ -2735,12 +2880,14 @@
    "access": "call",
    "status": "verified",
    "condition": "after SetUtilityTagName",
-   "result": "Returns \"LP Steam\".",
+   "result": "Returns \"LP Steam\". (2026-11-28: R2, read each of D0's five tags back as written)",
    "probes": [
-    "P2"
+    "P2",
+    "R2"
    ],
    "sections": [
-    8
+    8,
+    23
    ]
   },
   {
@@ -2814,12 +2961,14 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "SetUtilityTagName(\"LP Steam\") tags the energy stream with a built-in utility; the tag reads back through GetUtilityTagName.",
+   "result": "SetUtilityTagName(\"LP Steam\") tags the energy stream with a built-in utility; the tag reads back through GetUtilityTagName. (2026-11-28: R2, on main-flowsheet energy streams of the cs4 build: HP Steam, Fired Heat (1000), Cooling Water and LP Steam, each read back)",
    "probes": [
-    "P2"
+    "P2",
+    "R2"
    ],
    "sections": [
-    8
+    8,
+    23
    ]
   },
   {
@@ -2958,12 +3107,14 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Removed the energy stream \"E-R-101 Reactor\" of the replaced conversion reactor.",
+   "result": "Removed the energy stream \"E-R-101 Reactor\" of the replaced conversion reactor. (2026-11-28: R2, under D0's structural hold after the switch to SRK: E-R-101 Reactor)",
    "probes": [
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
-    13
+    13,
+    23
    ]
   },
   {
@@ -2973,12 +3124,14 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Removed the streams Fuel gas, Air, Burner feed to H-101 and Combustion Products.",
+   "result": "Removed the streams Fuel gas, Air, Burner feed to H-101 and Combustion Products. (2026-11-28: R2, under D0's structural hold after the switch to SRK: Fuel gas, Air, Burner feed to H-101 and Combustion Products, each returning)",
    "probes": [
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
-    13
+    13,
+    23
    ]
   },
   {
@@ -2988,18 +3141,22 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Add(name, type) creates a unit: \"conversionreactorop\" (P2); the units the probes built the same way, a heaterop in place of the fired heater (P6, P11) and a pfreactorop (P10, P11)",
+   "result": "Add(name, type) creates a unit: \"conversionreactorop\" (P2); the units the probes built the same way, a heaterop in place of the fired heater (P6, P11) and a pfreactorop (P10, P11) (2026-11-28: R2, after the switch to SRK on the cs4 build: a heaterop, two pfreactorop beds, a mixerop (R-101 Quench Mixer, the first mixer added to the cs4 build) and two recycle units) (2026-11-29: P16, under the hold after R-101's removal on the converged closed-loop cs4 case switched to SRK: two pfreactorop beds, R-101 Bed 1 and R-101 Bed 2, and a mixerop, R-101 Quench Mixer: section 24.)",
    "probes": [
     "P2",
     "P6",
     "P10",
-    "P11"
+    "P11",
+    "P16",
+    "R2"
    ],
    "sections": [
     6,
     10,
     12,
-    13
+    13,
+    23,
+    24
    ]
   },
   {
@@ -3009,12 +3166,14 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Returns a unit operation by name: P18 took R-101's handles with Item(\"R-101 Reactor\") three times (and the column's and the recycles' in its reads of the state). Before the hold it returned. Inside the basis change after ReactionSets.Remove(\"HDA Set\"), a chained read of R-101's set through a handle taken this way raised, and which of its calls raised, Item among them, is not separated (pfr.ReactionSet.get.2). After EndBasisChange, with the solver held, it returned, and the write of R-101's ReactionSet through that handle returned (whether it took effect is not known: pfr.ReactionSet.put.2).",
+   "result": "Returns a unit operation by name: P18 took R-101's handles with Item(\"R-101 Reactor\") three times (and the column's and the recycles' in its reads of the state). Before the hold it returned. Inside the basis change after ReactionSets.Remove(\"HDA Set\"), a chained read of R-101's set through a handle taken this way raised, and which of its calls raised, Item among them, is not separated (pfr.ReactionSet.get.2). After EndBasisChange, with the solver held, it returned, and the write of R-101's ReactionSet through that handle returned (whether it took effect is not known: pfr.ReactionSet.put.2). (2026-11-29: P16 took fresh handles of R-101's two new beds with it, by name, after the first release on SRK, after part 2's sequence and before the save; each returned: pfr.ReactionSet.get.5.)",
    "probes": [
+    "P16",
     "P18"
    ],
    "sections": [
-    21
+    21,
+    24
    ]
   },
   {
@@ -3024,14 +3183,18 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Removes a unit by name: the unsolved fired heater \"H-100\", with the column beside it still converging (P6); cs4's fired heater H-101, its burner mixer and the conversion reactor R-101 (P11).",
+   "result": "Removes a unit by name: the unsolved fired heater \"H-100\", with the column beside it still converging (P6); cs4's fired heater H-101, its burner mixer and the conversion reactor R-101 (P11). (2026-11-28: R2, after the switch to SRK: H-101, its burner mixer and R-101 removed) (2026-11-29: P16 removed R-101 Reactor, the PFR whose set ReactionSets.Remove had deleted, on the converged closed-loop cs4 case after the switch to SRK and EndBasisChange, with the solver held: it returned None, and the operations then read without it: section 24.)",
    "probes": [
     "P6",
-    "P11"
+    "P11",
+    "P16",
+    "R2"
    ],
    "sections": [
     10,
-    13
+    13,
+    23,
+    24
    ]
   },
   {
@@ -3041,19 +3204,21 @@
    "access": "call",
    "status": "verified",
    "condition": "inside a basis change",
-   "result": "Adds a component to the live package: Biphenyl (P7, P8: vectors 4 → 5, 0 appended, the column re-converged; HYSYS names it \"BiPhenyl\", P10), Benzene (P11), Formaldehyde, H2, O2, N2 (P12).",
+   "result": "Adds a component to the live package: Biphenyl (P7, P8: vectors 4 → 5, 0 appended, the column re-converged; HYSYS names it \"BiPhenyl\", P10), Benzene (P11), Formaldehyde, H2, O2, N2 (P12). (2026-11-28: R2, on the fork's unsolved build in D0's basis change: Benzene added, stored as \"Benzene\")",
    "probes": [
     "P7",
     "P8",
     "P10",
     "P11",
-    "P12"
+    "P12",
+    "R2"
    ],
    "sections": [
     10,
     12,
     13,
-    14
+    14,
+    23
    ]
   },
   {
@@ -3063,15 +3228,17 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads the package's component names: the fork's cs4 package held Toluene, Hydrogen, Methane, Ethane, Propane, n-Butane, Nitrogen and Air, with no benzene, and after the edits of one basis change it read Toluene, Hydrogen, Methane, Benzene (P11); section 11 recommends computing the add and remove sets from this read-back against the required species, not from a list. (2026-11-28, later: right after the switch of the live cs4 package to SRK, inside the basis change with the solver held, it read Toluene, Hydrogen, Methane, Benzene, the four of before the hold in the same order, P18: fluid_package.PropertyPackageName.put.4.)",
+   "result": "Reads the package's component names: the fork's cs4 package held Toluene, Hydrogen, Methane, Ethane, Propane, n-Butane, Nitrogen and Air, with no benzene, and after the edits of one basis change it read Toluene, Hydrogen, Methane, Benzene (P11); section 11 recommends computing the add and remove sets from this read-back against the required species, not from a list. (2026-11-28, later: right after the switch of the live cs4 package to SRK, inside the basis change with the solver held, it read Toluene, Hydrogen, Methane, Benzene, the four of before the hold in the same order, P18: fluid_package.PropertyPackageName.put.4.) (2026-11-28: R2, on the fork's unsolved cs4 build: the eight of P11 before D0's basis change, then Toluene, Hydrogen, Methane, Benzene after its EndBasisChange (no read inside it), and again on the completed case)",
    "probes": [
     "P11",
-    "P18"
+    "P18",
+    "R2"
    ],
    "sections": [
     11,
     13,
-    21
+    21,
+    23
    ]
   },
   {
@@ -3081,15 +3248,17 @@
    "access": "call",
    "status": "verified",
    "condition": "inside a basis change",
-   "result": "Removed Ethane, Propane, n-Butane, Nitrogen and Air from cs4, each call returning (the first execution, P11), and Air from cs5 (P12); compute the sets against Components.Names read back.",
+   "result": "Removed Ethane, Propane, n-Butane, Nitrogen and Air from cs4, each call returning (the first execution, P11), and Air from cs5 (P12); compute the sets against Components.Names read back. (2026-11-28: R2, on the fork's unsolved build in D0's basis change: Ethane, Propane, n-Butane, Nitrogen and Air removed)",
    "probes": [
     "P11",
-    "P12"
+    "P12",
+    "R2"
    ],
    "sections": [
     11,
     13,
-    14
+    14,
+    23
    ]
   },
   {
@@ -3099,16 +3268,18 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads \"NRTL - Ideal\" after \"NRTL\" was written. (2026-11-27: reads \"SRK\" after \"SRK\" was written on a new package, P14.) (2026-11-28, later: reads \"SRK\" after \"SRK\" was written on the live package of the converged closed-loop cs4 case, right after the write inside the basis change and after EndBasisChange, P18: put.4.)",
+   "result": "Reads \"NRTL - Ideal\" after \"NRTL\" was written. (2026-11-27: reads \"SRK\" after \"SRK\" was written on a new package, P14.) (2026-11-28, later: reads \"SRK\" after \"SRK\" was written on the live package of the converged closed-loop cs4 case, right after the write inside the basis change and after EndBasisChange, P18: put.4.) (2026-11-28: R2, \"Peng-Robinson\" on the fork's unsolved cs4 build, then \"SRK\" after D0's write, read after EndBasisChange (put.5), and again on the completed case)",
    "probes": [
     "P12",
     "P14",
-    "P18"
+    "P18",
+    "R2"
    ],
    "sections": [
     14,
     18,
-    21
+    21,
+    23
    ]
   },
   {
@@ -3176,6 +3347,21 @@
    ]
   },
   {
+   "id": "fluid_package.PropertyPackageName.put.5",
+   "object": "fluid_package",
+   "member": "PropertyPackageName",
+   "access": "put",
+   "status": "verified",
+   "condition": "\"SRK\" on the fork's unsolved cs4 build (Peng-Robinson, with no reaction set listed: ReactionPackage.ReactionSets.Names.get.3), inside D0's one basis change with the solver held, after Components.Add(\"Benzene\") and the Removes of Ethane, Propane, n-Butane, Nitrogen and Air",
+   "result": "Returned with no COM error (\"ok\", t = 70.96 s), and EndBasisChange then returned (70.98 s); after it the package read \"SRK\" and the components Toluene, Hydrogen, Methane, Benzene (no read inside the basis change); 0.93 s from the block's first read to its last (t = 70.12 to 71.05 s). That no message box stood is inferred from the return: no monitor sample fell between the hold and the end of D0 (R2).",
+   "probes": [
+    "R2"
+   ],
+   "sections": [
+    23
+   ]
+  },
+  {
    "id": "fluid_package.ReactionPackage.ReactionSets.Count.get",
    "object": "fluid_package",
    "member": "ReactionPackage.ReactionSets.Count",
@@ -3239,6 +3425,21 @@
    "sections": [
     20,
     21
+   ]
+  },
+  {
+   "id": "fluid_package.ReactionPackage.ReactionSets.Names.get.3",
+   "object": "fluid_package",
+   "member": "ReactionPackage.ReactionSets.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fork's unsolved cs4 build, outside a basis change, before any write",
+   "result": "Reads [] (R2; D0's _names() gives [] for an empty list and for a Names that returned None, and no Count was read, so the two are not told apart). The fork's build script adds R-101 as a conversionreactorop and builds no set (hysys_combined_latest.py, line 884; the log reads R-101's type as conversionreactorop).",
+   "probes": [
+    "R2"
+   ],
+   "sections": [
+    23
    ]
   },
   {
@@ -3560,12 +3761,14 @@
    "access": "put",
    "status": "verified",
    "condition": "under the hold, on the converged closed-loop case",
-   "result": "E-103's ProductStream set to the re-created Column Feed: accepted, the first time it is put under the hold; 90 °C was then written on that stream, also accepted.",
+   "result": "E-103's ProductStream set to the re-created Column Feed: accepted, the first time it is put under the hold; 90 °C was then written on that stream, also accepted. (2026-11-29: P16, E-103's ProductStream put on Column Feed re-created straight after the resize to 25 stages, under the hold, on the cs4 case on SRK with the two beds; 90 °C then written on it: section 24.)",
    "probes": [
-    "P13"
+    "P13",
+    "P16"
    ],
    "sections": [
-    16
+    16,
+    24
    ]
   },
   {
@@ -3575,12 +3778,14 @@
    "access": "put",
    "status": "verified",
    "condition": "under the hold, while building the case",
-   "result": "Recalled in section 16: P11 put the product stream of H-101 under the hold while building the cs4 case.",
+   "result": "Recalled in section 16: P11 put the product stream of H-101 under the hold while building the cs4 case. (2026-11-28: R2, under D0's structural hold after the switch to SRK: H-101 Feed Heater's product Heated Feed)",
    "probes": [
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
-    16
+    16,
+    23
    ]
   },
   {
@@ -3590,14 +3795,16 @@
    "access": "put",
    "status": "verified",
    "condition": "with the solver running",
-   "result": "E-103's ProductStream = S.Item(\"Column Feed\") re-attached the upstream unit to the column feed re-created with DeleteFeedStream / AddFeedStream; col.AttachedFeeds then reads Column Feed.",
+   "result": "E-103's ProductStream = S.Item(\"Column Feed\") re-attached the upstream unit to the column feed re-created with DeleteFeedStream / AddFeedStream; col.AttachedFeeds then reads Column Feed. (2026-11-28: R2, E-103's ProductStream put back on Column Feed after its re-creation at stage 12 of 25 on the unsolved cs4 build, with the solver free; col.AttachedFeeds then read Column Feed)",
    "probes": [
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
     11,
     13,
-    16
+    16,
+    23
    ]
   },
   {
@@ -3690,12 +3897,14 @@
    "access": "put",
    "status": "verified",
    "condition": "3 (rbMolarConcBasis), written over the default 3, on a vapour-phase reaction that is then solved, on SRK",
-   "result": "Reads back 3, with BasisUnits \"kgmole/m3\" and RateUnits \"kgmole/m3-s\"; the PFR solved in 0.35 s with the quiescence wait. The ideal-gas reactor module matches it at A × Zbar^-1.5 (Zbar 1.00654) within 0.034 K and 2.1e-5 in conversion, and at Z = 1 lies 0.471 K and 0.0057 above it: consistent with the basis taking the real (SRK) vapour density (inferred from the match at one feed and volume, not read).",
+   "result": "Reads back 3, with BasisUnits \"kgmole/m3\" and RateUnits \"kgmole/m3-s\"; the PFR solved in 0.35 s with the quiescence wait. The ideal-gas reactor module matches it at A × Zbar^-1.5 (Zbar 1.00654) within 0.034 K and 2.1e-5 in conversion, and at Z = 1 lies 0.471 K and 0.0057 above it: consistent with the basis taking the real (SRK) vapour density (inferred from the match at one feed and volume, not read). (2026-11-29: P16 wrote it again in part 0, as P14 did, and on HDA Catalytic, built on the live SRK package of the converged closed-loop cs4 case after ReactionSets.Remove(\"HDA Set\") and the switch, inside the basis change with the solver held: it read back 3 with the same units, and the two beds on its set reacted after the release: section 24.)",
    "probes": [
-    "P14"
+    "P14",
+    "P16"
    ],
    "sections": [
-    18
+    18,
+    24
    ]
   },
   {
@@ -3832,14 +4041,15 @@
    "access": "get",
    "status": "negative",
    "condition": "after EndBasisChange, with the solver held, on the reaction that a new lookup rpm.Reactions.Item(\"HDA\") returned (whether it is the one Reactions.Add returned is not known), after HDA was re-created by rpm.Reactions.Add on the converged closed-loop cs4 case, after ReactionSets.Remove(\"HDA Set\") and the switch to SRK, and written and read back inside the basis change; before R-101's set was written",
-   "result": "Raises DISP_E_EXCEPTION with E_FAIL, where it had read back the value written (211,200.8) inside the basis change, through the handle Reactions.Add returned. What made it fail is untested: the association, EndBasisChange, the reads after it, the time between the two reads (about 0.37 s), the change of handle, the reaction package manager's handle taken before the hold, or the reaction's state (P14's comparison and the whole read: ReactantStoichCoefValue.get.2); whether a release or a solve brings it back is untested too. (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.)",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, where it had read back the value written (211,200.8) inside the basis change, through the handle Reactions.Add returned. What made it fail is untested: the association, EndBasisChange, the reads after it, the time between the two reads (about 0.37 s), the change of handle, the reaction package manager's handle taken before the hold, or the reaction's state (P14's comparison and the whole read: ReactantStoichCoefValue.get.2); whether a release or a solve brings it back is untested too. (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.) (2026-11-29: on HDA Catalytic, a new reaction built under its own name on Basis 3 after the same removal and switch, P16's same read after EndBasisChange raised E_FAIL too, through a lookup and through the build's handle alike: get.5, section 24.)",
    "probes": [
     "P18",
     "P19"
    ],
    "sections": [
     21,
-    22
+    22,
+    24
    ]
   },
   {
@@ -3849,12 +4059,43 @@
    "access": "get",
    "status": "verified",
    "condition": "after the first release that followed EndBasisChange, and again after probe 14's sequence; on HDA re-created by rpm.Reactions.Add on the live SRK package of the cs4 case (P19's run of probe 18's sequence)",
-   "result": "Reads 211,200.8 as written, through the lookup and through the handle Reactions.Add returned alike; after EndBasisChange and before the release both raised E_FAIL (get.3).",
+   "result": "Reads 211,200.8 as written, through the lookup and through the handle Reactions.Add returned alike; after EndBasisChange and before the release both raised E_FAIL (get.3). (2026-11-29: on P16's HDA Catalytic the same read, made only after part 2's sequence and before the save, read 148,113.84 as written: get.6, section 24.)",
    "probes": [
     "P19"
    ],
    "sections": [
-    22
+    22,
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardActivationEnergy.get.5",
+   "object": "kinetic_reaction",
+   "member": "ForwardActivationEnergy",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange, with the solver held, before the release; on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, through a new lookup rpm.Reactions.Item(\"HDA Catalytic\") and through the handle Reactions.Add returned alike (t = 87.36 s), where it had read back the value written (148,113.84) inside the basis change: as HDA's in P18 and P19 (get.3). In part 0's new SRK case the same law read as written after EndBasisChange (ReactantStoichCoefValue.get.4). After part 2's sequence it read as written (get.6) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardActivationEnergy.get.6",
+   "object": "kinetic_reaction",
+   "member": "ForwardActivationEnergy",
+   "access": "get",
+   "status": "verified",
+   "condition": "after part 2's sequence and before the save (not read right after the release); on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Reads 148,113.84 as written after part 2's sequence (t = 89.51 s), through the lookup and through the handle Reactions.Add returned alike, and before the save (t = 105.93 s) through the lookup; after EndBasisChange, before the release, both raised E_FAIL (get.5) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
    ]
   },
   {
@@ -3910,14 +4151,15 @@
    "access": "get",
    "status": "negative",
    "condition": "after EndBasisChange, with the solver held, on the reaction that a new lookup rpm.Reactions.Item(\"HDA\") returned (whether it is the one Reactions.Add returned is not known), after HDA was re-created by rpm.Reactions.Add on the converged closed-loop cs4 case, after ReactionSets.Remove(\"HDA Set\") and the switch to SRK, and written and read back inside the basis change; before R-101's set was written",
-   "result": "Raises DISP_E_EXCEPTION with E_FAIL, where it had read back the value written (54,355.87) inside the basis change, through the handle Reactions.Add returned. What made it fail is untested: the association, EndBasisChange, the reads after it, the time between the two reads (about 0.37 s), the change of handle, the reaction package manager's handle taken before the hold, or the reaction's state (P14's comparison and the whole read: ReactantStoichCoefValue.get.2); whether a release or a solve brings it back is untested too. (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.)",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, where it had read back the value written (54,355.87) inside the basis change, through the handle Reactions.Add returned. What made it fail is untested: the association, EndBasisChange, the reads after it, the time between the two reads (about 0.37 s), the change of handle, the reaction package manager's handle taken before the hold, or the reaction's state (P14's comparison and the whole read: ReactantStoichCoefValue.get.2); whether a release or a solve brings it back is untested too. (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.) (2026-11-29: on HDA Catalytic, a new reaction built under its own name on Basis 3 after the same removal and switch, P16's same read after EndBasisChange raised E_FAIL too, through a lookup and through the build's handle alike: get.5, section 24.)",
    "probes": [
     "P18",
     "P19"
    ],
    "sections": [
     21,
-    22
+    22,
+    24
    ]
   },
   {
@@ -3927,12 +4169,43 @@
    "access": "get",
    "status": "verified",
    "condition": "after the first release that followed EndBasisChange, and again after probe 14's sequence; on HDA re-created by rpm.Reactions.Add on the live SRK package of the cs4 case (P19's run of probe 18's sequence)",
-   "result": "Reads 54,355.87 as written, through the lookup and through the handle Reactions.Add returned alike; after EndBasisChange and before the release both raised E_FAIL (get.3).",
+   "result": "Reads 54,355.87 as written, through the lookup and through the handle Reactions.Add returned alike; after EndBasisChange and before the release both raised E_FAIL (get.3). (2026-11-29: on P16's HDA Catalytic the same read, made only after part 2's sequence and before the save, read 2.833e7 as written: get.6, section 24.)",
    "probes": [
     "P19"
    ],
    "sections": [
-    22
+    22,
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardFrequencyFactor.get.5",
+   "object": "kinetic_reaction",
+   "member": "ForwardFrequencyFactor",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange, with the solver held, before the release; on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, through a new lookup rpm.Reactions.Item(\"HDA Catalytic\") and through the handle Reactions.Add returned alike (t = 87.36 s), where it had read back the value written (2.833e7) inside the basis change: as HDA's in P18 and P19 (get.3). In part 0's new SRK case the same law read as written after EndBasisChange (ReactantStoichCoefValue.get.4). After part 2's sequence it read as written (get.6) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardFrequencyFactor.get.6",
+   "object": "kinetic_reaction",
+   "member": "ForwardFrequencyFactor",
+   "access": "get",
+   "status": "verified",
+   "condition": "after part 2's sequence and before the save (not read right after the release); on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Reads 2.833e7 as written after part 2's sequence (t = 89.51 s), through the lookup and through the handle Reactions.Add returned alike, and before the save (t = 105.93 s) through the lookup; after EndBasisChange, before the release, both raised E_FAIL (get.5) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
    ]
   },
   {
@@ -3988,14 +4261,15 @@
    "access": "get",
    "status": "negative",
    "condition": "after EndBasisChange, with the solver held, on the reaction that a new lookup rpm.Reactions.Item(\"HDA\") returned (whether it is the one Reactions.Add returned is not known), after HDA was re-created by rpm.Reactions.Add on the converged closed-loop cs4 case, after ReactionSets.Remove(\"HDA Set\") and the switch to SRK, and written and read back inside the basis change; before R-101's set was written",
-   "result": "Raises DISP_E_EXCEPTION with E_FAIL, where it had read back the value written (0) inside the basis change, through the handle Reactions.Add returned. What made it fail is untested: the association, EndBasisChange, the reads after it, the time between the two reads (about 0.37 s), the change of handle, the reaction package manager's handle taken before the hold, or the reaction's state (P14's comparison and the whole read: ReactantStoichCoefValue.get.2); whether a release or a solve brings it back is untested too. (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.)",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, where it had read back the value written (0) inside the basis change, through the handle Reactions.Add returned. What made it fail is untested: the association, EndBasisChange, the reads after it, the time between the two reads (about 0.37 s), the change of handle, the reaction package manager's handle taken before the hold, or the reaction's state (P14's comparison and the whole read: ReactantStoichCoefValue.get.2); whether a release or a solve brings it back is untested too. (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.) (2026-11-29: on HDA Catalytic, a new reaction built under its own name on Basis 3 after the same removal and switch, P16's same read after EndBasisChange raised E_FAIL too, through a lookup and through the build's handle alike: get.5, section 24.)",
    "probes": [
     "P18",
     "P19"
    ],
    "sections": [
     21,
-    22
+    22,
+    24
    ]
   },
   {
@@ -4005,12 +4279,43 @@
    "access": "get",
    "status": "verified",
    "condition": "after the first release that followed EndBasisChange, and again after probe 14's sequence; on HDA re-created by rpm.Reactions.Add on the live SRK package of the cs4 case (P19's run of probe 18's sequence)",
-   "result": "Reads 0 as written, through the lookup and through the handle Reactions.Add returned alike; after EndBasisChange and before the release both raised E_FAIL (get.3).",
+   "result": "Reads 0 as written, through the lookup and through the handle Reactions.Add returned alike; after EndBasisChange and before the release both raised E_FAIL (get.3). (2026-11-29: on P16's HDA Catalytic the same read, made only after part 2's sequence and before the save, read 0 as written: get.6, section 24.)",
    "probes": [
     "P19"
    ],
    "sections": [
-    22
+    22,
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardTemperatureExponent.get.5",
+   "object": "kinetic_reaction",
+   "member": "ForwardTemperatureExponent",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange, with the solver held, before the release; on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, through a new lookup rpm.Reactions.Item(\"HDA Catalytic\") and through the handle Reactions.Add returned alike (t = 87.36 s), where it had read back the value written (0) inside the basis change: as HDA's in P18 and P19 (get.3). In part 0's new SRK case the same law read as written after EndBasisChange (ReactantStoichCoefValue.get.4). After part 2's sequence it read as written (get.6) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardTemperatureExponent.get.6",
+   "object": "kinetic_reaction",
+   "member": "ForwardTemperatureExponent",
+   "access": "get",
+   "status": "verified",
+   "condition": "after part 2's sequence and before the save (not read right after the release); on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Reads 0 as written after part 2's sequence (t = 89.51 s), through the lookup and through the handle Reactions.Add returned alike, and before the save (t = 105.93 s) through the lookup; after EndBasisChange, before the release, both raised E_FAIL (get.5) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
    ]
   },
   {
@@ -4089,16 +4394,18 @@
    "access": "get",
    "status": "negative",
    "condition": "after EndBasisChange and AssociateFluidPackage, with the six Arrhenius parameters written, before the set is attached to a PFR (on SRK)",
-   "result": "Raises DISP_E_EXCEPTION with E_FAIL. The next read, after the set was attached to a PFR and solved, gave -41,952; which of the two made it readable is not separated. (2026-11-28, later: in P18, on HDA re-created by rpm.Reactions.Add on the cs4 case after the switch of its live package to SRK, it raised after AssociateFluidPackage and EndBasisChange too, read through a new lookup rpm.Reactions.Item(\"HDA\"), whose identity with the reaction Reactions.Add returned cannot be told by its name, before R-101's set was written; there the stoichiometry read the sentinel and the six Arrhenius parameters raised as well: kinetic_reaction.ReactantStoichCoefValue.get.2 and ForwardFrequencyFactor.get.3 with its five twins.) (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.)",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL. The next read, after the set was attached to a PFR and solved, gave -41,952; which of the two made it readable is not separated. (2026-11-28, later: in P18, on HDA re-created by rpm.Reactions.Add on the cs4 case after the switch of its live package to SRK, it raised after AssociateFluidPackage and EndBasisChange too, read through a new lookup rpm.Reactions.Item(\"HDA\"), whose identity with the reaction Reactions.Add returned cannot be told by its name, before R-101's set was written; there the stoichiometry read the sentinel and the six Arrhenius parameters raised as well: kinetic_reaction.ReactantStoichCoefValue.get.2 and ForwardFrequencyFactor.get.3 with its five twins.) (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.) (2026-11-29: P16 read the same in part 0, on SRK in a new case, through the build's handle after EndBasisChange, as P14 did; and on HDA Catalytic, built after the removal and the switch on the live SRK package of the cs4 case, through a new lookup and through the build's handle alike after EndBasisChange, with the solver held, before the beds' sets were written. After part 2's sequence it read -41,952 (get.5): section 24.)",
    "probes": [
     "P14",
+    "P16",
     "P18",
     "P19"
    ],
    "sections": [
     18,
     21,
-    22
+    22,
+    24
    ]
   },
   {
@@ -4108,12 +4415,28 @@
    "access": "get",
    "status": "verified",
    "condition": "after the first release that followed EndBasisChange, and again after probe 14's sequence; on HDA re-created by rpm.Reactions.Add on the live SRK package of the cs4 case (P19's run of probe 18's sequence)",
-   "result": "Reads -41,952 (no unit in the log), through both the lookup and the handle Reactions.Add returned; before the release it raised E_FAIL through both (get.3). Whether R-101 used the reaction is another matter: R-101 converted no toluene (section 22).",
+   "result": "Reads -41,952 (no unit in the log), through both the lookup and the handle Reactions.Add returned; before the release it raised E_FAIL through both (get.3). Whether R-101 used the reaction is another matter: R-101 converted no toluene (section 22). (2026-11-29: on P16's HDA Catalytic the same read, made only after part 2's sequence and before the save, read -41,952: get.5, section 24.)",
    "probes": [
     "P19"
    ],
    "sections": [
-    22
+    22,
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.HeatOfReactionValue.get.5",
+   "object": "kinetic_reaction",
+   "member": "HeatOfReactionValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "after part 2's sequence and before the save (not read right after the release); on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Reads -41,952 (no unit in the log) after part 2's sequence (t = 89.51 s), through the lookup and through the handle Reactions.Add returned alike, and before the save (t = 105.93 s) through the lookup; after EndBasisChange, before the release, it raised through both (get.3), and in part 0's new SRK case it raised after EndBasisChange too, as in P14. The two beds on the set had reacted (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
    ]
   },
   {
@@ -4193,14 +4516,15 @@
    "access": "get",
    "status": "negative",
    "condition": "after EndBasisChange, with the solver held, on the reaction that a new lookup rpm.Reactions.Item(\"HDA\") returned (whether it is the one Reactions.Add returned is not known), after HDA was re-created by rpm.Reactions.Add on the converged closed-loop cs4 case, after ReactionSets.Remove(\"HDA Set\") and the switch to SRK, and written and read back inside the basis change; before R-101's set was written",
-   "result": "Reads (-32767, -32767, -32767, -32767), the unknown sentinel, where it had read back (-1, -1, 1, 1) after its write inside the basis change. In the same read Basis 2, BasisUnits \"kPa\", RateUnits \"kgmole/m3-s\", ReactionPhase 0 and both orders read as written (the saved HDA's values too, so they do not tell the two reactions apart), and the six Arrhenius parameters (ForwardFrequencyFactor.get.3 and its twins) and the heat of reaction (HeatOfReactionValue.get.3) raised. Between the read that matched (inside the basis change, through the handle Reactions.Add returned) and this one (about 0.37 s later, outside it, a lookup by Item through the reaction package manager's handle taken before the hold) came AssociateFluidPackage, EndBasisChange and the reads after it, among them R-101's set through the old handle, which raised just before this read. What made the reads fail is untested: one of these, the time between, the change of handle, the reaction package manager's handle, or the reaction's state (never attached to a unit or solved); whether a release or a solve brings them back is untested too. In P14's part 0, a new SRK case with no hold written, a reaction never attached or solved, read through the Add's handle after the association and EndBasisChange, gave the stoichiometry and the six parameters as written (its log, record 0.basis); after a second EndBasisChange, with the solver held, once its PFR had solved, a lookup by Item, through a reaction package manager taken from the basis manager at that moment, read the whole law (record 0.rewrite). Before the hold P18's same lookup through the same handle read the saved law in full (3.before). (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.)",
+   "result": "Reads (-32767, -32767, -32767, -32767), the unknown sentinel, where it had read back (-1, -1, 1, 1) after its write inside the basis change. In the same read Basis 2, BasisUnits \"kPa\", RateUnits \"kgmole/m3-s\", ReactionPhase 0 and both orders read as written (the saved HDA's values too, so they do not tell the two reactions apart), and the six Arrhenius parameters (ForwardFrequencyFactor.get.3 and its twins) and the heat of reaction (HeatOfReactionValue.get.3) raised. Between the read that matched (inside the basis change, through the handle Reactions.Add returned) and this one (about 0.37 s later, outside it, a lookup by Item through the reaction package manager's handle taken before the hold) came AssociateFluidPackage, EndBasisChange and the reads after it, among them R-101's set through the old handle, which raised just before this read. What made the reads fail is untested: one of these, the time between, the change of handle, the reaction package manager's handle, or the reaction's state (never attached to a unit or solved); whether a release or a solve brings them back is untested too. In P14's part 0, a new SRK case with no hold written, a reaction never attached or solved, read through the Add's handle after the association and EndBasisChange, gave the stoichiometry and the six parameters as written (its log, record 0.basis); after a second EndBasisChange, with the solver held, once its PFR had solved, a lookup by Item, through a reaction package manager taken from the basis manager at that moment, read the whole law (record 0.rewrite). Before the hold P18's same lookup through the same handle read the saved law in full (3.before). (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.) (2026-11-29: on HDA Catalytic, a new reaction built under its own name on Basis 3 after the same removal and switch, P16's same read after EndBasisChange read the sentinel too, through a lookup and through the build's handle alike: get.4, section 24.)",
    "probes": [
     "P18",
     "P19"
    ],
    "sections": [
     21,
-    22
+    22,
+    24
    ]
   },
   {
@@ -4210,12 +4534,43 @@
    "access": "get",
    "status": "verified",
    "condition": "after the first release that followed EndBasisChange, and again after probe 14's sequence; on HDA re-created by rpm.Reactions.Add on the live SRK package of the cs4 case (P19's run of probe 18's sequence)",
-   "result": "Reads (-1, -1, 1, 1) as written, through a new lookup rpm.Reactions.Item(\"HDA\") and through the handle Reactions.Add returned alike. After EndBasisChange and before the release, both read the -32767 sentinel (get.2), so the handle does not decide the read; between the two came R-101's write and the release, and which brought the reads back is not separated (probe 14's part 0 read its heat only after a solve: section 18).",
+   "result": "Reads (-1, -1, 1, 1) as written, through a new lookup rpm.Reactions.Item(\"HDA\") and through the handle Reactions.Add returned alike. After EndBasisChange and before the release, both read the -32767 sentinel (get.2), so the handle does not decide the read; between the two came R-101's write and the release, and which brought the reads back is not separated (probe 14's part 0 read its heat only after a solve: section 18). (2026-11-29: on P16's HDA Catalytic the same read, made only after part 2's sequence and before the save, read (-1, -1, 1, 1) as written: get.5, section 24.)",
    "probes": [
     "P19"
    ],
    "sections": [
-    22
+    22,
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReactantStoichCoefValue.get.4",
+   "object": "kinetic_reaction",
+   "member": "ReactantStoichCoefValue",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange, with the solver held, before the release; on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Reads (-32767, -32767, -32767, -32767), the unknown sentinel, through a new lookup rpm.Reactions.Item(\"HDA Catalytic\") and through the handle Reactions.Add returned alike (t = 87.36 s), where it had read back (-1, -1, 1, 1) after its write inside the basis change. In the same read Basis 3, BasisUnits \"kgmole/m3\", RateUnits \"kgmole/m3-s\", ReactionPhase 0 and both orders read as written, and the six Arrhenius parameters (their get.5 entries) and the heat of reaction (HeatOfReactionValue.get.3) raised E_FAIL: as HDA's in P18 and P19 (get.2). In part 0 of the same run, in a new SRK case with no hold written, the same law read as written after EndBasisChange through the build's handle, only its heat of reaction raising; which feature of part 2's state made the reads fail is not separated. After part 2's sequence it read as written (get.5) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReactantStoichCoefValue.get.5",
+   "object": "kinetic_reaction",
+   "member": "ReactantStoichCoefValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "after part 2's sequence and before the save (not read right after the release); on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Reads (-1, -1, 1, 1) as written after part 2's sequence (t = 89.51 s), through a new lookup rpm.Reactions.Item(\"HDA Catalytic\") and through the handle Reactions.Add returned alike, and before the save (t = 105.93 s) through the lookup; after EndBasisChange, before the release, both had read the sentinel (get.4). The law was not read between the release and the end of that sequence, so which of the release, its solve, the column run or the time between brought the reads back is not separated; the two beds on its set had reacted (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
    ]
   },
   {
@@ -4240,14 +4595,16 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Adds the reactants in order; the first one added is the base component (toluene for R1, benzene for the side reaction R2). (2026-11-28, later: on HDA re-created by rpm.Reactions.Add on the converged closed-loop cs4 case after the switch to SRK, inside the basis change with the solver held, P18's four Reactants.Add (Toluene, Hydrogen, Benzene, Methane) returned; its base component was then recorded only as a COM object's repr: BaseComponent.get.)",
+   "result": "Adds the reactants in order; the first one added is the base component (toluene for R1, benzene for the side reaction R2). (2026-11-28, later: on HDA re-created by rpm.Reactions.Add on the converged closed-loop cs4 case after the switch to SRK, inside the basis change with the solver held, P18's four Reactants.Add (Toluene, Hydrogen, Benzene, Methane) returned; its base component was then recorded only as a COM object's repr: BaseComponent.get.) (2026-11-29: on HDA Catalytic, built by rpm.Reactions.Add on the same case in the same state, P16's four Reactants.Add returned: reaction_package_manager.Reactions.Add.call.4.)",
    "probes": [
     "P10",
+    "P16",
     "P18"
    ],
    "sections": [
     12,
-    21
+    21,
+    24
    ]
   },
   {
@@ -4323,14 +4680,15 @@
    "access": "get",
    "status": "negative",
    "condition": "after EndBasisChange, with the solver held, on the reaction that a new lookup rpm.Reactions.Item(\"HDA\") returned (whether it is the one Reactions.Add returned is not known), after HDA was re-created by rpm.Reactions.Add on the converged closed-loop cs4 case, after ReactionSets.Remove(\"HDA Set\") and the switch to SRK, and written and read back inside the basis change; before R-101's set was written",
-   "result": "Raises DISP_E_EXCEPTION with E_FAIL, where it had read back the value written (211,200.8) inside the basis change, through the handle Reactions.Add returned. What made it fail is untested: the association, EndBasisChange, the reads after it, the time between the two reads (about 0.37 s), the change of handle, the reaction package manager's handle taken before the hold, or the reaction's state (P14's comparison and the whole read: ReactantStoichCoefValue.get.2); whether a release or a solve brings it back is untested too. (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.)",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, where it had read back the value written (211,200.8) inside the basis change, through the handle Reactions.Add returned. What made it fail is untested: the association, EndBasisChange, the reads after it, the time between the two reads (about 0.37 s), the change of handle, the reaction package manager's handle taken before the hold, or the reaction's state (P14's comparison and the whole read: ReactantStoichCoefValue.get.2); whether a release or a solve brings it back is untested too. (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.) (2026-11-29: on HDA Catalytic, a new reaction built under its own name on Basis 3 after the same removal and switch, P16's same read after EndBasisChange raised E_FAIL too, through a lookup and through the build's handle alike: get.5, section 24.)",
    "probes": [
     "P18",
     "P19"
    ],
    "sections": [
     21,
-    22
+    22,
+    24
    ]
   },
   {
@@ -4340,12 +4698,43 @@
    "access": "get",
    "status": "verified",
    "condition": "after the first release that followed EndBasisChange, and again after probe 14's sequence; on HDA re-created by rpm.Reactions.Add on the live SRK package of the cs4 case (P19's run of probe 18's sequence)",
-   "result": "Reads 211,200.8 as written, through the lookup and through the handle Reactions.Add returned alike; after EndBasisChange and before the release both raised E_FAIL (get.3).",
+   "result": "Reads 211,200.8 as written, through the lookup and through the handle Reactions.Add returned alike; after EndBasisChange and before the release both raised E_FAIL (get.3). (2026-11-29: on P16's HDA Catalytic the same read, made only after part 2's sequence and before the save, read 148,113.84 as written: get.6, section 24.)",
    "probes": [
     "P19"
    ],
    "sections": [
-    22
+    22,
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseActivationEnergy.get.5",
+   "object": "kinetic_reaction",
+   "member": "ReverseActivationEnergy",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange, with the solver held, before the release; on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, through a new lookup rpm.Reactions.Item(\"HDA Catalytic\") and through the handle Reactions.Add returned alike (t = 87.36 s), where it had read back the value written (148,113.84) inside the basis change: as HDA's in P18 and P19 (get.3). In part 0's new SRK case the same law read as written after EndBasisChange (ReactantStoichCoefValue.get.4). After part 2's sequence it read as written (get.6) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseActivationEnergy.get.6",
+   "object": "kinetic_reaction",
+   "member": "ReverseActivationEnergy",
+   "access": "get",
+   "status": "verified",
+   "condition": "after part 2's sequence and before the save (not read right after the release); on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Reads 148,113.84 as written after part 2's sequence (t = 89.51 s), through the lookup and through the handle Reactions.Add returned alike, and before the save (t = 105.93 s) through the lookup; after EndBasisChange, before the release, both raised E_FAIL (get.5) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
    ]
   },
   {
@@ -4401,14 +4790,15 @@
    "access": "get",
    "status": "negative",
    "condition": "after EndBasisChange, with the solver held, on the reaction that a new lookup rpm.Reactions.Item(\"HDA\") returned (whether it is the one Reactions.Add returned is not known), after HDA was re-created by rpm.Reactions.Add on the converged closed-loop cs4 case, after ReactionSets.Remove(\"HDA Set\") and the switch to SRK, and written and read back inside the basis change; before R-101's set was written",
-   "result": "Raises DISP_E_EXCEPTION with E_FAIL, where it had read back the value written (0) inside the basis change, through the handle Reactions.Add returned. What made it fail is untested: the association, EndBasisChange, the reads after it, the time between the two reads (about 0.37 s), the change of handle, the reaction package manager's handle taken before the hold, or the reaction's state (P14's comparison and the whole read: ReactantStoichCoefValue.get.2); whether a release or a solve brings it back is untested too. (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.)",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, where it had read back the value written (0) inside the basis change, through the handle Reactions.Add returned. What made it fail is untested: the association, EndBasisChange, the reads after it, the time between the two reads (about 0.37 s), the change of handle, the reaction package manager's handle taken before the hold, or the reaction's state (P14's comparison and the whole read: ReactantStoichCoefValue.get.2); whether a release or a solve brings it back is untested too. (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.) (2026-11-29: on HDA Catalytic, a new reaction built under its own name on Basis 3 after the same removal and switch, P16's same read after EndBasisChange raised E_FAIL too, through a lookup and through the build's handle alike: get.5, section 24.)",
    "probes": [
     "P18",
     "P19"
    ],
    "sections": [
     21,
-    22
+    22,
+    24
    ]
   },
   {
@@ -4418,12 +4808,43 @@
    "access": "get",
    "status": "verified",
    "condition": "after the first release that followed EndBasisChange, and again after probe 14's sequence; on HDA re-created by rpm.Reactions.Add on the live SRK package of the cs4 case (P19's run of probe 18's sequence)",
-   "result": "Reads 0 as written, through the lookup and through the handle Reactions.Add returned alike; after EndBasisChange and before the release both raised E_FAIL (get.3).",
+   "result": "Reads 0 as written, through the lookup and through the handle Reactions.Add returned alike; after EndBasisChange and before the release both raised E_FAIL (get.3). (2026-11-29: on P16's HDA Catalytic the same read, made only after part 2's sequence and before the save, read 0 as written: get.6, section 24.)",
    "probes": [
     "P19"
    ],
    "sections": [
-    22
+    22,
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseFrequencyFactor.get.5",
+   "object": "kinetic_reaction",
+   "member": "ReverseFrequencyFactor",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange, with the solver held, before the release; on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, through a new lookup rpm.Reactions.Item(\"HDA Catalytic\") and through the handle Reactions.Add returned alike (t = 87.36 s), where it had read back the value written (0) inside the basis change: as HDA's in P18 and P19 (get.3). In part 0's new SRK case the same law read as written after EndBasisChange (ReactantStoichCoefValue.get.4). After part 2's sequence it read as written (get.6) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseFrequencyFactor.get.6",
+   "object": "kinetic_reaction",
+   "member": "ReverseFrequencyFactor",
+   "access": "get",
+   "status": "verified",
+   "condition": "after part 2's sequence and before the save (not read right after the release); on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Reads 0 as written after part 2's sequence (t = 89.51 s), through the lookup and through the handle Reactions.Add returned alike, and before the save (t = 105.93 s) through the lookup; after EndBasisChange, before the release, both raised E_FAIL (get.5) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
    ]
   },
   {
@@ -4479,14 +4900,15 @@
    "access": "get",
    "status": "negative",
    "condition": "after EndBasisChange, with the solver held, on the reaction that a new lookup rpm.Reactions.Item(\"HDA\") returned (whether it is the one Reactions.Add returned is not known), after HDA was re-created by rpm.Reactions.Add on the converged closed-loop cs4 case, after ReactionSets.Remove(\"HDA Set\") and the switch to SRK, and written and read back inside the basis change; before R-101's set was written",
-   "result": "Raises DISP_E_EXCEPTION with E_FAIL, where it had read back the value written (0) inside the basis change, through the handle Reactions.Add returned. What made it fail is untested: the association, EndBasisChange, the reads after it, the time between the two reads (about 0.37 s), the change of handle, the reaction package manager's handle taken before the hold, or the reaction's state (P14's comparison and the whole read: ReactantStoichCoefValue.get.2); whether a release or a solve brings it back is untested too. (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.)",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, where it had read back the value written (0) inside the basis change, through the handle Reactions.Add returned. What made it fail is untested: the association, EndBasisChange, the reads after it, the time between the two reads (about 0.37 s), the change of handle, the reaction package manager's handle taken before the hold, or the reaction's state (P14's comparison and the whole read: ReactantStoichCoefValue.get.2); whether a release or a solve brings it back is untested too. (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.) (2026-11-29: on HDA Catalytic, a new reaction built under its own name on Basis 3 after the same removal and switch, P16's same read after EndBasisChange raised E_FAIL too, through a lookup and through the build's handle alike: get.5, section 24.)",
    "probes": [
     "P18",
     "P19"
    ],
    "sections": [
     21,
-    22
+    22,
+    24
    ]
   },
   {
@@ -4496,12 +4918,43 @@
    "access": "get",
    "status": "verified",
    "condition": "after the first release that followed EndBasisChange, and again after probe 14's sequence; on HDA re-created by rpm.Reactions.Add on the live SRK package of the cs4 case (P19's run of probe 18's sequence)",
-   "result": "Reads 0 as written, through the lookup and through the handle Reactions.Add returned alike; after EndBasisChange and before the release both raised E_FAIL (get.3).",
+   "result": "Reads 0 as written, through the lookup and through the handle Reactions.Add returned alike; after EndBasisChange and before the release both raised E_FAIL (get.3). (2026-11-29: on P16's HDA Catalytic the same read, made only after part 2's sequence and before the save, read 0 as written: get.6, section 24.)",
    "probes": [
     "P19"
    ],
    "sections": [
-    22
+    22,
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseTemperatureExponent.get.5",
+   "object": "kinetic_reaction",
+   "member": "ReverseTemperatureExponent",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange, with the solver held, before the release; on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, through a new lookup rpm.Reactions.Item(\"HDA Catalytic\") and through the handle Reactions.Add returned alike (t = 87.36 s), where it had read back the value written (0) inside the basis change: as HDA's in P18 and P19 (get.3). In part 0's new SRK case the same law read as written after EndBasisChange (ReactantStoichCoefValue.get.4). After part 2's sequence it read as written (get.6) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseTemperatureExponent.get.6",
+   "object": "kinetic_reaction",
+   "member": "ReverseTemperatureExponent",
+   "access": "get",
+   "status": "verified",
+   "condition": "after part 2's sequence and before the save (not read right after the release); on HDA Catalytic, built new under its own name on Basis 3 by rpm.Reactions.Add after Remove(\"HDA Set\") and the switch to SRK, inside the basis change with the solver held",
+   "result": "Reads 0 as written after part 2's sequence (t = 89.51 s), through the lookup and through the handle Reactions.Add returned alike, and before the save (t = 105.93 s) through the lookup; after EndBasisChange, before the release, both raised E_FAIL (get.5) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
    ]
   },
   {
@@ -4795,12 +5248,16 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Adds a feed to the mixer: after Feeds.Remove detached the wired recycle stream, the estimate stream was added as the new mixer feed, and with the Recycle between the tee product and the estimate the loop converged (RecycleConvergence 1 after 6 iterations, estimate 400 = recycle 400).",
+   "result": "Adds a feed to the mixer: after Feeds.Remove detached the wired recycle stream, the estimate stream was added as the new mixer feed, and with the Recycle between the tee product and the estimate the loop converged (RecycleConvergence 1 after 6 iterations, estimate 400 = recycle 400). (2026-11-28: R2, on the cs4 build, D0's quench mixer took bed 1's product and Quench Gas) (2026-11-29: P16's R-101 Quench Mixer, added under the hold after R-101's removal on the converged closed-loop cs4 case switched to SRK, took bed 1's outlet and Quench Gas; AttachedFeeds then read both: section 24.)",
    "probes": [
-    "P7"
+    "P7",
+    "P16",
+    "R2"
    ],
    "sections": [
-    10
+    10,
+    23,
+    24
    ]
   },
   {
@@ -4825,14 +5282,18 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Adds a feed stream to the PFR; written and read back (P10). cs4's R-101 takes both its feeds, Heated Feed and Quench Gas, at the inlet: a PFR has no side nozzle (P11).",
+   "result": "Adds a feed stream to the PFR; written and read back (P10). cs4's R-101 takes both its feeds, Heated Feed and Quench Gas, at the inlet: a PFR has no side nozzle (P11). (2026-11-28: R2, under D0's structural hold after the switch to SRK: R-101 Bed 1 took Heated Feed, and R-101 Bed 2 the quench mixer's product, R-101 Bed 2 Inlet) (2026-11-29: P16, under the hold after R-101's removal on the converged closed-loop cs4 case switched to SRK: R-101 Bed 1 took Heated Feed, and R-101 Bed 2 the quench mixer's product, R-101 Bed 2 Inlet; AttachedFeeds then read them: section 24.)",
    "probes": [
     "P10",
-    "P11"
+    "P11",
+    "P16",
+    "R2"
    ],
    "sections": [
     12,
-    13
+    13,
+    23,
+    24
    ]
   },
   {
@@ -4872,15 +5333,17 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads 20 by default (P10; P11 built R-101 with the defaults and never read it); after P13's writes on R-101 it reads back 40.0, 80.0 and 20.0.",
+   "result": "Reads 20 by default (P10; P11 built R-101 with the defaults and never read it); after P13's writes on R-101 it reads back 40.0, 80.0 and 20.0. (2026-11-29: 20 by default on the standalone PFR of P16's part 0 and on both beds of R-101, and again after part 2's sequence and at the save: section 24.)",
    "probes": [
     "P10",
-    "P13"
+    "P13",
+    "P16"
    ],
    "sections": [
     12,
     15,
-    16
+    16,
+    24
    ]
   },
   {
@@ -4906,12 +5369,14 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads 1 by default.",
+   "result": "Reads 1 by default. (2026-11-29: 1 by default on the standalone PFR of P16's part 0 and on both beds of R-101, so the sizing's conditional write NumberOfTubes = 1 was not made and stays unexecuted: section 24.)",
    "probes": [
-    "P10"
+    "P10",
+    "P16"
    ],
    "sections": [
-    12
+    12,
+    24
    ]
   },
   {
@@ -4936,12 +5401,14 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads 0 (user specified) by default.",
+   "result": "Reads 0 (user specified) by default. (2026-11-29: 0 by default on the standalone PFR of P16's part 0 and on both beds of R-101, so the sizing's conditional write PressureDropType = 0 was not made and stays unexecuted: section 24.)",
    "probes": [
-    "P10"
+    "P10",
+    "P16"
    ],
    "sections": [
-    12
+    12,
+    24
    ]
   },
   {
@@ -4966,12 +5433,14 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "User-specified pressure drop in kPa (117.21), written and read back; the outlet solves at feed − ΔP, 3474.96 kPa.",
+   "result": "User-specified pressure drop in kPa (117.21), written and read back; the outlet solves at feed − ΔP, 3474.96 kPa. (2026-11-29: 50 kPa on R-101's two new beds, read back; after the release each bed's outlet read 50 kPa below its inlet (P16): section 24.)",
    "probes": [
-    "P10"
+    "P10",
+    "P16"
    ],
    "sections": [
-    12
+    12,
+    24
    ]
   },
   {
@@ -4996,14 +5465,18 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "Assigns the outlet stream, read back (P10); cs4's R-101 got Product Reactor Effluent and no energy stream (P11).",
+   "result": "Assigns the outlet stream, read back (P10); cs4's R-101 got Product Reactor Effluent and no energy stream (P11). (2026-11-28: R2, the two beds on the cs4 build, with no reaction set and no geometry, took their products; the case was released and saved) (2026-11-29: P16, the two new beds in the same state took R-101 Bed 1 Outlet and Reactor Effluent; Product.name then read them, and the beds solved after the release: section 24.)",
    "probes": [
     "P10",
-    "P11"
+    "P11",
+    "P16",
+    "R2"
    ],
    "sections": [
     12,
-    13
+    13,
+    23,
+    24
    ]
   },
   {
@@ -5062,12 +5535,28 @@
    "access": "get",
    "status": "negative",
    "condition": "R-101 of the cs4 case on SRK, its ReactionSet written after EndBasisChange with the solver held (put.2), read after the first release and after probe 14's sequence (P19)",
-   "result": "Raises DISP_E_EXCEPTION with E_FAIL, through a fresh handle and through the handle taken before the hold. The fresh read's calls were made apart: Operations.Item(\"R-101 Reactor\") returned, its ReactionSet raised, so the name was not read. After the release R-101 converted no toluene (section 22).",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL, through a fresh handle and through the handle taken before the hold. The fresh read's calls were made apart: Operations.Item(\"R-101 Reactor\") returned, its ReactionSet raised, so the name was not read. After the release R-101 converted no toluene (section 22). (2026-11-29: on P16's two new beds the same fresh read returned the set's name after the release: get.5, section 24.)",
    "probes": [
     "P19"
    ],
    "sections": [
-    22
+    22,
+    24
+   ]
+  },
+  {
+   "id": "pfr.ReactionSet.get.5",
+   "object": "pfr",
+   "member": "ReactionSet",
+   "access": "get",
+   "status": "verified",
+   "condition": "R-101's two new beds of put.3: by name right after the write, under the hold; through fresh handles (Operations.Item, its ReactionSet, that object's name, each call apart) after the first release on SRK, after part 2's sequence and before the save",
+   "result": "Reads \"HDA Catalytic Set\" at each of the four reads on both beds; every call of the fresh reads returned. On the old R-101 the same fresh read raised E_FAIL in its ReactionSet after the release (get.4, P19) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
    ]
   },
   {
@@ -5077,14 +5566,15 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "Assigns the reaction set; reads back \"HDA-Kinetic\". (2026-11-28, later: P11's write of R-101's set after EndBasisChange, with rpm.ReactionSets.Item(\"HDA Set\"), read back \"HDA Set\" (its log); on R-101 of the converged closed-loop cs4 case, after ReactionSets.Remove(\"HDA Set\"), the switch to SRK and the set's re-creation, P18's write returned and did not read back: put.2.)",
+   "result": "Assigns the reaction set; reads back \"HDA-Kinetic\". (2026-11-28, later: P11's write of R-101's set after EndBasisChange, with rpm.ReactionSets.Item(\"HDA Set\"), read back \"HDA Set\" (its log); on R-101 of the converged closed-loop cs4 case, after ReactionSets.Remove(\"HDA Set\"), the switch to SRK and the set's re-creation, P18's write returned and did not read back: put.2.) (2026-11-29: on R-101's two new beds, added after R-101's removal on the switched SRK case, P16's write with the object ReactionSets.Add had returned read back \"HDA Catalytic Set\" and the beds reacted: put.3.)",
    "probes": [
     "P10",
     "P11"
    ],
    "sections": [
     12,
-    21
+    21,
+    24
    ]
   },
   {
@@ -5094,14 +5584,30 @@
    "access": "put",
    "status": "negative",
    "condition": "R-101 of the converged closed-loop cs4 case, on SRK, after EndBasisChange with the solver held, after ReactionSets.Remove(\"HDA Set\") on the set it held and the set's re-creation under the same name, written through a handle just taken (flowsheet Operations.Item) with the object rpm.ReactionSets.Item(\"HDA Set\") returned after EndBasisChange (whether it is the set ReactionSets.Add returned cannot be told by its name)",
-   "result": "The write (probe 11's after EndBasisChange, by the same name (P11 looked the set up through a reaction package manager taken from the basis manager at the write, on the PFR it had just added; P18 through the reaction package manager's handle taken before the hold); in P11's build it read back \"HDA Set\") returned with no COM error, and its read-back str(R-101.ReactionSet.name) raised DISP_E_EXCEPTION with E_FAIL through that handle and through the one taken before the hold (get.3); which call of each read raised is not separated. So whether the write took effect is not known. Recorded as negative: the write was executed and its read-back, by which the probes verify a write, failed; whether it was accepted with no effect is not known. (2026-11-28, later still: in P19 the same write after the same sequence returned again; after the first release and after probe 14's sequence R-101's ReactionSet still raised E_FAIL, and R-101 converted no toluene. That the write did not attach the set as the solve needs is inferred from these reads; what R-101 holds is not read: pfr.ReactionSet.get.4, section 22.)",
+   "result": "The write (probe 11's after EndBasisChange, by the same name (P11 looked the set up through a reaction package manager taken from the basis manager at the write, on the PFR it had just added; P18 through the reaction package manager's handle taken before the hold); in P11's build it read back \"HDA Set\") returned with no COM error, and its read-back str(R-101.ReactionSet.name) raised DISP_E_EXCEPTION with E_FAIL through that handle and through the one taken before the hold (get.3); which call of each read raised is not separated. So whether the write took effect is not known. Recorded as negative: the write was executed and its read-back, by which the probes verify a write, failed; whether it was accepted with no effect is not known. (2026-11-28, later still: in P19 the same write after the same sequence returned again; after the first release and after probe 14's sequence R-101's ReactionSet still raised E_FAIL, and R-101 converted no toluene. That the write did not attach the set as the solve needs is inferred from these reads; what R-101 holds is not read: pfr.ReactionSet.get.4, section 22.) (2026-11-29: in P16 the old R-101 was removed instead, after the same removal and switch, and two new PFRs written with the object ReactionSets.Add had returned read the new set back and reacted: put.3, section 24.)",
    "probes": [
     "P18",
     "P19"
    ],
    "sections": [
     21,
-    22
+    22,
+    24
+   ]
+  },
+  {
+   "id": "pfr.ReactionSet.put.3",
+   "object": "pfr",
+   "member": "ReactionSet",
+   "access": "put",
+   "status": "verified",
+   "condition": "each of R-101's two new beds (pfreactorop, added by Operations.Add under the hold after Operations.Remove(\"R-101 Reactor\")), on the converged closed-loop cs4 case after ReactionSets.Remove(\"HDA Set\"), the switch to SRK, the new set's build, its AssociateFluidPackage and EndBasisChange, with the solver held; written with the object that rpm.ReactionSets.Add had returned (HDA Catalytic Set)",
+   "result": "Returned, and str(bed.ReactionSet.name) read \"HDA Catalytic Set\" right after the write on each bed; it read so again through fresh handles after the first release, after part 2's sequence and before the save (get.5). After the release the beds converted 61.25 % and 37.46 % of their feeds' toluene at the reactor module's volumes, so the set is attached as the solve needs it. In P18 and P19 the old R-101, written after EndBasisChange with the set looked up by name, read no set back, and in P19, after the release, it converted no toluene (put.2). P16 changed two things at once, a new PFR in place of the old one and the handle Add returned in place of a lookup, so which of them mattered is not separated (it bears on D1's BED_SET_HANDLES) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
    ]
   },
   {
@@ -5186,12 +5692,14 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "Written and read back (2.9047 m); kept fixed while the length carries the volume.",
+   "result": "Written and read back (2.9047 m); kept fixed while the length carries the volume. (2026-11-29: 2.3 m on R-101's two new beds under the hold after the switch to SRK, read back, and again at the save (P16): section 24.)",
    "probes": [
-    "P10"
+    "P10",
+    "P16"
    ],
    "sections": [
-    12
+    12,
+    24
    ]
   },
   {
@@ -5216,12 +5724,14 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads back the written length, also under the hold, where the volume and the product still read the previous solution (read results after the release).",
+   "result": "Reads back the written length, also under the hold, where the volume and the product still read the previous solution (read results after the release). (2026-11-29: P16 read back each length it wrote on R-101's two new beds in parts 2 and 6, under the hold and after the releases, and part 8's lengths only at its returns to the oracle's inputs: section 24.)",
    "probes": [
-    "P10"
+    "P10",
+    "P16"
    ],
    "sections": [
-    12
+    12,
+    24
    ]
   },
   {
@@ -5231,13 +5741,15 @@
    "access": "put",
    "status": "verified",
    "condition": "under the hold (CanSolve False)",
-   "result": "V/(π/4·D²·N) at the fixed diameter sets the volume: V reads back exactly (172.698 m³ = 1.5 × V, 91.05 %) after the release; the 0.5–2.0 × V sweep is monotone, paths agree within 2.5e-6.",
+   "result": "V/(π/4·D²·N) at the fixed diameter sets the volume: V reads back exactly (172.698 m³ = 1.5 × V, 91.05 %) after the release; the 0.5–2.0 × V sweep is monotone, paths agree within 2.5e-6. (2026-11-29: on R-101's two new beds of the cs4 case on SRK, P16 wrote the lengths under the hold at their build (7.1767 and 2.6926 m, the reactor module's volumes at 2.3 m), at each point of part 6's searches, in the open loop with both recycles ignored and in the closed loop, and in part 8's moves on a reopened copy. Each write of parts 2 and 6 read back; part 8's lengths were read only at its returns to the oracle's inputs; the volume, read after part 2's sequence, after each open-loop point, at part 8's returns and at the save, read π/4 · 2.3² · L: section 24.)",
    "probes": [
-    "P10"
+    "P10",
+    "P16"
    ],
    "sections": [
     11,
-    12
+    12,
+    24
    ]
   },
   {
@@ -5280,14 +5792,16 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads 1 by default. (2026-11-27: P14 read 1 again, on a new PFR in a new SRK case.)",
+   "result": "Reads 1 by default. (2026-11-27: P14 read 1 again, on a new PFR in a new SRK case.) (2026-11-29: P16 read 1 on the standalone PFR of its part 0 and on both beds of R-101, by default after their Add, after part 2's sequence and at the save: section 24.)",
    "probes": [
     "P10",
-    "P14"
+    "P14",
+    "P16"
    ],
    "sections": [
     12,
-    18
+    18,
+    24
    ]
   },
   {
@@ -5416,6 +5930,21 @@
    ],
    "sections": [
     21
+   ]
+  },
+  {
+   "id": "reaction_package_manager.ReactionSets.Add.call.3",
+   "object": "reaction_package_manager",
+   "member": "ReactionSets.Add",
+   "access": "call",
+   "status": "verified",
+   "condition": "\"HDA Catalytic Set\", a name the case had not held, in the case's reaction package manager (rpm), with the live package of the converged closed-loop cs4 case switched to SRK after ReactionSets.Remove(\"HDA Set\") on the package's collection, inside the same basis change with the solver held",
+   "result": "Returned an object whose name read \"HDA Catalytic Set\"; right after it the package's sets read [] (by Names, with no Count). After the reaction's build the case's sets read [\"HDA Catalytic Set\"], after AssociateFluidPackage the package's too (reaction_set.AssociateFluidPackage.call.3), and after EndBasisChange both, the case's exactly so (one entry). Each of R-101's two new beds took the object it returned as its ReactionSet and read it back at every later read, and both beds reacted after the release (pfr.ReactionSet.put.3) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
    ]
   },
   {
@@ -5570,6 +6099,21 @@
    ]
   },
   {
+   "id": "reaction_package_manager.Reactions.Add.call.4",
+   "object": "reaction_package_manager",
+   "member": "Reactions.Add",
+   "access": "call",
+   "status": "verified",
+   "condition": "\"kineticrxn\", named \"HDA Catalytic\" (a name the case had not held; HDA was no longer listed after the removal), in the case's reaction package manager (rpm), in the state of ReactionSets.Add.call.3",
+   "result": "Returned an object whose name read \"HDA Catalytic\"; its four Reactants.Add (Toluene, Hydrogen, Benzene, Methane) returned, and the stoichiometry (-1, -1, 1, 1) and the orders (1, 0.5, 0, 0) and (0, 0, 0, 0) were written and read back. After ActiveReactions.Add in the new set it read Basis 3, BasisUnits \"kgmole/m3\", RateUnits \"kgmole/m3-s\" and ReactionPhase 1, its six Arrhenius parameters and heat of reaction raising (the defaults P14 read in a new case); Basis 3 (over the default 3), A = 2.833e7, E = 148,113.84, β = 0, A′ = 0, E′ = E, β′ = 0 and ReactionPhase 0, last (Turton's Problem 13.11 on concentrations, in probe 10's order), were each written and read back. After EndBasisChange the case's reactions read [\"HDA Catalytic\"], and the law's reads failed there as HDA's did in P18 and P19 (kinetic_reaction.ReactantStoichCoefValue.get.4 and the six parameters' get.5 entries); after part 2's sequence they read it as written (ReactantStoichCoefValue.get.5, the get.6 entries and HeatOfReactionValue.get.5) (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
+   ]
+  },
+  {
    "id": "reaction_package_manager.Reactions.Count.get",
    "object": "reaction_package_manager",
    "member": "Reactions.Count",
@@ -5591,13 +6135,15 @@
    "access": "get",
    "status": "verified",
    "condition": "outside a basis change",
-   "result": "Item(name) returns the reaction by name: P14 read its part-0 law through it after a second EndBasisChange, with the solver held, once its PFR had solved (its log, record 0.rewrite: can_solve_held false); P18 read HDA's law through it on the saved cs4 case before the hold, as saved. After HDA was re-created and EndBasisChange, with the solver held, a new lookup returned a reaction (whether the one Reactions.Add created cannot be told: its name and the members that read are the saved HDA's too) whose Basis, units, phase and orders read as written, while its stoichiometry read the sentinel and its six Arrhenius parameters and heat of reaction raised (kinetic_reaction.ReactantStoichCoefValue.get.2 and the get.3 entries).",
+   "result": "Item(name) returns the reaction by name: P14 read its part-0 law through it after a second EndBasisChange, with the solver held, once its PFR had solved (its log, record 0.rewrite: can_solve_held false); P18 read HDA's law through it on the saved cs4 case before the hold, as saved. After HDA was re-created and EndBasisChange, with the solver held, a new lookup returned a reaction (whether the one Reactions.Add created cannot be told: its name and the members that read are the saved HDA's too) whose Basis, units, phase and orders read as written, while its stoichiometry read the sentinel and its six Arrhenius parameters and heat of reaction raised (kinetic_reaction.ReactantStoichCoefValue.get.2 and the get.3 entries). (2026-11-29: P16's Item(\"HDA Catalytic\") returned after EndBasisChange with the solver held, after part 2's sequence and before the save; the law it gave failed to read after EndBasisChange and read as written after the sequence (kinetic_reaction.ReactantStoichCoefValue.get.4 and get.5): section 24.)",
    "probes": [
     "P14",
+    "P16",
     "P18"
    ],
    "sections": [
-    21
+    21,
+    24
    ]
   },
   {
@@ -5652,12 +6198,13 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Activates a reaction in the set: Add(\"HDA\") in Set-1 (P2); Add(\"R1\") in HDA-Kinetic, after which R1 reads Basis 3 and ReactionPhase 1 (liquid) by default (P10); cs4's kinetic set as in P10 (P11); cs5's two conversion reactions, both active in one set (P12). (2026-11-28, later: Add(\"HDA\") in HDA Set, re-created by rpm.ReactionSets.Add on the converged closed-loop cs4 case after the switch to SRK, inside the basis change with the solver held, returned, and ActiveReactions.Names then read [\"HDA\"]; P18 wrote Basis 2, the six Arrhenius parameters and ReactionPhase 0 right after it and read none of the defaults.)",
+   "result": "Activates a reaction in the set: Add(\"HDA\") in Set-1 (P2); Add(\"R1\") in HDA-Kinetic, after which R1 reads Basis 3 and ReactionPhase 1 (liquid) by default (P10); cs4's kinetic set as in P10 (P11); cs5's two conversion reactions, both active in one set (P12). (2026-11-28, later: Add(\"HDA\") in HDA Set, re-created by rpm.ReactionSets.Add on the converged closed-loop cs4 case after the switch to SRK, inside the basis change with the solver held, returned, and ActiveReactions.Names then read [\"HDA\"]; P18 wrote Basis 2, the six Arrhenius parameters and ReactionPhase 0 right after it and read none of the defaults.) (2026-11-29: Add(\"HDA Catalytic\") in HDA Catalytic Set, built by rpm.ReactionSets.Add on the converged closed-loop cs4 case after the removal and the switch to SRK, inside the basis change with the solver held, returned; ActiveReactions.Names then read [\"HDA Catalytic\"], and the reaction read Basis 3 and ReactionPhase 1 by default, as R1 did in P10 (P16).)",
    "probes": [
     "P2",
     "P10",
     "P11",
     "P12",
+    "P16",
     "P18"
    ],
    "sections": [
@@ -5665,7 +6212,8 @@
     12,
     13,
     14,
-    21
+    21,
+    24
    ]
   },
   {
@@ -5675,14 +6223,16 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Lists the set's active reactions: [\"HDA\"] on P2's Set-1 and [\"R1\"] on P10's HDA-Kinetic, each a new set in a build (their logs); [\"HDA\"] on HDA Set re-created by rpm.ReactionSets.Add on the converged closed-loop cs4 case after the switch to SRK, after ActiveReactions.Add(\"HDA\"), inside the basis change through the handle ReactionSets.Add returned and after EndBasisChange through rpm.ReactionSets.Item(\"HDA Set\") (P18).",
+   "result": "Lists the set's active reactions: [\"HDA\"] on P2's Set-1 and [\"R1\"] on P10's HDA-Kinetic, each a new set in a build (their logs); [\"HDA\"] on HDA Set re-created by rpm.ReactionSets.Add on the converged closed-loop cs4 case after the switch to SRK, after ActiveReactions.Add(\"HDA\"), inside the basis change through the handle ReactionSets.Add returned and after EndBasisChange through rpm.ReactionSets.Item(\"HDA Set\") (P18). (2026-11-29: [\"HDA Catalytic\"] on HDA Catalytic Set, after ActiveReactions.Add(\"HDA Catalytic\"), through the handle ReactionSets.Add returned inside the basis change and through rpm.ReactionSets.Item(\"HDA Catalytic Set\") after EndBasisChange (P16).)",
    "probes": [
     "P2",
     "P10",
+    "P16",
     "P18"
    ],
    "sections": [
-    21
+    21,
+    24
    ]
   },
   {
@@ -5709,12 +6259,28 @@
    "access": "call",
    "status": "verified",
    "condition": "the set re-created under the name of the set on which ReactionSets.Remove had returned, with the live package (pkg) of the converged closed-loop cs4 case switched to SRK, inside the basis change with the solver held, through the handle ReactionSets.Add returned",
-   "result": "Returned None; with its two read-backs it took 0.005 s. The package's sets then read [\"HDA Set\"] (they had read [] right after ReactionSets.Add, by Names with no Count, and were not read between, so whether the association or the reaction's build put the set there is not separated), and the case's sets [\"HDA Set\"]; after EndBasisChange both read [\"HDA Set\"]. Whether the set is associated with the package as a solve needs is untested: run plan section 2.4 leaves that to the solve, which P18 did not reach.",
+   "result": "Returned None; with its two read-backs it took 0.005 s. The package's sets then read [\"HDA Set\"] (they had read [] right after ReactionSets.Add, by Names with no Count, and were not read between, so whether the association or the reaction's build put the set there is not separated), and the case's sets [\"HDA Set\"]; after EndBasisChange both read [\"HDA Set\"]. Whether the set is associated with the package as a solve needs is untested: run plan section 2.4 leaves that to the solve, which P18 did not reach. (2026-11-29: P16's new set, associated the same way after the same removal and switch, served the solve of the two new beds: call.3, section 24.)",
    "probes": [
     "P18"
    ],
    "sections": [
-    21
+    21,
+    24
+   ]
+  },
+  {
+   "id": "reaction_set.AssociateFluidPackage.call.3",
+   "object": "reaction_set",
+   "member": "AssociateFluidPackage",
+   "access": "call",
+   "status": "verified",
+   "condition": "a new set (HDA Catalytic Set, made by reaction_package_manager.ReactionSets.Add.call.3) with the live package (pkg) of the converged closed-loop cs4 case switched to SRK after ReactionSets.Remove(\"HDA Set\"), inside the same basis change with the solver held, through the handle ReactionSets.Add returned",
+   "result": "Returned None; with its two read-backs it took 0.005 s. The package's sets then read [\"HDA Catalytic Set\"] (they had read [] right after ReactionSets.Add, by Names with no Count, and were not read between, so whether the association or the reaction's build put the set there is not separated), and the case's sets [\"HDA Catalytic Set\"]; after EndBasisChange both read so. After the first release the two beds on this set converted 61.25 % and 37.46 % of their feeds' toluene, so the set is associated as a solve needs it, which call.2 left untested (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
    ]
   },
   {
@@ -6028,16 +6594,18 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "Sets the recycle's inlet at a tear: a tee product in P7's inserted tear (RecycleConvergence 1 after 6 iterations); Separator Gas for cs4's RCY-1 and Column Bottoms for RCY-2 (P11).",
+   "result": "Sets the recycle's inlet at a tear: a tee product in P7's inserted tear (RecycleConvergence 1 after 6 iterations); Separator Gas for cs4's RCY-1 and Column Bottoms for RCY-2 (P11). (2026-11-28: R2, under D0's structural hold after the switch to SRK: Separator Gas for RCY-1 and Column Bottoms for RCY-2)",
    "probes": [
     "P7",
     "P8",
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
     9,
     10,
-    13
+    13,
+    23
    ]
   },
   {
@@ -6094,13 +6662,17 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "True makes the estimate act as a fixed feed (RecycleConvergence 2, Ignored); False closes the loop at the next release.",
+   "result": "True makes the estimate act as a fixed feed (RecycleConvergence 2, Ignored); False closes the loop at the next release. (2026-11-28: R2, RCY-1 and RCY-2 under D0's hold, read back True) (2026-11-29: P16 wrote True under the hold on RCY-1 and RCY-2 of the solved cs4 case on SRK with the two beds, both Converged (1) before: after the release both read 2 (Ignored) and the tear streams read as before, so their products were held as fixed feeds with no tear written again; False then closed each in turn, RCY-1 Converged after 3 iterations and RCY-2 after 5: section 24.)",
    "probes": [
     "P8",
-    "P11"
+    "P11",
+    "P16",
+    "R2"
    ],
    "sections": [
-    13
+    13,
+    23,
+    24
    ]
   },
   {
@@ -6244,12 +6816,14 @@
    "access": "put",
    "status": "verified",
    "condition": "under the hold, while building the case",
-   "result": "Recalled in section 16: P11 put the product streams of RCY-1 and RCY-2 under the hold while building the cs4 case.",
+   "result": "Recalled in section 16: P11 put the product streams of RCY-1 and RCY-2 under the hold while building the cs4 case. (2026-11-28: R2, under D0's structural hold after the switch to SRK: Separator Gas RCY for RCY-1 and Column Bottoms RCY for RCY-2, both estimate streams empty)",
    "probes": [
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
-    16
+    16,
+    23
    ]
   },
   {
@@ -6314,13 +6888,17 @@
    "access": "get",
    "status": "verified",
    "condition": "with IsIgnored True",
-   "result": "Reads 2 (Ignored).",
+   "result": "Reads 2 (Ignored). (2026-11-28: R2, 2 on both Recycles with both estimate streams empty, after the release of the completed, unspecified case) (2026-11-29: P16, 2 on both recycles through part 6's open loop, after IsIgnored = True on converged recycles of the solved cs4 case on SRK: section 24.)",
    "probes": [
     "P8",
-    "P11"
+    "P11",
+    "P16",
+    "R2"
    ],
    "sections": [
-    13
+    13,
+    23,
+    24
    ]
   },
   {
@@ -6553,7 +7131,7 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Close(False) returns in 0.03–0.06 s; followed by SimulationCases.Open it resets the case by reopening. (2026-11-28: P17's Close(False) returned while, by the probe's own calls, a basis change was still open (no EndBasisChange after ReactionSets.Remove) and the solver held; nothing read the case after it, and Quit then ended HYSYS with no kill.) (2026-11-28, later: P18's Close(False) returned after EndBasisChange with the solver still held (no release had run) and R-101's set unreadable; nothing read the case after it, and Quit then ended HYSYS with no kill.)",
+   "result": "Close(False) returns in 0.03–0.06 s; followed by SimulationCases.Open it resets the case by reopening. (2026-11-28: P17's Close(False) returned while, by the probe's own calls, a basis change was still open (no EndBasisChange after ReactionSets.Remove) and the solver held; nothing read the case after it, and Quit then ended HYSYS with no kill.) (2026-11-28, later: P18's Close(False) returned after EndBasisChange with the solver still held (no release had run) and R-101's set unreadable; nothing read the case after it, and Quit then ended HYSYS with no kill.) (2026-11-28: R2, Close(False) after D0's save returned)",
    "probes": [
     "P1",
     "P2",
@@ -6561,12 +7139,14 @@
     "P11",
     "P12",
     "P17",
-    "P18"
+    "P18",
+    "R2"
    ],
    "sections": [
     1,
     20,
-    21
+    21,
+    23
    ]
   },
   {
@@ -6797,12 +7377,16 @@
    "access": "call",
    "status": "verified",
    "condition": "with the solver free",
-   "result": "Wrote the open checkpoint (743 kB) and the oracle (775 kB).",
+   "result": "Wrote the open checkpoint (743 kB) and the oracle (775 kB). (2026-11-28: R2, the completed, unspecified cs4 case, 576,422 bytes; the file was there at once) (2026-11-29: P16, the acceptance oracle on SRK with the two beds, 787,185 bytes, after the guard: section 24.)",
    "probes": [
-    "P11"
+    "P11",
+    "P16",
+    "R2"
    ],
    "sections": [
-    13
+    13,
+    23,
+    24
    ]
   },
   {
@@ -6929,6 +7513,36 @@
    ]
   },
   {
+   "id": "solver.CanSolve.put.10",
+   "object": "solver",
+   "member": "CanSolve",
+   "access": "put",
+   "status": "verified",
+   "condition": "True, the first release on SRK of the converged closed-loop cs4 case, after one held basis change (ReactionSets.Remove(\"HDA Set\"), the switch to SRK, the catalytic set and reaction built and associated, EndBasisChange) and, under the same hold, R-101 removed and two new PFRs and a quench mixer built on the new set; T-101's cap 1000, both recycles' 20",
+   "result": "Returned in 1.179 s; IsSolving read False 0.001 s later, and CanSolve then read True. One monitor sample fell in it, with no new window. After it T-101 read converged in 2 iterations with its products known, RCY-1 Converged after 5 iterations and RCY-2 after 0, no stream unknown, and the conversion over the beds 0.757574; one cf.Run() then converged T-101 in 2 iterations, and no retry was needed. P19's release after the switch, with the old R-101, returned after 28.96 s and left the loop unconverged (put.7); why this one was faster is not separated: the switch, the new set and the beds came together (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
+   ]
+  },
+  {
+   "id": "solver.CanSolve.put.11",
+   "object": "solver",
+   "member": "CanSolve",
+   "access": "put",
+   "status": "verified",
+   "condition": "True, on the cs4 case on SRK with the two catalytic beds, converged at the caps of 1000 and 20, after probe 11's caps (T-101 10,000; both recycles 100) were written back under the hold",
+   "result": "Returned in 0.003 s (the call 0.001 s); T-101 then read converged with its products known, both recycles Converged, no stream unknown and the conversion unchanged, 0.757574; the caps read 10,000, 100 and 100 (P16).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
+   ]
+  },
+  {
    "id": "solver.CanSolve.put.2",
    "object": "solver",
    "member": "CanSolve",
@@ -6953,12 +7567,14 @@
    "access": "put",
    "status": "negative",
    "condition": "at a failed point (purity 0.99999, or a tube length of 0)",
-   "result": "Returns with no exception: at purity 0.99999 after running T-101 to its cap (39.8 s at 10,000 iterations, 3.6 s at 1000); at length 0 in 0.010 s, 13 streams unknown.",
+   "result": "Returns with no exception: at purity 0.99999 after running T-101 to its cap (39.8 s at 10,000 iterations, 3.6 s at 1000); at length 0 in 0.010 s, 13 streams unknown. (2026-11-29: P16 at purity 0.99999, T-101 at 25 stages on SRK with the two beds: the release returned after 23.7 s at the cap 10,000 and 2.5 s at 1000; after the point's cf.Run() RCY-2 read Unconverged (0) and four streams unknown; the point took 48.8 and 5.1 s with its cf.Run(): section 24.)",
    "probes": [
-    "P11"
+    "P11",
+    "P16"
    ],
    "sections": [
-    13
+    13,
+    24
    ]
   },
   {
@@ -7024,6 +7640,36 @@
    ]
   },
   {
+   "id": "solver.CanSolve.put.8",
+   "object": "solver",
+   "member": "CanSolve",
+   "access": "put",
+   "status": "verified",
+   "condition": "True, after D0's basis change on the fork's unsolved cs4 build (SRK), before any structural change",
+   "result": "Returned; its block took about 0.2 s (R2).",
+   "probes": [
+    "R2"
+   ],
+   "sections": [
+    23
+   ]
+  },
+  {
+   "id": "solver.CanSolve.put.9",
+   "object": "solver",
+   "member": "CanSolve",
+   "access": "put",
+   "status": "verified",
+   "condition": "True, after D0's structural hold on the cs4 build, completed and unspecified (SRK; the two beds with no reaction set and no geometry; both Recycles ignored with empty estimate streams)",
+   "result": "Returned; IsSolving read False at its first read; both Recycles then read RecycleConvergence 2 and IsIgnored True; the block took about 0.05 s (R2).",
+   "probes": [
+    "R2"
+   ],
+   "sections": [
+    23
+   ]
+  },
+  {
    "id": "solver.IsForgetting.get",
    "object": "solver",
    "member": "IsForgetting",
@@ -7045,14 +7691,16 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Readable; on the probe flowsheets the solve had finished by the time the SetValue call returned (waited at most 0.01 s).",
+   "result": "Readable; on the probe flowsheets the solve had finished by the time the SetValue call returned (waited at most 0.01 s). (2026-11-28: R2, False at its first read after the release of the completed, unspecified cs4 case)",
    "probes": [
     "TLB",
     "P1",
-    "P2"
+    "P2",
+    "R2"
    ],
    "sections": [
-    2
+    2,
+    23
    ]
   },
   {
@@ -7169,15 +7817,17 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "AddFeedStream(\"ColFeed\", 7, False) re-created the feed on stage 7; re-specified, Run() converged (P8). (\"Column Feed\", 20, False) put cs4's feed on 20__Main Tower, E-103's ProductStream re-attached (P11).",
+   "result": "AddFeedStream(\"ColFeed\", 7, False) re-created the feed on stage 7; re-specified, Run() converged (P8). (\"Column Feed\", 20, False) put cs4's feed on 20__Main Tower, E-103's ProductStream re-attached (P11). (2026-11-28: R2, Column Feed re-created at stage 12 of 25 on the unsolved cs4 build; AttachedFeeds then read Column Feed)",
    "probes": [
     "P8",
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
     10,
     11,
-    13
+    13,
+    23
    ]
   },
   {
@@ -7187,12 +7837,14 @@
    "access": "call",
    "status": "verified",
    "condition": "under the hold, on the converged closed-loop case with user specifications",
-   "result": "Accepted at the target stage (first execution on such a case); after the release and cf.Run() the column converged in 2 iterations, its readings within 0.02 % of the as-resized ones.",
+   "result": "Accepted at the target stage (first execution on such a case); after the release and cf.Run() the column converged in 2 iterations, its readings within 0.02 % of the as-resized ones. (2026-11-29: P16, in the same state straight after the resize: Column Feed re-created at stage 12 on the first try, the feed read at 12__Main Tower at once; E-103's ProductStream put back on it; after the release T-101 read converged with its products unknown, and one cf.Run() converged it in 4 iterations: section 24.)",
    "probes": [
-    "P13"
+    "P13",
+    "P16"
    ],
    "sections": [
-    16
+    16,
+    24
    ]
   },
   {
@@ -7223,6 +7875,21 @@
    ],
    "sections": [
     5
+   ]
+  },
+  {
+   "id": "tray_section.BottomStagePressure.get.3",
+   "object": "tray_section",
+   "member": "BottomStagePressure",
+   "access": "get",
+   "status": "verified",
+   "condition": "after a NumberOfTrays increase on the unsolved cs4 build (T-101, 10 to 25, with the solver free, after the switch to SRK and the feed's re-creation at stage 12)",
+   "result": "Reads unknown too, read as TopStagePressure.get.2. Whether the increase erased it, as increases did on the cs5 absorber (get.2), or it was never set on the unsolved build is not separated: no read before the resize (R2).",
+   "probes": [
+    "R2"
+   ],
+   "sections": [
+    23
    ]
   },
   {
@@ -7285,15 +7952,17 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "DeleteFeedStream(cf.FeedStreams.Item(name)) removes the feed and its exported main-flowsheet stream: the first step of a feed-stage move (P8) and of re-creating cs4's wired feed on stage 20 (P11).",
+   "result": "DeleteFeedStream(cf.FeedStreams.Item(name)) removes the feed and its exported main-flowsheet stream: the first step of a feed-stage move (P8) and of re-creating cs4's wired feed on stage 20 (P11). (2026-11-28: R2, DeleteFeedStream(Column Feed) returned after the 10 to 25 resize on the unsolved cs4 build, with the solver free; AddFeedStream then re-created the feed at stage 12)",
    "probes": [
     "P8",
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
     10,
     11,
-    13
+    13,
+    23
    ]
   },
   {
@@ -7303,12 +7972,14 @@
    "access": "call",
    "status": "verified",
    "condition": "under the hold, on the converged closed-loop case with user specifications",
-   "result": "Accepted (first execution on such a case); the stream is gone afterwards, so FeedStreams.Item (\"Column Feed\") raises.",
+   "result": "Accepted (first execution on such a case); the stream is gone afterwards, so FeedStreams.Item (\"Column Feed\") raises. (2026-11-29: P16 made it straight after the resize 42 → 25 with the solver running, before any column run, under the hold, on the cs4 case on SRK with the two beds; the stream was then gone and FeedStreams.Item(\"Column Feed\") raised E_FAIL: section 24.)",
    "probes": [
-    "P13"
+    "P13",
+    "P16"
    ],
    "sections": [
-    16
+    16,
+    24
    ]
   },
   {
@@ -7335,12 +8006,14 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "tray.FeedStages is a collection; Names reads [\"5__Main Tower\"].",
+   "result": "tray.FeedStages is a collection; Names reads [\"5__Main Tower\"]. (2026-11-28: R2, T-101 of the unsolved cs4 build: [\"5__Main Tower\"] at 10 trays, then [\"12__Main Tower\"] after the resize to 25 and after the feed's re-creation at stage 12)",
    "probes": [
-    "P8"
+    "P8",
+    "R2"
    ],
    "sections": [
-    10
+    10,
+    23
    ]
   },
   {
@@ -7381,13 +8054,15 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads back the count: 10 after a write of 42 under the hold (the held write was dropped), 42 after a write with the solver running.",
+   "result": "Reads back the count: 10 after a write of 42 under the hold (the held write was dropped), 42 after a write with the solver running. (2026-11-28: R2, T-101 of the unsolved cs4 build after the switch to SRK: 10, then 25 after a write of 25 with the solver free, and 25 after the feed's re-creation)",
    "probes": [
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
     5,
-    13
+    13,
+    23
    ]
   },
   {
@@ -7414,15 +8089,17 @@
    "access": "put",
    "status": "verified",
    "condition": "with the solver running",
-   "result": "15 changed the stage count and the column re-solved in 0.03 s (P2); 42 reads back 42, and the 10 → 42 resize moved T-101's feed from 5__ to 21__Main Tower (P11), in proportion, so the feed is re-created.",
+   "result": "15 changed the stage count and the column re-solved in 0.03 s (P2); 42 reads back 42, and the 10 → 42 resize moved T-101's feed from 5__ to 21__Main Tower (P11), in proportion, so the feed is re-created. (2026-11-28: R2, T-101 10 to 25 with the solver free on the unsolved cs4 build after the switch to SRK: read back 25, and HYSYS moved the feed from 5__ to 12__Main Tower)",
    "probes": [
     "P2",
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
     5,
     13,
-    16
+    16,
+    23
    ]
   },
   {
@@ -7484,6 +8161,21 @@
    ],
    "sections": [
     5
+   ]
+  },
+  {
+   "id": "tray_section.TopStagePressure.get.2",
+   "object": "tray_section",
+   "member": "TopStagePressure",
+   "access": "get",
+   "status": "verified",
+   "condition": "after a NumberOfTrays increase on the unsolved cs4 build (T-101, 10 to 25, with the solver free, after the switch to SRK and the feed's re-creation at stage 12)",
+   "result": "Reads unknown: D0's GetValue(\"kPa\") gave a value it takes as unknown (at or below -32766, or not finite: completion_exec._pressure). No read was made before the resize, so whether the increase erased the pressure or it was never set on the unsolved build is not separated (R2).",
+   "probes": [
+    "R2"
+   ],
+   "sections": [
+    23
    ]
   },
   {
@@ -7894,12 +8586,14 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "Seven units of the cs4 build each got a new energy stream through it.",
+   "result": "Seven units of the cs4 build each got a new energy stream through it. (2026-11-28: R2, the seven units on the cs4 build after the switch to SRK)",
    "probes": [
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
-    13
+    13,
+    23
    ]
   },
   {
@@ -8037,13 +8731,15 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Feeds.Add(estimate) attached RCY-2's estimate stream to V-101 in its place.",
+   "result": "Feeds.Add(estimate) attached RCY-2's estimate stream to V-101 in its place. (2026-11-28: R2, under D0's structural hold after the switch to SRK: V-101 took Column Bottoms RCY in its place)",
    "probes": [
     "P8",
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
-    13
+    13,
+    23
    ]
   },
   {
@@ -8053,13 +8749,64 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Feeds.Remove(Column Bottoms) detached the column bottoms from V-101 to place RCY-2.",
+   "result": "Feeds.Remove(Column Bottoms) detached the column bottoms from V-101 to place RCY-2. (2026-11-28: R2, under D0's structural hold after the switch to SRK: Column Bottoms detached from V-101)",
    "probes": [
     "P8",
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
-    13
+    13,
+    23
+   ]
+  },
+  {
+   "id": "vessel.LiquidProduct.get",
+   "object": "vessel",
+   "member": "LiquidProduct",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "Returns the stream on the vessel's liquid port, whose name D0 reads: V-101's Drum Liquid (a tankop), V-102's Separator Liquid and V-103's Liquid Feed (flashtanks), on the fork's unsolved cs4 build and again on the completed case (R2). (2026-11-29: P16, D0's reader on the solved oracle case before its save: Drum Liquid, Separator Liquid and Liquid Feed: section 24.)",
+   "probes": [
+    "P16",
+    "R2"
+   ],
+   "sections": [
+    23,
+    24
+   ]
+  },
+  {
+   "id": "vessel.VapourProduct.get",
+   "object": "vessel",
+   "member": "VapourProduct",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "Returns the stream on the vessel's vapour port, whose name D0 reads: on the fork's unsolved cs4 build V-102's V-102 outlet to tee (overhead) and V-103's Flash Gas (flashtanks), and again on the completed case; on the completed case V-101's V-101 Vent (a tankop), which D0 had put (R2). (2026-11-29: P16, D0's reader on the solved oracle case before its save: V-101 Vent, V-102 outlet to tee (overhead) and Flash Gas: section 24.)",
+   "probes": [
+    "P16",
+    "R2"
+   ],
+   "sections": [
+    23,
+    24
+   ]
+  },
+  {
+   "id": "vessel.VapourProduct.get.2",
+   "object": "vessel",
+   "member": "VapourProduct",
+   "access": "get",
+   "status": "negative",
+   "condition": "on a vessel whose vapour port is empty (V-101 Toluene Storage Drum, a tankop, on the fork's unsolved cs4 build)",
+   "result": "The read raised com_error -2147352567 (DISP_E_EXCEPTION, scode -2147467259, E_FAIL). D0 reads str(getattr(op, port).name), so whether the get raised or the name of what it returned is not separated; D0 placed the port by elimination, as empty (R2).",
+   "probes": [
+    "R2"
+   ],
+   "sections": [
+    23
    ]
   },
   {
@@ -8069,12 +8816,14 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "VapourProduct = S.Add(\"V-101 Vent\") gave the drum, built with only its liquid outlet, a vent; the release and one cf.Run() then solved the open flowsheet; the vent carries no flow.",
+   "result": "VapourProduct = S.Add(\"V-101 Vent\") gave the drum, built with only its liquid outlet, a vent; the release and one cf.Run() then solved the open flowsheet; the vent carries no flow. (2026-11-28: R2, V-101 Vent after the switch to SRK, inside D0's structural hold)",
    "probes": [
-    "P11"
+    "P11",
+    "R2"
    ],
    "sections": [
-    13
+    13,
+    23
    ]
   },
   {
@@ -8084,12 +8833,14 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "VesselPressureDrop.SetValue(2090, \"kPa\") on V-103 lets the separator liquid down from 2390 to 300 kPa without a valve.",
+   "result": "VesselPressureDrop.SetValue(2090, \"kPa\") on V-103 lets the separator liquid down from 2390 to 300 kPa without a valve. (2026-11-29: SetValue(2110, \"kPa\") on V-103 under the hold, on the cs4 case on SRK with the two beds (V-102's liquid at 2390 kPa): after the release both outlets read 280 kPa (P16): section 24.)",
    "probes": [
-    "P11"
+    "P11",
+    "P16"
    ],
    "sections": [
-    13
+    13,
+    24
    ]
   },
   {

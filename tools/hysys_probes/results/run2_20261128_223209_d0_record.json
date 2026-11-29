@@ -1,0 +1,1498 @@
+{
+  "run_name": "m1_cs4",
+  "run_id": "20261128T223211Z-aa7563",
+  "inputs": {
+    "case_path": "fork/outputs/Toluene Hydrodealkylation.hsc",
+    "sha256": "69743bce0dc02c8a2fb533a354a1e53c5f95f5cce11581fddff71b2eb22910c6",
+    "hashes": {
+      "case": "e4286f9fd70c3d36e7adf35406033e4e0a1579e682e395fcef9733351642d2ec",
+      "unit_view": "57a5750155791aa7d508e1a4afe5d63679cbdfafc7fc90d6cb41d03b4c1c6171",
+      "topology": "fe912f17d1f4d47b859edc64b2e14f0c87874fba4c142bb91b51033cff9e1fa5",
+      "completion_block": "93f3d89934ec7464e36f380390790b7a6f1b196111790732179b41cbe7430162",
+      "design_basis": "767b8867c75cbde0a76029bc4143e1bbdf55e1ea4a5314f178734ce6a0ae9caa",
+      "arguments": "53e238a0fcb97d015d1567cb428a2707e1b94652c713b8271a87ee0b3dbd0a0e"
+    },
+    "d0_version": "m1-d0-stage2-2",
+    "design_basis": {
+      "components_required": [
+        "Hydrogen",
+        "Methane",
+        "Benzene",
+        "Toluene"
+      ],
+      "property_package": "SRK"
+    },
+    "arguments": {
+      "columns": {
+        "T-101": {
+          "specs": [
+            {
+              "name": "Benzene Purity",
+              "type": "clmcompfracspec",
+              "component": "Benzene",
+              "draw": "Benzene Product"
+            },
+            {
+              "name": "Benzene Recovery",
+              "type": "clmcomprecoveryspec",
+              "component": "Benzene",
+              "draw": "Benzene Product"
+            }
+          ],
+          "stages": 25,
+          "feed_stage": 12
+        }
+      },
+      "energy_streams": {
+        "C-101A/B": {
+          "utility": "Electricity",
+          "hysys_utility_tag": null,
+          "needs_tag": false,
+          "hysys_name": "Q-C-101AB"
+        },
+        "E-101": {
+          "utility": "HP Steam",
+          "hysys_utility_tag": "HP Steam",
+          "needs_tag": true,
+          "hysys_name": "Q-E-101"
+        },
+        "E-102": {
+          "utility": "Cooling Water",
+          "hysys_utility_tag": "Cooling Water",
+          "needs_tag": true,
+          "hysys_name": "Q-E-102"
+        },
+        "E-103": {
+          "utility": "LP Steam",
+          "hysys_utility_tag": "LP Steam",
+          "needs_tag": true,
+          "hysys_name": "Q-E-103"
+        },
+        "E-105": {
+          "utility": "Cooling Water",
+          "hysys_utility_tag": "Cooling Water",
+          "needs_tag": true,
+          "hysys_name": "Q-E-105"
+        },
+        "H-101": {
+          "utility": "Fired Heat",
+          "hysys_utility_tag": "Fired Heat (1000)",
+          "needs_tag": true,
+          "hysys_name": "Q-H-101"
+        },
+        "P-101A/B": {
+          "utility": "Electricity",
+          "hysys_utility_tag": null,
+          "needs_tag": false,
+          "hysys_name": "Q-P-101AB"
+        }
+      }
+    },
+    "timeouts": {
+      "open_s": 120.0,
+      "read_s": 120.0,
+      "change_s": 120.0,
+      "basis_release_s": 330.0,
+      "structure_s": 120.0,
+      "structure_release_s": 330.0,
+      "tags_s": 120.0,
+      "column_s": 330.0,
+      "specs_s": 330.0,
+      "save_s": 120.0,
+      "save_wait_s": 30.0,
+      "close_s": 120.0
+    }
+  },
+  "preflight": {
+    "passed": true,
+    "checks": [
+      {
+        "id": "P1",
+        "item": {
+          "plan": "no standalone condenser / reboiler units",
+          "schemas": "no column with external condenser or reboiler units"
+        },
+        "passed": true,
+        "objects": [],
+        "detail": {}
+      },
+      {
+        "id": "P2",
+        "item": {
+          "plan": "no unattached ports",
+          "schemas": "no unattached streams"
+        },
+        "passed": true,
+        "objects": [],
+        "detail": {
+          "added_outlets": [
+            {
+              "unit_id": "V-101",
+              "port": "VapourProduct",
+              "outlet": "vapour",
+              "hysys_name": "V-101 Vent",
+              "invariant": "no_flow"
+            }
+          ]
+        }
+      },
+      {
+        "id": "P3",
+        "item": {
+          "plan": "every required species present or addable",
+          "schemas": "every product and reaction species in the package"
+        },
+        "passed": true,
+        "objects": [],
+        "detail": {
+          "added": {
+            "Benzene": "Benzene"
+          },
+          "not_added": []
+        }
+      },
+      {
+        "id": "P4",
+        "item": {
+          "plan": "a tear that does not cut its cycle (the key failure mode)",
+          "schemas": "every tear cuts a cycle of the IR graph"
+        },
+        "passed": true,
+        "objects": [],
+        "detail": {
+          "cuts": {
+            "S8": [
+              1,
+              2
+            ],
+            "S11": [
+              0
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "completion": {
+    "add_components": [
+      "Benzene"
+    ],
+    "remove_components": [
+      "Ethane",
+      "Propane",
+      "n-Butane",
+      "Nitrogen",
+      "Air"
+    ],
+    "substitute_units": [
+      {
+        "unit_id": "H-101",
+        "member": "fired_heater_as_heater",
+        "from": "dynamicfiredheaterop",
+        "to": [
+          "heaterop"
+        ],
+        "hysys_names": [
+          "H-101 Feed Heater"
+        ],
+        "objects": [
+          {
+            "role": "heater",
+            "hysys_name": "H-101 Feed Heater",
+            "type": "heaterop",
+            "feeds": [
+              "Preheated Feed"
+            ],
+            "products": [
+              "Heated Feed"
+            ]
+          }
+        ],
+        "internal_streams": [],
+        "removed": {
+          "units": [
+            "H-101",
+            "MIXER_TO_H-101_BURNER"
+          ],
+          "operations": [
+            "H-101 Feed Heater",
+            "Burner mixer to H-101"
+          ],
+          "streams": [
+            "Fuel gas",
+            "Air",
+            "Burner feed to H-101",
+            "Combustion Products"
+          ],
+          "energy_streams": []
+        },
+        "invariant": [
+          {
+            "id": "H-101:heater:connections",
+            "kind": "structure",
+            "form": "connections",
+            "object": "operation",
+            "name": "H-101 Feed Heater",
+            "feeds": [
+              "Preheated Feed"
+            ],
+            "products": [
+              "Heated Feed"
+            ],
+            "when": [
+              "base_case"
+            ]
+          },
+          {
+            "id": "H-101:heater:energy_stream",
+            "kind": "structure",
+            "form": "energy_stream",
+            "object": "operation",
+            "name": "H-101 Feed Heater",
+            "attached": true,
+            "when": [
+              "base_case"
+            ]
+          },
+          {
+            "id": "H-101:heater:duty_positive",
+            "kind": "read",
+            "form": "positive",
+            "read": {
+              "object": "operation",
+              "name": "H-101 Feed Heater",
+              "member": "DutyValue",
+              "unit": "kW"
+            },
+            "when": [
+              "base_case"
+            ]
+          },
+          {
+            "id": "H-101:heater:fuel_accounting",
+            "kind": "accounting",
+            "form": "fired_heat_fuel",
+            "owner": "E2",
+            "object": "operation",
+            "name": "H-101 Feed Heater",
+            "settings": [
+              "utilities.Fired Heat",
+              "prices.natural_gas"
+            ],
+            "when": [
+              "base_case"
+            ]
+          }
+        ]
+      },
+      {
+        "unit_id": "R-101",
+        "member": "conversion_reactor_as_two_beds",
+        "from": "conversionreactorop",
+        "to": [
+          "pfreactorop",
+          "mixerop",
+          "pfreactorop"
+        ],
+        "hysys_names": [
+          "R-101 Bed 1",
+          "R-101 Quench Mixer",
+          "R-101 Bed 2"
+        ],
+        "objects": [
+          {
+            "role": "bed_1",
+            "hysys_name": "R-101 Bed 1",
+            "type": "pfreactorop",
+            "feeds": [
+              "Heated Feed"
+            ],
+            "products": [
+              "R-101 Bed 1 Outlet"
+            ]
+          },
+          {
+            "role": "quench_mixer",
+            "hysys_name": "R-101 Quench Mixer",
+            "type": "mixerop",
+            "feeds": [
+              "R-101 Bed 1 Outlet",
+              "Quench Gas"
+            ],
+            "products": [
+              "R-101 Bed 2 Inlet"
+            ]
+          },
+          {
+            "role": "bed_2",
+            "hysys_name": "R-101 Bed 2",
+            "type": "pfreactorop",
+            "feeds": [
+              "R-101 Bed 2 Inlet"
+            ],
+            "products": [
+              "Reactor Effluent"
+            ]
+          }
+        ],
+        "internal_streams": [
+          {
+            "role": "bed_1_outlet",
+            "hysys_name": "R-101 Bed 1 Outlet"
+          },
+          {
+            "role": "bed_2_inlet",
+            "hysys_name": "R-101 Bed 2 Inlet"
+          }
+        ],
+        "removed": {
+          "units": [
+            "R-101"
+          ],
+          "operations": [
+            "R-101 Reactor"
+          ],
+          "streams": [],
+          "energy_streams": [
+            "E-R-101 Reactor"
+          ]
+        },
+        "invariant": [
+          {
+            "id": "R-101:bed_1:connections",
+            "kind": "structure",
+            "form": "connections",
+            "object": "operation",
+            "name": "R-101 Bed 1",
+            "feeds": [
+              "Heated Feed"
+            ],
+            "products": [
+              "R-101 Bed 1 Outlet"
+            ],
+            "when": [
+              "base_case"
+            ]
+          },
+          {
+            "id": "R-101:quench_mixer:connections",
+            "kind": "structure",
+            "form": "connections",
+            "object": "operation",
+            "name": "R-101 Quench Mixer",
+            "feeds": [
+              "R-101 Bed 1 Outlet",
+              "Quench Gas"
+            ],
+            "products": [
+              "R-101 Bed 2 Inlet"
+            ],
+            "when": [
+              "base_case"
+            ]
+          },
+          {
+            "id": "R-101:bed_2:connections",
+            "kind": "structure",
+            "form": "connections",
+            "object": "operation",
+            "name": "R-101 Bed 2",
+            "feeds": [
+              "R-101 Bed 2 Inlet"
+            ],
+            "products": [
+              "Reactor Effluent"
+            ],
+            "when": [
+              "base_case"
+            ]
+          },
+          {
+            "id": "R-101:bed_1:energy_stream",
+            "kind": "structure",
+            "form": "energy_stream",
+            "object": "operation",
+            "name": "R-101 Bed 1",
+            "attached": false,
+            "when": [
+              "base_case"
+            ]
+          },
+          {
+            "id": "R-101:bed_1:adiabatic",
+            "kind": "read",
+            "form": "zero",
+            "read": {
+              "object": "operation",
+              "name": "R-101 Bed 1",
+              "member": "HeatFlow",
+              "unit": "kW"
+            },
+            "tolerance": {
+              "rule": "absolute",
+              "value": 0.0
+            },
+            "when": [
+              "base_case"
+            ]
+          },
+          {
+            "id": "R-101:bed_2:energy_stream",
+            "kind": "structure",
+            "form": "energy_stream",
+            "object": "operation",
+            "name": "R-101 Bed 2",
+            "attached": false,
+            "when": [
+              "base_case"
+            ]
+          },
+          {
+            "id": "R-101:bed_2:adiabatic",
+            "kind": "read",
+            "form": "zero",
+            "read": {
+              "object": "operation",
+              "name": "R-101 Bed 2",
+              "member": "HeatFlow",
+              "unit": "kW"
+            },
+            "tolerance": {
+              "rule": "absolute",
+              "value": 0.0
+            },
+            "when": [
+              "base_case"
+            ]
+          },
+          {
+            "id": "R-101:quench_mixer:balance",
+            "kind": "read",
+            "form": "balance",
+            "total": {
+              "object": "stream",
+              "name": "R-101 Bed 2 Inlet",
+              "member": "MolarFlow",
+              "unit": "kgmole/h"
+            },
+            "parts": [
+              {
+                "object": "stream",
+                "name": "R-101 Bed 1 Outlet",
+                "member": "MolarFlow",
+                "unit": "kgmole/h"
+              },
+              {
+                "object": "stream",
+                "name": "Quench Gas",
+                "member": "MolarFlow",
+                "unit": "kgmole/h"
+              }
+            ],
+            "tolerance": {
+              "rule": "relative",
+              "factor": 1e-06,
+              "of": {
+                "object": "stream",
+                "name": "R-101 Bed 2 Inlet",
+                "member": "MolarFlow",
+                "unit": "kgmole/h"
+              }
+            },
+            "when": [
+              "base_case"
+            ]
+          }
+        ]
+      }
+    ],
+    "add_outlets": [
+      {
+        "unit_id": "V-101",
+        "port": "VapourProduct",
+        "outlet": "vapour",
+        "hysys_name": "V-101 Vent",
+        "invariant": [
+          {
+            "id": "V-101:VapourProduct:attached",
+            "kind": "structure",
+            "form": "port",
+            "object": "operation",
+            "name": "V-101 Toluene Storage Drum",
+            "port": "VapourProduct",
+            "streams": [
+              "V-101 Vent"
+            ],
+            "when": [
+              "base_case"
+            ]
+          },
+          {
+            "id": "V-101:VapourProduct:no_flow",
+            "kind": "read",
+            "form": "zero",
+            "read": {
+              "object": "stream",
+              "name": "V-101 Vent",
+              "member": "MolarFlow",
+              "unit": "kgmole/h"
+            },
+            "tolerance": {
+              "rule": "relative",
+              "factor": 1e-06,
+              "of": {
+                "object": "stream",
+                "name": "Drum Liquid",
+                "member": "MolarFlow",
+                "unit": "kgmole/h"
+              }
+            },
+            "when": [
+              "base_case",
+              "every_point"
+            ]
+          }
+        ]
+      }
+    ],
+    "property_package": {
+      "fluid_package": "Basis-1",
+      "from": "Peng-Robinson (the fork's build)",
+      "to": "SRK",
+      "source": "design_basis.property_package (decision 15 (5))",
+      "step": "inside the basis change in which D0 adds and removes the components",
+      "status": "the write of PropertyPackageName on the live package is verified for NRTL by M1 probe 12; SRK is a first execution in probe 14, which reads the name back (run on 2026-11-27: on a new package SRK reads back as SRK; on the live package of the converged closed-loop cs4 case the write was not logged and the release of the solver after it did not return. D0 writes the package on the fork's unsolved build, in the basis change that adds and removes components, before it inserts the tears (plan section 8, the M1 cell); probe 12 switched a package on the fork's cs5 build before its first solve, and the release returned. Whether D0's switch on cs4 behaves the same is not known, since the cause of the stall is untested: facts file section 18)"
+    },
+    "energy_streams": [
+      {
+        "unit_id": "P-101A/B"
+      },
+      {
+        "unit_id": "E-101"
+      },
+      {
+        "unit_id": "H-101"
+      },
+      {
+        "unit_id": "C-101A/B"
+      },
+      {
+        "unit_id": "E-102"
+      },
+      {
+        "unit_id": "E-103"
+      },
+      {
+        "unit_id": "E-105"
+      }
+    ],
+    "tears": [
+      {
+        "stream_id": "S8",
+        "name": "Separator Gas",
+        "cuts": "recycle gas + quench gas loop",
+        "recycle_unit": "RCY-1",
+        "estimate": {
+          "T": 38,
+          "P": 2390,
+          "unit_T": "C",
+          "unit_P": "kPa",
+          "molar_flow": 801.4,
+          "composition": {
+            "Hydrogen": 0.59221,
+            "Methane": 0.39816,
+            "Benzene": 0.00868,
+            "Toluene": 0.00095
+          },
+          "source": "Turton Table 1.5: S8's composition (rounded to five decimals, which sum to 1) at the flow after the purge (S5 + S7); the estimate of the M1 oracle (probe 11), which also converged in every closure order from the earlier placeholder of 2000 kgmole/h at 40 C"
+        }
+      },
+      {
+        "stream_id": "S11",
+        "name": "Column Bottoms",
+        "cuts": "toluene recycle to V-101",
+        "recycle_unit": "RCY-2",
+        "estimate": {
+          "T": 147,
+          "P": 280,
+          "unit_T": "C",
+          "unit_P": "kPa",
+          "molar_flow": 35.7,
+          "composition": {
+            "Toluene": 0.9692,
+            "Benzene": 0.0308
+          },
+          "source": "Turton Table 1.5: S11; the estimate of the M1 oracle (probe 11)"
+        }
+      }
+    ]
+  },
+  "handle_table": {
+    "units": {
+      "V-101": {
+        "hysys_name": "V-101 Toluene Storage Drum",
+        "type": "tankop",
+        "rule": "exact",
+        "added_outlets": [
+          {
+            "port": "VapourProduct",
+            "hysys_name": "V-101 Vent",
+            "rule": "exact"
+          }
+        ]
+      },
+      "P-101A/B": {
+        "hysys_name": "P-101AB Toluene Feed Pumps",
+        "type": "pumpop",
+        "rule": "exact"
+      },
+      "MIXER_TO_E-101": {
+        "hysys_name": "Mixer to E-101",
+        "type": "mixerop",
+        "rule": "exact"
+      },
+      "E-101": {
+        "hysys_name": "E-101 Feed Preheater",
+        "type": "heaterop",
+        "rule": "exact"
+      },
+      "H-101": {
+        "substituted_by": "fired_heater_as_heater",
+        "objects": [
+          {
+            "role": "heater",
+            "hysys_name": "H-101 Feed Heater",
+            "type": "heaterop",
+            "rule": "exact"
+          }
+        ],
+        "internal_streams": []
+      },
+      "R-101": {
+        "substituted_by": "conversion_reactor_as_two_beds",
+        "objects": [
+          {
+            "role": "bed_1",
+            "hysys_name": "R-101 Bed 1",
+            "type": "pfreactorop",
+            "rule": "exact"
+          },
+          {
+            "role": "quench_mixer",
+            "hysys_name": "R-101 Quench Mixer",
+            "type": "mixerop",
+            "rule": "exact"
+          },
+          {
+            "role": "bed_2",
+            "hysys_name": "R-101 Bed 2",
+            "type": "pfreactorop",
+            "rule": "exact"
+          }
+        ],
+        "internal_streams": [
+          {
+            "role": "bed_1_outlet",
+            "hysys_name": "R-101 Bed 1 Outlet",
+            "rule": "exact"
+          },
+          {
+            "role": "bed_2_inlet",
+            "hysys_name": "R-101 Bed 2 Inlet",
+            "rule": "exact"
+          }
+        ]
+      },
+      "C-101A/B": {
+        "hysys_name": "C-101AB Recycle Gas Compressor",
+        "type": "compressor",
+        "rule": "exact"
+      },
+      "TEE_FROM_C-101A/B": {
+        "hysys_name": "Tee from C-101AB",
+        "type": "teeop",
+        "rule": "exact"
+      },
+      "E-102": {
+        "hysys_name": "E-102 Reactor Effluent Cooler",
+        "type": "coolerop",
+        "rule": "exact"
+      },
+      "V-102": {
+        "hysys_name": "V-102 High-Pressure Phase Separator",
+        "type": "flashtank",
+        "rule": "exact"
+      },
+      "TEE_FROM_V-102_OVERHEAD": {
+        "hysys_name": "Tee from V-102 (overhead)",
+        "type": "teeop",
+        "rule": "exact"
+      },
+      "V-103": {
+        "hysys_name": "V-103 Low-Pressure Phase Separator",
+        "type": "flashtank",
+        "rule": "exact"
+      },
+      "E-103": {
+        "hysys_name": "E-103 Tower Feed Heater",
+        "type": "heaterop",
+        "rule": "exact"
+      },
+      "T-101": {
+        "hysys_name": "T-101 Benzene Column",
+        "type": "distillation",
+        "rule": "exact",
+        "specs": [
+          {
+            "name": "Benzene Purity",
+            "type": "clmcompfracspec",
+            "rule": "exact"
+          },
+          {
+            "name": "Benzene Recovery",
+            "type": "clmcomprecoveryspec",
+            "rule": "exact"
+          }
+        ]
+      },
+      "E-105": {
+        "hysys_name": "E-105 Product Cooler",
+        "type": "coolerop",
+        "rule": "exact"
+      },
+      "RCY-1": {
+        "hysys_name": "RCY-1",
+        "type": "recycle",
+        "rule": "exact",
+        "tear_stream": "S8",
+        "inlet": "Separator Gas",
+        "estimate": {
+          "hysys_name": "Separator Gas RCY",
+          "rule": "exact"
+        }
+      },
+      "RCY-2": {
+        "hysys_name": "RCY-2",
+        "type": "recycle",
+        "rule": "exact",
+        "tear_stream": "S11",
+        "inlet": "Column Bottoms",
+        "estimate": {
+          "hysys_name": "Column Bottoms RCY",
+          "rule": "exact"
+        }
+      }
+    },
+    "streams": {
+      "S1": {
+        "hysys_name": "Toluene",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S11": {
+        "hysys_name": "Column Bottoms",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "Storage drum outlet": {
+        "hysys_name": "Drum Liquid",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S2": {
+        "hysys_name": "Toluene Feed",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S3": {
+        "hysys_name": "Hydrogen",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S5": {
+        "hysys_name": "Recycle Gas",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S_MIXER_TO_E-101": {
+        "hysys_name": "Mixer outlet to E-101",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S4": {
+        "hysys_name": "Preheated Feed",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S6": {
+        "hysys_name": "Heated Feed",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S7": {
+        "hysys_name": "Quench Gas",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S9": {
+        "hysys_name": "Reactor Effluent",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S8": {
+        "hysys_name": "Separator Gas",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S_TEE_FROM_C-101A/B": {
+        "hysys_name": "C-101A/B outlet to tee",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "Effluent cooler outlet": {
+        "hysys_name": "Cooled Reactor Effluent",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "Separator liquid": {
+        "hysys_name": "Separator Liquid",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S_TEE_FROM_V-102_OVERHEAD": {
+        "hysys_name": "V-102 outlet to tee (overhead)",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S16": {
+        "hysys_name": "S16",
+        "type": "material_stream",
+        "rule": "ir_id"
+      },
+      "S18": {
+        "hysys_name": "Liquid Feed",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S17": {
+        "hysys_name": "Flash Gas",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S10": {
+        "hysys_name": "Column Feed",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "Benzene product": {
+        "hysys_name": "Benzene Product",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S19": {
+        "hysys_name": "Drum Gas",
+        "type": "material_stream",
+        "rule": "exact"
+      },
+      "S15": {
+        "hysys_name": "Benzene",
+        "type": "material_stream",
+        "rule": "exact"
+      }
+    },
+    "energy_streams": {
+      "P-101A/B": {
+        "hysys_name": "Q-P-101AB",
+        "type": "energy_stream",
+        "rule": "exact",
+        "name_source": "manifest"
+      },
+      "E-101": {
+        "hysys_name": "Q-E-101",
+        "type": "energy_stream",
+        "rule": "exact",
+        "name_source": "manifest"
+      },
+      "H-101": {
+        "hysys_name": "Q-H-101",
+        "type": "energy_stream",
+        "rule": "exact",
+        "name_source": "manifest"
+      },
+      "C-101A/B": {
+        "hysys_name": "Q-C-101AB",
+        "type": "energy_stream",
+        "rule": "exact",
+        "name_source": "manifest"
+      },
+      "E-102": {
+        "hysys_name": "Q-E-102",
+        "type": "energy_stream",
+        "rule": "exact",
+        "name_source": "manifest"
+      },
+      "E-103": {
+        "hysys_name": "Q-E-103",
+        "type": "energy_stream",
+        "rule": "exact",
+        "name_source": "manifest"
+      },
+      "E-105": {
+        "hysys_name": "Q-E-105",
+        "type": "energy_stream",
+        "rule": "exact",
+        "name_source": "manifest"
+      }
+    }
+  },
+  "component_order": [
+    "Toluene",
+    "Hydrogen",
+    "Methane",
+    "Benzene"
+  ],
+  "base_case_id": null,
+  "basis_change": {
+    "components_before": [
+      "Toluene",
+      "Hydrogen",
+      "Methane",
+      "Ethane",
+      "Propane",
+      "n-Butane",
+      "Nitrogen",
+      "Air"
+    ],
+    "package_before": "Peng-Robinson",
+    "reaction_sets": [],
+    "package_written": "SRK",
+    "writes": {
+      "add:Benzene": "ok",
+      "remove:Ethane": "ok",
+      "remove:Propane": "ok",
+      "remove:n-Butane": "ok",
+      "remove:Nitrogen": "ok",
+      "remove:Air": "ok",
+      "package": "ok"
+    },
+    "components_after": [
+      "Toluene",
+      "Hydrogen",
+      "Methane",
+      "Benzene"
+    ],
+    "package_after": "SRK"
+  },
+  "structure_operations": {
+    "V-101 Toluene Storage Drum": {
+      "type": "tankop",
+      "feeds": [
+        "Toluene",
+        "Column Bottoms RCY"
+      ],
+      "products": [
+        "Drum Liquid",
+        "V-101 Vent"
+      ],
+      "energy": [],
+      "ports": {
+        "Feeds": [
+          "Toluene",
+          "Column Bottoms RCY"
+        ],
+        "VapourProduct": [
+          "V-101 Vent"
+        ],
+        "LiquidProduct": [
+          "Drum Liquid"
+        ]
+      }
+    },
+    "P-101AB Toluene Feed Pumps": {
+      "type": "pumpop",
+      "feeds": [
+        "Drum Liquid"
+      ],
+      "products": [
+        "Toluene Feed"
+      ],
+      "energy": [
+        "Q-P-101AB"
+      ],
+      "ports": {
+        "FeedStream": [
+          "Drum Liquid"
+        ],
+        "ProductStream": [
+          "Toluene Feed"
+        ]
+      }
+    },
+    "Mixer to E-101": {
+      "type": "mixerop",
+      "feeds": [
+        "Hydrogen",
+        "Toluene Feed",
+        "Recycle Gas"
+      ],
+      "products": [
+        "Mixer outlet to E-101"
+      ],
+      "energy": [],
+      "ports": {
+        "Feeds": [
+          "Hydrogen",
+          "Toluene Feed",
+          "Recycle Gas"
+        ],
+        "Product": [
+          "Mixer outlet to E-101"
+        ]
+      }
+    },
+    "E-101 Feed Preheater": {
+      "type": "heaterop",
+      "feeds": [
+        "Mixer outlet to E-101"
+      ],
+      "products": [
+        "Preheated Feed"
+      ],
+      "energy": [
+        "Q-E-101"
+      ],
+      "ports": {
+        "FeedStream": [
+          "Mixer outlet to E-101"
+        ],
+        "ProductStream": [
+          "Preheated Feed"
+        ]
+      }
+    },
+    "C-101AB Recycle Gas Compressor": {
+      "type": "compressor",
+      "feeds": [
+        "Separator Gas RCY"
+      ],
+      "products": [
+        "C-101A/B outlet to tee"
+      ],
+      "energy": [
+        "Q-C-101AB"
+      ],
+      "ports": {
+        "FeedStream": [
+          "Separator Gas RCY"
+        ],
+        "ProductStream": [
+          "C-101A/B outlet to tee"
+        ]
+      }
+    },
+    "Tee from C-101AB": {
+      "type": "teeop",
+      "feeds": [
+        "C-101A/B outlet to tee"
+      ],
+      "products": [
+        "Recycle Gas",
+        "Quench Gas"
+      ],
+      "energy": [],
+      "ports": {
+        "FeedStream": [
+          "C-101A/B outlet to tee"
+        ],
+        "Products": [
+          "Recycle Gas",
+          "Quench Gas"
+        ]
+      }
+    },
+    "E-102 Reactor Effluent Cooler": {
+      "type": "coolerop",
+      "feeds": [
+        "Reactor Effluent"
+      ],
+      "products": [
+        "Cooled Reactor Effluent"
+      ],
+      "energy": [
+        "Q-E-102"
+      ],
+      "ports": {
+        "FeedStream": [
+          "Reactor Effluent"
+        ],
+        "ProductStream": [
+          "Cooled Reactor Effluent"
+        ]
+      }
+    },
+    "V-102 High-Pressure Phase Separator": {
+      "type": "flashtank",
+      "feeds": [
+        "Cooled Reactor Effluent"
+      ],
+      "products": [
+        "Separator Liquid",
+        "V-102 outlet to tee (overhead)"
+      ],
+      "energy": [],
+      "ports": {
+        "Feeds": [
+          "Cooled Reactor Effluent"
+        ],
+        "VapourProduct": [
+          "V-102 outlet to tee (overhead)"
+        ],
+        "LiquidProduct": [
+          "Separator Liquid"
+        ]
+      }
+    },
+    "Tee from V-102 (overhead)": {
+      "type": "teeop",
+      "feeds": [
+        "V-102 outlet to tee (overhead)"
+      ],
+      "products": [
+        "Separator Gas",
+        "S16"
+      ],
+      "energy": [],
+      "ports": {
+        "FeedStream": [
+          "V-102 outlet to tee (overhead)"
+        ],
+        "Products": [
+          "Separator Gas",
+          "S16"
+        ]
+      }
+    },
+    "V-103 Low-Pressure Phase Separator": {
+      "type": "flashtank",
+      "feeds": [
+        "Separator Liquid"
+      ],
+      "products": [
+        "Liquid Feed",
+        "Flash Gas"
+      ],
+      "energy": [],
+      "ports": {
+        "Feeds": [
+          "Separator Liquid"
+        ],
+        "VapourProduct": [
+          "Flash Gas"
+        ],
+        "LiquidProduct": [
+          "Liquid Feed"
+        ]
+      }
+    },
+    "E-103 Tower Feed Heater": {
+      "type": "heaterop",
+      "feeds": [
+        "Liquid Feed"
+      ],
+      "products": [
+        "Column Feed"
+      ],
+      "energy": [
+        "Q-E-103"
+      ],
+      "ports": {
+        "FeedStream": [
+          "Liquid Feed"
+        ],
+        "ProductStream": [
+          "Column Feed"
+        ]
+      }
+    },
+    "T-101 Benzene Column": {
+      "type": "distillation",
+      "feeds": [
+        "Column Feed"
+      ],
+      "products": [
+        "Column Bottoms",
+        "Drum Gas",
+        "Benzene Product"
+      ],
+      "energy": [],
+      "ports": {
+        "Feeds": [
+          "Column Feed"
+        ],
+        "TopVapourProduct": [
+          "Drum Gas"
+        ],
+        "TopLiquidProduct": [
+          "Benzene Product"
+        ],
+        "TopWaterProduct": [],
+        "BtmLiquidProduct": [
+          "Column Bottoms"
+        ],
+        "SideDraws": []
+      }
+    },
+    "E-105 Product Cooler": {
+      "type": "coolerop",
+      "feeds": [
+        "Benzene Product"
+      ],
+      "products": [
+        "Benzene"
+      ],
+      "energy": [
+        "Q-E-105"
+      ],
+      "ports": {
+        "FeedStream": [
+          "Benzene Product"
+        ],
+        "ProductStream": [
+          "Benzene"
+        ]
+      }
+    },
+    "H-101 Feed Heater": {
+      "type": "heaterop",
+      "feeds": [
+        "Preheated Feed"
+      ],
+      "products": [
+        "Heated Feed"
+      ],
+      "energy": [
+        "Q-H-101"
+      ],
+      "ports": {
+        "FeedStream": [
+          "Preheated Feed"
+        ],
+        "ProductStream": [
+          "Heated Feed"
+        ]
+      }
+    },
+    "R-101 Bed 1": {
+      "type": "pfreactorop",
+      "feeds": [
+        "Heated Feed"
+      ],
+      "products": [
+        "R-101 Bed 1 Outlet"
+      ],
+      "energy": [],
+      "ports": {
+        "Feeds": [
+          "Heated Feed"
+        ],
+        "Product": [
+          "R-101 Bed 1 Outlet"
+        ]
+      }
+    },
+    "R-101 Quench Mixer": {
+      "type": "mixerop",
+      "feeds": [
+        "R-101 Bed 1 Outlet",
+        "Quench Gas"
+      ],
+      "products": [
+        "R-101 Bed 2 Inlet"
+      ],
+      "energy": [],
+      "ports": {
+        "Feeds": [
+          "R-101 Bed 1 Outlet",
+          "Quench Gas"
+        ],
+        "Product": [
+          "R-101 Bed 2 Inlet"
+        ]
+      }
+    },
+    "R-101 Bed 2": {
+      "type": "pfreactorop",
+      "feeds": [
+        "R-101 Bed 2 Inlet"
+      ],
+      "products": [
+        "Reactor Effluent"
+      ],
+      "energy": [],
+      "ports": {
+        "Feeds": [
+          "R-101 Bed 2 Inlet"
+        ],
+        "Product": [
+          "Reactor Effluent"
+        ]
+      }
+    },
+    "RCY-1": {
+      "type": "recycle",
+      "feeds": [
+        "Separator Gas"
+      ],
+      "products": [
+        "Separator Gas RCY"
+      ],
+      "energy": [],
+      "ports": {
+        "FeedStream": [
+          "Separator Gas"
+        ],
+        "ProductStream": [
+          "Separator Gas RCY"
+        ]
+      }
+    },
+    "RCY-2": {
+      "type": "recycle",
+      "feeds": [
+        "Column Bottoms"
+      ],
+      "products": [
+        "Column Bottoms RCY"
+      ],
+      "energy": [],
+      "ports": {
+        "FeedStream": [
+          "Column Bottoms"
+        ],
+        "ProductStream": [
+          "Column Bottoms RCY"
+        ]
+      }
+    }
+  },
+  "recycles": {
+    "RCY-1": {
+      "hysys_name": "RCY-1",
+      "recycle_convergence": 2,
+      "is_ignored": true
+    },
+    "RCY-2": {
+      "hysys_name": "RCY-2",
+      "recycle_convergence": 2,
+      "is_ignored": true
+    }
+  },
+  "tags": {
+    "P-101A/B": {
+      "hysys_name": "Q-P-101AB",
+      "utility": "Electricity",
+      "hysys_utility_tag": null,
+      "needs_tag": false,
+      "outcome": "skipped",
+      "read_back": null
+    },
+    "E-101": {
+      "hysys_name": "Q-E-101",
+      "utility": "HP Steam",
+      "hysys_utility_tag": "HP Steam",
+      "needs_tag": true,
+      "outcome": "written",
+      "read_back": "HP Steam"
+    },
+    "H-101": {
+      "hysys_name": "Q-H-101",
+      "utility": "Fired Heat",
+      "hysys_utility_tag": "Fired Heat (1000)",
+      "needs_tag": true,
+      "outcome": "written",
+      "read_back": "Fired Heat (1000)"
+    },
+    "C-101A/B": {
+      "hysys_name": "Q-C-101AB",
+      "utility": "Electricity",
+      "hysys_utility_tag": null,
+      "needs_tag": false,
+      "outcome": "skipped",
+      "read_back": null
+    },
+    "E-102": {
+      "hysys_name": "Q-E-102",
+      "utility": "Cooling Water",
+      "hysys_utility_tag": "Cooling Water",
+      "needs_tag": true,
+      "outcome": "written",
+      "read_back": "Cooling Water"
+    },
+    "E-103": {
+      "hysys_name": "Q-E-103",
+      "utility": "LP Steam",
+      "hysys_utility_tag": "LP Steam",
+      "needs_tag": true,
+      "outcome": "written",
+      "read_back": "LP Steam"
+    },
+    "E-105": {
+      "hysys_name": "Q-E-105",
+      "utility": "Cooling Water",
+      "hysys_utility_tag": "Cooling Water",
+      "needs_tag": true,
+      "outcome": "written",
+      "read_back": "Cooling Water"
+    }
+  },
+  "columns": {
+    "T-101": {
+      "hysys_name": "T-101 Benzene Column",
+      "tray_section": "Main Tower",
+      "trays_before": 10,
+      "feed_stages_before": [
+        "5__Main Tower"
+      ],
+      "trays_after_resize": 25,
+      "feed_stages_after_resize": [
+        "12__Main Tower"
+      ],
+      "feed": "Column Feed",
+      "feed_stage": 12,
+      "trays": 25,
+      "feed_stages": [
+        "12__Main Tower"
+      ],
+      "attached_feeds": [
+        "Column Feed"
+      ],
+      "top_kPa": null,
+      "bottom_kPa": null,
+      "specs": [
+        {
+          "name": "Benzene Purity",
+          "type": "clmcompfracspec",
+          "component": [
+            "Benzene"
+          ],
+          "draw": "Benzene Product",
+          "active": false
+        },
+        {
+          "name": "Benzene Recovery",
+          "type": "clmcomprecoveryspec",
+          "component": [
+            "Benzene"
+          ],
+          "draw": "Benzene Product",
+          "active": false
+        }
+      ]
+    }
+  },
+  "completed_case": {
+    "path": "d0/20261128T223211Z-aa7563/completed.hsc",
+    "size": 576422,
+    "sha256": "1d0309f90da040c129aa1d8cbb02d95675ec804fce34b134bf6a3fa21f6aca20"
+  }
+}

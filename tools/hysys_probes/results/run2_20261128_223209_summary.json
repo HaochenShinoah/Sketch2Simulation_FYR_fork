@@ -1,0 +1,661 @@
+{
+ "run": "run 2",
+ "stamp": "20261128_223209",
+ "run_plan": "docs/optimization/M1_RUN_PLAN.md, section 3.1 (run 2's entry)",
+ "script": "tools/hysys_probes/hysys_cs4_run2_d0.py",
+ "script_sha256": "5f2268895e51a73eaf0e883262c621ca830ea07ddf53abec136053e430cc9592",
+ "log": "run2_20261128_223209.jsonl",
+ "status": "D0 completed",
+ "exit_code": 0,
+ "exit_meaning": "D0 completed",
+ "purpose_met": {
+  "met": true,
+  "why": "D0 ran on HYSYS and every reached step has a recorded outcome",
+  "reached": [
+   "0.inputs",
+   "0.census",
+   "0.copy",
+   "1.start",
+   "d0.inputs",
+   "d0.open",
+   "d0.read",
+   "d0.plan",
+   "d0.build",
+   "d0.basis_change",
+   "d0.basis_release",
+   "d0.verdict",
+   "d0.structure",
+   "d0.structure_release",
+   "d0.tags",
+   "d0.column",
+   "d0.specs",
+   "d0.read_completed",
+   "d0.inventory",
+   "d0.save",
+   "d0.save_wait",
+   "d0.close",
+   "d0.record",
+   "3.quit",
+   "3.checks",
+   "3.reference"
+  ],
+  "missing": []
+ },
+ "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4",
+ "run_id": "20261128T223211Z-aa7563",
+ "timeouts": {
+  "open_s": 120.0,
+  "read_s": 120.0,
+  "change_s": 120.0,
+  "basis_release_s": 330.0,
+  "structure_s": 120.0,
+  "structure_release_s": 330.0,
+  "tags_s": 120.0,
+  "column_s": 330.0,
+  "specs_s": 330.0,
+  "save_s": 120.0,
+  "save_wait_s": 30.0,
+  "close_s": 120.0
+ },
+ "timeouts_total_s": 2310.0,
+ "watchdog_s": 3100.0,
+ "watchdog_floor_s": 2830.0,
+ "monitor_s": 5.0,
+ "inputs": {
+  "oracle_sha256": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+  "sources": {
+   "outputs": {
+    "Toluene Hydrodealkylation.hsc": "e4286f9fd70c3d36e7adf35406033e4e0a1579e682e395fcef9733351642d2ec",
+    "Toluene Hydrodealkylation_attempt1.hsc": "e4286f9fd70c3d36e7adf35406033e4e0a1579e682e395fcef9733351642d2ec",
+    "Toluene Hydrodealkylation_attempt1_pfd.json": "661775042c8912ba2916145a5053fa35302f929d00e642769c5cf305a6aef359",
+    "Toluene Hydrodealkylation_attempt1_topology.json": "fe912f17d1f4d47b859edc64b2e14f0c87874fba4c142bb91b51033cff9e1fa5",
+    "hysys_basis_20261024_165626.py": "de6b2f5a04cf164b1e86bb5704f02ec89196a31d88b5c55d2e2993f0c454a6f9",
+    "hysys_combined_latest.py": "5ea882022249bde53bd457e15a4a0c68a0049b50ed0f3ff1b1281c5d64766d38",
+    "hysys_configuration_20261024_165652.py": "5ea882022249bde53bd457e15a4a0c68a0049b50ed0f3ff1b1281c5d64766d38",
+    "hysys_instantiation_20261024_165639.py": "728c583d41139e6c373962b1e64fef149beebfa2497817705b3fcb6d06470c9a"
+   },
+   "logs": {
+    "basis_prompt_debug.txt": "70d49e9d94ba2bc9810c7f74b5cb59461d6264cf2672aaedd795c4eade710a6a",
+    "executor_run_20261024_165652.log": "8749690e4d6009346fbff983ae897bda1181c05463df2e0323d7a9f37f203ebf",
+    "llm_calls.jsonl": "790daf6e218dcd027b37d2c518c77499189cefe240ac6df83e0cf08c5d361a69",
+    "step0_run_config.json": "1b7c5a35d485c1ab8d3ac894956a3f1a1cd2bd129482408d0e5fde3d88b478d9",
+    "step1_descriptor_result.txt": "b77ecd070b5d4588d9b16b206b41e2535dd991deebb37a92d2a5338ccee5fbba",
+    "step2_description_validation.json": "0e3d25e167b2ee44d4f478d768dbfaff0a3082b5de19ec7bb36dd32332e87c24",
+    "step3_extraction.json": "8a4faf8a543dbc563c9c35cbb12fbf0ae9cf8cca41de80c1f37debaa7341147d",
+    "step4A_mixing_points_normalized.json": "ad01240f3edf9f337386e322ea7002cbf4c6af5423eefb06aa43048ed4cc6538",
+    "step4B_coupled_structure.json": "13f7c129906098b1e8a854785917a9a912950d0608a54ac5c6588b5b6c1218d8",
+    "step4C_splitting_points_normalized.json": "1431c4813517f8fbf4e73a2646ada573bb985e87f37957bdce28ba85bed1c195",
+    "step5_basis_latest_code.py": "de6b2f5a04cf164b1e86bb5704f02ec89196a31d88b5c55d2e2993f0c454a6f9",
+    "step5_basis_prompt_debug.txt": "5544a0739c67f279cf2e7e19e965f4c12710cb3d90b91a53a5d8e0153fb2edea",
+    "step5_basis_raw_output.txt": "856ed82ca482419dcd5a864fbb4eca843d67b76b43bd68ce7dbe752f2df07bff",
+    "step6_instantiation_latest_code.py": "728c583d41139e6c373962b1e64fef149beebfa2497817705b3fcb6d06470c9a",
+    "step6_instantiation_prompt_debug.txt": "f84fd4d650e8905c2af273fa1a63dc3e24d5b9903acfeb301794407cc0eb28eb",
+    "step6_instantiation_raw_output.txt": "661a7ead26d73d57e1237459956fc8621da60f51c75fa9fc7b540a91d8fa79fb",
+    "step7_unit_view.json": "57a5750155791aa7d508e1a4afe5d63679cbdfafc7fc90d6cb41d03b4c1c6171",
+    "step8_configuration_latest_code.py": "5ea882022249bde53bd457e15a4a0c68a0049b50ed0f3ff1b1281c5d64766d38",
+    "step8_configuration_prompt_debug.txt": "6a6fe6c62b24ff4be594fc68a402d0bab3779899f12472609e64005096c6f8bc",
+    "step8_configuration_raw_output.txt": "a112e1e418e7ca149783486fabca0d4b2642c5bee337f6af9964f779a1f9e530",
+    "step9_executor_summary.txt": "564426be295d03ac643d41befdd2979ee58484e865ab30a74ce5095ea1ecbb13",
+    "step9_topology.json": "fe912f17d1f4d47b859edc64b2e14f0c87874fba4c142bb91b51033cff9e1fa5"
+   }
+  },
+  "hashes": {
+   "design_basis": "2b8d5a87ea8430353b5fba3948a0001380b7b5df2aac5b1b0e2b34387d00ea4b",
+   "completion_block": "06ac351393b8538b8b1cc64d71b2a474947a838ecc30fc6b999c3226824312d8",
+   "manifest": "2a8c6309cd70a14ba03ddd5d3dc3b8cb0dd576b7b14644555f433d42f40f6cae",
+   "workbook": "fb131b0ab2a073762e7e4eeb589622841f6c7b840d9f7b2cba0ab0ef544558e6",
+   "sample": "d50b67d8f5239582462c960f7120247b5f1893e0c5e5fa0b1002ea296b32af2d"
+  },
+  "required": [
+   "Hydrogen",
+   "Methane",
+   "Benzene",
+   "Toluene"
+  ],
+  "package": "SRK",
+  "energy_units": [
+   "P-101A/B",
+   "E-101",
+   "H-101",
+   "C-101A/B",
+   "E-102",
+   "E-103",
+   "E-105"
+  ],
+  "columns": {
+   "T-101": {
+    "specs": [
+     {
+      "name": "Benzene Purity",
+      "type": "clmcompfracspec",
+      "component": "Benzene",
+      "draw": "Benzene Product"
+     },
+     {
+      "name": "Benzene Recovery",
+      "type": "clmcomprecoveryspec",
+      "component": "Benzene",
+      "draw": "Benzene Product"
+     }
+    ],
+    "stages": 25,
+    "feed_stage": 12
+   }
+  },
+  "energy_streams": {
+   "C-101A/B": {
+    "utility": "Electricity",
+    "hysys_utility_tag": null,
+    "needs_tag": false,
+    "hysys_name": "Q-C-101AB"
+   },
+   "E-101": {
+    "utility": "HP Steam",
+    "hysys_utility_tag": "HP Steam",
+    "needs_tag": true,
+    "hysys_name": "Q-E-101"
+   },
+   "E-102": {
+    "utility": "Cooling Water",
+    "hysys_utility_tag": "Cooling Water",
+    "needs_tag": true,
+    "hysys_name": "Q-E-102"
+   },
+   "E-103": {
+    "utility": "LP Steam",
+    "hysys_utility_tag": "LP Steam",
+    "needs_tag": true,
+    "hysys_name": "Q-E-103"
+   },
+   "E-105": {
+    "utility": "Cooling Water",
+    "hysys_utility_tag": "Cooling Water",
+    "needs_tag": true,
+    "hysys_name": "Q-E-105"
+   },
+   "H-101": {
+    "utility": "Fired Heat",
+    "hysys_utility_tag": "Fired Heat (1000)",
+    "needs_tag": true,
+    "hysys_name": "Q-H-101"
+   },
+   "P-101A/B": {
+    "utility": "Electricity",
+    "hysys_utility_tag": null,
+    "needs_tag": false,
+    "hysys_name": "Q-P-101AB"
+   }
+  }
+ },
+ "census_before": {
+  "running": [],
+  "ended": [
+   16716,
+   24848
+  ],
+  "unreadable": [],
+  "may_start": true,
+  "error": null
+ },
+ "copy": {
+  "mode": "copied",
+  "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4",
+  "files": {
+   "outputs": {
+    "hysys_basis_20261024_165626.py": "de6b2f5a04cf164b1e86bb5704f02ec89196a31d88b5c55d2e2993f0c454a6f9",
+    "hysys_combined_latest.py": "5ea882022249bde53bd457e15a4a0c68a0049b50ed0f3ff1b1281c5d64766d38",
+    "hysys_configuration_20261024_165652.py": "5ea882022249bde53bd457e15a4a0c68a0049b50ed0f3ff1b1281c5d64766d38",
+    "hysys_instantiation_20261024_165639.py": "728c583d41139e6c373962b1e64fef149beebfa2497817705b3fcb6d06470c9a",
+    "Toluene Hydrodealkylation.hsc": "e4286f9fd70c3d36e7adf35406033e4e0a1579e682e395fcef9733351642d2ec",
+    "Toluene Hydrodealkylation_attempt1.hsc": "e4286f9fd70c3d36e7adf35406033e4e0a1579e682e395fcef9733351642d2ec",
+    "Toluene Hydrodealkylation_attempt1_pfd.json": "661775042c8912ba2916145a5053fa35302f929d00e642769c5cf305a6aef359",
+    "Toluene Hydrodealkylation_attempt1_topology.json": "fe912f17d1f4d47b859edc64b2e14f0c87874fba4c142bb91b51033cff9e1fa5"
+   },
+   "logs": {
+    "basis_prompt_debug.txt": "70d49e9d94ba2bc9810c7f74b5cb59461d6264cf2672aaedd795c4eade710a6a",
+    "executor_run_20261024_165652.log": "8749690e4d6009346fbff983ae897bda1181c05463df2e0323d7a9f37f203ebf",
+    "llm_calls.jsonl": "790daf6e218dcd027b37d2c518c77499189cefe240ac6df83e0cf08c5d361a69",
+    "step0_run_config.json": "1b7c5a35d485c1ab8d3ac894956a3f1a1cd2bd129482408d0e5fde3d88b478d9",
+    "step1_descriptor_result.txt": "b77ecd070b5d4588d9b16b206b41e2535dd991deebb37a92d2a5338ccee5fbba",
+    "step2_description_validation.json": "0e3d25e167b2ee44d4f478d768dbfaff0a3082b5de19ec7bb36dd32332e87c24",
+    "step3_extraction.json": "8a4faf8a543dbc563c9c35cbb12fbf0ae9cf8cca41de80c1f37debaa7341147d",
+    "step4A_mixing_points_normalized.json": "ad01240f3edf9f337386e322ea7002cbf4c6af5423eefb06aa43048ed4cc6538",
+    "step4B_coupled_structure.json": "13f7c129906098b1e8a854785917a9a912950d0608a54ac5c6588b5b6c1218d8",
+    "step4C_splitting_points_normalized.json": "1431c4813517f8fbf4e73a2646ada573bb985e87f37957bdce28ba85bed1c195",
+    "step5_basis_latest_code.py": "de6b2f5a04cf164b1e86bb5704f02ec89196a31d88b5c55d2e2993f0c454a6f9",
+    "step5_basis_prompt_debug.txt": "5544a0739c67f279cf2e7e19e965f4c12710cb3d90b91a53a5d8e0153fb2edea",
+    "step5_basis_raw_output.txt": "856ed82ca482419dcd5a864fbb4eca843d67b76b43bd68ce7dbe752f2df07bff",
+    "step6_instantiation_latest_code.py": "728c583d41139e6c373962b1e64fef149beebfa2497817705b3fcb6d06470c9a",
+    "step6_instantiation_prompt_debug.txt": "f84fd4d650e8905c2af273fa1a63dc3e24d5b9903acfeb301794407cc0eb28eb",
+    "step6_instantiation_raw_output.txt": "661a7ead26d73d57e1237459956fc8621da60f51c75fa9fc7b540a91d8fa79fb",
+    "step7_unit_view.json": "57a5750155791aa7d508e1a4afe5d63679cbdfafc7fc90d6cb41d03b4c1c6171",
+    "step8_configuration_latest_code.py": "5ea882022249bde53bd457e15a4a0c68a0049b50ed0f3ff1b1281c5d64766d38",
+    "step8_configuration_prompt_debug.txt": "6a6fe6c62b24ff4be594fc68a402d0bab3779899f12472609e64005096c6f8bc",
+    "step8_configuration_raw_output.txt": "a112e1e418e7ca149783486fabca0d4b2642c5bee337f6af9964f779a1f9e530",
+    "step9_executor_summary.txt": "564426be295d03ac643d41befdd2979ee58484e865ab30a74ce5095ea1ecbb13",
+    "step9_topology.json": "fe912f17d1f4d47b859edc64b2e14f0c87874fba4c142bb91b51033cff9e1fa5"
+   }
+  },
+  "descriptor_text_sha256": "b77ecd070b5d4588d9b16b206b41e2535dd991deebb37a92d2a5338ccee5fbba"
+ },
+ "start": {
+  "pid": 42564,
+  "started": 134403787331697920,
+  "seconds": 58.24
+ },
+ "d0": {
+  "result": {
+   "outcome": "completed",
+   "close": "returned",
+   "record": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\d0\\20261128T223211Z-aa7563\\d0_record.json",
+   "case": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\d0\\20261128T223211Z-aa7563\\completed.hsc",
+   "questions": null,
+   "report": null,
+   "preflight_passed": true,
+   "preflight_stopped": false
+  },
+  "error": null,
+  "running_at_end": null
+ },
+ "reached": [
+  "0.inputs",
+  "0.census",
+  "0.copy",
+  "1.start",
+  "d0.inputs",
+  "d0.open",
+  "d0.read",
+  "d0.plan",
+  "d0.build",
+  "d0.basis_change",
+  "d0.basis_release",
+  "d0.verdict",
+  "d0.structure",
+  "d0.structure_release",
+  "d0.tags",
+  "d0.column",
+  "d0.specs",
+  "d0.read_completed",
+  "d0.inventory",
+  "d0.save",
+  "d0.save_wait",
+  "d0.close",
+  "d0.record",
+  "3.quit",
+  "3.checks",
+  "3.reference"
+ ],
+ "outcomes": {
+  "0.inputs": {
+   "status": "ok",
+   "e103": {
+    "utility": "LP Steam",
+    "hysys_utility_tag": "LP Steam",
+    "needs_tag": true,
+    "hysys_name": "Q-E-103"
+   }
+  },
+  "0.census": {
+   "status": "ok",
+   "running": [],
+   "ended": [
+    16716,
+    24848
+   ],
+   "unreadable": [],
+   "may_start": true,
+   "error": null
+  },
+  "0.copy": {
+   "status": "ok",
+   "mode": "copied"
+  },
+  "1.start": {
+   "status": "ok",
+   "pid": 42564,
+   "started": 134403787331697920,
+   "seconds": 58.24
+  },
+  "d0.inputs": {
+   "status": "ok"
+  },
+  "d0.open": {
+   "status": "ok",
+   "path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\fork\\outputs\\Toluene Hydrodealkylation.hsc"
+  },
+  "d0.read": {
+   "status": "ok",
+   "specs": {
+    "T-101": [
+     "Reflux Ratio",
+     "Ovhd Vap Rate",
+     "Distillate Rate",
+     "Reflux Rate",
+     "Btms Prod Rate"
+    ]
+   }
+  },
+  "d0.plan": {
+   "status": "ok",
+   "preflight_stopped": false
+  },
+  "d0.build": {
+   "status": "ok"
+  },
+  "d0.basis_change": {
+   "status": "ok"
+  },
+  "d0.basis_release": {
+   "status": "ok"
+  },
+  "d0.verdict": {
+   "status": "ok",
+   "preflight_stopped": false
+  },
+  "d0.structure": {
+   "status": "ok"
+  },
+  "d0.structure_release": {
+   "status": "ok",
+   "recycles": {
+    "RCY-1": {
+     "hysys_name": "RCY-1",
+     "recycle_convergence": 2,
+     "is_ignored": true
+    },
+    "RCY-2": {
+     "hysys_name": "RCY-2",
+     "recycle_convergence": 2,
+     "is_ignored": true
+    }
+   }
+  },
+  "d0.tags": {
+   "status": "ok",
+   "tags": {
+    "P-101A/B": {
+     "hysys_name": "Q-P-101AB",
+     "utility": "Electricity",
+     "hysys_utility_tag": null,
+     "needs_tag": false,
+     "outcome": "skipped",
+     "read_back": null
+    },
+    "E-101": {
+     "hysys_name": "Q-E-101",
+     "utility": "HP Steam",
+     "hysys_utility_tag": "HP Steam",
+     "needs_tag": true,
+     "outcome": "written",
+     "read_back": "HP Steam"
+    },
+    "H-101": {
+     "hysys_name": "Q-H-101",
+     "utility": "Fired Heat",
+     "hysys_utility_tag": "Fired Heat (1000)",
+     "needs_tag": true,
+     "outcome": "written",
+     "read_back": "Fired Heat (1000)"
+    },
+    "C-101A/B": {
+     "hysys_name": "Q-C-101AB",
+     "utility": "Electricity",
+     "hysys_utility_tag": null,
+     "needs_tag": false,
+     "outcome": "skipped",
+     "read_back": null
+    },
+    "E-102": {
+     "hysys_name": "Q-E-102",
+     "utility": "Cooling Water",
+     "hysys_utility_tag": "Cooling Water",
+     "needs_tag": true,
+     "outcome": "written",
+     "read_back": "Cooling Water"
+    },
+    "E-103": {
+     "hysys_name": "Q-E-103",
+     "utility": "LP Steam",
+     "hysys_utility_tag": "LP Steam",
+     "needs_tag": true,
+     "outcome": "written",
+     "read_back": "LP Steam"
+    },
+    "E-105": {
+     "hysys_name": "Q-E-105",
+     "utility": "Cooling Water",
+     "hysys_utility_tag": "Cooling Water",
+     "needs_tag": true,
+     "outcome": "written",
+     "read_back": "Cooling Water"
+    }
+   }
+  },
+  "d0.column": {
+   "status": "ok",
+   "column": {
+    "hysys_name": "T-101 Benzene Column",
+    "tray_section": "Main Tower",
+    "trays_before": 10,
+    "feed_stages_before": [
+     "5__Main Tower"
+    ],
+    "trays_after_resize": 25,
+    "feed_stages_after_resize": [
+     "12__Main Tower"
+    ],
+    "feed": "Column Feed",
+    "feed_stage": 12,
+    "trays": 25,
+    "feed_stages": [
+     "12__Main Tower"
+    ],
+    "attached_feeds": [
+     "Column Feed"
+    ],
+    "top_kPa": null,
+    "bottom_kPa": null
+   },
+   "unit_id": "T-101"
+  },
+  "d0.specs": {
+   "status": "ok",
+   "specs": [
+    {
+     "name": "Benzene Purity",
+     "type": "clmcompfracspec",
+     "component": [
+      "Benzene"
+     ],
+     "draw": "Benzene Product",
+     "active": false
+    },
+    {
+     "name": "Benzene Recovery",
+     "type": "clmcomprecoveryspec",
+     "component": [
+      "Benzene"
+     ],
+     "draw": "Benzene Product",
+     "active": false
+    }
+   ],
+   "unit_id": "T-101"
+  },
+  "d0.read_completed": {
+   "status": "ok"
+  },
+  "d0.inventory": {
+   "status": "ok",
+   "problems": []
+  },
+  "d0.save": {
+   "status": "ok",
+   "path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\d0\\20261128T223211Z-aa7563\\completed.hsc",
+   "outcome": "returned"
+  },
+  "d0.save_wait": {
+   "status": "ok",
+   "waited_s": 0.0
+  },
+  "d0.close": {
+   "status": "ok",
+   "outcome": "returned"
+  },
+  "d0.record": {
+   "status": "ok",
+   "path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\d0\\20261128T223211Z-aa7563\\d0_record.json",
+   "completed_case": {
+    "path": "d0/20261128T223211Z-aa7563/completed.hsc",
+    "size": 576422,
+    "sha256": "1d0309f90da040c129aa1d8cbb02d95675ec804fce34b134bf6a3fa21f6aca20"
+   }
+  },
+  "3.quit": {
+   "status": "ok",
+   "exit": {
+    "quit": true,
+    "killed": false,
+    "pid": 42564
+   }
+  },
+  "3.checks": {
+   "status": "ok",
+   "inputs_changed_after_their_read": []
+  },
+  "3.reference": {
+   "status": "compared (recorded, never judged)",
+   "differences": 4,
+   "unexpected": 0
+  }
+ },
+ "deadline_step": null,
+ "monitor": null,
+ "outputs": {
+  "problems": [],
+  "found": {
+   "d0_dir": [
+    "completed.hsc",
+    "d0_record.json"
+   ],
+   "questions": false,
+   "report": false,
+   "record": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\m1_cs4\\d0\\20261128T223211Z-aa7563\\d0_record.json",
+   "completed_case": {
+    "path": "d0/20261128T223211Z-aa7563/completed.hsc",
+    "size": 576422,
+    "sha256": "1d0309f90da040c129aa1d8cbb02d95675ec804fce34b134bf6a3fa21f6aca20"
+   }
+  },
+  "copied": {
+   "run2_20261128_223209_d0_record.json": "b493803617efa96e179033f28e07265d34043b216d957e93650e7ea902a39197"
+  }
+ },
+ "reference": {
+  "against": "tests/optim/fixtures/cs4/d0_record_sample.json (D0's record on the cs4 stand-in)",
+  "skipped_keys": [
+   "run_id",
+   "inputs",
+   "completed_case"
+  ],
+  "differences": 4,
+  "unexpected": 0,
+  "expected": 4,
+  "listed": [
+   {
+    "path": "columns.T-101.feed_stages_after_resize[0]",
+    "sample": "13__Main Tower",
+    "run": "12__Main Tower",
+    "expected": "the stand-in's rounding of 12.5 (13__Main Tower); HYSYS's move is not recorded"
+   },
+   {
+    "path": "tags.E-103.hysys_utility_tag",
+    "sample": "MP Steam",
+    "run": "LP Steam",
+    "expected": "as tags.E-103.utility"
+   },
+   {
+    "path": "tags.E-103.read_back",
+    "sample": "MP Steam",
+    "run": "LP Steam",
+    "expected": "as tags.E-103.utility"
+   },
+   {
+    "path": "tags.E-103.utility",
+    "sample": "MP Steam",
+    "run": "LP Steam",
+    "expected": "the sample's E-103 utility is a test value (MP Steam); the manifest names LP Steam"
+   }
+  ],
+  "note": "recorded, never judged: an unexpected difference is a place where the stand-in and HYSYS differ"
+ },
+ "session_exit": {
+  "quit": true,
+  "killed": false,
+  "pid": 42564
+ },
+ "still_running": [],
+ "oracle11": {
+  "sha256_before": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+  "sha256_after": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+  "unchanged": true
+ },
+ "sources_after": {
+  "unchanged": true
+ },
+ "fork_after": {
+  "unchanged": true,
+  "added": {
+   "outputs": [],
+   "logs": []
+  },
+  "files": {
+   "outputs": {
+    "hysys_basis_20261024_165626.py": "de6b2f5a04cf164b1e86bb5704f02ec89196a31d88b5c55d2e2993f0c454a6f9",
+    "hysys_combined_latest.py": "5ea882022249bde53bd457e15a4a0c68a0049b50ed0f3ff1b1281c5d64766d38",
+    "hysys_configuration_20261024_165652.py": "5ea882022249bde53bd457e15a4a0c68a0049b50ed0f3ff1b1281c5d64766d38",
+    "hysys_instantiation_20261024_165639.py": "728c583d41139e6c373962b1e64fef149beebfa2497817705b3fcb6d06470c9a",
+    "Toluene Hydrodealkylation.hsc": "e4286f9fd70c3d36e7adf35406033e4e0a1579e682e395fcef9733351642d2ec",
+    "Toluene Hydrodealkylation_attempt1.hsc": "e4286f9fd70c3d36e7adf35406033e4e0a1579e682e395fcef9733351642d2ec",
+    "Toluene Hydrodealkylation_attempt1_pfd.json": "661775042c8912ba2916145a5053fa35302f929d00e642769c5cf305a6aef359",
+    "Toluene Hydrodealkylation_attempt1_topology.json": "fe912f17d1f4d47b859edc64b2e14f0c87874fba4c142bb91b51033cff9e1fa5"
+   },
+   "logs": {
+    "basis_prompt_debug.txt": "70d49e9d94ba2bc9810c7f74b5cb59461d6264cf2672aaedd795c4eade710a6a",
+    "executor_run_20261024_165652.log": "8749690e4d6009346fbff983ae897bda1181c05463df2e0323d7a9f37f203ebf",
+    "llm_calls.jsonl": "790daf6e218dcd027b37d2c518c77499189cefe240ac6df83e0cf08c5d361a69",
+    "step0_run_config.json": "1b7c5a35d485c1ab8d3ac894956a3f1a1cd2bd129482408d0e5fde3d88b478d9",
+    "step1_descriptor_result.txt": "b77ecd070b5d4588d9b16b206b41e2535dd991deebb37a92d2a5338ccee5fbba",
+    "step2_description_validation.json": "0e3d25e167b2ee44d4f478d768dbfaff0a3082b5de19ec7bb36dd32332e87c24",
+    "step3_extraction.json": "8a4faf8a543dbc563c9c35cbb12fbf0ae9cf8cca41de80c1f37debaa7341147d",
+    "step4A_mixing_points_normalized.json": "ad01240f3edf9f337386e322ea7002cbf4c6af5423eefb06aa43048ed4cc6538",
+    "step4B_coupled_structure.json": "13f7c129906098b1e8a854785917a9a912950d0608a54ac5c6588b5b6c1218d8",
+    "step4C_splitting_points_normalized.json": "1431c4813517f8fbf4e73a2646ada573bb985e87f37957bdce28ba85bed1c195",
+    "step5_basis_latest_code.py": "de6b2f5a04cf164b1e86bb5704f02ec89196a31d88b5c55d2e2993f0c454a6f9",
+    "step5_basis_prompt_debug.txt": "5544a0739c67f279cf2e7e19e965f4c12710cb3d90b91a53a5d8e0153fb2edea",
+    "step5_basis_raw_output.txt": "856ed82ca482419dcd5a864fbb4eca843d67b76b43bd68ce7dbe752f2df07bff",
+    "step6_instantiation_latest_code.py": "728c583d41139e6c373962b1e64fef149beebfa2497817705b3fcb6d06470c9a",
+    "step6_instantiation_prompt_debug.txt": "f84fd4d650e8905c2af273fa1a63dc3e24d5b9903acfeb301794407cc0eb28eb",
+    "step6_instantiation_raw_output.txt": "661a7ead26d73d57e1237459956fc8621da60f51c75fa9fc7b540a91d8fa79fb",
+    "step7_unit_view.json": "57a5750155791aa7d508e1a4afe5d63679cbdfafc7fc90d6cb41d03b4c1c6171",
+    "step8_configuration_latest_code.py": "5ea882022249bde53bd457e15a4a0c68a0049b50ed0f3ff1b1281c5d64766d38",
+    "step8_configuration_prompt_debug.txt": "6a6fe6c62b24ff4be594fc68a402d0bab3779899f12472609e64005096c6f8bc",
+    "step8_configuration_raw_output.txt": "a112e1e418e7ca149783486fabca0d4b2642c5bee337f6af9964f779a1f9e530",
+    "step9_executor_summary.txt": "564426be295d03ac643d41befdd2979ee58484e865ab30a74ce5095ea1ecbb13",
+    "step9_topology.json": "fe912f17d1f4d47b859edc64b2e14f0c87874fba4c142bb91b51033cff9e1fa5"
+   }
+  }
+ },
+ "inputs_after": {
+  "unchanged": true,
+  "changed": [],
+  "hashes": {
+   "design_basis": "2b8d5a87ea8430353b5fba3948a0001380b7b5df2aac5b1b0e2b34387d00ea4b",
+   "completion_block": "06ac351393b8538b8b1cc64d71b2a474947a838ecc30fc6b999c3226824312d8",
+   "manifest": "2a8c6309cd70a14ba03ddd5d3dc3b8cb0dd576b7b14644555f433d42f40f6cae",
+   "workbook": "fb131b0ab2a073762e7e4eeb589622841f6c7b840d9f7b2cba0ab0ef544558e6",
+   "sample": "d50b67d8f5239582462c960f7120247b5f1893e0c5e5fa0b1002ea296b32af2d"
+  },
+  "note": "D0 was given these inputs as values read at 0.inputs: a change after it is recorded (another session may edit a fixture) and does not change the exit code"
+ }
+}

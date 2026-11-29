@@ -1,0 +1,11 @@
+{
+ "not_searched": [],
+ "kept": [
+  "x1",
+  "x2"
+ ],
+ "rules": {
+  "kept": "phase 0 empty (harness): every searched candidate kept"
+ },
+ "phase_0": "empty (harness)"
+}

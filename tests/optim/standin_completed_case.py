@@ -1584,12 +1584,6 @@ BLOCK_FILE = FIXTURES / "cs4" / "cs4_completion.json"
 SPEC_FILE = FIXTURES / "cs4_inputs" / "spec_manifest.json"
 BASIS_FILE = FIXTURES / "cs4_inputs" / "design_basis.json"
 
-TEST_VOLUMES = (30.0, 11.0)
-"""The beds' volumes of the test manifest (m3): test values, never predictions (the cs4
-file leaves them out: they wait for the oracle)."""
-TEST_UTILITIES = {"E-103": "MP Steam", "reboiler": "MP Steam"}
-"""The two utilities of the test manifest: test values (both wait for Haochen)."""
-
 UTILITIES = {
     "LP Steam": {"hysys_utility_tag": "LP Steam", "needs_tag": True},
     "MP Steam": {"hysys_utility_tag": "MP Steam", "needs_tag": True},
@@ -1625,15 +1619,10 @@ def d0_record(case_file: Path | None = None) -> dict[str, Any]:
 
 
 def filled_rest(**changes: Any) -> dict[str, Any]:
-    """The cs4 file with its waiting slots filled by labelled test values
-    (:data:`TEST_VOLUMES`, :data:`TEST_UTILITIES`)."""
+    """The cs4 file as tracked, nothing of it waiting: its bed volumes are the oracle's
+    (probe 16's record), its utilities Turton's Figure 1.5 (confirmed by Haochen on
+    2026-11-28); ``changes`` replace top-level keys."""
     rest = load_json(SPEC_FILE)
-    for bed, volume in zip(rest["units"]["R-101"]["beds"], TEST_VOLUMES, strict=True):
-        bed["specs"]["volume"]["value"] = volume
-    rest["units"]["E-103"]["energy_stream"]["utility"] = TEST_UTILITIES["E-103"]
-    rest["units"]["T-101"]["energy_streams"]["reboiler"]["utility"] = TEST_UTILITIES[
-        "reboiler"
-    ]
     rest.update(changes)
     return rest
 
