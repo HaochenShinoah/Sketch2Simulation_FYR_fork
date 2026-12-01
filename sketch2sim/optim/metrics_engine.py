@@ -82,6 +82,8 @@ SCREENING_VERSION = "e2-6-screening"
 the screening estimate by equipment class of ``screening_sizing``."""
 
 SCREENING_SCOPE = "screening"
+_SCREENING_PRICING = "sketch2sim.optim.screening_sizing"
+"""The only module whose rule prices the screening scope (review S2, sprint A-S2)."""
 SCREENING_FLOW_PREFIX = "screening:"
 """Prefix of the screening scope's component-flow read keys (``screening:<stream>/<component>``)."""
 FLAG_STRICT_NO_TABLE = (
@@ -870,6 +872,8 @@ class MetricsEngine:
         # returns), so E2 still imports only K's modules, metrics and economics.
         self._pricing = getattr(cost_table, "pricing", None) if screening else None
         if screening:
+            if getattr(self._pricing, "__name__", None) != _SCREENING_PRICING:
+                self._pricing = None
             if self._pricing is None:
                 raise MetricsError(
                     f"{_REFUSAL_PREFIX}: the screening scope needs the table of "
@@ -932,6 +936,7 @@ class MetricsEngine:
             }
         if screening:
             configuration["costing_scope"] = SCREENING_SCOPE
+            configuration["screening_pricing"] = self._pricing.__name__
             configuration["screening_defaults_sha256"] = (
                 self._pricing.screening_defaults_sha256()
             )
@@ -1052,6 +1057,18 @@ class MetricsEngine:
                     metrics.correlation_row(settings, spec.equipment_class)
                 except MetricsError as exc:
                     raise MetricsError(f"{_REFUSAL_PREFIX}: {exc}") from exc
+                for rows in (self._pricing.CLASS_ROWS, self._pricing.CLASS_ROWS_SS):
+                    row = rows.get(spec.equipment_class)
+                    if row and row.get("pressure_profile"):
+                        try:
+                            self._pricing.a3_branches(
+                                settings, row["pressure_profile"], row["pressure_sides"]
+                            )
+                        except MetricsError:
+                            gaps.add(
+                                "capex_inputs.pressure_branches."
+                                f"{row['pressure_profile']}"
+                            )
                 kind, role = spec.kind, spec.role
                 duty_role = role if role in ("condenser", "reboiler") else kind
                 if duty_role in families:
@@ -1115,7 +1132,7 @@ class MetricsEngine:
                 self._strict_static_gaps = (str(exc),)
         else:
             self._strict_static_gaps = (FLAG_STRICT_NO_TABLE,)
-        return gaps, set(requests["temperature"])
+        return gaps, set()
 
     def _strict_capex(self, duties, powers, temperatures, beds):
         """The class-based strict CapEx beside the screening value, or None and why."""
@@ -1142,6 +1159,14 @@ class MetricsEngine:
         pressures = {
             key: None if value is None else self._number("costing_stream_P_kPa", key, value)
             for key, value in (self._group(results, "costing_stream_P_kPa") or {}).items()
+        }
+        # The screening temperatures are costing reads, taken after stage 1.
+        temperatures = {
+            **(temperatures or {}),
+            **{
+                key: None if value is None else self._number("costing_stream_T_C", key, value)
+                for key, value in (self._group(results, "costing_stream_T_C") or {}).items()
+            },
         }
         components = set(self._plan.components)
         stream_flows: dict[str, dict[str, float]] = {}
@@ -1311,6 +1336,8 @@ class MetricsEngine:
             # Port pressures (intensive, read after stage 1) and the component flows
             # of drum outlets and column tops (extensive, scaled with the snapshot).
             reads = self._screening_reads or {}
+            for name in reads.get("temperature", ()):
+                add("costing_stream_T_C", name, name, None)
             for name in reads.get("pressure", ()):
                 add("costing_stream_P_kPa", name, name, None)
             for stream in reads.get("flows", ()):

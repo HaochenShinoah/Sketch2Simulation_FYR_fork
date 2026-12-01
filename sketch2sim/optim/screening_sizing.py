@@ -95,6 +95,7 @@ __all__ = [
     "exchanger_area",
     "fp_equation_a2",
     "fp_equation_a3",
+    "a3_branches",
     "governing_pressure_barg",
     "material_classes",
     "ideal_gas_density",
@@ -159,32 +160,35 @@ HORIZONTAL_VESSEL = "Pressure vessels: Horizontal"
 TOWER = "Towers: Tray and packed"
 SIEVE_TRAYS = "Trays: Sieve"
 
-# Eq. A.3 branches, (lower barg, upper barg, (C1, C2, C3)); a lower of None is
-# the unity branch below the first fitted range (Table A.2, PDF p. 1007).
-_A3_SHELL_AND_TUBE = ((None, 5.0, (0.0, 0.0, 0.0)), (5.0, 140.0, (0.03881, -0.11272, 0.08183)))
-_A3_PUMP = ((None, 10.0, (0.0, 0.0, 0.0)), (10.0, 100.0, (-0.3935, 0.3957, -0.00226)))
-_A3_FIRED = ((None, 10.0, (0.0, 0.0, 0.0)), (10.0, 200.0, (0.1347, -0.2368, 0.1021)))
+# Eq. A.3 (Table A.2, PDF p. 1007): the workbook already holds these branches
+# (capex_inputs.pressure_branches); a class names its profile and sides and the
+# pricing reads them from the frozen settings (a3_branches below).
+_A3_SHELL_AND_TUBE = ("floating_head", ("both_or_tubes", "shell_and_tubes"))
+_A3_PUMP = ("centrifugal_pump", ("governing",))
+_A3_FIRED = ("fired_heater", ("process_tubes",))
 _A2_SOURCE = f"{_T4}, Eq. A.2 (PDF p. 1006): F_P of process vessels from P and D"
 
 
-def _a4(b1, b2, f_m, pressure, branches=None):
+def _a4(b1, b2, f_m, pressure, branches=(None, ())):
     return {
         "form": "equation_a4",
         "B1": b1,
         "B2": b2,
         "F_M": f_m,
         "pressure": pressure,
-        "branches": branches,
+        "pressure_profile": branches[0],
+        "pressure_sides": branches[1],
     }
 
 
-def _fbm(form, f_bm, pressure=None, branches=None):
+def _fbm(form, f_bm, pressure=None, branches=(None, ())):
     return {
         "form": form,
         "F_BM": f_bm,
         "F_BM0": f_bm,
         "pressure": pressure,
-        "branches": branches,
+        "pressure_profile": branches[0],
+        "pressure_sides": branches[1],
     }
 
 
@@ -256,9 +260,9 @@ SCREENING_DEFAULTS: dict[str, tuple[Any, str, str, str]] = {
         0.75,
         "-",
         DEFAULT,
-        "a compressor's adiabatic efficiency when the plan writes none: the "
-        "HYSYS default the sprint findings name (FACTS.md, base_case_for_tests; "
-        "brief A-S2 step 4)",
+        f"{_T4}, the worked shaft-power check of a recycle compressor in chapter 11 "
+        "(PDF p. 375), which uses a compressor efficiency of 75 %; used when the "
+        "plan writes no efficiency (brief A-S2 step 4)",
     ),
     "atmosphere_kPa": (
         101.325,
@@ -985,6 +989,34 @@ def governing_pressure_barg(
     return (best[0] - default("atmosphere_kPa")) / 100.0, best[1]
 
 
+def a3_branches(
+    settings: Mapping[str, Any], profile: str, sides: Sequence[str]
+) -> tuple[tuple[float | None, float, tuple[float, float, float]], ...]:
+    """The class's Eq. A.3 branches from ``capex_inputs.pressure_branches`` of the
+    frozen settings (Turton Table A.2 as the workbook holds it): (lower barg,
+    upper barg, (C1, C2, C3)), the unity branch first."""
+    rows = capex_costing._rows(settings, "pressure_branches")
+    chosen = [
+        row
+        for row in rows
+        if row.get("pressure_profile") == profile and row.get("side") in tuple(sides)
+    ]
+    if not chosen:
+        raise ScreeningError(
+            f"capex_inputs.pressure_branches holds no {profile} branch on {tuple(sides)}"
+        )
+    out = []
+    for row in sorted(chosen, key=lambda r: (r["lower_barg"] is not None, r["lower_barg"] or 0)):
+        upper = math.inf if row["upper_barg"] is None else float(row["upper_barg"])
+        if row["mode"] == "unity":
+            coefficients = (0.0, 0.0, 0.0)
+        else:
+            coefficients = (float(row["C1"]), float(row["C2"]), float(row["C3"]))
+        lower = None if row["lower_barg"] is None else float(row["lower_barg"])
+        out.append((lower, upper, coefficients))
+    return tuple(out)
+
+
 def fp_equation_a3(
     p_barg: float, branches: Sequence[tuple[float | None, float, tuple[float, float, float]]]
 ) -> tuple[float, list[str]]:
@@ -1547,7 +1579,10 @@ def _column(settings, unit, spec, duties, stream_T_C, pressures, flows, weights,
     mw = mass / moles
     rho_v = ideal_gas_density(p_top, t_top, mw)
     flooding = metrics.setting_number(settings, "sizing", "flooding_fraction")
-    diameter = column_diameter(vapour, mw, rho_v, rho_l, default("column_k1"), flooding)
+    try:
+        diameter = column_diameter(vapour, mw, rho_v, rho_l, default("column_k1"), flooding)
+    except ScreeningError as error:
+        return None, flags, [f"diameter: {error}"]
     flags.extend(
         [
             f"diameter by Fair's flooding velocity at {flooding:g} of flooding, K1 "
@@ -1594,7 +1629,12 @@ class ScreeningCapex:
 
 
 def _pressure_factor(
-    item: ScreenItem, row: Mapping[str, Any], *, priced: float, l_over_d: float | None
+    item: ScreenItem,
+    row: Mapping[str, Any],
+    *,
+    priced: float,
+    l_over_d: float | None,
+    settings: Mapping[str, Any],
 ) -> tuple[dict[str, Any], list[str]]:
     rule = row["pressure"]
     if rule is None:
@@ -1603,7 +1643,9 @@ def _pressure_factor(
     if p is None:
         return {"usable_factor": 1.0, "disposition": "unread", "reason": None, "rule": rule}, [FLAG_NO_PRESSURE]
     if rule == "equation_a3":
-        fp, flags = fp_equation_a3(p, row["branches"])
+        fp, flags = fp_equation_a3(
+            p, a3_branches(settings, row["pressure_profile"], row["pressure_sides"])
+        )
     else:
         diameter = item.diameter_m
         flags = []
@@ -1696,7 +1738,9 @@ def price_screening(
         if n_units > 1 and item.diameter_m is not None:
             # Each of the equal vessels takes its own diameter from its volume.
             item = replace(item, diameter_m=None)
-        pressure, more = _pressure_factor(item, row, priced=priced, l_over_d=l_over_d)
+        pressure, more = _pressure_factor(
+            item, row, priced=priced, l_over_d=l_over_d, settings=settings
+        )
         notes.extend(more)
         if pressure["disposition"] == "missing_input":
             missing.append(f"{key}: {pressure['reason']}")

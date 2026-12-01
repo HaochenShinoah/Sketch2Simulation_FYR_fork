@@ -286,8 +286,9 @@ def test_column_vapour_rate_and_diameter_by_hand():
         ss.column_diameter(100.0, 80.0, 900.0, 800.0, 0.075, 0.8)
 
 
-def test_pressure_factors_by_hand():
-    pump = ss.CLASS_ROWS[ss.PUMP]["branches"]
+def test_pressure_factors_by_hand(settings):
+    pump = ss.a3_branches(settings, "centrifugal_pump", ("governing",))
+    assert pump == ((None, 10.0, (0.0, 0.0, 0.0)), (10.0, 100.0, (-0.3935, 0.3957, -0.00226)))
     assert ss.fp_equation_a3(5.0, pump) == (1.0, [])
     assert ss.fp_equation_a3(-0.5, pump) == (1.0, [])
     close(ss.fp_equation_a3(20.0, pump)[0], 1.310666)
@@ -469,3 +470,13 @@ def test_stainless_steel_rows_price_the_same_size_higher(settings):
     assert stainless.items["X"]["material"] == ss.STAINLESS_STEEL
     with pytest.raises(ss.ScreeningError, match="material class"):
         ss.price_screening(settings, [exchanger], materials={"X": "brass"})
+
+
+def test_every_eq_a3_class_finds_its_branches_in_the_workbook(settings):
+    for rows in (ss.CLASS_ROWS, ss.CLASS_ROWS_SS):
+        for cls, row in rows.items():
+            if row["pressure"] == "equation_a3":
+                branches = ss.a3_branches(settings, row["pressure_profile"], row["pressure_sides"])
+                assert branches[0][0] is None and len(branches) == 2, cls
+    with pytest.raises(ss.ScreeningError):
+        ss.a3_branches(settings, "floating_head", ("no such side",))

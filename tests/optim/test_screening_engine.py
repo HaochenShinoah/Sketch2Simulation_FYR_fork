@@ -93,8 +93,8 @@ def raw_for(engine, *, temperatures, pressures, flows, duties, powers, product, 
     }
     for entry in engine.read_plan():
         group, key, name = entry["group"], entry["key"], entry["name"]
-        if group == "stream_T_C":
-            raw[group][key] = temperatures.get(name, 25.0)  # stand-in ambient
+        if group in ("stream_T_C", "costing_stream_T_C"):
+            raw.setdefault(group, {})[key] = temperatures.get(name, 25.0)  # stand-in
         elif group == "costing_stream_P_kPa":
             raw[group][key] = pressures(name)
         elif group == "component_flows_kgmole_h":
@@ -147,7 +147,8 @@ def test_the_screening_read_plan_carries_temperatures_pressures_and_flows(frozen
     for entry in engine.read_plan():
         groups.setdefault(entry["group"], set()).add(entry["key"])
     assert {"Feed P", "Feed hot", "Gas out", "Gas product", "Flash gas", "Light",
-            "Heavy"} <= groups["stream_T_C"]  # fmt: skip
+            "Heavy"} <= groups["costing_stream_T_C"]  # fmt: skip
+    assert "stream_T_C" not in groups  # read after stage 1, never in the gate
     assert "Heavy" in groups["costing_stream_P_kPa"]
     assert "screening:Flash liq/Light" in groups["component_flows_kgmole_h"]
     assert "FEED/Light" in groups["component_flows_kgmole_h"]
