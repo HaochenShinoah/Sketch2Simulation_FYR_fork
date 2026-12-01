@@ -59,3 +59,8 @@ Test 3 (optional reactor case): if Haochen freezes one, it gets a table with the
 | Date | Case | Attempt | Commit | Answer-sheet version | Outcome (stage reached or stop) |
 |---|---|---|---|---|---|
 | | | | | | |
+
+## Disclosures
+
+- 1 December 2026. `FACTS.md`, as first committed at 19:33 (commit 075121c), held the case-selection notes with values printed on the drawing of test 1: its feed, its stage numbers, and reflux and duty figures. They were removed in the commit that adds this note (about 20:30), before any work stream for new flowsheets had started. Two work streams had started at 19:45 (A-S1, the search launcher, and A-S2, the screening cost estimate; both work on the development case cs4) and could read the file for about three quarters of an hour. Both were told to use nothing of it and to say in their progress notes whether they had read it. The earlier text stays visible in the git history.
+- The advising session picks the cases and writes this freeze, so it has seen both test drawings. Build sessions have not: `RULES.md`, section 3, rule 15.

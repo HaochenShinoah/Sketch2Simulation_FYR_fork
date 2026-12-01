@@ -1,6 +1,6 @@
 # Sprint rules (read first, every session)
 
-Repository: C:\work\Sketch2Simulation_FYR_fork (FORK). Base branch: sprint/dec7. Plan: SPRINT_PLAN_2026-12-07.md, with the corrections in SPRINT_EXECUTION_STATE.md (both in C:\work\S2S_handover_2026-11-29). Your brief: docs/optimization/sprint/briefs/BRIEF_<stream>_<topic>.md (BRIEF_A-S1_launcher.md, BRIEF_A-S2_screening_capex.md, BRIEF_B-S1_spec_loop.md, BRIEF_B-S2_agents.md). The test freeze: docs/optimization/sprint/FREEZE.md. If this page and a brief disagree, this page wins; tell Haochen.
+Repository: C:\work\Sketch2Simulation_FYR_fork (FORK). Base branch: sprint/dec7. Plan: docs/optimization/sprint/PLAN.md (the corrections made after it was written are in this page). Your brief: docs/optimization/sprint/briefs/BRIEF_<stream>_<topic>.md (BRIEF_A-S1_launcher.md, BRIEF_A-S2_screening_capex.md, BRIEF_B-S1_spec_loop.md, BRIEF_B-S2_agents.md). The test freeze: docs/optimization/sprint/FREEZE.md. If this page and a brief disagree, this page wins; tell Haochen.
 
 ## 1 Target and dates
 
@@ -40,6 +40,7 @@ Repository: C:\work\Sketch2Simulation_FYR_fork (FORK). Base branch: sprint/dec7.
 12. HYSYS only under the light gate (section 5).
 13. Commit on your own branch and push it. Never merge, rebase, reset or force-push.
 14. The LLM model is pinned; every LLM call is logged in the run folder; fallbacks are counted.
+15. A build session reads nothing under C:\work\test sets and nothing in the advising session's folders (C:\work\S2S_handover_* and its scratch folders). What a build session may know about a test case is its name and its unit types, as this page and PLAN.md give them. If you come across a value of a test case anywhere, do not use it, and say so in your progress note.
 
 ## 4 File ownership
 

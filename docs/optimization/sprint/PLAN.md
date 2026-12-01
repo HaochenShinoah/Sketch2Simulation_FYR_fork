@@ -26,7 +26,7 @@ One general structure is shown working: four LLM agents with code checks around 
 
 ## What is cut
 
-- CapEx becomes a screening estimate by equipment class: highest port pressure, holdup and Souders-Brown sizing, out-of-range sizes priced at the curve edge and flagged. Cost: about ±30-50%, labelled; the strict cs4 column is shown where it computes.
+- CapEx becomes a screening estimate by equipment class: highest port pressure, holdup and Souders-Brown sizing; a unit hotter than 400 C is priced as stainless steel; a size above a cost curve's range is priced as parallel equal units and flagged. Cost: the inputs are class defaults instead of one sourced value per item. The estimate is in the same accuracy class as the strict costing (a study estimate: the textbook gives about +40 % to -25 % on a plant total for estimates of this kind) and is labelled so. The strict cs4 value is empty at every point, so after the search the same sizes are re-priced with cs4's own material rows as a second column. (Corrected on 1 December; see briefs/AMENDMENTS.md.)
 - New base cases come from code spec templates plus LLM values plus at most 3 A4 repair rounds, not from D1's strict manifest. Cost: 'converged and self-consistent', not 'correct'.
 - Tests are restricted to no recycle and one column, with a reactor only as the optional Test 3. Cost: the paper states this scope of unit types plainly.
 - No structural changes by A4. Cost: one bullet of the brief is not met and is named as future work.
