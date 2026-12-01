@@ -139,6 +139,22 @@ def _named(missing: Any, metric: str) -> list[str]:
     return [str(m) for m in missing if str(m).split(":", 1)[0].strip() == metric]
 
 
+def _chosen_e4(e4: Any) -> E4Fields:
+    """An ``e4_chooser``'s fields as a resume will read them back from ``search.json``,
+    refused before any write when they are not E4's two fields in readable form."""
+    if not isinstance(e4, E4Fields):
+        raise ConfigError(
+            f"the E4 chooser returned {type(e4).__name__}, not E4's fields"
+        )
+    try:
+        data = e4.as_json()
+    except (TypeError, ValueError) as error:
+        raise ConfigError(
+            f"the E4 chooser's fields are not readable: {error}"
+        ) from error
+    return E4Fields.from_json(data)
+
+
 @dataclass
 class SearchResult:
     """How a search ended, and what it recorded."""
@@ -173,6 +189,8 @@ class Search:
         acquire: Callable[..., tuple[np.ndarray, float]] | None = None,
         proposer: Callable[[Search, int], tuple[dict[str, float], dict[str, Any]]]
         | None = None,
+        e4_chooser: Callable[[ScreeningResult | None, SearchSpec], E4Fields]
+        | None = None,
     ) -> None:
         if objective is not None and objective.id not in [
             o.id for o in spec.objectives
@@ -198,6 +216,7 @@ class Search:
         self.clock = clock
         self.acquire = acquire
         self.proposer = proposer
+        self.e4_chooser = e4_chooser
         self.space = Space(spec)
         self.e4: E4Fields | None = None
         self.reference: ReferencePoint | None = None
@@ -279,13 +298,19 @@ class Search:
         return self._choose_kept(result)
 
     def _choose_kept(self, result: ScreeningResult | None) -> E4Fields:
-        """Persist E4, screening and the config only after the shape and variables validate."""
+        """Persist E4, screening and the config only after the shape and variables validate.
+
+        A stored ``e4`` always wins, so a resume and F1's replay reuse the first choice.
+        Otherwise the ``e4_chooser`` (agent A2 through the launcher) chooses, and without
+        one ``default_e4`` does, as before the keyword existed."""
         stored = self.record.get("e4", _MISSING)
         e4 = (
-            default_e4(result, self.spec)
+            (self.e4_chooser or default_e4)(result, self.spec)
             if stored is _MISSING
             else E4Fields.from_json(stored)
         )
+        if stored is _MISSING and self.e4_chooser is not None:
+            e4 = _chosen_e4(e4)
         config = self._config(e4)
         space = Space(
             self.spec,
@@ -1520,6 +1545,7 @@ def run_search(
     missing: Any = None,
     search_identity: SearchIdentity | None = None,
     _vehicle_constraint_witness: backbone.VehicleConstraintWitness | None = None,
+    e4_chooser: Callable[[ScreeningResult | None, SearchSpec], E4Fields] | None = None,
 ) -> SearchResult:
     """Run E3 against E1's sequential ports, or return its previously verified stop.
 
@@ -1527,6 +1553,8 @@ def run_search(
     through a bound E1 or ``search_identity``, plus the full frozen settings
     digest. E2's sparse ``missing_by_objective`` map goes in ``missing``. Conditional gaps
     depend on an individual point and are resolved when E1 returns its result.
+    ``e4_chooser`` replaces ``default_e4`` once, after the Morris rows, while the record
+    holds no ``e4``; a stored ``e4`` is reused on a resume and never chosen again.
     """
     return _FourPhaseSearch(
         evaluate,
@@ -1542,6 +1570,7 @@ def run_search(
         clock=clock,
         acquire=acquire,
         proposer=proposer,
+        e4_chooser=e4_chooser,
     ).run(
         missing,
         search_identity,
