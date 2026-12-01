@@ -89,7 +89,7 @@ The lines below are the plan before the tag. The profile, the order and the two 
 ```
 
 - Command for test 2, on machine C: the same line with `--case test2`, test 2's files, `--run-folder runs\c_test2_a<N>` and `--marker logs\notes_C\HYSYS_IN_USE_test.md`. If rule 8 moves test 2 to machine B: `--run-folder runs\new_test_t2_a<N>` and `--marker logs\notes_B\HYSYS_IN_USE_test.md`.
-- If checkpoint 1 (`RULES.md`, section 1) turns the tests into base-case attempts, the profile and the two command lines are rewritten here for a run that ends at the base case (`--stop-after loop`), before the tag.
+- If checkpoint 1 or the reserve rule (`RULES.md`, section 1) turns a test into a base-case attempt, the profile and the two command lines are rewritten here for a run that ends at the base case (`--stop-after loop`), before the tag.
 
 ## Rules of the freeze
 
@@ -159,3 +159,5 @@ Made on 1 December 2026 in two steps: at 20:53 (commit 2a11158), and later the s
 - 1 December 2026, evening: the rules of the freeze were amended after both tests had been chosen and before any test run (section "Amendments to the rules").
 - Oracle 3 is designed by a build session (stream C-R) that opens no test file and knows the tests only by the names and unit types that `RULES.md` gives, from a list of options (`briefs/BRIEF_C-R_rehearsal.md`, section 4). The list fixes more than classes: the property package; the mixture family, with a branched isomer; the unit list, with a steam feed heater and two product coolers, one on each side of the cooling-water limit; the condenser type; units of measure other than kPa and kmol/h; that comparison-only values are printed; that the component names and the stage count are not printed; the label kinds. That list was written by a planner who had seen both tests, and the unit list of Oracle 3 was chosen to cover the unit types of the tests. Each of these picks is listed in `KNOWLEDGE_FLOW.md` before the tag.
 - General features and DEFAULT values that were asked for by a planner who had seen the tests are listed in `KNOWLEDGE_FLOW.md` before the tag, each with its handbook citation.
+- From commit 93ef1f6 (21:35) until the commit that adds this bullet (about 22:40 the same evening), `RULES.md` (the case table), `PLAN.md` (the list of cases) and one start prompt named the published source of test 2, and the custodian's start prompt stated one fact about its components. They were taken out in that commit. At that time the remote held no branch of a stream for new flowsheets. `RULES.md`, section 3, rule 15 forbids a build session to open a publication a test is taken from.
+- 1 December 2026, about 22:00: the minimum target of the sprint was set (`RULES.md`, section 1; `briefs/AMENDMENTS.md`, amendment 6). It concerns the development case cs4 only. The two tests are the stretch goal: when time is short, test work gives way first, and a test may then be a base-case attempt, settled in this file before the tag.

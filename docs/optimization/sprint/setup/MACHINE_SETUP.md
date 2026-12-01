@@ -49,7 +49,7 @@ C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -c "import sketch2si
    - `C:\work\Sketch2Simulation_FYR_fork\.env` (the API key; copy it yourself, never through a chat or a session)
    - the folder `C:\work\Sketch2Simulation_FYR_fork\runs\m1_cs4\d1\20261130T202437Z-d2037d` (5 files, about 1 MB: the accepted cs4 base case)
    - the file `C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe16_cs4_oracle.hsc`
-   - on machine B only: the textbook PDF `C:\work\Sketch2Simulation_FYR_fork\docs\optimization\Turton's Fourth Edition.pdf` (git-ignored) and the handbook folder `C:\work\S2S_kb_sources\` that the brief of stream B-S2 names. Haochen copies both himself; neither is ever committed. Machine C needs neither.
+   - on machines B and C: the textbook PDF `C:\work\Sketch2Simulation_FYR_fork\docs\optimization\Turton's Fourth Edition.pdf` (git-ignored) and the handbook folder `C:\work\S2S_kb_sources\` that the brief of stream B-S2 names. Haochen copies both himself; neither is ever committed. Machine C needs them for the short stream C-CB, so they are copied there before Wednesday 09:00.
    - not now: the test inputs. They go to a test machine only on Friday evening (step 9).
 
 7. Check the copied base folder. Every line must begin with `OK`:
@@ -93,7 +93,7 @@ Steps 1 to 4 run on Tuesday night and are left to finish. On Wednesday, from abo
 1. Build check: open HYSYS by hand on machine C and read the build under HYSYS menu, About. It must be machine A's build, 37.0.0.395. Any other build: machine C does stand-in work only.
 2. Licence check, only while no session runs HYSYS (no file `HYSYS_IN_USE_*.md` in `logs\notes_A` or `logs\notes_B`; machine B's first HYSYS contact is at 09:00): open HYSYS by hand on machines A, B and C at once, let a small case solve on C, then close all three. A copy left open makes a session's start check refuse.
 3. Import check: step 5 above. It must print `ok` and the three versions.
-4. Steps 6, 7, 8 and 10 above (copies and checks). Machine C gets no textbook PDF, no handbook folder and no test file now.
+4. Steps 6, 7, 8 and 10 above (copies and checks). Machine C also gets the textbook PDF and the handbook folder (for stream C-CB, before 09:00). It gets no test file now.
 5. The test suite, once:
 
 ```powershell
