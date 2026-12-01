@@ -31,9 +31,33 @@ Command (from the worktree, code at 5c8df8e, clean): `python -m sketch2sim.optim
 
 Sources: run 6 `d1_record.json` 828a4b61...615, `match_report.json` e809d6bd...796b, D0 `completed.hsc` 1d0309f9...aa20, `images\cs4.png` f57a595a...cf14.
 
+## Step 3: cs4 search inputs in `runs\cs4_inputs\` (machine A, 1 Dec, about 20:05; git-ignored)
+
+Built by a one-off script (its copy is `runs\cs4_inputs\make_cs4_inputs.py`): the variables from `runs\cs4_full_study\variables.json` (sha256 745ab581...1694) with `quench` dropped and `T101_P` held (`opposed_by` []), so 7 searched writes plus `T101_P` and `T101_N` held. Each `initial` checked against run 6's base value (the D1 record's last read-back; the streams also against `conditioning.returned`, after the 605/600 C excursion; the bed volume as tube length x the plain base's area): all equal within relative 1e-9 and inside Haochen's bounds. `parse_variables`, `check_ready_for_search` and `check_bounds` accept the file. No question for Haochen.
+
+| id | lower | initial = run-6 base | upper | held |
+|---|---|---|---|---|
+| H101_Tout (C) | 575 | 600.0 | 650 | no |
+| purge | 0.02 | 0.271984011627907 | 0.3 | no |
+| H2_to_tol_fresh (mol/mol) | 1.4 | 2.769089236430543 | 5.5 | no |
+| T101_rec | 0.95 | 0.99 | 0.995 | no |
+| E102_Tout (C) | 35 | 38.0 | 60 | no |
+| R101_V1 (m3) | 30.4173 | 31.038073392511983 | 31.6588 | no |
+| R101_V2 (m3) | 12.1799 | 12.428427836366676 | 12.6770 | no |
+| T101_P (kPa) | 175 | 250.0 | 325 | yes (opposed_by []) |
+| T101_N (structural) | 24 | 25 | 40 | yes |
+
+The workbook `cs4_search.xlsx`: `python -m sketch2sim.optim.settings new`, then run_name `cs4_search` (the launcher writes the run folder's name over it), production_target 100000 t/y, product_name Benzene, purity_min 0.995 (the cs4 run inputs of `runs\cs4_first_e1_run6\optim_settings.xlsx`), solve_budget 150, morris_r 4, backbone_evals_per_run 15; sobol_factor 2, eval_timeout_s 60 and the CapEx rows as the template gives (A-S2 has not pushed its screening rows yet). `python -m sketch2sim.optim.settings check` exit 0 (it notes prices.hydrogen and prices.toluene dated outside the cost year).
+
+| File in `runs\cs4_inputs\` | SHA-256 |
+|---|---|
+| cs4_search_variables.json | 7e298165c3d10a050ab41a01384eadbdb41ee5a8e7ee395343888b4f5652adc7 |
+| cs4_search.xlsx | b9a957c73e9bcc2459feceac7a7b9732d4444a865e2af2afca5f9dd1a4546c8b |
+| make_cs4_inputs.py | e7d944d49cff3eef1beba8a6e5e28b471b313d2ff9a5174cc86dd03fc6e56cc2 |
+
 ## Next step
 
-Step 3 (cs4 search inputs in `runs\cs4_inputs\`), then step 4 (`run_search.run` on the stand-in, `--arm`/`--seed`, with `paper_log.py`), then step 5 (CLI and light gate). Tonight's milestone: the launcher end to end on the stand-in, its tests green.
+Step 4 (`run_search.run` on the stand-in, `--arm`/`--seed`, with `paper_log.py`), then step 5 (CLI and light gate). Tonight's milestone: the launcher end to end on the stand-in, its tests green. `hv_frame.json` waits for milestone 2 and A-S2's `hv_frame.py`.
 
 ## Notes
 
