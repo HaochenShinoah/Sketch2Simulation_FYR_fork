@@ -1,0 +1,1038 @@
+"""A1, the variables agent (stream B-S2; brief section 4, step 3; amendment 6).
+
+A1 turns the candidate handles of a case into the ``variables.json`` of a search: which
+variables are searched and every bound. Code builds the slots, reads the base values,
+checks every answer and writes the file; the model makes only the choices, from a
+closed menu (amendment 6, decision 11).
+
+- **Slots.** With a skeleton file (cs4; the launcher's ``--variables``), the slots are
+  the skeleton's candidate variables and its structural tier, with their handles; a
+  variable the skeleton holds (``opposed_by: []``) stays held. Without one (a new case),
+  the slots come from ``a1_slots.py``. Before any call each slot's handle must be one
+  that E1 writes (``evaluator.write_kind``) and whose write the registry of verified COM
+  members holds (``REGISTRY_USE``); otherwise ``A1InputError``.
+- **Base values.** In this order: ``base_reads.json`` of the plain base folder, the
+  ``reader`` (a ``constraints.Reader``), the skeleton's own ``initial``. A slot without
+  one is ``A1InputError``.
+- **What the model sees** is written first to ``<log_dir>/a1_input.json``: ids,
+  equipment, kinds, units, the handles' structural fields (object, name, the member's
+  leading identifier, setter, index, spec, and whether a ``written_as`` rule exists),
+  E1's write kind, held flags, base values, the constraints (their reads and limits, no
+  free text), the objectives, the handbook rows that fit each slot, and any user
+  answers. Never a key ``lower``, ``upper``, ``class``, ``confidence`` or
+  ``justification``, and no prose of the skeleton (a handle's ``written_as``, notes,
+  statuses, sources), which may hold numbers. No drawing, no image.
+- **The answer**, per variable: ``keep``, ``lower``, ``upper``, ``class`` (``heuristic``
+  or ``guess``, never ``hard``), ``handbook_row``, ``justification``, ``confidence``,
+  ``opposed_by``; per structural entry whole-number ``lower`` and ``upper``.
+- **The checks in code**: every slot answered once; ``lower < base < upper``; physical
+  sides (a pressure, flow, volume or ratio above 0; a split fraction inside (0, 1); a
+  temperature above absolute zero); a held variable not kept; a kept one opposed by
+  objective or outcome-constraint ids; a named handbook row that exists, fits the slot
+  (unit kind, slot, unit) and contains the bounds; at least one variable kept; then the
+  built file through ``parse_variables``, ``check_ready_for_search``, ``check_bounds``,
+  ``write_kind`` and the registry, with the skeleton's constraints unchanged.
+- **The fallback** (labelled, ``provenance: default:a1_fallback``): per slot the fitting
+  handbook row's range widened to contain the base value, else the base value
+  +- ``FALLBACK_SPAN`` of itself for a positive ratio-scale quantity, else the slot is
+  held; ``class`` ``guess``, ``confidence`` ``FALLBACK_CONFIDENCE``.
+
+Code writes ``id``, ``equipment``, ``kind``, ``unit``, ``hysys_handle`` (unchanged from
+the skeleton), ``initial`` (the base value) and ``provenance`` (``default:<row_id>``
+when a handbook row is named, else ``derived:a1 <slot id>``). The caller writes
+``A1Result.variables_json`` to ``<run folder>/variables.json``; A1 never writes into the
+base folder.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import math
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from sketch2sim.optim.agents._harness import AgentContext, AgentOutcome, run_agent
+from sketch2sim.optim.constraints import Read
+from sketch2sim.optim.design_basis import load_json
+from sketch2sim.optim.evaluator import EvaluatorError, write_kind
+from sketch2sim.optim.hysys.com_facts import Registry, load_registry
+from sketch2sim.optim.specification import KIND_OF_TYPE
+from sketch2sim.optim.variables import (
+    Variable,
+    VariablesError,
+    check_bounds,
+    check_ready_for_search,
+    parse_variables,
+)
+
+AGENT = "A1"
+SCHEMA_NAME = "a1_variables"
+INPUT_FILE = "a1_input.json"
+INPUT_FORMAT = "b-s2-a1-input-1"
+PLAIN_BASE_FORMAT = "s2s-plain-base-1"
+HANDBOOK_CSV = Path(__file__).with_name("handbook_heuristics.csv")
+HANDBOOK_COLUMNS = (
+    "row_id",
+    "unit_kind",
+    "slot",
+    "quantity",
+    "unit",
+    "low",
+    "high",
+    "typical",
+    "source",
+    "locator",
+    "marker",
+)
+
+DROPPED_FROM_SKELETON = ("lower", "upper", "class", "confidence", "justification")
+"""What A1 drops from a skeleton before it builds a prompt (amendment 6, B-S2 item 5)."""
+
+_PROSE_KEYS = frozenset({"note", "from", "source", "slack_scale", "handled_by", "enforced_by", "status"})
+"""Free-text keys left out of everything the model sees (they may hold numbers)."""
+
+FALLBACK_SPAN = 0.25
+"""DEFAULT (brief B-S2 section 4, step 3: "base +-25%"; FACTS.md, four_agents; Haochen
+to confirm): the fallback's relative half-width for a positive ratio-scale quantity."""
+
+FALLBACK_CONFIDENCE = 0.3
+"""DEFAULT (brief B-S2 section 4, step 3; Haochen to confirm)."""
+
+FALLBACK_PROVENANCE = "default:a1_fallback"
+TEMPERATURE_SPAN_SLOT = "temperature_span"
+"""The handbook row whose ``typical`` (in K) is the fallback's half-width for a
+temperature (brief B-S2 section 4, step 3: "base +- the CSV's DEFAULT temperature
+span")."""
+ABSOLUTE_ZERO_C = -273.15  # physics, not a handbook value
+CLASSES = ("heuristic", "guess")
+
+RATIO_SCALE = ("pressure", "flow", "volume", "feed_ratio")
+"""Quantities that are positive on a ratio scale: bounds above 0."""
+
+REGISTRY_USE: Mapping[str, Callable[[Any, str], tuple[str, str, str]]] = {
+    # E1's write (evaluator.Evaluator._write) -> the registry entry it needs:
+    # (object kind, member, access). Checked against hysys_com_facts.json on 1 Dec.
+    "set_value": lambda h, m: (
+        "material_stream" if h.object == "stream" else "tray_section",
+        f"{m}.SetValue",
+        "call",
+    ),
+    "ratio_flow": lambda h, m: ("material_stream", "MolarFlow.SetValue", "call"),
+    "tee_split": lambda h, m: ("tee", "SplitsValue", "put"),
+    "spec_goal": lambda h, m: ("column_specification", "GoalValue", "put"),
+    "bed_length": lambda h, m: ("pfr", "TubeLengthValue", "put"),
+}
+"""The registry entry that E1's write of each kind uses (amendment 6, B-S2 item 5)."""
+
+_OPERATION_KIND = {"tee_split": "tee", "bed_length": "pfr"}
+
+
+class A1InputError(ValueError):
+    """Inputs A1 refuses before any model call (named, so the launcher can report it)."""
+
+
+# -- the handbook table --------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class HandbookRow:
+    row_id: str
+    unit_kind: str
+    slot: str
+    quantity: str
+    unit: str
+    low: float | None
+    high: float | None
+    typical: float | None
+    source: str
+    locator: str
+    marker: str
+
+    def fits(self, slot: Slot) -> bool:
+        return (
+            self.unit_kind in (slot.unit_kind, "any")
+            and self.slot == slot.slot
+            and self.unit == slot.unit
+        )
+
+    def as_prompt(self) -> dict[str, Any]:
+        return {
+            "row_id": self.row_id,
+            "unit_kind": self.unit_kind,
+            "slot": self.slot,
+            "quantity": self.quantity,
+            "unit": self.unit,
+            "low": self.low,
+            "high": self.high,
+            "typical": self.typical,
+            "source": f"{self.source}, {self.locator}",
+        }
+
+
+def _optional_number(text: str, where: str) -> float | None:
+    text = (text or "").strip()
+    if not text:
+        return None
+    try:
+        value = float(text)
+    except ValueError as error:
+        raise A1InputError(f"{where}: {text!r} is not a number") from error
+    if not math.isfinite(value):
+        raise A1InputError(f"{where}: {text!r} is not finite")
+    return value
+
+
+def load_handbook(path: Path | str = HANDBOOK_CSV) -> tuple[HandbookRow, ...]:
+    """The handbook rows (every one marked DEFAULT, with its source and locator). A
+    missing file is an empty table."""
+    path = Path(path)
+    if not path.is_file():
+        return ()
+    rows: list[HandbookRow] = []
+    with open(path, encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if tuple(reader.fieldnames or ()) != HANDBOOK_COLUMNS:
+            raise A1InputError(f"{path}: the columns must be {', '.join(HANDBOOK_COLUMNS)}")
+        seen: set[str] = set()
+        for number, raw in enumerate(reader, start=2):
+            where = f"{path.name} line {number}"
+            row_id = (raw["row_id"] or "").strip()
+            if not row_id or row_id in seen:
+                raise A1InputError(f"{where}: row_id blank or repeated")
+            seen.add(row_id)
+            if (raw["marker"] or "").strip() != "DEFAULT":
+                raise A1InputError(f"{where}: every row is marked DEFAULT")
+            if not (raw["source"] or "").strip() or not (raw["locator"] or "").strip():
+                raise A1InputError(f"{where}: every row names its source and locator")
+            low = _optional_number(raw["low"], f"{where} low")
+            high = _optional_number(raw["high"], f"{where} high")
+            if low is not None and high is not None and not low < high:
+                raise A1InputError(f"{where}: low must be below high")
+            rows.append(
+                HandbookRow(
+                    row_id=row_id,
+                    unit_kind=raw["unit_kind"].strip(),
+                    slot=raw["slot"].strip(),
+                    quantity=raw["quantity"].strip(),
+                    unit=raw["unit"].strip(),
+                    low=low,
+                    high=high,
+                    typical=_optional_number(raw["typical"], f"{where} typical"),
+                    source=raw["source"].strip(),
+                    locator=raw["locator"].strip(),
+                    marker="DEFAULT",
+                )
+            )
+    return tuple(rows)
+
+
+# -- inputs --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class OperationInfo:
+    type: str
+    feeds: tuple[str, ...]
+    products: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class A1Inputs:
+    """What ``load_base_inputs`` read from a plain base folder (and the skeleton)."""
+
+    base_folder: Path
+    case_name: str
+    operations: Mapping[str, OperationInfo]
+    base_reads: Mapping[str, float]
+    product: Mapping[str, Any]
+    index_sha256: str
+    skeleton: Mapping[str, Any] | None = None
+    skeleton_path: Path | None = None
+
+
+def _sha256_file(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _read_json(path: Path, what: str) -> Any:
+    try:
+        return load_json(path)
+    except (OSError, ValueError) as error:
+        raise A1InputError(f"{what}: {error}") from error
+
+
+def operations_of(d0_record: Mapping[str, Any]) -> dict[str, OperationInfo]:
+    """The operations of a D0 record: its ``structure_operations`` (HYSYS name ->
+    TypeName, feeds, products), the key ``specification.read_d0_record`` reads them
+    from. A1 needs nothing else of the record."""
+    given = d0_record.get("structure_operations") if isinstance(d0_record, Mapping) else None
+    if not isinstance(given, Mapping):
+        raise A1InputError("d0_record.json has no structure_operations")
+    out: dict[str, OperationInfo] = {}
+    for name, op in given.items():
+        if not isinstance(op, Mapping) or not isinstance(op.get("type"), str):
+            raise A1InputError(f"structure_operations.{name}: needs a type")
+        feeds, products = op.get("feeds") or [], op.get("products") or []
+        if not all(isinstance(x, str) for x in [*feeds, *products]):
+            raise A1InputError(f"structure_operations.{name}: feeds and products are names")
+        out[str(name)] = OperationInfo(op["type"], tuple(feeds), tuple(products))
+    return out
+
+
+def load_base_inputs(base_folder: Path | str, skeleton: Path | str | None = None) -> A1Inputs:
+    """Read the plain base folder (``docs/optimization/sprint/BASE_FOLDER.md``): the
+    index and its hashes, the gate record (status ok), the D0 record's operations and
+    the optional ``base_reads.json``; and the skeleton variables file when one is given
+    (cs4). ``base.hsc`` is never opened."""
+    folder = Path(base_folder)
+    index_path = folder / "plain_base.json"
+    index = _read_json(index_path, "plain_base.json")
+    if not isinstance(index, Mapping) or index.get("format") != PLAIN_BASE_FORMAT:
+        raise A1InputError(f"{index_path}: not a plain base index of format {PLAIN_BASE_FORMAT}")
+    if index.get("gate_status") != "ok":
+        raise A1InputError(f"{index_path}: gate_status is not ok")
+    files = index.get("files")
+    hashes = index.get("sha256")
+    optional = index.get("optional") or {}
+    if not isinstance(files, Mapping) or not isinstance(hashes, Mapping) or not isinstance(optional, Mapping):
+        raise A1InputError(f"{index_path}: files, sha256 and optional are objects")
+    for key in ("gate_record", "d0_record"):
+        if key not in files:
+            raise A1InputError(f"{index_path}: files names no {key}")
+    for name in [*files.values(), *optional.values()]:
+        path = folder / str(name)
+        if not path.is_file():
+            raise A1InputError(f"{folder}: {name} is missing")
+        if hashes.get(name) != _sha256_file(path):
+            raise A1InputError(f"{folder}: the SHA-256 of {name} differs from plain_base.json")
+    gate = _read_json(folder / files["gate_record"], "gate_record.json")
+    if not isinstance(gate, Mapping) or gate.get("status") != "ok":
+        raise A1InputError(f"{folder}: the gate record's status is not ok")
+    operations = operations_of(_read_json(folder / files["d0_record"], "d0_record.json"))
+    base_reads: dict[str, float] = {}
+    if "base_reads" in optional:
+        raw = _read_json(folder / optional["base_reads"], "base_reads.json")
+        if not isinstance(raw, Mapping):
+            raise A1InputError("base_reads.json is one object")
+        for key, value in raw.items():
+            if not _finite(value):
+                raise A1InputError(f"base_reads.json: {key} is not a finite number")
+            base_reads[str(key)] = float(value)
+    data = None
+    skeleton_path = None
+    if skeleton is not None:
+        skeleton_path = Path(skeleton)
+        data = _read_json(skeleton_path, "the skeleton variables file")
+        try:
+            parse_variables(data)
+        except VariablesError as error:
+            raise A1InputError(f"the skeleton variables file: {error}") from error
+    return A1Inputs(
+        base_folder=folder,
+        case_name=str(index.get("case_name") or folder.name),
+        operations=operations,
+        base_reads=base_reads,
+        product=dict(index.get("product") or {}),
+        index_sha256=_sha256_file(index_path),
+        skeleton=data,
+        skeleton_path=skeleton_path,
+    )
+
+
+# -- slots ---------------------------------------------------------------------------
+
+
+def _finite(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _member(member: str) -> str:
+    head = ""
+    for char in member.strip():
+        if char.isalnum() or char == "_":
+            head += char
+        else:
+            break
+    return head or member.strip()
+
+
+@dataclass(frozen=True)
+class Slot:
+    """One choice A1 asks for: a candidate variable (continuous) or a structural entry
+    (integer, held during the search)."""
+
+    id: str
+    equipment: str
+    kind: str  # "continuous" | "integer"
+    unit: str
+    handle: Mapping[str, Any]  # the hysys_handle as written into variables.json
+    write_kind: str | None  # E1's write kind; None for a structural entry
+    unit_kind: str  # the registry kind of the unit the slot belongs to, or "stream"
+    slot: str  # the slot's name, e.g. outlet_temperature (matches the handbook's)
+    quantity: str
+    held: bool
+    base_value: float
+    base_source: str
+    entry: Mapping[str, Any] = field(default_factory=dict)  # the skeleton's entry, if any
+
+    @property
+    def structural(self) -> bool:
+        return self.kind == "integer"
+
+    def prompt_handle(self) -> dict[str, Any]:
+        h = self.handle
+        out = {"object": h.get("object"), "name": h.get("name"), "member": _member(str(h.get("member", "")))}
+        for key in ("setter", "index", "spec"):
+            if h.get(key) is not None:
+                out[key] = h[key]
+        if h.get("written_as") is not None:
+            out["written_as_rule"] = True
+        return out
+
+
+def _quantity_and_slot(variable: Variable, kind: str, unit_kind: str) -> tuple[str, str]:
+    member = _member(variable.hysys_handle.member)
+    if kind == "tee_split":
+        return "split_fraction", "split_fraction"
+    if kind == "ratio_flow":
+        return "feed_ratio", "feed_ratio"
+    if kind == "bed_length":
+        return "volume", "bed_volume"
+    if kind == "spec_goal":
+        spec = (variable.hysys_handle.spec or "").casefold()
+        if "recovery" in spec:
+            return "recovery", "recovery"
+        if "reflux" in spec:
+            return "reflux_ratio", "reflux_ratio"
+        if "frac" in spec or "purity" in spec:
+            return "mole_fraction", "product_fraction"
+        return "spec_goal", "spec_goal"
+    if member == "Temperature":
+        return "temperature", "outlet_temperature" if unit_kind != "stream" else "temperature"
+    if member == "Pressure":
+        return "pressure", "outlet_pressure" if unit_kind != "stream" else "pressure"
+    if member == "TopStagePressure":
+        return "pressure", "top_pressure"
+    if member == "MolarFlow":
+        return "flow", "flow"
+    return "other", member
+
+
+def unit_kind_of(handle: Any, operations: Mapping[str, OperationInfo]) -> str:
+    """The registry kind of the unit a handle belongs to: the operation itself, the
+    column of a spec or tray section, or the unit that makes a stream; else "stream"."""
+    name = str(handle.name)
+    if handle.object == "operation":
+        op = operations.get(name)
+        return KIND_OF_TYPE.get(op.type, op.type) if op else "operation"
+    if handle.object in ("column_spec", "tray_section"):
+        column = name.split("/", 1)[0]
+        op = operations.get(column)
+        return KIND_OF_TYPE.get(op.type, op.type) if op else "column"
+    if handle.object == "stream":
+        makers = [op for op in operations.values() if name in op.products]
+        if len(makers) == 1:
+            return KIND_OF_TYPE.get(makers[0].type, makers[0].type)
+    return "stream"
+
+
+def registry_problems(variable: Variable, kind: str, registry: Registry, operations: Mapping[str, OperationInfo]) -> list[str]:
+    """What keeps E1's write of this handle from a verified registry entry."""
+    handle = variable.hysys_handle
+    use = REGISTRY_USE[kind](handle, _member(handle.member))
+    problems = registry.check([use])
+    wanted = _OPERATION_KIND.get(kind)
+    if wanted and handle.object == "operation" and handle.name in operations:
+        found = unit_kind_of(handle, operations)
+        if found != wanted:
+            problems.append(f"{variable.id}: {handle.name} is a {found}, not a {wanted}")
+    return problems
+
+
+def _base_value(variable: Variable, inputs: A1Inputs, reader: Callable[[Any], Any] | None) -> tuple[float, str]:
+    handle = variable.hysys_handle
+    member = _member(handle.member)
+    key = f"{handle.object}|{handle.name}|{member}|{variable.unit}"
+    if key in inputs.base_reads:
+        return inputs.base_reads[key], "base_reads.json"
+    if reader is not None:
+        try:
+            raw = reader(Read(object=handle.object, name=handle.name, member=member, unit=variable.unit))
+        except Exception:  # a reader that cannot serve this handle: try the next source
+            raw = None
+        if _finite(raw) and raw != -32767:
+            return float(raw), "reader"
+    if variable.initial is not None and _finite(variable.initial):
+        return float(variable.initial), "skeleton initial"
+    raise A1InputError(
+        f"{variable.id}: no base value (base_reads.json key {key!r}, the reader, the skeleton's initial)"
+    )
+
+
+def skeleton_slots(
+    inputs: A1Inputs,
+    reader: Callable[[Any], Any] | None,
+    registry: Registry,
+) -> list[Slot]:
+    """The slots of the skeleton path: each candidate variable and structural entry."""
+    if inputs.skeleton is None:
+        raise A1InputError("the skeleton path needs a skeleton variables file")
+    file = parse_variables(inputs.skeleton)
+    raw_entries = {e["id"]: e for key in ("variables", "structural_tier") for e in inputs.skeleton.get(key, [])}
+    slots: list[Slot] = []
+    problems: list[str] = []
+    for variable in file.all_variables():
+        entry = dict(raw_entries[variable.id])
+        handle = variable.hysys_handle
+        unit_kind = unit_kind_of(handle, inputs.operations)
+        if variable.kind == "continuous":
+            try:
+                kind = write_kind(variable)
+            except EvaluatorError as error:
+                problems.append(str(error))
+                continue
+            problems.extend(registry_problems(variable, kind, registry, inputs.operations))
+            quantity, slot_name = _quantity_and_slot(variable, kind, unit_kind)
+        else:
+            kind, quantity, slot_name = None, "stage_count", "stage_count"
+        try:
+            base, source = _base_value(variable, inputs, reader)
+        except A1InputError as error:
+            problems.append(str(error))
+            continue
+        slots.append(
+            Slot(
+                id=variable.id,
+                equipment=variable.equipment,
+                kind=variable.kind,
+                unit=variable.unit,
+                handle=dict(entry["hysys_handle"]),
+                write_kind=kind,
+                unit_kind=unit_kind,
+                slot=slot_name,
+                quantity=quantity,
+                held=variable.opposed_by is not None and len(variable.opposed_by) == 0,
+                base_value=base,
+                base_source=source,
+                entry=entry,
+            )
+        )
+    if problems:
+        raise A1InputError(problems if len(problems) > 1 else problems[0])
+    if not any(not s.structural for s in slots):
+        raise A1InputError("the skeleton has no candidate variable")
+    return slots
+
+
+# -- the prompt ----------------------------------------------------------------------
+
+
+def _without_prose(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {k: _without_prose(v) for k, v in value.items() if k not in _PROSE_KEYS}
+    if isinstance(value, list):
+        return [_without_prose(v) for v in value]
+    return value
+
+
+def _rows_for(slot: Slot, rows: Sequence[HandbookRow]) -> list[HandbookRow]:
+    return [row for row in rows if row.fits(slot)]
+
+
+def build_input(
+    inputs: A1Inputs,
+    slots: Sequence[Slot],
+    rows: Sequence[HandbookRow],
+    answers: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """Everything the prompt is built from (written to ``a1_input.json``)."""
+    skeleton = inputs.skeleton or {}
+    objectives = [
+        {"id": o.get("id"), "direction": o.get("direction"), "unit": o.get("unit")}
+        for o in skeleton.get("objectives") or []
+    ]
+    constraints = [
+        {k: v for k, v in _without_prose(c).items() if k != "class"}  # class follows kind
+        for c in skeleton.get("constraints") or []
+    ]
+    fitting = {row.row_id for slot in slots for row in _rows_for(slot, rows)}
+    return {
+        "format": INPUT_FORMAT,
+        "case_name": inputs.case_name,
+        "path": "skeleton" if inputs.skeleton is not None else "slots",
+        "variables": [
+            {
+                "id": s.id,
+                "equipment": s.equipment,
+                "unit": s.unit,
+                "unit_kind": s.unit_kind,
+                "slot": s.slot,
+                "quantity": s.quantity,
+                "handle": s.prompt_handle(),
+                "write_kind": s.write_kind,
+                "held": s.held,
+                "base_value": s.base_value,
+                "base_source": s.base_source,
+                "handbook_rows": [row.row_id for row in _rows_for(s, rows)],
+            }
+            for s in slots
+            if not s.structural
+        ],
+        "structural": [
+            {
+                "id": s.id,
+                "equipment": s.equipment,
+                "unit": s.unit,
+                "handle": s.prompt_handle(),
+                "base_value": s.base_value,
+                "base_source": s.base_source,
+            }
+            for s in slots
+            if s.structural
+        ],
+        "constraints": constraints,
+        "objectives": objectives,
+        "handbook_rows": [row.as_prompt() for row in rows if row.row_id in fitting],
+        "answers": dict(answers) if answers else None,
+    }
+
+
+SYSTEM_PROMPT = f"""You are agent A1 of a simulator-in-the-loop optimizer of a chemical process flowsheet in Aspen HYSYS.
+You decide which candidate variables the search varies and the bounds of every variable. Code reads every base value, checks your answer and writes the file; you choose only.
+
+For each variable in "variables" give:
+- keep: true to search it, false to hold it at its base value. A variable marked held: true stays held (keep false).
+- lower and upper: the search bounds, in the variable's unit, with lower < base_value < upper strictly. Pressures, flows, volumes and ratios stay above 0; a split fraction stays strictly between 0 and 1; a temperature stays above {ABSOLUTE_ZERO_C} C.
+- class: "heuristic" when a handbook row of the input supports the bounds (name it in handbook_row; the bounds must lie inside that row's low-high range), else "guess" with handbook_row null. Never "hard".
+- justification: one or two plain sentences on the range.
+- confidence: from 0 to 1, how sure you are that the flowsheet converges and stays meaningful over the whole range.
+- opposed_by: for a kept variable, the ids of the objectives or outcome constraints that pull it in opposite directions (moving it one way improves one of them and worsens another); this trade-off is why it is searched. For a held variable, an empty list.
+For each entry in "structural" (an integer held during this search) give whole-number lower and upper with lower < base_value < upper.
+
+Choose ranges wide enough to show the trade-offs and narrow enough that the base case still converges at the edges: stay inside the phase the base case is in, respect the constraints, and prefer the handbook rows where they fit. Hold a variable when no trade-off opposes it.
+Use each id exactly once. Answer with one JSON object that follows the schema."""
+
+
+def build_user_prompt(data: Mapping[str, Any]) -> str:
+    lines = [
+        f"Case: {data['case_name']}.",
+        "Objectives (all minimized unless stated):",
+        json.dumps(data["objectives"], ensure_ascii=False),
+        "Constraints (outcome entries are measured at every point):",
+        json.dumps(data["constraints"], ensure_ascii=False),
+        "Variables (the candidate slots; base_value is the base case's value):",
+        json.dumps(data["variables"], ensure_ascii=False, indent=1),
+        "Structural entries (integers, held during this search):",
+        json.dumps(data["structural"], ensure_ascii=False),
+        "Handbook rows (DEFAULT values with their sources; each slot lists the rows that fit it):",
+        json.dumps(data["handbook_rows"], ensure_ascii=False, indent=1),
+    ]
+    if data.get("answers"):
+        lines += ["User answers:", json.dumps(data["answers"], ensure_ascii=False)]
+    lines.append("Give keep and bounds for every variable and bounds for every structural entry.")
+    return "\n".join(lines)
+
+
+def build_schema(slots: Sequence[Slot]) -> dict[str, Any]:
+    """The strict schema of one call: the ids are closed lists; a case without a
+    structural entry has no ``structural`` list."""
+    variable_ids = [s.id for s in slots if not s.structural]
+    structural_ids = [s.id for s in slots if s.structural]
+    schema: dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "variables": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "enum": variable_ids},
+                        "keep": {"type": "boolean"},
+                        "lower": {"type": "number"},
+                        "upper": {"type": "number"},
+                        "class": {"type": "string", "enum": list(CLASSES)},
+                        "handbook_row": {"type": ["string", "null"]},
+                        "justification": {"type": "string"},
+                        "confidence": {"type": "number"},
+                        "opposed_by": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": [
+                        "id", "keep", "lower", "upper", "class", "handbook_row",
+                        "justification", "confidence", "opposed_by",
+                    ],
+                    "additionalProperties": False,
+                },
+            },
+            "structural": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "enum": structural_ids},
+                        "lower": {"type": "integer"},
+                        "upper": {"type": "integer"},
+                    },
+                    "required": ["id", "lower", "upper"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "required": ["variables", "structural"],
+        "additionalProperties": False,
+    }
+    if not structural_ids:
+        del schema["properties"]["structural"]
+        schema["required"] = ["variables"]
+    return schema
+
+
+# -- checks and the file -------------------------------------------------------------
+
+
+def _physical_problems(slot: Slot, lower: float, upper: float) -> list[str]:
+    problems = []
+    if slot.quantity in RATIO_SCALE and not lower > 0:
+        problems.append(f"{slot.id}: a {slot.quantity} stays above 0 (lower {lower:g})")
+    if slot.quantity in ("split_fraction", "recovery", "mole_fraction") and not (0 < lower and upper < 1):
+        problems.append(f"{slot.id}: a {slot.quantity} stays strictly between 0 and 1")
+    if slot.quantity == "temperature" and slot.unit == "C" and not lower > ABSOLUTE_ZERO_C:
+        problems.append(f"{slot.id}: a temperature stays above {ABSOLUTE_ZERO_C} C")
+    if slot.quantity == "reflux_ratio" and not lower > 0:
+        problems.append(f"{slot.id}: a reflux ratio stays above 0")
+    return problems
+
+
+def _entry_for(slot: Slot, lower: float, upper: float, *, keep: bool, klass: str, confidence: float,
+               justification: str, opposed_by: Sequence[str], provenance: str) -> dict[str, Any]:
+    base = {k: v for k, v in slot.entry.items()
+            if k not in (*DROPPED_FROM_SKELETON, "initial", "provenance", "opposed_by")}
+    base.update({
+        "id": slot.id,
+        "equipment": slot.equipment,
+        "kind": slot.kind,
+        "unit": slot.unit,
+        "hysys_handle": dict(slot.handle),
+        "lower": float(lower),
+        "upper": float(upper),
+        "initial": float(slot.base_value),
+        "provenance": provenance,
+        "confidence": float(confidence),
+        "class": klass,
+        "justification": justification,
+        "opposed_by": list(opposed_by) if keep else [],
+    })
+    return base
+
+
+def _structural_entry(slot: Slot, lower: int, upper: int) -> dict[str, Any]:
+    base = {k: v for k, v in slot.entry.items() if k not in (*DROPPED_FROM_SKELETON, "initial")}
+    base.update({"lower": float(lower), "upper": float(upper), "initial": float(slot.base_value)})
+    return base
+
+
+def _skeleton_rest(inputs: A1Inputs) -> dict[str, Any]:
+    skeleton = inputs.skeleton or {}
+    return {k: v for k, v in skeleton.items() if k not in ("variables", "structural_tier")}
+
+
+def check_file(data: Mapping[str, Any], inputs: A1Inputs, registry: Registry) -> list[str]:
+    """The built file through the layer's own checks (brief section 4, step 3)."""
+    try:
+        file = parse_variables(data)
+        check_ready_for_search(file)
+    except VariablesError as error:
+        return list(error.problems)
+    problems = list(check_bounds(file))
+    for variable in file.variables:
+        try:
+            kind = write_kind(variable)
+        except EvaluatorError as error:
+            problems.append(str(error))
+            continue
+        problems.extend(registry_problems(variable, kind, registry, inputs.operations))
+    skeleton = inputs.skeleton or {}
+    if "constraints" in skeleton and data.get("constraints") != skeleton.get("constraints"):
+        problems.append("the skeleton's constraints changed")
+    if not any(v.opposed_by for v in file.variables):
+        problems.append("no variable is kept: keep at least one")
+    return problems
+
+
+def check_answer(
+    answer: Mapping[str, Any],
+    inputs: A1Inputs,
+    slots: Sequence[Slot],
+    rows: Sequence[HandbookRow],
+    registry: Registry,
+) -> tuple[dict[str, Any] | None, list[str]]:
+    problems: list[str] = []
+    by_id = {s.id: s for s in slots}
+    table = {row.row_id: row for row in rows}
+    names = {o.get("id") for o in (inputs.skeleton or {}).get("objectives") or []}
+    names |= {c.get("id") for c in (inputs.skeleton or {}).get("constraints") or [] if c.get("kind") == "outcome"}
+    given = list(answer.get("variables") or [])
+    structural = list(answer.get("structural") or [])  # absent when the case has none
+    ids = [item.get("id") for item in given]
+    wanted = [s.id for s in slots if not s.structural]
+    for v in sorted({i for i in ids if ids.count(i) > 1}):
+        problems.append(f"{v} is answered more than once")
+    missing = [v for v in wanted if v not in ids]
+    if missing:
+        problems.append(f"no answer for {', '.join(missing)}")
+    entries: dict[str, dict[str, Any]] = {}
+    for item in given:
+        slot = by_id.get(item.get("id"))
+        if slot is None or slot.structural:
+            problems.append(f"{item.get('id')!r} is not a variable slot")
+            continue
+        lower, upper = float(item["lower"]), float(item["upper"])
+        keep = bool(item["keep"])
+        if not lower < slot.base_value < upper:
+            problems.append(
+                f"{slot.id}: the bounds [{lower:g}, {upper:g}] must contain the base value "
+                f"{slot.base_value:g} strictly (lower < base < upper)"
+            )
+        problems.extend(_physical_problems(slot, lower, upper))
+        if slot.held and keep:
+            problems.append(f"{slot.id} is held in the skeleton: keep must be false")
+        klass = item.get("class")
+        if klass not in CLASSES:
+            problems.append(f"{slot.id}: class must be heuristic or guess, never {klass!r}")
+        confidence = float(item.get("confidence", -1))
+        if not 0 <= confidence <= 1:
+            problems.append(f"{slot.id}: confidence must lie in [0, 1]")
+        justification = str(item.get("justification") or "").strip()
+        if not justification:
+            problems.append(f"{slot.id}: the justification is empty")
+        opposed = [str(n) for n in item.get("opposed_by") or []]
+        if keep:
+            if not opposed:
+                problems.append(f"{slot.id}: a kept variable needs opposed_by (objective or outcome-constraint ids)")
+            unknown = [n for n in opposed if n not in names]
+            if unknown:
+                problems.append(f"{slot.id}: opposed_by names no objective or outcome constraint: {', '.join(unknown)}")
+        row_id = item.get("handbook_row")
+        if row_id is not None:
+            row = table.get(row_id)
+            if row is None:
+                problems.append(f"{slot.id}: handbook row {row_id!r} does not exist")
+            elif not row.fits(slot):
+                problems.append(
+                    f"{slot.id}: handbook row {row_id} is for {row.unit_kind} {row.slot} in {row.unit}, "
+                    f"not {slot.unit_kind} {slot.slot} in {slot.unit}"
+                )
+            else:
+                if row.low is not None and lower < row.low:
+                    problems.append(f"{slot.id}: lower {lower:g} is below row {row_id}'s low {row.low:g}")
+                if row.high is not None and upper > row.high:
+                    problems.append(f"{slot.id}: upper {upper:g} is above row {row_id}'s high {row.high:g}")
+        elif klass == "heuristic":
+            problems.append(f"{slot.id}: class heuristic needs a handbook_row; use guess without one")
+        provenance = f"default:{row_id}" if row_id is not None else f"derived:a1 {slot.id}"
+        entries[slot.id] = _entry_for(
+            slot, lower, upper, keep=keep and not slot.held, klass=klass if klass in CLASSES else "guess",
+            confidence=min(max(confidence, 0.0), 1.0), justification=justification or "-",
+            opposed_by=opposed, provenance=provenance,
+        )
+    structural_entries: dict[str, dict[str, Any]] = {}
+    wanted_structural = [s.id for s in slots if s.structural]
+    given_structural = [item.get("id") for item in structural]
+    if sorted(given_structural) != sorted(wanted_structural):
+        problems.append(
+            f"structural must answer exactly {', '.join(wanted_structural) or 'nothing (an empty list)'}"
+        )
+    for item in structural:
+        slot = by_id.get(item.get("id"))
+        if slot is None or not slot.structural:
+            continue
+        lower, upper = item["lower"], item["upper"]
+        if not (float(lower).is_integer() and float(upper).is_integer()):
+            problems.append(f"{slot.id}: whole-number bounds")
+            continue
+        if not lower < slot.base_value < upper or lower < 1:
+            problems.append(f"{slot.id}: whole-number bounds with 1 <= lower < {slot.base_value:g} < upper")
+        structural_entries[slot.id] = _structural_entry(slot, int(lower), int(upper))
+    if problems:
+        return None, problems
+    data = {
+        "variables": [entries[s.id] for s in slots if not s.structural],
+        "structural_tier": [structural_entries[s.id] for s in slots if s.structural],
+        **_skeleton_rest(inputs),
+    }
+    problems = check_file(data, inputs, registry)
+    if problems:
+        return None, problems
+    return data, []
+
+
+def fallback_file(
+    inputs: A1Inputs, slots: Sequence[Slot], rows: Sequence[HandbookRow], registry: Registry
+) -> tuple[dict[str, Any], tuple[str, ...]]:
+    """The labelled fallback (module docstring); returns the file and the slots it held
+    because no rule bounds them."""
+    objectives = [o.get("id") for o in (inputs.skeleton or {}).get("objectives") or []]
+    variables, held = [], []
+    for slot in slots:
+        if slot.structural:
+            continue
+        lower, upper = _fallback_bounds(slot, rows)
+        keep = not slot.held and lower is not None
+        if lower is None:
+            held.append(slot.id)
+            span = max(abs(slot.base_value) * FALLBACK_SPAN, 1e-6)
+            lower, upper = slot.base_value - span, slot.base_value + span
+        skeleton_opposed = list(slot.entry.get("opposed_by") or [])
+        variables.append(
+            _entry_for(
+                slot, lower, upper, keep=keep, klass="guess", confidence=FALLBACK_CONFIDENCE,
+                justification="A1 fallback: the model's answer was not accepted; bounds by rule.",
+                opposed_by=skeleton_opposed or objectives, provenance=FALLBACK_PROVENANCE,
+            )
+        )
+    structural = []
+    for slot in slots:
+        if slot.structural:
+            step = max(1, round(abs(slot.base_value) * FALLBACK_SPAN))
+            structural.append(_structural_entry(slot, max(1, int(slot.base_value) - step), int(slot.base_value) + step))
+    data = {"variables": variables, "structural_tier": structural, **_skeleton_rest(inputs)}
+    return data, tuple(held)
+
+
+def _fallback_bounds(slot: Slot, rows: Sequence[HandbookRow]) -> tuple[float | None, float | None]:
+    base = slot.base_value
+    for row in _rows_for(slot, rows):
+        if row.low is None or row.high is None:
+            continue
+        lower, upper = row.low, row.high
+        if not lower < base:
+            lower = base - abs(base) * FALLBACK_SPAN if base != 0 else -FALLBACK_SPAN
+        if not base < upper:
+            upper = base + abs(base) * FALLBACK_SPAN if base != 0 else FALLBACK_SPAN
+        if not _physical_problems(slot, lower, upper):
+            return lower, upper
+    if slot.quantity in (*RATIO_SCALE, "reflux_ratio") and base > 0:
+        return base * (1 - FALLBACK_SPAN), base * (1 + FALLBACK_SPAN)
+    if slot.quantity == "temperature":
+        span = next(
+            (row.typical for row in rows
+             if row.slot == TEMPERATURE_SPAN_SLOT and row.unit == "K" and row.typical),
+            None,
+        )
+        if span is not None and base - span > ABSOLUTE_ZERO_C:
+            return base - span, base + span
+    if slot.quantity == "split_fraction" and 0 < base < 1:
+        return max(base * (1 - FALLBACK_SPAN), base / 2), min(base * (1 + FALLBACK_SPAN), (1 + base) / 2)
+    return None, None
+
+
+# -- the call ------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class A1Result:
+    variables_json: dict
+    outcome: AgentOutcome
+    no_slot: tuple[str, ...] = ()
+    held_by_fallback: tuple[str, ...] = ()
+    fallback_problems: tuple[str, ...] = ()
+
+
+def propose(
+    inputs: A1Inputs,
+    ctx: AgentContext,
+    *,
+    reader: Callable[[Any], Any] | None,
+    answers: Mapping[str, Any] | None = None,
+    handbook: Sequence[HandbookRow] | None = None,
+    registry: Registry | None = None,
+) -> A1Result:
+    """One A1 call: the slots, ``a1_input.json``, the model's answer checked in code, or
+    the labelled fallback. Refuses a second call into a folder that holds
+    ``a1_input.json`` (A1 runs once per run folder; a resume reuses the stored file)."""
+    rows = tuple(load_handbook() if handbook is None else handbook)
+    registry = registry or load_registry()
+    if inputs.skeleton is None:
+        from sketch2sim.optim.agents import a1_slots
+
+        slots, no_slot = a1_slots.slots_for(inputs, reader, registry)
+    else:
+        slots, no_slot = skeleton_slots(inputs, reader, registry), ()
+    log_dir = Path(ctx.log_dir)
+    input_path = log_dir / INPUT_FILE
+    if input_path.exists():
+        raise A1InputError(f"{input_path} exists: A1 ran in this folder already; reuse its variables.json")
+    data = build_input(inputs, slots, rows, answers)
+    for forbidden in DROPPED_FROM_SKELETON:
+        if _has_key(data, forbidden):
+            raise A1InputError(f"the prompt input holds the key {forbidden!r}")
+    log_dir.mkdir(parents=True, exist_ok=True)
+    input_path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    held_by_fallback: list[str] = []
+    fallback_problems: list[str] = []
+
+    def fallback(reason: str) -> dict[str, Any]:
+        file, held = fallback_file(inputs, slots, rows, registry)
+        held_by_fallback.extend(held)
+        fallback_problems.extend(check_file(file, inputs, registry))
+        return file
+
+    outcome = run_agent(
+        agent=AGENT,
+        ctx=ctx,
+        system_prompt=SYSTEM_PROMPT,
+        user_prompt=build_user_prompt(data),
+        schema=build_schema(slots),
+        schema_name=SCHEMA_NAME,
+        validate=lambda answer: check_answer(answer, inputs, slots, rows, registry),
+        fallback=fallback,
+    )
+    return A1Result(
+        variables_json=outcome.value,
+        outcome=outcome,
+        no_slot=tuple(no_slot),
+        held_by_fallback=tuple(held_by_fallback),
+        fallback_problems=tuple(fallback_problems),
+    )
+
+
+def _has_key(value: Any, key: str) -> bool:
+    if isinstance(value, Mapping):
+        return key in value or any(_has_key(v, key) for v in value.values())
+    if isinstance(value, list):
+        return any(_has_key(v, key) for v in value)
+    return False
+
+
+__all__ = [
+    "A1InputError",
+    "A1Inputs",
+    "A1Result",
+    "AGENT",
+    "DROPPED_FROM_SKELETON",
+    "FALLBACK_CONFIDENCE",
+    "FALLBACK_PROVENANCE",
+    "FALLBACK_SPAN",
+    "HANDBOOK_COLUMNS",
+    "HANDBOOK_CSV",
+    "HandbookRow",
+    "INPUT_FILE",
+    "REGISTRY_USE",
+    "SYSTEM_PROMPT",
+    "Slot",
+    "build_input",
+    "build_schema",
+    "build_user_prompt",
+    "check_answer",
+    "check_file",
+    "fallback_file",
+    "load_base_inputs",
+    "load_handbook",
+    "operations_of",
+    "propose",
+    "skeleton_slots",
+    "unit_kind_of",
+]
