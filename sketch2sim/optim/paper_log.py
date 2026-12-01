@@ -138,8 +138,14 @@ def paper_row(
     except (KeyError, TypeError):
         feasible = False
     basis, flags = _capex_basis(row)
-    costing = row.get("costing_failure")
-    reasons = list(costing["reasons"]) if isinstance(costing, Mapping) else None
+    # the reasons of an unsized point: E1's own (gate.sizing_failure, A-S2's step 6b),
+    # or the launcher's view (costing_failure) for an engine that leaves the gate ok
+    gate_record = row.get("gate") if isinstance(row.get("gate"), Mapping) else {}
+    reasons = None
+    for source in (gate_record.get("sizing_failure"), row.get("costing_failure")):
+        if isinstance(source, Mapping) and isinstance(source.get("reasons"), (list, tuple)):
+            reasons = [str(r) for r in source["reasons"]]
+            break
     values = {k: reference.objective_value(row, k) for k in (*OBJECTIVES, *REPORTED)}
     line = {
         "seed": facts.seed,

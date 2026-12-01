@@ -133,9 +133,27 @@ class DeadlineReached(e1.EvaluatorStop):
     it (E1 serves every stored row from its ledger)."""
 
 
-class TooManyUnsized(e1.EvaluatorStop):
+class AskHaochen(e1.EvaluatorStop):
+    """A stop whose question goes to Haochen (exit 8)."""
+
+
+class TooManyUnsized(AskHaochen):
     """More than one point in ten could not be costed: the search stops (exit 8) and the
     question goes to Haochen."""
+
+
+class BaseUnsized(AskHaochen):
+    """The base row could not be costed (or its frame refused): no hypervolume frame can
+    be made from it (A-S2's request; amendment 3, item 3): stop and ask."""
+
+
+SCREENING_BASIS = "screening_basis.json"
+"""The run's screening basis (material classes and the like), written once after the
+base row by A-S2's ``screening_sizing.write_screening_basis`` (amendment 1, rule 1)."""
+
+FRAME_FILE = "hv_frame.json"
+"""The fixed hypervolume frame the launcher writes into the run folder from the base row
+when no ``--hv-frame`` is given (amendment 3, item 3)."""
 
 
 # -- the engine's view of E1: an unsized point is a failed point -------------------------
@@ -511,12 +529,15 @@ def _default_engine(
     base: pb.PlainBase,
     *,
     costing: str = "screening",
+    basis_path: Path | None = None,
 ) -> Any:
     """E2's engine from the frozen settings and the energy plan (brief section 7.4):
     A-S2's screening factory (``screening_sizing.build_cost_table`` over the plain
     base's D0 record, then ``MetricsEngine(..., costing_scope="screening")``), or with
     ``costing="strict"`` the strict engine. Never a silent fallback: a screening engine
-    that is not on this branch is refused."""
+    that is not on this branch is refused. A run resumed in a new process rebuilds the
+    screening engine with the material classes its base row fixed
+    (``basis_path``, A-S2's request under amendment 1, rule 1)."""
     if costing == "strict":
         return metrics_engine.MetricsEngine(settings=settings, plan=energy_plan)
     try:
@@ -530,8 +551,16 @@ def _default_engine(
     table = screening_sizing.build_cost_table(
         screening_sizing.units_from_d0(base.d0_record)
     )
+    resumed: dict[str, Any] = {}
+    if basis_path is not None and Path(basis_path).is_file():
+        stored = json.loads(Path(basis_path).read_text(encoding="utf-8"))
+        resumed["material_classes"] = stored["material_classes"]
     return metrics_engine.MetricsEngine(
-        settings=settings, plan=energy_plan, cost_table=table, costing_scope="screening"
+        settings=settings,
+        plan=energy_plan,
+        cost_table=table,
+        costing_scope="screening",
+        **resumed,
     )
 
 
@@ -615,7 +644,7 @@ def _summary_line(**fields: Any) -> str:
 def run(
     *,
     base: str | os.PathLike[str],
-    variables: str | os.PathLike[str],
+    variables: str | os.PathLike[str] | None,
     workbook: str | os.PathLike[str],
     run_folder: str | os.PathLike[str],
     arm: str,
@@ -673,7 +702,7 @@ def run(
     try:
         return _run(
             base=Path(base),
-            variables=Path(variables),
+            variables=None if variables is None else Path(variables),
             workbook=Path(workbook),
             run_folder=run_folder,
             arm=arm,
@@ -682,7 +711,11 @@ def run(
             verify_front=verify_front,
             make_session=make_session,
             make_engine=make_engine
-            or (lambda s, p, b: _default_engine(s, p, b, costing=costing)),
+            or (
+                lambda s, p, b: _default_engine(
+                    s, p, b, costing=costing, basis_path=run_folder / SCREENING_BASIS
+                )
+            ),
             costing=costing if make_engine is None else "injected",
             make_lookup=make_lookup or _default_lookup,
             clock=clock,
@@ -763,6 +796,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             EXIT_SETTINGS,
             "--agents on and --live-llm wait for step 7 (B-S2's agents and A-S3's chooser)",
         )
+    if a["variables"] is None:  # A1 proposes them only with --agents on (amendment 3)
+        raise _Refused(EXIT_SETTINGS, "--variables is required with --agents off")
     fork = a["fork"] or fork_root()
     marker = a["marker"] or default_marker(fork)
     held = LightGate(marker, (), stream="", command="", deadline="").foreign_markers()
@@ -1043,6 +1078,37 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             views[row["eval_id"]] = engine_view(row)
         return views[row["eval_id"]]
 
+    module = a["frame_module"] if a["frame_module"] is not None else paper_log.load_frame_module()
+    frame_path = a["hv_frame"] if a["hv_frame"] is not None else folder.path / FRAME_FILE
+    basis_path = folder.path / SCREENING_BASIS
+    based: dict[str, bool] = {}
+
+    def after_base(row: Mapping[str, Any]) -> None:
+        """Once per run, at the first base row (paid or served): the screening basis is
+        written once; without ``--hv-frame`` the frame file is made from this row."""
+        if based:
+            return
+        based["done"] = True
+        failed = isinstance(row.get("gate"), Mapping) and (
+            row["gate"].get("failure_label") == SIZING_FAILED
+        )
+        if a["hv_frame"] is None and failed:
+            raise BaseUnsized(
+                "the base row could not be costed, so no hypervolume frame can be made "
+                "from it: ask Haochen"
+            )
+        if a["costing"] == "screening" and not basis_path.exists():
+            from sketch2sim.optim import screening_sizing  # A-S2's (the engine needs it)
+
+            screening_sizing.write_screening_basis(basis_path, engine)
+        if a["hv_frame"] is None and not frame_path.exists() and module is not None:
+            try:
+                module.write_frame(frame_path, module.fixed_frame(row["metrics"]))
+            except ValueError as error:  # hv_frame's FrameError: never patched
+                raise BaseUnsized(
+                    f"no hypervolume frame from the base row ({error}): ask Haochen"
+                ) from None
+
     def with_paper(search: Callable[..., Any]) -> Callable[..., Any]:
         def call(evaluate: Callable[[e1.Request], Any], rows: Callable[[], Any], **kwargs: Any) -> Any:
             def seen() -> list[Mapping[str, Any]]:
@@ -1058,6 +1124,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 row = view(result.row)
                 if not result.served:
                     paper_ledger().record(row, seen(), wall_s=wall() - t0)
+                if request.origin == "base":
+                    after_base(row)
                 failed, total = unsized_share(seen())
                 if total >= SIZING_STOP_MIN_ROWS and failed > SIZING_STOP_SHARE * total:
                     raise TooManyUnsized(
@@ -1143,7 +1211,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         except DeadlineReached as reached:
             code, message = EXIT_DEADLINE, f"deadline: {reached} (resumable: run the same command)"
             folder.update_invocation(ended=f"stop: wall deadline reached ({deadline_min} min); resumable")
-        except TooManyUnsized as stopped:
+        except AskHaochen as stopped:
             code, message = EXIT_ASK, f"stop: {stopped}"
             folder.update_invocation(ended=f"stop: {stopped}")
         except monitor.ErrorExit as error:
@@ -1204,10 +1272,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     paper = paper_ledger()
     paper.reconcile(rows)
     lines = paper.ordered(rows)
-    module = a["frame_module"] if a["frame_module"] is not None else paper_log.load_frame_module()
     hv_note = None
     try:
-        drawn = paper_log.hv_curve(search_dir, lines, a["hv_frame"], module)
+        drawn = paper_log.hv_curve(search_dir, lines, frame_path, module)
     except Exception as error:  # noqa: BLE001 - FrameError and the like: recorded, never patched
         drawn, hv_note = None, f"hv_frame refused: {error}"
     curve, frame_sha256 = drawn if drawn is not None else (None, None)
@@ -1215,7 +1282,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         hv_note = (
             "no hv_frame module on this branch"
             if module is None
-            else "no --hv-frame file"
+            else f"no frame file at {frame_path}"
         )
     search_lines = [x for x in lines if x.get("eval_index") is not None]
     feasible = sum(1 for x in search_lines if x["feasible"] and x["converged"])
@@ -1243,9 +1310,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "costing": a["costing"],
         "engine_version": engine.version,
         "engine_configuration_sha256": getattr(engine, "configuration_sha256", None),
-        "hv_frame": None if a["hv_frame"] is None else str(a["hv_frame"]),
+        "hv_frame": str(frame_path) if frame_path.is_file() else None,
+        "hv_frame_written_by_this_run_folder": a["hv_frame"] is None,
         "hv_frame_sha256": frame_sha256,
-        "hv_frame_file_sha256": paper_log.sha256_of(a["hv_frame"]),
+        "hv_frame_file_sha256": paper_log.sha256_of(frame_path),
+        "screening_basis_sha256": paper_log.sha256_of(basis_path),
         "hv_note": hv_note,
         "exit": code,
         "launcher_version": LAUNCHER_VERSION,
@@ -1267,7 +1336,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Run one search from a plain base folder (sprint brief A-S1).",
     )
     parser.add_argument("--base", type=Path, required=True, help="the plain base folder")
-    parser.add_argument("--variables", type=Path, required=True)
+    parser.add_argument(
+        "--variables", type=Path, help="required with --agents off; with --agents on A1 proposes"
+    )
     parser.add_argument("--workbook", type=Path, required=True)
     parser.add_argument("--run-folder", type=Path, required=True, help="runs/<name>")
     parser.add_argument("--arm", choices=ARMS, required=True)

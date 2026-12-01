@@ -423,6 +423,126 @@ def test_the_command_line_takes_optimizer_overrides(tmp_path, capsys):
     assert resolved["backbone_evals_per_run"]["value"] == 7
 
 
+def test_the_short_flags_record_the_same_override_and_check_the_range(tmp_path, capsys):
+    case = Case(tmp_path)
+    common = [
+        "--base", str(case.base), "--variables", str(case.variables),
+        "--workbook", str(case.workbook), "--arm", "random", "--seed", "2",
+        "--deadline-min", "5", "--dry-run", "--costing", "strict",
+        "--marker", str(case.marker), "--fork-root", str(tmp_path),
+        "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
+    ]
+    long_form = ["--optimizer", "morris_r=3", "--optimizer", "backbone_evals_per_run=6"]
+    short_form = ["--morris-r", "3", "--backbone-evals", "6"]
+    assert rs.main([*common, "--run-folder", str(case.runs / "long"), *long_form]) == 0
+    assert rs.main([*common, "--run-folder", str(case.runs / "short"), *short_form]) == 0
+
+    def records(name):
+        manifest = json.loads((case.runs / name / "run_manifest.json").read_text(encoding="utf-8"))
+        overrides = manifest["invocations"][-1]["launcher"]["overrides"]
+        return [o for o in overrides if o["path"].startswith("optimizer.")]
+
+    assert records("long") == records("short")  # identical override records
+    capsys.readouterr()
+    assert rs.main([*common, "--run-folder", str(case.runs / "x"), "--backbone-evals", "2"]) == 2
+    assert "outside the workbook row's range" in capsys.readouterr().out
+
+
+def test_variables_are_required_with_the_agents_off(tmp_path):
+    case = Case(tmp_path)
+    assert case.run(variables=None) == 2
+    assert any("--variables is required with --agents off" in o for o in case.output)
+    case.output.clear()
+    assert case.run(variables=None, agents=True) == 2  # A1 proposes them, from step 7
+    assert not any("--variables is required" in o for o in case.output)
+
+
+def test_without_a_frame_file_the_base_row_makes_one_once(tmp_path):
+    case = Case(tmp_path, budget=10, frame=False)
+    assert case.run(arm="random", hv_frame=None) == 0
+    frame = case.runs / "cs4_s1_test" / rs.FRAME_FILE
+    first = frame.read_bytes()
+    summary = case.summary()
+    assert summary["hv_frame_sha256"] == FrameStub.read_frame(frame)[1]
+    assert summary["hv_frame_written_by_this_run_folder"] is True
+    assert (case.search_dir() / paper_log.HV_CURVE).is_file()  # the curve is drawn
+    stored, _ = FrameStub.read_frame(frame)
+    base = case.rows()[0]["metrics"]
+    assert stored["base"] == {k: base[k] for k in OBJECTIVES}  # made from the base row
+    assert case.run(arm="random", seed=2, hv_frame=None) == 0  # another search, same folder
+    assert frame.read_bytes() == first  # written once
+
+
+def test_an_unsized_base_row_makes_no_frame_and_asks(tmp_path):
+    case = Case(tmp_path, budget=10, frame=False)
+    engine = StandInEngine(unsized=lambda call: call == 1)  # the base row
+    assert case.run(arm="random", hv_frame=None, engine=engine) == 8
+    assert "no hypervolume frame" in case.manifest()["invocations"][-1]["ended"]
+    assert not (case.runs / "cs4_s1_test" / rs.FRAME_FILE).exists()
+    assert case.summary()["rows"] == 1  # stopped after the base row
+
+
+def test_the_screening_basis_is_written_once_and_used_on_resume(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    import sketch2sim.optim as optim_package
+
+    written, built = [], []
+
+    def write_screening_basis(path, engine):
+        written.append(path)
+        Path(path).write_text(json.dumps({"material_classes": {"E-102": "CS"}}), encoding="utf-8")
+
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(
+        sys.modules,
+        "sketch2sim.optim.screening_sizing",
+        types.SimpleNamespace(write_screening_basis=write_screening_basis),
+    )
+
+    def default_engine(settings, plan, base, *, costing, basis_path):
+        built.append(Path(basis_path).is_file())
+        return StandInEngine()
+
+    monkeypatch.setattr(rs, "_default_engine", default_engine)
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="random", make_engine=None, costing="screening") == 0
+    basis = case.runs / "cs4_s1_test" / rs.SCREENING_BASIS
+    assert written == [basis] and built == [False]
+    assert case.summary()["screening_basis_sha256"] == pb.sha256_file(basis)
+    assert case.run(arm="random", seed=2, make_engine=None, costing="screening") == 0
+    assert written == [basis] and built == [False, True]  # resumed from the stored basis
+
+
+def test_the_default_engine_rebuilds_with_the_stored_material_classes(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    import sketch2sim.optim as optim_package
+    from sketch2sim.optim import metrics_engine
+
+    calls = {}
+
+    class Recorder:
+        def __init__(self, **kwargs):
+            calls["engine"] = kwargs
+
+    fake_module = types.SimpleNamespace(
+        units_from_d0=lambda record: "units", build_cost_table=lambda units: "table"
+    )
+    monkeypatch.setattr(metrics_engine, "MetricsEngine", Recorder)
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
+    base = pb.check_folder(h.write_base(tmp_path))
+    basis = tmp_path / rs.SCREENING_BASIS
+    basis.write_text(json.dumps({"material_classes": {"H-101": "SS"}}), encoding="utf-8")
+    rs._default_engine({"sha256": "s"}, "plan", base, basis_path=basis)
+    assert calls["engine"]["material_classes"] == {"H-101": "SS"}
+    rs._default_engine({"sha256": "s"}, "plan", base, basis_path=tmp_path / "none.json")
+    assert "material_classes" not in calls["engine"]
+
+
 # -- the deadline and the resume -------------------------------------------------------------
 
 
