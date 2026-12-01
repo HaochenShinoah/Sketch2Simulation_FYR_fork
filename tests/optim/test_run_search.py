@@ -411,6 +411,16 @@ def test_the_command_line_takes_optimizer_overrides(tmp_path, capsys):
     assert rs.main(argv) == 0
     capsys.readouterr()
     assert rs.main([*argv, "--optimizer", "morris_r=4"]) == 2  # one value per key
+    assert rs.main([*argv, "--morris-r", "4"]) == 2  # an alias of the same key
+    capsys.readouterr()
+    aliases = [a for a in argv if a not in ("morris_r=3", "sobol_factor=1", "--optimizer")]
+    aliases[aliases.index(str(case.runs / "cli"))] = str(case.runs / "aliases")
+    assert rs.main([*aliases, "--morris-r", "3", "--backbone-evals", "7"]) == 0
+    resolved = json.loads(
+        (case.runs / "aliases" / "settings_resolved.json").read_text(encoding="utf-8")
+    )["optimizer"]
+    assert resolved["morris_r"]["value"] == 3
+    assert resolved["backbone_evals_per_run"]["value"] == 7
 
 
 # -- the deadline and the resume -------------------------------------------------------------

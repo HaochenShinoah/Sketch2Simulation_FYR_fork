@@ -1291,6 +1291,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="override one optimizer setting (morris_r=4, stopping.hv_window=20 ...), "
         "inside the workbook row's range, recorded like --seed; repeatable",
     )
+    parser.add_argument(
+        "--morris-r", type=int, help="the same as --optimizer morris_r=N"
+    )
+    parser.add_argument(
+        "--backbone-evals",
+        type=int,
+        help="the same as --optimizer backbone_evals_per_run=N",
+    )
     parser.add_argument("--protected", type=Path, action="append")
     parser.add_argument("--marker", type=Path)
     parser.add_argument("--hv-frame", type=Path)
@@ -1309,6 +1317,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"refused: --optimizer is KEY=VALUE, once per key, not {item!r}")
             return EXIT_SETTINGS
         optimizer[key.strip()] = value.strip()
+    for key, value in (
+        ("morris_r", args.morris_r),
+        ("backbone_evals_per_run", args.backbone_evals),
+    ):
+        if value is not None:
+            if key in optimizer:
+                print(f"refused: {key} given twice (an alias and --optimizer)")
+                return EXIT_SETTINGS
+            optimizer[key] = str(value)
     return run(
         base=args.base,
         variables=args.variables,

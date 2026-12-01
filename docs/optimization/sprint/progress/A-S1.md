@@ -24,6 +24,14 @@ A-S1's answer, plainly:
 - NOTHING I built uses a value from either. Checked by a search over every file this stream wrote (`run_search.py`, `plain_base.py`, `paper_log.py`, `test_run_search.py`, `test_plain_base.py`, `a_s1_helpers.py`, `BASE_FOLDER.md`, this note) and over `runs\cs4_inputs\` and `runs\cs4_base_run6\`: none of those figures appears. The numbers in code are the named DEFAULT constants (the column caps of `M1_RUN_PLAN.md:40`, one tube, the one-in-ten stop of amendment 1) and HYSYS session defaults; the tests use the fake's constants and made-up values. As a precaution, two made-up values in the test helper that sat near the oracle's own figures were replaced (the bed areas now come from the fake's constants; the synthetic feeds were made up anew; commit 3ae5e76).
 - From now on I do not read `FACTS.md` on this branch, nor anything under `C:\work\S2S_handover_*` or `C:\work\test sets`. The file stays as it is on this branch; the corrected one comes with the checkpoint merge.
 
+**1 Dec, the advising session's advance notice (received about 21:10): a three-machine plan approved by Haochen at 21:05; A-S1's part comes as amendment 3 of AMENDMENTS.md** (not yet pushed when this was written; when it is, follow it where it differs from this list). What it will ask of the launcher, stand-in work, no change to the current step:
+1. Search-size settings as logged command-line overrides, the Morris repeat count and the backbone evaluations per run among them. EXISTS TODAY: `--solve-budget N`; `--optimizer KEY=VALUE` for any optimizer setting but the seed (3ae5e76); and since this notice the two named aliases `--morris-r N` and `--backbone-evals N` (the same override, refused when given twice).
+2. `--variables` optional when agents are on. NOT YET (agents are step 7; `--agents on` is refused today).
+3. Without a frame file, the launcher writes `hv_frame.json` from the base row (A-S2's `hv_frame.py`, margin 0.5). NOT YET (needs `hv_frame` on this branch; today the curve is skipped with an `hv_note`).
+4. One stand-in end-to-end test on a plain base with no reactor and no recycle, through the front and report code. NOT YET.
+5. On the stand-in: all four phases get evaluations with a small profile (solve budget 80, Morris r 4, backbone 15) at 4 to 8 variables. NOT YET (today's end-to-end tests stop at budget 12).
+6. The cs4 paper searches later this week: engine seeds 2 and 3, random seeds 1 to 3.
+
 ## Done
 
 | Step | What | Tests | Commit |
