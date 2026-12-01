@@ -33,14 +33,26 @@ from .a_s3_helpers import (
     FakeSession,
     ScriptedDecider,
     answer,
+    at_fraction,
     decision,
+    e1,
+    killing,
+    opens,
     request,
     row,
     spending,
 )
 from .fake_hysys import no_real_hysys  # noqa: F401 (autouse guard: no real HYSYS)
 from .test_engine_backbone import _Problem
-from .test_engine_four_phase import SETTINGS, bytes_in, dispatch, scripted, untouched
+from .test_engine_four_phase import (
+    SETTINGS,
+    bytes_in,
+    dispatch,
+    resolved_for,
+    scripted,
+    untouched,
+)
+from .test_evaluator import StubEngine, cs4_json
 
 # -- the e4_chooser hook (brief step 1) ------------------------------------------------------
 
@@ -492,7 +504,7 @@ def test_a_resume_decides_an_open_trigger_once_and_never_asks_a_closed_one(tmp_p
     evaluate(request())
     evaluate(request())
     second.close(search_returned=True)
-    assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
+    assert _kinds(tmp_path) == ["trigger", "decision", "applied", "outcome"]
 
     evaluator.script = [1, 2, 3]
     third_decider = ScriptedDecider()
@@ -502,7 +514,7 @@ def test_a_resume_decides_an_open_trigger_once_and_never_asks_a_closed_one(tmp_p
     for _ in range(3):
         evaluate(request())
     assert third_decider.asked == []
-    assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
+    assert _kinds(tmp_path) == ["trigger", "decision", "applied", "outcome"]
 
 
 def test_a_trigger_open_when_the_search_returns_is_not_decided_and_counted(tmp_path):
@@ -551,7 +563,7 @@ def test_guarded_search_wraps_evaluate_and_closes_the_observer_first(tmp_path):
 
     guard = _Guard()
     assert monitor.guarded_search(guard, evaluator, search, observer=observer) == "done"
-    assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
+    assert _kinds(tmp_path) == ["trigger", "decision", "applied", "outcome"]
     assert evaluator.closed == 1 and (tmp_path / a4.SUMMARY_FILE).is_file()
     assert guard.noted == []
 
@@ -935,3 +947,204 @@ def test_the_decider_through_the_observer_logs_its_call_and_the_switch_holds(tmp
     with pytest.raises(monitor.A4Stop, match="fallback: rejected_3"):
         evaluate(request())
     assert len(evaluator.calls) == 1
+
+
+# -- the tier-1 actions on E1 over the fake backend, and the outcome lines (brief step 4) ------
+
+
+def _on_e1(tmp_path, decide, **kwargs):
+    """E1 on FakeHysys with an observer whose next decision is ``decide``'s; a cluster
+    trigger over the stored rows is set pending by the caller (the cluster rule itself
+    is part 2b)."""
+    backend, evaluator = e1(tmp_path)
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=evaluator.ledger.folder / a4.EVENTS_FILE,
+        decide=decide,
+        **kwargs,
+    )
+    return backend, evaluator, observer
+
+
+def _pending_cluster(observer, evaluator):
+    ids = tuple(r["eval_id"] for r in evaluator.ledger.rows)
+    observer._pending = a4.Trigger("cluster", ids, ids[-1])
+
+
+def test_reset_once_after_a_converged_point_reopens_the_base_before_the_next_point(
+    tmp_path,
+):
+    decider = ScriptedDecider(decision("reset", reset_mode="once"))
+    backend, evaluator, observer = _on_e1(tmp_path, decider)
+    with evaluator:
+        evaluate = observer.wrap(evaluator.evaluate)
+        assert evaluate(evaluator.base_request()).row["gate"]["status"] == "ok"
+        warm = evaluate(at_fraction(evaluator, 0.4)).row
+        assert warm["gate"]["status"] == "ok"
+        before = opens(backend)
+        evaluate(at_fraction(evaluator, 0.45))  # warm: E1 does not reopen by itself
+        assert opens(backend) == before
+        _pending_cluster(observer, evaluator)
+        row = evaluate(at_fraction(evaluator, 0.5)).row
+        assert opens(backend) == before + 1 and row["gate"]["status"] == "ok"
+        assert evaluator.session.case is not None
+        evaluate(at_fraction(evaluator, 0.55))
+        assert opens(backend) == before + 1  # once: warm again afterwards
+    applied = [e for e in _events(evaluator.ledger.folder) if e["event"] == "applied"]
+    assert applied[0]["detail"].startswith("the case was closed")
+
+
+def test_reset_cold_rest_of_run_makes_every_later_point_start_cold(tmp_path):
+    decider = ScriptedDecider(decision("reset", reset_mode="cold_rest_of_run"))
+    backend, evaluator, observer = _on_e1(tmp_path, decider)
+    with evaluator:
+        evaluate = observer.wrap(evaluator.evaluate)
+        evaluate(evaluator.base_request())
+        evaluate(at_fraction(evaluator, 0.4))
+        _pending_cluster(observer, evaluator)
+        before = opens(backend)
+        for i, fraction in enumerate((0.45, 0.5, 0.55), start=1):
+            assert (
+                evaluate(at_fraction(evaluator, fraction)).row["gate"]["status"] == "ok"
+            )
+            assert opens(backend) == before + i  # every point reopens base.hsc
+        assert evaluator.cold
+
+
+def test_restart_gives_a_new_process_and_the_next_point_solves(tmp_path):
+    pids = []
+    decider = ScriptedDecider(decision("restart"))
+    backend, evaluator, observer = _on_e1(tmp_path, decider, on_restart=pids.append)
+    with evaluator:
+        evaluate = observer.wrap(evaluator.evaluate)
+        evaluate(evaluator.base_request())
+        old = evaluator.session.own_pid
+        _pending_cluster(observer, evaluator)
+        row = evaluate(at_fraction(evaluator, 0.4)).row
+        new = evaluator.session.own_pid
+        assert new != old and pids == [new] and backend.pid == new
+        assert row["gate"]["status"] == "ok" and "g1_events" not in row
+        assert evaluator.session.restarts_without_solve == 0  # the solve completed
+    applied = [e for e in _events(evaluator.ledger.folder) if e["event"] == "applied"]
+    assert (applied[0]["detail"]["old_pid"], applied[0]["detail"]["new_pid"]) == (
+        old,
+        new,
+    )
+    assert observer.restarts_by_a4 == 1
+
+
+def test_an_outcome_line_follows_ten_search_rows_and_reaches_the_record(tmp_path):
+    harness = FakeHarness(answer("reset", reset_mode="once"))
+    decider = a4.make_decider(
+        "agents folder",
+        run_agent=harness.run_agent,
+        record_outcome=harness.record_outcome,
+    )
+    backend, evaluator, observer = _on_e1(tmp_path, decider)
+    with evaluator:
+        evaluate = observer.wrap(evaluator.evaluate)
+        evaluate(evaluator.base_request())
+        _pending_cluster(observer, evaluator)
+        for i in range(10):
+            evaluate(at_fraction(evaluator, 0.3 + 0.02 * i))
+            outcomes = [
+                e for e in _events(evaluator.ledger.folder) if e["event"] == "outcome"
+            ]
+            assert len(outcomes) == (1 if i == 9 else 0)
+    outcome = outcomes[0]
+    assert (outcome["rows_before"], outcome["failures_before"]) == (1, 0)
+    assert (outcome["rows_after"], outcome["failures_after"]) == (10, 0)
+    assert outcome["next_converged_eval_id"] == 2 and outcome["at_end"] is False
+    assert outcome["call_id"] == "call-1"
+    record = harness.records["call-1"][0]["action_outcome"]
+    assert record["action"] == "reset" and record["rows_after"] == 10
+
+
+def _engine(tmp_path, folder=None):
+    """E1 on FakeHysys with a three-objective stand-in metrics engine, and the engine's
+    arguments, as ``test_engine_four_phase``'s real-E1 test runs them."""
+    from sketch2sim.optim.engine.space import SearchSpec
+    from sketch2sim.optim.evaluator import search_id
+    from sketch2sim.optim.variables import parse_variables
+
+    class Metrics(StubEngine):
+        def __call__(self, **kwargs):
+            out = super().__call__(**kwargs)
+            out["metrics"]["co2e_kg_t"] = 3.0
+            return out
+
+    data = cs4_json()
+    settings = replace(SETTINGS, hv_window=1, hv_plateau_pct=1e8)
+    frozen = resolved_for(settings)
+    backend, evaluator = e1(
+        tmp_path,
+        data=data,
+        settings_data=frozen,
+        metrics_engine=Metrics(),
+        folder=folder,
+    )
+    args = dict(
+        base_case_id=evaluator.base_case_id,
+        spec=SearchSpec.from_variables(parse_variables(data)),
+        settings=settings,
+        record=SearchRecord(evaluator.ledger.folder),
+        search_id=search_id(evaluator.manifest_sha256, data, frozen),
+        search_identity=evaluator.search_identity,
+        settings_sha256=evaluator.settings_sha256,
+    )
+    return backend, evaluator, args
+
+
+def test_stop_ends_the_engine_search_and_a_rerun_resumes_without_asking_again(
+    monkeypatch, tmp_path
+):
+    _proposals(monkeypatch)
+    backend, evaluator, args = _engine(tmp_path)
+    folder = evaluator.ledger.folder
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=folder / a4.EVENTS_FILE,
+        decide=decider,
+    )
+    crash = killing(evaluator.evaluate, evaluator, backend, after=5)
+    with pytest.raises(monitor.A4Stop, match="stand-in stop"):
+        monitor.guarded_search(
+            _Guard(),
+            evaluator,
+            lambda e, r, **k: loop.run_search(observer.wrap(crash), r, **k),
+            **args,
+        )
+    assert crash.killed and len(decider.asked) == 1
+    assert decider.asked[0][0].kind == "crash"
+    assert _search_json(folder)["stop_rule"] is None  # no new stop rule of the engine
+    crash_rows = [r for r in evaluator.ledger.rows if r.get("g1_events")]
+    assert (
+        len(crash_rows) == 1 and crash_rows[0]["gate"]["failure_label"] == "com_error"
+    )
+    stored = len(evaluator.ledger.rows)
+    assert stored == crash_rows[0]["eval_id"]  # nothing was solved after the decision
+
+    _proposals(monkeypatch)
+    backend, evaluator, args = _engine(tmp_path, folder=folder)
+    again = ScriptedDecider()
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=folder / a4.EVENTS_FILE,
+        decide=again,
+    )
+    result = monitor.guarded_search(
+        _Guard(),
+        evaluator,
+        lambda e, r, **k: loop.run_search(observer.wrap(e), r, **k),
+        **args,
+    )
+    assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    assert again.asked == []  # the crash trigger has its decision line
+    kinds = _kinds(folder)
+    assert kinds.count("trigger") == 1 and kinds.count("decision") == 1
+    assert kinds.count("applied") == 1 and kinds[-1] == "outcome"
+    assert len(evaluator.ledger.rows) > stored

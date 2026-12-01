@@ -284,6 +284,57 @@ def answer(action: str = "continue", **kwargs: Any) -> dict[str, Any]:
     return out
 
 
+def e1(tmp_path: Any, **kwargs: Any) -> tuple[Any, Any]:
+    """E1 on the fake HYSYS backend, built as ``test_evaluator.build`` builds it (its
+    stand-in variables file and settings); no number is written here."""
+    from .test_evaluator import build
+
+    return build(tmp_path, **kwargs)
+
+
+def at_fraction(evaluator: Any, fraction: float, origin: str = "screening") -> Any:
+    """A request at the base point with the first searched candidate moved to
+    ``fraction`` of its interval: a point of the stand-in without a number of a case."""
+    from sketch2sim.optim.evaluator import Request
+
+    x = dict(evaluator.base_request().x)
+    variable = next(
+        v
+        for v in evaluator._variables.variables
+        if v.opposed_by and v.numeric_bounds() is not None
+    )
+    lo, hi = variable.numeric_bounds()
+    x[variable.id] = lo + fraction * (hi - lo)
+    return Request(x=x, origin=origin)
+
+
+def opens(backend: Any) -> int:
+    return sum(c.kind == "open" for c in backend.calls)
+
+
+def kill_own(backend: Any) -> int:
+    """End the fake backend's own process, as the identity-checked kill would."""
+    pid = backend.pid
+    backend.table.kill(pid, backend.table.processes[pid].started)
+    return pid
+
+
+def killing(
+    evaluate: Callable[[Any], Any], evaluator: Any, backend: Any, after: int
+) -> Callable[[Any], Any]:
+    """``evaluate`` that ends the backend's process once, before the call that follows
+    ``after`` stored search rows (the stand-in of a crash; the drill is step 5's)."""
+    done: list[int] = []
+
+    def call(request: Any) -> Any:
+        if not done and evaluator.ledger.search_row_count() >= after:
+            done.append(kill_own(backend))
+        return evaluate(request)
+
+    call.killed = done  # type: ignore[attr-defined]
+    return call
+
+
 class Clock:
     """A clock that a decider can move."""
 

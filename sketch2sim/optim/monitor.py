@@ -81,6 +81,7 @@ from typing import Any
 
 from sketch2sim.optim.agents import a4_correction as a4
 from sketch2sim.optim.evaluator import (
+    SEARCH_ORIGINS,
     EvaluationMonitor,
     EvaluatorError,
     EvaluatorStop,
@@ -551,6 +552,7 @@ class A4Observer:
             for line in self.events.of("applied", "apply_failed")
             if line.get("action") == "restart"
         )
+        self._watched: list[dict[str, Any]] = []  # applied, waiting for their outcome
         self._rebuild()
 
     # -- the window and the triggers ----------------------------------------------------------
@@ -558,7 +560,8 @@ class A4Observer:
     def _rebuild(self) -> None:
         """Scan the stored ledger as the live run would have (a resume): every trigger
         is found again by the same rules; one without a closing line is decided at the
-        next call; it never asks again for a trigger that has one."""
+        next call; it never asks again for a trigger that has one. An applied action
+        without its outcome line is watched again."""
         rows = sorted(
             (r for r in getattr(self.evaluator.ledger, "rows", []) if "eval_id" in r),
             key=lambda r: r["eval_id"],
@@ -568,16 +571,39 @@ class A4Observer:
         closed = self.events.closed()
         logged = {line.get("trigger_id") for line in self.events.of("trigger")}
         still_open = [t for t in self._found if t.trigger_id not in closed]
-        if not still_open:
-            return
-        crashes = [t for t in still_open if t.kind == "crash"]
-        keep = crashes[0] if crashes else still_open[-1]
-        for trigger in still_open:
-            if trigger.trigger_id not in logged:
-                self._log_trigger(trigger)
-            if trigger is not keep:
-                self._log("not_decided", trigger, reason=NOT_DECIDED_SUPERSEDED)
-        self._pending = keep
+        if still_open:
+            crashes = [t for t in still_open if t.kind == "crash"]
+            keep = crashes[0] if crashes else still_open[-1]
+            for trigger in still_open:
+                if trigger.trigger_id not in logged:
+                    self._quiet_log_trigger(trigger)
+                if trigger is not keep:
+                    self._quiet_log(
+                        "not_decided", trigger, reason=NOT_DECIDED_SUPERSEDED
+                    )
+            self._pending = keep
+        try:
+            done = {line.get("trigger_id") for line in self.events.of("outcome")}
+            made = {line.get("trigger_id"): line for line in self.events.of("decision")}
+            windows = {
+                line.get("trigger_id"): line.get("eval_ids") or []
+                for line in self.events.of("trigger")
+            }
+            for line in self.events.of("applied"):
+                tid = line.get("trigger_id")
+                if tid in done or not isinstance(line.get("before_eval_id"), int):
+                    continue
+                self._watch(
+                    trigger_id=tid,
+                    kind=line.get("kind"),
+                    action=line.get("action"),
+                    call_id=(made.get(tid) or {}).get("call_id"),
+                    before=line["before_eval_id"],
+                    window=windows.get(tid, []),
+                )
+            self._check_outcomes(end=False)
+        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+            self._fault("outcomes on resume", error)
 
     def _scan(self, row: Mapping[str, Any]) -> a4.Trigger | None:
         """Add one stored row to the windows; the trigger it completes, if any (one per
@@ -621,10 +647,97 @@ class A4Observer:
             trigger = self._scan(row)
             self._restarted(row)
             if trigger is not None:
-                self._log_trigger(trigger)
                 self._pending = trigger
+                self._log_trigger(trigger)
+            self._check_outcomes(end=False)
         except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
             self._fault("after a row", error)
+
+    # -- the outcome of an applied action (brief step 4) ----------------------------------------
+
+    def _rows_by_id(self) -> dict[int, Mapping[str, Any]]:
+        return {r["eval_id"]: r for r in self.evaluator.ledger.rows if "eval_id" in r}
+
+    def _watch(
+        self,
+        *,
+        trigger_id: Any,
+        kind: Any,
+        action: Any,
+        call_id: Any,
+        before: int,
+        window: Sequence[int],
+    ) -> None:
+        rows = self._rows_by_id()
+        self._watched.append(
+            {
+                "trigger_id": trigger_id,
+                "kind": kind,
+                "action": action,
+                "call_id": call_id,
+                "before_eval_id": before,
+                "failures_before": sum(
+                    1 for i in window if i in rows and _failed(self.view(rows[i]))
+                ),
+                "rows_before": sum(1 for i in window if i in rows),
+            }
+        )
+
+    def _check_outcomes(self, *, end: bool) -> None:
+        """Write the outcome line of each applied action once ``outcome_window`` search
+        rows have followed it, or at the end of the search; also into the harness's
+        record of its call (``record_outcome``)."""
+        if not self._watched:
+            return
+        window = self.settings.outcome_window
+        rows = sorted(
+            (
+                r
+                for r in self.evaluator.ledger.rows
+                if r.get("origin") in SEARCH_ORIGINS
+            ),
+            key=lambda r: r["eval_id"],
+        )
+        waiting = []
+        for watched in self._watched:
+            after = [
+                self.view(r) for r in rows if r["eval_id"] >= watched["before_eval_id"]
+            ]
+            if len(after) < window and not end:
+                waiting.append(watched)
+                continue
+            counted = after[:window]
+            outcome = {
+                "failures_before": watched["failures_before"],
+                "rows_before": watched["rows_before"],
+                "failures_after": sum(1 for r in counted if _failed(r)),
+                "rows_after": len(counted),
+                "next_converged_eval_id": next(
+                    (r["eval_id"] for r in after if not _failed(r)), None
+                ),
+                "at_end": len(counted) < window,
+            }
+            self.events.append(
+                {
+                    "event": "outcome",
+                    "trigger_id": watched["trigger_id"],
+                    "kind": watched["kind"],
+                    "action": watched["action"],
+                    "call_id": watched["call_id"],
+                    "before_eval_id": watched["before_eval_id"],
+                    **outcome,
+                }
+            )
+            record = getattr(self.decide, "record_outcome", None)
+            if record is not None and watched["call_id"]:
+                try:
+                    record(
+                        watched["call_id"],
+                        {"action_outcome": {"action": watched["action"], **outcome}},
+                    )
+                except Exception as error:  # noqa: BLE001 - the harness's record
+                    self._fault(f"record_outcome({watched['call_id']})", error)
+        self._watched = waiting
 
     def _restarted(self, row: Mapping[str, Any]) -> None:
         """Tell ``on_restart`` the new process id of each restart G1 made in this row."""
@@ -868,6 +981,17 @@ class A4Observer:
         self._quiet_log(
             "applied", trigger, action=action, before_eval_id=before, detail=detail
         )
+        try:
+            self._watch(
+                trigger_id=trigger.trigger_id,
+                kind=trigger.kind,
+                action=action,
+                call_id=decision.call_id,
+                before=before,
+                window=trigger.eval_ids,
+            )
+        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+            self._fault("watch an outcome", error)
         if action == "restart":
             self._notify_restart(self.session.own_pid)
         if action == "stop":
@@ -909,6 +1033,12 @@ class A4Observer:
             phase=PHASES.get(str(at.get("origin")), str(at.get("origin"))),
         )
 
+    def _quiet_log_trigger(self, trigger: a4.Trigger) -> None:
+        try:
+            self._log_trigger(trigger)
+        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+            self._fault("log trigger", error)
+
     def _fault(self, where: str, error: BaseException) -> None:
         """A fault of A4's own code outside a trigger's decision: kept in the summary."""
         self.problems.append(f"{where}: {type(error).__name__}: {str(error)[:300]}")
@@ -926,6 +1056,11 @@ class A4Observer:
         if search_returned and self._pending is not None:
             trigger, self._pending = self._pending, None
             self._quiet_log("not_decided", trigger, reason=NOT_DECIDED_END)
+        if search_returned:
+            try:
+                self._check_outcomes(end=True)
+            except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+                self._fault("outcomes at the end", error)
         try:
             write_json_atomic(
                 self.events_path.with_name(a4.SUMMARY_FILE), self.summary()
