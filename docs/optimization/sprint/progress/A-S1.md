@@ -24,20 +24,20 @@
 
 ## Step 2 run: `runs\cs4_base_run6\` (machine A, 1 Dec, about 20:00)
 
-Command (from the worktree, code at 5c8df8e, clean): `python -m sketch2sim.optim.plain_base export-d1 --d1 runs\m1_cs4\d1\20261130T202437Z-d2037d --d0 runs\m1_cs4\d0\20261128T223211Z-aa7563 --dest runs\cs4_base_run6 --image images\cs4.png --fork-root FORK --product-stream S15 --product-component Benzene --feed S1=toluene --feed S3=hydrogen --design-basis tests\optim\fixtures\cs4_inputs\design_basis.json --registry sketch2sim\optim\hysys\hysys_com_facts.json --workbook sketch2sim\optim\settings\optim_settings.xlsx --case-name cs4`. Exit 0; `check` exit 0.
+First export at 5c8df8e (credited streams null); REDONE at 153b32f (clean) with `--credited S16 --credited S17 --credited S19`, after the dry run below showed the default engine blocking OpEx on "the credited streams (H2)". S16, S17 and S19 are the credits M2's own cs4 regression requires (`m2_regression.py:11`, `CREDITS`); the first folder and its dry-run folder (both from this evening, used by nothing) were removed. Current command: `python -m sketch2sim.optim.plain_base export-d1 --d1 runs\m1_cs4\d1\20261130T202437Z-d2037d --d0 runs\m1_cs4\d0\20261128T223211Z-aa7563 --dest runs\cs4_base_run6 --image images\cs4.png --fork-root FORK --product-stream S15 --product-component Benzene --feed S1=toluene --feed S3=hydrogen --credited S16 --credited S17 --credited S19 --design-basis tests\optim\fixtures\cs4_inputs\design_basis.json --registry sketch2sim\optim\hysys\hysys_com_facts.json --workbook sketch2sim\optim\settings\optim_settings.xlsx --case-name cs4`. Exit 0; `check` exit 0.
 
 - `plan_d1` with run 6's three flags ACCEPTED today's sources (no fallback). Its inputs equal the D1 record's `inputs` except `registry_sha256` (record 127c57bd..., today 8181c266...: the registry gained entries since run 6). The brief's "source drift" for the D0 record and the design basis was a comparison of file bytes with D1's canonical-JSON hashes: by D1's own rule they are equal. No question for Haochen from step 2.
 - The run-6 D1 and D0 folders hashed before and after: unchanged.
 - Settings sets: both recycles' seven settings members as D1 left them (sensitivities 1.0, MaximumIterationsValue 100), plus the column cap: search 1000, reporting 10000 (both DEFAULT constants, `M1_RUN_PLAN.md:40`; D1 writes no cap).
-- Beds: area pi/4 x D^2 x 1 tube (D from the manifest; the tube count is DEFAULT 1, which E1 checks on the case), void fractions 1.0 from `match_report.json`. Reference flow of `H2_to_tol_fresh` from the one fixed fresh feed (S1). Credited streams: null (none named).
+- Beds: area pi/4 x D^2 x 1 tube (D from the manifest; the tube count is DEFAULT 1, which E1 checks on the case), void fractions 1.0 from `match_report.json`. Reference flow of `H2_to_tol_fresh` from the one fixed fresh feed (S1). Credited streams: S16, S17, S19.
 
 | File in `runs\cs4_base_run6\` | SHA-256 |
 |---|---|
 | base.hsc (= run 6's `base.hsc`) | 7eeda86b51312ef9641214b42dc6c658af2a8d6c21d7183d8a838638616dc7f7 |
-| plain_base.json (`plain_base_sha256`) | 8b589bf0d220d2fc61d7da26907627d09bef721575fc38db7e1ed1676199895d |
+| plain_base.json (`plain_base_sha256`) | 656fbcd836b72f8d3f24ef6572dab79d9e3058e85d362eac76fb4f8746a0f263 |
 | gate_inputs.json | 881c8927626f9f84a749c7c2b95e7eded6201b43dd0084f07b1e29d7bee717a4 |
 | lookup.json | 8c4aaeddd2646e9ac574cfdf696080bbe097b548cdcbfaf052b0c8bb88e8e42d |
-| physical.json | 58d2fe4c1b537fc3551720344090ceb5c4b8369f5ba701d42450606ab34c1a6e |
+| physical.json | f7082f0307f3eb37aac195fb56076b27a93f3fd4a882f0113fd1e33fccc6537a |
 | spec_manifest.json (manifest_sha256 4d9490d2...) | e8a0f589f83b27f04d639d877c2144d3645e2fde7abe05556a1b59d8fb489d4f |
 | d0_record.json | b493803617efa96e179033f28e07265d34043b216d957e93650e7ea902a39197 |
 | gate_record.json | 7b3e331e0f6ed104c00cef9c8b4c9b7c533f2affa9b6a05b28b758e31d5622dd |
@@ -67,6 +67,21 @@ The workbook `cs4_search.xlsx`: `python -m sketch2sim.optim.settings new`, then 
 | cs4_search_variables.json | 7e298165c3d10a050ab41a01384eadbdb41ee5a8e7ee395343888b4f5652adc7 |
 | cs4_search.xlsx | b9a957c73e9bcc2459feceac7a7b9732d4444a865e2af2afca5f9dd1a4546c8b |
 | make_cs4_inputs.py | e7d944d49cff3eef1beba8a6e5e28b471b313d2ff9a5174cc86dd03fc6e56cc2 |
+
+## Dry run on the real cs4 inputs (machine A, 1 Dec, about 20:19; no HYSYS)
+
+`python -m sketch2sim.optim.run_search --base runs\cs4_base_run6 --variables runs\cs4_inputs\cs4_search_variables.json --workbook runs\cs4_inputs\cs4_search.xlsx --run-folder runs\cs4_s1_dry --arm random --seed 1 --solve-budget 1 --deadline-min 15 --marker <scratchpad>
+otes_A\HYSYS_IN_USE_A-S1.md --dry-run`: exit 0, run_id 20261201T201910Z-b339c9, search_id b5f72ae3...0fcf. The marker was pointed at the session's scratchpad so that FORK's `logs
+otes_A` stayed untouched tonight. Every check passed: plain base and image hash, variables, C0 with the three overrides, the hashed copy, the default engine (`MetricsEngine` e2-3) and its read plan (power 2, duties 7, stream T 5, component flows 3, bed outlet T 2), the search folder, the protected files.
+
+Protected files (found by name under FORK's `tools`; SHA-256 read on 1 Dec about 20:19, equal to RULES.md section 5's expected values):
+
+| File | SHA-256 |
+|---|---|
+| probe11_cs4_oracle.hsc | e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60 |
+| probe16_cs4_oracle.hsc | 9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048 |
+
+The default engine on these settings: `missing_by_objective` names `capex_MUSD` only (18 gaps, for example "E-103: area: not computed: no shipped U service fits (H5)" and "T-101 trays: diameter: not computed, the flooding equations' source is not pinned yet"). So `--arm engine` stops with `ObjectiveMissing` (exit 5) until A-S2's screening CapEx is wired in; milestone 2 runs `--arm random` meanwhile, as brief section 5 foresees.
 
 ## Next step
 
