@@ -17,13 +17,19 @@ Folder: `C:\work\test sets\final\Established\ES22` (every file in it; nothing el
 | `ES22.png` | 75385 | `35F39CA2CD4D87E5864121D5BCF62BBC43F8F51E94AB93DB08C13893C9D70922` |
 | `setting_ES22.xlsx` | 32794 | `C2A0427632433701968DC466E9742B961BE32EE6086D759418B26F34713D4731` |
 
-## Test 2: Haochen's pick (empty until he picks)
+## Test 2: the benzene column of Matsuda et al. (2010)
 
-Source (citation): ______. Folder: ______. Frozen on: ______.
+Source (citation): Matsuda et al. (2010), "Advanced energy saving in distillation process with self-heat recuperation technology", Chemical Engineering Transactions 21, 31-36, https://www.aidic.it/cet/10/21/006.pdf. Only Figure 1, "Conventional process (Base case)", page 32, and Table 1, page 33, are used. The case was picked on 1 December 2026 from outside the project's test set.
+
+Folder: `C:\work\test sets` (only the files in the table below; the other content of that folder is not part of test 2).
+
+Frozen on: 1 December 2026. The figure was saved at 19:35 and its hash computed at 19:41 (laptop clock, UTC), before any work stream for new flowsheets had started. Each file is frozen with the commit that adds its row.
 
 | File | Size (bytes) | SHA-256 |
 |---|---|---|
-| | | |
+| `T2.png` | 150500 | `49B5FD7A18546B6586EBBB61BEF14E4290A5CDAB4B56EBA4BCBDE1C8B121726B` |
+
+To be added the same evening, each with its hash: the settings workbook of test 2 (same format as test 1's) and its source sheet (the printed values of the paper that may be used as specifications under rule 5, fixed before the answer-sheet format exists).
 
 Test 3 (optional reactor case): if Haochen freezes one, it gets a table with the same columns here. If not, it is reported as "not attempted".
 
