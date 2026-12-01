@@ -159,6 +159,17 @@ NEW GAP found by fix 4 (to close before milestone 4, not tonight): with an unsiz
 
 ## Next step
 
+**Wednesday 2 Dec, morning, FIRST (asked by the advising session on 1 Dec about 22:50; approved by Haochen): the one cs4 E1 with the screening cost, which counts as A-S2's one cs4 E1.** Only when the advising session says that `origin/sprint/int-e1-1` (this branch's head of about 08:00 plus A-S2's) is pushed. Finish before 12:30; no HYSYS on machine A between 13:00 and 15:00 (the licence check). No model call, so no key file.
+
+1. In `C:\work\wt_a_runs` (never commit there): `git fetch`; `git checkout --detach origin/sprint/int-e1-1`; `git log -1`; `git status` (clean). Check with FORK's python, run from that folder, that `import sketch2sim` resolves inside `C:\work\wt_a_runs`.
+2. Stand-in tests on that tree first: `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m pytest tests\optim\test_run_search.py tests\optim\test_plain_base.py tests\optim\test_screening_engine.py tests\optim\test_hv_frame.py -q -p no:cacheprovider` (all green, or stop and write the failure at the top of this note).
+3. The light gate (RULES.md section 5): no `HYSYS_IN_USE_*.md` in FORK's `logs\notes_*`; the two protected hashes equal RULES.md's values (the launcher hashes them before and after and refuses a missing one; compare with the table under "Dry run on the real cs4 inputs").
+4. The command, first with `--dry-run`, then without it (from `C:\work\wt_a_runs`; F = `C:\work\Sketch2Simulation_FYR_fork`):
+   `F\.venv\Scripts\python.exe -m sketch2sim.optim.run_search --base F\runs\cs4_base_run6 --variables F\runs\cs4_inputs\cs4_search_variables.json --workbook F\runs\cs4_inputs\cs4_search.xlsx --run-folder F\runs\cs4_s1_e1 --arm engine --costing screening --seed 1 --solve-budget 1 --deadline-min 15 --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md`
+   (without `--hv-frame` the launcher writes `F\runs\cs4_s1_e1\hv_frame.json` from the base row; copy it unchanged to `F\runs\cs4_inputs\hv_frame.json` afterwards: every later cs4 run and arm passes that one file with `--hv-frame`.)
+5. Record under "HYSYS runs" and address one line to A-S2 under "Requests to other streams": the commit of `int-e1-1`, the run folder and run_id, the exit code and the JSON line; whether CapEx at the base point is a number; its value with the per-unit breakdown (`e2_breakdown.capex_by_unit_MUSD`, `capex_screening_items`); the flags (flat-priced at a curve edge, parallel units, the material classes of `screening_basis.json`); OpEx and CO2e; the protected hashes before and after; the time taken.
+6. If it fails: the stage and the error at the top of this note. Cause in A-S1's files: fix on this branch (a stand-in test first) and tell the advising session, which rebuilds the integration branch. Cause in A-S2's files: a request to A-S2; never edit them.
+
 Amendment 6 sets the order (all times this week; details in AMENDMENTS.md section 6, "A-S1"):
 
 1. Wednesday: A1's base values without HYSYS: CHOSEN, the launcher gives A1 the skeleton's `initial` values (option 1 of amendment 6, A-S1 item 1), because step 3 checked each of them against run 6's read-backs (relative 1e-9) and the definition of done (item 10) already says that on cs4 the base values come from the skeleton file. No new base folder. Built with step 7's A1 hook.
