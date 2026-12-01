@@ -551,3 +551,38 @@ def test_a_temperature_cross_at_a_converged_point_is_a_sizing_gap(frozen):
     out = engine(results=raw, utilities=None, settings=frozen)
     assert out["metrics"]["capex_MUSD"] is None
     assert any("terminal difference at or below 0" in f for f in out["flags"]["capex_MUSD"])
+
+
+
+def test_a_cooler_on_refrigeration_gets_priced_and_flagged(frozen):
+    """Amendment 3 (b): the search can start; OpEx prices the refrigeration row,
+    energy and CO2e count its machine's electricity, CapEx sizes the cooler."""
+    plan = small_plan()
+    cold = EnginePlan(
+        **{**plan.__dict__,
+           "energy_streams": tuple(
+               EnergyStreamPlan("COOLER", "COOLER", "Q-C", "Refrigeration", "duties_kW")
+               if s.key == "COOLER" else s for s in plan.energy_streams)}
+    )  # fmt: skip
+    record = h.small_plant_record()
+    record["tags"]["COOLER"] = {"utility": "Refrigeration"}
+    table = ss.build_cost_table(ss.units_from_d0(record))
+    engine = metrics_engine.MetricsEngine(
+        settings=frozen, plan=cold, cost_table=table, costing_scope="screening"
+    )
+    assert "capex_MUSD" not in engine.missing_by_objective
+    raw = small_raw(engine)
+    raw["costing_stream_T_C"].update({"Gas out": 30.0, "Gas product": 5.0})
+    out = engine(results=raw, utilities=None, settings=frozen)
+    assert out["metrics"]["capex_MUSD"] is not None
+    assert any("amendment 3 (b)" in f for f in out["flags"]["COOLER"])
+    cooler = out["e2_breakdown"]["capex_screening_items"]["COOLER"]
+    assert cooler["size"] > 0
+    metrics_out = out["metrics"]
+    assert all(metrics_out[k] is not None for k in ("opex_MUSD_y", "energy_GJ_t", "co2e_kg_t"))
+    assert out["e2_breakdown"]["utility_cost_by_unit_MUSD_y"]["COOLER"] > 0
+    # COP = 0.6 x 253.15 / (323.15 - 253.15) with the template's rows.
+    assert any("COP 2.17" in f for f in out["flags"]["COOLER"])
+    # The strict scope still refuses a refrigeration load at build.
+    with pytest.raises(metrics.MetricsError, match="Refrigeration"):
+        metrics_engine.MetricsEngine(settings=frozen, plan=cold)

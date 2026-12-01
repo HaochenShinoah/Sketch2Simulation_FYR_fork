@@ -1282,7 +1282,7 @@ def _temperature(stream_T_C, stream):
 def _service_u(settings, kind, role, utility):
     family = metrics.UTILITY_FAMILIES.get(utility) if utility else None
     if role == "condenser":
-        if family != "cooling_water":
+        if family not in ("cooling_water", "refrigeration"):
             return None, None, f"condenser on {utility!r}: no screening service"
         u, path = sizing.service_u(settings, SERVICE_CONDENSER)
         return u, SERVICE_CONDENSER, None if u is not None else f"{path} missing"
@@ -1295,6 +1295,13 @@ def _service_u(settings, kind, role, utility):
         return default("u_steam_liquid_heating"), "steam-liquid heating", None
     if family == "cooling_water":
         return default("u_liquid_cooling_water"), "liquid-cooling water", None
+    if family == "refrigeration":
+        # Amendment 3 (b), no new constant: the cooling-water service's U, flagged.
+        return (
+            default("u_liquid_cooling_water"),
+            "liquid-cooling water (taken for a refrigerant cooler; amendment 3 (b))",
+            None,
+        )
     return None, None, f"{kind} on {utility!r}: no screening service"
 
 

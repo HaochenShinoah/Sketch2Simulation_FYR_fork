@@ -825,7 +825,7 @@ class MetricsEngine:
             except MetricsError as exc:
                 raise MetricsError(f"{_REFUSAL_PREFIX}: {stream.key}: {exc}") from exc
             family = metrics.utility_family(row)
-            if family == "refrigeration":
+            if family == "refrigeration" and not screening:
                 raise MetricsError(
                     f"{_REFUSAL_PREFIX}: {stream.key} uses Refrigeration, whose COP "
                     "needs a hot-side temperature that no row gives (the cold side is "
@@ -967,7 +967,22 @@ class MetricsEngine:
         credit_components = sorted(
             {c for s in (plan.credited_streams or ()) for c in s.components}
         )
-        self._energy_rows = energy_co2e.read_rows(settings, rows_used)
+        self._refrigeration_keys = tuple(
+            sorted(
+                key
+                for key, row in self._resolved.items()
+                if metrics.utility_family(row) == "refrigeration"
+            )
+        )
+        energy_rows_used = rows_used
+        if self._refrigeration_keys:  # only in the screening scope (refused above)
+            energy_rows_used = sorted(
+                {
+                    "Electricity" if metrics.utility_family(r) == "refrigeration" else r
+                    for r in rows_used
+                }
+            )
+        self._energy_rows = energy_co2e.read_rows(settings, energy_rows_used)
         self._opex_rows = opex.read_rows(
             settings,
             rows_used,
@@ -1043,7 +1058,13 @@ class MetricsEngine:
             drives,
         )
         emissions, emissions_conditional = _co2_input_gaps(
-            self._energy_rows, families, heating_bases, drives
+            self._energy_rows,
+            {
+                name: ("electricity" if family == "refrigeration" else family)
+                for name, family in families.items()
+            },
+            heating_bases,
+            drives,
         )
         self._missing_by_objective = _objective_map(
             capex_MUSD=capital_gaps, opex_MUSD_y=operating, co2e_kg_t=emissions
@@ -1064,9 +1085,9 @@ class MetricsEngine:
         power_units = {s.unit for s in plan.energy_streams if s.group == "power_kW"}
         families = {
             "heater": ("steam",),
-            "cooler": ("cooling_water",),
+            "cooler": ("cooling_water", "refrigeration"),
             "fired_heater": ("fired_heat",),
-            "condenser": ("cooling_water",),
+            "condenser": ("cooling_water", "refrigeration"),
             "reboiler": ("steam",),
         }
         utilities = settings.get("utilities", {})
@@ -1255,6 +1276,57 @@ class MetricsEngine:
                 "capex_strict_missing": [] if strict is not None else list(strict_missing),
             },
         }
+
+    def _refrigeration_as_electricity(self, loads, flags):
+        """Amendment 3 (b): a refrigeration duty enters energy and CO2e as the
+        electricity of its machine, |Q| / COP, COP = sizing.refrigeration_cop_fraction
+        x T_cold / (T_hot - T_cold), T_cold the refrigeration row's supply_T_C, T_hot
+        the cooling-water row's return_T_C + sizing.dT_min_C (heat rejected to
+        cooling water), drawn through the compressor drive's efficiency. OpEx keeps
+        the refrigeration row's own price."""
+        settings = self._settings
+        out = []
+        for load in loads:
+            if metrics.utility_family(load.utility) != "refrigeration":
+                out.append(load)
+                continue
+            text = (
+                f"{load.key}: refrigeration counted in energy and CO2e as its machine's "
+                "electricity, |Q| / COP with COP = refrigeration_cop_fraction x Carnot, "
+                "hot side at the cooling-water return + dT_min (amendment 3 (b))"
+            )
+            kW = None
+            try:
+                cold = metrics.row_value(
+                    metrics.wide_row(settings, "utilities", load.utility),
+                    "supply_T_C",
+                    path=f"utilities.{load.utility}",
+                )
+                water = [
+                    n for n, r in settings["utilities"].items()
+                    if metrics.UTILITY_FAMILIES.get(n) == "cooling_water"
+                ]
+                back = metrics.row_value(
+                    settings["utilities"][water[0]], "return_T_C",
+                    path=f"utilities.{water[0]}",
+                ) if water else None
+                fraction = metrics.setting_number(settings, "sizing", "refrigeration_cop_fraction")
+                approach = metrics.setting_number(settings, "sizing", "dT_min_C")
+                drive = metrics.setting_number(
+                    settings, "sizing", "electric_drive_efficiency_compressor"
+                )
+                if cold is not None and back is not None and load.kW is not None:
+                    t_cold, t_hot = cold + 273.15, back + approach + 273.15
+                    cop = fraction * t_cold / (t_hot - t_cold)
+                    kW = abs(load.kW) / cop
+                    text += f"; COP {cop:.3g}"
+            except (MetricsError, KeyError, IndexError):
+                drive = None
+            if kW is None:
+                text += "; not computed (a row or the duty is missing)"
+            flags.setdefault(load.key, []).append(text)
+            out.append(Load(load.key, "Electricity", kW, drive_efficiency=drive))
+        return out
 
     @property
     def material_classes(self) -> dict[str, str] | None:
@@ -1701,8 +1773,11 @@ class MetricsEngine:
             if beds_raw is None
             else {k: self._number("bed_volumes_m3", k, v) for k, v in beds_raw.items()}
         )
+        energy_loads = loads
+        if self._refrigeration_keys:
+            energy_loads = self._refrigeration_as_electricity(loads, flags)
         energy = energy_co2e.compute(
-            self._energy_rows, loads, product_kg_h=product_kg_h
+            self._energy_rows, energy_loads, product_kg_h=product_kg_h
         )
         feeds = [
             opex.Feed(
