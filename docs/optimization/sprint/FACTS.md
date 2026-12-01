@@ -52,7 +52,7 @@ Keep the strict cs4 path as a second column, reported where it can be computed.
 
 ## base_case_for_tests
 
-Route B is the faster and more robust choice: a light "specify and fix" loop on the existing HysysSession. It takes about 2 to 2.5 days of building and 3 to 5 HYSYS runs, and it is split into parts so two sessions can build it at once.
+Route B is the faster and safer choice: a light "specify and fix" loop on the existing HysysSession. It takes about 2 to 2.5 days of building and 3 to 5 HYSYS runs, and it is split into parts so two sessions can build it at once.
 
 Route A means lifting D1's cs4 caps and having an agent write the 21 KB strict manifest plus three other files. The scope report puts the cap-lifting alone at 4.5 to 8 days. The generic D1 path (m1-d1-2) has never run on HYSYS. D1 is also one-shot: it has no repair (COLUMN_RETRIES=0, no D1.2), so one bad spec is an error exit.
 
@@ -150,7 +150,7 @@ Redacted on 1 December 2026. As first committed (075121c), this section held the
 
 What the selection found, without any test value:
 
-- Test 1 (ES22) has six units of common types, one column with a total condenser, a light-hydrocarbon binary on Peng-Robinson, no reaction and no recycle. No smaller drawing of the test set was simpler: the others need absorbers, multistream exchangers, refrigeration loops, three-phase separators or several columns.
+- Test 1 (ES22): two compressors, two coolers, a flash drum, one distillation column with a total condenser; no reaction, no recycle. No smaller drawing of the test set was simpler: the others need absorbers, multistream exchangers, refrigeration loops, three-phase separators or several columns.
 - A test case with a liquid-phase reactor and a recycle was judged too much for the sprint; a case with a new property package would first need a development variant.
 - Worked textbook projects may serve as development cases only, never as tests.
 - Development cases: cs4 and a crop of its separation section. The crop covers the steps from a drawing to a base case for a small flowsheet with one column, at almost no cost, and looking at its answer stays allowed.

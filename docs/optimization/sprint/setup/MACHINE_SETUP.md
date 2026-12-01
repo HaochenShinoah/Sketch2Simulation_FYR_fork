@@ -49,7 +49,8 @@ C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -c "import sketch2si
    - `C:\work\Sketch2Simulation_FYR_fork\.env` (the API key; copy it yourself, never through a chat or a session)
    - the folder `C:\work\Sketch2Simulation_FYR_fork\runs\m1_cs4\d1\20261130T202437Z-d2037d` (5 files, about 1 MB: the accepted cs4 base case)
    - the file `C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe16_cs4_oracle.hsc`
-   - on a machine that runs test cases: the test inputs named in `FREEZE.md`, to the same paths under `C:\work\test sets`
+   - on machine B only: the textbook PDF `C:\work\Sketch2Simulation_FYR_fork\docs\optimization\Turton's Fourth Edition.pdf` (git-ignored) and the handbook folder `C:\work\S2S_kb_sources\` that the brief of stream B-S2 names. Haochen copies both himself; neither is ever committed. Machine C needs neither.
+   - not now: the test inputs. They go to a test machine only on Friday evening (step 9).
 
 7. Check the copied base folder. Every line must begin with `OK`:
 
@@ -63,11 +64,21 @@ Get-Content C:\work\Sketch2Simulation_FYR_fork\docs\optimization\sprint\setup\ru
 Get-FileHash -Algorithm SHA256 C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe11_cs4_oracle.hsc, C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe16_cs4_oracle.hsc | Format-List Hash, Path
 ```
 
-9. On a machine that runs test cases, check the test inputs against `FREEZE.md` (compare each hash with the tables there; add any further file that `FREEZE.md` lists):
+9. Friday evening only, on a machine that runs a test (B for test 1, C for test 2; B also takes test 2's files if `FREEZE.md` rule 8 moves test 2 to B): Haochen copies that test's input files to the same paths, as `FREEZE.md` lists them on that evening, and nothing else of the test set. Then he checks each copied file against the hash in `FREEZE.md`. Put every path that `FREEZE.md` lists for that machine's test into the command:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 'C:\work\test sets\final\Established\ES22\ES22.png', 'C:\work\test sets\final\Established\ES22\setting_ES22.xlsx', 'C:\work\test sets\T2.png' | Format-List Hash, Path
+Get-FileHash -Algorithm SHA256 '<first path listed in FREEZE.md>', '<next path listed in FREEZE.md>' | Format-List Hash, Path
 ```
+
+No build session opens these files or this folder (`RULES.md`, section 3, rule 15).
+
+   On the same evening, make the clone in which the reader of the test attempts works. It is a clone of its own, not a worktree folder of the main checkout (`RULES.md`, section 4):
+
+```powershell
+git clone --branch sprint/dec7 https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork.git C:\work\attempts_clone
+```
+
+   Then open a new Claude session on the folder `C:\work\attempts_clone` and paste the reader's prompt for this machine (`START_PROMPTS.md`).
 
 10. Check that git can push (nothing is sent by this command):
 
@@ -75,11 +86,38 @@ Get-FileHash -Algorithm SHA256 'C:\work\test sets\final\Established\ES22\ES22.pn
 git -C C:\work\Sketch2Simulation_FYR_fork push --dry-run origin sprint/dec7
 ```
 
+## Wednesday morning on machine C
+
+Steps 1 to 4 run on Tuesday night and are left to finish. On Wednesday, from about 07:45, before any session starts on machine C:
+
+1. Build check: open HYSYS by hand on machine C and read the build under HYSYS menu, About. It must be machine A's build, 37.0.0.395. Any other build: machine C does stand-in work only.
+2. Licence check, only while no session runs HYSYS (no file `HYSYS_IN_USE_*.md` in `logs\notes_A` or `logs\notes_B`; machine B's first HYSYS contact is at 09:00): open HYSYS by hand on machines A, B and C at once, let a small case solve on C, then close all three. A copy left open makes a session's start check refuse.
+3. Import check: step 5 above. It must print `ok` and the three versions.
+4. Steps 6, 7, 8 and 10 above (copies and checks). Machine C gets no textbook PDF, no handbook folder and no test file now.
+5. The test suite, once:
+
+```powershell
+Set-Location C:\work\Sketch2Simulation_FYR_fork
+.venv\Scripts\python.exe -m pytest tests -q
+```
+
+   The pass count must equal machine A's on the same commit. If it differs, stop and tell the advising session; do not start a session on C.
+
+6. Make the notes folder:
+
+```powershell
+New-Item -ItemType Directory -Force C:\work\Sketch2Simulation_FYR_fork\logs\notes_C
+```
+
+7. At 09:00, start the rehearsal stream C-R on machine C with its start prompt.
+
+Time box: if the build, the licence, the install, the import check or the suite is not right after about two hours, stop. Machine C then goes quiet, and the rehearsal stream C-R starts on machine B under a second account, with run folders `runs\new_oracle3_*` and the marker `logs\notes_B\HYSYS_IN_USE_C-R.md` (`PLAN.md`, section "Three machines"). It works in the worktree folder `C:\work\wt_C-R` and runs other streams' commits in the worktree folder `C:\work\wt_C-R_runs`; machine B's main checkout stays B-S1's (`RULES.md`, section 6). Haochen copies `.env` into `C:\work\wt_C-R_runs` himself. The advising session writes the start prompt for that case.
+
 ## After the setup
 
-- Open the folder `C:\work\Sketch2Simulation_FYR_fork` in the Claude desktop app and paste the start prompt of the work stream for this machine.
+- Open the folder `C:\work\Sketch2Simulation_FYR_fork` in the Claude desktop app and paste the start prompt of the work stream for this machine. The prompts are in `docs\optimization\sprint\START_PROMPTS.md`.
 - A session on this machine writes its notes to `logs\notes_<machine letter>` and its run folders as `RULES.md` section 4 says for its stream.
-- Before the first HYSYS run that is compared with another machine (for example a paper run), one check evaluation of the cs4 base is run here and compared with machine A. The stream that owns the launcher names the command.
+- A check evaluation of the cs4 base against machine A is needed only if a cs4 paper run ever moves to another machine. The stream that owns the launcher then names the command.
 
 ## If a step fails
 

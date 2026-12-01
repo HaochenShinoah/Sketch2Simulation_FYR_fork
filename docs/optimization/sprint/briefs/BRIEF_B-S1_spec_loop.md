@@ -1,6 +1,6 @@
 # Brief B-S1: the spec loop (machine B, new flowsheets)
 
-Written 1 December 2026, evening, for the sprint to Monday 7 December. Read with `SPRINT_PLAN_2026-12-07.md` and `SPRINT_EXECUTION_STATE.md` (both in `C:\work\S2S_handover_2026-11-29`). FORK means `C:\work\Sketch2Simulation_FYR_fork`. Line numbers were checked on commit cfd9cc3 (branch `sprint/dec7`).
+Written 1 December 2026, evening, for the sprint to Monday 7 December. Read with `docs/optimization/sprint/PLAN.md` and `briefs/AMENDMENTS.md`. FORK means `C:\work\Sketch2Simulation_FYR_fork`. Line numbers were checked on commit cfd9cc3 (branch `sprint/dec7`).
 
 ## Rules that bind this stream
 
@@ -14,7 +14,7 @@ Written 1 December 2026, evening, for the sprint to Monday 7 December. Read with
 - The fork's pipeline files (everything in `sketch2sim` outside `sketch2sim\optim`) are not changed.
 - HYSYS only under the light gate (section 5).
 - Commit on your own branch `sprint/b-s1-spec-loop` (cut from `sprint/dec7`), push it after every step. Never merge, rebase, reset or force-push.
-- Development cases only: the cs4 crop ("Oracle 2") and copies of the run-6 base. ES22 and every other test case are out of scope for this brief. Saturday's ES22 attempt gets its own instruction from Haochen.
+- Development cases only: the cs4 crop ("Oracle 2") and copies of the run-6 base. ES22 and every other test case are out of scope for this brief. Test attempts are launched by Haochen with `tools\sprint\run_case.py` (FREEZE.md rule 20); this stream gets only the public stop record of an attempt (RULES.md rule 17).
 
 ## 1. Goal
 
@@ -22,7 +22,7 @@ Build the route from the fork's built, unspecified HYSYS case to a converged bas
 
 Done means all of these are true and visible in git or on disk:
 
-- [ ] `docs\optimization\sprint\oracle2\cs4_separation.png`, `crop.json` and `answers.json` are committed; `answers.json` is approved by Haochen (his words quoted in the progress note).
+- [ ] `docs\optimization\sprint\oracle2\cs4_separation.png`, `crop.json` and `answers.json` are committed; `answers.json` is approved by Haochen (the date and time of his approval in the progress note).
 - [ ] Probe 20 ran on machine B under the light gate; its log is in `tools\hysys_probes\results\probe20_*.jsonl`; its findings are entries `P20` in `hysys_com_facts.json` and section 31 of `docs\optimization\HYSYS_COM_OPTIMIZATION_FACTS.md`; the registry test passes.
 - [ ] `sketch2sim\optim\spec_loop\` exists with templates, proposal check, held writer, status reader, value agent, loop, acceptance and plain-base writer; all its tests pass on the stand-in.
 - [ ] The fork built the crop and D0 completed it on machine B (run folder under `runs\new_oracle2\`).
@@ -146,7 +146,7 @@ Step 5. Templates and proposals. `templates.py`: one template per HYSYS type, ea
 
 Step 6. Writer and status. `writer.py`: `write_held(session, lookup, proposals, *, release_deadline_s) -> WriteResult`: all writes inside `session.holding()`, each call logged; the release inside `session.deadline(release_deadline_s)`; a COM error on one write is recorded and does not stop the others. `status.py`: `make_lookup(session)` and `read_status(lookup, plan) -> UnsolvedReport`: per unit, its product streams' T, P, molar flow IsKnown; per column CfsConverged, DegreesOfFreedom, IsValid and active-spec ErrorValue. Tests on `FakeSpecFlowsheet`: writes in hold are solved on release; an unspecified valve leaves its product unknown and the report names it; a deadline expiry in the stand-in gives `SessionTimeout` and a logged event.
 
-Step 7. Value agent. `values_agent.py`: builds the prompt from the template slots, the answer sheet, the drawing image (base64) and `defaults.csv`; JSON schema = a list of `{slot_id, value, unit, source, reason}`; the check is `check_proposal` on each item plus "every slot filled once"; the fallback fills each slot from the answer sheet, then from `DEFAULT` rows, and leaves the rest as open questions (never invents a value). In a repair round the prompt adds the `UnsolvedReport` and the closed repair menu: change one value inside its range; switch the column's spec pair (reflux+distillate, then purity+reflux, then purity+recovery); column Reset then Run; raise the column cap from 1000 to 10000 once; stop. The prompt holds no number from a test case or the oracle record; a test greps the prompt builder's output for the oracle record's stream values and fails on a match. Tests with a fake harness: good answer accepted; bad answer fed back and corrected on try 2; three bad answers give the fallback, counted and logged.
+Step 7. Value agent. `values_agent.py`: builds the filler's prompt from the template slots, the answer sheet, the kept values of the reader step (amendment 4, item 7; never the image) and `defaults.csv`; JSON schema = a list of `{slot_id, value, unit, source, reason}`; the check is `check_proposal` on each item plus "every slot filled once"; the fallback fills each slot from the answer sheet, then from `DEFAULT` rows, and leaves the rest as open questions (never invents a value). In a repair round the prompt adds the `UnsolvedReport` and the closed repair menu: change one value inside its range; switch the column's spec pair (reflux+distillate, then purity+reflux, then purity+recovery); column Reset then Run; raise the column cap from 1000 to 10000 once; stop. The prompt holds no number from a test case or the oracle record; a test greps the prompt builder's output for the oracle record's stream values and fails on a match. Tests with a fake harness: good answer accepted; bad answer fed back and corrected on try 2; three bad answers give the fallback, counted and logged.
 
 Step 8. Loop and acceptance. `loop.py`: `run_spec_loop` (signature in section 7): fill, check, write held, release, read status; while something is unsolved and rounds < 3, repair. `accept.py`: the rules, all required: (1) gate stage 1 via `run_gate(..., constraints=None)` gives `status: ok` (no unknowns, no sentinels, balance within the gate's tolerance, columns converged, 0 degrees of freedom); (2) product target: purity on the product stream at or above the answer sheet's value (pin); (3) `save_as` into the run folder's `base\base.hsc`, close, reopen, re-read the gate's streams: equal within 1e-6 relative; (4) every written value has a source. Then `export_base` (section 7), which calls A-S1's `plain_base.write_plain_base`. Tests on the stand-in: a crop-like fake flowsheet (cooler, flash, tee, compressor, flash, heater, column, cooler) accepted in round 0; one seeded failure fixed in round 1; a failure that persists stops after round 3 with `accepted: false` and a stop record; the plain base folder passes `plain_base.check_folder` (until A-S1 pushes `plain_base.py`, a test-only stub in `tests\optim\test_spec_loop_accept.py` that follows section 7 exactly; `git show origin/sprint/a-s1-launcher:sketch2sim/optim/plain_base.py` tells you when it is there).
 
