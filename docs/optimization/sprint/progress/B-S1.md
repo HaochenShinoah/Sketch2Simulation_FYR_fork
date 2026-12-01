@@ -13,7 +13,7 @@ None yet. (Step 2 will put the approval question for the crop's draft answer she
 
 ## Next step
 
-Step 1: the crop of the cs4 drawing by script (`tools\sprint\crop_oracle2.py`, test `tests\optim\test_crop_oracle2.py`, output `docs\optimization\sprint\oracle2\cs4_separation.png` and `crop.json`).
+Step 2: the crop's draft answer sheet `docs\optimization\sprint\oracle2\answers.json` (with its machine-readable source sheet `source.json`, format of `ANSWERS_FORMAT.md`, status draft, every value cited from Turton 4th ed., Appendix B, read in the textbook PDF), its format check and test `tests\optim\test_spec_loop_answers.py`, and the approval question at the top of this note.
 
 Order after it (amendment 4, item 3; amendment 8): step 2 (the crop's draft answer sheet), step 3 (probe 20 on the stand-in, one review agent), then the stand-in parts of step 9 (`d0_driver.py`, the stages `fork` and `d0` of the command), then steps 5 to 8 on the stand-in. HYSYS: probe 20 on machine A on Wednesday morning only under the conditions of "Decisions received" (machine A); otherwise on machine B.
 
@@ -21,7 +21,8 @@ Order after it (amendment 4, item 3; amendment 8): step 2 (the crop's draft answ
 
 | Step | What | Tests | Commit |
 |---|---|---|---|
-| 0 | Branch `sprint/b-s1-spec-loop`, this note | none | (this commit) |
+| 0 | Branch `sprint/b-s1-spec-loop`, this note | none | c8839a5 |
+| 1 | The crop: `tools\sprint\crop_oracle2.py` (checks the drawing's SHA-256, paints three white rectangles, crops, saves PNG with no resizing; `--verify` recomputes and compares), `docs\optimization\sprint\oracle2\cs4_separation.png` and `crop.json`, `tests\optim\test_crop_oracle2.py` | `test_crop_oracle2.py`: 10 passed | a9422dd |
 
 ## HYSYS runs
 
@@ -35,7 +36,10 @@ Nothing yet (no run folder, no probe result).
 
 ## Crop box
 
-Not chosen yet (step 1).
+- Box `(491, 100, 1016, 573)` (left, top, right, bottom in source pixels of `images\cs4.png`, right and bottom exclusive), output 525 x 473 px, output SHA-256 `aa384c572fa7c4d5811529ddfae41d32550133ad9e8c32213f358632f58608d9` (from `crop.json`; this is the drawing hash for Oracle 2's row in FREEZE.md's table "Development cases").
+- The brief's first box started at column 515, which cut the label "C-101A/B" (it starts at column 494). Column 491 is the first column of stream 9's horizontal run, so stream 9 enters at the left edge as the feed; stream 9's vertical stub under R-101 (columns 489-490) and stream 6 (to column 489) stay outside.
+- White rectangles (source pixels): `(491, 250, 522, 371)` R-101 inside the box with its heads, the arrowhead of stream 6, the arrow of stream 7 into R-101 and the line of streams 5 and 7 above stream 9; `(491, 296, 535, 331)` diamond 7; `(491, 378, 527, 446)` the line of streams 5 and 7 below stream 9, the corner and line of stream 5, and the label R-101.
+- Looked at with the Read tool: visible are C-101A/B with its label, E-102, V-102, V-103, E-103, T-101, E-104, V-104, P-102A/B, E-106, E-105, the diamonds 8 to 19, "Fuel Gas" and "Benzene"; not visible are the legend row, V-101, P-101A/B, E-101, H-101, R-101, "Toluene", "Hydrogen" and the diamonds 1 to 7. The compressor's discharge ends in its arrow to the left of its valve (the gas that leaves the section; no number is printed there), and stream 11 leaves at the left edge along the bottom.
 
 ## Rehearsals
 
