@@ -17,8 +17,11 @@ hypervolume curve (when the fixed frame exists) and ``paper_summary.json``.
 
 Exit codes: 0 done; 2 inputs or settings refused; 3 blank required rows; 4 run folder;
 5 error exit (the monitor's, the light gate's, a changed protected file); 6 wall deadline
-reached (resumable: the same command again continues the search); 7 plain base refused;
-8 stopped because more than one point in ten could not be costed (ask Haochen).
+reached (resumable: the same command again continues the search; also before a cold
+verification); 7 plain base refused; 8 stopped because more than one point in ten could
+not be costed (ask Haochen); 9 the search is stored but F1/F2 failed (the JSON line's
+``front`` says why). A wall deadline is checked between evaluations: one evaluation can
+overrun it by E1's own limits (written into the marker).
 
 A point the CapEx estimate cannot size or price counts as a failed point (Haochen, 1 Dec
 20:12): the search sees, through :func:`engine_view`, a converged E1 row with a null
@@ -103,6 +106,7 @@ EXIT_ERROR = monitor.EXIT_CODE  # 5
 EXIT_DEADLINE = 6
 EXIT_BASE = 7
 EXIT_ASK = 8
+EXIT_F1 = 9
 
 SIZING_FAILED = "sizing_failed"
 """The failure class of a converged point whose CapEx estimate cannot be computed."""
@@ -215,7 +219,8 @@ class _Refused(Exception):
 def fork_root() -> Path:
     """The main checkout (FORK) of the repository this code runs from, also from a git
     worktree: the parent of git's common directory. The marker folder and the protected
-    files are FORK's, one set per machine."""
+    files are FORK's, one set per machine. Refused (never a silent fallback to the
+    worktree, whose copies would be the wrong files) when git cannot say."""
     here = pb.repo_root()
     try:
         common = subprocess.run(
@@ -226,15 +231,25 @@ def fork_root() -> Path:
             check=True,
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
-        return here
-    return Path(common).parent if common else here
+        common = ""
+    if not common:
+        raise _Refused(EXIT_SETTINGS, "FORK cannot be found through git: pass --fork-root")
+    return Path(common).parent
 
 
 def default_protected(root: Path | None = None) -> tuple[Path, ...]:
+    """Each protected oracle case, found by name exactly once under FORK's ``tools``."""
     root = Path(root) if root is not None else fork_root()
     found = []
     for name in PROTECTED_NAMES:
-        found += sorted((root / "tools").glob(f"*/results/{name}"))
+        paths = sorted((root / "tools").glob(f"*/results/{name}"))
+        if len(paths) != 1:
+            raise _Refused(
+                EXIT_ERROR,
+                f"light gate: {name} found {len(paths)} times under {root / 'tools'}, "
+                "not once: pass --protected",
+            )
+        found += paths
     return tuple(found)
 
 
@@ -343,16 +358,24 @@ class LightGate:
         self.before: dict[str, str] = {}
         self.written = False
 
+    def foreign_markers(self) -> list[str]:
+        """Every marker in the marker's folder and its ``notes_*`` siblings (RULES.md:
+        no ``logs\\notes_<A|B>\\HYSYS_IN_USE_*.md`` on this machine)."""
+        folder = self.marker.parent
+        folders = {folder}
+        if folder.parent.is_dir():
+            folders |= {p for p in folder.parent.glob("notes_*") if p.is_dir()}
+        return sorted(
+            str(p) for f in folders if f.is_dir() for p in f.glob(f"{MARKER_PREFIX}*.md")
+        )
+
     def check(self) -> None:
         """Refuse a foreign marker and a missing protected file; hash the files."""
-        folder = self.marker.parent
-        if folder.is_dir():
-            held = sorted(p.name for p in folder.glob(f"{MARKER_PREFIX}*.md"))
-            if held:
-                raise _Refused(
-                    EXIT_ERROR,
-                    f"light gate: {', '.join(held)} in {folder}: another run holds HYSYS",
-                )
+        held = self.foreign_markers()
+        if held:
+            raise _Refused(
+                EXIT_ERROR, f"light gate: {', '.join(held)}: another run holds HYSYS"
+            )
         if not self.protected:
             raise _Refused(EXIT_ERROR, "light gate: no protected file named")
         missing = [str(p) for p in self.protected if not p.is_file()]
@@ -377,7 +400,13 @@ class LightGate:
             *(f"- {p}: {h}" for p, h in self.before.items()),
             "",
         ]
-        self.marker.write_text("\n".join(lines), encoding="utf-8")
+        try:  # an exclusive create: two launchers cannot both hold the marker
+            with open(self.marker, "x", encoding="utf-8") as handle:
+                handle.write("\n".join(lines))
+        except FileExistsError:
+            raise _Refused(
+                EXIT_ERROR, f"light gate: {self.marker} appeared: another run holds HYSYS"
+            ) from None
         self.written = True
 
     def add(self, **extra: Any) -> None:
@@ -387,29 +416,41 @@ class LightGate:
                     handle.write(f"- {k}: {v}\n")
 
     def close(self) -> list[str]:
-        """Hash the protected files again, remove the marker, print the comparison;
-        returns the changed paths."""
-        after = {p: (_sha256(Path(p)) if Path(p).is_file() else "missing") for p in self.before}
-        changed = [p for p in self.before if after[p] != self.before[p]]
-        for p in self.before:
-            state = "unchanged" if p not in changed else "CHANGED"
-            self.echo(f"protected {p}: before {self.before[p]} after {after[p]} ({state})")
-        if self.written:
-            try:
-                self.marker.unlink()
-            except FileNotFoundError:
-                pass
-            self.written = False
-            self.echo(f"marker removed: {self.marker}")
-        if changed:
-            line = (
-                f"STOP ({_now()}, launcher): protected file hash changed: {changed}; "
-                "stop all work and tell Haochen."
-            )
-            self.echo(line)
-            if self.progress_note is not None:
-                with open(self.progress_note, "a", encoding="utf-8") as handle:
-                    handle.write(f"\n{line}\n")
+        """Hash the protected files again, print the comparison, write a STOP line on a
+        change, and remove the marker whatever happens; returns the changed paths. A file
+        that cannot be read now counts as CHANGED (fail-safe)."""
+        changed: list[str] = []
+        try:
+            after = {}
+            for p in self.before:
+                try:
+                    after[p] = _sha256(Path(p))
+                except OSError as error:
+                    after[p] = f"unreadable ({type(error).__name__})"
+            changed = [p for p in self.before if after[p] != self.before[p]]
+            for p in self.before:
+                state = "unchanged" if p not in changed else "CHANGED"
+                self.echo(f"protected {p}: before {self.before[p]} after {after[p]} ({state})")
+            if changed:
+                line = (
+                    f"STOP ({_now()}, launcher): protected file hash changed: {changed}; "
+                    "stop all work and tell Haochen."
+                )
+                self.echo(line)
+                if self.progress_note is not None:
+                    try:
+                        with open(self.progress_note, "a", encoding="utf-8") as handle:
+                            handle.write(f"\n{line}\n")
+                    except OSError as error:
+                        self.echo(f"the STOP line could not be written: {error}")
+        finally:
+            if self.written:
+                try:
+                    self.marker.unlink()
+                except FileNotFoundError:
+                    pass
+                self.written = False
+                self.echo(f"marker removed: {self.marker}")
         return changed
 
 
@@ -451,10 +492,36 @@ def _default_engine(
     )
 
 
-def _default_session(copy_path: Path) -> Any:
-    from sketch2sim.optim.hysys import HysysSession
+def copy_session(
+    copy_path: Path, sha256: str, log_path: Path | None = None, **options: Any
+) -> Any:
+    """The real ``HysysSession`` that opens only the working copy, after checking its
+    SHA-256 before every open and every reopen of a restart (the M2 driver's
+    ``M2Session.open`` guard), with the session's own log in the run folder.
+    ``options`` go to ``HysysSession`` (tests give the fake's table and dispatch)."""
+    import threading
 
-    return HysysSession(visible=False)
+    from sketch2sim.optim.hysys import HysysSession, SessionError
+
+    copy_path = Path(copy_path).resolve()
+    lock = threading.Lock()
+
+    def log(event: str, fields: dict) -> None:  # the session's timer thread calls it too
+        if log_path is None:
+            return
+        line = json.dumps({"at": _now(), "event": event, **fields}, default=str)
+        with lock, open(log_path, "a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+
+    class CopySession(HysysSession):
+        def open(self, path: Any) -> Any:
+            if Path(path).resolve() != copy_path:
+                raise SessionError(f"asked to open {path}, not the working copy {copy_path}")
+            if pb.sha256_file(copy_path) != sha256:
+                raise SessionError(f"the working copy {copy_path} changed before its open")
+            return super().open(path)
+
+    return CopySession(**{"visible": False, "log": log, **options})
 
 
 def _default_lookup(session: Any, base: pb.PlainBase) -> Any:
@@ -553,6 +620,7 @@ def run(
                 search_id=state["search_id"],
                 stop_rule=state["stop_rule"],
                 rows=state["rows"],
+                front=state.get("front"),
                 exit=code,
             )
         )
@@ -568,7 +636,7 @@ def run(
             seed=seed,
             deadline_min=deadline_min,
             verify_front=verify_front,
-            make_session=make_session or _default_session,
+            make_session=make_session,
             make_engine=make_engine
             or (lambda s, p, b: _default_engine(s, p, b, costing=costing)),
             costing=costing if make_engine is None else "injected",
@@ -595,6 +663,41 @@ def run(
         )
     except _Refused as refusal:
         return finish(refusal.code, f"refused: {refusal}")
+    except Exception as error:  # noqa: BLE001 - every exit records its end and its line
+        text = f"error exit: launcher: {type(error).__name__}: {error}"
+        folder = state.get("folder")
+        if folder is not None:
+            try:
+                manifest = folder.read_manifest() or {}
+                entry = next(
+                    (e for e in manifest.get("invocations", []) if e.get("run_id") == folder.run_id),
+                    {},
+                )
+                if entry.get("ended") is None:
+                    folder.update_invocation(ended=text)
+            except Exception as problem:  # noqa: BLE001 - the original error is reported
+                echo(f"ended could not be written: {problem}")
+        return finish(EXIT_ERROR, text)
+
+
+def _handle_problems(parsed: Any, plan: pb.LookupPlan) -> list[str]:
+    """Each variable whose handle names an object the plain base's lookup does not
+    serve (checked before HYSYS starts; E1's own words reach the column)."""
+    problems = []
+    for variable in parsed.all_variables():
+        handle = variable.hysys_handle
+        word, name = handle.object, handle.name
+        if word in plan.lookup_names:
+            served = name in plan.lookup_names[word]
+        elif word == "tray_section":
+            served = plan.column is not None and name.split("/", 1)[0] == plan.column
+        elif word == "column_spec":
+            served = plan.column is not None and name == plan.column
+        else:
+            served = False
+        if not served:
+            problems.append(f"{variable.id} ({word} {name!r})")
+    return problems
 
 
 def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief lists it
@@ -616,6 +719,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "--agents on and --live-llm wait for step 7 (B-S2's agents and A-S3's chooser)",
         )
     fork = a["fork"] or fork_root()
+    marker = a["marker"] or default_marker(fork)
+    held = LightGate(marker, (), stream="", command="", deadline="").foreign_markers()
+    if held:  # before C0 writes anything into the run folder
+        raise _Refused(EXIT_ERROR, f"light gate: {', '.join(held)}: another run holds HYSYS")
 
     # 1. the plain base and the run folder's name
     try:
@@ -647,6 +754,13 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         flows = base.reference_flows_kgmole_h(parsed)
     except pb.PlainBaseError as error:
         raise _Refused(EXIT_BASE, f"plain base against the variables: {error}") from None
+    unserved = _handle_problems(parsed, base.lookup_plan())
+    if unserved:
+        raise _Refused(
+            EXIT_SETTINGS,
+            "variables whose handle the plain base's lookup does not serve: "
+            + ", ".join(unserved),
+        )
 
     # 2. C0 with the launcher's two overrides
     try:
@@ -681,6 +795,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     except RunFolderError as error:
         raise _Refused(EXIT_RUN_FOLDER, f"run folder: {error}") from None
     state["run_id"] = run_id = folder.run_id
+    state["folder"] = folder
     if loaded.blank_required:
         folder.update_invocation(
             ended="stop: blank required workbook rows", blank_required=loaded.blank_required
@@ -762,6 +877,27 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             return stop(EXIT_RUN_FOLDER, f"{stored} is not this search's variables")
     else:
         write_json_atomic(stored, parsed.as_json())
+    opts = optimizer_settings(settings)
+    # The arm, the seed and the base are pinned to the search folder at first use: the
+    # search identity does not hold the arm, and a resume under another arm or base
+    # would mix rows (an LHS design also depends on its budget).
+    pin = {
+        "arm": arm,
+        "seed": seed,
+        "base_sha256": base.base_sha256,
+        "plain_base_sha256": base.index_sha256,
+        "lhs_budget": opts.solve_budget if arm == "lhs" else None,
+    }
+    pinned = search_dir / "launcher_search.json"
+    if pinned.exists():
+        earlier = json.loads(pinned.read_text(encoding="utf-8"))
+        if earlier != pin:
+            return stop(
+                EXIT_RUN_FOLDER,
+                f"this search folder was run with {earlier}, not {pin}: use another run folder",
+            )
+    else:
+        write_json_atomic(pinned, pin)
     base_case_id = f"{base.case_name}-{base.base_sha256[:16]}"
     folder.update_invocation(
         base_case_id=base_case_id,
@@ -769,28 +905,43 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         manifest_sha256=identity.manifest_sha256,
         settings_identity_sha256=identity.settings_identity_sha256,
     )
-    opts = optimizer_settings(settings)
     deadline_at = a["started"] + 60.0 * deadline_min
     deadline_text = (
         dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=deadline_min)
     ).isoformat(timespec="seconds")
+    timeout_s = float(settings["optimizer"]["eval_timeout_s"]["value"])
+    # E1 checks no wall deadline inside one evaluation: its own limits bound the overrun
+    # (eval_timeout_s with one retry, then up to three restarts at the session's start,
+    # open, quit and kill limits of 300, 120, 90 and 30 s)
+    overrun_min = (2.0 * timeout_s + 3 * (300 + 120 + 90 + 30)) / 60.0
+
+    # the engine's named gaps refuse before any HYSYS start (the engine's own check)
+    missing = engine.missing_by_objective
+    named = [k for k in paper_log.OBJECTIVES if isinstance(missing, Mapping) and missing.get(k)]
+    if arm == "engine" and named:
+        text = "; ".join(f"{k}: {', '.join(map(str, missing[k]))}" for k in named)
+        folder.update_invocation(
+            ended=f"error exit: objective_missing: ObjectiveMissing before any solve: {text}"
+        )
+        return finish(EXIT_ERROR, f"error exit: ObjectiveMissing before any solve: {text}")
 
     # the light gate's checks
-    protected = (
-        tuple(Path(p) for p in a["protected"])
-        if a["protected"] is not None
-        else default_protected(fork)
-    )
-    light = LightGate(
-        a["marker"] or default_marker(fork),
-        protected,
-        stream=a["stream"],
-        command=a["command"],
-        deadline=deadline_text,
-        echo=echo,
-        progress_note=a["progress_note"],
-    )
     try:
+        protected = (
+            tuple(Path(p) for p in a["protected"])
+            if a["protected"] is not None
+            else default_protected(fork)
+        )
+        light = LightGate(
+            marker,
+            protected,
+            stream=a["stream"],
+            command=a["command"],
+            deadline=f"{deadline_text} (one evaluation may overrun it by up to about "
+            f"{overrun_min:.0f} min: E1's own limits)",
+            echo=echo,
+            progress_note=a["progress_note"],
+        )
         light.check()
     except _Refused as refusal:
         return stop(refusal.code, str(refusal))
@@ -814,9 +965,20 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         plain_base_sha256=base.index_sha256,
         launcher_version=LAUNCHER_VERSION,
     )
-    paper = paper_log.PaperLedger(search_dir, facts, spec.required_slacks or (), wall=a["wall"])
     wall = a["wall"]
+    papers: dict[str, paper_log.PaperLedger] = {}
 
+    def paper_ledger() -> paper_log.PaperLedger:
+        """Opened once E1 holds the search folder's lock (it may cut a torn last line)."""
+        if "paper" not in papers:
+            papers["paper"] = paper_log.PaperLedger(
+                search_dir, facts, spec.required_slacks or (), wall=wall
+            )
+        return papers["paper"]
+
+    make_session = a["make_session"] or (
+        lambda path: copy_session(path, base.base_sha256, work / "session_log.jsonl")
+    )
     views: dict[int, Mapping[str, Any]] = {}
 
     def view(row: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -841,7 +1003,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 result = evaluate(request)
                 row = view(result.row)
                 if not result.served:
-                    paper.record(row, seen(), wall_s=wall() - t0)
+                    paper_ledger().record(row, seen(), wall_s=wall() - t0)
                 failed, total = unsized_share(seen())
                 if total >= SIZING_STOP_MIN_ROWS and failed > SIZING_STOP_SHARE * total:
                     raise TooManyUnsized(
@@ -880,7 +1042,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         )
 
     def start(guard: monitor.Guard) -> Any:
-        session = a["make_session"](copy_path)
+        session = make_session(copy_path)
         guard.register(session=session)
         session.start()
         light.add(hysys_pid=getattr(session, "own_pid", None))
@@ -895,6 +1057,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 session = start(guard)
                 evaluator = build(session)
                 guard.register(evaluator=evaluator)
+                paper_ledger()  # E1 holds the folder's lock now
                 if evaluator.search_identity != identity:
                     raise e1.EvaluatorError("E1 verified a different search identity")
                 if arm == "engine":
@@ -935,24 +1098,47 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         if code == EXIT_DONE and arm == "engine":
             from sketch2sim.optim.pareto_run import finish_nominal_search
 
+            f1_error: Exception | None = None
+            outcome = None
             try:
-                if a["verify_front"]:
+                if a["verify_front"] and wall() >= deadline_at:
+                    # no second HYSYS after the deadline: rerun with --verify-front
+                    code = EXIT_DEADLINE
+                    message = (
+                        "deadline: the cold verification was not started (the wall "
+                        "deadline is reached; rerun the same command)"
+                    )
+                    folder.update_invocation(
+                        ended="stop: wall deadline reached before the cold verification; resumable"
+                    )
+                elif a["verify_front"]:
                     with monitor.error_exit(folder) as guard:
                         checker = build(start(guard))
                         guard.register(evaluator=checker)
-                        outcome = finish_nominal_search(search_dir, run_id=run_id, evaluator=checker)
+                        try:
+                            outcome = finish_nominal_search(
+                                search_dir, run_id=run_id, evaluator=checker
+                            )
+                        except (ValueError, OSError, RunFolderError) as error:
+                            f1_error = error  # not a HYSYS error: the guard ends normally
                 else:
                     outcome = finish_nominal_search(search_dir, run_id=run_id)
+            except monitor.ErrorExit as error:
+                code, message = EXIT_ERROR, f"error exit in F1: {error.kind}: {error.message}"
+            except (ValueError, OSError, RunFolderError) as error:
+                f1_error = error
+            if outcome is not None:
                 state["front"] = {
                     "verification": outcome.verification.status,
                     "verified_points": len(outcome.verification.front),
                     "finished": outcome.finished,
                     "notes": list(outcome.source_notes),
                 }
-            except monitor.ErrorExit as error:
-                code, message = EXIT_ERROR, f"error exit in F1: {error.kind}: {error.message}"
-            except (ValueError, OSError, RunFolderError) as error:
-                state["front"] = {"verification": None, "error": str(error)}
+            if f1_error is not None:
+                state["front"] = {"verification": None, "error": str(f1_error)}
+                code = EXIT_F1
+                message = f"the search is stored; F1/F2 did not finish: {f1_error}"
+                folder.update_invocation(ended=f"stop: F1/F2 failed: {f1_error}")
     finally:
         changed = light.close()
     if changed:
@@ -961,13 +1147,14 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     # the paper records, for every arm and every exit
     rows = [view(r) for r in e1.Ledger(search_dir).rows]
     state["rows"] = sum(1 for r in rows if r.get("origin") in e1.SEARCH_ORIGINS)
+    paper = paper_ledger()
     paper.reconcile(rows)
     lines = paper.ordered(rows)
     module = a["frame_module"] if a["frame_module"] is not None else paper_log.load_frame_module()
     hv_note = None
     try:
         drawn = paper_log.hv_curve(search_dir, lines, a["hv_frame"], module)
-    except ValueError as error:  # hv_frame's FrameError: recorded, never patched
+    except Exception as error:  # noqa: BLE001 - FrameError and the like: recorded, never patched
         drawn, hv_note = None, f"hv_frame refused: {error}"
     curve, frame_sha256 = drawn if drawn is not None else (None, None)
     if drawn is None and hv_note is None:

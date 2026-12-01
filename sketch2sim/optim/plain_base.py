@@ -147,8 +147,8 @@ DEFAULT_PREFIX = "DEFAULT:"
 """How ``physical.json``'s ``sources`` marks a handbook constant."""
 
 SEARCH_COLUMN_CAP = 1000  # DEFAULT: M1_RUN_PLAN.md:40
-"""The column's MaximumIterations in the search settings set: a failed column point
-costs 7.6 s at 1000 against 79 s at HYSYS's own 10,000 (M1_RUN_PLAN.md:40, probe 11)."""
+"""The column's MaximumIterations in the search settings set: a failed column point is
+far cheaper at this cap than at HYSYS's own (M1_RUN_PLAN.md:40)."""
 
 REPORTING_COLUMN_CAP = 10000  # DEFAULT: M1_RUN_PLAN.md:40
 """The column's MaximumIterations in the reporting settings set: HYSYS's own cap, the
