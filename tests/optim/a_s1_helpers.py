@@ -337,3 +337,48 @@ def write_variables(tmp_path: Path, *, held: tuple[str, ...], name="variables.js
     path = Path(tmp_path) / name
     path.write_text(json.dumps(variables_json(held=held), indent=1), encoding="utf-8")
     return path
+
+
+# -- a plain base with no reactor and no recycle (amendment 3, item 4) ----------------------
+
+FLAT_DROPPED = ("R101_V1", "R101_V2", "H2_to_tol_fresh")
+"""The reactor's bed volumes and the ratio to a reference feed: not in a flat case."""
+
+
+def flat_variables_json(*, held: tuple[str, ...] = ()) -> dict[str, Any]:
+    """The fixture's handles without the reactor's variables and limits: stream
+    temperatures, the tee split and the column's recovery and pressure remain."""
+    data = variables_json(held=held)
+    data["variables"] = [v for v in data["variables"] if v["id"] not in FLAT_DROPPED]
+    data["constraints"] = [
+        c for c in data["constraints"]
+        if c.get("id") not in ("reactor_bed1_T_max", "reactor_bed2_T_max", "h2_ratio")
+    ]
+    return data
+
+
+def write_flat_base(tmp_path: Path, name: str = "flat_base") -> Path:
+    """A plain base folder with ``beds: []``, no recycle in ``lookup.json`` or in the gate
+    inputs, and no reference flow: the shape of a new case without reactor or recycle."""
+    lookup = lookup_json()
+    lookup["names"]["recycle"] = []
+    lookup["names"]["operation"] = [TEE, *fake.HEATERS, fake.COLUMN]
+    physical = physical_json()
+    for which in ("search_settings", "reporting_settings"):
+        physical[which] = [r for r in physical[which] if r[0] != "recycle"]
+    physical["beds"] = []
+    physical["reference_flows_kgmole_h"] = {}
+    physical["sources"] = {"search_settings": "a test: the column cap only"}
+    manifest = manifest_json()
+    del manifest["units"]["R-101"]
+    manifest["manifest_sha256"] = spec_manifest.manifest_sha256(
+        {k: v for k, v in manifest.items() if k != "manifest_sha256"}
+    )
+    return write_base(
+        tmp_path,
+        name,
+        gate_inputs=GATE_INPUTS.model_copy(update={"recycles": ()}),
+        lookup=lookup,
+        physical=physical,
+        manifest=manifest,
+    )

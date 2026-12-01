@@ -543,6 +543,41 @@ def test_the_default_engine_rebuilds_with_the_stored_material_classes(tmp_path, 
     assert "material_classes" not in calls["engine"]
 
 
+@pytest.mark.parametrize("with_report_sources", [False, True])
+def test_a_flat_plain_base_end_to_end_through_f1_and_f2(tmp_path, with_report_sources):
+    """Amendment 3, item 4: a plain base with no reactor and no recycle, through the
+    search, the front (F1) and the report code (F2), at a small budget."""
+    import shutil
+
+    case = Case(tmp_path, budget=10)
+    case.base = h.write_flat_base(tmp_path)
+    flat = pb.check_folder(case.base)
+    assert flat.beds == () and not flat.lookup_plan().lookup_names["recycle"]
+    assert flat.gate_inputs.recycles == ()
+    case.variables = tmp_path / "flat_variables.json"
+    case.variables.write_text(json.dumps(h.flat_variables_json(held=("T101_P",))), encoding="utf-8")
+    run = case.runs / "cs4_s1_test"
+    if with_report_sources:  # what F2 reads from the run folder's root
+        run.mkdir(parents=True)
+        for name in ("design_basis.json", "modelling_register.json"):
+            shutil.copyfile(Path(__file__).parent / "fixtures" / "cs4_inputs" / name, run / name)
+    code = case.run(arm="engine")
+    assert code == 0, case.output
+    rows = case.rows()
+    assert rows[0]["origin"] == "base" and len([r for r in rows if r["origin"] != "eps_pair"]) >= 10
+    assert set(rows[0]["x"]) == {"H101_Tout", "purge", "T101_rec", "T101_P", "E102_Tout"}
+    front = case.summary()["front"]
+    assert front["verification"] is not None  # F1 ran on the stored search
+    notes = " ".join(front["notes"])
+    if with_report_sources:
+        assert front["finished"] is True
+        assert (case.search_dir() / "report.md").is_file()  # F2 wrote its report
+    else:
+        assert front["finished"] is False
+        assert "F2 requires design_basis.json" in notes
+        assert "F2 requires modelling_register.json" in notes
+
+
 # -- the deadline and the resume -------------------------------------------------------------
 
 
