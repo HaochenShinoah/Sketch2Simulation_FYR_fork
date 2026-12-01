@@ -130,6 +130,14 @@ REGISTRY_USE: Mapping[str, Callable[[Any, str], tuple[str, str, str]]] = {
 
 _OPERATION_KIND = {"tee_split": "tee", "bed_length": "pfr"}
 
+DEFAULT_OBJECTIVES: tuple[Mapping[str, str], ...] = (
+    {"id": "capex_MUSD", "direction": "min", "unit": "MUSD (CapEx, study estimate)"},
+    {"id": "opex_MUSD_y", "direction": "min", "unit": "MUSD/y"},
+    {"id": "co2e_kg_t", "direction": "min", "unit": "kg CO2e per tonne of product"},
+)
+"""The objectives of a file without a skeleton: the engine's three process objectives,
+in its order (``engine.config.require_process_objectives``)."""
+
 
 class A1InputError(ValueError):
     """Inputs A1 refuses before any model call (named, so the launcher can report it)."""
@@ -467,12 +475,27 @@ def registry_problems(variable: Variable, kind: str, registry: Registry, operati
     return problems
 
 
+def base_read_keys(handle: Any, unit: str) -> list[str]:
+    """The ``base_reads.json`` keys of a handle, most specific first: a column spec's
+    name is ``<column>/<spec>``, a vector member's ``<member>[<index>]``."""
+    member = _member(handle.member)
+    keys = []
+    if getattr(handle, "spec", None) is not None:
+        keys.append(f"{handle.object}|{handle.name}/{handle.spec}|{member}|{unit}")
+    if getattr(handle, "index", None) is not None:
+        keys.append(f"{handle.object}|{handle.name}|{member}[{handle.index}]|{unit}")
+    keys.append(f"{handle.object}|{handle.name}|{member}|{unit}")
+    return keys
+
+
 def _base_value(variable: Variable, inputs: A1Inputs, reader: Callable[[Any], Any] | None) -> tuple[float, str]:
     handle = variable.hysys_handle
     member = _member(handle.member)
-    key = f"{handle.object}|{handle.name}|{member}|{variable.unit}"
-    if key in inputs.base_reads:
-        return inputs.base_reads[key], "base_reads.json"
+    keys = base_read_keys(handle, variable.unit)
+    key = keys[-1]
+    for candidate in keys:
+        if candidate in inputs.base_reads:
+            return inputs.base_reads[candidate], "base_reads.json"
     if reader is not None:
         try:
             raw = reader(Read(object=handle.object, name=handle.name, member=member, unit=variable.unit))
@@ -558,6 +581,18 @@ def _rows_for(slot: Slot, rows: Sequence[HandbookRow]) -> list[HandbookRow]:
     return [row for row in rows if row.relevant(slot)]
 
 
+def objectives_of(inputs: A1Inputs) -> list[Mapping[str, Any]]:
+    """The skeleton's objectives, or the three process objectives without one."""
+    if inputs.skeleton is not None and inputs.skeleton.get("objectives"):
+        return list(inputs.skeleton["objectives"])
+    return [dict(o) for o in DEFAULT_OBJECTIVES]
+
+
+def constraints_of(inputs: A1Inputs) -> list[Mapping[str, Any]]:
+    """The skeleton's constraints, or none without one."""
+    return list((inputs.skeleton or {}).get("constraints") or [])
+
+
 def build_input(
     inputs: A1Inputs,
     slots: Sequence[Slot],
@@ -565,14 +600,13 @@ def build_input(
     answers: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
     """Everything the prompt is built from (written to ``a1_input.json``)."""
-    skeleton = inputs.skeleton or {}
     objectives = [
         {"id": o.get("id"), "direction": o.get("direction"), "unit": o.get("unit")}
-        for o in skeleton.get("objectives") or []
+        for o in objectives_of(inputs)
     ]
     constraints = [
         {k: v for k, v in _without_prose(c).items() if k != "class"}  # class follows kind
-        for c in skeleton.get("constraints") or []
+        for c in constraints_of(inputs)
     ]
     fitting = {row.row_id for slot in slots for row in _rows_for(slot, rows)}
     return {
@@ -750,8 +784,11 @@ def _structural_entry(slot: Slot, lower: int, upper: int) -> dict[str, Any]:
 
 
 def _skeleton_rest(inputs: A1Inputs) -> dict[str, Any]:
-    skeleton = inputs.skeleton or {}
-    return {k: v for k, v in skeleton.items() if k not in ("variables", "structural_tier")}
+    """The file's keys besides the variables: the skeleton's unchanged, or without one
+    no constraint and the three process objectives."""
+    if inputs.skeleton is None:
+        return {"constraints": [], "objectives": [dict(o) for o in DEFAULT_OBJECTIVES]}
+    return {k: v for k, v in inputs.skeleton.items() if k not in ("variables", "structural_tier")}
 
 
 def check_file(data: Mapping[str, Any], inputs: A1Inputs, registry: Registry) -> list[str]:
@@ -787,8 +824,8 @@ def check_answer(
     problems: list[str] = []
     by_id = {s.id: s for s in slots}
     table = {row.row_id: row for row in rows}
-    names = {o.get("id") for o in (inputs.skeleton or {}).get("objectives") or []}
-    names |= {c.get("id") for c in (inputs.skeleton or {}).get("constraints") or [] if c.get("kind") == "outcome"}
+    names = {o.get("id") for o in objectives_of(inputs)}
+    names |= {c.get("id") for c in constraints_of(inputs) if c.get("kind") == "outcome"}
     given = list(answer.get("variables") or [])
     structural = list(answer.get("structural") or [])  # absent when the case has none
     ids = [item.get("id") for item in given]
@@ -889,7 +926,7 @@ def fallback_file(
 ) -> tuple[dict[str, Any], tuple[str, ...]]:
     """The labelled fallback (module docstring); returns the file and the slots it held
     because no rule bounds them."""
-    objectives = [o.get("id") for o in (inputs.skeleton or {}).get("objectives") or []]
+    objectives = [o.get("id") for o in objectives_of(inputs)]
     variables, held = [], []
     for slot in slots:
         if slot.structural:
