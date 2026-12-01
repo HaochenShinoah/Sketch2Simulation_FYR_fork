@@ -3,7 +3,18 @@
 ## Questions for Haochen (open; work goes on meanwhile)
 
 1. **Budgets below C0's minimum for the milestone checks.** C0 refuses `optimizer.solve_budget` below 10 (the template row's min), but brief section 5 plans milestone 2 at budget 1 and milestone 3 at budget 5. The launcher now has `--solve-budget N`, a recorded override (provenance `launcher:--solve-budget`; `solve_budget` is outside the search identity, as `run.run_name` is). Is that acceptable for milestones 2 and 3? Meanwhile: yes, with the override visible in `run_manifest.json` and `paper_summary.json`. (The alternative is to run them at budget 10 with an early `--deadline-min`.)
-2. **The hypervolume reference rule and margin** (brief section 10, before milestone 4): base-row normalisation z = (f - f_base) / |f_base| with reference z = +0.5 (A-S2's proposal), or the "1.1 x base" the brief also names (a margin of 0.1)? The same question is A-S2's question 1; one answer serves both.
+2. ~~The hypervolume reference rule and margin~~: answered, see "Decisions received" (margin 0.5).
+
+## Decisions received
+
+**1 Dec, decided by Haochen at 20:12, received from the advising session about 20:25** (his answer "Yes, all four" to the card "Use the four recommended cost rules for the screening estimate?"; the two rules that touch A-S1, in the advising session's words):
+
+- "The hypervolume frame keeps the margin 0.5." The fixed frame is A-S2's `hv_frame.py` with margin 0.5 (on `origin/sprint/a-s2-screening-capex`). The "1.1 x base" wording in section 10 of the A-S1 brief is superseded. `paper_log` calls `hv_frame`; it defines no frame of its own.
+- "A point the estimate cannot size counts as a failed point, and is reported." A converged HYSYS point whose screening size or price cannot be computed must not end the search with `ObjectiveMissing`: it is returned as a failed evaluation with its own failure class (`sizing_failed`), its reasons kept in the row, and counted in the run's report. `engine/loop.py` is not edited (stream A-S3 owns it); the smallest place is agreed with A-S2 under "Requests to other streams". If more than about one point in ten of a run fails this way: stop and ask.
+
+Facts the advising session checked the same evening (not decisions): the strict cs4 CapEx is empty at every cs4 point (`sizing.py:1148-1149`), so the cs4 search runs only with A-S2's screening scope (`costing_scope="screening"`); today `Search.run` refuses at the start when CapEx has a named gap (`engine/loop.py:1303-1311`). Wording in any report or figure text built in A-S1's files: "CapEx, study estimate", never "plant cost"; the ledger field stays `capex_basis = "screening_estimate"`.
+
+How A-S1 applies the second rule (the smallest place, in A-S1's own file): `run_search.py` hands the engine a view of E1 in which a converged row with a null `capex_MUSD` is a failed row (`gate.status` "failed", `failure_label` "sizing_failed", the reasons under `costing_failure`), both for `evaluate`'s result and for `rows()`. E1's ledger keeps what E1 measured (gate ok, CapEx null, E2's own reasons); F1 already leaves such a row off the front as `missing_objective` (`pareto_verification.py:350`) and the engine's reference point already skips it (`engine/reference.py`, complete objective vectors only), so the three agree without a change to `loop.py`, `evaluator.py` or `pareto_*.py`. The paper ledger marks the row `failure_class` "sizing_failed" with its reasons; the summary counts them; past one in ten (from ten search rows on) the launcher stops with exit 8 ("ask Haochen"). A missing OpEx or CO2e on a converged row is not this rule (it is a set-up gap) and stays the engine's error exit.
 
 ## Done
 
@@ -112,6 +123,7 @@ None (tonight is stand-in work only).
 ## Requests to other streams
 
 - A-S2: name the screening engine's factory and the workbook rows in your progress note (brief A-S1 7.4); A-S1 wires it into `run_search._default_engine`. Please keep `hypervolume_curve(rows, frame)` accepting the row shape given under Notes (search rows in E1 order, with `eval_index`, `converged`, `feasible` and the three objectives at the top and under `metrics`).
+- A-S2, for Haochen's rule "a point the estimate cannot size counts as a failed point" (Decisions received, 1 Dec 20:12): A-S1's side is the engine view in `run_search.py` (no change needed in `evaluator.py`, `loop.py` or `pareto_*.py`). What it needs from the screening engine, please confirm or say what you do instead: (1) at a point where an item cannot be sized or priced, the engine RETURNS (never raises) with `metrics.capex_MUSD` null, `e2_breakdown.capex_by_unit_MUSD` null (E1's `ledger_derived` requires both null together), `capex_basis` "screening_estimate", and the reasons as a list of texts in `e2_breakdown.capex_gaps` (A-S1 also reads `e2_flags`); (2) `missing_by_objective` names `capex_MUSD` only when no point can be costed at all (a definite gap still refuses the search at the start, as it should); (3) OpEx and CO2e stay computed at such a point when they can be.
 
 ## Resume prompt
 
