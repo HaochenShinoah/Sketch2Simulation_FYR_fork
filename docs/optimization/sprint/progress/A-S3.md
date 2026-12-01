@@ -11,11 +11,12 @@
 
 | Step | What | Tests | Commit |
 |---|---|---|---|
-| 0 | Branch cut at `d68d9a9`; this note. Baseline before any edit: `test_engine_loop.py` 84, `test_engine_loop_guard.py` 12, `test_evaluator.py` 577, `test_recovery.py` 234, `test_hysys_session.py` 161: 1068 passed (61 s). | 1068 passed | the commit that adds this note |
+| 0 | Branch cut at `d68d9a9`; this note. Baseline before any edit: `test_engine_loop.py` 84, `test_engine_loop_guard.py` 12, `test_evaluator.py` 577, `test_recovery.py` 234, `test_hysys_session.py` 161: 1068 passed (61 s). | 1068 passed | `2e6e814` |
+| 1 | The `e4_chooser` hook (`engine/loop.py`): keyword on `Search.__init__` and `run_search`, passed through; `_choose_kept` calls `(self.e4_chooser or default_e4)(result, self.spec)` after the stored-e4 branch, which stays first. A chooser's fields go through `_chosen_e4`: refused (ConfigError, or the `Space`'s own refusal) before any E4 write unless they are `E4Fields` that `E4Fields.from_json` reads back. An exception of the chooser passes through (error exit). Tests in `tests/optim/test_a4_correction.py` (11): the chooser is called once with the Morris result and the spec; its fields (source `llm`) are stored and read back; a dropped candidate is held after E4; a rerun of the finished record asks nothing and writes nothing; a resume after E4 replays the stored Morris report against the stored choice and never asks again; refused fields leave no E4 behind. Without a chooser the search folder is byte-identical to the code before the edit: the four files of a stand-in search (three candidates, budget 40, a fixed clock) had equal SHA-256 before and after, checked by hand with a scratch script; the test compares a run without the keyword with a run whose chooser is `default_e4`. Pushed alone, and the same commit as `sprint/a-s3-hook`. | `test_a4_correction.py`, `test_engine_loop.py`, `test_engine_loop_guard.py`, `test_evaluator.py`, `test_recovery.py`, `test_hysys_session.py`, `test_engine_four_phase.py`, `test_engine_config.py`: 1332 passed | `2627489` (also `origin/sprint/a-s3-hook`) |
 
 ## Next step
 
-Step 1, the `e4_chooser` hook in `engine/loop.py` (brief section 4, step 1): the keyword on `Search.__init__` and `run_search`, passed through; `_choose_kept` calls `(self.e4_chooser or default_e4)(result, self.spec)` after the stored-e4 branch. Tests in `tests/optim/test_a4_correction.py`. Push that commit alone, and the same commit as `sprint/a-s3-hook` (`git push origin <commit>:refs/heads/sprint/a-s3-hook`). Then step 2a (the observer's frame, the crash trigger, `A4Stop`, the limits, the `observer` keyword of `guarded_search`) on stand-ins.
+Step 2a on stand-ins (brief section 4, step 2, part 2a), in `monitor.py`, additive only: `A4Stop(EvaluatorStop)`; `A4Settings` (the values of amendment 6, decision 9); `A4Observer` with `wrap(evaluate)` and `close()`, the crash trigger, the trigger id, the caps and the reserve for the crash trigger, `stop_on_fallback`, the `a4_error` catch, `not_asked` and `not_decided` lines; the `observer` keyword of `guarded_search`. The decider is a plain callable (the fake decider in the tests); the menu and the agent come in step 3. Tests in `test_a4_correction.py`; `test_engine_loop_guard.py` unchanged and green. Then step 3 (the agent module, against the harness interface behind a seam), step 4 (the tier-1 actions and the events log), step 5 (the drill).
 
 ## HYSYS runs
 
@@ -40,7 +41,9 @@ None. No HYSYS tonight or on Wednesday morning (the advising session's instructi
 
 ## Requests to other streams
 
-None yet. The requests of the brief's section 7 to A-S1 (the launcher's observer, drill flag, A4 stop exit, switch, marker on restart, paper counts, `check_a4` in `record_check.py`) and to B-S2 (the harness interface unchanged, a pin per agent, every exception caught, A4 counted by `summarize`) are written here with the exact signatures once step 2a fixes them.
+- To A-S1 (launcher, step 7): the hook is on `origin/sprint/a-s3-hook` at `2627489` (merge 1 takes it). Pass A2's chooser as `loop.run_search(..., e4_chooser=a2_strategy.make_e4_chooser(ctx))` in the engine arm only; without `--agents on` pass nothing, so the outputs stay as they are.
+- To B-S2 (A2): `make_e4_chooser(ctx)` should never raise: an exception of the chooser passes through the hook and ends the run with the error exit. Its fields must be `E4Fields` that `E4Fields.from_json(e4.as_json())` reads back (a non-empty list of distinct searched ids; `scaling` values `log` or `linear` only, and `log` only for a kept id; `source` and the `rules` values strings), or the hook refuses them before anything is written.
+- The requests of the brief's section 7 to A-S1 (the observer, the drill flag, the A4 stop exit, the switch, the marker on restart, the paper counts, `check_a4` in `record_check.py`) and to B-S2 (the harness interface unchanged, a pin per agent, every exception caught, A4 counted by `summarize`) are written here with the exact signatures once step 2a fixes them.
 
 ## Questions for Haochen
 
