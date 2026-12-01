@@ -16,11 +16,21 @@
 
 | Step | What | Tests | Commit |
 |---|---|---|---|
-| 0 | Branch, working folder, this note | none yet | (this commit) |
+| 0 | Branch, working folder, this note | none yet | ab573cf |
+| 1 | The harness `sketch2sim/optim/agents/_harness.py` (+ `agents/__init__.py`), the guard `tests/optim/agents_guard.py` (fixture `no_live_llm`, fake `ScriptedModel`), `tests/optim/test_agents_harness.py` | `test_agents_harness.py`: 31 passed; ruff clean | 936acd9 |
 
 ## Next step
 
-Step 1: the harness `sketch2sim/optim/agents/_harness.py` and the guard `tests/optim/agents_guard.py`, with `tests/optim/test_agents_harness.py` (brief section 4, step 1; amendment 6, B-S2 item 3 (a) to (d); brief section 6 and 7). Then L0 prepared as one command (`agents/live_check.py`), then A2 (amendment 6 order: harness, L0, A2, A1, A3).
+Step 1b: L0 prepared as one command in `sketch2sim/optim/agents/live_check.py` (subcommand `smoke`), with its stand-in test in `tests/optim/test_agents_live_check.py`; the command written under "L0" below. Then step 2, A2 (`a2_strategy.py`, `tests/optim/test_agents_a2.py`; brief section 4, step 2).
+
+## The harness as built (for A-S1, A-S3, B-S1)
+
+- Interface of brief section 7, with one change for the per-agent pin (amendment 6, B-S2 item 3 (c)): `AgentContext(log_dir, live=False, model=None, effort=None, max_output_tokens=None, deadline_s=None, call=None)`. A field left at `None` takes the fork's configuration's model and the agent's own entry of `_harness.AGENT_PIN` (A1, A2, A3, A4, L0), so one context serves every agent of a run. A4 gets 120 s and effort `low` from its entry unless A-S3 asks for another entry (a request in A-S3's note).
+- `run_agent(...)` as in brief section 7. Fallback reasons: `rejected_3`, `llm_error`, `deadline`, `pin_not_kept` (the outcome of the last try), `llm_disabled` (no call made). Under pytest a call without `ctx.call` raises `LiveCallRefused`, live or not. A live call needs `ctx.live` and `S2S_OPTIM_LIVE_LLM=1`, and a live call that names another model than the configuration's raises `PinMismatch`.
+- Images: only `agent="reader"` may send `images_b64` (B-S1's reader call); any other agent name raises `HarnessError` (RULES.md rule 16).
+- `agents\model_pin.json` = `{"format": "b-s2-pin-1", "agents": {<agent>: {model, effort, max_output_tokens, deadline_s, harness_version, live, api, client_timeout_s, background, fixed_at_utc, first_call_id, code_commit}}}`. A later call of the same agent must repeat `model, effort, max_output_tokens, deadline_s, harness_version, live`, else `PinMismatch` before any try.
+- `agents\llm_calls.jsonl`: one line per try with the fields `_harness.TRY_FIELDS` (brief section 6, plus `deadline_s`, `n_images`, `llm_duration_s`, `error_class`, `harness_version`). `agents\<agent>_<call_id>.json`: format `b-s2-agent-record-1`, with `source`, `fallback_reason`, `tries`, `try_outcomes`, `errors`, `accepted_try`, `answer`, `value`, `pin`, `live`, `mode`, and the transcript. `record_outcome(ctx, call_id, {...})` sets `action_outcome` and appends to `action_outcomes`.
+- `summarize(log_dir)`: per agent `calls` (distinct call ids in `llm_calls.jsonl`), `records`, `tries`, `live_tries`, `accepted_on_try` {"1","2","3"}, `outcomes`, `source_llm`, `fallbacks` by reason, `tokens` {input, output, reasoning, total}, `latency_s` {median, max}; plus `totals`.
 
 ## The pin (proposed; fixed at L0)
 
