@@ -1052,3 +1052,257 @@ def check_a4(
         )
     )
     return results
+
+
+# -- the replay and the model check without HYSYS (brief step 9) ----------------------------
+
+LIVE_ENV = "S2S_OPTIM_LIVE_LLM"
+MAX_LIVE_CHECK_CALLS = 3
+"""A-S3's model check of A4 takes at most 3 of the 20 calls of the model checks without
+HYSYS (amendment 6, "Live model calls", item 3): one call per stored window."""
+
+
+def replay(search_folder: str | os.PathLike[str]) -> list[Trigger]:
+    """The trigger rules replayed on a stored ledger, read only, without a model call
+    (brief step 9): the triggers a run with A4 would have found in it."""
+    from sketch2sim.optim import monitor  # monitor imports this module at its top
+
+    rows = _read_lines(Path(search_folder) / "evaluations.jsonl")
+    return monitor.TriggerScanner(monitor.A4Settings()).scan_all(rows)
+
+
+def stored_state(
+    trigger: Trigger,
+    rows: Sequence[Mapping[str, Any]],
+    variables: Any,
+    budget: int | None,
+) -> A4State:
+    """The state A4 is shown for a trigger of a stored ledger: as the observer builds it,
+    with no restart and no earlier decision (nothing was decided in that run)."""
+    from sketch2sim.optim import monitor
+
+    by_id = {r["eval_id"]: r for r in rows if "eval_id" in r}
+    upto = [r for r in by_id.values() if r["eval_id"] <= trigger.at_eval_id]
+    at = by_id.get(trigger.at_eval_id, {})
+    return A4State(
+        trigger=trigger,
+        window=tuple(by_id[i] for i in trigger.eval_ids if i in by_id),
+        variables=variable_views(variables),
+        phase=monitor.PHASES.get(str(at.get("origin")), str(at.get("origin"))),
+        budget_used=sum(1 for r in upto if _search_row(r)),
+        budget_total=budget,
+        restarts_without_solve=0,
+        restarts_by_a4=0,
+        max_restarts_by_a4=monitor.A4Settings().max_restarts_by_a4,
+        cold=False,
+        before_boundary=not any(
+            r.get("origin") in ("init", "backbone", "densify") for r in upto
+        ),
+    )
+
+
+def _windows(triggers: Sequence[Trigger], count: int) -> list[Trigger]:
+    """At most ``count`` stored windows, one per kind first (crash, cluster, base)."""
+    chosen: list[Trigger] = []
+    for kind in TRIGGER_KINDS:
+        chosen.extend([t for t in triggers if t.kind == kind][:1])
+    chosen.extend(t for t in triggers if t not in chosen)
+    return chosen[:count]
+
+
+def _print(payload: Mapping[str, Any]) -> None:
+    print(json.dumps(payload, indent=2, default=str))
+
+
+def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
+    folder, run = Path(args.live_check), Path(args.run_folder)
+    try:
+        from sketch2sim.optim.variables import load_variables
+
+        rows = _read_lines(folder / "evaluations.jsonl")
+        variables = load_variables(folder / "variables.json")
+        budget = _budget(folder, _read_json(folder / "search.json"))
+    except (OSError, ValueError) as error:
+        _print(
+            {"check": AGENT, "refused": f"the search folder cannot be read: {error}"}
+        )
+        return 2
+    windows = _windows(replay(folder), min(args.windows, MAX_LIVE_CHECK_CALLS))
+    if not windows:
+        _print(
+            {
+                "check": AGENT,
+                "refused": "the stored ledger holds no failure window: point the check "
+                "at the search folder of the kill check H0, whose crash row is one",
+            }
+        )
+        return 2
+    plan = {
+        "check": AGENT,
+        "search_folder": str(folder),
+        "run_folder": str(run),
+        "windows": [{"kind": t.kind, "rows": len(t.eval_ids)} for t in windows],
+        "calls_at_most": len(windows),
+        "working_folder": str(Path.cwd()),
+        "key_file_in_working_folder": (Path.cwd() / ".env").is_file(),
+        "live_flag_set": os.environ.get(LIVE_ENV, "").strip() == "1",
+    }
+    if not args.live:
+        _print({**plan, "live": False})
+        return 0
+    agents = run / "agents"
+    if list(agents.glob(f"{AGENT}_*.json")) and not args.again:
+        _print(
+            {
+                "check": AGENT,
+                "refused": f"{agents} holds an A4 call already; give --again",
+            }
+        )
+        return 2
+    record = None
+    ctx: Any = None
+    if run_agent is None:
+        try:
+            from sketch2sim import config
+            from sketch2sim.optim.agents import _harness
+        except ImportError as error:
+            _print(
+                {
+                    "check": AGENT,
+                    "refused": "B-S2's harness is not in this tree (run from the branch "
+                    f"after merge 1 or the integration tree): {error}",
+                }
+            )
+            return 2
+        problems = []
+        if not plan["live_flag_set"]:
+            problems.append(f"set {LIVE_ENV}=1 in the shell")
+        limit = float(config.LLM_TIMEOUT)
+        deadline = _harness.pin_entry_for(AGENT).deadline_s
+        if limit > deadline:
+            problems.append(
+                f"the client's time limit ({limit:g} s, S2S_LLM_TIMEOUT) exceeds A4's "
+                f"deadline per try ({deadline:g} s): set S2S_LLM_TIMEOUT to {deadline:g}"
+            )
+        if problems:
+            _print({"check": AGENT, "refused": "; ".join(problems)})
+            return 2
+        ctx = _harness.AgentContext(log_dir=agents, live=True)
+        run_agent, record = _harness.run_agent, _harness.record_outcome
+    else:
+        ctx = SimpleContext(agents)
+    agents.mkdir(parents=True, exist_ok=True)
+    decide = make_decider(ctx, run_agent=run_agent, record_outcome=record)
+    reports = []
+    for trigger in windows:
+        made = decide(trigger, stored_state(trigger, rows, variables, budget))
+        reports.append(
+            {
+                "kind": trigger.kind,
+                "call_id": made.call_id,
+                "source": made.source,
+                "fallback_reason": made.fallback_reason,
+                "tries": _tries(agents, made.call_id) or made.tries,
+                "answer_fields": sorted(SCHEMA["properties"])
+                if made.source == "llm"
+                else [],
+            }
+        )
+    _print(
+        {
+            "check": AGENT,
+            "run_folder": str(run),
+            "calls": len(reports),
+            "windows": reports,
+        }
+    )
+    return 0 if all(r["source"] == "llm" for r in reports) else 1
+
+
+class SimpleContext:
+    """The context of a check whose ``run_agent`` is given (a test): its log folder."""
+
+    def __init__(self, log_dir: Path) -> None:
+        self.log_dir = Path(log_dir)
+
+
+def _tries(agents: Path, call_id: str | None) -> list[dict[str, Any]]:
+    """The outcome and error class of each try of a call (``llm_calls.jsonl``)."""
+    path = agents / "llm_calls.jsonl"
+    if not call_id or not path.exists():
+        return []
+    return [
+        {
+            "try": t.get("try"),
+            "outcome": t.get("outcome"),
+            "error_class": t.get("error_class"),
+        }
+        for t in _read_lines(path)
+        if t.get("call_id") == call_id
+    ]
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    run_agent: Callable[..., Any] | None = None,
+) -> int:
+    """``python -m sketch2sim.optim.agents.a4_correction`` with one of ``--replay``,
+    ``--check`` or ``--live-check`` (brief steps 7 and 9). Each prints JSON with counts,
+    ids, outcomes, error classes and field names only: no value of a case."""
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        prog="python -m sketch2sim.optim.agents.a4_correction",
+        description="Agent A4: replay its trigger rules on a stored ledger, check a run "
+        "folder's A4 lines, or ask A4 on stored windows (the model check without HYSYS).",
+    )
+    what = parser.add_mutually_exclusive_group(required=True)
+    what.add_argument("--replay", type=Path, metavar="SEARCH_FOLDER")
+    what.add_argument("--check", type=Path, metavar="SEARCH_FOLDER")
+    what.add_argument("--live-check", type=Path, metavar="SEARCH_FOLDER")
+    parser.add_argument("--run-folder", type=Path, help="the run folder (full path)")
+    parser.add_argument(
+        "--live", action="store_true", help="call the model (else the plan)"
+    )
+    parser.add_argument("--again", action="store_true", help="allow a second A4 check")
+    parser.add_argument(
+        "--windows",
+        type=int,
+        default=MAX_LIVE_CHECK_CALLS,
+        help=f"stored windows to ask (at most {MAX_LIVE_CHECK_CALLS})",
+    )
+    args = parser.parse_args(argv)
+    if args.replay is not None:
+        triggers = replay(args.replay)
+        kinds: dict[str, list[int]] = {}
+        for t in triggers:
+            kinds.setdefault(t.kind, []).append(t.at_eval_id)
+        _print(
+            {
+                "replay": str(args.replay),
+                "settings": "amendment 6, decision 9",
+                "triggers": {k: len(v) for k, v in kinds.items()},
+                "at_eval_ids": kinds,
+            }
+        )
+        return 0
+    if args.check is not None:
+        lines = check_a4(args.check, run_folder=args.run_folder)
+        _print(
+            {"check_a4": [{"line": n, "passed": ok, "text": t} for n, ok, t in lines]}
+        )
+        return 0 if all(ok for _, ok, _ in lines) else 1
+    if args.run_folder is None:
+        parser.error("--live-check needs --run-folder")
+    if not 1 <= args.windows <= MAX_LIVE_CHECK_CALLS:
+        parser.error(f"--windows is 1 to {MAX_LIVE_CHECK_CALLS}")
+    return _live_check(args, run_agent)
+
+
+if __name__ == "__main__":
+    # Run the named module's main: ``monitor`` imports this module by its name, and one
+    # copy of the types (Trigger, A4Decision) keeps every check of type exact.
+    from sketch2sim.optim.agents.a4_correction import main as _main
+
+    raise SystemExit(_main())

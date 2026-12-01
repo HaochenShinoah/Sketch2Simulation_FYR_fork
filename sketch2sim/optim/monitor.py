@@ -101,6 +101,7 @@ __all__ = [
     "A4Settings",
     "A4Stop",
     "CrashDrill",
+    "TriggerScanner",
     "ErrorExit",
     "EvaluationMonitor",
     "Guard",
@@ -565,6 +566,78 @@ def _label(row: Mapping[str, Any]) -> str | None:
     return str(gate.get("failure_label"))
 
 
+class TriggerScanner:
+    """The trigger rules of brief step 2 over stored rows in ledger order: the observer
+    uses it live and on a resume, and a replay of a stored ledger uses it without a run
+    (``agents.a4_correction``, ``--replay``), so both find the same triggers.
+
+    - ``crash``: a row whose ``g1_events`` hold an event ``crash`` (any origin); its
+      window is the last ``cluster_window`` rows, any origin, up to that row.
+    - ``base_unconverged``: the row of origin ``base`` failed stage 1.
+    - ``cluster``: at least ``cluster_threshold`` stage-1 failures among the last
+      ``cluster_window`` search rows (check rows left out), at most one per
+      ``cooldown_rows`` search rows.
+
+    One trigger per row: a crash wins, and a cluster that the same row completes starts
+    its cooldown without a trigger of its own. A row is seen once (by its eval_id)."""
+
+    def __init__(
+        self,
+        settings: A4Settings = A4Settings(),
+        view: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None,
+    ) -> None:
+        self.settings = settings
+        self.view = view if view is not None else (lambda row: row)
+        self.found: list[a4.Trigger] = []
+        self._seen: set[int] = set()
+        self._recent: deque[int] = deque(maxlen=settings.cluster_window)
+        self._search_recent: deque[tuple[int, bool]] = deque(
+            maxlen=settings.cluster_window
+        )
+        self._search_rows = 0  # search rows scanned (the cooldown counts these)
+        self._cluster_after = 0  # no cluster trigger before this many search rows
+
+    def scan(self, row: Mapping[str, Any]) -> a4.Trigger | None:
+        """Add one stored row to the windows; the trigger it completes, if any."""
+        eval_id = int(row["eval_id"])
+        if eval_id in self._seen:
+            return None
+        self._seen.add(eval_id)
+        viewed = self.view(row)
+        self._recent.append(eval_id)
+        s = self.settings
+        cluster = False
+        if viewed.get("origin") in SEARCH_ORIGINS:  # check rows are left out
+            self._search_rows += 1
+            self._search_recent.append((eval_id, _failed(viewed)))
+            cluster = (
+                self._search_rows >= self._cluster_after
+                and sum(failed for _, failed in self._search_recent)
+                >= s.cluster_threshold
+            )
+            if cluster:
+                self._cluster_after = self._search_rows + s.cooldown_rows
+        trigger = None
+        if any(e.get("event") == "crash" for e in _g1_events(viewed)):
+            trigger = a4.Trigger("crash", tuple(self._recent), eval_id)
+        elif viewed.get("origin") == "base" and _failed(viewed):
+            trigger = a4.Trigger("base_unconverged", (eval_id,), eval_id)
+        elif cluster:
+            ids = tuple(i for i, _ in self._search_recent)
+            trigger = a4.Trigger("cluster", ids, eval_id)
+        if trigger is not None:
+            self.found.append(trigger)
+        return trigger
+
+    def scan_all(self, rows: Sequence[Mapping[str, Any]]) -> list[a4.Trigger]:
+        """Scan rows in eval_id order; the triggers found."""
+        for row in sorted(
+            (r for r in rows if "eval_id" in r), key=lambda r: r["eval_id"]
+        ):
+            self.scan(row)
+        return list(self.found)
+
+
 class _Observed:
     """``evaluate`` with the observer around it. ``__self__`` is what the wrapped
     function's is (the Evaluator of a bound ``evaluate``), so the engine checks its E1
@@ -630,14 +703,7 @@ class A4Observer:
         self._solve_budget = solve_budget
         self.problems: list[str] = []  # faults of A4 that could not be logged
         self._pending: a4.Trigger | None = None
-        self._found: list[a4.Trigger] = []
-        self._seen: set[int] = set()
-        self._recent: deque[int] = deque(maxlen=settings.cluster_window)
-        self._search_recent: deque[tuple[int, bool]] = deque(
-            maxlen=settings.cluster_window
-        )
-        self._search_rows = 0  # search rows scanned (the cooldown counts these)
-        self._cluster_after = 0  # no cluster trigger before this many search rows
+        self._scanner = TriggerScanner(settings, self.view)
         self._closed = False
         called = [
             line
@@ -705,39 +771,11 @@ class A4Observer:
             self._fault("outcomes on resume", error)
 
     def _scan(self, row: Mapping[str, Any]) -> a4.Trigger | None:
-        """Add one stored row to the windows; the trigger it completes, if any. One per
-        row: a crash wins, and a cluster that the same row completes starts its cooldown
-        without a trigger of its own (brief step 2)."""
-        eval_id = int(row["eval_id"])
-        if eval_id in self._seen:
-            return None
-        self._seen.add(eval_id)
-        viewed = self.view(row)
-        self._recent.append(eval_id)
-        s = self.settings
-        searched = viewed.get("origin") in SEARCH_ORIGINS  # check rows are left out
-        cluster = False
-        if searched:
-            self._search_rows += 1
-            self._search_recent.append((eval_id, _failed(viewed)))
-            cluster = (
-                self._search_rows >= self._cluster_after
-                and sum(failed for _, failed in self._search_recent)
-                >= s.cluster_threshold
-            )
-            if cluster:
-                self._cluster_after = self._search_rows + s.cooldown_rows
-        trigger = None
-        if any(e.get("event") == "crash" for e in _g1_events(viewed)):
-            trigger = a4.Trigger("crash", tuple(self._recent), eval_id)
-        elif viewed.get("origin") == "base" and _failed(viewed):
-            trigger = a4.Trigger("base_unconverged", (eval_id,), eval_id)
-        elif cluster:
-            ids = tuple(i for i, _ in self._search_recent)
-            trigger = a4.Trigger("cluster", ids, eval_id)
-        if trigger is not None:
-            self._found.append(trigger)
-        return trigger
+        return self._scanner.scan(row)
+
+    @property
+    def _found(self) -> list[a4.Trigger]:
+        return self._scanner.found
 
     # -- the wrapper --------------------------------------------------------------------------
 

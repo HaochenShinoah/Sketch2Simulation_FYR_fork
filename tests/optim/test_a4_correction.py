@@ -1737,3 +1737,121 @@ def test_a_fallback_at_the_crash_trigger_fails_line_4_only(tmp_path):
 def test_an_unreadable_search_folder_fails_every_line(tmp_path):
     lines = a4.check_a4(tmp_path / "missing")
     assert len(lines) == 6 and not any(ok for _, ok, _ in lines)
+
+
+# -- the replay and the model check without HYSYS, on stand-ins (brief step 9) ----------------
+
+
+def _stored(tmp_path, rows):
+    """A stored search folder: its ledger, the stand-in variables file of the
+    evaluator tests, and search.json with a budget."""
+    folder = tmp_path / "search"
+    _write_lines(folder / "evaluations.jsonl", rows)
+    (folder / "variables.json").write_text(json.dumps(cs4_json()), encoding="utf-8")
+    (folder / "search.json").write_text(
+        json.dumps({"stop_rule": "solve_budget", "stop_limits": {"solve_budget": 40}}),
+        encoding="utf-8",
+    )
+    return folder
+
+
+FAILURES = [row(1, "base"), _fail(2), _fail(3), _fail(4), row(5, crash=True), row(6)]
+
+
+def test_the_replay_finds_what_the_observer_finds_and_prints_ids_only(tmp_path, capsys):
+    folder = _stored(tmp_path, FAILURES)
+    assert a4.main(["--replay", str(folder)]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["triggers"] == {"cluster": 1, "crash": 1}
+    assert out["at_eval_ids"] == {"cluster": [4], "crash": [5]}
+    evaluator = FakeEvaluator(FAILURES)
+    observer = _observer(tmp_path, evaluator, decide=None)
+    assert [(t.kind, t.at_eval_id) for t in observer._found] == [
+        ("cluster", 4),
+        ("crash", 5),
+    ]
+
+
+def test_the_check_command_prints_the_a4_lines(tmp_path, capsys):
+    _, folder = _record(tmp_path)
+    assert a4.main(["--check", str(folder)]) == 0
+    out = json.loads(capsys.readouterr().out)["check_a4"]
+    assert len(out) == 6 and all(line["passed"] for line in out)
+    (folder / "search.json").write_text(json.dumps({"stop_rule": None}), "utf-8")
+    assert a4.main(["--check", str(folder)]) == 1
+
+
+def test_the_live_check_without_live_prints_its_plan_and_calls_nothing(
+    tmp_path, capsys
+):
+    folder = _stored(tmp_path, FAILURES)
+    run = tmp_path / "run"
+    harness = FakeHarness()
+    code = a4.main(
+        ["--live-check", str(folder), "--run-folder", str(run)],
+        run_agent=harness.run_agent,
+    )
+    plan = json.loads(capsys.readouterr().out)
+    assert code == 0 and plan["live"] is False and harness.calls == []
+    assert plan["windows"] == [
+        {"kind": "crash", "rows": 5},
+        {"kind": "cluster", "rows": 4},
+    ]
+    assert plan["calls_at_most"] == 2 and not run.exists()
+
+
+def test_the_live_check_asks_one_call_per_window_and_prints_no_value(tmp_path, capsys):
+    folder = _stored(tmp_path, FAILURES)
+    run = tmp_path / "run"
+    harness = FakeHarness(
+        answer("restart"),  # refused at the crash trigger, fed back
+        answer("continue"),
+        answer("reset", reset_mode="once"),
+    )
+    code = a4.main(
+        ["--live-check", str(folder), "--run-folder", str(run), "--live"],
+        run_agent=harness.run_agent,
+    )
+    text = capsys.readouterr().out
+    report = json.loads(text)
+    assert code == 0 and report["calls"] == 2 and len(harness.calls) == 2
+    assert [w["kind"] for w in report["windows"]] == ["crash", "cluster"]
+    assert all(w["source"] == "llm" for w in report["windows"])
+    assert set(report["windows"][0]) == {
+        "kind",
+        "call_id",
+        "source",
+        "fallback_reason",
+        "tries",
+        "answer_fields",
+    }
+    assert report["windows"][0]["tries"] == 2  # the fake writes no call log
+    assert "reset_mode" in report["windows"][1]["answer_fields"]
+    assert '"action": ' not in text and '"x": ' not in text  # names, no values
+    for call in harness.calls:
+        for number in _NUMBER.finditer(call["prompts"][0]):
+            value = float(number.group())
+            assert value.is_integer() or 0.0 <= value <= 1.0, number.group()
+
+
+def test_the_live_check_refuses_without_a_window_a_flag_or_a_fresh_folder(
+    tmp_path, capsys, monkeypatch
+):
+    monkeypatch.delenv(a4.LIVE_ENV, raising=False)
+    quiet = _stored(tmp_path / "quiet", [row(1, "base"), row(2), row(3)])
+    run = tmp_path / "run"
+    args = ["--live-check", str(quiet), "--run-folder", str(run), "--live"]
+    assert a4.main(args) == 2
+    assert "no failure window" in json.loads(capsys.readouterr().out)["refused"]
+    folder = _stored(tmp_path, FAILURES)
+    args = ["--live-check", str(folder), "--run-folder", str(run), "--live"]
+    assert a4.main(args) == 2  # no harness in this tree yet, or the flag is not set
+    assert "refused" in json.loads(capsys.readouterr().out)
+    (run / "agents").mkdir(parents=True)
+    (run / "agents" / "A4_earlier.json").write_text("{}", encoding="utf-8")
+    harness = FakeHarness()
+    assert a4.main(args, run_agent=harness.run_agent) == 2
+    assert "holds an A4 call already" in capsys.readouterr().out
+    assert harness.calls == []
+    with pytest.raises(SystemExit):
+        a4.main([*args, "--windows", "4"])
