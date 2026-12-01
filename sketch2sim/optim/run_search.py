@@ -17,7 +17,13 @@ hypervolume curve (when the fixed frame exists) and ``paper_summary.json``.
 
 Exit codes: 0 done; 2 inputs or settings refused; 3 blank required rows; 4 run folder;
 5 error exit (the monitor's, the light gate's, a changed protected file); 6 wall deadline
-reached (resumable: the same command again continues the search); 7 plain base refused.
+reached (resumable: the same command again continues the search); 7 plain base refused;
+8 stopped because more than one point in ten could not be costed (ask Haochen).
+
+A point the CapEx estimate cannot size or price counts as a failed point (Haochen, 1 Dec
+20:12): the search sees, through :func:`engine_view`, a converged E1 row with a null
+``capex_MUSD`` as a failed row of class ``sizing_failed`` with its reasons, instead of
+the engine's ``ObjectiveMissing`` error exit. E1's ledger keeps what E1 measured.
 
 The light gate (RULES.md section 5) is inside the launcher: before HYSYS starts it
 refuses when any ``HYSYS_IN_USE_*.md`` lies in the marker's folder, hashes the protected
@@ -72,12 +78,16 @@ from sketch2sim.optim.variables import (
 __all__ = [
     "ARMS",
     "LAUNCHER_VERSION",
+    "SIZING_FAILED",
     "DeadlineReached",
     "LightGate",
+    "TooManyUnsized",
     "baseline_search",
     "design_points",
+    "engine_view",
     "main",
     "run",
+    "unsized",
 ]
 
 LAUNCHER_VERSION = "a-s1-1"
@@ -92,6 +102,15 @@ EXIT_RUN_FOLDER = 4
 EXIT_ERROR = monitor.EXIT_CODE  # 5
 EXIT_DEADLINE = 6
 EXIT_BASE = 7
+EXIT_ASK = 8
+
+SIZING_FAILED = "sizing_failed"
+"""The failure class of a converged point whose CapEx estimate cannot be computed."""
+
+SIZING_STOP_SHARE = 0.1
+SIZING_STOP_MIN_ROWS = 10
+"""More than one search row in ten unsized, counted from ten search rows on: the run
+stops and asks (Haochen's rule of 1 Dec 20:12, "more than about one point in ten")."""
 
 WORK_DIR = "work"
 STOP_DESIGN = "design_exhausted"
@@ -108,6 +127,72 @@ MARKER_PREFIX = "HYSYS_IN_USE_"
 class DeadlineReached(e1.EvaluatorStop):
     """The wall deadline: a stop of the search, not an error; the same command resumes
     it (E1 serves every stored row from its ledger)."""
+
+
+class TooManyUnsized(e1.EvaluatorStop):
+    """More than one point in ten could not be costed: the search stops (exit 8) and the
+    question goes to Haochen."""
+
+
+# -- the engine's view of E1: an unsized point is a failed point -------------------------
+
+
+def unsized(row: Mapping[str, Any]) -> bool:
+    """A converged E1 row (stage 1 passed) whose CapEx the estimate could not give."""
+    gate_record = row.get("gate") if isinstance(row, Mapping) else None
+    if not isinstance(gate_record, Mapping) or gate_record.get("status") != "ok":
+        return False
+    metrics = row.get("metrics")
+    value = metrics.get("capex_MUSD") if isinstance(metrics, Mapping) else None
+    return value is None or isinstance(value, bool) or not isinstance(value, (int, float))
+
+
+def sizing_reasons(row: Mapping[str, Any]) -> list[str]:
+    """Why the estimate could not cost a point, as E2 left it in the row
+    (``e2_breakdown.capex_gaps`` and the like, then ``e2_flags``)."""
+    reasons: list[str] = []
+    breakdown = row.get("e2_breakdown")
+    if isinstance(breakdown, Mapping):
+        for key in ("capex_gaps", "capex_missing", "gaps", "missing"):
+            value = breakdown.get(key)
+            if isinstance(value, Mapping):
+                reasons += [f"{k}: {v}" for k, v in value.items()]
+            elif isinstance(value, (list, tuple)):
+                reasons += [str(v) for v in value]
+            elif isinstance(value, str) and value.strip():
+                reasons.append(value)
+    for flag in row.get("e2_flags") or ():
+        reasons.append(flag if isinstance(flag, str) else json.dumps(flag, sort_keys=True))
+    return reasons or ["the metrics engine gave no CapEx and no reason"]
+
+
+def engine_view(row: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The row the search sees: the row itself, or, for an unsized point, a copy whose
+    stage 1 failed with class ``sizing_failed`` and whose ``costing_failure`` keeps the
+    reasons and E1's own gate status."""
+    if not unsized(row):
+        return row
+    view = copy.deepcopy(dict(row))
+    view["gate"] = {**view["gate"], "status": "failed", "failure_label": SIZING_FAILED}
+    view["costing_failure"] = {
+        "failure_class": SIZING_FAILED,
+        "e1_gate_status": row["gate"]["status"],
+        "reasons": sizing_reasons(row),
+        "rule": "a point the estimate cannot size counts as a failed point "
+        "(Haochen, 1 Dec 2026 20:12)",
+    }
+    return view
+
+
+def unsized_share(rows: Sequence[Mapping[str, Any]]) -> tuple[int, int]:
+    """(unsized search rows, search rows) of the rows the search has seen."""
+    search = [r for r in rows if r.get("origin") in e1.SEARCH_ORIGINS]
+    failed = sum(
+        1
+        for r in search
+        if isinstance(r.get("gate"), Mapping) and r["gate"].get("failure_label") == SIZING_FAILED
+    )
+    return failed, len(search)
 
 
 class _Refused(Exception):
@@ -691,8 +776,21 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     paper = paper_log.PaperLedger(search_dir, facts, spec.required_slacks or (), wall=a["wall"])
     wall = a["wall"]
 
+    views: dict[int, Mapping[str, Any]] = {}
+
+    def view(row: Mapping[str, Any]) -> Mapping[str, Any]:
+        """``engine_view``, once per eval_id (a ledger row never changes)."""
+        if not unsized(row):
+            return row
+        if row["eval_id"] not in views:
+            views[row["eval_id"]] = engine_view(row)
+        return views[row["eval_id"]]
+
     def with_paper(search: Callable[..., Any]) -> Callable[..., Any]:
         def call(evaluate: Callable[[e1.Request], Any], rows: Callable[[], Any], **kwargs: Any) -> Any:
+            def seen() -> list[Mapping[str, Any]]:
+                return [view(r) for r in rows()]
+
             def timed(request: e1.Request) -> Any:
                 if wall() >= deadline_at:
                     raise DeadlineReached(
@@ -700,11 +798,18 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     )
                 t0 = wall()
                 result = evaluate(request)
+                row = view(result.row)
                 if not result.served:
-                    paper.record(result.row, rows(), wall_s=wall() - t0)
-                return result
+                    paper.record(row, seen(), wall_s=wall() - t0)
+                failed, total = unsized_share(seen())
+                if total >= SIZING_STOP_MIN_ROWS and failed > SIZING_STOP_SHARE * total:
+                    raise TooManyUnsized(
+                        f"{failed} of {total} search rows could not be costed (more "
+                        "than one in ten): ask Haochen"
+                    )
+                return result if row is result.row else dataclasses.replace(result, row=row)
 
-            return search(timed, rows, **kwargs)
+            return search(timed, seen, **kwargs)
 
         return call
 
@@ -780,6 +885,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         except DeadlineReached as reached:
             code, message = EXIT_DEADLINE, f"deadline: {reached} (resumable: run the same command)"
             folder.update_invocation(ended=f"stop: wall deadline reached ({deadline_min} min); resumable")
+        except TooManyUnsized as stopped:
+            code, message = EXIT_ASK, f"stop: {stopped}"
+            folder.update_invocation(ended=f"stop: {stopped}")
         except monitor.ErrorExit as error:
             code, message = EXIT_ERROR, f"error exit: {error.kind}: {error.message}"
         # 9. F1/F2 for the engine arm, with or without a cold verification
@@ -810,17 +918,26 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         code, message = EXIT_ERROR, f"STOP: protected file hash changed: {changed}"
 
     # the paper records, for every arm and every exit
-    rows = e1.Ledger(search_dir).rows
+    rows = [view(r) for r in e1.Ledger(search_dir).rows]
     state["rows"] = sum(1 for r in rows if r.get("origin") in e1.SEARCH_ORIGINS)
     paper.reconcile(rows)
     lines = paper.ordered(rows)
-    frame = None
-    if a["hv_frame"] is not None and a["hv_frame"].is_file():
-        frame = json.loads(a["hv_frame"].read_text(encoding="utf-8"))
     module = a["frame_module"] if a["frame_module"] is not None else paper_log.load_frame_module()
-    curve = paper_log.hv_curve(search_dir, lines, frame, module)
+    hv_note = None
+    try:
+        drawn = paper_log.hv_curve(search_dir, lines, a["hv_frame"], module)
+    except ValueError as error:  # hv_frame's FrameError: recorded, never patched
+        drawn, hv_note = None, f"hv_frame refused: {error}"
+    curve, frame_sha256 = drawn if drawn is not None else (None, None)
+    if drawn is None and hv_note is None:
+        hv_note = (
+            "no hv_frame module on this branch"
+            if module is None
+            else "no --hv-frame file"
+        )
     search_lines = [x for x in lines if x.get("eval_index") is not None]
     feasible = sum(1 for x in search_lines if x["feasible"] and x["converged"])
+    unsized_rows = sum(1 for x in search_lines if x["failure_class"] == SIZING_FAILED)
     summary = {
         "arm": arm,
         "seed": seed,
@@ -834,11 +951,16 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "restarts": sum(x["restarts"] for x in lines),
         "feasible": feasible,
         "feasible_share": (feasible / len(search_lines)) if search_lines else None,
+        "sizing_failed": unsized_rows,
+        "sizing_failed_share": (unsized_rows / len(search_lines)) if search_lines else None,
         "final_hv": curve[-1][1] if curve else None,
         "front_size": paper_log.front_size(lines),
         "front": state.get("front"),
+        "objective_labels": dict(paper_log.OBJECTIVE_LABELS),
         "hv_frame": None if a["hv_frame"] is None else str(a["hv_frame"]),
-        "hv_frame_sha256": paper_log.sha256_of(a["hv_frame"]),
+        "hv_frame_sha256": frame_sha256,
+        "hv_frame_file_sha256": paper_log.sha256_of(a["hv_frame"]),
+        "hv_note": hv_note,
         "exit": code,
         "launcher_version": LAUNCHER_VERSION,
         "code_commit": commit,

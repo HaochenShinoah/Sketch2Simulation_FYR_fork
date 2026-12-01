@@ -37,6 +37,8 @@ __all__ = [
     "PAPER_SUMMARY",
     "PaperLedger",
     "RunFacts",
+    "CAPEX_LABEL",
+    "OBJECTIVE_LABELS",
     "front_size",
     "hv_curve",
     "load_frame_module",
@@ -50,6 +52,16 @@ PAPER_SUMMARY = "paper_summary.json"
 OBJECTIVES: tuple[str, ...] = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 REPORTED: tuple[str, ...] = ("energy_GJ_t", "purity", "recovery", "co2e_annual_t_y")
 
+CAPEX_LABEL = "CapEx, study estimate"
+"""The words for the CapEx axis in any report or figure text (Haochen's cost rules of
+1 Dec 20:12): a screening estimate by equipment class, never "plant cost"."""
+
+OBJECTIVE_LABELS: dict[str, str] = {
+    "capex_MUSD": f"{CAPEX_LABEL} (MUSD)",
+    "opex_MUSD_y": "OpEx (MUSD/y)",
+    "co2e_kg_t": "CO2e (kg/t)",
+}
+
 FIELDS: tuple[str, ...] = (
     "seed",
     "arm",
@@ -61,6 +73,7 @@ FIELDS: tuple[str, ...] = (
     "converged",
     "feasible",
     "failure_class",
+    "failure_reasons",
     "restarts",
     "x",
     *OBJECTIVES,
@@ -125,6 +138,8 @@ def paper_row(
     except (KeyError, TypeError):
         feasible = False
     basis, flags = _capex_basis(row)
+    costing = row.get("costing_failure")
+    reasons = list(costing["reasons"]) if isinstance(costing, Mapping) else None
     values = {k: reference.objective_value(row, k) for k in (*OBJECTIVES, *REPORTED)}
     line = {
         "seed": facts.seed,
@@ -137,6 +152,7 @@ def paper_row(
         "converged": converged,
         "feasible": feasible,
         "failure_class": None if converged else engine_rows.failure_label(row),
+        "failure_reasons": reasons,
         "restarts": _restarts(row),
         "x": dict(row.get("x") or {}),
         **values,
@@ -258,8 +274,8 @@ def load_frame_module() -> Any | None:
 
 
 def _curve_rows(lines: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """The search lines in the shape ``hv_frame.hypervolume_curve`` reads: the index,
-    the flags and the objectives both at the top and under ``metrics``."""
+    """The search lines, in E1's order, in the shape ``hv_frame.hypervolume_curve``
+    reads (``metrics`` with the three objectives), with the paper's own flags."""
     out = []
     for line in lines:
         if line.get("eval_index") is None:
@@ -278,30 +294,42 @@ def _curve_rows(lines: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def _counted(row: Mapping[str, Any]) -> bool:
+    """A row on the paper's curve: converged and feasible as the paper ledger has them
+    (``reference.measured_feasible``; an unsized point is failed, so never counted)."""
+    return bool(row["feasible"] and row["converged"])
+
+
 def hv_curve(
     folder: str | os.PathLike[str],
     lines: Sequence[Mapping[str, Any]],
-    frame: Mapping[str, Any] | None,
+    frame_path: str | os.PathLike[str] | None,
     frame_module: Any | None,
-) -> list[tuple[int, float, int]] | None:
-    """Write ``hv_curve.csv`` through A-S2's ``hypervolume_curve``; None (and no file)
-    when there is no frame or no frame module yet."""
-    if frame is None or frame_module is None:
+) -> tuple[list[tuple[int, float, int]], str] | None:
+    """Write ``hv_curve.csv`` through A-S2's ``hv_frame`` (``read_frame``, which checks
+    the file's hash, then ``hypervolume_curve`` with the paper's feasibility); returns
+    the curve and the frame's SHA-256, or None (and no file) when there is no frame
+    file or no frame module yet."""
+    if frame_path is None or frame_module is None or not Path(frame_path).is_file():
         return None
+    frame, digest = frame_module.read_frame(frame_path)
     rows = _curve_rows(lines)
-    curve = frame_module.hypervolume_curve(rows, frame)
-    feasible_by_index: dict[int, int] = {}
+    curve = frame_module.hypervolume_curve(rows, frame, feasible=_counted)
     count = 0
+    feasible_so_far = []
     for row in rows:
-        if row["feasible"] and row["converged"]:
-            count += 1
-        feasible_by_index[row["eval_index"]] = count
-    out = [(int(i), float(hv), feasible_by_index.get(int(i), 0)) for i, hv in curve]
-    text = "eval_index,hv_feasible_normalised,n_feasible\n" + "".join(
-        f"{i},{hv!r},{n}\n" for i, hv, n in out
-    )
-    (Path(folder) / HV_CURVE).write_text(text, encoding="ascii", newline="\n")
-    return out
+        count += 1 if _counted(row) else 0
+        feasible_so_far.append(count)
+    # hypervolume_curve indexes the rows it was given from 1: the search rows, in order
+    out = [
+        (rows[int(i) - 1]["eval_index"], float(hv), feasible_so_far[int(i) - 1])
+        for i, hv in curve
+    ]
+    lines_out = ["eval_index,hv_feasible_normalised,n_feasible"]
+    lines_out += [f"{i},{hv!r},{n}" for i, hv, n in out]
+    with open(Path(folder) / HV_CURVE, "w", encoding="ascii", newline="") as handle:
+        handle.write("".join(line + chr(10) for line in lines_out))
+    return out, digest
 
 
 def front_size(lines: Sequence[Mapping[str, Any]]) -> int:

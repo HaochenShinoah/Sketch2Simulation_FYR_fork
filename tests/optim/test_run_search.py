@@ -45,9 +45,10 @@ class StandInEngine:
     version = "a-s1-standin-engine-1"
     configuration_sha256 = None
 
-    def __init__(self, missing=None):
+    def __init__(self, missing=None, unsized=lambda call: False):
         self.missing_by_objective = dict(missing or {})
         self.calls = 0
+        self.unsized = unsized  # which calls cannot be costed (SYNTHETIC)
 
     def read_plan(self):
         return tuple(
@@ -70,6 +71,21 @@ class StandInEngine:
         cooler = abs(results["duties_kW"]["E-102"])
         beds = sum((results.get("bed_volumes_m3") or {}).values())
         capex = 1.0 + 0.02 * beds + 1e-4 * cooler
+        if self.unsized(self.calls):  # the estimate cannot size an item at this point
+            return {
+                "metrics": {
+                    "capex_MUSD": None,
+                    "opex_MUSD_y": 0.5 + 1e-4 * heater,
+                    "energy_GJ_t": 1e-3 * (heater + cooler),
+                    "co2e_kg_t": 10.0 + 1e-2 * heater,
+                },
+                "e2_breakdown": {
+                    "capex_by_unit_MUSD": None,
+                    "capex_gaps": ["E-102: area: a SYNTHETIC sizing gap"],
+                },
+                "prices_used": ["prices.toluene"],
+                "flags": [],
+            }
         return {
             "metrics": {
                 "capex_MUSD": capex,
@@ -89,17 +105,22 @@ class StandInEngine:
 
 
 class FrameStub:
-    """The signatures of A-S2's ``hv_frame`` (A-S2 brief, step 7), for tests only."""
+    """The signatures and file format of A-S2's ``hv_frame`` (pushed on
+    origin/sprint/a-s2-screening-capex at 9ca99d7; not on this branch until the
+    checkpoint merge), for tests only."""
 
-    @staticmethod
-    def fixed_frame(base_metrics, *, margin=0.5):
+    RULE = "z = (f - f_base) / |f_base|; reference z = +margin"
+    FORMAT = "s2s-hv-frame-1"
+
+    @classmethod
+    def fixed_frame(cls, base_metrics, *, margin=0.5):
         return {
             "objectives": list(OBJECTIVES),
             "base": {k: base_metrics[k] for k in OBJECTIVES},
             "scale": {k: abs(base_metrics[k]) for k in OBJECTIVES},
             "reference": {k: margin for k in OBJECTIVES},
             "margin": margin,
-            "rule": "z = (f - f_base) / |f_base|; reference z = +margin",
+            "rule": cls.RULE,
         }
 
     @staticmethod
@@ -109,18 +130,35 @@ class FrameStub:
         )
 
     @classmethod
-    def hypervolume_curve(cls, rows, frame):
+    def hypervolume_curve(cls, rows, frame, *, feasible=None):
+        test = feasible or (lambda row: row["gate"]["status"] == "ok")
+        reference = [frame["reference"][k] for k in OBJECTIVES]
         points, curve = [], []
-        for row in rows:
-            if row["feasible"] and row["converged"]:
+        for index, row in enumerate(rows, start=1):  # the position in rows, from 1
+            if test(row):
                 points.append(cls.normalise(row["metrics"], frame))
-            reference = [frame["reference"][k] for k in OBJECTIVES]
-            curve.append((row["eval_index"], hypervolume(points, reference) if points else 0.0))
+            curve.append((index, hypervolume(points, reference) if points else 0.0))
         return curve
 
     @staticmethod
-    def write_frame(path, frame):
-        Path(path).write_text(json.dumps(frame, indent=1), encoding="utf-8")
+    def frame_sha256(frame):
+        text = json.dumps(frame, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    @classmethod
+    def write_frame(cls, path, frame):
+        digest = cls.frame_sha256(frame)
+        data = {"format": cls.FORMAT, "frame": dict(frame), "sha256": digest}
+        with Path(path).open("x", encoding="utf-8") as handle:
+            handle.write(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        return digest
+
+    @classmethod
+    def read_frame(cls, path):
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if data.get("format") != cls.FORMAT or cls.frame_sha256(data["frame"]) != data["sha256"]:
+            raise ValueError(f"{path}: not a {cls.FORMAT} file with its hash")
+        return dict(data["frame"]), data["sha256"]
 
 
 # -- the setting of one launcher run -------------------------------------------------------
@@ -251,7 +289,10 @@ def test_the_launcher_end_to_end(tmp_path, arm, seed):
     assert len(curve) == 1 + len(search)
     summary = case.summary()
     assert summary["exit"] == 0 and summary["rows"] == len(search)
-    assert summary["hv_frame_sha256"] == hashlib.sha256(case.frame.read_bytes()).hexdigest()
+    assert summary["hv_frame_sha256"] == FrameStub.read_frame(case.frame)[1]
+    assert summary["hv_frame_file_sha256"] == hashlib.sha256(case.frame.read_bytes()).hexdigest()
+    assert summary["objective_labels"]["capex_MUSD"].startswith("CapEx, study estimate")
+    assert summary["sizing_failed"] == 0 and summary["hv_note"] is None
     if arm == "engine":
         assert summary["front"]["verification"] is not None  # F1/F2 ran (zero solves)
     # C0: the run folder's name and the seed override the workbook
@@ -346,6 +387,60 @@ def test_the_deadline_stops_and_the_same_command_resumes(tmp_path, arm):
     assert sorted(p["eval_id"] for p in paper) == sorted(r["eval_id"] for r in rows)
     invocations = case.manifest()["invocations"]
     assert len(invocations) == 2 and invocations[-1]["ended"].startswith("done:")
+
+
+# -- an unsized point is a failed point (Haochen, 1 Dec 20:12) -------------------------------
+
+
+@pytest.mark.parametrize("arm", ["engine", "random"])
+def test_an_unsized_point_is_a_failed_point_and_is_reported(tmp_path, arm):
+    case = Case(tmp_path, budget=12)
+    engine = StandInEngine(unsized=lambda call: call == 4)  # one point of twelve
+    assert case.run(arm=arm, engine=engine) == 0, case.output
+    rows = case.rows()
+    raw = [r for r in rows if r["gate"]["status"] == "ok" and r["metrics"]["capex_MUSD"] is None]
+    assert len(raw) == 1  # E1's ledger keeps what E1 measured: converged, no CapEx
+    assert raw[0]["e2_breakdown"]["capex_gaps"] == ["E-102: area: a SYNTHETIC sizing gap"]
+    paper = {p["eval_id"]: p for p in case.paper()}
+    line = paper[raw[0]["eval_id"]]
+    assert line["failure_class"] == "sizing_failed" and line["converged"] is False
+    assert line["feasible"] is False and line["capex_MUSD"] is None
+    assert line["failure_reasons"] == ["E-102: area: a SYNTHETIC sizing gap"]
+    summary = case.summary()
+    assert summary["sizing_failed"] == 1 and summary["exit"] == 0
+    assert summary["sizing_failed_share"] == pytest.approx(1 / summary["rows"])
+
+
+def test_the_engine_view_keeps_e1s_row_and_adds_the_reasons():
+    row = {
+        "eval_id": 3,
+        "origin": "screening",
+        "gate": {"status": "ok", "failure_label": None},
+        "metrics": {"capex_MUSD": None, "opex_MUSD_y": 1.0, "co2e_kg_t": 2.0},
+        "e2_breakdown": {"capex_by_unit_MUSD": None, "capex_gaps": ["T-101: diameter"]},
+        "e2_flags": [{"unit": "C-101", "flag": "priced_at_curve_edge_below"}],
+    }
+    view = rs.engine_view(row)
+    assert row["gate"] == {"status": "ok", "failure_label": None}  # not changed
+    assert view["gate"] == {"status": "failed", "failure_label": "sizing_failed"}
+    assert view["costing_failure"]["e1_gate_status"] == "ok"
+    assert view["costing_failure"]["reasons"][0] == "T-101: diameter"
+    assert "priced_at_curve_edge_below" in view["costing_failure"]["reasons"][1]
+    costed = {**row, "metrics": {**row["metrics"], "capex_MUSD": 3.0}}
+    assert rs.engine_view(costed) is costed
+    failed = {**row, "gate": {"status": "failed", "failure_label": "column_cap"}}
+    assert rs.engine_view(failed) is failed  # a stage-1 failure stays as it is
+
+
+def test_more_than_one_unsized_point_in_ten_stops_and_asks(tmp_path):
+    case = Case(tmp_path, budget=20)
+    engine = StandInEngine(unsized=lambda call: call > 1)  # every point after the base
+    assert case.run(arm="random", engine=engine) == 8
+    assert "could not be costed" in case.manifest()["invocations"][-1]["ended"]
+    summary = case.summary()
+    assert summary["exit"] == 8 and summary["rows"] == 10  # stopped at ten search rows
+    assert summary["sizing_failed"] == 9
+    assert not case.marker.exists()
 
 
 # -- the error exits --------------------------------------------------------------------------
