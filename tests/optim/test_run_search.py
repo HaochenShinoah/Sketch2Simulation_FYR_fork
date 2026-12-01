@@ -72,19 +72,21 @@ class StandInEngine:
         beds = sum((results.get("bed_volumes_m3") or {}).values())
         capex = 1.0 + 0.02 * beds + 1e-4 * cooler
         if self.unsized(self.calls):  # the estimate cannot size an item at this point
-            return {
+            return {  # the screening engine's form: null CapEx, "missing: ..." flags
                 "metrics": {
                     "capex_MUSD": None,
                     "opex_MUSD_y": 0.5 + 1e-4 * heater,
                     "energy_GJ_t": 1e-3 * (heater + cooler),
                     "co2e_kg_t": 10.0 + 1e-2 * heater,
                 },
-                "e2_breakdown": {
-                    "capex_by_unit_MUSD": None,
-                    "capex_gaps": ["E-102: area: a SYNTHETIC sizing gap"],
-                },
+                "e2_breakdown": {"capex_by_unit_MUSD": None, "capex_basis": "screening_estimate"},
                 "prices_used": ["prices.toluene"],
-                "flags": [],
+                "flags": {
+                    "capex_MUSD": [
+                        "CapEx, study estimate (screening, by equipment class)",
+                        "missing: E-102: area: a SYNTHETIC sizing gap",
+                    ]
+                },
             }
         return {
             "metrics": {
@@ -400,12 +402,12 @@ def test_an_unsized_point_is_a_failed_point_and_is_reported(tmp_path, arm):
     rows = case.rows()
     raw = [r for r in rows if r["gate"]["status"] == "ok" and r["metrics"]["capex_MUSD"] is None]
     assert len(raw) == 1  # E1's ledger keeps what E1 measured: converged, no CapEx
-    assert raw[0]["e2_breakdown"]["capex_gaps"] == ["E-102: area: a SYNTHETIC sizing gap"]
+    assert "missing: E-102: area: a SYNTHETIC sizing gap" in raw[0]["e2_flags"]["capex_MUSD"]
     paper = {p["eval_id"]: p for p in case.paper()}
     line = paper[raw[0]["eval_id"]]
     assert line["failure_class"] == "sizing_failed" and line["converged"] is False
     assert line["feasible"] is False and line["capex_MUSD"] is None
-    assert line["failure_reasons"] == ["E-102: area: a SYNTHETIC sizing gap"]
+    assert line["failure_reasons"] == ["missing: E-102: area: a SYNTHETIC sizing gap"]
     summary = case.summary()
     assert summary["sizing_failed"] == 1 and summary["exit"] == 0
     assert summary["sizing_failed_share"] == pytest.approx(1 / summary["rows"])
@@ -430,6 +432,71 @@ def test_the_engine_view_keeps_e1s_row_and_adds_the_reasons():
     assert rs.engine_view(costed) is costed
     failed = {**row, "gate": {"status": "failed", "failure_label": "column_cap"}}
     assert rs.engine_view(failed) is failed  # a stage-1 failure stays as it is
+
+
+def test_the_engine_view_reads_the_metrics_engines_flag_form():
+    row = {
+        "eval_id": 4,
+        "origin": "init",
+        "gate": {"status": "ok", "failure_label": None},
+        "metrics": {"capex_MUSD": None},
+        "e2_flags": {
+            "capex_MUSD": ["CapEx, study estimate", "missing: H-101: duty above the curve"],
+            "recovery": ["not computed"],
+        },
+    }
+    assert rs.engine_view(row)["costing_failure"]["reasons"] == [
+        "missing: H-101: duty above the curve"
+    ]
+
+
+def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    import sketch2sim.optim as optim_package
+    from sketch2sim.optim import metrics_engine
+
+    base = pb.check_folder(h.write_base(tmp_path))
+    calls = {}
+    fake_module = types.SimpleNamespace(
+        units_from_d0=lambda record: calls.setdefault("units", record) and "units",
+        build_cost_table=lambda units: calls.setdefault("table", units) and "table",
+    )
+
+    class Recorder:
+        def __init__(self, **kwargs):
+            calls["engine"] = kwargs
+
+    monkeypatch.setattr(metrics_engine, "MetricsEngine", Recorder)
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
+    rs._default_engine({"sha256": "s"}, "the plan", base)
+    assert calls["units"] == base.d0_record and calls["table"] == "units"
+    assert calls["engine"] == {
+        "settings": {"sha256": "s"},
+        "plan": "the plan",
+        "cost_table": "table",
+        "costing_scope": "screening",
+    }
+    rs._default_engine({"sha256": "s"}, "the plan", base, costing="strict")
+    assert calls["engine"] == {"settings": {"sha256": "s"}, "plan": "the plan"}
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", None)
+    with pytest.raises(rs._Refused, match="--costing strict"):
+        rs._default_engine({"sha256": "s"}, "the plan", base)
+
+
+def test_a_screening_run_without_the_screening_code_is_refused(tmp_path, monkeypatch):
+    import sys
+
+    import sketch2sim.optim as optim_package
+
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", None)
+    case = Case(tmp_path)
+    assert case.run(make_engine=None, arm="random") == 2
+    assert "screening_sizing" in case.manifest()["invocations"][-1]["ended"]
+    assert case.run("other", make_engine=None, arm="random", costing="cheap") == 2
 
 
 def test_more_than_one_unsized_point_in_ten_stops_and_asks(tmp_path):
@@ -549,6 +616,7 @@ def test_the_command_line_dry_run(tmp_path, capsys):
         "--base", str(case.base), "--variables", str(case.variables),
         "--workbook", str(case.workbook), "--run-folder", str(case.runs / "cli"),
         "--arm", "lhs", "--seed", "7", "--deadline-min", "5", "--dry-run",
+        "--costing", "strict",  # A-S2's screening code joins this branch at the merge
         "--marker", str(case.marker), "--fork-root", str(tmp_path),
         "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
     ]

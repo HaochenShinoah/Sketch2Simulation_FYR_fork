@@ -161,8 +161,14 @@ def sizing_reasons(row: Mapping[str, Any]) -> list[str]:
                 reasons += [str(v) for v in value]
             elif isinstance(value, str) and value.strip():
                 reasons.append(value)
-    for flag in row.get("e2_flags") or ():
-        reasons.append(flag if isinstance(flag, str) else json.dumps(flag, sort_keys=True))
+    flags = row.get("e2_flags")
+    if isinstance(flags, Mapping):  # MetricsEngine: {subject: [texts]}, "missing: ..."
+        for text in flags.get("capex_MUSD") or ():
+            if isinstance(text, str) and text.startswith("missing:"):
+                reasons.append(text)
+    elif isinstance(flags, (list, tuple)):
+        for flag in flags:
+            reasons.append(flag if isinstance(flag, str) else json.dumps(flag, sort_keys=True))
     return reasons or ["the metrics engine gave no CapEx and no reason"]
 
 
@@ -410,10 +416,39 @@ class LightGate:
 # -- the run -------------------------------------------------------------------------------
 
 
-def _default_engine(settings: Mapping[str, Any], energy_plan: Any, base: pb.PlainBase) -> Any:
-    """E2's engine from the frozen settings and the energy plan (section 7.4: A-S2's
-    screening engine is wired here once it exists)."""
-    return metrics_engine.MetricsEngine(settings=settings, plan=energy_plan)
+COSTINGS: tuple[str, ...] = ("screening", "strict")
+"""``--costing``: A-S2's screening estimate by equipment class (the default), or the
+strict engine of before the sprint (``MetricsEngine`` with its cs4 cost table)."""
+
+
+def _default_engine(
+    settings: Mapping[str, Any],
+    energy_plan: Any,
+    base: pb.PlainBase,
+    *,
+    costing: str = "screening",
+) -> Any:
+    """E2's engine from the frozen settings and the energy plan (brief section 7.4):
+    A-S2's screening factory (``screening_sizing.build_cost_table`` over the plain
+    base's D0 record, then ``MetricsEngine(..., costing_scope="screening")``), or with
+    ``costing="strict"`` the strict engine. Never a silent fallback: a screening engine
+    that is not on this branch is refused."""
+    if costing == "strict":
+        return metrics_engine.MetricsEngine(settings=settings, plan=energy_plan)
+    try:
+        from sketch2sim.optim import screening_sizing  # A-S2's, from the merge on
+    except ImportError:
+        raise _Refused(
+            EXIT_SETTINGS,
+            "the screening CapEx estimate (A-S2's screening_sizing) is not on this "
+            "branch: merge it, or pass --costing strict",
+        ) from None
+    table = screening_sizing.build_cost_table(
+        screening_sizing.units_from_d0(base.d0_record)
+    )
+    return metrics_engine.MetricsEngine(
+        settings=settings, plan=energy_plan, cost_table=table, costing_scope="screening"
+    )
 
 
 def _default_session(copy_path: Path) -> Any:
@@ -487,6 +522,7 @@ def run(
     protected: Sequence[str | os.PathLike[str]] | None = None,
     dry_run: bool = False,
     solve_budget: int | None = None,
+    costing: str = "screening",
     hv_frame: str | os.PathLike[str] | None = None,
     frame_module: Any = None,
     fork: str | os.PathLike[str] | None = None,
@@ -533,7 +569,9 @@ def run(
             deadline_min=deadline_min,
             verify_front=verify_front,
             make_session=make_session or _default_session,
-            make_engine=make_engine or _default_engine,
+            make_engine=make_engine
+            or (lambda s, p, b: _default_engine(s, p, b, costing=costing)),
+            costing=costing if make_engine is None else "injected",
             make_lookup=make_lookup or _default_lookup,
             clock=clock,
             sleep=sleep,
@@ -570,6 +608,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     deadline_min = a["deadline_min"]
     if not (isinstance(deadline_min, (int, float)) and math.isfinite(deadline_min) and deadline_min > 0):
         raise _Refused(EXIT_SETTINGS, "--deadline-min is a number of minutes above 0")
+    if a["costing"] not in (*COSTINGS, "injected"):
+        raise _Refused(EXIT_SETTINGS, f"--costing is one of {', '.join(COSTINGS)}")
     if a["agents"] or a["live_llm"]:
         raise _Refused(
             EXIT_SETTINGS,
@@ -676,6 +716,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "variables_sha256": variables_sha256,
             "deadline_min": deadline_min,
             "verify_front": a["verify_front"],
+            "costing": a["costing"],
             "dry_run": a["dry_run"],
         }
     )
@@ -957,6 +998,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "front_size": paper_log.front_size(lines),
         "front": state.get("front"),
         "objective_labels": dict(paper_log.OBJECTIVE_LABELS),
+        "costing": a["costing"],
+        "engine_version": engine.version,
+        "engine_configuration_sha256": getattr(engine, "configuration_sha256", None),
         "hv_frame": None if a["hv_frame"] is None else str(a["hv_frame"]),
         "hv_frame_sha256": frame_sha256,
         "hv_frame_file_sha256": paper_log.sha256_of(a["hv_frame"]),
@@ -985,6 +1029,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--workbook", type=Path, required=True)
     parser.add_argument("--run-folder", type=Path, required=True, help="runs/<name>")
     parser.add_argument("--arm", choices=ARMS, required=True)
+    parser.add_argument(
+        "--costing",
+        choices=COSTINGS,
+        default="screening",
+        help="CapEx: A-S2's screening estimate (default) or the strict engine",
+    )
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--deadline-min", type=float, required=True)
     parser.add_argument("--verify-front", action="store_true")
@@ -1014,6 +1064,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         verify_front=args.verify_front,
         dry_run=args.dry_run,
         solve_budget=args.solve_budget,
+        costing=args.costing,
         protected=args.protected,
         marker=args.marker,
         hv_frame=args.hv_frame,
