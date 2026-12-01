@@ -86,11 +86,11 @@ _SCREENING_PRICING = "sketch2sim.optim.screening_sizing"
 """The only module whose rule prices the screening scope (review S2, sprint A-S2)."""
 SCREENING_FLOW_PREFIX = "screening:"
 """Prefix of the screening scope's component-flow read keys (``screening:<stream>/<component>``)."""
-REFRIGERATION_CO2E_APPROVED = False
-"""Amendment 3 (1 Dec 2026): the CO2e rule for a refrigeration load is a proposal
-(progress note A-S2, Questions for Haochen) built after his yes. While False, a point
-with a refrigeration load is a failed evaluation (amendment 1, rule 4): OpEx and
-CapEx are computed, energy and CO2e leave the load out, and the row says why."""
+REFRIGERATION_CO2E_APPROVED = True
+"""Amendment 3: the CO2e rule for a refrigeration load (A-S2's question 3), approved by
+Haochen on 1 Dec 2026 at about 22:45. Were it False, a point with a refrigeration load
+would be a failed evaluation (amendment 1, rule 4): OpEx and CapEx computed, energy and
+CO2e leaving the load out, and the row saying why."""
 
 FLAG_UTILITY_FALLBACK = "utility_fallback"
 FLAG_FEED_EXCLUDED = "feed_cost_excluded_no_price"

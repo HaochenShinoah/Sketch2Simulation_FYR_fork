@@ -581,10 +581,10 @@ def test_two_coolers_either_side_of_the_cooling_water_limit(frozen):
     assert ss.utility_for_duty(frozen, 60.0, 35.0, heating=False) == "Refrigeration"
 
 
-def test_a_refrigeration_point_is_failed_until_its_co2e_rule_is_approved(frozen):
+def test_a_refrigeration_point_is_failed_while_its_co2e_rule_is_switched_off(frozen, monkeypatch):
+    monkeypatch.setattr(metrics_engine, "REFRIGERATION_CO2E_APPROVED", False)
     cold, engine, raw = refrigerated_small_engine(frozen)
     assert "capex_MUSD" not in engine.missing_by_objective
-    assert not metrics_engine.REFRIGERATION_CO2E_APPROVED
     out = engine(results=raw, utilities=None, settings=frozen)
     assert out["metrics"]["capex_MUSD"] is not None and out["metrics"]["opex_MUSD_y"] is not None
     assert out["metrics"]["co2e_kg_t"] is None
@@ -596,8 +596,8 @@ def test_a_refrigeration_point_is_failed_until_its_co2e_rule_is_approved(frozen)
         metrics_engine.MetricsEngine(settings=frozen, plan=cold)
 
 
-def test_with_the_proposed_rule_approved_every_objective_is_a_number(frozen, monkeypatch):
-    monkeypatch.setattr(metrics_engine, "REFRIGERATION_CO2E_APPROVED", True)
+def test_with_the_approved_rule_every_objective_is_a_number(frozen):
+    assert metrics_engine.REFRIGERATION_CO2E_APPROVED  # Haochen, 1 Dec 2026, about 22:45
     _, engine, raw = refrigerated_small_engine(frozen)
     out = engine(results=raw, utilities=None, settings=frozen)
     values = out["metrics"]
