@@ -35,18 +35,24 @@ How A-S1 applies the second rule (the smallest place, in A-S1's own file): `run_
 6. Paper searches on cs4 on machine A's nights: engine seeds 2 and 3, random seeds 1 to 3 (Latin hypercube only if time allows).
 Binding from amendment 5: A-S1 writes no DEFAULT rule and no prompt that decides an input of a new flowsheet (the launcher's DEFAULT constants serve D1 exports of the development case only); progress notes follow its rules; requests travel through git, addressed to one stream by name; the resume prompt is RULES.md section 7's. For information: RULES.md section 1 now names the sprint's minimum target (the cs4 run driven by all four agents, with the crash-recovery demonstration); an amendment 6 will move the launcher's agent hooks (`--agents on`, `--live-llm`) up in A-S1's order of work.
 
-Measured on the stand-in for items 4 and 5 (1 Dec, about 21:30; the launcher's engine arm through the fake backend, solve budget 80, Morris r 4; search rows by origin, plus check rows):
+**Item 5, measured on the stand-in** (1 Dec, 21:30 to 22:30; the launcher's engine arm through the fake backend, seed 1, solve budget 80, `morris_r` 4; search rows by origin; checks are the engine's check rows outside the budget):
 
-| searched variables | backbone_evals_per_run | base | Morris | initial | backbone | densify (BO) | checks | CPU time |
+| searched variables | backbone_evals_per_run | base | Morris | initial (Sobol) | backbone | densify (BO) | checks | CPU time |
 |---|---|---|---|---|---|---|---|---|
 | 4 | 15 | 1 | 18 | 5 | 56 | 0 | 26 | 5 s |
-| 4 | 5 | 1 | 18 | 5 | 20 | 36 | 26 | 187 s |
+| 5 | 15 | 1 | 22 | 6 | 51 | 0 | 31 | 6 s |
+| 6 | 15 | 1 | 28 | 7 | 34 | 10 | 37 | 127 s |
+| 7 | 15 | 1 | 32 | 7 | 40 | 0 | 41 | 6 s |
 | 8 | 15 | 1 | 36 | 7 | 36 | 0 | 45 | 6 s |
+| 4 | 5 | 1 | 18 | 5 | 20 | 36 | 26 | 187 s |
+| 5 | 5 | 1 | 22 | 6 | 10 | 41 | 31 | 325 s |
+| 6 | 5 | (running) | | | | | | |
+| 7 | 5 | (running) | | | | | | |
 | 8 | 5 | 1 | 36 | 7 | 9 | 27 | 45 | 343 s |
 
-So the profile "budget 80, Morris r 4, backbone 15" does NOT reach the fourth phase (densify, the trust-region BO) at 4 or 8 variables: the backbone's runs take the rest of the budget. With backbone 5 (the workbook row's minimum) all four phases get rows. The BO phase costs minutes of GP fitting on the stand-in (on HYSYS the solves dominate). For the advising session drafting amendment 3.
+At backbone 15 the BO phase gets rows only at 6 variables (where the backbone's runs ended early); at backbone 5 it gets rows at every count measured. The BO phase costs minutes of GP fitting on the stand-in (on HYSYS the solves dominate). The proposal is question 3.
 
-Also found for item 4 ("through the front and report code"): F2 (`pareto_run.finish_nominal_search`'s report) needs `design_basis.json` and `modelling_register.json` in the run folder's root; without them it writes no report and says why in its notes (the front is still verified). The plain base folder format holds neither. Proposal: the launcher takes `--design-basis` and `--register` (optional) and copies them into the run folder root, hashed in the launcher record; or both become optional files of the plain base format (a BASE_FOLDER.md change, which B-S1 binds to). Waiting for amendment 3 before choosing.
+Item 4's finding (F2 needs `design_basis.json` and `modelling_register.json` in the run folder's root; a case built from a drawing has neither): question 4.
 
 ## Done
 
