@@ -315,3 +315,50 @@ def test_a2_drives_e4_in_the_stand_in_four_phase_search(tmp_path, monkeypatch, n
     assert a2_record["source"] == "llm" and stored["rules"]["a2_call_id"] == a2_record["call_id"]
     origins = {row["origin"] for row in port.rows}
     assert {"base", "screening", "init"} <= origins
+
+
+# -- the chooser never raises inside a run (A-S3's request) ---------------------------------
+
+from sketch2sim.optim.agents import _harness as h  # noqa: E402
+from sketch2sim.optim.engine.config import E4Fields  # noqa: E402
+
+
+def test_the_chooser_returns_the_labelled_default_when_its_own_code_fails(ctx, monkeypatch):
+    spec, result = spec_of(IDS10), screening(SCORES10)
+    context, fake = ctx(answer(IDS10[:6]))
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("a fault while building the prompt")
+
+    monkeypatch.setattr(a2, "build_user_prompt", broken)
+    e4 = a2.make_e4_chooser(context)(result, spec)
+    _same_as_default(e4, result, spec)
+    assert e4.rules["a2_fallback"] == "agent_error" and fake.calls == []
+    (record,) = read_records(context.log_dir)
+    assert record["fallback_reason"] == "agent_error" and record["error_class"] == "RuntimeError"
+    assert record["call_id"] == e4.rules["a2_call_id"]
+    assert h.summarize(context.log_dir)["agents"]["A2"]["fallbacks"]["agent_error"] == 1
+
+
+def test_a_refused_pin_gives_the_labelled_default_not_an_exception(ctx):
+    spec, result = spec_of(IDS10), screening(SCORES10)
+    context, _ = ctx(answer(IDS10[:6]))
+    context.log_dir.mkdir(parents=True)
+    (context.log_dir / h.PIN_FILE).write_text(json.dumps({"format": h.PIN_FORMAT, "agents": {"A2": {
+        "model": "another", "effort": "medium", "max_output_tokens": 32000, "deadline_s": 300.0,
+        "harness_version": h.HARNESS_VERSION, "live": False}}}), encoding="utf-8")
+    e4 = a2.choose_e4(result, spec, context)
+    assert e4.rules["a2_fallback"] == "agent_error" and e4.source == "default"
+
+
+def test_every_output_round_trips_through_the_engine_reader(ctx):
+    spec, result = spec_of(IDS10, {"V3": (2.0, 300.0)}), screening(SCORES10)
+    outputs = []
+    context, _ = ctx(answer(IDS10[:7], logs=["V3"]))
+    outputs.append(a2.choose_e4(result, spec, context))
+    context, _ = ctx(llm.LLMError("x"), llm.LLMError("x"), llm.LLMError("x"))
+    outputs.append(a2.choose_e4(result, spec, context))
+    outputs.append(a2.choose_e4(None, spec, context))
+    for e4 in outputs:
+        assert E4Fields.from_json(e4.as_json()) == E4Fields(
+            tuple(e4.active_variables), dict(e4.scaling), e4.source, dict(e4.rules))

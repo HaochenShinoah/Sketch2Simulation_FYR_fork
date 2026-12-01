@@ -96,7 +96,9 @@ PIN_NOT_KEPT = "pin_not_kept"
 TRY_OUTCOMES = (ACCEPTED, REJECTED, LLM_ERROR, DEADLINE, PIN_NOT_KEPT)
 
 LLM_DISABLED = "llm_disabled"
-FALLBACK_REASONS = ("rejected_3", LLM_ERROR, DEADLINE, PIN_NOT_KEPT, LLM_DISABLED)
+AGENT_ERROR = "agent_error"
+"""The fallback of an agent whose own code failed around the call (``record_agent_error``)."""
+FALLBACK_REASONS = ("rejected_3", LLM_ERROR, DEADLINE, PIN_NOT_KEPT, LLM_DISABLED, AGENT_ERROR)
 _REASON_OF_LAST_TRY = {
     REJECTED: "rejected_3",
     LLM_ERROR: LLM_ERROR,
@@ -843,6 +845,40 @@ def find_record(log_dir: Path, call_id: str) -> Path:
     return matches[0]
 
 
+def record_agent_error(ctx: AgentContext, agent: str, error: BaseException, value: Any) -> str:
+    """Record an agent call that ended in its labelled fallback because the agent's own
+    code failed around the call (a refused pin, a fault in building a prompt): source
+    ``fallback``, reason ``agent_error``, no try, the error's class and short text.
+    Returns the record's call id. For an agent that must never raise (A2 inside a run)."""
+    call_id = new_call_id()
+    now = _utc_now()
+    record = {
+        "format": RECORD_FORMAT,
+        "agent": agent,
+        "call_id": call_id,
+        "harness_version": HARNESS_VERSION,
+        "code_commit": code_commit(),
+        "started_utc": now,
+        "finished_utc": now,
+        "mode": "error",
+        "live": False,
+        "pin": None,
+        "source": "fallback",
+        "fallback_reason": AGENT_ERROR,
+        "tries": 0,
+        "try_outcomes": [],
+        "errors": [],
+        "accepted_try": None,
+        "answer": None,
+        "value": to_jsonable(value),
+        "error_class": type(error).__name__,
+        "error": redact(error),
+        "transcript": {"system_prompt": None, "tries": []},
+    }
+    _write_json(Path(ctx.log_dir) / f"{agent}_{call_id}.json", record)
+    return call_id
+
+
 def record_outcome(ctx: AgentContext, call_id: str, outcome: Mapping[str, Any]) -> None:
     """Add an action's outcome to the record of call ``call_id`` (A4: after the action
     is applied). The latest is ``action_outcome``; every one is kept in order in
@@ -972,6 +1008,7 @@ def summarize(log_dir: Path) -> dict:
 
 __all__ = [
     "ACCEPTED",
+    "AGENT_ERROR",
     "AGENT_PIN",
     "AgentContext",
     "AgentOutcome",
@@ -1003,6 +1040,7 @@ __all__ = [
     "read_pin",
     "read_records",
     "read_tries",
+    "record_agent_error",
     "record_outcome",
     "redact",
     "run_agent",

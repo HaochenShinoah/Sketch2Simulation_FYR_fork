@@ -29,7 +29,14 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
-from sketch2sim.optim.agents._harness import AgentContext, AgentOutcome, run_agent
+from sketch2sim.optim.agents._harness import (
+    AGENT_ERROR,
+    AgentContext,
+    AgentOutcome,
+    LiveCallRefused,
+    record_agent_error,
+    run_agent,
+)
 from sketch2sim.optim.engine.config import (
     E4_OFFER,
     KEEP_DEFAULT,
@@ -282,14 +289,30 @@ def call_a2(result: ScreeningResult, spec: SearchSpec, ctx: AgentContext) -> Age
 
 def choose_e4(result: ScreeningResult | None, spec: SearchSpec, ctx: AgentContext) -> E4Fields:
     """E4's two fields from the model, or ``default_e4`` (labelled) when A2 is not called
-    or falls back. The A2 call's id is in ``rules["a2_call_id"]``."""
+    or falls back. The A2 call's id is in ``rules["a2_call_id"]``.
+
+    It never raises inside a run (A-S3's request: an exception of the chooser would end
+    the search with the error exit): a fault of A2's own code, or a refused pin, gives
+    ``default_e4`` labelled ``rules["a2_fallback"] = "agent_error"``, with a record of
+    the error that ``summarize`` counts. Only the pytest guard's refusal passes through."""
     if result is None or not result.usable:
         default = default_e4(result, spec)
         why = "no screening result" if result is None else "no usable screening metric"
         return replace(default, rules={**default.rules, "a2_not_called": why})
-    outcome = call_a2(result, spec, ctx)
-    fields: E4Fields = outcome.value
-    return replace(fields, rules={**fields.rules, "a2_call_id": outcome.call_id})
+    try:
+        outcome = call_a2(result, spec, ctx)
+        fields: E4Fields = outcome.value
+        return replace(fields, rules={**fields.rules, "a2_call_id": outcome.call_id})
+    except LiveCallRefused:
+        raise
+    except Exception as error:  # never end the search here: the labelled default instead
+        default = default_e4(result, spec)
+        fields = replace(default, rules={**default.rules, "a2_fallback": AGENT_ERROR})
+        try:
+            call_id = record_agent_error(ctx, AGENT, error, fields)
+        except Exception:  # the record itself failed: the label still says what happened
+            call_id = "unrecorded"
+        return replace(fields, rules={**fields.rules, "a2_call_id": call_id})
 
 
 def make_e4_chooser(ctx: AgentContext) -> Callable[[ScreeningResult | None, SearchSpec], E4Fields]:
