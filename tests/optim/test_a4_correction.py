@@ -600,17 +600,26 @@ def test_the_reserve_keeps_a_call_and_time_for_the_crash_trigger(
     tmp_path, calls, seconds, drill, asked
 ):
     evaluator = FakeEvaluator(
-        [row(1, "base"), row(2, ok=False), row(3, ok=False), row(4, ok=False)],
-        script=[row(5, crash=True), row(6)],
+        [row(1, "base")],
+        script=[
+            row(2, ok=False),
+            row(3, ok=False),
+            row(4, ok=False),  # the third failure: a cluster trigger
+            row(5, crash=True),  # in the cluster's cooldown: a crash trigger only
+            row(6),
+        ],
     )
     decider = ScriptedDecider(decision("continue"), decision("continue"))
     observer = _observer(tmp_path, evaluator, decide=decider, drill=drill)
     observer.calls, observer.a4_seconds = calls, seconds
-    cluster = a4.Trigger("cluster", (2, 3, 4), 4)
-    observer._pending = cluster
     evaluate = observer.wrap(evaluator.evaluate)
-    evaluate(request())  # the cluster trigger first, then row 5 (a crash)
-    evaluate(request())  # the crash trigger
+    for _ in range(5):
+        evaluate(request())
+    triggers = [e for e in _events(tmp_path) if e["event"] == "trigger"]
+    assert [(t["kind"], t["at_eval_id"]) for t in triggers] == [
+        ("cluster", 4),
+        ("crash", 5),
+    ]
     lines = [e for e in _events(tmp_path) if e["event"] != "trigger"]
     first = next(e for e in lines if e["kind"] == "cluster")
     crash = next(e for e in lines if e["kind"] == "crash")
@@ -626,6 +635,133 @@ def test_the_reserve_keeps_a_call_and_time_for_the_crash_trigger(
             "not_asked",
             monitor.NOT_ASKED_CALLS,
         )
+
+
+# -- the cluster and base triggers with the cooldown (brief step 2, part 2b) -------------------
+
+
+def _fail(eval_id, origin="densify"):
+    return row(eval_id, origin, ok=False, label="column_unconverged")
+
+
+def _triggers(folder):
+    return [
+        (e["kind"], e["at_eval_id"]) for e in _events(folder) if e["event"] == "trigger"
+    ]
+
+
+def _run(observer, evaluator, n):
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(n):
+        evaluate(request())
+
+
+def test_a_cluster_fires_at_its_third_failure_and_check_rows_are_left_out(tmp_path):
+    script = [
+        row(2),
+        _fail(3),
+        _fail(4, "eps_pair"),  # a check row: left out
+        _fail(5, "verify"),  # a check row: left out
+        _fail(6, "init"),
+        row(7, "init"),
+        _fail(8, "init"),  # the third failure among the search rows
+        row(9, "init"),
+        row(10, "init"),
+    ]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    decider = ScriptedDecider(decision("continue"))
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    _run(observer, evaluator, len(script))
+    assert _triggers(tmp_path) == [("cluster", 8)]
+    trigger, state = decider.asked[0]
+    assert len(decider.asked) == 1  # a cluster gives exactly one A4 call
+    assert trigger.eval_ids == (1, 2, 3, 6, 7, 8)  # the search rows only
+    assert len(evaluator.calls) == len(
+        script
+    )  # decided before row 9; the search went on
+    assert list(a4.available_actions(trigger, state)) == [
+        "continue",
+        "reset",
+        "restart",
+        "stop",
+    ]
+
+
+def test_the_cooldown_holds_ten_search_rows(tmp_path):
+    script = [_fail(i) for i in range(2, 16)]  # every search row fails
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    decider = ScriptedDecider(*[decision("continue")] * 3)
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    _run(observer, evaluator, len(script))
+    # the third failure at row 4 (four search rows); the next window ends at row 14
+    assert _triggers(tmp_path) == [("cluster", 4), ("cluster", 14)]
+    assert len(decider.asked) == 2
+
+
+def test_a_crash_wins_over_a_cluster_which_starts_its_cooldown(tmp_path):
+    script = [_fail(2), _fail(3), row(4, crash=True), _fail(5), _fail(6), row(7)]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    decider = ScriptedDecider(decision("continue"))
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    _run(observer, evaluator, len(script))
+    assert _triggers(tmp_path) == [("crash", 4)]  # rows 5 and 6 fall in the cooldown
+    assert [t.kind for t, _ in decider.asked] == ["crash"]
+
+
+def test_a_failed_base_row_is_a_trigger_with_the_base_menu(tmp_path):
+    session = FakeSession()
+    evaluator = FakeEvaluator(
+        [], script=[_fail(1, "base"), row(2, "screening"), row(3, "screening")]
+    )
+    decider = ScriptedDecider(decision("restart"))
+    observer = _observer(tmp_path, evaluator, decide=decider, session=session)
+    _run(observer, evaluator, 3)
+    assert _triggers(tmp_path) == [("base_unconverged", 1)]
+    trigger, state = decider.asked[0]
+    assert trigger.eval_ids == (1,)
+    assert list(a4.available_actions(trigger, state)) == [
+        "continue",
+        "reset",
+        "restart",
+        "stop",
+    ]
+    tier2 = replace(state, tier=2, before_boundary=True)
+    assert "shrink_bound" not in a4.available_actions(trigger, tier2)
+    assert session.log == ["restart"] and observer.restarts_by_a4 == 1
+
+
+@pytest.mark.parametrize("switch", [True, False])
+def test_a_fallback_at_a_cluster_trigger_never_stops_the_run_and_is_counted(
+    tmp_path, switch
+):
+    script = [_fail(2), _fail(3), _fail(4), row(5), row(6)]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    decider = ScriptedDecider(a4.fallback("rejected_3"))
+    observer = _observer(tmp_path, evaluator, decide=decider, stop_on_fallback=switch)
+    _run(observer, evaluator, len(script))
+    observer.close(search_returned=True)
+    assert len(evaluator.calls) == len(script)  # the run went on
+    kinds = _kinds(tmp_path)
+    assert kinds[:3] == ["trigger", "decision", "applied"]
+    summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
+    assert summary["fallbacks_by_kind_and_reason"] == {"cluster: rejected_3": 1}
+    assert summary["triggers"] == {"cluster": 1}
+
+
+def test_a_resume_finds_the_same_cluster_and_base_triggers(tmp_path):
+    script = [_fail(1, "base"), row(2), _fail(3), _fail(4), row(5), row(6)]
+    evaluator = FakeEvaluator([], script=script)
+    first = _observer(
+        tmp_path, evaluator, decide=ScriptedDecider(*[decision("continue")] * 2)
+    )
+    _run(first, evaluator, len(script))
+    first.close(search_returned=True)
+    found = _triggers(tmp_path)
+    assert found == [("base_unconverged", 1), ("cluster", 4)]
+    again = ScriptedDecider()
+    second = _observer(tmp_path, evaluator, decide=again)
+    assert [(t.kind, t.at_eval_id) for t in second._found] == found
+    assert second._pending is None and again.asked == []
 
 
 # -- the agent: the schema, the prompt, the check and the decider (brief step 3) ----------------
