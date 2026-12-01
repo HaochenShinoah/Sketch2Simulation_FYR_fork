@@ -3264,20 +3264,26 @@ class Evaluator:
         """Rule 4 of 1 Dec 2026 (sprint A-S2): a converged point the screening estimate
         cannot price becomes a failed evaluation of class ``sizing_failed``."""
         found = e2.get("metrics") if isinstance(e2, Mapping) else None
+        breakdown = e2.get("e2_breakdown") if isinstance(e2, Mapping) else None
+        marked = list((breakdown or {}).get("screening_failed") or ())
         if (
             getattr(self, "_screening", False)
             and attempt.record["status"] == "ok"
             and isinstance(found, Mapping)
-            and found.get("capex_MUSD") is None
+            and (found.get("capex_MUSD") is None or marked)
         ):
             flags = e2.get("e2_flags") or {}
+            capex_null = found.get("capex_MUSD") is None
             attempt.record = {
                 **attempt.record,
                 "status": "failed",
                 "failure_label": SIZING_FAILED,
                 "sizing_failure": {
-                    "objective": "capex_MUSD",
-                    "reasons": list(flags.get("capex_MUSD", ())),
+                    "objective": "capex_MUSD" if capex_null else "co2e_kg_t",
+                    "reasons": [
+                        *(flags.get("capex_MUSD", ()) if capex_null else ()),
+                        *marked,
+                    ],
                 },
             }
         return e2

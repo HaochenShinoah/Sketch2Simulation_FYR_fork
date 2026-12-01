@@ -86,6 +86,15 @@ _SCREENING_PRICING = "sketch2sim.optim.screening_sizing"
 """The only module whose rule prices the screening scope (review S2, sprint A-S2)."""
 SCREENING_FLOW_PREFIX = "screening:"
 """Prefix of the screening scope's component-flow read keys (``screening:<stream>/<component>``)."""
+REFRIGERATION_CO2E_APPROVED = False
+"""Amendment 3 (1 Dec 2026): the CO2e rule for a refrigeration load is a proposal
+(progress note A-S2, Questions for Haochen) built after his yes. While False, a point
+with a refrigeration load is a failed evaluation (amendment 1, rule 4): OpEx and
+CapEx are computed, energy and CO2e leave the load out, and the row says why."""
+
+FLAG_UTILITY_FALLBACK = "utility_fallback"
+FLAG_FEED_EXCLUDED = "feed_cost_excluded_no_price"
+
 FLAG_STRICT_NO_TABLE = (
     "no strict cost table: the class-based strict path covers the development "
     "case's unit set only"
@@ -978,9 +987,12 @@ class MetricsEngine:
         if self._refrigeration_keys:  # only in the screening scope (refused above)
             energy_rows_used = sorted(
                 {
-                    "Electricity" if metrics.utility_family(r) == "refrigeration" else r
+                    ("Electricity" if REFRIGERATION_CO2E_APPROVED else None)
+                    if metrics.utility_family(r) == "refrigeration"
+                    else r
                     for r in rows_used
                 }
+                - {None}
             )
         self._energy_rows = energy_co2e.read_rows(settings, energy_rows_used)
         self._opex_rows = opex.read_rows(
@@ -1062,6 +1074,7 @@ class MetricsEngine:
             {
                 name: ("electricity" if family == "refrigeration" else family)
                 for name, family in families.items()
+                if family != "refrigeration" or REFRIGERATION_CO2E_APPROVED
             },
             heating_bases,
             drives,
@@ -1774,8 +1787,23 @@ class MetricsEngine:
             else {k: self._number("bed_volumes_m3", k, v) for k, v in beds_raw.items()}
         )
         energy_loads = loads
-        if self._refrigeration_keys:
+        refrigeration_pending = []
+        for key in self._refrigeration_keys:
+            flags.setdefault(key, []).append(
+                f"{FLAG_UTILITY_FALLBACK}: {key} on {self._resolved[key]} (cooling water "
+                "cannot serve this duty; amendment 3)"
+            )
+        if self._refrigeration_keys and REFRIGERATION_CO2E_APPROVED:
             energy_loads = self._refrigeration_as_electricity(loads, flags)
+        elif self._refrigeration_keys:
+            energy_loads = [
+                load for load in loads if load.key not in self._refrigeration_keys
+            ]
+            refrigeration_pending = [
+                f"{key}: the CO2e rule of a refrigeration load awaits Haochen's "
+                "approval (amendment 3); energy and CO2e leave this load out"
+                for key in self._refrigeration_keys
+            ]
         energy = energy_co2e.compute(
             self._energy_rows, energy_loads, product_kg_h=product_kg_h
         )
@@ -1792,8 +1820,8 @@ class MetricsEngine:
         ]
         for f in self._unpriced_feeds:
             flags.setdefault("opex_MUSD_y", []).append(
-                f"feed {f.stream} ({f.material}): no price row in the workbook, its "
-                "cost is left out of OpEx (amendment 3 (a))"
+                f"{FLAG_FEED_EXCLUDED}: {f.stream} ({f.material} has no price row; its "
+                "cost is left out of OpEx at every point, amendment 3)"
             )
         credited = (
             None
@@ -1907,6 +1935,13 @@ class MetricsEngine:
             breakdown["costing_factors"] = costing_factors
         if screening is not None:
             breakdown.update(screening["breakdown"])
+            # Rule 4 (amendment 1) also takes a point whose objective an approved
+            # rule cannot yet give (amendment 3: a refrigeration load's CO2e).
+            if refrigeration_pending:
+                breakdown["screening_failed"] = refrigeration_pending
+                out_metrics["co2e_kg_t"] = None
+                out_metrics["co2e_annual_t_y"] = None
+                flags.setdefault("co2e_kg_t", []).extend(refrigeration_pending)
         if study is not None:
             breakdown["costing_point"] = asdict(study.point)
             breakdown["costing_scale_factor"] = study.scale_factor

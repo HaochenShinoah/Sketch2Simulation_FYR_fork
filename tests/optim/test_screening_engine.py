@@ -537,7 +537,8 @@ def test_a_feed_without_a_price_row_is_left_out_of_opex_and_flagged(frozen):
     assert not any("made_up_feed" in gap for gap in engine.missing_by_objective.get(
         "opex_MUSD_y", ()))  # fmt: skip
     out = engine(results=small_raw(engine), utilities=None, settings=frozen)
-    assert any("FEED (made_up_feed): no price row" in f for f in out["flags"]["opex_MUSD_y"])
+    assert any(f.startswith("feed_cost_excluded_no_price: FEED")
+               for f in out["flags"]["opex_MUSD_y"])
     assert "made_up_feed" not in json.dumps(out["e2_breakdown"]["raw_material_cost_MUSD_y"])
 
 
@@ -554,9 +555,7 @@ def test_a_temperature_cross_at_a_converged_point_is_a_sizing_gap(frozen):
 
 
 
-def test_a_cooler_on_refrigeration_gets_priced_and_flagged(frozen):
-    """Amendment 3 (b): the search can start; OpEx prices the refrigeration row,
-    energy and CO2e count its machine's electricity, CapEx sizes the cooler."""
+def refrigerated_small_engine(frozen):
     plan = small_plan()
     cold = EnginePlan(
         **{**plan.__dict__,
@@ -570,19 +569,132 @@ def test_a_cooler_on_refrigeration_gets_priced_and_flagged(frozen):
     engine = metrics_engine.MetricsEngine(
         settings=frozen, plan=cold, cost_table=table, costing_scope="screening"
     )
-    assert "capex_MUSD" not in engine.missing_by_objective
     raw = small_raw(engine)
     raw["costing_stream_T_C"].update({"Gas out": 30.0, "Gas product": 5.0})
+    return cold, engine, raw
+
+
+def test_two_coolers_either_side_of_the_cooling_water_limit(frozen):
+    """Amendment 3 (b): the first cooler takes cooling water, the second the
+    refrigeration row (flagged in the engine's row, as the test above shows)."""
+    assert ss.utility_for_duty(frozen, 150.0, 60.0, heating=False) == "Cooling Water"
+    assert ss.utility_for_duty(frozen, 60.0, 35.0, heating=False) == "Refrigeration"
+
+
+def test_a_refrigeration_point_is_failed_until_its_co2e_rule_is_approved(frozen):
+    cold, engine, raw = refrigerated_small_engine(frozen)
+    assert "capex_MUSD" not in engine.missing_by_objective
+    assert not metrics_engine.REFRIGERATION_CO2E_APPROVED
     out = engine(results=raw, utilities=None, settings=frozen)
-    assert out["metrics"]["capex_MUSD"] is not None
-    assert any("amendment 3 (b)" in f for f in out["flags"]["COOLER"])
-    cooler = out["e2_breakdown"]["capex_screening_items"]["COOLER"]
-    assert cooler["size"] > 0
-    metrics_out = out["metrics"]
-    assert all(metrics_out[k] is not None for k in ("opex_MUSD_y", "energy_GJ_t", "co2e_kg_t"))
+    assert out["metrics"]["capex_MUSD"] is not None and out["metrics"]["opex_MUSD_y"] is not None
+    assert out["metrics"]["co2e_kg_t"] is None
+    assert out["e2_breakdown"]["screening_failed"]
+    assert any(f.startswith("utility_fallback: COOLER") for f in out["flags"]["COOLER"])
     assert out["e2_breakdown"]["utility_cost_by_unit_MUSD_y"]["COOLER"] > 0
-    # COP = 0.6 x 253.15 / (323.15 - 253.15) with the template's rows.
-    assert any("COP 2.17" in f for f in out["flags"]["COOLER"])
     # The strict scope still refuses a refrigeration load at build.
     with pytest.raises(metrics.MetricsError, match="Refrigeration"):
         metrics_engine.MetricsEngine(settings=frozen, plan=cold)
+
+
+def test_with_the_proposed_rule_approved_every_objective_is_a_number(frozen, monkeypatch):
+    monkeypatch.setattr(metrics_engine, "REFRIGERATION_CO2E_APPROVED", True)
+    _, engine, raw = refrigerated_small_engine(frozen)
+    out = engine(results=raw, utilities=None, settings=frozen)
+    values = out["metrics"]
+    assert all(values[k] is not None for k in ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t"))
+    assert "screening_failed" not in out["e2_breakdown"]
+    # COP = 0.6 x 253.15 / (323.15 - 253.15) with the template's rows.
+    assert any("COP 2.17" in f for f in out["flags"]["COOLER"])
+    assert any(f.startswith("utility_fallback: COOLER") for f in out["flags"]["COOLER"])
+
+
+
+def two_feed_case(frozen, *, product_price=False):
+    """The small plant with a second, priced feed (a made-up material priced like the
+    template's first raw-material row), optionally a price row under the product's name."""
+    import copy
+
+    from sketch2sim.optim.settings import settings_sha256
+
+    data = copy.deepcopy(frozen)
+    template_row = next(r for r in data["prices"].values()
+                        if isinstance(r, dict) and r.get("role") == "raw_material")  # fmt: skip
+    data["prices"]["made_up_priced"] = dict(template_row)
+    if product_price:
+        data["prices"]["light"] = dict(template_row)
+    data["sha256"] = settings_sha256(data)
+    plan = small_plan()
+    plan = EnginePlan(**{**plan.__dict__, "feeds": (
+        *plan.feeds, StreamPlan("FEED2", "Second feed", ("Heavy", "Light"), "made_up_priced"))})
+    table = ss.build_cost_table(ss.units_from_d0(h.small_plant_record()))
+    engine = metrics_engine.MetricsEngine(settings=data, plan=plan, cost_table=table,
+                                          costing_scope="screening")  # fmt: skip
+    return data, engine
+
+
+def test_two_feeds_one_without_a_price_row(frozen):
+    data, engine = two_feed_case(frozen)
+    outs = []
+    for scale in (1.0, 1.4):
+        raw = small_raw(engine)
+        raw["component_flows_kgmole_h"].update(
+            {"FEED2/Light": 10.0 * scale, "FEED2/Heavy": 5.0 * scale})
+        outs.append(engine(results=raw, utilities=None, settings=data))
+    for out in outs:
+        assert out["metrics"]["opex_MUSD_y"] is not None
+        assert set(out["e2_breakdown"]["raw_material_cost_MUSD_y"]) == {"FEED2"}
+        assert any(f.startswith("feed_cost_excluded_no_price: FEED ")
+                   for f in out["flags"]["opex_MUSD_y"])  # fmt: skip
+    # The priced feed's cost scales with its flow; the unpriced one never enters.
+    first, second = (o["e2_breakdown"]["raw_material_cost_MUSD_y"]["FEED2"] for o in outs)
+    assert second == pytest.approx(1.4 * first)
+    # A price row under the product's name changes nothing.
+    data_p, engine_p = two_feed_case(frozen, product_price=True)
+    raw = small_raw(engine_p)
+    raw["component_flows_kgmole_h"].update({"FEED2/Light": 10.0, "FEED2/Heavy": 5.0})
+    with_product = engine_p(results=raw, utilities=None, settings=data_p)
+    assert with_product["metrics"] == outs[0]["metrics"]
+
+
+def test_the_product_name_join_on_another_shape(frozen):
+    """E1 writes raw.product as <component.lower()>_mass_flow_kg_h and x_<component.lower()>
+    (evaluator.Evaluator._raw); the engine reads them with the plan's product. The small
+    plant has other names, one column, no reactor and no recycle."""
+    plan = EnginePlan(**{**small_plan().__dict__, "product": "Heavy"})
+    table = ss.build_cost_table(ss.units_from_d0(h.small_plant_record()))
+    engine = metrics_engine.MetricsEngine(settings=frozen, plan=plan, cost_table=table,
+                                          costing_scope="screening")  # fmt: skip
+    component = "Heavy"  # the component the base folder names for the product
+    raw = small_raw(engine)
+    raw["product"] = {f"{component.lower()}_mass_flow_kg_h": 3000.0,
+                      f"x_{component.lower()}": 0.97}  # fmt: skip
+    out = engine(results=raw, utilities=None, settings=frozen)
+    assert out["metrics"]["purity"] == 0.97 and out["metrics"]["co2e_kg_t"] is not None
+    raw["product"] = {"light_mass_flow_kg_h": 3000.0, "x_light": 0.97}
+    out = engine(results=raw, utilities=None, settings=frozen)
+    assert out["metrics"]["purity"] is None
+    assert "read missing: raw.product.x_heavy" in out["flags"]["purity"]
+
+
+def test_e1_turns_a_point_the_engine_marks_into_a_sizing_failure():
+    """Rule 4 for the pending refrigeration CO2e rule: CapEx priced, the point failed."""
+    from types import SimpleNamespace
+
+    from sketch2sim.optim import evaluator as e1
+
+    attempt = SimpleNamespace(record={"status": "ok", "failure_label": None})
+    e2 = {
+        "metrics": {"capex_MUSD": 1.0, "co2e_kg_t": None},
+        "e2_breakdown": {"screening_failed": ["COOLER: the CO2e rule awaits approval"]},
+        "e2_flags": {},
+    }
+    e1.Evaluator._sizing_outcome(SimpleNamespace(_screening=True), attempt, e2)
+    assert attempt.record["status"] == "failed"
+    assert attempt.record["failure_label"] == e1.SIZING_FAILED
+    assert attempt.record["sizing_failure"] == {
+        "objective": "co2e_kg_t", "reasons": ["COOLER: the CO2e rule awaits approval"]}
+    unmarked = SimpleNamespace(record={"status": "ok", "failure_label": None})
+    e1.Evaluator._sizing_outcome(
+        SimpleNamespace(_screening=True), unmarked,
+        {"metrics": {"capex_MUSD": 1.0}, "e2_breakdown": {}, "e2_flags": {}})
+    assert unmarked.record["status"] == "ok"
