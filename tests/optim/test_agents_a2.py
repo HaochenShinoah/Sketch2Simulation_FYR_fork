@@ -3,6 +3,7 @@ and a fake model; and once inside the stand-in four-phase search."""
 
 from __future__ import annotations
 
+import inspect
 import json
 import re
 from dataclasses import replace
@@ -303,10 +304,13 @@ def test_a2_drives_e4_in_the_stand_in_four_phase_search(tmp_path, monkeypatch, n
     scripted(monkeypatch, lambda i, search: {**search.spec.held, **{v: 0.3 + 0.01 * i for v in search.space.kept}})
     fake = ScriptedModel(_answer_from_prompt)
     chooser = a2.make_e4_chooser(AgentContext(log_dir=tmp_path / "agents", call=fake))
-    monkeypatch.setattr(loop, "default_e4", chooser)
     (tmp_path / "search").mkdir()
     record = SearchRecord(tmp_path / "search")
-    result = dispatch(port, record, settings)
+    if "e4_chooser" in inspect.signature(loop.run_search).parameters:
+        result = dispatch(port, record, settings, e4_chooser=chooser)  # A-S3's hook, after merge 1
+    else:
+        monkeypatch.setattr(loop, "default_e4", chooser)  # the same call site, before the hook
+        result = dispatch(port, record, settings)
     stored = record.get("e4")
     assert stored["source"] == "llm" and stored["rules"]["kept"].startswith("A2:")
     assert result.e4.active_variables == ids[:6]  # U7 has the smallest effect
