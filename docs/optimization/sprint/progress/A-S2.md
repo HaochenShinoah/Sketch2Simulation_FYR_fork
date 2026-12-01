@@ -12,11 +12,17 @@ Branch `sprint/a-s2-screening-capex`, cut from `sprint/dec7` at 075121c. Brief: 
 
 | step | what | tests | commit |
 |---|---|---|---|
-| 0 | Branch created from `origin/sprint/dec7` (075121c); `import sketch2sim` resolves inside the worktree. Baseline of the related existing tests (`test_sizing`, `test_metrics`, `test_metrics_engine`, `test_capex_*` (4 files), `test_settings_*` (9 files)) | 1037 passed, 319 s | this commit |
+| 0 | Branch created from `origin/sprint/dec7` (075121c); `import sketch2sim` resolves inside the worktree. Baseline of the related existing tests (`test_sizing`, `test_metrics`, `test_metrics_engine`, `test_capex_*` (4 files), `test_settings_*` (9 files)) | 1037 passed, 319 s | 5ad5b44 |
+| 1-5 | `sketch2sim/optim/screening_sizing.py` (no case tag; a test greps it): the constants table `SCREENING_DEFAULTS` (each entry value, unit, DEFAULT, source; class rows for 10 classes from Turton Tables A.2-A.6, U for two new services and the drum, column and Trouton constants from Turton Table 11.6 and Towler and Sinnott Table 12.1, Fig. 11.29, sections 8.6 and 8.10), `units_from_d0`, `build_cost_table` (by HYSYS TypeName; unknown type -> `ScreeningTypeError`), the kernels (exchanger area, drum, column vapour rate and diameter, ideal-gas density, Eq. A.3 and Eq. A.2, governing pressure), `utility_for_duty`, `size_screening` (from one point's reads) and `price_screening` (edge pricing with `priced_at_curve_edge_below/above`, the true size kept; any missing size gives None with reasons). Hand check `docs/optimization/sprint/A-S2_hand_check.md`: fixed-tube cooler and centrifugal pump, hand and code agree within 0.01 %. Tests `tests/optim/test_screening_sizing.py` with the stand-in helper `tests/optim/a_s2_helpers.py` (made-up names: a development-shaped record and a small plant of another shape) | 24 passed | this commit |
 
 ## Next step
 
-Step 1, the hand check: `docs/optimization/sprint/A-S2_hand_check.md` (a fixed-tube cooler on cooling water and a centrifugal pump, both carbon steel, on invented round readings; every number with its Turton table and page) and `tests/optim/test_screening_sizing.py::test_hand_check_*` asserting the code's numbers within 0.5 %.
+Step 7 first (`hv_frame.py` with `tests/optim/test_hv_frame.py`, A-S1 needs the interface tonight), then step 6: the `costing_scope="screening"` engine in `metrics_engine.py` (version `e2-6-screening`), its read plan (stream T, port pressures, component flows of drum outlets and column tops), the additive `evaluator.py` admission of the screening engine's port-pressure reads, `tests/optim/test_screening_engine.py` (cs4-shaped and small plant; golden strict-path outputs unchanged), then the offline replay of the stored run 6 / first E1 reads into this note only.
+
+## For A-S1 (interface, as of steps 1-5)
+
+- The screening scope needs no workbook row: build `cs4_search.xlsx` from the template as it is (question 3 above).
+- The cost table: `screening_sizing.build_cost_table(screening_sizing.units_from_d0(d0_record))` reads `handle_table.units`, `structure_operations` and, if present, `tags` of D0's record. The engine factory (`MetricsEngine(..., costing_scope="screening")`) comes with step 6.
 
 ## HYSYS runs
 
