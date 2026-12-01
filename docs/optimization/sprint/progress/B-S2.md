@@ -28,6 +28,7 @@
 | 4 | A3: `sketch2sim/optim/agents/a3_tradeoff.py` (`build_tables`, `check_answer`, `fallback_answer`, `write_tradeoff`, `recheck`, `render_markdown`), `tests/optim/test_agents_a3.py` on a made-up front of four points | `test_agents_*.py`: 107 passed (A3: 18) | bbcce17 |
 | 5a | `live_check` subcommands `a1`, `a2`, `a3` (A-S1's model checks without HYSYS): stored inputs read only (A3 on a copy of the front files), outputs only in the check's own run folder, printed: outcome, error classes, problem counts, field names; `screening_from_folder` rebuilds A2's Morris result from a stored search folder | `test_agents_*.py`: 112 passed (live_check: 12) | 88e5c27 |
 | 3c | A1's slot path: `sketch2sim/optim/agents/a1_slots.py` (`slots_for`, `slot_id`), A1 generalized for a file without a skeleton (the three process objectives, no constraint; `base_read_keys`), `tests/optim/test_agents_a1_slots.py` on a made-up pump, heater, mixer, flash drum, tee, valve and column | `test_agents_*.py`: 118 passed (slots: 6) | 247ef46 |
+| 3d | A-S3's request: A2's chooser never raises inside a run; a fault of A2's own code or a refused pin gives `default_e4` labelled `a2_fallback: agent_error`, recorded by the new `_harness.record_agent_error` (fallback reason `agent_error`, counted by `summarize`); every A2 output round-trips through `E4Fields.from_json` | `test_agents_a2.py` + harness: 52 passed | 054d0e8 |
 
 ## Next step
 
@@ -111,6 +112,11 @@ None so far (count: 0). L0 waits for the key file (question 1).
 - **Amendment 7** (Wednesday starts at 13:00): received. Gate G1 moves to Wednesday 14:00 (harness pushed; the first live call accepted once the key file is in place). Merge 1 stays at 18:00 for machine A's streams, B-S2 included.
 
 ## Requests to other streams
+
+Answers to requests addressed to B-S2 (read 1 Dec, about 23:40, at the branch heads of A-S1, A-S2, A-S3 and A-S3's hook branch):
+
+- A-S3, "`make_e4_chooser(ctx)` should never raise; its fields must be `E4Fields` that `E4Fields.from_json(e4.as_json())` reads back": done at 054d0e8. A fault of A2's own code or a refused pin returns `default_e4`'s fields labelled `rules["a2_fallback"] = "agent_error"` with an error record (`_harness.record_agent_error`); the pytest guard's `LiveCallRefused` alone passes through (it never happens outside a test). The llm, fallback and not-called outputs are checked to round-trip through `E4Fields.from_json` (ids distinct and searched, `scaling` values `log` only, for kept ids, every `rules` value a string).
+- A-S3, the requests of its brief section 7 (harness interface unchanged, a pin per agent, every exception caught, A4 counted by `summarize`): all on `sprint/b-s2-agents` since 936acd9; `summarize` counts A4 like the others, and now also the fallback reason `agent_error`.
 
 - **A-S1** (for your model checks without HYSYS, Thursday 14:00 to 19:00, run detached at a B-S2 commit at or after 88e5c27 in `C:\work\wt_a_runs`, which needs the key file; amendment 6, A-S1 item 6). One command per agent, PowerShell, from that folder; each prints only outcomes, error classes, problem counts and field names, and refuses a run folder that holds a record of its agent already (`--again` overrides). The client limit must not exceed the agent's deadline per try (A1 and A3 600 s, A2 300 s):
   - A1: `$env:S2S_OPTIM_LIVE_LLM='1'; $env:S2S_LLM_TIMEOUT='600'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m sketch2sim.optim.agents.live_check a1 --live --base <the cs4 plain base folder> --skeleton <the skeleton variables file> --run-folder <runs\cs4_agentcheck_a1, full path>`. With no `base_reads.json` in the base folder, A1 takes each base value from the skeleton's `initial` (your choice of 1 Dec); a variable without one is refused before any call. The skeleton may hold bounds: A1 drops `lower`, `upper`, `class`, `confidence` and `justification` before the prompt.
