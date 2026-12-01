@@ -103,6 +103,7 @@ __all__ = [
     "QUIESCENCE_POLL_S",
     "REFERENCE_ORIGINS",
     "RAW_GROUPS",
+    "SIZING_FAILED",
     "RPC_GONE",
     "SEARCH_ORIGINS",
     "SETTINGS_READ",
@@ -217,6 +218,12 @@ SETTING_MEMBERS: dict[str, tuple[str, ...]] = {
     ),
 }
 """The members a settings set may write, by object word (point 11)."""
+
+SIZING_FAILED = "sizing_failed"
+"""Sprint A-S2, Haochen's rule 4 (1 Dec 2026): a point whose HYSYS solve passed stage 1
+but whose screening CapEx cannot be sized or priced is a failed evaluation with this
+failure class, its reasons kept in the gate record and its raw reads kept in the row
+(the G2 ladder never runs on it). Only a screening engine produces it."""
 
 RAW_GROUPS: tuple[str, ...] = (
     "duties_kW",
@@ -1809,6 +1816,7 @@ class Evaluator:
             and metrics_engine.costing_scope == SCREENING_SCOPE
             and not self._full_study
         )
+        self._screening = screening_engine
         if screening_engine:
             expected = _check_raw_reads(
                 [
@@ -2383,7 +2391,8 @@ class Evaluator:
             and request.origin in SEARCH_ORIGINS
             and not attempt.timed_out
             and attempt.record["status"] == "failed"
-            and attempt.record["failure_label"] not in ("timeout", "no_product")
+            and attempt.record["failure_label"]
+            not in ("timeout", "no_product", SIZING_FAILED)
         )
 
     def _run_ladder(
@@ -3244,12 +3253,34 @@ class Evaluator:
 
     def _cost_attempt(self, attempt: _Attempt) -> dict[str, Any]:
         if not self._full_study:
-            return self._run_engine(attempt.raw)
+            return self._sizing_outcome(attempt, self._run_engine(attempt.raw))
         # Only the admitting attempt reaches E2; ladder intermediates do not
         # supply their scale or native observations to the final cure.
         return self._run_engine(
             attempt.raw, scale_factor=attempt.s, cost_point=attempt.cost_point
         )
+
+    def _sizing_outcome(self, attempt: _Attempt, e2: dict[str, Any]) -> dict[str, Any]:
+        """Rule 4 of 1 Dec 2026 (sprint A-S2): a converged point the screening estimate
+        cannot price becomes a failed evaluation of class ``sizing_failed``."""
+        found = e2.get("metrics") if isinstance(e2, Mapping) else None
+        if (
+            getattr(self, "_screening", False)
+            and attempt.record["status"] == "ok"
+            and isinstance(found, Mapping)
+            and found.get("capex_MUSD") is None
+        ):
+            flags = e2.get("e2_flags") or {}
+            attempt.record = {
+                **attempt.record,
+                "status": "failed",
+                "failure_label": SIZING_FAILED,
+                "sizing_failure": {
+                    "objective": "capex_MUSD",
+                    "reasons": list(flags.get("capex_MUSD", ())),
+                },
+            }
+        return e2
 
     def _run_engine(
         self, raw: dict[str, Any], *, scale_factor=None, cost_point=None
@@ -3352,6 +3383,10 @@ class Evaluator:
     ) -> dict[str, Any]:
         record = attempt.record
         ok = record["status"] == "ok" and attempt.s is not None
+        # A sizing failure keeps its solved reads (rule 4, sprint A-S2).
+        kept = attempt.s is not None and (
+            ok or record.get("failure_label") == SIZING_FAILED
+        )
         row: dict[str, Any] = {
             "eval_id": self.ledger.next_eval_id(),
             "run_id": self.run_id,
@@ -3367,8 +3402,8 @@ class Evaluator:
         row["n_solves"] = len(times)
         row["solve_s"] = math.fsum(times) / len(times) if times else None
         row["acq_s"] = request.acq_s
-        row["scale_factor"] = attempt.s if ok else None
-        row["raw"] = attempt.raw if ok else None
+        row["scale_factor"] = attempt.s if kept else None
+        row["raw"] = attempt.raw if kept else None
         row["e2_breakdown"] = attempt.e2.get("e2_breakdown")
         row["metrics"] = attempt.e2.get("metrics")
         row["derived"] = attempt.e2.get("derived")

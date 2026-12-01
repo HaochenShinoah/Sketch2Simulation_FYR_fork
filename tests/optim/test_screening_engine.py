@@ -108,7 +108,7 @@ def small_raw(engine):
     return raw_for(
         engine,
         temperatures=h.SMALL_T,
-        pressures=lambda name: h.SMALL_P.get(name, 300.0),
+        pressures=lambda name: h.SMALL_P.get(name, 320.0),
         flows={**h.SMALL_FLOWS, "Feed": {"Light": 90.0, "Heavy": 50.0}},
         duties=h.SMALL_DUTIES,
         powers=h.SMALL_POWERS,
@@ -409,3 +409,46 @@ def test_e1_evaluates_a_point_with_the_screening_engine_on_the_stand_in(tmp_path
     assert row["derived"] is not None or row["metrics"]["opex_MUSD_y"] is None
     assert "V-102" in breakdown["capex_screening_edge_items"]
     assert ss.CAPEX_LABEL in row["e2_flags"]["capex_MUSD"]
+
+
+def test_a_point_the_estimate_cannot_price_is_a_failed_evaluation(tmp_path, frozen, monkeypatch):
+    """Haochen's rule 4 (1 Dec 2026): failure class sizing_failed, reasons and reads kept."""
+    from sketch2sim.optim.engine.rows import converged
+
+    from . import test_capex_evaluator_integration as integ
+    from . import test_evaluator as plant
+    from .test_specification import make_plan
+
+    (tmp_path / "plan").mkdir()
+    plant_plan = make_plan(tmp_path / "plan", run3_acceptance=True)
+    energy = integ.energy_plan(plant_plan, bind=False)
+    table = ss.build_cost_table(ss.units_from_d0(plant_plan.d0.record))
+    engine = metrics_engine.MetricsEngine(
+        settings=frozen, plan=energy, cost_table=table, costing_scope="screening"
+    )
+    monkeypatch.setattr(
+        ss, "price_screening",
+        lambda settings, items: ss.ScreeningCapex(None, None, {}, {}, ("X: stand-in gap",)),
+    )  # fmt: skip
+
+    class NoLadder:
+        version = "test"
+
+        def __call__(self, context):
+            raise AssertionError("the ladder must not run on a sizing failure")
+
+    world, evaluator = plant.build(
+        tmp_path, metrics_engine=engine, settings_data=frozen, raw_reads=engine.read_plan(),
+        utilities={row.key: row.utility for row in energy.energy_streams},
+        lookup=lambda world: integ.standin_lookup(
+            world, plant_plan, optional_pressure=integ.Reading(250.0, "kPa"),
+            optional_top=integ.Reading(118.0, "C")),
+        ladder=NoLadder(),
+    )  # fmt: skip
+    with evaluator:
+        row = evaluator.evaluate(evaluator.base_request()).row
+    assert row["gate"]["status"] == "failed"
+    assert row["gate"]["failure_label"] == "sizing_failed"
+    assert "missing: X: stand-in gap" in row["gate"]["sizing_failure"]["reasons"]
+    assert row["raw"] is not None and row["scale_factor"] is not None
+    assert row["metrics"]["capex_MUSD"] is None and not converged(row)

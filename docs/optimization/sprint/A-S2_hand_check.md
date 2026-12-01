@@ -83,4 +83,4 @@ All agree well inside the 0.5 % of the brief. The code takes the curves, CEPCI a
 
 ## Accuracy label
 
-Turton Table 7.1 (PDF p. 203) names this a study (major equipment, factored) estimate: the major equipment is listed, roughly sized and costed from generalized charts. Table 7.2 (PDF p. 204, AACE class 4) gives it an accuracy 3 to 12 times that of a class 1 estimate (+6 % / -4 %), so about +18 to +72 % and -12 to -48 % (Example 7.1). Rows carry the flag "study estimate (screening, by equipment class)".
+"CapEx, study estimate". Turton Table 7.1 (PDF p. 203) names this a study (major equipment, factored) estimate: the major equipment is listed, roughly sized and costed from generalized charts. His section 7.1 (PDF p. 206) states that the preliminary and study estimates based on a PFD, which his text uses, are accurate in the range of +40 % to -25 %; Table 7.2 (PDF p. 204) files such an estimate under AACE class 4. The ledger keeps `capex_basis = "screening_estimate"`, and rows carry the flag "study estimate (screening, by equipment class)".

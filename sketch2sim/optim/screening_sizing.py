@@ -1,9 +1,9 @@
 """Screening CapEx by equipment class: a study estimate for any flowsheet (sprint A-S2).
 
-Turton's study estimate (4th ed., Table 7.1, PDF p. 203: the major equipment,
-each roughly sized and priced from generalized charts; AACE class 4 in his
-Table 7.2, PDF p. 204, an accuracy 3 to 12 times that of a class 1 estimate's
-+6 %/-4 %, so about +18 to +72 % and -12 to -48 %, his Example 7.1). Every unit
+CapEx, study estimate: Turton's study estimate (4th ed., Table 7.1, PDF p. 203:
+the major equipment, each roughly sized and priced from generalized charts),
+which his section 7.1 (PDF p. 206) puts at +40 % to -25 % for estimates based on
+a PFD (AACE class 4 in his Table 7.2, PDF p. 204). Every unit
 is priced by its HYSYS operation type, as D0's record gives it (TypeName and
 ports), never by a case tag, so a new simple flowsheet is priced the same way:
 

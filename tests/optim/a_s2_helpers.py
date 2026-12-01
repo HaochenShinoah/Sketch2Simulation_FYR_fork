@@ -160,8 +160,8 @@ def small_plant_record() -> dict:
 
 
 # Invented round readings for the small plant (two made-up components).
-SMALL_WEIGHTS = {"Light": 44.0, "Heavy": 100.0}
-SMALL_DUTIES = {"HEATER": 800.0, "COOLER": -300.0, "COLUMN/cond": -1500.0,
+SMALL_WEIGHTS = {"Light": 50.0, "Heavy": 100.0}
+SMALL_DUTIES = {"HEATER": 800.0, "COOLER": -350.0, "COLUMN/cond": -1500.0,
                 "COLUMN/reb": 1600.0}
 SMALL_UTILITIES = {"HEATER": "LP Steam", "COOLER": "Cooling Water",
                    "COLUMN/cond": "Cooling Water", "COLUMN/reb": "LP Steam"}
@@ -170,7 +170,7 @@ SMALL_T = {"Feed P": 30.0, "Feed hot": 120.0, "Gas out": 150.0, "Gas product": 5
            "Flash gas": 100.0, "Light": 60.0, "Heavy": 140.0}
 SMALL_P = {"Feed": 150.0, "Feed P": 1100.0, "Feed hot": 1050.0, "Flash in": 400.0,
            "Flash gas": 400.0, "Flash liq": 400.0, "Gas out": 1200.0,
-           "Gas product": 1150.0, "Light": 300.0, "Heavy": 330.0}
+           "Gas product": 1150.0, "Light": 320.0, "Heavy": 350.0}
 SMALL_FLOWS = {
     "Flash liq": {"Light": 50.0, "Heavy": 50.0},
     "Flash gas": {"Light": 40.0, "Heavy": 2.0},
