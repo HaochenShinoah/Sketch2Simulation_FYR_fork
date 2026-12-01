@@ -55,19 +55,39 @@ driver passes the engine's ``run_search``) and closes the Evaluator, whatever ha
 engine imports neither this module nor ``recovery``; this module imports no engine.
 
 Built and tested on the fake HYSYS backend only: no HYSYS run has used it.
+
+**A4, the observer of a run** (stream A-S3, ``BRIEF_A-S3_self_correction.md``, step 2;
+amendment 6). :class:`A4Observer` wraps E1's ``evaluate`` (``guarded_search``'s keyword
+``observer``). After each stored row it looks for a trigger (a crash of HYSYS; later a
+cluster of failed points and a base case that does not converge); a trigger found after
+row N is decided at the start of the call for row N+1, so HYSYS is idle while A4 thinks and
+a ``stop`` raises :class:`A4Stop` before the next point. A4 chooses from a closed menu
+(``agents.a4_correction``); code checks and applies the choice. A fault in A4's own code is
+logged as ``a4_error`` and the search goes on; an error of HYSYS or E1 inside an applied
+action is not caught. Without an observer nothing here runs and every output is unchanged.
 """
 
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Iterator, Sequence
+import time
+import traceback
+from collections import Counter, deque
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
-from sketch2sim.optim.evaluator import EvaluationMonitor, EvaluatorError, EvaluatorStop
+from sketch2sim.optim.agents import a4_correction as a4
+from sketch2sim.optim.evaluator import (
+    EvaluationMonitor,
+    EvaluatorError,
+    EvaluatorStop,
+)
 from sketch2sim.optim.gate import GateError
 from sketch2sim.optim.hysys import RestartLimit, SessionError, StartRefused
-from sketch2sim.optim.run_folder import RunFolder, RunFolderError
+from sketch2sim.optim.run_folder import RunFolder, RunFolderError, write_json_atomic
 
 __all__ = [
     "ERROR_EXIT_PREFIX",
@@ -75,6 +95,9 @@ __all__ = [
     "EXIT_KINDS",
     "LLM_REJECTED",
     "UNEXPECTED",
+    "A4Observer",
+    "A4Settings",
+    "A4Stop",
     "ErrorExit",
     "EvaluationMonitor",
     "Guard",
@@ -297,17 +320,38 @@ def guarded_search(
     evaluator: Any,
     search: Callable[..., Any],
     /,
+    *,
+    observer: A4Observer | None = None,
     **kwargs: Any,
 ) -> Any:
     """Run the search over E1 inside the guard (point M3): register the Evaluator, call
     ``search(evaluator.evaluate, lambda: evaluator.ledger.rows, **kwargs)`` and close the
     Evaluator whatever happens; returns what the search returns. A failure of the close
     never replaces the search's error or result: it is noted on the guard, whose end
-    records it as kind ``evaluator``. The driver passes the engine's ``run_search``."""
+    records it as kind ``evaluator``. The driver passes the engine's ``run_search``.
+
+    With an ``observer`` (A4, stream A-S3) the search gets ``observer.wrap(evaluate)``
+    instead, and ``observer.close`` runs in the ``finally``, before the Evaluator is
+    closed; it is told whether the search returned (a trigger still open then is logged
+    ``not_decided``) or was left by an exception (a trigger stays open for a resume).
+    Without one, nothing changes."""
     guard.register(evaluator=evaluator)
+    returned = False
     try:
-        result = search(evaluator.evaluate, lambda: evaluator.ledger.rows, **kwargs)
+        evaluate = evaluator.evaluate
+        if observer is not None:
+            evaluate = observer.wrap(evaluate)
+        result = search(evaluate, lambda: evaluator.ledger.rows, **kwargs)
+        returned = True
     finally:
+        if observer is not None:
+            try:
+                observer.close(search_returned=returned)
+            except Exception as error:  # noqa: BLE001 - A4 never stops a search
+                print(
+                    f"A4: the observer could not be closed: {_describe(error)}",
+                    file=sys.stderr,
+                )
         try:
             evaluator.close()
         except Exception as error:  # noqa: BLE001 - kept for the guard's record
@@ -315,3 +359,651 @@ def guarded_search(
                 ("evaluator", f"an Evaluator could not be closed: {_describe(error)}")
             )
     return result
+
+
+# -- A4: the observer of a run (stream A-S3) --------------------------------------------------
+
+
+class A4Stop(EvaluatorStop):
+    """A stop of the search by A4: the action ``stop``, or the switch for the tries of
+    record when the crash trigger got no decision from the model. Like the wall deadline,
+    a resumable stop of the launcher (amendment 6, decision 5 of the list "A-S3"); the
+    engine gets no new stop rule, so the record's ``stop_rule`` stays None."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = str(reason)
+        super().__init__(f"A4: {self.reason}")
+
+
+@dataclass(frozen=True)
+class A4Settings:
+    """A4's settings, decided on 1 December (amendment 6, decision 9): settings, not
+    handbook values; none changes without Haochen's word. ``try_deadline_s`` and
+    ``tries_per_call`` are the 120 s per try of decision 9 and the harness's three tries:
+    they set only the reserve for the crash trigger."""
+
+    cluster_window: int = 10
+    cluster_threshold: int = 3
+    cooldown_rows: int = 10
+    max_calls: int = 6
+    max_restarts_by_a4: int = 2
+    a4_wall_cap_s: float = 600.0
+    outcome_window: int = 10
+    try_deadline_s: float = 120.0
+    tries_per_call: int = 3
+
+    def __post_init__(self) -> None:
+        for name in (
+            "cluster_window",
+            "cluster_threshold",
+            "cooldown_rows",
+            "max_calls",
+            "outcome_window",
+            "tries_per_call",
+        ):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"A4Settings.{name} is a whole number of at least 1")
+        if (
+            isinstance(self.max_restarts_by_a4, bool)
+            or not isinstance(self.max_restarts_by_a4, int)
+            or self.max_restarts_by_a4 < 0
+        ):
+            raise ValueError(
+                "A4Settings.max_restarts_by_a4 is a whole number of at least 0"
+            )
+        if self.cluster_threshold > self.cluster_window:
+            raise ValueError("A4Settings: the cluster threshold exceeds its window")
+        for name in ("a4_wall_cap_s", "try_deadline_s"):
+            value = getattr(self, name)
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not value > 0
+            ):
+                raise ValueError(f"A4Settings.{name} is a number of seconds above 0")
+
+    def as_json(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+NOT_ASKED_OFF = "agents off"
+NOT_ASKED_CALLS = "call cap"
+NOT_ASKED_TIME = "time cap"
+NOT_ASKED_RESERVE = "reserved for the crash trigger"
+NOT_DECIDED_END = "search ended"
+NOT_DECIDED_SUPERSEDED = "superseded on resume"
+SUMMARY_FORMAT = "a-s3-a4-summary-1"
+
+PHASES: Mapping[str, str] = {
+    "base": "base row",
+    "screening": "Morris screening",
+    "init": "Sobol initial design",
+    "backbone": "COBYQA backbone",
+    "densify": "trust-region BO",
+    "verify": "check rows",
+    "eps_pair": "check rows",
+    "drift_check": "check rows",
+}
+"""The phase of the search by the origin of a row (shown to A4)."""
+
+
+def _g1_events(row: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    events = row.get("g1_events")
+    return (
+        [e for e in events if isinstance(e, Mapping)]
+        if isinstance(events, list)
+        else []
+    )
+
+
+def _failed(row: Mapping[str, Any]) -> bool:
+    """Whether stage 1 failed (a row without a readable gate counts as failed)."""
+    gate = row.get("gate")
+    return not (isinstance(gate, Mapping) and gate.get("status") == "ok")
+
+
+def _label(row: Mapping[str, Any]) -> str | None:
+    gate = row.get("gate")
+    if not isinstance(gate, Mapping) or gate.get("status") == "ok":
+        return None
+    return str(gate.get("failure_label"))
+
+
+class _Observed:
+    """``evaluate`` with the observer around it. ``__self__`` is what the wrapped
+    function's is (the Evaluator of a bound ``evaluate``), so the engine checks its E1
+    port as it does without an observer."""
+
+    def __init__(self, observer: A4Observer, evaluate: Callable[[Any], Any]) -> None:
+        self._observer = observer
+        self._evaluate = evaluate
+        self.__self__ = getattr(evaluate, "__self__", evaluate)
+        self.__wrapped__ = evaluate
+
+    def __call__(self, request: Any) -> Any:
+        self._observer._before(request)
+        result = self._evaluate(request)
+        self._observer._after(result)
+        return result
+
+
+class A4Observer:
+    """The observer of one search (brief section 4, step 2). ``decide(trigger, state)``
+    returns an ``A4Decision`` (``agents.a4_correction.make_decider``); with ``decide``
+    None (the agents off) each trigger is logged ``not_asked: agents off`` and the drill
+    still runs. ``view`` is the launcher's view of a row (so that a point the estimate
+    could not size counts as failed). ``on_restart(pid)`` is told each new process id of
+    the run's HYSYS (G1's restart after a crash, A4's own restart). ``stop_on_fallback``
+    is the launcher's switch for the tries of record: the crash trigger that ends without
+    a decision from the model stops the run before the next point.
+
+    ``variables`` (a parsed ``variables.json``, a ``SearchSpec`` or ``VariableView`` s)
+    and ``solve_budget`` are what A4 is shown of the run; when they are not given they are
+    read from the Evaluator."""
+
+    def __init__(
+        self,
+        *,
+        session: Any,
+        evaluator: Any,
+        events_path: str | Path,
+        decide: Callable[[a4.Trigger, a4.A4State], a4.A4Decision] | None,
+        settings: A4Settings = A4Settings(),
+        view: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None,
+        drill: Any = None,
+        on_restart: Callable[[int], Any] | None = None,
+        stop_on_fallback: bool = False,
+        clock: Callable[[], float] = time.monotonic,
+        variables: Any = None,
+        solve_budget: int | None = None,
+    ) -> None:
+        if not isinstance(settings, A4Settings):
+            raise TypeError("A4Observer: settings is an A4Settings")
+        self.session = session
+        self.evaluator = evaluator
+        self.events_path = Path(events_path)
+        self.events = a4.EventsLog(self.events_path)
+        self.decide = decide
+        self.settings = settings
+        self.view = view if view is not None else (lambda row: row)
+        self.drill = drill
+        self.on_restart = on_restart
+        self.stop_on_fallback = bool(stop_on_fallback)
+        self.clock = clock
+        self._variables = variables
+        self._solve_budget = solve_budget
+        self.problems: list[str] = []  # faults of A4 that could not be logged
+        self._pending: a4.Trigger | None = None
+        self._found: list[a4.Trigger] = []
+        self._seen: set[int] = set()
+        self._recent: deque[int] = deque(maxlen=settings.cluster_window)
+        self._closed = False
+        called = [
+            line
+            for line in self.events.of("decision", "a4_error")
+            if line.get("called")
+        ]
+        self.calls = len(called)
+        self.a4_seconds = float(sum(float(line.get("a4_s") or 0.0) for line in called))
+        self.restarts_by_a4 = sum(
+            1
+            for line in self.events.of("applied", "apply_failed")
+            if line.get("action") == "restart"
+        )
+        self._rebuild()
+
+    # -- the window and the triggers ----------------------------------------------------------
+
+    def _rebuild(self) -> None:
+        """Scan the stored ledger as the live run would have (a resume): every trigger
+        is found again by the same rules; one without a closing line is decided at the
+        next call; it never asks again for a trigger that has one."""
+        rows = sorted(
+            (r for r in getattr(self.evaluator.ledger, "rows", []) if "eval_id" in r),
+            key=lambda r: r["eval_id"],
+        )
+        for row in rows:
+            self._scan(row)
+        closed = self.events.closed()
+        logged = {line.get("trigger_id") for line in self.events.of("trigger")}
+        still_open = [t for t in self._found if t.trigger_id not in closed]
+        if not still_open:
+            return
+        crashes = [t for t in still_open if t.kind == "crash"]
+        keep = crashes[0] if crashes else still_open[-1]
+        for trigger in still_open:
+            if trigger.trigger_id not in logged:
+                self._log_trigger(trigger)
+            if trigger is not keep:
+                self._log("not_decided", trigger, reason=NOT_DECIDED_SUPERSEDED)
+        self._pending = keep
+
+    def _scan(self, row: Mapping[str, Any]) -> a4.Trigger | None:
+        """Add one stored row to the windows; the trigger it completes, if any (one per
+        row: a crash wins)."""
+        eval_id = int(row["eval_id"])
+        if eval_id in self._seen:
+            return None
+        self._seen.add(eval_id)
+        viewed = self.view(row)
+        self._recent.append(eval_id)
+        trigger = None
+        if any(e.get("event") == "crash" for e in _g1_events(viewed)):
+            trigger = a4.Trigger("crash", tuple(self._recent), eval_id)
+        if trigger is not None:
+            self._found.append(trigger)
+        return trigger
+
+    # -- the wrapper --------------------------------------------------------------------------
+
+    def wrap(self, evaluate: Callable[[Any], Any]) -> Callable[[Any], Any]:
+        """``evaluate`` with A4's pre-hook before each call and its look at the row after."""
+        return _Observed(self, evaluate)
+
+    def _before(self, request: Any) -> None:
+        """(a) the drill if due, then (b) the decision of a pending trigger and its action.
+        A ``stop`` raises :class:`A4Stop` here, before the point."""
+        if self.drill is not None:
+            self.drill.run_if_due(self)
+        if self._pending is None:
+            return
+        trigger, self._pending = self._pending, None
+        self._handle(trigger)
+
+    def _after(self, result: Any) -> None:
+        """(c) the stored row through ``view``; a trigger found is decided at the next call.
+        A served row is never a trigger."""
+        if getattr(result, "served", False):
+            return
+        try:
+            row = result.row
+            trigger = self._scan(row)
+            self._restarted(row)
+            if trigger is not None:
+                self._log_trigger(trigger)
+                self._pending = trigger
+        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+            self._fault("after a row", error)
+
+    def _restarted(self, row: Mapping[str, Any]) -> None:
+        """Tell ``on_restart`` the new process id of each restart G1 made in this row."""
+        for event in _g1_events(row):
+            pid = event.get("pid")
+            if (
+                event.get("event") == "restart"
+                and event.get("outcome") == "reopened"
+                and isinstance(pid, int)
+                and not isinstance(pid, bool)
+            ):
+                self._notify_restart(pid)
+
+    def _notify_restart(self, pid: int | None) -> None:
+        if self.on_restart is None or pid is None:
+            return
+        try:
+            self.on_restart(pid)
+        except Exception as error:  # noqa: BLE001 - the marker is the launcher's
+            self._fault(f"on_restart({pid})", error)
+
+    # -- one trigger ----------------------------------------------------------------------------
+
+    def _handle(self, trigger: a4.Trigger) -> None:
+        decision: a4.A4Decision | None = None
+        why_not = "not decided"
+        try:
+            decision, why_not = self._resolve(trigger)
+        except Exception as error:  # noqa: BLE001 - a fault in A4's own logging
+            self._fault(f"trigger {trigger.kind}", error)
+            decision, why_not = None, f"a4_error: {type(error).__name__}"
+        if decision is None or decision.source != "llm":
+            if trigger.kind == "crash" and self.stop_on_fallback:
+                raise A4Stop(f"crash trigger not decided by the model: {why_not}")
+        if decision is not None:
+            self._apply(trigger, decision)
+
+    def _resolve(self, trigger: a4.Trigger) -> tuple[a4.A4Decision | None, str]:
+        """Ask, or log why not; returns the checked decision (None when there is none)
+        and, when it is not the model's, why."""
+        reason = self._not_asked(trigger)
+        if reason is not None:
+            self._log("not_asked", trigger, reason=reason[0], detail=reason[1])
+            return None, f"not asked: {reason[0]}"
+        called, spent = False, 0.0
+        try:
+            state = self.state(trigger)
+            available = a4.available_actions(trigger, state)
+            called = True
+            started = self.clock()
+            try:
+                decision = self.decide(trigger, state)
+            finally:  # one call, counted once, whether it returned or raised
+                spent = max(0.0, self.clock() - started)
+                self.calls += 1
+                self.a4_seconds += spent
+            problems = _decision_problems(decision, available)
+            if problems:
+                raise ValueError(
+                    "the decider's answer is not applicable: " + "; ".join(problems)
+                )
+            self._log(
+                "decision",
+                trigger,
+                call_id=decision.call_id,
+                action=decision.action,
+                args=decision.args(),
+                source=decision.source,
+                fallback_reason=decision.fallback_reason,
+                tries=decision.tries,
+                reason=decision.reason,
+                called=True,
+                a4_s=round(spent, 3),
+            )
+        except Exception as error:  # noqa: BLE001 - A4's own code: logged, never raised
+            self._log(
+                "a4_error",
+                trigger,
+                error_class=type(error).__name__,
+                error=str(error)[:500],
+                traceback=traceback.format_exc()[-4000:],
+                called=called,
+                a4_s=round(spent, 3),
+            )
+            return None, f"a4_error: {type(error).__name__}"
+        if decision.source != "llm":
+            return decision, f"fallback: {decision.fallback_reason}"
+        return decision, ""
+
+    def _not_asked(self, trigger: a4.Trigger) -> tuple[str, str] | None:
+        s = self.settings
+        if self.decide is None:
+            return NOT_ASKED_OFF, "the agents are off"
+        if self.calls >= s.max_calls:
+            return NOT_ASKED_CALLS, f"{self.calls} calls made, the cap is {s.max_calls}"
+        if self.a4_seconds >= s.a4_wall_cap_s:
+            return (
+                NOT_ASKED_TIME,
+                f"{self.a4_seconds:.1f} s spent, the cap is {s.a4_wall_cap_s:g} s",
+            )
+        if trigger.kind != "crash" and self._reserve_held():
+            one_call = s.tries_per_call * s.try_deadline_s
+            if not (
+                self.calls + 1 < s.max_calls
+                and self.a4_seconds + one_call < s.a4_wall_cap_s
+            ):
+                return (
+                    NOT_ASKED_RESERVE,
+                    f"{self.calls} calls and {self.a4_seconds:.1f} s spent; one call of "
+                    f"up to {one_call:g} s is kept for the crash trigger",
+                )
+        return None
+
+    def _reserve_held(self) -> bool:
+        """While a drill is set and its crash trigger has no closing line (amendment 6,
+        list "A-S3", item 6)."""
+        if self.drill is None:
+            return False
+        drills = self.events.of("crash_drill")
+        if not drills:
+            return True
+        before = drills[0].get("before_eval_id")
+        closed = self.events.closed()
+        return not any(
+            t.kind == "crash"
+            and isinstance(before, int)
+            and t.at_eval_id >= before
+            and t.trigger_id in closed
+            for t in self._found
+        )
+
+    def state(self, trigger: a4.Trigger) -> a4.A4State:
+        """What A4 is shown of the run when it decides ``trigger`` (built in code)."""
+        ledger = self.evaluator.ledger
+        rows = {r["eval_id"]: r for r in ledger.rows if "eval_id" in r}
+        window = tuple(self.view(rows[i]) for i in trigger.eval_ids if i in rows)
+        source = self._variables
+        if source is None:
+            source = getattr(self.evaluator, "_variables", None)
+        budget = self._solve_budget
+        if budget is None:
+            budget = getattr(self.evaluator, "_solve_budget", None)
+        at = rows.get(trigger.at_eval_id, {})
+        return a4.A4State(
+            trigger=trigger,
+            window=window,
+            variables=a4.variable_views(source),
+            phase=PHASES.get(str(at.get("origin")), str(at.get("origin"))),
+            budget_used=int(ledger.search_row_count()),
+            budget_total=budget,
+            restarts_without_solve=int(self.session.restarts_without_solve),
+            restarts_by_a4=self.restarts_by_a4,
+            max_restarts_by_a4=self.settings.max_restarts_by_a4,
+            cold=bool(getattr(self.evaluator, "cold", False)),
+            earlier=self._earlier(),
+            before_boundary=not any(
+                r.get("origin") in ("init", "backbone", "densify")
+                for r in rows.values()
+            ),
+        )
+
+    def _earlier(self) -> tuple[dict[str, Any], ...]:
+        """The earlier decisions, each with what was applied and its outcome."""
+        out = []
+        for line in self.events.of("decision"):
+            tid = line.get("trigger_id")
+            applied = [
+                a for a in self.events.of("applied") if a.get("trigger_id") == tid
+            ]
+            outcome = [
+                o for o in self.events.of("outcome") if o.get("trigger_id") == tid
+            ]
+            out.append(
+                {
+                    "kind": line.get("kind"),
+                    "action": line.get("action"),
+                    "args": line.get("args"),
+                    "source": line.get("source"),
+                    "applied": bool(applied),
+                    "outcome": {
+                        k: outcome[-1].get(k)
+                        for k in ("failures_before", "failures_after", "rows_after")
+                    }
+                    if outcome
+                    else None,
+                }
+            )
+        return tuple(out)
+
+    # -- the actions (tier 1) -----------------------------------------------------------------
+
+    def _apply(self, trigger: a4.Trigger, decision: a4.A4Decision) -> None:
+        """Apply a checked decision. An error of HYSYS or E1 inside the action is not
+        caught (G1 and the guard handle it as today); it is logged first when it can be."""
+        action = decision.action
+        if action not in ("continue", "reset", "restart", "stop"):  # tiers 2 and 3
+            self._quiet_log(
+                "a4_error",
+                trigger,
+                error_class="ValueError",
+                error=f"{action}: not built",
+            )
+            return
+        before = self.evaluator.ledger.next_eval_id()
+        detail: Any
+        try:
+            if action == "continue":
+                detail = "nothing: the G2 ladder alone"
+            elif action == "reset" and decision.reset_mode == "cold_rest_of_run":
+                self.evaluator.cold_per_evaluation()
+                detail = "every later point starts from the reopened base copy"
+            elif action == "reset":
+                if getattr(self.session, "case", None) is not None:
+                    self.session.close()
+                    detail = "the case was closed: the next point reopens the base copy"
+                else:
+                    detail = "no case was open: the next point opens the base copy"
+            elif action == "restart":
+                old = (self.session.own_pid, self.session.own_started)
+                self.restarts_by_a4 += 1
+                self.session.restart()
+                detail = {
+                    "old_pid": old[0],
+                    "old_started": old[1],
+                    "new_pid": self.session.own_pid,
+                    "new_started": self.session.own_started,
+                    "restarts_without_solve": self.session.restarts_without_solve,
+                }
+            else:
+                detail = "A4Stop before the next point"
+        except BaseException as error:
+            self._quiet_log(
+                "apply_failed",
+                trigger,
+                action=action,
+                before_eval_id=before,
+                error_class=type(error).__name__,
+                error=str(error)[:500],
+            )
+            raise
+        self._quiet_log(
+            "applied", trigger, action=action, before_eval_id=before, detail=detail
+        )
+        if action == "restart":
+            self._notify_restart(self.session.own_pid)
+        if action == "stop":
+            raise A4Stop(
+                f"stop chosen at the {trigger.kind} trigger: {decision.reason}".rstrip(
+                    ": "
+                )
+            )
+
+    # -- the log ----------------------------------------------------------------------------------
+
+    def _log(self, event: str, trigger: a4.Trigger, **fields: Any) -> dict[str, Any]:
+        return self.events.append(
+            {
+                "event": event,
+                "trigger_id": trigger.trigger_id,
+                "kind": trigger.kind,
+                **fields,
+            }
+        )
+
+    def _quiet_log(self, event: str, trigger: a4.Trigger, **fields: Any) -> None:
+        try:
+            self._log(event, trigger, **fields)
+        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+            self._fault(f"log {event}", error)
+
+    def _log_trigger(self, trigger: a4.Trigger) -> None:
+        rows = {r["eval_id"]: r for r in self.evaluator.ledger.rows if "eval_id" in r}
+        at = rows.get(trigger.at_eval_id, {})
+        self._log(
+            "trigger",
+            trigger,
+            eval_ids=list(trigger.eval_ids),
+            at_eval_id=trigger.at_eval_id,
+            failure_labels=[
+                _label(self.view(rows[i])) for i in trigger.eval_ids if i in rows
+            ],
+            phase=PHASES.get(str(at.get("origin")), str(at.get("origin"))),
+        )
+
+    def _fault(self, where: str, error: BaseException) -> None:
+        """A fault of A4's own code outside a trigger's decision: kept in the summary."""
+        self.problems.append(f"{where}: {type(error).__name__}: {str(error)[:300]}")
+
+    # -- the end --------------------------------------------------------------------------------
+
+    def close(self, *, search_returned: bool = True) -> None:
+        """At the end of ``guarded_search``. When the search returned, a trigger still open
+        is logged ``not_decided: search ended``; when it was left by an exception (a stop
+        to resume, an error exit), the trigger stays open for the next run. Then
+        ``a4_summary.json``. Never raises an ``Exception``."""
+        if self._closed:
+            return
+        self._closed = True
+        if search_returned and self._pending is not None:
+            trigger, self._pending = self._pending, None
+            self._quiet_log("not_decided", trigger, reason=NOT_DECIDED_END)
+        try:
+            write_json_atomic(
+                self.events_path.with_name(a4.SUMMARY_FILE), self.summary()
+            )
+        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+            self._fault("a4_summary.json", error)
+
+    def summary(self) -> dict[str, Any]:
+        """The counts of ``a4_summary.json`` (brief step 4), from the events log."""
+        decisions = self.events.of("decision")
+        fallbacks = [d for d in decisions if d.get("source") != "llm"]
+        drill = self.events.of("crash_drill")
+        return {
+            "format": SUMMARY_FORMAT,
+            "settings": self.settings.as_json(),
+            "triggers": dict(
+                Counter(line.get("kind") for line in self.events.of("trigger"))
+            ),
+            "calls": self.calls,
+            "a4_wall_s": round(self.a4_seconds, 3),
+            "decisions_by_source": dict(Counter(d.get("source") for d in decisions)),
+            "decisions_by_action": dict(Counter(d.get("action") for d in decisions)),
+            "fallbacks": [
+                {"kind": d.get("kind"), "reason": d.get("fallback_reason")}
+                for d in fallbacks
+            ],
+            "fallbacks_by_kind_and_reason": dict(
+                Counter(
+                    f"{d.get('kind')}: {d.get('fallback_reason')}" for d in fallbacks
+                )
+            ),
+            "errors_by_kind": dict(
+                Counter(e.get("kind") for e in self.events.of("a4_error"))
+            ),
+            "not_asked": dict(
+                Counter(
+                    f"{n.get('kind')}: {n.get('reason')}"
+                    for n in self.events.of("not_asked")
+                )
+            ),
+            "not_decided": dict(
+                Counter(
+                    f"{n.get('kind')}: {n.get('reason')}"
+                    for n in self.events.of("not_decided")
+                )
+            ),
+            "applied": dict(
+                Counter(a.get("action") for a in self.events.of("applied"))
+            ),
+            "apply_failed": len(self.events.of("apply_failed")),
+            "restarts_by_a4": self.restarts_by_a4,
+            "restarts_by_g1": sum(
+                1
+                for row in getattr(self.evaluator.ledger, "rows", [])
+                for event in _g1_events(row)
+                if event.get("event") == "restart"
+            ),
+            "outcomes": self.events.of("outcome"),
+            "drill": drill[0] if drill else None,
+            "problems": list(self.problems),
+        }
+
+
+def _decision_problems(
+    decision: Any, available: Mapping[str, Mapping[str, Any]]
+) -> list[str]:
+    """The observer's own check of what a decider returned, before anything is applied."""
+    if not isinstance(decision, a4.A4Decision):
+        return [f"the decider returned {type(decision).__name__}, not an A4Decision"]
+    problems = []
+    if decision.source not in ("llm", "fallback"):
+        problems.append(f"source {decision.source!r} is neither llm nor fallback")
+    if decision.action not in available:
+        problems.append(f"{decision.action!r} is not available for this trigger")
+    elif decision.action == "reset" and decision.reset_mode not in available[
+        "reset"
+    ].get("reset_mode", ()):
+        problems.append(f"reset mode {decision.reset_mode!r} is not available")
+    if decision.action in ("shrink_bound", "relax_limit"):
+        problems.append(f"{decision.action} is not built")
+    return problems
