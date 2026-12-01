@@ -1,0 +1,56 @@
+{
+  "format": "b-s1-crop-1",
+  "source": "images/cs4.png",
+  "source_sha256": "f57a595a2ccbd01c6acc83fd64823fc641f6a3c193a2c02d220aa558e3cecf14",
+  "source_size": [
+    1016,
+    573
+  ],
+  "box": [
+    491,
+    100,
+    1016,
+    573
+  ],
+  "box_convention": "left, top, right, bottom in source pixels; right and bottom exclusive (Pillow)",
+  "white_rectangles": [
+    {
+      "box": [
+        491,
+        250,
+        522,
+        371
+      ],
+      "covers": "R-101 inside the box with its heads, the arrowhead of stream 6, the arrow of stream 7 into R-101, and the line of streams 5 and 7 above stream 9"
+    },
+    {
+      "box": [
+        491,
+        296,
+        535,
+        331
+      ],
+      "covers": "diamond 7"
+    },
+    {
+      "box": [
+        491,
+        378,
+        527,
+        446
+      ],
+      "covers": "the line of streams 5 and 7 below stream 9, the corner and line of stream 5, and the label R-101"
+    }
+  ],
+  "white_rectangles_convention": "source pixels, painted white before the crop",
+  "output": "docs/optimization/sprint/oracle2/cs4_separation.png",
+  "output_size": [
+    525,
+    473
+  ],
+  "output_sha256": "aa384c572fa7c4d5811529ddfae41d32550133ad9e8c32213f358632f58608d9",
+  "script": "tools/sprint/crop_oracle2.py",
+  "script_sha256": "d9254a7d1288665f5ff818ecd2c7826aeec04a1dc7c3f12f354ef699356a1e8b",
+  "script_sha256_basis": "file bytes with CRLF read as LF (as git stores them)",
+  "pillow": "13.0.0"
+}
