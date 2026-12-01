@@ -1498,3 +1498,242 @@ def test_the_drill_waits_for_its_row_count_and_refuses_a_bad_one(tmp_path):
     )
     observer.wrap(evaluator.evaluate)(request())  # five rows stored: not due
     assert session.processes.killed == [] and _kinds(tmp_path) == []
+
+
+# -- the check of a run folder (brief step 7) ------------------------------------------------------
+
+PINNED = "stand-in-model"
+
+
+def _write_lines(path, items):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(i) + "\n" for i in items), encoding="utf-8")
+
+
+def _record(tmp_path, *, drill_at=60, budget=150, morris=33, after=12, cluster=False):
+    """A stand-in run folder of an agent-driven run as the launcher lays it out:
+    ``<run>/search/<id>`` with the ledger, the A4 events and summary and search.json;
+    ``<run>/work/<run id>/session_log.jsonl``; ``<run>/agents`` with the pin and the
+    call log. Made-up rows: base and Morris rows, then the drill after ``drill_at``
+    search rows, the crash row, and ``after`` converged rows."""
+    run = tmp_path / "run"
+    folder = run / "search" / ("a" * 64)
+    rows = [row(1, "base")] + [row(i, "screening") for i in range(2, morris + 1)]
+    rows += [row(i, "densify") for i in range(morris + 1, drill_at + 1)]
+    crash_id = drill_at + 1
+    rows.append(row(crash_id, crash=True, restart_pid=22))
+    rows += [row(crash_id + i, "densify") for i in range(1, after + 1)]
+    window = list(range(crash_id - 9, crash_id + 1))
+    tid = a4.trigger_id("crash", window)
+    events = [
+        {
+            "event": "crash_drill",
+            "pid": 11,
+            "started": 1,
+            "before_eval_id": crash_id,
+            "search_rows": drill_at,
+            "after_rows": drill_at,
+            "utc": "2026-12-04T10:00:00+00:00",
+        },
+        {"event": "trigger", "trigger_id": tid, "kind": "crash", "eval_ids": window},
+        {
+            "event": "decision",
+            "trigger_id": tid,
+            "kind": "crash",
+            "call_id": "c1",
+            "action": "continue",
+            "source": "llm",
+            "fallback_reason": None,
+        },
+        {"event": "applied", "trigger_id": tid, "kind": "crash", "action": "continue"},
+        {"event": "outcome", "trigger_id": tid, "kind": "crash", "rows_after": 10},
+    ]
+    if cluster:
+        cid = a4.trigger_id("cluster", [2, 3, 4])
+        events += [
+            {"event": "trigger", "trigger_id": cid, "kind": "cluster"},
+            {
+                "event": "decision",
+                "trigger_id": cid,
+                "kind": "cluster",
+                "call_id": "c2",
+                "action": "continue",
+                "source": "fallback",
+                "fallback_reason": "rejected_3",
+            },
+            {"event": "applied", "trigger_id": cid, "kind": "cluster"},
+        ]
+    _write_lines(folder / "evaluations.jsonl", rows)
+    _write_lines(folder / a4.EVENTS_FILE, events)
+    (folder / a4.SUMMARY_FILE).write_text(
+        json.dumps({"format": monitor.SUMMARY_FORMAT, **a4.event_counts(events)}),
+        encoding="utf-8",
+    )
+    (folder / "search.json").write_text(
+        json.dumps(
+            {"stop_rule": "solve_budget", "stop_limits": {"solve_budget": budget}}
+        ),
+        encoding="utf-8",
+    )
+    _write_lines(
+        run / "work" / "r1" / "session_log.jsonl",
+        [
+            {"event": "start", "pid": 11},
+            {"event": "restart", "pid": 11, "killed": False},
+            {"event": "start", "pid": 22},
+        ],
+    )
+    (run / "agents").mkdir(parents=True)
+    (run / "agents" / "model_pin.json").write_text(
+        json.dumps({"agents": {"A4": {"model": PINNED}}}), encoding="utf-8"
+    )
+    _write_lines(
+        run / "agents" / "llm_calls.jsonl",
+        [
+            {"call_id": "c1", "agent": "A4", "try": 1, "outcome": "rejected"},
+            {
+                "call_id": "c1",
+                "agent": "A4",
+                "try": 2,
+                "outcome": "accepted",
+                "live": True,
+                "requested_model": PINNED,
+            },
+        ],
+    )
+    return run, folder
+
+
+def _passed(folder):
+    return [ok for _, ok, _ in a4.check_a4(folder)]
+
+
+def test_a_run_folder_that_holds_every_a4_line_passes(tmp_path):
+    _, folder = _record(tmp_path)
+    lines = a4.check_a4(folder)
+    assert [name for name, _, _ in lines][0].startswith("A4 line 1")
+    assert all(ok for _, ok, _ in lines), lines
+    assert "at search row 60 of a budget of 150" in lines[0][2]
+    assert "12 converged search rows after the crash row" in lines[5][2]
+
+
+def test_a_fallback_at_a_cluster_trigger_passes_and_is_counted(tmp_path):
+    _, folder = _record(tmp_path, cluster=True)
+    lines = a4.check_a4(folder)
+    assert all(ok for _, ok, _ in lines), lines
+    assert "'cluster: rejected_3': 1" in lines[4][2]
+
+
+def _edit_lines(path, change):
+    items = [json.loads(t) for t in path.read_text("utf-8").splitlines()]
+    _write_lines(path, change(items))
+
+
+def _before_morris(folder):
+    """A budget of 60 (middle third: rows 21 to 40) and the drill at search row 30,
+    before the base and Morris rows end at row 33."""
+    (folder / "search.json").write_text(
+        json.dumps({"stop_rule": "solve_budget", "stop_limits": {"solve_budget": 60}}),
+        encoding="utf-8",
+    )
+    _edit_lines(
+        folder / a4.EVENTS_FILE,
+        lambda e: [
+            {**x, "search_rows": 30} if x["event"] == "crash_drill" else x for x in e
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    "line, damage",
+    [
+        (1, lambda run, folder: _record(run.parent / "x", drill_at=45)),  # first third
+        (1, lambda run, folder: _before_morris(folder)),  # middle third, inside Morris
+        (
+            1,
+            lambda run, folder: _edit_lines(
+                folder / a4.EVENTS_FILE,
+                lambda e: [e[0], *e],  # two drill lines
+            ),
+        ),
+        (
+            2,
+            lambda run, folder: _edit_lines(
+                folder / "evaluations.jsonl",
+                lambda rows: [*rows, row(200, crash=True)],
+            ),
+        ),
+        (3, lambda run, folder: (run / "work" / "r1" / "session_log.jsonl").unlink()),
+        (
+            4,
+            lambda run, folder: _edit_lines(
+                folder / a4.EVENTS_FILE,
+                lambda e: [
+                    {**x, "source": "fallback", "fallback_reason": "rejected_3"}
+                    if x["event"] == "decision"
+                    else x
+                    for x in e
+                ],
+            ),
+        ),
+        (
+            4,
+            lambda run, folder: _edit_lines(
+                run / "agents" / "llm_calls.jsonl",
+                lambda t: [{**x, "live": False} for x in t],
+            ),
+        ),
+        (
+            4,
+            lambda run, folder: _edit_lines(
+                folder / a4.EVENTS_FILE,
+                lambda e: [x for x in e if x["event"] != "outcome"],
+            ),
+        ),
+        (
+            5,
+            lambda run, folder: (folder / a4.SUMMARY_FILE).write_text(
+                json.dumps({"errors_by_kind": {"cluster": 1}}), encoding="utf-8"
+            ),
+        ),
+        (6, lambda run, folder: _record(run.parent / "x", after=9)),
+        (
+            6,
+            lambda run, folder: (folder / "search.json").write_text(
+                json.dumps({"stop_rule": None, "stop_limits": {"solve_budget": 150}}),
+                encoding="utf-8",
+            ),
+        ),
+    ],
+)
+def test_a_folder_that_breaks_one_a4_line_fails_that_line(tmp_path, line, damage):
+    run, folder = _record(tmp_path)
+    made = damage(run, folder)
+    if isinstance(made, tuple):  # a folder made anew with one change
+        run, folder = made
+    passed = _passed(folder)
+    assert passed[line - 1] is False, a4.check_a4(folder)
+    assert sum(not ok for ok in passed) >= 1
+
+
+def test_a_fallback_at_the_crash_trigger_fails_line_4_only(tmp_path):
+    _, folder = _record(tmp_path)
+    _edit_lines(
+        folder / a4.EVENTS_FILE,
+        lambda e: [
+            {**x, "source": "fallback", "fallback_reason": "llm_error"}
+            if x["event"] == "decision"
+            else x
+            for x in e
+        ],
+    )
+    events = [json.loads(t) for t in (folder / a4.EVENTS_FILE).read_text().splitlines()]
+    (folder / a4.SUMMARY_FILE).write_text(
+        json.dumps(a4.event_counts(events)), encoding="utf-8"
+    )
+    assert _passed(folder) == [True, True, True, False, True, True]
+
+
+def test_an_unreadable_search_folder_fails_every_line(tmp_path):
+    lines = a4.check_a4(tmp_path / "missing")
+    assert len(lines) == 6 and not any(ok for _, ok, _ in lines)

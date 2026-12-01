@@ -725,3 +725,330 @@ class EventsLog:
             for line in self.of(*CLOSING_EVENTS)
             if line.get("trigger_id")
         }
+
+
+def event_counts(lines: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The counts of an events log that ``a4_summary.json`` holds and ``check_a4``
+    recomputes (brief steps 4 and 7)."""
+
+    def of(*events: str) -> list[Mapping[str, Any]]:
+        return [line for line in lines if line.get("event") in events]
+
+    def by(items: Iterable[Mapping[str, Any]], *keys: str) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for item in items:
+            key = ": ".join(str(item.get(k)) for k in keys)
+            counts[key] = counts.get(key, 0) + 1
+        return counts
+
+    decisions = of("decision")
+    fallbacks = [d for d in decisions if d.get("source") != "llm"]
+    return {
+        "triggers": by(of("trigger"), "kind"),
+        "decisions_by_source": by(decisions, "source"),
+        "decisions_by_action": by(decisions, "action"),
+        "fallbacks": [
+            {"kind": d.get("kind"), "reason": d.get("fallback_reason")}
+            for d in fallbacks
+        ],
+        "fallbacks_by_kind_and_reason": by(fallbacks, "kind", "fallback_reason"),
+        "errors_by_kind": by(of("a4_error"), "kind"),
+        "not_asked": by(of("not_asked"), "kind", "reason"),
+        "not_decided": by(of("not_decided"), "kind", "reason"),
+        "applied": by(of("applied"), "action"),
+        "apply_failed": len(of("apply_failed")),
+        "outcomes": [dict(line) for line in of("outcome")],
+    }
+
+
+# -- the check of a run folder: the A4 lines of the minimum target (brief step 7) -------------
+
+STOP_RULES = ("solve_budget", "plateau", "collapse with no new row")
+"""The engine's stop rules (``engine/loop.py``: ``STOP_BUDGET``, ``STOP_PLATEAU``,
+``STOP_COLLAPSE``), the only ends that line 6 accepts."""
+
+OTHER_TRIGGER_ENDS = ("call cap", "time cap", "reserved for the crash trigger")
+"""The ``not_asked`` reasons that line 5 expects at a trigger other than the crash."""
+
+MIN_CONVERGED_AFTER = 10
+
+
+def _read_lines(path: Path) -> list[dict[str, Any]]:
+    out = []
+    for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if text.strip():
+            item = json.loads(text)
+            if not isinstance(item, dict):
+                raise ValueError(f"{path}, line {number}: not one JSON object")
+            out.append(item)
+    return out
+
+
+def _read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _search_row(row: Mapping[str, Any]) -> bool:
+    return row.get("origin") in ("base", "screening", "init", "backbone", "densify")
+
+
+def _converged(row: Mapping[str, Any]) -> bool:
+    gate = row.get("gate")
+    return isinstance(gate, Mapping) and gate.get("status") == "ok"
+
+
+def _budget(folder: Path, search: Mapping[str, Any]) -> int | None:
+    limits = search.get("stop_limits")
+    if isinstance(limits, Mapping) and isinstance(limits.get("solve_budget"), int):
+        return int(limits["solve_budget"])
+    config = folder / "optimizer_config.json"
+    if config.exists():
+        value = _read_json(config).get("solve_budget")
+        if isinstance(value, int):
+            return value
+    return None
+
+
+def _live_accepted(run: Path, call_id: Any) -> tuple[bool, str]:
+    """Whether ``call_id`` has an accepted try in ``agents/llm_calls.jsonl`` with
+    ``live`` true and A4's pinned model (``agents/model_pin.json``)."""
+    if not call_id:
+        return False, "no call id"
+    agents = run / "agents"
+    try:
+        pin = _read_json(agents / "model_pin.json")
+        tries = _read_lines(agents / "llm_calls.jsonl")
+    except (OSError, ValueError) as error:
+        return False, f"the call log cannot be read ({type(error).__name__})"
+    model = ((pin.get("agents") or {}).get(AGENT) or {}).get("model")
+    ok = model is not None and any(
+        t.get("call_id") == call_id
+        and t.get("agent") == AGENT
+        and t.get("outcome") == "accepted"
+        and t.get("live") is True
+        and t.get("requested_model") == model
+        for t in tries
+    )
+    if ok:
+        return True, "a live accepted try with the pinned model"
+    return False, "no live accepted try with the pinned model"
+
+
+def check_a4(
+    search_folder: str | os.PathLike[str],
+    *,
+    run_folder: str | os.PathLike[str] | None = None,
+) -> list[tuple[str, bool, str]]:
+    """Pass or fail for each A4 line of the minimum target (brief section 6, lines 1 to
+    6; amendment 6, item 6 of the definition of done), with line 5's counts as text. It
+    reads the search folder (``evaluations.jsonl``, ``a4_events.jsonl``,
+    ``a4_summary.json``, ``search.json``) and the run folder (every ``session_log.jsonl``
+    under it; ``agents/llm_calls.jsonl`` and ``agents/model_pin.json``). The run folder
+    is the search folder's grandparent (``<run folder>/search/<search id>``) unless
+    given. A-S1's check command calls it for the A4 lines."""
+    folder = Path(search_folder)
+    run = Path(run_folder) if run_folder is not None else folder.parent.parent
+    results: list[tuple[str, bool, str]] = []
+    try:
+        rows = sorted(
+            _read_lines(folder / "evaluations.jsonl"),
+            key=lambda r: r.get("eval_id", 0),
+        )
+        events = _read_lines(folder / EVENTS_FILE)
+        search = _read_json(folder / "search.json")
+    except (OSError, ValueError) as error:
+        why = f"the search folder cannot be read: {type(error).__name__}: {error}"
+        return [(f"A4 line {n}", False, why) for n in range(1, 7)]
+
+    # line 1: one crash_drill line, in the middle third of the budget, after Morris
+    drills = [e for e in events if e.get("event") == "crash_drill"]
+    drill = drills[0] if len(drills) == 1 else None
+    budget = _budget(folder, search)
+    morris = sum(1 for r in rows if r.get("origin") in ("base", "screening"))
+    if drill is None:
+        results.append(
+            (
+                "A4 line 1: crash drill",
+                False,
+                f"{len(drills)} crash_drill lines, not one",
+            )
+        )
+    else:
+        count = drill.get("search_rows")
+        recorded = all(
+            isinstance(drill.get(k), int) for k in ("pid", "started", "before_eval_id")
+        ) and isinstance(drill.get("utc"), str)
+        third = (
+            isinstance(budget, int)
+            and isinstance(count, int)
+            and budget // 3 < count <= (2 * budget) // 3
+        )
+        after_morris = isinstance(count, int) and count > morris
+        results.append(
+            (
+                "A4 line 1: crash drill",
+                recorded and third and after_morris,
+                f"at search row {count} of a budget of {budget} (middle third: "
+                f"{third}); the base and Morris rows end at row {morris}; pid, start "
+                "time, next eval_id and UTC " + ("recorded" if recorded else "missing"),
+            )
+        )
+
+    # line 2: exactly one crash row, with a restart reopened
+    crash_rows = [
+        r
+        for r in rows
+        if any(
+            isinstance(e, Mapping) and e.get("event") == "crash"
+            for e in (r.get("g1_events") or [])
+        )
+    ]
+    crash_row = crash_rows[0] if len(crash_rows) == 1 else None
+    restart = next(
+        (
+            e
+            for e in ((crash_row or {}).get("g1_events") or [])
+            if isinstance(e, Mapping) and e.get("event") == "restart"
+        ),
+        None,
+    )
+    label = ((crash_row or {}).get("gate") or {}).get("failure_label")
+    results.append(
+        (
+            "A4 line 2: crash row",
+            crash_row is not None
+            and restart is not None
+            and restart.get("outcome") == "reopened"
+            and label in ("com_error", "timeout"),
+            f"{len(crash_rows)} rows with a crash"
+            + (
+                f"; eval_id {crash_row.get('eval_id')}, label {label}, restart "
+                f"{(restart or {}).get('outcome')}"
+                if crash_row is not None
+                else ""
+            ),
+        )
+    )
+
+    # line 3: the session log shows the old process ended and a new one started
+    old, new = (drill or {}).get("pid"), (restart or {}).get("pid")
+    session_events: list[dict[str, Any]] = []
+    for path in sorted(run.rglob("session_log.jsonl")) if run.is_dir() else []:
+        try:
+            session_events.extend(_read_lines(path))
+        except (OSError, ValueError):
+            continue
+    ended = any(
+        e.get("event") in ("restart", "exit") and e.get("pid") == old
+        for e in session_events
+    )
+    begun = any(
+        e.get("event") == "start" and e.get("pid") == new for e in session_events
+    )
+    results.append(
+        (
+            "A4 line 3: session log",
+            old is not None and new is not None and old != new and ended and begun,
+            f"{len(session_events)} session events; the old PID ended: {ended}; the "
+            f"new PID started: {begun}",
+        )
+    )
+
+    # line 4: the crash trigger decided by the model, applied, with its outcome
+    crash_id = (crash_row or {}).get("eval_id")
+    triggers = [
+        e
+        for e in events
+        if e.get("event") == "trigger"
+        and e.get("kind") == "crash"
+        and crash_id is not None
+        and crash_id in (e.get("eval_ids") or [])
+    ]
+    tid = triggers[0].get("trigger_id") if len(triggers) == 1 else None
+    own = [e for e in events if tid is not None and e.get("trigger_id") == tid]
+    decision = next((e for e in own if e.get("event") == "decision"), None)
+    applied = any(e.get("event") == "applied" for e in own)
+    outcome = any(e.get("event") == "outcome" for e in own)
+    other_ends = [
+        str(e.get("event"))
+        for e in own
+        if e.get("event") in ("a4_error", "not_asked", "not_decided")
+    ]
+    live, live_text = _live_accepted(run, (decision or {}).get("call_id"))
+    results.append(
+        (
+            "A4 line 4: the crash decided by the model",
+            tid is not None
+            and decision is not None
+            and decision.get("source") == "llm"
+            and applied
+            and outcome
+            and not other_ends
+            and live,
+            f"{len(triggers)} crash triggers on the crash row; decision "
+            + (
+                f"{decision.get('action')} from {decision.get('source')}"
+                if decision
+                else "none"
+            )
+            + f"; applied {applied}; outcome {outcome}"
+            + (f"; also {', '.join(other_ends)}" if other_ends else "")
+            + f"; {live_text}",
+        )
+    )
+
+    # line 5: other triggers never fail the run; their counts, checked against the summary
+    counts = event_counts(events)
+    unusual = [
+        e
+        for e in events
+        if e.get("trigger_id") != tid
+        and (
+            (
+                e.get("event") == "not_asked"
+                and e.get("reason") not in OTHER_TRIGGER_ENDS
+            )
+            or (e.get("event") == "not_decided" and e.get("reason") != "search ended")
+        )
+    ]
+    agrees, summary_text = False, "a4_summary.json is missing"
+    if (folder / SUMMARY_FILE).exists():
+        summary = _read_json(folder / SUMMARY_FILE)
+        keys = (
+            "fallbacks_by_kind_and_reason",
+            "errors_by_kind",
+            "not_asked",
+            "not_decided",
+        )
+        agrees = all(summary.get(k) == counts[k] for k in keys)
+        summary_text = "a4_summary.json agrees" if agrees else "a4_summary.json differs"
+    results.append(
+        (
+            "A4 line 5: other triggers counted",
+            agrees,
+            f"fallbacks {counts['fallbacks_by_kind_and_reason'] or 'none'}; errors "
+            f"{counts['errors_by_kind'] or 'none'}; not asked "
+            f"{counts['not_asked'] or 'none'}; not decided "
+            f"{counts['not_decided'] or 'none'}; {summary_text}"
+            + (f"; {len(unusual)} other ends" if unusual else ""),
+        )
+    )
+
+    # line 6: converged rows after the crash; an engine stop rule
+    after = [
+        r
+        for r in rows
+        if crash_id is not None
+        and r.get("eval_id", 0) > crash_id
+        and _search_row(r)
+        and _converged(r)
+    ]
+    stop = search.get("stop_rule")
+    results.append(
+        (
+            "A4 line 6: the search went on",
+            len(after) >= MIN_CONVERGED_AFTER and stop in STOP_RULES,
+            f"{len(after)} converged search rows after the crash row; stop rule {stop}",
+        )
+    )
+    return results

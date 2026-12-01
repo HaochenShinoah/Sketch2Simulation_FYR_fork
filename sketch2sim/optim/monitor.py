@@ -72,7 +72,7 @@ from __future__ import annotations
 import sys
 import time
 import traceback
-from collections import Counter, deque
+from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -1187,48 +1187,16 @@ class A4Observer:
             self._fault("a4_summary.json", error)
 
     def summary(self) -> dict[str, Any]:
-        """The counts of ``a4_summary.json`` (brief step 4), from the events log."""
-        decisions = self.events.of("decision")
-        fallbacks = [d for d in decisions if d.get("source") != "llm"]
+        """The counts of ``a4_summary.json`` (brief step 4), from the events log; the
+        counts of the events are ``a4_correction.event_counts``, which ``check_a4``
+        recomputes."""
         drill = self.events.of("crash_drill")
         return {
             "format": SUMMARY_FORMAT,
             "settings": self.settings.as_json(),
-            "triggers": dict(
-                Counter(line.get("kind") for line in self.events.of("trigger"))
-            ),
+            **a4.event_counts(self.events.lines),
             "calls": self.calls,
             "a4_wall_s": round(self.a4_seconds, 3),
-            "decisions_by_source": dict(Counter(d.get("source") for d in decisions)),
-            "decisions_by_action": dict(Counter(d.get("action") for d in decisions)),
-            "fallbacks": [
-                {"kind": d.get("kind"), "reason": d.get("fallback_reason")}
-                for d in fallbacks
-            ],
-            "fallbacks_by_kind_and_reason": dict(
-                Counter(
-                    f"{d.get('kind')}: {d.get('fallback_reason')}" for d in fallbacks
-                )
-            ),
-            "errors_by_kind": dict(
-                Counter(e.get("kind") for e in self.events.of("a4_error"))
-            ),
-            "not_asked": dict(
-                Counter(
-                    f"{n.get('kind')}: {n.get('reason')}"
-                    for n in self.events.of("not_asked")
-                )
-            ),
-            "not_decided": dict(
-                Counter(
-                    f"{n.get('kind')}: {n.get('reason')}"
-                    for n in self.events.of("not_decided")
-                )
-            ),
-            "applied": dict(
-                Counter(a.get("action") for a in self.events.of("applied"))
-            ),
-            "apply_failed": len(self.events.of("apply_failed")),
             "restarts_by_a4": self.restarts_by_a4,
             "restarts_by_g1": sum(
                 1
