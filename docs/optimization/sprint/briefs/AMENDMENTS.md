@@ -352,3 +352,11 @@ On Haochen's word of 1 December, late evening, that the night is used to push th
 3. **C-CB runs on machine A** on Tuesday night and stops when `case_basis.py` and its tests are pushed and reviewed. The file is merged at merge 1; merge 1b is then needed only for B-S1's first pieces. Machine C starts C-R only, and it does not need the textbook PDF and the handbook folder.
 4. **Six build sessions on machine A.** Machine A runs up to six build sessions on one account this night and morning, as an exception. The advising session watches the account's usage at its checks. If the weekly usage reaches about 80 %, B-S1 and C-CB pause first, at a step boundary; A-S1, A-S3 and B-S2 go on.
 5. **The cs4 evaluation of Wednesday morning** runs through A-S1's launcher from a throwaway integration branch (`sprint/int-e1-1`: A-S1's head plus A-S2's head, built and tested by the advising session at about 08:00, never merged into `sprint/dec7`). A-S2 writes no one-off driver; amendment 7, item 3, is replaced in that point. A-S2 has parked.
+
+## 9. After a test's first attempt; re-labelling a test as a case study (1 December 2026, about 23:50; all streams)
+
+Decided by Haochen before any test run. The binding text is in `FREEZE.md` (the amendment of 1 December, 23:50) and in `RULES.md`, section 3, rule 17a.
+
+1. **Attempt 1 stays blind.** Until a test's attempt 1 has ended, nothing changes: a build session knows a test by its name and unit types only.
+2. **After attempt 1.** When a test's attempt 1 has ended, the owner of the code that stopped may read the run folder of that test's ended attempts (logs, the fork's record and script, check files, the stop record) to find the cause. The test's drawing, workbook, source sheet and answer sheet stay closed. A fix is a general change: no value of the test, a failing stand-in test or a development-case run first, the development cases checked before the next attempt. No value seen in a run folder goes into code, a prompt, a default, a document or a progress note. Say in your note which run folder you read, and when.
+3. **Re-labelling.** After three attempts without level L4, Haochen may re-label a test as a case study. From the time written in `FREEZE.md`'s log table it is a development case. Until that entry exists, rule 15 holds in full.

@@ -135,6 +135,16 @@ Made on 1 December 2026 in two steps: at 20:53 (commit 2a11158), and later the s
 | 11 | 21:10 | the code freeze is a tag set on Saturday morning, moved from Friday 22:00 | one night of rehearsal on the exact commit; no test had run |
 | 12 to 21 | 21:10 | new | asked for by the integrity review of the three-machine plan |
 | 22 | 20:53 and 21:10 | 20:53: new, as rule 12: a frozen settings workbook is never copied and edited; the search-size settings come from the command line as logged overrides. 21:10: renumbered to 22; the settings are named the search profile and are fixed in this file before the tag | a frozen workbook keeps its hash for every run, and the search settings stay on record |
+| 9, 10, 21 | 23:50 | after a test's attempt 1 has ended, the owners of the code may read that attempt's run folder; after three attempts a test may be re-labelled as a case study (text below) | decided by Haochen before any test run: attempt 1 stays blind; later attempts were already reported as informed by the test; a re-labelled case is reported as developed with access |
+
+### Amendment of 1 December 2026, about 23:50 (rules 9, 10 and 21; `RULES.md`, section 3, rules 15 and 17)
+
+Decided by Haochen before any test run. Where a rule above says otherwise, this text holds.
+
+1. Attempt 1 of each test stays blind. Until a test's attempt 1 has ended, no build session reads anything of that test beyond its name and unit types.
+2. After a test's attempt 1 has ended, the owners of the code may read the run folder of that test's ended attempts (the logs, the fork's record and script, the check files, the stop record) to find the cause of a stop. They still do not open the test's drawing, settings workbook, source sheet or answer sheet. A fix stays a general change under rule 9: it holds no value of the test, it is shown first by a stand-in test or a development-case run, and it is checked on the development cases before the next attempt. A value of the test that an owner has seen in a run folder is never written into code, a prompt, a default or a document. Attempts 2 and 3 are reported as informed by the test's run, as rule 10 says.
+3. Re-labelling. After a test has used its three attempts without reaching level L4, Haochen may re-label it as a case study. The date and time are written into the log table before any build session opens the test's inputs. From then on the case is a development case: sessions may read its inputs and develop on it. The paper reports its held-out result first (the level at attempt 1, and the best level of attempts 1 to 3), and then, separately and under the label "developed with access", what the case reached afterwards and what had to change. A re-labelled case is never called a test result.
+4. A test that is not re-labelled is closed as rule 21 says.
 
 ## Log of test runs (empty until the first run)
 
