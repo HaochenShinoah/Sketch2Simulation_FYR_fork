@@ -950,6 +950,19 @@ class MetricsEngine:
             ).encode("utf-8")
         ).hexdigest()
         self._utilities = {s.key: s.utility for s in plan.energy_streams}
+        # Amendment 3 (a), Haochen 1 Dec 2026: in the screening scope a purchased
+        # feed with no price row is left out of OpEx, flagged at every point.
+        prices = settings.get("prices") if isinstance(settings.get("prices"), Mapping) else {}
+        self._unpriced_feeds: tuple[StreamPlan, ...] = (
+            tuple(
+                f
+                for f in plan.feeds
+                if not isinstance(prices.get(f.material), Mapping)
+                or prices[f.material].get("value") is None
+            )
+            if screening
+            else ()
+        )
         rows_used = sorted(set(self._resolved.values()))
         credit_components = sorted(
             {c for s in (plan.credited_streams or ()) for c in s.components}
@@ -958,7 +971,7 @@ class MetricsEngine:
         self._opex_rows = opex.read_rows(
             settings,
             rows_used,
-            [f.material for f in plan.feeds],
+            [f.material for f in plan.feeds if f not in self._unpriced_feeds],
             credit_components=credit_components,
         )
         missing = {
@@ -1018,7 +1031,16 @@ class MetricsEngine:
                 )
         drives = set(self._drive_gaps.values())
         operating, operating_conditional = _opex_input_gaps(
-            self._opex_rows, self._plan, families, heating_bases, drives
+            self._opex_rows,
+            replace(
+                self._plan,
+                feeds=tuple(f for f in self._plan.feeds if f not in self._unpriced_feeds),
+            )
+            if self._unpriced_feeds
+            else self._plan,
+            families,
+            heating_bases,
+            drives,
         )
         emissions, emissions_conditional = _co2_input_gaps(
             self._energy_rows, families, heating_bases, drives
@@ -1691,7 +1713,13 @@ class MetricsEngine:
                 ),
             )
             for f in self._plan.feeds
+            if f not in self._unpriced_feeds
         ]
+        for f in self._unpriced_feeds:
+            flags.setdefault("opex_MUSD_y", []).append(
+                f"feed {f.stream} ({f.material}): no price row in the workbook, its "
+                "cost is left out of OpEx (amendment 3 (a))"
+            )
         credited = (
             None
             if self._plan.credited_streams is None

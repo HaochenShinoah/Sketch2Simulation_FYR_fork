@@ -1075,7 +1075,9 @@ def utility_for_duty(
     Heating: the steam row of the lowest supply temperature at or above the
     process outlet + ``sizing.dT_min_C``, else the fired-heat row. Cooling: the
     cooling-water row when both ends clear its supply and return by the
-    minimum approach; otherwise refrigeration, which is refused by name.
+    minimum approach; otherwise the workbook's refrigeration row, a fallback
+    the caller flags (amendment 3 (b), Haochen 1 Dec 2026). A workbook without
+    a refrigeration row still refuses by name.
     """
     t_in = metrics.finite("process inlet (C)", process_in_C)
     t_out = metrics.finite("process outlet (C)", process_out_C)
@@ -1112,9 +1114,12 @@ def utility_for_duty(
         back = supply if back is None else back
         if t_out - supply >= approach and t_in - back >= approach:
             return name
+    refrigeration = sorted(n for n, family in families.items() if family == "refrigeration")
+    if refrigeration:
+        return refrigeration[0]
     raise RefrigerationRefused(
-        f"cooling {t_in:g} -> {t_out:g} C needs refrigeration, which the screening "
-        "does not price (no hot-side rule for its COP)"
+        f"cooling {t_in:g} -> {t_out:g} C needs refrigeration and the workbook has no "
+        "refrigeration row"
     )
 
 

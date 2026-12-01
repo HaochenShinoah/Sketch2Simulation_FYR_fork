@@ -504,3 +504,50 @@ def test_given_material_classes_are_used_and_written_once(frozen, tmp_path):
     with pytest.raises(metrics.MetricsError, match="screening scope"):
         metrics_engine.MetricsEngine(settings=frozen, plan=small_plan(), cost_table=table,
                                      material_classes=given)
+
+
+
+# -- amendment 3 (Haochen, 1 Dec 2026) ------------------------------------------------
+
+# The development-shaped screening outputs at commit 8d1be05 (before amendment 3),
+# on the invented reads of development_raw: version, hash, read plan, gaps, two rows.
+DEVELOPMENT_GOLDEN = "51d893af70133b280f7ce17dce67dd04f0470f6f4800386e9ae0aa70ac2695a9"
+
+
+def test_the_development_case_outputs_do_not_change_with_amendment_3(frozen):
+    import hashlib
+
+    engine = development_engine(frozen)
+    outs = []
+    for k in range(2):
+        raw = development_raw(engine)
+        if k:
+            raw["duties_kW"] = {key: v * 1.3 for key, v in raw["duties_kW"].items()}
+        outs.append(engine(results=raw, utilities=None, settings=frozen))
+    blob = {"version": engine.version, "configuration_sha256": engine.configuration_sha256,
+            "read_plan": list(engine.read_plan()), "missing": list(engine.missing),
+            "missing_by_objective": {k: list(v) for k, v in engine.missing_by_objective.items()},
+            "outputs": outs}  # fmt: skip
+    text = json.dumps(blob, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    assert hashlib.sha256(text.encode()).hexdigest() == DEVELOPMENT_GOLDEN
+
+
+def test_a_feed_without_a_price_row_is_left_out_of_opex_and_flagged(frozen):
+    engine = small_engine(frozen)  # its feed material "made_up_feed" has no price row
+    assert not any("made_up_feed" in gap for gap in engine.missing_by_objective.get(
+        "opex_MUSD_y", ()))  # fmt: skip
+    out = engine(results=small_raw(engine), utilities=None, settings=frozen)
+    assert any("FEED (made_up_feed): no price row" in f for f in out["flags"]["opex_MUSD_y"])
+    assert "made_up_feed" not in json.dumps(out["e2_breakdown"]["raw_material_cost_MUSD_y"])
+
+
+def test_a_temperature_cross_at_a_converged_point_is_a_sizing_gap(frozen):
+    engine = small_engine(frozen)
+    raw = small_raw(engine)
+    # The heater on LP steam (160 C) asked to reach 170 C: a terminal difference
+    # below 0. The point gives a null CapEx with the reason; E1 then records the
+    # row as a sizing failure (rule 4).
+    raw["costing_stream_T_C"]["Feed hot"] = 170.0
+    out = engine(results=raw, utilities=None, settings=frozen)
+    assert out["metrics"]["capex_MUSD"] is None
+    assert any("terminal difference at or below 0" in f for f in out["flags"]["capex_MUSD"])

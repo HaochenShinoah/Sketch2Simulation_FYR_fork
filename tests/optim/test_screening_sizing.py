@@ -314,8 +314,8 @@ def test_utility_for_duty_picks_the_cheapest_row_that_clears(settings):
     assert ss.utility_for_duty(settings, 100.0, 155.0, heating=True) == "MP Steam"
     assert ss.utility_for_duty(settings, 100.0, 300.0, heating=True) == "Fired Heat"
     assert ss.utility_for_duty(settings, 150.0, 60.0, heating=False) == "Cooling Water"
-    with pytest.raises(ss.RefrigerationRefused):
-        ss.utility_for_duty(settings, 60.0, 35.0, heating=False)
+    # Amendment 3 (b): cooling water cannot serve 60 -> 35 C; the refrigeration row.
+    assert ss.utility_for_duty(settings, 60.0, 35.0, heating=False) == "Refrigeration"
     with pytest.raises(ss.ScreeningError):
         ss.utility_for_duty(settings, 60.0, 35.0, heating=True)
 
