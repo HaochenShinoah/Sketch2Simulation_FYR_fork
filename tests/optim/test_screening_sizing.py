@@ -256,8 +256,12 @@ def test_drum_from_liquid_holdup_and_from_the_gas_check():
     close(geometry["diameter_m"], d)
     close(geometry["volume_m3"], math.pi * d**2 / 4 * 3 * d)
     assert flags == ["diameter set by the gas-velocity check"]
+    geometry, flags = ss.drum_size(
+        liquid_kg_h=0.0, vapour_kg_h=0.0, rho_L=800.0, rho_V=None, holdup_min=5.0,
+        fill=0.5, l_over_d=3.0, k=0.11, velocity_fraction=0.75, vapour_area_fraction=1.0,
+    )
+    assert geometry["volume_m3"] == 0.0 and "zero size" in flags[0]
     for kwargs, text in (
-        ({"liquid_kg_h": 0.0, "vapour_kg_h": 0.0}, "no liquid"),
         ({"liquid_kg_h": -1.0, "vapour_kg_h": 0.0}, "negative"),
         ({"liquid_kg_h": 1.0, "vapour_kg_h": 1.0, "rho_V": None}, "no vapour density"),
         ({"liquid_kg_h": 1.0, "vapour_kg_h": 1.0, "rho_V": 900.0}, "not below"),
@@ -371,11 +375,21 @@ def test_forms_outside_equation_a4(settings):
     cp = metrics.purchased_cost(settings, ss.VERTICAL_VESSEL, 10.0, "m3").cp0_USD
     fp = (21 * 2 / (2 * (850 - 0.6 * 21)) + 0.00315) / 0.0063
     close(vessel.capex_MUSD, factor * cp * (2.25 + 1.82 * fp) / 1e6)
+    # Without a diameter, Eq. A.2 takes it from the priced volume at L/D 3.
     no_diameter = ss.price_screening(
         settings, [item("V", ss.VERTICAL_VESSEL, "vessel_volume", 10.0, "flash_drum",
                         pressure=20.0)]
     )
-    assert no_diameter.capex_MUSD is None and "diameter" in no_diameter.missing[0]
+    d = (4 * 10.0 / (math.pi * 3.0)) ** (1 / 3)
+    fp = (21 * d / (2 * (850 - 0.6 * 21)) + 0.00315) / 0.0063
+    close(no_diameter.capex_MUSD, factor * cp * (2.25 + 1.82 * fp) / 1e6)
+    assert any("from the priced volume" in f for f in no_diameter.flags_by_unit["V"])
+    # A drum with no flow is a zero size, priced at the curve's smallest size.
+    empty = ss.price_screening(
+        settings, [item("E", ss.VERTICAL_VESSEL, "vessel_volume", 0.0, "flash_drum",
+                        pressure=1.0)]
+    )
+    assert empty.items["E"]["edge"] == ss.FLAG_EDGE_BELOW and empty.capex_MUSD > 0
 
 
 def test_unread_pressure_takes_ambient_and_says_so(settings):

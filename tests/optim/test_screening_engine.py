@@ -1,0 +1,411 @@
+"""The engine's screening scope (sprint stream A-S2, step 6) on stand-ins.
+
+Two plants: a small plant of another shape, and a plant of the development
+case's shape whose unit ids are those of the shipped cs4 fixture manifest (so
+the strict class path runs beside it). Every reading is a round invented
+number; no oracle or test-case value is used.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from sketch2sim.optim import metrics, metrics_engine
+from sketch2sim.optim import screening_sizing as ss
+from sketch2sim.optim.metrics_engine import EnergyStreamPlan, EnginePlan, StreamPlan
+from sketch2sim.optim.settings import settings_sha256
+
+from . import a_s2_helpers as h
+from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+
+ROOT = Path(__file__).resolve().parents[2]
+MANIFEST = ROOT / "tests" / "optim" / "fixtures" / "cs4_inputs" / "spec_manifest.json"
+COMPONENTS = ("Toluene", "Hydrogen", "Methane", "Benzene")
+MW = {
+    "Toluene": 7 * 12.011 + 8 * 1.008,
+    "Hydrogen": 2 * 1.008,
+    "Methane": 12.011 + 4 * 1.008,
+    "Benzene": 6 * 12.011 + 6 * 1.008,
+}
+# The development-shaped stand-in's made-up unit ids, renamed to the fixture
+# manifest's unit ids so that plan_from_manifest and the strict table apply.
+RENAME = {
+    "DRUM": "V-101", "PUMP": "P-101A/B", "MIX": "MIXER_TO_E-101", "PREHEAT": "E-101",
+    "FURNACE": "H-101", "REACTOR": "R-101", "COMP": "C-101A/B",
+    "SPLIT1": "TEE_FROM_C-101A/B", "COOL1": "E-102", "FLASH1": "V-102",
+    "SPLIT2": "TEE_FROM_V-102_OVERHEAD", "FLASH2": "V-103", "COLPRE": "E-103",
+    "COLUMN": "T-101", "COOL2": "E-105", "LOOP1": "RCY-1", "LOOP2": "RCY-2",
+}  # fmt: skip
+
+
+@pytest.fixture(scope="module")
+def frozen(tmp_path_factory) -> dict:
+    data = h.loaded_template(tmp_path_factory.mktemp("a_s2_engine"))
+    data["sha256"] = settings_sha256(data)
+    return data
+
+
+# -- the small plant -------------------------------------------------------------------
+
+
+def small_plan() -> EnginePlan:
+    return EnginePlan(
+        product="Light",
+        components=("Light", "Heavy"),
+        molecular_weights=dict(h.SMALL_WEIGHTS),
+        energy_streams=(
+            EnergyStreamPlan("PUMP", "PUMP", "Q-P", "Electricity", "power_kW", "pumpop"),
+            EnergyStreamPlan("HEATER", "HEATER", "Q-H", "LP Steam", "duties_kW"),
+            EnergyStreamPlan("COMP", "COMP", "Q-K", "Electricity", "power_kW", "compressor"),
+            EnergyStreamPlan("COOLER", "COOLER", "Q-C", "Cooling Water", "duties_kW"),
+            EnergyStreamPlan("COLUMN/cond", "COLUMN", "Q-Cond", "Cooling Water", "duties_kW"),
+            EnergyStreamPlan("COLUMN/reb", "COLUMN", "Q-Reb", "LP Steam", "duties_kW"),
+        ),
+        feeds=(StreamPlan("FEED", "Feed", ("Heavy", "Light"), "made_up_feed"),),
+        credited_streams=(),
+        units=("COLUMN", "COMP", "COOLER", "FLASH", "HEATER", "PUMP", "VALVE"),
+        columns=dict(h.SMALL_COLUMNS),
+        compressor_efficiency={"COMP": 0.75},
+    )
+
+
+def small_engine(frozen, plan=None):
+    table = ss.build_cost_table(ss.units_from_d0(h.small_plant_record()))
+    return metrics_engine.MetricsEngine(
+        settings=frozen, plan=plan or small_plan(), cost_table=table,
+        costing_scope="screening",
+    )
+
+
+def raw_for(engine, *, temperatures, pressures, flows, duties, powers, product, beds=None):
+    """A raw row with every read of the engine's plan, from the given values."""
+    raw = {
+        "duties_kW": dict(duties),
+        "power_kW": dict(powers),
+        "stream_T_C": {},
+        "component_flows_kgmole_h": {},
+        "costing_stream_P_kPa": {},
+        "product": product,
+        "utilities": {},
+    }
+    for entry in engine.read_plan():
+        group, key, name = entry["group"], entry["key"], entry["name"]
+        if group == "stream_T_C":
+            raw[group][key] = temperatures[name]
+        elif group == "costing_stream_P_kPa":
+            raw[group][key] = pressures(name)
+        elif group == "component_flows_kgmole_h":
+            raw[group][key] = flows.get(name, {}).get(entry["components"][0], 0.0)
+    if beds is not None:
+        raw["bed_volumes_m3"] = beds
+    return raw
+
+
+def small_raw(engine):
+    return raw_for(
+        engine,
+        temperatures=h.SMALL_T,
+        pressures=lambda name: h.SMALL_P.get(name, 300.0),
+        flows={**h.SMALL_FLOWS, "Feed": {"Light": 90.0, "Heavy": 50.0}},
+        duties=h.SMALL_DUTIES,
+        powers=h.SMALL_POWERS,
+        product={"light_mass_flow_kg_h": 2000.0, "x_light": 0.98},
+    )
+
+
+def test_the_screening_engine_prices_a_small_plant_of_another_shape(frozen):
+    engine = small_engine(frozen)
+    assert engine.version == metrics_engine.SCREENING_VERSION == "e2-6-screening"
+    assert engine.costing_scope == "screening"
+    assert "capex_MUSD" not in engine.missing_by_objective
+    out = engine(results=small_raw(engine), utilities=None, settings=frozen)
+    assert set(out) == set(metrics_engine.ENGINE_KEYS)
+    capex = out["metrics"]["capex_MUSD"]
+    assert capex is not None and capex > 0
+    breakdown = out["e2_breakdown"]
+    assert breakdown["capex_basis"] == "screening_estimate"
+    assert breakdown["capex_screening_by_unit_MUSD"] == breakdown["capex_by_unit_MUSD"]
+    total = sum(unit["bare_module"] for unit in breakdown["capex_by_unit_MUSD"].values())
+    assert capex == pytest.approx(1.18 * total, rel=1e-12)
+    assert breakdown["screening_defaults_sha256"] == ss.screening_defaults_sha256()
+    assert breakdown["capex_strict_MUSD"] is None
+    assert breakdown["capex_strict_missing"] == [metrics_engine.FLAG_STRICT_NO_TABLE]
+    assert "COMP" in breakdown["capex_screening_edge_items"]
+    assert ss.CAPEX_LABEL in out["flags"]["capex_MUSD"]
+    assert any(ss.FLAG_EDGE_BELOW in f for f in out["flags"]["COMP"])
+    # E1's derived block accepts the screening breakdown (CapEx = 1.18 x its sum).
+    metrics._breakdown(frozen, capex, breakdown["capex_by_unit_MUSD"])
+    json.dumps(out, allow_nan=False)
+
+
+def test_the_screening_read_plan_carries_temperatures_pressures_and_flows(frozen):
+    engine = small_engine(frozen)
+    groups: dict[str, set[str]] = {}
+    for entry in engine.read_plan():
+        groups.setdefault(entry["group"], set()).add(entry["key"])
+    assert {"Feed P", "Feed hot", "Gas out", "Gas product", "Flash gas", "Light",
+            "Heavy"} <= groups["stream_T_C"]  # fmt: skip
+    assert "Heavy" in groups["costing_stream_P_kPa"]
+    assert "screening:Flash liq/Light" in groups["component_flows_kgmole_h"]
+    assert "FEED/Light" in groups["component_flows_kgmole_h"]
+    keys = [(e["group"], e["key"]) for e in engine.read_plan()]
+    assert len(keys) == len(set(keys))
+
+
+def test_a_missing_read_gives_a_null_capex_with_reasons_not_an_error(frozen):
+    engine = small_engine(frozen)
+    raw = small_raw(engine)
+    raw["component_flows_kgmole_h"] = {
+        k: v for k, v in raw["component_flows_kgmole_h"].items()
+        if not k.startswith("screening:Flash gas/")
+    }  # fmt: skip
+    out = engine(results=raw, utilities=None, settings=frozen)
+    assert out["metrics"]["capex_MUSD"] is None
+    assert any("Flash gas" in f for f in out["flags"]["capex_MUSD"])
+    # An unread pressure takes F_P = 1 and says so; CapEx still computes.
+    raw = small_raw(engine)
+    raw["costing_stream_P_kPa"]["Feed P"] = None
+    out = engine(results=raw, utilities=None, settings=frozen)
+    assert out["metrics"]["capex_MUSD"] is not None
+
+
+def test_static_gaps_are_listed_at_build(frozen):
+    plan = small_plan()
+    no_condenser = EnginePlan(
+        **{**plan.__dict__,
+           "energy_streams": tuple(s for s in plan.energy_streams if s.key != "COLUMN/cond")}
+    )  # fmt: skip
+    engine = small_engine(frozen, no_condenser)
+    assert "COLUMN/cond: no planned duty read for this item" in (
+        engine.missing_by_objective["capex_MUSD"]
+    )
+    no_stages = EnginePlan(**{**plan.__dict__, "columns": {}})
+    engine = small_engine(frozen, no_stages)
+    assert "COLUMN: the stage count is not in the plan" in (
+        engine.missing_by_objective["capex_MUSD"]
+    )
+
+
+def test_an_item_whose_utility_contradicts_its_class_is_refused(frozen):
+    plan = small_plan()
+    fired = EnginePlan(
+        **{**plan.__dict__,
+           "energy_streams": tuple(
+               EnergyStreamPlan("HEATER", "HEATER", "Q-H", "Fired Heat", "duties_kW")
+               if s.key == "HEATER" else s for s in plan.energy_streams)}
+    )  # fmt: skip
+    with pytest.raises(metrics.MetricsError, match="give build_cost_table"):
+        small_engine(frozen, fired)
+    # A record without tags takes the units' utilities: the heater is then a
+    # fired heater; a given utility that contradicts a tag is refused.
+    record = h.small_plant_record()
+    with pytest.raises(ss.ScreeningInputError, match="HEATER"):
+        ss.build_cost_table(ss.units_from_d0(record), utilities={"HEATER": "Fired Heat"})
+    del record["tags"]
+    table = ss.build_cost_table(ss.units_from_d0(record), utilities={"HEATER": "Fired Heat"})
+    assert table["HEATER"][0].equipment_class == ss.FIRED_HEATER
+    engine = metrics_engine.MetricsEngine(
+        settings=frozen, plan=fired, cost_table=table, costing_scope="screening"
+    )
+    assert "capex_MUSD" not in engine.missing_by_objective
+
+
+def test_the_scope_is_refused_with_a_foreign_table_or_an_unknown_name(frozen):
+    with pytest.raises(metrics.MetricsError, match="costing_scope"):
+        metrics_engine.MetricsEngine(settings=frozen, plan=small_plan(),
+                                     cost_table={}, costing_scope="cheap")
+    table = {"PUMP": (ss.sizing.CostSpec("PUMP", ss.PUMP, "shaft_power", "x"),)}
+    plan = EnginePlan(**{**small_plan().__dict__, "units": ("PUMP",)})
+    with pytest.raises(metrics.MetricsError, match="build_cost_table"):
+        metrics_engine.MetricsEngine(settings=frozen, plan=plan, cost_table=table,
+                                     costing_scope="screening")
+
+
+def test_the_configuration_hash_names_the_scope_and_the_defaults(frozen, monkeypatch):
+    first = small_engine(frozen).configuration_sha256
+    assert small_engine(frozen).configuration_sha256 == first
+    changed = dict(ss.SCREENING_DEFAULTS)
+    value, unit, status, source = changed["liquid_density"]
+    changed["liquid_density"] = (value + 1, unit, status, source)
+    monkeypatch.setattr(ss, "SCREENING_DEFAULTS", changed)
+    assert small_engine(frozen).configuration_sha256 != first
+
+
+# -- the development-shaped plant, with the strict class path beside it --------------
+
+
+def development_engine(frozen):
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    plan = metrics_engine.plan_from_manifest(
+        manifest, product="Benzene", components=COMPONENTS, molecular_weights=MW,
+        feeds={"S1": "toluene", "S3": "hydrogen"}, credited_streams=None,
+    )  # fmt: skip
+    record = h.development_shaped_record()
+    units = record["handle_table"]["units"]
+    record["handle_table"]["units"] = {RENAME[k]: v for k, v in units.items()}
+    record["tags"] = {RENAME[k]: v for k, v in record["tags"].items()}
+    table = ss.build_cost_table(ss.units_from_d0(record))
+    return metrics_engine.MetricsEngine(
+        settings=frozen, plan=plan, cost_table=table, costing_scope="screening"
+    )
+
+
+DEV_T = {
+    "Mixed": 100.0, "Warm": 220.0, "Effluent": 600.0, "Cooled": 45.0,
+    "LP Liquid": 40.0, "Column In": 100.0, "Top Product": 80.0, "Top Gas": 80.0,
+    "Product": 45.0, "Bottoms": 150.0, "Flash Vapour": 45.0, "LP Gas": 40.0,
+    "Drum Vent": 30.0,
+}  # fmt: skip
+DEV_FLOWS = {
+    "Drum Out": {"Toluene": 100.0, "Hydrogen": 0.0, "Methane": 0.0, "Benzene": 1.0},
+    "Drum Vent": {"Toluene": 0.0, "Hydrogen": 0.0, "Methane": 0.0, "Benzene": 0.0},
+    "Flash Liquid": {"Toluene": 30.0, "Hydrogen": 1.0, "Methane": 5.0, "Benzene": 90.0},
+    "Flash Vapour": {"Toluene": 2.0, "Hydrogen": 1000.0, "Methane": 1000.0, "Benzene": 5.0},
+    "LP Liquid": {"Toluene": 30.0, "Hydrogen": 0.0, "Methane": 1.0, "Benzene": 88.0},
+    "LP Gas": {"Toluene": 0.1, "Hydrogen": 1.0, "Methane": 4.0, "Benzene": 2.0},
+    "Top Product": {"Toluene": 0.2, "Hydrogen": 0.0, "Methane": 0.1, "Benzene": 87.0},
+    "Top Gas": {"Toluene": 0.0, "Hydrogen": 0.0, "Methane": 0.5, "Benzene": 0.5},
+}  # fmt: skip
+DEV_DUTIES = {"E-101": 3000.0, "H-101": 5000.0, "E-102": -8000.0, "E-103": 600.0,
+              "E-105": -150.0, "T-101/cond": -2000.0, "T-101/reb": 2200.0}  # fmt: skip
+
+
+def development_raw(engine):
+    high = {"Pumped", "Mixed", "Warm", "Hot", "Bed 1 Out", "Bed 2 In", "Effluent",
+            "Cooled", "Flash Vapour", "Flash Liquid", "Gas Loop", "Purge", "Gas Loop In",
+            "Compressed", "Gas Return", "Quench", "Gas Feed"}  # fmt: skip
+    return raw_for(
+        engine,
+        temperatures=DEV_T,
+        pressures=lambda name: 2500.0 if name in high else 280.0,
+        flows=DEV_FLOWS,
+        duties=DEV_DUTIES,
+        powers={"P-101A/B": 15.0, "C-101A/B": 60.0},
+        product={"benzene_mass_flow_kg_h": 6000.0, "x_benzene": 0.995},
+        beds={"Bed 1": 20.0, "Bed 2": 10.0},
+    )
+
+
+def test_a_development_shaped_plant_gets_a_screening_capex_and_the_strict_column(frozen):
+    engine = development_engine(frozen)
+    assert "capex_MUSD" not in engine.missing_by_objective
+    out = engine(results=development_raw(engine), utilities=None, settings=frozen)
+    capex = out["metrics"]["capex_MUSD"]
+    assert capex is not None and capex > 0, out["flags"].get("capex_MUSD")
+    breakdown = out["e2_breakdown"]
+    items = breakdown["capex_screening_items"]
+    assert set(items) == {
+        "V-101", "P-101A/B", "E-101", "H-101", "R-101", "C-101A/B", "C-101A/B drive",
+        "E-102", "V-102", "V-103", "E-103", "T-101", "T-101 trays", "T-101/cond",
+        "T-101/reb", "E-105"}  # fmt: skip
+    assert items["R-101"]["size"] == pytest.approx(30.0)
+    assert any(ss.FLAG_CATALYST in f for f in out["flags"]["R-101"])
+    # The high-pressure drum's pressure factor comes from Eq. A.2 at 2500 kPa.
+    assert items["V-102"]["pressure_rule"] == "equation_a2"
+    assert items["V-102"]["governing_pressure_barg"] == pytest.approx((2500 - 101.325) / 100)
+    assert items["V-102"]["F_P"] > 1
+    # The strict class path runs beside it: null, with its static reasons.
+    assert breakdown["capex_strict_MUSD"] is None
+    assert breakdown["capex_strict_missing"]
+    assert any("correlations." in m for m in breakdown["capex_strict_missing"])
+    edge = set(breakdown["capex_screening_edge_items"])
+    assert {"C-101A/B", "C-101A/B drive"} <= edge
+    assert 0 < breakdown["capex_screening_edge_share"] < 1
+
+
+# -- the strict path is unchanged ------------------------------------------------------
+
+# The digest of the strict engine (scope None, the default class table) on the
+# fixture manifest and two invented raw rows: version, configuration hash, read
+# plan, gaps and both outputs. Computed with metrics_engine.py of commit 075121c
+# (sprint/dec7, before A-S2) by the one-off check recorded in progress/A-S2.md.
+STRICT_GOLDEN = "d5ef93ecdba91aa3d2a6c8e2e4b536f2c71748e472acbfd53957d5089297ff72"
+
+
+def strict_digest(settings) -> str:
+    import hashlib
+
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    plan = metrics_engine.plan_from_manifest(
+        manifest, product="Benzene", components=COMPONENTS, molecular_weights=MW,
+        feeds={"S1": "toluene", "S3": "hydrogen"}, credited_streams=["S16"],
+    )  # fmt: skip
+    engine = metrics_engine.MetricsEngine(settings=settings, plan=plan)
+    reads = engine.read_plan()
+    outputs = []
+    for k, scale in enumerate((1.0, 1.7)):
+        raw = {"utilities": {},
+               "product": {"benzene_mass_flow_kg_h": 5000.0 * scale, "x_benzene": 0.99}}
+        for i, entry in enumerate(reads):
+            value = (37.0 + 13.0 * ((i * 7 + k) % 11)) * (
+                scale if entry["class"] == "extensive" else 1.0)
+            if entry["group"] == "duties_kW" and i % 2:
+                value = -value
+            raw.setdefault(entry["group"], {})[entry["key"]] = value
+        raw["bed_volumes_m3"] = {"R-101 Bed 1": 20.0 * scale, "R-101 Bed 2": 10.0 * scale}
+        outputs.append(engine(results=raw, utilities=None, settings=settings))
+    blob = {
+        "version": engine.version,
+        "configuration_sha256": engine.configuration_sha256,
+        "read_plan": list(reads),
+        "missing": list(engine.missing),
+        "missing_by_objective": {k: list(v) for k, v in engine.missing_by_objective.items()},
+        "conditional": {
+            k: list(v) for k, v in engine.conditional_missing_by_objective.items()},
+        "outputs": outputs,
+    }  # fmt: skip
+    text = json.dumps(blob, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def test_the_strict_path_gives_the_same_outputs_as_before_the_screening_scope(frozen):
+    assert strict_digest(frozen) == STRICT_GOLDEN
+
+
+# -- E1 on the fake backend: admission of the port reads and one evaluation -----------
+
+
+def test_e1_evaluates_a_point_with_the_screening_engine_on_the_stand_in(tmp_path, frozen):
+    from . import test_capex_evaluator_integration as integ
+    from . import test_evaluator as plant
+    from .test_specification import make_plan
+
+    (tmp_path / "plan").mkdir()
+    plant_plan = make_plan(tmp_path / "plan", run3_acceptance=True)
+    energy = integ.energy_plan(plant_plan, bind=False)
+    table = ss.build_cost_table(ss.units_from_d0(plant_plan.d0.record))
+    engine = metrics_engine.MetricsEngine(
+        settings=frozen, plan=energy, cost_table=table, costing_scope="screening"
+    )
+
+    def lookup(world):
+        return integ.standin_lookup(
+            world, plant_plan, optional_pressure=integ.Reading(250.0, "kPa"),
+            optional_top=integ.Reading(118.0, "C"),
+        )  # fmt: skip
+
+    utilities = {row.key: row.utility for row in energy.energy_streams}
+    reads = engine.read_plan()
+    without_pressures = [r for r in reads if r["group"] != "costing_stream_P_kPa"]
+    with pytest.raises(plant.ev.EvaluatorError, match="screening physical reads"):
+        plant.build(tmp_path / "refused", metrics_engine=engine, settings_data=frozen,
+                    raw_reads=without_pressures, utilities=utilities, lookup=lookup)
+    world, evaluator = plant.build(
+        tmp_path, metrics_engine=engine, settings_data=frozen, raw_reads=reads,
+        utilities=utilities, lookup=lookup,
+    )  # fmt: skip
+    with evaluator:
+        row = evaluator.evaluate(evaluator.base_request()).row
+    assert row["gate"]["status"] == "ok"
+    breakdown = row["e2_breakdown"]
+    assert breakdown["capex_basis"] == "screening_estimate"
+    assert row["raw"]["costing_stream_P_kPa"]["Liquid Feed"] == 250.0
+    assert any(k.startswith("screening:") for k in row["raw"]["component_flows_kgmole_h"])
+    # The stand-in's drum outlets carry no flow: zero sizes priced at the edge.
+    assert row["metrics"]["capex_MUSD"] is not None, row["e2_flags"].get("capex_MUSD")
+    assert row["derived"] is not None or row["metrics"]["opex_MUSD_y"] is None
+    assert "V-102" in breakdown["capex_screening_edge_items"]
+    assert ss.CAPEX_LABEL in row["e2_flags"]["capex_MUSD"]

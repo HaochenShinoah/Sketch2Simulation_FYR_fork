@@ -42,8 +42,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import sys
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from sketch2sim.optim import capex_costing, metrics, sizing
@@ -76,6 +77,7 @@ __all__ = [
     "ScreenOperation",
     "ScreenUnit",
     "ScreeningCapex",
+    "ScreeningCostTable",
     "ScreeningError",
     "ScreeningInputError",
     "ScreeningSpec",
@@ -609,14 +611,39 @@ def _spec(unit, key, cls, size, kind, role, reason, ops, flags=()):
     )
 
 
+class ScreeningCostTable(dict):
+    """The screening cost table (unit id -> items or a no-cost reason).
+
+    It carries its sizing and pricing rule as ``pricing`` (this module), which
+    the engine's screening scope calls, so ``metrics_engine`` imports nothing
+    beyond K's modules, metrics and economics.
+    """
+
+    pricing: Any = None
+
+
 def build_cost_table(
     units: Mapping[str, ScreenUnit],
-) -> dict[str, tuple[ScreeningSpec, ...] | str]:
-    """The screening cost table: unit id -> its cost items, or no cost item and why."""
+    *,
+    utilities: Mapping[str, str] | None = None,
+) -> ScreeningCostTable:
+    """The screening cost table: unit id -> its cost items, or no cost item and why.
+
+    ``utilities`` (unit id -> workbook utility row, as the manifest writes it)
+    fills a unit whose D0 record has no tag; a tag and a given utility that
+    differ are refused.
+    """
     table: dict[str, tuple[ScreeningSpec, ...] | str] = {}
     for uid, unit in sorted(units.items()):
         if not isinstance(unit, ScreenUnit):
             raise ScreeningInputError(f"{uid}: a ScreenUnit, got {unit!r}")
+        given = (utilities or {}).get(uid)
+        if given is not None:
+            if unit.utility is not None and unit.utility != given:
+                raise ScreeningInputError(
+                    f"{uid}: D0 tags {unit.utility!r}, the given utility is {given!r}"
+                )
+            unit = replace(unit, utility=given)
         kind = unit_kind(unit)
         ops = unit.operations
         if kind == "junction":
@@ -691,7 +718,7 @@ def build_cost_table(
             )
         else:  # a TYPE_KIND value without a pricing rule
             raise ScreeningTypeError(f"{uid}: kind {kind!r} has no pricing rule")
-    return table
+    return ScreeningCostTable(table)
 
 
 # ---------------------------------------------------------------------------
@@ -767,7 +794,15 @@ def drum_size(
     if liquid < 0 or vapour < 0:
         return None, ["volume: a negative phase flow"]
     if liquid == 0 and vapour == 0:
-        return None, ["volume: no liquid and no vapour flow"]
+        # A drum with no flow at this point keeps a zero size, priced at the
+        # curve's smallest size like any other zero size (flagged there).
+        return {
+            "volume_m3": 0.0,
+            "diameter_m": 0.0,
+            "length_m": 0.0,
+            "liquid_diameter_m": 0.0,
+            "vapour_diameter_m": 0.0,
+        }, ["volume: no liquid and no vapour flow at this point (zero size)"]
     rho_l = metrics.positive("liquid density", rho_L)
     ratio = metrics.positive("L/D", l_over_d)
     flags = []
@@ -1224,6 +1259,14 @@ def size_screening(
                     )
                 else:
                     size = math.fsum(metrics.finite("bed volume", v) for v in found)
+                    if size > 0:
+                        ratio = metrics.setting_number(settings, "sizing", "vessel_L_over_D")
+                        diameter, length = sizing.cylinder_from_volume(size, ratio)
+                        evidence = {"length_m": length}
+                        flags.append(
+                            f"diameter {diameter:.3g} m from the bed volume at L/D "
+                            f"{ratio:g} (sizing.vessel_L_over_D), for Eq. A.2"
+                        )
             elif kind == "reactor_vessel":
                 missing.append("no qualified volume read or residence-time rule for this reactor")
             p_barg, p_stream = governing_pressure_barg(pressures, spec.streams())
@@ -1302,6 +1345,7 @@ def _drum(settings, spec, stream_T_C, pressures, flows, weights, rho_l):
     flags.extend(more)
     if geometry is None:
         return None, None, {}, flags, list(more)
+    diameter = geometry["diameter_m"] if geometry["diameter_m"] > 0 else None
     evidence = {
         "liquid_kg_h": liquid_kg,
         "vapour_kg_h": vapour_kg,
@@ -1309,7 +1353,7 @@ def _drum(settings, spec, stream_T_C, pressures, flows, weights, rho_l):
         "liquid_diameter_m": geometry["liquid_diameter_m"],
         "vapour_diameter_m": geometry["vapour_diameter_m"],
     }
-    return geometry["volume_m3"], geometry["diameter_m"], evidence, flags, []
+    return geometry["volume_m3"], diameter, evidence, flags, []
 
 
 def _column(settings, unit, spec, duties, stream_T_C, pressures, flows, weights, columns, rho_l):
@@ -1394,7 +1438,9 @@ class ScreeningCapex:
     by_item_bare_module_MUSD: dict[str, float] = field(default_factory=dict)
 
 
-def _pressure_factor(item: ScreenItem, row: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
+def _pressure_factor(
+    item: ScreenItem, row: Mapping[str, Any], *, priced: float, l_over_d: float | None
+) -> tuple[dict[str, Any], list[str]]:
     rule = row["pressure"]
     if rule is None:
         return {"usable_factor": None, "disposition": "not_applicable", "reason": None, "rule": None}, []
@@ -1404,10 +1450,19 @@ def _pressure_factor(item: ScreenItem, row: Mapping[str, Any]) -> tuple[dict[str
     if rule == "equation_a3":
         fp, flags = fp_equation_a3(p, row["branches"])
     else:
-        if item.diameter_m is None:
-            return {"usable_factor": None, "disposition": "missing_input",
-                    "reason": "Eq. A.2 needs the vessel diameter", "rule": rule}, []
-        fp, flags = fp_equation_a2(p, item.diameter_m)
+        diameter = item.diameter_m
+        flags = []
+        if diameter is None or diameter <= 0:
+            if l_over_d is None:
+                return {"usable_factor": None, "disposition": "missing_input",
+                        "reason": "Eq. A.2 needs the vessel diameter", "rule": rule}, []
+            diameter, _ = sizing.cylinder_from_volume(priced, l_over_d)
+            flags.append(
+                f"Eq. A.2 diameter {diameter:.3g} m from the priced volume at L/D "
+                f"{l_over_d:g} (sizing.vessel_L_over_D)"
+            )
+        fp, more = fp_equation_a2(p, diameter)
+        flags.extend(more)
     flags = [
         f"F_P {fp:.4g} by {'Eq. A.3' if rule == 'equation_a3' else 'Eq. A.2'} at the "
         f"highest port pressure, {p:.4g} barg ({item.pressure_source})",
@@ -1427,6 +1482,10 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
     bare_by_item: dict[str, float] = {}
     edge_items: list[str] = []
     seen: set[str] = set()
+    try:
+        l_over_d = metrics.setting_number(settings, "sizing", "vessel_L_over_D")
+    except MetricsError:
+        l_over_d = None
     for item in items:
         key = item.spec.key
         if key in seen:
@@ -1467,7 +1526,7 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
                 f"{s_max:g} (curve {s_min:g}-{s_max:g})"
             )
         purchased = metrics.purchased_cost(settings, cls, priced, item.size_unit)
-        pressure, more = _pressure_factor(item, row)
+        pressure, more = _pressure_factor(item, row, priced=priced, l_over_d=l_over_d)
         notes.extend(more)
         if pressure["disposition"] == "missing_input":
             missing.append(f"{key}: {pressure['reason']}")
@@ -1533,6 +1592,8 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
         return ScreeningCapex(
             None, None, details, flags_by_unit,
             tuple(sorted(set(missing or ["no cost item"]))),
+            edge_items=tuple(edge_items),
+            by_item_bare_module_MUSD=dict(sorted(bare_by_item.items())),
         )
     factor = metrics.positive(
         "contingency_fee_factor",
@@ -1552,3 +1613,8 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
         edge_share=edge_bare / total_bare if total_bare > 0 else None,
         by_item_bare_module_MUSD=dict(sorted(bare_by_item.items())),
     )
+
+
+# The table's pricing rule is this module (a class attribute, so a copy of a
+# table never copies the module).
+ScreeningCostTable.pricing = sys.modules[__name__]

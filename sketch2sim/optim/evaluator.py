@@ -56,6 +56,8 @@ from sketch2sim.optim.metrics_engine import (
     FULL_STUDY_VERSION,
     READ_MEMBERS,
     SCOPED_VERSION,
+    SCREENING_SCOPE,
+    SCREENING_VERSION,
     MetricsEngine,
     costing_read_members,
     full_study_selected,
@@ -1798,7 +1800,28 @@ class Evaluator:
         scoped_engine = isinstance(
             metrics_engine, MetricsEngine
         ) and engine_version in (SCOPED_VERSION, FULL_STUDY_VERSION)
-        if self._costing_reads or scoped_engine or self._full_study:
+        # Sprint A-S2 (additive): the screening engine reads its port pressures
+        # through the intensive costing group, bound to its own read plan and to
+        # no cs4 costing binding.
+        screening_engine = (
+            isinstance(metrics_engine, MetricsEngine)
+            and engine_version == SCREENING_VERSION
+            and metrics_engine.costing_scope == SCREENING_SCOPE
+            and not self._full_study
+        )
+        if screening_engine:
+            expected = _check_raw_reads(
+                [
+                    r
+                    for r in metrics_engine.read_plan()
+                    if r["group"] in costing_read_members()
+                ]
+            )
+            if self._costing_reads != expected:
+                raise EvaluatorError(
+                    "screening physical reads differ from the engine's port reads"
+                )
+        elif self._costing_reads or scoped_engine or self._full_study:
             if (
                 not scoped_engine
                 or "capex_inputs" not in settings
