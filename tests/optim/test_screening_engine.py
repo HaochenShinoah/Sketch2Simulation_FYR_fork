@@ -472,7 +472,8 @@ def test_the_material_class_is_decided_once_at_the_first_point_and_kept(frozen):
     assert items["R-101"]["F_M"] == 3.10 and items["E-105"]["F_M"] == 1.0
     # A later point keeps the run's classes, whatever its temperatures.
     raw = development_raw(engine)
-    raw["stream_T_C"] = {k: 30.0 for k in raw["stream_T_C"]}
+    assert raw["costing_stream_T_C"]  # the reads the classes are decided from
+    raw["costing_stream_T_C"] = {k: 30.0 for k in raw["costing_stream_T_C"]}
     second = engine(results=raw, utilities=None, settings=frozen)
     assert second["e2_breakdown"]["screening_material_classes"] == classes
     assert second["e2_breakdown"]["screening_material_basis"] == "decided at an earlier point"
@@ -496,6 +497,10 @@ def test_given_material_classes_are_used_and_written_once(frozen, tmp_path):
     digest = ss.write_screening_basis(path, engine)
     stored = json.loads(path.read_text(encoding="utf-8"))
     assert stored["material_classes"] == given and len(digest) == 64
+    import hashlib
+
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest  # delta review, item 2
+    assert b"\r\n" not in path.read_bytes()
     with pytest.raises(FileExistsError):
         ss.write_screening_basis(path, engine)
     fresh = small_engine(frozen)
@@ -606,6 +611,53 @@ def test_with_the_approved_rule_every_objective_is_a_number(frozen):
     # COP = 0.6 x 253.15 / (323.15 - 253.15) with the template's rows.
     assert any("COP 2.17" in f for f in out["flags"]["COOLER"])
     assert any(f.startswith("utility_fallback: COOLER") for f in out["flags"]["COOLER"])
+
+
+def test_the_switch_is_in_the_configuration_hash_only_with_a_refrigeration_load(
+    frozen, monkeypatch
+):  # delta review, item 3
+    _, on, _ = refrigerated_small_engine(frozen)
+    plain_on = small_engine(frozen).configuration_sha256
+    monkeypatch.setattr(metrics_engine, "REFRIGERATION_CO2E_APPROVED", False)
+    _, off, _ = refrigerated_small_engine(frozen)
+    assert on.configuration_sha256 != off.configuration_sha256
+    assert small_engine(frozen).configuration_sha256 == plain_on
+
+
+def test_the_cop_inputs_are_checked_at_build_and_a_missing_lift_never_divides(frozen):
+    import copy  # delta review, item 4
+
+    settings = copy.deepcopy(frozen)
+    del settings["sizing"]["refrigeration_cop_fraction"]
+    cold, engine, raw = refrigerated_small_engine(settings)
+    gaps = engine.missing_by_objective["co2e_kg_t"]
+    assert any(g.startswith("sizing.refrigeration_cop_fraction") for g in gaps)
+    settings = copy.deepcopy(frozen)
+    settings["utilities"]["Refrigeration"]["supply_T_C"] = 60.0  # above the water return
+    cold, engine, raw = refrigerated_small_engine(settings)
+    assert any("no temperature lift" in g for g in engine.missing_by_objective["co2e_kg_t"])
+    out = engine(results=raw, utilities=None, settings=settings)  # no ZeroDivisionError
+    assert out["metrics"]["co2e_kg_t"] is None
+    assert any("no temperature lift" in f for f in out["flags"]["COOLER"])
+
+
+def test_given_material_classes_must_fit_the_table(frozen):  # delta review, item 5
+    table = small_engine(frozen)._cost_table  # the small plant's table, as built
+    first = small_engine(frozen)
+    first(results=small_raw(first), utilities=None, settings=frozen)
+    classes = dict(first.material_classes)
+    rebuilt = ss.build_cost_table(ss.units_from_d0(h.small_plant_record()))
+    assert set(classes) <= set(table)
+    for given, why in (
+        ({k: v for k, v in list(classes.items())[1:]}, "no class for"),
+        ({**classes, "NOT A UNIT": ss.CARBON_STEEL}, "not in the table"),
+        ({**classes, next(iter(classes)): "bronze"}, "unknown classes"),
+    ):
+        with pytest.raises(metrics.MetricsError, match=why):
+            metrics_engine.MetricsEngine(
+                settings=frozen, plan=small_plan(), cost_table=rebuilt,
+                costing_scope="screening", material_classes=given,
+            )  # fmt: skip
 
 
 

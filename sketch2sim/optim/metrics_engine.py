@@ -897,6 +897,26 @@ class MetricsEngine:
                         f"screening_sizing.build_cost_table; {unit} is not from it"
                     )
             self.version = SCREENING_VERSION
+            if self._materials is not None:
+                # Delta review, item 5: given classes fit this table exactly, or a unit
+                # would be priced as carbon steel without a word.
+                priced = {u for u, s in self._cost_table.items() if not isinstance(s, str) and s}
+                known = {self._pricing.CARBON_STEEL, self._pricing.STAINLESS_STEEL}
+                problems = []
+                if priced - set(self._materials):
+                    problems.append(f"no class for {sorted(priced - set(self._materials))}")
+                if set(self._materials) - priced:
+                    problems.append(
+                        f"classes for units not in the table {sorted(set(self._materials) - priced)}"
+                    )
+                unknown = sorted({str(m) for m in self._materials.values()} - known)
+                if unknown:
+                    problems.append(f"unknown classes {unknown}")
+                if problems:
+                    raise MetricsError(
+                        f"{_REFUSAL_PREFIX}: the given material classes do not fit the "
+                        f"cost table: {'; '.join(problems)}"
+                    )
         self._scope = "cs4" if plan.costing_binding is not None else None
         if plan.costing_binding:
             actual_duties = {
@@ -949,6 +969,13 @@ class MetricsEngine:
             configuration["screening_defaults_sha256"] = (
                 self._pricing.screening_defaults_sha256()
             )
+            if any(
+                metrics.utility_family(row) == "refrigeration"
+                for row in self._resolved.values()
+            ):
+                # Delta review, item 3: the CO2e rule of a refrigeration load is part
+                # of what a row means; a plant without one keeps its hash.
+                configuration["refrigeration_co2e_approved"] = REFRIGERATION_CO2E_APPROVED
         self._configuration_sha256 = hashlib.sha256(
             json.dumps(
                 configuration,
@@ -1079,6 +1106,8 @@ class MetricsEngine:
             heating_bases,
             drives,
         )
+        if self._refrigeration_keys and REFRIGERATION_CO2E_APPROVED:
+            emissions = set(emissions) | self._refrigeration_gaps(settings)
         self._missing_by_objective = _objective_map(
             capex_MUSD=capital_gaps, opex_MUSD_y=operating, co2e_kg_t=emissions
         )
@@ -1290,6 +1319,52 @@ class MetricsEngine:
             },
         }
 
+    def _refrigeration_gaps(self, settings: Mapping[str, Any]) -> set[str]:
+        """Amendment 3 (b)'s inputs, checked at build (delta review, item 4): a gap
+        that every point with a refrigeration load would share is listed, so the loop
+        refuses at its start instead of stopping at the first such row."""
+        gaps: set[str] = set()
+        numbers: dict[str, float] = {}
+        for name in ("refrigeration_cop_fraction", "dT_min_C", "electric_drive_efficiency_compressor"):
+            try:
+                numbers[name] = metrics.setting_number(settings, "sizing", name)
+            except (MetricsError, KeyError):
+                gaps.add(f"sizing.{name} (the COP of a refrigeration load)")
+        if numbers.get("refrigeration_cop_fraction", 1.0) <= 0:
+            gaps.add("sizing.refrigeration_cop_fraction (the COP of a refrigeration load: above 0)")
+        utilities = settings.get("utilities")
+        utilities = utilities if isinstance(utilities, Mapping) else {}
+        water = [n for n in utilities if metrics.UTILITY_FAMILIES.get(n) == "cooling_water"]
+        back = None
+        if not water:
+            gaps.add("utilities.Cooling Water (the hot side of a refrigeration load's COP)")
+        else:
+            try:
+                back = metrics.row_value(
+                    utilities[water[0]], "return_T_C", path=f"utilities.{water[0]}"
+                )
+            except (MetricsError, KeyError, AttributeError):
+                back = None
+            if back is None:
+                gaps.add(f"utilities.{water[0]}.return_T_C (the hot side of a refrigeration load's COP)")
+        for key in self._refrigeration_keys:
+            name = self._resolved[key]
+            try:
+                row = metrics.wide_row(settings, "utilities", name)
+                cold = None if row is None else metrics.row_value(
+                    row, "supply_T_C", path=f"utilities.{name}"
+                )
+            except (MetricsError, KeyError):
+                cold = None
+            if cold is None:
+                gaps.add(f"utilities.{name}.supply_T_C (the cold side of {key}'s COP)")
+            elif back is not None and "dT_min_C" in numbers and back + numbers["dT_min_C"] <= cold:
+                gaps.add(
+                    f"utilities.{name}.supply_T_C ({key}: no temperature lift to the "
+                    "cooling-water return + dT_min)"
+                )
+        return gaps
+
     def _refrigeration_as_electricity(self, loads, flags):
         """Amendment 3 (b): a refrigeration duty enters energy and CO2e as the
         electricity of its machine, |Q| / COP, COP = sizing.refrigeration_cop_fraction
@@ -1328,15 +1403,22 @@ class MetricsEngine:
                 drive = metrics.setting_number(
                     settings, "sizing", "electric_drive_efficiency_compressor"
                 )
+                lift = None
                 if cold is not None and back is not None and load.kW is not None:
                     t_cold, t_hot = cold + 273.15, back + approach + 273.15
-                    cop = fraction * t_cold / (t_hot - t_cold)
-                    kW = abs(load.kW) / cop
-                    text += f"; COP {cop:.3g}"
+                    lift = t_hot - t_cold
+                    if lift > 0 and fraction > 0:  # delta review, item 4
+                        cop = fraction * t_cold / lift
+                        kW = abs(load.kW) / cop
+                        text += f"; COP {cop:.3g}"
             except (MetricsError, KeyError, IndexError):
                 drive = None
             if kW is None:
-                text += "; not computed (a row or the duty is missing)"
+                text += (
+                    "; not computed (no temperature lift or COP fraction above 0)"
+                    if lift is not None
+                    else "; not computed (a row or the duty is missing)"
+                )
             flags.setdefault(load.key, []).append(text)
             out.append(Load(load.key, "Electricity", kW, drive_efficiency=drive))
         return out

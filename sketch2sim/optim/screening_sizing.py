@@ -1241,10 +1241,11 @@ def write_screening_basis(path: Any, engine: Any) -> str:
     basis = screening_basis(engine)
     if basis["material_classes"] is None:
         raise ScreeningError("the material classes are not decided yet (no priced point)")
-    text = json.dumps(_plain(basis), sort_keys=True, indent=2, ensure_ascii=False)
-    with Path(path).open("x", encoding="utf-8") as handle:
-        handle.write(text + "\n")
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    data = (json.dumps(_plain(basis), sort_keys=True, indent=2, ensure_ascii=False) + "\n")
+    payload = data.encode("utf-8")
+    with Path(path).open("xb") as handle:  # LF on every system: the digest is the file's
+        handle.write(payload)
+    return hashlib.sha256(payload).hexdigest()
 
 
 def _mass_and_moles(
