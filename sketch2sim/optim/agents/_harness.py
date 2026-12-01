@@ -1,0 +1,1014 @@
+"""The shared harness of the optimizer's language-model agents (stream B-S2).
+
+One agent call is up to ``MAX_TRIES`` tries of the fork's ``llm.complete`` (unchanged)
+with a strict JSON schema. Each answer is parsed, checked against the schema's structure
+in code, then checked by the agent's own validator in code. The problems of try n are put
+into the prompt of try n+1. After ``MAX_TRIES`` failed tries the agent's labelled fallback
+is returned. The model makes only closed, checkable choices; arithmetic stays in code.
+
+A try fails as one of:
+
+- ``rejected``: the answer is not JSON, not an object, does not fit the schema, or the
+  agent's validator found problems;
+- ``llm_error``: the model call raised (any exception: ``LLMError``, the ``OSError`` of a
+  missing key, a client error passed on as it is);
+- ``deadline``: no answer within the agent's deadline per try (the call runs in a daemon
+  thread, so a call past its deadline cannot hold the process open);
+- ``pin_not_kept``: the answer came back with a non-empty ``stripped_params`` (a lowered
+  effort, a schema downgraded to ``json_object``, a clamped output cap, ...).
+
+The fallback reason is the outcome of the last try: ``rejected_3``, ``llm_error``,
+``deadline`` or ``pin_not_kept``; ``llm_disabled`` when no call was made at all (live
+calls not switched on).
+
+Files in ``ctx.log_dir`` (``<run folder>/agents``):
+
+- ``llm_calls.jsonl``: one line per try (``TRY_FIELDS``);
+- ``<agent>_<call_id>.json``: one record per agent call (format ``RECORD_FORMAT``): the
+  source (``llm`` or ``fallback``), the fallback reason, the tries, the accepted answer or
+  the fallback value, and the transcript (system prompt, each try's user prompt and answer
+  text); ``record_outcome`` adds an action's outcome to it later (A4);
+- ``model_pin.json`` (format ``PIN_FORMAT``): ``{"format", "agents": {<agent>: entry}}``,
+  one entry per agent, written at the agent's first call in the folder. A later call of
+  that agent with another model, effort, output cap, deadline, harness version or live
+  flag is refused (``PinMismatch``) before any try.
+
+Live calls need three things: ``ctx.live``, the environment flag ``S2S_OPTIM_LIVE_LLM=1``,
+and no pytest. Under pytest a call without an injected fake ``ctx.call`` raises
+``LiveCallRefused`` before any network use. Without ``ctx.live`` and the flag the fallback
+is taken with the reason ``llm_disabled`` and nothing is called.
+
+The model is the one that the fork's configuration already uses (``configured_model``);
+the harness names no model of its own (amendment 6). Images are passed on only for the
+agent ``reader`` (the reader call of B-S1's value agent); every other agent, A1 to A4 and
+the value filler among them, refuses an image (RULES.md rule 16).
+
+The log holds no key and no request header: prompts are the agents' own texts, and an
+error text is cut short and has anything shaped like a key or a bearer token removed.
+"""
+
+from __future__ import annotations
+
+import functools
+import hashlib
+import json
+import math
+import os
+import re
+import secrets
+import statistics
+import subprocess
+import threading
+import time
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, fields, is_dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from sketch2sim import config, llm
+
+HARNESS_VERSION = "b-s2-1"
+MAX_TRIES = 3
+
+DEFAULT_EFFORT = "high"  # DEFAULT (brief B-S2 section 7; fixed at L0)
+DEFAULT_MAX_OUTPUT_TOKENS = 32000  # DEFAULT (brief B-S2 section 5)
+DEFAULT_DEADLINE_S = 600.0  # DEFAULT (brief B-S2 section 5: 600 s per try)
+
+LIVE_ENV = "S2S_OPTIM_LIVE_LLM"
+"""The environment flag a live call needs besides ``AgentContext.live``."""
+
+IMAGE_AGENTS = frozenset({"reader"})
+"""Agents that may send an image: the reader call of B-S1's value agent only."""
+
+LOG_FILE = "llm_calls.jsonl"
+PIN_FILE = "model_pin.json"
+RECORD_FORMAT = "b-s2-agent-record-1"
+PIN_FORMAT = "b-s2-pin-1"
+SUMMARY_FORMAT = "b-s2-summary-1"
+
+ACCEPTED = "accepted"
+REJECTED = "rejected"
+LLM_ERROR = "llm_error"
+DEADLINE = "deadline"
+PIN_NOT_KEPT = "pin_not_kept"
+TRY_OUTCOMES = (ACCEPTED, REJECTED, LLM_ERROR, DEADLINE, PIN_NOT_KEPT)
+
+LLM_DISABLED = "llm_disabled"
+FALLBACK_REASONS = ("rejected_3", LLM_ERROR, DEADLINE, PIN_NOT_KEPT, LLM_DISABLED)
+_REASON_OF_LAST_TRY = {
+    REJECTED: "rejected_3",
+    LLM_ERROR: LLM_ERROR,
+    DEADLINE: DEADLINE,
+    PIN_NOT_KEPT: PIN_NOT_KEPT,
+}
+
+TRY_FIELDS = (
+    "call_id",
+    "agent",
+    "try",
+    "timestamp_utc",
+    "requested_model",
+    "api",
+    "reasoning_effort",
+    "max_output_tokens",
+    "deadline_s",
+    "schema_name",
+    "schema_sha256",
+    "system_prompt_sha256",
+    "user_prompt_sha256",
+    "n_images",
+    "usage",
+    "duration_s",
+    "llm_duration_s",
+    "finish",
+    "stripped_params",
+    "omitted_params",
+    "outcome",
+    "error_class",
+    "validation_errors",
+    "code_commit",
+    "harness_version",
+    "live",
+)
+"""The fields of one line of ``llm_calls.jsonl`` (brief B-S2 section 6, plus
+``deadline_s``, ``n_images``, ``llm_duration_s``, ``error_class`` and
+``harness_version``). ``duration_s`` is the harness's wall time of the try;
+``llm_duration_s`` is the model layer's own figure when an answer came back."""
+
+PIN_KEYS = ("model", "effort", "max_output_tokens", "deadline_s", "harness_version", "live")
+"""The pin entry's fields that a later call of the same agent must repeat."""
+
+_AGENT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
+_MAX_ECHO = 6000  # characters of a rejected answer quoted back to the model
+_MAX_ERROR = 500  # characters of an error text kept in the log
+_SECRET_SHAPES = (
+    re.compile(r"sk-[A-Za-z0-9_\-\*\.]{4,}"),
+    re.compile(r"(?i)bearer\s+[A-Za-z0-9_\-\.=]+"),
+    re.compile(r"(?i)(api[_-]?key\s*[=:]\s*)\S+"),
+)
+
+_write_lock = threading.Lock()
+
+
+class LiveCallRefused(RuntimeError):
+    """A model call was asked for under pytest without an injected fake."""
+
+
+class PinMismatch(RuntimeError):
+    """A call does not keep the folder's pin, or names another model than the
+    fork's configuration."""
+
+
+class HarnessError(ValueError):
+    """A call the harness refuses before any try: a bad agent name, a schema that the
+    strict mode cannot take, an image for an agent that may not send one."""
+
+
+@dataclass(frozen=True)
+class PinEntry:
+    """What an agent's calls are pinned to: effort, output cap and deadline per try.
+
+    The model is not part of it: it is the fork's configuration's (``configured_model``)."""
+
+    effort: str
+    max_output_tokens: int
+    deadline_s: float
+
+
+AGENT_PIN: Mapping[str, PinEntry] = {
+    # DEFAULT values, proposed in progress/B-S2.md before L0 and fixed at L0
+    # (amendment 6, B-S2 item 4). A2 and A4 are short: HYSYS is held while they think.
+    "A1": PinEntry(effort="high", max_output_tokens=32000, deadline_s=600.0),
+    "A2": PinEntry(effort="medium", max_output_tokens=32000, deadline_s=300.0),
+    "A3": PinEntry(effort="high", max_output_tokens=32000, deadline_s=600.0),
+    "A4": PinEntry(effort="low", max_output_tokens=16000, deadline_s=120.0),  # decision 9
+    "L0": PinEntry(effort="high", max_output_tokens=32000, deadline_s=600.0),
+}
+"""One entry per agent (amendment 6, B-S2 item 3 (c)). An agent not listed takes
+``DEFAULT_EFFORT``, ``DEFAULT_MAX_OUTPUT_TOKENS`` and ``DEFAULT_DEADLINE_S``."""
+
+
+def pin_entry_for(agent: str) -> PinEntry:
+    return AGENT_PIN.get(
+        agent,
+        PinEntry(
+            effort=DEFAULT_EFFORT,
+            max_output_tokens=DEFAULT_MAX_OUTPUT_TOKENS,
+            deadline_s=DEFAULT_DEADLINE_S,
+        ),
+    )
+
+
+def configured_model() -> str:
+    """The one model id that the fork's configuration uses for its language-model roles
+    (``config.model_table()`` without the embeddings). Several ids: ``PinMismatch``,
+    because the pin would then be a choice nobody made."""
+    table = {role: model for role, model in config.model_table().items() if role != "embeddings"}
+    ids = sorted({model for model in table.values() if model})
+    if len(ids) != 1:
+        raise PinMismatch(
+            "the fork's configuration does not name one model for its roles "
+            f"({', '.join(f'{role}={model}' for role, model in sorted(table.items()))}); "
+            "the pin needs one: ask Haochen"
+        )
+    return ids[0]
+
+
+@dataclass(frozen=True)
+class AgentContext:
+    """Where an agent logs and how it may call the model.
+
+    ``model``, ``effort``, ``max_output_tokens`` and ``deadline_s`` left at ``None`` take
+    the fork's configuration's model and the agent's own ``AGENT_PIN`` entry, so one
+    context serves every agent of a run. ``call`` is a fake ``llm.complete`` for tests."""
+
+    log_dir: Path
+    live: bool = False
+    model: str | None = None
+    effort: str | None = None
+    max_output_tokens: int | None = None
+    deadline_s: float | None = None
+    call: Callable[..., llm.LLMResult] | None = None
+
+    def settings_for(self, agent: str, *, live: bool) -> dict[str, Any]:
+        """The model, effort, output cap and deadline of one agent's call."""
+        entry = pin_entry_for(agent)
+        if live:
+            model = configured_model()
+            if self.model is not None and self.model != model:
+                raise PinMismatch(
+                    f"{agent}: a live call names the model {self.model!r}; the fork's "
+                    f"configuration uses {model!r}, and no stream names another model"
+                )
+        elif self.model is not None:
+            model = self.model
+        else:
+            try:
+                model = configured_model()
+            except PinMismatch:
+                model = config.DEFAULT_REASONING_CODE_MODEL
+        return {
+            "model": model,
+            "effort": self.effort if self.effort is not None else entry.effort,
+            "max_output_tokens": int(
+                self.max_output_tokens
+                if self.max_output_tokens is not None
+                else entry.max_output_tokens
+            ),
+            "deadline_s": float(
+                self.deadline_s if self.deadline_s is not None else entry.deadline_s
+            ),
+        }
+
+
+@dataclass(frozen=True)
+class AgentOutcome:
+    agent: str  # "A1" | "A2" | "A3" | "A4" | ...
+    call_id: str
+    value: Any
+    source: str  # "llm" | "fallback"
+    fallback_reason: str | None
+    tries: int
+    errors: tuple[tuple[str, ...], ...]
+
+
+# -- schemas -------------------------------------------------------------------------
+
+_STRICT_KEYWORDS = frozenset(
+    {"type", "properties", "required", "additionalProperties", "items", "enum", "description", "anyOf"}
+)
+_JSON_TYPES = frozenset({"object", "array", "string", "number", "integer", "boolean", "null"})
+
+
+def strict_schema_problems(schema: Mapping[str, Any], path: str = "$") -> list[str]:
+    """What keeps ``schema`` from the strict mode that ``llm.py`` asks for: the root is an
+    object; every object lists all its properties in ``required`` and sets
+    ``additionalProperties: false``; every array has ``items``; only the keywords
+    ``_STRICT_KEYWORDS`` are used (a conservative subset of what the strict mode takes).
+    A nullable field is typed ``["number", "null"]``."""
+    problems: list[str] = []
+    if not isinstance(schema, Mapping):
+        return [f"{path}: a schema must be a JSON object"]
+    if path == "$" and schema.get("type") != "object":
+        problems.append("$: the root schema must have type 'object'")
+    unknown = sorted(set(schema) - _STRICT_KEYWORDS)
+    if unknown:
+        problems.append(f"{path}: keywords outside the strict subset: {', '.join(unknown)}")
+    types = schema.get("type")
+    type_list = [types] if isinstance(types, str) else list(types or [])
+    for name in type_list:
+        if name not in _JSON_TYPES:
+            problems.append(f"{path}: unknown type {name!r}")
+    if not type_list and "enum" not in schema and "anyOf" not in schema:
+        problems.append(f"{path}: needs a type, an enum or anyOf")
+    if "enum" in schema and (not isinstance(schema["enum"], list) or not schema["enum"]):
+        problems.append(f"{path}: enum must be a non-empty list")
+    if "object" in type_list:
+        properties = schema.get("properties")
+        if not isinstance(properties, Mapping):
+            problems.append(f"{path}: an object needs 'properties'")
+            properties = {}
+        required = schema.get("required")
+        if not isinstance(required, list):
+            problems.append(f"{path}: an object needs 'required' listing every property")
+        else:
+            missing = sorted(set(properties) - set(required))
+            extra = sorted(set(required) - set(properties))
+            if missing:
+                problems.append(f"{path}: not in 'required': {', '.join(missing)}")
+            if extra:
+                problems.append(f"{path}: 'required' names no property: {', '.join(extra)}")
+        if schema.get("additionalProperties") is not False:
+            problems.append(f"{path}: an object needs 'additionalProperties': false")
+        for key, sub in properties.items():
+            problems.extend(strict_schema_problems(sub, f"{path}.{key}"))
+    if "array" in type_list:
+        if "items" not in schema:
+            problems.append(f"{path}: an array needs 'items'")
+        else:
+            problems.extend(strict_schema_problems(schema["items"], f"{path}[]"))
+    if "anyOf" in schema:
+        branches = schema["anyOf"]
+        if not isinstance(branches, list) or not branches:
+            problems.append(f"{path}: anyOf must be a non-empty list")
+        else:
+            for index, sub in enumerate(branches):
+                problems.extend(strict_schema_problems(sub, f"{path}|{index}"))
+    return problems
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _type_ok(value: Any, name: str) -> bool:
+    if name == "object":
+        return isinstance(value, dict)
+    if name == "array":
+        return isinstance(value, list)
+    if name == "string":
+        return isinstance(value, str)
+    if name == "number":
+        return _is_number(value)
+    if name == "integer":
+        return _is_number(value) and float(value).is_integer()
+    if name == "boolean":
+        return isinstance(value, bool)
+    if name == "null":
+        return value is None
+    return False
+
+
+def _same_json(a: Any, b: Any) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return isinstance(a, bool) and isinstance(b, bool) and a == b
+    return a == b
+
+
+def schema_problems(value: Any, schema: Mapping[str, Any], path: str = "$") -> list[str]:
+    """Where ``value`` departs from ``schema`` (the subset of ``strict_schema_problems``).
+
+    The strict mode should make these impossible, but ``llm.py`` may downgrade a schema
+    (it would then be a ``pin_not_kept`` try) and a fake model obeys nothing, so the
+    check in code never relies on the schema alone."""
+    if "anyOf" in schema:
+        for sub in schema["anyOf"]:
+            if not schema_problems(value, sub, path):
+                break
+        else:
+            return [f"{path}: matches none of the allowed forms"]
+    if "enum" in schema and not any(_same_json(value, option) for option in schema["enum"]):
+        return [f"{path}: {value!r} is not one of {schema['enum']!r}"]
+    types = schema.get("type")
+    if types is None:
+        return []
+    type_list = [types] if isinstance(types, str) else list(types)
+    if not any(_type_ok(value, name) for name in type_list):
+        return [f"{path}: expected {' or '.join(type_list)}, got {type(value).__name__}"]
+    problems: list[str] = []
+    if isinstance(value, dict) and "object" in type_list:
+        properties = schema.get("properties") or {}
+        for key in schema.get("required") or []:
+            if key not in value:
+                problems.append(f"{path}: missing key {key!r}")
+        if schema.get("additionalProperties") is False:
+            for key in value:
+                if key not in properties:
+                    problems.append(f"{path}: key {key!r} is not in the schema")
+        for key, sub in properties.items():
+            if key in value:
+                problems.extend(schema_problems(value[key], sub, f"{path}.{key}"))
+    if isinstance(value, list) and "array" in type_list and "items" in schema:
+        for index, item in enumerate(value):
+            problems.extend(schema_problems(item, schema["items"], f"{path}[{index}]"))
+    return problems[:20]
+
+
+# -- small helpers -------------------------------------------------------------------
+
+
+def _sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def new_call_id() -> str:
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return f"{stamp}-{secrets.token_hex(3)}"
+
+
+def redact(text: str) -> str:
+    """Cut an error text short and remove anything shaped like a key or a token."""
+    text = str(text)
+    for shape in _SECRET_SHAPES:
+        text = shape.sub(lambda m: (m.group(1) if m.groups() else "") + "<redacted>", text)
+    return text[:_MAX_ERROR]
+
+
+@functools.lru_cache(maxsize=1)
+def code_commit() -> str:
+    """The commit of the code that runs (``git rev-parse HEAD`` in the repository that
+    holds this file), or ``unknown``."""
+    root = Path(__file__).resolve().parents[3]
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    commit = done.stdout.strip()
+    return commit if done.returncode == 0 and re.fullmatch(r"[0-9a-f]{40}", commit) else "unknown"
+
+
+def to_jsonable(value: Any) -> Any:
+    """A JSON-safe copy of ``value`` (dataclasses, mappings, sequences, paths)."""
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if is_dataclass(value) and not isinstance(value, type):
+        return {f.name: to_jsonable(getattr(value, f.name)) for f in fields(value)}
+    if isinstance(value, Mapping):
+        return {str(key): to_jsonable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [to_jsonable(item) for item in value]
+    if isinstance(value, (set, frozenset)):
+        return sorted((to_jsonable(item) for item in value), key=repr)
+    if isinstance(value, Path):
+        return str(value)
+    item = getattr(value, "item", None)
+    if callable(item):
+        try:
+            return to_jsonable(item())
+        except Exception:  # not a numpy scalar after all
+            pass
+    return repr(value)
+
+
+def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
+    temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(temp, path)
+
+
+def _append_line(path: Path, payload: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
+
+
+# -- the pin -------------------------------------------------------------------------
+
+
+def read_pin(log_dir: Path) -> dict[str, Any]:
+    path = Path(log_dir) / PIN_FILE
+    if not path.is_file():
+        return {"format": PIN_FORMAT, "agents": {}}
+    pin = json.loads(path.read_text(encoding="utf-8"))
+    if pin.get("format") != PIN_FORMAT or not isinstance(pin.get("agents"), dict):
+        raise PinMismatch(f"{path}: not a pin file of format {PIN_FORMAT}")
+    return pin
+
+
+def _keep_pin(log_dir: Path, agent: str, entry: Mapping[str, Any]) -> None:
+    """Write the agent's entry at its first call; refuse a call that differs from it."""
+    with _write_lock:
+        pin = read_pin(log_dir)
+        old = pin["agents"].get(agent)
+        if old is None:
+            pin["agents"][agent] = dict(entry)
+            _write_json(Path(log_dir) / PIN_FILE, pin)
+            return
+        differ = [key for key in PIN_KEYS if old.get(key) != entry.get(key)]
+        if differ:
+            shown = ", ".join(f"{key}: pinned {old.get(key)!r}, asked {entry.get(key)!r}" for key in differ)
+            raise PinMismatch(f"{agent}: the call does not keep the folder's pin ({shown})")
+
+
+# -- the call ------------------------------------------------------------------------
+
+
+def _invoke(fn: Callable[[], llm.LLMResult], deadline_s: float) -> tuple[str, Any]:
+    """Run ``fn`` in a daemon thread; ("ok", result), ("error", exception) or
+    ("deadline", None). A thread past its deadline is left to end on its own."""
+    box: dict[str, Any] = {}
+    done = threading.Event()
+
+    def target() -> None:
+        try:
+            box["result"] = fn()
+        except BaseException as error:  # every exception of a model call is a failed try
+            box["error"] = error
+        finally:
+            done.set()
+
+    worker = threading.Thread(target=target, name="optim-agent-call", daemon=True)
+    worker.start()
+    if not done.wait(max(0.0, float(deadline_s))):
+        return "deadline", None
+    if "error" in box:
+        return "error", box["error"]
+    return "ok", box.get("result")
+
+
+def _feedback(attempt: int, outcome: str, problems: Sequence[str], answer_text: str | None, deadline_s: float) -> str:
+    lines = ["", "", f"--- Your previous answer (try {attempt} of {MAX_TRIES}) was not accepted. ---"]
+    if outcome == DEADLINE:
+        lines.append(f"No answer arrived within {deadline_s:g} s. Answer directly and briefly.")
+    elif outcome == LLM_ERROR:
+        lines.append(f"The call failed before an answer arrived ({'; '.join(problems)}).")
+    elif outcome == PIN_NOT_KEPT:
+        lines.append("The call did not keep the pinned settings; answer again in the same form.")
+    else:
+        lines.append("The checks in code found these problems:")
+        lines.extend(f"- {problem}" for problem in problems)
+        if answer_text:
+            lines.append("Your previous answer was:")
+            lines.append(answer_text[:_MAX_ECHO])
+    lines.append("Answer again with one JSON object that follows the schema and fixes every problem above.")
+    return "\n".join(lines)
+
+
+def _mode(ctx: AgentContext) -> str:
+    if ctx.call is not None:
+        return "fake"
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        raise LiveCallRefused(
+            "a model call under pytest without an injected fake (AgentContext.call): "
+            "tests never call the model"
+        )
+    if ctx.live and os.environ.get(LIVE_ENV, "").strip() == "1":
+        return "live"
+    return "disabled"
+
+
+def run_agent(
+    *,
+    agent: str,
+    ctx: AgentContext,
+    system_prompt: str,
+    user_prompt: str,
+    schema: dict,
+    schema_name: str,
+    validate: Callable[[Any], tuple[Any | None, list[str]]],
+    fallback: Callable[[str], Any],
+    images_b64: tuple[str, ...] = (),
+) -> AgentOutcome:
+    """One agent call: up to ``MAX_TRIES`` tries, then the labelled fallback.
+
+    ``validate(parsed)`` gets the parsed JSON object (already checked against the
+    schema's structure) and returns ``(value, problems)``; no problems means accepted.
+    ``fallback(reason)`` returns the labelled default."""
+    if not isinstance(agent, str) or not _AGENT_NAME.match(agent):
+        raise HarnessError(f"agent name {agent!r}: letters, digits, '_' and '-', at most 32")
+    schema_issues = strict_schema_problems(schema)
+    if schema_issues:
+        raise HarnessError(f"{agent}: the schema is not strict: {'; '.join(schema_issues)}")
+    images = tuple(images_b64 or ())
+    if images and agent not in IMAGE_AGENTS:
+        raise HarnessError(
+            f"{agent}: an agent that proposes values, variables or bounds gets no image "
+            "(RULES.md rule 16); only the reader call may send one"
+        )
+    mode = _mode(ctx)
+    live = mode == "live"
+    log_dir = Path(ctx.log_dir)
+    call_id = new_call_id()
+    started = _utc_now()
+    commit = code_commit()
+    schema_sha = _sha256(_canonical(schema))
+    system_sha = _sha256(system_prompt or "")
+    inputs_sha = _sha256(_canonical({"system": system_prompt, "user": user_prompt, "schema": schema}))
+
+    if mode == "disabled":
+        value = fallback(LLM_DISABLED)
+        record = _record(
+            agent=agent, call_id=call_id, started=started, commit=commit, mode=mode,
+            settings=None, schema=schema, schema_name=schema_name, schema_sha=schema_sha,
+            inputs_sha=inputs_sha, system_prompt=system_prompt, user_prompt=user_prompt,
+            n_images=len(images), source="fallback", reason=LLM_DISABLED, tries=[],
+            value=value, answer=None,
+        )
+        _write_json(log_dir / f"{agent}_{call_id}.json", record)
+        return AgentOutcome(agent, call_id, value, "fallback", LLM_DISABLED, 0, ())
+
+    settings = ctx.settings_for(agent, live=live)
+    pin_entry = {
+        **settings,
+        "harness_version": HARNESS_VERSION,
+        "live": live,
+        "api": config.OPENAI_API_MODE if live else "fake",
+        "client_timeout_s": float(config.LLM_TIMEOUT),
+        "background": bool(config.LLM_BACKGROUND) if live else False,
+        "fixed_at_utc": started,
+        "first_call_id": call_id,
+        "code_commit": commit,
+    }
+    _keep_pin(log_dir, agent, pin_entry)
+    caller = ctx.call if ctx.call is not None else llm.complete
+
+    tries: list[dict[str, Any]] = []
+    accepted_value: Any = None
+    accepted_answer: Any = None
+    prompt = user_prompt
+    for attempt in range(1, MAX_TRIES + 1):
+        stamp = _utc_now()
+        clock = time.monotonic()
+
+        def call_once(prompt_text: str = prompt) -> llm.LLMResult:
+            return caller(
+                settings["model"],
+                system_prompt,
+                prompt_text,
+                images_b64=images,
+                json_schema=schema,
+                schema_name=schema_name,
+                max_output_tokens=settings["max_output_tokens"],
+                reasoning_effort=settings["effort"],
+                log_label=f"optim_{agent}",
+            )
+
+        kind, payload = _invoke(call_once, settings["deadline_s"])
+        duration = round(time.monotonic() - clock, 3)
+        result: llm.LLMResult | None = payload if kind == "ok" else None
+        answer_text: str | None = None
+        error_class: str | None = None
+        problems: list[str] = []
+        if kind == "deadline":
+            outcome = DEADLINE
+            problems = [f"no answer within {settings['deadline_s']:g} s"]
+        elif kind == "error":
+            outcome = LLM_ERROR
+            error_class = type(payload).__name__
+            problems = [f"{error_class}: {redact(payload)}"]
+        elif not isinstance(result, llm.LLMResult):
+            outcome = LLM_ERROR
+            error_class = type(result).__name__
+            problems = [f"the model layer returned {error_class}, not an LLMResult"]
+        else:
+            answer_text = result.text
+            if result.stripped_params:
+                outcome = PIN_NOT_KEPT
+                problems = [f"stripped by the model layer: {', '.join(map(str, result.stripped_params))}"]
+            else:
+                outcome, problems, accepted_value, accepted_answer = _check(result.text, schema, validate)
+        tries.append(
+            {
+                "call_id": call_id,
+                "agent": agent,
+                "try": attempt,
+                "timestamp_utc": stamp,
+                "requested_model": settings["model"],
+                "api": (result.api if result is not None else pin_entry["api"]),
+                "reasoning_effort": settings["effort"],
+                "max_output_tokens": settings["max_output_tokens"],
+                "deadline_s": settings["deadline_s"],
+                "schema_name": schema_name,
+                "schema_sha256": schema_sha,
+                "system_prompt_sha256": system_sha,
+                "user_prompt_sha256": _sha256(prompt),
+                "n_images": len(images),
+                "usage": to_jsonable(result.usage) if result is not None else {},
+                "duration_s": duration,
+                "llm_duration_s": result.duration_s if result is not None else None,
+                "finish": result.finish if result is not None else None,
+                "stripped_params": list(result.stripped_params) if result is not None else [],
+                "omitted_params": list(result.omitted_params) if result is not None else [],
+                "outcome": outcome,
+                "error_class": error_class,
+                "validation_errors": list(problems),
+                "code_commit": commit,
+                "harness_version": HARNESS_VERSION,
+                "live": live,
+                # transcript only (kept in the record, not in the log line)
+                "_user_prompt": prompt,
+                "_answer_text": answer_text,
+            }
+        )
+        with _write_lock:
+            _append_line(log_dir / LOG_FILE, {key: tries[-1][key] for key in TRY_FIELDS})
+        if outcome == ACCEPTED:
+            break
+        prompt = user_prompt + _feedback(attempt, outcome, problems, answer_text, settings["deadline_s"])
+
+    last = tries[-1]["outcome"]
+    if last == ACCEPTED:
+        source, reason, value = "llm", None, accepted_value
+    else:
+        source, reason = "fallback", _REASON_OF_LAST_TRY[last]
+        value = fallback(reason)
+    record = _record(
+        agent=agent, call_id=call_id, started=started, commit=commit, mode=mode,
+        settings=settings, schema=schema, schema_name=schema_name, schema_sha=schema_sha,
+        inputs_sha=inputs_sha, system_prompt=system_prompt, user_prompt=user_prompt,
+        n_images=len(images), source=source, reason=reason, tries=tries, value=value,
+        answer=accepted_answer,
+    )
+    _write_json(log_dir / f"{agent}_{call_id}.json", record)
+    errors = tuple(tuple(t["validation_errors"]) for t in tries)
+    return AgentOutcome(agent, call_id, value, source, reason, len(tries), errors)
+
+
+def _check(
+    text: str, schema: Mapping[str, Any], validate: Callable[[Any], tuple[Any | None, list[str]]]
+) -> tuple[str, list[str], Any, Any]:
+    """(outcome, problems, value, parsed answer) of one answer text."""
+    try:
+        parsed = json.loads(text)
+    except (TypeError, ValueError) as error:
+        return REJECTED, [f"the answer is not valid JSON ({error})"], None, None
+    if not isinstance(parsed, dict):
+        return REJECTED, [f"the answer must be one JSON object, not {type(parsed).__name__}"], None, None
+    problems = schema_problems(parsed, schema)
+    if problems:
+        return REJECTED, problems, None, None
+    try:
+        value, problems = validate(parsed)
+    except Exception as error:  # a failing check is a rejected answer, never a crash
+        return REJECTED, [f"the check in code failed: {type(error).__name__}: {redact(error)}"], None, None
+    problems = [str(problem) for problem in (problems or [])]
+    if problems:
+        return REJECTED, problems, None, None
+    return ACCEPTED, [], value, parsed
+
+
+def _record(
+    *,
+    agent: str,
+    call_id: str,
+    started: str,
+    commit: str,
+    mode: str,
+    settings: Mapping[str, Any] | None,
+    schema: Mapping[str, Any],
+    schema_name: str,
+    schema_sha: str,
+    inputs_sha: str,
+    system_prompt: str,
+    user_prompt: str,
+    n_images: int,
+    source: str,
+    reason: str | None,
+    tries: Sequence[Mapping[str, Any]],
+    value: Any,
+    answer: Any,
+) -> dict[str, Any]:
+    return {
+        "format": RECORD_FORMAT,
+        "agent": agent,
+        "call_id": call_id,
+        "harness_version": HARNESS_VERSION,
+        "code_commit": commit,
+        "started_utc": started,
+        "finished_utc": _utc_now(),
+        "mode": mode,
+        "live": mode == "live",
+        "pin": dict(settings) if settings is not None else None,
+        "schema_name": schema_name,
+        "schema_sha256": schema_sha,
+        "schema": to_jsonable(schema),
+        "inputs_sha256": inputs_sha,
+        "system_prompt_sha256": _sha256(system_prompt or ""),
+        "user_prompt_sha256": _sha256(user_prompt),
+        "n_images": n_images,
+        "source": source,
+        "fallback_reason": reason,
+        "tries": len(tries),
+        "try_outcomes": [t["outcome"] for t in tries],
+        "errors": [list(t["validation_errors"]) for t in tries],
+        "accepted_try": next((t["try"] for t in tries if t["outcome"] == ACCEPTED), None),
+        "answer": to_jsonable(answer),
+        "value": to_jsonable(value),
+        "transcript": {
+            "system_prompt": system_prompt,
+            "tries": [
+                {
+                    "try": t["try"],
+                    "user_prompt": t["_user_prompt"],
+                    "answer_text": t["_answer_text"],
+                    "outcome": t["outcome"],
+                    "problems": list(t["validation_errors"]),
+                }
+                for t in tries
+            ],
+        },
+    }
+
+
+# -- records and the summary ---------------------------------------------------------
+
+
+def find_record(log_dir: Path, call_id: str) -> Path:
+    matches = [
+        path
+        for path in Path(log_dir).glob(f"*_{call_id}.json")
+        if _is_record(path) and _load(path).get("call_id") == call_id
+    ]
+    if len(matches) != 1:
+        raise FileNotFoundError(f"{log_dir}: {len(matches)} agent records for call {call_id}")
+    return matches[0]
+
+
+def record_outcome(ctx: AgentContext, call_id: str, outcome: Mapping[str, Any]) -> None:
+    """Add an action's outcome to the record of call ``call_id`` (A4: after the action
+    is applied). The latest is ``action_outcome``; every one is kept in order in
+    ``action_outcomes``."""
+    with _write_lock:
+        path = find_record(Path(ctx.log_dir), call_id)
+        record = _load(path)
+        entry = {**to_jsonable(dict(outcome)), "recorded_utc": _utc_now()}
+        record["action_outcome"] = entry
+        record.setdefault("action_outcomes", []).append(entry)
+        _write_json(path, record)
+
+
+def _load(path: Path) -> dict[str, Any]:
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _is_record(path: Path) -> bool:
+    return _load(path).get("format") == RECORD_FORMAT
+
+
+def read_records(log_dir: Path) -> list[dict[str, Any]]:
+    """Every agent record of ``log_dir``, oldest first."""
+    records = [
+        payload
+        for path in sorted(Path(log_dir).glob("*.json"))
+        if (payload := _load(path)).get("format") == RECORD_FORMAT
+    ]
+    return sorted(records, key=lambda r: (r.get("started_utc") or "", r.get("call_id") or ""))
+
+
+def read_tries(log_dir: Path) -> tuple[list[dict[str, Any]], int]:
+    """The lines of ``llm_calls.jsonl`` and the count of unreadable lines."""
+    path = Path(log_dir) / LOG_FILE
+    if not path.is_file():
+        return [], 0
+    lines: list[dict[str, Any]] = []
+    bad = 0
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        if not raw.strip():
+            continue
+        try:
+            item = json.loads(raw)
+        except ValueError:
+            bad += 1
+            continue
+        if isinstance(item, dict):
+            lines.append(item)
+        else:
+            bad += 1
+    return lines, bad
+
+
+def _first_number(*values: Any) -> int:
+    for value in values:
+        if _is_number(value):
+            return int(value)
+    return 0
+
+
+def usage_tokens(usage: Mapping[str, Any] | None) -> dict[str, int]:
+    """Input, output, reasoning and total tokens of one try, from either API's names."""
+    usage = usage or {}
+    details_out = usage.get("output_tokens_details") or usage.get("completion_tokens_details") or {}
+    inp = _first_number(usage.get("input_tokens"), usage.get("prompt_tokens"))
+    out = _first_number(usage.get("output_tokens"), usage.get("completion_tokens"))
+    reasoning = _first_number(details_out.get("reasoning_tokens") if isinstance(details_out, Mapping) else None)
+    total = _first_number(usage.get("total_tokens")) or inp + out
+    return {"input": inp, "output": out, "reasoning": reasoning, "total": total}
+
+
+def summarize(log_dir: Path) -> dict:
+    """Per agent: calls, tries, accepted on try 1/2/3, fallbacks by reason, tokens, the
+    median and the largest latency (brief B-S2 section 6). ``calls`` counts the distinct
+    ``call_id`` of ``llm_calls.jsonl``; ``records`` counts the agent records, which also
+    hold the calls that made no try (``llm_disabled``)."""
+    lines, bad = read_tries(log_dir)
+    records = read_records(log_dir)
+    agents = sorted({str(line.get("agent")) for line in lines} | {str(r.get("agent")) for r in records})
+    per_agent: dict[str, Any] = {}
+    for agent in agents:
+        mine = [line for line in lines if str(line.get("agent")) == agent]
+        recs = [r for r in records if str(r.get("agent")) == agent]
+        durations = [float(line["duration_s"]) for line in mine if _is_number(line.get("duration_s"))]
+        tokens = Counter()
+        for line in mine:
+            tokens.update(usage_tokens(line.get("usage")))
+        accepted = Counter(
+            str(line.get("try")) for line in mine if line.get("outcome") == ACCEPTED
+        )
+        per_agent[agent] = {
+            "calls": len({line.get("call_id") for line in mine}),
+            "records": len(recs),
+            "tries": len(mine),
+            "live_tries": sum(1 for line in mine if line.get("live") is True),
+            "accepted_on_try": {str(n): accepted.get(str(n), 0) for n in range(1, MAX_TRIES + 1)},
+            "outcomes": {name: sum(1 for line in mine if line.get("outcome") == name) for name in TRY_OUTCOMES},
+            "source_llm": sum(1 for r in recs if r.get("source") == "llm"),
+            "fallbacks": {
+                reason: sum(1 for r in recs if r.get("source") == "fallback" and r.get("fallback_reason") == reason)
+                for reason in FALLBACK_REASONS
+            },
+            "tokens": {key: int(tokens.get(key, 0)) for key in ("input", "output", "reasoning", "total")},
+            "latency_s": {
+                "median": round(statistics.median(durations), 3) if durations else None,
+                "max": round(max(durations), 3) if durations else None,
+            },
+        }
+    return {
+        "format": SUMMARY_FORMAT,
+        "harness_version": HARNESS_VERSION,
+        "log_dir": str(log_dir),
+        "unreadable_lines": bad,
+        "agents": per_agent,
+        "totals": {
+            "calls": sum(a["calls"] for a in per_agent.values()),
+            "tries": sum(a["tries"] for a in per_agent.values()),
+            "fallbacks": sum(sum(a["fallbacks"].values()) for a in per_agent.values()),
+            "tokens": sum(a["tokens"]["total"] for a in per_agent.values()),
+        },
+    }
+
+
+__all__ = [
+    "ACCEPTED",
+    "AGENT_PIN",
+    "AgentContext",
+    "AgentOutcome",
+    "DEADLINE",
+    "DEFAULT_DEADLINE_S",
+    "DEFAULT_EFFORT",
+    "DEFAULT_MAX_OUTPUT_TOKENS",
+    "FALLBACK_REASONS",
+    "HARNESS_VERSION",
+    "HarnessError",
+    "IMAGE_AGENTS",
+    "LIVE_ENV",
+    "LLM_DISABLED",
+    "LLM_ERROR",
+    "LOG_FILE",
+    "LiveCallRefused",
+    "MAX_TRIES",
+    "PIN_FILE",
+    "PIN_KEYS",
+    "PIN_NOT_KEPT",
+    "PinEntry",
+    "PinMismatch",
+    "REJECTED",
+    "TRY_FIELDS",
+    "code_commit",
+    "configured_model",
+    "find_record",
+    "pin_entry_for",
+    "read_pin",
+    "read_records",
+    "read_tries",
+    "record_outcome",
+    "redact",
+    "run_agent",
+    "schema_problems",
+    "strict_schema_problems",
+    "summarize",
+    "to_jsonable",
+    "usage_tokens",
+]
