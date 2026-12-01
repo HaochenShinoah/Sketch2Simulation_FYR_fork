@@ -70,9 +70,7 @@ The workbook `cs4_search.xlsx`: `python -m sketch2sim.optim.settings new`, then 
 
 ## Dry run on the real cs4 inputs (machine A, 1 Dec, about 20:19; no HYSYS)
 
-`python -m sketch2sim.optim.run_search --base runs\cs4_base_run6 --variables runs\cs4_inputs\cs4_search_variables.json --workbook runs\cs4_inputs\cs4_search.xlsx --run-folder runs\cs4_s1_dry --arm random --seed 1 --solve-budget 1 --deadline-min 15 --marker <scratchpad>
-otes_A\HYSYS_IN_USE_A-S1.md --dry-run`: exit 0, run_id 20261201T201910Z-b339c9, search_id b5f72ae3...0fcf. The marker was pointed at the session's scratchpad so that FORK's `logs
-otes_A` stayed untouched tonight. Every check passed: plain base and image hash, variables, C0 with the three overrides, the hashed copy, the default engine (`MetricsEngine` e2-3) and its read plan (power 2, duties 7, stream T 5, component flows 3, bed outlet T 2), the search folder, the protected files.
+`python -m sketch2sim.optim.run_search --base runs\cs4_base_run6 --variables runs\cs4_inputs\cs4_search_variables.json --workbook runs\cs4_inputs\cs4_search.xlsx --run-folder runs\cs4_s1_dry --arm random --seed 1 --solve-budget 1 --deadline-min 15 --marker <scratchpad>\notes_A\HYSYS_IN_USE_A-S1.md --dry-run`: exit 0, run_id 20261201T201910Z-b339c9, search_id b5f72ae3...0fcf. The marker was pointed at the session's scratchpad so that FORK's `logs\notes_A` stayed untouched tonight. Every check passed: plain base and image hash, variables, C0 with the three overrides, the hashed copy, the default engine (`MetricsEngine` e2-3) and its read plan (power 2, duties 7, stream T 5, component flows 3, bed outlet T 2), the search folder, the protected files.
 
 Protected files (found by name under FORK's `tools`; SHA-256 read on 1 Dec about 20:19, equal to RULES.md section 5's expected values):
 
