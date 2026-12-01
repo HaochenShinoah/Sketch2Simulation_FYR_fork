@@ -88,6 +88,7 @@ from sketch2sim.optim.evaluator import (
 )
 from sketch2sim.optim.gate import GateError
 from sketch2sim.optim.hysys import RestartLimit, SessionError, StartRefused
+from sketch2sim.optim.hysys.processes import census
 from sketch2sim.optim.run_folder import RunFolder, RunFolderError, write_json_atomic
 
 __all__ = [
@@ -99,6 +100,7 @@ __all__ = [
     "A4Observer",
     "A4Settings",
     "A4Stop",
+    "CrashDrill",
     "ErrorExit",
     "EvaluationMonitor",
     "Guard",
@@ -426,6 +428,98 @@ class A4Settings:
 
     def as_json(self) -> dict[str, Any]:
         return asdict(self)
+
+
+class CrashDrill:
+    """The crash drill (brief step 5; amendment 6, decision 5, and the list "A-S3", item
+    8): once per search folder, when ``after_rows`` search rows are stored, end the run's
+    own HYSYS by the identity-checked kill of ``hysys/processes.py``, and only that
+    process; the next point then meets a gone HYSYS and G1 records the crash and
+    restarts (``evaluator.py``, ``_recover_crash``). It logs the process id, its start
+    time, the eval_id of the next row and the UTC time before it acts, and never runs
+    twice: a ``crash_drill`` line in ``a4_events.jsonl`` means it has run. If the process
+    still runs ``session.kill_wait_s`` after the kill, or its identity cannot be checked,
+    it raises ``SessionError`` (the error exit). It is used on cs4 only, never in a
+    test's command, and only when the launcher's ``--crash-drill-after`` sets it."""
+
+    def __init__(
+        self,
+        after_rows: int,
+        *,
+        sleep: Callable[[float], None] | None = None,
+        clock: Callable[[], float] | None = None,
+        poll_s: float = 1.0,
+    ) -> None:
+        if (
+            isinstance(after_rows, bool)
+            or not isinstance(after_rows, int)
+            or after_rows < 1
+        ):
+            raise ValueError(
+                "the crash drill's row count is a whole number of at least 1"
+            )
+        self.after_rows = after_rows
+        self._sleep = sleep
+        self._clock = clock
+        self.poll_s = float(poll_s)
+
+    def run_if_due(self, observer: A4Observer) -> bool:
+        """Run the drill when it is due; True when it ended the process now."""
+        events, evaluator, session = (
+            observer.events,
+            observer.evaluator,
+            observer.session,
+        )
+        if events.of("crash_drill"):
+            return False  # once per search folder, also across a resume
+        rows = int(evaluator.ledger.search_row_count())
+        if rows < self.after_rows:
+            return False
+        pid, started = session.own_pid, session.own_started
+        if not isinstance(pid, int) or not isinstance(started, int):
+            raise SessionError(
+                "crash drill: the session has no identified own HYSYS process; nothing "
+                "is ended"
+            )
+        events.append(
+            {
+                "event": "crash_drill",
+                "pid": pid,
+                "started": started,
+                "before_eval_id": evaluator.ledger.next_eval_id(),
+                "search_rows": rows,
+                "after_rows": self.after_rows,
+            }
+        )
+        if not session.processes.kill(pid, started):
+            raise SessionError(
+                f"crash drill: the identity of the own HYSYS (PID {pid}) could not be "
+                "checked, so nothing was ended"
+            )
+        # the session's own clock and sleep (a stand-in's are virtual), unless given
+        clock = self._clock or getattr(session, "_clock", None) or time.monotonic
+        sleep = self._sleep or getattr(session, "_sleep", None) or time.sleep
+        wait_s = float(getattr(session, "kill_wait_s", 30.0))
+        give_up = clock() + wait_s
+        while not _own_gone(census(session.processes), pid, started):
+            if clock() >= give_up:
+                raise SessionError(
+                    f"crash drill: the own HYSYS (PID {pid}) still runs {wait_s:g} s "
+                    "after the kill; end it in the Task Manager"
+                )
+            sleep(self.poll_s)
+        return True
+
+
+def _own_gone(observed: Any, pid: int, started: int) -> bool:
+    """Whether a census shows the own process no longer running (its PID absent, ended,
+    or now another process's); never when the census failed or cannot read it."""
+    if observed.error is not None or pid in observed.unreadable:
+        return False
+    if pid not in observed.running:
+        return True
+    now = observed.started.get(pid)
+    return now is not None and now != started
 
 
 NOT_ASKED_OFF = "agents off"

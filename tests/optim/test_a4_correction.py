@@ -1148,3 +1148,217 @@ def test_stop_ends_the_engine_search_and_a_rerun_resumes_without_asking_again(
     assert kinds.count("trigger") == 1 and kinds.count("decision") == 1
     assert kinds.count("applied") == 1 and kinds[-1] == "outcome"
     assert len(evaluator.ledger.rows) > stored
+
+
+# -- the crash drill (brief step 5) ----------------------------------------------------------------
+
+
+class _Deadline(EvaluatorStop):
+    """The stand-in of the launcher's wall deadline (a resumable stop)."""
+
+
+def _drilled(tmp_path, monkeypatch, *, decide, after=6, folder=None, stop_at=None):
+    """The engine over E1 on FakeHysys with an observer and the drill; ``stop_at`` stops
+    the search like the wall deadline once that many rows are stored."""
+    _proposals(monkeypatch)
+    backend, evaluator, args = _engine(tmp_path, folder=folder)
+    pids = []
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=evaluator.ledger.folder / a4.EVENTS_FILE,
+        decide=decide,
+        drill=monitor.CrashDrill(after),
+        on_restart=pids.append,
+    )
+
+    def search(evaluate, rows, **kwargs):
+        def deadline(request):
+            if stop_at is not None and len(evaluator.ledger.rows) >= stop_at:
+                raise _Deadline("the stand-in wall deadline")
+            return evaluate(request)
+
+        return loop.run_search(deadline if stop_at else evaluate, rows, **kwargs)
+
+    return (
+        backend,
+        evaluator,
+        observer,
+        pids,
+        lambda: monitor.guarded_search(
+            _Guard(), evaluator, search, observer=observer, **args
+        ),
+    )
+
+
+def _g1_rows(evaluator):
+    return [r for r in evaluator.ledger.rows if r.get("g1_events")]
+
+
+@pytest.mark.parametrize("form", ["unavailable", "cache"])
+def test_the_drill_ends_the_own_hysys_once_and_a4_decides_the_crash(
+    monkeypatch, tmp_path, form
+):
+    decider = ScriptedDecider(decision("reset", reset_mode="once"))
+    backend, evaluator, observer, pids, run = _drilled(
+        tmp_path, monkeypatch, decide=decider
+    )
+    backend.post_kill = form
+    first = evaluator.session.own_pid
+    result = run()
+    assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    assert backend.table.killed == [first]  # once, and only the own process
+    drills = [
+        e for e in _events(evaluator.ledger.folder) if e["event"] == "crash_drill"
+    ]
+    assert len(drills) == 1 and (drills[0]["pid"], drills[0]["search_rows"]) == (
+        first,
+        6,
+    )
+    crashed = _g1_rows(evaluator)
+    assert len(crashed) == 1 and crashed[0]["gate"]["failure_label"] == "com_error"
+    assert crashed[0]["eval_id"] == drills[0]["before_eval_id"]
+    events = crashed[0]["g1_events"]
+    assert [e["event"] for e in events] == ["crash", "restart"]
+    assert events[1]["outcome"] == "reopened" and events[1]["pid"] != first
+    assert pids == [events[1]["pid"]]  # the new PID goes to the marker
+    assert len(decider.asked) == 1
+    trigger, state = decider.asked[0]
+    assert trigger.kind == "crash" and crashed[0]["eval_id"] in trigger.eval_ids
+    kinds = _kinds(evaluator.ledger.folder)
+    assert kinds.count("decision") == 1 and kinds.count("applied") == 1
+    assert "outcome" in kinds and "a4_error" not in kinds
+    converged_after = [
+        r
+        for r in evaluator.ledger.rows
+        if r["eval_id"] > crashed[0]["eval_id"] and r["gate"]["status"] == "ok"
+    ]
+    assert converged_after  # the search went on and solved again
+
+
+def test_a_kill_during_a_pending_gate_read_is_one_crash_that_a4_decides(
+    monkeypatch, tmp_path
+):
+    from sketch2sim.optim import gate
+
+    decider = ScriptedDecider(decision("continue"))
+    _proposals(monkeypatch)
+    backend, evaluator, args = _engine(tmp_path)
+    backend.post_kill = "cache"
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=evaluator.ledger.folder / a4.EVENTS_FILE,
+        decide=decider,
+    )
+    real, reads = gate.run_gate, []
+
+    def run_gate(**kwargs):
+        if kwargs.get("outcome") is None:
+            reads.append(1)
+            if len(reads) == 8:  # the gate's read of a later point (a SYNTHETIC kill)
+                backend.table.kill(
+                    backend.pid, backend.table.processes[backend.pid].started
+                )
+        return real(**kwargs)
+
+    monkeypatch.setattr(gate, "run_gate", run_gate)
+    result = monitor.guarded_search(
+        _Guard(),
+        evaluator,
+        lambda e, r, **k: loop.run_search(e, r, **k),
+        observer=observer,
+        **args,
+    )
+    assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    crashed = _g1_rows(evaluator)
+    assert len(crashed) == 1 and crashed[0]["gate"]["failure_label"] == "com_error"
+    assert [e["event"] for e in crashed[0]["g1_events"]] == ["crash", "restart"]
+    assert len(decider.asked) == 1 and decider.asked[0][0].kind == "crash"
+
+
+def test_a_resume_after_a_deadline_kills_nothing_and_asks_nothing_twice(
+    monkeypatch, tmp_path
+):
+    decider = ScriptedDecider(decision("continue"))
+    backend, evaluator, observer, _, run = _drilled(
+        tmp_path, monkeypatch, decide=decider, stop_at=10
+    )
+    with pytest.raises(_Deadline):
+        run()
+    folder = evaluator.ledger.folder
+    assert len(backend.table.killed) == 1 and len(decider.asked) == 1
+    assert "not_decided" not in _kinds(folder)
+
+    again = ScriptedDecider()
+    backend, evaluator, observer, _, run = _drilled(
+        tmp_path, monkeypatch, decide=again, folder=folder
+    )
+    result = run()
+    assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    assert backend.table.killed == [] and again.asked == []  # nothing twice
+    kinds = _kinds(folder)
+    assert kinds.count("crash_drill") == 1 and kinds.count("decision") == 1
+    assert len(_g1_rows(evaluator)) == 1
+
+
+class _Table:
+    """A process table whose own process does not end, or whose identity check fails."""
+
+    def __init__(self, *, kill_ok=True):
+        from sketch2sim.optim.hysys.processes import Entry
+
+        self.kill_ok, self.entry = kill_ok, Entry(4, 7)
+        self.killed = []
+
+    def listed(self):
+        return frozenset({11})
+
+    def entries(self, pids):
+        return {11: self.entry}
+
+    def kill(self, pid, started):
+        self.killed.append(pid)
+        return self.kill_ok
+
+
+@pytest.mark.parametrize("kill_ok", [True, False])
+def test_the_drill_is_the_error_exit_when_the_own_process_does_not_end(
+    tmp_path, kill_ok
+):
+    session = FakeSession()
+    session.own_pid, session.own_started = 11, 7
+    session.processes, session.kill_wait_s = _Table(kill_ok=kill_ok), 3.0
+    clock = Clock()
+    evaluator = FakeEvaluator(
+        [row(i, "screening") for i in range(1, 7)], script=[row(7)]
+    )
+    observer = _observer(
+        tmp_path,
+        evaluator,
+        session=session,
+        drill=monitor.CrashDrill(
+            6, clock=clock, sleep=lambda s: setattr(clock, "now", clock.now + s)
+        ),
+    )
+    with pytest.raises(SessionError, match="crash drill"):
+        observer.wrap(evaluator.evaluate)(request())
+    assert session.processes.killed == [11] and evaluator.calls == []
+    assert _kinds(tmp_path) == ["crash_drill"]  # logged before it acted
+    if kill_ok:
+        assert clock.now >= 3.0
+
+
+def test_the_drill_waits_for_its_row_count_and_refuses_a_bad_one(tmp_path):
+    with pytest.raises(ValueError):
+        monitor.CrashDrill(0)
+    session = FakeSession()
+    session.processes = _Table()
+    evaluator = FakeEvaluator(
+        [row(i, "screening") for i in range(1, 6)], script=[row(6)]
+    )
+    observer = _observer(
+        tmp_path, evaluator, session=session, drill=monitor.CrashDrill(6)
+    )
+    observer.wrap(evaluator.evaluate)(request())  # five rows stored: not due
+    assert session.processes.killed == [] and _kinds(tmp_path) == []
