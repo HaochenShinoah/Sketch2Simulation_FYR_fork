@@ -400,3 +400,53 @@ def test_the_skeleton_is_not_changed(inputs, tmp_path):
     before = copy.deepcopy(inputs.skeleton)
     run(inputs, tmp_path, good_answer())
     assert inputs.skeleton == before
+
+
+# -- the shipped handbook table --------------------------------------------------------------
+
+
+def test_the_shipped_table_loads_and_every_row_is_general_and_cited():
+    rows = a1.load_handbook()
+    assert 20 <= len(rows) <= 40
+    for row in rows:
+        assert row.marker == "DEFAULT" and row.source and "PDF p." in row.locator
+        text = " ".join(str(v) for v in row.__dict__.values()).casefold()
+        for word in ("benzene", "toluene", "hda", "methane", "hydrogen", "cs4"):
+            assert word not in text  # no row tied to a named process or mixture
+    kinds = {row.unit_kind for row in rows}
+    assert {"heater", "cooler", "compressor", "column", "any"} <= kinds
+    assert any(row.slot == a1.TEMPERATURE_SPAN_SLOT and row.unit == "K" and row.typical for row in rows)
+
+
+def test_a_row_beside_the_slot_may_be_cited_without_its_range_and_another_unit_may_not(inputs, tmp_path):
+    rows = a1.load_handbook()
+    steam = next(r for r in rows if r.unit_kind == "heater" and r.slot == "outlet_temperature" and r.low)
+    approach = next(r for r in rows if r.slot == "outlet_temperature" and r.unit == "K")
+
+    def shipped(answer, row_id):
+        _var(answer, "HX1_T").update(handbook_row=row_id)  # bounds 100-250, outside steam's range
+        _var(answer, "TEE1_split").update({"handbook_row": None, "class": "guess"})  # no made-up rows
+
+    ok = _with(lambda a: shipped(a, steam.row_id))
+    result, _, _ = run(inputs, tmp_path, ok, rows=rows)
+    assert result.outcome.source == "llm"
+    by_id = {v["id"]: v for v in result.variables_json["variables"]}
+    assert by_id["HX1_T"]["provenance"] == f"default:{steam.row_id}"
+    bad = _with(lambda a: shipped(a, approach.row_id))
+    result, fake, _ = run(inputs, tmp_path / "second", bad, ok, rows=rows)
+    assert f"handbook row {approach.row_id} is for any outlet_temperature in K" in fake.calls[1]["user_prompt"]
+
+
+def test_the_fallback_with_the_shipped_table_uses_the_approach_as_the_temperature_span(inputs, tmp_path):
+    rows = a1.load_handbook()
+    result, _, _ = run(inputs, tmp_path, llm.LLMError("x"), llm.LLMError("x"), llm.LLMError("x"), rows=rows)
+    by_id = {v["id"]: v for v in result.variables_json["variables"]}
+    span = next(r.typical for r in rows if r.slot == a1.TEMPERATURE_SPAN_SLOT)
+    assert (by_id["HX1_T"]["lower"], by_id["HX1_T"]["upper"]) == (150.0 - span, 150.0 + span)
+    assert result.fallback_problems == ()
+
+
+def test_a_valve_is_a_unit_kind_of_its_own():
+    handle = type("H", (), {"object": "stream", "name": "V-OUT"})()
+    ops = {"VLV-1": a1.OperationInfo("valveop", ("V-IN",), ("V-OUT",))}
+    assert a1.unit_kind_of(handle, ops) == "valve"

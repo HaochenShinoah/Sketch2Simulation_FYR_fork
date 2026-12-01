@@ -152,12 +152,18 @@ class HandbookRow:
     locator: str
     marker: str
 
+    def relevant(self, slot: Slot) -> bool:
+        """Shown with the slot: the same unit kind (or ``any``) and the same slot."""
+        return self.unit_kind in (slot.unit_kind, "any") and self.slot == slot.slot
+
     def fits(self, slot: Slot) -> bool:
-        return (
-            self.unit_kind in (slot.unit_kind, "any")
-            and self.slot == slot.slot
-            and self.unit == slot.unit
-        )
+        """May be cited for the slot: relevant and in the slot's unit."""
+        return self.relevant(slot) and self.unit == slot.unit
+
+    def bounds_slot(self, slot: Slot) -> bool:
+        """Its ``low``-``high`` is a range of the slot's own quantity, so the bounds
+        must lie inside it (most rows are a utility or a limit beside the slot)."""
+        return self.fits(slot) and self.quantity == slot.quantity
 
     def as_prompt(self) -> dict[str, Any]:
         return {
@@ -428,16 +434,24 @@ def unit_kind_of(handle: Any, operations: Mapping[str, OperationInfo]) -> str:
     name = str(handle.name)
     if handle.object == "operation":
         op = operations.get(name)
-        return KIND_OF_TYPE.get(op.type, op.type) if op else "operation"
+        return _kind(op.type) if op else "operation"
     if handle.object in ("column_spec", "tray_section"):
         column = name.split("/", 1)[0]
         op = operations.get(column)
-        return KIND_OF_TYPE.get(op.type, op.type) if op else "column"
+        return _kind(op.type) if op else "column"
     if handle.object == "stream":
         makers = [op for op in operations.values() if name in op.products]
         if len(makers) == 1:
-            return KIND_OF_TYPE.get(makers[0].type, makers[0].type)
+            return _kind(makers[0].type)
     return "stream"
+
+
+_EXTRA_KINDS = {"valveop": "valve"}
+"""TypeNames that ``specification.KIND_OF_TYPE`` does not hold (it has no valve)."""
+
+
+def _kind(type_name: str) -> str:
+    return KIND_OF_TYPE.get(type_name, _EXTRA_KINDS.get(type_name, type_name))
 
 
 def registry_problems(variable: Variable, kind: str, registry: Registry, operations: Mapping[str, OperationInfo]) -> list[str]:
@@ -540,7 +554,8 @@ def _without_prose(value: Any) -> Any:
 
 
 def _rows_for(slot: Slot, rows: Sequence[HandbookRow]) -> list[HandbookRow]:
-    return [row for row in rows if row.fits(slot)]
+    """The rows shown with a slot."""
+    return [row for row in rows if row.relevant(slot)]
 
 
 def build_input(
@@ -607,7 +622,7 @@ You decide which candidate variables the search varies and the bounds of every v
 For each variable in "variables" give:
 - keep: true to search it, false to hold it at its base value. A variable marked held: true stays held (keep false).
 - lower and upper: the search bounds, in the variable's unit, with lower < base_value < upper strictly. Pressures, flows, volumes and ratios stay above 0; a split fraction stays strictly between 0 and 1; a temperature stays above {ABSOLUTE_ZERO_C} C.
-- class: "heuristic" when a handbook row of the input supports the bounds (name it in handbook_row; the bounds must lie inside that row's low-high range), else "guess" with handbook_row null. Never "hard".
+- class: "heuristic" when a handbook row of the input supports the bounds (name it in handbook_row; the row must be listed for that variable and be in the variable's unit; when the row's quantity is the variable's own quantity, the bounds must lie inside its low-high range), else "guess" with handbook_row null. Never "hard". Most rows describe a utility or a limit beside the variable (a cooling-water temperature beside a cooler outlet temperature): use them to reason about the bounds.
 - justification: one or two plain sentences on the range.
 - confidence: from 0 to 1, how sure you are that the flowsheet converges and stays meaningful over the whole range.
 - opposed_by: for a kept variable, the ids of the objectives or outcome constraints that pull it in opposite directions (moving it one way improves one of them and worsens another); this trade-off is why it is searched. For a held variable, an empty list.
@@ -825,7 +840,7 @@ def check_answer(
                     f"{slot.id}: handbook row {row_id} is for {row.unit_kind} {row.slot} in {row.unit}, "
                     f"not {slot.unit_kind} {slot.slot} in {slot.unit}"
                 )
-            else:
+            elif row.bounds_slot(slot):
                 if row.low is not None and lower < row.low:
                     problems.append(f"{slot.id}: lower {lower:g} is below row {row_id}'s low {row.low:g}")
                 if row.high is not None and upper > row.high:
@@ -905,7 +920,7 @@ def fallback_file(
 def _fallback_bounds(slot: Slot, rows: Sequence[HandbookRow]) -> tuple[float | None, float | None]:
     base = slot.base_value
     for row in _rows_for(slot, rows):
-        if row.low is None or row.high is None:
+        if not row.bounds_slot(slot) or row.low is None or row.high is None:
             continue
         lower, upper = row.low, row.high
         if not lower < base:
