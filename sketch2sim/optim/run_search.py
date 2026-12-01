@@ -1,0 +1,908 @@
+"""The reusable search launcher: one command runs one search (sprint brief A-S1, steps
+4 and 5).
+
+``python -m sketch2sim.optim.run_search --base B --variables V --workbook W --run-folder R
+--arm {engine,random,lhs} --seed N --deadline-min M [--verify-front] [--dry-run]
+[--protected P ...] [--marker M] [--hv-frame F] [--agents {off,on}] [--live-llm]``
+
+From a plain base folder (``plain_base``), a variables file, a settings workbook and a run
+folder it: checks the base; runs C0 with two overrides (``run.run_name`` from the run
+folder, ``optimizer.seed`` from ``--seed``); copies ``base.hsc`` into
+``<run folder>/work/<run_id>/``; builds E2's engine (``make_engine``) and E1 on a
+``HysysSession`` (or a stand-in); runs the four-phase engine through
+``monitor.guarded_search``, or a random / Latin-hypercube baseline through the same
+evaluator at the same budget; then F1/F2 (``pareto_run.finish_nominal_search``) for the
+engine arm. Every E1 row gets a paper-ledger line (``paper_log``); every run writes the
+hypervolume curve (when the fixed frame exists) and ``paper_summary.json``.
+
+Exit codes: 0 done; 2 inputs or settings refused; 3 blank required rows; 4 run folder;
+5 error exit (the monitor's, the light gate's, a changed protected file); 6 wall deadline
+reached (resumable: the same command again continues the search); 7 plain base refused.
+
+The light gate (RULES.md section 5) is inside the launcher: before HYSYS starts it
+refuses when any ``HYSYS_IN_USE_*.md`` lies in the marker's folder, hashes the protected
+files and writes the marker; afterwards, even on an error, it hashes them again, removes
+the marker and prints the comparison. ``--dry-run`` does every step and check up to the
+search folder and starts no HYSYS.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import dataclasses
+import datetime as dt
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from sketch2sim.optim import evaluator as e1
+from sketch2sim.optim import metrics_engine, monitor, paper_log, recovery
+from sketch2sim.optim import plain_base as pb
+from sketch2sim.optim import specification_exec
+from sketch2sim.optim.constraints import Read
+from sketch2sim.optim.engine.config import optimizer_settings
+from sketch2sim.optim.engine.loop import STOP_BUDGET
+from sketch2sim.optim.engine.loop import run_search as engine_search
+from sketch2sim.optim.engine.record import SearchRecord
+from sketch2sim.optim.engine.space import SearchSpec, SpaceError
+from sketch2sim.optim.run_folder import RunFolder, RunFolderError, write_json_atomic
+from sketch2sim.optim.settings import (
+    BlankRequiredRows,
+    SettingsError,
+    freeze_settings,
+    load_settings,
+)
+from sketch2sim.optim.variables import (
+    VariablesError,
+    check_bounds,
+    check_ready_for_search,
+    parse_variables,
+)
+
+__all__ = [
+    "ARMS",
+    "LAUNCHER_VERSION",
+    "DeadlineReached",
+    "LightGate",
+    "baseline_search",
+    "design_points",
+    "main",
+    "run",
+]
+
+LAUNCHER_VERSION = "a-s1-1"
+"""Bumped by hand when a change can change a ledger row or a paper line."""
+
+ARMS: tuple[str, ...] = ("engine", "random", "lhs")
+
+EXIT_DONE = 0
+EXIT_SETTINGS = 2
+EXIT_BLANK = 3
+EXIT_RUN_FOLDER = 4
+EXIT_ERROR = monitor.EXIT_CODE  # 5
+EXIT_DEADLINE = 6
+EXIT_BASE = 7
+
+WORK_DIR = "work"
+STOP_DESIGN = "design_exhausted"
+"""A baseline's stop when its seeded points are spent before the budget (rows served
+from the ledger cost nothing)."""
+
+PROTECTED_NAMES: tuple[str, ...] = ("probe11_cs4_oracle.hsc", "probe16_cs4_oracle.hsc")
+"""The protected oracle cases (RULES.md rule 7), found by name in the probe results
+folder under FORK's ``tools`` folder."""
+
+MARKER_PREFIX = "HYSYS_IN_USE_"
+
+
+class DeadlineReached(e1.EvaluatorStop):
+    """The wall deadline: a stop of the search, not an error; the same command resumes
+    it (E1 serves every stored row from its ledger)."""
+
+
+class _Refused(Exception):
+    """A refusal before HYSYS, with its exit code."""
+
+    def __init__(self, code: int, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+# -- small helpers ------------------------------------------------------------------------
+
+
+def fork_root() -> Path:
+    """The main checkout (FORK) of the repository this code runs from, also from a git
+    worktree: the parent of git's common directory. The marker folder and the protected
+    files are FORK's, one set per machine."""
+    here = pb.repo_root()
+    try:
+        common = subprocess.run(
+            ["git", "-C", str(here), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return here
+    return Path(common).parent if common else here
+
+
+def default_protected(root: Path | None = None) -> tuple[Path, ...]:
+    root = Path(root) if root is not None else fork_root()
+    found = []
+    for name in PROTECTED_NAMES:
+        found += sorted((root / "tools").glob(f"*/results/{name}"))
+    return tuple(found)
+
+
+def default_marker(root: Path | None = None) -> Path:
+    root = Path(root) if root is not None else fork_root()
+    return root / "logs" / "notes_A" / f"{MARKER_PREFIX}A-S1.md"
+
+
+def _sha256(path: Path) -> str:
+    return pb.sha256_file(path)
+
+
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def _override(data: dict, block: str, key: str, value: Any, provenance: str) -> dict:
+    entry = data.get(block, {}).get(key)
+    if not isinstance(entry, dict) or "value" not in entry:
+        raise _Refused(EXIT_SETTINGS, f"the settings have no {block}.{key} to override")
+    before = entry["value"]
+    entry["value"] = value
+    entry["provenance"] = provenance
+    return {"path": f"{block}.{key}", "workbook": before, "launcher": value, "provenance": provenance}
+
+
+# -- the baseline arms -----------------------------------------------------------------------
+
+
+def design_points(kind: str, spec: SearchSpec, n: int, seed: int) -> list[dict[str, float]]:
+    """``n`` seeded points over the searched variables' bounds, the held ones at
+    ``initial``: uniform (``random``) or a Latin hypercube with one stratum per point
+    (``lhs``)."""
+    if kind not in ("random", "lhs"):
+        raise ValueError(f"no design {kind!r}")
+    searched = [c for c in spec.candidates if c.searched]
+    rng = np.random.Generator(np.random.PCG64(seed))
+    if n <= 0:
+        return []
+    if kind == "random":
+        unit = rng.random((n, len(searched)))
+    else:
+        unit = np.empty((n, len(searched)))
+        for j in range(len(searched)):
+            unit[:, j] = (rng.permutation(n) + rng.random(n)) / n
+    points = []
+    for i in range(n):
+        x = {c.id: float(c.initial) for c in spec.candidates}
+        for j, c in enumerate(searched):
+            x[c.id] = float(c.lower + unit[i, j] * (c.upper - c.lower))
+        points.append(x)
+    return points
+
+
+def baseline_search(
+    evaluate: Callable[[e1.Request], Any],
+    rows: Callable[[], Sequence[Mapping[str, Any]]],
+    *,
+    kind: str,
+    spec: SearchSpec,
+    base_request: e1.Request,
+    budget: int,
+    seed: int,
+) -> str:
+    """The base row, then seeded points (origin ``init``) through the same E1 until its
+    search rows reach ``budget``; returns the stop rule."""
+
+    def count() -> int:
+        return sum(1 for r in rows() if r.get("origin") in e1.SEARCH_ORIGINS)
+
+    try:
+        evaluate(base_request)
+        for x in design_points(kind, spec, budget - 1, seed):
+            if count() >= budget:
+                break
+            evaluate(e1.Request(x=x, origin="init"))
+    except e1.BudgetSpent:
+        pass
+    return STOP_BUDGET if count() >= budget else STOP_DESIGN
+
+
+# -- the light gate (RULES.md section 5) ---------------------------------------------------
+
+
+class LightGate:
+    """The marker and the protected hashes around one HYSYS use."""
+
+    def __init__(
+        self,
+        marker: Path,
+        protected: Sequence[Path],
+        *,
+        stream: str,
+        command: str,
+        deadline: str,
+        echo: Callable[[str], Any] = print,
+        progress_note: Path | None = None,
+    ) -> None:
+        self.marker = Path(marker)
+        self.protected = tuple(Path(p) for p in protected)
+        self.stream = stream
+        self.command = command
+        self.deadline = deadline
+        self.echo = echo
+        self.progress_note = progress_note
+        self.before: dict[str, str] = {}
+        self.written = False
+
+    def check(self) -> None:
+        """Refuse a foreign marker and a missing protected file; hash the files."""
+        folder = self.marker.parent
+        if folder.is_dir():
+            held = sorted(p.name for p in folder.glob(f"{MARKER_PREFIX}*.md"))
+            if held:
+                raise _Refused(
+                    EXIT_ERROR,
+                    f"light gate: {', '.join(held)} in {folder}: another run holds HYSYS",
+                )
+        if not self.protected:
+            raise _Refused(EXIT_ERROR, "light gate: no protected file named")
+        missing = [str(p) for p in self.protected if not p.is_file()]
+        if missing:
+            raise _Refused(EXIT_ERROR, f"light gate: protected file(s) missing: {missing}")
+        self.before = {str(p): _sha256(p) for p in self.protected}
+
+    def write(self, **extra: Any) -> None:
+        self.marker.parent.mkdir(parents=True, exist_ok=True)
+        lines = [
+            f"# HYSYS in use: {self.stream}",
+            "",
+            f"- stream: {self.stream}",
+            f"- account: {os.environ.get('USERNAME', 'unknown')}",
+            f"- command: {self.command}",
+            f"- start: {_now()}",
+            f"- deadline: {self.deadline}",
+            f"- launcher pid: {os.getpid()}",
+            *(f"- {k}: {v}" for k, v in extra.items()),
+            "",
+            "Protected files, SHA-256 before:",
+            *(f"- {p}: {h}" for p, h in self.before.items()),
+            "",
+        ]
+        self.marker.write_text("\n".join(lines), encoding="utf-8")
+        self.written = True
+
+    def add(self, **extra: Any) -> None:
+        if self.written and self.marker.is_file():
+            with open(self.marker, "a", encoding="utf-8") as handle:
+                for k, v in extra.items():
+                    handle.write(f"- {k}: {v}\n")
+
+    def close(self) -> list[str]:
+        """Hash the protected files again, remove the marker, print the comparison;
+        returns the changed paths."""
+        after = {p: (_sha256(Path(p)) if Path(p).is_file() else "missing") for p in self.before}
+        changed = [p for p in self.before if after[p] != self.before[p]]
+        for p in self.before:
+            state = "unchanged" if p not in changed else "CHANGED"
+            self.echo(f"protected {p}: before {self.before[p]} after {after[p]} ({state})")
+        if self.written:
+            try:
+                self.marker.unlink()
+            except FileNotFoundError:
+                pass
+            self.written = False
+            self.echo(f"marker removed: {self.marker}")
+        if changed:
+            line = (
+                f"STOP ({_now()}, launcher): protected file hash changed: {changed}; "
+                "stop all work and tell Haochen."
+            )
+            self.echo(line)
+            if self.progress_note is not None:
+                with open(self.progress_note, "a", encoding="utf-8") as handle:
+                    handle.write(f"\n{line}\n")
+        return changed
+
+
+# -- the run -------------------------------------------------------------------------------
+
+
+def _default_engine(settings: Mapping[str, Any], energy_plan: Any, base: pb.PlainBase) -> Any:
+    """E2's engine from the frozen settings and the energy plan (section 7.4: A-S2's
+    screening engine is wired here once it exists)."""
+    return metrics_engine.MetricsEngine(settings=settings, plan=energy_plan)
+
+
+def _default_session(copy_path: Path) -> Any:
+    from sketch2sim.optim.hysys import HysysSession
+
+    return HysysSession(visible=False)
+
+
+def _default_lookup(session: Any, base: pb.PlainBase) -> Any:
+    return specification_exec.case_lookup(session, base.lookup_plan())
+
+
+def _check_engine(engine: Any) -> None:
+    if not callable(engine):
+        raise _Refused(EXIT_SETTINGS, "the metrics engine is not callable")
+    version = getattr(engine, "version", None)
+    if not isinstance(version, str) or not version.strip():
+        raise _Refused(EXIT_SETTINGS, "the metrics engine declares no version")
+    if version in (metrics_engine.SCOPED_VERSION, metrics_engine.FULL_STUDY_VERSION):
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"the metrics engine is the scoped cs4 version {version!r}, which E1 admits "
+            "only with the authenticated cs4 costing plan",
+        )
+    for name in ("read_plan", "missing_by_objective"):
+        if not hasattr(engine, name):
+            raise _Refused(EXIT_SETTINGS, f"the metrics engine has no {name}")
+
+
+def science_reads(engine: Any, base: pb.PlainBase) -> dict[str, dict[str, Read]]:
+    """E1's raw read plan, as the M2 driver's science reads build it: every entry of
+    ``engine.read_plan()`` by group and key, plus one bed-outlet temperature per bed of
+    the plain base (``bed_T_out_C``, a group E1 fills from its caller's plan only)."""
+    plan: dict[str, dict[str, Read]] = {}
+    for entry in engine.read_plan():
+        group, key = entry["group"], entry["key"]
+        if key in plan.setdefault(group, {}):
+            raise _Refused(EXIT_SETTINGS, f"the engine reads {group}.{key} twice")
+        plan[group][key] = Read.model_validate(
+            {f: entry[f] for f in ("object", "name", "member", "unit", "components")}
+        )
+    if base.beds:
+        plan["bed_T_out_C"] = {
+            bed.hysys_name: Read(object="stream", name=bed.outlet, member="Temperature", unit="C")
+            for bed in base.beds
+        }
+    return plan
+
+
+def _summary_line(**fields: Any) -> str:
+    return json.dumps(fields, ensure_ascii=True, default=str)
+
+
+def run(
+    *,
+    base: str | os.PathLike[str],
+    variables: str | os.PathLike[str],
+    workbook: str | os.PathLike[str],
+    run_folder: str | os.PathLike[str],
+    arm: str,
+    seed: int,
+    deadline_min: float,
+    verify_front: bool = False,
+    make_session: Callable[[Path], Any] | None = None,
+    make_engine: Callable[[Mapping[str, Any], Any, pb.PlainBase], Any] | None = None,
+    make_lookup: Callable[[Any, pb.PlainBase], Any] | None = None,
+    clock: Callable[[], float] | None = None,
+    sleep: Callable[[float], None] | None = None,
+    wall: Callable[[], float] | None = None,
+    marker: str | os.PathLike[str] | None = None,
+    protected: Sequence[str | os.PathLike[str]] | None = None,
+    dry_run: bool = False,
+    solve_budget: int | None = None,
+    hv_frame: str | os.PathLike[str] | None = None,
+    frame_module: Any = None,
+    fork: str | os.PathLike[str] | None = None,
+    progress_note: str | os.PathLike[str] | None = None,
+    agents: bool = False,
+    live_llm: bool = False,
+    stream: str = "A-S1",
+    command: str = "run_search.run",
+    echo: Callable[[str], Any] = print,
+) -> int:
+    """Run one search; returns the exit code (module docstring). Every argument after
+    ``verify_front`` is a seam for tests or for the CLI."""
+    clock = clock or time.monotonic
+    sleep = sleep or time.sleep
+    wall = wall or time.monotonic
+    run_folder = Path(run_folder)
+    started = wall()
+    state: dict[str, Any] = {"run_id": None, "search_id": None, "stop_rule": None, "rows": 0}
+
+    def finish(code: int, message: str | None = None) -> int:
+        if message:
+            echo(message)
+        echo(
+            _summary_line(
+                run_id=state["run_id"],
+                arm=arm,
+                seed=seed,
+                search_id=state["search_id"],
+                stop_rule=state["stop_rule"],
+                rows=state["rows"],
+                exit=code,
+            )
+        )
+        return code
+
+    try:
+        return _run(
+            base=Path(base),
+            variables=Path(variables),
+            workbook=Path(workbook),
+            run_folder=run_folder,
+            arm=arm,
+            seed=seed,
+            deadline_min=deadline_min,
+            verify_front=verify_front,
+            make_session=make_session or _default_session,
+            make_engine=make_engine or _default_engine,
+            make_lookup=make_lookup or _default_lookup,
+            clock=clock,
+            sleep=sleep,
+            wall=wall,
+            started=started,
+            marker=Path(marker) if marker is not None else None,
+            protected=protected,
+            dry_run=dry_run,
+            solve_budget=solve_budget,
+            hv_frame=Path(hv_frame) if hv_frame is not None else None,
+            frame_module=frame_module,
+            fork=Path(fork) if fork is not None else None,
+            progress_note=Path(progress_note) if progress_note is not None else None,
+            agents=agents,
+            live_llm=live_llm,
+            stream=stream,
+            command=command,
+            echo=echo,
+            state=state,
+            finish=finish,
+        )
+    except _Refused as refusal:
+        return finish(refusal.code, f"refused: {refusal}")
+
+
+def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief lists it
+    echo, state, finish = a["echo"], a["state"], a["finish"]
+    arm, seed = a["arm"], a["seed"]
+    # 0. the arguments
+    if arm not in ARMS:
+        raise _Refused(EXIT_SETTINGS, f"--arm is one of {', '.join(ARMS)}, not {arm!r}")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise _Refused(EXIT_SETTINGS, f"--seed is a whole number of at least 0, not {seed!r}")
+    deadline_min = a["deadline_min"]
+    if not (isinstance(deadline_min, (int, float)) and math.isfinite(deadline_min) and deadline_min > 0):
+        raise _Refused(EXIT_SETTINGS, "--deadline-min is a number of minutes above 0")
+    if a["agents"] or a["live_llm"]:
+        raise _Refused(
+            EXIT_SETTINGS,
+            "--agents on and --live-llm wait for step 7 (B-S2's agents and A-S3's chooser)",
+        )
+    fork = a["fork"] or fork_root()
+
+    # 1. the plain base and the run folder's name
+    try:
+        base = pb.check_folder(a["base"])
+        image = base.check_image(fork)
+    except pb.PlainBaseError as error:
+        raise _Refused(EXIT_BASE, f"plain base: {error}") from None
+    run_folder: Path = a["run_folder"]
+    try:
+        pb.check_run_name(run_folder.name, "the run folder's name")
+    except pb.PlainBaseError as error:
+        raise _Refused(EXIT_RUN_FOLDER, str(error)) from None
+
+    # the variables (the file the search uses)
+    try:
+        variables_bytes = a["variables"].read_bytes()
+        variables_json = json.loads(variables_bytes.decode("utf-8"))
+        parsed = parse_variables(variables_json)
+        check_ready_for_search(parsed)
+        problems = check_bounds(parsed)
+        if problems:
+            raise VariablesError(list(problems))
+        spec = SearchSpec.from_variables(parsed)
+    except (OSError, ValueError, VariablesError, SpaceError) as error:
+        raise _Refused(EXIT_SETTINGS, f"variables: {error}") from None
+    try:
+        areas = base.bed_areas_m2(parsed)
+        voids = base.bed_void_fractions(parsed)
+        flows = base.reference_flows_kgmole_h(parsed)
+    except pb.PlainBaseError as error:
+        raise _Refused(EXIT_BASE, f"plain base against the variables: {error}") from None
+
+    # 2. C0 with the launcher's two overrides
+    try:
+        loaded = load_settings(a["workbook"])
+    except SettingsError as error:
+        raise _Refused(EXIT_SETTINGS, f"settings: {error}") from None
+    data = copy.deepcopy(loaded.data)
+    overrides = [
+        _override(data, "run", "run_name", run_folder.name, "launcher:--run-folder"),
+        _override(data, "optimizer", "seed", seed, "launcher:--seed"),
+    ]
+    budget = a["solve_budget"]
+    if budget is not None:
+        if isinstance(budget, bool) or not isinstance(budget, int) or budget < 1:
+            raise _Refused(EXIT_SETTINGS, f"--solve-budget is a whole number of at least 1, not {budget!r}")
+        # outside the search identity (settings.loader.SEARCH_IDENTITY_EXCLUDED), as
+        # run.run_name is; C0's row minimum (10) is for searches, not the milestone
+        # checks of one and five evaluations (brief section 5)
+        overrides.append(
+            _override(data, "optimizer", "solve_budget", budget, "launcher:--solve-budget")
+        )
+    loaded = dataclasses.replace(loaded, data=data)
+    folder = RunFolder(run_folder.parent, run_folder.name)
+    try:
+        inputs = folder.check_inputs(image)
+        folder.begin_invocation(
+            inputs=inputs,
+            workbook_bytes=loaded.workbook_bytes,
+            workbook_sha256=loaded.workbook_sha256,
+            loader_version=loaded.data["loader_version"],
+        )
+    except RunFolderError as error:
+        raise _Refused(EXIT_RUN_FOLDER, f"run folder: {error}") from None
+    state["run_id"] = run_id = folder.run_id
+    if loaded.blank_required:
+        folder.update_invocation(
+            ended="stop: blank required workbook rows", blank_required=loaded.blank_required
+        )
+        raise _Refused(EXIT_BLANK, f"blank required rows: {loaded.blank_required}")
+    try:
+        frozen = freeze_settings(loaded, folder)
+    except BlankRequiredRows as error:
+        folder.update_invocation(ended=f"stop: {error}")
+        raise _Refused(EXIT_BLANK, str(error)) from None
+    except RunFolderError as error:
+        raise _Refused(EXIT_RUN_FOLDER, f"run folder: {error}") from None
+    settings = frozen.data
+    commit, dirty = pb.code_identity()
+
+    def stop(code: int, message: str) -> int:
+        folder.update_invocation(ended=f"stop: {message}")
+        return finish(code, f"refused: {message}")
+
+    variables_sha256 = _sha256(a["variables"])
+    folder.update_invocation(
+        launcher={
+            "arm": arm,
+            "seed": seed,
+            "overrides": overrides,
+            "code_commit": commit,
+            "code_dirty": dirty,
+            "launcher_version": LAUNCHER_VERSION,
+            "plain_base": str(base.folder),
+            "plain_base_sha256": base.index_sha256,
+            "base_sha256": base.base_sha256,
+            "variables": str(a["variables"]),
+            "variables_sha256": variables_sha256,
+            "deadline_min": deadline_min,
+            "verify_front": a["verify_front"],
+            "dry_run": a["dry_run"],
+        }
+    )
+
+    # 3. the working copy of base.hsc
+    work = folder.path / WORK_DIR / run_id
+    work.mkdir(parents=True, exist_ok=False)
+    copy_path = work / pb.BASE_FILE
+    before = _sha256(base.base_path)
+    shutil.copyfile(base.base_path, copy_path)
+    copied, after = _sha256(copy_path), _sha256(base.base_path)
+    if not before == copied == after == base.base_sha256:
+        return stop(EXIT_BASE, f"base.hsc changed around its copy ({before}, {copied}, {after})")
+
+    # 4. E2's engine and the science reads
+    gate_inputs = base.gate_inputs
+    try:
+        energy_plan = metrics_engine.plan_from_manifest(
+            base.manifest,
+            product=gate_inputs.product.component,
+            components=gate_inputs.component_order,
+            molecular_weights=gate_inputs.molecular_weights,
+            feeds=base.feed_materials,
+            credited_streams=base.credited_stream_ids,
+        )
+        engine = a["make_engine"](settings, energy_plan, base)
+        _check_engine(engine)
+        reads = science_reads(engine, base)
+    except _Refused as refusal:
+        return stop(refusal.code, str(refusal))
+    except Exception as error:  # noqa: BLE001 - recorded, then refused
+        return stop(EXIT_SETTINGS, f"the metrics engine: {error}")
+
+    # 5. the search folder and the attribution
+    identity = e1.search_identity(base.manifest_sha256, parsed, settings)
+    state["search_id"] = search_id = identity.search_id
+    search_dir = folder.path / "search" / search_id
+    search_dir.mkdir(parents=True, exist_ok=True)
+    stored = search_dir / "variables.json"
+    if stored.exists():
+        earlier = json.loads(stored.read_text(encoding="utf-8"))
+        if e1.search_identity(base.manifest_sha256, earlier, settings) != identity:
+            return stop(EXIT_RUN_FOLDER, f"{stored} is not this search's variables")
+    else:
+        write_json_atomic(stored, parsed.as_json())
+    base_case_id = f"{base.case_name}-{base.base_sha256[:16]}"
+    folder.update_invocation(
+        base_case_id=base_case_id,
+        search_id=search_id,
+        manifest_sha256=identity.manifest_sha256,
+        settings_identity_sha256=identity.settings_identity_sha256,
+    )
+    opts = optimizer_settings(settings)
+    deadline_at = a["started"] + 60.0 * deadline_min
+    deadline_text = (
+        dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=deadline_min)
+    ).isoformat(timespec="seconds")
+
+    # the light gate's checks
+    protected = (
+        tuple(Path(p) for p in a["protected"])
+        if a["protected"] is not None
+        else default_protected(fork)
+    )
+    light = LightGate(
+        a["marker"] or default_marker(fork),
+        protected,
+        stream=a["stream"],
+        command=a["command"],
+        deadline=deadline_text,
+        echo=echo,
+        progress_note=a["progress_note"],
+    )
+    try:
+        light.check()
+    except _Refused as refusal:
+        return stop(refusal.code, str(refusal))
+    if a["dry_run"]:
+        light.write(run_folder=folder.path, run_id=run_id, arm=arm, seed=seed, dry_run=True)
+        echo(f"marker written: {light.marker}")
+        if light.close():
+            return stop(EXIT_ERROR, "STOP: a protected file changed during the dry run")
+        folder.update_invocation(ended="dry run: every check passed; no HYSYS started")
+        return finish(EXIT_DONE, "dry run: every check passed; no HYSYS started")
+
+    facts = paper_log.RunFacts(
+        seed=seed,
+        arm=arm,
+        code_commit=commit,
+        code_dirty=dirty,
+        settings_sha256=settings["sha256"],
+        settings_identity_sha256=identity.settings_identity_sha256,
+        variables_sha256=variables_sha256,
+        base_sha256=base.base_sha256,
+        plain_base_sha256=base.index_sha256,
+        launcher_version=LAUNCHER_VERSION,
+    )
+    paper = paper_log.PaperLedger(search_dir, facts, spec.required_slacks or (), wall=a["wall"])
+    wall = a["wall"]
+
+    def with_paper(search: Callable[..., Any]) -> Callable[..., Any]:
+        def call(evaluate: Callable[[e1.Request], Any], rows: Callable[[], Any], **kwargs: Any) -> Any:
+            def timed(request: e1.Request) -> Any:
+                if wall() >= deadline_at:
+                    raise DeadlineReached(
+                        f"the wall deadline of {deadline_min} min is reached"
+                    )
+                t0 = wall()
+                result = evaluate(request)
+                if not result.served:
+                    paper.record(result.row, rows(), wall_s=wall() - t0)
+                return result
+
+            return search(timed, rows, **kwargs)
+
+        return call
+
+    def build(session: Any) -> e1.Evaluator:
+        return e1.Evaluator(
+            session=session,
+            lookup=a["make_lookup"](session, base),
+            base_case_path=copy_path,
+            search_folder=search_dir,
+            variables=parsed,
+            inputs=gate_inputs,
+            settings=settings,
+            run_id=run_id,
+            base_case_id=base_case_id,
+            manifest_sha256=base.manifest_sha256,
+            search_settings=base.search_settings(),
+            reporting_settings=base.reporting_settings(),
+            bed_areas_m2=areas,
+            bed_void_fractions=voids,
+            reference_flows_kgmole_h=flows,
+            raw_reads=reads,
+            utilities={s.key: s.utility for s in energy_plan.energy_streams},
+            metrics_engine=engine,
+            ladder=recovery.Ladder(hysys_gone=lambda: session.app is None, clock=a["clock"]),
+            clock=a["clock"],
+            sleep=a["sleep"],
+        )
+
+    def start(guard: monitor.Guard) -> Any:
+        session = a["make_session"](copy_path)
+        guard.register(session=session)
+        session.start()
+        light.add(hysys_pid=getattr(session, "own_pid", None))
+        return session
+
+    # 6-7. the guard, the session, E1 and the search
+    light.write(run_folder=folder.path, run_id=run_id, arm=arm, seed=seed)
+    code, message = EXIT_DONE, None
+    try:
+        try:
+            with monitor.error_exit(folder) as guard:
+                session = start(guard)
+                evaluator = build(session)
+                guard.register(evaluator=evaluator)
+                if evaluator.search_identity != identity:
+                    raise e1.EvaluatorError("E1 verified a different search identity")
+                if arm == "engine":
+                    result = monitor.guarded_search(
+                        guard,
+                        evaluator,
+                        with_paper(engine_search),
+                        base_case_id=base_case_id,
+                        spec=spec,
+                        settings=opts,
+                        record=SearchRecord(search_dir),
+                        search_id=search_id,
+                        search_identity=identity,
+                        settings_sha256=settings["sha256"],
+                        missing=engine.missing_by_objective,
+                    )
+                    state["stop_rule"] = result.stop_rule
+                else:
+                    state["stop_rule"] = monitor.guarded_search(
+                        guard,
+                        evaluator,
+                        with_paper(baseline_search),
+                        kind=arm,
+                        spec=spec,
+                        base_request=evaluator.base_request(),
+                        budget=opts.solve_budget,
+                        seed=seed,
+                    )
+        except DeadlineReached as reached:
+            code, message = EXIT_DEADLINE, f"deadline: {reached} (resumable: run the same command)"
+            folder.update_invocation(ended=f"stop: wall deadline reached ({deadline_min} min); resumable")
+        except monitor.ErrorExit as error:
+            code, message = EXIT_ERROR, f"error exit: {error.kind}: {error.message}"
+        # 9. F1/F2 for the engine arm, with or without a cold verification
+        if code == EXIT_DONE and arm == "engine":
+            from sketch2sim.optim.pareto_run import finish_nominal_search
+
+            try:
+                if a["verify_front"]:
+                    with monitor.error_exit(folder) as guard:
+                        checker = build(start(guard))
+                        guard.register(evaluator=checker)
+                        outcome = finish_nominal_search(search_dir, run_id=run_id, evaluator=checker)
+                else:
+                    outcome = finish_nominal_search(search_dir, run_id=run_id)
+                state["front"] = {
+                    "verification": outcome.verification.status,
+                    "verified_points": len(outcome.verification.front),
+                    "finished": outcome.finished,
+                    "notes": list(outcome.source_notes),
+                }
+            except monitor.ErrorExit as error:
+                code, message = EXIT_ERROR, f"error exit in F1: {error.kind}: {error.message}"
+            except (ValueError, OSError, RunFolderError) as error:
+                state["front"] = {"verification": None, "error": str(error)}
+    finally:
+        changed = light.close()
+    if changed:
+        code, message = EXIT_ERROR, f"STOP: protected file hash changed: {changed}"
+
+    # the paper records, for every arm and every exit
+    rows = e1.Ledger(search_dir).rows
+    state["rows"] = sum(1 for r in rows if r.get("origin") in e1.SEARCH_ORIGINS)
+    paper.reconcile(rows)
+    lines = paper.ordered(rows)
+    frame = None
+    if a["hv_frame"] is not None and a["hv_frame"].is_file():
+        frame = json.loads(a["hv_frame"].read_text(encoding="utf-8"))
+    module = a["frame_module"] if a["frame_module"] is not None else paper_log.load_frame_module()
+    curve = paper_log.hv_curve(search_dir, lines, frame, module)
+    search_lines = [x for x in lines if x.get("eval_index") is not None]
+    feasible = sum(1 for x in search_lines if x["feasible"] and x["converged"])
+    summary = {
+        "arm": arm,
+        "seed": seed,
+        "run_id": run_id,
+        "search_id": search_id,
+        "budget": opts.solve_budget,
+        "rows": state["rows"],
+        "checks": sum(1 for r in rows if r.get("origin") in e1.CHECK_ORIGINS),
+        "stop_rule": state["stop_rule"],
+        "wall_s": wall() - a["started"],
+        "restarts": sum(x["restarts"] for x in lines),
+        "feasible": feasible,
+        "feasible_share": (feasible / len(search_lines)) if search_lines else None,
+        "final_hv": curve[-1][1] if curve else None,
+        "front_size": paper_log.front_size(lines),
+        "front": state.get("front"),
+        "hv_frame": None if a["hv_frame"] is None else str(a["hv_frame"]),
+        "hv_frame_sha256": paper_log.sha256_of(a["hv_frame"]),
+        "exit": code,
+        "launcher_version": LAUNCHER_VERSION,
+        "code_commit": commit,
+        "code_dirty": dirty,
+    }
+    paper_log.write_summary(search_dir, summary)
+    if code == EXIT_DONE:
+        folder.update_invocation(ended=f"done: {arm} search, stop {state['stop_rule']}")
+    return finish(code, message)
+
+
+# -- the command line ----------------------------------------------------------------------
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m sketch2sim.optim.run_search",
+        description="Run one search from a plain base folder (sprint brief A-S1).",
+    )
+    parser.add_argument("--base", type=Path, required=True, help="the plain base folder")
+    parser.add_argument("--variables", type=Path, required=True)
+    parser.add_argument("--workbook", type=Path, required=True)
+    parser.add_argument("--run-folder", type=Path, required=True, help="runs/<name>")
+    parser.add_argument("--arm", choices=ARMS, required=True)
+    parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--deadline-min", type=float, required=True)
+    parser.add_argument("--verify-front", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--solve-budget", type=int, help="override optimizer.solve_budget (recorded)"
+    )
+    parser.add_argument("--protected", type=Path, action="append")
+    parser.add_argument("--marker", type=Path)
+    parser.add_argument("--hv-frame", type=Path)
+    parser.add_argument("--progress-note", type=Path)
+    parser.add_argument("--stream", default="A-S1")
+    parser.add_argument(
+        "--fork-root", type=Path, help="FORK (default: the main checkout of this code)"
+    )
+    parser.add_argument("--agents", choices=("off", "on"), default="off")
+    parser.add_argument("--live-llm", action="store_true")
+    args = parser.parse_args(argv)
+    return run(
+        base=args.base,
+        variables=args.variables,
+        workbook=args.workbook,
+        run_folder=args.run_folder,
+        arm=args.arm,
+        seed=args.seed,
+        deadline_min=args.deadline_min,
+        verify_front=args.verify_front,
+        dry_run=args.dry_run,
+        solve_budget=args.solve_budget,
+        protected=args.protected,
+        marker=args.marker,
+        hv_frame=args.hv_frame,
+        progress_note=args.progress_note,
+        fork=args.fork_root,
+        stream=args.stream,
+        agents=args.agents == "on",
+        live_llm=args.live_llm,
+        command=" ".join(["python -m sketch2sim.optim.run_search", *(argv or sys.argv[1:])]),
+    )
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

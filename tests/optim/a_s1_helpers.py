@@ -243,3 +243,92 @@ def variables(**kwargs: Any):
 def bed_diameter(area_m2: float) -> float:
     """The tube diameter whose pi/4 x D^2 is ``area_m2`` (one tube)."""
     return math.sqrt(4.0 * area_m2 / math.pi)
+
+
+# -- the launcher's stand-ins: session, lookup, workbook ------------------------------------
+
+
+class BedStandIn:
+    """A bed as the fake gives it, plus the three reads the fake does not serve (the
+    pattern of test_recovery.BedStandIn), sized from the plain base's cross-section."""
+
+    def __init__(self, pfr, diameter: float, void: float) -> None:
+        object.__setattr__(self, "_pfr", pfr)
+        object.__setattr__(self, "TubeDiameterValue", diameter)
+        object.__setattr__(self, "NumberOfTubes", 1)
+        object.__setattr__(self, "VoidFraction", void)
+
+    def __getattr__(self, name):
+        return getattr(self._pfr, name)
+
+    def __setattr__(self, name, value) -> None:
+        setattr(self._pfr, name, value)
+
+
+class StandIn:
+    """The launcher's two HYSYS seams over one FakeHysys: ``session(copy_path)`` (the
+    fake holds the copied case) and ``lookup(session, base)`` (the names of the plain
+    base's lookup plan only, as ``case_lookup`` serves them)."""
+
+    def __init__(self, backend: fake.FakeHysys | None = None, *, on_session=None) -> None:
+        self.backend = backend or fake.FakeHysys()
+        self.sessions: list[Any] = []
+        self.on_session = on_session
+
+    def session(self, copy_path: Path):
+        self.backend.add_case(str(copy_path))
+        session = self.backend.session()
+        self.sessions.append(session)
+        if self.on_session is not None:
+            self.on_session(copy_path)
+        return session
+
+    def lookup(self, session, base: pb.PlainBase):
+        plan = base.lookup_plan()
+        beds = {b.hysys_name: b for b in base.beds}
+
+        def lookup(word: str, name: str):
+            if name not in plan.lookup_names.get(word, frozenset()):
+                raise LookupError(f"the plain base's lookup serves no {word} {name!r}")
+            obj = self.backend.lookup(word, name)
+            if word == "operation" and name in beds:
+                bed = beds[name]
+                return BedStandIn(obj, bed_diameter(bed.area_m2), bed.void_fraction)
+            return obj
+
+        return lookup
+
+
+def workbook(
+    tmp_path: Path,
+    *,
+    budget: int = 12,
+    morris_r: int = 2,
+    sobol_factor: int = 1,
+    backbone: int = 5,
+    name: str = "search.xlsx",
+) -> Path:
+    """A copy of the shipped template with the run sheet filled (conftest's
+    illustrative cs4 run values) and a small optimizer block."""
+    import shutil
+
+    from sketch2sim.optim.settings import TEMPLATE_PATH
+
+    from .conftest import CS4_RUN, WorkbookEditor
+
+    path = Path(tmp_path) / name
+    shutil.copyfile(TEMPLATE_PATH, path)
+    with WorkbookEditor(path) as wb:
+        for key, value in CS4_RUN.items():
+            wb.set("run", key, value)
+        wb.set("optimizer", "solve_budget", budget)
+        wb.set("optimizer", "morris_r", morris_r)
+        wb.set("optimizer", "sobol_factor", sobol_factor)
+        wb.set("optimizer", "backbone_evals_per_run", backbone)
+    return path
+
+
+def write_variables(tmp_path: Path, *, held: tuple[str, ...], name="variables.json") -> Path:
+    path = Path(tmp_path) / name
+    path.write_text(json.dumps(variables_json(held=held), indent=1), encoding="utf-8")
+    return path
