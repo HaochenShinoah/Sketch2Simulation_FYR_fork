@@ -1,5 +1,9 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## Working folder and branch
+
+Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launcher-7e7198` (a worktree of FORK on machine A). Branch: `sprint/a-s1-launcher` (this worktree holds it: never switch to it in another folder). Git-ignored inputs and run folders live in FORK's main checkout: `runs\cs4_base_run6\`, `runs\cs4_inputs\`, `runs\cs4_s1_*`.
+
 ## Questions for Haochen (open; work goes on meanwhile)
 
 1. **Budgets below C0's minimum for the milestone checks.** C0 refuses `optimizer.solve_budget` below 10 (the template row's min), but brief section 5 plans milestone 2 at budget 1 and milestone 3 at budget 5. The launcher now has `--solve-budget N`, a recorded override (provenance `launcher:--solve-budget`; `solve_budget` is outside the search identity, as `run.run_name` is). Is that acceptable for milestones 2 and 3? Meanwhile: yes, with the override visible in `run_manifest.json` and `paper_summary.json`. (The alternative is to run them at budget 10 with an early `--deadline-min`.)
@@ -7,30 +11,27 @@
 
 ## Decisions received
 
-**1 Dec, decided by Haochen at 20:12, received from the advising session about 20:25** (his answer "Yes, all four" to the card "Use the four recommended cost rules for the screening estimate?"; the two rules that touch A-S1, in the advising session's words):
+This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test.
 
-- "The hypervolume frame keeps the margin 0.5." The fixed frame is A-S2's `hv_frame.py` with margin 0.5 (on `origin/sprint/a-s2-screening-capex`). The "1.1 x base" wording in section 10 of the A-S1 brief is superseded. `paper_log` calls `hv_frame`; it defines no frame of its own.
-- "A point the estimate cannot size counts as a failed point, and is reported." A converged HYSYS point whose screening size or price cannot be computed must not end the search with `ObjectiveMissing`: it is returned as a failed evaluation with its own failure class (`sizing_failed`), its reasons kept in the row, and counted in the run's report. `engine/loop.py` is not edited (stream A-S3 owns it); the smallest place is agreed with A-S2 under "Requests to other streams". If more than about one point in ten of a run fails this way: stop and ask.
+**Amendment 1 (cost rules approved by Haochen on 1 Dec at 20:12; received about 20:25).** The two rules that touch A-S1:
+
+- The hypervolume frame keeps the margin 0.5: the fixed frame is A-S2's `hv_frame.py`; the "1.1 x base" wording in section 10 of the A-S1 brief is superseded. `paper_log` calls `hv_frame`; it defines no frame of its own.
+- A point the estimate cannot size counts as a failed point and is reported: a converged HYSYS point whose screening size or price cannot be computed does not end the search with `ObjectiveMissing`; it is a failed evaluation with its own failure class (`sizing_failed`), reasons kept, counted in the run's report. `engine/loop.py` is not edited (stream A-S3's); the place is agreed with A-S2 under "Requests to other streams". More than about one point in ten failing this way: stop and ask.
 
 Facts the advising session checked the same evening (not decisions): the strict cs4 CapEx is empty at every cs4 point (`sizing.py:1148-1149`), so the cs4 search runs only with A-S2's screening scope (`costing_scope="screening"`); today `Search.run` refuses at the start when CapEx has a named gap (`engine/loop.py:1303-1311`). Wording in any report or figure text built in A-S1's files: "CapEx, study estimate", never "plant cost"; the ledger field stays `capex_basis = "screening_estimate"`.
 
 How A-S1 applies the second rule (the smallest place, in A-S1's own file): `run_search.py` hands the engine a view of E1 in which a converged row with a null `capex_MUSD` is a failed row (`gate.status` "failed", `failure_label` "sizing_failed", the reasons under `costing_failure`), both for `evaluate`'s result and for `rows()`. E1's ledger keeps what E1 measured (gate ok, CapEx null, E2's own reasons); F1 already leaves such a row off the front as `missing_objective` (`pareto_verification.py:350`) and the engine's reference point already skips it (`engine/reference.py`, complete objective vectors only), so the three agree without a change to `loop.py`, `evaluator.py` or `pareto_*.py`. The paper ledger marks the row `failure_class` "sizing_failed" with its reasons; the summary counts them; past one in ten (from ten search rows on) the launcher stops with exit 8 ("ask Haochen"). A missing OpEx or CO2e on a converged row is not this rule (it is a set-up gap) and stays the engine's error exit. (Later finding, step 6: this view alone does not satisfy F1's replay; see the request to A-S2.) These rules are now amendment 1 of `docs/optimization/sprint/briefs/AMENDMENTS.md` on `origin/sprint/dec7` (read with `git show`).
 
-**1 Dec, the advising session's integrity note (written 20:21, received about 20:45), amendment 2 of AMENDMENTS.md:** test values were taken out of FACTS.md ("simple_test_cases", replaced at cdf6f11 on `origin/sprint/dec7`; FREEZE.md "Disclosures"); RULES.md has a new rule 15 (a build session reads nothing under `C:\work\test sets` and nothing in the advising session's folders `C:\work\S2S_handover_*`); a stream that read the earlier text uses nothing of it and says here whether it had read it. Also: search-size settings must be settable from the command line as logged overrides (done, see Done row "O").
+**Amendment 2 (1 Dec, about 20:30; received about 20:45): test values stay out of builder-facing documents; RULES.md rule 15.** A-S1's statement: I read the removed section of FACTS.md and one plan file outside the repository once, at the start of this session (1 Dec, about 19:30), as the start prompt and the brief then said. I use nothing of them: no code, test, default, bound or setting of this stream comes from them (checked by a search over every file this stream wrote and over its run folders). I do not read them again. Also asked by that note: search-size settings as logged command-line overrides (done, Done row "O").
 
-A-S1's answer, plainly:
-- YES, I had read that section before the note. At the start of the session (about 19:30) I read `FACTS.md` in full, the section "simple_test_cases" included, with the rules, the brief and PLAN.md (the start prompt said to read the parts of FACTS.md the brief points to; I read the whole file).
-- ALSO read before rule 15 existed: `C:\work\S2S_handover_2026-11-29\SPRINT_EXECUTION_STATE.md`, in full, at the same time (the brief's first line and RULES.md then named it). Its entry of 1 Dec 19:50 describes the proposed test case 2 (its source and the kind of figures a test drawing prints). I also listed the file names of that folder. I have read nothing under `C:\work\test sets`.
-- NOTHING I built uses a value from either. Checked by a search over every file this stream wrote (`run_search.py`, `plain_base.py`, `paper_log.py`, `test_run_search.py`, `test_plain_base.py`, `a_s1_helpers.py`, `BASE_FOLDER.md`, this note) and over `runs\cs4_inputs\` and `runs\cs4_base_run6\`: none of those figures appears. The numbers in code are the named DEFAULT constants (the column caps of `M1_RUN_PLAN.md:40`, one tube, the one-in-ten stop of amendment 1) and HYSYS session defaults; the tests use the fake's constants and made-up values. As a precaution, two made-up values in the test helper that sat near the oracle's own figures were replaced (the bed areas now come from the fake's constants; the synthetic feeds were made up anew; commit 3ae5e76).
-- From now on I do not read `FACTS.md` on this branch, nor anything under `C:\work\S2S_handover_*` or `C:\work\test sets`. The file stays as it is on this branch; the corrected one comes with the checkpoint merge.
-
-**1 Dec, the advising session's advance notice (received about 21:10): a three-machine plan approved by Haochen at 21:05; A-S1's part comes as amendment 3 of AMENDMENTS.md** (not yet pushed when this was written; when it is, follow it where it differs from this list). What it will ask of the launcher, stand-in work, no change to the current step:
-1. Search-size settings as logged command-line overrides, the Morris repeat count and the backbone evaluations per run among them. EXISTS TODAY: `--solve-budget N`; `--optimizer KEY=VALUE` for any optimizer setting but the seed (3ae5e76); and since this notice the two named aliases `--morris-r N` and `--backbone-evals N` (the same override, refused when given twice).
-2. `--variables` optional when agents are on. NOT YET (agents are step 7; `--agents on` is refused today).
-3. Without a frame file, the launcher writes `hv_frame.json` from the base row (A-S2's `hv_frame.py`, margin 0.5). NOT YET (needs `hv_frame` on this branch; today the curve is skipped with an `hv_note`).
-4. One stand-in end-to-end test on a plain base with no reactor and no recycle, through the front and report code. NOT YET.
-5. On the stand-in: all four phases get evaluations with a small profile (solve budget 80, Morris r 4, backbone 15) at 4 to 8 variables. NOT YET (today's end-to-end tests stop at budget 12).
-6. The cs4 paper searches later this week: engine seeds 2 and 3, random seeds 1 to 3.
+**Amendments 3 to 5 (pushed at 93ef1f6 on `origin/sprint/dec7`; the plan approved by Haochen on 1 Dec at about 21:05; received about 21:35).** Read with `git show origin/sprint/dec7:docs/optimization/sprint/briefs/AMENDMENTS.md`. A-S1's part of amendment 3, and its state:
+1. Short flags `--morris-r N`, `--backbone-evals N` (same parse, range check and record as `--optimizer`; a key given both ways refused): built at 18e5b70; the tests amendment 3 names are added with the next commit.
+2. `--variables` optional with `--agents on` (A1 proposes from the base folder's slots; the run folder keeps A1's `variables.json`); with `--agents off` it stays required: to do.
+3. Without `--hv-frame`, the launcher writes `hv_frame.json` into the run folder from the base row with A-S2's `hv_frame.py`, records its SHA-256 and uses it: to do.
+4. A plain base end to end with no reactor and no recycle, through the search, F1 and F2, at a small budget (stand-in): to do.
+5. Every phase gets evaluations at the new-case profile (budget 80, `morris_r` 4, `backbone_evals_per_run` 15) for 4 to 8 variables: measured, it does not (table below); the one proposed change is under "Questions for Haochen".
+6. Paper searches on cs4 on machine A's nights: engine seeds 2 and 3, random seeds 1 to 3 (Latin hypercube only if time allows).
+Binding from amendment 5: A-S1 writes no DEFAULT rule and no prompt that decides an input of a new flowsheet (the launcher's DEFAULT constants serve D1 exports of the development case only); progress notes follow its rules; requests travel through git, addressed to one stream by name; the resume prompt is RULES.md section 7's. For information: RULES.md section 1 now names the sprint's minimum target (the cs4 run driven by all four agents, with the crash-recovery demonstration); an amendment 6 will move the launcher's agent hooks (`--agents on`, `--live-llm`) up in A-S1's order of work.
 
 Measured on the stand-in for items 4 and 5 (1 Dec, about 21:30; the launcher's engine arm through the fake backend, solve budget 80, Morris r 4; search rows by origin, plus check rows):
 
@@ -181,11 +182,15 @@ None (tonight is stand-in work only).
 
 ## Resume prompt
 
+RULES.md section 7's prompt, filled in (it replaces the brief's, as amendment 5 says):
+
 ```
-You are build session A-S1 (search launcher) on machine A, FORK C:\work\Sketch2Simulation_FYR_fork.
-git fetch; git switch sprint/a-s1-launcher; git pull --ff-only. Read docs\optimization\sprint\RULES.md, briefs\BRIEF_A-S1_launcher.md and progress\A-S1.md in full.
-Continue from "Next step" in the progress note. Follow the brief's rules: no .env, protected .hsc never opened, frozen probes, no installs, no edits outside owned files.
-HYSYS only under the light gate (start check, copy of base, deadline, protected hashes before/after, marker in logs\notes_A).
-After each step: tests green, update the progress note, commit, push this branch only. Never merge, rebase, reset or force-push.
-Opus, maximum effort. Stop and ask Haochen on any item of the brief's section 10.
+You continue sprint work stream A-S1 on machine A, in the working folder that progress/A-S1.md names.
+Read docs/optimization/sprint/RULES.md, briefs/BRIEF_A-S1_launcher.md, briefs/AMENDMENTS.md and progress/A-S1.md in full.
+git fetch; stay on sprint/a-s1-launcher in that folder (never switch to a branch that a worktree folder holds); git pull --ff-only.
+Read the requests addressed to A-S1 in the other branches' progress notes and in REHEARSALS.md.
+Do the next step named in the progress note, editing only files your stream owns.
+Commit and push after each step and update the progress note. HYSYS only under the light gate.
 ```
+
+Python is FORK's `.venv\Scripts\python.exe`, run from the working folder with `-m pytest` (check that `import sketch2sim` resolves inside the working folder). RULES.md, AMENDMENTS.md and the other streams' notes are read at the head of `origin/sprint/dec7` and of their branches (`git show`), never at an older commit.
