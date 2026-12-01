@@ -1144,8 +1144,16 @@ def test_the_engine_imports_only_k_modules_metrics_and_economics():
         "energy_co2e",
         "sizing",
         "capex_costing",
+        "column_hydraulics",
     }
-    for module in ("metrics_engine", "opex", "energy_co2e", "sizing", "capex_costing"):
+    for module in (
+        "metrics_engine",
+        "opex",
+        "energy_co2e",
+        "sizing",
+        "capex_costing",
+        "column_hydraulics",
+    ):
         path = ROOT / "sketch2sim" / "optim" / f"{module}.py"
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if (

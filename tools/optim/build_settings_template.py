@@ -28,6 +28,7 @@ and overwrites it; ``--readme-only`` rewrites only the readme sheet from the loa
 schema and keeps every data sheet as it is.
 
     python tools/optim/build_settings_template.py [--readme-only] [--out PATH]
+    python tools/optim/build_settings_template.py --cs4-full-study --out STUDY.xlsx
 """
 
 from __future__ import annotations
@@ -1315,6 +1316,85 @@ WIDE = {
     "tbl_correlations": CORRELATIONS,
 }
 
+CS4_STUDY_TITLE = "cs4_full_study settings"
+CS4_STUDY_INPUTS = {
+    "run_name": ("cs4_full_study", "Dedicated full-study run folder."),
+    "production_target": (
+        100_000,
+        "Annual benzene component production at 8,000 operating hours.",
+    ),
+    "product_name": ("Benzene", "Target component in product stream S15."),
+    "purity_min": (0.995, "Minimum benzene mole fraction at the product stream."),
+}
+
+
+def cs4_study_tables():
+    """Apply Haochen's full-study sizing choices to a separate set of rows."""
+    study_items = [
+        {
+            **row,
+            "basis": "Horizontal heater-feed drum. Size V-101 on total outgoing liquid.",
+        }
+        if row["item"] == "V-101"
+        else row
+        for row in CAPEX_ITEMS
+    ]
+    sizing = [
+        {
+            **row,
+            "value": 0.5,
+            "basis": "project_assumption",
+            "source": f"{TURTON_4E} Table 11.6 rule 6. The cs4 study assumes half-full operation for the heater-feed drum.",
+        }
+        if row["item_or_service"] == "V-101"
+        else row
+        for row in CAPEX_SIZING
+    ]
+    for item, quantity, value, unit, source in (
+        (
+            "V-101",
+            "liquid_holdup_time",
+            30,
+            "min",
+            "Table 11.6 rule 6. The study assigns 30 min to total outgoing liquid, including recycle. The shared feed-drum setting is 10 min.",
+        ),
+        (
+            "V-103",
+            "liquid_holdup_time",
+            5,
+            "min",
+            "Table 11.6 rule 5. The study assigns 5 min at half fill. Retain L/D = 3 when vapour capacity requires a larger diameter.",
+        ),
+        (
+            "R-101",
+            "reference_shell_diameter",
+            2.3,
+            "m",
+            "Table 1.7. The study assumes one shell for both beds. Diameter is 2.3 m times the square root of the point's scale factor.",
+        ),
+        (
+            "R-101",
+            "overall_to_bed_length_ratio",
+            1.42,
+            "-",
+            "Table 1.7. The comparison includes 14.2 m overall per 10 m of bed. Nominal cost uses the scaled bed volume.",
+        ),
+    ):
+        sizing.append(
+            dict(
+                scope="cs4",
+                item_or_service=item,
+                quantity=quantity,
+                value=value,
+                unit=unit,
+                required_F=None,
+                basis="project_assumption",
+                source=f"{TURTON_4E} {source}",
+            )
+        )
+    return {**WIDE, "tbl_capex_items": study_items, "tbl_capex_sizing": sizing}
+
+
 # Lists offered by Excel (inline lists only; the loader checks the values anyway).
 # Columns formatted as Text ("@"), so a typed period such as 2025 or 2026-10 stays
 # text in Excel rather than becoming a number or a date.
@@ -1461,13 +1541,13 @@ def add_table(
     return last
 
 
-def flagged_values() -> list[str]:
+def flagged_values(wide=None) -> list[str]:
     out = []
     for sheet, defaults in LONG.items():
         for key, (*_, source, _year, _note) in defaults.items():
             if source and any(m in source for m in FLAG_MARKERS):
                 out.append(f"{sheet}.{key}: {source}")
-    for table, rows in WIDE.items():
+    for table, rows in (WIDE if wide is None else wide).items():
         if table == "tbl_correlations":
             continue
         for row in rows:
@@ -1488,14 +1568,18 @@ def flagged_values() -> list[str]:
     return out
 
 
-def write_readme(ws) -> None:
+def write_readme(ws, *, cs4_full_study=False, wide=None) -> None:
     ws.column_dimensions["A"].width = 16
     for letter, width in zip("BCDEFGH", (30, 34, 10, 22, 10, 30, 100)):
         ws.column_dimensions[letter].width = width
     wrap = Alignment(wrap_text=True, vertical="top")
     r = 1
     ws.cell(
-        r, 1, "optim_settings.xlsx: the settings workbook of the optimization layer"
+        r,
+        1,
+        CS4_STUDY_TITLE
+        if cs4_full_study
+        else "optim_settings.xlsx: the settings workbook of the optimization layer",
     ).font = Font(bold=True, size=14)
     r += 1
     intro = (
@@ -1507,6 +1591,25 @@ def write_readme(ws) -> None:
         "other row; every row carries its source and source year. This sheet is generated "
         "from the loader's schema and is not read by C0."
     )
+    notice = (
+        "The correlations sheet is seeded from OpenPyTEA's transcription of Turton's "
+        "Table A.1 (MIT License, Copyright (c) 2025 Panji Tamarona); the notice ships "
+        "beside this template in THIRD_PARTY_NOTICES.md."
+    )
+    if cs4_full_study:
+        intro = (
+            "Copy this workbook to retain the cs4 full-study inputs. C0 freezes "
+            "the selected settings in runs/<run_name>/settings_resolved.json. "
+            "To regenerate a copy, run this command from the project root with "
+            "a new output filename.\n"
+            r".\.venv\Scripts\python.exe -B tools\optim\build_settings_template.py "
+            "--cs4-full-study --out my_study.xlsx"
+        )
+        notice = (
+            "The correlations sheet uses OpenPyTEA's transcription of Turton's "
+            "Table A.1. Its MIT license and attribution (Copyright (c) 2025 Panji "
+            "Tamarona) are in the project at sketch2sim/optim/settings/THIRD_PARTY_NOTICES.md."
+        )
     ws.cell(r, 1, intro).alignment = wrap
     ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=8)
     ws.row_dimensions[r].height = 60
@@ -1516,16 +1619,9 @@ def write_readme(ws) -> None:
         ("What C0 does", README_REFUSALS),
         (
             "Values to check at M1 (restated, unsourced or placeholder in this version)",
-            flagged_values(),
+            flagged_values(wide),
         ),
-        (
-            "Third-party data",
-            (
-                "The correlations sheet is seeded from OpenPyTEA's transcription of Turton's "
-                "Table A.1 (MIT License, Copyright (c) 2025 Panji Tamarona); the notice ships "
-                "beside this template in THIRD_PARTY_NOTICES.md.",
-            ),
-        ),
+        ("Third-party data", (notice,)),
     ):
         ws.cell(r, 1, title).font = Font(bold=True, size=12)
         r += 1
@@ -1552,7 +1648,7 @@ def write_readme(ws) -> None:
         start=1,
     ):
         ws.cell(r, j, name).font = Font(bold=True)
-    for row in readme_rows():
+    for row in readme_rows(cs4_full_study=cs4_full_study):
         r += 1
         values = (
             row.sheet,
@@ -1569,18 +1665,30 @@ def write_readme(ws) -> None:
     ws.freeze_panes = "A2"
 
 
-def build(out: Path) -> None:
+def build(out: Path, *, cs4_full_study: bool = False) -> None:
+    if cs4_full_study and out.exists() and out.samefile(TEMPLATE_PATH):
+        raise ValueError("a cs4 full-study build requires its own output workbook")
+    wide = cs4_study_tables() if cs4_full_study else WIDE
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
     for sheet in SHEETS:
         ws = wb.create_sheet(sheet)
         if sheet == "readme":
-            write_readme(ws)
+            write_readme(ws, cs4_full_study=cs4_full_study, wide=wide)
             continue
         top = 1
         sheet_tables = [table for table in TABLES if table.sheet == sheet]
         for spec in sheet_tables:
-            rows = long_rows(sheet) if spec.form == "long" else WIDE[spec.name]
+            rows = long_rows(sheet) if spec.form == "long" else wide[spec.name]
+            if cs4_full_study and sheet == "run":
+                for row in rows:
+                    if row["key"] in CS4_STUDY_INPUTS:
+                        row["value"], row["note"] = CS4_STUDY_INPUTS[row["key"]]
+                        row["source"] = (
+                            "Full-study C0 folder selected by the Codex orchestrator."
+                            if row["key"] == "run_name"
+                            else "Approved cs4 full-study production basis."
+                        )
             # Dropdowns may cover blank rows up to the next table's caption.
             extra_rows = (
                 VALIDATION_EXTENSION_ROWS
@@ -1590,7 +1698,7 @@ def build(out: Path) -> None:
             last = add_table(ws, spec, rows, top, extra_validation_rows=extra_rows)
             top = last + TABLE_GAP_ROWS + 1
         ws.freeze_panes = "B3"
-    wb.properties.title = "optim_settings"
+    wb.properties.title = CS4_STUDY_TITLE if cs4_full_study else "optim_settings"
     wb.properties.creator = "tools/optim/build_settings_template.py"
     out.parent.mkdir(parents=True, exist_ok=True)
     wb.save(out)
@@ -1600,20 +1708,33 @@ def rewrite_readme(path: Path) -> None:
     wb = openpyxl.load_workbook(path)
     index = wb.sheetnames.index("readme")
     wb.remove(wb["readme"])
-    write_readme(wb.create_sheet("readme", index))
+    full_study = wb.properties.title == CS4_STUDY_TITLE
+    write_readme(
+        wb.create_sheet("readme", index),
+        cs4_full_study=full_study,
+        wide=cs4_study_tables() if full_study else WIDE,
+    )
     wb.save(path)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, default=TEMPLATE_PATH)
-    parser.add_argument("--readme-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--readme-only", action="store_true")
+    mode.add_argument(
+        "--cs4-full-study",
+        action="store_true",
+        help="build the approved study settings at a separate --out path",
+    )
     args = parser.parse_args(argv)
     if args.readme_only:
         rewrite_readme(args.out)
         print(f"Rewrote the readme sheet of {args.out}")
     else:
-        build(args.out)
+        if args.cs4_full_study and args.out.resolve() == TEMPLATE_PATH.resolve():
+            parser.error("--cs4-full-study requires a separate --out path")
+        build(args.out, cs4_full_study=args.cs4_full_study)
         print(f"Wrote {args.out}")
     return 0
 

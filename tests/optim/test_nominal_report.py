@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import csv
+import hashlib
 import io
 import json
 import os
@@ -40,6 +41,7 @@ class ReportSearch:
         economics=True,
         transform=None,
         manifest=None,
+        register=None,
     ):
         self.basis = json.loads((FIX / "design_basis.json").read_text(encoding="utf-8"))
         self.register = json.loads(
@@ -51,6 +53,8 @@ class ReportSearch:
             "reference": "11 kW",
             "label": "unexplained",
         }
+        if register is not None:
+            self.register = copy.deepcopy(register)
         with pytest.MonkeyPatch.context() as patch:
             patch.setenv("TORCH_EXTENSIONS_DIR", str(root / "torch_extensions"))
             from . import test_pareto_verification as producer
@@ -2138,3 +2142,170 @@ def test_report_and_basis_show_the_estimate_bound_to_the_stored_study(tmp_path, 
         )
     assert "robust change" not in output.report.read_text(encoding="utf-8")
     assert (case.folder / "evaluations.jsonl").read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "register_case",
+    [
+        "representative",
+        "historical",
+        "gap_source",
+        "row_digest",
+        "wrong_ratio",
+        "hydraulic_source",
+        "qualified_staging",
+    ],
+)
+def test_reactor_shell_pair_survives_missing_plant_capex_and_no_front(
+    tmp_path, register_case
+):
+    from tools.optim.build_settings_template import build
+
+    from .conftest import fill_run
+
+    workbook = tmp_path / "full_study.xlsx"
+    build(workbook, cs4_full_study=True)
+    settings = load_settings(fill_run(workbook, run_name="cs4_full_study")).data
+    settings["sha256"] = settings_sha256(settings)
+    key = "costing_gap:R-101:shell_allowance"
+    register = json.loads((FIX / "modelling_register.json").read_bytes())
+    if register_case == "qualified_staging":
+        source = (
+            FIX.parents[3]
+            / "logs/codex_work/reviews/cs4_qualification_register/modelling_register.json"
+        )
+        if not source.is_file():
+            pytest.skip(
+                "additional integration case requires the locally staged qualification register"
+            )
+        raw_register = source.read_bytes()
+        assert (
+            hashlib.sha256(raw_register).hexdigest()
+            == "14dce34fb0e046eb7a79ffeda0cba298413890a2822f78feacc899f83fbc6e81"
+        )
+        register = json.loads(raw_register)
+        assert len(register["entries"]) == 25
+    else:
+        if register_case != "historical":
+            gap_row = {
+                "id": "costing_gap:R-101:shell_allowance",
+                "class": "costing_gap",
+                "object": "R-101",
+                "statement": "The nominal shell price covers the scaled packed-bed volume. It omits the volume of the heads, supports and interbed quench space. Each eligible shell price carries a separate estimate using the reference overall-to-bed length ratio.",
+                "source": "Haochen, 1 December 2026, part 4. Turton et al., 4th ed., Table 1.7 gives 14.2 m overall and 10 m of bed. Plan A2 defines the nominal volume.",
+                "alternatives": [],
+            }
+            if register_case == "gap_source":
+                gap_row["source"] = "A source for a different equipment class."
+            register["entries"].append(gap_row)
+            bed = next(
+                e
+                for e in register["entries"]
+                if e["id"] == "representation:R-101:two_beds"
+            )
+            bed["statement"] += (
+                " "
+                + "The model imposes 50 kPa pressure drop on each bed. Scaling the diameter holds superficial velocity and bed length within a fixed operating point. The pressure drop has no independent verification against packed-bed hydraulics over the study’s bed lengths, compositions and quench rates."
+            )
+            bed["source"] += " " + (
+                "Accepted Run 6 specification, runs/m1_cs4/d1/20261130T202437Z-d2037d/spec_manifest.json. Run 6 saved and reopened pressure profiles, C:/work/S2S_codex_work/runs/x2_run6_20261130T202437825/producer_report.json and reopened_report.json. Haochen, 1 December 2026, part 4."
+                if register_case != "hydraulic_source"
+                else "Unsupported hydraulic citation."
+            )
+        else:
+            assert len(register["entries"]) == 13
+        raw_register = (
+            json.dumps(register, ensure_ascii=False, indent=2).encode() + b"\n"
+        )
+    nominal = {
+        "volume_m3": 52.5,
+        "indexed_purchased_MUSD": 0.3,
+        "bare_module_MUSD": 4.25,
+        "base_bare_module_MUSD": 1.71,
+        "total_module_contribution_MUSD": 5.1,
+        "incremental_contingency_and_fees_MUSD": 0.85,
+        "missing": [],
+    }
+    alternate = {k: None for k in nominal}
+    alternate.update(
+        volume_m3=74.55, missing=["Synthetic allowance lies outside its fit."]
+    )
+
+    def inject(row):
+        if row["origin"] == "verify":
+            (search,) = tmp_path.glob("*/search/*/search.json")
+            point = {
+                "search_id": search.parent.name,
+                "eval_id": row["eval_id"],
+                "run_id": row["run_id"],
+                "attempt_id": "1" * 32,
+            }
+            row["raw"] = {
+                "costing_scale_factor": row["scale_factor"],
+                "costing_point": point,
+            }
+            row["metrics"]["capex_MUSD"] = None
+            basis = {
+                "nominal": nominal,
+                "overall_length_allowance": alternate,
+                "overall_to_bed_length_ratio": 1.43
+                if register_case == "wrong_ratio"
+                else 1.42,
+                "costing_gap": key,
+                "omission": "Nominal omits the heads and interbed quench space.",
+                "model_limitation": "The imposed 50 kPa drop per bed lacks hydraulic verification.",
+            }
+            row["e2_breakdown"].update(
+                costing_factors={"R-101": {"volume_bases": basis}},
+                costing_scale_factor=row["scale_factor"],
+                costing_point=point,
+                modelling_register_sha256=(
+                    "0" * 64
+                    if register_case == "row_digest"
+                    else hashlib.sha256(raw_register).hexdigest()
+                ),
+            )
+
+    case = ReportSearch(tmp_path, settings, 1, transform=inject, register=register)
+    from .test_capex_gap_reporting import freeze_original_register
+
+    freeze_original_register(case, case.register, raw=raw_register)
+    assert not case.verification.front
+    if register_case == "row_digest":
+        with pytest.raises(f2.ReportError, match="different modelling register"):
+            case.render()
+        return
+    if register_case == "representative":
+        for field, value in (("class", "representation"), ("object", "T-101")):
+            altered = copy.deepcopy(register)
+            next(e for e in altered["entries"] if e["id"] == key)[field] = value
+            assert f2._shell_register_evidence(altered)[0] is None
+    outputs = case.render()
+    for path in (outputs.report, outputs.basis_sheet):
+        body = path.read_text(encoding="utf-8")
+        shell = body.split("## R-101 shell costing", 1)[1].split("\n## ", 1)[0]
+        priced_comparison = register_case not in (
+            "historical",
+            "gap_source",
+            "wrong_ratio",
+        )
+        hydraulic_source = register_case not in ("historical", "hydraulic_source")
+        assert ("| Source volume (m³) | 52.5 | 74.55 |" in shell) == priced_comparison
+        assert (
+            "| Source volume (m³) | 52.5 | unavailable |" in shell
+        ) != priced_comparison
+        assert "| Installed bare-module cost (MUSD) | 4.25 | unavailable |" in body
+        assert "| Reference bare-module cost (MUSD) | 1.71 | unavailable |" in body
+        assert (
+            "| Incremental contingency and fees (MUSD) | 0.85 | unavailable |" in body
+        )
+        assert (f2._cell(key) in shell) == priced_comparison
+        assert (
+            "Synthetic allowance lies outside its fit." in shell
+        ) == priced_comparison
+        assert ("Table 1.7 gives 14.2 m overall" in shell) == priced_comparison
+        assert ("Reference-length comparison withheld" in shell) != priced_comparison
+        assert (
+            "no independent verification against packed-bed hydraulics" in shell
+        ) == hydraulic_source
+        assert (f2._cell("reopened_report.json") in shell) == hydraulic_source

@@ -10,11 +10,16 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from decimal import Decimal
-from typing import Any
+from fractions import Fraction
+from itertools import combinations, pairwise, permutations
+from typing import TYPE_CHECKING, Any
 
 from sketch2sim.optim import metrics
+
+if TYPE_CHECKING:
+    from sketch2sim.optim.column_hydraulics import ColumnHydraulics
 
 
 @dataclass(frozen=True)
@@ -50,6 +55,395 @@ class SeparatorFlow:
 
 
 @dataclass(frozen=True)
+class CostPoint:
+    """The evaluated attempt, including retries of the same ledger evaluation."""
+
+    search_id: str
+    run_id: str
+    eval_id: int
+    attempt_id: str
+
+    def valid(self) -> bool:
+        return (
+            all(
+                _identified(value)
+                for value in (self.search_id, self.run_id, self.attempt_id)
+            )
+            and type(self.eval_id) is int
+            and self.eval_id > 0
+        )
+
+
+# Each quantity has the native operating unit, then its extensive/intensive basis.
+# HYSYS uses kgmole and the study can also express the same amount in kmol.
+_PORT_QUANTITIES = {
+    "pressure_kPa_abs": (("kPa absolute",), False),
+    "volume_m3_h": (("m3/h",), True),
+    "mass_kg_h": (("kg/h",), True),
+    "molar_kmol_h": (("kgmole/h", "kmol/h"), True),
+    "mass_density_kg_m3": (("kg/m3",), False),
+    "molar_density_kmol_m3": (("kgmole/m3", "kmol/m3"), False),
+    "molecular_weight_kg_kmol": (("kg/kmol", "kg/kgmole"), False),
+}
+
+
+@dataclass(frozen=True)
+class _Representation:
+    """A numeric result and the exact arithmetic on its recorded decimal operands."""
+
+    value: float
+    exact: Fraction
+
+    @classmethod
+    def reading(cls, value, raw, scale):
+        return cls(value, Fraction(str(raw)) * Fraction(str(scale)))
+
+
+# Multiplication by a measured ratio converts one unit to the adjoining unit.
+# Only the original qualified observations are edges in this graph.
+_PHASE_RATIOS = {
+    ("h", "m3"): "volume_m3_h",
+    ("h", "kg"): "mass_kg_h",
+    ("h", "kmol"): "molar_kmol_h",
+    ("m3", "kg"): "mass_density_kg_m3",
+    ("m3", "kmol"): "molar_density_kmol_m3",
+    ("kmol", "kg"): "molecular_weight_kg_kmol",
+}
+_PHASE_STEPS = {
+    **{edge: (name, "multiply") for edge, name in _PHASE_RATIOS.items()},
+    **{(b, a): (name, "divide") for (a, b), name in _PHASE_RATIOS.items()},
+}
+
+
+@dataclass(frozen=True)
+class _PhaseRoute:
+    """A unit conversion through native observations, with no repeated unit."""
+
+    steps: tuple[tuple[str, str], ...]
+    numerator: tuple[str, ...]
+    denominator: tuple[str, ...]
+    name: str
+
+    @classmethod
+    def from_units(cls, units):
+        steps = tuple(_PHASE_STEPS[edge] for edge in pairwise(units))
+        numerator = tuple(name for name, operation in steps if operation == "multiply")
+        denominator = tuple(name for name, operation in steps if operation == "divide")
+        name = " * ".join(numerator)
+        if len(denominator) == 1:
+            name += "/" + denominator[0]
+        elif denominator:
+            name += "/(" + " * ".join(denominator) + ")"
+        return cls(steps, numerator, denominator, name)
+
+    def evaluate(self, readings):
+        if any(key not in readings for key, _ in self.steps):
+            return None
+        if any(readings[key].value == 0 for key in self.denominator):
+            return None
+        # Exact intermediates also avoid overflow of a product before division.
+        numerator = math.prod(Fraction(readings[key].value) for key in self.numerator)
+        denominator = math.prod(
+            Fraction(readings[key].value) for key in self.denominator
+        )
+        binary_result = Fraction(numerator) / denominator
+        value = float(binary_result)
+        if value == 0 and binary_result != 0:
+            raise FloatingPointError("nonzero quotient underflowed")
+        exact_numerator = math.prod(readings[key].exact for key in self.numerator)
+        exact_denominator = math.prod(readings[key].exact for key in self.denominator)
+        return _Representation(value, Fraction(exact_numerator) / exact_denominator)
+
+
+def _native_phase_routes(start, end):
+    others = tuple(
+        unit for unit in ("h", "m3", "kg", "kmol") if unit not in (start, end)
+    )
+    return tuple(
+        _PhaseRoute.from_units((start, *middle, end))
+        for count in range(len(others) + 1)
+        for middle in permutations(others, count)
+    )
+
+
+_PHASE_ROUTES = {
+    name: _native_phase_routes(*edge)
+    for edge, name in _PHASE_RATIOS.items()
+    if name in ("volume_m3_h", "mass_density_kg_m3", "molecular_weight_kg_kmol")
+}
+
+
+def _reconcile_quantity(methods, conflicts):
+    """Check arithmetic consistency without assigning an engineering measurement tolerance."""
+    values = {name: expr.value for name, expr in methods.items()}
+    if not methods:
+        return None, None, values
+    # A small difference between independent sensors is still a difference.
+    # A common exact result demonstrates rounding from the retained operands.
+    if any(
+        a.value != b.value and a.exact != b.exact
+        for a, b in combinations(methods.values(), 2)
+    ):
+        conflicts.append(
+            f"unreconciled alternative representations: {', '.join(methods)}"
+        )
+        return None, None, values
+    preferred = next(iter(methods))
+    return values[preferred], preferred, values
+
+
+@dataclass(frozen=True)
+class PhaseProperties:
+    volume_m3_h: float | None
+    volume_method: str | None
+    mass_density_kg_m3: float | None
+    density_method: str | None
+    volume_candidates_m3_h: dict[str, float]
+    density_candidates_kg_m3: dict[str, float]
+    mw_candidates_kg_kmol: dict[str, float]
+    operand_paths: dict[str, list[dict[str, str]]]
+    conflicts: list[str]
+
+
+@dataclass(frozen=True)
+class StudyPort:
+    """One authenticated D0/D1 port with native and target-basis measurements."""
+
+    point: CostPoint
+    item: str
+    port: str
+    stream: str
+    phase: str
+    binding_source: str
+    readings: Mapping[str, Observation]
+
+    def evidence(self) -> dict:
+        return {
+            "point": asdict(self.point),
+            "equipment": self.item,
+            "port": self.port,
+            "stream": self.stream,
+            "phase": self.phase,
+            "binding_source": self.binding_source,
+            "observations": {
+                name: _observation_record(read, "target_value")
+                for name, read in self.readings.items()
+                if name in _PORT_QUANTITIES
+            },
+        }
+
+    def value(self, quantity: str, scale_factor: float) -> float | None:
+        """A native intensive or an extensive value already scaled once by E1."""
+        read = self.readings.get(quantity)
+        value = observed(read)
+        if read is None or value is None or value < 0:
+            return None
+        units, extensive = _PORT_QUANTITIES[quantity]
+        raw = read.raw_value
+        if type(raw) not in (float, int) or not math.isfinite(raw) or raw < 0:
+            return None
+        if extensive and raw > 0 and value == 0:
+            return None
+        if read.raw_unit not in units or value != (
+            raw * scale_factor if extensive else raw
+        ):
+            return None
+        return value
+
+    def phase_properties(self, scale_factor: float) -> PhaseProperties:
+        """Reconcile the native and derived properties of this same solved phase."""
+        values = {}
+        conflicts = []
+        for name, read in self.readings.items():
+            if name == "pressure_kPa_abs" or name not in _PORT_QUANTITIES:
+                continue
+            value = self.value(name, scale_factor)
+            if value is None:
+                # A genuinely missing read cannot disprove a separately supported value.
+                # A claimed finite result with an inconsistent source, unit or scale can.
+                if any(
+                    type(v) in (int, float) and math.isfinite(v) and v != -32767
+                    for v in (read.value, read.raw_value)
+                ):
+                    conflicts.append(
+                        f"{name}: invalid native/target pair, unit or source"
+                    )
+                continue
+            if value == 0 and ("density" in name or "molecular_weight" in name):
+                conflicts.append(
+                    f"{name}: nonpositive phase density or molecular weight"
+                )
+                continue
+            _, extensive = _PORT_QUANTITIES[name]
+            values[name] = _Representation.reading(
+                value, read.raw_value, scale_factor if extensive else 1
+            )
+        rates = {
+            name: read for name, read in values.items() if _PORT_QUANTITIES[name][1]
+        }
+        if len({rate.value == 0 for rate in rates.values()}) > 1:
+            conflicts.append(f"{', '.join(rates)} disagree on zero phase throughput")
+        results = {}
+        operand_paths = {}
+        for quantity, routes in _PHASE_ROUTES.items():
+            methods = {}
+            for route in routes:
+                try:
+                    reading = route.evaluate(values)
+                except (FloatingPointError, OverflowError):
+                    conflicts.append(
+                        f"{route.name}: result outside finite representable range"
+                    )
+                else:
+                    if reading is None:
+                        continue
+                    methods[route.name] = reading
+                operand_paths[route.name] = [
+                    {"quantity": key, "operation": step} for key, step in route.steps
+                ]
+            results[quantity] = _reconcile_quantity(methods, conflicts)
+        density, density_method, density_candidates = results["mass_density_kg_m3"]
+        flow, flow_method, flow_candidates = results["volume_m3_h"]
+        _, _, mw_candidates = results["molecular_weight_kg_kmol"]
+        return PhaseProperties(
+            flow if not conflicts else None,
+            flow_method,
+            density if not conflicts else None,
+            density_method,
+            flow_candidates,
+            density_candidates,
+            mw_candidates,
+            operand_paths,
+            conflicts,
+        )
+
+    def volume_rate(self, scale_factor: float) -> tuple[float | None, str]:
+        properties = self.phase_properties(scale_factor)
+        method = (
+            properties.volume_method
+            or "missing operating phase volume or matched flow and density"
+        )
+        return properties.volume_m3_h, "; ".join(properties.conflicts) or method
+
+
+@dataclass(frozen=True)
+class VapourCapacity:
+    """The evidenced operating limits for this candidate's vertical V-103."""
+
+    point: CostPoint
+    internals: str
+    orientation: str
+    k_m_s: Observation | None
+    operating_fraction: Observation | None
+    free_area_fraction: Observation | None
+    minimum_loading_fraction: Observation | None
+    disengagement_verified: bool
+    disengagement_source: str
+    turndown_not_applicable_source: str | None = None
+
+
+@dataclass(frozen=True)
+class FullStudyInputs:
+    """Evidence for the explicitly selected cs4 full-study costing version."""
+
+    point: CostPoint
+    scale_factor: float
+    ports: Mapping[tuple[str, str], StudyPort] = field(default_factory=dict)
+    v103_capacity: VapourCapacity | None = None
+    reference_bed_diameters_m: Mapping[str, Observation] = field(default_factory=dict)
+    column_hydraulics: ColumnHydraulics | None = None
+
+    def valid(self) -> bool:
+        return (
+            self.point.valid()
+            and type(self.scale_factor) in (int, float)
+            and math.isfinite(self.scale_factor)
+            and self.scale_factor > 0
+        )
+
+    def port(self, item: str, port: str) -> StudyPort | None:
+        """Match the native port, stream, phase and attempt before using its data."""
+        expected = _CS4_STUDY_PORTS.get((item, port))
+        read = self.ports.get((item, port))
+        if not self.valid() or read is None or expected is None:
+            return None
+        if (
+            read.point != self.point
+            or not read.point.valid()
+            or read.item != item
+            or read.port != port
+            or (read.stream, read.phase) != expected
+            or not _identified(read.binding_source)
+        ):
+            return None
+        return read
+
+
+# These names identify the accepted cs4 connections. A caller must verify them
+# from its own authenticated D0/D1 map, including V-101's added VapourProduct.
+_CS4_STUDY_PORTS = {
+    ("V-101", "LiquidProduct"): ("Drum Liquid", "liquid"),
+    ("V-101", "VapourProduct"): ("V-101 Vent", "vapour"),
+    ("V-103", "LiquidProduct"): ("Liquid Feed", "liquid"),
+    ("V-103", "VapourProduct"): ("Flash Gas", "vapour"),
+    ("R-101", "first_bed_inlet"): ("Heated Feed", "bulk"),
+    ("V-101", "direct_vessel"): ("", "vessel"),
+    ("V-103", "direct_vessel"): ("", "vessel"),
+}
+
+
+def study_vessel_pressure(
+    study: FullStudyInputs | None, item: str
+) -> OperatingPressure:
+    """Select the observed full-study pressure in kPa absolute, then convert to barg."""
+    reference = Observation(
+        101.325, "Haochen's full-study standard-atmosphere assumption"
+    )
+    readings = {}
+    selected = None
+    basis = None
+    ports = (
+        ("first_bed_inlet",)
+        if item == "R-101"
+        else ("LiquidProduct", "VapourProduct", "direct_vessel")
+    )
+    for name in ports:
+        port = study.port(item, name) if study else None
+        if port is None:
+            continue
+        pressure = port.value("pressure_kPa_abs", study.scale_factor)
+        read = port.readings.get("pressure_kPa_abs")
+        if pressure is not None:
+            readings[name] = Observation(
+                (pressure - reference.value) / 100,
+                f"{port.binding_source}; {read.source}",
+                pressure,
+                "kPa absolute",
+            )
+    if item == "R-101":
+        selected = readings.get("first_bed_inlet")
+        basis = "fresh first-bed inlet operating pressure"
+    elif (
+        "LiquidProduct" in readings
+        and "VapourProduct" in readings
+        and readings["LiquidProduct"].raw_value == readings["VapourProduct"].raw_value
+    ):
+        selected = readings["LiquidProduct"]
+        basis = "fresh liquid and vapour outlet pressures agree exactly"
+    elif "direct_vessel" in readings:
+        selected = readings["direct_vessel"]
+        basis = "independently qualified direct operating pressure"
+    if selected is not None:
+        readings["vessel"] = selected
+    return OperatingPressure(
+        readings,
+        "vessel" if selected else None,
+        basis,
+        gauge_reference_kPa_abs=reference,
+    )
+
+
+@dataclass(frozen=True)
 class PhysicalInputs:
     """Already bound evidence for one evaluation. Extensive quantities are scaled once."""
 
@@ -59,6 +453,7 @@ class PhysicalInputs:
     exchanger_ends_C: Mapping[str, tuple[Observation, Observation]] = field(
         default_factory=dict
     )
+    full_study: FullStudyInputs | None = None
 
 
 def observed(read: Observation | None) -> float | None:
@@ -70,6 +465,19 @@ def observed(read: Observation | None) -> float | None:
     if not math.isfinite(value) or value == -32767:
         return None
     return float(value)
+
+
+def sourced_value(read: Observation | None, units: tuple[str, ...]) -> float | None:
+    """If a typed setting supplies its native representation, verify the unit and value."""
+    value = observed(read)
+    if read is None or value is None:
+        return None
+    if read.raw_unit is None and read.raw_value is None:
+        return value
+    raw = read.raw_value
+    if type(raw) not in (int, float) or read.raw_unit not in units or value != raw:
+        return None
+    return value
 
 
 def _rows(settings: Mapping, name: str) -> Sequence[Mapping]:

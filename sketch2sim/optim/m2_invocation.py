@@ -258,7 +258,65 @@ def row_sha(row):
     return hashlib.sha256(canonical_json(dict(row))).hexdigest()
 
 
-def match_attestation(entry, base, binding, identity, evidence):
+def register_attribution(base):
+    """The admitted case selects the register pathname and its exact byte digest."""
+    return {
+        "modelling_register_path": str(base.profile.register),
+        "modelling_register_sha256": base.inputs["register"],
+    }
+
+
+def has_m2_claim(entry):
+    """A C0 with any M2 attribution has already claimed this invocation."""
+    return any(
+        key in entry
+        for key in (
+            "m2",
+            "search_id",
+            "modelling_register_path",
+            "modelling_register_sha256",
+        )
+    )
+
+
+def match_register(entry, base, version, *, new_account=False, row=None):
+    """Authenticate an existing full-study C0 and the E2 row it produced."""
+    from .evaluator import EVALUATION_CODE_VERSION
+    from .metrics_engine import FULL_STUDY_VERSION, SCOPED_VERSION
+
+    if version in (EVALUATION_CODE_VERSION, SCOPED_VERSION):
+        # Previous versions did not bind a modelling register into their E2
+        # configuration or breakdown. Their producing identities are checked
+        # in match_attestation and verified_invocation_settings.
+        return
+    require(
+        version == FULL_STUDY_VERSION, "unsupported M2 register attribution version"
+    )
+    expected = register_attribution(base)
+    require(
+        all(entry.get(key, value) == value for key, value in expected.items()),
+        "C0 modelling register conflicts with the admitted source",
+    )
+    if new_account and not has_m2_claim(entry):
+        return  # C0 has reserved the invocation; no M2 account has been written.
+    receipt = entry.get("m2")
+    require(
+        isinstance(receipt, dict)
+        and all(receipt.get(key) == value for key, value in expected.items()),
+        "the producing C0 modelling register path or SHA-256 differs from the admitted source",
+    )
+    if row is not None:
+        breakdown = row.get("e2_breakdown")
+        if row.get("gate", {}).get("status") == "ok" or breakdown is not None:
+            require(
+                isinstance(breakdown, dict)
+                and breakdown.get("modelling_register_sha256")
+                == expected["modelling_register_sha256"],
+                "the E2 row modelling register differs from its producing C0 and admitted source",
+            )
+
+
+def match_attestation(entry, base, binding, identity, evidence, *, row=None):
     receipt = entry.get("m2")
     require(
         all(
@@ -282,6 +340,7 @@ def match_attestation(entry, base, binding, identity, evidence):
         and receipt.get("variables_sha256") == identity.variables_sha256,
         "the producing C0 invocation has no matching D1 base and search receipt",
     )
+    match_register(entry, base, identity.evaluation_code_version, row=row)
     return receipt
 
 
@@ -344,6 +403,7 @@ def verify_history(
             binding,
             identity,
             evidence,
+            row=row,
         )
     config_path = safe(root / CONFIG_JSON)
     config = json.loads(config_path.read_bytes()) if config_path.exists() else {}
@@ -513,7 +573,7 @@ def earlier_first(
             "incomplete or substituted first-E1 observation or regression",
         )
         producer = single_invocation(manifest, row["run_id"])
-        source = match_attestation(producer, base, binding, prior, evidence)
+        source = match_attestation(producer, base, binding, prior, evidence, row=row)
         require(
             source.get("purpose") == "first-e1"
             and source.get("first_row_sha256") == row_sha(row),

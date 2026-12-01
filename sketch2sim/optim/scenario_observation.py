@@ -177,6 +177,22 @@ class Subject:
     uncertainty_basis: dict
     calibration_c0: dict | None = None
     nominal_base: NominalBase | None = None
+    modelling_register: PinnedFile | None = None
+
+    def register_pin(self):
+        if not metrics_engine.full_study_selected(self.settings):
+            return None
+        source = self.modelling_register
+        require(
+            isinstance(source, PinnedFile)
+            and source.sha256
+            == (self.verify_row.get("e2_breakdown") or {}).get(
+                "modelling_register_sha256"
+            )
+            and _sha(source.read_json()) == _sha(self.register),
+            "the full-study modelling register differs from the producing E1 row or the selected register",
+        )
+        return source.sha256
 
     def variant(self):
         matches = [
@@ -364,6 +380,9 @@ def _check_timeouts(values):
 def observation_intent(subject, *, build=None, physical=None, timeouts=None):
     """Exact pre-run content that an external authority can independently pin."""
     source = {"verified_case": subject.case.sha256}
+    modelling_register = subject.register_pin()
+    if modelling_register is not None:
+        source["modelling_register"] = modelling_register
     if timeouts is not None:
         _check_timeouts(timeouts.record().values())
     if build is not None:
@@ -715,6 +734,15 @@ def observe_verified_trays(
     finally:
         _close_if_open(isolated, timeouts.read_s)
     copy.verify()
+    study = {}
+    if metrics_engine.full_study_selected(subject.settings):
+        binding = metrics_engine._costing_binding(
+            subject.manifest,
+            plan,
+            full_study=True,
+            modelling_register_sha256=subject.register_pin(),
+        )
+        study["full_study_costing_binding"] = asdict(binding)
     return _publish(
         folder,
         "verified_tray_read",
@@ -728,6 +756,7 @@ def observe_verified_trays(
             "producer_sha256": evidence._source_pin("specification_exec.py"),
             "column_hysys_name": name,
             "nominal_manifest": subject.manifest,
+            **study,
         },
         {
             "observed_case_sha256": copy.sha256,
@@ -1119,7 +1148,9 @@ def _execute_d1_block(run, block):
         require(not problems, "; ".join(problems))
 
 
-def _engine(physical, plan, effective_manifest, settings):
+def _engine(
+    physical, plan, effective_manifest, settings, *, modelling_register_sha256=None
+):
     ep = plan_from_manifest(
         effective_manifest,
         product=plan.gate_inputs.product.component,
@@ -1128,6 +1159,11 @@ def _engine(physical, plan, effective_manifest, settings):
         feeds=physical.feeds,
         credited_streams=physical.credited_streams,
         cs4_d1_plan=plan if "capex_inputs" in settings else None,
+        **(
+            {"full_study": True, "modelling_register_sha256": modelling_register_sha256}
+            if metrics_engine.full_study_selected(settings)
+            else {}
+        ),
     )
     engine = MetricsEngine(settings=settings, plan=ep)
     from .m2_driver import _science_reads
@@ -1265,12 +1301,19 @@ def _record_mismatch(
 
 
 def _check_raw(run, phase, observed, expected, reason):
-    if _same_reading(observed, expected):
-        return
     if not isinstance(observed, Mapping) or not isinstance(expected, Mapping):
         raise ValueError(reason)
+    full = "costing_reference" in expected or "costing_reference" in observed
+    definitions = (
+        metrics_engine.costing_read_members()
+        if full
+        else metrics_engine.COSTING_READ_MEMBERS
+    )
+    if _same_reading(observed, expected):
+        if not full or evidence._same_costing_reads(observed, expected):
+            return
     changes = []
-    for group, (_, field, unit, _) in metrics_engine.COSTING_READ_MEMBERS.items():
+    for group, (_, field, unit, _) in definitions.items():
         recorded = expected.get(group, {})
         measured = observed.get(group, {})
         if not isinstance(recorded, Mapping) or not isinstance(measured, Mapping):
@@ -1298,7 +1341,7 @@ def _check_raw(run, phase, observed, expected, reason):
     raise ValueError(reason)
 
 
-def _check_costing_ports(run, actual, phase, topology):
+def _check_costing_ports(run, actual, phase, topology, *, study_ports=None):
     """Compare each purchase's registered material ports with the open case."""
     source = run.plan.d0
     for unit, (kind, ports) in metrics_engine._CS4_POINT_PORTS.items():
@@ -1325,6 +1368,21 @@ def _check_costing_ports(run, actual, phase, topology):
         topology[operation] = {
             key: data[key] for key in ("feeds", "products", "ports", "energy")
         }
+
+    if study_ports is None:
+        return
+    for item, ports in study_ports.items():
+        for port, bound in ports.items():
+            if item == "R-101":
+                operation = run.plan.beds[0].hysys_name
+                connected = actual.operations[operation].feeds
+            else:
+                operation, _ = source.operation_of(item)
+                connected = actual.operations[operation].ports.get(port, ())
+            require(
+                connected == (bound["stream"],),
+                f"{phase} {item}.{port} differs from the bound {bound['phase']} stream {bound['stream']}",
+            )
 
 
 def _column_physics(run, manifest, phase):
@@ -1393,7 +1451,9 @@ def _check_flash_pressures(run, phase, pressures, inlet, outlets, drop):
     require(not details, ". ".join([reason, *details]))
 
 
-def _physical_state(run, ev, variables, expected_x, manifest, phase, row=None):
+def _physical_state(
+    run, ev, variables, expected_x, manifest, phase, row=None, *, variant=None
+):
     """Observe the actual open case before accepting an E1/D1 scientific claim."""
     ev._check_beds()
     x = {v.id: _read_coordinate(ev, v) for v in variables.variables}
@@ -1435,7 +1495,9 @@ def _physical_state(run, ev, variables, expected_x, manifest, phase, row=None):
             )
         topology[name] = {k: read[k] for k in ("feeds", "products", "ports")}
     if ev._engine.costing_manifest_sha256 is not None:
-        _check_costing_ports(run, actual, phase, topology)
+        binding = ev._engine._plan.costing_binding
+        study_ports = binding.study_ports if ev._full_study else None
+        _check_costing_ports(run, actual, phase, topology, study_ports=study_ports)
     # D0 places a one-port side by attached names. This W9 use at paid and cold
     # checkpoints is a first native execution of the upstream product read and
     # the vessel-drop read with the solver free. No live result is registered.
@@ -1456,23 +1518,27 @@ def _physical_state(run, ev, variables, expected_x, manifest, phase, row=None):
         )
         segments[name] = count
     drop = run.operation(vessel).VesselPressureDrop.GetValue("kPa")
-    require(
-        evidence._finite(drop)
-        and d1.same_value(drop, units["V-103"]["specs"]["VesselPressureDrop"]["value"]),
-        f"{phase} actual flash drop differs from the physical variant",
-    )
+    inlet = topology[vessel]["feeds"][0]
+    outlets = topology[vessel]["products"]
     actual_pressures = {
-        name: run.stream(name).Pressure.GetValue("kPa")
-        for name in (*topology[vessel]["feeds"], *topology[vessel]["products"])
+        name: run.stream(name).Pressure.GetValue("kPa") for name in (inlet, *outlets)
     }
-    _check_flash_pressures(
-        run,
-        phase,
-        actual_pressures,
-        topology[vessel]["feeds"][0],
-        topology[vessel]["products"],
-        drop,
-    )
+    if ev._full_study:
+        attempt = evidence._study_flash_attempt(
+            variables, expected_x, x, column["column_stages"]
+        )
+        evidence._study_flash_check(
+            attempt, variant, phase == "nominal", actual_pressures, inlet, outlets, drop
+        )
+    else:
+        require(
+            evidence._finite(drop)
+            and d1.same_value(
+                drop, units["V-103"]["specs"]["VesselPressureDrop"]["value"]
+            ),
+            f"{phase} actual flash drop differs from the physical variant",
+        )
+        _check_flash_pressures(run, phase, actual_pressures, inlet, outlets, drop)
     law = executor._first_release_law(run)
     if run.observed_law is not None:
         require(
@@ -1491,16 +1557,29 @@ def _physical_state(run, ev, variables, expected_x, manifest, phase, row=None):
         f"{phase} E1 gate failed",
     )
     raw = ev._raw(x, snapshot, scale)
-    raw.update(costing)
+    ev._merge_costing(raw, costing, scale)
+    point = {}
     if row is not None:
+        if ev._full_study:
+            operands = evidence._paid_costing_operands(
+                row, ev.search_identity.search_id, scale
+            )
+            point["costing_point"] = asdict(operands["cost_point"])
         for field, observed in (("gate", gate), ("scale_factor", scale)):
             require(
                 _same_reading(observed, row[field]),
                 f"{phase} {field} differs from the paid E1 row",
             )
+        expected = dict(row["raw"])
+        if ev._full_study:
+            require(
+                expected.pop("costing_point", None) == point["costing_point"],
+                f"{phase} raw belongs to another costing attempt",
+            )
         _check_raw(
-            run, phase, raw, row["raw"], f"{phase} raw differs from the paid E1 row"
+            run, phase, raw, expected, f"{phase} raw differs from the paid E1 row"
         )
+        raw.update(point)
     return {
         "x": x,
         "units": {v.id: v.unit for v in variables.variables},
@@ -1517,6 +1596,7 @@ def _physical_state(run, ev, variables, expected_x, manifest, phase, row=None):
         "scale_factor": scale,
         "raw": raw,
         "eval_id": row.get("eval_id") if row else None,
+        **point,
     }
 
 
@@ -1694,7 +1774,13 @@ class _ObservedEvaluator(e1.Evaluator):
 
     before_cost = None
 
-    def _run_engine(self, raw):
+    def _run_engine(self, raw, *, scale_factor=None, cost_point=None):
+        if self._full_study:
+            if self.before_cost is not None:
+                self.before_cost(raw, scale_factor=scale_factor, cost_point=cost_point)
+            return super()._run_engine(
+                raw, scale_factor=scale_factor, cost_point=cost_point
+            )
         if self.before_cost is not None:
             self.before_cost(raw)
         return super()._run_engine(raw)
@@ -1711,8 +1797,16 @@ def _evaluator(
     run_id,
     base_id,
     effective,
+    *,
+    modelling_register_sha256=None,
 ):
-    engine, raw, utilities = _engine(physical, run.plan, effective, settings)
+    engine, raw, utilities = _engine(
+        physical,
+        run.plan,
+        effective,
+        settings,
+        modelling_register_sha256=modelling_register_sha256,
+    )
     return _ObservedEvaluator(
         session=session,
         lookup=executor.case_lookup(session, run.plan),
@@ -1738,6 +1832,15 @@ def _evaluator(
     )
 
 
+def _require_native_recipe(subject):
+    if metrics_engine.full_study_selected(subject.settings):
+        evidence._require_full_study_native(
+            parse_variables(subject.variables),
+            subject.verify_row["x"],
+            subject.manifest["units"]["T-101"]["stages"]["value"],
+        )
+
+
 def observe_native(
     *,
     subject,
@@ -1759,6 +1862,7 @@ def observe_native(
     began = clock()
     require(isinstance(timeouts, d1.D1Timeouts), "all block deadlines required")
     variant = subject.variant()
+    _require_native_recipe(subject)
     require(
         variant["entry_id"] in evidence._NATIVE_READERS,
         "no native W9 recipe for this choice",
@@ -1806,6 +1910,7 @@ def observe_native(
                     ctrl["attempt_id"],
                     ctrl["attempt_id"],
                     subject.manifest,
+                    modelling_register_sha256=subject.register_pin(),
                 ) as ev:
                     require(
                         ev.inputs_sha256
@@ -1828,6 +1933,7 @@ def observe_native(
                             subject.manifest,
                             "nominal",
                             subject.verify_row,
+                            variant=variant,
                         )
                     }
                     original_x = lineage["physical_checks"]["nominal"]["x"]
@@ -2145,6 +2251,7 @@ def _observe_on_open(
         uid,
         uid,
         manifest,
+        modelling_register_sha256=subject.register_pin(),
     ) as ev:
         observed = _candidate(run, ev, subject.verify_row["x"], variables)
     with _block(run, "open candidate checkpoint", run.timeouts.release_s):
@@ -2165,6 +2272,7 @@ def _observe_on_open(
             uid,
             uid,
             manifest,
+            modelling_register_sha256=subject.register_pin(),
         ) as reader:
             reopened = {v.id: _read_coordinate(reader, v) for v in variables.variables}
         require(
@@ -2293,29 +2401,58 @@ def _observe_on_open(
         uid,
         uid,
         manifest,
+        modelling_register_sha256=subject.register_pin(),
     ) as ev:
         with _block(run, "read closed base for E1", run.timeouts.snapshot_s):
             run.session.open(base)
             lineage["physical_checks"]["closed_base"] = _physical_state(
-                run, ev, variables, subject.verify_row["x"], manifest, "closed_base"
+                run,
+                ev,
+                variables,
+                subject.verify_row["x"],
+                manifest,
+                "closed_base",
+                variant=variant,
             )
 
         def evaluate(stage, request):
             run.block = stage
             run.log("w9.e1.start", {"stage": stage, "origin": request.origin})
 
-            def before_cost(raw):
+            def before_cost(raw, *, scale_factor=None, cost_point=None):
                 with run.session.deadline(run.timeouts.snapshot_s):
                     live = _physical_state(
-                        run, ev, variables, request.x, manifest, stage
+                        run, ev, variables, request.x, manifest, stage, variant=variant
+                    )
+                expected = dict(raw)
+                if ev._full_study:
+                    require(
+                        evidence._finite(scale_factor)
+                        and scale_factor > 0
+                        and live["scale_factor"] == scale_factor
+                        and cost_point is not None
+                        and cost_point.valid()
+                        and cost_point.search_id == ev.search_identity.search_id
+                        and cost_point.run_id == ev.run_id
+                        and cost_point.eval_id == ev.ledger.next_eval_id(),
+                        f"{stage} independently observed scale or producing costing point differs",
+                    )
+                    require(
+                        expected.pop("costing_point", None) == asdict(cost_point),
+                        f"{stage} raw belongs to another costing attempt",
                     )
                 _check_raw(
                     run,
                     stage,
                     live["raw"],
-                    raw,
+                    expected,
                     f"{stage} solved E2 operands differ before pricing",
                 )
+                if ev._full_study:
+                    # Attach attribution after the independent gate, native ports and
+                    # scaled reads have matched the actual successful attempt.
+                    live["costing_point"] = asdict(cost_point)
+                    live["raw"]["costing_point"] = asdict(cost_point)
                 lineage["physical_checks"]["cost_" + stage] = live
 
             ev.before_cost = before_cost
@@ -2352,6 +2489,7 @@ def _observe_on_open(
                 manifest,
                 "paid_candidate",
                 candidate.row,
+                variant=variant,
             )
         before_verify = len(run.session.opens)
         measured = evaluate(
@@ -2388,7 +2526,14 @@ def _observe_on_open(
             )
         with _block(run, "read paid E1 verification", run.timeouts.snapshot_s):
             lineage["physical_checks"]["paid_verify"] = _physical_state(
-                run, ev, variables, row["x"], manifest, "paid_verify", row
+                run,
+                ev,
+                variables,
+                row["x"],
+                manifest,
+                "paid_verify",
+                row,
+                variant=variant,
             )
         input_digest = ev.inputs_sha256
     _close_if_open(run.session, run.timeouts.read_s)
@@ -2427,9 +2572,17 @@ def _observe_on_open(
             uid,
             uid,
             manifest,
+            modelling_register_sha256=subject.register_pin(),
         ) as reader:
             lineage["physical_checks"]["reporting"] = _physical_state(
-                run, reader, variables, row["x"], manifest, "reporting", row
+                run,
+                reader,
+                variables,
+                row["x"],
+                manifest,
+                "reporting",
+                row,
+                variant=variant,
             )
         common = _closed_reads(run, variant, observation, subject, controls)
     lineage.update(
@@ -2523,6 +2676,7 @@ def prepare_completion(
 ):
     """Run D0 only on the same unsolved pre-completion fork and authoritative IR."""
     started = clock()
+    _require_native_recipe(subject)
     intent = completion_intent(subject, source, timeouts)
     manifest, basis, _ = _variant_inputs(subject, source.design_basis)
     block = completion_run.read_block(manifest["completion"])

@@ -1445,7 +1445,7 @@
    "object": "column_flowsheet",
    "member": "PressuresValue",
    "access": "get",
-   "status": "verified",
+   "status": "tlb",
    "condition": "on P2's 10-tray T-100 column, with the solver held after the two stage-pressure writes and before the first solve",
    "result": "The 12-element array returned 180 at zero-based index 1 and 200 at index 10. Its other ten entries were -32767. Separate top and bottom tray pressure handles read 180 and 200 kPa. The array unit and general stage-index mapping remain unverified. The receiving-tray pressure in solved cs4 remains open. P2 journal line 9.",
    "probes": [

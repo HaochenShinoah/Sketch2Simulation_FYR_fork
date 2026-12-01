@@ -777,8 +777,38 @@ def begin_harness_run(
     explicitly named records the arm writes while running.
     """
     extra = tuple(extra_files)
+    vehicle_journal = "constraint_vectors.jsonl"
+    allowed_journal = False
+    if vehicle_journal in extra:
+        from sketch2sim.optim.engine.backbone import VEHICLE_CONSTRAINT_POLICY
+        from sketch2sim.optim.engine.harness.multiobjective import VEHICLE_SAFETY
+
+        optimizer = settings.get("optimizer")
+        cap = (
+            optimizer.get("backbone_evals_per_run")
+            if isinstance(optimizer, Mapping)
+            else None
+        )
+        allowed_journal = (
+            problem is VEHICLE_SAFETY
+            and settings.get("constraint_policy") == VEHICLE_CONSTRAINT_POLICY
+            and settings.get("solve_budget") == 400
+            and settings.get("phase_range") == [0, 3]
+            and type(seed) is int
+            and seed in range(5)
+            and type(cap) is int
+            and cap in (11, 25, 50)
+            and optimizer.get("solve_budget") == 400
+            and optimizer.get("seed") == seed
+            and (seed != 0 or cap == 50)
+            and arm == f"vehicle_sequence_{cap}"
+        )
     if not all(
-        isinstance(name, str) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*\.json", name)
+        isinstance(name, str)
+        and (
+            re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*\.json", name)
+            or (allowed_journal and name == vehicle_journal)
+        )
         for name in extra
     ) or len({name.casefold() for name in ("run.json", *_STANDARD, *extra)}) != 3 + len(
         extra

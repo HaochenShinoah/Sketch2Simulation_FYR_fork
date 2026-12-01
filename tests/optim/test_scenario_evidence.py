@@ -569,6 +569,10 @@ def inventoried_fixture(folder, v, original, pin, kind, ob, metadata, binding):
             "source_pins": {"verified_case": pin},
             "procedure_version": w9.W9_PROCEDURE_VERSION,
         }
+        if "full_study_costing_binding" in ctrl:
+            intent["source_pins"]["modelling_register"] = original["e2_breakdown"][
+                "modelling_register_sha256"
+            ]
         if kind == "isolated_native":
             intent.update(
                 scientific_inputs_sha256=hash_obj(
@@ -3146,6 +3150,65 @@ def test_scoped_tray_receipt_replays_the_verified_e1_configuration(
     archived = read_frozen(tmp_path)
     assert archived["outcome"] == "feasible", archived["reason"]
     assert archived["values"] == direct["values"]
+
+    # A retained release of the two legacy modules keeps its own source
+    # identity. Simulate that custody with two independent test-only files.
+    archive = tmp_path / "prior-source"
+    archive.mkdir()
+    old_sources = {}
+    for name in ("evaluator.py", "metrics_engine.py"):
+        path = archive / name
+        path.write_text(f"# retained test source for {name}", encoding="utf-8")
+        old_sources[name] = w9.sha256_file(path)
+    old = deepcopy(direct)
+    old["source"]["evaluator_inputs"]["sources"] = old_sources
+    old["source"]["common_basis"]["calculator_source_sha256"] = old_sources[
+        "metrics_engine.py"
+    ]
+    old["source"]["pins"]["comparison_basis"] = w9._digest(
+        old["source"]["common_basis"]
+    )
+    saved = tmp_path / "prior-tray-receipt"
+    receipt = w9._save_attempt(w9._directory(saved, old["identity"]), old)
+    original_receipt = receipt.read_bytes()
+    with monkeypatch.context() as retained:
+        retained.setattr(w9, "_PRE_STUDY_ARCHIVE", archive)
+        retained.setattr(w9, "_PRE_STUDY_SOURCES", old_sources)
+        old_observer = (
+            "2b31fab8ce0f13d07f4625b375310a9fe01cc1d4ed506b2372e69661c19535d3"
+        )
+        release_pins = {**old_sources, "scenario_observation.py": old_observer}
+
+        def original_release(pins):
+            return {
+                "source_text": {
+                    "w9_attempt.json": json.dumps({"intent": {"source_code": pins}})
+                }
+            }
+
+        release = original_release(release_pins)
+        ctrl = {"settings": subject.settings}
+        assert w9._native_source_matches(
+            "evaluator.py", old_sources["evaluator.py"], ctrl, release
+        )
+        assert w9._native_source_matches(
+            "scenario_observation.py", old_observer, ctrl, release
+        )
+        assert not w9._native_source_matches(
+            "scenario_observation.py", old_observer, ctrl, original_release(old_sources)
+        )
+        full_ctrl = {"settings": {"run": {"run_name": {"value": "cs4_full_study"}}}}
+        assert not w9._native_source_matches(
+            "scenario_observation.py", old_observer, full_ctrl, release
+        )
+        result = read_frozen(saved)
+        assert result["outcome"] == "feasible" and result["values"] == direct["values"]
+        (archive / "metrics_engine.py").write_text(
+            "# changed retained module", encoding="utf-8"
+        )
+        result = read_frozen(saved)
+        assert result["outcome"] == "unassessed" and "source" in result["reason"]
+    assert receipt.read_bytes() == original_receipt
     assert source["model_version"] == source["common_basis"]["model"] == version
     assert (version != MetricsEngine.version) == scoped
     imported = dict(
@@ -3707,3 +3770,192 @@ def test_unfinished_paid_request_cannot_end_with_an_accepted_scientific_row(
     assert all(value is None for value in data["values"].values())
     assert data["source"]["accounting"]["e1_solve_s"] is None
     assert data["source"]["accounting"]["e1_ledger_solve_s"] == 0.4
+
+
+def test_full_study_recost_reuses_exact_final_point_and_target_operands(
+    tmp_path, monkeypatch, cs4_workbook, protected_timing_source
+):
+    from . import test_scenario_observation as plant
+
+    captured = []
+    original = w9.e1.evaluator_inputs_sha256
+
+    def capture(**inputs):
+        captured.append(deepcopy(inputs))
+        return original(**inputs)
+
+    with monkeypatch.context() as build:
+        build.setattr(w9.e1, "evaluator_inputs_sha256", capture)
+        subject, _, physical, session, world, d1 = plant.make_setup(
+            tmp_path,
+            monkeypatch,
+            cs4_workbook,
+            "0.7",
+            scoped_costing=True,
+            full_study=True,
+        )
+    (inputs,) = captured
+    assert inputs.pop("engine_version") == w9.metrics_engine.FULL_STUDY_VERSION
+    config = inputs.pop("engine_configuration_sha256")
+    witness = w9.tray_evaluator_inputs(**inputs)
+    engine, _, _ = plant.w._engine(
+        physical,
+        d1,
+        subject.manifest,
+        subject.settings,
+        modelling_register_sha256=subject.register_pin(),
+    )
+    assert engine.configuration_sha256 == config
+    authority = plant.release(
+        tmp_path, plant.w.observation_intent(subject, timeouts=plant.reference.TIMEOUTS)
+    )
+    observed = plant.w.observe_verified_trays(
+        subject=subject,
+        plan=d1,
+        session=session,
+        workspace=tmp_path,
+        timeouts=plant.reference.TIMEOUTS,
+        authority=authority,
+        clock=world.clock,
+        sleep=world.clock.sleep,
+    )
+    row = subject.verify_row
+    assert row["scale_factor"] == pytest.approx(2.0)
+    raw = row["raw"]
+    reference = raw["costing_reference"]
+    for group, operands in reference.items():
+        factor = (
+            row["scale_factor"]
+            if w9.metrics_engine.costing_read_members()[group][3] == "extensive"
+            else 1
+        )
+        assert raw[group] == {
+            name: value * factor if value is not None else None
+            for name, value in operands.items()
+        }
+    before = w9._digest(raw)
+    kwargs = dict(
+        evidence_dir=tmp_path,
+        register=subject.register,
+        point=subject.point,
+        verify_row=row,
+        case_sha256=subject.case.sha256,
+        search_id=subject.search_id,
+        settings=subject.settings,
+        plan=engine._plan,
+        stage_readback=plant.host_inventory(observed["root"], authority),
+        evaluator_inputs=witness,
+    )
+    direct = json.loads(w9.assess_tray_efficiency(**kwargs).read_bytes())["assessment"]
+    assert direct["outcome"] == "feasible", direct["reason"]
+    source = direct["source"]
+    assert source["pins"]["scaled_raw"] == before == w9._digest(raw)
+    result = source["e2_result"]["e2_breakdown"]
+    for key in ("costing_point", "costing_scale_factor", "costing_factors"):
+        assert result[key] == row["e2_breakdown"][key]
+    assert source["costing_point"] == result["costing_point"]
+    assert (
+        result["costing_factors"]["R-101"]["volume_bases"]["nominal"][
+            "bare_module_MUSD"
+        ]
+        > 0
+    )
+    assert w9._historical_tray(direct, row)["outcome"] == "feasible"
+
+    mutations = [
+        (("source", "scale_factor"), None),
+        (("source", "scale_factor"), True),
+        (("point", "scale_factor"), -1),
+        (("source", "costing_point", "attempt_id"), "0" * 32),
+        (
+            ("source", "e2_result", "e2_breakdown", "costing_scale_factor"),
+            row["scale_factor"] * 2,
+        ),
+    ]
+    for keys, value in mutations:
+        stale = deepcopy(direct)
+        target = stale
+        for key in keys[:-1]:
+            target = target[key]
+        target[keys[-1]] = value
+        history = w9._historical_tray(stale, row)
+        assert history["outcome"] == "unassessed" and history[
+            "values"
+        ] == dict.fromkeys(w9.UNITS)
+    stale_row = deepcopy(row)
+    stale_row["raw"]["costing_scale_factor"] = True
+    assert w9._historical_tray(direct, stale_row)["outcome"] == "unassessed"
+
+
+@pytest.mark.parametrize(
+    "top, inlet, outlet, drop, nominal, choice, succeeds",
+    [
+        (255, 2390, 285, 2105, True, "3.0 bar", True),
+        (255, 2390, 280, 2110, True, "3.0 bar", False),
+        (250, 2390, 280, 2110, True, "3.0 bar", True),
+        (250, 2390, 285, 2105, True, "3.0 bar", False),
+        (255, 2394, 285, 2109, False, "40 segments per bed", True),
+        (255, 2390, 300, 2090, False, "3.0 bar", True),
+        (255, 2390, 285, 2105, False, "3.0 bar", False),
+        (255, 2390, 285.00000000000006, 2105, True, "3.0 bar", False),
+    ],
+)
+def test_full_study_flash_component_uses_scoped_targets_and_actual_inlet(
+    top, inlet, outlet, drop, nominal, choice, succeeds
+):
+    from sketch2sim.optim.variables import parse_variables
+
+    from .test_cs4_study_controls import catalogue_data, point
+
+    attempt = point(parse_variables(catalogue_data()), p=top)
+    original = json.loads(REG.read_bytes())
+    variant = next(v for v in w9.scenario_variants(original) if v["choice"] == choice)
+    pressures = {"Separator Liquid": inlet, "Flash Gas": outlet, "Liquid Feed": outlet}
+    args = (
+        attempt,
+        variant,
+        nominal,
+        pressures,
+        "Separator Liquid",
+        ("Flash Gas", "Liquid Feed"),
+        drop,
+    )
+    if not nominal:
+        with pytest.raises(ValueError, match="registered physical alternative"):
+            w9._study_flash_check(
+                attempt,
+                None,
+                nominal,
+                pressures,
+                "Separator Liquid",
+                ("Flash Gas", "Liquid Feed"),
+                drop,
+            )
+    if succeeds:
+        w9._study_flash_check(*args)
+    else:
+        with pytest.raises(ValueError, match="full-study flash"):
+            w9._study_flash_check(*args)
+
+
+def test_exact_study_settings_and_one_ulp_settled_flow_do_not_qualify_w9():
+    import math
+
+    from sketch2sim.optim import cs4_study_controls as controls
+    from sketch2sim.optim.variables import parse_variables
+
+    from .test_cs4_study_controls import Port, catalogue_data, point
+
+    catalogue = parse_variables(catalogue_data())
+    attempt = point(catalogue, p=255, q=1 / 16)
+    port = Port(attempt)
+    command = controls.apply_held(attempt, port)
+    assert port.tee.SplitsValue == (15 / 16, 1 / 16)
+    port.values[controls.FLOWS[0]] = 15.0
+    port.values[controls.FLOWS[1]] = math.nextafter(1.0, math.inf)
+    settled = controls.inspect_settled(command, port)
+    assert settled.observations[controls.SPLITS].value == (15 / 16, 1 / 16)
+    assert settled.quench_fraction_residual == math.ulp(1 / 16)
+    assert settled.feed_minus_receiving_kpa is None
+    with pytest.raises(ValueError, match="named S5/S7 quench fractions and flows"):
+        w9._require_full_study_native(catalogue, attempt.x, attempt.stages)

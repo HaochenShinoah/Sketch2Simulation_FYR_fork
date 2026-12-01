@@ -34,6 +34,14 @@ SOURCE_FILES = (
 @pytest.fixture
 def stored(tmp_path, monkeypatch, cs4_workbook):
     """Actual frozen C0 snapshot and real E3 loop; SaveAs writes inert test bytes."""
+    for cache in (
+        "TORCH_EXTENSIONS_DIR",
+        "TORCHINDUCTOR_CACHE_DIR",
+        "TRITON_CACHE_DIR",
+        "TORCH_HOME",
+        "XDG_CACHE_HOME",
+    ):
+        monkeypatch.setenv(cache, str(tmp_path / "caches" / cache))
     frozen = load_settings(cs4_workbook).data
 
     def make(*, count=1, budget=20, costed=True, earlier_base=None):
@@ -140,6 +148,121 @@ def test_finish_and_repeat_stopped_e3(stored, count):
     )
 
 
+@pytest.mark.parametrize("status", [None, "verified", "research"])
+def test_cli_reports_the_estimate_used_by_f2(stored, tmp_path, capsys, status):
+    from sketch2sim.optim.scenario_materiality import materiality_basis
+    from sketch2sim.optim.settings.loader import canonical_json
+
+    from .test_nominal_report import _inventory_study
+
+    case = stored(count=2)
+    first = workflow.finish_nominal_search(
+        case.folder, run_id=case.run_id, evaluator=case
+    )
+    assert first.finished and len(case.calls) == 2
+    evidence = case.folder / "report_evidence"
+    (receipt,) = (evidence / "w9" / "reports").glob("*.json")
+    baseline = json.loads(receipt.read_bytes())
+    assert baseline["estimate_basis"] is None
+    frozen_register = baseline["custody"]["register"]
+    ledger_before = hashes(case.folder)
+    source_class = (
+        r"Class_4 / cost & schedule | [A]\B \\ \_ * &amp; &#95; <Q>" "\t  quoted"
+    )
+    rendered_class = (
+        r"Class\_4 / cost &amp; schedule \| \[A\]\\B \\\\ \\\_ \* "
+        r"&amp;amp; &amp;#95; &lt;Q&gt; quoted"
+    )
+    if status is not None:
+        variant = next(
+            v for v in baseline["variants"] if v["recognized"] and v["route"] == "E2"
+        )
+        estimate = {
+            "estimate_class" if status == "verified" else "class": source_class,
+            "scope": "Capital for both inert designs",
+            "cost_basis": "Synthetic equipment quotations, USD",
+            "calendar_basis": "2024",
+            "maturity": "Fixture quotations",
+            "source": "Synthetic estimate custodian",
+            "evidence": "Frozen quotation worksheet",
+            "accuracy_bounds": {"lower_pct": -13, "upper_pct": 19},
+            "status": status,
+        }
+        estimate["applicability"] = {
+            **{
+                k: estimate[k]
+                for k in ("scope", "cost_basis", "calendar_basis", "maturity")
+            },
+            "search_id": baseline["search_id"],
+            "register_sha256": hashlib.sha256(
+                canonical_json(frozen_register)
+            ).hexdigest(),
+            "currency": "USD",
+            "cost_year": first.delivery.points[0]["derived"]["annualization"][
+                "cost_year"
+            ],
+            "cost_scope": "capital",
+            "source": "Synthetic quotation header naming the original search",
+        }
+        study = {
+            "basis_sha256": materiality_basis(
+                {**baseline, "estimate_basis": estimate}, variant
+            )
+        }
+        _inventory_study(
+            tmp_path / "independent_custodian",
+            evidence,
+            baseline,
+            variant,
+            study,
+            estimate,
+        )
+
+    # A rerender must use the register F2 has already frozen for this search.
+    register_path = case.run_folder.path / "modelling_register.json"
+    write_json_atomic(register_path, {**frozen_register, "entries": []})
+    assert workflow.main([str(case.folder), "--run-id", case.run_id]) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["finished"] and summary["stored_report_status"] == "current"
+    (note,) = [n for n in summary["source_notes"] if "estimate class" in n.casefold()]
+    expected = (
+        "The supplied record marks this estimate class and interval verified for the stated scope."
+        if status == "verified"
+        else "The applicable estimate class and its accuracy band have not been established."
+    )
+    assert expected in note
+    for artifact in (Path(summary["report"]), case.folder / "basis_sheet.md"):
+        body = artifact.read_text(encoding="utf-8")
+        assert expected in body
+        if status is not None:
+            assert f"| Estimate class | {rendered_class} |" in body
+            assert "Lower accuracy bound (%) | -13" in body
+            assert "Upper accuracy bound (%) | 19" in body
+    if status is not None:
+        assert note == (
+            f"{expected} F2 gives the class as {source_class} and the accuracy bounds (%) "
+            "as -13 to 19."
+        )
+    if status == "verified":
+        assert "unavailable" not in note
+        # The signed receipt remains on disk, but its comparison used other weights.
+        updated = copy.deepcopy(case.settings)
+        updated["run"]["weights"]["co2e_kg_t"]["value"] = 8.0
+        updated["sha256"] = settings_sha256(updated)
+        case.register_settings(updated, "new-weights")
+        assert workflow.main([str(case.folder), "--run-id", "new-weights"]) == 0
+        later = json.loads(capsys.readouterr().out)
+        assert later["finished"] and later["stored_report_status"] == "current"
+        (later_note,) = [
+            n for n in later["source_notes"] if "estimate class" in n.casefold()
+        ]
+        assert "have not been established" in later_note
+        assert source_class not in later_note and rendered_class not in later_note
+        for artifact in (Path(later["report"]), case.folder / "basis_sheet.md"):
+            assert "have not been established" in artifact.read_text(encoding="utf-8")
+    assert hashes(case.folder) == ledger_before and len(case.calls) == 2
+
+
 def test_early_budget_and_reopened_search_are_distinct(stored):
     case = stored(budget=1)
     result = workflow.finish_nominal_search(case.folder, run_id=case.run_id)
@@ -152,6 +275,9 @@ def test_early_budget_and_reopened_search_are_distinct(stored):
     )
     assert not reopened.finished and reopened.verification.status == "search_incomplete"
     assert reopened.report is reopened.delivery is None
+    assert not any(
+        "estimate class" in note.casefold() for note in reopened.source_notes
+    )
     assert not case.calls and hashes(case.folder, prior) == prior
 
 
@@ -222,6 +348,7 @@ def test_missing_f2_source_retains_verified_f1_and_retries(stored):
         and (case.folder / "pareto_front.json").exists()
     )
     assert any("design_basis.json" in note for note in outcome.source_notes)
+    assert not any("estimate class" in note.casefold() for note in outcome.source_notes)
     evidence = hashes(case.folder)
     basis.write_bytes(data)
     result = workflow.finish_nominal_search(case.folder, run_id=case.run_id)

@@ -48,15 +48,18 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
-from sketch2sim.optim import gate
+from sketch2sim.optim import capex_costing, gate
 from sketch2sim.optim import metrics as metrics_module
 from sketch2sim.optim.constraints import ConstraintError, Read, Reader, read_value
 from sketch2sim.optim.hysys import HysysSession, SessionError, SessionTimeout, census
 from sketch2sim.optim.metrics_engine import (
-    COSTING_READ_MEMBERS,
+    FULL_STUDY_VERSION,
     READ_MEMBERS,
     SCOPED_VERSION,
     MetricsEngine,
+    costing_read_members,
+    full_study_selected,
+    scaled_costing,
 )
 from sketch2sim.optim.run_folder import _private_path, write_json_atomic
 from sketch2sim.optim.settings import settings_identity_sha256, settings_sha256
@@ -608,7 +611,11 @@ def _search_identity_inputs(
         raise EvaluatorError("variables.json and the settings are JSON objects")
     return {
         "evaluation_code_version": (
-            SCOPED_VERSION if "capex_inputs" in settings else EVALUATION_CODE_VERSION
+            FULL_STUDY_VERSION
+            if full_study_selected(settings)
+            else SCOPED_VERSION
+            if "capex_inputs" in settings
+            else EVALUATION_CODE_VERSION
         ),
         "manifest_sha256": manifest_sha256,
         "settings_identity_sha256": settings_identity_sha256(dict(settings)),
@@ -1383,9 +1390,7 @@ def _metrics_read_plan(
             )
         group = _text(entry["group"], f"metrics read {index} group")
         key = _text(entry["key"], f"metrics read {index} key")
-        members = (
-            COSTING_READ_MEMBERS if group in COSTING_READ_MEMBERS else READ_MEMBERS
-        )
+        members = {**READ_MEMBERS, **costing_read_members()}
         if group not in members:
             raise EvaluatorError(f"unknown metrics read group {group!r}")
         physical = (entry["object"], entry["member"], entry["unit"], entry["class"])
@@ -1448,8 +1453,9 @@ def _check_raw_reads(raw_reads: Any) -> dict[str, dict[str, Read]]:
         )
     out: dict[str, dict[str, Read]] = {}
     stream_names: dict[str, str] = {}
+    supplemental = costing_read_members()
     for group, reads in raw_reads.items():
-        if group not in RAW_GROUPS and group not in COSTING_READ_MEMBERS:
+        if group not in RAW_GROUPS and group not in supplemental:
             raise EvaluatorError(
                 f"raw group {group!r} is none of {', '.join(RAW_GROUPS)}"
             )
@@ -1458,13 +1464,8 @@ def _check_raw_reads(raw_reads: Any) -> dict[str, dict[str, Read]]:
         for key, read in reads.items():
             if not isinstance(read, Read):
                 raise EvaluatorError(f"raw {group}.{key}: a constraints.Read")
-            if group in COSTING_READ_MEMBERS:
-                if (
-                    read.object,
-                    read.member,
-                    read.unit,
-                    "intensive",
-                ) != COSTING_READ_MEMBERS[group] or (
+            if group in supplemental:
+                if (read.object, read.member, read.unit) != supplemental[group][:3] or (
                     read.name != key or read.components is not None
                 ):
                     raise EvaluatorError(
@@ -1495,6 +1496,7 @@ class _Attempt:
     e2: dict[str, Any] = field(default_factory=dict)
     x: dict[str, float] | None = None
     caps: dict[str, Any] = field(default_factory=dict)
+    cost_point: capex_costing.CostPoint | None = None
 
 
 class LadderStep:
@@ -1789,17 +1791,18 @@ class Evaluator:
         )
         self._costing_reads = {
             group: self._raw_reads.pop(group)
-            for group in COSTING_READ_MEMBERS
+            for group in costing_read_members()
             if group in self._raw_reads
         }
-        scoped_engine = (
-            isinstance(metrics_engine, MetricsEngine)
-            and engine_version == SCOPED_VERSION
-        )
-        if self._costing_reads or scoped_engine:
+        self._full_study = full_study_selected(settings)
+        scoped_engine = isinstance(
+            metrics_engine, MetricsEngine
+        ) and engine_version in (SCOPED_VERSION, FULL_STUDY_VERSION)
+        if self._costing_reads or scoped_engine or self._full_study:
             if (
                 not scoped_engine
                 or "capex_inputs" not in settings
+                or self._full_study != (engine_version == FULL_STUDY_VERSION)
                 or metrics_engine.costing_manifest_sha256 != self.manifest_sha256
             ):
                 raise EvaluatorError(
@@ -1809,7 +1812,7 @@ class Evaluator:
                 [
                     r
                     for r in metrics_engine.read_plan()
-                    if r["group"] in COSTING_READ_MEMBERS
+                    if r["group"] in costing_read_members()
                 ]
             )
             if self._costing_reads != expected:
@@ -2426,7 +2429,7 @@ class Evaluator:
                 f"rung {rung}: the ladder's last step is not a solve at the row's x "
                 "whose stage 1 passed"
             )
-        cure.e2 = self._run_engine(cure.raw)
+        cure.e2 = self._cost_attempt(cure)
         return cure, (rung, history)
 
     def _timed_out(
@@ -2465,7 +2468,7 @@ class Evaluator:
         attempt = self._run_point(request.x, TOLERANCES[request.origin], times)
         if attempt.timed_out or attempt.s is None:
             return attempt
-        attempt.e2 = self._run_engine(attempt.raw)
+        attempt.e2 = self._cost_attempt(attempt)
         if request.origin == "verify" and attempt.record["status"] == "ok":
             try:
                 self._save(request.verifies)
@@ -2516,7 +2519,15 @@ class Evaluator:
         if snapshot is not None and s is not None:
             try:
                 attempt.raw = self._raw(x, snapshot, s)
-                attempt.raw.update(costing)
+                self._merge_costing(attempt.raw, costing, s)
+                if self._full_study:
+                    attempt.cost_point = capex_costing.CostPoint(
+                        self.search_identity.search_id,
+                        self.run_id,
+                        self.ledger.next_eval_id(),
+                        uuid.uuid4().hex,
+                    )
+                    attempt.raw["costing_point"] = asdict(attempt.cost_point)
                 _finite_tree(attempt.raw)
             except (ConstraintError, OverflowError):
                 stage1 = gate.classify(None, snapshot, self._inputs)
@@ -3065,13 +3076,26 @@ class Evaluator:
             first = second
 
     def _costing_observations(self):
-        """These intensive readings affect only equipment costing on a stage-1 pass."""
+        """Read qualified costing operands at the reference feed after stage 1."""
         reader = gate.live_reader(self._read_object, self._inputs.component_order)
         observations = {}
+        issues = {}
         member_error = None
         for group, reads in self._costing_reads.items():
             group_values = {}
             for key, read in reads.items():
+                # P14 established molar density on a solved SRK vapour stream.
+                # A zero-flow vent has no measured flowing vapour phase.
+                if group == "costing_vapour_molar_density_kgmole_m3":
+                    flow = observations.get(
+                        "costing_vapour_molar_flow_kgmole_h", {}
+                    ).get(key)
+                    if flow is None or flow <= 0:
+                        group_values[key] = None
+                        issues.setdefault(group, {})[key] = (
+                            "no positive measured vapour flow at this outlet"
+                        )
+                        continue
                 value = None
                 members = (*_LOOKUP_MEMBERS, read.member, "IsKnown", "GetValue")
                 try:
@@ -3079,12 +3103,20 @@ class Evaluator:
                         observed = reader(read)
                     if not gate.is_sentinel(observed):
                         value = observed
+                    elif self._full_study:
+                        issues.setdefault(group, {})[key] = (
+                            "native read unknown, nonfinite or sentinel"
+                        )
                 except AttributeError as error:
                     if not (
                         hasattr(error, "_e1_member_failure_at") or error.name in members
                     ):
                         raise
                     member_error = error
+                    if self._full_study:
+                        issues.setdefault(group, {})[key] = (
+                            "native COM member unavailable"
+                        )
                 except Exception as error:
                     codes = gate.com_codes(error)
                     if (
@@ -3093,8 +3125,14 @@ class Evaluator:
                         or not (_COSTING_READ_UNAVAILABLE & set(codes))
                     ):
                         raise
+                    if self._full_study:
+                        issues.setdefault(group, {})[key] = (
+                            f"native COM read unavailable; HRESULTs {sorted(codes)}"
+                        )
                 group_values[key] = value
             observations[group] = group_values
+        if self._full_study:
+            observations["costing_read_issues"] = issues
         return observations, member_error
 
     def _gate(self) -> tuple[dict[str, Any], gate.Snapshot | None, float | None, dict]:
@@ -3167,16 +3205,47 @@ class Evaluator:
             )
         return record, captured.get("snapshot"), captured.get("s"), observations
 
-    def _run_engine(self, raw: dict[str, Any]) -> dict[str, Any]:
+    def _merge_costing(self, raw, costing, scale):
+        """Use the same checked conversion for E1 and independently observed W9 reads."""
+        if self._full_study:
+            reference = {g: v for g, v in costing.items() if g != "costing_read_issues"}
+            target = scaled_costing(reference, self._costing_reads, scale)
+            raw.update(
+                target,
+                costing_reference=copy.deepcopy(reference),
+                costing_scale_factor=scale,
+                costing_read_issues=copy.deepcopy(costing["costing_read_issues"]),
+            )
+        else:
+            raw.update(costing)
+
+    def _cost_attempt(self, attempt: _Attempt) -> dict[str, Any]:
+        if not self._full_study:
+            return self._run_engine(attempt.raw)
+        # Only the admitting attempt reaches E2; ladder intermediates do not
+        # supply their scale or native observations to the final cure.
+        return self._run_engine(
+            attempt.raw, scale_factor=attempt.s, cost_point=attempt.cost_point
+        )
+
+    def _run_engine(
+        self, raw: dict[str, Any], *, scale_factor=None, cost_point=None
+    ) -> dict[str, Any]:
         """E2's engine on a point whose stage 1 passed, and ``derived`` from its result
         (second task, point 1); any error is the error exit, never a ``null``."""
         if self._engine is None:
             return {}
         try:
+            kwargs = (
+                {"scale_factor": scale_factor, "cost_point": cost_point}
+                if self._full_study
+                else {}
+            )
             out = self._engine(
                 results=copy.deepcopy(raw),
                 utilities=None if self._utilities is None else dict(self._utilities),
                 settings=self._settings,
+                **kwargs,
             )
             _check_engine_output(out)
             found, breakdown = out["metrics"], out["e2_breakdown"]

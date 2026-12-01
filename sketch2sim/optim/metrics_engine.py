@@ -40,6 +40,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, replace
@@ -73,6 +74,15 @@ VERSION = "e2-3"
 hand when a code change can change a row (schemas 12)."""
 
 SCOPED_VERSION = "e2-4-cs4-capex"
+FULL_STUDY_VERSION = "e2-5-cs4-full-study"
+
+
+def full_study_selected(settings: Mapping[str, Any]) -> bool:
+    """Select the explicitly named study workbook, including approved W9 overrides."""
+    run = settings.get("run")
+    name = run.get("run_name") if isinstance(run, Mapping) else None
+    return isinstance(name, Mapping) and name.get("value") == "cs4_full_study"
+
 
 ENGINE_KEYS: tuple[str, ...] = ("metrics", "e2_breakdown", "prices_used", "flags")
 """What the engine returns, exactly (``orch_decisions_i_e1_2.md``, point 1)."""
@@ -115,6 +125,90 @@ COSTING_READ_MEMBERS = {
 }
 
 
+# P16 and D1 measured total molar flow on each separated outlet. P14 measured
+# molar density on a solved SRK vapour stream. No native liquid density or
+# operating volumetric read has been qualified for these ports.
+@dataclass(frozen=True)
+class PhaseRead:
+    phase: str
+    quantity: str
+    member: str
+    unit: str
+    scaling: str
+    source: str
+    reference: str | None
+
+
+PHASE_READS = {
+    "costing_liquid_molar_flow_kgmole_h": PhaseRead(
+        "liquid",
+        "molar_kmol_h",
+        "MolarFlow",
+        "kgmole/h",
+        "extensive",
+        "P16 and D1 snapshot of this separated liquid outlet",
+        "F_kgmole_h",
+    ),
+    "costing_vapour_molar_flow_kgmole_h": PhaseRead(
+        "vapour",
+        "molar_kmol_h",
+        "MolarFlow",
+        "kgmole/h",
+        "extensive",
+        "P16 and D1 snapshot of this separated vapour outlet",
+        "F_kgmole_h",
+    ),
+    "costing_vapour_molar_density_kgmole_m3": PhaseRead(
+        "vapour",
+        "molar_density_kmol_m3",
+        "MolarDensity",
+        "kgmole/m3",
+        "intensive",
+        "P14 solved SRK vapour stream, COM facts section 18",
+        None,
+    ),
+}
+
+
+def costing_read_members() -> dict[str, tuple[str, str, str, str]]:
+    return {
+        **COSTING_READ_MEMBERS,
+        **{g: ("stream", r.member, r.unit, r.scaling) for g, r in PHASE_READS.items()},
+    }
+
+
+def scaled_costing(reference, expected, scale):
+    """Convert a complete snapshot of qualified reads to the target basis once."""
+    if type(scale) not in (int, float) or not math.isfinite(scale) or scale <= 0:
+        raise MetricsError("full-study costing requires a finite positive scale")
+    if not isinstance(reference, Mapping) or set(reference) != set(expected):
+        raise MetricsError("full-study costing groups differ from the bound read plan")
+    members = costing_read_members()
+    converted = {}
+    for group, names in expected.items():
+        values = reference[group]
+        if not isinstance(values, Mapping) or set(values) != set(names):
+            raise MetricsError(f"full-study costing ports differ for {group}")
+        extensive = members[group][3] == "extensive"
+        target = {}
+        for name, native in values.items():
+            if native is None:
+                target[name] = None
+                continue
+            if (
+                type(native) not in (int, float)
+                or not math.isfinite(native)
+                or native == -32767
+            ):
+                raise MetricsError(
+                    f"invalid reference-basis costing observation {group}.{name}"
+                )
+            value = native * scale if extensive else native
+            target[name] = value if math.isfinite(value) else None
+        converted[group] = target
+    return converted
+
+
 @dataclass(frozen=True)
 class CostingBinding:
     """Authenticated D0 ports and D1 duties in the cs4 equipment assignments."""
@@ -126,6 +220,56 @@ class CostingBinding:
     pressures: Mapping[str, Mapping[str, str]]
     temperatures: Mapping[str, tuple[str, str]]
     top_stage: str
+
+
+@dataclass(frozen=True)
+class FullStudyCostingBinding(CostingBinding):
+    """The separately selected full-study release, including port and bed identity."""
+
+    study_ports: Mapping[str, Mapping[str, Mapping[str, str]]]
+    reference_bed_diameters_m: Mapping[str, float]
+    modelling_register_sha256: str
+    com_registry_sha256: str
+
+    def check(self):
+        for source, digest in (
+            ("modelling register", self.modelling_register_sha256),
+            ("COM registry", self.com_registry_sha256),
+        ):
+            if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
+                raise MetricsError(
+                    f"full-study costing requires the admitted {source} digest"
+                )
+        expected = {
+            key: names
+            for key, names in capex_costing._CS4_STUDY_PORTS.items()
+            if key[1] != "direct_vessel"
+        }
+        actual = {}
+        for item, roles in self.study_ports.items():
+            for port, evidence in roles.items():
+                if (
+                    set(evidence) != {"stream", "phase", "source"}
+                    or not isinstance(evidence["source"], str)
+                    or self.manifest_sha256 not in evidence["source"]
+                    or self.d0_record_sha256 not in evidence["source"]
+                    or evidence["stream"] not in self.pressures.get(item, {}).values()
+                ):
+                    raise MetricsError(
+                        f"invalid authenticated full-study port {item}.{port}"
+                    )
+                actual[item, port] = (evidence["stream"], evidence["phase"])
+        if actual != expected:
+            raise MetricsError(
+                "full-study ports differ from the approved stream and phase assignments"
+            )
+        if set(self.reference_bed_diameters_m) != set(self.bed_names) or any(
+            type(value) not in (float, int) or not math.isfinite(value) or value <= 0
+            for value in self.reference_bed_diameters_m.values()
+        ):
+            raise MetricsError(
+                "full-study reference diameters require both authenticated beds"
+            )
 
 
 CO2_COMPONENTS: tuple[str, ...] = ("CO2", "Carbon dioxide", "CarbonDioxide")
@@ -328,18 +472,45 @@ def _fixed_size_gaps(
     duties = {
         stream.key for stream in plan.energy_streams if stream.group == "duties_kW"
     }
+    liquid_quantities = {
+        r.quantity for r in PHASE_READS.values() if r.phase == "liquid"
+    }
+    observable_liquid_rate = (
+        "volume_m3_h" in liquid_quantities
+        or {"mass_kg_h", "mass_density_kg_m3"} <= liquid_quantities
+        or {"molar_kmol_h", "molar_density_kmol_m3"} <= liquid_quantities
+    )
     gaps = set()
     for unit, spec in items:
         size_gap = (
             f"size of {spec.key}"  # capex_or_missing's reason for an unsized item
         )
         binding = plan.costing_binding
-        if binding and spec.key in binding.pressures:
+        full_study = isinstance(binding, FullStudyCostingBinding)
+        qualified_pressure = full_study and unit in ("V-101", "V-103", "R-101")
+        if binding and spec.key in binding.pressures and not qualified_pressure:
             gaps.add(
                 f"{spec.key}: governing operating gauge pressure and selection source"
             )
+        if full_study and unit == "R-101":
+            reference, _ = capex_costing.sizing_value(
+                settings, "cs4", unit, "reference_shell_diameter"
+            )
+            if any(d != reference for d in binding.reference_bed_diameters_m.values()):
+                gaps.add(
+                    "R-101: signed reference bed diameters differ from the workbook shell diameter"
+                )
         if spec.size == "vessel_volume":
-            if binding:
+            if full_study and unit in ("V-101", "V-103"):
+                if not observable_liquid_rate:
+                    gaps.add(
+                        f"{unit}: no qualified operating liquid volume rate or matched liquid density"
+                    )
+                if unit == "V-103":
+                    gaps.add(
+                        "V-103: no qualified candidate vapour capacity and disengagement evidence"
+                    )
+            elif binding:
                 reason = (
                     "storage inventory basis"
                     if unit == "V-101"
@@ -349,7 +520,12 @@ def _fixed_size_gaps(
             else:
                 gaps.add(f"{spec.key}: {sizing.FLAG_VESSEL_WAITS}")
         elif spec.size in ("tower_volume", "tray_area"):
-            gaps.add(f"{spec.key}: {sizing.FLAG_DIAMETER_NOT_PINNED}")
+            reason = (
+                "no qualified upper and lower section tray loads, properties and geometry"
+                if full_study
+                else sizing.FLAG_DIAMETER_NOT_PINNED
+            )
+            gaps.add(f"{spec.key}: {reason}")
         elif spec.size in ("shaft_power", "fluid_power"):
             if unit not in power_units:
                 gaps.add(size_gap)
@@ -543,6 +719,28 @@ class MetricsEngine:
         settings = self._settings
         if not isinstance(plan, EnginePlan):
             raise MetricsError(f"plan must be an EnginePlan, got {plan!r}")
+        full_study = full_study_selected(settings)
+        if full_study != isinstance(plan.costing_binding, FullStudyCostingBinding):
+            raise MetricsError(
+                "the full-study workbook and authenticated full-study binding must be selected together"
+            )
+        if full_study:
+            plan.costing_binding.check()
+            for item, quantity, approved in (
+                ("V-101", "working_fill_fraction", 0.5),
+                ("V-101", "liquid_holdup_time", 30),
+                ("V-103", "working_fill_fraction", 0.5),
+                ("V-103", "liquid_holdup_time", 5),
+                ("R-101", "reference_shell_diameter", 2.3),
+                ("R-101", "overall_to_bed_length_ratio", 1.42),
+            ):
+                value, path = capex_costing.sizing_value(
+                    settings, "cs4", item, quantity
+                )
+                if value != approved:
+                    raise MetricsError(
+                        f"the selected full-study workbook differs at {path}"
+                    )
         # Copy the supported mapping inputs before validation and row setup.
         # The canonical identity and every subsequent read share this snapshot.
         plan = deepcopy(
@@ -637,6 +835,9 @@ class MetricsEngine:
                     "cs4 CapEx binding: E2 equipment or duties differ from D1"
                 )
             self.version = SCOPED_VERSION
+            if full_study:
+                self.version = FULL_STUDY_VERSION
+                self._scope = "cs4_full_study"
         try:
             gaps = sizing.cost_table_gaps(settings, self._cost_table, scope=self._scope)
         except MetricsError as exc:
@@ -655,6 +856,10 @@ class MetricsEngine:
                 for unit, specs in self._cost_table.items()
             },
         }
+        if full_study:
+            configuration["phase_reads"] = {
+                g: asdict(r) for g, r in PHASE_READS.items()
+            }
         self._configuration_sha256 = hashlib.sha256(
             json.dumps(
                 configuration,
@@ -771,11 +976,9 @@ class MetricsEngine:
     def read_plan(self) -> tuple[dict[str, Any], ...]:
         """Plain data for the caller's ``raw_reads``, one entry per read (point 4)."""
         entries: list[dict[str, Any]] = []
+        table = {**READ_MEMBERS, **costing_read_members()}
 
         def add(group: str, key: str, name: str, components: list[str] | None) -> None:
-            table = (
-                COSTING_READ_MEMBERS if group in COSTING_READ_MEMBERS else READ_MEMBERS
-            )
             word, member, unit, cls = table[group]
             entries.append(
                 {
@@ -817,9 +1020,153 @@ class MetricsEngine:
             ):
                 add("costing_stream_T_C", name, name, None)
             add("costing_top_stage_T_C", binding.top_stage, binding.top_stage, None)
+            if isinstance(binding, FullStudyCostingBinding):
+                for group, definition in PHASE_READS.items():
+                    names = {
+                        port["stream"]
+                        for ports in binding.study_ports.values()
+                        for port in ports.values()
+                        if port["phase"] == definition.phase
+                    }
+                    for name in sorted(names):
+                        add(group, name, name, None)
         return tuple(entries)
 
-    def _physical_inputs(self, results, temperatures):
+    def _full_study_inputs(self, results, scale, point):
+        binding = self._plan.costing_binding
+        if not isinstance(binding, FullStudyCostingBinding):
+            return None
+        if not isinstance(point, capex_costing.CostPoint) or not point.valid():
+            raise MetricsError(
+                "full-study costing requires the actual successful attempt identity"
+            )
+        captured_point = results.get("costing_point")
+        if (
+            not isinstance(captured_point, Mapping)
+            or type(captured_point.get("eval_id")) is not int
+            or captured_point != asdict(point)
+        ):
+            raise MetricsError(
+                "full-study costing point differs from the captured attempt identity"
+            )
+        raw_scale = results.get("costing_scale_factor")
+        if type(raw_scale) not in (int, float) or raw_scale != scale:
+            raise MetricsError(
+                "full-study costing scale differs from the captured scale"
+            )
+        reference = results.get("costing_reference")
+        expected = {}
+        supplemental = costing_read_members()
+        for entry in self.read_plan():
+            if entry["group"] in supplemental:
+                expected.setdefault(entry["group"], set()).add(entry["key"])
+        target = scaled_costing(reference, expected, scale)
+        extra = (
+            {key for key in results if key.startswith("costing_")}
+            - set(expected)
+            - {
+                "costing_reference",
+                "costing_scale_factor",
+                "costing_read_issues",
+                "costing_point",
+            }
+        )
+        if extra:
+            raise MetricsError(f"unqualified full-study costing groups {sorted(extra)}")
+        issues = results.get("costing_read_issues")
+        missing = {
+            g: {name for name, value in values.items() if value is None}
+            for g, values in reference.items()
+            if any(value is None for value in values.values())
+        }
+        if (
+            not isinstance(issues, Mapping)
+            or set(issues) != set(missing)
+            or any(
+                not isinstance(issues[g], Mapping)
+                or set(issues[g]) != names
+                or any(
+                    not isinstance(reason, str) or not reason.strip()
+                    for reason in issues[g].values()
+                )
+                for g, names in missing.items()
+            )
+        ):
+            raise MetricsError(
+                "full-study costing read issues do not match missing native observations"
+            )
+        for name, density in reference.get(
+            "costing_vapour_molar_density_kgmole_m3", {}
+        ).items():
+            flow = reference["costing_vapour_molar_flow_kgmole_h"][name]
+            if density is not None and (flow is None or flow <= 0):
+                raise MetricsError(
+                    f"{name} has no operating vapour flow to qualify its density"
+                )
+        for group, values in target.items():
+            captured = results.get(group)
+            if (
+                not isinstance(captured, Mapping)
+                or set(captured) != set(values)
+                or any(
+                    type(captured[k]) is bool or captured[k] != v
+                    for k, v in values.items()
+                )
+            ):
+                raise MetricsError(
+                    f"full-study {group} differs from its reference-basis observations"
+                )
+        ports = {}
+        for item, roles in binding.study_ports.items():
+            for port, info in roles.items():
+                name, phase = info["stream"], info["phase"]
+                definitions = [
+                    (
+                        "costing_stream_P_kPa",
+                        "pressure_kPa_abs",
+                        "kPa absolute",
+                        "Pressure.GetValue(kPa)",
+                    ),
+                    *(
+                        (
+                            g,
+                            d.quantity,
+                            d.unit,
+                            f"{d.member}.GetValue({d.unit}); {d.source}",
+                        )
+                        for g, d in PHASE_READS.items()
+                        if d.phase == phase
+                    ),
+                ]
+                readings = {}
+                for group, quantity, unit, source in definitions:
+                    value = results[group][name]
+                    source = f"{name}.{source}"
+                    if value is None:
+                        reason = issues.get(group, {}).get(
+                            name, "target conversion outside finite range"
+                        )
+                        source += f"; {reason}"
+                    readings[quantity] = capex_costing.Observation(
+                        value, source, reference[group][name], unit
+                    )
+                ports[item, port] = capex_costing.StudyPort(
+                    point, item, port, name, phase, info["source"], readings
+                )
+        diameters = {
+            name: capex_costing.Observation(
+                diameter,
+                f"D1 {binding.manifest_sha256}: {name} fixed reference-feed tube diameter",
+                diameter,
+                "m",
+            )
+            for name, diameter in binding.reference_bed_diameters_m.items()
+        }
+        return capex_costing.FullStudyInputs(
+            point, scale, ports, reference_bed_diameters_m=diameters
+        )
+
+    def _physical_inputs(self, results, temperatures, study=None):
         binding = self._plan.costing_binding
         if binding is None:
             return None
@@ -850,6 +1197,7 @@ class MetricsEngine:
             pressures[item] = capex_costing.OperatingPressure(readings=readings)
         return capex_costing.PhysicalInputs(
             pressures=pressures,
+            full_study=study,
             exchanger_ends_C={
                 item: (temperature(inlet), temperature(outlet))
                 for item, (inlet, outlet) in binding.temperatures.items()
@@ -937,6 +1285,8 @@ class MetricsEngine:
         results: Mapping[str, Any],
         utilities: Mapping[str, str] | None,
         settings: Mapping[str, Any],
+        scale_factor: float | None = None,
+        cost_point: capex_costing.CostPoint | None = None,
     ) -> dict[str, Any]:
         if _frozen_digest(settings) != self._digest:
             raise MetricsError(
@@ -945,6 +1295,7 @@ class MetricsEngine:
         settings = self._settings
         if not isinstance(results, Mapping):
             raise MetricsError(f"results must be a mapping, got {results!r}")
+        study = self._full_study_inputs(results, scale_factor, cost_point)
         flags = {key: [f"missing: {gap}"] for key, gap in self._drive_gaps.items()}
         if utilities is None:
             flags.setdefault("plan", []).append(FLAG_UTILITIES_FROM_BUILD)
@@ -1055,7 +1406,7 @@ class MetricsEngine:
             compressor_efficiency=self._plan.compressor_efficiency,
             columns=self._plan.columns,
             scope=self._scope,
-            physical=self._physical_inputs(results, temperatures),
+            physical=self._physical_inputs(results, temperatures, study),
         )
         costing_factors = {} if self._scope else None
         capex_MUSD, capex_by_unit, capex_missing = sizing.capex_or_missing(
@@ -1117,6 +1468,12 @@ class MetricsEngine:
         }
         if costing_factors is not None:
             breakdown["costing_factors"] = costing_factors
+        if study is not None:
+            breakdown["costing_point"] = asdict(study.point)
+            breakdown["costing_scale_factor"] = study.scale_factor
+            binding = self._plan.costing_binding
+            breakdown["modelling_register_sha256"] = binding.modelling_register_sha256
+            breakdown["com_registry_sha256"] = binding.com_registry_sha256
         out = {
             "metrics": out_metrics,
             "e2_breakdown": breakdown,
@@ -1218,7 +1575,9 @@ _CS4_POINT_PORTS = {
 }
 
 
-def _costing_binding(manifest, plan) -> CostingBinding:
+def _costing_binding(
+    manifest, plan, *, full_study=False, modelling_register_sha256=None
+) -> CostingBinding:
     """Join the reviewed cs4 equipment to its own verified D1 plan and D0 ports.
 
     M2 passes its already authenticated D1 plan. D0's record identifies the
@@ -1327,7 +1686,7 @@ def _costing_binding(manifest, plan) -> CostingBinding:
                 f"{bed.hysys_name} outlet": bed.outlet,
             }
         )
-    return CostingBinding(
+    binding = CostingBinding(
         plan.manifest_sha256,
         plan.inputs["d0_record_sha256"],
         duties,
@@ -1336,6 +1695,94 @@ def _costing_binding(manifest, plan) -> CostingBinding:
         temperatures,
         top_stage,
     )
+    if not full_study:
+        return binding
+    quench = manifest["units"].get("TEE_FROM_C-101A/B", {}).get("splits", ())
+    require(
+        [
+            split.get("to")
+            for split in quench
+            if split.get("variable_id") == "quench" and split.get("role") == "tunable"
+        ]
+        == ["S7"],
+        "the full-study manifest lacks its S7 quench control",
+    )
+    tank_name, _ = d0.operation_of("V-101")
+    vent = "V-101 Vent"
+    require(
+        tuple(
+            name
+            for port, name in d0.added_outlets.get("V-101", ())
+            if port == "VapourProduct"
+        )
+        == (vent,)
+        and tuple(
+            d0.record["structure_operations"][tank_name]["ports"].get(
+                "VapourProduct", ()
+            )
+        )
+        == (vent,)
+        and vent in streams,
+        "V-101.VapourProduct differs from the unique D0-added, D1-reachable vent",
+    )
+    pressures["V-101"]["vessel vapour outlet"] = vent
+    ports = {}
+    for item, port, stream, phase, identity in (
+        (
+            "V-101",
+            "LiquidProduct",
+            pressures["V-101"]["vessel liquid outlet"],
+            "liquid",
+            "Storage drum outlet",
+        ),
+        (
+            "V-101",
+            "VapourProduct",
+            vent,
+            "vapour",
+            "added_outlets and structure_operations",
+        ),
+        (
+            "V-103",
+            "LiquidProduct",
+            pressures["V-103"]["liquid outlet"],
+            "liquid",
+            "S18",
+        ),
+        (
+            "V-103",
+            "VapourProduct",
+            pressures["V-103"]["vapour outlet"],
+            "vapour",
+            "S17",
+        ),
+        (
+            "R-101",
+            "first_bed_inlet",
+            plan.beds[0].inlet,
+            "bulk",
+            f"{plan.beds[0].hysys_name} connected feed",
+        ),
+    ):
+        require(
+            (stream, phase) == capex_costing._CS4_STUDY_PORTS[item, port],
+            f"{item}.{port} differs from the approved full-study connection",
+        )
+        ports.setdefault(item, {})[port] = {
+            "stream": stream,
+            "phase": phase,
+            "source": f"D0 {binding.d0_record_sha256}: {item}.{port} ({identity}); D1 manifest {binding.manifest_sha256}",
+        }
+    diameters = {bed.hysys_name: bed.diameter for bed in plan.beds}
+    selected = FullStudyCostingBinding(
+        **asdict(binding),
+        study_ports=ports,
+        reference_bed_diameters_m=diameters,
+        modelling_register_sha256=modelling_register_sha256,
+        com_registry_sha256=plan.inputs["registry_sha256"],
+    )
+    selected.check()
+    return selected
 
 
 def plan_from_manifest(
@@ -1347,6 +1794,8 @@ def plan_from_manifest(
     feeds: Mapping[str, str],
     credited_streams: Sequence[str] | None,
     cs4_d1_plan: Any = None,
+    full_study: bool = False,
+    modelling_register_sha256: str | None = None,
 ) -> EnginePlan:
     """An :class:`EnginePlan` from ``spec_manifest.json`` read as plain JSON.
 
@@ -1357,6 +1806,8 @@ def plan_from_manifest(
     stream's are all of ``components``. The cs4 separator tee identifies its
     physical S16 purge independently of these cost inputs.
     """
+    if full_study and cs4_d1_plan is None:
+        raise MetricsError("the full study requires an authenticated cs4 D1 plan")
     units = manifest.get("units")
     streams = manifest.get("streams")
     if not isinstance(units, Mapping) or not isinstance(streams, Mapping):
@@ -1471,5 +1922,10 @@ def plan_from_manifest(
         cs4_purge_stream=purge,
         costing_binding=None
         if cs4_d1_plan is None
-        else _costing_binding(manifest, cs4_d1_plan),
+        else _costing_binding(
+            manifest,
+            cs4_d1_plan,
+            full_study=full_study,
+            modelling_register_sha256=modelling_register_sha256,
+        ),
     )

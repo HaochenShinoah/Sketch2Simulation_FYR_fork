@@ -1284,7 +1284,20 @@ class _FourPhaseSearch(Search):
             )
         return parts
 
-    def run(self, missing: Any, identity: SearchIdentity | None) -> SearchResult:
+    def run(
+        self,
+        missing: Any,
+        identity: SearchIdentity | None,
+        *,
+        _vehicle_constraint_witness: backbone.VehicleConstraintWitness | None = None,
+    ) -> SearchResult:
+        if (
+            _vehicle_constraint_witness is not None
+            and self.base_case_id != "vehicle_safety"
+        ):
+            raise ConfigError(
+                "the constraint-vector continuation requires VehicleSafety"
+            )
         if missing is not None and not isinstance(missing, (str, Mapping)):
             missing = tuple(missing)
         gaps = [
@@ -1365,6 +1378,11 @@ class _FourPhaseSearch(Search):
                 space=self.space,
                 settings=self.settings,
                 returned_rows=tuple(self.prefix.values()),
+                **(
+                    {"_vehicle_constraint_witness": _vehicle_constraint_witness}
+                    if _vehicle_constraint_witness is not None
+                    else {}
+                ),
             )
             self._report_backbone(backbone_result)
             if backbone_result.completed:
@@ -1501,6 +1519,7 @@ def run_search(
     | None = None,
     missing: Any = None,
     search_identity: SearchIdentity | None = None,
+    _vehicle_constraint_witness: backbone.VehicleConstraintWitness | None = None,
 ) -> SearchResult:
     """Run E3 against E1's sequential ports, or return its previously verified stop.
 
@@ -1523,7 +1542,11 @@ def run_search(
         clock=clock,
         acquire=acquire,
         proposer=proposer,
-    ).run(missing, search_identity)
+    ).run(
+        missing,
+        search_identity,
+        _vehicle_constraint_witness=_vehicle_constraint_witness,
+    )
 
 
 def _process_objectives(spec: SearchSpec) -> tuple[str, ...]:

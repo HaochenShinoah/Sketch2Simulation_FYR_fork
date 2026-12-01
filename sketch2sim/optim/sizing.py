@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 from sketch2sim.optim import capex_costing, metrics
@@ -294,6 +294,7 @@ class SizedItem:
     pressure: capex_costing.OperatingPressure | None = None
     diameter: capex_costing.Observation | None = None
     tray_count: int | None = None
+    allowance_ratio: float | None = None
 
 
 # Point 14: the size kinds of the table, with the unit of each and the field
@@ -499,6 +500,240 @@ def _separator_size(
     return throughput * minutes / (60 * fill), []
 
 
+def _vapour_capacity_diameter(study, liquid_properties, gas, liquid_diameter, evidence):
+    """Check the actual gas loading on the larger of the two candidate diameters."""
+    capacity = study.v103_capacity
+    if (
+        gas is None
+        or capacity is None
+        or capacity.point != study.point
+        or not capacity.point.valid()
+        or capacity.orientation != "vertical"
+        or not isinstance(capacity.internals, str)
+        or not capacity.internals.strip()
+        or capacity.disengagement_verified is not True
+        or not isinstance(capacity.disengagement_source, str)
+        or not capacity.disengagement_source.strip()
+    ):
+        return (
+            None,
+            "V-103 needs the candidate's gas port, vertical internals and supported disengagement check",
+        )
+    gas_properties = gas.phase_properties(study.scale_factor)
+    gas_flow = gas_properties.volume_m3_h
+    rho_liquid = liquid_properties.mass_density_kg_m3
+    rho_gas = gas_properties.mass_density_kg_m3
+    k = capex_costing.sourced_value(capacity.k_m_s, ("m/s",))
+    fraction = capex_costing.sourced_value(
+        capacity.operating_fraction, ("fraction", "-")
+    )
+    free_area = capex_costing.sourced_value(
+        capacity.free_area_fraction, ("fraction", "-")
+    )
+    minimum = capex_costing.sourced_value(
+        capacity.minimum_loading_fraction, ("fraction", "-")
+    )
+    excludes_minimum = bool(
+        isinstance(capacity.turndown_not_applicable_source, str)
+        and capacity.turndown_not_applicable_source.strip()
+    )
+    evidence.update(
+        gas_flow_target_m3_h=gas_flow,
+        gas_flow_basis=gas_properties.volume_method,
+        gas_phase_evidence=asdict(gas_properties),
+        liquid_density_kg_m3=rho_liquid,
+        liquid_density_basis=liquid_properties.density_method,
+        gas_density_kg_m3=rho_gas,
+        gas_density_basis=gas_properties.density_method,
+        k_m_s=k,
+        k_source=capacity.k_m_s.source if capacity.k_m_s else None,
+        operating_fraction=fraction,
+        operating_fraction_source=capacity.operating_fraction.source
+        if capacity.operating_fraction
+        else None,
+        free_area_fraction=free_area,
+        free_area_source=capacity.free_area_fraction.source
+        if capacity.free_area_fraction
+        else None,
+        internals=capacity.internals,
+        orientation=capacity.orientation,
+        disengagement_source=capacity.disengagement_source,
+        minimum_loading_fraction=minimum,
+        minimum_loading_source=capacity.minimum_loading_fraction.source
+        if capacity.minimum_loading_fraction
+        else None,
+        turndown_not_applicable_source=capacity.turndown_not_applicable_source,
+    )
+    if gas_properties.conflicts:
+        return None, "V-103 vapour outlet: " + "; ".join(gas_properties.conflicts)
+    if (
+        gas_flow is None
+        or rho_gas is None
+        or rho_liquid is None
+        or not (0 < rho_gas < rho_liquid)
+        or k is None
+        or k <= 0
+        or fraction is None
+        or not 0 < fraction <= 1
+        or free_area is None
+        or not 0 < free_area <= 1
+    ):
+        return (
+            None,
+            "V-103 needs supported vapour flow, both mass densities, K, operating and free-area fractions",
+        )
+    if (
+        capacity.minimum_loading_fraction is not None
+        and (excludes_minimum or minimum is None or not 0 <= minimum <= fraction)
+    ) or (capacity.minimum_loading_fraction is None and not excludes_minimum):
+        return (
+            None,
+            "V-103 needs its applicable minimum loading or a source establishing no minimum",
+        )
+    flood = k * math.sqrt((rho_liquid - rho_gas) / rho_gas)
+    allowed = fraction * flood
+    gas_area = gas_flow / 3600 / allowed if allowed > 0 else math.inf
+    gas_diameter = math.sqrt(4 * gas_area / (math.pi * free_area))
+    if not math.isfinite(gas_diameter) or not math.isfinite(flood) or flood <= 0:
+        return None, "V-103 vapour capacity calculation outside finite range"
+    selected = max(liquid_diameter, gas_diameter)
+    area = math.pi * (selected / 2) * (selected / 2) * free_area
+    if not math.isfinite(area) or area <= 0:
+        return None, "V-103 available outlet area is outside the finite positive range"
+    velocity = (gas_flow / 3600) / area
+    reconstructed_loading = velocity / flood
+    # The gas-sized section is constructed at exactly this operating fraction.
+    # Recomputing it through the rounded diameter can move an inclusive boundary.
+    loading = fraction if gas_diameter >= liquid_diameter else reconstructed_loading
+    evidence.update(
+        limit_velocity_m_s=flood,
+        allowable_velocity_m_s=allowed,
+        vapour_min_diameter_m=gas_diameter,
+        selected_diameter_m=selected,
+        available_vapour_area_m2=area,
+        operating_velocity_m_s=velocity,
+        loading_fraction=loading,
+        reconstructed_loading_fraction=reconstructed_loading,
+    )
+    if minimum is not None and loading < minimum:
+        return (
+            None,
+            "V-103 selected diameter is below the supported minimum gas loading",
+        )
+    return selected, None
+
+
+def _study_drum_size(settings, unit, study, evidence):
+    """Size the heater feed buffer or the vertical flash drum at target production."""
+    liquid = study.port(unit, "LiquidProduct") if study else None
+    if liquid is None:
+        return None, None, ["missing current-point, bound liquid outlet for " + unit]
+    liquid_properties = liquid.phase_properties(study.scale_factor)
+    throughput = liquid_properties.volume_m3_h
+    fill, fill_path = capex_costing.sizing_value(
+        settings, "cs4", unit, "working_fill_fraction"
+    )
+    minutes, time_path = capex_costing.sizing_value(
+        settings, "cs4", unit, "liquid_holdup_time"
+    )
+    evidence.update(
+        liquid_flow_target_m3_h=throughput,
+        liquid_flow_basis=liquid_properties.volume_method,
+        liquid_phase_evidence=asdict(liquid_properties),
+        fill_fraction=fill,
+        fill_setting=fill_path,
+        holdup_min=minutes,
+        holdup_setting=time_path,
+    )
+    if liquid_properties.conflicts:
+        return (
+            None,
+            None,
+            [f"{unit} liquid outlet: " + "; ".join(liquid_properties.conflicts)],
+        )
+    if not throughput or fill is None or minutes is None:
+        return (
+            None,
+            None,
+            [
+                f"{unit}: positive target liquid flow, scoped holdup and working fill are required"
+            ],
+        )
+    ratio = metrics.positive(
+        "vessel L/D", metrics.setting_number(settings, "sizing", "vessel_L_over_D")
+    )
+    minimum_volume = throughput * minutes / (60 * fill)
+    if not math.isfinite(minimum_volume) or minimum_volume <= 0:
+        return (
+            None,
+            None,
+            [f"{unit}: liquid inventory outside finite positive volume range"],
+        )
+    diameter, length = cylinder_from_volume(minimum_volume, ratio)
+    volume = minimum_volume
+    evidence.update(
+        liquid_min_volume_m3=minimum_volume,
+        liquid_min_diameter_m=diameter,
+        vessel_L_over_D=ratio,
+    )
+    if unit == "V-103":
+        gas = study.port(unit, "VapourProduct")
+        selected, missing = _vapour_capacity_diameter(
+            study, liquid_properties, gas, diameter, evidence
+        )
+        if missing:
+            return None, None, [missing]
+        if selected > diameter:
+            diameter, length = selected, ratio * selected
+            volume = math.pi * (diameter / 2) * (diameter / 2) * length
+    if not all(math.isfinite(v) and v > 0 for v in (diameter, length, volume)):
+        return None, None, [f"{unit}: cylinder geometry outside finite positive range"]
+    evidence.update(
+        diameter_m=diameter,
+        height_m=length if unit == "V-103" else None,
+        length_m=length,
+        attained_holdup_min=60 * volume * fill / throughput,
+    )
+    return (
+        volume,
+        capex_costing.Observation(
+            diameter, f"{unit} candidate geometry at {study.point}"
+        ),
+        [],
+    )
+
+
+def _study_reactor_diameter(settings, names, study, evidence):
+    reference, path = capex_costing.sizing_value(
+        settings, "cs4", "R-101", "reference_shell_diameter"
+    )
+    if study is None or not study.valid():
+        return None
+    evidence.update(
+        reference_shell_diameter_m=reference,
+        diameter_setting=path,
+        scale_factor=study.scale_factor,
+    )
+    if reference is None or len(names) != 2 or len(set(names)) != 2:
+        return None
+    reference_reads = [study.reference_bed_diameters_m.get(name) for name in names]
+    if any(
+        capex_costing.sourced_value(read, ("m",)) != reference
+        for read in reference_reads
+    ):
+        return None
+    diameter = reference * math.sqrt(study.scale_factor)
+    evidence.update(
+        diameter_m=diameter,
+        reference_bed_sources=dict(
+            zip(names, (read.source for read in reference_reads), strict=True)
+        ),
+    )
+    return capex_costing.Observation(
+        diameter, f"{path} times sqrt(scale_factor) at {study.point}"
+    )
+
+
 def size_items(
     settings: Mapping[str, Any],
     table: Mapping[str, tuple[CostSpec, ...] | str],
@@ -522,7 +757,8 @@ def size_items(
     """
     # The caller must bind the study and its equipment/duties explicitly. Names and
     # CostSpec equality alone cannot identify the plant.
-    scoped = scope == "cs4" and "capex_inputs" in settings
+    full_study = scope == "cs4_full_study"
+    scoped = full_study or (scope == "cs4" and "capex_inputs" in settings)
     reads = physical or capex_costing.PhysicalInputs()
     items: list[SizedItem] = []
     sizes: dict[str, dict[str, Any]] = {}
@@ -530,6 +766,31 @@ def size_items(
     for unit, specs in sorted(table.items()):
         if isinstance(specs, str):
             continue
+        study = reads.full_study
+        hydraulic_diameter = None
+        if (
+            full_study
+            and unit == "T-101"
+            and unit in columns
+            and study is not None
+            and study.valid()
+        ):
+            from sketch2sim.optim.column_hydraulics import assess_column
+
+            assessment = assess_column(
+                study.column_hydraulics,
+                study.point,
+                scale_factor=study.scale_factor,
+                tray_count=columns[unit][0],
+                tray_spacing_m=metrics.setting_number(
+                    settings, "sizing", "tray_spacing_m"
+                ),
+            )
+            sizes.setdefault(unit, {})["hydraulics"] = assessment.as_dict()
+            if assessment.diameter_m is not None:
+                hydraulic_diameter = capex_costing.Observation(
+                    assessment.diameter_m, assessment.source
+                )
         for spec in specs:
             assigned = _bound_purchase(settings, unit, spec) if scoped else None
             if assigned is not None:
@@ -540,6 +801,26 @@ def size_items(
                     flags=tuple(flag for flag in spec.flags if flag != _UNCONFIRMED),
                 )
             diameter = reads.diameters_m.get(unit) if scoped else None
+            pressure = reads.pressures.get(spec.key) if scoped else None
+            allowance_ratio = None
+            evidence = sizes.setdefault(unit, {})
+            if full_study and unit in ("V-101", "V-103", "R-101"):
+                pressure = capex_costing.study_vessel_pressure(study, unit)
+                diameter = None
+                evidence["scale_factor"] = (
+                    study.scale_factor if study and study.valid() else None
+                )
+                evidence["ports"] = (
+                    {
+                        key: port.evidence()
+                        for (item, key), port in study.ports.items()
+                        if item == unit and study.port(item, key) is not None
+                    }
+                    if study
+                    else {}
+                )
+            if full_study and unit == "T-101":
+                diameter = hydraulic_diameter
             d = capex_costing.observed(diameter)
             tray_count = None
             size_unit, name = SIZE_KINDS[spec.size]
@@ -575,17 +856,55 @@ def size_items(
                 )
                 item_flags.extend(more)
             elif spec.size == "bed_volume":
-                size, more = _bed_volume(beds.get(unit, ()), bed_volumes_m3)
+                names = beds.get(unit, ())
+                if full_study and unit == "R-101":
+                    size, more = None, []
+                    volumes = [(bed_volumes_m3 or {}).get(name) for name in names]
+                    if (
+                        len(names) == 2
+                        and len(set(names)) == 2
+                        and all(
+                            type(value) in (int, float)
+                            and math.isfinite(value)
+                            and value > 0
+                            for value in volumes
+                        )
+                        and math.isfinite(sum(volumes))
+                    ):
+                        size = sum(volumes)
+                    else:
+                        more.append(
+                            "R-101 requires both distinct, finite positive target bed volumes"
+                        )
+                    diameter = _study_reactor_diameter(settings, names, study, evidence)
+                    allowance_ratio, _ = capex_costing.sizing_value(
+                        settings, "cs4", unit, "overall_to_bed_length_ratio"
+                    )
+                    if allowance_ratio is not None and allowance_ratio < 1:
+                        raise MetricsError(
+                            "R-101 overall-to-bed-length ratio is below one"
+                        )
+                else:
+                    size, more = _bed_volume(names, bed_volumes_m3)
                 item_flags.extend(more)
             elif spec.size == "vessel_volume":
-                if scoped:
+                if full_study and unit in ("V-101", "V-103"):
+                    size, diameter, more = _study_drum_size(
+                        settings, unit, study, evidence
+                    )
+                    item_flags.extend(more)
+                elif scoped:
                     size, more = _separator_size(settings, unit, reads)
                     item_flags.extend(more)
                 else:
                     item_flags.append(FLAG_VESSEL_WAITS)
             elif spec.size in ("tower_volume", "tray_area"):
                 if d is None or d <= 0:
-                    item_flags.append(FLAG_DIAMETER_NOT_PINNED)
+                    item_flags.append(
+                        "diameter: full-study T-101 needs qualified upper and lower tray hydraulics at this point"
+                        if full_study and unit == "T-101"
+                        else FLAG_DIAMETER_NOT_PINNED
+                    )
                 if unit in columns and (spec.size == "tower_volume" or scoped):
                     n_stages, has_cr = columns[unit]
                     column = metrics.column_size(
@@ -637,10 +956,11 @@ def size_items(
                     size,
                     size_unit,
                     flags=tuple(item_flags),
-                    scope="cs4" if scoped else None,
-                    pressure=reads.pressures.get(spec.key) if scoped else None,
+                    scope=scope if scoped else None,
+                    pressure=pressure,
                     diameter=diameter,
                     tray_count=tray_count,
+                    allowance_ratio=allowance_ratio,
                 )
             )
     return items, sizes, {k: sorted(set(v)) for k, v in flags.items()}
@@ -678,7 +998,7 @@ def cost_table_gaps(
         if not isinstance(specs, str)
         for spec in specs
     ]
-    if scope != "cs4" or "capex_inputs" not in settings:
+    if scope != "cs4_full_study" and (scope != "cs4" or "capex_inputs" not in settings):
         return class_gaps(settings, [spec.equipment_class for _, spec in purchases])
     gaps = []
     for unit, spec in purchases:
@@ -698,6 +1018,82 @@ def cost_table_gaps(
                 if row.get(k) is None
             )
     return tuple(sorted(set(gaps)))
+
+
+def _purchase_at_size(settings, item, row, factors, size, reasons, factor_gap):
+    """Price the given purchased size only inside its own correlation domain."""
+    reasons = list(reasons)
+    if size is None:
+        reasons.append(f"size of {item.spec.key}")
+    elif row is not None:
+        basis = metrics.correlation_row(settings, row["equipment_class"])
+        if item.size_unit != basis["size_unit"]:
+            raise MetricsError(
+                f"{item.spec.key}: incompatible purchased-size unit {item.size_unit!r}"
+            )
+        if not basis["s_min"] <= size <= basis["s_max"]:
+            reasons.append(
+                f"size of {item.spec.key} outside [{basis['s_min']}, {basis['s_max']}] {item.size_unit}"
+            )
+    if factor_gap:
+        reasons.append(f"{item.spec.key}: {factor_gap}")
+    if reasons:
+        return None, reasons
+    cp = metrics.purchased_cost(
+        settings, row["equipment_class"], size, item.size_unit
+    ).cp0_USD
+    price = {
+        name: metrics.positive(f"{item.spec.key}: {name}", cp * mult) / 1e6
+        for name, mult in zip(("bare_module", "base_bare_module"), factors, strict=True)
+    }
+    price["indexed_purchased_MUSD"] = cp / 1e6
+    return price, []
+
+
+def _reactor_price_details(
+    settings, item, row, factors, common, factor_gap, nominal, nominal_reasons
+):
+    ratio = item.allowance_ratio
+    size = item.size * ratio if ratio is not None and item.size is not None else None
+    if size is not None and not math.isfinite(size):
+        size = None
+    alternate, reasons = _purchase_at_size(
+        settings, item, row, factors, size, common, factor_gap
+    )
+    if ratio is None:
+        reasons.append("capex_inputs.sizing.cs4.R-101.overall_to_bed_length_ratio")
+    factor = metrics.positive(
+        "contingency_fee_factor",
+        metrics.setting_number(settings, "economics", "contingency_fee_factor"),
+    )
+
+    def basis(volume, price, missing):
+        bare = price["bare_module"] if price else None
+        return {
+            "volume_m3": volume,
+            "indexed_purchased_MUSD": price["indexed_purchased_MUSD"]
+            if price
+            else None,
+            "bare_module_MUSD": bare,
+            "base_bare_module_MUSD": price["base_bare_module"] if price else None,
+            "total_module_contribution_MUSD": factor * bare
+            if bare is not None
+            else None,
+            "incremental_contingency_and_fees_MUSD": (factor - 1) * bare
+            if bare is not None
+            else None,
+            "missing": list(missing),
+        }
+
+    return {
+        "nominal": basis(item.size, nominal, nominal_reasons),
+        "overall_length_allowance": basis(size, alternate, reasons),
+        "overall_to_bed_length_ratio": ratio,
+        "contingency_fee_factor": factor,
+        "costing_gap": "costing_gap:R-101:shell_allowance",
+        "omission": "The nominal shell omits the heads, supports and interbed quench space.",
+        "model_limitation": "The imposed 50 kPa drop per bed has no independent packed-bed hydraulic verification.",
+    }
 
 
 def _scoped_capex(
@@ -723,40 +1119,32 @@ def _scoped_capex(
         )
         if costing_factors is not None:
             costing_factors[key] = pressure
-        if item.size is None:
-            reasons.append(f"size of {key}")
-        elif row is not None:
-            basis = metrics.correlation_row(settings, row["equipment_class"])
-            if item.size_unit != basis["size_unit"]:
-                raise MetricsError(
-                    f"{key}: incompatible purchased-size unit {item.size_unit!r}"
-                )
-            if not basis["s_min"] <= item.size <= basis["s_max"]:
-                reasons.append(
-                    f"size of {key} outside [{basis['s_min']}, {basis['s_max']}] {item.size_unit}"
-                )
-        factors = None
+        factors = cause = None
         if row is not None:
             factors, cause = capex_costing.module_factors(
                 row, pressure, item.tray_count
             )
-            if cause:
-                reasons.append(f"{key}: {cause}")
-        if reasons:
-            missing.update(reasons)
+        nominal, nominal_missing = _purchase_at_size(
+            settings, item, row, factors, item.size, reasons, cause
+        )
+        if (
+            item.scope == "cs4_full_study"
+            and key == "R-101"
+            and costing_factors is not None
+        ):
+            pressure["volume_bases"] = _reactor_price_details(
+                settings, item, row, factors, reasons, cause, nominal, nominal_missing
+            )
+        if nominal_missing:
+            missing.update(nominal_missing)
             if flags_by_unit is not None:
-                _record_flags(flags_by_unit, item.unit, key, reasons)
+                _record_flags(flags_by_unit, item.unit, key, nominal_missing)
             continue
-        cp = metrics.purchased_cost(
-            settings, row["equipment_class"], item.size, item.size_unit
-        ).cp0_USD
         part = by_unit.setdefault(
             item.unit, {"bare_module": 0.0, "base_bare_module": 0.0}
         )
-        for name, mult in zip(
-            ("bare_module", "base_bare_module"), factors, strict=True
-        ):
-            part[name] += metrics.positive(f"{key}: {name}", cp * mult) / 1e6
+        for name in part:
+            part[name] += nominal[name]
     if missing or not items:
         return None, None, tuple(sorted(missing or {"no cost item"}))
     factor = metrics.positive(
@@ -785,7 +1173,9 @@ def capex_or_missing(
     When supplied, flags_by_unit receives the costing flags with their item keys.
     """
     if any(item.scope is not None for item in items):
-        if any(item.scope != "cs4" for item in items):
+        if items[0].scope not in ("cs4", "cs4_full_study") or any(
+            item.scope != items[0].scope for item in items
+        ):
             raise MetricsError(
                 "inconsistent purchase scopes in one capital-cost calculation"
             )

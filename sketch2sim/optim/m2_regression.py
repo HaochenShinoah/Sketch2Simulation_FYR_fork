@@ -220,6 +220,33 @@ def comparison(
     if not isinstance(raw, dict):
         out["missing"].append("scaled E1 raw record")
         return out
+    full_study = metrics_engine.full_study_selected(settings)
+    if full_study:
+        binding = energy_plan.costing_binding
+        engine = metrics_engine.MetricsEngine(settings=settings, plan=energy_plan)
+        expected = {(e["group"], e["key"]): e for e in engine.read_plan()}
+        expected.update(
+            {
+                ("bed_T_out_C", b.hysys_name): dict(
+                    group="bed_T_out_C",
+                    key=b.hysys_name,
+                    object="stream",
+                    name=b.outlet,
+                    member="Temperature",
+                    unit="C",
+                    components=None,
+                    **{"class": "intensive"},
+                )
+                for b in plan.beds
+            }
+        )
+        require(
+            len(reads) == len(expected)
+            and all(expected.get((e["group"], e["key"])) == e for e in reads)
+            and len({(e["group"], e["key"]) for e in reads}) == len(reads),
+            "regression reads differ from the complete authenticated full-study plan",
+        )
+        out["additional_observations"] = []
 
     def record(key, measured, factor, unit):
         prior = shared.get(key)
@@ -244,8 +271,55 @@ def comparison(
         if not fits:
             out["failed"].append(key)
 
+    def additional(entry, phase, quantity, source):
+        group, key = entry["group"], entry["key"]
+        measured = raw.get(group, {}).get(key)
+        native = raw.get("costing_reference", {}).get(group, {}).get(key)
+        missing = (
+            None
+            if finite(measured)
+            else raw.get("costing_read_issues", {})
+            .get(group, {})
+            .get(key, "no usable target observation")
+        )
+        out["additional_observations"].append(
+            dict(
+                group=group,
+                stream=entry["name"],
+                phase=phase,
+                quantity=quantity,
+                value=measured,
+                reference_value=native,
+                unit=entry["unit"],
+                basis="target production; reference value scaled once"
+                if entry["class"] == "extensive"
+                else "intensive; unchanged from reference feed",
+                source=source,
+                missing_reason=missing,
+            )
+        )
+
+    definitions = {
+        **metrics_engine.READ_MEMBERS,
+        **metrics_engine.costing_read_members(),
+        "bed_T_out_C": ("stream", "Temperature", "C", "intensive"),
+    }
     for entry in reads:
         group, name, key = entry["group"], entry["name"], entry["key"]
+        require(group in definitions, f"unclassified regression read {group}.{key}")
+        word, member, unit, scaling = definitions[group]
+        # Historical public projections retained unit and scaling but could omit
+        # object/member. The full study has already matched every field above.
+        require(
+            (
+                entry.get("object", word),
+                entry.get("member", member),
+                entry["unit"],
+                entry["class"],
+            )
+            == definitions[group],
+            f"mismatched regression read {group}.{key}: expected {word}.{member}, {unit}, {scaling}",
+        )
         factor = scale if entry["class"] == "extensive" else 1.0
         if group in ("duties_kW", "power_kW"):
             observation = "duty_kW:" + name
@@ -256,9 +330,38 @@ def comparison(
         elif group == "costing_stream_P_kPa":
             observation = f"stream:{name}:P_kPa"
         elif group == "costing_top_stage_T_C":
+            if full_study:
+                additional(
+                    entry,
+                    "column top stage",
+                    "temperature",
+                    "D0 column and D1 tray section; P2/P6 TopStageTemperature",
+                )
             continue
-        else:
+        elif group in ("stream_T_C", "costing_stream_T_C"):
             observation = f"stream:{name}:T_C"
+        elif group in metrics_engine.PHASE_READS:
+            require(
+                full_study, f"phase observation {group} requires its full-study binding"
+            )
+            definition = metrics_engine.PHASE_READS[group]
+            port = next(
+                p
+                for roles in binding.study_ports.values()
+                for p in roles.values()
+                if p["stream"] == name and p["phase"] == definition.phase
+            )
+            if definition.reference is None:
+                additional(
+                    entry,
+                    definition.phase,
+                    definition.quantity,
+                    f"{port['source']}; {definition.source}",
+                )
+                continue
+            observation = f"stream:{name}:{definition.reference}"
+        else:
+            raise ValueError(f"no D1 quantity classification for {group}.{key}")
         record(observation, raw.get(group, {}).get(key), factor, entry["unit"])
     record(
         f"stream:{plan.gate_inputs.product.stream}:flow:Benzene",

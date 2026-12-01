@@ -1179,3 +1179,227 @@ def test_real_observer_through_phase_one_f1_native_inventory_w9_and_f2(
         register=template.register,
     )
     assert result.receipt.name in (folder / "report.md").read_text(encoding="utf-8")
+
+
+def test_dispatcher_reconstructs_full_study_binding_from_signed_tray_control(
+    tmp_path, monkeypatch, cs4_workbook
+):
+    from sketch2sim.optim.capex_costing import CostPoint
+
+    from . import test_pareto_verification as producer
+    from . import test_scenario_observation as plant
+    from .test_capex_gap_reporting import freeze_original_register
+
+    # The dispatcher needs a published F1 cohort. This synthetic economic scope
+    # prices only the eligible reactor and supplies the two motor efficiencies.
+    # The complete cs4 plant remains unpriced in the ordinary full-study test.
+    for unit in sizing.CS4_COST_TABLE:
+        if unit != "R-101":
+            monkeypatch.setitem(
+                sizing.CS4_COST_TABLE, unit, "existing synthetic equipment"
+            )
+    plant_dir = tmp_path / "plant"
+    plant_dir.mkdir()
+    subject, _, physical, _, _, d1 = plant.make_setup(
+        plant_dir,
+        monkeypatch,
+        cs4_workbook,
+        "0.7",
+        scoped_costing=True,
+        full_study=True,
+    )
+    settings = copy.deepcopy(subject.settings)
+    for key in (
+        "electric_drive_efficiency_pump",
+        "electric_drive_efficiency_compressor",
+    ):
+        settings["sizing"][key] = {**settings["sizing"][key], "value": 1.0}
+    settings["sha256"] = settings_sha256(settings)
+    monkeypatch.setattr(
+        external, "nominal_manifest", lambda: copy.deepcopy(subject.manifest)
+    )
+    original_init = producer.Nominal.__init__
+    charges = {}
+
+    def build_evaluator(port, *args, **kwargs):
+        original_init(port, *args, **kwargs)
+        engine, _, _ = plant.w._engine(
+            physical,
+            d1,
+            subject.manifest,
+            port.settings,
+            modelling_register_sha256=subject.register_pin(),
+        )
+        port.inputs_sha256, witness = external.original_tray_inputs(
+            tmp_path / "producing_e1", port.settings, engine._plan, port.variables
+        )
+        charges.update(port=port, engine=engine, witness=witness)
+
+    monkeypatch.setattr(producer.Nominal, "__init__", build_evaluator)
+
+    def price(row):
+        if row.get("metrics") is None:
+            return
+        ev = charges["port"]
+        raw = copy.deepcopy(subject.verify_row["raw"])
+        point = CostPoint(
+            ev.search_identity.search_id,
+            row["run_id"],
+            row["eval_id"],
+            f"{row['eval_id']:032x}",
+        )
+        raw["costing_point"] = asdict(point)
+        scale = row["scale_factor"] = subject.verify_row["scale_factor"]
+        cost = charges["engine"](
+            results=raw,
+            utilities=raw["utilities"],
+            settings=ev.settings,
+            scale_factor=scale,
+            cost_point=point,
+        )
+        assert all(cost["metrics"][key] is not None for key in w9.OBJECTIVES), cost[
+            "flags"
+        ]
+        row.update(metrics=cost["metrics"], e2_breakdown=cost["e2_breakdown"], raw=raw)
+
+    case = ReportSearch(
+        tmp_path / "f1",
+        settings,
+        1,
+        transform=price,
+        manifest=subject.manifest,
+        register=subject.register,
+    )
+    (_,) = case.delivery.points
+    freeze_original_register(
+        case, subject.register, raw=subject.modelling_register.path.read_bytes()
+    )
+    monkeypatch.setattr(external, "nominal_search_id", lambda: case.identity.search_id)
+    selected = variant(case, "E2")
+    (verified,) = case.verification.front
+    row = verified.verify
+    idx = verified.subject["eval_id"]
+    column = d1.column
+    case_pin = case.delivery.files_sha256[f"pareto/point_{idx}.hsc"]
+    binding = asdict(charges["engine"]._plan.costing_binding)
+    controls = {
+        "producer": "sketch2sim.optim.specification_exec._Run.check",
+        "producer_sha256": external.file_pin("specification_exec.py"),
+        "column_hysys_name": column,
+        "nominal_manifest": subject.manifest,
+        "full_study_costing_binding": binding,
+    }
+    observation = {
+        "observed_case_sha256": case_pin,
+        "access": "tray_section.NumberOfTrays.get",
+        "column_id": "T-101",
+        "tray_section": "Main Tower",
+        "objects": {
+            column: external.observed_member(
+                column, "NumberOfTrays", 25, "tray_section.NumberOfTrays.get"
+            )
+        },
+    }
+    economics = workflow.TrayEconomics(
+        d1.gate_inputs.product.component,
+        d1.gate_inputs.component_order,
+        d1.gate_inputs.molecular_weights,
+        physical.feeds,
+        physical.credited_streams,
+    )
+
+    def request(metadata, number):
+        observed = external.manifest_bundle(
+            tmp_path,
+            selected,
+            row,
+            case_pin,
+            "verified_tray_read",
+            observation,
+            metadata,
+        )
+        return packet(
+            observed,
+            selected,
+            idx,
+            attempt=number,
+            tray_economics=economics,
+            evaluator_inputs=charges["witness"],
+        )
+
+    req = request(controls, 1)
+    original = (case.folder / "evaluations.jsonl").read_bytes()
+    actual = workflow.run_scenarios(
+        case.folder, case.delivery, packets=[req], time=allowance([req])
+    )
+    assert actual.attempts[0]["status"] == "recosted", actual.attempts
+    native = [
+        c
+        for v in actual.matrix["variants"]
+        if v["route"] == "HYSYS"
+        for c in v["cells"]
+    ]
+    assert native and all(
+        c["outcome"] == "unassessed" and "pending Run 2a qualification" in c["reason"]
+        for c in native
+    )
+    (cell,) = matrix_variant(actual, req)["cells"]
+    saved = actual.matrix["custody"]["attempt_documents"][
+        cell["attempts"][0]["sha256"]
+    ]["assessment"]["source"]
+    assert (
+        saved["e2_result"]["e2_breakdown"]["costing_point"]
+        == row["e2_breakdown"]["costing_point"]
+    )
+    assert saved["pins"]["scaled_raw"] == w9._digest(row["raw"])
+    assert w9._digest(saved["plan"]["costing_binding"]) == w9._digest(binding)
+    repeated = workflow.run_scenarios(case.folder, case.delivery, packets=[req])
+    assert repeated.attempts[0]["status"] == "reused"
+    for n, field in enumerate(
+        ("modelling_register_sha256", "com_registry_sha256", "d0_record_sha256"), 2
+    ):
+        changed = copy.deepcopy(controls)
+        changed["full_study_costing_binding"][field] = "0" * 64
+        wrong = request(changed, n)
+        rejected = workflow.run_scenarios(
+            case.folder, case.delivery, packets=[wrong], time=allowance([wrong])
+        )
+        assert rejected.attempts[0]["status"] == "unassessed", rejected.attempts
+        assert not any(event["charged_s"] for event in rejected.admission["variants"])
+    assert (case.folder / "evaluations.jsonl").read_bytes() == original
+
+
+def test_full_study_register_dispatches_only_the_free_condenser_comparison(
+    tmp_path, frozen
+):
+    from .test_capex_gap_reporting import fixture_json, freeze_original_register
+
+    historical = fixture_json("modelling_register.json")
+    revised = copy.deepcopy(historical)
+    name = "design_alternative:T-101:condenser_temperature"
+    comparison = next(e for e in revised["entries"] if e["id"] == name)
+    comparison["alternatives"] = [
+        {
+            "statement": "Let the condenser temperature solve freely instead of setting it from the column top pressure.",
+            "needs": "HYSYS",
+        }
+    ]
+    assert [
+        v["choice"] for v in w9.scenario_variants(historical) if v["entry_id"] == name
+    ] == ["free temperature", "pressure-dependent temperature"]
+    case = ReportSearch(tmp_path, frozen, 1, register=revised)
+    freeze_original_register(case, revised)
+    result = workflow.run_scenarios(case.folder, case.delivery)
+    (single,) = [v for v in result.matrix["variants"] if v["entry_id"] == name]
+    assert (
+        single["recognized"]
+        and single["choice"] == "free temperature"
+        and single["route"] == "HYSYS"
+    )
+    assert single["cells"] and all(
+        c["outcome"] == "unassessed" for c in single["cells"]
+    )
+    assert all(
+        "freely solved condenser temperature" in c["reason"] for c in single["cells"]
+    )
+    assert result.attempts == ()

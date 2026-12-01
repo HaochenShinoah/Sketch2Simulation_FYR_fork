@@ -50,6 +50,8 @@ Row = Mapping[str, Any]
 Objectives = Sequence[ObjectiveSpec]
 Evaluate = Callable[[Request], Evaluation]
 Rows = Callable[[], Sequence[Row]]
+VehicleConstraintWitness = Callable[[dict[str, Any]], None]
+VEHICLE_CONSTRAINT_POLICY = "vehicle-constraint-vector-v1"
 
 
 @dataclass(frozen=True)
@@ -84,9 +86,12 @@ class NumericalIdentity:
 
 
 class _UnknownPoint(Exception):
-    def __init__(self, diagnostic: NumericalIdentity) -> None:
+    def __init__(
+        self, diagnostic: NumericalIdentity, bounded_keys: tuple[bytes, ...] = ()
+    ) -> None:
         super().__init__(diagnostic.reason)
         self.diagnostic = diagnostic
+        self.bounded_keys = bounded_keys
 
 
 def _key(point: np.ndarray) -> bytes:
@@ -735,6 +740,8 @@ class _SolverCalls:
         archive: dict[int, Row],
         checkpoints: _Checkpoints,
         native: bool,
+        *,
+        vehicle_constraint_witness: VehicleConstraintWitness | None = None,
     ) -> None:
         self.native = native
         self.evaluate = evaluate
@@ -754,6 +761,9 @@ class _SolverCalls:
         self.raw_max = 1.0
         self.iteration_limit = 1000 * len(space.kept)
         self.dyadic: dict[bytes, tuple[Fraction, ...]] = {}
+        self.vehicle_constraint_witness = vehicle_constraint_witness
+        self.constraint_ordinal = 0
+        self.raw_history: list[tuple[bytes, bytes, int]] = []
 
     def objective(self, u: np.ndarray) -> float:
         run = self.run
@@ -820,7 +830,13 @@ class _SolverCalls:
         return score
 
     def _unresolved(
-        self, u: np.ndarray, context: str, keys: Sequence[bytes], reason: str
+        self,
+        u: np.ndarray,
+        context: str,
+        keys: Sequence[bytes],
+        reason: str,
+        *,
+        certified_multirow: bool = False,
     ) -> None:
         raise _UnknownPoint(
             NumericalIdentity(
@@ -828,7 +844,8 @@ class _SolverCalls:
                 tuple(map(float, np.ravel(u))),
                 tuple(self.evaluations[k]["eval_id"] for k in keys),
                 reason,
-            )
+            ),
+            tuple(keys) if certified_multirow else (),
         )
 
     def _bounded_candidates(self, u: np.ndarray) -> list[bytes] | None:
@@ -955,6 +972,7 @@ class _SolverCalls:
             "no possible measured origin"
             if not candidates
             else "several possible measured origins in the all-shift enclosure",
+            certified_multirow=len(candidates) > 1,
         )
 
     def _constraint_values(self, row: Row) -> list[float]:
@@ -967,11 +985,85 @@ class _SolverCalls:
 
     def constraints(self, u: np.ndarray) -> np.ndarray:
         # SciPy can re-read constraints many times at old points. Never solve here.
+        self.constraint_ordinal += 1
         if self.run.failure_row is not None:
             return np.full(len(self.slacks) + len(self.subproblem.caps), np.nan)
-        row = self.reread(u, context="constraint")
+        try:
+            row = self.reread(u, context="constraint")
+        except _UnknownPoint as error:
+            if self.vehicle_constraint_witness is None or not error.bounded_keys:
+                raise
+            vector = self._vehicle_common_constraints(
+                u, error.bounded_keys, self.vehicle_constraint_witness
+            )
+            if vector is None:
+                raise
+        else:
+            vector = np.asarray(self._constraint_values(row))
         self.last_read = _key(u)
-        return np.asarray(self._constraint_values(row))
+        return vector
+
+    def _vehicle_common_constraints(
+        self,
+        query: np.ndarray,
+        keys: tuple[bytes, ...],
+        witness: VehicleConstraintWitness,
+    ) -> np.ndarray | None:
+        """Return only the common vector from the complete certified candidates."""
+        if len(self.raw_history) != self.confirmed_calls:
+            return None
+        common = None
+        for key in keys:
+            row = self.evaluations[key]
+            if not _complete(row, self.slacks) or any(
+                objective_value(row, metric) is None for metric in self.subproblem.caps
+            ):
+                return None
+            vector = np.asarray(self._constraint_values(row), dtype=np.float64)
+            if not vector.size or not np.isfinite(vector).all():
+                return None
+            if common is not None and vector.tobytes() != common.tobytes():
+                return None
+            common = vector
+
+        # Persist exactly what the constraint function can prove. Every raw read
+        # that closed an objective callback is available to an independent replay.
+        enclosure = _all_shift_enclosure(self.raw_max, self.iteration_limit)
+        assert enclosure is not None  # the authenticated resolver supplied these keys
+        magnitude, radius = enclosure
+        witness(
+            {
+                "constraint_ordinal": self.constraint_ordinal,
+                "objective_calls": self.run.objective_calls,
+                "query_hex": [float(x).hex() for x in query],
+                "slack_ids": list(self.slacks),
+                "caps": [[k, float(v).hex()] for k, v in self.subproblem.caps.items()],
+                "vector_hex": [float(x).hex() for x in common],
+                "candidates": [
+                    {
+                        "eval_id": self.evaluations[k]["eval_id"],
+                        "projected_key": k.hex(),
+                    }
+                    for k in keys
+                ],
+                "raw_history": [
+                    {
+                        "eval_id": eval_id,
+                        "projected_key": projected.hex(),
+                        "raw_key": raw.hex(),
+                    }
+                    for projected, raw, eval_id in self.raw_history
+                ],
+                "raw_max_hex": self.raw_max.hex(),
+                "maxiter": self.iteration_limit,
+                "magnitude": [magnitude.numerator, magnitude.denominator],
+                "enclosure_radius": [radius.numerator, radius.denominator],
+                "kept": list(self.space.kept),
+                "scipy_version": "1.18.1",
+                "scipy_sources": dict(_AUDITED_SOURCES),
+            }
+        )
+        return common
 
     def callback(self, _incumbent: np.ndarray) -> None:
         # SciPy may pass its previous best. B7 always has priority.
@@ -998,6 +1090,14 @@ class _SolverCalls:
                     )
                     self.raw_max = max(self.raw_max, float(np.max(np.abs(raw))))
                     self.confirmed_calls += 1
+                    if self.vehicle_constraint_witness is not None:
+                        self.raw_history.append(
+                            (
+                                self.pending,
+                                self.last_read,
+                                self.evaluations[self.pending]["eval_id"],
+                            )
+                        )
         self.pending = None
 
 
@@ -1008,6 +1108,8 @@ def _solve(
     run: BackboneRun,
     archive: dict[int, Row],
     checkpoints: _Checkpoints,
+    *,
+    vehicle_constraint_witness: VehicleConstraintWitness | None = None,
 ) -> None:
     from scipy.optimize import NonlinearConstraint, minimize
 
@@ -1016,7 +1118,14 @@ def _solve(
     run.start_unit = tuple(map(float, start))
     native = _authenticated_native(minimize, NonlinearConstraint)
     driver = _SolverCalls(
-        evaluate, space, subproblem, run, archive, checkpoints, native
+        evaluate,
+        space,
+        subproblem,
+        run,
+        archive,
+        checkpoints,
+        native,
+        vehicle_constraint_witness=vehicle_constraint_witness,
     )
     constraints = []
     if driver.slacks or subproblem.caps:
@@ -1080,6 +1189,7 @@ def run_backbone(
     space: Space,
     settings: OptimizerSettings,
     returned_rows: Sequence[Row],
+    _vehicle_constraint_witness: VehicleConstraintWitness | None = None,
 ) -> BackboneResult:
     """Run the three augmented anchors and the two epsilon-constrained OpEx problems.
 
@@ -1089,6 +1199,8 @@ def run_backbone(
     the current run as well as the returned prefix. Genuine evaluation errors propagate.
     """
     objectives = space.spec.objectives
+    if _vehicle_constraint_witness is not None and base_case_id != "vehicle_safety":
+        raise ValueError("constraint-vector evidence requires VehicleSafety")
     require_process_objectives([objective.id for objective in objectives])
     if any(obj.direction != "min" for obj in objectives):
         raise ValueError("the backbone minimizes the three physical objectives")
@@ -1158,7 +1270,16 @@ def run_backbone(
         )
         run.selected_start = subproblem.start(eligible)
         try:
-            _solve(evaluate, space, subproblem, run, archive, checkpoints)
+            solve_options = {}
+            if _vehicle_constraint_witness is not None:
+
+                def record_vector(event, number=index + 1):
+                    _vehicle_constraint_witness({**event, "subproblem": number})
+
+                solve_options["vehicle_constraint_witness"] = record_vector
+            _solve(
+                evaluate, space, subproblem, run, archive, checkpoints, **solve_options
+            )
         except _UnknownPoint as error:
             run.reason = "numerical_identity_unresolved"
             run.numerical_identity = error.diagnostic

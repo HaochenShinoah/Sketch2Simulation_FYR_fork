@@ -326,12 +326,49 @@ def make_setup(
     complete_economics=False,
     nominal_case_edit=None,
     scoped_costing=False,
+    full_study=False,
+    native_study_controls=False,
+    native_study_top=None,
 ):
     # Each fixture models a fresh Windows boot despite identical fake PID numbers.
     monkeypatch.setattr(w, "_UNCERTAIN_HOSTS", set())
     inventory = st.load_inventory()
     session, world = disk_session(tmp_path, monkeypatch, inventory)
     rest = st.filled_rest()
+    if native_study_top is not None:
+        assert native_study_controls
+        prior_solve = world.after_solve
+
+        def linked_flash_result(state):
+            top = state.columns["T-101 Benzene Column"].get("top_kPa")
+            vessel = state.state["V-103 Low-Pressure Phase Separator"]
+            if top in (250, 255) and vessel.get("VesselPressureDrop") != 2090:
+                vessel["VesselPressureDrop"] = 2390 - (280 + top - 250)
+            prior_solve(state)
+
+        world.after_solve = linked_flash_result
+    if full_study:
+        assert scoped_costing
+        from tools.optim.build_settings_template import build as build_workbook
+
+        from .conftest import fill_run
+
+        cs4_workbook = tmp_path / "full_study.xlsx"
+        build_workbook(cs4_workbook, cs4_full_study=True)
+        # The inert plant holds this product stream fixed. Set its study target
+        # to twice its actual reference production to expose any second scaling.
+        product = rest["streams"]["S15"]["hysys_name"]
+        flows = world.values["streams"][product]["flows"]
+        molecular_weight = d1.molecular_weights(fake.COMPONENTS)["Benzene"]
+        fill_run(
+            cs4_workbook,
+            run_name="cs4_full_study",
+            production_target=2 * flows["Benzene"] * molecular_weight * 8,
+        )
+        splits = rest["units"]["TEE_FROM_C-101A/B"]["splits"]
+        next(v for v in splits if v["to"] == "S7").update(
+            role="tunable", variable_id="quench"
+        )
     if scoped_costing:
         from tests.optim import test_completion_run as completion
 
@@ -382,8 +419,39 @@ def make_setup(
     session.save_as(nominal)
     session.close()
     variables = plant.cs4_json()
+    if native_study_controls:
+        assert full_study
+        from sketch2sim.optim import cs4_study_controls as controls
+
+        from .test_cs4_study_controls import catalogue_data
+
+        variables = catalogue_data()
+        for v in variables["variables"]:
+            low, high, _ = controls.DOMAIN[v["id"]]
+            v.update(
+                initial=(low + high) / 2,
+                provenance="derived:synthetic full-study controls",
+                confidence=0.5,
+                justification="stand-in for the reviewed domain",
+                opposed_by=["a synthetic alternative"],
+            )
+            v["class"] = "heuristic"
+        initial_values = {
+            "H101_Tout": 600,
+            "purge": 0.271984011627907,
+            "H2_to_tol_fresh": 2.769089236430543,
+            "T101_rec": 0.99,
+            "T101_P": 250,
+            "E102_Tout": 38,
+            "quench": controls.QUENCH_BASE,
+        }
+        for v in variables["variables"]:
+            v["initial"] = initial_values.get(v["id"], v["initial"])
+        variables["structural_tier"][0]["initial"] = 25
     x = {v["id"]: v["initial"] for v in variables["variables"]}
     x["H101_Tout"] += 1
+    if native_study_top is not None:
+        x["T101_P"] = native_study_top
     settings = _study_settings(
         tmp_path, cs4_workbook, scoped_costing, complete_economics
     )
@@ -399,6 +467,9 @@ def make_setup(
         plan.manifest_sha256, w.parse_variables(variables), settings
     )
     register = st.load_json(st.BASIS_FILE.with_name("modelling_register.json"))
+    original_register = (
+        put(tmp_path / "source_register.json", register) if full_study else None
+    )
     v = next(v for v in evidence.scenario_variants(register) if v["choice"] == choice)
     metrics = {name: None for name in evidence.OBJECTIVES}
     point = {
@@ -438,6 +509,7 @@ def make_setup(
         {"search_id": identity.search_id, **identity.as_dict()},
         [],
         {"source": "synthetic"},
+        modelling_register=original_register,
     )
     build = w.PreparedBuild(
         record,
@@ -478,6 +550,9 @@ def make_setup(
         "nominal-run",
         "nominal-base",
         manifest,
+        modelling_register_sha256=original_register.sha256
+        if original_register
+        else None,
     ) as ev:
         base = ev.evaluate(ev.base_request()).row
         local = ev.evaluate(w.e1.Request(x, "init")).row
@@ -1861,3 +1936,229 @@ def test_same_search_cannot_open_another_base_or_claim_the_nominal_ledger(
             checkpoints=points,
             inventory=independent["inventory"],
         )
+
+
+def test_full_study_native_prices_only_the_final_ladder_attempt(
+    tmp_path, monkeypatch, cs4_workbook
+):
+    setup = make_setup(
+        tmp_path,
+        monkeypatch,
+        cs4_workbook,
+        "3.0 bar",
+        scoped_costing=True,
+        full_study=True,
+        native_study_controls=True,
+    )
+    subject = setup[0]
+    original = w._ObservedEvaluator._run_point
+    attempts = []
+
+    def fail_first_candidate(ev, x, *args, **kwargs):
+        current = original(ev, x, *args, **kwargs)
+        if ev.ledger.folder.name == "isolated_search" and len(ev.ledger.rows) == 1:
+            if not attempts:
+                attempts.append("failed")
+                return replace(
+                    current,
+                    record={
+                        **current.record,
+                        "status": "failed",
+                        "failure_label": "recycle_unconverged",
+                    },
+                    s=None,
+                )
+            if x == ev._base_x:
+                # A restore has its own scale. It must never reach the observer or the price.
+                attempts.append("restore")
+                return replace(current, s=7, raw={"costing_scale_factor": 7})
+            attempts.append("cure")
+        return current
+
+    monkeypatch.setattr(w._ObservedEvaluator, "_run_point", fail_first_candidate)
+    # Inspect the private costing path against an inert, nine-control stand-in.
+    # The public protocol eligibility check is exercised separately below.
+    monkeypatch.setattr(w, "_require_native_recipe", lambda _: None)
+    root, authority = attempt_native(tmp_path, setup)
+    ob = pin(root / "w9_observation.json").read_json()
+    assert "row" in ob, ob.get("procedural_stop")
+    assert attempts == ["failed", "restore", "cure"]
+    rows = [
+        json.loads(line)
+        for line in (root / "isolated_search" / w.e1.LEDGER_NAME)
+        .read_bytes()
+        .splitlines()
+    ]
+    controls = pin(root / "w9_controls.json").read_json()
+    for stage, row in zip(("e1_base", "e1_candidate", "e1_verify"), rows, strict=True):
+        state = ob["physical_checks"]["cost_" + stage]
+        assert state["costing_point"] == row["e2_breakdown"]["costing_point"]
+        assert state["costing_point"]["search_id"] == controls["isolated_search_id"]
+        assert state["scale_factor"] == row["scale_factor"] == pytest.approx(2)
+        assert w._same_reading(state["raw"], row["raw"])
+        assert evidence._same_costing_reads(state["raw"], row["raw"])
+    assert len({r["e2_breakdown"]["costing_point"]["attempt_id"] for r in rows}) == 3
+    v = evidence._verified_source(
+        subject.point, subject.verify_row, subject.case.sha256
+    )
+    evidence._observe_physics(controls, ob, subject.verify_row, rows, subject.variant())
+    with pytest.raises(ValueError, match="pending Run 2a qualification"):
+        evidence._external_native(
+            host_inventory(root, authority),
+            subject.variant(),
+            v,
+            subject.verify_row,
+            subject.search_id,
+        )
+    wrong = w.deepcopy(ob)
+    for checks in (wrong["physical_checks"], wrong["origin"]["physical_checks"]):
+        checks["cost_e1_candidate"]["costing_point"]["attempt_id"] = rows[0][
+            "e2_breakdown"
+        ]["costing_point"]["attempt_id"]
+    with pytest.raises(ValueError, match="producing attempt"):
+        evidence._observe_physics(
+            controls, wrong, subject.verify_row, rows, subject.variant()
+        )
+
+
+@pytest.mark.parametrize("change", ["scale", "attempt_port"])
+def test_full_study_native_refuses_a_crossed_costing_point(
+    tmp_path, monkeypatch, cs4_workbook, change
+):
+    def change_case(data):
+        if change == "attempt_port":
+            data["geometry"]["V-101 Toluene Storage Drum"]["ports"]["VapourProduct"] = [
+                "Flash Gas"
+            ]
+
+    setup = make_setup(
+        tmp_path,
+        monkeypatch,
+        cs4_workbook,
+        "3.0 bar",
+        scoped_costing=True,
+        full_study=True,
+        native_study_controls=True,
+        nominal_case_edit=change_case,
+    )
+    if change == "scale":
+        original = w._ObservedEvaluator._run_engine
+
+        def crossed(ev, raw, *, scale_factor=None, cost_point=None):
+            if ev.ledger.folder.name == "isolated_search":
+                scale_factor *= 2
+            return original(ev, raw, scale_factor=scale_factor, cost_point=cost_point)
+
+        monkeypatch.setattr(w._ObservedEvaluator, "_run_engine", crossed)
+    monkeypatch.setattr(w, "_require_native_recipe", lambda _: None)
+    root, _ = attempt_native(tmp_path, setup)
+    ob = pin(root / "w9_observation.json").read_json()
+    assert "row" not in ob
+    reason = ob["procedural_stop"]["reason"]
+    assert "scale" in reason if change == "scale" else "VapourProduct" in reason
+
+
+@pytest.mark.parametrize("nine", [False, True])
+def test_public_native_full_study_checks_the_nine_controls_and_waits_for_qualification(
+    tmp_path, monkeypatch, cs4_workbook, nine
+):
+    subject, build, physical, session, _, _ = make_setup(
+        tmp_path,
+        monkeypatch,
+        cs4_workbook,
+        "3.0 bar",
+        scoped_costing=True,
+        full_study=True,
+        native_study_controls=nine,
+    )
+    monkeypatch.setattr(
+        session, "open", lambda *args: pytest.fail("unqualified native case opened")
+    )
+    with pytest.raises(ValueError, match="pending Run 2a qualification") as stopped:
+        w.observe_native(
+            subject=subject,
+            build=build,
+            physical=physical,
+            session=session,
+            authority=None,
+            workspace=tmp_path,
+            timeouts=reference.TIMEOUTS,
+        )
+    assert ("exactly its nine continuous controls" in str(stopped.value)) != nine
+    assert not list(tmp_path.rglob("w9_observation.json"))
+
+
+@pytest.mark.parametrize("top, target", [(255, 285), (250, 280)])
+def test_w9_observer_and_independent_replay_check_the_specific_moved_or_restored_target(
+    tmp_path, monkeypatch, cs4_workbook, top, target
+):
+    setup = make_setup(
+        tmp_path,
+        monkeypatch,
+        cs4_workbook,
+        "3.0 bar",
+        scoped_costing=True,
+        full_study=True,
+        native_study_controls=True,
+        native_study_top=top,
+    )
+    subject = setup[0]
+    # Only the inert plant runs here. W9's public qualification hold is tested separately.
+    monkeypatch.setattr(w, "_require_native_recipe", lambda _: None)
+    root, _ = attempt_native(tmp_path, setup)
+    ob = pin(root / "w9_observation.json").read_json()
+    assert "row" in ob, ob.get("procedural_stop")
+    ctrl = pin(root / "w9_controls.json").read_json()
+    rows = [
+        json.loads(line)
+        for line in (root / "isolated_search" / w.e1.LEDGER_NAME)
+        .read_bytes()
+        .splitlines()
+    ]
+    nominal = ob["physical_checks"]["nominal"]
+    assert len(nominal["x"]) == 9 and nominal["x"]["T101_P"] == top
+    assert nominal["stream_pressures_kPa"] == {
+        "Separator Liquid": 2390,
+        "Liquid Feed": target,
+        "Flash Gas": target,
+    }
+    assert nominal["drop_kPa"] == 2390 - target
+    assert (
+        ob["physical_checks"]["reporting"]["stream_pressures_kPa"]["Flash Gas"] == 300
+    )
+    evidence._observe_physics(ctrl, ob, subject.verify_row, rows, subject.variant())
+    for name in ("T101_P", "quench"):
+        crossed = w.deepcopy(ob)
+        for checks in (
+            crossed["physical_checks"],
+            crossed["origin"]["physical_checks"],
+        ):
+            value = checks["nominal"]["x"][name]
+            checks["nominal"]["x"][name] = math.nextafter(value, math.inf)
+        with pytest.raises(ValueError, match=f"{name} setting differs"):
+            evidence._observe_physics(
+                ctrl, crossed, subject.verify_row, rows, subject.variant()
+            )
+    wrong = 280 if top == 255 else 285
+    for checks in (ob["physical_checks"], ob["origin"]["physical_checks"]):
+        checks["nominal"]["stream_pressures_kPa"].update(
+            {"Liquid Feed": wrong, "Flash Gas": wrong}
+        )
+        checks["nominal"]["drop_kPa"] = 2390 - wrong
+    with pytest.raises(ValueError, match="full-study flash"):
+        evidence._observe_physics(ctrl, ob, subject.verify_row, rows, subject.variant())
+    # A fresh wrong plant read is rejected in the producing observer as well.
+    path = tmp_path / "altered_nominal.hsc"
+    source = subject.case.read_json()
+    source["state"]["V-103 Low-Pressure Phase Separator"]["VesselPressureDrop"] = (
+        2390 - wrong
+    )
+    for name in ("Liquid Feed", "Flash Gas"):
+        source["values"]["streams"][name]["P_kPa"] = wrong
+    altered = replace(subject, case=put(path, source))
+    stopped, _ = attempt_native(tmp_path, (altered, *setup[1:]))
+    result = pin(stopped / "w9_observation.json").read_json()
+    assert (
+        "row" not in result
+        and "full-study flash" in result["procedural_stop"]["reason"]
+    )

@@ -29,7 +29,18 @@ CAPEX_TABLES: dict[str, str] = {
     "tbl_capex_sizing": "sizing",
 }
 CAPEX_FORMS = ("equation_a4", "direct_module", "fired_heater", "sieve_trays")
-CAPEX_QUANTITIES = ("overall_heat_transfer_coefficient", "working_fill_fraction")
+CAPEX_U_UNIT = "W/(m²·K)"
+TEMPLATE_CAPEX_QUANTITIES = (
+    "overall_heat_transfer_coefficient",
+    "working_fill_fraction",
+)
+TEMPLATE_CAPEX_UNITS = (CAPEX_U_UNIT, "fraction")
+STUDY_SIZING_UNITS = {
+    "liquid_holdup_time": "min",
+    "reference_shell_diameter": "m",
+    "overall_to_bed_length_ratio": "-",
+}
+CAPEX_QUANTITIES = (*TEMPLATE_CAPEX_QUANTITIES, *STUDY_SIZING_UNITS)
 CAPEX_SIZING_BASES = (
     "worked",
     "conditional",
@@ -37,7 +48,6 @@ CAPEX_SIZING_BASES = (
     "project_assumption",
     "unresolved",
 )
-CAPEX_U_UNIT = "W/(m²·K)"
 
 
 Kind = Literal["number", "integer", "text", "run_name", "date", "flag"]
@@ -1307,7 +1317,7 @@ TABLES: tuple[TableSpec, ...] = (
                 "text",
                 "Unit of this quantity.",
                 True,
-                choices=(CAPEX_U_UNIT, "fraction"),
+                choices=(*TEMPLATE_CAPEX_UNITS, *STUDY_SIZING_UNITS.values()),
             ),
             _col(
                 "required_F",
@@ -1403,7 +1413,7 @@ class ReadmeRow:
     meaning: str
 
 
-def readme_rows() -> list[ReadmeRow]:
+def readme_rows(*, cs4_full_study: bool = False) -> list[ReadmeRow]:
     """Every key and column of the workbook with its meaning, unit and range."""
     rows: list[ReadmeRow] = []
     for table in TABLES:
@@ -1423,7 +1433,13 @@ def readme_rows() -> list[ReadmeRow]:
                 )
         else:
             for col in table.columns:
-                choices = f" One of: {', '.join(col.choices)}." if col.choices else ""
+                allowed = col.choices
+                if table.name == "tbl_capex_sizing" and not cs4_full_study:
+                    if col.name == "quantity":
+                        allowed = TEMPLATE_CAPEX_QUANTITIES
+                    elif col.name == "unit":
+                        allowed = TEMPLATE_CAPEX_UNITS
+                choices = f" One of: {', '.join(allowed)}." if allowed else ""
                 rows.append(
                     ReadmeRow(
                         sheet=table.sheet,

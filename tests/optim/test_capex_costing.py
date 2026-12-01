@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import math
 from copy import deepcopy
 from dataclasses import replace
+from itertools import combinations
 
 import pytest
 
@@ -263,6 +265,768 @@ def observed_pressure(side, value):
         side,
         "verified side and representative endpoint",
     )
+
+
+@pytest.fixture
+def study_costs(settings):
+    """Synthetic full-study binding; native measurements are at the reference feed."""
+    settings["sizing"]["vessel_L_over_D"] = scalar(3, "-")
+    rows = settings["capex_inputs"]["sizing"]
+    for row in rows:
+        if row["item_or_service"] == "V-101":
+            row["value"] = 0.5
+    for tag, name, value, unit in [
+        ("V-101", "liquid_holdup_time", 30, "min"),
+        ("V-103", "liquid_holdup_time", 5, "min"),
+        ("R-101", "reference_shell_diameter", 2.3, "m"),
+        ("R-101", "overall_to_bed_length_ratio", 1.42, "-"),
+    ]:
+        rows.append(
+            dict(
+                scope="cs4", item_or_service=tag, quantity=name, value=value, unit=unit
+            )
+        )
+    point = cap.CostPoint("fixture search", "fixture run", 4, "recovered")
+    ports = {}
+    for item, port, name, phase, pressure in [
+        ("V-101", "LiquidProduct", "Drum Liquid", "liquid", 190),
+        ("V-101", "VapourProduct", "V-101 Vent", "vapour", 190),
+        ("V-103", "LiquidProduct", "Liquid Feed", "liquid", 280),
+        ("V-103", "VapourProduct", "Flash Gas", "vapour", 280),
+        ("R-101", "first_bed_inlet", "Heated Feed", "bulk", 2500),
+    ]:
+        readings = {
+            "pressure_kPa_abs": cap.Observation(
+                pressure, "native P", pressure, "kPa absolute"
+            )
+        }
+        if phase in ("liquid", "vapour"):
+            density = 800 if phase == "liquid" else 2
+            readings["volume_m3_h"] = cap.Observation(20, "native phase Q", 10, "m3/h")
+            readings["mass_density_kg_m3"] = cap.Observation(
+                density, "native rho", density, "kg/m3"
+            )
+        ports[item, port] = cap.StudyPort(
+            point, item, port, name, phase, "fixture D0/D1 port", readings
+        )
+    capacity = cap.VapourCapacity(
+        point,
+        "verified fixture internals",
+        "vertical",
+        cap.Observation(0.03, "qualified K"),
+        cap.Observation(0.75, "qualified operating envelope"),
+        cap.Observation(0.9, "free area"),
+        None,
+        True,
+        "matched candidate clearance",
+        "no lower bound for this fixture service",
+    )
+    read = cap.Observation(2.3, "fixed reference-feed D1 diameter")
+    study = cap.FullStudyInputs(point, 2, ports, capacity, {"bed1": read, "bed2": read})
+    return settings, study
+
+
+def study_price(study_costs, *tags, physical=None, volumes=(18, 12)):
+    settings, study = study_costs
+    items, sizes, flags = size(
+        settings,
+        table(*tags),
+        scope="cs4_full_study",
+        physical=physical or cap.PhysicalInputs(full_study=study),
+        beds={"R-101": ("bed1", "bed2")},
+        bed_volumes_m3=dict(zip(("bed1", "bed2"), volumes, strict=True)),
+    )
+    factors = {}
+    total, parts, gaps = sizing.capex_or_missing(
+        settings, items, flags_by_unit=flags, costing_factors=factors
+    )
+    return sizes, factors, total, parts, gaps
+
+
+def test_study_feed_drum_uses_target_liquid_once_and_both_actual_pressures(study_costs):
+    sizes, factors, total, _, gaps = study_price(study_costs, "V-101")
+    drum = sizes["V-101"]
+    assert drum["volume_m3"] == 20
+    assert drum["length_m"] == pytest.approx(3 * drum["diameter_m"])
+    assert drum["attained_holdup_min"] == 30
+    assert (
+        drum["ports"]["LiquidProduct"]["observations"]["volume_m3_h"]["raw_value"] == 10
+    )
+    assert factors["V-101"]["governing_pressure_barg"] == pytest.approx(
+        (190 - 101.325) / 100
+    )
+    assert set(factors["V-101"]["side_readings"]) == {
+        "LiquidProduct",
+        "VapourProduct",
+        "vessel",
+    }
+    assert total > 0 and not gaps
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"stream": "Drum Liquid"},
+        {"port": "LiquidProduct"},
+        {"item": "V-103"},
+        {"phase": "liquid"},
+        {"binding_source": ""},
+        {"point": cap.CostPoint("fixture search", "fixture run", 4, "old")},
+        {"point": cap.CostPoint("other", "fixture run", 4, "recovered")},
+        {"point": cap.CostPoint("fixture search", "fixture run", True, "recovered")},
+        {
+            "readings": {
+                "pressure_kPa_abs": cap.Observation(
+                    191, "other pressure", 191, "kPa absolute"
+                )
+            }
+        },
+        {
+            "readings": {
+                "pressure_kPa_abs": cap.Observation(
+                    190, "wrong unit", 190, "Pa absolute"
+                )
+            }
+        },
+        {
+            "readings": {
+                "pressure_kPa_abs": cap.Observation(
+                    -32767, "unknown", -32767, "kPa absolute"
+                )
+            }
+        },
+        {
+            "readings": {
+                "pressure_kPa_abs": cap.Observation(
+                    float("nan"), "unknown", 190, "kPa absolute"
+                )
+            }
+        },
+    ],
+)
+def test_study_crossed_missing_or_disagreeing_vent_cannot_price_drum(
+    study_costs, changes
+):
+    _, study = study_costs
+    key = ("V-101", "VapourProduct")
+    study.ports[key] = replace(study.ports[key], **changes)
+    fake = cap.PhysicalInputs(
+        pressures={"V-101": observed_pressure("vessel", 2)}, full_study=study
+    )
+    _, evidence, total, _, gaps = study_price(study_costs, "V-101", physical=fake)
+    assert total is None and gaps
+    assert evidence["V-101"]["usable_factor"] is None
+
+
+def test_study_can_use_independently_qualified_direct_drum_read(study_costs):
+    _, study = study_costs
+    del study.ports["V-101", "VapourProduct"]
+    study.ports["V-101", "direct_vessel"] = cap.StudyPort(
+        study.point,
+        "V-101",
+        "direct_vessel",
+        "",
+        "vessel",
+        "qualified native tank operating measurement",
+        {
+            "pressure_kPa_abs": cap.Observation(
+                191, "direct member", 191, "kPa absolute"
+            )
+        },
+    )
+    _, factors, total, _, _ = study_price(study_costs, "V-101")
+    assert total > 0
+    assert factors["V-101"]["side_readings"]["vessel"]["raw_value"] == 191
+
+
+@pytest.mark.parametrize("is_mass", [True, False])
+def test_study_target_phase_rate_from_matched_density(study_costs, is_mass):
+    _, study = study_costs
+    readings = study.ports["V-101", "LiquidProduct"].readings
+    del readings["volume_m3_h"]
+    if is_mass:
+        readings["mass_kg_h"] = cap.Observation(
+            16000, "native liquid mass", 8000, "kg/h"
+        )
+    else:
+        readings["molar_kmol_h"] = cap.Observation(
+            220, "native liquid molar flow", 110, "kgmole/h"
+        )
+        readings["molar_density_kmol_m3"] = cap.Observation(
+            11, "native liquid molar density", 11, "kmol/m3"
+        )
+    assert study_price(study_costs, "V-101")[0]["V-101"]["volume_m3"] == 20
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        cap.Observation(10, "has not been scaled", 10, "m3/h"),
+        cap.Observation(40, "scaled twice", 10, "m3/h"),
+        cap.Observation(20, "standard gas volume", 10, "std m3/h"),
+        cap.Observation(20, "no raw provenance"),
+        cap.Observation(20, "", 10, "m3/h"),
+        cap.Observation(True, "Boolean", 0.5, "m3/h"),
+    ],
+)
+def test_study_rejects_inconsistent_phase_flow_basis(study_costs, source):
+    _, study = study_costs
+    study.ports["V-101", "LiquidProduct"].readings["volume_m3_h"] = source
+    sizes, _, total, _, _ = study_price(study_costs, "V-101")
+    assert sizes["V-101"]["volume_m3"] is None and total is None
+
+
+@pytest.mark.parametrize("gas_flow", [20, 20000])
+def test_study_flash_drum_uses_governing_diameter_and_keeps_ld(study_costs, gas_flow):
+    _, study = study_costs
+    gas = study.ports["V-103", "VapourProduct"]
+    gas.readings["volume_m3_h"] = cap.Observation(
+        gas_flow, "native gas flow", gas_flow / 2, "m3/h"
+    )
+    sizes, _, total, _, gaps = study_price(study_costs, "V-103")
+    drum = sizes["V-103"]
+    dl = (4 * (20 * 5 / (60 * 0.5)) / (math.pi * 3)) ** (1 / 3)
+    dg = math.sqrt(4 * gas_flow / (3600 * math.pi * 0.9 * 0.75 * 0.03 * math.sqrt(399)))
+    assert drum["liquid_min_diameter_m"] == pytest.approx(dl)
+    assert drum["vapour_min_diameter_m"] == pytest.approx(dg)
+    assert drum["available_vapour_area_m2"] == pytest.approx(
+        0.9 * math.pi * max(dl, dg) ** 2 / 4
+    )
+    assert drum["diameter_m"] == max(dl, dg) or drum["diameter_m"] == pytest.approx(
+        max(dl, dg)
+    )
+    assert drum["length_m"] == 3 * drum["diameter_m"]
+    assert drum["volume_m3"] == pytest.approx(
+        math.pi * drum["diameter_m"] ** 2 / 4 * drum["length_m"]
+    )
+    assert drum["attained_holdup_min"] == pytest.approx(
+        60 * 0.5 * drum["volume_m3"] / 20
+    )
+    assert total > 0 and not gaps
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"orientation": "horizontal"},
+        {"internals": ""},
+        {"disengagement_verified": False},
+        {"k_m_s": cap.Observation(0.03, "")},
+        {"k_m_s": cap.Observation(0.03, "wrong velocity unit", 0.03, "ft/s")},
+        {"k_m_s": None},
+        {"free_area_fraction": cap.Observation(0, "no area")},
+        {"turndown_not_applicable_source": None},
+        {
+            "turndown_not_applicable_source": None,
+            "minimum_loading_fraction": cap.Observation(0.3, "minimum velocity"),
+        },
+        {"minimum_loading_fraction": cap.Observation(0, "contradictory minimum")},
+    ],
+)
+def test_study_flash_requires_applicable_capacity_and_turndown(study_costs, changes):
+    settings, study = study_costs
+    study = replace(study, v103_capacity=replace(study.v103_capacity, **changes))
+    sizes, _, total, _, _ = study_price((settings, study), "V-103")
+    assert sizes["V-103"]["volume_m3"] is None and total is None
+
+
+def test_study_reactor_reprices_allowance_beside_a_null_plant_total(study_costs):
+    settings, study = study_costs
+    for row in settings["correlations"]:
+        if row["equipment_class"] == "Pressure vessels: Vertical":
+            row.update(K1=3.4974, K2=0.4485, K3=0.1074)
+    settings["economics"]["cepci_target"]["value"] = 800.2
+    archived_scale = 1.52302311124
+    reactor = replace(study, scale_factor=archived_scale)
+    sizes, evidence, total, parts, _ = study_price(
+        (settings, reactor), "R-101", "C-101A/B", volumes=(47.27170, 18.92878)
+    )
+    assert total is None and parts is None
+    assert sizes["R-101"]["diameter_m"] == pytest.approx(
+        2.3 * math.sqrt(archived_scale)
+    )
+    assert evidence["R-101"]["governing_pressure_barg"] == pytest.approx(23.98675)
+    bases = evidence["R-101"]["volume_bases"]
+    assert bases["nominal"]["bare_module_MUSD"] == pytest.approx(4.06511, abs=1e-5)
+    assert bases["overall_length_allowance"]["bare_module_MUSD"] == pytest.approx(
+        5.48817, abs=1e-5
+    )
+    assert bases["nominal"]["total_module_contribution_MUSD"] == pytest.approx(
+        4.79683, abs=1e-5
+    )
+    assert bases["nominal"]["incremental_contingency_and_fees_MUSD"] == pytest.approx(
+        0.73172, abs=1e-5
+    )
+    assert "packed-bed" in bases["model_limitation"]
+    assert bases["costing_gap"] == "costing_gap:R-101:shell_allowance"
+
+
+def test_study_turton_drum_geometry_is_reproduced_only_with_independent_fixture_pressure(
+    study_costs,
+):
+    settings, study = study_costs
+    study = replace(study, scale_factor=1)
+    for tag, raw in [("V-101", 13300 / 870), ("V-103", 11500 / 850)]:
+        study.ports[tag, "LiquidProduct"].readings["volume_m3_h"] = cap.Observation(
+            raw, "reference approximation", raw, "m3/h"
+        )
+    for port, density in [("LiquidProduct", 850), ("VapourProduct", 1.866)]:
+        study.ports["V-103", port].readings["mass_density_kg_m3"] = cap.Observation(
+            density, "reference approximation", density, "kg/m3"
+        )
+    study.ports["V-103", "VapourProduct"].readings["volume_m3_h"] = cap.Observation(
+        37.512, "reference approximation", 37.512, "m3/h"
+    )
+    sizes, _, _, _, gaps = study_price((settings, study), "V-101", "V-103")
+    assert not gaps
+    for tag, length, diameter in [("V-101", 5.595, 1.865), ("V-103", 2.956, 0.985)]:
+        assert sizes[tag]["length_m"] == pytest.approx(length, abs=0.0005)
+        assert sizes[tag]["diameter_m"] == pytest.approx(diameter, abs=0.0005)
+    # Turton's S17 (2.8 bar) and S18 (2.9 bar) cannot establish the study vessel pressure.
+    study.ports["V-103", "LiquidProduct"].readings["pressure_kPa_abs"] = (
+        cap.Observation(290, "S18", 290, "kPa absolute")
+    )
+    assert study_price((settings, study), "V-103")[2] is None
+
+
+def test_study_unknown_direct_rate_can_use_separate_verified_phase_mass(study_costs):
+    _, study = study_costs
+    reads = study.ports["V-101", "LiquidProduct"].readings
+    reads["volume_m3_h"] = cap.Observation(None, "unavailable", None, "m3/h")
+    reads["mass_kg_h"] = cap.Observation(16000, "phase mass", 8000, "kg/h")
+    partial = replace(study, v103_capacity=None)
+    sizes, _, total, _, _ = study_price((study_costs[0], partial), "V-101")
+    assert sizes["V-101"]["volume_m3"] == 20 and total > 0
+
+
+def _phase_qty(value, unit, *, extensive=False):
+    target = 2 * value if extensive else value
+    return cap.Observation(target, f"same-phase native {unit}", value, unit)
+
+
+@pytest.mark.parametrize("molecular_weight_source", ["phase_mw", "paired_flows"])
+def test_flash_mass_density_from_same_phase_matches_direct_density(
+    study_costs, molecular_weight_source
+):
+    _, study = study_costs
+    expected, _, direct_price, _, _ = study_price(study_costs, "V-103")
+    for port, molar_rho, mw in [
+        ("LiquidProduct", 10.0, 80.0),
+        ("VapourProduct", 0.1, 20.0),
+    ]:
+        reads = study.ports["V-103", port].readings
+        del reads["mass_density_kg_m3"], reads["volume_m3_h"]
+        reads["molar_kmol_h"] = _phase_qty(10 * molar_rho, "kgmole/h", extensive=True)
+        reads["molar_density_kmol_m3"] = _phase_qty(molar_rho, "kgmole/m3")
+        if molecular_weight_source == "phase_mw":
+            reads["molecular_weight_kg_kmol"] = _phase_qty(mw, "kg/kmol")
+        else:
+            reads["mass_kg_h"] = _phase_qty(10 * molar_rho * mw, "kg/h", extensive=True)
+    sizes, _, price, _, missing = study_price(study_costs, "V-103")
+    assert not missing and price == direct_price
+    vessel = sizes["V-103"]
+    assert vessel["liquid_density_kg_m3"] == 800
+    assert vessel["gas_density_kg_m3"] == 2
+    assert vessel["volume_m3"] == expected["V-103"]["volume_m3"]
+    assert vessel["volume_m3"] == pytest.approx(3.3333333333333335)
+    assert "molar_density" in vessel["gas_density_basis"]
+
+
+def test_zero_mass_molar_pair_cannot_establish_phase_mw(study_costs):
+    _, study = study_costs
+    gas = study.ports["V-103", "VapourProduct"].readings
+    del gas["mass_density_kg_m3"], gas["volume_m3_h"]
+    gas["molar_kmol_h"] = _phase_qty(0, "kgmole/h", extensive=True)
+    gas["mass_kg_h"] = _phase_qty(0, "kg/h", extensive=True)
+    gas["molar_density_kmol_m3"] = _phase_qty(0.1, "kgmole/m3")
+    assert study_price(study_costs, "V-103")[2] is None
+    gas["molecular_weight_kg_kmol"] = _phase_qty(20, "kg/kgmole")
+    assert study_price(study_costs, "V-103")[2] is not None
+
+
+@pytest.mark.parametrize("flow", [3500, 3501])
+def test_gas_governing_diameter_accepts_inclusive_operating_minimum(study_costs, flow):
+    settings, study = study_costs
+    capacity = replace(
+        study.v103_capacity,
+        minimum_loading_fraction=cap.Observation(0.75, "applicable lower limit"),
+        turndown_not_applicable_source=None,
+    )
+    gas = study.ports["V-103", "VapourProduct"].readings
+    gas["volume_m3_h"] = _phase_qty(flow / 2, "m3/h", extensive=True)
+    sizes, _, price, _, missing = study_price(
+        (settings, replace(study, v103_capacity=capacity)), "V-103"
+    )
+    assert price is not None and not missing
+    assert sizes["V-103"]["loading_fraction"] == 0.75
+    assert sizes["V-103"]["reconstructed_loading_fraction"] == pytest.approx(0.75)
+
+
+@pytest.mark.parametrize(
+    ("direct", "molar", "contradiction"),
+    [
+        ((20, 10), None, "mass_kg_h"),
+        ((30, 10), None, "volume_m3_h"),
+        (None, 40, "molar_kmol_h"),
+    ],
+)
+def test_phase_rate_conflicts_withhold_the_purchase_and_keep_all_evidence(
+    study_costs, direct, molar, contradiction
+):
+    _, study = study_costs
+    reads = study.ports["V-101", "LiquidProduct"].readings
+    if direct:
+        reads["volume_m3_h"] = cap.Observation(
+            direct[0], "observed volume", direct[1], "m3/h"
+        )
+    else:
+        del reads["volume_m3_h"]
+    reads["mass_kg_h"] = _phase_qty(4000, "kg/h", extensive=True)
+    if molar:
+        reads["molar_kmol_h"] = _phase_qty(molar, "kmol/h", extensive=True)
+        reads["molar_density_kmol_m3"] = _phase_qty(4, "kmol/m3")
+    sizes, _, price, _, missing = study_price(study_costs, "V-101")
+    assert price is None and missing
+    vessel = sizes["V-101"]
+    assert vessel["volume_m3"] is None
+    assert contradiction in str(vessel["liquid_phase_evidence"]["conflicts"])
+    assert vessel["scale_factor"] == study.scale_factor
+    assert vessel["ports"]["LiquidProduct"]["point"]["eval_id"] == study.point.eval_id
+    assert (
+        vessel["ports"]["LiquidProduct"]["observations"]["mass_kg_h"]["raw_value"]
+        == 4000
+    )
+
+
+def test_equivalent_phase_representations_allow_calculation_roundoff(study_costs):
+    _, study = study_costs
+    reads = study.ports["V-101", "LiquidProduct"].readings
+    reads["mass_density_kg_m3"] = _phase_qty(800.002, "kg/m3")
+    reads["mass_kg_h"] = _phase_qty(8000.02, "kg/h", extensive=True)
+    assert reads["mass_kg_h"].value / reads["mass_density_kg_m3"].value != 20.0
+    assert study_price(study_costs, "V-101")[2] is not None
+
+
+def test_independent_one_step_difference_needs_evidence_beyond_a_numeric_band(
+    study_costs,
+):
+    _, study = study_costs
+    reads = study.ports["V-101", "LiquidProduct"].readings
+    reads["volume_m3_h"] = _phase_qty(
+        math.nextafter(10.0, math.inf), "m3/h", extensive=True
+    )
+    reads["mass_kg_h"] = _phase_qty(8000, "kg/h", extensive=True)
+    sizes, _, price, _, missing = study_price(study_costs, "V-101")
+    assert price is None and missing
+    assert sizes["V-101"]["liquid_phase_evidence"]["conflicts"]
+
+
+def test_phase_density_conflict_retains_measured_and_calculated_values(study_costs):
+    _, study = study_costs
+    reads = study.ports["V-103", "LiquidProduct"].readings
+    reads["molar_density_kmol_m3"] = _phase_qty(10, "kmol/m3")
+    reads["molecular_weight_kg_kmol"] = _phase_qty(40, "kg/kmol")
+    sizes, _, price, _, missing = study_price(study_costs, "V-103")
+    assert price is None and missing
+    evidence = sizes["V-103"]["liquid_phase_evidence"]
+    assert evidence["density_candidates_kg_m3"] == {
+        "mass_density_kg_m3": 800,
+        "molar_density_kmol_m3 * molecular_weight_kg_kmol": 400,
+    }
+    assert evidence["conflicts"]
+
+
+def test_independent_molecular_weights_can_conflict_without_molar_density(study_costs):
+    _, study = study_costs
+    reads = study.ports["V-103", "LiquidProduct"].readings
+    reads["mass_kg_h"] = _phase_qty(8000, "kg/h", extensive=True)
+    reads["molar_kmol_h"] = _phase_qty(100, "kmol/h", extensive=True)
+    reads["molecular_weight_kg_kmol"] = _phase_qty(40, "kg/kmol")
+    sizes, _, price, _, missing = study_price(study_costs, "V-103")
+    assert price is None and missing
+    evidence = sizes["V-103"]["liquid_phase_evidence"]
+    assert evidence["mw_candidates_kg_kmol"] == {
+        "molecular_weight_kg_kmol": 40,
+        "mass_kg_h/molar_kmol_h": 80,
+        "volume_m3_h * mass_density_kg_m3/molar_kmol_h": 80,
+    }
+    assert evidence["conflicts"]
+
+
+def test_vapour_conversion_cannot_borrow_liquid_molecular_weight(study_costs):
+    _, study = study_costs
+    liquid = study.ports["V-103", "LiquidProduct"].readings
+    liquid["molecular_weight_kg_kmol"] = _phase_qty(80, "kg/kmol")
+    gas = study.ports["V-103", "VapourProduct"].readings
+    del gas["mass_density_kg_m3"]
+    gas["molar_density_kmol_m3"] = _phase_qty(0.1, "kmol/m3")
+    sizes, _, price, _, missing = study_price(study_costs, "V-103")
+    assert price is None and missing
+    evidence = sizes["V-103"]["gas_phase_evidence"]
+    assert evidence["mass_density_kg_m3"] is None and not evidence["conflicts"]
+
+
+_PHASE_FIXTURE = {
+    "volume": ("volume_m3_h", "m3/h", True),
+    "mass": ("mass_kg_h", "kg/h", True),
+    "amount": ("molar_kmol_h", "kmol/h", True),
+    "rho": ("mass_density_kg_m3", "kg/m3", False),
+    "molar_rho": ("molar_density_kmol_m3", "kmol/m3", False),
+    "mw": ("molecular_weight_kg_kmol", "kg/kmol", False),
+}
+_POSITIVE_VOLUME_BASES = (
+    {"volume"},
+    {"mass", "rho"},
+    {"amount", "molar_rho"},
+    {"mass", "mw", "molar_rho"},
+    {"amount", "mw", "rho"},
+)
+_POSITIVE_DENSITY_BASES = (
+    {"rho"},
+    {"molar_rho", "mw"},
+    {"mass", "volume"},
+    {"mass", "amount", "molar_rho"},
+    {"volume", "amount", "mw"},
+)
+_POSITIVE_MW_BASES = (
+    {"mw"},
+    {"mass", "amount"},
+    {"rho", "molar_rho"},
+    {"mass", "volume", "molar_rho"},
+    {"rho", "volume", "amount"},
+)
+
+
+@pytest.mark.parametrize(
+    "supplied",
+    [frozenset(group) for n in range(7) for group in combinations(_PHASE_FIXTURE, n)],
+    ids=lambda values: "+".join(sorted(values)) or "none",
+)
+@pytest.mark.parametrize("target_flow", [10.0, 0.0], ids=["positive", "zero"])
+def test_phase_subsets_admit_only_independently_supported_quantities(
+    study_costs, supplied, target_flow
+):
+    _, study = study_costs
+    gas = study.ports["V-103", "VapourProduct"].readings
+    pressure = gas["pressure_kPa_abs"]
+    gas.clear()
+    gas["pressure_kPa_abs"] = pressure
+    native_flow = target_flow / study.scale_factor
+    raw = {
+        "volume": native_flow,
+        "mass": 2 * native_flow,
+        "amount": 0.1 * native_flow,
+        "rho": 2,
+        "molar_rho": 0.1,
+        "mw": 20,
+    }
+    for key in supplied:
+        quantity, unit, extensive = _PHASE_FIXTURE[key]
+        gas[quantity] = _phase_qty(raw[key], unit, extensive=extensive)
+    has_volume = any(basis <= supplied for basis in _POSITIVE_VOLUME_BASES)
+    # Zero/zero rates cannot supply a density or molecular weight.
+    density_bases = (
+        _POSITIVE_DENSITY_BASES if target_flow else ({"rho"}, {"molar_rho", "mw"})
+    )
+    mw_bases = _POSITIVE_MW_BASES if target_flow else ({"mw"}, {"rho", "molar_rho"})
+    has_density = any(basis <= supplied for basis in density_bases)
+    has_mw = any(basis <= supplied for basis in mw_bases)
+    sizes, _, price, _, _ = study_price(study_costs, "V-103")
+    evidence = sizes["V-103"]["gas_phase_evidence"]
+    assert not evidence["conflicts"]
+    assert evidence["volume_m3_h"] == (target_flow if has_volume else None)
+    assert evidence["mass_density_kg_m3"] == (2 if has_density else None)
+    assert set(evidence["mw_candidates_kg_kmol"].values()) == (
+        {20} if has_mw else set()
+    )
+    assert (price is not None) == (has_volume and has_density)
+
+
+@pytest.mark.parametrize(
+    ("positive", "zero"),
+    [
+        (first, second)
+        for first in ("mass", "amount", "volume")
+        for second in ("mass", "amount", "volume")
+        if first != second
+    ],
+)
+def test_zero_and_positive_phase_throughputs_conflict_without_intensives(
+    study_costs, positive, zero
+):
+    _, study = study_costs
+    liquid = study.ports["V-101", "LiquidProduct"].readings
+    for key in ("volume_m3_h", "mass_density_kg_m3"):
+        del liquid[key]
+    for name, native in ((positive, 10.0), (zero, 0.0)):
+        quantity, unit, extensive = _PHASE_FIXTURE[name]
+        liquid[quantity] = _phase_qty(native, unit, extensive=extensive)
+    sizes, _, price, _, missing = study_price(study_costs, "V-101")
+    assert price is None and missing
+    conflicts = " ".join(sizes["V-101"]["liquid_phase_evidence"]["conflicts"])
+    assert "zero" in conflicts
+    assert (
+        _PHASE_FIXTURE[positive][0] in conflicts
+        and _PHASE_FIXTURE[zero][0] in conflicts
+    )
+
+
+@pytest.mark.parametrize("direct", [False, True])
+def test_amount_and_mw_with_mass_density_can_supply_or_contradict_volume(
+    study_costs, direct
+):
+    _, study = study_costs
+    liquid = study.ports["V-101", "LiquidProduct"].readings
+    if not direct:
+        del liquid["volume_m3_h"]
+    liquid["molar_kmol_h"] = _phase_qty(50, "kmol/h", extensive=True)
+    liquid["molecular_weight_kg_kmol"] = _phase_qty(80, "kg/kmol")
+    sizes, _, price, _, _ = study_price(study_costs, "V-101")
+    evidence = sizes["V-101"]["liquid_phase_evidence"]
+    candidates = evidence["volume_candidates_m3_h"]
+    assert set(candidates.values()) == ({10, 20} if direct else {10})
+    assert (price is None) == direct
+    assert sizes["V-101"]["volume_m3"] == (None if direct else 10)
+    method = next(name for name, value in candidates.items() if value == 10)
+    assert evidence["operand_paths"][method] == [
+        {"quantity": "molar_kmol_h", "operation": "multiply"},
+        {"quantity": "molecular_weight_kg_kmol", "operation": "multiply"},
+        {"quantity": "mass_density_kg_m3", "operation": "divide"},
+    ]
+    assert json.loads(json.dumps(sizes["V-101"], allow_nan=False)) == sizes["V-101"]
+
+
+@pytest.mark.parametrize(
+    "cycle",
+    [
+        ("volume", "mass", "rho"),
+        ("volume", "amount", "molar_rho"),
+        ("mass", "amount", "mw"),
+        ("rho", "molar_rho", "mw"),
+        ("volume", "rho", "mw", "amount"),
+        ("volume", "molar_rho", "mw", "mass"),
+        ("mass", "rho", "molar_rho", "amount"),
+    ],
+)
+def test_every_independent_phase_cycle_exposes_a_disagreement(study_costs, cycle):
+    _, study = study_costs
+    gas = study.ports["V-103", "VapourProduct"].readings
+    pressure = gas["pressure_kPa_abs"]
+    raw = {"volume": 5, "mass": 10, "amount": 0.5, "rho": 2, "molar_rho": 0.1, "mw": 20}
+    for changed in cycle:
+        gas.clear()
+        gas["pressure_kPa_abs"] = pressure
+        for key in cycle:
+            quantity, unit, extensive = _PHASE_FIXTURE[key]
+            gas[quantity] = _phase_qty(
+                raw[key] * (2 if key == changed else 1), unit, extensive=extensive
+            )
+        sizes, _, price, _, missing = study_price(study_costs, "V-103")
+        assert price is None and missing, changed
+        evidence = sizes["V-103"]["gas_phase_evidence"]
+        assert evidence["conflicts"] and evidence["operand_paths"], changed
+
+
+@pytest.mark.parametrize(("mass", "rho"), [(1e300, 1e-200), (1e-200, 1e300)])
+def test_complete_unrepresentable_route_cannot_disappear_behind_direct_flow(
+    study_costs, mass, rho
+):
+    _, study = study_costs
+    liquid = study.ports["V-101", "LiquidProduct"].readings
+    liquid["mass_kg_h"] = _phase_qty(mass, "kg/h", extensive=True)
+    liquid["mass_density_kg_m3"] = _phase_qty(rho, "kg/m3")
+    sizes, _, price, _, missing = study_price(study_costs, "V-101")
+    assert price is None and missing
+    evidence = sizes["V-101"]["liquid_phase_evidence"]
+    assert "mass_kg_h/mass_density_kg_m3" in evidence["operand_paths"]
+    assert any("finite representable" in error for error in evidence["conflicts"])
+
+
+@pytest.mark.parametrize("invalid", [True, None, float("nan"), float("inf"), -32767])
+def test_study_invalid_written_bed_volume_is_missing_at_both_cost_bases(
+    study_costs, invalid
+):
+    _, evidence, total, _, gaps = study_price(
+        study_costs, "R-101", volumes=(invalid, 30)
+    )
+    bases = evidence["R-101"]["volume_bases"]
+    assert total is None and gaps
+    for name in ("nominal", "overall_length_allowance"):
+        assert bases[name]["bare_module_MUSD"] is None and bases[name]["missing"]
+
+
+@pytest.mark.parametrize(
+    ("volumes", "nominal_valid", "alternative_valid"),
+    [((200, 200), True, False), ((0.1, 0.16), False, True), ((200, 100), True, True)],
+)
+def test_study_reactor_costs_each_size_only_in_its_own_domain(
+    study_costs, volumes, nominal_valid, alternative_valid
+):
+    _, factors, total, _, _ = study_price(study_costs, "R-101", volumes=volumes)
+    bases = factors["R-101"]["volume_bases"]
+    for item, valid in [
+        (bases["nominal"], nominal_valid),
+        (bases["overall_length_allowance"], alternative_valid),
+    ]:
+        assert (item["bare_module_MUSD"] is not None) is valid
+        assert bool(item["missing"]) is not valid
+    if nominal_valid:
+        assert total == pytest.approx(1.18 * bases["nominal"]["bare_module_MUSD"])
+    else:
+        assert total is None
+
+
+def test_study_with_stale_reactor_scale_or_wrong_reference_geometry_withholds_price(
+    study_costs,
+):
+    settings, study = study_costs
+    for invalid in (
+        replace(study, scale_factor=True),
+        replace(
+            study, reference_bed_diameters_m={"bed1": cap.Observation(1.5, "unmatched")}
+        ),
+        replace(study, point=replace(study.point, eval_id=8)),
+    ):
+        _, _, total, _, gaps = study_price((settings, invalid), "R-101")
+        assert total is None and gaps
+
+
+def test_study_branch_never_admits_old_physical_shortcuts_or_changes_replay(
+    study_costs,
+):
+    settings, study = study_costs
+    legacy = cap.PhysicalInputs(
+        diameters_m={
+            "R-101": cap.Observation(2.3, "legacy"),
+            "T-101": cap.Observation(1.5, "book"),
+        },
+        pressures={"R-101": observed_pressure("vessel", 23.98675)},
+        separators={
+            "V-103": cap.SeparatorFlow(
+                cap.Observation(20, "synthetic"),
+                "holdup_min_reflux",
+                "known",
+                "text only",
+            )
+        },
+    )
+    _, _, total, _, gaps = study_price(
+        (settings, None), "V-103", "R-101", physical=legacy
+    )
+    assert total is None and gaps
+    new, _, _ = size(
+        settings,
+        table("T-101"),
+        scope="cs4_full_study",
+        physical=replace(legacy, full_study=study),
+        columns={"T-101": (25, True)},
+    )
+    old, _, _ = size(
+        settings, table("T-101"), physical=legacy, columns={"T-101": (25, True)}
+    )
+    assert new[0].size is None and old[0].size is not None
+    old, _, _ = size(settings, table("V-103"), physical=legacy)
+    assert old[0].size == pytest.approx(20 / 6)
 
 
 def floating_pressure(regime="shell_and_tubes", value=50):

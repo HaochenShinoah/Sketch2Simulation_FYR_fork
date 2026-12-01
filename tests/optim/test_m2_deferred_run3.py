@@ -10,6 +10,7 @@ import sys
 from contextlib import ExitStack
 from pathlib import Path
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import pytest
 
@@ -58,80 +59,26 @@ def guard_child(forbid_tools, work):
     return attempts
 
 
-# Keep the original verifier as literal bytes. Its used host still authenticates
-# the whole reconstructed loop before the isolated importer can load it.
-RETIRED_PLATEAU_CHECK = b'''    def _check_plateau(
-        self,
-        current: Sequence[Row],
-        prefix: Sequence[Row],
-        space: Space,
-        point: ReferencePoint,
-    ) -> None:
-        """Check necessary paid observations and any contradiction common to A5's choices."""
-        limits = self.record.get("stop_limits")
-        window = limits["hv_window"]
-        archive = [r for r in current if r["origin"] != "densify"]
-        mandatory = [r for r in prefix if r["origin"] != "densify"]
-        required = backbone.required_slack_ids(mandatory, space)
-        paid = [
-            r["eval_id"]
-            for r in current
-            if r["origin"] == "densify" and measured_feasible(r, required)
-        ]
-        if len(paid) < window:
-            raise ConfigError(
-                f"the stored plateau needs {window} complete feasible paid densify rows; the ledger has {len(paid)}"
-            )
-
-        # Every returned phase-2 archive includes the actual design prefix. The
-        # non-densify search rows contain every possible addition. Within the same
-        # B5 pool rule extrema are monotone, so matching endpoint extrema prove the
-        # numerical transform for every possible returned subset (including cache hits).
-        if required != backbone.required_slack_ids(archive, space):
-            # Only legacy analytical descriptions infer constraints from observed rows.
-            return
-        initial = backbone.archive_frame(mandatory, self.spec.objectives, required)
-        outer = backbone.archive_frame(archive, self.spec.objectives, required)
-        if (
-            initial is None
-            or outer is None
-            or (
-                initial.rule != outer.rule
-                or initial.ideal != outer.ideal
-                or initial.nadir != outer.nadir
-            )
-        ):
-            return
-        previous = paid[-window - 1] if len(paid) > window else paid[0] - 1
-        geometry = DensifyGeometry(
-            self.base_case_id,
-            self.spec.objectives,
-            initial,
-            point,
-            required_slacks=required,
+def stage_signed_sources(archive_path, project, pins):
+    """Verify the full historical release before staging any of its Python files."""
+    with ZipFile(archive_path) as archive:
+        assert sorted(archive.namelist()) == sorted(pins), (
+            "attempt-3 source roster differs"
         )
-
-        def supports(origins):
-            population = [row for row in current if row["origin"] in origins]
-
-            def volume_through(eval_id):
-                return geometry.incumbent(
-                    [row for row in population if row["eval_id"] <= eval_id]
-                ).hypervolume
-
-            values = [volume_through(eval_id) for eval_id in paid[-window:]]
-            return plateau(
-                values, volume_through(previous), window, limits["hv_plateau_pct"]
+        sources = {}
+        for name, expected in pins.items():
+            path = Path(name)
+            assert path.parts[0] == "sketch2sim" and ".." not in path.parts
+            assert path.suffix == ".py"
+            data = archive.read(name)
+            assert hashlib.sha256(data).hexdigest() == expected, (
+                f"attempt-3 source differs: {name}"
             )
-
-        # The governing population is unrecorded. Only reject a numerical verdict
-        # contradicted under both of the owner's still-open alternatives.
-        if not supports(SEARCH_ORIGINS) and not supports(ELIGIBLE_ORIGINS):
-            raise ConfigError(
-                "both measured-hypervolume populations contradict the stored plateau"
-            )
-
-'''
+            sources[path] = data
+    for path, data in sources.items():
+        target = project / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
 
 
 def stage_attempt3_sources(root, work):
@@ -154,84 +101,9 @@ def stage_attempt3_sources(root, work):
     spec.loader.exec_module(host)
     assert host.ROOT == project
 
-    # Reverse later releases only when a file differs from the signed
-    # roster. The entire reconstructed byte stream must still match its old pin.
-    reverse_edits = {
-        "sketch2sim/optim/engine/loop.py": (
-            (
-                b"                archive = backbone_result.archive\n",
-                b"                archive = [\n"
-                b'                    row for row in backbone_result.archive if row["origin"] != "densify"\n'
-                b"                ]\n",
-            ),
-            (
-                b"from sketch2sim.optim.engine.trust_region import (\n",
-                b"from sketch2sim.optim.engine.trust_region import (\n    ELIGIBLE_ORIGINS,\n",
-            ),
-            (
-                b"and densification over the full feasible search archive. The analytical\n"
-                b"single-objective harness keeps its qLogNEI algorithm.",
-                b"and measured hypervolume densification. The owner still holds the B4/A14a measured\n"
-                b"population. The analytical single-objective harness keeps its qLogNEI algorithm.",
-            ),
-            (
-                b"def _densify_populations() -> _DensifyPopulations:\n",
-                b"def _measured_origins() -> tuple[str, ...]:\n"
-                b'    """B4 and A14a still need Haochen\'s measured-hypervolume population decision."""\n'
-                b"    raise ConfigError(\n"
-                b'        "production dispatch awaits Haochen\'s decision on the measured hypervolume "\n'
-                b'        "population for B4 and A14a"\n'
-                b"    )\n\n\n"
-                b"def _densify_populations() -> _DensifyPopulations:\n"
-                b"    # Haochen's 03:32 answer includes screening in every centre contribution.\n",
-            ),
-            (
-                b"return _DensifyPopulations(SEARCH_ORIGINS, SEARCH_ORIGINS)",
-                b"return _DensifyPopulations(SEARCH_ORIGINS, _measured_origins())",
-            ),
-        ),
-        "sketch2sim/optim/hysys/com_facts.py": (
-            (b"R[23456]|E1|TLB", b"R[23456]|TLB"),
-            (b"R5, R6, E1 or TLB", b"R5, R6 or TLB"),
-        ),
-        "sketch2sim/optim/m2_run6_evidence.py": (
-            (
-                b"# Haochen qualified the R6 and first-E1 registry readers separately against the\n"
-                b"# same eight inputs, 24 other planning sources and complete Run 6 plan digest.\n",
-                b"# Haochen qualified this second 25-file combination for the same eight inputs\n"
-                b"# and complete plan digest. Only the registry reader changed when R6 was published.\n",
-            ),
-            (
-                b"FIRST_E1_REGISTRY_READER = (\n"
-                b"    PUBLISHED_REGISTRY_READER[0],\n"
-                b'    "587547cf091b30dac6f75a3d733f30e7f67872500756f8d148137ea405ade663",\n'
-                b")\n",
-                b"",
-            ),
-            (
-                b"            observed == expected\n"
-                b"            or (name, observed)\n"
-                b"            in (PUBLISHED_REGISTRY_READER, FIRST_E1_REGISTRY_READER),\n",
-                b"            observed == expected or (name, observed) == PUBLISHED_REGISTRY_READER,\n",
-            ),
-        ),
-    }
-    for name in host.RELEASE_SOURCE_PATHS:
-        assert Path(name).parts[0] == "sketch2sim" and Path(name).suffix == ".py"
-        data = (root / name).read_bytes()
-        expected = host.RELEASE_FILES[name]
-        if hashlib.sha256(data).hexdigest() != expected:
-            if name == "sketch2sim/optim/engine/loop.py":
-                start = data.index(b"    def _check_plateau(")
-                end = data.index(b"    def _freeze_boundary(", start)
-                data = data[:start] + RETIRED_PLATEAU_CHECK + data[end:]
-            for current, retired in reverse_edits.get(name, ()):
-                assert data.count(current) == 1, name
-                data = data.replace(current, retired)
-        assert hashlib.sha256(data).hexdigest() == expected, name
-        target = project / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
+    archive = root / "tests/optim/fixtures/first_e1/attempt3_scientific_sources.zip"
+    pins = {name: host.RELEASE_FILES[name] for name in host.RELEASE_SOURCE_PATHS}
+    stage_signed_sources(archive, project, pins)
     return host
 
 
@@ -302,6 +174,26 @@ def probe(root, mode):
             and producer.LIVE_PROFILE.emergency_s == 250
         )
     print(json.dumps({"mode": mode, "forbidden_imports": len(denied)}))
+
+
+@pytest.mark.parametrize("damage", ["missing", "changed", "duplicate"])
+def test_rejects_damaged_attempt3_sources_before_staging(tmp_path, damage):
+    first = "sketch2sim/__init__.py"
+    last = "sketch2sim/final.py"
+    pins = {name: hashlib.sha256(b"").hexdigest() for name in (first, last)}
+    archive_path = tmp_path / "altered.zip"
+    project = tmp_path / "staged"
+    with ZipFile(archive_path, "w") as archive:
+        archive.writestr(first, b"")
+        if damage != "missing":
+            archive.writestr(last, b"changed" if damage == "changed" else b"")
+        if damage == "duplicate":
+            with pytest.warns(UserWarning, match="Duplicate name"):
+                archive.writestr(last, b"")
+    message = "source differs" if damage == "changed" else "source roster differs"
+    with pytest.raises(AssertionError, match=message):
+        stage_signed_sources(archive_path, project, pins)
+    assert not project.exists()
 
 
 @pytest.mark.parametrize("mode", ["first-e1", "verify-first", "producer-first"])

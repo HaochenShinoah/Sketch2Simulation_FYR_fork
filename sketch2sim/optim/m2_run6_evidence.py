@@ -71,6 +71,18 @@ FIRST_E1_REGISTRY_READER = (
     PUBLISHED_REGISTRY_READER[0],
     "587547cf091b30dac6f75a3d733f30e7f67872500756f8d148137ea405ade663",
 )
+# Each mapping describes one complete edition relative to PLANNER_RELEASE.
+# X117 qualified the two study settings files together with the first-E1 reader.
+QUALIFIED_PLANNER_OVERRIDES = (
+    {},
+    dict([PUBLISHED_REGISTRY_READER]),
+    dict([FIRST_E1_REGISTRY_READER]),
+    {
+        FIRST_E1_REGISTRY_READER[0]: FIRST_E1_REGISTRY_READER[1],
+        "sketch2sim/optim/settings/capex_inputs.py": "3fddd4fc37a3513b6a8d55b72317e9ee770120f493ab6f83097f67e6146906b7",
+        "sketch2sim/optim/settings/catalogue.py": "1ac6d005f3d223813c35ec31d891148ee08865b4873debd4bae4efdb76c61eaf",
+    },
+)
 PLANNER_LIBRARIES = {
     "pydantic": "2.14.3",
     "pydantic-core": "2.50.4",
@@ -179,13 +191,15 @@ def check_paths(profile, d1_files, locks):
         ),
         "Run 6 historical acceptance is retained; the M2 planning runtime is unqualified",
     )
+    editions = QUALIFIED_PLANNER_OVERRIDES
     for name, expected in PLANNER_RELEASE.items():
         source = locks.enter_context(stable_reader(ROOT / name))
         observed = signature(source)[0]
+        editions = tuple(
+            edition for edition in editions if edition.get(name, expected) == observed
+        )
         require(
-            observed == expected
-            or (name, observed)
-            in (PUBLISHED_REGISTRY_READER, FIRST_E1_REGISTRY_READER),
+            editions,
             f"Run 6 historical acceptance is retained; unqualified M2 planning source: {name}",
         )
     for path, registered in profile.files.items():

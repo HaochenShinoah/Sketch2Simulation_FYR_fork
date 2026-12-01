@@ -145,6 +145,195 @@ def test_canonical_builder_reproduces_shipped_workbook(rebuilt_template):
             )
 
 
+@pytest.fixture(scope="module")
+def full_study_book(tmp_path_factory):
+    builder = (
+        Path(__file__).resolve().parents[2] / "tools/optim/build_settings_template.py"
+    )
+    path = tmp_path_factory.mktemp("full_study") / "optim_settings_full_study.xlsx"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "path", sys.path.copy())
+        main = runpy.run_path(str(builder))["main"]
+        assert main(["--cs4-full-study", "--out", str(path)]) == 0
+    return path
+
+
+def test_full_study_selection_loads_and_freezes_only_approved_rows(
+    full_study_book, tmp_path, image, loaded
+):
+    full = settings.load_settings(full_study_book, now=TIME)
+    old = loaded.data["capex_inputs"]
+    new = full.data["capex_inputs"]
+    assert full.data["run"]["run_name"]["value"] == "cs4_full_study"
+    for field, expected in (
+        ("production_target", 100_000),
+        ("product_name", "Benzene"),
+        ("purity_min", 0.995),
+        ("operating_hours", 8000),
+    ):
+        assert full.data["run"][field]["value"] == expected
+    assert new["pressure_branches"] == old["pressure_branches"]
+    for after, before in zip(new["items"], old["items"], strict=True):
+        if after["item"] == "V-101":
+            assert "heater-feed drum" in after["basis"]
+            assert {**before, "basis": after["basis"]} == after
+        else:
+            assert after == before
+
+    def keyed(source):
+        return {(r["scope"], r["item_or_service"], r["quantity"]): r for r in source}
+
+    before, after = keyed(old["sizing"]), keyed(new["sizing"])
+    extra = {
+        ("cs4", "V-101", "liquid_holdup_time"): (30, "min", "rule 6"),
+        ("cs4", "V-103", "liquid_holdup_time"): (5, "min", "rule 5"),
+        ("cs4", "R-101", "reference_shell_diameter"): (2.3, "m", "Table 1.7"),
+        ("cs4", "R-101", "overall_to_bed_length_ratio"): (1.42, "-", "Table 1.7"),
+    }
+    assert after.keys() - before.keys() == extra.keys()
+    feed_fill = ("cs4", "V-101", "working_fill_fraction")
+    assert all(before[k] == after[k] for k in before if k != feed_fill)
+    assert before[feed_fill]["value"] is None
+    for key, (value, unit, citation) in {
+        **extra,
+        feed_fill: (0.5, "fraction", "rule 6"),
+    }.items():
+        row = after[key]
+        assert (row["value"], row["unit"], row["basis"], row["required_F"]) == (
+            value,
+            unit,
+            "project_assumption",
+            None,
+        )
+        assert citation in row["source"]
+        assert row["provenance"] == "workbook:capex_inputs.sizing." + ".".join(key)
+    assert full.data["sizing"] == loaded.data["sizing"]
+    bound = settings.run_c0(
+        image, full_study_book, tmp_path / "runs", now=TIME, echo=None
+    )
+    assert bound.sha256 == settings.settings_sha256(full.data)
+    assert settings.settings_identity_sha256(
+        full.data
+    ) != settings.settings_identity_sha256(loaded.data)
+    with closing(openpyxl.load_workbook(full_study_book)) as book:
+        assert "liquid_holdup_time" in " ".join(
+            str(c.value) for row in book["readme"] for c in row if c.value
+        )
+        for sheet, table_name in (
+            ("sizing", "tbl_capex_sizing"),
+            ("correlations", "tbl_capex_items"),
+        ):
+            assert book[sheet].tables[table_name].tableStyleInfo.showRowStripes
+            assert book[sheet].freeze_panes == "B3"
+
+
+def test_full_study_accepts_interval_endpoints_and_a_documented_missing_time(
+    full_study_book, tmp_path
+):
+    def change(book):
+        for item, quantity in (
+            ("V-103", "working_fill_fraction"),
+            ("R-101", "overall_to_bed_length_ratio"),
+        ):
+            cell(
+                book,
+                "tbl_capex_sizing",
+                {"item_or_service": item, "quantity": quantity},
+                "value",
+            ).value = 1
+        time = {"item_or_service": "V-101", "quantity": "liquid_holdup_time"}
+        for field, value in (
+            ("value", None),
+            ("basis", "unresolved"),
+            ("source", "Test case: no confirmed residence time."),
+        ):
+            cell(book, "tbl_capex_sizing", time, field).value = value
+
+    data = settings.load_settings(
+        fill(full_study_book, tmp_path / "changed.xlsx", change)
+    ).data
+    rows = {
+        (r["item_or_service"], r["quantity"]): r for r in data["capex_inputs"]["sizing"]
+    }
+    assert rows["V-101", "liquid_holdup_time"]["value"] is None
+    assert rows["V-101", "working_fill_fraction"]["value"] == 0.5
+    assert rows["V-103", "working_fill_fraction"]["value"] == 1
+    assert rows["R-101", "overall_to_bed_length_ratio"]["value"] == 1
+
+
+def test_full_study_build_is_separate_and_reproducible(full_study_book, tmp_path):
+    builder = (
+        Path(__file__).resolve().parents[2] / "tools/optim/build_settings_template.py"
+    )
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "path", sys.path.copy())
+        module = runpy.run_path(str(builder))
+        repeated = tmp_path / "study.xlsx"
+        module["build"](repeated, cs4_full_study=True)
+        package_equal(full_study_book, repeated)
+        module["rewrite_readme"](repeated)
+        # The maintenance command preserves both the extended readme and the science.
+        assert settings.settings_sha256(
+            settings.load_settings(repeated).data
+        ) == settings.settings_sha256(settings.load_settings(full_study_book).data)
+        with (
+            closing(openpyxl.load_workbook(repeated)) as wb,
+            closing(openpyxl.load_workbook(full_study_book)) as expected,
+        ):
+            assert list(wb["readme"].values) == list(expected["readme"].values)
+            intro = wb["readme"]["A2"].value
+            assert "--cs4-full-study --out" in intro and "settings new" not in intro
+            notices = [
+                c.value
+                for row in wb["readme"]
+                for c in row
+                if isinstance(c.value, str) and "THIRD_PARTY_NOTICES.md" in c.value
+            ]
+            assert len(notices) == 1
+            assert "sketch2sim/optim/settings/THIRD_PARTY_NOTICES.md" in notices[0]
+        default = tmp_path / "default.xlsx"
+        module["build"](default)
+        package_equal(default, TEMPLATE_PATH)
+        patch.setitem(module["build"].__globals__, "TEMPLATE_PATH", default)
+        with pytest.raises(ValueError, match="its own output"):
+            module["build"](default, cs4_full_study=True)
+        with pytest.raises(SystemExit):
+            module["main"](["--cs4-full-study"])
+
+
+@pytest.mark.parametrize(
+    ("item", "quantity", "field", "bad"),
+    [
+        ("V-101", "liquid_holdup_time", "value", 0),
+        ("V-103", "liquid_holdup_time", "value", -5),
+        ("V-101", "liquid_holdup_time", "unit", "m"),
+        ("V-103", "liquid_holdup_time", "required_F", 1),
+        ("V-103", "liquid_holdup_time", "basis", "worked"),
+        ("V-101", "working_fill_fraction", "value", 1.01),
+        ("R-101", "reference_shell_diameter", "value", 0),
+        ("R-101", "reference_shell_diameter", "unit", "min"),
+        ("R-101", "overall_to_bed_length_ratio", "value", 0.99),
+        ("R-101", "overall_to_bed_length_ratio", "unit", "fraction"),
+        ("R-101", "overall_to_bed_length_ratio", "required_F", 0.8),
+        ("R-101", "overall_to_bed_length_ratio", "basis", "unresolved"),
+        ("V-103", "liquid_holdup_time", "item_or_service", "V-102"),
+        ("V-103", "liquid_holdup_time", "item_or_service", "V-101"),
+    ],
+)
+def test_full_study_c0_rejects_invalid_sizing(
+    full_study_book, tmp_path, image, item, quantity, field, bad
+):
+    key = {"scope": "cs4", "item_or_service": item, "quantity": quantity}
+
+    def mutate(book):
+        cell(book, "tbl_capex_sizing", key, field).value = bad
+
+    source = fill(full_study_book, tmp_path / "changed.xlsx", mutate)
+    with pytest.raises(settings.SettingsError, match=r"sizing!|capex_inputs.sizing"):
+        settings.run_c0(image, source, tmp_path / "runs", now=TIME, echo=None)
+    assert not (tmp_path / "runs").exists()
+
+
 def test_scoped_rows_match_each_approved_purchase(loaded):
     items = {row["item"]: row for row in loaded.data["capex_inputs"]["items"]}
     assert set(items) == {name for names, *_ in PURCHASES for name in names}

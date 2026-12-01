@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import os
 import re
@@ -29,6 +30,7 @@ from .m2_invocation import single_invocation, stable_reader
 from .nominal_report import (
     ReportFiles,
     ReportSourcesUnavailable,
+    _show,
     report_status,
     write_report,
 )
@@ -475,7 +477,7 @@ def _report_inputs(run, manifest, verification, settings, variables, custody):
     except (OSError, ValueError, RecursionError) as error:
         notes.append(f"D1.2 edits unavailable: {error}.")
         edits = None
-    objects = {"spec_edits": edits, "validate_run_records": validate_records}
+    objects = {"spec_edits": edits}
     answer = settings.get("run", {}).get("answers_file")
     if isinstance(answer, dict) and "value" in answer and answer["value"] in (None, ""):
         objects["unused_answers"] = ()
@@ -486,11 +488,56 @@ def _report_inputs(run, manifest, verification, settings, variables, custody):
             "a blank answers_file and the answer-application stage has no stored "
             "unused-answer result. An input file alone cannot prove a disposition."
         )
-    notes.append(
-        "Estimate class and accuracy band unavailable: the current run stages publish "
-        "no scope-qualified estimate record for F2."
+    return objects, tuple(notes), validate_records
+
+
+def _estimate_note(folder: Path, published_report: bytes) -> str:
+    """Keep F2's assessment and the original class spelling from its immutable receipt."""
+    report = published_report.decode("utf-8")
+    section = report.partition("\n### Cost estimate and prices\n\n")[2]
+    assessment, _, remainder = section.partition("\n\n")
+    if not assessment:
+        return "See the cost estimate and prices in F2's basis_sheet.md."
+    table = remainder.partition("\n\n")[0]
+    rows = dict(
+        row[2:-2].split(" | ", 1)
+        for row in table.splitlines()
+        if row.startswith("| ") and row.endswith(" |") and " | " in row[2:-2]
     )
-    return objects, tuple(notes)
+    fields = ("Estimate class", "Lower accuracy bound (%)", "Upper accuracy bound (%)")
+    if not all(field in rows for field in fields):
+        return assessment
+    category, low, high = (rows[field] for field in fields)
+    if category == low == high == "unavailable":
+        return f"Estimate class and accuracy band unavailable. {assessment}"
+
+    link = re.search(
+        r"^\[Full scenario matrix and evidence hashes\]\("
+        r"report_evidence/w9/reports/([0-9a-f]{64})\.json\)$",
+        report,
+        re.MULTILINE,
+    )
+    if link is None:
+        return assessment
+    pin = link.group(1)
+    try:
+        receipt = ordinary_path(
+            folder / "report_evidence" / "w9" / "reports" / f"{pin}.json"
+        )
+        data = receipt.read_bytes()
+    except (ValueError, OSError):
+        return assessment
+    if hashlib.sha256(data).hexdigest() != pin:
+        return assessment
+
+    # W11 escaped punctuation and folded whitespace for display. Read the same
+    # estimate F2 archived, so a literal entity or backslash survives in JSON.
+    estimate = json.loads(data)["estimate_basis"] or {}
+    category = _show(estimate.get("estimate_class", estimate.get("class")))
+    return (
+        f"{assessment} F2 gives the class as {category} and the accuracy bounds (%) "
+        f"as {low} to {high}."
+    )
 
 
 def finish_nominal_search(
@@ -597,9 +644,20 @@ def finish_nominal_search(
 
         delivery = write_front(folder, verification, settings, evaluator=evaluator)
         _selected_snapshot(run, run_id, frozen, identity, base)
-        inputs, notes = _report_inputs(
+        inputs, notes, validate_edits = _report_inputs(
             run, run.read_manifest(), verification, settings, variables, custody
         )
+        published_report = b""
+
+        def validate_and_read_report():
+            nonlocal published_report
+            if validate_edits is not None:
+                validate_edits()
+            # F2 calls its validator again after installing the outputs, while
+            # holding the publication lock. Keep that invocation's final bytes.
+            view = ordinary_path(folder / "report.md", allow_missing=True)
+            published_report = view.read_bytes() if view.is_file() else b""
+
         try:
             report = write_report(
                 folder,
@@ -611,11 +669,14 @@ def finish_nominal_search(
                 presentation_run_id=run_id,
                 design_basis=None,
                 register=None,
+                validate_run_records=validate_and_read_report,
                 **inputs,
             )
         except ReportSourcesUnavailable as error:
             report = None
             notes += tuple(error.issues)
+        else:
+            notes += (_estimate_note(folder, published_report),)
         _selected_snapshot(run, run_id, frozen, identity, base)
         return NominalOutcome(run_id, verification, delivery, report, notes)
 

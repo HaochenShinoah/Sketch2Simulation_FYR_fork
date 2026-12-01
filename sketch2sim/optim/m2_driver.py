@@ -49,7 +49,10 @@ from .m2_invocation import (
     atomic_copy,
     checked_bytes,
     earlier_first,
+    has_m2_claim,
+    match_register,
     own_invocation,
+    register_attribution,
     require,
     row_sha,
     signature,
@@ -1132,6 +1135,40 @@ def _invoke_paid(
     *,
     qualified_plan=None,
 ):
+    require(folder is not None, "M2 evaluation requires its C0 invocation")
+    settings = _frozen(folder)
+    with ExitStack() as sources:
+        if metrics_engine.full_study_selected(settings):
+            entry = single_invocation(folder.read_manifest(), folder.run_id)
+            try:
+                match_register(
+                    entry, base, metrics_engine.FULL_STUDY_VERSION, new_account=True
+                )
+                stream = sources.enter_context(stable_reader(base.profile.register))
+                require(
+                    signature(stream)[0] == base.inputs["register"],
+                    "the admitted modelling register bytes changed",
+                )
+            except (OSError, MissingSource) as exc:
+                if has_m2_claim(entry):
+                    raise _ForeignInvocation(str(exc)) from exc
+                raise
+        return _run_paid(
+            purpose,
+            base,
+            phys,
+            folder,
+            make_session,
+            clock,
+            sleep,
+            settings,
+            qualified_plan,
+        )
+
+
+def _run_paid(
+    purpose, base, phys, folder, make_session, clock, sleep, settings, qualified_plan
+):
     require(purpose in ("first-e1", "search"), "unknown M2 purpose")
     require(
         set(phys.d1_files)
@@ -1139,7 +1176,6 @@ def _invoke_paid(
         "missing authenticated D1 plan sources",
     )
     plan = qualified_plan or reconstruct_d1_plan(base, **phys.d1_files)
-    require(folder is not None, "M2 evaluation requires its C0 invocation")
     _check_physical(base, phys, plan)
     _safe(folder.path)
     require(
@@ -1147,7 +1183,6 @@ def _invoke_paid(
         and re.fullmatch(r"[a-zA-Z0-9_-]+", folder.run_id) is not None,
         "invalid C0 invocation path component",
     )
-    settings = _frozen(folder)
     identity = _identity(phys, phys.variables, settings)
     search_dir = folder.path / "search" / identity.search_id
     _safe_history(search_dir)
@@ -1155,6 +1190,11 @@ def _invoke_paid(
     copy_path = _safe(folder.path / "m2_work" / folder.run_id / "base.hsc")
     _safe_history(copy_path.parent)
     m2_regression.check_economics(phys, settings, plan)
+    study_costing = (
+        {"full_study": True, "modelling_register_sha256": base.inputs["register"]}
+        if metrics_engine.full_study_selected(settings)
+        else {}
+    )
     energy_plan = metrics_engine.plan_from_manifest(
         base.manifest,
         product=plan.gate_inputs.product.component,
@@ -1163,11 +1203,13 @@ def _invoke_paid(
         feeds=phys.feed_materials,
         credited_streams=phys.credited_stream_ids,
         cs4_d1_plan=plan if "capex_inputs" in settings else None,
+        **study_costing,
     )
     engine = metrics_engine.MetricsEngine(settings=settings, plan=energy_plan)
     raw_plan, reads = _science_reads(engine, plan)
 
-    def evaluator_digest(engine_for_run, raw_for_run):
+    def science_inputs(raw_for_run, engine_for_run=None):
+        """Bind E1's physical inputs and, for a producing row, its actual E2 configuration."""
         return e1.evaluator_inputs_sha256(
             search_settings=phys.search_settings,
             reporting_settings=phys.reporting_settings,
@@ -1177,8 +1219,10 @@ def _invoke_paid(
             raw_reads=raw_for_run,
             utilities={s.key: s.utility for s in energy_plan.energy_streams},
             gate_inputs=plan.gate_inputs,
-            engine_version=engine_for_run.version,
-            engine_configuration_sha256=engine_for_run.configuration_sha256,
+            engine_version=None if engine_for_run is None else engine_for_run.version,
+            engine_configuration_sha256=None
+            if engine_for_run is None
+            else engine_for_run.configuration_sha256,
             ladder_version=recovery.LADDER_VERSION,
         )
 
@@ -1189,7 +1233,7 @@ def _invoke_paid(
         original_raw, historic_reads = _science_reads(original_engine, plan)
         require(
             row.get("evaluator_inputs_sha256")
-            == evaluator_digest(original_engine, original_raw),
+            == science_inputs(original_raw, original_engine),
             "the observed first E1 physical inputs do not reproduce under its producing C0 settings",
         )
         require(
@@ -1233,8 +1277,7 @@ def _invoke_paid(
     )
 
     def physical_settings(frozen):
-        # E1's solve budget controls admission to a new paid evaluation. Its
-        # timeout and product scaling can change the observation itself.
+        # Solve budget limits admission. Timeout and product scaling can alter the observation.
         keys = (
             "run.product_name",
             "run.purity_min",
@@ -1247,18 +1290,7 @@ def _invoke_paid(
     comparison_inputs = row_sha(
         {
             "first_e1_settings": physical_settings(settings),
-            "com": e1.evaluator_inputs_sha256(
-                search_settings=phys.search_settings,
-                reporting_settings=phys.reporting_settings,
-                bed_areas_m2=phys.bed_areas_m2,
-                reference_flows_kgmole_h=phys.reference_flows_kgmole_h,
-                bed_void_fractions=phys.bed_void_fractions,
-                raw_reads=raw_plan,
-                utilities={s.key: s.utility for s in energy_plan.energy_streams},
-                gate_inputs=plan.gate_inputs,
-                engine_version=None,
-                ladder_version=recovery.LADDER_VERSION,
-            ),
+            "com": science_inputs(raw_plan),
             "evaluator_version": identity.evaluation_code_version,
         }
     )
@@ -1404,9 +1436,8 @@ def _invoke_paid(
     account.update(
         comparison_inputs_sha256=comparison_inputs,
         design_basis_sha256=base.inputs["basis"],
-        modelling_register_sha256=base.inputs["register"],
         design_basis_path=str(base.profile.d1_files["design_basis"]),
-        modelling_register_path=str(base.profile.register),
+        **register_attribution(base),
         base_case_id=phys.binding.base_case_id,
         base_sha256=base.sha256,
         d1_run_id=base.record["run_id"],
@@ -2023,9 +2054,18 @@ def command(
                             "variables_sha256": identity.variables_sha256,
                         },
                     )
-                accepted = scoped_base or _admit(
-                    standin.m1, standin.hosts, standin.custody, folder.evidence
-                )
+                try:
+                    accepted = scoped_base or _admit(
+                        standin.m1, standin.hosts, standin.custody, folder.evidence
+                    )
+                except (OSError, MissingSource) as exc:
+                    if metrics_engine.full_study_selected(settings) and has_m2_claim(
+                        entry
+                    ):
+                        raise _ForeignInvocation(
+                            f"cannot authenticate the admitted sources of the existing full-study account: {exc}"
+                        ) from exc
+                    raise
 
                 def fake_session(path: Path):
                     def install(working, raw):

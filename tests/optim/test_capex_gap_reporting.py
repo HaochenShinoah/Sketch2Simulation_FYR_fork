@@ -27,6 +27,7 @@ def gap(key="catalyst_replacement"):
     statements = {
         "catalyst_replacement": "Periodic catalyst replacement has no price in the costing basis.",
         "hot_wall": "The vessel pressure fit omits the hot-wall correction.",
+        "shell_allowance": "The nominal shell omits the heads, supports and interbed quench space.",
     }
     return {
         "id": f"costing_gap:R-101:{key}",
@@ -45,7 +46,8 @@ def fixture_json(name):
 def test_report_only_register_and_existing_checks(tmp_path):
     original = fixture_json("modelling_register.json")
     entries = original["entries"]
-    data = {"entries": [*entries, gap(), gap("hot_wall")]}
+    keys = ("catalyst_replacement", "hot_wall", "shell_allowance")
+    data = {"entries": [*entries, *(gap(key) for key in keys)]}
     path = tmp_path / "modelling_register.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     parsed = register.load_register(path)
@@ -57,7 +59,7 @@ def test_report_only_register_and_existing_checks(tmp_path):
     now = basis_check.validate(basis, parsed, void_fractions=beds).as_json()
     assert len(register.CLASSES) == 4 and len(register.TRIGGERS) == 5
     assert now["verdict"] == old["verdict"]
-    for key in ("catalyst_replacement", "hot_wall"):
+    for key in keys:
         (check,) = now["checks"].pop(gap(key)["id"])
         assert check == {
             "trigger": None,
@@ -160,12 +162,14 @@ def search(tmp_path):
     return ReportSearch(tmp_path, resolved_settings(tmp_path), 1)
 
 
-def freeze_original_register(case, data):
+def freeze_original_register(case, data, *, raw=None):
     """Give the fake producing M2 invocation its ordinary raw input path and digest."""
     root = case.folder.parent.parent
     path = root / "producing-inputs" / "modelling_register.json"
     path.parent.mkdir(exist_ok=True)
-    raw = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
+    if raw is None:
+        raw = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
+    assert json.loads(raw) == data
     path.write_bytes(raw)
     run = nominal_report.RunFolder(root.parent, root.name)
     manifest = run.read_manifest()
@@ -199,7 +203,12 @@ def freeze_original_register(case, data):
 def test_f2_and_w9_identify_the_same_search_register_and_replay_it(search):
     case = search
     data = deepcopy(case.register)
-    data["entries"].extend([gap(), gap("hot_wall")])
+    data["entries"].extend([gap(), gap("hot_wall"), gap("shell_allowance")])
+    beds = next(
+        e for e in data["entries"] if e["id"] == "representation:R-101:two_beds"
+    )
+    beds["statement"] += " The imposed 50 kPa drop lacks independent verification."
+    beds["source"] += " Synthetic frozen study pressure profile."
     path, pin = freeze_original_register(case, data)
     identity = {"path": str(path), "sha256": pin}
     ledger = case.folder / "evaluations.jsonl"
@@ -223,6 +232,9 @@ def test_f2_and_w9_identify_the_same_search_register_and_replay_it(search):
         assert "Costing limitations" in text
         assert gap()["statement"] in text and gap("hot_wall")["statement"] in text
         assert gap()["source"] in text and pin in text
+        assert gap("shell_allowance")["statement"] in text
+        assert "The imposed 50 kPa drop lacks independent verification." in text
+        assert "Synthetic frozen study pressure profile." in text
     bound = nominal_report.bind_report_sources(case.folder, case.verification)
     assert bound.register_origin == identity
     assert bound.binding["search_id"] == case.identity.search_id

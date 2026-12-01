@@ -363,6 +363,85 @@ class TestCapex:
         assert sizing.capex_or_missing(cs4, []) == (None, None, ("no cost item",))
 
 
+@pytest.mark.parametrize("condition", ["matched", "stale", "missing_lower"])
+def test_full_study_sizes_shell_and_trays_from_one_qualified_candidate(cs4, condition):
+    from dataclasses import replace
+
+    from sketch2sim.optim import capex_costing as cap
+    from sketch2sim.optim import column_hydraulics as hyd
+
+    point = cap.CostPoint("column fixture search", "run", 4, "successful solve")
+    names = tuple(f"{i}__Main Tower" for i in range(1, 5))
+    trays = []
+    for i, name in enumerate(names):
+        liquid = hyd.PhaseLoad(
+            point,
+            "T-101",
+            name,
+            "liquid",
+            hyd.Measurement(2.0, "kg/s", "liquid traffic"),
+            hyd.Measurement(800.0, "kg/m3", "liquid density"),
+            hyd.Measurement(0.02, "N/m", "liquid sigma"),
+        )
+        vapour = hyd.PhaseLoad(
+            point,
+            "T-101",
+            name,
+            "vapour",
+            hyd.Measurement(1.0 + i / 10, "kg/s", "vapour traffic"),
+            hyd.Measurement(4.0, "kg/m3", "vapour density"),
+        )
+        trays.append(
+            hyd.TrayHydraulics(
+                name,
+                liquid,
+                vapour,
+                hyd.Foaming("nonfoaming", "fixture service qualification"),
+            )
+        )
+    data = hyd.ColumnHydraulics(
+        point,
+        "T-101",
+        ("Condenser", *names, "Reboiler"),
+        names[:2],
+        names[2:],
+        "authenticated geometry and sections",
+        hyd.SieveGeometry("sieve", 50.0, 10.0, 0.12, "active", "fixture geometry"),
+        tuple(trays if condition != "missing_lower" else trays[:2]),
+    )
+    if condition == "stale":
+        data = replace(data, point=replace(point, attempt_id="earlier"))
+    physical = cap.PhysicalInputs(
+        diameters_m={"T-101": cap.Observation(1.5, "handbook")},
+        full_study=cap.FullStudyInputs(point, 1.25, column_hydraulics=data),
+    )
+    specs = {"T-101": sizing.CS4_COST_TABLE["T-101"][:2]}
+    items, sizes, _ = sizing.size_items(
+        cs4,
+        specs,
+        duties_kW={},
+        powers_kW={},
+        utilities={},
+        stream_T_C={},
+        bed_volumes_m3={},
+        beds={},
+        compressor_efficiency={},
+        columns={"T-101": (4, True)},
+        scope="cs4_full_study",
+        physical=physical,
+    )
+    assert sizes["T-101"]["hydraulics"]
+    assert items[0].diameter == items[1].diameter
+    if condition == "matched":
+        diameter = cap.observed(items[0].diameter)
+        assert diameter and diameter != 1.5
+        area = math.pi * diameter**2 / 4
+        assert items[1].size == pytest.approx(area)
+        assert items[0].size == pytest.approx(sizes["T-101"]["height_m"] * area)
+    else:
+        assert [item.size for item in items] == [None, None]
+
+
 def test_the_named_defaults():
     assert sizing.F_UTILITY_EXCHANGER == 1.0
     assert sizing.CS4_SERVICES["E-103"] is None and sizing.CS4_SERVICES["E-105"] is None

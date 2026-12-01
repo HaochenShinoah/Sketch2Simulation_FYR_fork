@@ -12,6 +12,7 @@ from sketch2sim.optim.settings.catalogue import (
     CAPEX_TABLES,
     CAPEX_U_UNIT,
     LOADER_VERSION,
+    STUDY_SIZING_UNITS,
     TABLES_BY_NAME,
     norm,
 )
@@ -66,14 +67,19 @@ WORKING_FILL = "working_fill_fraction"
 # A populated assignment must keep its supported kind of evidence and any
 # required F. An explicitly unresolved row may withhold a value in any study.
 SIZING_BASIS = {
-    ("cs4", "E-103"): (HEAT_TRANSFER, "conditional", 1),
-    ("cs4", "E-105"): (HEAT_TRANSFER, "worked", None),
-    ("cs4", "compressed_gas_gas"): (HEAT_TRANSFER, "unresolved", None),
-    ("generic", "gas_gas"): (HEAT_TRANSFER, "generic_preliminary", None),
-    ("cs4", "V-101"): (WORKING_FILL, "unresolved", None),
-    ("cs4", "V-102"): (WORKING_FILL, "worked", None),
-    ("cs4", "V-103"): (WORKING_FILL, "project_assumption", None),
+    ("cs4", "e-103", HEAT_TRANSFER): ("conditional", 1),
+    ("cs4", "e-105", HEAT_TRANSFER): ("worked", None),
+    ("cs4", "compressed_gas_gas", HEAT_TRANSFER): ("unresolved", None),
+    ("generic", "gas_gas", HEAT_TRANSFER): ("generic_preliminary", None),
+    ("cs4", "v-101", WORKING_FILL): ("project_assumption", None),
+    ("cs4", "v-102", WORKING_FILL): ("worked", None),
+    ("cs4", "v-103", WORKING_FILL): ("project_assumption", None),
+    ("cs4", "v-101", "liquid_holdup_time"): ("project_assumption", None),
+    ("cs4", "v-103", "liquid_holdup_time"): ("project_assumption", None),
+    ("cs4", "r-101", "reference_shell_diameter"): ("project_assumption", None),
+    ("cs4", "r-101", "overall_to_bed_length_ratio"): ("project_assumption", None),
 }
+SIZING_SERVICES = {key[:2] for key in SIZING_BASIS}
 
 PROFILE_SIDES = {
     "floating_head": {"both_or_tubes", "shell_and_tubes", "tubes_only"},
@@ -282,7 +288,7 @@ def _check_item(row, classes, profile_sides, where):
     return problems
 
 
-def _check_sizing(row, where):
+def _check_sizing(row, where, has_feed_drum_holdup):
     label = capex_row_path("sizing", row)
     problems = []
     value, basis, quantity = row["value"], row["basis"], row["quantity"]
@@ -294,18 +300,32 @@ def _check_sizing(row, where):
             )
         )
     required_f = row["required_F"]
-    scope = row["scope"]
-    supported = SIZING_BASIS.get((scope, row["item_or_service"]))
+    scope, item = _key(row, ("scope", "item_or_service"))
+    supported = SIZING_BASIS.get((scope, item, quantity))
+    if (scope, item, quantity) == (
+        "cs4",
+        "v-101",
+        WORKING_FILL,
+    ) and not has_feed_drum_holdup:
+        # The historical storage drum has no working-inventory basis. The
+        # study's half-fill assumption belongs to its heater-feed holdup row.
+        supported = ("unresolved", None)
     if supported is not None:
-        expected_quantity, expected_basis, expected_f = supported
-        if quantity != expected_quantity or (
-            basis != "unresolved"
-            and (basis, required_f) != (expected_basis, expected_f)
-        ):
-            message = f"the approved sizing basis for this service is {expected_quantity}, {expected_basis}"
+        expected_basis, expected_f = supported
+        if basis != "unresolved" and (basis, required_f) != supported:
+            message = f"the approved sizing basis for this service is {quantity}, {expected_basis}"
             if expected_f is not None:
                 message += f", requiring F={expected_f:g}"
             problems.append(Problem(where(label), message))
+    elif (scope, item) in SIZING_SERVICES or (
+        scope == "cs4" and quantity in STUDY_SIZING_UNITS
+    ):
+        problems.append(
+            Problem(
+                where(label + ".quantity"),
+                "no approved sizing basis for this equipment and quantity",
+            )
+        )
     if basis == "generic_preliminary" and (
         scope != "generic" or quantity != HEAT_TRANSFER
     ):
@@ -344,6 +364,32 @@ def _check_sizing(row, where):
                 Problem(
                     where(label + ".required_F"),
                     "a vessel fill takes no exchanger correction factor",
+                )
+            )
+    elif quantity in STUDY_SIZING_UNITS:
+        if row["unit"] != STUDY_SIZING_UNITS[quantity]:
+            problems.append(
+                Problem(
+                    where(label + ".unit"),
+                    f"use {STUDY_SIZING_UNITS[quantity]} for {quantity}",
+                )
+            )
+        if (
+            quantity == "overall_to_bed_length_ratio"
+            and value is not None
+            and value < 1
+        ):
+            problems.append(
+                Problem(
+                    where(label + ".value"),
+                    "overall length must be at least the bed length",
+                )
+            )
+        if required_f is not None or basis == "conditional":
+            problems.append(
+                Problem(
+                    where(label + ".required_F"),
+                    "a vessel sizing input takes no exchanger correction factor",
                 )
             )
     if required_f is not None and required_f <= 0:
@@ -387,6 +433,11 @@ def check_capex_inputs(data, where):
     classes = {entry["equipment_class"] for entry in data["correlations"]}
     for row in section["items"]:
         problems.extend(_check_item(row, classes, profiles, where))
-    for row in section["sizing"]:
-        problems.extend(_check_sizing(row, where))
+    sizing = section["sizing"]
+    has_feed_drum_holdup = any(
+        _key(row, _KEY_COLUMNS["sizing"]) == ("cs4", "v-101", "liquid_holdup_time")
+        for row in sizing
+    )
+    for row in sizing:
+        problems.extend(_check_sizing(row, where, has_feed_drum_holdup))
     return problems

@@ -17,7 +17,9 @@ from dataclasses import asdict
 from pathlib import Path
 from uuid import UUID
 
+from sketch2sim.optim import cs4_study_controls, metrics_engine
 from sketch2sim.optim import evaluator as e1
+from sketch2sim.optim.capex_costing import CostPoint
 from sketch2sim.optim.constraints import Read
 from sketch2sim.optim.design_basis import parse_design_basis
 from sketch2sim.optim.engine.feasibility import measured_scaled_slack
@@ -52,6 +54,7 @@ TAC = "tac_MUSD_y"
 UNITS = dict(zip((*OBJECTIVES, TAC), ("MUSD", "MUSD/y", "kg CO2e/t", "MUSD/y")))
 _TRAYS = "uncertain_physics:T-101:tray_efficiency"
 _EFF = "tray_efficiency_distillation"
+_FREE_CONDENSER = "Let the condenser temperature solve freely instead of setting it from the column top pressure."
 # Bind a numerical interpretation to the actual register statement. New text
 # still appears in coverage and cannot accidentally inherit an old override.
 _CS4 = {
@@ -62,6 +65,10 @@ _CS4 = {
     "0a52002371682fa035d5d2ed7763c6aab52fa3f5301a69e347dbd11e9c253e5f": (
         "design_alternative:T-101:condenser_temperature",
         ("free temperature", "pressure-dependent temperature"),
+    ),
+    hashlib.sha256(_FREE_CONDENSER.encode()).hexdigest(): (
+        "design_alternative:T-101:condenser_temperature",
+        ("free temperature",),
     ),
     "ab9b18ee18bc011b22e49bf1dcb6884b4834436e7050ec9631656d0e48699662": (
         _TRAYS,
@@ -254,6 +261,15 @@ def _verified_source(point, row, case_sha256):
         "verify_id": row["eval_id"],
         "eval_id": point["eval_id"],
         "run_id": row.get("run_id"),
+        **(
+            {
+                "modelling_register_sha256": row["e2_breakdown"][
+                    "modelling_register_sha256"
+                ]
+            }
+            if "modelling_register_sha256" in (row.get("e2_breakdown") or {})
+            else {}
+        ),
         **{
             k: row[k]
             for k in (
@@ -627,6 +643,13 @@ def _receipt_bundle(
         raise ValueError(
             "external controls are for a different variant, verified subject, case or source row"
         )
+    if "modelling_register_sha256" in verified:
+        pin = verified["modelling_register_sha256"]
+        intent = json.loads(custody["source_text"]["w9_attempt.json"])["intent"]
+        if not _pin(pin) or intent["source_pins"].get("modelling_register") != pin:
+            raise ValueError(
+                "the W9 source register differs from the producing full-study E1 register"
+            )
     return ctrl, ob, custody
 
 
@@ -969,6 +992,84 @@ def _segment_inputs(expected, ob, choice):
             "effective process read of either bed differs from the registered segment count"
         )
     return {"bed_segments": beds}
+
+
+_STUDY_NATIVE_PENDING = (
+    "Full-study native W9 assessment is pending Run 2a qualification and a reviewed "
+    "W9 procedure for the actual nine-control point. It needs same-attempt held and "
+    "settled evidence for the linked flash and column pressures, actual receiving tray, "
+    "nominal pressure-linked condenser and named S5/S7 quench fractions and flows. "
+    "An alternative that changes one of these controls also needs its own qualified specification."
+)
+
+
+def _require_full_study_native(variables, x, stages):
+    try:
+        cs4_study_controls.StudyAttempt(variables, x, stages)
+    except cs4_study_controls.StudyControlError as exc:
+        raise ValueError(f"{exc}. {_STUDY_NATIVE_PENDING}") from exc
+    # Run 2a's physical tolerances cover its qualification points only. The
+    # current W9 producer has no qualified same-attempt port for these reads.
+    raise ValueError(_STUDY_NATIVE_PENDING)
+
+
+def _study_flash_attempt(variables, requested, observed, stages):
+    attempt = cs4_study_controls.StudyAttempt(variables, requested, stages)
+    # A solved pressure relationship must use the requested operating point.
+    # Keep the underlying primary setting/branch readings separately observable.
+    for name in ("T101_P", "quench"):
+        if observed.get(name) != attempt.x[name]:
+            raise ValueError(
+                f"full-study {name} setting differs from its requested operating point"
+            )
+    return attempt
+
+
+def _study_flash_check(attempt, variant, nominal, pressures, inlet, products, drop):
+    """Check the measured flash subset. A matching subset cannot qualify native W9."""
+    if (
+        len(products) != 2
+        or len({inlet, *products}) != 3
+        or set(pressures) != {inlet, *products}
+    ):
+        raise ValueError(
+            "full-study flash readings do not identify one inlet and both exits"
+        )
+    if any(not _finite(p) or p <= 0 for p in (*pressures.values(), drop)):
+        raise ValueError(
+            "full-study flash pressures and the vessel drop must be positive fresh kPa readings"
+        )
+    if not nominal and (
+        not isinstance(variant, Mapping)
+        or not variant.get("recognized")
+        or variant.get("route") != "HYSYS"
+        or variant.get("entry_id") not in _NATIVE_READERS
+    ):
+        raise ValueError(
+            "full-study flash checkpoint lacks its registered physical alternative"
+        )
+    source = pressures[inlet]
+    alternative = not nominal and variant["entry_id"] == _PRESSURE
+    if alternative:
+        if variant["choice"] != "3.0 bar" or source != 2390:
+            raise ValueError(
+                "the isolated 3.0-bar comparison requires its registered 2390 kPa inlet"
+            )
+        target = 300.0
+    else:
+        target = 280.0 + (attempt.x["T101_P"] - 250.0)
+    expected_drop = source - target
+    if (
+        expected_drop <= 0
+        or drop != expected_drop
+        or any(pressures[name] != target for name in products)
+    ):
+        raise ValueError(
+            f"full-study flash at top target {attempt.x['T101_P']} kPa requires "
+            f"{target} kPa at both outlets and {expected_drop} kPa drop from its "
+            f"{source} kPa inlet. Observed outlets {[pressures[name] for name in products]} and drop {drop}. "
+            "No W9 tolerance for a nonzero residual has been approved."
+        )
 
 
 def _pressure_inputs(expected, ob):
@@ -1852,6 +1953,19 @@ def _observe_physics(ctrl, ob, primary, rows, variant):
             )
         _closed_flow({"row": state}, data)
         if witness:
+            if metrics_engine.full_study_selected(ctrl["settings"]):
+                scope = (
+                    ctrl["nominal_search"]["search_id"]
+                    if stage == "nominal"
+                    else ctrl["isolated_search_id"]
+                )
+                paid = _paid_costing_operands(witness, scope, state["scale_factor"])
+                if _digest(state.get("costing_point")) != _digest(
+                    asdict(paid["cost_point"])
+                ) or not _same_costing_reads(state["raw"], witness["raw"]):
+                    raise ValueError(
+                        f"{stage} full-study costing observations differ from the producing attempt"
+                    )
             if any(
                 not _measured_equal(state[k], witness.get(k))
                 for k in ("gate", "raw", "scale_factor")
@@ -1884,6 +1998,20 @@ def _observe_physics(ctrl, ob, primary, rows, variant):
         drop = vessel["specs"]["VesselPressureDrop"]["value"]
         inlet = data["streams"]["Separator liquid"]["hysys_name"]
         products = [data["streams"][k]["hysys_name"] for k in ("S17", "S18")]
+        full_study = metrics_engine.full_study_selected(ctrl["settings"])
+        if full_study:
+            attempt = _study_flash_attempt(
+                variables, x, state["x"], state["column_stages"]
+            )
+            _study_flash_check(
+                attempt,
+                variant,
+                stage == "nominal",
+                pressure,
+                inlet,
+                products,
+                state["drop_kPa"],
+            )
         bed1, bed2 = [b["hysys_name"] for b in units["R-101"]["beds"]]
         heaters = [
             name
@@ -1939,14 +2067,20 @@ def _observe_physics(ctrl, ob, primary, rows, variant):
             or state["feed_stages"]
             != [str(col["feed_stage"]["value"]) + "__Main Tower"]
             or not _finite(state["drop_kPa"])
-            or not same_value(state["drop_kPa"], drop)
+            or (not full_study and not same_value(state["drop_kPa"], drop))
             or flash["feeds"] != [inlet]
             or set(flash["products"]) != set(products)
             or set(pressure) != {inlet, *products}
             or not all(_finite(v) for v in pressure.values())
-            or not same_value(pressure[inlet], 2390)
-            or any(
-                not same_value(pressure[inlet] - pressure[p], drop) for p in products
+            or (
+                not full_study
+                and (
+                    not same_value(pressure[inlet], 2390)
+                    or any(
+                        not same_value(pressure[inlet] - pressure[p], drop)
+                        for p in products
+                    )
+                )
             )
         ):
             raise ValueError(
@@ -2025,6 +2159,29 @@ def _partial_native(ctrl, ob, proof, verified, charges, logs):
     )
 
 
+def _native_source_matches(filename, pin, ctrl, custody):
+    if pin == _source_pin(filename):
+        return True
+    if metrics_engine.full_study_selected(ctrl.get("settings", {})):
+        return False
+    release = json.loads(custody["source_text"]["w9_attempt.json"])["intent"]
+    original = release.get("source_code", {})
+    if original.get(filename) != pin:
+        return False
+    if filename == "evaluator.py" and pin == _PRE_STUDY_SOURCES[filename]:
+        # Check both original modules against their independently retained copy.
+        _verify_tray_sources(
+            {k: original.get(k) for k in _PRE_STUDY_SOURCES}, metrics_engine.VERSION
+        )
+        return True
+    # The joint-recycle reader's body, procedure and physical evidence checks
+    # were unchanged when full-study costing was added to the observation module.
+    return (
+        filename == "scenario_observation.py"
+        and pin == "2b31fab8ce0f13d07f4625b375310a9fe01cc1d4ed506b2372e69661c19535d3"
+    )
+
+
 def _external_native(
     handoff, variant, verified, row, search_id, *, archived=None, evidence_dir=None
 ):
@@ -2063,9 +2220,13 @@ def _external_native(
     producer_file = "specification_exec.py" if rowless else "evaluator.py"
     if (
         ctrl.get("reader") != f"sketch2sim.optim.{module}.{method}"
-        or ctrl.get("reader_sha256") != _source_pin(f"{module}.py")
+        or not _native_source_matches(
+            f"{module}.py", ctrl.get("reader_sha256"), ctrl, custody
+        )
         or ctrl.get("producer") != producer
-        or ctrl.get("producer_sha256") != _source_pin(producer_file)
+        or not _native_source_matches(
+            producer_file, ctrl.get("producer_sha256"), ctrl, custody
+        )
     ):
         raise ValueError(
             "the effective process reader or external E1 producer differs from the reviewed implementation"
@@ -2104,6 +2265,14 @@ def _external_native(
                 "incomplete attempt lacks its distinct process identity and original frozen settings"
             )
         return _partial_native(ctrl, ob, custody, verified, charges, logs)
+    if "modelling_register_sha256" in verified or metrics_engine.full_study_selected(
+        ctrl["settings"]
+    ):
+        _require_full_study_native(
+            parse_variables(ctrl["nominal_variables"]),
+            row["x"],
+            nominal["units"]["T-101"]["stages"]["value"],
+        )
     _observe_physics(ctrl, ob, row, paid_rows, variant)
     expected = deepcopy(nominal)
     if key == _SEGMENTS:
@@ -2363,6 +2532,36 @@ def verify_tray_economics(settings, plan, witness, verify_row):
     ).configuration_sha256
 
 
+# Before full-study costing, the host retained the two source files used by
+# both historical E2 signatures. Recheck both original files before reuse.
+_PRE_STUDY_ARCHIVE = (
+    Path(__file__).resolve().parents[2]
+    / "runs/first_e1_host_run6_attempt3/registered_sources/sketch2sim/optim"
+)
+_PRE_STUDY_SOURCES = {
+    "evaluator.py": "4804e297d3290d0adae82572eeb6587dc48487559ace6753fe3bdede90853583",
+    "metrics_engine.py": "fe5498eaa4d18b3c4ad06b924c1d023cdb7c3f9a57b7c6305bd4b2af81b1f502",
+}
+
+
+def _verify_tray_sources(sources, version):
+    names = ("evaluator.py", "metrics_engine.py")
+    current = {name: _source_pin(name) for name in names}
+    if sources == current:
+        return
+    if (
+        version in (metrics_engine.VERSION, metrics_engine.SCOPED_VERSION)
+        and sources == _PRE_STUDY_SOURCES
+        and all(
+            _ordinary(_PRE_STUDY_ARCHIVE / name, missing=True)
+            and sha256_file(_PRE_STUDY_ARCHIVE / name) == sources[name]
+            for name in names
+        )
+    ):
+        return
+    raise ValueError("the producing E1 or E2 source is unavailable or differs")
+
+
 def _verified_tray_engine(settings, plan, witness, verify_row):
     if not isinstance(witness, Mapping):
         raise ValueError(
@@ -2395,14 +2594,19 @@ def _verified_tray_engine(settings, plan, witness, verify_row):
             "historical E1 costing inputs cannot authenticate a D0 purchase binding"
         )
     engine = MetricsEngine(settings=settings, plan=plan)
+    if engine.version == metrics_engine.FULL_STUDY_VERSION:
+        paid = verify_row.get("e2_breakdown") or {}
+        if any(
+            getattr(plan.costing_binding, field) != paid.get(field)
+            for field in ("modelling_register_sha256", "com_registry_sha256")
+        ):
+            raise ValueError(
+                "the E2 plan has a different producing modelling or COM register"
+            )
     try:
         fields = dict(witness)
         sources = fields.pop("sources")
-        if sources != {
-            name: sha256_file(Path(__file__).with_name(name))
-            for name in ("evaluator.py", "metrics_engine.py")
-        }:
-            raise ValueError("the producing E1 or E2 source is unavailable or differs")
+        _verify_tray_sources(sources, engine.version)
         if set(fields) != {
             "search_settings",
             "reporting_settings",
@@ -2468,11 +2672,27 @@ def _plan_from_evidence(data):
     binding = plan.get("costing_binding")
     if binding is not None:
         for key in ("duties", "temperatures"):
+            if not isinstance(binding[key], Mapping):
+                raise ValueError(
+                    f"the archived costing binding requires an object for {key}"
+                )
             binding[key] = {
                 name: array(values) for name, values in binding[key].items()
             }
         binding["bed_names"] = array(binding["bed_names"])
-        plan["costing_binding"] = CostingBinding(**binding)
+        if "study_ports" in binding or "reference_bed_diameters_m" in binding:
+            ports = binding.get("study_ports")
+            if not isinstance(ports, Mapping) or not all(
+                isinstance(roles, Mapping)
+                and all(isinstance(info, Mapping) for info in roles.values())
+                for roles in ports.values()
+            ):
+                raise ValueError(
+                    "the archived full-study ports require a mapping of named physical bindings"
+                )
+            plan["costing_binding"] = metrics_engine.FullStudyCostingBinding(**binding)
+        else:
+            plan["costing_binding"] = CostingBinding(**binding)
     restored = EnginePlan(**plan)
     # Scoped receipts contain the full dataclass. A JSON object used in place
     # of an array could otherwise be coerced into the same tuple of keys.
@@ -2672,7 +2892,9 @@ def assess_tray_efficiency(
     )
 
 
-def _tray_common_basis(plan, settings, model_version, *, recorded_plan=None):
+def _tray_common_basis(
+    plan, settings, model_version, *, calculator_sha256, recorded_plan=None
+):
     # Archived layouts may omit fields whose historical defaults the decoder restores.
     common_plan = asdict(plan) if recorded_plan is None else deepcopy(recorded_plan)
     common_plan["columns"] = {
@@ -2680,7 +2902,7 @@ def _tray_common_basis(plan, settings, model_version, *, recorded_plan=None):
     }
     return {
         "model": model_version,
-        "calculator_source_sha256": _source_pin("metrics_engine.py"),
+        "calculator_source_sha256": calculator_sha256,
         "settings": settings_identity_sha256(settings),
         "override": {"sizing.tray_efficiency_distillation": 0.7},
         "common_plan": common_plan,
@@ -2709,6 +2931,77 @@ def _tray_values(metrics, derived):
     ):
         raise ValueError("tray TAC availability differs from its saved cost inputs")
     return values
+
+
+def _same_costing_reads(actual, expected):
+    """The supplemental evidence keeps exact native units, targets, nulls and scale."""
+    fields = (
+        *metrics_engine.costing_read_members(),
+        "costing_reference",
+        "costing_scale_factor",
+        "costing_read_issues",
+        "costing_point",
+    )
+    return all(
+        (k in actual) == (k in expected)
+        and _digest(actual.get(k)) == _digest(expected.get(k))
+        for k in fields
+    )
+
+
+def _verify_observed_costing_binding(engine_plan, stage):
+    binding = engine_plan.costing_binding
+    if isinstance(binding, metrics_engine.FullStudyCostingBinding):
+        signed = json.loads(stage["controls_json"]).get("full_study_costing_binding")
+        if _digest(signed) != _digest(asdict(binding)):
+            raise ValueError(
+                "the verified tray observation has different full-study D0/D1 costing ports or registries"
+            )
+
+
+def _paid_costing_operands(row, search_id, observed_scale):
+    """Recover the producing final attempt and its solved scale from its signed row."""
+    breakdown = row.get("e2_breakdown")
+    raw = row.get("raw")
+    if not isinstance(breakdown, Mapping) or not isinstance(raw, Mapping):
+        raise ValueError(
+            "the full-study costing row needs its producing breakdown and captured raw reads"
+        )
+    recorded = breakdown.get("costing_point")
+    if not isinstance(recorded, Mapping) or set(recorded) != {
+        "search_id",
+        "run_id",
+        "eval_id",
+        "attempt_id",
+    }:
+        raise ValueError("the full-study costing point is missing or incomplete")
+    cost_point = CostPoint(**recorded)
+    if (
+        not cost_point.valid()
+        or not _pin(search_id)
+        or cost_point.search_id != search_id
+        or cost_point.run_id != row.get("run_id")
+        or type(row.get("eval_id")) is not int
+        or cost_point.eval_id != row["eval_id"]
+        or UUID(cost_point.attempt_id).hex != cost_point.attempt_id
+        or _digest(raw.get("costing_point")) != _digest(recorded)
+    ):
+        raise ValueError(
+            "the full-study costing point differs from the producing evaluation"
+        )
+    scales = (
+        observed_scale,
+        row.get("scale_factor"),
+        breakdown.get("costing_scale_factor"),
+        raw.get("costing_scale_factor"),
+    )
+    if not all(
+        _finite(value) and value > 0 and value == observed_scale for value in scales
+    ):
+        raise ValueError(
+            "the full-study costing scale differs from the producing evaluation"
+        )
+    return {"scale_factor": observed_scale, "cost_point": cost_point}
 
 
 def _calculate_tray(
@@ -2783,9 +3076,18 @@ def _calculate_tray(
             settings=settings["sha256"],
         )
         nominal = _verified_tray_engine(settings, plan, evaluator_inputs, verify_row)
+        _verify_observed_costing_binding(plan, stage_files)
         source["model_version"] = nominal.version
         source["evaluator_inputs"] = deepcopy(evaluator_inputs)
-        original = nominal(results=raw, utilities=raw["utilities"], settings=settings)
+        operands = {}
+        if nominal.version == metrics_engine.FULL_STUDY_VERSION:
+            operands = _paid_costing_operands(
+                verify_row, search_id, point["scale_factor"]
+            )
+            source["costing_point"] = asdict(operands["cost_point"])
+        original = nominal(
+            results=raw, utilities=raw["utilities"], settings=settings, **operands
+        )
         if (
             original["metrics"] != verify_row["metrics"]
             or original["e2_breakdown"] != verify_row["e2_breakdown"]
@@ -2795,7 +3097,9 @@ def _calculate_tray(
             )
         alternate = _alternate_tray_settings(settings)
         engine = MetricsEngine(settings=alternate, plan=plan)
-        output = engine(results=raw, utilities=raw["utilities"], settings=alternate)
+        output = engine(
+            results=raw, utilities=raw["utilities"], settings=alternate, **operands
+        )
         observed = output["metrics"]
         derived = ledger_derived(
             alternate,
@@ -2805,7 +3109,12 @@ def _calculate_tray(
             prices_used=output["prices_used"],
         )
         values = _tray_values(observed, derived)
-        common_basis = _tray_common_basis(plan, settings, nominal.version)
+        common_basis = _tray_common_basis(
+            plan,
+            settings,
+            nominal.version,
+            calculator_sha256=evaluator_inputs["sources"]["metrics_engine.py"],
+        )
         source["common_basis"] = common_basis
         source["pins"]["comparison_basis"] = _digest(common_basis)
         source.update(
@@ -2842,6 +3151,8 @@ def _absent(variant):
     if not variant["recognized"]:
         return "no implemented physical mapping for this register alternative"
     if "condenser_temperature" in key:
+        if variant["statement"] == _FREE_CONDENSER:
+            return "missing the isolated column specification and degree-of-freedom check for a freely solved condenser temperature"
         if variant["choice"] == "free temperature":
             return "missing a source-assigned candidate temperature for the free condenser variable"
         return "missing the source-defined pressure-temperature mapping and its applicable pressure range"
@@ -2928,8 +3239,15 @@ def _historical_tray(data, row, point=None):
             data["identity"]["verified"],
             archived=archived,
         )
+        _verify_observed_costing_binding(plan, observed)
         basis = _tray_common_basis(
-            plan, settings, nominal.version, recorded_plan=source["plan"]
+            plan,
+            settings,
+            nominal.version,
+            recorded_plan=source["plan"],
+            calculator_sha256=source["evaluator_inputs"]["sources"][
+                "metrics_engine.py"
+            ],
         )
         alternate = _alternate_tray_settings(settings)
         derived = source["derived"]
@@ -2937,6 +3255,32 @@ def _historical_tray(data, row, point=None):
         # The register broker authenticates data['point'] against its original
         # front. A report cell supplies its independently verified point here.
         verified_point = data["point"] if point is None else point
+        if nominal.version == metrics_engine.FULL_STUDY_VERSION:
+            scale = verified_point.get("scale_factor")
+            operands = _paid_costing_operands(row, data["identity"]["search_id"], scale)
+            trial = source["e2_result"]["e2_breakdown"]
+            saved = asdict(operands["cost_point"])
+            if (
+                not all(
+                    _finite(v) and v == scale
+                    for v in (
+                        source.get("scale_factor"),
+                        data["point"].get("scale_factor"),
+                        trial.get("costing_scale_factor"),
+                    )
+                )
+                or _digest(source.get("costing_point")) != _digest(saved)
+                or _digest(trial.get("costing_point")) != _digest(saved)
+                or trial.get("modelling_register_sha256")
+                != plan.costing_binding.modelling_register_sha256
+                or trial.get("com_registry_sha256")
+                != plan.costing_binding.com_registry_sha256
+                or source["pins"]["e2_configuration"]
+                != MetricsEngine(settings=alternate, plan=plan).configuration_sha256
+            ):
+                raise ValueError(
+                    "the saved full-study scale, costing point or alternate plan differs from the verified row"
+                )
         if (
             source["override"] != basis["override"]
             or source["alternate_settings_sha256"] != alternate["sha256"]
@@ -2995,6 +3339,10 @@ def _cell(variant, point, row, pin, folder, search_id, documents):
         "at_limit": [],
         "attempts": [],
     }
+    if variant["route"] == "HYSYS" and (row.get("e2_breakdown") or {}).get(
+        "modelling_register_sha256"
+    ):
+        cell["reason"] = f"{cell['reason']}. {_STUDY_NATIVE_PENDING}"
     if not folder:
         return cell
     try:

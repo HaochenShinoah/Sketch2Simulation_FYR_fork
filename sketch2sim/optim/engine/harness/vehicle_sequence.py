@@ -5,10 +5,12 @@ from __future__ import annotations
 import os
 import time
 from collections import Counter
+from contextlib import ExitStack
 from dataclasses import asdict, replace
 from pathlib import Path
 
 from sketch2sim.optim.engine import loop
+from sketch2sim.optim.engine.backbone import VEHICLE_CONSTRAINT_POLICY
 from sketch2sim.optim.engine.harness.backbone_arms import (
     NATIVE_AXES,
     VEHICLE_LEVELS,
@@ -130,7 +132,11 @@ def _disposition(result, paid_count, design_complete):
 
 
 def run_vehicle_sequence(
-    *, seed: int, calls_per_subproblem: int, out: str | Path
+    *,
+    seed: int,
+    calls_per_subproblem: int,
+    out: str | Path,
+    constraint_policy: str | None = None,
 ) -> tuple:
     """Run or reopen one authenticated analytical slot in a dedicated directory."""
     if type(seed) is not int or seed not in SEEDS:
@@ -142,6 +148,13 @@ def run_vehicle_sequence(
         raise ValueError("VehicleSafety has 11, 25 or 50 native calls per subproblem")
     if out is None or not str(out).strip():
         raise ValueError("a dedicated output folder is required")
+    if constraint_policy is not None:
+        if constraint_policy != VEHICLE_CONSTRAINT_POLICY:
+            raise ValueError("unknown VehicleSafety constraint policy")
+        if seed == 0 and calls_per_subproblem in (11, 25):
+            raise ValueError(
+                "the two occupied seed-zero slots are excluded from this continuation"
+            )
     adapter = VehicleSafetyRoles()
     problem, spec = adapter.problem, adapter.spec
     settings = replace(
@@ -155,13 +168,17 @@ def run_vehicle_sequence(
         "binding": adapter.identity(),
         "phase_range": [0, 3],
     }
+    extra_files = ("execution.json",)
+    if constraint_policy is not None:
+        inputs["constraint_policy"] = constraint_policy
+        extra_files += ("constraint_vectors.jsonl",)
     with begin_harness_run(
         problem,
         arm=f"vehicle_sequence_{calls_per_subproblem}",
         seed=seed,
         settings=inputs,
         out=out,
-        extra_files=("execution.json",),
+        extra_files=extra_files,
     ) as run:
         if run.replay is not None:
             return run.replay
@@ -175,6 +192,8 @@ def run_vehicle_sequence(
             "calls_per_subproblem": calls_per_subproblem,
             "phase_range": [0, 3],
         }
+        if constraint_policy is not None:
+            execution["constraint_policy"] = constraint_policy
         execution_bytes = canonical_json(execution) + b"\n"
         execution_path = run.folder / "execution.json"
         with execution_path.open("xb") as receipt:
@@ -247,18 +266,42 @@ def run_vehicle_sequence(
             return [adapter.role_row(row) for row in port.rows]
 
         started = time.perf_counter()
-        result = loop.run_search(
-            observe,
-            role_rows,
-            base_case_id=port.base_case_id,
-            spec=spec,
-            settings=settings,
-            record=record,
-            search_id=identity.search_id,
-            search_identity=identity,
-            settings_sha256=frozen["sha256"],
-            screening_metric_ids=tuple(o.id for o in spec.objectives),
-        )
+        vector_uses = []
+        with ExitStack() as evidence:
+            options = {}
+            if constraint_policy is not None:
+                witness_path = run.folder / "constraint_vectors.jsonl"
+                journal = evidence.enter_context(witness_path.open("xb"))
+
+                def record_vector(event):
+                    check_owner()
+                    entry = {
+                        **event,
+                        "constraint_policy": constraint_policy,
+                        "source_run_id": run.source_run_id,
+                        "input_sha256": run.input_sha256,
+                        "seed": seed,
+                        "calls_per_subproblem": calls_per_subproblem,
+                    }
+                    journal.write(canonical_json(entry) + b"\n")
+                    journal.flush()
+                    os.fsync(journal.fileno())
+                    vector_uses.append(entry)
+
+                options["_vehicle_constraint_witness"] = record_vector
+            result = loop.run_search(
+                observe,
+                role_rows,
+                base_case_id=port.base_case_id,
+                spec=spec,
+                settings=settings,
+                record=record,
+                search_id=identity.search_id,
+                search_identity=identity,
+                settings_sha256=frozen["sha256"],
+                screening_metric_ids=tuple(o.id for o in spec.objectives),
+                **options,
+            )
         elapsed = time.perf_counter() - started
         check_owner()
         paid = search_rows(port.rows, problem.name)
@@ -309,6 +352,18 @@ def run_vehicle_sequence(
             "runs": runs,
             "wall_s": elapsed,
         }
+        if constraint_policy is not None:
+            if witness_path.read_bytes() != b"".join(
+                canonical_json(event) + b"\n" for event in vector_uses
+            ):
+                raise ValueError(
+                    "the VehicleSafety constraint witnesses changed during this run"
+                )
+            summary.update(
+                constraint_policy=constraint_policy,
+                constraint_vector_uses=vector_uses,
+                first_constraint_vector_use=vector_uses[0] if vector_uses else None,
+            )
         details = {
             "worker_pid": worker_pid,
             "binding": adapter.identity(),

@@ -428,11 +428,32 @@ def format_basis(
     """Pure W11 opening, also callable by the owner of an upstream stop."""
     accepts, gaps, checks, packages, parameters = [], [], [], [], []
     costing_gaps = []
-    for entry in register.get("entries", ()):
+    reactor_representation = []
+    entries = register.get("entries", ())
+    from sketch2sim.optim.metrics_engine import full_study_selected
+
+    if full_study_selected(settings):
+        _, show_bed_representation = _shell_register_evidence(register)
+    else:
+        # Earlier searches report their own recorded representation and source.
+        show_bed_representation = any(
+            e.get("id") == _SHELL_GAP
+            and e.get("class") == "costing_gap"
+            and e.get("object") == "R-101"
+            for e in entries
+        )
+    for entry in entries:
         key = entry["id"]
         if entry.get("class") == "costing_gap":
             costing_gaps.append((entry["object"], entry["statement"], entry["source"]))
             continue
+        if (
+            show_bed_representation
+            and key == _TWO_BEDS
+            and entry.get("class") == "representation"
+            and entry.get("object") == "R-101"
+        ):
+            reactor_representation.append((key, entry["statement"], entry["source"]))
         d = entry.get("decision") or {}
         if d.get("kind") == "accept":
             accepts.append(
@@ -560,6 +581,14 @@ def format_basis(
             "Costing limitations", ["Object", "Limitation", "Source"], costing_gaps, ""
         )
         if costing_gaps
+        else "",
+        part(
+            "Reactor representation",
+            ["Register entry", "Basis and hydraulic limitation", "Source"],
+            reactor_representation,
+            "",
+        )
+        if reactor_representation
         else "",
         part(
             "Basis checks",
@@ -1120,6 +1149,169 @@ def _calibration_section(v, record):
             "A missing objective, constraint reading or calibration prevents a feasibility or front claim where it can affect the result. "
             "A measured empty feasible set is reported only when F1 establishes that outcome.",
         ]
+    )
+
+
+_SHELL_GAP = "costing_gap:R-101:shell_allowance"
+_TWO_BEDS = "representation:R-101:two_beds"
+
+
+def _shell_register_evidence(register):
+    """Authenticate X86's approved statement and citation in the producing register."""
+    entries = {entry["id"]: entry for entry in register.get("entries", ())}
+    gap = entries.get(_SHELL_GAP, {})
+    representation = entries.get(_TWO_BEDS, {})
+
+    # The gap is a complete entry. The hydraulic statement and its citation were
+    # appended to an existing representation that also documents the two PFRs.
+    def evidence(entry, kind, statement_start, source_start, expected):
+        if entry.get("class") != kind or entry.get("object") != "R-101":
+            return None
+        statement, source = entry.get("statement", ""), entry.get("source", "")
+        if statement_start:
+            _, start, tail = statement.partition(statement_start)
+            statement = start + tail
+            _, start, tail = source.partition(source_start)
+            source = start + tail
+        recorded = hashlib.sha256(
+            (statement + "\n" + source).encode("utf-8")
+        ).hexdigest()
+        return (statement, source) if recorded == expected else None
+
+    return (
+        evidence(
+            gap,
+            "costing_gap",
+            None,
+            None,
+            "ab01e0a322fea5b584331235a076cf82fceeb7799bff27d8a1c7cf6e7681ad45",
+        ),
+        evidence(
+            representation,
+            "representation",
+            "The model imposes 50 kPa pressure drop on each bed.",
+            "Accepted Run 6 specification,",
+            "4294f6f18e3aa9adb84ac8a164f5294c847a3673bc5d4709eb31d8d4ab34ce44",
+        ),
+    )
+
+
+def _reactor_shell_comparison(verification, settings, sources):
+    """Show recorded R-101 estimates even when a different purchase has no price."""
+    from sketch2sim.optim.metrics_engine import full_study_selected
+    from sketch2sim.optim.scenario_evidence import _paid_costing_operands
+
+    if not full_study_selected(settings):
+        return ""
+    register_origin = sources.register_origin
+    shell_rule, bed_rule = _shell_register_evidence(sources.register)
+    rows, notes = [], []
+    quantities = (
+        ("Source volume (m³)", "volume_m3"),
+        ("Indexed purchased cost (MUSD)", "indexed_purchased_MUSD"),
+        ("Installed bare-module cost (MUSD)", "bare_module_MUSD"),
+        ("Reference bare-module cost (MUSD)", "base_bare_module_MUSD"),
+        (
+            "Incremental contingency and fees (MUSD)",
+            "incremental_contingency_and_fees_MUSD",
+        ),
+        ("Total module contribution (MUSD)", "total_module_contribution_MUSD"),
+    )
+    for row in verification.rows:
+        if (
+            row.get("base_case_id") != verification.base_case_id
+            or (row.get("gate") or {}).get("status") != "ok"
+        ):
+            continue
+        breakdown = row.get("e2_breakdown") or {}
+        reactor = (breakdown.get("costing_factors") or {}).get("R-101") or {}
+        pair = reactor.get("volume_bases")
+        if not isinstance(pair, Mapping):
+            continue
+        idx, origin = row["eval_id"], row["origin"]
+        if not register_origin.get("path") or (
+            breakdown.get("modelling_register_sha256") != register_origin["sha256"]
+        ):
+            raise ReportError(
+                f"the R-101 costs for evaluation {idx} have a different modelling register"
+            )
+        try:
+            _paid_costing_operands(row, verification.search_id, row["scale_factor"])
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ReportError(
+                f"cannot attribute the R-101 costs for evaluation {idx}: {exc}"
+            ) from exc
+        nominal = pair["nominal"]
+        linked = (
+            shell_rule is not None
+            and pair.get("costing_gap") == _SHELL_GAP
+            and pair.get("overall_to_bed_length_ratio") == 14.2 / 10
+        )
+        allowance = pair["overall_length_allowance"] if linked else {}
+        for label, key in quantities:
+            rows.append([idx, origin, label, nominal.get(key), allowance.get(key)])
+        rows.append(
+            [
+                idx,
+                origin,
+                "Missing inputs or range failures",
+                nominal["missing"],
+                allowance.get("missing"),
+            ]
+        )
+        rows.append(
+            [
+                idx,
+                origin,
+                "Overall-to-bed length ratio",
+                1,
+                pair.get("overall_to_bed_length_ratio") if linked else None,
+            ]
+        )
+        notes.append(
+            [
+                idx,
+                origin,
+                (row.get("metrics") or {}).get("capex_MUSD"),
+                _SHELL_GAP if linked else None,
+                shell_rule[0]
+                if linked
+                else "Reference-length comparison withheld. Its recorded rule, ratio and citation must match the producing register.",
+                shell_rule[1] if linked else None,
+                bed_rule[0]
+                if bed_rule
+                else "Hydraulic limitation has no matching statement and citation in the producing register.",
+                bed_rule[1] if bed_rule else None,
+            ]
+        )
+    if not rows:
+        return ""
+    return _section(
+        "R-101 shell costing",
+        "The packed-bed volume supplies the nominal shell estimate. The reference-length estimate uses the same solved point when its rule and citation match the producing register. Each estimate retains its own size and correlation limits.",
+        _table(
+            [
+                "Evaluation",
+                "Origin",
+                "Quantity",
+                "Nominal packed-bed shell",
+                "Overall-length allowance",
+            ],
+            rows,
+        ),
+        _table(
+            [
+                "Evaluation",
+                "Origin",
+                "Plant CapEx (MUSD)",
+                "Register entry",
+                "Nominal omission",
+                "Costing source",
+                "Hydraulic limitation",
+                "Hydraulic source",
+            ],
+            notes,
+        ),
     )
 
 
@@ -3281,6 +3473,9 @@ def write_report(
             recommended=recommended,
             estimate=scenarios.get("estimate_basis"),
         )
+        reactor_shells = _reactor_shell_comparison(verification, settings, sources)
+        if reactor_shells:
+            opening += "\n\n" + reactor_shells
         findings = plausibility_findings(verification, variables, screening)
         flags = _flags_section(findings)
         title = "# Nominal process optimization"

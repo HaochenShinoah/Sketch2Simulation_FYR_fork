@@ -18,7 +18,11 @@ from time import monotonic
 from uuid import uuid4
 
 from . import scenario_evidence as w9
-from .metrics_engine import plan_from_manifest
+from .metrics_engine import (
+    FullStudyCostingBinding,
+    full_study_selected,
+    plan_from_manifest,
+)
 from .nominal_report import ReportError, ReportSourcesUnavailable, bind_report_sources
 from .pareto_delivery import FrontDelivery, _generation_digest, presentation_lock
 from .pareto_verification import assert_verification_current
@@ -120,6 +124,17 @@ class ScenarioOutcome:
 
 
 def _matrix(folder, delivery, sources):
+    for observed in delivery.verification.front:
+        row = observed.verify
+        breakdown = row.get("e2_breakdown") or {}
+        if "modelling_register_sha256" in breakdown and (
+            not sources.register_origin.get("path")
+            or breakdown["modelling_register_sha256"]
+            != sources.register_origin["sha256"]
+        ):
+            raise ValueError(
+                "the original full-study E1 register differs from the frozen C0 register"
+            )
     selected = delivery.selection
     matrix = w9.scenario_report(
         points=delivery.points,
@@ -172,7 +187,7 @@ def _requests(packets, variants, cohort):
 def _bound_control(packet, search_id, variant, row, case_pin, evidence_dir):
     """Check the pin, candidate and both external file digests before charging E2."""
     kind = "verified_tray_read" if variant["route"] == "E2" else "isolated_native"
-    ctrl, _, _ = w9._package(packet.handoff(), kind, evidence_dir=evidence_dir)
+    ctrl, ob, _ = w9._package(packet.handoff(), kind, evidence_dir=evidence_dir)
     subject = {
         "search_id": search_id,
         "register_sha256": variant["register_sha256"],
@@ -201,10 +216,20 @@ def _bound_control(packet, search_id, variant, row, case_pin, evidence_dir):
         raise ValueError(
             "the released W9 packet does not identify this candidate, case, or variant"
         )
+    if (
+        kind == "isolated_native"
+        and "row" in ob
+        and (row.get("e2_breakdown") or {}).get("modelling_register_sha256")
+    ):
+        w9._require_full_study_native(
+            w9.parse_variables(ctrl["nominal_variables"]),
+            row["x"],
+            ctrl["nominal_manifest"]["units"]["T-101"]["stages"]["value"],
+        )
     return ctrl
 
 
-def _original_plan(ctrl, packet):
+def _original_plan(ctrl, packet, settings=None, row=None, register_origin=None):
     if not isinstance(packet.tray_economics, TrayEconomics):
         raise ValueError(
             "the E2 packet needs its nominal product, components and economic stream mappings"
@@ -215,7 +240,38 @@ def _original_plan(ctrl, packet):
         or manifest_sha256(manifest) != ctrl["subject"]["manifest_sha256"]
     ):
         raise ValueError("the E2 tray reading has no matching nominal source manifest")
-    return plan_from_manifest(manifest, **asdict(packet.tray_economics))
+    plan = plan_from_manifest(manifest, **asdict(packet.tray_economics))
+    archived = ctrl.get("full_study_costing_binding")
+    if not full_study_selected(settings or {}):
+        if archived is not None:
+            raise ValueError(
+                "historical tray settings cannot use a full-study costing binding"
+            )
+        return plan
+    if not isinstance(row, Mapping) or not isinstance(register_origin, Mapping):
+        raise ValueError(
+            "the full-study tray observation needs its producing E1 row and C0 register"
+        )
+    digest = register_origin.get("sha256")
+    source = row.get("e2_breakdown") or {}
+    if (
+        not register_origin.get("path")
+        or not w9._pin(digest)
+        or digest != source.get("modelling_register_sha256")
+        or not isinstance(archived, Mapping)
+        or archived.get("modelling_register_sha256") != digest
+        or archived.get("com_registry_sha256") != source.get("com_registry_sha256")
+        or archived.get("manifest_sha256") != ctrl["subject"]["manifest_sha256"]
+    ):
+        raise ValueError(
+            "the full-study tray binding differs from its producing E1 row, C0 register or manifest"
+        )
+    restored = w9._plan_from_evidence({**asdict(plan), "costing_binding": archived})
+    if not isinstance(restored.costing_binding, FullStudyCostingBinding):
+        raise ValueError(
+            "the authenticated tray observation lacks its full-study purchase bindings"
+        )
+    return restored
 
 
 def _packet_proof(data):
@@ -231,7 +287,9 @@ def _packet_proof(data):
     )
 
 
-def _archived_packet(packet, cell, documents, settings, row, *, control=None):
+def _archived_packet(
+    packet, cell, documents, settings, row, register_origin, *, control=None
+):
     """Deduplicate native *measurements* and authenticate E2 input when reusing it."""
     matches = [link for link in cell["attempts"] if link["attempt"] == packet.attempt]
     if len(matches) > 1:
@@ -247,7 +305,13 @@ def _archived_packet(packet, cell, documents, settings, row, *, control=None):
                 "this immutable W9 attempt belongs to a different packet; use its own attempt number"
             )
         if record["variant"]["route"] == "E2" and record["source"].get("plan"):
-            original = _original_plan(json.loads(proof["controls_json"]), packet)
+            original = _original_plan(
+                json.loads(proof["controls_json"]),
+                packet,
+                settings,
+                row,
+                register_origin,
+            )
             if canonical_json(asdict(original)) != canonical_json(
                 record["source"]["plan"]
             ):
@@ -880,7 +944,9 @@ def run_scenarios(
             items[key] = item
             if ordinary_path(item / "requested.json", allow_missing=True).exists():
                 _remember_source(item, packet)
-            previous = _archived_packet(packet, cell, docs, settings, verified[i])
+            previous = _archived_packet(
+                packet, cell, docs, settings, verified[i], sources.register_origin
+            )
             if previous is not None:
                 status = (
                     "unassessed"
@@ -909,7 +975,13 @@ def run_scenarios(
                     folder / "report_evidence",
                 )
                 previous = _archived_packet(
-                    packet, cell, docs, settings, verified[i], control=ctrl
+                    packet,
+                    cell,
+                    docs,
+                    settings,
+                    verified[i],
+                    sources.register_origin,
+                    control=ctrl,
                 )
                 if previous is not None:
                     results.append(
@@ -927,7 +999,15 @@ def run_scenarios(
                 _remember_source(item, packet)
                 plan = None
                 if variant["route"] == "E2":
-                    plan = _original_plan(ctrl, packet)
+                    plan = _original_plan(
+                        ctrl, packet, settings, verified[i], sources.register_origin
+                    )
+                    if full_study_selected(settings):
+                        w9._paid_costing_operands(
+                            verified[i],
+                            delivery.search_id,
+                            points[i].get("scale_factor"),
+                        )
                     w9.verify_tray_economics(
                         settings, plan, packet.evaluator_inputs, verified[i]
                     )

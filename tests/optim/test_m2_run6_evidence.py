@@ -3,9 +3,11 @@
 import json
 import shutil
 import subprocess
+from contextlib import ExitStack
 from dataclasses import replace
 from inspect import signature
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import pytest
 
@@ -514,15 +516,27 @@ def test_raw_batch_declaration_is_refused_before_access(
 
 
 def test_historical_verdict_is_independent_of_downstream_plan_compatibility(
-    closed, monkeypatch
+    closed, cs4_workbook, runs_root, monkeypatch
 ):
     from sketch2sim.optim import m2_driver as m
     from sketch2sim.optim import m2_run6_evidence as r
+    from sketch2sim.optim.run_folder import RunFolder
+    from sketch2sim.optim.settings import freeze_settings, load_settings
 
     accepted = read(closed)
     first = m.reconstruct_d1_plan(accepted, **accepted.profile.d1_files)
     before = r.plan_sha256(first)
     assert before == accepted.profile.plan_digest
+    settings = load_settings(cs4_workbook)
+    folder = RunFolder(runs_root, "cs4_v12")
+    folder.begin_invocation(
+        inputs={},
+        workbook_bytes=settings.workbook_bytes,
+        workbook_sha256=settings.workbook_sha256,
+        loader_version="stand-in",
+        run_id="run6_plan_check",
+    )
+    freeze_settings(settings, folder)
     pin = m.spec_manifest.purity_pin
     monkeypatch.setattr(
         m.spec_manifest, "purity_pin", lambda spec: pin(spec)._replace(value=0.978)
@@ -539,14 +553,18 @@ def test_historical_verdict_is_independent_of_downstream_plan_compatibility(
     # The artifacts and both matched endpoints remain auditable through the same reader.
     again = read(closed)
     assert again.sha256 == accepted.sha256
+    with pytest.raises(m.MissingSource, match="complete live D1Plan differs"):
+        m.reconstruct_d1_plan(again, **again.profile.d1_files)
     dispatch = []
     for purpose in ("first-e1", "search"):
         with pytest.raises(m.MissingSource, match="complete live D1Plan differs"):
             m._invoke(
                 purpose,
                 again,
-                SimpleNamespace(d1_files=again.profile.d1_files),
-                None,
+                SimpleNamespace(
+                    d1_files=again.profile.d1_files, first_e1_pin=None, binding=None
+                ),
+                folder,
                 lambda x: dispatch.append(x),
                 None,
                 None,
@@ -558,79 +576,109 @@ def test_historical_verdict_is_independent_of_downstream_plan_compatibility(
         and r.plan_sha256(plan) != before
         for plan in reconstructed
     )
-    assert len(reconstructed) == 2
+    assert len(reconstructed) == 3
 
 
+@pytest.fixture
+def planner_tree(tmp_path):
+    from sketch2sim.optim import m2_run6_evidence as r
+
+    tree = tmp_path / "planner"
+    archive = r.ROOT / "tests/optim/fixtures/first_e1/attempt3_scientific_sources.zip"
+    with ZipFile(archive) as release:
+        for name in r.PLANNER_RELEASE:
+            target = tree / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(release.read(name))
+    return tree
+
+
+@pytest.mark.parametrize("reader", ["archived", "published", "first_e1"])
+@pytest.mark.parametrize("study_capex", [False, True], ids=["old-capex", "study-capex"])
 @pytest.mark.parametrize(
-    "edition",
-    [
-        "archived",
-        "published",
-        "first_e1",
-        "altered",
-        "unknown",
-        "r6_wrong_source",
-        "e1_wrong_source",
-    ],
+    "study_catalogue", [False, True], ids=["old-catalogue", "study-catalogue"]
 )
-def test_exact_registry_reader_editions_for_the_same_run6_plan(
-    closed, tmp_path, monkeypatch, edition
+def test_exact_run6_planner_editions(
+    closed, planner_tree, monkeypatch, reader, study_capex, study_catalogue
 ):
-    import hashlib
-
     from sketch2sim.optim import m2_driver as m
     from sketch2sim.optim import m2_run6_evidence as r
 
-    reader = r.ROOT / "sketch2sim/optim/hysys/com_facts.py"
-    other = r.ROOT / "sketch2sim/optim/spec_manifest.py"
-    # Reconstruct the two earlier releases by reversing the exact citation edits.
-    # The independent byte pins also catch any unrelated change to the reader.
-    first_e1 = reader.read_bytes()
-    published = first_e1.replace(b"R[23456]|E1|TLB", b"R[23456]|TLB").replace(
-        b"R5, R6, E1 or TLB", b"R5, R6 or TLB"
+    profile = read(closed).profile
+    reader_name = "sketch2sim/optim/hysys/com_facts.py"
+    path = planner_tree / reader_name
+    # The signed first-E1 archive contains the published Run 6 reader and the old settings.
+    if reader == "archived":
+        published = path.read_bytes()
+        path.write_bytes(
+            published.replace(b"R[23456]", b"R[2345]").replace(
+                b"R5, R6 or TLB", b"R5 or TLB"
+            )
+        )
+    elif reader == "first_e1":
+        shutil.copyfile(r.ROOT / reader_name, path)
+    for filename, study in (
+        ("capex_inputs.py", study_capex),
+        ("catalogue.py", study_catalogue),
+    ):
+        if study:
+            name = f"sketch2sim/optim/settings/{filename}"
+            shutil.copyfile(r.ROOT / name, planner_tree / name)
+    monkeypatch.setattr(r, "ROOT", planner_tree)
+    approved = (not study_capex and not study_catalogue) or (
+        reader == "first_e1" and study_capex and study_catalogue
     )
-    archived = published.replace(b"R[23456]", b"R[2345]").replace(
-        b"R5, R6 or TLB", b"R5 or TLB"
-    )
-    assert hashlib.sha256(archived).hexdigest() == (
-        "1e2f2ee77524640bd14a6ce1bccee0eb819385ba5d0a10bd6e472799c6da9dc1"
-    )
-    assert hashlib.sha256(published).hexdigest() == (
-        "6ba3d37c80b7b0dcf922489eed8c572d6a434d57fa86289658ffcc6c6783be8f"
-    )
-    assert hashlib.sha256(first_e1).hexdigest() == (
-        "587547cf091b30dac6f75a3d733f30e7f67872500756f8d148137ea405ade663"
-    )
-    specimen = tmp_path / "com_facts.py"
-    data = {
-        "archived": archived,
-        "published": published,
-        "first_e1": first_e1,
-        "altered": first_e1 + b"\n",
-        "unknown": first_e1.replace(b"|E1|TLB", b"|E2|TLB"),
-        "r6_wrong_source": published,
-        "e1_wrong_source": first_e1,
-    }[edition]
-    specimen.write_bytes(data)
-    files = {reader: specimen}
-    wrong_source = edition in ("r6_wrong_source", "e1_wrong_source")
-    if wrong_source:
-        # Neither approved publication can substitute for another module.
-        files[other] = specimen
-    stable = r.stable_reader
-    monkeypatch.setattr(r, "stable_reader", lambda path: stable(files.get(path, path)))
+    # Exercise historical source admission without constructing a plan with a different import tree.
+    with ExitStack() as holds:
+        if approved:
+            r.check_paths(profile, profile.d1_files, holds)
+        else:
+            with pytest.raises(m.MissingSource, match="unqualified M2 planning source"):
+                r.check_paths(profile, profile.d1_files, holds)
+
+
+@pytest.mark.parametrize(
+    "damage", ["altered", "unknown", "r6_wrong_source", "e1_wrong_source", "missing"]
+)
+def test_changed_run6_planner_source_prevents_reconstruction(
+    closed, planner_tree, monkeypatch, damage
+):
+    from sketch2sim.optim import m2_driver as m
+    from sketch2sim.optim import m2_run6_evidence as r
 
     accepted = read(closed)
-    if edition in ("archived", "published", "first_e1"):
-        plan = m.reconstruct_d1_plan(accepted, **accepted.profile.d1_files)
-        assert r.plan_sha256(plan) == accepted.profile.plan_digest
+    reader_name = "sketch2sim/optim/hysys/com_facts.py"
+    other_name = "sketch2sim/optim/spec_manifest.py"
+    reader = planner_tree / reader_name
+    target = reader_name
+    if damage == "missing":
+        reader.unlink()
+    elif damage in ("altered", "unknown"):
+        data = (r.ROOT / reader_name).read_bytes()
+        reader.write_bytes(
+            data + b"\n"
+            if damage == "altered"
+            else data.replace(b"|E1|TLB", b"|E2|TLB")
+        )
     else:
-        rejected = other if wrong_source else reader
-        with pytest.raises(
-            m.MissingSource, match="unqualified M2 planning source"
-        ) as err:
+        if damage == "e1_wrong_source":
+            shutil.copyfile(r.ROOT / reader_name, reader)
+        target = other_name
+        shutil.copyfile(reader, planner_tree / target)
+    monkeypatch.setattr(r, "ROOT", planner_tree)
+    monkeypatch.setattr(
+        m.d1,
+        "plan_d1",
+        lambda *a, **kw: pytest.fail("an unqualified source reached the planner"),
+    )
+    if damage == "missing":
+        with pytest.raises(FileNotFoundError):
             m.reconstruct_d1_plan(accepted, **accepted.profile.d1_files)
-        assert rejected.relative_to(r.ROOT).as_posix() in str(err.value)
+    else:
+        with pytest.raises(
+            m.MissingSource, match=f"unqualified M2 planning source: {target}"
+        ):
+            m.reconstruct_d1_plan(accepted, **accepted.profile.d1_files)
 
 
 def test_a_later_unqualified_source_keeps_its_historical_verdict(closed, monkeypatch):
