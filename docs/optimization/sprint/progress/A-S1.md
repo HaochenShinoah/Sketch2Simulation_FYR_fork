@@ -1,13 +1,26 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
-Questions for Haochen: none open.
+## Questions for Haochen (open; work goes on meanwhile)
+
+1. **Budgets below C0's minimum for the milestone checks.** C0 refuses `optimizer.solve_budget` below 10 (the template row's min), but brief section 5 plans milestone 2 at budget 1 and milestone 3 at budget 5. The launcher now has `--solve-budget N`, a recorded override (provenance `launcher:--solve-budget`; `solve_budget` is outside the search identity, as `run.run_name` is). Is that acceptable for milestones 2 and 3? Meanwhile: yes, with the override visible in `run_manifest.json` and `paper_summary.json`. (The alternative is to run them at budget 10 with an early `--deadline-min`.)
+2. **The hypervolume reference rule and margin** (brief section 10, before milestone 4): base-row normalisation z = (f - f_base) / |f_base| with reference z = +0.5 (A-S2's proposal), or the "1.1 x base" the brief also names (a margin of 0.1)? The same question is A-S2's question 1; one answer serves both.
 
 ## Done
 
 | Step | What | Tests | Commit |
 |---|---|---|---|
 | 1 | `sketch2sim\optim\plain_base.py` (format of brief 7.1: `write_plain_base`, `check_folder`, `PlainBase`, `LookupPlan`, CLI `check`); `docs\optimization\sprint\BASE_FOLDER.md` (7.1 verbatim, plus a list of the writer's additive keywords); test helper `tests\optim\a_s1_helpers.py` | `test_plain_base.py`: 37 passed | d29a90a |
-| 2 | `plain_base.export_from_d1` and CLI `export-d1`; run once on machine A to `runs\cs4_base_run6\` (no HYSYS) | `test_plain_base.py`: 44 passed (7 new, on a synthetic D1 folder over the suite's stand-in D0 record and manifest, through the real `plan_d1`) | 5c8df8e (code), this note in the next commit |
+| 2 | `plain_base.export_from_d1` and CLI `export-d1`; run once on machine A to `runs\cs4_base_run6\` (no HYSYS) | `test_plain_base.py`: 44 passed (7 new, on a synthetic D1 folder over the suite's stand-in D0 record and manifest, through the real `plan_d1`) | 5c8df8e (code), 1f2678f (note) |
+| 3 | cs4 search inputs in `runs\cs4_inputs\` (git-ignored; see below) | `settings check` exit 0; `parse_variables`, `check_ready_for_search`, `check_bounds` accept | 64e8557 (note only) |
+| 4-5 | `sketch2sim\optim\run_search.py` (`run()`, the random and LHS arms, the light gate, the CLI) and `sketch2sim\optim\paper_log.py` (paper ledger, HV curve through A-S2's `hv_frame`, summary) | `test_run_search.py`: 25 passed; with `test_plain_base.py` 69 passed (33 s). MILESTONE 1 met on the stand-in: the command end to end for `--arm engine`, `random` and `lhs`, seeds 1 and 2 each | 0b24008 |
+
+## Milestone 1 (stand-in), what the tests show
+
+- `test_the_launcher_end_to_end[seed-arm]` (6 runs): base row first; engine search or baseline through the same E1; stop rule (`solve_budget` at budget 12); `finish_nominal_search` for the engine arm (zero solves; its status lands in `paper_summary.json` `front`); `paper_ledger.jsonl` one line per E1 row with every field of brief section 6; `hv_curve.csv`; `paper_summary.json`; the run folder's name and the seed override the workbook in `settings_resolved.json` (provenance `launcher:--run-folder`, `launcher:--seed`); the marker exists while HYSYS runs and is gone after; protected hashes unchanged.
+- Same seed gives the same x sequence and the same search folder; another seed gives other points and another search folder (seed is in the search identity), for all three arms.
+- The wall deadline gives exit 6 (`ended`: "stop: wall deadline reached ... resumable"); the same command again resumes with every earlier row unchanged and no search row paid twice (random and engine arms). The engine's own check rows (drift checks) re-solve stored points by design and are not budget rows.
+- A gap in `missing_by_objective` gives the engine's `ObjectiveMissing` as exit 5 before any E2 call; a FakeHysys kill at the third point gives a `com_error` row whose G1 restart is counted in the paper ledger and the summary; a protected file changed during the run gives exit 5, a "CHANGED" line and a STOP line in the progress note; a foreign `HYSYS_IN_USE_*.md` refuses before any session; `cs4_full_study` as the run folder is exit 4; a broken or changed plain base is exit 7; `--agents on` is exit 2 until step 7.
+- On the fake, every row is infeasible (the fixture's outcome entries are not all measured there), so the stand-in HV curve is flat at 0; the curve's code path is exercised, its numbers are not.
 
 ## Step 2 run: `runs\cs4_base_run6\` (machine A, 1 Dec, about 20:00)
 
@@ -57,13 +70,27 @@ The workbook `cs4_search.xlsx`: `python -m sketch2sim.optim.settings new`, then 
 
 ## Next step
 
-Step 4 (`run_search.run` on the stand-in, `--arm`/`--seed`, with `paper_log.py`), then step 5 (CLI and light gate). Tonight's milestone: the launcher end to end on the stand-in, its tests green. `hv_frame.json` waits for milestone 2 and A-S2's `hv_frame.py`.
+Step 6: one review agent over the diff of steps 4-5 (brief section 9: it reads the diff, the brief and the M2 driver's paid run for missed guards), fix its findings once, record them here. Then milestone 2 on HYSYS (light gate; tomorrow, not tonight): `--arm engine --seed 1 --solve-budget 1` (or `--arm random` if A-S2's screening CapEx is not ready: the engine stops on null CapEx, `loop.py:1303-1311`), run folder `runs\cs4_s1_e1`, `--deadline-min 15`, `--marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_A-S1.md` (the default when run from FORK; give it explicitly from a worktree), base `runs\cs4_base_run6`, variables `runs\cs4_inputs\cs4_search_variables.json`, workbook `runs\cs4_inputs\cs4_search.xlsx`. After it: `hv_frame.write_frame` to `runs\cs4_inputs\hv_frame.json` from its base row, once A-S2 has pushed `hv_frame.py`.
+
+Command for milestone 2 (from FORK or the worktree; check the light gate list in RULES.md section 5 first):
+
+```
+.venv\Scripts\python.exe -m sketch2sim.optim.run_search --base runs\cs4_base_run6 --variables runs\cs4_inputs\cs4_search_variables.json --workbook runs\cs4_inputs\cs4_search.xlsx --run-folder runs\cs4_s1_e1 --arm random --seed 1 --solve-budget 1 --deadline-min 15 --marker logs\notes_A\HYSYS_IN_USE_A-S1.md --dry-run
+```
+
+(first with `--dry-run`, then without it.)
+
+Also open, not blocking: wire A-S2's screening engine into `run_search._default_engine` once A-S2 names its factory (brief 7.4), and point `paper_log.load_frame_module` at the real `hv_frame` (it imports it by name when present; the tests use `FrameStub` with A-S2's announced signatures).
 
 ## Notes
 
 - Paths named in the rules or the brief that do not exist on machine A (1 Dec, night): `logs\notes_A` (the marker folder; `logs\` exists). It is made when the first marker is written (milestone 2).
 - The test helper is named `tests\optim\a_s1_helpers.py` (RULES.md section 4 says `tests\optim\<stream>_helpers.py`; `A-S1` is not a Python module name).
-- `plain_base.py` imports `evaluator` (for `SETTING_MEMBERS` and `write_kind`), `gate`, `spec_manifest`, `specification` (in the exporter) and `settings`. None of the run-specific evidence modules.
+- `plain_base.py` imports `evaluator` (for `SETTING_MEMBERS` and `write_kind`), `gate`, `spec_manifest`, `specification` (in the exporter) and `settings`. None of the run-specific evidence modules. The brief's `rg` check over the three files finds nothing; `test_run_search.py::test_the_launcher_never_names_the_run_specific_modules` keeps it so.
+- The default protected files are found by name (`probe11_cs4_oracle.hsc`, `probe16_cs4_oracle.hsc`) in the probe results folder under FORK's `tools`, and the default marker is FORK's `logs\notes_A\HYSYS_IN_USE_A-S1.md`, where FORK is the main checkout found through `git rev-parse --git-common-dir` (so a run from a worktree still uses machine A's one marker folder). `--protected` and `--marker` override both.
+- `base_case_id` of a launcher run is `<case_name>-<first 16 hex of base.hsc's SHA-256>` (cs4: `cs4-7eeda86b51312ef9`).
+- The run order inside `run()`: arguments; plain base (`check_folder`, image hash); run folder name; variables (`parse_variables`, `check_ready_for_search`, `check_bounds`, `SearchSpec.from_variables`); C0 with the overrides (`load_settings`, deep copy, `dataclasses.replace`, `RunFolder`, `check_inputs`, `begin_invocation`, `freeze_settings`, `launcher={...}` by `update_invocation`); the hashed copy to `work\<run_id>\base.hsc`; the energy plan, `make_engine` and the science reads (the engine's read plan plus one `bed_T_out_C` per bed); the search folder `search\<search_id>` with `variables.json` and the attribution; the light gate's check (and, for `--dry-run`, marker written and removed, then exit 0); the marker; `monitor.error_exit` with the session, E1 and `guarded_search`; F1/F2 for the engine arm; the protected hashes again and the marker removed; the paper ledger reconciled, the HV curve and the summary.
+- Interface with A-S2 (confirmed here, as A-S2's brief asks): `paper_log` calls `hv_frame.hypervolume_curve(rows, frame)` with rows in E1 order, search rows only, each `{"eval_index", "eval_id", "converged", "feasible", "capex_MUSD", "opex_MUSD_y", "co2e_kg_t", "metrics": {the same three}}`, and the frame read from the `--hv-frame` JSON file (`fixed_frame`'s dict). It never normalises or picks a reference itself.
 
 ## HYSYS runs
 
@@ -71,7 +98,7 @@ None (tonight is stand-in work only).
 
 ## Requests to other streams
 
-None.
+- A-S2: name the screening engine's factory and the workbook rows in your progress note (brief A-S1 7.4); A-S1 wires it into `run_search._default_engine`. Please keep `hypervolume_curve(rows, frame)` accepting the row shape given under Notes (search rows in E1 order, with `eval_index`, `converged`, `feasible` and the three objectives at the top and under `metrics`).
 
 ## Resume prompt
 
