@@ -28,8 +28,10 @@ temperatures, pressures and component flows) and from the constants of
 settings workbook already holds (Table A.1 curves, CEPCI, the contingency
 factor, four U services, the minimum approach, hold-ups, L/D, tray spacing and
 allowances, flooding fraction, tray efficiency) is read from the frozen
-settings and never repeated here. A size outside its purchased-cost curve is
-priced at the curve's edge and flagged, its true size kept. CapEx is the total
+settings and never repeated here. A size below its purchased-cost curve is
+priced at the curve's smallest size and flagged; a size above it is priced as
+n = ceil(S / s_max) equal units of S / n (Haochen's decision of 1 Dec 2026),
+flagged; the true size is kept in both cases. CapEx is the total
 module cost: the contingency factor times the sum of the bare-module costs; an
 item still without a size makes it None with the reasons, never a partial sum.
 
@@ -61,8 +63,8 @@ __all__ = [
     "EXCHANGER",
     "FIRED_HEATER",
     "FLAG_CATALYST",
-    "FLAG_EDGE_ABOVE",
     "FLAG_EDGE_BELOW",
+    "FLAG_PARALLEL",
     "HORIZONTAL_VESSEL",
     "PUMP",
     "REBOILER",
@@ -109,7 +111,7 @@ CAPEX_LABEL = "study estimate (screening, by equipment class)"
 
 DEFAULT = "DEFAULT"
 FLAG_EDGE_BELOW = "priced_at_curve_edge_below"
-FLAG_EDGE_ABOVE = "priced_at_curve_edge_above"
+FLAG_PARALLEL = "priced_as_parallel_units"
 FLAG_CATALYST = "catalyst not costed (first charge and replacement)"
 FLAG_ISOTHERMAL = "process side taken as isothermal at the product temperature"
 FLAG_NO_PRESSURE = "no port pressure read: F_P = 1 (ambient) taken"
@@ -1434,6 +1436,7 @@ class ScreeningCapex:
     missing: tuple[str, ...]
     contingency_fee_factor: float | None = None
     edge_items: tuple[str, ...] = ()
+    parallel_items: tuple[str, ...] = ()
     edge_share: float | None = None
     by_item_bare_module_MUSD: dict[str, float] = field(default_factory=dict)
 
@@ -1481,6 +1484,7 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
     by_unit: dict[str, dict[str, float]] = {}
     bare_by_item: dict[str, float] = {}
     edge_items: list[str] = []
+    parallel_items: list[str] = []
     seen: set[str] = set()
     try:
         l_over_d = metrics.setting_number(settings, "sizing", "vessel_L_over_D")
@@ -1511,8 +1515,7 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
             raise ScreeningError(f"{key}: negative size {size!r}")
         s_min = metrics.finite("s_min", curve["s_min"])
         s_max = metrics.finite("s_max", curve["s_max"])
-        priced = min(max(size, s_min), s_max)
-        edge = None
+        priced, n_units, edge = max(size, s_min), 1, None
         if size < s_min:
             edge = FLAG_EDGE_BELOW
             notes.append(
@@ -1520,12 +1523,17 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
                 f"{s_min:g} (curve {s_min:g}-{s_max:g})"
             )
         elif size > s_max:
-            edge = FLAG_EDGE_ABOVE
+            # Haochen, 1 Dec 2026: several equal units, each inside the curve.
+            n_units = math.ceil(size / s_max)
+            priced = size / n_units
             notes.append(
-                f"{FLAG_EDGE_ABOVE}: size {size:.4g} {item.size_unit} priced at s_max "
-                f"{s_max:g} (curve {s_min:g}-{s_max:g})"
+                f"{FLAG_PARALLEL}: size {size:.4g} {item.size_unit} priced as "
+                f"{n_units} equal units of {priced:.4g} (curve {s_min:g}-{s_max:g})"
             )
         purchased = metrics.purchased_cost(settings, cls, priced, item.size_unit)
+        if n_units > 1 and item.diameter_m is not None:
+            # Each of the equal vessels takes its own diameter from its volume.
+            item = replace(item, diameter_m=None)
         pressure, more = _pressure_factor(item, row, priced=priced, l_over_d=l_over_d)
         notes.extend(more)
         if pressure["disposition"] == "missing_input":
@@ -1546,10 +1554,12 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
                             "size_unit": item.size_unit, "missing": [cause]}
             continue
         actual, base = factors
-        bare = purchased.cp0_USD * actual / 1e6
-        base_bare = purchased.cp0_USD * base / 1e6
+        bare = n_units * purchased.cp0_USD * actual / 1e6
+        base_bare = n_units * purchased.cp0_USD * base / 1e6
         if edge:
             edge_items.append(key)
+        if n_units > 1:
+            parallel_items.append(key)
         bare_by_item[key] = bare
         part = by_unit.setdefault(item.unit, {"bare_module": 0.0, "base_bare_module": 0.0})
         part["bare_module"] += bare
@@ -1561,6 +1571,7 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
             "size": size,
             "size_unit": item.size_unit,
             "priced_size": priced,
+            "parallel_units": n_units,
             "s_min": s_min,
             "s_max": s_max,
             "edge": edge,
@@ -1593,6 +1604,7 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
             None, None, details, flags_by_unit,
             tuple(sorted(set(missing or ["no cost item"]))),
             edge_items=tuple(edge_items),
+            parallel_items=tuple(parallel_items),
             by_item_bare_module_MUSD=dict(sorted(bare_by_item.items())),
         )
     factor = metrics.positive(
@@ -1610,6 +1622,7 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
         (),
         contingency_fee_factor=factor,
         edge_items=tuple(edge_items),
+        parallel_items=tuple(parallel_items),
         edge_share=edge_bare / total_bare if total_bare > 0 else None,
         by_item_bare_module_MUSD=dict(sorted(bare_by_item.items())),
     )

@@ -330,10 +330,16 @@ def test_sizes_outside_the_curve_are_priced_at_its_edge_and_flagged(settings):
     assert priced.capex_MUSD is not None
     k, x = priced.items["K"], priced.items["X"]
     assert (k["edge"], k["size"], k["priced_size"]) == (ss.FLAG_EDGE_BELOW, 50.0, 450.0)
-    assert (x["edge"], x["size"], x["priced_size"]) == (ss.FLAG_EDGE_ABOVE, 2500.0, 1000.0)
-    assert priced.edge_items == ("K", "X")
+    # Above the curve: ceil(2500 / 1000) = 3 equal units of 833.3 m2 (Haochen, 1 Dec).
+    assert (x["edge"], x["size"], x["parallel_units"]) == (None, 2500.0, 3)
+    close(x["priced_size"], 2500.0 / 3)
+    each = metrics.purchased_cost(settings, ss.EXCHANGER, 2500.0 / 3, "m2").cp0_USD
+    close(x["bare_module_MUSD"], 3 * each * (1.63 + 1.66) / 1e6)
+    assert priced.edge_items == ("K",) and priced.parallel_items == ("X",)
     assert any(ss.FLAG_EDGE_BELOW in f for f in priced.flags_by_unit["K"])
-    edge = priced.by_item_bare_module_MUSD["K"] + priced.by_item_bare_module_MUSD["X"]
+    assert any(ss.FLAG_PARALLEL in f and "3 equal units" in f
+               for f in priced.flags_by_unit["X"])
+    edge = priced.by_item_bare_module_MUSD["K"]
     close(priced.edge_share, edge / sum(priced.by_item_bare_module_MUSD.values()))
     close(k["cp0_USD"], metrics.purchased_cost(settings, ss.COMPRESSOR, 450.0, "kW").cp0_USD)
 

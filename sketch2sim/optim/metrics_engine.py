@@ -1170,6 +1170,7 @@ class MetricsEngine:
                 "capex_screening_by_unit_MUSD": priced.by_unit_MUSD,
                 "capex_screening_items": priced.items,
                 "capex_screening_edge_items": list(priced.edge_items),
+                "capex_screening_parallel_items": list(priced.parallel_items),
                 "capex_screening_edge_share": priced.edge_share,
                 "screening_flags": screening_flags,
                 "screening_defaults_sha256": self._pricing.screening_defaults_sha256(),
