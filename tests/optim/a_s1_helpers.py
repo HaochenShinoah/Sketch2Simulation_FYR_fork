@@ -24,8 +24,13 @@ from . import fake_hysys as fake
 CS4_FILE = Path(__file__).parent / "fixtures" / "cs4_inputs" / "variables.json"
 TEE = "Tee from V-102 (overhead)"
 BEDS = {"R-101 Bed 1": "R-101 Bed 1 Outlet", "R-101 Bed 2": "Reactor Effluent"}
-AREAS = {"R-101 Bed 1": 29.82 / 10.0, "R-101 Bed 2": 11.19 / 5.0}
-"""The fake's base volume over its base length, m2 (test_recovery.AREAS, by bed)."""
+AREAS = {
+    bed: next(v.base for v in fake.CS4_VARIABLES if v.id == variable)
+    / fake.BASE_LENGTHS_M[bed]
+    for bed, variable in fake.BED_VOLUMES.items()
+}
+"""The fake's base volume over its base length, m2, from the fake's own constants (as
+test_recovery.AREAS, by bed); no number is typed here."""
 
 PRODUCT = {"stream_id": "P1", "stream": "Benzene", "component": "Benzene"}
 FEED_MATERIALS = {"F1": "toluene", "F2": "hydrogen"}
@@ -107,13 +112,13 @@ def manifest_json(*, stage: str = "d1") -> dict[str, Any]:
         "streams": {
             "F1": {
                 "hysys_name": "Toluene",
-                "molar_flow": {"value": 100.0, "unit": "kgmole/h"},
+                "molar_flow": {"value": 40.0, "unit": "kgmole/h"},
                 "composition": {"Toluene": 1.0},
             },
             "F2": {
                 "hysys_name": "Hydrogen",
-                "molar_flow": {"value": 300.0, "unit": "kgmole/h"},
-                "composition": {"Hydrogen": 0.95, "Methane": 0.05},
+                "molar_flow": {"value": 50.0, "unit": "kgmole/h"},
+                "composition": {"Hydrogen": 0.8, "Methane": 0.2},
             },
             "P1": {"hysys_name": "Benzene"},
             "P2": {"hysys_name": "S16"},

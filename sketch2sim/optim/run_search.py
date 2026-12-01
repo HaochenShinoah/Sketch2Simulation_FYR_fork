@@ -267,13 +267,56 @@ def _now() -> str:
 
 
 def _override(data: dict, block: str, key: str, value: Any, provenance: str) -> dict:
-    entry = data.get(block, {}).get(key)
+    """Set ``<block>.<key>`` (``key`` may be dotted, as ``stopping.hv_window``) in the
+    loaded settings before they are frozen; returns the record of the override."""
+    node: Any = data.get(block, {})
+    parts = key.split(".")
+    for part in parts[:-1]:
+        node = node.get(part) if isinstance(node, dict) else None
+    entry = node.get(parts[-1]) if isinstance(node, dict) else None
     if not isinstance(entry, dict) or "value" not in entry:
         raise _Refused(EXIT_SETTINGS, f"the settings have no {block}.{key} to override")
     before = entry["value"]
     entry["value"] = value
     entry["provenance"] = provenance
     return {"path": f"{block}.{key}", "workbook": before, "launcher": value, "provenance": provenance}
+
+
+def _optimizer_override(
+    data: dict, ranges: Mapping[str, Any], key: str, text: Any
+) -> dict:
+    """One ``--optimizer KEY=VALUE`` override of the search-size settings (a frozen test
+    workbook is never copied and edited): parsed as the workbook's own value is (a whole
+    number stays whole), inside the workbook row's own range, recorded like ``--seed``."""
+    if key == "seed":
+        raise _Refused(EXIT_SETTINGS, "the seed is set with --seed, not --optimizer")
+    node: Any = data.get("optimizer", {})
+    for part in key.split("."):
+        node = node.get(part) if isinstance(node, dict) else None
+    if not isinstance(node, dict) or "value" not in node:
+        raise _Refused(EXIT_SETTINGS, f"--optimizer: the settings have no optimizer.{key}")
+    current = node["value"]
+    try:
+        if isinstance(current, int) and not isinstance(current, bool):
+            number = float(text)
+            if not number.is_integer():
+                raise ValueError(f"{text!r} is not a whole number")
+            value: Any = int(number)
+        else:
+            value = float(text)
+            if not math.isfinite(value):
+                raise ValueError(f"{text!r} is not finite")
+    except (TypeError, ValueError) as error:
+        raise _Refused(EXIT_SETTINGS, f"--optimizer {key}: {error}") from None
+    low, high = ranges.get(f"optimizer.{key}", (None, None))
+    if key != "solve_budget" and (
+        (low is not None and value < low) or (high is not None and value > high)
+    ):
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"--optimizer {key}={value} lies outside the workbook row's range [{low}, {high}]",
+        )
+    return _override(data, "optimizer", key, value, f"launcher:--optimizer {key}")
 
 
 # -- the baseline arms -----------------------------------------------------------------------
@@ -589,6 +632,7 @@ def run(
     protected: Sequence[str | os.PathLike[str]] | None = None,
     dry_run: bool = False,
     solve_budget: int | None = None,
+    optimizer: Mapping[str, Any] | None = None,
     costing: str = "screening",
     hv_frame: str | os.PathLike[str] | None = None,
     frame_module: Any = None,
@@ -649,6 +693,7 @@ def run(
             protected=protected,
             dry_run=dry_run,
             solve_budget=solve_budget,
+            optimizer=dict(optimizer or {}),
             hv_frame=Path(hv_frame) if hv_frame is not None else None,
             frame_module=frame_module,
             fork=Path(fork) if fork is not None else None,
@@ -782,6 +827,15 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         overrides.append(
             _override(data, "optimizer", "solve_budget", budget, "launcher:--solve-budget")
         )
+    for key, text in (a["optimizer"] or {}).items():
+        if key == "solve_budget" and budget is not None:
+            raise _Refused(EXIT_SETTINGS, "solve_budget given by --solve-budget and --optimizer")
+        overrides.append(_optimizer_override(data, loaded.ranges, key, text))
+    try:  # the engine's own checks of the optimizer block, before anything is written
+        optimizer_settings(data)
+    except ValueError as error:
+        raise _Refused(EXIT_SETTINGS, f"optimizer settings: {error}") from None
+    state["overrides"] = overrides
     loaded = dataclasses.replace(loaded, data=data)
     folder = RunFolder(run_folder.parent, run_folder.name)
     try:
@@ -1185,6 +1239,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "front_size": paper_log.front_size(lines),
         "front": state.get("front"),
         "objective_labels": dict(paper_log.OBJECTIVE_LABELS),
+        "overrides": state.get("overrides"),
         "costing": a["costing"],
         "engine_version": engine.version,
         "engine_configuration_sha256": getattr(engine, "configuration_sha256", None),
@@ -1229,6 +1284,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--solve-budget", type=int, help="override optimizer.solve_budget (recorded)"
     )
+    parser.add_argument(
+        "--optimizer",
+        action="append",
+        metavar="KEY=VALUE",
+        help="override one optimizer setting (morris_r=4, stopping.hv_window=20 ...), "
+        "inside the workbook row's range, recorded like --seed; repeatable",
+    )
     parser.add_argument("--protected", type=Path, action="append")
     parser.add_argument("--marker", type=Path)
     parser.add_argument("--hv-frame", type=Path)
@@ -1240,6 +1302,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--agents", choices=("off", "on"), default="off")
     parser.add_argument("--live-llm", action="store_true")
     args = parser.parse_args(argv)
+    optimizer: dict[str, str] = {}
+    for item in args.optimizer or ():
+        key, sep, value = item.partition("=")
+        if not sep or not key.strip() or key.strip() in optimizer:
+            print(f"refused: --optimizer is KEY=VALUE, once per key, not {item!r}")
+            return EXIT_SETTINGS
+        optimizer[key.strip()] = value.strip()
     return run(
         base=args.base,
         variables=args.variables,
@@ -1251,6 +1320,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         verify_front=args.verify_front,
         dry_run=args.dry_run,
         solve_budget=args.solve_budget,
+        optimizer=optimizer,
         costing=args.costing,
         protected=args.protected,
         marker=args.marker,

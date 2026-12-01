@@ -364,6 +364,55 @@ def test_the_solve_budget_override_is_recorded(tmp_path):
     assert case.run("other", arm="random", solve_budget=0) == 2
 
 
+def test_search_size_settings_are_logged_command_line_overrides(tmp_path):
+    case = Case(tmp_path, budget=10)
+    changes = {"morris_r": "3", "backbone_evals_per_run": "6", "stopping.hv_window": "12"}
+    assert case.run(arm="random", optimizer=changes) == 0
+    settings = json.loads(
+        (case.runs / "cs4_s1_test" / "settings_resolved.json").read_text(encoding="utf-8")
+    )
+    block = settings["optimizer"]
+    assert block["morris_r"]["value"] == 3 and isinstance(block["morris_r"]["value"], int)
+    assert block["morris_r"]["provenance"] == "launcher:--optimizer morris_r"
+    assert block["stopping"]["hv_window"]["value"] == 12
+    recorded = case.manifest()["invocations"][-1]["launcher"]["overrides"]
+    assert {r["path"] for r in recorded} >= {
+        "optimizer.morris_r", "optimizer.backbone_evals_per_run", "optimizer.stopping.hv_window"
+    }
+    assert case.summary()["overrides"] == recorded
+
+
+@pytest.mark.parametrize(
+    "changes, words",
+    [
+        ({"morris_r": "2.5"}, "not a whole number"),
+        ({"backbone_evals_per_run": "2"}, "outside the workbook row's range"),
+        ({"no_such_key": "1"}, "no optimizer.no_such_key"),
+        ({"seed": "4"}, "with --seed"),
+    ],
+)
+def test_bad_optimizer_overrides_are_refused_before_c0(tmp_path, changes, words):
+    case = Case(tmp_path)
+    assert case.run(arm="random", optimizer=changes) == 2
+    assert any(words in o for o in case.output)
+    assert not (case.runs / "cs4_s1_test").exists()
+
+
+def test_the_command_line_takes_optimizer_overrides(tmp_path, capsys):
+    case = Case(tmp_path)
+    argv = [
+        "--base", str(case.base), "--variables", str(case.variables),
+        "--workbook", str(case.workbook), "--run-folder", str(case.runs / "cli"),
+        "--arm", "random", "--seed", "2", "--deadline-min", "5", "--dry-run",
+        "--costing", "strict", "--marker", str(case.marker), "--fork-root", str(tmp_path),
+        "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
+        "--optimizer", "morris_r=3", "--optimizer", "sobol_factor=1",
+    ]
+    assert rs.main(argv) == 0
+    capsys.readouterr()
+    assert rs.main([*argv, "--optimizer", "morris_r=4"]) == 2  # one value per key
+
+
 # -- the deadline and the resume -------------------------------------------------------------
 
 
@@ -654,10 +703,10 @@ def test_a_failed_f1_is_exit_9_in_both_modes(tmp_path, monkeypatch, verify):
 
 
 def test_an_unexpected_error_records_its_end_and_its_line(tmp_path, monkeypatch):
-    def broken(settings):
+    def broken(*args, **kwargs):
         raise RuntimeError("a synthetic failure")
 
-    monkeypatch.setattr(rs, "optimizer_settings", broken)
+    monkeypatch.setattr(rs.e1, "search_identity", broken)  # called after C0 began
     case = Case(tmp_path)
     assert case.run(arm="random") == 5
     assert case.line()["exit"] == 5
