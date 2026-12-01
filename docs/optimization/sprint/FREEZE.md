@@ -1,0 +1,55 @@
+# Test-case freeze
+
+Repository path: `docs/optimization/sprint/FREEZE.md`. Owner: Haochen and the advising session. Build sessions read this file; they never edit it, except to add a row to the log table at the end.
+
+## Status
+
+- Frozen on 1 December 2026, hashes computed at 19:19 (laptop clock), before any test-facing code was written.
+- The freeze takes effect with the commit that adds this file on `sprint/dec7`. That commit is the reference for every later check.
+- Hashes are SHA-256, computed read-only with `Get-FileHash -Algorithm SHA256`.
+
+## Test 1: ES22
+
+Folder: `C:\work\test sets\final\Established\ES22` (every file in it; nothing else in the test set is frozen here).
+
+| File | Size (bytes) | SHA-256 |
+|---|---|---|
+| `ES22.png` | 75385 | `35F39CA2CD4D87E5864121D5BCF62BBC43F8F51E94AB93DB08C13893C9D70922` |
+| `setting_ES22.xlsx` | 32794 | `C2A0427632433701968DC466E9742B961BE32EE6086D759418B26F34713D4731` |
+
+## Test 2: Haochen's pick (empty until he picks)
+
+Source (citation): ______. Folder: ______. Frozen on: ______.
+
+| File | Size (bytes) | SHA-256 |
+|---|---|---|
+| | | |
+
+Test 3 (optional reactor case): if Haochen freezes one, it gets a table with the same columns here. If not, it is reported as "not attempted".
+
+## Answer sheets (written and hashed before the first run of each test)
+
+| Case | Path (outside the repository) | Version | Size (bytes) | SHA-256 | Hashed on |
+|---|---|---|---|---|---|
+| ES22 | | 1 | | | |
+| Test 2 | | 1 | | | |
+
+## Rules of the freeze
+
+1. The test files stay where they are. They are not copied into the repository, into a run folder of a build session, or into a fixture. Machine B gets them by a copy Haochen makes by hand to the same path; its hashes must match the table above.
+2. Nothing of a test case goes into code, prompts or fixtures: no drawing content, no numbers, no component lists, no file paths hard-coded for a test. Build sessions do not open the test drawings or workbooks.
+3. A test case is run only by the complete command, from three inputs: the drawing, the settings workbook and the user's written answer sheet. No pre-fed HYSYS file and no calculated data are given to it.
+4. The answer sheet is written by Haochen, kept outside the repository, and hashed in the table above before the first run. After that it changes only to answer a question that a run wrote in `questions.json`. Each such change is a new version, hashed and listed before the next attempt.
+5. Printed values of a test drawing that may be used as specifications (in the answer sheet or read by the command): the feed (flow, composition, temperature, pressure); the temperatures and pressures printed at units and streams (for example a cooler outlet temperature or a compressor discharge pressure); the product purity.
+6. Printed values kept for comparison after the run only: duties and powers, reflux, boil-up, distillate and bottoms flows, and every stream-table value not named in rule 5. They are read only after the run has written its front and report (F1/F2 and A3), and they never reach an agent of that run.
+7. Before each test run, the session recomputes the SHA-256 of every file in the case's table and of the current answer sheet, and compares them with this file at the freeze commit. Any mismatch: stop, no run. The output of the check is saved in the run folder as `freeze_check.txt`.
+8. Every test run starts under the light gate on machine B, from a commit that is pushed. The commit id goes into the log table.
+9. After a run, only general changes are allowed: a change that is not specific to the test case and holds no test value. Each is tried on an oracle case first (cs4, or the cs4 crop), and the oracle result is logged before the test is run again.
+10. A rerun is reported as attempt N, with the reason and the general change named. No attempt is deleted or hidden; a run that stops is reported as a stop at its stage.
+11. From Friday 4 December, 22:00, test-facing code is frozen. After that, rule 9 applies to every change.
+
+## Log of test runs (empty until the first run)
+
+| Date | Case | Attempt | Commit | Answer-sheet version | Outcome (stage reached or stop) |
+|---|---|---|---|---|---|
+| | | | | | |
