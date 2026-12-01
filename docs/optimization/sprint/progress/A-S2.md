@@ -1,31 +1,22 @@
 # A-S2 progress: screening CapEx and the fixed hypervolume frame (machine A)
 
-Branch `sprint/a-s2-screening-capex`, cut from `sprint/dec7` at 075121c. Brief: `docs/optimization/sprint/briefs/BRIEF_A-S2_screening_capex.md`.
+## Working folder and branch
+
+Working folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s2-screening-capex-72954b` (a worktree of the fork on machine A), branch `sprint/a-s2-screening-capex`, cut from `sprint/dec7` at 075121c. Brief: `docs/optimization/sprint/briefs/BRIEF_A-S2_screening_capex.md`, with `briefs/AMENDMENTS.md`.
 
 ## Decisions received
 
-Relayed on 1 Dec 2026 (received about 20:22, laptop clock) by the advising session (`local_32b3db0d`); Haochen's answer of 1 Dec, 20:12, to the card "Use the four recommended cost rules for the screening estimate?", in his words: "Yes, all four".
-
-1. A unit hotter than 400 °C is priced as stainless steel. Build: the material class is fixed once per run at the base point from the hottest stream at the unit's ports; above 400 °C the stainless-steel factors of the same book tables (DEFAULT, table and page); written into the run folder and used at every point of the run. General rule, no case tag.
-2. A unit larger than its price curve covers is priced as several equal units: n = ceil(S / s_max), each at S / n, flagged with the true size and n. Below s_min: the edge, flagged, unchanged. (Answers question 2.)
-3. The hypervolume frame keeps the margin 0.5. (Answers question 1; A-S1 is told that "1.1 x base" is superseded.)
-4. A point the estimate cannot size counts as a failed point and is reported: a converged point whose screening size or price cannot be computed returns as a failed evaluation with its own failure class (for example `sizing_failed`), reasons kept, counted in the report; not by editing `engine/loop.py` (A-S3's); the smallest place in A-S2's or A-S1's files, agreed through "Requests to other streams". More than about one point in ten failing this way: stop and ask.
-
-Also from that message (the advising session's checks, not Haochen's decisions): the strict cs4 CapEx is null at every cs4 point, so the factor-of-2 comparison cannot fire; keep per-unit sizes and costs in every row for an offline re-pricing; fix every sizing basis once per run (material class, column vapour-rate rule, drum rule) and write it into the run folder; texts and figures say "CapEx, study estimate" (ledger keeps `screening_estimate`); quote the book's own accuracy (Turton 4th ed., section 7.1, PDF p. 206: +40 % to -25 %), never the plan's older symmetric range; question 3: keep the class rows in `SCREENING_DEFAULTS` this week (Haochen not yet asked); NOT approved: the rotary-compressor curve below 450 kW (keep the flagged edge). Order: rules 2 and 3, then 4, then 1.
-
-Amendment 3, relayed about 21:10 (laptop clock) by the advising session; Haochen's answer of 1 Dec, 21:05, to the card asking to approve two general cost rules so that a new flowsheet gets numbers at all, in his words: "Yes, both". (a) A feed with no price in the settings workbook is left out of the operating cost, and the report says so (screening scope: no gap, flagged, the same at every point; a price row applies only to a stream named as a purchased feed). (b) A cooler or condenser that cooling water cannot serve is priced with refrigeration and flagged (`utility_for_duty` never refuses: cooling water when its approach rule holds, otherwise the template's refrigeration row; no new constant). A temperature cross at a converged point stays a sizing failure under rule 4; one golden test shows the development case's outputs do not change. The amendment text (AMENDMENTS.md, amendment 3) is to be read when pushed and followed where it differs.
-
-Integrity note received 1 Dec 2026 (about 20:25, laptop clock; the advising session's note of 20:21): the section "simple_test_cases" of FACTS.md at 075121c held values printed on a test case's drawing; commit cdf6f11 on `sprint/dec7` replaces it; RULES.md rule 15 forbids reading `C:\work	est sets` and `C:\work\S2S_handover_*`.
-
-- Did this session read that section? **Yes.** At the start (1 Dec, evening) it read FACTS.md in full, that section included, because the start message said to read the parts the brief points to and the file is short. It has not read the file again since, and will not.
-- Did anything built use a value from it? **No.** Every constant comes from Turton (4th ed.) or Towler and Sinnott with its page; the cost rules are Haochen's general rules and the brief's. The rotary-compressor curve was never built. One coincidence, disclosed and removed: the small stand-in plant of the tests gave its made-up light component a molecular weight of 44 (a round number; propane's is 44.1, and that test case is a C3 splitter; the section itself holds no molecular weights). It is 50 now; a 300 kW stand-in cooler duty and a 300 kPa stand-in pressure, also round numbers of no relation to the test case, were changed to 350 kW and 320 kPa so that no stand-in number equals one of that section. No assertion depended on them.
-- Also disclosed: as the brief instructed (section "Plan"), this session read `C:\work\S2S_handover_2026-11-29\SPRINT_PLAN_2026-12-07.md` and `SPRINT_EXECUTION_STATE.md` once at the start, before rule 15; the second names test 2's published source and its printed feed and purity. Nothing of it is used, and neither folder will be read again. This session never opened anything under `C:\work	est sets`.
-- The full decision text is in `docs/optimization/sprint/briefs/AMENDMENTS.md` on `origin/sprint/dec7` (not read yet; the relayed message above was followed).
+- **Amendment 1** (cost rules of the screening estimate), approved by Haochen on 1 Dec 2026 at 20:12, received at about 20:22: (1) a unit hotter than 400 C is priced as stainless steel, the class fixed once per run at the base point; (2) a size above its cost curve is priced as several equal units; (3) the hypervolume frame keeps the margin 0.5 (this answered former questions 1 and 2); (4) a point the estimate cannot size is a failed evaluation with its own class, counted in the report, and more than about one point in ten failing so: stop and ask. With it, the advising session's checks: the strict cs4 CapEx is null at every cs4 point; every sizing basis is fixed once per run and written into the run folder; the wording is "CapEx, study estimate", with the book's own accuracy (Turton 4th ed., section 7.1, PDF p. 206: +40 % to -25 %); the class rows stay in `SCREENING_DEFAULTS` this week; not approved: another compressor curve below 450 kW. All built (see Done).
+- **Amendment 2** (test values stay out of builder-facing documents, 1 Dec, 20:30). Statement: this session read the earlier section "simple_test_cases" of FACTS.md and two plan files outside the repository once, at its start on 1 Dec 2026 (before 19:50, laptop clock), before rule 15 existed. Nothing of them is used in code, tests, defaults, bounds or cost rules, and none of them is read again. Three made-up stand-in numbers of the tests were changed in commit 04d7967 so that none can be mistaken for a value of that section.
+- **Amendment 3** (a new case through the cost estimate), approved by Haochen on 1 Dec 2026 at about 21:05: cooling that cooling water cannot serve takes the template's refrigeration row, flagged `utility_fallback`; a feed with no price row is left out of OpEx, flagged `feed_cost_excluded_no_price`; a temperature cross is a failed point under amendment 1, rule 4; a test of the product-name join on another shape; a golden test of the development case. For the CO2e of a refrigeration load A-S2 proposes a rule (Questions for Haochen, item 3) and builds it after his yes; until then a point with a refrigeration load is a failed evaluation (rule 4).
+- **Amendments 3 to 5** were pushed as commit 93ef1f6 on `sprint/dec7` and relayed at about 21:40. Amendment 5 (rules for every stream): RULES.md rules 15 to 20; a progress note names a test by its name and unit types only, quotes nobody and gives no path outside the repository; requests travel through git; the RULES.md resume prompt; three merges, and A-S2 closes at merge 1 (Wednesday 18:00) or once step 6b is merged; A-S2 writes no DEFAULT rule and no prompt that decides an input of a new flowsheet. The lines of this section were rewritten under amendment 5 (commit of 1 Dec, about 21:50).
+- RULES.md section 1 now names the sprint's minimum target (the cs4 run driven by all four agents, with the crash-recovery demonstration). Amendment 6 on what this changes per stream is pending; nothing changes for A-S2 until it is pushed.
 
 ## Questions for Haochen (open)
 
 1. **Screening class rows in the workbook** (former question 3): kept in `SCREENING_DEFAULTS` meanwhile, as the advising session confirmed; moving them into the workbook needs four existing assertions changed (`test_settings_template.py::test_the_tables_of_section_10`, `test_capex_settings.py::test_scoped_rows_match_each_approved_purchase`, `test_pressure_branches_match_the_approved_intervals_and_coefficients`, `test_sizing_scopes_and_worked_vs_assumed`).
-2. **A compressor below the 450 kW curve**: priced at the flagged edge (the rotary-compressor curve is not approved).
+2. **A compressor below the 450 kW curve**: priced at the flagged edge (another compressor curve is not approved).
+3. **The CO2e of a refrigeration load (amendment 3; proposal, due Wednesday 12:00).** Proposed rule, built only from rows the settings template already has: the refrigeration duty |Q| is counted as the electricity of its machine, |Q| / COP, with COP = `sizing.refrigeration_cop_fraction` x T_cold / (T_hot - T_cold) (Carnot), T_cold = the refrigeration row's `supply_T_C` and T_hot = the cooling-water row's `return_T_C` + `sizing.dT_min_C` (the machine rejects its heat to cooling water), both in K; that electricity is drawn through `sizing.electric_drive_efficiency_compressor` and enters energy and CO2e like any power read (scope 2, the grid factor). OpEx keeps the refrigeration row's own price. Note: the template marks `refrigeration_cop_fraction` (0.6) unsourced. With the template's rows the COP is about 2.17. Until your yes this rule is not used: a point with a refrigeration load is a failed evaluation (rule 4). Approve?
 
 ## Done
 
@@ -98,10 +89,10 @@ None (tonight is stand-in work only).
 ## Resume prompt
 
 ```
-You continue work stream A-S2 (screening CapEx) on machine A, repo C:\work\Sketch2Simulation_FYR_fork.
-git fetch; switch to branch sprint/a-s2-screening-capex and pull. Never merge, rebase, reset or force-push.
-Read docs/optimization/sprint/RULES.md, briefs/BRIEF_A-S2_screening_capex.md and progress/A-S2.md in full.
-Continue at the "next action" in the progress note; tests on the stand-in first; commit, push and update the note after each step.
-Never read .env; never open probe11/probe16 .hsc in place; HYSYS only under the light gate in the brief.
-Stop and ask Haochen on any point in the brief's section 10.
+You continue sprint work stream A-S2 on machine A, in the working folder that progress/A-S2.md names.
+Read docs/optimization/sprint/RULES.md, briefs/BRIEF_A-S2_screening_capex.md, briefs/AMENDMENTS.md and progress/A-S2.md in full.
+git fetch; stay on sprint/a-s2-screening-capex in that folder (never switch to a branch that a worktree folder holds); git pull --ff-only.
+Read the requests addressed to A-S2 in the other branches' progress notes and in REHEARSALS.md.
+Do the next step named in the progress note, editing only files your stream owns.
+Commit and push after each step and update the progress note. HYSYS only under the light gate.
 ```
