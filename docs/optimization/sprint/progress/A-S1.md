@@ -32,6 +32,19 @@ A-S1's answer, plainly:
 5. On the stand-in: all four phases get evaluations with a small profile (solve budget 80, Morris r 4, backbone 15) at 4 to 8 variables. NOT YET (today's end-to-end tests stop at budget 12).
 6. The cs4 paper searches later this week: engine seeds 2 and 3, random seeds 1 to 3.
 
+Measured on the stand-in for items 4 and 5 (1 Dec, about 21:30; the launcher's engine arm through the fake backend, solve budget 80, Morris r 4; search rows by origin, plus check rows):
+
+| searched variables | backbone_evals_per_run | base | Morris | initial | backbone | densify (BO) | checks | CPU time |
+|---|---|---|---|---|---|---|---|---|
+| 4 | 15 | 1 | 18 | 5 | 56 | 0 | 26 | 5 s |
+| 4 | 5 | 1 | 18 | 5 | 20 | 36 | 26 | 187 s |
+| 8 | 15 | 1 | 36 | 7 | 36 | 0 | 45 | 6 s |
+| 8 | 5 | 1 | 36 | 7 | 9 | 27 | 45 | 343 s |
+
+So the profile "budget 80, Morris r 4, backbone 15" does NOT reach the fourth phase (densify, the trust-region BO) at 4 or 8 variables: the backbone's runs take the rest of the budget. With backbone 5 (the workbook row's minimum) all four phases get rows. The BO phase costs minutes of GP fitting on the stand-in (on HYSYS the solves dominate). For the advising session drafting amendment 3.
+
+Also found for item 4 ("through the front and report code"): F2 (`pareto_run.finish_nominal_search`'s report) needs `design_basis.json` and `modelling_register.json` in the run folder's root; without them it writes no report and says why in its notes (the front is still verified). The plain base folder format holds neither. Proposal: the launcher takes `--design-basis` and `--register` (optional) and copies them into the run folder root, hashed in the launcher record; or both become optional files of the plain base format (a BASE_FOLDER.md change, which B-S1 binds to). Waiting for amendment 3 before choosing.
+
 ## Done
 
 | Step | What | Tests | Commit |
