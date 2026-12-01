@@ -95,3 +95,90 @@ def test_a_second_live_smoke_in_the_same_folder_needs_again(tmp_path, capsys, mo
     assert code == 2 and "--again" in out["refused"]
     code, out = run(capsys, ["smoke", "--live", "--again", "--log-dir", str(log_dir)], call=ScriptedModel(GOOD))
     assert code == 0
+
+
+# -- the agents' checks (a1, a2, a3) on made-up stored folders --------------------------------
+
+from tests.optim import test_agents_a1 as t_a1  # noqa: E402
+from tests.optim import test_agents_a3 as t_a3  # noqa: E402
+
+
+def a1_answer_without_rows():
+    answer = t_a1.good_answer()
+    for v in answer["variables"]:
+        v.update({"handbook_row": None, "class": "guess"})
+    return answer
+
+
+def made_up_a1(tmp_path, capsys):
+    base = t_a1.write_base(tmp_path / "base")
+    skeleton = tmp_path / "skeleton.json"
+    skeleton.write_text(json.dumps(t_a1.skeleton()), encoding="utf-8")
+    run_folder = tmp_path / "check_a1"
+    code, report = run(capsys, ["a1", "--live", "--run-folder", str(run_folder), "--base", str(base),
+                                "--skeleton", str(skeleton)], call=ScriptedModel(a1_answer_without_rows()))
+    return code, report, run_folder
+
+
+def test_live_check_a1_writes_variables_and_prints_no_value_of_the_case(tmp_path, capsys):
+    code, report, run_folder = made_up_a1(tmp_path, capsys)
+    assert code == 0 and report["source"] == "llm" and report["kept"] == 4 and report["structural"] == 1
+    assert "variables[].lower" in report["answer_fields"] and report["tries"][0]["n_problems"] == 0
+    assert (run_folder / "variables.json").is_file() and (run_folder / "agents" / "a1_input.json").is_file()
+    text = json.dumps(report)
+    for leak in ("HX1_T", "150", "S2", "COL-1"):
+        assert leak not in text
+
+
+def test_live_check_a2_reads_a_stored_search_folder(tmp_path, capsys):
+    _, _, a1_folder = made_up_a1(tmp_path, capsys)
+    search = tmp_path / "stored_search"
+    search.mkdir()
+    (search / "variables.json").write_bytes((a1_folder / "variables.json").read_bytes())
+    searched = ["HX1_T", "FL1_P", "TEE1_split", "FEED_ratio"]
+    screening = {
+        "r": 4, "metrics_used": ["capex_MUSD", "opex_MUSD_y"], "metrics_skipped": {"purity": "pinned"},
+        "ranges": {"capex_MUSD": 2.0, "opex_MUSD_y": 1.0},
+        "variables": {v: {"effects_survived": 4, "mu_star": {"capex_MUSD": 0.1 * (i + 1)},
+                          "normalized_mu_star": {"capex_MUSD": 0.05 * (i + 1), "opex_MUSD_y": 0.02},
+                          "score": 0.05 * (i + 1), "kept": True} for i, v in enumerate(searched)},
+        "trajectories": [[1, 2, 3, 4, 5]] * 4,
+    }
+    (search / "screening.json").write_text(json.dumps(screening), encoding="utf-8")
+    before = sorted(p.name for p in search.iterdir())
+    answer = {"active_variables": searched, "log_variables": [], "reason": "All four stay at d of four."}
+    code, report = run(capsys, ["a2", "--live", "--run-folder", str(tmp_path / "check_a2"),
+                                "--search-folder", str(search)], call=ScriptedModel(answer))
+    assert code == 0 and report["source"] == "llm" and report["kept"] == 4 and report["searched"] == 4
+    assert report["answer_fields"] == ["active_variables", "log_variables", "reason"]
+    assert sorted(p.name for p in search.iterdir()) == before  # the stored folder is untouched
+    code, out = run(capsys, ["a2", "--live", "--run-folder", str(tmp_path / "check_a2"),
+                             "--search-folder", str(search)], call=ScriptedModel(answer))
+    assert code == 2 and "--again" in out["refused"]
+
+
+def test_live_check_a3_works_on_a_copy_of_the_front(tmp_path, capsys):
+    search = tmp_path / "stored_search"
+    search.mkdir()
+    (search / "pareto_front.json").write_text(json.dumps(t_a3.FRONT), encoding="utf-8")
+    (search / "evaluations.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in t_a3.rows()) + '{"cut', encoding="utf-8")
+    run_folder = tmp_path / "check_a3"
+    code, report = run(capsys, ["a3", "--live", "--run-folder", str(run_folder), "--search-folder", str(search)],
+                       call=ScriptedModel(t_a3.good()))
+    assert code == 0 and report["source"] == "llm" and report["recheck_problems"] == 0
+    assert report["tradeoffs"] == 2 and report["relations"] == 2
+    assert (run_folder / "search" / "a3_tradeoff.json").is_file()
+    assert not (search / "a3_tradeoff.json").exists()
+    assert "recommended_eval_id" in report["answer_fields"] and "12.3456" not in json.dumps(report)
+
+
+def test_an_agent_check_without_live_prints_the_plan(tmp_path, capsys):
+    code, plan = run(capsys, ["a2", "--run-folder", str(tmp_path / "c"), "--search-folder", str(tmp_path)])
+    assert code == 0 and plan["live"] is False and plan["pin"]["deadline_s"] == 300.0
+    assert not (tmp_path / "c").exists()
+
+
+def test_field_names_nest_and_list():
+    assert live_check.field_names({"a": [{"b": 1, "c": {"d": 2}}], "e": 3}) == [
+        "a", "a[].b", "a[].c", "a[].c.d", "e"]

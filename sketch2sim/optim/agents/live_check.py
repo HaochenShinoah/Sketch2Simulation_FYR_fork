@@ -6,6 +6,18 @@ Subcommands:
   schema (an enum, an integer, a nullable number, an array of objects) and no case data
   at all. It shows that the pinned model takes the strict schema at the pinned effort
   with nothing stripped, and returns usage. Its call fixes the pin of the agent ``L0``.
+- ``a1 --base <plain base folder> --skeleton <variables file> --run-folder <folder>``:
+  A1 once; writes ``<run folder>/variables.json`` and ``<run folder>/agents/``.
+- ``a2 --search-folder <stored search folder> --run-folder <folder>``: A2 once on the
+  stored ``screening.json`` and ``variables.json`` (read only).
+- ``a3 --search-folder <stored search folder> --run-folder <folder>``: A3 once on a copy
+  of the stored ``pareto_front.json`` and ``hv_history.csv`` in ``<run folder>/search``,
+  with the stored ``evaluations.jsonl`` (read only); then A3's check again.
+
+The agents' checks (A-S1's model checks without HYSYS, amendment 6, A-S1 item 6) print
+the outcome, the error classes, the count of problems per try and the field names of the
+answer: no value of the case and no validation text. Each refuses a run folder that
+already holds a record of its agent, unless ``--again`` is given.
 
 Without ``--live`` a subcommand only prints what it would send (the pin, the checks) and
 calls nothing. With ``--live`` it also needs the environment flag ``S2S_OPTIM_LIVE_LLM=1``,
@@ -209,6 +221,229 @@ def _model_or_problem() -> str:
         return f"(no single model: {error})"
 
 
+# -- the agents' checks (A-S1's model checks without HYSYS; amendment 6, A-S1 item 6) ----
+#
+# Each reads its stored inputs read-only, writes only into the check's own run folder,
+# and prints the outcome, the error classes, the count of problems per try and the field
+# names of the answer: never a value of the case, never a validation text (it may quote
+# one), never a prompt.
+
+
+def _agent_try(line: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "try": line.get("try"),
+        "outcome": line.get("outcome"),
+        "error_class": line.get("error_class"),
+        "n_problems": len(line.get("validation_errors") or []),
+        "finish": line.get("finish"),
+        "stripped_params": line.get("stripped_params"),
+        "duration_s": line.get("duration_s"),
+        "tokens": h.usage_tokens(line.get("usage")),
+    }
+
+
+def field_names(value: Any, prefix: str = "") -> list[str]:
+    """The field names of an answer, nested names joined by dots, lists as ``[]``."""
+    names: set[str] = set()
+    if isinstance(value, dict):
+        for key, item in value.items():
+            name = f"{prefix}{key}"
+            names.add(name)
+            names.update(field_names(item, f"{name}."))
+    elif isinstance(value, list):
+        for item in value:
+            names.update(field_names(item, prefix.rstrip(".") + "[]." if prefix else "[]."))
+    return sorted(names)
+
+
+def _agent_plan(agent: str, args: argparse.Namespace) -> dict[str, Any]:
+    entry = h.pin_entry_for(agent)
+    return {
+        "check": agent,
+        "run_folder": str(args.run_folder),
+        "working_folder": str(Path.cwd()),
+        "key_file_in_working_folder": (Path.cwd() / ".env").is_file(),
+        "key_in_environment": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
+        "pin": {"model": _model_or_problem(), "effort": entry.effort,
+                "max_output_tokens": entry.max_output_tokens, "deadline_s": entry.deadline_s},
+    }
+
+
+def _agent_context(agent: str, args: argparse.Namespace, call: Callable[..., Any] | None):
+    """The context of a live check, or the exit code of a plan or a refusal."""
+    entry = h.pin_entry_for(agent)
+    if not args.live:
+        plan = _agent_plan(agent, args)
+        plan["live"] = False
+        plan["would_refuse"] = _live_problems(entry)
+        print(json.dumps(plan, indent=2))
+        return None, 0
+    if call is None:
+        problems = _live_problems(entry)
+        if problems:
+            return None, _refuse_agent(agent, "; ".join(problems))
+    log_dir = Path(args.run_folder) / "agents"
+    earlier = [r for r in h.read_records(log_dir) if r.get("agent") == agent]
+    if earlier and not args.again:
+        return None, _refuse_agent(agent, f"{log_dir} already holds an {agent} call; give --again")
+    return h.AgentContext(log_dir=log_dir, live=True, call=call), None
+
+
+def _refuse_agent(agent: str, message: str) -> int:
+    print(json.dumps({"check": agent, "refused": message}, indent=2))
+    return 2
+
+
+def _agent_report(agent: str, args: argparse.Namespace, call_id: str | None, source: str,
+                  reason: str | None, answer: Any, extra: dict[str, Any]) -> int:
+    log_dir = Path(args.run_folder) / "agents"
+    lines, _ = h.read_tries(log_dir)
+    mine = [line for line in lines if call_id is not None and line.get("call_id") == call_id]
+    report = {
+        "check": agent,
+        "run_folder": str(args.run_folder),
+        "call_id": call_id,
+        "source": source,
+        "fallback_reason": reason,
+        "tries": [_agent_try(line) for line in mine],
+        "answer_fields": field_names(answer) if source == "llm" else [],
+        **extra,
+    }
+    print(json.dumps(report, indent=2))
+    return 0 if source == "llm" else 1
+
+
+def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
+    from sketch2sim.optim.agents import a1_variables as a1
+
+    ctx, code = _agent_context("A1", args, call)
+    if ctx is None:
+        return code
+    try:
+        inputs = a1.load_base_inputs(args.base, skeleton=args.skeleton)
+        result = a1.propose(inputs, ctx, reader=None)
+    except (a1.A1InputError, h.PinMismatch, h.HarnessError, h.LiveCallRefused) as error:
+        return _refuse_agent("A1", f"{type(error).__name__}: {error}")
+    out = Path(args.run_folder) / "variables.json"
+    out.write_text(json.dumps(result.variables_json, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    variables = result.variables_json.get("variables", [])
+    extra = {
+        "variables_json": str(out),
+        "variables": len(variables),
+        "kept": sum(1 for v in variables if v.get("opposed_by")),
+        "structural": len(result.variables_json.get("structural_tier", [])),
+        "held_by_fallback": len(result.held_by_fallback),
+        "fallback_problems": len(result.fallback_problems),
+    }
+    answer = None
+    if result.outcome.source == "llm":
+        answer = next((r.get("answer") for r in h.read_records(ctx.log_dir)
+                       if r.get("call_id") == result.outcome.call_id), None)
+    return _agent_report("A1", args, result.outcome.call_id, result.outcome.source,
+                         result.outcome.fallback_reason, answer, extra)
+
+
+def screening_from_folder(folder: Path):
+    """The ``ScreeningResult`` and ``SearchSpec`` of a stored search folder, from its
+    ``screening.json`` and ``variables.json``. The stored file holds the effects' counts,
+    not the effects, so ``effects`` is left empty (A2 reads none)."""
+    from sketch2sim.optim.engine.screening import Metric, ScreeningResult
+    from sketch2sim.optim.engine.space import SearchSpec
+    from sketch2sim.optim.variables import load_variables
+
+    folder = Path(folder)
+    data = json.loads((folder / "screening.json").read_text(encoding="utf-8"))
+    spec = SearchSpec.from_variables(load_variables(folder / "variables.json"))
+    per = data["variables"]
+    variables = tuple(per)
+    r = int(data["r"])
+    usable = tuple(data.get("metrics_used") or ())
+    skipped = dict(data.get("metrics_skipped") or {})
+    result = ScreeningResult(
+        r=r,
+        variables=variables,
+        metrics=tuple(Metric(m) for m in (*usable, *skipped)),
+        usable=usable,
+        skipped=skipped,
+        ranges=dict(data.get("ranges") or {}),
+        effects={v: {m: (None,) * r for m in usable} for v in variables},
+        survived={v: int(per[v]["effects_survived"]) for v in variables},
+        mu_star={v: dict(per[v].get("mu_star") or {}) for v in variables},
+        normalized={v: dict(per[v].get("normalized_mu_star") or {}) for v in variables},
+        score={v: per[v].get("score") for v in variables},
+        trajectory_eval_ids=tuple(tuple(t) for t in data.get("trajectories") or ()),
+    )
+    return result, spec
+
+
+def run_a2(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
+    from sketch2sim.optim.agents import a2_strategy as a2
+
+    ctx, code = _agent_context("A2", args, call)
+    if ctx is None:
+        return code
+    try:
+        result, spec = screening_from_folder(Path(args.search_folder))
+        fields = a2.choose_e4(result, spec, ctx)
+    except (h.PinMismatch, h.HarnessError, h.LiveCallRefused, OSError, KeyError, ValueError) as error:
+        return _refuse_agent("A2", f"{type(error).__name__}: {error}")
+    call_id = fields.rules.get("a2_call_id")
+    if call_id is None:
+        return _agent_report("A2", args, None, "not_called", fields.rules.get("a2_not_called"), None, {})
+    answer = next((r.get("answer") for r in h.read_records(ctx.log_dir) if r.get("call_id") == call_id), None)
+    source = "llm" if fields.source == "llm" else "fallback"
+    extra = {"searched": len(spec.searched), "kept": len(fields.active_variables),
+             "log_scaled": sum(1 for s in fields.scaling.values() if s == "log")}
+    return _agent_report("A2", args, call_id, source, fields.rules.get("a2_fallback"), answer, extra)
+
+
+def read_ledger(path: Path) -> list[dict[str, Any]]:
+    """The rows of an ``evaluations.jsonl``, read only (a cut last line is left out)."""
+    rows = []
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        if not raw.strip():
+            continue
+        try:
+            row = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def run_a3(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
+    import shutil
+
+    from sketch2sim.optim.agents import a3_tradeoff as a3
+
+    ctx, code = _agent_context("A3", args, call)
+    if ctx is None:
+        return code
+    source_folder = Path(args.search_folder)
+    work = Path(args.run_folder) / "search"
+    try:
+        work.mkdir(parents=True, exist_ok=True)
+        for name in (a3.FRONT_FILE, a3.HV_FILE):
+            if (source_folder / name).is_file() and not (work / name).exists():
+                shutil.copyfile(source_folder / name, work / name)
+        front = json.loads((work / a3.FRONT_FILE).read_text(encoding="utf-8"))
+        rows = read_ledger(source_folder / "evaluations.jsonl")
+        base = str(front.get("base_case_id"))
+        result = a3.write_tradeoff(work, rows, base, ctx)
+        recheck = a3.recheck(work, rows, base)
+    except (a3.A3InputError, h.PinMismatch, h.HarnessError, h.LiveCallRefused, OSError, ValueError) as error:
+        return _refuse_agent("A3", f"{type(error).__name__}: {error}")
+    extra = {
+        "output": str(result.json_path),
+        "tradeoffs": len(result.answer.get("tradeoffs") or []),
+        "relations": len(result.answer.get("relations") or []),
+        "recheck_problems": len(recheck),
+    }
+    return _agent_report("A3", args, result.outcome.call_id, result.outcome.source,
+                         result.outcome.fallback_reason, result.answer, extra)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m sketch2sim.optim.agents.live_check",
@@ -219,14 +454,27 @@ def build_parser() -> argparse.ArgumentParser:
     smoke.add_argument("--log-dir", required=True, help="folder of the call log (made if missing)")
     smoke.add_argument("--live", action="store_true", help="call the model (else print the plan)")
     smoke.add_argument("--again", action="store_true", help="allow a second live L0 in the folder")
+    for name, text in (("a1", "A1 on a plain base folder and a skeleton variables file"),
+                       ("a2", "A2 on a stored search folder's Morris result"),
+                       ("a3", "A3 on a stored search folder's verified front")):
+        agent = sub.add_parser(name, help=text)
+        agent.add_argument("--run-folder", required=True, type=Path,
+                           help="the check's own folder (agents\\ and the outputs go here)")
+        agent.add_argument("--live", action="store_true", help="call the model (else print the plan)")
+        agent.add_argument("--again", action="store_true", help="allow a second live call in the folder")
+        if name == "a1":
+            agent.add_argument("--base", required=True, type=Path, help="the plain base folder (read only)")
+            agent.add_argument("--skeleton", type=Path, help="the skeleton variables file (cs4)")
+        else:
+            agent.add_argument("--search-folder", required=True, type=Path,
+                               help="the stored search folder (read only)")
     return parser
 
 
 def main(argv: Sequence[str] | None = None, *, call: Callable[..., Any] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.command == "smoke":
-        return run_smoke(args, call)
-    return 2  # argparse refuses an unknown subcommand before this
+    runners = {"smoke": run_smoke, "a1": run_a1, "a2": run_a2, "a3": run_a3}
+    return runners[args.command](args, call)
 
 
 if __name__ == "__main__":
