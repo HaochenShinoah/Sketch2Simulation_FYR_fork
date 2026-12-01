@@ -18,9 +18,10 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from pydantic import ValidationError
 
 import sketch2sim.optim.engine as engine_package
-from sketch2sim.optim.engine.config import FROM_WORKBOOK, OptimizerConfig
+from sketch2sim.optim.engine.config import OptimizerConfig
 from sketch2sim.optim.engine.feasibility import is_feasible, total_violation
 from sketch2sim.optim.engine.harness import problems as hp
 from sketch2sim.optim.engine.harness import results, runner
@@ -171,7 +172,7 @@ def test_the_standin_refuses_what_e1_refuses_and_writes_nothing() -> None:
         s.evaluate(Request(x=_x(p, (0.5, 0.5)), origin="base"))
     assert s.rows == [] and s.solves == 0
     _base(s)
-    made = [((0, 0), "init"), ((0.5, 0.5), "bayes"), ((0.4, 0.4), "screening")]
+    made = [((0, 0), "init"), ((0.5, 0.5), "densify"), ((0.4, 0.4), "screening")]
     for u, origin in made:
         s.evaluate(Request(x=_x(p, u), origin=origin))  # rows 2 (crashed), 3 and 4
     s.evaluate(Request(x=held, origin="eps_pair", verifies=1))  # row 5
@@ -179,11 +180,11 @@ def test_the_standin_refuses_what_e1_refuses_and_writes_nothing() -> None:
     refused = [
         ({"x1": held["x1"]}, "init", None, "exactly"),
         ({**held, "x3": 0.0}, "init", None, "exactly"),
-        ({**held, "x1": 10.000001}, "bayes", None, "bounds"),
+        ({**held, "x1": 10.000001}, "densify", None, "bounds"),
         ({**held, "x2": -1e-9}, "init", None, "bounds"),
         (x[1], "eps_pair", 2, "failed"),
         (x[1], "verify", 2, "failed"),
-        (x[2], "eps_pair", 3, "origin"),  # a bayes row is no eps_pair subject,
+        (x[2], "eps_pair", 3, "origin"),  # a densify row is no eps_pair subject,
         (x[3], "drift_check", 4, "origin"),  # nor a screening row a drift check's
         (held, "verify", 5, "stored search"),  # a check row is never checked
         (held, "verify", 99, "stored search"),
@@ -200,10 +201,10 @@ def test_the_lookup_serves_a_solved_x_and_a_solved_check() -> None:
     assert _base(s)["eval_id"] == 1
     x = _x(s.problem, (0.4, 0.6))
     first = s.evaluate(Request(x=x, origin="init"))
-    again = s.evaluate(Request(x=dict(x), origin="bayes", acq_s=0.5))
+    again = s.evaluate(Request(x=dict(x), origin="densify", acq_s=0.5))
     assert not first.served and again.served and again.row == first.row
     assert (s.solves, len(s.rows)) == (2, 2)
-    assert s.evaluate(Request(x=s.spec.held, origin="bayes")).row["eval_id"] == 1
+    assert s.evaluate(Request(x=s.spec.held, origin="densify")).row["eval_id"] == 1
     assert s.evaluate(Request(x=s.spec.held, origin="base")).served
     again.row["gate"]["status"] = "failed"  # a served row is a copy
     assert s.rows[1]["gate"]["status"] == "ok"
@@ -226,12 +227,12 @@ def test_budget_spent_at_solve_budget_search_rows_check_rows_not_counted() -> No
     s.evaluate(Request(x=a, origin="init"))
     s.evaluate(Request(x=_x(s.problem, (0.6, 0.4)), origin="init"))
     with pytest.raises(BudgetSpent) as caught:
-        s.evaluate(Request(x=new, origin="bayes"))
+        s.evaluate(Request(x=new, origin="densify"))
     assert not isinstance(caught.value, EvaluatorError)  # a stop, not an error exit
-    assert s.evaluate(Request(x=a, origin="bayes")).served
+    assert s.evaluate(Request(x=a, origin="densify")).served
     assert not s.evaluate(Request(x=a, origin="eps_pair", verifies=2)).served
     with pytest.raises(BudgetSpent):
-        s.evaluate(Request(x=new, origin="bayes"))
+        s.evaluate(Request(x=new, origin="densify"))
     assert [r["origin"] for r in s.rows] == ["base", "init", "init", "eps_pair"]
     with pytest.raises(BudgetSpent):
         _base(StandInEvaluator(PROBLEMS["branin_c20"], solve_budget=0))
@@ -257,7 +258,7 @@ def test_a_crash_is_a_stage_1_failure_with_null_maps() -> None:
 def test_pooled_reference_over_the_base_and_init_rows_of_every_run() -> None:
     a = [_row(1, "base", 5.0, 1.0), _row(2, "init", 3.0, 0.5), _row(3, "init", 9, -1)]
     a += [_row(4, "init", ok=False), _row(5, "eps_pair", 50.0, 1.0, verifies=1)]
-    a += [_row(6, "bayes", 100.0, 1.0), _row(7, "screening", 70.0, 1.0)]
+    a += [_row(6, "densify", 100.0, 1.0), _row(7, "screening", 70.0, 1.0)]
     b = [_row(1, "base", 5.0, 1.0), _row(2, "init", 1.0, 0.2)]
     b += [_row(3, "drift_check", 80.0, 1.0, verifies=1)]
     pooled = results.pooled_reference
@@ -266,7 +267,7 @@ def test_pooled_reference_over_the_base_and_init_rows_of_every_run() -> None:
     assert pooled([a], "f") == pytest.approx(9.6) and pooled([a], "opex") is None
     negative = [_row(1, "base", -5.0, 1.0), _row(2, "init", -2.0, 1.0)]
     assert pooled([negative], "f") == pytest.approx(-1.7)  # an additive margin
-    for nothing in ([], [[]], [[_row(1, "base", ok=False), _row(2, "bayes", 1, 1)]]):
+    for nothing in ([], [[]], [[_row(1, "base", ok=False), _row(2, "densify", 1, 1)]]):
         assert pooled(nothing, "f") is None
     # 10 feasible in the runs together (in neither alone): the feasible rows, 1 to 10
     c = [_row(1, "base", 1.0, 1.0)] + [_row(i, "init", i, 0.0) for i in range(2, 7)]
@@ -279,8 +280,11 @@ def test_pooled_reference_over_the_base_and_init_rows_of_every_run() -> None:
 def test_hypervolume_curve_one_value_per_search_row(tmp_path) -> None:
     rows = [_row(1, "base", 5.0, 1.0), _row(2, "init", 2.0, -0.1)]
     rows += [_row(3, "eps_pair", 0.0, 1.0, verifies=1), _row(4, "init", ok=False)]
-    rows += [_row(5, "screening", 4.5, 0.0), _row(6, "bayes", 4.0, 0.3)]
-    rows += [_row(7, "drift_check", -9.0, 1.0, verifies=6), _row(8, "bayes", 6.0, 1.0)]
+    rows += [_row(5, "screening", 4.5, 0.0), _row(6, "densify", 4.0, 0.3)]
+    rows += [
+        _row(7, "drift_check", -9.0, 1.0, verifies=6),
+        _row(8, "densify", 6.0, 1.0),
+    ]
     curve = results.hypervolume_curve
     assert curve(rows, "f", 10.0) == [5.0, 5.0, 5.0, 5.5, 6.0, 6.0]
     assert curve(rows, "f", 3.0) == [0.0] * 6 and curve(rows[1:2], "f", 10.0) == [0.0]
@@ -288,6 +292,15 @@ def test_hypervolume_curve_one_value_per_search_row(tmp_path) -> None:
     text = "".join(json.dumps(r) + "\n" for r in rows) + "\n"
     (tmp_path / "rows.jsonl").write_text(text, encoding="utf-8")
     assert results.load_rows(tmp_path) == rows  # the curves are computed from the file
+
+
+def test_archived_bayes_rows_still_count_in_a_harness_report() -> None:
+    rows = [_row(1, "base", 5.0, 1.0), _row(2, "bayes", 3.0, 1.0)]
+    rows[1]["acq_s"] = 0.25
+    assert results.hypervolume_curve(rows, "f", 10.0) == [5.0, 7.0]
+    report = runner.summarize(PROBLEMS["branin_c20"], rows, "solve_budget", 0, 0.0)
+    assert report["search_rows"] == 2 and report["acq_s"] == [0.25]
+    assert rows[1]["origin"] == "bayes"
 
 
 def test_multi_objective_hypervolume_hand_computed() -> None:
@@ -305,15 +318,27 @@ def test_multi_objective_hypervolume_hand_computed() -> None:
 
 def test_summarize_stand_in_rows_with_the_workbook_settings() -> None:
     settings = runner.harness_settings(6, 25, 3).__dict__  # no setting for phase 0
-    assert settings == dict(zip(FROM_WORKBOOK, (150, 10, 2, 1.0, 30, 3), strict=True))
+    assert settings == {
+        "solve_budget": 150,
+        "morris_r": 10,
+        "sobol_factor": 2,
+        "hv_plateau_pct": 1.0,
+        "hv_window": 30,
+        "seed": 3,
+        "backbone_evals_per_run": 30,
+        "augmentation_delta": 0.001,
+        "cap_fraction_capex": 0.5,
+        "cobyqa_radius_init": 0.1,
+        "cobyqa_radius_final": 0.001,
+    }
     p = PROBLEMS["branin_c20"]
     s = StandInEvaluator(p, solve_budget=10)
     f0 = _base(s)["metrics"]["f"]
     s.evaluate(Request(x=_x(p, (0, 0)), origin="init", acq_s=9.0))  # crashed
     s.evaluate(Request(x=_x(p, (0.99, 0.5)), origin="init"))  # converged, infeasible
-    s.evaluate(Request(x={"x1": math.pi, "x2": 2.275}, origin="bayes", acq_s=0.25))
+    s.evaluate(Request(x={"x1": math.pi, "x2": 2.275}, origin="densify", acq_s=0.25))
     s.evaluate(Request(x=s.spec.held, origin="eps_pair", verifies=1))
-    s.evaluate(Request(x=_x(p, (0.5, 0.5)), origin="bayes", acq_s=0.75))
+    s.evaluate(Request(x=_x(p, (0.5, 0.5)), origin="densify", acq_s=0.75))
     best = float(p.base((math.pi, 2.275)))
     expected = {"problem": p.name, "search_rows": 5, "check_rows": 1, "crashed_rows": 1}
     expected |= {"feasible_rows": 3, "best_feasible": best, "optimum": p.optimum}
@@ -333,6 +358,73 @@ def test_summarize_stand_in_rows_with_the_workbook_settings() -> None:
     json.dumps(zero, allow_nan=False)  # the run writes it with allow_nan=False
 
 
+def test_noisy_williams_otto_reports_observed_signed_gaps() -> None:
+    from sketch2sim.optim.engine.harness.williams_otto import (
+        WILLIAMS_OTTO,
+        WILLIAMS_OTTO_NOISY,
+    )
+
+    problem = WILLIAMS_OTTO_NOISY
+    port = StandInEvaluator(problem, solve_budget=3)
+    _base(port)
+
+    def report():
+        summary = runner.summarize(problem, port.rows, None, 0, 0.0)
+        assert summary["gap_reference"] == "noiseless constrained Williams-Otto optimum"
+        assert summary["within_tolerance"] is None
+        assert "pass mark" in summary["owner_input"]
+        return summary
+
+    empty = runner.summarize(problem, [], None, 0, 0.0)
+    assert empty["gap"] is None and empty["gap_note"] is None
+    positive = port.evaluate(Request(x={"x1": 4.5, "x2": 81.0}, origin="init")).row
+    result = report()
+    assert result["best_feasible"] == positive["metrics"]["f"]
+    assert result["gap"] == pytest.approx(1.28488553)
+    assert result["gap_note"] is None
+
+    point = (4.387, 80.5)
+    row = port.evaluate(Request(x={"x1": point[0], "x2": point[1]}, origin="init")).row
+    noiseless = WILLIAMS_OTTO.evaluate(np.asarray(point))
+    assert min(noiseless.slacks.values()) < 0 <= min(row["gate"]["slacks"].values())
+    assert noiseless.objectives["f"] == row["metrics"]["f"]
+    result = report()
+    assert result["best_feasible"] == row["metrics"]["f"]
+    assert result["gap"] == pytest.approx(-0.08662151)
+    assert "constraint noise" in result["gap_note"]
+
+
+def test_short_noisy_williams_otto_run_seals_its_reference(tmp_path) -> None:
+    out = tmp_path / "noisy"
+    summary = runner.run_single_objective("williams_otto_noisy", 0, 1, out)
+    saved = _read(out, "summary.json")
+    assert (
+        summary
+        == saved
+        == runner.run_single_objective("williams_otto_noisy", 0, 1, out)
+    )
+    assert saved["search_rows"] == 2
+    assert saved["gap_reference"] == "noiseless constrained Williams-Otto optimum"
+    assert saved["within_tolerance"] is None
+    if saved["best_feasible"] is None:
+        assert saved["gap"] is None
+    else:
+        assert saved["gap"] == saved["best_feasible"] - saved["optimum"]
+
+
+def test_pid_report_records_the_benchmark_box_and_its_declared_start() -> None:
+    from sketch2sim.optim.engine.harness.cstr_pid import CSTR_PID, REPOSITORY_START
+
+    spec = CSTR_PID.spec()
+    assert len(spec.candidates) == 32
+    assert {(c.lower, c.upper, c.initial) for c in spec.candidates} == {(-7, 7, 0)}
+    assert any(abs(value) > 7 for value in REPOSITORY_START)
+    summary = runner.summarize(CSTR_PID, [], None, 0, 0.0)
+    assert "outside" in summary["bounds_note"] and "centre" in summary["bounds_note"]
+    assert summary["optimum"] is summary["gap"] is summary["within_tolerance"] is None
+    assert "pass mark" in summary["owner_input"]
+
+
 def test_one_run_writes_its_files(tmp_path) -> None:
     _toolchain()
     out = tmp_path / "branin_c20" / runner.ARM / "seed_0"
@@ -340,14 +432,23 @@ def test_one_run_writes_its_files(tmp_path) -> None:
     assert {f.name for f in out.iterdir()} == FILES | {"optimizer_config.json"}
     p, rows = PROBLEMS["branin_c20"], results.load_rows(out)
     assert _read(out, "summary.json") == summary
-    assert summary == runner.summarize(p, rows, "solve_budget", 0, summary["wall_s"])
+    assert {
+        k: v for k, v in summary.items() if k not in {"input_sha256", "source_run_id"}
+    } == (runner.summarize(p, rows, "solve_budget", 0, summary["wall_s"]))
     # 3 x d = 6 search rows: the base row and 5 of the 2 (d + 1) Sobol points
     assert [r["origin"] for r in rows] == ["base"] + ["init"] * 5
     assert rows[0]["x"] == p.spec().held and rows[-1]["eval_id"] == 6
     run = _read(out, "run.json")
     names = [run[k] for k in ("problem", "arm", "seed", "budget_per_variable")]
     assert names == ["branin_c20", "qlognei", 0, 3] and run["events"] == []
-    assert run["settings"] == runner.harness_settings(2, 3, 0).__dict__
+    assert run["settings"] == {
+        "solve_budget": 6,
+        "morris_r": 10,
+        "sobol_factor": 2,
+        "hv_plateau_pct": 1.0,
+        "hv_window": 30,
+        "seed": 0,
+    }
     assert set(run["packages"]) == {"numpy", *HEAVY} - {"moocore"}
     digests = run["engine_sha256"]  # every module of the engine, by its sha256
     assert re.fullmatch(r"[0-9a-f]{64}", digests["harness/runner.py"])
@@ -357,6 +458,11 @@ def test_one_run_writes_its_files(tmp_path) -> None:
     assert "reference_point" not in search  # the budget ended phase 1
     config = _read(out, "optimizer_config.json")  # the empty phase 0 is no field of it
     assert set(config) == set(OptimizerConfig.model_fields)
+    assert config["phases"][2]["acquisition"] == "qLogNEI"
+    assert config["objectives"] == ["f"]
+    assert config["from_workbook"] == list(run["settings"])
+    with pytest.raises(ValidationError):
+        OptimizerConfig.model_validate(config)
     assert [ph["name"] for ph in config["phases"]] == ["screening", "init", "bayes"]
     assert (config["phases"][0]["morris_r"], config["phases"][1]["points"]) == (10, 6)
     sc = _read(out, "screening.json")

@@ -1455,7 +1455,7 @@
       ],
       "trays_after_resize": 25,
       "feed_stages_after_resize": [
-        "13__Main Tower"
+        "12__Main Tower"
       ],
       "feed": "Column Feed",
       "feed_stage": 12,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from sketch2sim.optim.settings import SettingsError, load_settings
+from sketch2sim.optim.settings.model import validate_resolved
 
 from .conftest import WorkbookEditor
 
@@ -56,6 +57,14 @@ CASES = {
     "n_dep above n_life": (
         lambda wb: wb.set("economics", "n_dep", 12),
         "n_dep 12 exceeds n_life 10",
+    ),
+    "radii inverted": (
+        lambda wb: wb.set("optimizer", "cobyqa_radius_final", 0.2),
+        "cobyqa_radius_final must be below cobyqa_radius_init",
+    ),
+    "radii equal": (
+        lambda wb: wb.set("optimizer", "cobyqa_radius_final", 0.1),
+        "cobyqa_radius_final must be below cobyqa_radius_init",
     ),
     "all weights zero": (
         lambda wb: [
@@ -165,6 +174,20 @@ def test_values_are_validated(cs4_workbook, name):
     edit, expected = CASES[name]
     problems = problems_after(cs4_workbook, edit)
     assert any(expected in p for p in problems), problems
+
+
+@pytest.mark.parametrize("key", ["cobyqa_radius_init", "cobyqa_radius_final"])
+def test_resolved_radius_with_the_wrong_type_reports_its_field(cs4_workbook, key):
+    loaded = load_settings(cs4_workbook)
+    loaded.data["optimizer"][key]["value"] = "invalid"
+
+    with pytest.raises(SettingsError) as info:
+        validate_resolved(loaded.data, ranges=loaded.ranges, origins=loaded.origins)
+
+    path = f"optimizer.{key}"
+    assert [str(p) for p in info.value.problems] == [
+        f"{loaded.origins[path]} [{path}]: number expected, found 'invalid'"
+    ]
 
 
 def test_a_blank_run_name_is_refused(template_copy):

@@ -64,8 +64,10 @@ def test_settings_resolved_has_the_contract_shape(cs4_workbook, image, runs_root
         "utilities",
         "prices",
         "emissions",
+        "heating_values",
         "sizing",
         "correlations",
+        "capex_inputs",
         "optimizer",
         "blank_required",
         "blank_rows_filled_by_C11",
@@ -271,6 +273,8 @@ def test_a_failing_fill_stops_at_c11(cs4_workbook, fill, message):
 
 
 def test_a_price_fill_adds_a_row_and_joins_the_basis_flags(cs4_workbook):
+    with WorkbookEditor(cs4_workbook) as wb:
+        wb.clear_row("tbl_prices", {"material": "toluene"})
     loaded = load_settings(cs4_workbook)
     toluene = Fill(
         target="prices.toluene",

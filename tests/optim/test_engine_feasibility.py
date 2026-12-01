@@ -31,7 +31,7 @@ def _row(slacks, scaled, status="ok", label=None):
     return {
         "eval_id": 7,
         "base_case_id": "bc-1",
-        "origin": "bayes",
+        "origin": "densify",
         "x": {"T_in": 600.0},
         "gate": {
             "status": status,
@@ -141,7 +141,7 @@ def test_the_one_null_test_serves_both_maps_and_scaled_slack(monkeypatch) -> Non
         pytest.param(_row({"a": -1.0}, {"a": -0.5}, "failed", "no_product"), id="maps"),
         pytest.param(_row({"a": -1.0}, {"a": -0.5}, status="OK"), id="OK"),
         pytest.param(_row({"a": -1.0}, {"a": -0.5}, status=None), id="no-status"),
-        pytest.param({"eval_id": 1, "origin": "bayes", "x": {}}, id="no-gate"),
+        pytest.param({"eval_id": 1, "origin": "densify", "x": {}}, id="no-gate"),
         pytest.param({"gate": None}, id="gate-none"),
         pytest.param({"gate": ["ok"]}, id="gate-list"),
         pytest.param(None, id="none"),

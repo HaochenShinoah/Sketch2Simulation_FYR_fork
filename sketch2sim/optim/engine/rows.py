@@ -8,7 +8,7 @@ What is decided and built here:
 
 * **Families** (B2): search rows have an origin of
   :data:`~sketch2sim.optim.evaluator.SEARCH_ORIGINS` (``base``, ``screening``, ``init``,
-  ``bayes``), check rows one of :data:`~sketch2sim.optim.evaluator.CHECK_ORIGINS`. Only
+  ``backbone``, ``densify``), check rows one of :data:`~sketch2sim.optim.evaluator.CHECK_ORIGINS`. Only
   search rows are counted, train a model or are archive members.
 * **One base case**: "the current base case" of A14a and B4 is the rows whose
   ``base_case_id`` is the one given.

@@ -96,6 +96,7 @@ SORTABLE_TABLES = (
     "tbl_prices",
     "tbl_utilities",
     "tbl_emissions",
+    "tbl_heating_values",
     "tbl_u_by_service",
 )
 
@@ -220,7 +221,8 @@ def dated_workbook(cs4_workbook: Path) -> Path:
     """cs4 with two price rows dated outside the cost year."""
     with WorkbookEditor(cs4_workbook) as wb:
         for row in DATED_PRICES:
-            wb.add_row("tbl_prices", row)
+            for column, value in row.items():
+                wb.set_wide("tbl_prices", {"material": row["material"]}, column, value)
     return cs4_workbook
 
 
@@ -325,6 +327,9 @@ def test_a_sorted_workbook_reruns_as_unchanged(dated_workbook, image, runs_root)
 
 
 def test_the_order_of_c11_fills_never_reaches_the_hash(cs4_workbook):
+    with WorkbookEditor(cs4_workbook) as wb:
+        for row in DATED_PRICES:
+            wb.clear_row("tbl_prices", {"material": row["material"]})
     loaded = load_settings(cs4_workbook, now=FIXED_NOW)
     fills = [price_fill(row) for row in DATED_PRICES]
     one = apply_fills(loaded, fills).data

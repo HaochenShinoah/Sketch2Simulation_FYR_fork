@@ -1,28 +1,18 @@
-"""The surrogate models of phase 2 (point 11 of ``orch_decisions_m_optimizer.md``,
-2026-11-28, auto mode, for Haochen's confirmation; plan 7.1, the engine table, row 2, and
-"Failure handling inside the loop").
+"""Surrogate fits for decision-17 densification and its scalar analytical predecessor.
 
-* **The objective and the slacks**: one BoTorch ``SingleTaskGP`` per output, with BoTorch
-  0.18.1's defaults (RBF with ARD and its LogNormal lengthscale prior, the noise prior,
-  ``ConstantMean``, ``Standardize``), each fitted with ``fit_gpytorch_mll`` on the
-  converged search rows where its output is not ``null``; a check row never trains a
-  model (B2). The objective's target is -(normalized objective), maximized.
-* **The classifier**: one variational GP classifier with a Bernoulli likelihood
-  (GPyTorch), its inducing points all the search rows' inputs (fixed), fitted on every
-  search row's 0/1 stage-1 label by ``VariationalELBO`` with ``fit_gpytorch_mll``
-  (point 11, as approved; seeded). ``log P(feasible | x) =
-  log_ndtr(mu / sqrt(1 + sigma^2))``, "computed in log space so that it stays finite
-  where P is tiny". It is fitted whatever the labels ("always on": one behaviour).
-
-Inputs are unit coordinates of every searched candidate (B3), in double precision. Only
-this module and :mod:`sketch2sim.optim.engine.acquisition` import torch, GPyTorch and
-BoTorch (point 1).
+Phase 3 fits one SingleTaskGP per observed objective or eligible scaled slack, using
+its own finite readings from converged search rows. The Bernoulli GP classifier
+uses all current-base search rows, including stage-1 failures. Inputs use the
+declared variable bounds. The objective targets and physical reference are mapped
+to the same frozen phase-3 frame and negated for BoTorch maximization. Check rows
+are excluded. The scalar harness retains its single-objective fit and baseline.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from numbers import Integral
 
 import numpy as np
 import torch
@@ -36,7 +26,25 @@ from gpytorch.mlls import ExactMarginalLogLikelihood, VariationalELBO
 from gpytorch.models import ApproximateGP
 from gpytorch.variational import CholeskyVariationalDistribution, VariationalStrategy
 
+from sketch2sim.optim.engine.config import (
+    _PROCESS_OBJECTIVES,
+    require_process_objectives,
+)
+from sketch2sim.optim.engine.feasibility import is_null, measured_scaled_slack
+from sketch2sim.optim.engine.loop import ObjectiveMissing
+from sketch2sim.optim.engine.reference import (
+    Frame,
+    ReferencePoint,
+    minimized,
+    objective_value,
+)
+from sketch2sim.optim.engine.rows import Row, search_rows, stage1_label
+from sketch2sim.optim.engine.space import ObjectiveSpec, Space
+
 __all__ = [
+    "DensifyModels",
+    "densify_lengthscales",
+    "fit_densify_models",
     "DTYPE",
     "MIN_GP_ROWS",
     "FeasibilityClassifier",
@@ -149,19 +157,276 @@ def fit_models(
     left_out: dict[str, str] = {}
     obj = np.asarray(objective, dtype=float)
     rows = np.isfinite(obj)
-    objective_gp = None
-    if rows.sum() >= MIN_GP_ROWS:
-        objective_gp = fit_gp(x[rows], obj[rows])
-    else:
-        left_out["objective"] = f"fewer than {MIN_GP_ROWS} rows carry it"
-    slack_gps = {}
-    for slack_id, values in slacks.items():
-        v = np.asarray(values, dtype=float)
-        ok = np.isfinite(v)
-        if ok.sum() >= MIN_GP_ROWS:
-            slack_gps[slack_id] = fit_gp(x[ok], v[ok])
-        else:
-            left_out[slack_id] = f"fewer than {MIN_GP_ROWS} rows carry it"
+    objective_gp = _fit_outputs(x, {"objective": obj}, left_out).get("objective")
+    targets = {key: np.asarray(values, dtype=float) for key, values in slacks.items()}
+    slack_gps = _fit_outputs(x, targets, left_out)
     classifier = fit_classifier(x, np.asarray(labels, dtype=float), seed)
     baseline = x[rows] if rows.any() else x[:0]
     return Models(objective_gp, slack_gps, classifier, baseline, left_out)
+
+
+@dataclass
+class DensifyModels:
+    """One fit on a current-base search ledger, in the frozen phase-3 coordinates."""
+
+    objective_ids: tuple[str, ...]
+    objectives: Mapping[str, SingleTaskGP]
+    slacks: Mapping[str, SingleTaskGP]
+    classifier: FeasibilityClassifier
+    baseline_x: np.ndarray
+    baseline_eval_ids: tuple[int, ...]
+    ref_point: np.ndarray | None
+    left_out: Mapping[str, str]
+    classifier_only_reason: str | None
+
+
+def _baseline_slacks(
+    row: Row, required: set[str], modelled: Mapping[str, SingleTaskGP]
+) -> bool:
+    """Whether the two recorded slack maps support this row as a baseline input.
+
+    Modelled constraints are sampled by qLogNEHVI, including at inputs with a null
+    reading. Every constraint without a GP must have a measured nonnegative slack.
+    """
+    gate = row["gate"]
+    signed, scaled = gate.get("slacks"), gate.get("scaled_slacks")
+    if not isinstance(signed, Mapping) or not isinstance(scaled, Mapping):
+        return False
+    if set(signed) != required or set(scaled) != required:
+        return False
+    for name in required:
+        if name in modelled and signed[name] is None and scaled[name] is None:
+            continue
+        value = measured_scaled_slack(row, name)
+        if value is None or (name not in modelled and signed[name] < 0):
+            return False
+    return True
+
+
+def _normal_reference(
+    frame: Frame | None,
+    reference: ReferencePoint | None,
+    objectives: Sequence[ObjectiveSpec],
+    complete_observation: bool,
+) -> np.ndarray | None:
+    """Map the frozen physical reference with the exact same transform as the GP targets."""
+    if frame is None and reference is None and not complete_observation:
+        return None
+    if frame is None or reference is None:
+        raise ValueError(
+            "the frozen phase-3 frame and physical reference are required together"
+        )
+    names = {objective.id for objective in objectives}
+    if any(
+        not isinstance(mapping, Mapping) or set(mapping) != names
+        for mapping in (frame.ideal, frame.nadir, reference.values)
+    ):
+        raise ValueError("the frozen frame or reference has different objective IDs")
+    if any(
+        isinstance(item.n_rows, bool)
+        or not isinstance(item.n_rows, Integral)
+        or item.n_rows < 1
+        for item in (frame, reference)
+    ):
+        raise ValueError(
+            "the frozen frame and reference each require a positive row count"
+        )
+    if not set(frame.flat) <= names:
+        raise ValueError("the frozen frame contains an unknown flat objective")
+    values = []
+    for objective in objectives:
+        name = objective.id
+        lo, hi, ref = frame.ideal[name], frame.nadir[name], reference.values[name]
+        if any(is_null(v) for v in (lo, hi, ref)):
+            raise ValueError(
+                f"the frozen frame or reference contains an invalid {name}"
+            )
+        span = minimized(hi, objective) - minimized(lo, objective)
+        if not np.isfinite(span) or span < 0 or (span != 0 and name in frame.flat):
+            raise ValueError(f"the frozen frame has an inconsistent range for {name}")
+        value = -frame.normalize(ref, objective)
+        if not np.isfinite(value):
+            raise ValueError(
+                f"the normalized frozen reference is not finite for {name}"
+            )
+        values.append(value)
+    return np.asarray(values, dtype=float)
+
+
+def _fit_outputs(
+    x: np.ndarray, targets: Mapping[str, np.ndarray], omitted: dict[str, str]
+) -> dict[str, SingleTaskGP]:
+    """Use each output's own observed rows; NaNs mark failed or unmeasured readings."""
+    gps = {}
+    for name, target in targets.items():
+        observed = np.isfinite(target)
+        if observed.sum() < MIN_GP_ROWS:
+            omitted[name] = f"fewer than {MIN_GP_ROWS} rows carry it"
+        else:
+            gps[name] = fit_gp(x[observed], target[observed])
+    return gps
+
+
+def fit_densify_models(
+    rows: Sequence[Row],
+    *,
+    base_case_id: str,
+    space: Space,
+    frame: Frame | None,
+    reference: ReferencePoint | None,
+    required_slacks: Sequence[str],
+    seed: int,
+    missing_inputs: Sequence[str] = (),
+) -> DensifyModels:
+    """Fit phase 3 on the current base's search rows and keep the baseline selection.
+
+    ``required_slacks`` names the complete gate, including completion-outlet checks.
+    The caller supplies known objective input gaps in ``missing_inputs`` before any fit.
+    The physical objective triple must be complete on every converged process row.
+    Per-output observations in a general analytical dataset may be sparse.
+    """
+    if missing_inputs:
+        raise ObjectiveMissing(
+            "missing required objective inputs: " + ", ".join(missing_inputs)
+        )
+    specs = space.spec.objectives
+    names = tuple(o.id for o in specs)
+    slack_names = tuple(space.spec.gp_slacks)
+    required = set(required_slacks)
+    if (
+        len(names) < 2
+        or len(set(names)) != len(names)
+        or any(not isinstance(name, str) or not name for name in names)
+    ):
+        raise ValueError("densification needs at least two distinct objective IDs")
+    if (
+        isinstance(required_slacks, str)
+        or len(required) != len(required_slacks)
+        or any(not isinstance(k, str) or not k for k in required)
+    ):
+        raise ValueError("the required slack IDs must be distinct nonempty strings")
+    if (
+        len(set(slack_names)) != len(slack_names)
+        or not set(slack_names) <= required
+        or set(names) & required
+    ):
+        raise ValueError(
+            "each GP slack must be a distinct required constraint, separate from the objectives"
+        )
+    physical = bool(set(names).intersection(_PROCESS_OBJECTIVES))
+    if physical:
+        require_process_objectives(names)
+        if any(o.direction != "min" for o in specs):
+            raise ValueError("the three physical objectives must all be minimized")
+    current = search_rows(rows, base_case_id)
+    if not current:
+        raise ValueError(
+            "no current-base search rows are available to fit the classifier"
+        )
+    labels = np.asarray([stage1_label(row) for row in current], dtype=float)
+    x = space.unit_matrix(row["x"] for row in current)
+    targets = {name: np.full(len(current), np.nan) for name in names}
+    for i, row in enumerate(current):
+        if not labels[i]:
+            continue
+        for name in names:
+            value = objective_value(row, name)
+            if value is None:
+                if physical:
+                    raise ObjectiveMissing(
+                        f"row {row['eval_id']}: required objective {name} is null"
+                    )
+            else:
+                targets[name][i] = value
+    complete = np.isfinite(np.column_stack(tuple(targets.values()))).all(axis=1)
+    ref = _normal_reference(frame, reference, specs, bool(complete.any()))
+    for objective in specs:
+        values = targets[objective.id]
+        for i in np.flatnonzero(np.isfinite(values)):
+            values[i] = (
+                -frame.normalize(values[i], objective) if frame is not None else np.nan
+            )
+            if frame is not None and not np.isfinite(values[i]):
+                raise ValueError(
+                    f"nonfinite normalized objective {objective.id} in row {current[i]['eval_id']}"
+                )
+    slack_targets = {
+        name: np.asarray(
+            [
+                measured_scaled_slack(row, name) if labels[i] else None
+                for i, row in enumerate(current)
+            ],
+            dtype=float,
+        )
+        for name in slack_names
+    }
+    torch.manual_seed(int(seed))
+    omitted: dict[str, str] = {}
+    objectives = _fit_outputs(x, targets, omitted)
+    slacks = _fit_outputs(x, slack_targets, omitted)
+    ids = [
+        i
+        for i, row in enumerate(current)
+        if complete[i] and _baseline_slacks(row, required, slacks)
+    ]
+    reason = None
+    if ref is None:
+        reason = "no frozen reference at sparse startup"
+    elif len(objectives) < len(names):
+        reason = "insufficient observations for: " + ", ".join(
+            n for n in names if n not in objectives
+        )
+    elif not ids:
+        reason = "no eligible complete baseline observation"
+    return DensifyModels(
+        names,
+        objectives,
+        slacks,
+        fit_classifier(x, labels, seed),
+        x[ids],
+        tuple(current[i]["eval_id"] for i in ids),
+        ref,
+        omitted,
+        reason,
+    )
+
+
+def densify_lengthscales(
+    models: DensifyModels, dims: Sequence[int]
+) -> np.ndarray | None:
+    """Geometric ARD shape over all objective models, or an isotropic classifier-only box."""
+    if models.classifier_only_reason is not None:
+        return None
+    if (
+        len(dims) == 0
+        or len(set(dims)) != len(dims)
+        or any(
+            isinstance(i, bool) or not isinstance(i, Integral) or i < 0 for i in dims
+        )
+    ):
+        raise ValueError("kept ARD dimensions must be distinct nonnegative indices")
+    try:
+        scales = np.stack(
+            [
+                lengthscales(models.objectives[name], dims)
+                for name in models.objective_ids
+            ]
+        )
+    except IndexError as exc:
+        raise ValueError(
+            "a kept dimension exceeds the objective GP input width"
+        ) from exc
+    if (
+        scales.ndim != 2
+        or scales.shape[1] != len(dims)
+        or not np.isfinite(scales).all()
+        or np.any(scales <= 0)
+    ):
+        raise ValueError(
+            "objective ARD lengthscales must be positive and finite on kept axes"
+        )
+    logs = np.mean(np.log(scales), axis=0)
+    weights = np.exp(logs - logs.mean())
+    if not np.isfinite(weights).all() or np.any(weights <= 0):
+        raise ValueError("objective ARD box weights must be positive and finite")
+    return weights

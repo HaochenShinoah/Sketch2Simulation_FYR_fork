@@ -331,11 +331,15 @@ Checks = Annotated[
 
 
 class Entry(_Slots):
-    """One modelling choice (MANIFEST_SCHEMAS.md section 13, the table of fields)."""
+    """A W2 modelling choice or a report-only costing limitation (schemas §13)."""
 
     id: Text
     class_: Literal[
-        "numerical_method", "representation", "uncertain_physics", "design_alternative"
+        "numerical_method",
+        "representation",
+        "uncertain_physics",
+        "design_alternative",
+        "costing_gap",
     ] = Field(alias="class")
     object: Text
     statement: Text
@@ -364,6 +368,22 @@ class Entry(_Slots):
             problems.append("a representation entry holds its invariant")
         if self.class_ != "representation" and self.invariant is not None:
             problems.append("only a representation entry holds an invariant")
+        if self.class_ == "costing_gap":
+            if (
+                self.alternatives
+                or self.reference_gap is not None
+                or self.decision is not None
+            ):
+                problems.append(
+                    "a costing_gap is report-only: alternatives must be empty and it has no reference comparison or acceptance"
+                )
+            if self.check is not None and any(
+                item.trigger is not None or item.status != "passed"
+                for item in self.check
+            ):
+                problems.append(
+                    "a costing_gap may record only the ordinary no-trigger check"
+                )
         decision = self.decision
         if decision is not None:
             if decision.trigger in KINETICS_TRIGGERS and not (

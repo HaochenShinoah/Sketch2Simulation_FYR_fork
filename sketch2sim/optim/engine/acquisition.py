@@ -1,41 +1,37 @@
-"""The acquisition of phase 2 and the proposal inside the trust region (point 11 of
-``orch_decisions_m_optimizer.md``, 2026-11-28, auto mode, for Haochen's confirmation; the
-M2 cell: "BoTorch qLogNEI minimizing OpEx, with the measurable slacks as GP outputs, the
-feasibility classifier and the trust region of phase 2").
+"""Sequential acquisitions for decision-17 densification and the scalar analytical harness.
 
-* :class:`LogNEIWithFeasibility` is the one wrapper ``AcquisitionFunction``: qLogNEI(x) +
-  log P(feasible | x) at q = 1, with qLogNEI's defaults (``eta`` 1e-3 on the scaled slacks,
-  ``fat`` True, ``prune_baseline`` True, ``tau_max`` 1e-2, ``tau_relu`` 1e-6),
-  ``X_baseline`` the converged search rows, and one constraint per GP-output slack,
-  ``-Z[..., j]`` (BoTorch counts a value below 0 as met). A wrapper, not a subclass:
-  qLogNEI's subclasses must not override ``forward``. With no objective model (no
-  converged row yet, point 13) it is the classifier term alone.
-* :func:`propose` maximizes it with ``optimize_acqf(q=1, num_restarts=10,
-  raw_samples=512)`` (:data:`NUM_RESTARTS`, :data:`RAW_SAMPLES`, BoTorch's TuRBO
-  tutorial), the kept variables inside the trust region's box and the others fixed at
-  their held unit coordinates; it seeds torch's global generator and the raw samples
-  with the same int (the sampler, the raw samples, the restarts' pick and the fit's
-  retries all draw from them).
+Phase 3 combines qLogNEHVI with the log probability of passing stage 1. A
+ModelListGP supplies the normalized objectives and measured slack models. Missing
+startup evidence leaves the classifier term alone. The scalar predecessor uses
+qLogNEI with its original defaults. Both use the same seeded, single-candidate
+optimizer inside the supplied trust-region box with dropped inputs held.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from numbers import Integral
 
 import numpy as np
 import torch
 from botorch.acquisition import AcquisitionFunction
 from botorch.acquisition.logei import qLogNoisyExpectedImprovement
+from botorch.acquisition.multi_objective.logei import (
+    qLogNoisyExpectedHypervolumeImprovement,
+)
+from botorch.acquisition.multi_objective.objective import IdentityMCMultiOutputObjective
 from botorch.acquisition.objective import GenericMCObjective
 from botorch.models import ModelListGP
 from botorch.optim import optimize_acqf
 
-from sketch2sim.optim.engine.models import DTYPE, Models, log_p_feasible
+from sketch2sim.optim.engine.models import DTYPE, DensifyModels, Models, log_p_feasible
 
 __all__ = [
     "NUM_RESTARTS",
     "RAW_SAMPLES",
     "LogNEIWithFeasibility",
+    "LogNEHVIWithFeasibility",
+    "propose_densify",
     "propose",
 ]
 
@@ -95,6 +91,87 @@ def propose(
     """One candidate (unit coordinates of every searched candidate) and its acquisition
     value. ``lower`` and ``upper`` bound every input (the trust region's box on the kept
     ones); ``fixed`` holds the inputs pinned at their held coordinates."""
+    return _maximize(lambda: LogNEIWithFeasibility(models), lower, upper, fixed, seed)
+
+
+class LogNEHVIWithFeasibility(AcquisitionFunction):
+    """Native constrained qLogNEHVI plus the stage-1 classifier at q=1."""
+
+    def __init__(self, models: DensifyModels) -> None:
+        self.slack_ids = tuple(models.slacks)
+        if models.classifier_only_reason is not None:
+            super().__init__(model=models.classifier)
+            self.classifier = models.classifier
+            self.qlognehvi = None
+            return
+        objective_gps = [models.objectives[name] for name in models.objective_ids]
+        count = len(objective_gps)
+        model = ModelListGP(*objective_gps, *models.slacks.values())
+        super().__init__(model=model)
+        self.classifier = models.classifier
+        self.qlognehvi = qLogNoisyExpectedHypervolumeImprovement(
+            model=model,
+            ref_point=torch.as_tensor(models.ref_point, dtype=DTYPE),
+            X_baseline=torch.as_tensor(models.baseline_x, dtype=DTYPE),
+            objective=IdentityMCMultiOutputObjective(outcomes=list(range(count))),
+            constraints=[_constraint(count + i) for i in range(len(self.slack_ids))]
+            or None,
+        )
+
+    def forward(self, X: torch.Tensor) -> torch.Tensor:
+        log_p = log_p_feasible(self.classifier, X).sum(dim=-1)
+        if self.qlognehvi is None:
+            return log_p
+        return self.qlognehvi(X) + log_p
+
+
+def propose_densify(
+    models: DensifyModels,
+    lower: np.ndarray,
+    upper: np.ndarray,
+    fixed: Mapping[int, float],
+    seed: int,
+) -> tuple[np.ndarray, float]:
+    """Maximize one phase-3 proposal with the same seeded optimizer and held inputs.
+
+    At first construction BoTorch can compile a local extension. The harness/run
+    launcher sets TORCH_EXTENSIONS_DIR inside its work area before starting the process.
+    """
+    lo = np.asarray(lower, dtype=float)
+    hi = np.asarray(upper, dtype=float)
+    if (
+        lo.ndim != 1
+        or hi.shape != lo.shape
+        or not lo.size
+        or not np.isfinite(lo).all()
+        or not np.isfinite(hi).all()
+        or np.any(lo < 0)
+        or np.any(hi > 1)
+        or np.any(lo > hi)
+    ):
+        raise ValueError(
+            "densification requires ordered finite unit bounds on each coordinate"
+        )
+    for index, value in fixed.items():
+        if (
+            isinstance(index, bool)
+            or not isinstance(index, Integral)
+            or not 0 <= index < len(lo)
+            or not lo[index] <= value <= hi[index]
+        ):
+            raise ValueError(
+                f"invalid held coordinate {index!r} or value {value!r} for the box"
+            )
+    return _maximize(lambda: LogNEHVIWithFeasibility(models), lo, hi, fixed, seed)
+
+
+def _maximize(
+    acquisition_factory: Callable[[], AcquisitionFunction],
+    lower: np.ndarray,
+    upper: np.ndarray,
+    fixed: Mapping[int, float],
+    seed: int,
+) -> tuple[np.ndarray, float]:
     lo = np.asarray(lower, dtype=float)
     up = np.asarray(upper, dtype=float)
     if lo.shape != up.shape or lo.ndim != 1 or np.any(lo > up):
@@ -102,7 +179,7 @@ def propose(
             "lower and upper must be vectors of one length with lower <= upper"
         )
     torch.manual_seed(int(seed))
-    acquisition = LogNEIWithFeasibility(models)
+    acquisition = acquisition_factory()
     bounds = torch.as_tensor(np.stack([lo, up]), dtype=DTYPE)
     candidate, value = optimize_acqf(
         acquisition,

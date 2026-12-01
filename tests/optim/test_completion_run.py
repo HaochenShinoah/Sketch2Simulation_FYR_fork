@@ -1811,7 +1811,7 @@ def test_d0_completes_the_cs4_build_on_the_stand_in(tmp_path):
         "trays_before": 10,
         "feed_stages_before": ["5__Main Tower"],
         "trays_after_resize": 25,
-        "feed_stages_after_resize": ["13__Main Tower"],  # the stand-in's rounding
+        "feed_stages_after_resize": ["12__Main Tower"],  # run 2, before re-creation
         "feed": "Column Feed",
         "feed_stage": 12,
         "trays": 25,
@@ -1886,9 +1886,33 @@ def test_the_writes_follow_point_6s_order_and_holds(tmp_path):
         + ["SaveAs", "Close"]
     )
     assert [c for c in after if c[0] == "SetUtilityTagName"] == TAGGED
-    assert ("NumberOfTrays", 25, "free") in after
-    assert ("AddFeedStream", "Column Feed", 12, False) in after
-    assert ("put", "E-103 Tower Feed Heater", "ProductStream", "Column Feed") in after
+    assert after[len(TAGGED) : len(TAGGED) + 4] == [
+        ("NumberOfTrays", 25, "free"),
+        ("DeleteFeedStream", "Column Feed"),
+        ("AddFeedStream", "Column Feed", 12, False),
+        ("put", "E-103 Tower Feed Heater", "ProductStream", "Column Feed"),
+    ]
+    # Run 2 read the automatic move before deleting the feed, then read it again
+    # after E-103 was reconnected, even though both reads gave the target stage.
+    feed_trace = []
+    for event, row in events:
+        if event != "d0.column":
+            continue
+        if row.get("read") == "FeedStages":
+            feed_trace.append(row["value"])
+        elif row.get("call", "").startswith(
+            ("NumberOfTrays =", "DeleteFeedStream(", "AddFeedStream(", "E-103 ")
+        ):
+            feed_trace.append(row["call"])
+    assert feed_trace == [
+        ["5__Main Tower"],
+        "NumberOfTrays = 25",
+        ["12__Main Tower"],
+        "DeleteFeedStream('Column Feed')",
+        "AddFeedStream('Column Feed', 12, False)",
+        "E-103 Tower Feed Heater.ProductStream",
+        ["12__Main Tower"],
+    ]
     assert [c[2] for c in after if c[0] == "IsActive"] == [False, False]
     assert after[-1] == ("Close", False)
 

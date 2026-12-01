@@ -14,7 +14,7 @@ its own:
   ``WO_con1_sys_ca``, ``WO_con2_sys_ca`` and their ``_noise_less`` twins),
   ``test_function_constr.py`` (``vio`` and ``Test_function``, its ``WO_f`` branches:
   ``x0``, ``fun_test``, ``con_test``, ``WO_con1_test``, ``WO_con2_test``), the notebook
-  ``03_WO_con_quantitative_benchmarking.ipynb`` (cell 2) and, for the start point, the
+  ``03_WO_con_quantitative_benchmarking.ipynb`` (zero-based cell 1) and, for the start point, the
   solver wrappers that notebook runs (``COBYLA.py``, ``COBYQA.py``) and ``utils.py``
   (``ML4CE_con_eval``).
 * van de Berg, D., Savage, T., Petsagkourakis, P., Zhang, D., Shah, N. & del
@@ -65,7 +65,7 @@ The rules; each is the repository's unless it says "ours":
    None lies in the box: on rule 12's 301 x 301 grid every solve converged, the largest
    imbalance was 1.1e-13 and the least fraction 0.0074 (X_C at F_B = 7 kg/s and
    T_R = 100 deg C).
-5. **The variables** (notebook 03, cell 2, ``bounds = np.array([[4., 7.], [70.,
+5. **The variables** (notebook 03, cell 1, ``bounds = np.array([[4., 7.], [70.,
    100.]])``; del Rio-Chanona et al.'s eq. (16) has the same): x1 = F_B in [4, 7] kg/s
    and x2 = T_R in [70, 100] deg C.
 6. **The base point** (6.9, 83): ``Test_function.x0`` of ``WO_f`` is (6.9, 83) at its
@@ -98,7 +98,7 @@ The rules; each is the repository's unless it says "ours":
     minimized; the GP slacks ``xa_max`` and ``xg_max``. ``evaluate`` refuses an x that
     is not two finite values but checks no bound: the harness's stand-in refuses an x
     outside them, as E1 does.
-11. **The runs** (notebook 03, cell 2): d = 2, 20 evaluations per run
+11. **The runs** (notebook 03, cell 1): d = 2, 20 evaluations per run
     (``f_eval_l = [20]``), 10 repetitions (``reps = 10``), COBYLA and COBYQA. The
     harness's budget is its runner's ``--budget-per-variable``.
 12. **The optimum** (ours, :func:`compute_optimum`), of the noiseless problem:
@@ -108,9 +108,10 @@ The rules; each is the repository's unless it says "ours":
     the optimum). Method: every point of a 301 x 301 grid on the bounds (the best
     feasible, -75.643 at (4.41, 80.6)), then SLSQP from that point under the two scaled
     slacks and the bounds, kept when its scaled slacks are met to 1e-9 and its value is
-    lower. It is also ``williams_otto_noisy``'s optimum, whose noise lies in the
-    measured slacks only: a run on it can report a gap below 0 when the noise lifts a
-    violated slack to 0 or above.
+    lower. Haochen confirmed this noiseless reference for ``williams_otto_noisy`` on
+    2026-11-30. Its signed gap is the best observed feasible objective less this value.
+    A point admitted by the noisy constraints can fall below the reference. The report
+    retains that negative gap and labels it as constraint noise.
 13. **The open papers**, where they differ (the repository's values are used): Woelk et
     al. (eqs. (26a-f), the rate constants under them and their table 4) take
     W = 2500 kg and F_A = 3.5 kg/s (here M_t = 2105.2 kg and F_A = 1.8275 kg/s) and the
@@ -119,7 +120,13 @@ The rules; each is the repository's unless it says "ours":
     al.'s eq. (16) writes "min G0" of the profit G0 while its text maximizes the profit
     (here the repository's f = -profit), gives neither F_A nor the holdup (its model is
     Mendoza et al.'s, 2016), and has the repository's constraints, bounds and noise
-    (sigma_G0 = 0.5, sigma_G1 = sigma_G2 = 5e-4). Neufang et al. (figure 12) run 10
+    (sigma_G0 = 0.5, sigma_G1 = sigma_G2 = 5e-4). Van de Berg et al., section 3.3,
+    use the bounds in rule 5 and the start in rule 6. Their standard deviations are
+    0.05 for the objective and 5e-4 for the constraints. The lab's optional objective
+    noise has standard deviation 0.5, and the wrapper here uses a noiseless objective
+    (rule 7). Their Table 3 reports a mean best value of -75.820 for local CUATRO on
+    the deterministic RTO case, matching the computed value in rule 12 to three
+    decimal places. Neufang et al. (figure 12) run 10
     repetitions "from 10 different starting points"; at this commit all 10 start at
     (6.9, 83).
 

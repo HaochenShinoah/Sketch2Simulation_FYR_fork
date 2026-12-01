@@ -224,6 +224,30 @@ def test_the_held_stage_count_is_dropped_and_the_free_one_moves_the_feed():
     assert "tray_section.NumberOfTrays.put.2" in world.accesses
 
 
+@pytest.mark.parametrize(
+    ("package", "old_trays", "feed_stage", "new_trays", "expected_stage"),
+    [
+        ("SRK", 10, 5, 25, 12),  # run 2, T-101 on the unsolved cs4 build
+        ("Peng-Robinson", 42, 20, 29, 14),  # P13, the three B.resize readings
+        ("Peng-Robinson", 42, 20, 27, 13),
+        ("Peng-Robinson", 42, 20, 25, 12),
+        ("SRK", 10, 1, 25, 3),  # unmeasured tie: the stand-in rounds 2.5 up
+        ("Peng-Robinson", 10, 5, 25, 13),  # unmeasured on this package
+    ],
+)
+def test_the_stand_in_feed_stage_immediately_after_a_free_resize(
+    package, old_trays, feed_stage, new_trays, expected_stage
+):
+    inventory = load_inventory()
+    inventory["fluid_packages"][0]["property_package"] = package
+    columns = copy.deepcopy(standin.COLUMNS)
+    columns["T-101 Benzene Column"].update(trays=old_trays, feed_stage=feed_stage)
+    session, _ = standin_session(inventory, columns=columns)
+    _, _, _, tray = column_of(session)
+    tray.NumberOfTrays = new_trays
+    assert list(tray.FeedStages.Names) == [f"{expected_stage}__Main Tower"]
+
+
 def test_the_feed_is_deleted_with_its_stream_and_re_added_at_a_stage():
     # registry tray_section.DeleteFeedStream.call, FeedStreams.Item.get.2 and
     # AddFeedStream.call; then E-103's ProductStream put back (heater.ProductStream.put.3)
@@ -952,8 +976,28 @@ def test_the_verified_members_are_verified_in_the_registry():
     registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
     status = {m["id"]: m["status"] for m in registry["members"]}
     verified = [m.id for m in MEMBERS if m.status == VERIFIED]
-    assert len(verified) == 9
+    assert len(verified) == 13
     assert all(status.get(i) == "verified" for i in verified)
+
+
+def test_run_3_starting_handles_cite_the_measured_condition():
+    registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
+    by_id = {member["id"]: member for member in registry["members"]}
+    declared = {
+        member.id: member for member in (*MEMBERS, *completion_exec.STAGE_2_MEMBERS)
+    }
+    for use in (
+        "simulation_case.Flowsheet.get",
+        "simulation_case.BasisManager.get",
+        "basis_manager.FluidPackages.Item.get",
+        "column.ColumnFlowsheet.get",
+    ):
+        entry = by_id[use]
+        assert "R3" in entry["probes"] and 25 in entry["sections"]
+        assert declared[use].status == entry["status"] == VERIFIED
+        assert (
+            "R3" in declared[use].source and entry["condition"] in declared[use].source
+        )
 
 
 def test_the_executor_imports_no_com():

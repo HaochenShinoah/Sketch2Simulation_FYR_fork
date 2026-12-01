@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import copy
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
+from sketch2sim.optim.engine.feasibility import scaled_slack
 from sketch2sim.optim.engine.space import (
     SEED_STREAMS,
     Candidate,
@@ -46,7 +48,7 @@ HELD = {"a": 2.0, "b": 10.0, "c": 1.0, "d": 1.5, "e": 0.1}
 
 
 def test_stream_seed_is_the_seed_spawned_into_the_stream_then_the_index() -> None:
-    assert SEED_STREAMS == {"morris": 0, "sobol": 1, "bayes": 2}
+    assert SEED_STREAMS == {"morris": 0, "sobol": 1, "densify": 2}
     seeds = {}
     for seed in (0, 1, 2, 2**70 + 1):
         for stream, number in SEED_STREAMS.items():
@@ -59,7 +61,9 @@ def test_stream_seed_is_the_seed_spawned_into_the_stream_then_the_index() -> Non
     assert len(set(seeds.values())) == len(seeds) == 360  # differs by all three
     assert all(type(s) is int and 0 <= s < 2**32 for s in seeds.values())
     assert stream_seed(7, "morris") == stream_seed(7, "morris", 0)
-    assert stream_seed(np.uint64(7), "bayes", np.int8(2)) == stream_seed(7, "bayes", 2)
+    assert stream_seed(np.uint64(7), "densify", np.int8(2)) == stream_seed(
+        7, "densify", 2
+    )
 
 
 def test_stream_seed_refuses_a_bad_seed_stream_or_index() -> None:
@@ -67,7 +71,7 @@ def test_stream_seed_refuses_a_bad_seed_stream_or_index() -> None:
         with pytest.raises(SpaceError, match="the seed must be"):
             stream_seed(seed, "morris")
     for stream in ("screening", "Morris", "", None):
-        with pytest.raises(SpaceError, match="is none of morris, sobol, bayes"):
+        with pytest.raises(SpaceError, match="is none of morris, sobol, densify"):
             stream_seed(1, stream)
     for index in (-1, np.int64(-1), False, 1.0, "0", None):
         with pytest.raises(SpaceError, match="the index must be"):
@@ -412,3 +416,114 @@ def test_unit_matrix_stacks_the_unit_inputs_one_row_each() -> None:
     assert np.array_equal(matrix, np.stack([space.unit_inputs(x) for x in xs]))
     assert np.array_equal(space.unit_matrix(iter(xs)), matrix)
     assert space.unit_matrix([]).shape == (0, 4)
+
+
+def test_parsed_required_slacks_keep_all_measured_outlets_without_row_evidence() -> (
+    None
+):
+    data = _data()
+    extra = _outcome(
+        "outlet_E-102_liquid",
+        "upper_limit",
+        _read("E-102 trace", "MolarFlow", "kgmole/h"),
+        1e-5,
+        1e-5,
+    )
+    data["constraints"].insert(1, extra)
+    file = parse_variables(data)
+    before = file.as_json()
+    spec = SearchSpec.from_variables(file)
+    assert (
+        spec.required_slacks
+        == tuple(entry.id for entry in file.outcome_entries())
+        == (
+            "outlet_E-102_liquid",
+            "bed1_T_max",
+            "outlet_V-101_vapour",
+            "benzene_purity",
+        )
+    )
+    assert spec.gp_slacks == ("bed1_T_max", "benzene_purity")
+    assert spec.purity_min == "benzene_purity" and file.as_json() == before
+    assert "required_slacks" not in before
+    observed = dict.fromkeys(spec.gp_slacks, 1.0)
+    rows = [
+        {
+            "gate": {
+                "status": "ok",
+                "slacks": dict(observed),
+                "scaled_slacks": dict(observed),
+            }
+        }
+        for _ in range(2)
+    ]
+    for row in rows:
+        missing = [
+            name for name in spec.required_slacks if scaled_slack(row, name) is None
+        ]
+        assert missing == ["outlet_E-102_liquid", "outlet_V-101_vapour"]
+
+
+def test_empty_parsed_outcomes_and_legacy_direct_constructors_remain_distinct() -> None:
+    data = _data()
+    data["constraints"] = [
+        entry for entry in data["constraints"] if entry["kind"] != "outcome"
+    ]
+    parsed = SearchSpec.from_variables(parse_variables(data))
+    assert parsed.required_slacks == parsed.gp_slacks == ()
+    assert SearchSpec(SPEC.candidates, SPEC.objectives).required_slacks is None
+    legacy = SearchSpec(SPEC.candidates, SPEC.objectives, ("purity",), "purity")
+    assert legacy.gp_slacks == ("purity",) and legacy.required_slacks is None
+    assert replace(legacy, gp_slacks=("changed",)).required_slacks is None
+    full = SearchSpec(
+        SPEC.candidates,
+        SPEC.objectives,
+        ("purity",),
+        "purity",
+        ("outlet_trace", "purity"),
+    )
+    assert (full.gp_slacks, full.required_slacks) == (
+        ("purity",),
+        ("outlet_trace", "purity"),
+    )
+    assert replace(SPEC, required_slacks=()).required_slacks == ()
+
+
+@pytest.mark.parametrize(
+    ("gp", "required", "reason"),
+    [
+        (("temperature", "temperature"), None, "repeat"),
+        ((), ("outlet_trace", "outlet_trace"), "repeat"),
+        (("temperature",), (), "subset"),
+        (("temperature",), ("purity",), "subset"),
+        ((), "outlet_trace", "sequence"),
+        ("temperature", ("temperature",), "sequence"),
+        ((), {"outlet_trace"}, "sequence"),
+        ((), (" ",), "nonblank"),
+        ((), (42,), "nonblank"),
+    ],
+)
+def test_slack_identifiers_are_an_ordered_unique_sequence_with_all_gp_targets(
+    gp, required, reason
+):
+    with pytest.raises(SpaceError, match=reason):
+        SearchSpec(
+            SPEC.candidates, SPEC.objectives, gp_slacks=gp, required_slacks=required
+        )
+
+
+def test_direct_synthetic_slack_inputs_are_frozen_without_sorting():
+    gp = ["upper_temperature", "purity"]
+    required = ["outlet_vapour", "upper_temperature", "outlet_liquid", "purity"]
+    spec = SearchSpec(
+        SPEC.candidates, SPEC.objectives, gp_slacks=gp, required_slacks=required
+    )
+    gp.reverse()
+    required.clear()
+    assert spec.gp_slacks == ("upper_temperature", "purity")
+    assert spec.required_slacks == (
+        "outlet_vapour",
+        "upper_temperature",
+        "outlet_liquid",
+        "purity",
+    )

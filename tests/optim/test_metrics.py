@@ -954,11 +954,12 @@ class TestDerivedColumns:
     def test_a_price_dated_outside_the_cost_year_marks_mixed_basis(
         self, cs4_workbook, table, match, flag
     ):
-        # 2025: the year of schemas section 10's flagged hydrogen price.
+        # Other dated rows may already be flagged in the shipped workbook.
+        existing_flags = set(_load(cs4_workbook)["basis_flags"])
         with WorkbookEditor(cs4_workbook) as wb:
             wb.set_wide(table, match, "source_year", 2025)
         data = _load(cs4_workbook)
-        assert data["basis_flags"] == [flag]  # C0's basis_flags
+        assert set(data["basis_flags"]) == existing_flags | {flag}
         derived = metrics.derived_columns(data, **EXAMPLE, prices_used=DATED)
         assert (derived.price_years, derived.mixed_basis) == ((2024, 2025), True)
         other = [p for p in DATED if p != flag]
@@ -972,7 +973,7 @@ class TestDerivedColumns:
     @pytest.mark.parametrize(
         ("prices_used", "match"),
         [
-            (["prices.toluene"], "no prices.toluene"),  # no row in the workbook
+            (["prices.missing_material"], "no prices.missing_material"),
             (["utilities.LP Steam"], "price_method"),  # a Ulrich-Vasudevan row
             (["utilities.Fired Heat"], "price_method"),  # priced by the fuel price
             (["economics.cost_year"], "not a dated price"),
@@ -1238,8 +1239,76 @@ class TestSessionKAdditions:
                 prices_used=[],
             )
 
+    @pytest.mark.parametrize(
+        ("capex", "breakdown", "problem"),
+        [
+            (9.8, {"A": {"bare_module": 1, "base_bare_module": 1}}, "bare-module sum"),
+            (9.8, "invalid", "mapping"),
+            (None, {"A": {"bare_module": 1}}, "base_bare_module"),
+            (
+                None,
+                {"A": {"bare_module": 1, "base_bare_module": float("nan")}},
+                "finite",
+            ),
+        ],
+    )
+    def test_a_partial_ledger_checks_any_supplied_breakdown(
+        self, cs4, capex, breakdown, problem
+    ):
+        with pytest.raises(MetricsError, match=problem):
+            metrics.ledger_derived(
+                {**cs4, "sha256": settings_sha256(cs4)},
+                capex_MUSD=capex,
+                opex_MUSD_y=None,
+                capex_by_unit_MUSD=breakdown,
+                prices_used=["prices.natural_gas"],
+            )
+
+    @pytest.mark.parametrize(
+        "price", ["prices.absent", "utilities.Cooling Water", None]
+    )
+    def test_a_partial_ledger_checks_each_price_path(self, cs4, price):
+        frozen = {**cs4, "sha256": settings_sha256(cs4)}
+        with pytest.raises(
+            MetricsError, match="settings have no|not a dated price|must be a string"
+        ):
+            metrics.ledger_derived(
+                frozen,
+                capex_MUSD=None,
+                opex_MUSD_y=1,
+                capex_by_unit_MUSD=None,
+                prices_used=[price],
+            )
+        assert (
+            metrics.ledger_derived(
+                frozen,
+                capex_MUSD=None,
+                opex_MUSD_y=1,
+                capex_by_unit_MUSD={"A": {"bare_module": 1, "base_bare_module": 1}},
+                prices_used=["prices.natural_gas"],
+            )
+            is None
+        )
+
+    def test_drive_efficiency_is_explicit_for_electrical_draw(self):
+        assert metrics.Load("H", "Fired Heat", 1000).drive_efficiency is None
+        missing = []
+        assert metrics.Load("P", "Electricity", 86).electrical_draw_kW(missing) is None
+        assert missing == ["drive efficiency of P"]
+        assert metrics.Load("P", "Electricity", 86, 1.0).electrical_draw_kW([]) == 86
+        assert metrics.Load("P", "Electricity", 0, 0.86).electrical_draw_kW([]) == 0
+        assert (
+            metrics.Load("P", "Electricity", None, 0.86).electrical_draw_kW([]) is None
+        )
+
+    @pytest.mark.parametrize(
+        "efficiency", [False, "0.90", 0, -1, 1.01, float("inf"), float("nan")]
+    )
+    def test_an_invalid_present_efficiency_raises_even_with_no_power(self, efficiency):
+        with pytest.raises(MetricsError, match="drive efficiency"):
+            metrics.Load("P", "Electricity", None, efficiency).electrical_draw_kW([])
+
     def test_the_shared_defaults(self):
-        assert metrics.DRIVE_EFFICIENCY == 1.0
         assert metrics.KW_TO_GJ_PER_H == 0.0036
         assert metrics.HEATING_FAMILIES == ("steam", "fired_heat")
         assert metrics.COOLING_FAMILIES == ("cooling_water", "refrigeration")

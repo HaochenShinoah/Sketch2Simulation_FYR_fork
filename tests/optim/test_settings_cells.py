@@ -492,7 +492,7 @@ def test_a_duplicate_column_header_is_refused(cs4_workbook):
 def test_a_table_moved_to_another_sheet_is_refused(cs4_workbook):
     with WorkbookEditor(cs4_workbook) as wb:
         sizing, table = wb.table("tbl_u_by_service")
-        optimizer = wb.wb["optimizer"]  # rows 20 to 24 are free there
+        optimizer = wb.wb["optimizer"]  # the optimizer table ends above this table
         min_col, min_row, max_col, max_row = range_boundaries(table.ref)
         for row in range(min_row, max_row + 1):
             for col in range(min_col, max_col + 1):

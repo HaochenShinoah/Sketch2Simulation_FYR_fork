@@ -204,6 +204,7 @@ SERVED: tuple[tuple[str, str, str], ...] = (
     ("simulation_case", "Activate", "call"),
     ("simulation_case", "Close", "call"),
     ("simulation_case", "SaveAs", "call"),
+    ("simulation_case", "Solver", "get"),
     ("solver", "CanSolve", "put"),
     ("solver", "IsSolving", "get"),
     ("column_flowsheet", "CfsConverged", "get"),
@@ -215,6 +216,9 @@ SERVED: tuple[tuple[str, str, str], ...] = (
     ("column_flowsheet", "MaximumIterations", "put"),
     ("column_flowsheet", "ColumnAlgorithm", "get"),
     ("column_flowsheet", "Operations.Item", "get"),
+    # P2:11 and P11 (hysys_cs4_oracle.py lines 667 and 863) used named lookup.
+    # R4 journal lines 394-406 retrieved the seven T-101 specs under the hold.
+    ("column_flowsheet", "Specifications.Item", "get"),
     ("column_flowsheet", "MaterialStreams.Item", "get"),
     ("column_specification", "GoalValue", "get"),
     ("column_specification", "GoalValue", "put"),
@@ -232,6 +236,10 @@ SERVED: tuple[tuple[str, str, str], ...] = (
         for access in ("get", "put")
     ),
     ("material_stream", "MolarFlow", "get"),
+    # P1 and P2 recorded RealVariable.SetValue in kgmole/h. R4 lines 234-235
+    # verified the held Hydrogen feed write that variables.json models. P1:23
+    # records E_ACCESSDENIED on a calculated heater outlet.
+    ("material_stream", "MolarFlow.SetValue", "call"),
     ("material_stream", "Temperature", "get"),
     ("material_stream", "Temperature.SetValue", "call"),
     ("material_stream", "ComponentMolarFlowValue", "get"),
@@ -246,24 +254,9 @@ SERVED: tuple[tuple[str, str, str], ...] = (
     ("pfr", "TubeLengthValue", "put"),
     ("heater", "DutyValue", "get"),
 )
-"""Every member the fake serves, as (object kind, member, access); a test checks that the
-registry marks each ``verified`` (``load_registry().check``), except :data:`OVERRIDES`."""
+"""Members the fake serves with a verified registry entry under its recorded conditions."""
 
-OVERRIDES: dict[tuple[str, str, str], str] = {
-    ("column_flowsheet", "Specifications.Item", "get"): (
-        "the registry marks it tlb, but facts section 5 lists Item from P2 and probe 11 "
-        "wrote GoalValue through it (hysys_cs4_oracle.py lines 667 and 863)"
-    ),
-    ("simulation_case", "Solver", "get"): (
-        "no registry entry, but every probe and HysysSession.hold reach the solver "
-        "through case.Solver (facts section 2; registry solver.CanSolve.put)"
-    ),
-    ("material_stream", "MolarFlow.SetValue", "call"): (
-        "the registry records only E_ACCESSDENIED on a calculated stream (P1), while "
-        "real_variable.SetValue.call records writes in kgmole/h (P1, P2); "
-        "variables.json writes the fresh hydrogen's flow so"
-    ),
-}
+OVERRIDES: dict[tuple[str, str, str], str] = {}
 """Members served though the registry does not mark them verified, each with its source."""
 
 HOLD_ONLY_PUTS: dict[str, str] = {
@@ -1363,9 +1356,9 @@ class FakeHysys:
 
     def dispatch(self, prog_id: str) -> Application:
         """``DispatchEx``: the process is listed at once and the call returns after the
-        start time. When the process is killed meanwhile (a start timeout), the call
-        raises :class:`UnverifiedMember`: no probe records DispatchEx's error after a
-        kill (``session.py``'s docstring)."""
+        modeled start time. If an injected kill ends the process before the call
+        returns, the fake raises :class:`UnverifiedMember`. The native error after a
+        kill during DispatchEx has no probe record."""
         self.next_pid += 4
         self.pid, self.alive = self.next_pid, True
         self.opens_in_process = 0

@@ -14,19 +14,19 @@
   evidence cannot screen it out (:data:`NO_MU_RULE`; session M's rendering). Log flag:
   lower > 0 and upper >= :data:`LOG_RATIO` x lower. For M3, E4 may keep 6, 7 or 8 of the
   default's ranked first :data:`E4_OFFER`, always with the under-sampled ones.
-* **The file** (point 4): one model of section 5 that accepts the section's example as
-  shown (M4's form included); M2 writes its own values (:data:`ENGINE_M2`, one objective,
-  qLogNEI), and :func:`check_runnable` refuses at run time a file that names qLogNEHVI
-  (:data:`QLOGNEHVI_REFUSAL`).
+* **The file.** Decision 17 fixes four phases. E4 chooses only the active variables and
+  their log-scaling flags. The workbook and the approved sequence supply all other fields.
 """
 
 from __future__ import annotations
 
 import math
 import numbers
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from fractions import Fraction
+from typing import Any, Literal, NoReturn
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -35,13 +35,13 @@ from sketch2sim.optim.engine.space import SearchSpec
 
 __all__ = [
     "E4_OFFER",
-    "ENGINE_M2",
+    "ENGINE",
     "FROM_WORKBOOK",
     "KEEP_DEFAULT",
     "LOG_RATIO",
     "NO_METRIC_RULE",
     "NO_MU_RULE",
-    "QLOGNEHVI_REFUSAL",
+    "FOUR_PHASE_UNAVAILABLE",
     "ConfigError",
     "E4Fields",
     "OptimizerConfig",
@@ -51,6 +51,8 @@ __all__ = [
     "default_e4",
     "log_flags",
     "optimizer_settings",
+    "require_process_objectives",
+    "require_settings_sha256",
 ]
 
 KEEP_DEFAULT = 6
@@ -69,20 +71,57 @@ NO_MU_RULE = "no mu* on any usable metric: kept, the evidence cannot screen it o
 LOG_RATIO = 10.0
 """A kept variable is log-scaled when lower > 0 and upper >= 10 x lower (point 5)."""
 
-ENGINE_M2 = (
-    "screening -> sobol -> trust_region_qlognei (the one fixed sequence; decided)"
+ENGINE = (
+    "screening -> sobol -> epsilon_constraint_cobyqa -> trust_region_qlognehvi (the one "
+    "fixed sequence; decided)"
 )
-"""M2's ``engine`` (point 4)."""
 
-QLOGNEHVI_REFUSAL = (
-    "qLogNEHVI is M4's phase 2 (decision 14): M2's engine runs qLogNEI on one objective"
+FOUR_PHASE_UNAVAILABLE = (
+    "Use run_search for production. It checks the four-phase dependencies and blocks "
+    "dispatch on unresolved decisions. Scalar qLogNEI is available only through the "
+    "analytical harness."
 )
-"""The run-time refusal of a file whose phase 2 names qLogNEHVI (point 4)."""
+
+_PROCESS_OBJECTIVES = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
+_CAP_PREFIX = "min opex_MUSD_y | capex_MUSD <= ideal + "
+
+
+def require_process_objectives(objectives: Sequence[str]) -> None:
+    if tuple(objectives) != _PROCESS_OBJECTIVES:
+        raise ConfigError(
+            "the four-phase search requires these objectives in order: "
+            + ", ".join(_PROCESS_OBJECTIVES)
+        )
+
+
+def require_settings_sha256(digest: str) -> None:
+    """A persisted production search points at the full frozen settings digest."""
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+        raise ConfigError(
+            "the four-phase search needs the frozen settings_sha256 (64 hexadecimal digits)"
+        )
+
+
+def _subproblems(cap_fraction: str) -> tuple[str, str, str, str, str]:
+    return (
+        "min capex_MUSD (augmented)",
+        "min opex_MUSD_y (augmented)",
+        "min co2e_kg_t (augmented)",
+        f"{_CAP_PREFIX}{cap_fraction} range",
+        "min opex_MUSD_y | capex_MUSD <= cap_a, co2e_kg_t <= cap_b "
+        "(largest gap of the archive front)",
+    )
+
 
 FROM_WORKBOOK: tuple[str, ...] = (
     "solve_budget",
     "morris_r",
     "sobol_factor",
+    "backbone_evals_per_run",
+    "augmentation_delta",
+    "cap_fraction_capex",
+    "cobyqa_radius_init",
+    "cobyqa_radius_final",
     "hv_plateau_pct",
     "hv_window",
     "seed",
@@ -93,6 +132,11 @@ _PATHS = {
     "solve_budget": "optimizer.solve_budget",
     "morris_r": "optimizer.morris_r",
     "sobol_factor": "optimizer.sobol_factor",
+    "backbone_evals_per_run": "optimizer.backbone_evals_per_run",
+    "augmentation_delta": "optimizer.augmentation_delta",
+    "cap_fraction_capex": "optimizer.cap_fraction_capex",
+    "cobyqa_radius_init": "optimizer.cobyqa_radius_init",
+    "cobyqa_radius_final": "optimizer.cobyqa_radius_final",
     "hv_plateau_pct": "optimizer.stopping.hv_plateau_pct",
     "hv_window": "optimizer.stopping.hv_window",
     "seed": "optimizer.seed",
@@ -105,12 +149,21 @@ _CLASSIFIER = (
     "always on: one variational GP classifier; log P(feasible | x) added to the log "
     "acquisition"
 )
-_NORMALIZATION = (
-    "ideal-nadir frame of the archive over the base row and the rows of phases 0 and 1 "
-    "(from the converged rows when fewer than two of them are feasible; B5), frozen when "
-    "this phase starts; objectives and the reference point of search.json (objective "
-    "units) mapped into it and negated for BoTorch; slacks divided by their slack_scale; "
-    "TAC never in the loop"
+_BACKBONE_NORMALIZATION = (
+    "ideal-nadir of the archive, refreshed after the anchors; caps dimensionless f/cap "
+    "- 1 <= 0; measurable slacks divided by their slack_scale (variables.json); TAC "
+    "never in the loop"
+)
+_WARM_START = (
+    "among the rows of origin base, init, backbone and densify that phases 0 to 2 use "
+    "(the base row and the rows returned to their own requests): the archive point best "
+    "for the run's own subproblem (capped run: least violating, ties by lowest OpEx); "
+    "with no feasible point, the least-violating converged row among them"
+)
+_DENSIFY_NORMALIZATION = (
+    "ideal-nadir frame of the archive frozen when this phase starts; objectives and the "
+    "reference point of search.json (objective units) mapped into it and negated for "
+    "BoTorch; slacks divided by their slack_scale"
 )
 
 
@@ -131,6 +184,42 @@ class OptimizerSettings:
     hv_plateau_pct: float
     hv_window: int
     seed: int
+    # The programmatic defaults reproduce the shipped workbook (schemas sections 5 and 10).
+    # The workbook reader below still requires each row in the resolved settings.
+    backbone_evals_per_run: int = 30
+    augmentation_delta: float = 0.001
+    cap_fraction_capex: float = 0.5
+    cobyqa_radius_init: float = 0.1
+    cobyqa_radius_final: float = 0.001
+
+    def __post_init__(self) -> None:
+        for name, minimum in (
+            ("solve_budget", 1),
+            ("morris_r", 2),
+            ("sobol_factor", 1),
+            ("backbone_evals_per_run", 1),
+            ("hv_window", 1),
+            ("seed", 0),
+        ):
+            value = _integer(getattr(self, name), _PATHS[name], minimum)
+            object.__setattr__(self, name, value)
+        for name in (
+            "hv_plateau_pct",
+            "augmentation_delta",
+            "cap_fraction_capex",
+            "cobyqa_radius_init",
+            "cobyqa_radius_final",
+        ):
+            value = _positive(getattr(self, name), _PATHS[name])
+            object.__setattr__(self, name, value)
+        if self.cap_fraction_capex >= 1:
+            raise ConfigError("optimizer.cap_fraction_capex must be below 1")
+        if self.cobyqa_radius_init > 1:
+            raise ConfigError("optimizer.cobyqa_radius_init must be at most 1")
+        if self.cobyqa_radius_final >= self.cobyqa_radius_init:
+            raise ConfigError(
+                "optimizer.cobyqa_radius_final must be below optimizer.cobyqa_radius_init"
+            )
 
     def stop_limits(self) -> dict[str, Any]:
         """The three stop limits: a changed one lets a finished search be entered again
@@ -166,29 +255,22 @@ def _integer(value: Any, path: str, minimum: int) -> int:
     return int(value)
 
 
+def _positive(value: Any, path: str) -> float:
+    if isinstance(value, numbers.Real) and not isinstance(value, bool):
+        try:
+            number = float(value)
+        except OverflowError:
+            pass
+        else:
+            if math.isfinite(number) and number > 0:
+                return number
+    raise ConfigError(f"{path} must be above 0 and finite, not {value!r}")
+
+
 def optimizer_settings(settings: Mapping[str, Any]) -> OptimizerSettings:
-    """The optimizer block of the frozen ``settings_resolved.json``."""
-    pct = _leaf(settings, _PATHS["hv_plateau_pct"])
-    if (
-        isinstance(pct, bool)
-        or not isinstance(pct, numbers.Real)
-        or not math.isfinite(float(pct))
-        or not pct > 0
-    ):
-        raise ConfigError(
-            f"optimizer.stopping.hv_plateau_pct must be above 0, not {pct!r}"
-        )
+    """The eleven search settings in the frozen optimizer block."""
     return OptimizerSettings(
-        solve_budget=_integer(
-            _leaf(settings, _PATHS["solve_budget"]), "solve_budget", 1
-        ),
-        morris_r=_integer(_leaf(settings, _PATHS["morris_r"]), "morris_r", 2),
-        sobol_factor=_integer(
-            _leaf(settings, _PATHS["sobol_factor"]), "sobol_factor", 1
-        ),
-        hv_plateau_pct=float(pct),
-        hv_window=_integer(_leaf(settings, _PATHS["hv_window"]), "hv_window", 1),
-        seed=_integer(_leaf(settings, _PATHS["seed"]), "seed", 0),
+        **{key: _leaf(settings, path) for key, path in _PATHS.items()}
     )
 
 
@@ -241,11 +323,18 @@ class E4Fields:
 
 
 def log_flags(spec: SearchSpec, kept: Sequence[str]) -> dict[str, str]:
-    """The log flags of the default: a kept variable spanning a decade or more."""
+    """Select positive spans of at least one decade in the parsed bounds' decimal form."""
     flags = {}
+    ratio = Fraction(LOG_RATIO)
     for variable_id in kept:
         c = spec.candidate(variable_id)
-        if c.lower > 0 and c.upper >= LOG_RATIO * c.lower:
+        lower = float(c.lower)
+        if lower <= 0:
+            continue
+        # The search space holds binary64 values. Their round-trip decimal spellings
+        # preserve both the 0.07-to-0.7 decade and the distinction from adjacent floats.
+        threshold = ratio * Fraction(str(lower))
+        if Fraction(str(float(c.upper))) >= threshold:
             flags[variable_id] = "log"
     return flags
 
@@ -306,18 +395,46 @@ class InitPhase(_Model):
     rule: str
 
 
-class BayesPhase(_Model):
-    name: Literal["bayes"]
-    acquisition: Literal["qLogNEI", "qLogNEHVI"]
+class BackbonePhase(_Model):
+    name: Literal["backbone"]
+    solver: Literal["cobyqa"]
+    runs: tuple[str, str, str, str, str]
+    augmentation_delta: float = Field(gt=0, allow_inf_nan=False, strict=True)
+    normalization: str
+    backbone_evals_per_run: int = Field(ge=1, strict=True)
+    warm_start: str
+    on_hidden_failure: Literal["end_run_keep_best (COBYQA callback)"]
+
+    @model_validator(mode="after")
+    def _five_subproblems(self) -> BackbonePhase:
+        fraction = self.runs[3].removeprefix(_CAP_PREFIX).removesuffix(" range")
+        if self.runs != _subproblems(fraction):
+            raise ValueError(
+                "backbone runs must name the five decided subproblems in order"
+            )
+        try:
+            inside = 0 < float(fraction) < 1
+        except (ValueError, OverflowError):
+            inside = False
+        if not inside:
+            raise ValueError(
+                "the fourth backbone run must specify a CapEx fraction between 0 and 1"
+            )
+        return self
+
+
+class DensifyPhase(_Model):
+    name: Literal["densify"]
+    acquisition: Literal["qLogNEHVI"]
     classifier: str
-    trust_region: str
+    trust_region: Literal["SCBO"]
     q: Literal[1]
-    budget_solves: str
+    budget_solves: Literal["remainder"]
     normalization: str
 
 
 class Stopping(_Model):
-    hv_plateau_pct: float = Field(gt=0)
+    hv_plateau_pct: float = Field(gt=0, allow_inf_nan=False, strict=True)
     hv_window: int = Field(ge=1)
 
 
@@ -330,7 +447,7 @@ class OptimizerConfig(_Model):
     scaling: dict[str, Literal["log"]]
     objectives: tuple[str, ...] = Field(min_length=1)
     outcome_constraints: tuple[str, ...]
-    phases: tuple[ScreeningPhase, InitPhase, BayesPhase]
+    phases: tuple[ScreeningPhase, InitPhase, BackbonePhase, DensifyPhase]
     solve_budget: int = Field(ge=1)
     from_workbook: tuple[str, ...]
     settings_sha256: str
@@ -339,13 +456,103 @@ class OptimizerConfig(_Model):
     reference_point: str
 
     @model_validator(mode="after")
-    def _scaling_on_kept(self) -> OptimizerConfig:
+    def _decided_sequence(self) -> OptimizerConfig:
+        require_process_objectives(self.objectives)
+        if self.settings_sha256 != "…":  # schemas section 5's published example
+            require_settings_sha256(self.settings_sha256)
+        if self.engine != ENGINE:
+            raise ValueError("engine must name the decided four-phase sequence")
+        if self.from_workbook != FROM_WORKBOOK:
+            raise ValueError(
+                "from_workbook must list the eleven settings of schemas section 5"
+            )
         unknown = sorted(set(self.scaling) - set(self.active_variables))
         if unknown:
             raise ValueError(f"scaling names variables that are not active: {unknown}")
+        if any(not name.strip() for name in self.active_variables):
+            raise ValueError("active_variables includes a blank ID")
         if len(set(self.active_variables)) != len(self.active_variables):
             raise ValueError("active_variables repeat")
+        screening, init, backbone, densify = self.phases
+        d = len(self.active_variables)
+        if init.rule != _sobol_rule(d):
+            raise ValueError("the Sobol rule must describe the actual kept dimension")
+        if init.points % (d + 1):
+            raise ValueError(
+                "the Sobol point count must be a positive integer multiple of d + 1"
+            )
+        fixed = (
+            ("failed_endpoints", screening.failed_endpoints, _FAILED_ENDPOINTS),
+            ("backbone normalization", backbone.normalization, _BACKBONE_NORMALIZATION),
+            ("warm_start", backbone.warm_start, _WARM_START),
+            ("densify normalization", densify.normalization, _DENSIFY_NORMALIZATION),
+            ("classifier", densify.classifier, _CLASSIFIER),
+            ("benchmark_baselines", self.benchmark_baselines, ("nsga2", "random")),
+            ("reference_point", self.reference_point, "from search.json"),
+        )
+        for name, actual, expected in fixed:
+            if actual != expected:
+                raise ValueError(
+                    f"{name} differs from the fixed four-phase configuration"
+                )
         return self
+
+
+def _sobol_rule(d: int) -> str:
+    return f"sobol_factor x (d + 1), d = {d} kept variables"
+
+
+def _design_phases(
+    settings: OptimizerSettings, d: int
+) -> tuple[ScreeningPhase, InitPhase]:
+    """The Morris and Sobol designs shared with the analytic predecessor harness."""
+    return (
+        ScreeningPhase(
+            name="screening",
+            design="morris",
+            morris_r=settings.morris_r,
+            failed_endpoints=_FAILED_ENDPOINTS,
+        ),
+        InitPhase(
+            name="init",
+            design="sobol",
+            points=settings.sobol_factor * (d + 1),
+            rule=_sobol_rule(d),
+        ),
+    )
+
+
+def _config_fields(
+    settings: OptimizerSettings,
+    e4: E4Fields,
+    outcome_constraints: Sequence[str],
+    settings_sha256: str,
+) -> dict[str, Any]:
+    if isinstance(outcome_constraints, (str, bytes)) or any(
+        not isinstance(name, str) or not name.strip() for name in outcome_constraints
+    ):
+        raise ConfigError("outcome_constraints must be a sequence of constraint IDs")
+    if not isinstance(e4.active_variables, (tuple, list)):
+        raise ConfigError("E4 active_variables must be a sequence of variable IDs")
+    if not isinstance(e4.scaling, Mapping) or any(
+        key not in e4.active_variables or value not in ("linear", "log")
+        for key, value in e4.scaling.items()
+    ):
+        raise ConfigError("E4 scaling must name active variables and use log or linear")
+    return {
+        "sequential": True,
+        "active_variables": list(e4.active_variables),
+        "scaling": {k: v for k, v in e4.scaling.items() if v == "log"},
+        "outcome_constraints": list(outcome_constraints),
+        "solve_budget": settings.solve_budget,
+        "settings_sha256": settings_sha256,
+        "benchmark_baselines": ["nsga2", "random"],
+        "stopping": {
+            "hv_plateau_pct": settings.hv_plateau_pct,
+            "hv_window": settings.hv_window,
+        },
+        "reference_point": "from search.json",
+    }
 
 
 def build_config(
@@ -355,51 +562,37 @@ def build_config(
     outcome_constraints: Sequence[str],
     settings_sha256: str,
 ) -> OptimizerConfig:
-    """M2's file (point 4): code fills every field but E4's two."""
-    d = len(e4.active_variables)
+    """Serialize decision 17's four-phase sequence using only E4's two chosen fields."""
     return OptimizerConfig(
-        engine=ENGINE_M2,
-        sequential=True,
-        active_variables=tuple(e4.active_variables),
-        scaling={k: "log" for k, v in e4.scaling.items() if v == "log"},
+        **_config_fields(settings, e4, outcome_constraints, settings_sha256),
+        engine=ENGINE,
         objectives=tuple(objectives),
-        outcome_constraints=tuple(outcome_constraints),
         phases=(
-            ScreeningPhase(
-                name="screening",
-                design="morris",
-                morris_r=settings.morris_r,
-                failed_endpoints=_FAILED_ENDPOINTS,
+            *_design_phases(settings, len(e4.active_variables)),
+            BackbonePhase(
+                name="backbone",
+                solver="cobyqa",
+                runs=_subproblems(str(settings.cap_fraction_capex)),
+                augmentation_delta=settings.augmentation_delta,
+                normalization=_BACKBONE_NORMALIZATION,
+                backbone_evals_per_run=settings.backbone_evals_per_run,
+                warm_start=_WARM_START,
+                on_hidden_failure="end_run_keep_best (COBYQA callback)",
             ),
-            InitPhase(
-                name="init",
-                design="sobol",
-                points=settings.sobol_factor * (d + 1),
-                rule=f"sobol_factor x (d + 1), d = {d} kept variables",
-            ),
-            BayesPhase(
-                name="bayes",
-                acquisition="qLogNEI",
+            DensifyPhase(
+                name="densify",
+                acquisition="qLogNEHVI",
                 classifier=_CLASSIFIER,
                 trust_region="SCBO",
                 q=1,
                 budget_solves="remainder",
-                normalization=_NORMALIZATION,
+                normalization=_DENSIFY_NORMALIZATION,
             ),
         ),
-        solve_budget=settings.solve_budget,
         from_workbook=FROM_WORKBOOK,
-        settings_sha256=settings_sha256,
-        benchmark_baselines=("nsga2", "random"),
-        stopping=Stopping(
-            hv_plateau_pct=settings.hv_plateau_pct, hv_window=settings.hv_window
-        ),
-        reference_point="from search.json",
     )
 
 
-def check_runnable(config: OptimizerConfig) -> None:
-    """Refuse at run time what M2's engine does not run (point 4)."""
-    bayes = config.phases[2]
-    if bayes.acquisition != "qLogNEI" or len(config.objectives) != 1:
-        raise ConfigError(QLOGNEHVI_REFUSAL)
+def check_runnable(config: OptimizerConfig | None = None) -> NoReturn:
+    """The legacy standalone check always raises. Production dispatch uses run_search."""
+    raise ConfigError(FOUR_PHASE_UNAVAILABLE)

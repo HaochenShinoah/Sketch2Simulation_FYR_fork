@@ -80,25 +80,22 @@ functions that need them.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import numbers
-import platform
 import sys
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
-from importlib import metadata
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from sketch2sim.optim.engine.feasibility import is_feasible
+from sketch2sim.optim.engine.harness.provenance import begin_harness_run
 from sketch2sim.optim.engine.harness.results import multi_objective_hypervolume
 from sketch2sim.optim.engine.harness.standin import CRASH_LABEL
-from sketch2sim.optim.engine.record import write_json_atomic
 from sketch2sim.optim.engine.reference import objective_value
 from sketch2sim.optim.engine.space import SearchSpec, to_u, to_x
 
@@ -295,11 +292,16 @@ def _row(eval_id: int, x: dict[str, float], values: _Values) -> dict[str, Any]:
 class _Evaluations:
     """The rows of one run and the map from a unit point to its row."""
 
-    def __init__(self, problem: Any, spec: SearchSpec) -> None:
+    def __init__(
+        self, problem: Any, spec: SearchSpec, provenance, *, base_first: bool
+    ) -> None:
         self.problem = problem
         self.spec = spec
         self.searched = [spec.candidate(i) for i in spec.searched]
         self.rows: list[dict[str, Any]] = []
+        self.generation = 1
+        self.base_first = base_first
+        self.provenance = provenance
 
     def base_unit(self) -> np.ndarray:
         return np.array(
@@ -307,14 +309,24 @@ class _Evaluations:
         )
 
     def __call__(self, u: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
+        # The native unit point sent by our base-first sampler identifies the exact
+        # declared physical initial, even when converting back would round by one ulp.
+        base = self.base_first and not self.rows and np.array_equal(u, self.base_unit())
+        if self.base_first and not self.rows and not base:
+            raise ValueError("native NSGA-II did not return the declared first base")
         x = self.spec.held
-        for c, value in zip(self.searched, u, strict=True):
-            x[c.id] = to_x(float(value), c.lower, c.upper)
+        if not base:
+            for c, value in zip(self.searched, u, strict=True):
+                x[c.id] = to_x(float(value), c.lower, c.upper)
         point = np.array([x[c.id] for c in self.spec.candidates], dtype=float)
         values = _values(self.problem.evaluate(point), self.spec)
         f, g = _pymoo_values(values, self.spec)
         eval_id = len(self.rows) + 1
-        self.rows.append(_row(eval_id, x, values))
+        row = _row(eval_id, x, values)
+        row["generation"] = self.generation
+        row["design_role"] = "base" if base else None
+        self.rows.append(row)
+        self.provenance.observe(row)
         return f, g, eval_id
 
 
@@ -557,15 +569,6 @@ def _count(value: Any, what: str, least: int) -> int:
     return int(value)
 
 
-def _write(folder: Path, run: Nsga2Run) -> None:
-    folder.mkdir(parents=True, exist_ok=True)
-    with open(folder / "rows.jsonl", "w", encoding="utf-8", newline="\n") as handle:
-        for row in run.rows:
-            handle.write(json.dumps(row, ensure_ascii=True, allow_nan=False) + "\n")
-    write_json_atomic(folder / "summary.json", run.summary)
-    write_json_atomic(folder / "run.json", run.run)
-
-
 def run_nsga2(
     problem: Any,
     seed: int,
@@ -588,55 +591,7 @@ def run_nsga2(
     passed = _reference(reference, n_obj, "the reference passed in")
     published = _published_reference(problem, n_obj)
 
-    evaluations = _Evaluations(problem, spec)
-    pymoo_problem = _pymoo_problem(evaluations)
-    algorithm = _algorithm(
-        pop_size, seed, evaluations.base_unit() if base_first else None
-    )
-    algorithm.setup(pymoo_problem, termination=("n_eval", n_evals))
-
-    generations: list[tuple[int, float, float]] = []
-    stop = STOP_BUDGET
-    started = time.perf_counter()
-    while len(evaluations.rows) < n_evals:
-        begin = time.perf_counter()
-        infills = algorithm.ask()
-        asked = time.perf_counter()
-        if infills is None or len(infills) == 0:
-            stop = STOP_NO_OFFSPRING
-            break
-        remaining = n_evals - len(evaluations.rows)
-        if len(infills) > remaining:
-            infills = infills[:remaining]
-        first = len(evaluations.rows)
-        algorithm.evaluator.eval(pymoo_problem, infills)
-        evaluated = time.perf_counter()
-        algorithm.tell(infills=infills)
-        told = time.perf_counter()
-        size = len(evaluations.rows) - first
-        acq_s = (asked - begin) + (told - evaluated)
-        for row in evaluations.rows[first:]:
-            row["acq_s"] = acq_s / size
-        generations.append((size, told - begin, acq_s))
-    wall_s = time.perf_counter() - started
-
-    rows = evaluations.rows
-    summary = _summary(
-        problem,
-        spec,
-        rows,
-        published=published,
-        passed=passed,
-        generations=generations,
-        final_front=_front_ids(algorithm.opt),
-        stop=stop,
-        wall_s=wall_s,
-    )
-    run = {
-        "command": list(sys.argv),
-        "problem": problem.name,
-        "arm": ARM,
-        "seed": seed,
+    inputs = {
         "pop_size": pop_size,
         "n_offsprings": pop_size,
         "n_evals": n_evals,
@@ -654,14 +609,72 @@ def run_nsga2(
         "failed_objective": FAILED_OBJECTIVE,
         "reference_published": published,
         "reference_passed": passed,
-        "python": platform.python_version(),
-        "packages": {p: metadata.version(p) for p in PACKAGES},
-        "module_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
     }
-    result = Nsga2Run(rows, summary, run)
-    if out is not None:
-        _write(Path(out), result)
-    return result
+    with begin_harness_run(
+        problem, arm=ARM, seed=seed, settings=inputs, out=out
+    ) as provenance:
+        if provenance.replay is not None:
+            return Nsga2Run(*provenance.replay)
+        evaluations = _Evaluations(problem, spec, provenance, base_first=base_first)
+        provenance.track(evaluations.rows)
+        pymoo_problem = _pymoo_problem(evaluations)
+        algorithm = _algorithm(
+            pop_size, seed, evaluations.base_unit() if base_first else None
+        )
+        algorithm.setup(pymoo_problem, termination=("n_eval", n_evals))
+
+        generations: list[tuple[int, float, float]] = []
+        stop = STOP_BUDGET
+        started = time.perf_counter()
+        while len(evaluations.rows) < n_evals:
+            begin = time.perf_counter()
+            infills = algorithm.ask()
+            asked = time.perf_counter()
+            if infills is None or len(infills) == 0:
+                stop = STOP_NO_OFFSPRING
+                break
+            remaining = n_evals - len(evaluations.rows)
+            if len(infills) > remaining:
+                infills = infills[:remaining]
+            first = len(evaluations.rows)
+            evaluations.generation = len(generations) + 1
+            algorithm.evaluator.eval(pymoo_problem, infills)
+            evaluated = time.perf_counter()
+            algorithm.tell(infills=infills)
+            told = time.perf_counter()
+            size = len(evaluations.rows) - first
+            acq_s = (asked - begin) + (told - evaluated)
+            for row in evaluations.rows[first:]:
+                row["acq_s"] = acq_s / size
+                provenance.finalize_nsga_acquisition(row["eval_id"], row["acq_s"])
+            generations.append((size, told - begin, acq_s))
+        wall_s = time.perf_counter() - started
+
+        rows = evaluations.rows
+        summary = _summary(
+            problem,
+            spec,
+            rows,
+            published=published,
+            passed=passed,
+            generations=generations,
+            final_front=_front_ids(algorithm.opt),
+            stop=stop,
+            wall_s=wall_s,
+        )
+        snapshot = provenance.evidence
+        details = {
+            "command": list(sys.argv),
+            "problem": problem.name,
+            "arm": ARM,
+            "seed": seed,
+            **inputs,
+            "python": snapshot["python"],
+            "packages": {p: snapshot["packages"][p] for p in PACKAGES},
+            "engine_sha256": snapshot["engine_sha256"],
+            "module_sha256": snapshot["engine_sha256"]["harness/nsga2.py"],
+        }
+        return Nsga2Run(*provenance.finish(rows, summary, details))
 
 
 # -- the command line -----------------------------------------------------------------------

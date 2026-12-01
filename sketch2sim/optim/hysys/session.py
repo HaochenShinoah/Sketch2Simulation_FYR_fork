@@ -15,26 +15,24 @@ the session refuse; the session kills only its own process, known by its PID and
 start time (:mod:`.processes`). Every step that can hold the run has a time limit:
 
 - the start: when ``DispatchEx`` has not returned within ``start_timeout_s`` (default
-  300 s, above the slowest start measured, 77 s: facts file section 1), exactly one new
-  running AspenHysys.exe is taken for the session's own and killed (the rule of probe
-  13's watchdog), and none when there is not exactly one;
+  300 s, above the slowest start measured, 77 s: facts file section 1), the timer
+  records the deadline and calls for a host check. A pending activation supplies no
+  process identity; even a single newly listed process is left alone. If activation
+  never returns, the caller's run-level watchdog ends the run;
 - the reopen of a restart, under :meth:`deadline` with ``open_timeout_s`` (default
   120 s; the slowest open measured took 8.6 s: facts file section 16);
 - ``Quit``: a watchdog kills the own process when ``Quit`` has not returned within
-  ``quit_wait_s`` (with no own process identified, as after a refused identification,
-  it can kill nothing, and a ``Quit`` that never returns is left to the run-level
-  watchdog);
+  ``quit_wait_s``. A dispatch without an authenticated process receives no ``Quit``;
 - a kill: the session waits up to ``kill_wait_s`` (default 30 s) for its process to stop
   running, and when it still runs, or that cannot be told, it raises
   :class:`SessionError`, the run's error exit (A9b).
 
 Each timer acts only while the call it guards is still waiting, decided under one lock,
-so an alarm that goes off as its block ends kills nothing. Any error after
-``DispatchEx`` has returned ends the session's own process before it is raised. Two
-things the time limits rest on were never run against HYSYS: that a pending COM call,
-``DispatchEx`` included, fails once the process it waits on has been killed (when it
-does not, nothing in the session can end the call, and the run-level watchdog of the M1
-run plan ends the run), and the start-time and kill checks of :mod:`.processes`.
+so an alarm that goes off as its block ends kills nothing. After authentication, an error causes the
+session to try to end its own process before propagating the error. Two
+things the time limits rest on were never run against HYSYS: that a pending call on
+an authenticated server fails after its termination, and the start-time and kill checks
+of :mod:`.processes`. The run-level watchdog covers a call that stays blocked.
 
 COM members it uses, each verified live (facts file sections 1, 2 and 13; the
 registry ``hysys_com_facts.json``): ``DispatchEx("HYSYS.Application")``, ``Visible``
@@ -56,9 +54,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from .processes import Census, ProcessTable, WindowsProcessTable, census
+from .processes import ProcessTable, WindowsProcessTable, census
 
 PROG_ID = "HYSYS.Application"
+_ENDED_OR_GONE = "ended_or_already_gone"
+_HOST_CHECK = "Check the HYSYS processes on the host before another start."
 MAX_RESTARTS_WITHOUT_SOLVE = (
     3  # A9b: three consecutive restarts with no completed solve
 )
@@ -78,8 +78,8 @@ class StartRefused(SessionError):
 
 
 class SessionTimeout(SessionError):
-    """A call or the start outlasted its time limit: the session killed its own HYSYS
-    process (at the start: unless there was not exactly one new process to kill)."""
+    """A startup or COM call exceeded its deadline. An unverified startup process
+    receives no termination request."""
 
 
 class RestartLimit(SessionError):
@@ -97,7 +97,7 @@ class _Alarm:
     it acts is decided under one lock: :meth:`settle` (the end of the block) waits for an
     action in progress, and after it the action does nothing, also when the timer thread
     had already passed ``threading.Timer``'s own check, which ``cancel()`` alone cannot
-    stop. The action runs in the timer thread and never logs; an error in it is kept,
+    stop. The action runs in the timer thread. An error in it is kept,
     not lost to ``threading.excepthook``."""
 
     def __init__(
@@ -114,23 +114,55 @@ class _Alarm:
 
     def _expire(self) -> None:
         with self._lock:
-            if self._over:
-                return  # the block has ended: a late alarm does nothing
-            self.fired = True
-            try:
-                self.result = self._action()
-            except Exception as error:  # noqa: BLE001 - kept for the record
-                self.error = f"{type(error).__name__}: {error}"
+            self._fire_once()
+
+    def _fire_once(self) -> None:
+        """Called under the lock from the timer or the final elapsed-time check."""
+        if self._over or self.fired:
+            return
+        self.fired = True
+        try:
+            self.result = self._action()
+        except Exception as error:  # noqa: BLE001 - kept for the record
+            self.error = f"{type(error).__name__}: {error}"
 
     def start(self) -> None:
         self._timer.start()
 
-    def settle(self) -> bool:
-        """End the block; True when the alarm had acted before (its action complete)."""
-        self._timer.cancel()
+    def settle(self, deadline_passed: Callable[[], bool] | None = None) -> bool:
+        """Finish the alarm, recording an elapsed deadline even if its thread ran late."""
+        try:
+            self._timer.cancel()
+            self._seal(deadline_passed)
+        except BaseException:
+            # Cancellation or waiting for the action can be interrupted on Windows.
+            # Finish the same barrier before propagating the original exception.
+            while not self._over:
+                try:
+                    self._seal(deadline_passed)
+                except (KeyboardInterrupt, SystemExit):
+                    continue
+                except Exception:
+                    # An unreadable clock cannot prove expiry. Still close the alarm.
+                    deadline_passed = None
+            raise
+        return self.fired
+
+    def settle_after_error(self, deadline_passed: Callable[[], bool]) -> None:
+        """An interrupt may have prevented entry into settle on the dispatch path."""
+        while not self._over:
+            try:
+                self.settle(deadline_passed)
+            except BaseException:
+                # Preserve the caller's original failure. settle seals an interrupted
+                # cancellation, and a further interrupt before entry can be retried.
+                continue
+
+    def _seal(self, deadline_passed: Callable[[], bool] | None = None) -> None:
         with self._lock:
+            if deadline_passed is not None and not self.fired and deadline_passed():
+                self._fire_once()
             self._over = True
-            return self.fired
 
 
 class HysysSession:
@@ -138,8 +170,9 @@ class HysysSession:
 
     ``processes`` is the process table (default: :class:`WindowsProcessTable`);
     ``dispatch`` makes the application object (default: pywin32's ``DispatchEx``,
-    which starts a new AspenHysys.exe); ``log`` receives ``(event, record)`` pairs, always
-    from the thread that called the session (a timer only keeps what it did). The time
+    which starts a new AspenHysys.exe); ``log`` receives ``(event, record)`` pairs.
+    The startup timer can write ``start_timeout`` while activation is pending, so a
+    shared log sink must accept a call from the timer thread. The time
     limits, in seconds: ``start_timeout_s`` for ``DispatchEx``, ``open_timeout_s`` for the
     reopen of a restart, ``quit_wait_s`` for ``Quit`` and for the process to leave after
     it, ``kill_wait_s`` for the process to stop after a kill; after ``DispatchEx`` has
@@ -200,6 +233,7 @@ class HysysSession:
         self.held = False
         self.restarts_without_solve = 0
         self._before: frozenset[int] = frozenset()
+        self._start_refusal: str | None = None
         self._ended_at_start: frozenset[int] = frozenset()
 
     # ------------------------------------------------------------------ helpers
@@ -216,21 +250,47 @@ class HysysSession:
         if self.case is None:
             raise SessionError("no case is open (call open())")
 
-    def _new_running(self) -> tuple[Census, frozenset[int]]:
-        now = census(self.processes)
-        return now, now.running - self._before
+    def _observe_start(self) -> frozenset[int]:
+        """Read one post-dispatch census while ownership is undecided.
 
-    def _single_new_process(self) -> tuple[tuple[int, int] | None, frozenset[int]]:
-        """Decision 16's rule for the session's own process: exactly one new running
-        AspenHysys.exe whose start time could be read. Returns its (PID, start time), or
-        None, with the new running PIDs."""
-        now, new = self._new_running()
-        if len(new) == 1:
+        The main thread observes only after the factory returned an application and
+        the startup timer settled without firing. A refusal lasts until the next start.
+        Only a complete census with no candidate leaves the question open.
+        """
+        # Fail closed before reading: an interrupt can arrive between *any* two
+        # operations, including after the census returned but before classification.
+        self._start_refusal = "the post-dispatch ownership observation did not finish"
+        try:
+            now = census(self.processes)
+        except BaseException as error:
+            self._start_refusal = f"the post-dispatch process census did not finish ({type(error).__name__}: {error})"
+            raise
+        new = (now.running | now.unreadable) - self._before
+        revived = now.running & self._before
+        if now.error is not None:
+            self._start_refusal = (
+                f"the HYSYS processes could not be listed ({now.error})"
+            )
+        elif now.unreadable:
+            self._start_refusal = (
+                "the thread count of a listed AspenHysys.exe could not be read "
+                f"(PIDs: {sorted(now.unreadable)})"
+            )
+        elif revived:
+            self._start_refusal = f"a PID listed as ended before dispatch is running (PIDs: {sorted(revived)})"
+        elif len(new) > 1:
+            self._start_refusal = f"no single new AspenHysys.exe appeared after the start (new: {sorted(new)})"
+        elif new:
             (pid,) = new
             started = now.started.get(pid)
-            if started is not None:
-                return (pid, started), new
-        return None, new
+            if started is None:
+                self._start_refusal = f"the start time of the new AspenHysys.exe (PID {pid}) could not be read"
+            else:
+                self.own_pid, self.own_started = pid, started
+                self._start_refusal = None
+        else:
+            self._start_refusal = None  # complete census without a candidate
+        return new
 
     def _own_state(self) -> str | None:
         """None when the session's own process no longer runs (or none is recorded);
@@ -312,7 +372,12 @@ class HysysSession:
         record: dict[str, Any] = {**extra, "quit": None, "killed": False, "pid": pid}
         try:
             by_watchdog = False
-            if quit_first and app is not None:
+            if (
+                quit_first
+                and app is not None
+                and pid is not None
+                and started is not None
+            ):
                 watchdog = _Alarm(
                     self._timer, self.quit_wait_s, lambda: self._kill(pid, started)
                 )
@@ -341,16 +406,20 @@ class HysysSession:
                 )
             self.own_pid = self.own_started = None
         finally:
+            # The table reports success both for ending the process and for an
+            # identity already gone (including a reused PID). Preserve that evidence.
+            if event == "start_failed" and record["killed"]:
+                record["killed"] = None
+                record["termination_status"] = _ENDED_OR_GONE
             self._log(event, **record)
 
     # ------------------------------------------------------------------ lifecycle
     def start(self) -> None:
         """Start HYSYS after the start check of decision 16, and record its process (PID
         and start time). ``DispatchEx`` has ``start_timeout_s``: when it has not returned by
-        then, exactly one new running AspenHysys.exe is killed (none when there is not
-        exactly one), and the start ends in :class:`SessionTimeout`. Any error once
-        ``DispatchEx`` has returned, or when it raised, ends the process this start made
-        (once it is identified: exactly one new running AspenHysys.exe), writes the record
+        then, the timer logs the timeout while the call is pending. It leaves every
+        unverified process untouched. If the call returns late, the start raises
+        :class:`SessionTimeout`. An error writes the record
         ``start_failed`` and is raised again. An error of that clean-up itself, above all
         a SessionError because the process still runs after the kill, takes its place;
         the first stays attached as its context."""
@@ -376,18 +445,42 @@ class HysysSession:
                 "touched and left out when the session's own process is identified",
             )
         self._before = before.listed
+        self._start_refusal = (
+            "a timely HYSYS application return has not been established"
+        )
         self._ended_at_start = before.ended
         self.own_pid = self.own_started = None
         begun = self._clock()
-        timer = _Alarm(self._timer, self.start_timeout_s, self._kill_pending_start)
-        timer.start()
+        deadline = begun + self.start_timeout_s
+
+        def deadline_passed() -> bool:
+            return self._clock() >= deadline
+
+        timer: _Alarm | None = None
         try:
+            timer = _Alarm(
+                self._timer,
+                self.start_timeout_s,
+                lambda: self._record_start_timeout(begun),
+            )
             try:
+                timer.start()
+                if timer.fired or deadline_passed():
+                    raise SessionTimeout(self._start_timeout_text())
                 self.app = self._dispatch(PROG_ID)
             finally:
-                timer.settle()
+                try:
+                    timer.settle(deadline_passed)
+                except BaseException:
+                    if self._start_refusal is None:
+                        self._start_refusal = "start timer settlement was interrupted"
+                    raise
             if timer.fired:  # DispatchEx returned, but only after the start timer acted
-                raise SessionTimeout(self._start_timeout_text(timer))
+                raise SessionTimeout(self._start_timeout_text())
+            if self.app is None:
+                self._start_refusal = "the HYSYS factory returned no application handle"
+                raise StartRefused(self._start_refusal)
+            self._start_refusal = None  # the application returned before the deadline
             self._identify_own_process()
             self.app.Visible = self.visible
             self._log(
@@ -397,37 +490,38 @@ class HysysSession:
                 seconds=round(self._clock() - begun, 3),
             )
         except BaseException as error:
+            if timer is not None:
+                timer.settle_after_error(deadline_passed)
             self._end_failed_start(error, timer)
             if (
-                timer.fired
+                timer is not None
+                and timer.fired
                 and isinstance(error, Exception)
                 and not isinstance(error, SessionError)
             ):
-                raise SessionTimeout(self._start_timeout_text(timer)) from error
+                raise SessionTimeout(self._start_timeout_text()) from error
             raise
 
-    def _kill_pending_start(self) -> dict[str, Any]:
-        """The start timer's action, in the timer thread: ``DispatchEx`` has not returned
-        within ``start_timeout_s``. Exactly one new running AspenHysys.exe, its start time
-        read, is taken for the session's own and killed (the rule of probe 13's watchdog
-        and decision 16); with any other number, nothing is killed."""
-        own, new = self._single_new_process()
-        found: dict[str, Any] = {"new": sorted(new)}
-        if own is not None:
-            pid, started = own
-            found.update(pid=pid, started=started, killed=self._kill(pid, started))
-        return found
+    def _record_start_timeout(self, begun: float) -> dict[str, Any]:
+        """Write the timeout from the timer even when the activation never returns."""
+        self._start_refusal = (
+            "the startup deadline expired without a verified process owner"
+        )
+        record = {
+            "seconds": self.start_timeout_s,
+            "elapsed_s": round(self._clock() - begun, 3),
+            "ownership_refusal": self._start_refusal,
+            "pid": None,
+            "killed": False,
+            "host_follow_up": _HOST_CHECK,
+        }
+        self._log("start_timeout", **record)
+        return record
 
-    def _start_timeout_text(self, timer: _Alarm) -> str:
-        found = timer.result if isinstance(timer.result, dict) else {}
-        head = f"HYSYS did not start within {self.start_timeout_s} s"
-        if found.get("killed") is True:
-            return f"{head}: PID {found['pid']} killed"
-        if "pid" in found:
-            return f"{head}: the kill of PID {found['pid']} was refused or failed"
+    def _start_timeout_text(self) -> str:
         return (
-            f"{head}: no single new AspenHysys.exe of its own, so nothing was killed "
-            f"(new: {found.get('new', 'unknown')})"
+            f"HYSYS startup did not complete within {self.start_timeout_s} s. "
+            f"Process ownership was unverified, so nothing was killed. {_HOST_CHECK}"
         )
 
     def _identify_own_process(self) -> None:
@@ -436,54 +530,45 @@ class HysysSession:
         StartRefused when there is none."""
         deadline = self._clock() + self.pid_wait_s
         while True:
-            own, new = self._single_new_process()
-            if own is not None:
-                self.own_pid, self.own_started = own
+            new = self._observe_start()
+            if self.own_pid is not None:
                 return
-            if self._clock() >= deadline:
+            if self._start_refusal is not None or self._clock() >= deadline:
                 break
             self._sleep(self.poll_s)
-        if len(new) == 1:
-            reason = (
-                f"the start time of the new AspenHysys.exe (PID {min(new)}) "
-                "could not be read"
-            )
-        else:
-            reason = (
-                "no single new AspenHysys.exe appeared after the start "
-                f"(new: {sorted(new)})"
-            )
-        self._log("refused", reason=reason, new=sorted(new))
+        if self._start_refusal is None:
+            self._start_refusal = f"no single new AspenHysys.exe appeared after the start (new: {sorted(new)})"
+        self._log("refused", reason=self._start_refusal, new=sorted(new))
         raise StartRefused(
-            f"{reason}; without its own process identified the session cannot enforce "
-            "a deadline, so it does not run"
+            f"{self._start_refusal}; without its own process identified the session cannot "
+            "enforce a deadline. Check the HYSYS processes on the host before another start."
         )
 
-    def _end_failed_start(self, error: BaseException, timer: _Alarm) -> None:
-        """End the process a failed start made, and only that one: the process the
-        session identified; else the one the start timer killed; else, when the error came
-        before the identification was over (from ``DispatchEx`` itself, or an interrupt in
-        the wait), exactly one new running AspenHysys.exe looked for once more. After a
-        refused identification nothing is looked for again: ``Quit`` alone ends what may
-        be its process. Writes the record ``start_failed``."""
-        found = timer.result if timer.fired and isinstance(timer.result, dict) else {}
+    def _end_failed_start(self, error: BaseException, timer: _Alarm | None) -> None:
+        """Recover an authenticated process after a timely, completed activation."""
         extra: dict[str, Any] = {"cause": f"{type(error).__name__}: {error}"}
-        if timer.fired:
-            extra["start_timeout"] = dict(found) or {"error": timer.error}
-        if self.own_pid is None and "pid" in found:
-            self.own_pid, self.own_started = found["pid"], found["started"]
-        elif self.own_pid is None and not isinstance(error, StartRefused):
-            own, new = self._single_new_process()
-            if own is not None:
-                self.own_pid, self.own_started = own
-            else:
-                extra["new"] = sorted(new)
-        self._end_own_process(
-            quit_first=True,
-            event="start_failed",
-            killed=found.get("killed") is True,
-            **extra,
-        )
+        if timer is not None and timer.fired:
+            extra["start_timeout"] = timer.result or {
+                "seconds": self.start_timeout_s,
+                "ownership_refusal": self._start_refusal,
+                "error": timer.error,
+                "host_follow_up": _HOST_CHECK,
+            }
+        try:
+            if self.own_pid is None and self._start_refusal is None:
+                new = self._observe_start()
+                if self.own_pid is None:
+                    extra["new"] = sorted(new)
+        finally:
+            # A partial identity or an interrupted settlement cannot authorize cleanup.
+            if self._start_refusal is not None:
+                self.own_pid = self.own_started = None
+            if self.own_pid is None:
+                extra["ownership_refusal"] = (
+                    self._start_refusal or "no new running AspenHysys.exe"
+                )
+                extra["host_follow_up"] = _HOST_CHECK
+            self._end_own_process(quit_first=True, event="start_failed", **extra)
 
     def quit(self) -> None:
         """Quit HYSYS; kill the session's own process (and only that one) when it still

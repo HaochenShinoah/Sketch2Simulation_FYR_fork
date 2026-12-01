@@ -157,6 +157,28 @@ class TestServedMembers:
     def test_every_served_member_is_verified_in_the_registry(self):
         assert load_registry().check(fake.SERVED) == []
 
+    @pytest.mark.parametrize(
+        ("member", "status", "sources"),
+        [
+            (
+                ("column_flowsheet", "Specifications.Item", "get"),
+                "verified",
+                {"TLB", "P2", "P11", "R4"},
+            ),
+            (("material_stream", "MolarFlow.SetValue", "call"), "verified", {"R4"}),
+            (("material_stream", "MolarFlow.SetValue", "call"), "negative", {"P1"}),
+        ],
+        ids=["named_specs", "held_feed_flow", "calculated_outlet_flow"],
+    )
+    def test_former_overrides_retain_their_recorded_sources(
+        self, member, status, sources
+    ):
+        assert member in fake.SERVED
+        assert any(
+            row.status == status and sources.issubset(row.probes)
+            for row in load_registry().find(*member)
+        )
+
     def test_each_override_has_no_verified_entry_as_its_source_says(self):
         registry = load_registry()
         for (kind, member, access), source in fake.OVERRIDES.items():
@@ -363,13 +385,25 @@ class TestGateContract:
         assert backend.lookup("column_flowsheet", fake.COLUMN).CfsConverged is False
         assert gate_label(backend, session) == "sentinel"
 
-    def test_a_refused_write_gives_over_specified(self):
+    @pytest.mark.parametrize(
+        ("stream", "member", "value", "unit"),
+        [
+            ("Reactor Effluent", "Temperature", 700.0, "C"),
+            ("Heated Feed", "MolarFlow", 300.0, "kgmole/h"),  # heater outlet (P1:23)
+        ],
+    )
+    def test_a_refused_write_gives_over_specified(self, stream, member, value, unit):
         backend, session = opened()
         session.hold()
-        with pytest.raises(fake.FakeComError) as caught:  # a calculated value (P1:23)
-            backend.lookup("stream", "Reactor Effluent").Temperature.SetValue(
-                700.0, "C"
-            )
+        target = getattr(backend.lookup("stream", stream), member)
+        before = target.GetValue(unit)
+        with pytest.raises(fake.FakeComError) as caught:
+            target.SetValue(value, unit)
+        assert gate.com_codes(caught.value) == (
+            fake.DISP_E_EXCEPTION,
+            fake.E_ACCESSDENIED,
+        )
+        assert target.GetValue(unit) == before
         session.release()
         outcome = gate.SolveOutcome(error=caught.value, step="write")
         assert gate_label(backend, session, outcome) == "over_specified"
@@ -943,13 +977,26 @@ class TestNonBlockingPoints:
         session.quit()
         assert backend.table.killed == [pid]  # after quit_wait_s
 
-    def test_a_start_timeout_kills_the_process_listed_during_the_start(self):
+    def test_a_start_timeout_leaves_the_unverified_process_running(self):
         backend = fake.FakeHysys()
-        session = backend.session(start_timeout_s=30.0)  # the fake's start takes 77 s
-        with pytest.raises(SessionTimeout) as caught:
+        events = []
+        session = backend.session(
+            start_timeout_s=30.0,  # the fake's dispatch returns after 77 s
+            log=lambda event, record: events.append((event, record)),
+        )
+        with pytest.raises(SessionTimeout):
             session.start()
-        assert backend.table.killed == [backend.pid]
-        assert isinstance(caught.value.__cause__, fake.UnverifiedMember)  # no record
+
+        (timeout,) = [record for event, record in events if event == "start_timeout"]
+        assert timeout["seconds"] == timeout["elapsed_s"] == 30.0
+        assert timeout["pid"] is None and timeout["killed"] is False
+        event, failure = events[-1]
+        assert event == "start_failed" and failure["start_timeout"] == timeout
+        assert failure["pid"] is None and failure["quit"] is None
+        assert failure["killed"] is False
+        assert session.own_pid is None and session.own_started is None
+        assert backend.alive and backend.pid in backend.table.listed()
+        assert backend.table.killed == []
 
     def test_the_clock_never_moves_back(self):
         clock = fake.VirtualClock()

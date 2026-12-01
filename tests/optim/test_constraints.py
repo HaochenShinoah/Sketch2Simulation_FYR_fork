@@ -666,6 +666,24 @@ def test_purity_min_on_cs5(fraction, signed):
     assert is_met(constraint.signed_slack(case)) is (signed >= 0)
 
 
+@pytest.mark.parametrize("fraction", [0.0, 1.0])
+def test_purity_min_accepts_both_mole_fraction_endpoints(fraction):
+    constraint = parse(PURITY_MIN_CS5)
+    signed = constraint.signed_slack(lambda _: {"Formaldehyde": fraction})
+    assert signed == pytest.approx(fraction - 0.2606)
+
+
+@pytest.mark.parametrize("fraction", [-0.01, 1.2])
+def test_purity_min_reports_an_out_of_range_product_fraction(fraction):
+    constraint = parse(PURITY_MIN_CS5)
+    with pytest.raises(ConstraintError) as exc:
+        constraint.signed_slack(lambda _: {"Formaldehyde": fraction})
+    diagnostic = str(exc.value)
+    assert "Absorbed product from absorber" in diagnostic
+    assert "Formaldehyde" in diagnostic
+    assert repr(fraction) in diagnostic
+
+
 def test_purity_min_from_a_settings_shaped_dict():
     entry = purity_min_entry(
         CS5_SETTINGS, "Absorbed product from absorber", "Formaldehyde"

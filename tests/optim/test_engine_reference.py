@@ -242,8 +242,8 @@ NOISE = [
     _row(15, "screening", -777.0, status="failed"),
     _row(16, "eps_pair", -1000.0, verifies=1),
     _row(17, "init", -9999.0, base="bc-2"),
-    _row(18, "bayes", -500.0),
-    _row(19, "init", 2000.0),  # after the first bayes row
+    _row(18, "backbone", -500.0),
+    _row(19, "init", 2000.0),  # after the first backbone row
     _row(20, "drift_check", -500.0, verifies=18),
 ]
 
@@ -263,7 +263,7 @@ def test_below_ten_feasible_rows_the_converged_rows_set_the_point() -> None:
         _row(5, "screening", -777.0, status="failed"),
         _row(6, "init", 60.0),
         _row(7, "eps_pair", -1000.0, verifies=1),
-        _row(8, "bayes", -50.0),
+        _row(8, "densify", -50.0),
         _row(9, "init", -2000.0),
     ]
     point, frame = search_reference(rows, "bc-1", [OPEX])
@@ -315,15 +315,23 @@ def test_the_frame_takes_the_converged_rows_below_two_feasible(slacks, frame) ->
 @pytest.mark.parametrize(
     "extra",
     [
-        [_row(4, "bayes", 1000.0)],
-        [_row(4, "bayes", 15.0), _row(5, "init", 1000.0), _row(6, "screening", -1e3)],
+        [_row(4, "densify", 1000.0)],
+        [_row(4, "densify", 15.0), _row(5, "init", 1000.0), _row(6, "screening", -1e3)],
         [_row(4, "eps_pair", 1000.0, verifies=1)],
         [_row(4, "verify", -1000.0, verifies=3)],
         [_row(4, "drift_check", 1000.0, verifies=1)],
         [_row(4, "init", 1000.0, base="bc-2"), _row(5, "base", -1e3, base="bc-2")],
         [_row(4, "screening", -1000.0, status="failed")],
     ],
-    ids=["bayes", "after bayes", "eps_pair", "verify", "drift_check", "bc-2", "failed"],
+    ids=[
+        "densify",
+        "after densify",
+        "eps_pair",
+        "verify",
+        "drift_check",
+        "bc-2",
+        "failed",
+    ],
 )
 def test_rows_outside_the_row_set_are_left_out(extra) -> None:
     point, frame = search_reference(THREE + extra, "bc-1", [OPEX])
@@ -358,7 +366,7 @@ def test_search_reference_is_component_wise_in_both_directions() -> None:
         [
             _row(1, "base", 10.0, status="failed"),
             _row(2, "screening", 20.0, status="failed"),
-            _row(3, "bayes", 30.0),
+            _row(3, "densify", 30.0),
             _row(4, "init", 40.0, base="bc-2"),
         ],
         [_row(1, "base", 10.0, base="bc-2"), _row(2, "init", 20.0, base="bc-2")],
@@ -379,9 +387,69 @@ def test_search_reference_and_from_rows_change_no_row() -> None:
     assert rows == before
 
 
+@pytest.mark.parametrize(
+    "raw,scaled",
+    [
+        ({}, {}),
+        ({"outlet": 1}, {}),
+        ({}, {"outlet": 1}),
+        ({"outlet": None}, {"outlet": 1}),
+        ({"outlet": 0}, {"outlet": 0.5}),
+        ({"outlet": 2}, {"outlet": -1}),
+        ({"outlet": -5e-324}, {"outlet": -0.0}),
+        ({"outlet": -1}, {"outlet": -0.1}),
+    ],
+)
+def test_canonical_outlet_excludes_outlier_from_a15_and_b5(raw, scaled):
+    rows = [
+        _row(i, "base" if i == 1 else "init", 2.0 if i % 2 else 3.0)
+        for i in range(1, 21)
+    ]
+    for row in rows:
+        row["gate"].update(slacks={"outlet": 1.0}, scaled_slacks={"outlet": 1.0})
+    outlier = _row(21, opex=1000.0)
+    outlier["gate"].update(slacks=raw, scaled_slacks=scaled)
+    point, frame = search_reference(
+        [*rows, outlier], "bc-1", [OPEX], required_slacks=("outlet",)
+    )
+    assert point == _point(3.1, "feasible", 20)
+    assert frame == _frame(2.0, 3.0, "feasible", 20)
+
+
+@pytest.mark.parametrize(
+    "n,frame_pool", [(1, "converged"), (2, "feasible"), (9, "feasible")]
+)
+def test_incomplete_measurements_keep_a15_and_b5_converged_fallback_distinct(
+    n, frame_pool
+):
+    good = [_row(i + 1, opex=float(i)) for i in range(n)]
+    high = _row(n + 1, opex=1000.0)
+    high["gate"].update(slacks={}, scaled_slacks={})
+    point, frame = search_reference(
+        [*good, high], "bc-1", [OPEX], required_slacks=("dT_min",)
+    )
+    assert point == _point(1100.0, "converged", n + 1)
+    assert frame.rule == frame_pool
+    assert frame.nadir[OP] == (1000.0 if n == 1 else n - 1)
+
+
+def test_explicit_empty_canonical_gate_accepts_measured_no_outlet_and_whole_vectors_only():
+    data = [
+        _row(1, "base", 2.0, 90.0),
+        _row(2, opex=3.0, yld=70.0),
+        _row(3, opex=1000.0),
+    ]
+    for row in data:
+        row["gate"].update(slacks={}, scaled_slacks={})
+    point, frame = search_reference(data, "bc-1", BOTH, required_slacks=())
+    assert point.n_rows == frame.n_rows == 2 and frame.rule == "feasible"
+    assert point.values == {OP: 3.1, YI: 68.0}
+    assert frame.ideal == {OP: 2.0, YI: 90.0}
+
+
 def test_from_rows_sets_both_from_one_row() -> None:
     # converged but infeasible: the rule is the first converged row, not the first feasible
-    point, frame = from_rows(_row(30, "bayes", 12.0, 80.0, slack=-2.0), BOTH)
+    point, frame = from_rows(_row(30, "densify", 12.0, 80.0, slack=-2.0), BOTH)
     values = {OP: 12.0, YI: 80.0}
     assert point == ReferencePoint(values, FIRST, 1)
     assert frame == Frame(values, values, FIRST, 1, (OP, YI))
@@ -389,14 +457,18 @@ def test_from_rows_sets_both_from_one_row() -> None:
     assert frame.normalize(15.0, OPEX) == 3.0
     assert frame.normalize(90.0, YIELD) == -10.0
     # a range of 0: no margin, also on a negative OpEx
-    point, frame = from_rows(_row(31, "bayes", -4.5), [OPEX])
+    point, frame = from_rows(_row(31, "densify", -4.5), [OPEX])
     assert point == _point(-4.5, FIRST, 1)
     assert frame == _frame(-4.5, -4.5, FIRST, 1, (OP,))
 
 
 @pytest.mark.parametrize(
     "row",
-    [_row(30, "bayes", status="failed"), _row(30, "bayes"), _row(30, "bayes", 12.0)],
+    [
+        _row(30, "densify", status="failed"),
+        _row(30, "densify"),
+        _row(30, "densify", 12.0),
+    ],
     ids=["failed", "no metrics", "no yield"],
 )
 def test_from_rows_without_every_objective_sets_neither(row) -> None:

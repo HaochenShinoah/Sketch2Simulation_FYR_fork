@@ -59,6 +59,8 @@ import copy
 import hashlib
 import json
 import math
+import os
+import tempfile
 import threading
 import time
 from collections.abc import Mapping, Sequence
@@ -111,6 +113,7 @@ from .completion_exec import (
 from .hysys import SessionTimeout
 from .run_folder import (
     RunFolder,
+    _private_path,
     iso,
     sha256_file,
     utc_now,
@@ -909,24 +912,92 @@ def stop_report(
     preflight: Preflight,
     done: Mapping[str, Any],
     written: str,
+    questions_path: Path | None = None,
 ) -> str:
-    """Stop (b)'s ``report.md`` (point 8): written by code from the records of
-    ``questions.json``, with a heading and three parts. "Done so far" states the
-    observed outcome of the Close call, a timeout included. There is no W11 block and
-    no answers section at M1."""
+    """Report the D0 preflight stop and the partial inputs and observations frozen at that stop."""
+    failed = [check.id for check in preflight.checks if check.passed is False]
+    if not failed:
+        raise CompletionError("a D0 stop report requires a failed preflight check")
+    questions_match = False
+    if questions_path is not None and questions_path.name == QUESTIONS_FILE:
+        try:
+            questions_match = (
+                questions_path.is_file()
+                and questions_path.resolve(strict=True) == questions_path.absolute()
+                and questions_path.stat().st_nlink == 1
+                and canonical_sha256(load_json(questions_path))
+                == canonical_sha256(questions_file(run_name, run_id, preflight))
+            )
+        except (OSError, ValueError, RecursionError):
+            pass
+    inputs = done["inputs"]
+    hashes = inputs["hashes"]
+    basis = inputs.get("design_basis")
+    bound = isinstance(basis, Mapping) and canonical_sha256(basis) == hashes.get(
+        "design_basis"
+    )
+    arguments = inputs.get("arguments")
+    frozen_arguments = []
+    if isinstance(arguments, Mapping) and canonical_sha256(arguments) == hashes.get(
+        "arguments"
+    ):
+        for group, name in (
+            ("columns", "Column inputs"),
+            ("energy_streams", "Utility inputs"),
+        ):
+            for unit, values in arguments.get(group, {}).items():
+                frozen_arguments.append(
+                    f"| {name} for {_cell(unit)} | {_cell(json.dumps(values, sort_keys=True, ensure_ascii=False))} "
+                    "| Partial evidence frozen by D0 |"
+                )
     lines = [
         "# D0 stopped: stop (b)",
+        "",
+        f"Stage D0 stopped under rule (b). The preflight reported a failure for {', '.join(failed)}.",
+        (
+            f"Questions for this invocation are in [{QUESTIONS_FILE}]({QUESTIONS_FILE})."
+            if questions_match
+            else "The available stage record does not confirm a published questions file for this invocation."
+        ),
         "",
         f"- run_name: `{run_name}`",
         f"- run_id: `{run_id}`",
         f"- written (UTC): {written}",
         "",
+        "## Partial basis and limitations",
+        "",
+        "| Item | Evidence | Status |",
+        "|---|---|---|",
+        "| Required components | "
+        + (
+            _cell(", ".join(basis["components_required"]))
+            if bound
+            and isinstance(basis.get("components_required"), list)
+            and all(isinstance(x, str) for x in basis["components_required"])
+            else "Frozen input unavailable"
+        )
+        + " | Partial evidence frozen by D0 |",
+        "| Property package requested | "
+        + (
+            _cell(basis["property_package"])
+            if bound and basis.get("property_package")
+            else "Frozen input unavailable"
+        )
+        + " | Partial evidence frozen by D0 |",
+        "| SHA256 of the required components and requested package | "
+        + _cell(hashes.get("design_basis", "Unavailable"))
+        + " | Partial evidence frozen by D0 |",
+        *frozen_arguments,
+        "| Modelling register | D0 did not freeze a register path or SHA-256 at this stop. | Partial evidence frozen by D0 |",
+        "| Scope | No verified design or economic comparison was available at this preflight stop. "
+        "The requested package identifies an input. Any read-back is recorded below. | Partial evidence frozen by D0 |",
+        "",
         "## Done so far",
+        "",
+        "Partial evidence frozen by D0. The stage recorded its input hashes, any basis read-back and the outcome of closing the case.",
         "",
         "- The inputs were read, with their sha256:",
     ]
-    inputs = done["inputs"]
-    hashes = inputs["hashes"]
     lines.append(f"  - the build's copy `{inputs['case_path']}`: `{hashes['case']}`")
     lines.append(f"  - `step7_unit_view.json`: `{hashes['unit_view']}`")
     lines.append(f"  - `step9_topology.json`: `{hashes['topology']}`")
@@ -950,6 +1021,8 @@ def stop_report(
         "",
         "## Why it stopped",
         "",
+        "Partial evidence frozen by D0. Each verdict records the state of that check when the stage stopped.",
+        "",
         "| item | the plan's wording | the schemas' wording | verdict | IR objects |",
         "|---|---|---|---|---|",
     ]
@@ -965,9 +1038,7 @@ def stop_report(
             f" {_cell(verdict)} | {_cell(objects)} |"
         )
     lines += ["", "## Questions", ""]
-    lines.append(
-        f"Each question is in `{QUESTIONS_FILE}`, with its targets and candidates."
-    )
+    lines.append("The following questions give their targets and candidates.")
     lines.append("")
     for n, question in enumerate(preflight.questions(), 1):
         targets = question["targets"]
@@ -985,6 +1056,73 @@ def stop_report(
     return "\n".join(lines) + "\n"
 
 
+_STOP_PENDING = ".d0-stop-publication"
+
+
+def _stop_digest(path: Path) -> str | None:
+    _private_path(path)
+    if not path.exists():
+        return None
+    if not path.is_file():
+        raise CompletionError(f"expected a regular stopped-report file at {path}")
+    return sha256_file(path)
+
+
+def _settle_stop_pair(root: Path, pending: Path, retired: Path) -> None:
+    """Restore questions before exposing the old report, or retire a finished pair."""
+    _private_path(pending)
+    if not pending.exists():
+        return
+    names = (QUESTIONS_FILE, REPORT_FILE)
+    allowed = {"publication.json", *names, *(name + ".old" for name in names)}
+    if not pending.is_dir() or any(
+        item.name not in allowed for item in pending.iterdir()
+    ):
+        raise CompletionError(f"unrecognized stopped-report publication at {pending}")
+    changes = load_json(_private_path(pending / "publication.json"))
+    if not isinstance(changes, dict) or set(changes) != set(names):
+        raise CompletionError("invalid stopped-report publication journal")
+    # The final rename removes the staged report and commits the pair.
+    committed = _stop_digest(pending / REPORT_FILE) is None
+    restore = []
+    for name in names:
+        versions = changes[name]
+        if not isinstance(versions, list) or len(versions) != 2:
+            raise CompletionError("invalid stopped-report publication versions")
+        old, new = versions
+        digests = (new,) if old is None else (old, new)
+        if any(
+            not isinstance(pin, str)
+            or len(pin) != 64
+            or any(c not in "0123456789abcdef" for c in pin)
+            for pin in digests
+        ):
+            raise CompletionError(
+                "invalid SHA256 in stopped-report publication journal"
+            )
+        target = root / name
+        current = _stop_digest(target)
+        if committed:
+            if current != new:
+                raise CompletionError(
+                    f"committed stopped-report file changed: {target}"
+                )
+        elif current != old:
+            backup = pending / (name + ".old")
+            if current not in (None, new) or _stop_digest(backup) != old:
+                raise CompletionError(
+                    f"cannot restore the original stopped-report file: {target}"
+                )
+            restore.append((target, backup, old))
+    for target, backup, old in restore:
+        if old is None:
+            target.unlink()
+        else:
+            os.replace(backup, target)
+    # A process exit during cleanup must not leave a half-deleted live journal.
+    os.replace(pending, retired)
+
+
 def write_stop_b(
     folder: RunFolder,
     run_id: str,
@@ -992,21 +1130,62 @@ def write_stop_b(
     *,
     done: Mapping[str, Any],
 ) -> tuple[Path, Path]:
-    """Write ``questions.json`` and ``report.md`` at the run folder's root (point 7),
-    each through a temporary file. Nothing is written under ``d0/``."""
-    questions = questions_file(folder.run_name, run_id, preflight)
-    report = stop_report(
-        run_name=folder.run_name,
-        run_id=run_id,
-        preflight=preflight,
-        done=done,
-        written=iso(utc_now()),
-    )
-    questions_path = folder.path / QUESTIONS_FILE
-    report_path = folder.path / REPORT_FILE
-    write_json_atomic(questions_path, questions)
-    write_bytes_atomic(report_path, report.encode("utf-8"))
-    return questions_path, report_path
+    """Publish the root questions and report for the same stopped invocation."""
+    root = folder.path
+    pending = root / _STOP_PENDING
+    with (
+        folder.manifest_transaction(),
+        tempfile.TemporaryDirectory(dir=root, prefix=".d0-stop-") as work,
+    ):
+        staging = Path(work)
+        _settle_stop_pair(root, pending, staging / "recovered")
+        incoming = staging / "incoming"
+        incoming.mkdir()
+        write_json_atomic(
+            incoming / QUESTIONS_FILE,
+            questions_file(folder.run_name, run_id, preflight),
+        )
+        report = stop_report(
+            run_name=folder.run_name,
+            run_id=run_id,
+            preflight=preflight,
+            done=done,
+            written=iso(utc_now()),
+            questions_path=incoming / QUESTIONS_FILE,
+        )
+        write_bytes_atomic(incoming / REPORT_FILE, report.encode("utf-8"))
+        changes = {
+            name: [_stop_digest(root / name), _stop_digest(incoming / name)]
+            for name in (REPORT_FILE, QUESTIONS_FILE)
+        }
+        write_json_atomic(incoming / "publication.json", changes)
+        os.replace(incoming, pending)
+        try:
+            # An open old report will refuse its own withdrawal on Windows,
+            # before the writer changes the questions it links to.
+            for name in (REPORT_FILE, QUESTIONS_FILE):
+                target = root / name
+                if _stop_digest(target) != changes[name][0]:
+                    raise CompletionError(
+                        f"stopped-report file changed before withdrawal: {target}"
+                    )
+                if changes[name][0] is not None:
+                    os.replace(target, pending / (name + ".old"))
+            for name in (QUESTIONS_FILE, REPORT_FILE):
+                target = root / name
+                if (
+                    _stop_digest(target) is not None
+                    or _stop_digest(pending / name) != changes[name][1]
+                ):
+                    raise CompletionError(
+                        f"stopped-report file changed during publication: {target}"
+                    )
+                os.replace(pending / name, target)
+        except BaseException:
+            _settle_stop_pair(root, pending, staging / "rolled-back")
+            raise
+        _settle_stop_pair(root, pending, staging / "published")
+    return root / QUESTIONS_FILE, root / REPORT_FILE
 
 
 # -- the entry point ----------------------------------------------------------------------

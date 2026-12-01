@@ -9,6 +9,7 @@ import dataclasses
 import json
 import math
 import re
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -16,13 +17,13 @@ from pydantic import ValidationError
 
 from sketch2sim.optim.engine.config import (
     E4_OFFER,
-    ENGINE_M2,
+    ENGINE,
+    FOUR_PHASE_UNAVAILABLE,
     FROM_WORKBOOK,
     KEEP_DEFAULT,
     LOG_RATIO,
     NO_METRIC_RULE,
     NO_MU_RULE,
-    QLOGNEHVI_REFUSAL,
     ConfigError,
     E4Fields,
     OptimizerConfig,
@@ -37,15 +38,16 @@ from sketch2sim.optim.engine.designs import MORRIS_DELTA, Trajectory
 from sketch2sim.optim.engine.screening import Metric, ScreeningResult, screen
 from sketch2sim.optim.engine.space import Candidate, ObjectiveSpec, SearchSpec
 
-# schemas section 5's example, verbatim (M4's form; "…" is the document's placeholder)
-EXAMPLE_TEXT = """{"engine": "screening -> sobol -> trust_region_qlognehvi (the one fixed sequence; decided)", "sequential": true,
- "active_variables": ["H101_Tout", "purge", "H2_to_tol_fresh", "T101_rec", "T101_P", "E102_Tout"], "scaling": {"purge": "log"},
- "objectives": ["capex_MUSD", "opex_MUSD_y", "co2e_kg_t"], "outcome_constraints": ["reactor_bed1_T_max", "reactor_bed2_T_max", "h2_ratio", "condenser_utility"],
- "phases": [{"name": "screening", "design": "morris", "morris_r": 10, "failed_endpoints": "effects dropped; mu* over the surviving effects, normalized by each metric's range"}, {"name": "init", "design": "sobol", "points": 14, "rule": "sobol_factor x (d + 1), d = 6 kept variables"},
-            {"name": "bayes", "acquisition": "qLogNEHVI", "classifier": "always on: one variational GP classifier; log P(feasible | x) added to the log acquisition", "trust_region": "SCBO", "q": 1, "budget_solves": "remainder", "normalization": "ideal-nadir frame of the archive over the base row and the rows of phases 0 and 1 (from the converged rows when fewer than two of them are feasible; B5), frozen when this phase starts; objectives and the reference point of search.json (objective units) mapped into it and negated for BoTorch; slacks divided by their slack_scale; TAC never in the loop"}],
- "solve_budget": 400, "from_workbook": ["solve_budget", "morris_r", "sobol_factor", "hv_plateau_pct", "hv_window", "seed"], "settings_sha256": "…",
- "benchmark_baselines": ["nsga2", "random"],
- "stopping": {"hv_plateau_pct": 1.0, "hv_window": 30}, "reference_point": "from search.json"}"""
+# Use the approved example itself so the production serializer cannot track a stale copy.
+_SCHEMA_PATH = (
+    Path(__file__).resolve().parents[2] / "docs/optimization/MANIFEST_SCHEMAS.md"
+)
+_SECTION_5 = (
+    _SCHEMA_PATH.read_text(encoding="utf-8")
+    .split("\n## 5. ", 1)[1]
+    .split("\n## 6. ", 1)[0]
+)
+EXAMPLE_TEXT = _SECTION_5.split("```json\n", 1)[1].split("\n```", 1)[0]
 EXAMPLE = json.loads(EXAMPLE_TEXT)
 
 TOP_SIX = "the 6 highest normalized mu*"
@@ -64,6 +66,14 @@ def _suspected(why: str) -> pytest.MarkDecorator:
 
 SHIPPED = {"solve_budget": 400, "morris_r": 10, "sobol_factor": 2}
 SHIPPED |= {"hv_plateau_pct": 1.0, "hv_window": 30, "seed": 0}
+ADDED = {
+    "backbone_evals_per_run": 30,
+    "augmentation_delta": 0.001,
+    "cap_fraction_capex": 0.5,
+    "cobyqa_radius_init": 0.1,
+    "cobyqa_radius_final": 0.001,
+}
+SHIPPED |= ADDED
 META = {"provenance": "workbook:optimizer", "source": None, "source_year": None}
 NAN_INF = _suspected("int(nan) / int(inf) escape as ValueError / OverflowError")
 PCT_INF = _suspected("hv_plateau_pct = inf is read; search.json cannot hold it")
@@ -100,8 +110,32 @@ def test_the_optimizer_block_is_read_as_settings_resolved_json_holds_it() -> Non
     s = optimizer_settings(_settings(**least, hv_plateau_pct=1e-6))
     assert s == OptimizerSettings(1, 2, 1, 1e-6, 1, 0)
     s = optimizer_settings(_settings(solve_budget=400.0, hv_plateau_pct=2, seed=3.0))
-    assert dataclasses.astuple(s) == (400, 10, 2, 2.0, 30, 3)
-    assert [type(v) for v in dataclasses.astuple(s)] == [int, int, int, float, int, int]
+    assert dataclasses.astuple(s) == (
+        400,
+        10,
+        2,
+        2.0,
+        30,
+        3,
+        30,
+        0.001,
+        0.5,
+        0.1,
+        0.001,
+    )
+    assert [type(v) for v in dataclasses.astuple(s)] == [
+        int,
+        int,
+        int,
+        float,
+        int,
+        int,
+        int,
+        float,
+        float,
+        float,
+        float,
+    ]
     for block in ({}, {"optimizer": None}, {"optimizer": {"stopping": 1.0}}):
         with pytest.raises(ConfigError, match="the settings have no optimizer"):
             optimizer_settings(block)
@@ -171,6 +205,83 @@ def test_stop_limits_are_the_three_limits_that_end_a_search() -> None:
     after = {k: optimizer_settings(_settings(**{k: v})) for k, v in new.items()}
     changed = {k for k in new if after[k].stop_limits() != limits}
     assert changed == {"solve_budget", "hv_plateau_pct", "hv_window"}  # A12c
+
+
+def test_the_shipped_workbook_supplies_the_five_backbone_settings(tmp_path) -> None:
+    from openpyxl import load_workbook
+
+    from sketch2sim.optim.settings import (
+        TEMPLATE_PATH,
+        load_settings,
+        settings_identity_sha256,
+        settings_sha256,
+    )
+
+    workbook = load_workbook(TEMPLATE_PATH)
+    sheet = workbook["run"]
+    run_name = next(row for row in sheet.iter_rows() if row[0].value == "run_name")
+    run_name[1].value = "four_phase_fixture"
+    named_copy = tmp_path / "settings.xlsx"
+    workbook.save(named_copy)
+    workbook.close()
+    resolved = load_settings(named_copy).data
+    settings = optimizer_settings(resolved)
+    assert {name: getattr(settings, name) for name in ADDED} == ADDED
+    identity = settings_identity_sha256(resolved)
+
+    def config(data):
+        return build_config(
+            optimizer_settings(data),
+            E4Fields(("x",), {}),
+            EXAMPLE["objectives"],
+            EXAMPLE["outcome_constraints"],
+            settings_sha256(data),
+        ).model_dump(mode="json")
+
+    baseline = config(resolved)
+    changed = {
+        "seed": 73,
+        "backbone_evals_per_run": 12,
+        "augmentation_delta": 0.03,
+        "cap_fraction_capex": 0.25,
+        "cobyqa_radius_init": 0.2,
+        "cobyqa_radius_final": 0.0005,
+    }
+    for name, value in changed.items():
+        edited = copy.deepcopy(resolved)
+        edited["optimizer"][name]["value"] = value
+        assert getattr(optimizer_settings(edited), name) == value
+        assert settings_identity_sha256(edited) != identity
+        new = config(edited)
+        assert new["settings_sha256"] != baseline["settings_sha256"]
+        if name in ("seed", "cobyqa_radius_init", "cobyqa_radius_final"):
+            assert new == baseline | {"settings_sha256": new["settings_sha256"]}
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("backbone_evals_per_run", 0),
+        ("backbone_evals_per_run", 1.5),
+        ("backbone_evals_per_run", True),
+        ("augmentation_delta", 0),
+        ("augmentation_delta", math.inf),
+        ("augmentation_delta", True),
+        ("cap_fraction_capex", 0),
+        ("cap_fraction_capex", 1),
+        ("cap_fraction_capex", math.nan),
+        ("cobyqa_radius_init", 0),
+        ("cobyqa_radius_init", 1.01),
+        ("cobyqa_radius_final", 0),
+        ("cobyqa_radius_final", 0.1),
+        ("cobyqa_radius_final", 0.2),
+    ],
+)
+def test_invalid_backbone_inputs_name_the_setting(key, value) -> None:
+    with pytest.raises(ConfigError, match=key):
+        optimizer_settings(_settings(**{key: value}))
+    with pytest.raises(ConfigError, match=key):
+        dataclasses.replace(OptimizerSettings(400, 10, 2, 1.0, 30, 0), **{key: value})
 
 
 # -- E4's deterministic default (point 5) ------------------------------------------
@@ -285,6 +396,86 @@ def test_a_log_flag_needs_lower_above_zero_a_decade_and_a_kept_variable() -> Non
     assert e4.scaling == dict.fromkeys(SIX, "log")  # the three dropped get none
 
 
+@pytest.mark.parametrize(
+    ("lower_text", "upper_text"),
+    [
+        ("0.07", "0.7"),  # binary multiplication rounds the threshold up
+        ("0.09", "0.9"),  # binary multiplication rounds it down
+        ("0.03", "0.3"),
+        ("7e-5", "7e-4"),
+        ("7.3e-300", "7.3e-299"),
+        ("7.3e299", "7.3e300"),
+        ("1.7e307", "1.7e308"),
+        ("5e-324", "5e-323"),  # smallest positive binary64 lower bound
+    ],
+)
+def test_the_decimal_decade_and_its_adjacent_parsed_floats(
+    lower_text, upper_text
+) -> None:
+    lower, upper = json.loads(f"[{lower_text}, {upper_text}]")
+    bounds = {
+        "below": (lower, math.nextafter(upper, -math.inf)),
+        "threshold": (lower, upper),
+        "above": (lower, math.nextafter(upper, math.inf)),
+    }
+    spec = _spec(tuple(bounds), bounds)
+    flags = {"threshold": "log", "above": "log"}
+    assert log_flags(spec, tuple(bounds)) == flags
+    assert default_e4(_result(dict.fromkeys(bounds, 1.0)), spec).scaling == flags
+
+
+def test_exact_decade_uses_the_available_parsed_bounds() -> None:
+    alias, threshold = json.loads("[0.69999999999999999, 0.7]")
+    assert alias == threshold  # the JSON parser has already lost the difference
+    lower = json.loads("0.07")
+    bounds = {
+        "alias": (lower, alias),
+        "closest_below": (lower, math.nextafter(threshold, -math.inf)),
+    }
+    spec = _spec(tuple(bounds), bounds)
+    assert log_flags(spec, spec.searched) == {"alias": "log"}
+
+
+def test_an_existing_linear_e4_record_is_reused_at_a_decimal_decade() -> None:
+    spec = _spec(("purge",), {"purge": (0.07, 0.7)})
+    assert default_e4(_result({"purge": 1.0}), spec).scaling == {"purge": "log"}
+    stored = {
+        "active_variables": ["purge"],
+        "scaling": {},
+        "source": "default",
+        "rules": {},
+    }
+    e4 = E4Fields.from_json(stored)
+    config = build_config(
+        optimizer_settings(_settings()), e4, EXAMPLE["objectives"], (), "c" * 64
+    )
+    assert e4.as_json() == stored and config.scaling == {}
+    assert OptimizerConfig.model_validate_json(config.model_dump_json()) == config
+
+
+def test_decade_extremes_preserve_the_positive_and_finite_bound_rules() -> None:
+    maximum = float.fromhex("0x1.fffffffffffffp+1023")
+    bounds = {
+        "overflowing_product": (2e307, maximum),
+        "extreme_span": (math.ulp(0.0), maximum),
+        "zero": (0.0, maximum),
+        "negative": (-maximum, maximum),
+    }
+    spec = _spec(tuple(bounds), bounds)
+    assert log_flags(spec, spec.searched) == {"extreme_span": "log"}
+    for invalid in (
+        (1, 1),
+        (4, 2),
+        (0.07, math.inf),
+        (math.nan, 0.7),
+        (-math.inf, 1.0),
+    ):
+        with pytest.raises(
+            ValueError, match="bounds must be finite with lower < upper"
+        ):
+            _spec(("invalid",), {"invalid": invalid})
+
+
 V = tuple(f"v{i}" for i in range(8))
 WEIGHTS = (8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0)
 
@@ -378,19 +569,20 @@ def _mutated(change):
     return data
 
 
-def _m2(e4=None, settings=None, objectives=("opex_MUSD_y",)):
-    """M2's file over the example's kept set."""
-    scaling = {"purge": "log", "T101_P": "linear"}  # a "linear" entry is no flag
+def _four_phase(e4=None, settings=None, objectives=None):
+    scaling = {"purge": "log", "T101_P": "linear"}
     e4 = e4 or E4Fields(tuple(EXAMPLE["active_variables"]), scaling)
     settings = settings or optimizer_settings(_settings())
-    return build_config(settings, e4, objectives, EXAMPLE["outcome_constraints"], "…")
+    ids = EXAMPLE["objectives"] if objectives is None else objectives
+    return build_config(settings, e4, ids, EXAMPLE["outcome_constraints"], "…")
 
 
-def test_the_schemas_example_is_accepted_verbatim() -> None:
-    config = OptimizerConfig.model_validate(EXAMPLE)
-    assert config.model_dump(mode="json") == EXAMPLE  # nothing lost, nothing added
-    assert config.settings_sha256 == "…" and config.phases[2].acquisition == "qLogNEHVI"
+def test_the_builder_and_model_match_the_live_section_5_example() -> None:
+    config = _four_phase()
+    assert config.model_dump(mode="json") == EXAMPLE
+    assert (config.engine, config.from_workbook) == (ENGINE, FROM_WORKBOOK)
     assert OptimizerConfig.model_validate_json(EXAMPLE_TEXT) == config
+    assert OptimizerConfig.model_validate_json(config.model_dump_json()) == config
 
 
 REFUSED = {
@@ -398,14 +590,37 @@ REFUSED = {
     "unknown-phase-field": lambda d: d["phases"][2].update(batch_size=1),
     "scaling-inactive": lambda d: d["scaling"].update(R101_L="log"),
     "scaling-not-log": lambda d: d["scaling"].update(purge="linear"),
-    "four-phases": lambda d: d["phases"].append(copy.deepcopy(d["phases"][2])),
+    "extra-phase": lambda d: d["phases"].append(copy.deepcopy(d["phases"][2])),
     "phases-out-of-order": lambda d: d["phases"].reverse(),
-    "q-2": lambda d: d["phases"][2].update(q=2),
-    "acquisition-qEI": lambda d: d["phases"][2].update(acquisition="qEI"),
+    "q-2": lambda d: d["phases"][3].update(q=2),
+    "acquisition-qEI": lambda d: d["phases"][3].update(acquisition="qEI"),
     "not-sequential": lambda d: d.update(sequential=False),
     "no-active-variable": lambda d: d.update(active_variables=[], scaling={}),
     "active-variables-repeat": lambda d: d["active_variables"].append("purge"),
     "no-objective": lambda d: d.update(objectives=[]),
+    "old-engine": lambda d: d.update(
+        engine="screening -> sobol -> trust_region_qlognei"
+    ),
+    "missing-backbone": lambda d: d["phases"].pop(2),
+    "reordered-subproblems": lambda d: d["phases"][2]["runs"].reverse(),
+    "invalid-cap": lambda d: d["phases"][2]["runs"].__setitem__(
+        3, "min opex_MUSD_y | capex_MUSD <= ideal + 1 range"
+    ),
+    "four-runs": lambda d: d["phases"][2]["runs"].pop(),
+    "wrong-solver": lambda d: d["phases"][2].update(solver="cobyla"),
+    "delta-zero": lambda d: d["phases"][2].update(augmentation_delta=0),
+    "delta-infinite": lambda d: d["phases"][2].update(augmentation_delta=math.inf),
+    "zero-calls": lambda d: d["phases"][2].update(backbone_evals_per_run=0),
+    "changed-failure-action": lambda d: d["phases"][2].update(
+        on_hidden_failure="retry"
+    ),
+    "invalid-settings-digest": lambda d: d.update(settings_sha256="broken"),
+    "infinite-plateau": lambda d: d["stopping"].update(hv_plateau_pct=math.inf),
+    "changed-normalization": lambda d: d["phases"][2].update(normalization="raw"),
+    "no-classifier": lambda d: d["phases"][3].update(classifier="off"),
+    "blank-variable": lambda d: d["active_variables"].append(" "),
+    "one-objective-acquisition": lambda d: d["phases"][3].update(acquisition="qLogNEI"),
+    "missing-workbook-key": lambda d: d["from_workbook"].remove("seed"),
     "morris-r-1": lambda d: d["phases"][0].update(morris_r=1),
     "points-0": lambda d: d["phases"][1].update(points=0),
     "solve-budget-0": lambda d: d.update(solve_budget=0),
@@ -421,16 +636,34 @@ def test_the_model_refuses_what_section_5_does_not_hold(change) -> None:
         OptimizerConfig.model_validate(_mutated(change))
 
 
-def test_m2_writes_the_example_with_its_engine_one_objective_and_qlognei() -> None:
-    m2 = {"engine": ENGINE_M2, "objectives": ["opex_MUSD_y"]}
-    expected = _mutated(lambda d: d.update(m2))
-    expected["phases"][2]["acquisition"] = "qLogNEI"
-    config = _m2()
-    assert config.model_dump(mode="json") == expected
-    assert ENGINE_M2 == EXAMPLE["engine"].replace("qlognehvi", "qlognei")
-    assert FROM_WORKBOOK == tuple(EXAMPLE["from_workbook"])
-    assert OptimizerConfig.model_validate_json(config.model_dump_json()) == config
-    assert check_runnable(config) is None
+def test_backbone_settings_and_case_constraints_are_taken_from_the_inputs() -> None:
+    settings = optimizer_settings(
+        _settings(
+            backbone_evals_per_run=18,
+            augmentation_delta=0.02,
+            cap_fraction_capex=0.375,
+            cobyqa_radius_init=0.2,
+            cobyqa_radius_final=0.01,
+            seed=73,
+        )
+    )
+    e4 = E4Fields(("x",), {})
+    config = build_config(
+        settings, e4, EXAMPLE["objectives"], ("purity_min",), "c" * 64
+    )
+    backbone = config.phases[2]
+    assert (backbone.backbone_evals_per_run, backbone.augmentation_delta) == (18, 0.02)
+    assert backbone.runs[3] == "min opex_MUSD_y | capex_MUSD <= ideal + 0.375 range"
+    assert (config.outcome_constraints, config.settings_sha256) == (
+        ("purity_min",),
+        "c" * 64,
+    )
+    assert (
+        settings.cobyqa_radius_init,
+        settings.cobyqa_radius_final,
+        settings.seed,
+    ) == (0.2, 0.01, 73)
+    assert set(config.model_dump(mode="json")["phases"][2]) == set(EXAMPLE["phases"][2])
 
 
 @pytest.mark.parametrize(
@@ -438,25 +671,134 @@ def test_m2_writes_the_example_with_its_engine_one_objective_and_qlognei() -> No
 )
 def test_init_points_are_sobol_factor_times_d_plus_one(sobol_factor, d, points) -> None:
     values = dict(sobol_factor=sobol_factor, morris_r=4, solve_budget=77, hv_window=12)
-    config = _m2(E4Fields(FILE_ORDER[:d], {}), optimizer_settings(_settings(**values)))
+    config = _four_phase(
+        E4Fields(FILE_ORDER[:d], {}), optimizer_settings(_settings(**values))
+    )
     assert config.phases[1].points == points  # never rounded to a power of two
     assert config.phases[1].rule == f"sobol_factor x (d + 1), d = {d} kept variables"
     assert (config.phases[0].morris_r, config.solve_budget) == (4, 77)
     assert config.stopping.model_dump() == {"hv_plateau_pct": 1.0, "hv_window": 12}
-    check_runnable(config)
     # nothing kept, a repeat, a flag on a variable that is not kept
-    for kept, scaling in (((), {}), (("a", "a"), {}), (("a",), {"b": "log"})):
+    for kept, scaling in (((), {}), (("a", "a"), {})):
         with pytest.raises(ValidationError):
-            _m2(E4Fields(kept, scaling))
+            _four_phase(E4Fields(kept, scaling))
 
 
-@pytest.mark.parametrize("count", [1, 2, 3])
-def test_check_runnable_refuses_qlognehvi_and_more_than_one_objective(count) -> None:
-    objectives = EXAMPLE["objectives"][:count]
-    data = _mutated(lambda d: d.update(objectives=objectives))
-    configs = [OptimizerConfig.model_validate(data)]
-    configs += [_m2(objectives=objectives)] if count > 1 else []
-    for config in configs:  # qLogNEHVI (the example's M4 form), or qLogNEI on several
-        with pytest.raises(ConfigError) as caught:
-            check_runnable(config)
-        assert str(caught.value) == QLOGNEHVI_REFUSAL
+@pytest.mark.parametrize("with_config", [False, True])
+def test_standalone_helper_directs_dispatch_to_the_correct_entry_points(
+    with_config,
+) -> None:
+    with pytest.raises(ConfigError) as caught:
+        if with_config:
+            check_runnable(_four_phase())
+        else:
+            check_runnable()
+    message = str(caught.value)
+    assert message == FOUR_PHASE_UNAVAILABLE
+    assert "run_search" in message and "analytical harness" in message
+    assert "unresolved decisions" in message and "not implemented" not in message
+
+
+@pytest.mark.parametrize(
+    "ids",
+    [
+        ["opex_MUSD_y"],
+        ["capex_MUSD", "opex_MUSD_y", "opex_MUSD_y"],
+        ["opex_MUSD_y", "capex_MUSD", "co2e_kg_t"],
+        ["f1", "f2", "f3"],
+    ],
+)
+def test_the_physical_objective_ids_fix_the_subproblem_roles(ids) -> None:
+    with pytest.raises(ValidationError, match="requires these objectives in order"):
+        _four_phase(objectives=ids)
+    with pytest.raises(ValidationError, match="requires these objectives in order"):
+        OptimizerConfig.model_validate(EXAMPLE | {"objectives": ids})
+
+
+@pytest.mark.parametrize("scaling", [{"b": "log"}, {"b": "linear"}, {"a": "other"}])
+def test_e4_cannot_override_an_unkept_variable_or_scaling_method(scaling) -> None:
+    with pytest.raises(ConfigError, match="E4 scaling"):
+        _four_phase(E4Fields(("a",), scaling))
+
+
+def test_a_bare_string_cannot_become_a_list_of_active_variable_ids() -> None:
+    with pytest.raises(ConfigError, match="active_variables"):
+        _four_phase(E4Fields("purge", {}))
+
+
+def test_a_bare_constraint_id_is_not_split_into_letters() -> None:
+    with pytest.raises(ConfigError, match="outcome_constraints"):
+        build_config(
+            optimizer_settings(_settings()),
+            E4Fields(("x",), {}),
+            EXAMPLE["objectives"],
+            "purity_min",
+            "c" * 64,
+        )
+
+
+@pytest.mark.parametrize(
+    ("count", "rule"),
+    [
+        (14, "other"),
+        (14, "sobol_factor x (d + 1), d = 7 kept variables"),
+        (1, EXAMPLE["phases"][1]["rule"]),
+        (6, EXAMPLE["phases"][1]["rule"]),
+        (13, EXAMPLE["phases"][1]["rule"]),
+        (15, EXAMPLE["phases"][1]["rule"]),
+    ],
+)
+def test_sobol_reader_cross_checks_the_kept_dimension_and_positive_factor(count, rule):
+    document = _mutated(lambda data: data["phases"][1].update(points=count, rule=rule))
+    with pytest.raises(ValidationError, match="Sobol"):
+        OptimizerConfig.model_validate_json(json.dumps(document))
+
+
+@pytest.mark.parametrize("factor", [1, 3, 8, 2**53 + 1])
+def test_sobol_reader_accepts_any_positive_integer_factor(factor) -> None:
+    d = len(EXAMPLE["active_variables"])
+    count = factor * (d + 1)
+    document = _mutated(lambda data: data["phases"][1].update(points=count))
+    assert (
+        OptimizerConfig.model_validate_json(json.dumps(document)).phases[1].points
+        == count
+    )
+
+
+def test_current_analytical_predecessor_preserves_the_parked_sobol_record(
+    tmp_path,
+) -> None:
+    from sketch2sim.optim.engine.harness.runner import run_single_objective
+
+    run_single_objective("branin_c20", seed=0, budget_per_variable=2, out=tmp_path)
+    project_root = _SCHEMA_PATH.parents[2]
+    historical = (
+        project_root
+        / "benchmarks/m2/branin_c20/qlognei_b25/seed_0/optimizer_config.json"
+    )
+    archived = json.loads(historical.read_text(encoding="utf-8"))
+    actual = json.loads(
+        (tmp_path / "optimizer_config.json").read_text(encoding="utf-8")
+    )
+    assert [phase["name"] for phase in actual["phases"]] == [
+        "screening",
+        "init",
+        "bayes",
+    ]
+    assert (
+        actual["phases"][1]
+        == archived["phases"][1]
+        == {
+            "name": "init",
+            "design": "sobol",
+            "points": 6,
+            "rule": "sobol_factor x (d + 1), d = 2 kept variables",
+        }
+    )
+    assert (
+        actual["phases"][2]["acquisition"]
+        == archived["phases"][2]["acquisition"]
+        == "qLogNEI"
+    )
+    with pytest.raises(ValidationError):
+        OptimizerConfig.model_validate(actual)

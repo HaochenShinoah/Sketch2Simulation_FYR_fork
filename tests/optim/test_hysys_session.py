@@ -12,7 +12,10 @@ after it has ended (the alarm thread that had passed ``threading.Timer``'s own c
 
 from __future__ import annotations
 
+import inspect
+import linecache
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -417,19 +420,677 @@ def test_the_session_refuses_when_a_thread_count_cannot_be_read():
         session.start()
 
 
+@pytest.mark.parametrize("first_poll", ["unreadable server", "two then one"])
+def test_ordinary_discovery_never_terminates_the_unrelated_survivor(first_poll):
+    table = FakeTable(DEAD)
+    factory = Factory(table, pids=(5151,), extra=(7777,))
+
+    def dispatch(prog_id):
+        app = factory(prog_id)
+        if first_poll == "unreadable server":
+            table.threads[5151] = None  # trace 1: only unrelated 7777 is readable
+        else:
+            table.later(2, lambda: table.leave(5151))  # trace 2: 7777 survives
+        return app
+
+    session, events = make_session(
+        table, dispatch, pid_wait_s=3, poll_s=1, quit_wait_s=1
+    )
+    try:
+        session.start()
+    except StartRefused:
+        pass
+    else:
+        session.quit()  # exposes the wrong fallback kill if startup claimed 7777
+    assert table.kill_calls == [] and 7777 in table.running()
+    assert factory.apps[0].quit_calls == 0
+    assert session.own_pid is None and session.app is None
+    assert events[-1][0] == "start_failed"
+    assert "ownership_refusal" in events[-1][1]
+
+
+@pytest.mark.parametrize("completion", ["returns", "raises"])
+@pytest.mark.parametrize(
+    "first_poll",
+    [
+        "unreadable server",
+        "two candidates",
+        "listing fails",
+        "threads fail",
+        "missing birth",
+        "old PID running",
+    ],
+)
+def test_start_timer_refusal_survives_a_clean_singleton_at_recovery(
+    first_poll, completion
+):
+    table = FakeTable(DEAD)
+    timers = Timers()
+    factory = Factory(table, pids=(5151,))
+
+    def dispatch(prog_id):
+        app = factory(prog_id)
+        if first_poll == "unreadable server":
+            table.spawn(7777)
+            table.threads[5151] = None
+        elif first_poll == "two candidates":
+            table.spawn(7777)
+        elif first_poll == "listing fails":
+            table.fail_list = True
+        elif first_poll == "threads fail":
+            table.fail_threads = True
+        elif first_poll == "missing birth":
+            table.started[5151] = None
+        else:
+            table.spawn(16716)  # a pre-start ended PID is running beside 5151
+        timers.made[-1].fire()  # trace 3: deadline observes the uncertain census
+        table.fail_list = table.fail_threads = False
+        table.leave(5151)
+        table.threads[16716] = 0
+        if 7777 not in table.threads:
+            table.spawn(7777)
+        if completion == "raises":
+            raise ComError("server unavailable")
+        return app
+
+    session, events = make_session(table, dispatch, timer=timers)
+    with pytest.raises(SessionTimeout, match="nothing was killed"):
+        session.start()
+    assert table.kill_calls == [] and 7777 in table.running()
+    assert factory.apps[0].quit_calls == 0
+    assert session.app is None and session.own_pid is None
+    record = events[-1][1]
+    assert record["pid"] is None and record["quit"] is None and not record["killed"]
+    assert record["start_timeout"]["ownership_refusal"] == record["ownership_refusal"]
+
+
+def test_wedged_dispatch_emits_the_timeout_before_returning_or_outer_watchdog_action():
+    table = FakeTable(DEAD)
+    timers = Timers()
+    factory = Factory(table, pids=(5151,))
+    entered = threading.Event()
+    release = threading.Event()
+    errors = []
+
+    def dispatch(prog_id):
+        app = factory(prog_id)
+        entered.set()
+        assert release.wait(5.0)
+        return app
+
+    session, events = make_session(table, dispatch, timer=timers)
+
+    def run():
+        try:
+            session.start()
+        except SessionTimeout as error:
+            errors.append(error)
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    try:
+        assert entered.wait(5.0)
+        session._clock.now = 300.25
+        timers.made[0].fire()
+        assert worker.is_alive()
+        event, record = events[-1]
+        assert event == "start_timeout"
+        assert record["seconds"] == 300.0 and record["elapsed_s"] == 300.25
+        assert record["pid"] is None and record["killed"] is False
+        assert "host" in record["host_follow_up"]
+        assert table.listings == 1 and not table.kill_calls
+    finally:
+        release.set()
+        worker.join(5.0)
+    assert not worker.is_alive() and len(errors) == 1
+    assert events[-1][0] == "start_failed" and events[-1][1]["start_timeout"] == record
+    assert factory.apps[0].quit_calls == 0 and table.running() == {5151}
+
+
+@pytest.mark.parametrize("failure_point", ["discovery", "recovery", "timer"])
+def test_an_interrupted_census_cannot_be_replaced_by_a_clean_looking_survivor(
+    failure_point,
+):
+    table = FakeTable(DEAD)
+    timers = Timers()
+    factory = Factory(table, pids=(5151,), extra=(7777,))
+
+    def bad_listing():
+        table.leave(5151)
+        raise OSError("interrupted census")
+
+    def dispatch(prog_id):
+        app = factory(prog_id)
+        table.later(1, bad_listing)
+        if failure_point == "timer":
+            timers.made[-1].fire()
+        elif failure_point == "recovery":
+            raise ComError("dispatch failed")
+        return app
+
+    session, events = make_session(table, dispatch, timer=timers)
+    if failure_point == "discovery":
+        with pytest.raises(OSError, match="interrupted census"):
+            session.start()
+        assert table.listings == 2 and table.running() == {7777}
+        assert "interrupted census" in events[-1][1]["ownership_refusal"]
+    else:
+        error = SessionTimeout if failure_point == "timer" else ComError
+        with pytest.raises(error):
+            session.start()
+        assert table.listings == 1 and table.running() == {5151, 7777}
+    assert table.kill_calls == [] and factory.apps[0].quit_calls == 0
+    assert events[-1][0] == "start_failed" and "host" in events[-1][1]["host_follow_up"]
+
+
+def test_refusal_is_retained_if_its_log_fails_as_one_of_two_candidates_leaves():
+    table = FakeTable(DEAD)
+    factory = Factory(table, pids=(5151,), extra=(7777,))
+    events = []
+
+    def log(event, record):
+        if event == "refused":
+            table.leave(5151)
+            raise OSError("full log")
+        events.append((event, record))
+
+    session, _ = make_session(table, factory, log=log)
+    with pytest.raises(OSError, match="full log"):
+        session.start()
+    assert table.kill_calls == [] and table.running() == {7777}
+    assert factory.apps[0].quit_calls == 0
+    assert events[-1][1]["pid"] is None
+    assert "5151, 7777" in events[-1][1]["ownership_refusal"]
+
+
+def test_timeout_before_a_late_exclusive_server_leaves_that_server_untouched():
+    table = FakeTable(DEAD)
+    timers = Timers()
+    factory = Factory(table, pids=(5151,), quit_ends=False)
+
+    def dispatch(prog_id):
+        timers.made[-1].fire()
+        return factory(prog_id)  # positive identification in failed-start recovery
+
+    session, events = make_session(table, dispatch, timer=timers)
+    with pytest.raises(SessionTimeout, match="nothing was killed"):
+        session.start()
+    assert not table.kill_calls and table.running() == {5151}
+    assert factory.apps[0].quit_calls == 0
+    assert events[-1][1]["pid"] is None and events[-1][1]["killed"] is False
+
+
+def test_interrupt_after_an_ambiguous_census_cannot_reassign_ownership_to_its_survivor():
+    table = FakeTable(DEAD)
+    factory = Factory(table, pids=(5151,), extra=(7777,))
+    session, events = make_session(table, factory)
+    observe_code = session._observe_start.__func__.__code__
+    reached = []
+
+    def interrupt(frame, event, arg):
+        if frame.f_code is observe_code and event == "line":
+            if frame.f_locals.get("new") == {5151, 7777}:
+                reached.append(True)
+                table.leave(5151)
+                raise KeyboardInterrupt("census decision interrupted")
+        return interrupt
+
+    previous_trace = sys.gettrace()
+    try:
+        sys.settrace(interrupt)
+        with pytest.raises(KeyboardInterrupt, match="decision interrupted"):
+            session.start()
+    finally:
+        sys.settrace(previous_trace)
+    assert reached == [True]
+    assert not table.kill_calls and table.running() == {7777}
+    assert factory.apps[0].quit_calls == 0 and session.own_pid is None
+    assert events[-1][1]["pid"] is None and "host_follow_up" in events[-1][1]
+
+
+@pytest.mark.parametrize("boundary", ["cancel", "before lock", "in lock barrier"])
+def test_interrupt_at_timer_cancellation_cannot_race_an_ambiguous_callback(boundary):
+    table = FakeTable(DEAD)
+    factory = Factory(table, pids=(5151,), extra=(7777,))
+    timers = Timers()
+    recording = threading.Event()
+    release = threading.Event()
+    workers = []
+    events = []
+
+    def log(event, record):
+        if event == "start_timeout":
+            recording.set()
+            release.wait(0.4)
+        events.append((event, record))
+
+    def dispatch(prog_id):
+        app = factory(prog_id)
+        timer = timers.made[-1]
+        original_cancel = timer.cancel
+
+        def interrupt_after_cancel():
+            original_cancel()
+            table.leave(5151)
+            if boundary == "cancel":
+                raise KeyboardInterrupt("start timer settlement interrupted")
+
+        timer.cancel = interrupt_after_cancel
+        worker = threading.Thread(target=timer.fire, daemon=True)
+        workers.append(worker)
+        worker.start()
+        assert recording.wait(5.0)
+        return app
+
+    def interrupt(frame, event, arg):
+        target = "settle" if boundary == "before lock" else "_seal"
+        if (
+            boundary != "cancel"
+            and event == "line"
+            and frame.f_code.co_name == target
+            and timers.made
+            and timers.made[0].cancelled
+        ):
+            raise KeyboardInterrupt("start timer settlement interrupted")
+        return interrupt
+
+    session, _ = make_session(table, dispatch, timer=timers, log=log)
+    previous_trace = sys.gettrace()
+    try:
+        sys.settrace(interrupt)
+        with pytest.raises(KeyboardInterrupt, match="settlement interrupted"):
+            session.start()
+    finally:
+        sys.settrace(previous_trace)
+        release.set()
+        workers[0].join(5.0)
+    assert events[-1][1]["start_timeout"]["pid"] is None
+    assert table.listings == 1
+    assert not table.kill_calls and table.running() == {7777}
+    assert factory.apps[0].quit_calls == 0 and session.own_pid is None
+    assert "host_follow_up" in events[-1][1]
+
+
+@pytest.mark.parametrize("completion", ["returns", "raises"])
+@pytest.mark.parametrize("change", ["reused", "already gone"])
+def test_timed_out_start_cannot_terminate_or_claim_an_absent_or_recycled_pid(
+    change, completion
+):
+    table = FakeTable(DEAD)
+    factory = Factory(table, pids=(5151,))
+    timers = Timers()
+
+    def dispatch(prog_id):
+        app = factory(prog_id)
+        if change == "reused":
+            table.spawn(5151)
+        else:
+            table.leave(5151)
+        timers.made[-1].fire()
+        if completion == "raises":
+            raise ComError("dispatch ended")
+        return app
+
+    session, events = make_session(table, dispatch, timer=timers)
+    with pytest.raises(SessionTimeout, match="nothing was killed"):
+        session.start()
+    assert not table.kill_calls and factory.apps[0].quit_calls == 0
+    assert table.running() == ({5151} if change == "reused" else set())
+    record = events[-1][1]
+    for receipt in (record, record["start_timeout"]):
+        assert receipt["pid"] is None and receipt["killed"] is False
+
+
+@pytest.mark.parametrize("change", ["reused", "already gone"])
+def test_authenticated_startup_cleanup_only_attests_its_recorded_identity_ended(change):
+    table = FakeTable(DEAD)
+    factory = Factory(table, pids=(5151,), fail_visible=True, quit_ends=False)
+    real_kill = table.kill
+
+    def replace_before_kill(pid, started):
+        if change == "reused":
+            table.spawn(pid)
+        else:
+            table.leave(pid)
+        return real_kill(pid, started)
+
+    table.kill = replace_before_kill
+    session, events = make_session(table, factory)
+    with pytest.raises(ComError):
+        session.start()
+    assert len(table.kill_calls) == 1 and table.killed == []
+    assert table.running() == ({5151} if change == "reused" else set())
+    assert events[-1][1]["killed"] is None
+    assert events[-1][1]["termination_status"] == "ended_or_already_gone"
+
+
+@pytest.mark.parametrize(
+    "boundary",
+    ["before construction", "before arm", "arming", "after arm", "before factory"],
+)
+def test_foreign_pid_is_untouchable_if_interrupt_precedes_factory_entry(boundary):
+    table = FakeTable(DEAD)
+    timers = Timers()
+    factory = Factory(table, pids=(5151,))
+
+    def make_timer(seconds, action):
+        timer = timers(seconds, action)
+        original_start = timer.start
+
+        def arm():
+            original_start()
+            if boundary in {"arming", "after arm"}:
+                table.spawn(7777)
+                if boundary == "arming":
+                    timer.fire()
+                raise KeyboardInterrupt("arm interrupted")
+
+        timer.start = arm
+        return timer
+
+    session, events = make_session(table, factory, timer=make_timer)
+    lines, first = inspect.getsourcelines(session.start)
+    statement = {
+        "before construction": "timer = _Alarm(",
+        "before arm": "timer.start()",
+    }.get(boundary, "self.app = self._dispatch(PROG_ID)")
+    stop = next(first + i for i, line in enumerate(lines) if statement in line)
+
+    def interrupt(frame, event, arg):
+        if (
+            boundary in {"before construction", "before arm", "before factory"}
+            and event == "line"
+        ):
+            if (
+                frame.f_code is session.start.__func__.__code__
+                and frame.f_lineno == stop
+            ):
+                table.spawn(7777)
+                raise KeyboardInterrupt("factory not entered")
+        return interrupt
+
+    previous = sys.gettrace()
+    try:
+        sys.settrace(interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            session.start()
+    finally:
+        sys.settrace(previous)
+    if timers.made:
+        timers.made[0].fire()  # a delayed timer may wake after its cancel
+        assert timers.made[0].cancelled
+    assert factory.apps == [] and not table.kill_calls and table.running() == {7777}
+    assert session.app is None and session.own_pid is None
+    assert events[-1][0] == "start_failed" and "host_follow_up" in events[-1][1]
+
+
+def test_timer_expiry_while_arming_cannot_launch_a_late_factory_or_kill_another_pid():
+    table = FakeTable(DEAD)
+    timers = Timers()
+    factory = Factory(table, pids=(5151,))
+
+    def make_timer(seconds, action):
+        timer = timers(seconds, action)
+        real_start = timer.start
+
+        def expire_immediately():
+            real_start()
+            table.spawn(7777)
+            timer.fire()
+
+        timer.start = expire_immediately
+        return timer
+
+    session, events = make_session(table, factory, timer=make_timer)
+    with pytest.raises(SessionTimeout):
+        session.start()
+    assert factory.apps == []
+    assert (
+        timers.made[0].cancelled and not table.kill_calls and table.running() == {7777}
+    )
+    assert events[-1][1]["pid"] is None and "host_follow_up" in events[-1][1]
+
+
+@pytest.mark.parametrize("expired", [False, True])
+def test_interrupted_factory_prologue_cannot_claim_a_process_before_activation(expired):
+    table = FakeTable(DEAD)
+    activated = []
+    timers = Timers()
+
+    def before_activation():
+        table.spawn(7777)
+        if expired:
+            timers.made[0].fire()
+        raise KeyboardInterrupt("lazy import interrupted before COM activation")
+
+    def dispatch(prog_id):
+        before_activation()
+        activated.append(True)
+        return FakeApp(table, 5151)
+
+    session, events = make_session(table, dispatch, timer=timers)
+    with pytest.raises(KeyboardInterrupt, match="lazy import interrupted"):
+        session.start()
+    assert not activated and not table.kill_calls and table.running() == {7777}
+    assert events[-1][1]["pid"] is None and "host_follow_up" in events[-1][1]
+
+
+def test_startup_deadline_elapsed_during_timer_arming_prevents_factory_invocation():
+    table = FakeTable(DEAD)
+    timers = Timers()
+    factory = Factory(table, pids=(5151,))
+
+    def timer_factory(seconds, action):
+        timer = timers(seconds, action)
+        real_start = timer.start
+
+        def arm():
+            real_start()
+            table.spawn(7777)
+            session._clock.now = seconds + 1
+
+        timer.start = arm
+        return timer
+
+    session, events = make_session(table, factory, timer=timer_factory)
+    with pytest.raises(SessionTimeout):
+        session.start()
+    assert factory.apps == [] and not table.kill_calls and table.running() == {7777}
+    assert events[-1][1]["start_timeout"]["elapsed_s"] == 301.0
+
+
+def test_missing_application_handle_cannot_authorize_a_pid_claim():
+    table = FakeTable(DEAD)
+
+    def dispatch(prog_id):
+        table.spawn(7777)
+        return None
+
+    session, events = make_session(table, dispatch)
+    with pytest.raises(StartRefused, match="no application handle"):
+        session.start()
+    assert not table.kill_calls and table.listings == 1 and table.running() == {7777}
+    assert events[-1][1]["pid"] is None and "host_follow_up" in events[-1][1]
+
+
+@pytest.mark.parametrize("elapsed", [299.999, 300.0, 301.0])
+@pytest.mark.parametrize("completion", ["returns", "raises"])
+def test_start_checks_its_elapsed_deadline_even_if_timer_has_not_had_cpu(
+    elapsed, completion
+):
+    table = FakeTable(DEAD)
+    factory = Factory(table, pids=(5151,))
+
+    def dispatch(prog_id):
+        app = factory(prog_id)
+        session._clock.now = elapsed
+        if completion == "raises":
+            raise ComError("activation failed")
+        return app
+
+    session, events = make_session(table, dispatch)
+    if elapsed < session.start_timeout_s and completion == "returns":
+        session.start()
+        assert session.own_pid == 5151
+        session.quit()
+        assert factory.apps[0].quit_calls == 1
+    elif elapsed < session.start_timeout_s:
+        with pytest.raises(ComError):
+            session.start()
+        assert factory.apps[0].quit_calls == 0
+    else:
+        with pytest.raises(SessionTimeout):
+            session.start()
+        immediate = [record for event, record in events if event == "start_timeout"]
+        assert len(immediate) == 1 and immediate[0]["elapsed_s"] == elapsed
+        assert events[-1][1]["start_timeout"] == immediate[0]
+        assert session.own_pid is None and 5151 in table.running()
+        assert factory.apps[0].quit_calls == 0 and table.kill_calls == []
+
+
+@pytest.mark.parametrize("elapsed", [299.0, 300.0, 301.0])
+@pytest.mark.parametrize("boundary", ["before settle", "after cancel"])
+def test_interrupt_while_settling_checks_the_original_deadline_once(elapsed, boundary):
+    table = FakeTable(DEAD)
+    timers = Timers()
+    factory = Factory(table, pids=(5151,), extra=(7777,))
+    interrupt = KeyboardInterrupt("original Ctrl+C")
+    reached = []
+
+    def dispatch(prog_id):
+        app = factory(prog_id)
+        session._clock.now = elapsed
+        return app
+
+    session, events = make_session(table, dispatch, timer=timers)
+    target = "start" if boundary == "before settle" else "settle"
+    statement = (
+        "timer.settle("
+        if boundary == "before settle"
+        else "self._seal(deadline_passed)"
+    )
+
+    def trace(frame, event, arg):
+        if event == "line" and frame.f_code.co_name == target and not reached:
+            if statement in linecache.getline(frame.f_code.co_filename, frame.f_lineno):
+                reached.append(True)
+                raise interrupt
+        return trace
+
+    previous = sys.gettrace()
+    try:
+        sys.settrace(trace)
+        with pytest.raises(KeyboardInterrupt) as caught:
+            session.start()
+    finally:
+        sys.settrace(previous)
+    assert reached == [True] and caught.value is interrupt
+    assert timers.made[0].cancelled
+    assert not table.kill_calls and factory.apps[0].quit_calls == 0
+    assert session.own_pid is None and table.running() == {5151, 7777}
+    assert events[-1][0] == "start_failed"
+    receipts = [record for event, record in events if event == "start_timeout"]
+    if elapsed >= 300:
+        assert len(receipts) == 1 and receipts[0]["elapsed_s"] == elapsed
+        assert events[-1][1]["start_timeout"] == receipts[0]
+    else:
+        assert not receipts and "start_timeout" not in events[-1][1]
+    completed = list(events)
+    timers.made[0].fire()
+    assert events == completed  # no late write to a caller's already closed journal
+
+
+@pytest.mark.parametrize("elapsed", [299.0, 300.0, 301.0])
+def test_missing_handle_after_the_deadline_is_a_timeout_and_before_it_a_refusal(
+    elapsed,
+):
+    table = FakeTable(DEAD)
+
+    def dispatch(prog_id):
+        table.spawn(7777)
+        session._clock.now = elapsed
+        return None
+
+    session, events = make_session(table, dispatch)
+    expected = StartRefused if elapsed < 300 else SessionTimeout
+    with pytest.raises(expected):
+        session.start()
+    assert (
+        not table.kill_calls and table.running() == {7777} and session.own_pid is None
+    )
+    assert sum(event == "start_timeout" for event, _ in events) == int(elapsed >= 300)
+    assert ("start_timeout" in events[-1][1]) == (elapsed >= 300)
+
+
+def test_timeout_receipt_failure_cannot_allow_recovery_to_claim_a_live_pid():
+    table = FakeTable(DEAD)
+    factory = Factory(table, pids=(5151,))
+    timers = Timers()
+    events = []
+
+    def log(event, record):
+        if event == "start_timeout":
+            raise OSError("timeout log refused")
+        events.append((event, record))
+
+    def dispatch(prog_id):
+        app = factory(prog_id)
+        timers.made[0].fire()
+        return app
+
+    session, _ = make_session(table, dispatch, timer=timers, log=log)
+    with pytest.raises(SessionTimeout):
+        session.start()
+    assert not table.kill_calls and factory.apps[0].quit_calls == 0
+    assert table.listings == 1 and table.running() == {5151}
+    assert "timeout log refused" in events[-1][1]["start_timeout"]["error"]
+
+
+def test_failed_dispatch_with_an_unreadable_server_cannot_claim_a_readable_neighbor():
+    table = FakeTable(DEAD)
+
+    def dispatch(prog_id):
+        table.spawn(5151, threads=None)
+        table.spawn(7777)
+        raise ComError("dispatch failed")
+
+    session, events = make_session(table, dispatch)
+    with pytest.raises(ComError, match="dispatch failed"):
+        session.start()
+    assert table.kill_calls == [] and 7777 in table.running()
+    assert table.listings == 1 and events[-1][1]["pid"] is None
+    assert "host" in events[-1][1]["host_follow_up"]
+
+
+def test_an_ambiguous_attempt_does_not_taint_a_separate_start_after_the_host_is_clear():
+    table = FakeTable(DEAD)
+    factory = Factory(table, pids=(5151, 5152), extra=(7777,))
+    session, _ = make_session(table, factory)
+    with pytest.raises(StartRefused):
+        session.start()
+    table.leave(5151)
+    table.leave(7777)
+    factory.extra.clear()
+    session.start()
+    assert session.own_pid == 5152 and session.own_started == table.started[5152]
+    session.quit()
+    assert [app.quit_calls for app in factory.apps] == [0, 1]
+    assert not table.kill_calls and not table.running()
+
+
 def test_two_new_processes_leave_the_session_without_a_pid_of_its_own():
     table = FakeTable()
     factory = Factory(table, extra=(6001,))
     session, events = make_session(table, factory)
     with pytest.raises(StartRefused, match="no single new"):
         session.start()
-    assert factory.apps[0].quit_calls == 1 and session.app is None
+    assert factory.apps[0].quit_calls == 0 and session.app is None
     assert table.kill_calls == []  # it kills nothing it cannot call its own
     reason = "no single new AspenHysys.exe appeared after the start (new: [5001, 6001])"
     assert ("refused", {"reason": reason, "new": [5001, 6001]}) in events
 
 
-def test_a_quit_that_hangs_after_a_refused_identification_kills_nothing():
+def test_an_unidentified_dispatch_never_enters_quit_or_its_watchdog():
     table = FakeTable()
     timers = Timers()
     factory = Factory(
@@ -440,7 +1101,7 @@ def test_a_quit_that_hangs_after_a_refused_identification_kills_nothing():
     session, events = make_session(table, factory, timer=timers)
     with pytest.raises(StartRefused):
         session.start()
-    assert timers.made[-1].seconds == 90.0  # the Quit ran under its watchdog
+    assert len(timers.made) == 1 and timers.made[0].cancelled  # only the start timer
     assert table.kill_calls == [] and {5001, 6001} <= table.running()
     assert events[-1][0] == "start_failed" and events[-1][1]["pid"] is None
 
@@ -516,27 +1177,23 @@ def test_a_new_process_whose_start_time_cannot_be_read_is_not_taken_for_its_own(
     session, _ = make_session(table, dispatch)
     with pytest.raises(StartRefused, match=r"start time .* \(PID 5001\) could not be"):
         session.start()
-    assert factory.apps[0].quit_calls == 1 and table.kill_calls == []
+    assert factory.apps[0].quit_calls == 0 and table.kill_calls == []
     assert session.app is None and session.own_pid is None
 
 
-def test_a_dispatch_that_raises_after_starting_ends_only_its_own_process():
+def test_a_dispatch_error_without_a_handle_leaves_a_new_pid_for_host_review():
     table = FakeTable(DEAD)
     factory = Factory(table, raise_after=True)
     session, events = make_session(table, factory)
     with pytest.raises(RuntimeError, match="did not register"):
         session.start()
-    assert table.killed == [5001]
+    assert not table.kill_calls and table.running() == {5001}
     assert session.own_pid is None and session.app is None
-    assert events[-1] == (
-        "start_failed",
-        {
-            "cause": "RuntimeError: the server did not register in time",
-            "quit": None,
-            "killed": True,
-            "pid": 5001,
-        },
+    event, record = events[-1]
+    assert (
+        event == "start_failed" and record["pid"] is None and record["killed"] is False
     )
+    assert "host" in record["host_follow_up"]
 
 
 def test_a_dispatch_that_raises_beside_a_second_new_process_kills_nothing():
@@ -547,7 +1204,7 @@ def test_a_dispatch_that_raises_beside_a_second_new_process_kills_nothing():
         session.start()
     assert table.kill_calls == [] and {5001, 6001} <= table.running()
     assert session.own_pid is None
-    assert events[-1][1]["new"] == [5001, 6001] and events[-1][1]["pid"] is None
+    assert table.listings == 1 and events[-1][1]["pid"] is None
 
 
 def test_a_second_start_is_refused():
@@ -574,15 +1231,15 @@ def test_an_error_after_the_dispatch_ends_the_own_process_and_is_raised_again(
     assert table.killed == ([] if quit_ends else [5001])  # a kill only after the wait
     assert 5001 not in table.running()
     assert session.app is None and session.own_pid is None
-    assert events[-1] == (
-        "start_failed",
-        {
-            "cause": "ComError: Call was rejected by callee.",
-            "quit": True,
-            "killed": not quit_ends,
-            "pid": 5001,
-        },
-    )
+    record = {
+        "cause": "ComError: Call was rejected by callee.",
+        "quit": True,
+        "killed": False if quit_ends else None,
+        "pid": 5001,
+    }
+    if not quit_ends:
+        record["termination_status"] = "ended_or_already_gone"
+    assert events[-1] == ("start_failed", record)
     following, _ = make_session(table, Factory(table, pids=(5002,)))
     following.start()  # nothing of the failed start is left running
     assert following.own_pid == 5002
@@ -602,10 +1259,11 @@ def test_a_log_that_fails_during_the_start_still_ends_the_own_process(failing):
     session, _ = make_session(table, factory, log=log)
     with pytest.raises(OSError, match="No space left"):
         session.start()
-    assert factory.apps[0].quit_calls == 1 and table.kill_calls == []
-    assert 5001 not in table.threads
+    assert table.kill_calls == []
     if failing == "refused":
-        assert 6001 in table.running()  # not its own: never touched
+        assert factory.apps[0].quit_calls == 0 and table.running() == {5001, 6001}
+    else:
+        assert factory.apps[0].quit_calls == 1 and 5001 not in table.threads
     assert events[-1][0] == "start_failed"
     assert session.app is None and session.own_pid is None
 
@@ -645,7 +1303,7 @@ def test_a_start_that_fails_inside_with_leaves_nothing_running():
 
 
 # --------------------------------------------------------------------------- the start timer
-def test_a_dispatch_that_does_not_return_is_ended_by_the_start_timer():
+def test_dispatch_error_after_start_timeout_preserves_the_unverified_server():
     table = FakeTable(DEAD)
     timers = Timers()
 
@@ -655,21 +1313,18 @@ def test_a_dispatch_that_does_not_return_is_ended_by_the_start_timer():
         raise ComError("the server process ended")  # what the pending call raises
 
     session, events = make_session(table, dispatch, timer=timers)
-    with pytest.raises(SessionTimeout, match=r"within 300.0 s: PID 5001 killed"):
+    with pytest.raises(SessionTimeout, match="within 300.0 s"):
         session.start()
     start_timer = timers.made[0]
     assert start_timer.seconds == 300.0 and start_timer.daemon and start_timer.cancelled
-    assert table.kill_calls == [(5001, table.started[5001])]  # only the new process
-    assert table.killed == [5001] and session.app is None and session.own_pid is None
+    assert not table.kill_calls and table.running() == {5001}
+    assert session.app is None and session.own_pid is None
     event, record = events[-1]
-    assert event == "start_failed"
-    assert record["killed"] is True and record["pid"] == 5001
-    assert record["start_timeout"] == {
-        "new": [5001],
-        "pid": 5001,
-        "started": table.started[5001],
-        "killed": True,
-    }
+    assert (
+        event == "start_failed" and record["pid"] is None and record["killed"] is False
+    )
+    assert record["start_timeout"] == events[-2][1]
+    assert events[-2][0] == "start_timeout"
 
 
 def test_the_start_timer_kills_nothing_without_a_single_new_process():
@@ -686,7 +1341,9 @@ def test_the_start_timer_kills_nothing_without_a_single_new_process():
     with pytest.raises(SessionTimeout, match="nothing was killed"):
         session.start()
     assert table.kill_calls == [] and {5001, 6001} <= table.running()
-    assert events[-1][1]["start_timeout"] == {"new": [5001, 6001]}
+    timeout = events[-1][1]["start_timeout"]
+    assert timeout["pid"] is None and timeout["killed"] is False
+    assert table.listings == 1 and "verified" in timeout["ownership_refusal"]
 
 
 def test_a_dispatch_that_returns_after_the_start_timer_fired_is_a_timeout():
@@ -700,11 +1357,17 @@ def test_a_dispatch_that_returns_after_the_start_timer_fired_is_a_timeout():
         return app
 
     session, events = make_session(table, dispatch, timer=timers)
-    with pytest.raises(SessionTimeout, match="PID 5001 killed"):
+    with pytest.raises(SessionTimeout, match="nothing was killed"):
         session.start()
-    assert table.killed == [5001] and factory.apps[0].quit_calls == 1
+    assert (
+        not table.kill_calls
+        and table.running() == {5001}
+        and factory.apps[0].quit_calls == 0
+    )
     assert session.app is None and session.own_pid is None
-    assert events[-1][1]["killed"] is True
+    assert (
+        events[-1][1]["killed"] is False and "host" in events[-1][1]["host_follow_up"]
+    )
 
 
 def test_timers_that_go_off_after_their_call_returned_kill_nothing():

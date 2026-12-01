@@ -44,8 +44,7 @@ F1 runs and the report is written."). This module reads an error exit as ending 
 as a rule that ends the loop; F1 is M4's. C0's CLI uses the exit codes 2, 3 and 4.
 
 What M2 can reach (point 7): ``RestartLimit`` (B7); every other ``SessionError``, among
-them a HYSYS that has gone with no deadline fired (E1's R3.1, and item I1 at the gate's
-read); ``EvaluatorError``, among them an error of E2's engine and a failure of the ladder;
+them a HYSYS that cannot restart or reopen its base (B7); ``EvaluatorError``, among them an error of E2's engine and a failure of the ladder;
 ``GateError``; ``RunFolderError``; and any other ``Exception`` (kind ``unexpected``). The
 third trigger of A9b, an LLM output rejected three times, is M3's: such an agent raises
 :class:`ErrorExit` with the kind :data:`LLM_REJECTED`, which the guard records as given.
@@ -65,7 +64,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any
 
-from sketch2sim.optim.evaluator import EvaluatorError, EvaluatorStop
+from sketch2sim.optim.evaluator import EvaluationMonitor, EvaluatorError, EvaluatorStop
 from sketch2sim.optim.gate import GateError
 from sketch2sim.optim.hysys import RestartLimit, SessionError, StartRefused
 from sketch2sim.optim.run_folder import RunFolder, RunFolderError
@@ -77,6 +76,7 @@ __all__ = [
     "LLM_REJECTED",
     "UNEXPECTED",
     "ErrorExit",
+    "EvaluationMonitor",
     "Guard",
     "error_exit",
     "exit_kind",

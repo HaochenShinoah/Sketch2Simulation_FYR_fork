@@ -5,9 +5,8 @@ the reference feed, old basis, arithmetic data only); schemas 10's illustrative 
 (toluene 950, hydrogen 2000 USD/t); Turton et al., 4th ed. (2012), read in the text
 extracted under orch_rules.md rule 6, physical PDF pages: Example 8.9 (a) to (f),
 pp. 268-269, and Example 8.8, p. 266 (toluene 1.033 USD/kg in its arithmetic). The
-conversion columns of H1 and the heating values of H2 do not exist in the workbook:
-where a test needs them it adds them to the resolved dict, labelled as the proposed
-columns (k_proposed_rows.md), never as shipped values.
+historical conversion fixture preserves K's original by-hand steam and cooling-water
+values. Tests of missing settings remove the relevant entries from their resolved copy.
 """
 
 from __future__ import annotations
@@ -63,12 +62,24 @@ def cs4(cs4_workbook: Path) -> dict:
     return load_settings(cs4_workbook, now=FIXED_NOW).data
 
 
+def _set_test_price(wb: WorkbookEditor, row: dict) -> None:
+    """Set an illustrative price in a test copy of either workbook generation."""
+    match = {"material": row["material"], "region": row["region"]}
+    try:
+        wb.wide_cell("tbl_prices", match, "value")
+    except KeyError:
+        wb.add_row("tbl_prices", row)
+    else:
+        for column, value in row.items():
+            wb.set_wide("tbl_prices", match, column, value)
+
+
 def _with_prices(path: Path) -> dict:
     """The workbook copy with schemas 10's illustrative toluene and hydrogen rows."""
     with WorkbookEditor(path) as wb:
         for material, value, year in (("toluene", 950, 2026), ("hydrogen", 2000, 2025)):
-            wb.add_row(
-                "tbl_prices",
+            _set_test_price(
+                wb,
                 {
                     "material": material,
                     "role": "raw_material",
@@ -84,7 +95,7 @@ def _with_prices(path: Path) -> dict:
 
 
 def _with_h1_h2(data: dict) -> dict:
-    """The proposed H1 columns and H2 heating values (k_proposed_rows.md), added by hand."""
+    """K's historic arithmetic fixture, including its original MP/LP steam and water inputs."""
     out = copy.deepcopy(data)
     for name, value in (
         ("HP Steam", 1699.3),
@@ -108,7 +119,12 @@ def _with_h1_h2(data: dict) -> dict:
 
 def _loads(oracle: dict, scale: float = 1.0) -> list[Load]:
     return [
-        Load(key, utility, oracle["duties_kW"][name] * scale)
+        Load(
+            key,
+            utility,
+            oracle["duties_kW"][name] * scale,
+            drive_efficiency=1.0 if utility == "Electricity" else None,
+        )
         for key, (name, utility) in CS4_STREAMS.items()
     ]
 
@@ -176,6 +192,11 @@ class TestKernels:
     def test_an_exponent_of_zero_reads_no_input(self):
         assert opex.uv_coefficient(1.0, 2.0, None, 0.0, None, 0.0) == 3.0
 
+    def test_an_inactive_uv_term_reads_neither_axis(self):
+        assert opex.uv_coefficient(2, 0, None, 1, None, -3) == 2
+        with pytest.raises(MetricsError, match="finite"):
+            opex.uv_coefficient(2, 0, None, float("nan"), None, -3)
+
     def test_a_blank_input_with_a_nonzero_exponent_is_refused(self):
         with pytest.raises(MetricsError, match="blank"):
             opex.uv_coefficient(0.0, 2.7e-5, None, -0.9, None, 0.0)
@@ -221,6 +242,13 @@ class TestKernels:
         expected = 0.6 * 100.0**-0.9 * t**-3 * 800.2 + 1.1e6 * t**-5 * 3.72  # identity
         assert price == pytest.approx(expected, rel=1e-12)
 
+    @pytest.mark.parametrize("kernel", [opex.stream_mass_kg_h, opex.credit_GJ_h])
+    def test_physically_signed_component_flows_are_refused_by_the_kernels(self, kernel):
+        with pytest.raises(MetricsError, match="component flow Methane is negative"):
+            kernel(
+                {"Hydrogen": 10, "Methane": -1}, {"Hydrogen": 2.016, "Methane": 16.043}
+            )
+
     def test_a_stream_mass_needs_every_molecular_weight(self):
         with pytest.raises(MetricsError, match="molecular weight"):
             opex.stream_mass_kg_h({"Water": 1.0}, MW)
@@ -228,6 +256,12 @@ class TestKernels:
 
 class TestShippedWorkbook:
     def test_opex_is_none_and_every_gap_is_named(self, cs4, oracle):
+        for material in ("toluene", "hydrogen"):
+            cs4["prices"].pop(material, None)
+        for level in ("LP Steam", "MP Steam", "HP Steam"):
+            cs4["utilities"][level].pop(opex.STEAM_LATENT_HEAT, None)
+        for prop in (opex.CW_HEAT_CAPACITY, opex.CW_DENSITY):
+            cs4["utilities"]["Cooling Water"].pop(prop, None)
         rows = opex.read_rows(cs4, USED, ["toluene", "hydrogen"])
         assert set(rows.missing) == {
             "prices.toluene (C1.1)",
@@ -253,7 +287,9 @@ class TestShippedWorkbook:
             assert costs[key] is None
         assert r.prices_used == ("prices.natural_gas", "utilities.Electricity")
 
-    def test_fired_heat_and_electricity_are_priced_from_shipped_rows(self, cs4, oracle):
+    def test_shipped_rates_price_fired_heat_and_an_explicit_unity_drive(
+        self, cs4, oracle
+    ):
         rows = opex.read_rows(cs4, USED, [])
         r = opex.compute(
             rows, _loads(oracle), feeds=[], credited=[], molecular_weights=MW
@@ -265,7 +301,39 @@ class TestShippedWorkbook:
         assert r.utility_cost_by_unit_MUSD_y["P-101A/B"] == pytest.approx(
             power, rel=1e-12
         )
-        assert r.flags["P-101A/B"] == (metrics.FLAG_DRIVE_EFFICIENCY,)
+        assert "drive efficiency of P-101A/B" not in r.missing
+
+    def test_two_electric_drives_use_their_own_efficiencies(self, cs4):
+        rows = opex.read_rows(cs4, ["Electricity"], [])
+        loads = [
+            Load("pump", "Electricity", -86, 0.86),
+            Load("compressor", "Electricity", 90, 0.90),
+        ]
+        result = opex.compute(rows, loads, feeds=[], credited=[], molecular_weights={})
+        one_drive = 100 * rows.electricity_price * rows.hours / 1e6
+        assert result.utility_cost_by_unit_MUSD_y == pytest.approx(
+            {"pump": one_drive, "compressor": one_drive}
+        )
+        assert result.opex_MUSD_y == pytest.approx(2 * one_drive)
+        assert result.flags["pump"] == (metrics.FLAG_DUTY_SIGN,)
+        assert result.prices_used == ("utilities.Electricity",)
+
+    @pytest.mark.parametrize("shaft_kW", [0, 86])
+    def test_a_missing_drive_leaves_independent_costs_available(self, cs4, shaft_kW):
+        rows = opex.read_rows(cs4, ["Electricity", "Fired Heat"], [])
+        loads = [
+            Load("missing", "Electricity", shaft_kW),
+            Load("known", "Electricity", 90, 0.90),
+            Load("H", "Fired Heat", 1000),
+        ]
+        result = opex.compute(rows, loads, feeds=[], credited=[], molecular_weights={})
+        assert result.utility_cost_by_unit_MUSD_y["missing"] is None
+        assert result.utility_cost_by_unit_MUSD_y["known"] == pytest.approx(
+            100 * rows.electricity_price * rows.hours / 1e6
+        )
+        assert result.utility_cost_by_unit_MUSD_y["H"] > 0
+        assert result.opex_MUSD_y is None
+        assert result.missing == ("drive efficiency of missing",)
 
 
 class TestWithTheProposedRows:
@@ -311,12 +379,37 @@ class TestWithTheProposedRows:
         )
         assert opex.FEED_PRICE_BASIS == "whole_stream_mass"
 
+    def test_hydrogen_feed_cost_does_not_read_the_transaction_label(self, cs4, oracle):
+        class PriceRow(dict):
+            def get(self, key, default=None):
+                assert key != "basis", "the transaction-basis cell is provenance only"
+                return super().get(key, default)
+
+            def __getitem__(self, key):
+                assert key != "basis", "the transaction-basis cell is provenance only"
+                return super().__getitem__(key)
+
+        cs4["prices"]["hydrogen"] = PriceRow(
+            role="raw_material",
+            value=973.5,
+            unit="USD/t",
+            basis="spot",
+            source_year=2008,
+        )
+        rows = opex.read_rows(cs4, [], ["hydrogen"])
+        feed = _feeds(oracle)[1]
+        result = opex.compute(rows, [], feeds=[feed], credited=[], molecular_weights=MW)
+        mass = sum(v * MW[c] for c, v in feed.component_flows_kgmole_h.items())
+        assert result.raw_material_cost_MUSD_y["S3"] == pytest.approx(
+            973.5 * (mass / 1000) * rows.hours / 1e6
+        )
+
     def test_the_toluene_cost_is_turtons_example_8_8(self, cs4_workbook):
         # Example 8.8, p. 266: 10,000 kg/h at 1.033 USD/kg over 24 x 365 x 0.95 h is
         # $85,967,000/y. A copy holds toluene at 1033 USD/t and Turton's hours.
         with WorkbookEditor(cs4_workbook) as wb:
-            wb.add_row(
-                "tbl_prices",
+            _set_test_price(
+                wb,
                 {
                     "material": "toluene",
                     "role": "raw_material",
@@ -390,6 +483,185 @@ class TestWithTheProposedRows:
         )
         assert r.opex_MUSD_y is None
         assert r.missing == (opex.MISSING_CREDITED_STREAMS,)
+
+    def test_uv_water_price_with_unused_pressure_reports_its_fuel_basis(self, cs4):
+        data = _with_h1_h2(cs4)
+        row = data["utilities"]["Cooling Water"]
+        row.update(b1=0, by=1, pressure_barg=None)
+        data["prices"]["natural_gas"]["heating_value"] = "NCV"
+        rows = opex.read_rows(data, ["Cooling Water"], [])
+        assert rows.missing == ()
+        result = opex.compute(
+            rows,
+            [Load("E-102", "Cooling Water", 1000)],
+            feeds=[],
+            credited=[],
+            molecular_weights={},
+        )
+        flow = 1000 * 3600 / (row[opex.CW_HEAT_CAPACITY] * 10 * row[opex.CW_DENSITY])
+        price = (row["a0"] + row["a1"] / (flow / 3600)) * rows.cepci + row[
+            "b0"
+        ] * rows.fuel_price
+        assert result.opex_MUSD_y == pytest.approx(flow * price * rows.hours / 1e6)
+        assert result.prices_used == ("prices.natural_gas",)
+        assert any("as stored (NCV)" in flag for flag in result.flags["opex_MUSD_y"])
+        assert opex.FLAG_UV_FUEL_BASIS not in result.flags["opex_MUSD_y"]
+
+    @pytest.mark.parametrize(
+        ("axis", "constants"),
+        [
+            ("pressure_barg", {"b1": 1.0, "by": 1.0}),
+            ("supply_T_C", {"a1": 1.0, "at": 1.0}),
+            ("supply_T_C", {"b1": 1.0, "bt": 1.0}),
+        ],
+    )
+    def test_only_the_steam_price_using_a_missing_axis_is_unavailable(
+        self, cs4, axis, constants
+    ):
+        data = _with_h1_h2(cs4)
+        data["utilities"]["HP Steam"].update({axis: None}, **constants)
+        rows = opex.read_rows(data, ["HP Steam", "MP Steam"], [])
+        assert rows.missing == (f"utilities.HP Steam.{axis}",)
+        loads = [Load("HP", "HP Steam", 1699.3), Load("MP", "MP Steam", 2000.3)]
+        result = opex.compute(rows, loads, feeds=[], credited=[], molecular_weights={})
+        assert result.opex_MUSD_y is None
+        assert result.utility_cost_by_unit_MUSD_y["HP"] is None
+        mp_price = opex.uv_price(
+            rows.uv["MP Steam"].constants,
+            x=2,
+            y=10,
+            t_k=None,
+            cepci=rows.cepci,
+            fuel_price=rows.fuel_price,
+        )
+        assert result.utility_cost_by_unit_MUSD_y["MP"] == pytest.approx(
+            3600 * mp_price * rows.hours / 1e6
+        )
+
+    def test_fired_price_on_the_efficiency_basis_requires_no_conversion(self, cs4):
+        cs4["prices"]["natural_gas"]["heating_value"] = "NCV"
+        cs4["emissions"]["natural_gas_combustion"]["ncv_over_gcv"] = None
+        rows = opex.read_rows(cs4, ["Fired Heat"], [])
+        result = opex.compute(
+            rows,
+            [Load("H-101", "Fired Heat", 1000)],
+            feeds=[],
+            credited=[],
+            molecular_weights={},
+        )
+        assert result.opex_MUSD_y == pytest.approx(
+            3.6 / 0.85 * rows.fuel_price * rows.hours / 1e6
+        )
+
+    @pytest.mark.parametrize("negative", [-1.0, -1e-12])
+    def test_a_negative_component_invalidates_only_its_stream_and_total(
+        self, cs4_workbook, negative
+    ):
+        data = _with_h1_h2(_with_prices(cs4_workbook))
+        rows = opex.read_rows(
+            data, ["Fired Heat"], ["hydrogen"], credit_components=["Methane"]
+        )
+        result = opex.compute(
+            rows,
+            [Load("H-101", "Fired Heat", 1000)],
+            feeds=[
+                opex.Feed("S1", "hydrogen", {"Hydrogen": 10, "Methane": negative}),
+                opex.Feed("S2", "hydrogen", {"Hydrogen": 10, "Methane": 0}),
+            ],
+            credited=[
+                opex.Credited("S3", {"Methane": negative}),
+                opex.Credited("S4", {"Methane": 0}),
+                opex.Credited("S5", {"Methane": 1}),
+            ],
+            molecular_weights=MW,
+        )
+        assert result.opex_MUSD_y is None
+        assert result.raw_material_cost_MUSD_y["S1"] is None
+        assert result.raw_material_cost_MUSD_y["S2"] == pytest.approx(
+            10
+            * MW["Hydrogen"]
+            / 1000
+            * rows.material_prices["hydrogen"]
+            * rows.hours
+            / 1e6
+        )
+        assert result.credit_MUSD_y["S3"] is None
+        assert result.credit_MUSD_y["S4"] == 0
+        assert result.credit_MUSD_y["S5"] == pytest.approx(
+            0.8907 * rows.fuel_price * rows.hours / 1e6
+        )
+        assert result.utility_cost_by_unit_MUSD_y["H-101"] > 0
+        assert result.missing == ()
+        for stream in ("S1", "S3"):
+            assert any(
+                f"{stream}/Methane" in f and f"{negative!r} kgmole/h" in f
+                for f in result.flags["opex_MUSD_y"]
+            )
+
+    @pytest.mark.parametrize("kind", ["feed", "credit"])
+    def test_nonfinite_reads_are_refused_even_with_a_negative_and_no_price_or_heating_value(
+        self, cs4, kind
+    ):
+        flows = {"Hydrogen": -1, "Methane": float("nan")}
+        cs4["prices"].pop("hydrogen", None)
+        cs4.pop(opex.HEATING_VALUE_SECTION, None)
+        rows = opex.read_rows(
+            cs4, [], ["hydrogen"], credit_components=["Hydrogen", "Methane"]
+        )
+        feeds = [opex.Feed("S", "hydrogen", flows)] if kind == "feed" else []
+        credits = [opex.Credited("S", flows)] if kind == "credit" else []
+        with pytest.raises(MetricsError, match="component flow S/Methane.*finite"):
+            opex.compute(rows, [], feeds=feeds, credited=credits, molecular_weights=MW)
+
+    @pytest.mark.parametrize(("a1_active", "ax"), [(False, 1), (True, 0), (True, 1)])
+    @pytest.mark.parametrize("mp_duty", [None, 0.0])
+    def test_unknown_steam_capacity_only_blocks_a_price_that_uses_it(
+        self, cs4, a1_active, ax, mp_duty
+    ):
+        data = _with_h1_h2(cs4)
+        cepci = data["economics"]["cepci_target"]["value"]
+        hp = data["utilities"]["HP Steam"]
+        # The HP tariff is 1 USD/kg when constant, or X USD/kg when it uses X.
+        hp.update(
+            a0=0 if a1_active else 1 / cepci,
+            a1=1 / cepci if a1_active else 0,
+            ax=ax,
+            at=0,
+            b0=0,
+            b1=0,
+            by=0,
+            bt=0,
+            x_min=2,
+            latent_heat_kJ_kg=2000,
+        )
+        rows = opex.read_rows(data, ["HP Steam", "MP Steam"], [])
+        result = opex.compute(
+            rows,
+            [Load("HP", "HP Steam", 2000), Load("MP", "MP Steam", mp_duty)],
+            feeds=[],
+            credited=[],
+            molecular_weights={},
+        )
+        hp_cost = result.utility_cost_by_unit_MUSD_y["HP"]
+        if mp_duty is None and a1_active and ax != 0:
+            assert hp_cost is None
+        else:
+            # 2000 kW / 2000 kJ/kg = 1 kg/s; 8000 h/y at 1 USD/kg.
+            assert hp_cost == pytest.approx(28.8)
+        range_flags = [
+            f
+            for f in result.flags.get("opex_MUSD_y", ())
+            if f.startswith(f"{opex.FLAG_X_BELOW}: HP Steam")
+        ]
+        if mp_duty is None:
+            assert result.utility_cost_by_unit_MUSD_y["MP"] is None
+            assert result.opex_MUSD_y is None
+            assert "raw:MP" in result.missing
+            assert range_flags == []
+        else:
+            assert result.utility_cost_by_unit_MUSD_y["MP"] == 0
+            assert result.opex_MUSD_y == pytest.approx(28.8)
+            assert len(range_flags) == 1
 
     def test_one_steam_capacity_serves_the_three_levels(self, cs4_workbook, oracle):
         data = _with_h1_h2(_with_prices(cs4_workbook))

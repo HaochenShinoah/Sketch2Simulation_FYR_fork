@@ -483,12 +483,17 @@ def test_the_model_refuses_a_resolved_dict_that_breaks_it(cs4_workbook, name):
 def test_prices_dated_outside_the_cost_year_are_flagged_not_refused(cs4_workbook):
     # Shipped: Electricity and natural_gas are dated in the cost year 2024; the
     # Ulrich-Vasudevan rows, dated 2006, carry no market price and are not flagged.
-    assert load(cs4_workbook).data["basis_flags"] == []
+    assert load(cs4_workbook).data["basis_flags"] == [
+        "prices.hydrogen",
+        "prices.toluene",
+    ]
     with WorkbookEditor(cs4_workbook) as wb:
         utility("Electricity", source_year=2023)(wb)
         price("natural_gas", source_year=2025)(wb)
     assert load(cs4_workbook).data["basis_flags"] == [
+        "prices.hydrogen",
         "prices.natural_gas",
+        "prices.toluene",
         "utilities.Electricity",
     ]
 
@@ -662,16 +667,7 @@ def test_a_price_row_kept_with_a_blank_value_is_accepted_and_completed_by_a_fill
     cs4_workbook,
 ):
     with WorkbookEditor(cs4_workbook) as wb:
-        wb.add_row(
-            "tbl_prices",
-            {
-                "material": "toluene",
-                "role": "raw_material",
-                "unit": "USD/t",
-                "basis": "spot",
-                "region": "US",
-            },
-        )
+        price("toluene", value=None, basis="spot")(wb)
     loaded = load(cs4_workbook)
     assert loaded.data["prices"]["toluene"]["value"] is None
     toluene = fill("prices.toluene", value=950, unit="USD/t")  # no role, no basis

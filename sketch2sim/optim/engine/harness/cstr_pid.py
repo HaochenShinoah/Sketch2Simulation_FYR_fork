@@ -10,8 +10,8 @@ only; nothing of it is imported or run here, and this module is written on its o
   ``Benchmarking/01_unconstrained``: ``CSTR_PID.py`` (``CSTRSimulation``: ``__init__``,
   ``cstr``, ``PID``, ``J_ControlCSTR``), ``test_function.py`` (``Test_function``, its
   ``cstr_pid_f`` branch), ``utils.py`` (``ML4CE_uncon_eval``, line 143), the notebook
-  ``04_CSTR_PID_uncon_quantitative_benchmarking.ipynb`` (cell 0 and the stored run it
-  prints) and, for their start points, the solver wrappers that notebook runs
+  ``04_CSTR_PID_uncon_quantitative_benchmarking.ipynb`` (zero-based cell 0 and the
+  stored run displayed in cell 6) and, for their start points, the solver wrappers that notebook runs
   (``Scipy_opt_algs.py``, ``COBYQA.py``, ``CUATRO.py``, ``pySOT_opt_algs.py``,
   ``opt_GPyOpt.py``, ``TuRBO.py``, ``ScikitQuant_opt_algs.py``).
 * van de Berg, D., Savage, T., Petsagkourakis, P., Zhang, D., Shah, N. & del
@@ -69,12 +69,14 @@ The rules; each is the repository's unless it says "ours":
    here.
 8. **The bounds**: [-7, 7] for every gain, the box the repository's benchmark runs pass
    to every solver (``utils.py``, ``ML4CE_uncon_eval``, line 143,
-   ``bounds_ = np.array([[-7,7] for i in range(N_x_)])``; the stored run of notebook 04
-   evaluates points in that box). The class's other set, ``boundsK`` (``CSTR_PID.py``,
+   ``bounds_ = np.array([[-7,7] for i in range(N_x_)])``). In notebook 04's stored
+   coordinates, 274 COBYLA gain values, 82 CUATRO-pls values and two CUATRO values
+   lie outside those bounds. The class's other set, ``boundsK`` (``CSTR_PID.py``,
    ``__init__``; :data:`BOUNDS_K`): for each output, [0, 5] for the six gains of Cb and
    T, [-2, 2] for the nine of Ca, Cc and V, and [0, 290] for Tc's bias or [0, 97] for
    Fin's; of the files read, only the commented example at the end of ``CSTR_PID.py``
-   passes it (to ``opt_Powell``). The [-7, 7] box is listed for Haochen's confirmation.
+   passes it (to ``opt_Powell``). Haochen confirmed the benchmark's [-7, 7] box
+   on 2026-11-30.
 9. **The base point** (ours): 0 for every gain, the centre of the box. The repository's
    start point (``test_function.py``, the ``cstr_pid_f`` ``x0``;
    :data:`REPOSITORY_START`) lies outside the box (x16 = 183.52, x32 = 38.04; it lies
@@ -82,16 +84,27 @@ The rules; each is the repository's unless it says "ours":
    ``utils.py`` never does. The runs start from random designs (a uniform random search
    of max(d + 1, 0.05 x 150) = 33 points, pySOT's symmetric Latin hypercube of
    2 (d + 1) points, TuRBO's Latin hypercube of 10, GPyOpt's random design), so they
-   have no fixed start point in the box, and the base point is the box's centre (the
-   orchestrator's rule for that case). At 0 both outputs sit at their lower limits.
-10. **The runs** (notebook 04, cell 0): d = 32, 150 evaluations per run, one
-    repetition. The repository gives no optimum: ``optimum`` is nan.
+   have no common fixed start in the box. Haochen confirmed the centre as the project's
+   base point on 2026-11-30. At 0 both outputs sit at their lower limits.
+10. **The runs.** Cell 0 of notebook 04 sets d = 32, a budget of 150 evaluations and
+    one repetition. Cell 4 loads the saved 2024-07-12 run. Cell 6 shows ten repetitions
+    per solver in that run. It predates lab commit ``1308394ef580`` of 2024-09-16.
+    The older PID law reused the temperature gains for Ca, Cc and V, leaving x7..x15
+    and x23..x31 unused. The project review reproduced the first three stored SnobFit
+    objectives with that older law to within 3e-8 relative error at the displayed
+    coordinates. Use those values as historical results for the older law. The
+    repository gives no optimum for this benchmark (``optimum`` is nan).
 11. **A crash** (ours): an integration ``odeint`` reports as failed (its
     ``ODEintWarning``), an arithmetic error in the model, or a state, output or
     objective that is not finite is ``Outcome(crashed=True)``: no objective, no slack.
 12. **The outcome** (ours): unconstrained, so ``slacks`` and ``scaled_slacks`` are empty
     and the objective is ``objectives["f"]``; the spec lists no GP slack. ``evaluate``
     checks no bound: the harness's stand-in refuses an x outside them, as E1 does.
+13. **Paper comparisons.** Neufang et al., section 5.1, describe a constant reactor
+    volume and a stochastic case. The lab code integrates a changing volume (rule 1)
+    with noise set to zero (rule 3). Their Figure 10 reports ten repetitions at a
+    budget of 150 evaluations. The figure leaves the controller revision unspecified.
+    Van de Berg et al., section 3.6.1, tune four PI gains for a two-state linear system.
 
 numpy and the standard library at module level; SciPy inside :func:`simulate`.
 """

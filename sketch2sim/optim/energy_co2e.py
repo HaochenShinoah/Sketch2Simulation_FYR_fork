@@ -16,7 +16,8 @@ product's mass flow); every other number from ``settings_resolved.json``.
   (point 11): fired fuel energy + steam fuel energy, each on NCV, +
   electricity x ``sizing.primary_energy_factor_electricity``. Final thermal
   (fired + steam duties) and final electrical (power drawn) are reported beside
-  it. A cooling-water duty enters no energy number and carries no CO2.
+  it. Purchased electricity is shaft power divided by the drive efficiency.
+  A cooling-water duty enters no energy number and carries no CO2.
 - CO2e (point 12): scope 1 fired and steam at the fuel's combustion factor,
   scope 2 at the region's grid factor; ``co2e_kg_t`` divides the sum by the
   product mass flow read back, in t/h; ``co2e_annual_t_y`` = ``co2e_kg_t`` x
@@ -229,7 +230,7 @@ def fuel_energy_MW(
     efficiency: float,
     efficiency_basis: str,
     to_basis: str,
-    ncv_over_gcv: float,
+    ncv_over_gcv: float | None,
 ) -> float:
     """Fuel energy of a duty: |Q| / efficiency on its basis, moved to ``to_basis`` (MW)."""
     eff = metrics.positive("efficiency", efficiency)
@@ -288,6 +289,20 @@ def _sum(values: Sequence[float | None]) -> float | None:
     return math.fsum(v for v in values if v is not None)
 
 
+def _fuel_on_basis(
+    duty_kW: float | None,
+    efficiency: tuple[float, str] | None,
+    basis: str | None,
+    ratio: float | None,
+) -> float | None:
+    if duty_kW is None or efficiency is None or basis is None:
+        return None
+    value, from_basis = efficiency
+    if from_basis != basis and ratio is None:
+        return None
+    return fuel_energy_MW(duty_kW, value, from_basis, basis, ratio)
+
+
 def compute(
     rows: EnergyRows, loads: Sequence[Load], *, product_kg_h: float | None
 ) -> EnergyCO2e:
@@ -320,19 +335,10 @@ def compute(
         if family in metrics.HEATING_FAMILIES:
             thermal.append(None if magnitude is None else magnitude * _MW_PER_KW)
             eff = rows.efficiencies.get(load.utility)
-            if magnitude is None or eff is None or rows.ncv_over_gcv is None:
-                energy_ncv = energy_factor = None
-            else:
-                energy_ncv = fuel_energy_MW(
-                    magnitude, eff[0], eff[1], ENERGY_BASIS, rows.ncv_over_gcv
-                )
-                energy_factor = (
-                    None
-                    if rows.factor_basis is None
-                    else fuel_energy_MW(
-                        magnitude, eff[0], eff[1], rows.factor_basis, rows.ncv_over_gcv
-                    )
-                )
+            energy_ncv = _fuel_on_basis(magnitude, eff, ENERGY_BASIS, rows.ncv_over_gcv)
+            energy_factor = _fuel_on_basis(
+                magnitude, eff, rows.factor_basis, rows.ncv_over_gcv
+            )
             primary.append(energy_ncv)
             co2 = (
                 None
@@ -341,8 +347,7 @@ def compute(
             )
             (fired if family == "fired_heat" else steam).append(co2)
         elif family in metrics.POWER_FAMILIES:
-            flags.setdefault(load.key, []).append(metrics.FLAG_DRIVE_EFFICIENCY)
-            drawn = None if magnitude is None else magnitude / metrics.DRIVE_EFFICIENCY
+            drawn = load.electrical_draw_kW(missing)
             electrical.append(None if drawn is None else drawn * _MW_PER_KW)
             pef = rows.primary_energy_factor
             primary.append(

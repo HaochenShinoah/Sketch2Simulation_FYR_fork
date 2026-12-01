@@ -1088,9 +1088,9 @@ def recheck_handle_table(
 def read_column_specs(session: HysysSession, column: str) -> dict[str, str]:
     """A column's specifications as read back, name to TypeName, for
     :func:`recheck_handle_table` after a reopen: ``Specifications.Item(name).TypeName``,
-    as probe 2 read it (record column.set_specs) and probe 11 used ``Item`` (lines 449
-    and 661-662). The registry still lists ``column_flowsheet.Specifications.Item.get``
-    as tlb (stale: for session A)."""
+    recorded for five P2 specifications (journal line 11) and all seven T-101
+    specifications at R4 reopening (journal line 40). R4 lines 394-406 show
+    the later held named lookups and IsActive writes."""
     case = _open_case(session)
     collection = case.Flowsheet.Operations.Item(column).ColumnFlowsheet.Specifications
     return {name: str(collection.Item(name).TypeName) for name in _names(collection)}
@@ -1827,7 +1827,7 @@ def create_column_specs(
     ``component_order``), bound to its draw through the column-internal copy
     (``cf.MaterialStreams.Item``, then ``SpecifiedDraw``), then made inactive
     (``IsActive = False``), each read back: the name among ``Specifications.Names``, its
-    ``TypeName``, ``IncludedComponents.Names`` (recorded, P8), ``SpecifiedDraw.name``,
+    ``TypeName`` (R2), ``IncludedComponents.Names`` (P8, R2), ``SpecifiedDraw.name``,
     and its absence from ``ActiveSpecifications.Names`` (verified, P2; the registry's
     ``IsActive.get`` is type library only). No goal is written: D1 writes the goals and
     activates the specifications (point 4). A name the column holds already, or a
@@ -2072,7 +2072,7 @@ class ComMember:
 
 
 _MEMBER_TABLE = """
-simulation_case.Flowsheet.get | recorded | every probe script, e.g. probe 11 (tools/hysys_probes/hysys_cs4_oracle.py) line 344
+simulation_case.Flowsheet.get | verified | registry (R3, 2026-11-30, facts section 25, journal line 60) on reopening D0’s completed cs4 case on SRK, at D1 entry before its first write. D0 also reads the flowsheet while inspecting the build before completion. Earlier evidence includes every probe script, e.g. probe 11 (tools/hysys_probes/hysys_cs4_oracle.py) line 344
 flowsheet.Operations.Names.get | recorded | probe 11 (tools/hysys_probes/hysys_cs4_oracle.py) line 351, names(fs.Operations); probe 14, part 1
 flowsheet.Operations.Item.get | recorded | probe 11, e.g. lines 391 and 399
 unit_operation.name.get | recorded | the fork's template, _object_name (line 253), which wrote the names of step9_topology.json
@@ -2092,8 +2092,8 @@ column.TopLiquidProduct.get | first_execution | as TopVapourProduct
 column.TopWaterProduct.get | first_execution | as TopVapourProduct; empty on cs4's T-101
 column.BtmLiquidProduct.get | first_execution | as TopVapourProduct
 material_stream.name.get | recorded | docs/HYSYS_COM_FACTS.md sections 5 (LiquidProduct.name) and 7 (stream.name)
-simulation_case.BasisManager.get | recorded | probe 11 line 488
-basis_manager.FluidPackages.Item.get | recorded | Item(0): probe 11 line 489, probe 12 (tools/hysys_probes/hysys_cs5_absorber.py) line 290, probe 14 line 925
+simulation_case.BasisManager.get | verified | registry (R3, 2026-11-30, facts section 25, journal line 45) on reopening D0’s completed cs4 case on SRK, at D1 entry before its first write. D0 also reads the basis manager while inspecting the build before completion. Earlier evidence includes probe 11 line 488
+basis_manager.FluidPackages.Item.get | verified | registry (R3, 2026-11-30, facts section 25, journal line 46) on reopening D0’s completed cs4 case on SRK, at D1 entry before its first write. D0 also reads the package while inspecting the build before completion. Earlier evidence includes Item(0): probe 11 line 489, probe 12 (tools/hysys_probes/hysys_cs5_absorber.py) line 290, probe 14 line 925
 fluid_package.Components.Names.get | verified | registry
 fluid_package.PropertyPackageName.get | verified | registry
 fluid_package.ReactionPackage.ReactionSets.Names.get | verified | registry (P2, on a package with a set attached); on a package with no set, as on the fork's cs4 build, a first execution for run 2 (orch_decisions_a_p16.md, point 6)
@@ -2102,7 +2102,7 @@ fluid_package.Components.Add.call | verified | registry (inside a basis change)
 fluid_package.Components.Remove.call | verified | registry (inside a basis change)
 basis_manager.StartBasisChange.call | verified | registry
 basis_manager.EndBasisChange.call | verified | registry
-simulation_case.Solver.get | recorded | HysysSession.hold and release (sketch2sim/optim/hysys/session.py lines 532 and 537) and D0's release wait; every probe reaches the solver as case.Solver, e.g. probe 11 line 557; no registry entry
+simulation_case.Solver.get | verified | registry (P1, P2, R2). D0 fetched the solver after its second release, before reading IsSolving
 solver.CanSolve.put | verified | registry, through HysysSession.hold/release; negative .put.6: the release after the SRK write on probe 14's converged case never returned; stage 2's release of the completed, unspecified case after the structural hold, D0's second release on SRK, a first execution
 """
 
@@ -2118,7 +2118,7 @@ S1)."""
 _STAGE_2_TABLE = """
 application.SimulationCases.Open.call | verified | registry; D0's entry point opens the build's copy through HysysSession.open (orch_decisions_b_stage2.md, point 10)
 simulation_case.Activate.call | verified | registry, through HysysSession.open
-column.ColumnFlowsheet.get | recorded | probe 11 (tools/hysys_probes/hysys_cs4_oracle.py) line 554; docs/HYSYS_COM_FACTS.md section 3
+column.ColumnFlowsheet.get | verified | registry (R3, 2026-11-30, facts section 25, journal line 86) on reopening D0’s completed cs4 case on SRK, at D1 entry before its first write. D0 also reads the column flowsheet while inspecting and setting up the column. Earlier evidence includes probe 11 (tools/hysys_probes/hysys_cs4_oracle.py) line 554; docs/HYSYS_COM_FACTS.md section 3
 column_flowsheet.Specifications.get | verified | registry (template specs listed)
 column_flowsheet.Specifications.Names.get | verified | registry (P7)
 flowsheet.Operations.Remove.call | verified | registry (P6, P11: H-101 Feed Heater, Burner mixer to H-101, R-101 Reactor); after the switch to SRK a first execution
@@ -2126,14 +2126,14 @@ flowsheet.MaterialStreams.Remove.call | verified | registry (P11: the four burne
 flowsheet.EnergyStreams.Remove.call | verified | registry (P11: E-R-101 Reactor)
 flowsheet.Operations.Add.call | verified | registry (P2, P6, P10, P11): heaterop and pfreactorop as on cs4; mixerop only in new cases (P3, P7), so the quench mixer on the cs4 build is a first execution; recycle as probe 11's record A.tears
 collection.Item.get | verified | registry (P11): MaterialStreams.Item
-heater.FeedStream.put | recorded | probe 11 (hysys_cs4_oracle.py) line 525, record A.substituted 'H-101 feed', read back 'Preheated Feed'; docs/HYSYS_COM_FACTS.md section 2
+heater.FeedStream.put | verified | registry (P11, R2). H-101 Feed Heater took Preheated Feed under D0's structural hold
 heater.ProductStream.put.2 | verified | registry, under the hold while building the case (P11)
 collection.Add.call | verified | registry (P11, P12): MaterialStreams.Add of the internal streams, the vent and the estimate streams; R-101's two internal streams never made on the cs4 build
 pfr.Feeds.Add.call | verified | registry (P10, P11)
 pfr.Product.put | verified | registry (P10, P11); two PFRs with no reaction set and no geometry: a first execution
 mixer.Feeds.Add.call | verified | registry (P7, in a new case); on the cs4 build a first execution
-mixer.Product.put | recorded | probe 3 (hysys_hda_loop_probe.py) line 283 and probe 7 (hysys_spec_add_probe.py) line 380, both in new cases; docs/HYSYS_COM_FACTS.md section 2.2
-flowsheet.EnergyStreams.Add.call | recorded | probe 11 line 533, record A.substituted (seven streams); docs/HYSYS_COM_FACTS.md section 2
+mixer.Product.put | verified | registry (P3, P7, R2, P16). R-101 Quench Mixer took R-101 Bed 2 Inlet in R2 and P16
+flowsheet.EnergyStreams.Add.call | verified | registry (P11, R2). D0 created seven named energy streams on the main flowsheet
 unit_operation.EnergyStream.put | verified | registry (P11: the seven units)
 vessel.VapourProduct.put | verified | registry (P11: V-101 Vent, inside phase A's hold in its run 1, probe11_20261113_001643.jsonl line 6, on Peng-Robinson); after the switch to SRK a first execution
 compressor.FeedStream.put | verified | registry (P8, P11: Separator Gas RCY)
@@ -2142,10 +2142,10 @@ recycle.ProductStream.put.2 | verified | registry, under the hold while building
 vessel.Feeds.Remove.call | verified | registry (P8, P11: Column Bottoms off V-101)
 vessel.Feeds.Add.call | verified | registry (P8, P11: Column Bottoms RCY on V-101)
 recycle.IsIgnored.put | verified | registry (P11 record A.tears)
-recycle.IsIgnored.get | recorded | probe 11 lines 392 and 550, record A.tears (read back true on both Recycles)
+recycle.IsIgnored.get | verified | registry (P11, R2, P16). D0 read True on both recycles under the hold and again after release
 solver.IsSolving.get | verified | registry (P1, P2); the wait after the structural release
 recycle.RecycleConvergence.get.2 | verified | registry, with IsIgnored True (P11: 2, Ignored); with both estimate streams empty, a state no probe recorded
-flowsheet.EnergyStreams.Item.get | recorded | probe 11 line 436 and probe 14 (hysys_cs4_acceptance_oracle.py) line 912, the duties' reads; probe 2 tagged a stream taken by the column flowsheet's EnergyStreams.Item (hysys_column_rxn_probe.py line 580)
+flowsheet.EnergyStreams.Item.get | verified | registry (P11, P14, R2). D0 fetched the five main-flowsheet streams it tagged by name
 energy_stream.SetUtilityTagName.call | verified | registry (P2): 'LP Steam' on the column's internal Q-Reboiler only (hysys_column_rxn_probe.py lines 580-584); on main-flowsheet streams and with each cs4 tag a first execution
 energy_stream.GetUtilityTagName.call | verified | registry (P2), after SetUtilityTagName
 column_flowsheet.Operations.Item.get | verified | registry (P2, P11: Main Tower)
@@ -2161,9 +2161,9 @@ tray_section.TopStagePressure.get | verified | registry (P2)
 real_variable.GetValue.call | verified | registry (P1, P2, P4, P5): the stage pressures in kPa
 tray_section.BottomStagePressure.get | verified | registry (P2); after an increase it may read unknown (.get.2, P12 on cs5)
 column_flowsheet.Specifications.Add.call | verified | registry (P7, P8, P9, P11): clmcompfracspec and clmcomprecoveryspec; on a column that never converged, with no goal, a first execution
-column_specification.TypeName.get | recorded | probe 11 line 644, record C.specs_added, on the object Specifications.Add returned; probe 2 line 276 through Specifications.Item
+column_specification.TypeName.get | verified | registry (R2). D0 read the added types on Benzene Purity and Benzene Recovery
 column_specification.IncludedComponents.Add.call | verified | registry (P8, P9, P11)
-column_specification.IncludedComponents.Names.get | recorded | probe 8 (tools/hysys_probes/hysys_spec_bind_probe.py) line 239, log probe8_20261029_052034.jsonl records spec.recovery.bind_run and spec.fraction.bind_run (IncludedComponents_after ["Benzene"]); no registry entry
+column_specification.IncludedComponents.Names.get | verified | registry (P8, R2). D0 read Benzene on both T-101 specifications
 column_flowsheet.MaterialStreams.Item.get | verified | registry (P9, P11: the column-internal Benzene Product)
 column_specification.SpecifiedDraw.put.2 | verified | registry, with the column-internal product stream (P9, P11)
 column_specification.SpecifiedDraw.get | verified | registry (P9: SpecifiedDraw.name)
@@ -2182,12 +2182,11 @@ its status, in the order of first use: the open, the read of the columns' specif
 names, the structural block, its release, the tags, the column block, the specifications
 block, the save and the Close. A full run on the stand-in uses exactly :data:`MEMBERS`
 and these. A member verified in the registry is listed as verified; where its use on the
-cs4 build goes beyond what the registry records, the source says so. After the switch to
-SRK every structural call is a first execution on that package: probe 11 made them on
-Peng-Robinson."""
+cs4 build goes beyond what the registry records, the source says so. The first-execution notes describe run 2 as planned. Facts section
+23 records the structural calls it completed on SRK."""
 
 _RECHECK_TABLE = """
-column_flowsheet.Specifications.Item.get | recorded | probe 2 (tools/hysys_probes/hysys_column_rxn_probe.py) line 276, record column.set_specs; probe 11 lines 449 and 661-662 (the registry's tlb entry is stale); read_column_specs, for run 3's recheck
+column_flowsheet.Specifications.Item.get | verified | registry (P2, P11, R4): named column specification lookups in P2 journal line 11, P11 lines 13-14 and R4 lines 394-406; read_column_specs for the reopen recheck
 """
 
 RECHECK_MEMBERS: tuple[ComMember, ...] = tuple(

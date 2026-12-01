@@ -404,16 +404,45 @@ def test_an_end_marker_quoted_before_the_block_does_not_hide_it(tmp_path, regist
     assert cf.rendered_block(raw) == cf.render_markdown(registry)
 
 
-def test_the_token_of_run_2_is_accepted_and_no_other_run(tmp_path):
-    # R2: run 2 of M1_RUN_PLAN.md (D0 on the cs4 build); Haochen approved the token on 2026-11-28
+def test_only_the_approved_run_tokens_are_accepted(tmp_path):
     data = copy.deepcopy(SYNTHETIC)
-    data["members"][0].update(probes=["P11", "R2"])
-    assert load(tmp_path, data).members[0].probes == ("P11", "R2")
-    for token in ("R1", "R3", "R20", "r2", "R2 "):
+    data["members"][0].update(
+        probes=["P11", "R2", "R3", "R4", "R5", "R6", "E1"],
+        sections=[23, 25, 26, 27, 28, 29],
+    )
+    member = load(tmp_path, data).members[0]
+    assert member.probes == ("P11", "R2", "R3", "R4", "R5", "R6", "E1")
+    assert member.sections == (23, 25, 26, 27, 28, 29)
+    for token in (
+        "R1",
+        "R7",
+        "E0",
+        "E2",
+        "E01",
+        "E10",
+        "e1",
+        "E1 ",
+        "R06",
+        "R60",
+        "r6",
+        "R6 ",
+        "R20",
+        "R30",
+        "R40",
+        "R50",
+        "R05",
+        "r2",
+        "r3",
+        "r4",
+        "r5",
+        "R5 ",
+    ):
         data["members"][0].update(probes=[token])
         path = tmp_path / "bad.json"
         path.write_text(json.dumps(data), encoding="utf-8")
-        with pytest.raises(cf.RegistryError, match="P1 ... P19, R2 or TLB"):
+        with pytest.raises(
+            cf.RegistryError, match="P1 ... P19, R2, R3, R4, R5, R6, E1 or TLB"
+        ):
             cf.load_registry(path)
 
 
@@ -427,13 +456,105 @@ def test_the_shipped_registry_loads_and_names_its_version(shipped):
     assert shipped.hysys == "Aspen HYSYS V11 (build 110395)"
     statuses = {m.status for m in shipped.members}
     assert statuses == {"verified", "negative", "tlb"}
-    # the facts file has sections 1 to 24 (18: probe 14; 19: probe 15; 20: probe 17; 21: probe 18; 22: probe 19;
-    # 23: run 2, D0 on the cs4 build; 24: probe 16, the acceptance oracle)
-    assert all(1 <= s <= 24 for m in shipped.members for s in m.sections)
+    # Section 29 records the first paid E1 evaluation of the accepted Run 6 base.
+    assert all(1 <= s <= 29 for m in shipped.members for s in m.sections)
+
+
+def test_first_e1_cites_only_the_three_measured_members(shipped):
+    observed = {m.id: m for m in shipped.members if "E1" in m.probes}
+    assert set(observed) == {
+        "material_stream.Temperature.GetValue.call.3",
+        "material_stream.ComponentMolarFractionValue.get",
+        "tray_section.TopStageTemperature.GetValue.call",
+    }
+    assert all(m.status == "verified" and 29 in m.sections for m in observed.values())
+    bed = observed["material_stream.Temperature.GetValue.call.3"]
+    assert bed.probes == ("E1",) and bed.sections == (29,)
+    assert "655.003044508237 °C on R-101 Bed 1 Outlet" in bed.result
+    assert "655.0006430884382 °C on Reactor Effluent" in bed.result
+    product = observed["material_stream.ComponentMolarFractionValue.get"]
+    assert product.probes == ("P1", "P2", "E1") and product.sections == (3, 29)
+    assert "S15 stream named Benzene was 0.9949999893968319" in product.result
+    tray = observed["tray_section.TopStageTemperature.GetValue.call"]
+    assert tray.probes == ("P2", "P6", "E1") and tray.sections == (5, 10, 29)
+    assert "Main Tower costing read returned 112.76568152982554 °C" in tray.result
+
+
+def test_run3_marks_only_the_readable_held_law_members_verified(shipped):
+    held = {
+        m.member: m
+        for m in shipped.members
+        if "R3" in m.probes and m.object == "kinetic_reaction"
+    }
+    verified = {
+        "ComponentForwardOrderValue",
+        "ComponentReverseOrderValue",
+        "Basis",
+        "BasisUnits",
+        "RateUnits",
+        "ReactionPhase",
+    }
+    negative = {
+        "ReactantStoichCoefValue",
+        "ForwardFrequencyFactor",
+        "ForwardActivationEnergy",
+        "ForwardTemperatureExponent",
+        "ReverseFrequencyFactor",
+        "ReverseActivationEnergy",
+        "ReverseTemperatureExponent",
+        "HeatOfReactionValue",
+    }
+    assert all(held[name].status == "verified" for name in verified)
+    assert all(held[name].status == "negative" for name in negative)
+    assert all(25 in held[name].sections for name in verified | negative)
+    assert "(-1, -32767, -32767, -32767)" in held["ReactantStoichCoefValue"].result
+
+
+def test_run4_keeps_held_and_fresh_law_evidence_separate(shipped):
+    r4 = [m for m in shipped.members if "R4" in m.probes]
+    assert all(26 in m.sections for m in r4)
+    law = [m for m in r4 if m.object == "kinetic_reaction"]
+    held = {m.member: m for m in law if "R3" in m.probes}
+    released = {m.member: m for m in law if "first solver release" in m.condition}
+    assert len(held) == 14
+    assert set(released) == set(held) | {"Reactants.Names", "BaseComponent"}
+    assert all(m.status == "verified" for m in released.values())
+    assert sum(m.status == "negative" for m in held.values()) == 8
+    assert held["ReactantStoichCoefValue"].status == "negative"
+    assert "(-1, -1, 1, 1)" in released["ReactantStoichCoefValue"].result
+    bed_sets = [m for m in r4 if m.object == "pfr" and m.member == "ReactionSet"]
+    assert len(bed_sets) == 3
+    assert all(m.status == "verified" for m in bed_sets)
+    assert any(m.access == "put" and "ReactionSets.Add" in m.result for m in bed_sets)
+    assert any(m.access == "get" and "while held" in m.condition for m in bed_sets)
+    assert any(
+        m.access == "get" and "after the first release" in m.condition for m in bed_sets
+    )
+
+
+def test_column_profile_evidence_distinguishes_raw_endpoints_and_temperature(shipped):
+    for member, raw in (
+        ("NetMolarVapourFlowsValue", "−32767"),
+        ("NetMolarLiquidFlowsValue", "0"),
+    ):
+        entries = shipped.find("column_flowsheet", member, "get")
+        measured = [m for m in entries if m.probes == ("P5",)]
+        assert len(measured) == 1
+        assert measured[0].status == "negative"
+        assert "unconverged" in measured[0].condition
+        assert raw in measured[0].result
+        assert not shipped.is_verified("column_flowsheet", member, "get")
+    assert all(
+        m.status == "tlb"
+        for m in shipped.find("column_flowsheet", "NetMolarLiquidFlows", "get")
+    )
+    (temp,) = shipped.find("tray_section", "TopStageTemperature.GetValue", "call")
+    assert temp.status == "verified" and temp.probes == ("P2", "P6", "E1")
+    assert "102.368" in temp.result and "104.165" in temp.result
 
 
 # The COM members HysysSession uses (sketch2sim/optim/hysys/session.py): each must be
-# verified, and the session must not depend on reading CanSolve back.
+# verified. The diagnostic read of CanSolve has its own condition-specific evidence.
 SESSION_USES = [
     ("application", "Visible", "put"),
     ("application", "SimulationCases.Open", "call"),
@@ -447,13 +568,134 @@ SESSION_USES = [
 
 def test_every_member_the_session_uses_is_verified(shipped):
     assert shipped.check(SESSION_USES) == []
-    assert not shipped.is_verified("solver", "CanSolve", "get")
+
+
+def test_run5_records_conditional_access_without_promoting_unexecuted_writes(shipped):
+    observed = [m for m in shipped.members if "R5" in m.probes]
+    assert observed and all(27 in m.sections for m in observed)
+    (getter,) = [
+        m
+        for m in observed
+        if (m.object, m.member, m.access) == ("solver", "CanSolve", "get")
+    ]
+    assert getter.status == "verified" and "P16" in getter.probes
+    assert "False under the hold and True after release" in getter.result
+    assert any(
+        m.object == "application"
+        and m.member == "SimulationCases.Open"
+        and "read lock" in m.condition
+        for m in observed
+    )
+    assert any(
+        m.object == "simulation_case"
+        and m.member == "Close"
+        and "Close(False)" in m.result
+        for m in observed
+    )
+    assert ("compressor", "CompAdiabaticEffValue", "get") in {
+        (m.object, m.member, m.access) for m in observed
+    }
+    assert all(
+        m.member != "Run"
+        and (m.object, m.member, m.access)
+        != ("compressor", "CompAdiabaticEffValue", "put")
+        for m in observed
+    )
+
     # the save the session makes is the verified one: with the solver free
     conditions = {
         m.condition: m.status for m in shipped.find("simulation_case", "SaveAs", "call")
     }
     assert conditions["with the solver free"] == "verified"
     assert "negative" in conditions.values()  # held after structural changes (probe 11)
+
+
+def test_measured_pfr_volume_getter_preserves_p10_write_conditions(shipped):
+    volume = next(m for m in shipped.members if m.id == "pfr.TotalVolume.GetValue.call")
+    assert volume.id == "pfr.TotalVolume.GetValue.call"
+    assert volume.status == "verified" and volume.probes == ("P16", "R5")
+    assert volume.sections == (24, 27) and '"m3"' in volume.condition
+    assert "31.038073392511983" in volume.result
+    assert "12.428427836366676" in volume.result
+    for member, access in (
+        ("TotalVolume.SetValue", "call"),
+        ("TotalVolumeValue", "put"),
+    ):
+        writes = shipped.find("pfr", member, access)
+        assert {m.status for m in writes} == {"verified", "negative"}
+        assert all(m.probes == ("P10",) for m in writes)
+
+
+def test_run6_reports_add_and_item_outcomes_before_and_after_release(shipped):
+    recorded = [m for m in shipped.members if "R6" in m.probes]
+    assert recorded and all(28 in m.sections for m in recorded)
+    held = [
+        m
+        for m in recorded
+        if m.object == "kinetic_reaction" and "while held" in m.condition
+    ]
+    add_only = {m.member: m for m in held if m.condition.endswith("Reactions.Add")}
+    item_only = {
+        m.member: m
+        for m in held
+        if m.condition.endswith("Reactions.Item lookup")
+        and "Reactions.Add" not in m.condition
+    }
+    differing = {
+        "ReactantStoichCoefValue",
+        "ForwardFrequencyFactor",
+        "ForwardActivationEnergy",
+        "ForwardTemperatureExponent",
+        "ReverseFrequencyFactor",
+    }
+    assert set(add_only) == set(item_only) == differing
+    assert all(m.status == "negative" for m in add_only.values())
+    assert all(m.status == "verified" for m in item_only.values())
+    assert "(−1, −32767, −32767, −32767)" in add_only["ReactantStoichCoefValue"].result
+    assert "(-1, -1, 1, 1)" in item_only["ReactantStoichCoefValue"].result
+    shared = {m.member: m for m in held if "Reactions.Add and" in m.condition}
+    assert shared["HeatOfReactionValue"].status == "negative"
+    assert shared["ReverseActivationEnergy"].status == "verified"
+    assert shared["ReverseTemperatureExponent"].status == "verified"
+    fresh = {
+        m.member: m for m in recorded if "after first-release quiescence" in m.condition
+    }
+    assert len(fresh) == 19
+    assert all(
+        m.status == "verified" and "reopened" in m.condition for m in fresh.values()
+    )
+    assert "-41952" in fresh["HeatOfReactionValue"].result
+    assert "HDA Catalytic Set" in fresh["ReactionSet"].result
+
+
+def test_run6_records_two_physical_endpoints_and_case_identity(shipped):
+    observed = {
+        m.member: m for m in shipped.members if "R6" in m.probes and m.object == "pfr"
+    }
+    volume = observed["TotalVolume.GetValue"]
+    assert volume.access == "call" and volume.status == "verified"
+    assert (
+        "31.038073392511983" in volume.result and "12.428427836366676" in volume.result
+    )
+    assert all(
+        "reopened" in observed[k].condition
+        for k in ("TotalVolume.GetValue", "VoidFraction")
+    )
+    (opened,) = [
+        m
+        for m in shipped.find("application", "SimulationCases.Open", "call")
+        if "R6" in m.probes
+    ]
+    assert (
+        "QueryInterface(IID_IUnknown)" in opened.result and "differed" in opened.result
+    )
+    (water,) = [
+        m for m in shipped.find("column", "TopWaterProduct", "get") if "R6" in m.probes
+    ]
+    assert water.status == "negative" and "E_FAIL" in water.result
+    assert not any(
+        "R6" in m.probes for m in shipped.find("column_flowsheet", "Run", "call")
+    )
 
 
 def test_the_registry_holds_the_facts_the_plan_rests_on(shipped):

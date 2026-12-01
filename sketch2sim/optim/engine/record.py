@@ -18,6 +18,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from sketch2sim.optim.evaluator import LEDGER_NAME, Ledger
+
 __all__ = [
     "CONFIG_JSON",
     "SCREENING_JSON",
@@ -82,23 +84,88 @@ class SearchRecord:
         if path is not None and path.exists() and not isinstance(stored, dict):
             raise RecordError(f"{SEARCH_JSON} does not hold one JSON object")
         self.data: dict[str, Any] = dict(stored or {})
+        self.memory_config: dict[str, Any] | None = None
 
     def get(self, key: str, default: Any = None) -> Any:
         return self.data.get(key, default)
 
     def set(self, key: str, value: Any) -> None:
         """Set one part and write the file; a refused value changes nothing."""
-        data = {**self.data, key: value}
-        text = json.dumps(data, allow_nan=False)  # refuses NaN before anything changes
-        del text
+        self.update({key: value})
+
+    def update(self, fields: Mapping[str, Any]) -> None:
+        """Persist related fields together before exposing them to this process."""
+        data = {**self.data, **fields}
+        json.dumps(data, allow_nan=False)
         self._write(SEARCH_JSON, data)
         self.data = data
 
+    def has_ledger_data(self) -> bool:
+        """Earlier E1 bytes can also survive an interruption before E4 or a stop."""
+        if self.folder is None:
+            return False
+        path = self.folder / LEDGER_NAME
+        return path.is_file() and path.stat().st_size > 0
+
+    def producing_rows(
+        self, base_case_id: str, initial: Mapping[str, float]
+    ) -> list[dict]:
+        """Read the established ledger's base attribution without touching either E1 port."""
+        if self.folder is None:
+            raise RecordError(
+                "an established search needs its durable E1 ledger to verify the producing base"
+            )
+        ledger = Ledger(self.folder)
+        if not ledger.rows:
+            raise RecordError("the established search has no durable E1 base row")
+        with ledger.path.open("rb") as stream:
+            stream.seek(-1, os.SEEK_END)
+            if stream.read(1) != b"\n":
+                raise RecordError(
+                    "the established search ledger has an incomplete final line"
+                )
+        ids = [row["eval_id"] for row in ledger.rows]
+        bases = [row for row in ledger.rows if row.get("origin") == "base"]
+        if (
+            len(bases) != 1
+            or bases[0] is not ledger.rows[0]
+            or bases[0].get("x") != initial
+            or {row.get("base_case_id") for row in ledger.rows} != {base_case_id}
+            or ids != list(range(1, len(ids) + 1))
+        ):
+            raise RecordError(
+                "the search ledger does not prove a unique matching producing base"
+            )
+        return ledger.rows
+
     def write_config(self, config: Mapping[str, Any]) -> None:
         self._write(CONFIG_JSON, dict(config))
+        if self.folder is None:
+            self.memory_config = dict(config)
+
+    def screening_matches(self, screening: Mapping[str, Any]) -> bool | None:
+        """Compare measured effects with either historical rendering, or None if new."""
+        if self.folder is None or not (self.folder / SCREENING_JSON).exists():
+            return None
+        old = read_json(self.folder / SCREENING_JSON)
+        if old == screening:
+            return True
+        if "variables" not in screening:
+            return False
+        legacy = {
+            **screening,
+            "variables": {
+                name: {
+                    k: v for k, v in entry.items() if k != "effects_survived_by_metric"
+                }
+                for name, entry in screening["variables"].items()
+            },
+        }
+        return old == legacy
 
     def write_screening(self, screening: Mapping[str, Any]) -> None:
-        self._write(SCREENING_JSON, dict(screening))
+        if not self.screening_matches(screening):
+            self._write(SCREENING_JSON, dict(screening))
 
     def _write(self, name: str, data: Any) -> None:
         if self.folder is not None:

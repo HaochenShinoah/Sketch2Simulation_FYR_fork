@@ -330,6 +330,8 @@ def test_rows_have_e1s_shape() -> None:
         "n_solves",
         "acq_s",
         "metrics",
+        "generation",
+        "design_role",
     ]
     for row in result.rows:
         assert list(row) == keys
@@ -377,7 +379,14 @@ def test_seeded_runs_repeat_exactly() -> None:
     other = nsga2.run_nsga2(problem, 8, 120, reference=PASSED_REFERENCE)
     assert _without_acq(first.rows) == _without_acq(again.rows)
     assert _untimed(first.summary) == _untimed(again.summary)
-    assert first.run == again.run
+    assert (
+        first.run["provenance"]["input_sha256"]
+        == again.run["provenance"]["input_sha256"]
+    )
+    assert (
+        first.run["provenance"]["source_run_id"]
+        != again.run["provenance"]["source_run_id"]
+    )
     # the base row is the same in every seed; the random members differ
     assert first.rows[0]["x"] == other.rows[0]["x"]
     assert [r["x"] for r in first.rows[1:]] != [r["x"] for r in other.rows[1:]]
@@ -542,7 +551,7 @@ def test_files_written_under_tmp_path(tmp_path) -> None:
 
 
 def test_a_curve_from_rows_of_another_origin_is_refused() -> None:
-    row = {"origin": "bayes", "gate": {"status": "failed"}, "metrics": None}
+    row = {"origin": "densify", "gate": {"status": "failed"}, "metrics": None}
     with pytest.raises(ValueError, match="only 'nsga2' rows"):
         nsga2.hypervolume_after_each([row], ["f1", "f2"], PASSED_REFERENCE)
     with pytest.raises(ValueError):

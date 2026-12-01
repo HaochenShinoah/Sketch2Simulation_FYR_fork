@@ -53,9 +53,11 @@ LADDER_LABELS = tuple(
 
 # The pins of item I4, keyed by the pair (Ladder.version, EVALUATION_CODE_VERSION): a
 # change of the ladder's table must come with a bump of both versions and a new entry here.
-# Old entries are kept and never edited; each version appears in one pair only.
+# Keep historical entries. E1-only bumps retain the same ladder and digest.
 PINS = {
     ("1", "1"): "1e772f5315e1761f55aba64fd02facc93200cf143b000732516bb0c1b353b961",
+    ("1", "2"): "1e772f5315e1761f55aba64fd02facc93200cf143b000732516bb0c1b353b961",
+    ("1", "3"): "1e772f5315e1761f55aba64fd02facc93200cf143b000732516bb0c1b353b961",
 }
 
 
@@ -97,8 +99,7 @@ class TestNoLadder:
     @pytest.mark.parametrize(
         ("origin", "label"),
         [
-            ("backbone", "sentinel"),  # an origin of v0.6 that decision 14 removed
-            ("densify", "sentinel"),
+            ("bayes", "sentinel"),  # a retired decision-14 origin
             ("Bayes", "sentinel"),
             ("screening", "unconverged"),
             ("screening", ""),
@@ -163,12 +164,12 @@ class TestTable:
             "ask session I for a bump of EVALUATION_CODE_VERSION, then pin the new pair"
         )
 
-    def test_each_version_appears_in_one_pin_only(self):
-        ladders = [ladder for ladder, _ in PINS]
-        evaluations = [evaluation for _, evaluation in PINS]
-        assert len(set(ladders)) == len(ladders)  # a ladder version bumps E1's too
-        assert len(set(evaluations)) == len(evaluations)
-        assert len(set(PINS.values())) == len(PINS)  # one digest per pair
+    def test_each_ladder_version_pins_one_table_and_each_evaluator_one_ladder(self):
+        ladders = {ladder for ladder, _ in PINS}
+        evaluator_versions = {evaluation for _, evaluation in PINS}
+        ladder_tables = {(ladder, digest) for (ladder, _), digest in PINS.items()}
+        assert len(ladder_tables) == len(ladders)
+        assert len(evaluator_versions) == len(PINS)
 
     def test_the_table_must_be_the_one_climb_runs(self, monkeypatch):
         recovery._check_table()  # the built table passes
@@ -753,7 +754,7 @@ class TestPolicy:
             ("verify", "column_unconverged"),
             ("drift_check", "sentinel"),
             ("screening", "timeout"),
-            ("bayes", "no_product"),
+            ("backbone", "no_product"),
         ],
     )
     def test_a_point_the_ladder_does_not_serve_gets_no_call(self, origin, label):
@@ -1377,7 +1378,7 @@ class TestItems:
     """The three tests of orch_decisions_l_ladder.md, point 8, one per item of session I:
     I1 the read-step error exit, I2 the no_product row, I3 the settings after a reset."""
 
-    def test_i1_a_hysys_gone_at_the_gate_read_is_the_error_exit(
+    def test_i1_a_hysys_gone_at_the_gate_read_records_the_crash(
         self, tmp_path, monkeypatch
     ):
         backend, _, e = build(tmp_path, backend=fake.FakeHysys(post_kill="unavailable"))
@@ -1393,9 +1394,10 @@ class TestItems:
             return real(**kwargs)
 
         monkeypatch.setattr(gate, "run_gate", run_gate)
-        with pytest.raises(SessionError, match="read"):
-            e.evaluate(moved(e, H101_Tout=630.0))
-        assert len(lines(e)) == 1
+        row = e.evaluate(moved(e, H101_Tout=630.0)).row
+        assert row["gate"]["failure_label"] == "com_error"
+        assert row["g1_events"][0]["operation"] == "gate read"
+        assert lines(e)[1] == row
 
     def test_i2_a_no_product_step_at_x_gives_the_row_its_label(self, tmp_path):
         path = PathFake("first_visit", LOW_T, later="no_product")
@@ -1528,20 +1530,23 @@ class TestErrorExit:
         assert not (folder.path / "questions.json").exists()
         assert not (folder.path / "report.md").exists()
 
-    def test_a_hysys_gone_with_no_deadline_is_the_error_exit(self, tmp_path):
+    def test_guard_records_a_crash_and_continues_from_the_base(self, tmp_path):
         folder = run_folder(tmp_path)
         backend, session, e = build(tmp_path)
-        with pytest.raises(monitor.ErrorExit) as caught:
-            with monitor.error_exit(folder) as guard:
-                guard.register(session=session, evaluator=e)
-                e.evaluate(e.base_request())
-                pid = backend.pid  # a kill from outside: a crash (SYNTHETIC)
-                backend.table.kill(pid, backend.table.processes[pid].started)
-                e.evaluate(moved(e, H101_Tout=630.0))
-        assert caught.value.kind == "hysys"
-        assert isinstance(caught.value.__cause__, SessionError)
-        assert ended(folder).startswith("error exit: hysys: SessionError: ")
-        assert len(lines(e)) == 1 and lock_is_free(tmp_path, backend, session)
+        with monitor.error_exit(folder) as guard:
+            guard.register(session=session, evaluator=e)
+            e.evaluate(e.base_request())
+            pid = backend.pid
+            backend.table.kill(pid, backend.table.processes[pid].started)
+            row = e.evaluate(moved(e, H101_Tout=630.0)).row
+            assert row["gate"]["failure_label"] == "com_error"
+            journal = monitor.EvaluationMonitor(
+                e.ledger.folder, e.search_identity.search_id
+            )
+            assert journal.read() == {2: row}
+            assert session.case_path == e._base
+        assert ended(folder) is None
+        assert len(lines(e)) == 2 and lock_is_free(tmp_path, backend, session)
 
     def test_a_refused_evaluator_is_the_error_exit(self, tmp_path):
         folder = run_folder(tmp_path)

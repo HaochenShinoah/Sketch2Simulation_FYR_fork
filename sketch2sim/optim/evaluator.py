@@ -30,22 +30,35 @@ gate record in
 from __future__ import annotations
 
 import copy
+import dis
 import hashlib
 import json
 import math
 import numbers
 import os
 import re
+import threading
 import time
+import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from contextlib import ExitStack, contextmanager, nullcontext
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+from pydantic import ValidationError
 
 from sketch2sim.optim import gate
 from sketch2sim.optim import metrics as metrics_module
 from sketch2sim.optim.constraints import ConstraintError, Read, Reader, read_value
-from sketch2sim.optim.hysys import HysysSession, SessionError, SessionTimeout
+from sketch2sim.optim.hysys import HysysSession, SessionError, SessionTimeout, census
+from sketch2sim.optim.metrics_engine import (
+    COSTING_READ_MEMBERS,
+    READ_MEMBERS,
+    SCOPED_VERSION,
+    MetricsEngine,
+)
+from sketch2sim.optim.run_folder import _private_path, write_json_atomic
 from sketch2sim.optim.settings import settings_identity_sha256, settings_sha256
 from sketch2sim.optim.settings.loader import canonical_json
 from sketch2sim.optim.variables import (
@@ -56,6 +69,10 @@ from sketch2sim.optim.variables import (
     check_ready_for_search,
     parse_variables,
 )
+
+if TYPE_CHECKING:
+    from sketch2sim.optim.m2_first_e1_attestation import FirstE1Pin
+    from sketch2sim.optim.m2_first_e1_point import FirstE1Point
 
 try:  # the lock of the second-writer guard (second task, point 4)
     import msvcrt
@@ -76,8 +93,10 @@ __all__ = [
     "LADDER_RUNGS",
     "LEDGER_NAME",
     "LOCK_NAME",
+    "OPTIMIZATION_ORIGINS",
     "ORIGINS",
     "QUIESCENCE_POLL_S",
+    "REFERENCE_ORIGINS",
     "RAW_GROUPS",
     "RPC_GONE",
     "SEARCH_ORIGINS",
@@ -88,21 +107,26 @@ __all__ = [
     "WRITE_KINDS",
     "BudgetSpent",
     "Evaluation",
+    "EvaluationMonitor",
     "Evaluator",
     "EvaluatorError",
+    "FirstE1AdmissionError",
     "EvaluatorStop",
     "LadderContext",
     "LadderStep",
     "Ledger",
     "Request",
+    "SearchIdentity",
     "converged",
     "drifted",
     "evaluator_inputs_sha256",
     "is_feasible",
     "metric_ranges",
+    "reference_cutoff",
     "reference_rows",
     "scale_factor",
     "search_id",
+    "search_identity",
     "target_kg_h",
     "write_kind",
 ]
@@ -119,7 +143,7 @@ VERIFIED_DIR = "verified"
 """The folder of the cases the ``verify`` rows save, ``verified/<eval_id>.hsc`` (point 4,
 point 12; A16d)."""
 
-EVALUATION_CODE_VERSION = "1"
+EVALUATION_CODE_VERSION = "3"
 """The version constant of the evaluation code in the search identity (point 13; A11b),
 bumped by hand when a code change can change a row."""
 
@@ -134,14 +158,12 @@ CROSS_SECTION_REL_TOL = 1e-9
 """How far pi/4 x D^2 x N read from a bed may lie from the caller's cross-section, relative
 (second task, point 3)."""
 
-SEARCH_ORIGINS: tuple[str, ...] = ("base", "screening", "init", "bayes")
+REFERENCE_ORIGINS: tuple[str, ...] = ("base", "screening", "init")
+OPTIMIZATION_ORIGINS: tuple[str, ...] = ("backbone", "densify")
+SEARCH_ORIGINS: tuple[str, ...] = REFERENCE_ORIGINS + OPTIMIZATION_ORIGINS
 CHECK_ORIGINS: tuple[str, ...] = ("verify", "eps_pair", "drift_check")
 ORIGINS: tuple[str, ...] = SEARCH_ORIGINS + CHECK_ORIGINS
 """The values of ``origin``: search rows and check rows (B2; schemas section 7)."""
-
-REFERENCE_ORIGINS: tuple[str, ...] = ("base", "screening", "init")
-"""The origins of the drift check's row set: the base row and phases 0 and 1 (second task,
-point 2)."""
 
 REFERENCE_MIN_FEASIBLE = 10
 """A15: with fewer than this many feasible rows the converged rows are taken."""
@@ -149,10 +171,10 @@ REFERENCE_MIN_FEASIBLE = 10
 CHECK_SUBJECTS: dict[str, tuple[str, ...]] = {
     "verify": SEARCH_ORIGINS,
     "eps_pair": REFERENCE_ORIGINS,
-    "drift_check": ("base", "init", "bayes"),
+    "drift_check": ("base", "init", *OPTIMIZATION_ORIGINS),
 }
 """The origins of the row a check row may check (point 2): a drift check's subject is a
-row of origin ``base``, ``init`` or ``bayes`` (plan section 7.1, "Warm-start drift"), an
+row of origin ``base``, ``init``, ``backbone`` or ``densify`` (plan section 7.1), an
 ε pair's a converged row of phases 0 and 1 or the base row (schemas section 7)."""
 
 TOLERANCES: dict[str, str] = {
@@ -197,10 +219,12 @@ RAW_GROUPS: tuple[str, ...] = (
     "bed_T_out_C",
     "reflux_ratio",
     "outlet_flows_kgmole_h",
+    "stream_T_C",
+    "component_flows_kgmole_h",
 )
 """The groups of ``raw`` filled from the caller's read plan (point 5); ``product``,
 ``bed_volumes_m3`` and ``utilities`` are E1's own. ``reflux_ratio`` waits for a member of
-the scaling's table that reads it (R1.6; for session K)."""
+the scaling's table that reads it (R1.6)."""
 
 SETTINGS_READ: tuple[str, ...] = (
     "run.production_target",
@@ -238,10 +262,26 @@ CODE_SIDE_SLOTS: tuple[str, ...] = (
 
 RPC_GONE: tuple[int, ...] = (-2147023174, -2147023170)
 """RPC_S_SERVER_UNAVAILABLE and RPC_S_CALL_FAILED: the HRESULTs of a call to a HYSYS that
-has gone (P15:42, :44). When no deadline fired, it is a crash: the error exit (A9b; R3.1)."""
+has gone (P15:42, :44). Without a deadline these identify a B7 crash."""
 
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _MEMBER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_COM_MEMBER_ERROR = re.compile(
+    r"(?:[\w <>-]+\.)+(\w+)|Property '(?:[\w <>-]+\.)+(\w+)' can not be set\."
+)
+# An isolated E_FAIL, DISP_E_UNKNOWNNAME or DISP_E_MEMBERNOTFOUND means this
+# particular supplemental costing input is unavailable at this evaluation.
+_COSTING_READ_UNAVAILABLE = {-2147467259, -2147352570, -2147352573}
+
+_LOOKUP_MEMBERS = (
+    "Flowsheet",
+    "ColumnFlowsheet",
+    "Operations",
+    "MaterialStreams",
+    "EnergyStreams",
+    "Specifications",
+    "Item",
+)
 
 
 # -- errors ----------------------------------------------------------------------------------
@@ -252,12 +292,76 @@ class EvaluatorError(ValueError):
     is the error exit (A9b)."""
 
 
+class FirstE1AdmissionError(EvaluatorError):
+    """The first fixed controls failed before any E1 variable write, release, or payment."""
+
+    def __init__(self, evidence: dict):
+        self.evidence = evidence
+        super().__init__(
+            "first-E1 admission refused before any E1 variable write or solve release; "
+            f"zero paid evaluations. {json.dumps(evidence, sort_keys=True)}"
+        )
+
+
+def _first_e1_evidence(phase: str, member: str, error: Exception) -> dict:
+    def describe(failure: BaseException) -> dict:
+        codes = gate.com_codes(failure)
+        return {
+            "error_type": type(failure).__name__,
+            "message": str(failure),
+            "hresult": codes[0] if codes else None,
+            "scode": codes[1] if codes else None,
+        }
+
+    evidence = {
+        "phase": phase,
+        "member": member,
+        **describe(error),
+        "timed_out": gate.is_timeout(error) or gate.is_timeout(error.__cause__),
+    }
+    if error.__cause__ is not None:
+        evidence["cause"] = describe(error.__cause__)
+    return evidence
+
+
+class _FirstE1Recheck(EvaluatorError):
+    """A previously admitted point could not verify its fixed controls on a later attempt."""
+
+    def __init__(self, evidence: dict, cause: Exception):
+        super().__init__(evidence["message"])
+        self.evidence = evidence
+        self.cause = cause
+
+
 class EvaluatorStop(Exception):
     """A stop of the loop, not an error: the loop records the rule that ended it."""
 
 
 class BudgetSpent(EvaluatorStop):
     """``solve_budget`` search rows are stored: the loop stops (A14a, B2; point 3)."""
+
+
+class _SettingRefused(EvaluatorError):
+    """A setting refusal whose COM failure can be diagnosed after its deadline settles."""
+
+
+class _SessionCrash(SessionError):
+    """A failed COM operation with positive evidence of a lost session."""
+
+    def __init__(
+        self,
+        record: dict,
+        operation: str,
+        evidence: str,
+        *,
+        admission: dict | None = None,
+    ) -> None:
+        super().__init__(record["hidden"]["com_error"]["message"])
+        self.admission = admission
+        self.record = record
+        self.operation = operation
+        self.evidence = evidence
+        self.solve_s: float | None = None
 
 
 class _NoProduct(Exception):
@@ -341,6 +445,71 @@ def _same_x(stored: Any, x: Mapping[str, float]) -> bool:
         return False
 
 
+_SESSION_OPEN_CODE = HysysSession.open.__code__
+
+
+def _internal_reopen_member(
+    error: AttributeError, session: HysysSession, base: Path
+) -> str | None:
+    """Identify the actual proxy access in G1's signed open, excluding argument and log calls."""
+    match = _COM_MEMBER_ERROR.fullmatch(str(error))
+    member = (match[1] or match[2]) if match else None
+    if member not in ("SimulationCases", "Open", "Activate"):
+        return None
+    trace = error.__traceback__
+    while trace is not None:
+        frame = trace.tb_frame
+        if frame.f_code is _SESSION_OPEN_CODE:
+            # M2's FirstPaidStart delegates to the underlying HysysSession. Its actual
+            # open must have the same authenticated application, provider and base.
+            owner = frame.f_locals["self"]
+            if (
+                owner.app is not session.app
+                or owner.processes is not session.processes
+                or (owner.own_pid, owner.own_started)
+                != (session.own_pid, session.own_started)
+                or frame.f_locals.get("full") != base
+            ):
+                return None
+            instructions = list(dis.get_instructions(_SESSION_OPEN_CODE))
+            index = max(
+                i for i, op in enumerate(instructions) if op.offset <= trace.tb_lasti
+            )
+            active = instructions[index]
+            if (
+                active.opname in ("LOAD_ATTR", "LOAD_METHOD")
+                and active.argval == member
+            ):
+                return member
+            if active.opname not in ("CALL", "CALL_METHOD", "CALL_FUNCTION"):
+                return None
+            # In this method only SimulationCases.Open(...) assigns the local case.
+            # The nested str(full) call does not. Activate() has no arguments, and
+            # its member load immediately precedes CALL (or PRECALL and CALL).
+            if member == "Open" and index + 1 < len(instructions):
+                following = instructions[index + 1]
+                if following.opname == "STORE_FAST" and following.argval == "case":
+                    return member
+            if member == "Activate":
+                previous = next(
+                    (
+                        op
+                        for op in reversed(instructions[:index])
+                        if op.opname != "PRECALL"
+                    ),
+                    None,
+                )
+                if (
+                    previous
+                    and previous.opname in ("LOAD_ATTR", "LOAD_METHOD")
+                    and previous.argval == member
+                ):
+                    return member
+            return None
+        trace = trace.tb_next
+    return None
+
+
 def _is_rpc_gone(error: BaseException) -> bool:
     codes = gate.com_codes(error)
     return codes is not None and codes[0] in RPC_GONE
@@ -419,30 +588,140 @@ class Evaluation:
 # -- identities (point 13) ----------------------------------------------------------------
 
 
-def search_id(manifest_sha256: str, variables_json: Any, settings: Mapping) -> str:
-    """The search identity (schemas section 12, A11b): the sha256 of the canonical JSON of
-    the gated manifest's sha256, the sha256 of ``variables.json`` as answered (its numbers
-    taken by value, so the dict and the parsed file give one id, R2.1), the settings
-    identity (``settings_identity_sha256``) and :data:`EVALUATION_CODE_VERSION`."""
-    if isinstance(variables_json, Mapping):  # one form for every spelling (V1.2)
-        try:
-            variables_json = parse_variables(variables_json)
-        except VariablesError as error:
-            raise EvaluatorError(f"variables.json does not parse: {error}") from error
+def _parse_identity_variables(data: Mapping) -> VariablesFile:
+    try:
+        return parse_variables(data)
+    except VariablesError as error:
+        raise EvaluatorError(f"variables.json does not parse: {error}") from error
+
+
+def _search_identity_inputs(
+    manifest_sha256: str, variables_json: Any, settings: Mapping
+) -> dict[str, str]:
+    if isinstance(variables_json, Mapping):
+        variables_json = _parse_identity_variables(variables_json)
     if isinstance(variables_json, VariablesFile):
         variables_json = variables_json.as_json()
     if not isinstance(manifest_sha256, str) or not _HEX64.fullmatch(manifest_sha256):
         raise EvaluatorError("manifest_sha256 must be 64 lowercase hex digits")
     if not isinstance(variables_json, Mapping) or not isinstance(settings, Mapping):
         raise EvaluatorError("variables.json and the settings are JSON objects")
-    return _sha256(
-        {
-            "evaluation_code_version": EVALUATION_CODE_VERSION,
-            "manifest_sha256": manifest_sha256,
-            "settings_identity_sha256": settings_identity_sha256(dict(settings)),
-            "variables_sha256": _sha256(_as_floats(dict(variables_json))),
-        }
-    )
+    return {
+        "evaluation_code_version": (
+            SCOPED_VERSION if "capex_inputs" in settings else EVALUATION_CODE_VERSION
+        ),
+        "manifest_sha256": manifest_sha256,
+        "settings_identity_sha256": settings_identity_sha256(dict(settings)),
+        "variables_sha256": _sha256(_as_floats(dict(variables_json))),
+    }
+
+
+def _bind_search_sources(
+    identity: SearchIdentity,
+    manifest_sha256: str,
+    variables_json: Any,
+    settings: Mapping,
+    *,
+    point: FirstE1Point | None = None,
+    base_case_id: str | None = None,
+) -> tuple[VariablesFile, dict]:
+    """Initialize the identity and return the same detached inputs for a bound E1."""
+    if isinstance(variables_json, VariablesFile):
+        variables_json = variables_json.as_json()
+    variables = _parse_identity_variables(variables_json)
+    if point is None:
+        try:
+            check_ready_for_search(variables)
+        except VariablesError as error:
+            raise EvaluatorError(
+                f"variables.json is not ready for a search: {error}"
+            ) from error
+        bounds_problems = check_bounds(variables)
+        if bounds_problems:
+            raise EvaluatorError("; ".join(bounds_problems))
+    else:
+        from .m2_first_e1_point import FirstE1Point
+        from .m2_invocation import MissingSource
+
+        if type(point) is not FirstE1Point:
+            raise EvaluatorError("a verified FirstE1Point is required")
+        try:
+            point.check_catalogue(manifest_sha256, variables, base_case_id)
+        except MissingSource as error:
+            raise EvaluatorError(str(error)) from error
+    if not isinstance(settings, Mapping):
+        raise EvaluatorError("variables.json and the settings are JSON objects")
+    frozen = copy.deepcopy(dict(settings))
+    digest = frozen.get("sha256")
+    if not isinstance(digest, str) or digest != settings_sha256(frozen):
+        raise EvaluatorError(
+            "the settings' sha256 is not the hash of their content: not the frozen settings_resolved.json"
+        )
+    fields = _search_identity_inputs(manifest_sha256, variables, frozen)
+    if point is not None:
+        if _setting(frozen, "optimizer.eval_timeout_s") != (60, "s"):
+            raise EvaluatorError(
+                "the fixed first-E1 evaluation requires its 60 s timeout"
+            )
+        fields["variables_sha256"] = point.variables_identity(base_case_id)
+    for name, value in fields.items():
+        object.__setattr__(identity, name, value)
+    return variables, frozen
+
+
+@dataclass(frozen=True, slots=True, init=False)
+class SearchIdentity:
+    """A11b inputs obtained from a gated manifest digest, answered variables and frozen settings."""
+
+    manifest_sha256: str
+    variables_sha256: str
+    settings_identity_sha256: str
+    evaluation_code_version: str
+
+    def __init__(self, manifest_sha256: str, variables_json: Any, settings: Mapping):
+        _bind_search_sources(self, manifest_sha256, variables_json, settings)
+
+    @classmethod
+    def _for_evaluator(
+        cls,
+        manifest_sha256: str,
+        variables: VariablesFile,
+        settings: Mapping,
+        *,
+        point: FirstE1Point | None = None,
+        base_case_id: str | None = None,
+    ) -> tuple[SearchIdentity, VariablesFile, dict]:
+        identity = object.__new__(cls)
+        parsed, frozen = _bind_search_sources(
+            identity,
+            manifest_sha256,
+            variables,
+            settings,
+            point=point,
+            base_case_id=base_case_id,
+        )
+        return identity, parsed, frozen
+
+    def as_dict(self) -> dict[str, str]:
+        """A fresh mapping with the four keys used in the canonical aggregate."""
+        return asdict(self)
+
+    @property
+    def search_id(self) -> str:
+        """SHA-256 of the four canonical inputs required by schema §12."""
+        return _sha256(self.as_dict())
+
+
+def search_identity(
+    manifest_sha256: str, variables_json: Any, settings: Mapping
+) -> SearchIdentity:
+    """Derive verified A11b identity from original inputs supplied to the search."""
+    return SearchIdentity(manifest_sha256, variables_json, settings)
+
+
+def search_id(manifest_sha256: str, variables_json: Any, settings: Mapping) -> str:
+    """Compute the original A11b digest, including for pre-search planning inputs."""
+    return _sha256(_search_identity_inputs(manifest_sha256, variables_json, settings))
 
 
 def _set_rows(settings_set: Mapping[tuple[str, str, str], Any]) -> list[list[Any]]:
@@ -452,47 +731,57 @@ def _set_rows(settings_set: Mapping[tuple[str, str, str], Any]) -> list[list[Any
     )
 
 
+RawReadPlan = Mapping[str, Mapping[str, Read]] | Sequence[Mapping[str, Any]]
+
+
 def evaluator_inputs_sha256(
     *,
     search_settings: Mapping[tuple[str, str, str], Any],
     reporting_settings: Mapping[tuple[str, str, str], Any],
     bed_areas_m2: Mapping[str, float],
     reference_flows_kgmole_h: Mapping[str, float],
-    raw_reads: Mapping[str, Mapping[str, Read]] | None = None,
+    raw_reads: RawReadPlan | None = None,
     utilities: Mapping[str, str] | None = None,
     gate_inputs: gate.GateInputs | None = None,
     bed_void_fractions: Mapping[str, float] | None = None,
     engine_version: str | None = None,
+    engine_configuration_sha256: str | None = None,
     ladder_version: str | None = None,
 ) -> str:
     """The sha256 of the constructor inputs that can change a row and lie outside the
     search identity (point 13; R2.3; second task, points 1 and 3): the two settings sets,
     the bed cross-sections, the reference flows, the raw read plan, the utilities, the
-    gate's inputs, the void fractions and E2's engine version. Every row records it; a
-    ledger whose rows hold another is refused."""
-    return _sha256(
-        {
-            "bed_areas_m2": dict(bed_areas_m2),
-            "bed_void_fractions": None
-            if bed_void_fractions is None
-            else dict(bed_void_fractions),
-            "engine_version": engine_version,
-            "ladder_version": ladder_version,
-            "gate_inputs": None
-            if gate_inputs is None
-            else gate_inputs.model_dump(mode="json"),
-            "raw_reads": {
-                group: {
-                    key: read.model_dump(mode="json") for key, read in reads.items()
-                }
-                for group, reads in (raw_reads or {}).items()
-            },
-            "reference_flows_kgmole_h": dict(reference_flows_kgmole_h),
-            "reporting_settings": _set_rows(reporting_settings),
-            "search_settings": _set_rows(search_settings),
-            "utilities": None if utilities is None else dict(utilities),
-        }
-    )
+    gate's inputs, the void fractions, E2's engine version and its optional configuration
+    digest. An engine with only a version retains the original input hash."""
+    groups = _check_raw_reads({} if raw_reads is None else raw_reads)
+    inputs = {
+        "bed_areas_m2": dict(bed_areas_m2),
+        "bed_void_fractions": None
+        if bed_void_fractions is None
+        else dict(bed_void_fractions),
+        "engine_version": engine_version,
+        "ladder_version": ladder_version,
+        "gate_inputs": None
+        if gate_inputs is None
+        else gate_inputs.model_dump(mode="json"),
+        "raw_reads": {
+            group: {key: read.model_dump(mode="json") for key, read in reads.items()}
+            for group, reads in groups.items()
+        },
+        "reference_flows_kgmole_h": dict(reference_flows_kgmole_h),
+        "reporting_settings": _set_rows(reporting_settings),
+        "search_settings": _set_rows(search_settings),
+        "utilities": None if utilities is None else dict(utilities),
+    }
+    if engine_configuration_sha256 is not None:
+        if not isinstance(engine_configuration_sha256, str) or not _HEX64.fullmatch(
+            engine_configuration_sha256
+        ):
+            raise EvaluatorError(
+                "metrics_engine.configuration_sha256 must be 64 lowercase hex digits"
+            )
+        inputs["engine_configuration_sha256"] = engine_configuration_sha256
+    return _sha256(inputs)
 
 
 # -- settings (points 8, 9, 13) ------------------------------------------------------------
@@ -588,15 +877,22 @@ def converged(row: Mapping[str, Any]) -> bool:
     return isinstance(record, Mapping) and record.get("status") == "ok"
 
 
+def reference_cutoff(rows: Sequence[Mapping[str, Any]]) -> int | float:
+    """The first stored backbone or densification evaluation ends the reference set."""
+    return min(
+        (row["eval_id"] for row in rows if row.get("origin") in OPTIMIZATION_ORIGINS),
+        default=math.inf,
+    )
+
+
 def reference_rows(
     rows: Sequence[Mapping[str, Any]], base_case_id: str
 ) -> list[Mapping[str, Any]]:
     """The drift check's row set (A15): the stored rows of ``base_case_id`` of origin
     ``base``, ``screening`` or ``init`` whose ``eval_id`` is below that of the ledger's
-    first ``bayes`` row (all of them while no ``bayes`` row exists); the feasible ones when
+    first backbone or densification row (all of them before phase 2); the feasible ones when
     at least :data:`REFERENCE_MIN_FEASIBLE` are feasible, else the converged ones."""
-    bayes = [r["eval_id"] for r in rows if r.get("origin") == "bayes"]
-    cut = min(bayes) if bayes else math.inf
+    cut = reference_cutoff(rows)
     pool = [
         r
         for r in rows
@@ -665,6 +961,20 @@ def _refuse_constant(name: str) -> Any:
     raise ValueError(f"{name} is not a JSON number")
 
 
+def _evidence_json(data: bytes | str) -> Any:
+    """A ledger row or monitor record must have exactly one value for each JSON key."""
+
+    def unique_fields(pairs: list[tuple[str, Any]]) -> dict:
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("duplicate field in evaluation evidence")
+        return fields
+
+    return json.loads(
+        data, parse_constant=_refuse_constant, object_pairs_hook=unique_fields
+    )
+
+
 class _Lock:
     """An operating-system lock on :data:`LOCK_NAME` (second task, point 4): released by
     :meth:`release` or when the process ends, so it leaves no stale lock."""
@@ -698,6 +1008,134 @@ class _Lock:
             handle.close()
 
 
+class EvaluationMonitor:
+    """G1's per-evaluation evidence. E1 holds the search folder's single-writer lock.
+
+    A crash checkpoint includes the failed row so an interrupted append can be finished
+    without a solve. A successful scientific row may only come from the ledger.
+    """
+
+    def __init__(self, folder: Path, search_id: str) -> None:
+        self.folder = folder / "g1"
+        self.search_id = search_id
+
+    def write(self, row: dict) -> None:
+        path = _private_path(self.folder / f"{row['eval_id']}.json")
+        _private_path(path.with_name(path.name + ".tmp"))
+        body = {"search_id": self.search_id, "row": row}
+        write_json_atomic(
+            path, {**body, "sha256": hashlib.sha256(canonical_json(body)).hexdigest()}
+        )
+
+    def unfinished_restart(
+        self, registration: dict, events: list[dict], error: BaseException
+    ) -> None:
+        """Preserve G1 crash and restart evidence separately when a request has no paid row."""
+        attempt_id = uuid.uuid4().hex
+        path = _private_path(self.folder / "restart_attempts" / f"{attempt_id}.json")
+        _private_path(path.with_name(path.name + ".tmp"))
+        write_json_atomic(
+            path,
+            {
+                "attempt_id": attempt_id,
+                "search_id": self.search_id,
+                "registration": registration,
+                "g1_events": events,
+                "scientific_row": None,
+                "error": {"type": type(error).__name__, "message": str(error)},
+            },
+        )
+
+    def publications(self) -> tuple[dict[int, dict], set[int]]:
+        """Validate final and flushed temporary evidence without changing either file."""
+        folder = _private_path(self.folder)
+        records: dict[int, dict] = {}
+        temporary: dict[int, dict] = {}
+        if folder.exists():
+            for path in folder.iterdir():
+                _private_path(path)
+                if path.name == "restart_attempts" and path.is_dir():
+                    continue  # Attempt UUIDs have no ledger row and are never replayed.
+                row = self._read_publication(path)
+                target = temporary if path.suffix == ".tmp" else records
+                target[row["eval_id"]] = row
+        for identity, later in temporary.items():
+            earlier = records.get(identity)
+            if earlier is not None and canonical_json(earlier) != canonical_json(later):
+                # The journal changes only once for the same failed row, when the
+                # outcome of its announced restart has actually become available.
+                events = earlier["g1_events"]
+                restart = events[-1]
+                updated = later["g1_events"][-1]
+                if not isinstance(restart, dict) or not isinstance(updated, dict):
+                    raise EvaluatorError(
+                        f"conflicting G1 publications for evaluation {identity}"
+                    )
+                before = restart.get("count_before")
+                unknown = {
+                    "event": "restart",
+                    "trigger": "crash",
+                    "outcome": "unknown",
+                    "count_before": before,
+                    "count_after": None,
+                }
+                expected = {**earlier, "g1_events": [*events[:-1], updated]}
+                if (
+                    canonical_json(restart) != canonical_json(unknown)
+                    or type(before) is not int
+                    or canonical_json(updated.get("count_before"))
+                    != canonical_json(before)
+                    or updated.get("event") != "restart"
+                    or updated.get("trigger") != "crash"
+                    or updated.get("outcome") not in ("failed", "reopened")
+                    or canonical_json(expected) != canonical_json(later)
+                ):
+                    raise EvaluatorError(
+                        f"conflicting G1 publications for evaluation {identity}"
+                    )
+            records[identity] = later
+        return records, set(temporary)
+
+    def _read_publication(self, path: Path) -> dict:
+        try:
+            payload = _evidence_json(path.read_bytes())
+            checksum = payload.pop("sha256")
+            row = payload["row"]
+            identity = row["eval_id"]
+            valid = (
+                set(payload) == {"search_id", "row"}
+                and payload["search_id"] == self.search_id
+                and type(identity) is int
+                and identity >= 1
+                and path.name in (f"{identity}.json", f"{identity}.json.tmp")
+                and checksum == hashlib.sha256(canonical_json(payload)).hexdigest()
+                and isinstance(row.get("g1_events"), list)
+                and bool(row["g1_events"])
+            )
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+            raise EvaluatorError(
+                f"unreadable G1 evaluation evidence: {path}"
+            ) from error
+        if not valid:
+            raise EvaluatorError(
+                f"G1 evaluation evidence does not match its identity: {path}"
+            )
+        return row
+
+    def read(self) -> dict[int, dict]:
+        """Read published records. Only the leased E1 writer can finish a pending rename."""
+        records, temporary = self.publications()
+        if temporary:
+            raise EvaluatorError(
+                "G1 has an interrupted publication; reopen E1 before reading"
+            )
+        return records
+
+    def promote(self, identity: int) -> None:
+        final = _private_path(self.folder / f"{identity}.json")
+        os.replace(_private_path(final.with_suffix(".json.tmp")), final)
+
+
 class Ledger:
     """``evaluations.jsonl`` in an existing search folder: every complete line one JSON
     object with a unique ``eval_id`` (point 4; R5.7). Reading it changes nothing: the
@@ -723,7 +1161,7 @@ class Ledger:
         rows, ids = [], set()
         for number, line in enumerate(data[:end].split(b"\n")[:-1], start=1):
             try:
-                row = json.loads(line.decode("utf-8"), parse_constant=_refuse_constant)
+                row = _evidence_json(line.decode("utf-8"))
             except (UnicodeDecodeError, ValueError) as error:
                 raise EvaluatorError(
                     f"{self.path}, line {number}: not one JSON object ({error})"
@@ -741,7 +1179,37 @@ class Ledger:
             rows.append(row)
         self.rows = rows
 
-    def cut_tail(self) -> bytes:
+    @staticmethod
+    def _compatible_crash_tail(tail: bytes, expected: dict) -> bool:
+        """An interrupted append must already identify the producer and physical request."""
+        try:
+            intact = _evidence_json(tail)
+        except (UnicodeDecodeError, ValueError):
+            identity = {
+                key: expected[key]
+                for key in (
+                    "eval_id",
+                    "run_id",
+                    "base_case_id",
+                    "manifest_sha256",
+                    "origin",
+                    "verifies",
+                    "x",
+                )
+                if key in expected
+            }
+
+            def serial(value: dict) -> bytes:
+                return json.dumps(
+                    value, ensure_ascii=True, allow_nan=False, separators=(",", ":")
+                ).encode("ascii")
+
+            return tail.startswith(serial(identity)[:-1]) and serial(
+                expected
+            ).startswith(tail)
+        return canonical_json(intact) == canonical_json(expected)
+
+    def cut_tail(self, expected: dict | None = None) -> bytes:
         """Cut a last line without its line end from the file; returns what was cut."""
         if not self.path.exists():
             return b""
@@ -755,6 +1223,12 @@ class Ledger:
             handle.seek(0)
             data = handle.read()
             end = data.rfind(b"\n") + 1
+            if expected is not None and not self._compatible_crash_tail(
+                data[end:], expected
+            ):
+                raise EvaluatorError(
+                    "unfinished ledger row conflicts with the pending G1 checkpoint"
+                )
             handle.truncate(end)
             handle.flush()
             os.fsync(handle.fileno())
@@ -896,12 +1370,86 @@ def _check_settings_set(
     return out
 
 
+def _metrics_read_plan(
+    entries: Sequence[Mapping[str, Any]],
+) -> dict[str, dict[str, Read]]:
+    """Translate the physical entries returned by MetricsEngine.read_plan()."""
+    groups: dict[str, dict[str, Read]] = {}
+    fields = {"group", "key", "object", "name", "member", "unit", "components", "class"}
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, Mapping) or set(entry) != fields:
+            raise EvaluatorError(
+                f"metrics read {index} requires the fields {sorted(fields)}"
+            )
+        group = _text(entry["group"], f"metrics read {index} group")
+        key = _text(entry["key"], f"metrics read {index} key")
+        members = (
+            COSTING_READ_MEMBERS if group in COSTING_READ_MEMBERS else READ_MEMBERS
+        )
+        if group not in members:
+            raise EvaluatorError(f"unknown metrics read group {group!r}")
+        physical = (entry["object"], entry["member"], entry["unit"], entry["class"])
+        if physical != members[group]:
+            raise EvaluatorError(
+                f"raw {group}.{key} requires {members[group]}, got {physical}"
+            )
+        reads = groups.setdefault(group, {})
+        if key in reads:
+            raise EvaluatorError(f"duplicate metrics read {group}.{key}")
+        try:
+            read = Read.model_validate(
+                {
+                    field: entry[field]
+                    for field in ("object", "name", "member", "unit", "components")
+                }
+            )
+        except ValidationError as error:
+            raise EvaluatorError(f"raw {group}.{key}: {error}") from error
+        if group in ("duties_kW", "power_kW") and read.components is not None:
+            raise EvaluatorError(f"raw {group}.{key} is a scalar energy-stream read")
+        reads[key] = read
+    return groups
+
+
+def _check_stream_read(
+    group: str, key: str, read: Read, stream_names: dict[str, str]
+) -> None:
+    word, member, unit, _ = READ_MEMBERS[group]
+    if (read.object, read.member, read.unit) != (word, member, unit):
+        raise EvaluatorError(f"raw {group}.{key} requires {word}.{member} in {unit}")
+    if group == "stream_T_C":
+        if key != read.name or read.components is not None:
+            raise EvaluatorError(
+                f"raw {group}.{key} requires the stream name as its key and no components"
+            )
+        return
+    if not read.components or len(read.components) != 1:
+        raise EvaluatorError(f"raw {group}.{key} requires exactly one component")
+    suffix = "/" + read.components[0]
+    flow_key = _text(key, f"a key of raw {group}")
+    if not flow_key.endswith(suffix) or len(flow_key) == len(suffix):
+        raise EvaluatorError(
+            f"raw {group}.{key} requires a stream ID and the matching component"
+        )
+    stream = flow_key.removesuffix(suffix)
+    name = stream_names.setdefault(stream, read.name)
+    if read.name != name:
+        raise EvaluatorError(
+            f"raw {group}.{key}: stream {stream} names both {name!r} and {read.name!r}"
+        )
+
+
 def _check_raw_reads(raw_reads: Any) -> dict[str, dict[str, Read]]:
+    if isinstance(raw_reads, Sequence) and not isinstance(raw_reads, (str, bytes)):
+        raw_reads = _metrics_read_plan(raw_reads)
     if not isinstance(raw_reads, Mapping):
-        raise EvaluatorError("the raw read plan is a mapping of groups")
+        raise EvaluatorError(
+            "the raw read plan is a mapping of groups or a sequence of metrics reads"
+        )
     out: dict[str, dict[str, Read]] = {}
+    stream_names: dict[str, str] = {}
     for group, reads in raw_reads.items():
-        if group not in RAW_GROUPS:
+        if group not in RAW_GROUPS and group not in COSTING_READ_MEMBERS:
             raise EvaluatorError(
                 f"raw group {group!r} is none of {', '.join(RAW_GROUPS)}"
             )
@@ -910,12 +1458,29 @@ def _check_raw_reads(raw_reads: Any) -> dict[str, dict[str, Read]]:
         for key, read in reads.items():
             if not isinstance(read, Read):
                 raise EvaluatorError(f"raw {group}.{key}: a constraints.Read")
-            _check_member(read, f"raw {group}.{key}")
+            if group in COSTING_READ_MEMBERS:
+                if (
+                    read.object,
+                    read.member,
+                    read.unit,
+                    "intensive",
+                ) != COSTING_READ_MEMBERS[group] or (
+                    read.name != key or read.components is not None
+                ):
+                    raise EvaluatorError(
+                        f"raw {group}.{key}: invalid scoped physical read"
+                    )
+            else:
+                _check_member(read, f"raw {group}.{key}")
+            if group in ("stream_T_C", "component_flows_kgmole_h"):
+                _check_stream_read(group, key, read, stream_names)
         if reads:  # a group with no read is left out (R1.4)
             out[group] = {
                 _text(k, f"a key of raw {group}"): r for k, r in reads.items()
             }
-    return out
+    # The hash sorts group and key names. Use the same order at the gate so
+    # competing read failures cannot classify equal inputs differently.
+    return {group: dict(sorted(reads.items())) for group, reads in sorted(out.items())}
 
 
 # -- the evaluator -------------------------------------------------------------------------------
@@ -973,6 +1538,7 @@ class LadderContext:
         self._times = times
         self._closed = False
         self._dead = False
+        self._fixed_control_failure: dict | None = None
         self._last: LadderStep | None = None
         self._steps: list[LadderStep] = []
 
@@ -980,6 +1546,10 @@ class LadderContext:
         evaluator = self._evaluator
         if self._closed:
             raise EvaluatorError("the ladder has returned: its context is spent")
+        if self._fixed_control_failure is not None:
+            raise EvaluatorError(
+                "the first-E1 structural recheck refused further recovery"
+            )
         if self._dead or evaluator.session.app is None:
             raise EvaluatorError("a ladder step timed out: the ladder must stop")
         return evaluator
@@ -995,7 +1565,19 @@ class LadderContext:
             raise EvaluatorError(
                 f"reset_columns names each of {sorted(known)} at most once, not {names!r}"
             )
-        attempt = evaluator._run_point(point, "search", self._times, names)
+        try:
+            attempt = evaluator._run_point(point, "search", self._times, names)
+        except _FirstE1Recheck as error:
+            self._fixed_control_failure = error.evidence
+            if gate.is_timeout(error.cause) or gate.is_com_error(error.cause):
+                record = evaluator._failed_record(
+                    gate.SolveOutcome(error=error.cause, step="read")
+                )
+            else:
+                # This is a refused rung before a solve. The primary gate is the
+                # observation on the paid row. No scientific gate label is invented.
+                record = {"status": "refused", "failure_label": None}
+            attempt = _Attempt(record, gate.is_timeout(error.cause))
         if names:  # I3: a reset may change what the case holds; write the set again
             evaluator._case_settings = "unknown"
         step = LadderStep(attempt.record, attempt.timed_out, attempt)
@@ -1032,7 +1614,8 @@ class Evaluator:
     existing folder that holds the ledger; ``settings`` the frozen
     ``settings_resolved.json``; the two settings sets, the bed cross-sections (m2) and the
     reference flows (kgmole/h) are required inputs with no default number. The Evaluator
-    holds a lock on the search folder until :meth:`close` (or the end of a ``with``
+    accepts a group-to-Read mapping or the entries from MetricsEngine.read_plan() as
+    the caller's explicit raw_reads. The Evaluator holds a lock on the search folder until :meth:`close` (or the end of a ``with``
     block); ``close`` never closes the case or ends HYSYS.
     """
 
@@ -1053,48 +1636,49 @@ class Evaluator:
         reporting_settings: Mapping[tuple[str, str, str], Any],
         bed_areas_m2: Mapping[str, float] | None = None,
         reference_flows_kgmole_h: Mapping[str, float] | None = None,
-        raw_reads: Mapping[str, Mapping[str, Read]] | None = None,
+        raw_reads: RawReadPlan | None = None,
         utilities: Mapping[str, str] | None = None,
         metrics_engine: Callable[..., Mapping[str, Any]] | None = None,
         bed_void_fractions: Mapping[str, float] | None = None,
         ladder: Callable[[Any], Any] | None = None,
+        validate_history: Callable[[Sequence[Mapping[str, Any]]], None] | None = None,
+        first_e1_point: FirstE1Point | None = None,
+        first_e1_pin: FirstE1Pin | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._lock: _Lock | None = None
+        self._operation_lock = threading.RLock()
+        self._lease_evaluate: bool | None = None
+        self._evaluating = False
         self._closed = False
         # point 14: readiness before any HYSYS call
         if not isinstance(variables, VariablesFile):
             raise EvaluatorError("variables must be a parsed VariablesFile")
-        try:
-            check_ready_for_search(variables)
-        except VariablesError as error:
-            raise EvaluatorError(
-                f"variables.json is not ready for a search: {error}"
-            ) from error
-        problems = check_bounds(variables)
-        if problems:
-            raise EvaluatorError("; ".join(problems))
         if not isinstance(inputs, gate.GateInputs):
             raise EvaluatorError("inputs must be gate.GateInputs")
-        # point 5: the settings are the frozen file, whose hash is its content's
         if not isinstance(settings, Mapping):
             raise EvaluatorError("settings must be the frozen settings_resolved.json")
-        digest = settings.get("sha256")
-        if not isinstance(digest, str) or digest != settings_sha256(dict(settings)):
-            raise EvaluatorError(
-                "the settings' sha256 is not the hash of their content: not the frozen "
-                "settings_resolved.json"
-            )
+        if first_e1_pin is not None and first_e1_point is None:
+            raise EvaluatorError("a first-E1 request pin requires its verified point")
+        if first_e1_point is not None:
+            # GateInputs is frozen, but its molecular-weight dictionary is mutable.
+            # Authenticate, hash and use the same detached object for all E1 science.
+            inputs = inputs.model_copy(deep=True)
+        self._first_e1_point = first_e1_point
+        self._first_e1_admitted = False
+        self._search_identity, variables, settings = SearchIdentity._for_evaluator(
+            manifest_sha256,
+            variables,
+            settings,
+            point=first_e1_point,
+            base_case_id=base_case_id,
+        )
+        self._settings = settings
         self.run_id = _text(run_id, "run_id")
         self.base_case_id = _text(base_case_id, "base_case_id")
-        if not isinstance(manifest_sha256, str) or not _HEX64.fullmatch(
-            manifest_sha256
-        ):
-            raise EvaluatorError("manifest_sha256 must be 64 lowercase hex digits")
-        self.manifest_sha256 = manifest_sha256
-        self.settings_sha256 = digest
-        self._settings = settings
+        self.manifest_sha256 = self._search_identity.manifest_sha256
+        self.settings_sha256 = self._settings["sha256"]
         self._variables = variables
         self._candidates = {v.id: v for v in variables.variables}
         self._structural = {v.id for v in variables.structural_tier}
@@ -1120,7 +1704,12 @@ class Evaluator:
         for entry_id, constraint in self._constraints.items():
             for handle in constraint.reads():
                 _check_member(handle, f"outcome entry {entry_id}")
-        self._raw_reads = _check_raw_reads(raw_reads or {})
+        self._raw_reads = _check_raw_reads({} if raw_reads is None else raw_reads)
+        for key, read in self._raw_reads.get("component_flows_kgmole_h", {}).items():
+            if read.components[0] not in inputs.component_order:
+                raise EvaluatorError(
+                    f"component_flows_kgmole_h.{key}: component absent from the gate component order"
+                )
         self._utilities = (
             None
             if utilities is None
@@ -1138,8 +1727,32 @@ class Evaluator:
                 "the search and the reporting settings sets name different members: a "
                 "member written by one set would stay on the case under the other"
             )
+        if first_e1_point is not None:
+            from .m2_invocation import MissingSource
+
+            try:
+                first_e1_point.check_evaluator(
+                    inputs,
+                    self._sets["search"],
+                    self._sets["reporting"],
+                    self._areas,
+                    self._voids,
+                    self._flows,
+                )
+                first_e1_point.check_paths(
+                    run_id,
+                    base_case_id,
+                    search_folder,
+                    base_case_path,
+                    self._search_identity,
+                    self.settings_sha256,
+                    first_e1_pin,
+                )
+            except MissingSource as error:
+                raise EvaluatorError(str(error)) from error
         self._engine = metrics_engine
         engine_version = None
+        engine_configuration_sha256 = None
         if metrics_engine is not None:  # second task, point 1 (c)
             if not callable(metrics_engine):
                 raise EvaluatorError("metrics_engine must be callable")
@@ -1148,6 +1761,9 @@ class Evaluator:
                 raise EvaluatorError(
                     "metrics_engine must declare a version (a non-blank string)"
                 )
+            engine_configuration_sha256 = getattr(
+                metrics_engine, "configuration_sha256", None
+            )
         self._ladder = ladder
         ladder_version = None
         if ladder is not None:  # G2's hook (session L's note)
@@ -1168,8 +1784,38 @@ class Evaluator:
             gate_inputs=inputs,
             bed_void_fractions=self._voids,
             engine_version=engine_version,
+            engine_configuration_sha256=engine_configuration_sha256,
             ladder_version=ladder_version,
         )
+        self._costing_reads = {
+            group: self._raw_reads.pop(group)
+            for group in COSTING_READ_MEMBERS
+            if group in self._raw_reads
+        }
+        scoped_engine = (
+            isinstance(metrics_engine, MetricsEngine)
+            and engine_version == SCOPED_VERSION
+        )
+        if self._costing_reads or scoped_engine:
+            if (
+                not scoped_engine
+                or "capex_inputs" not in settings
+                or metrics_engine.costing_manifest_sha256 != self.manifest_sha256
+            ):
+                raise EvaluatorError(
+                    "scoped physical reads require the authenticated cs4 costing plan"
+                )
+            expected = _check_raw_reads(
+                [
+                    r
+                    for r in metrics_engine.read_plan()
+                    if r["group"] in COSTING_READ_MEMBERS
+                ]
+            )
+            if self._costing_reads != expected:
+                raise EvaluatorError(
+                    "scoped physical reads differ from the engine's bound ports"
+                )
         self._target_kg_h = target_kg_h(settings)
         self._eval_timeout_s = _positive(
             _setting(settings, "optimizer.eval_timeout_s")[0],
@@ -1205,6 +1851,9 @@ class Evaluator:
             update={"extra_reads": tuple(inputs.extra_reads) + tuple(extra)}
         )
         self._reads = tuple(h for c in self._constraints.values() for h in c.reads())
+        self._snapshot_members = {
+            part for _, path, _ in gate.SNAPSHOT_MEMBERS for part in path.split(".")
+        } | {h.member for h in (*self._inputs.extra_reads, *self._reads)}
         self.session = session
         self._lookup = lookup
         self._base = Path(base_case_path).resolve()
@@ -1219,13 +1868,22 @@ class Evaluator:
         self._lock = _Lock(folder / LOCK_NAME)
         try:
             self.ledger = Ledger(folder)  # point 4; reading it changes nothing
+            if first_e1_point is not None and self.ledger.path.exists():
+                raise EvaluatorError(
+                    "first-E1 requires a fresh ledger for its paid base"
+                )
             for row in self.ledger.rows:  # point 13
+                if row.get("origin") == "bayes":
+                    raise EvaluatorError(
+                        f"ledger row {row.get('eval_id')} uses the retired bayes origin"
+                    )
                 if row.get("evaluator_inputs_sha256") != self.inputs_sha256:
                     raise EvaluatorError(
                         f"ledger row {row.get('eval_id')} was solved under other "
                         "inputs (evaluator_inputs_sha256)"
                     )
-            self.ledger.cut_tail()  # only once every check has passed (R1.5)
+            self._monitor = EvaluationMonitor(folder, self.search_identity.search_id)
+            self._reconcile_monitor(validate_history)
         except BaseException:
             self._lock.release()
             raise
@@ -1234,6 +1892,8 @@ class Evaluator:
             row.get("origin") == "drift_check" and row.get("warm_start_noise") is True
             for row in self.ledger.rows
         )
+        self._g1_events: list[dict] = []
+        self._g1_unfinished = False
         self._state = "dirty"  # the first point opens base.hsc (point 10)
         self._case_settings = "saved"
         self._case_seen: Any = None
@@ -1248,20 +1908,47 @@ class Evaluator:
     # -- public --------------------------------------------------------------------------
 
     @property
+    def search_identity(self) -> SearchIdentity:
+        """The verified A11b identity bound to this evaluator before any simulator call."""
+        return self._search_identity
+
+    @property
     def cold(self) -> bool:
         """Whether every point starts from a reopened ``base.hsc`` (point 12)."""
         return self._cold
 
     def cold_per_evaluation(self) -> None:
         """Switch to cold-per-evaluation for the rest of the run (one way; point 12)."""
-        self._cold = True
+        with self._operation_lock:
+            if self._lease_evaluate is False:
+                raise EvaluatorError("the Evaluator is borrowed read-only")
+            self._cold = True
+
+    @contextmanager
+    def source_lease(self, *, allow_evaluate: bool = False):
+        """Hold this live writer and its OS ledger lock throughout a single consumer's work."""
+        with self._operation_lock:
+            if self._closed or self._lease_evaluate is not None or self._evaluating:
+                raise EvaluatorError("the Evaluator is closed or already in use")
+            if type(allow_evaluate) is not bool:
+                raise EvaluatorError("allow_evaluate must be a Boolean")
+            self._lease_evaluate = allow_evaluate
+            try:
+                yield self
+            finally:
+                self._lease_evaluate = None
 
     def close(self) -> None:
         """Release the ledger's lock (second task, point 4). Never closes the case and
         never ends HYSYS; safe to call twice."""
-        self._closed = True
-        if self._lock is not None:
-            self._lock.release()
+        with self._operation_lock:
+            if self._lease_evaluate is not None or self._evaluating:
+                raise EvaluatorError(
+                    "cannot close an Evaluator during its active operation"
+                )
+            self._closed = True
+            if self._lock is not None:
+                self._lock.release()
 
     def __enter__(self) -> Evaluator:
         return self
@@ -1277,6 +1964,10 @@ class Evaluator:
 
     def check_request(self, origin: str, verifies: int) -> Request:
         """A check row's request, with the x of the row it checks (point 2)."""
+        if self._first_e1_point is not None:
+            raise EvaluatorError(
+                "the fixed first-E1 evaluation admits only the base origin"
+            )
         subject = self.ledger.row(verifies)
         if subject is None:
             raise EvaluatorError(f"verifies {verifies!r}: no row has that eval_id")
@@ -1284,11 +1975,42 @@ class Evaluator:
 
     def evaluate(self, request: Request) -> Evaluation:
         """Look up, check the budget, solve and append one row (plan section 7.1)."""
-        if self._closed:
-            raise EvaluatorError("the Evaluator is closed")
+        with self._operation_lock:
+            if self._closed:
+                raise EvaluatorError("the Evaluator is closed")
+            if self._lease_evaluate is False or self._evaluating:
+                raise EvaluatorError(
+                    "the Evaluator is borrowed read-only or already evaluating"
+                )
+            self._evaluating = True
+            try:
+                return self._evaluate_locked(request)
+            finally:
+                self._evaluating = False
+
+    def _evaluate_locked(self, request: Request) -> Evaluation:
+        if self._g1_unfinished:
+            raise EvaluatorError(
+                "reopen E1 to reconcile an interrupted G1 evaluation before solving"
+            )
         if not isinstance(request, Request):
             raise EvaluatorError("evaluate takes a Request")
         self._check_request(request)
+        if self._first_e1_point is not None:
+            from .m2_invocation import MissingSource
+
+            try:
+                self._first_e1_point.check_invocation(
+                    self.run_id,
+                    self.base_case_id,
+                    self.settings_sha256,
+                    self._search_identity,
+                )
+            except MissingSource as error:
+                raise EvaluatorError(str(error)) from error
+            # Detach the checked inputs before a caller or a recovery callback can edit x.
+            request = Request(self._first_e1_point.x, "base", acq_s=request.acq_s)
+            object.__setattr__(request, "x", self._first_e1_point.x)
         stored = self._find(request)
         if stored is not None:
             return Evaluation(row=copy.deepcopy(stored), served=True)  # R1.3
@@ -1300,14 +2022,189 @@ class Evaluator:
                 f"{self.ledger.search_row_count()} search rows are stored: solve_budget "
                 f"{self._solve_budget} is spent"
             )
-        row = self._solve(request)
-        return Evaluation(row=copy.deepcopy(self.ledger.append(row)), served=False)
+        self._g1_events = []
+        self._first_e1_admitted = False
+        try:
+            row = self._solve(request)
+        except BaseException as error:
+            if self._g1_events and not self._g1_unfinished:
+                # Timeout-only and startup errors retain their previous no-row exit.
+                try:
+                    self._monitor.unfinished_restart(
+                        {
+                            "run_id": self.run_id,
+                            "base_case_id": self.base_case_id,
+                            "manifest_sha256": self.manifest_sha256,
+                            "settings_sha256": self.settings_sha256,
+                            "evaluator_inputs_sha256": self.inputs_sha256,
+                            "attempted_eval_id": self.ledger.next_eval_id(),
+                            "origin": request.origin,
+                            "x": dict(request.x),
+                            "verifies": request.verifies,
+                        },
+                        self._g1_events,
+                        error,
+                    )
+                except Exception as diagnostic_error:
+                    error.add_note(
+                        f"G1 could not record the unfinished restart: {diagnostic_error}"
+                    )
+            raise
+        if self._g1_events:
+            row["g1_events"] = self._g1_events
+            self._g1_unfinished = True
+        stored = self.ledger.append(row)
+        if self._g1_events:
+            # A crash's final proof was written before append. Timeout-only successful
+            # retries are mirrored from the paid ledger, never reconstructed from G1.
+            if not any(event["event"] == "crash" for event in self._g1_events):
+                self._monitor.write(stored)
+            self._g1_unfinished = False
+        return Evaluation(row=copy.deepcopy(stored), served=False)
 
     # -- the request's rules (point 2) ---------------------------------------------------
+
+    def _reconcile_monitor(self, validate_history) -> None:
+        """Check both files under the ledger lease before repairing either one."""
+        records, temporary = self._monitor.publications()
+        if self._first_e1_point is not None and (records or temporary):
+            raise EvaluatorError("first-E1 requires a fresh monitor for its paid base")
+        missing = []
+        for stored in self.ledger.rows:
+            identity = stored["eval_id"]
+            observed = records.pop(identity, None)
+            if observed is not None and canonical_json(observed) != canonical_json(
+                stored
+            ):
+                raise EvaluatorError(
+                    f"G1 evidence conflicts with evaluation {identity}"
+                )
+            if observed is None and stored.get("g1_events"):
+                missing.append(stored)
+        if len(records) > 1:
+            raise EvaluatorError("more than one uncommitted G1 evaluation")
+        pending = next(iter(records.values()), None)
+        if pending is not None:
+            self._check_pending_crash(pending, validate_history is not None)
+        history = self.ledger.rows + ([] if pending is None else [pending])
+        if validate_history is not None:
+            # The normal M2 caller authenticates the original C0 invocation and its inputs.
+            validate_history(tuple(copy.deepcopy(history)))
+        self.ledger.cut_tail(expected=pending)
+        for identity in sorted(temporary):
+            self._monitor.promote(identity)
+        if pending is not None:
+            self.ledger.append(pending)
+        for stored in missing:
+            self._monitor.write(stored)
+
+    def _check_pending_crash(self, row: dict, authenticates_invocation: bool) -> None:
+        try:
+            request = Request(
+                x=row["x"],
+                origin=row["origin"],
+                verifies=row.get("verifies"),
+                acq_s=row.get("acq_s"),
+            )
+            self._check_request(request)
+            event, restart = row["g1_events"][-2:]
+            actual_error = row["gate"]["hidden"]["com_error"]
+            positive_crash = (
+                event["evidence"] == "rpc_disconnect"
+                and actual_error["hresult"] in RPC_GONE
+                or event["evidence"]
+                in {"owned_pid_absent", "owned_pid_ended", "owned_pid_reused"}
+                and actual_error["hresult"] is None
+                and actual_error["scode"] is None
+                and type(event["pid"]) is int
+                and type(event["started"]) is int
+            )
+            before = restart["count_before"]
+            after = restart["count_after"]
+            outcome = restart["outcome"]
+            observed_restart = (
+                type(before) is int
+                and before >= 0
+                and (
+                    outcome == "unknown"
+                    and after is None
+                    or outcome == "failed"
+                    and type(after) is int
+                    and after in (before, before + 1)
+                    and isinstance(restart.get("error_type"), str)
+                    and isinstance(restart.get("error"), str)
+                    or outcome == "reopened"
+                    and type(after) is int
+                    and after == before + 1
+                    and restart["base_case_id"] == self.base_case_id
+                    and type(restart["pid"]) is int
+                    and type(restart["started"]) is int
+                )
+            )
+            valid = (
+                row["eval_id"] == self.ledger.next_eval_id()
+                and row["base_case_id"] == self.base_case_id
+                and row["manifest_sha256"] == self.manifest_sha256
+                and row["evaluator_inputs_sha256"] == self.inputs_sha256
+                and (
+                    authenticates_invocation
+                    or (
+                        row["run_id"] == self.run_id
+                        and row["settings_sha256"] == self.settings_sha256
+                    )
+                )
+                and row["gate"]["status"] == "failed"
+                and row["gate"]["failure_label"] == "com_error"
+                and event["event"] == "crash"
+                and positive_crash
+                and restart["event"] == "restart"
+                and restart["trigger"] == "crash"
+                and observed_restart
+                and event["prior_ledger_sha256"] == _sha256(self.ledger.rows)
+                and event["error"] == row["gate"]["hidden"]["com_error"]
+                and event["request"]
+                == {
+                    "run_id": row["run_id"],
+                    "eval_id": row["eval_id"],
+                    "origin": request.origin,
+                    "x": request.x,
+                    "verifies": request.verifies,
+                }
+                and row["tolerances"] == TOLERANCES[request.origin]
+                and row["recovery"] is None
+                and row["recovery_rung"] == 0
+                and all(
+                    row[k] is None
+                    for k in (
+                        "raw",
+                        "scale_factor",
+                        "metrics",
+                        "derived",
+                        "e2_breakdown",
+                        "e2_flags",
+                    )
+                )
+                and self._find(request) is None
+            )
+        except (KeyError, ValueError, TypeError) as error:
+            raise EvaluatorError(
+                "G1 checkpoint cannot identify an interrupted failed evaluation"
+            ) from error
+        if not valid:
+            raise EvaluatorError(
+                "G1 checkpoint cannot identify an interrupted failed evaluation"
+            )
 
     def _check_request(self, request: Request) -> None:
         """Every refusal of point 2, in one place: nothing is written and HYSYS is not
         called when one applies."""
+        if self._first_e1_point is not None:
+            if request.origin != "base":
+                raise EvaluatorError(
+                    "the fixed first-E1 evaluation admits only the base origin"
+                )
+            self._check_bounds(request.x)
+            return
         keys, wanted = set(request.x), set(self._candidates)
         structural = sorted(keys & self._structural)
         if structural:
@@ -1363,6 +2260,12 @@ class Evaluator:
             )
 
     def _check_bounds(self, x: Mapping[str, float]) -> None:
+        if self._first_e1_point is not None:
+            if x != self._first_e1_point.x:
+                raise EvaluatorError(
+                    "first-E1 requires exactly the eight measured Run 6 coordinates"
+                )
+            return
         for vid, value in x.items():
             lower, upper = self._candidates[vid].numeric_bounds()
             if not lower <= value <= upper:
@@ -1412,12 +2315,24 @@ class Evaluator:
         times: list[float] = []
         recovery: tuple[int, Any] | None = None
         try:
-            for _ in range(2):  # B7: a timed-out point is retried once
-                attempt = self._attempt(request, times)
-                if not attempt.timed_out:
-                    break
+            attempt = self._attempt(request, times)
+            if attempt.timed_out:  # B7: a timed-out point is retried once.
+                try:
+                    attempt = self._attempt(request, times)
+                except _FirstE1Recheck as error:
+                    # The retry made no physical writes or release. Its control
+                    # evidence supplements the prior admitted primary gate.
+                    recovery = (
+                        0,
+                        {
+                            "ended": "fixed_control_refused",
+                            "first_e1_control_failure": error.evidence,
+                        },
+                    )
             if self._ladder_applies(request, attempt):
                 attempt, recovery = self._run_ladder(request, attempt, times)
+        except _SessionCrash as crash:
+            return self._recover_crash(request, times, crash)
         except EvaluatorError:
             self._state = "dirty"  # an error exit in the middle of a point (R6.7)
             raise
@@ -1479,6 +2394,8 @@ class Evaluator:
             raise EvaluatorError(
                 f"a ladder's history is a JSON mapping: {error}"
             ) from None
+        if context._fixed_control_failure is not None:
+            history["first_e1_control_failure"] = context._fixed_control_failure
         row_step = getattr(result, "row_step", None)
         if row_step is not None:  # I2: the row may carry a no_product step at its x
             chosen = row_step._attempt if isinstance(row_step, LadderStep) else None
@@ -1521,10 +2438,24 @@ class Evaluator:
     def _attempt(self, request: Request, times: list[float]) -> _Attempt:
         try:
             self._prepare(fresh=request.is_check or self._cold)
-        except SessionTimeout as error:
-            return self._timed_out(
-                self._failed_record(gate.SolveOutcome(error=error, step="write"))
-            )
+        except _SessionCrash:
+            raise  # _recover_crash preserves the observed G1 event, including an unpaid one.
+        except (SessionError, EvaluatorError, AttributeError) as error:
+            if isinstance(error, AttributeError) and not hasattr(
+                error, "_e1_member_failure_at"
+            ):
+                raise
+            if self._first_e1_point is not None and not self._first_e1_admitted:
+                raise FirstE1AdmissionError(
+                    _first_e1_evidence(
+                        "initial preparation", "base.hsc open and bed geometry", error
+                    )
+                ) from error
+            if isinstance(error, SessionTimeout):
+                return self._timed_out(
+                    self._failed_record(gate.SolveOutcome(error=error, step="write"))
+                )
+            raise
         self._started_fresh = self._state == "fresh"
         self._start_x = (
             self._base_x
@@ -1554,30 +2485,38 @@ class Evaluator:
         """One solve at x on the open case, and its gate: an attempt's core and a ladder
         step's whole. Scaled results that overflow leave no usable scale factor: the
         point is ``no_product`` (R5.6, the ported R5 tests)."""
-        outcome, solve_s = self._solve_phase(x, tolerances, reset_columns)
+        if self._first_e1_point is not None:
+            self._check_bounds(x)
+            x = dict(self._first_e1_point.x)
+        try:
+            outcome, solve_s = self._solve_phase(x, tolerances, reset_columns)
+        except _SessionCrash as crash:
+            if crash.solve_s is not None:
+                times.append(crash.solve_s)
+            raise
         if solve_s is not None:
             times.append(solve_s)
         if outcome is not None:
             record = self._failed_record(outcome)
             if gate.is_timeout(outcome.error):
                 return self._timed_out(record, self._reset_caps)  # V3.1
+            if _is_rpc_gone(outcome.error):
+                raise _SessionCrash(record, outcome.step, "rpc_disconnect")
             return _Attempt(record, False, x=x, caps=dict(self._reset_caps))
-        record, snapshot, s = self._gate()
+        record, snapshot, s, costing = self._gate()
         if record["failure_label"] == "timeout":
             return self._timed_out(record, self._reset_caps)
         read_error = record["hidden"]["com_error"]
         if read_error is not None and read_error.get("step") == "read":
             if read_error.get("hresult") in RPC_GONE:  # I1: a crash at the read
-                raise SessionError(
-                    "HYSYS stopped answering at the gate's read when no deadline "
-                    f"fired: {read_error.get('message')}"
-                )
+                raise _SessionCrash(record, "gate read", "rpc_disconnect")
         else:
             self.session.completed_solve()  # I1: only after a read that returned
         attempt = _Attempt(record, False, s=s, x=x, caps=dict(self._reset_caps))
         if snapshot is not None and s is not None:
             try:
                 attempt.raw = self._raw(x, snapshot, s)
+                attempt.raw.update(costing)
                 _finite_tree(attempt.raw)
             except (ConstraintError, OverflowError):
                 stage1 = gate.classify(None, snapshot, self._inputs)
@@ -1594,23 +2533,231 @@ class Evaluator:
             lookup=self._lookup, solver=None, inputs=self._inputs, outcome=outcome
         )
 
+    @contextmanager
+    def _com_access(self, *members: str):
+        """Mark a failed member of this specific COM access, before its timer settles."""
+        try:
+            yield
+        except AttributeError as error:
+            match = _COM_MEMBER_ERROR.fullmatch(str(error))
+            if match and (match[1] or match[2]) in members:
+                error._e1_member_failure_at = self._clock()
+            raise
+
+    def _raise_if_crashed(
+        self,
+        error: Exception,
+        operation: str,
+        step: str,
+        *,
+        observed_member: bool = False,
+        admission: dict | None = None,
+    ) -> None:
+        """Recognize the two P15 RPC codes or a corroborated pywin32 lookup failure."""
+        if _is_rpc_gone(error):
+            record = self._failed_record(gate.SolveOutcome(error=error, step=step))
+            raise _SessionCrash(
+                record, operation, "rpc_disconnect", admission=admission
+            ) from error
+        if admission is not None:
+            # This first structural check has no process census in its deadline.
+            # A missing property by itself supplies no evidence of an exited process.
+            return
+        if not isinstance(error, AttributeError) or not (
+            observed_member or hasattr(error, "_e1_member_failure_at")
+        ):
+            return
+        pid, birth = self.session.own_pid, self.session.own_started
+        if pid is None or birth is None:
+            return
+        observed = census(self.session.processes)
+        if observed.error is not None or observed.unreadable:
+            return
+        if pid not in observed.listed:
+            evidence = "owned_pid_absent"
+        elif pid in observed.ended:
+            evidence = "owned_pid_ended"
+        elif pid in observed.running and observed.started.get(pid) not in (None, birth):
+            evidence = "owned_pid_reused"
+        else:
+            return
+        hidden = gate._empty_hidden(
+            self._inputs
+        )  # Same unevaluated flags as the RPC form; no fabricated HRESULT.
+        hidden["com_error"] = {
+            "step": step,
+            "hresult": None,
+            "scode": None,
+            "message": str(error),
+        }
+        raise _SessionCrash(
+            gate.gate_record(gate.Stage1("failed", "com_error", hidden)),
+            operation,
+            evidence,
+        ) from error
+
+    def _recover_crash(
+        self, request: Request, times: list[float], crash: _SessionCrash
+    ) -> dict:
+        """Record the observed loss. Only an admitted point can be checkpointed and paid."""
+        self._state = "dead"
+        pid, birth = self.session.own_pid, self.session.own_started
+        refusal = None
+        if self._first_e1_point is not None and not self._first_e1_admitted:
+            cause = crash.__cause__ if isinstance(crash.__cause__, Exception) else crash
+            refusal = FirstE1AdmissionError(
+                crash.admission
+                or _first_e1_evidence("initial preparation", crash.operation, cause)
+            )
+            if type(pid) is not int or type(birth) is not int:
+                raise refusal from crash  # No established process identity to publish.
+        self._g1_events.append(
+            {
+                "event": "crash",
+                "operation": crash.operation,
+                "evidence": crash.evidence,
+                "pid": pid,
+                "started": birth,
+                "error": copy.deepcopy(crash.record["hidden"]["com_error"]),
+                "prior_ledger_sha256": _sha256(self.ledger.rows),
+                "request": {
+                    "run_id": self.run_id,
+                    "eval_id": self.ledger.next_eval_id(),
+                    "origin": request.origin,
+                    "x": dict(request.x),
+                    "verifies": request.verifies,
+                },
+            }
+        )
+        if refusal is not None:
+            # _evaluate_locked publishes exactly one attempt with scientific_row=None.
+            raise refusal from crash
+        row = self._row(request, _Attempt(crash.record, False), times)
+        restart = self._restart_event("crash")
+        self._g1_events.append(restart)
+        row["g1_events"] = self._g1_events
+        self._g1_unfinished = True
+        self._monitor.write(row)
+        try:
+            self._restart_base(restart)
+        except BaseException:
+            # An interrupt can leave the restart's outcome unknown. The older on-disk
+            # checkpoint already records that possibility if this write is interrupted.
+            self._monitor.write(row)
+            self.ledger.append(row)
+            raise
+        self._monitor.write(row)
+        if request.origin == "drift_check":
+            self._cold = True
+        return row
+
+    def _restart_event(self, trigger: str) -> dict:
+        return {
+            "event": "restart",
+            "trigger": trigger,
+            "outcome": "unknown",
+            "count_before": self.session.restarts_without_solve,
+            "count_after": None,
+        }
+
+    def _restart_base(self, event: dict) -> None:
+        """Use G1's normal start check, counter and authenticated original-base reopen."""
+        previous = self.session.own_pid, self.session.own_started
+        try:
+            try:
+                self.session.restart()
+            except AttributeError as error:
+                current = self.session.own_pid, self.session.own_started
+                if current != previous and all(type(value) is int for value in current):
+                    member = _internal_reopen_member(error, self.session, self._base)
+                    if member is not None:
+                        self._raise_if_crashed(
+                            error,
+                            f"restart reopen {member}",
+                            "write",
+                            observed_member=True,
+                        )
+                raise
+            if self.session.case is None or self.session.case_path != self._base:
+                self._open()
+            else:
+                try:
+                    with self.session.deadline(self._deadline_s("reopen")):
+                        self._check_beds()
+                except AttributeError as error:
+                    self._raise_if_crashed(error, "restart bed check", "read")
+                    raise
+                self._opened()
+        except Exception as error:
+            event.update(
+                outcome="failed",
+                count_after=self.session.restarts_without_solve,
+                error_type=type(error).__name__,
+                error=str(error),
+            )
+            crash = error if isinstance(error, _SessionCrash) else None
+            if _is_rpc_gone(error):
+                current = self.session.own_pid, self.session.own_started
+                if current == previous or not all(
+                    type(value) is int for value in current
+                ):
+                    raise SessionError(
+                        f"G1 lost an unverified startup during restart: {error}"
+                    ) from error
+                record = self._failed_record(
+                    gate.SolveOutcome(error=error, step="write")
+                )
+                crash = _SessionCrash(record, "restart", "rpc_disconnect")
+            if crash is not None:
+                if self._first_e1_point is not None and not self._first_e1_admitted:
+                    # FirstPaidStart opens the initial case through this method. Surface
+                    # the observed loss once, without claiming a restart or a paid row.
+                    if crash is error:
+                        raise
+                    raise crash from error
+                event["crash_during_restart"] = {
+                    "operation": crash.operation,
+                    "evidence": crash.evidence,
+                    "error": crash.record["hidden"]["com_error"],
+                    "pid": self.session.own_pid,
+                    "started": self.session.own_started,
+                }
+                # Only the original evaluation's crash enters _recover_crash. Losing
+                # the process during recovery ends this attempt without another restart.
+                if event["trigger"] != "crash":
+                    raise SessionError(
+                        f"base.hsc could not be reopened after a restart: {error}"
+                    ) from error
+                if crash is not error:
+                    raise crash from error
+            if isinstance(error, SessionTimeout):
+                raise SessionError(
+                    f"base.hsc could not be reopened after a restart: {error}"
+                ) from error
+            raise
+        event.update(
+            outcome="reopened",
+            count_after=self.session.restarts_without_solve,
+            pid=self.session.own_pid,
+            started=self.session.own_started,
+            base_case_id=self.base_case_id,
+        )
+
     def _prepare(self, *, fresh: bool) -> None:
         """Restart a dead session, or reopen ``base.hsc`` after a failed row, for a check
         row, when cold, and when someone else restarted or reopened the case (points 10
         and 12; R6.1)."""
         if self.session.app is None:
+            event = self._restart_event("session_unavailable")
             try:
-                self.session.restart()  # its errors are the error exit (point 9)
-                if self.session.case is None or self.session.case_path != self._base:
-                    self._open()
-                else:
-                    with self.session.deadline(self._deadline_s("reopen")):
-                        self._check_beds()
-                    self._opened()
-            except SessionTimeout as error:  # R3.7: a restart that cannot reopen
-                raise SessionError(
-                    f"base.hsc could not be reopened after a restart: {error}"
-                ) from error
+                self._restart_base(event)
+            finally:
+                # M2's lazy initial start uses this same interface without a restart.
+                if (
+                    self.session.restarts_without_solve > event["count_before"]
+                    or event.get("error_type") == "RestartLimit"
+                ):
+                    self._g1_events.append(event)
             return
         if (
             self.session.case is None
@@ -1622,13 +2769,18 @@ class Evaluator:
             self._open()
 
     def _open(self) -> None:
+        operation, step = "reopen", "write"
         try:
             with self.session.deadline(self._deadline_s("reopen")):
-                self.session.open(self._base)
+                with self._com_access("Close", "SimulationCases", "Open", "Activate"):
+                    self.session.open(self._base)
+                if self._first_e1_point is not None and not self._first_e1_admitted:
+                    operation, step = "base.hsc bed geometry", "read"
                 self._check_beds()
         except SessionTimeout:
             raise
         except Exception as error:
+            self._raise_if_crashed(error, operation, step)
             if gate.is_com_error(error):
                 raise SessionError(f"base.hsc could not be opened: {error}") from error
             raise
@@ -1643,9 +2795,10 @@ class Evaluator:
         """The bed cross-section check after every open (second task, point 3)."""
         for vid, area in self._areas.items():
             handle = self._candidates[vid].hysys_handle
-            bed = self._lookup(handle.object, handle.name)
             where = f"{vid}: bed {handle.name!r}"
-            diameter = bed.TubeDiameterValue
+            with self._com_access(*_LOOKUP_MEMBERS, "TubeDiameterValue"):
+                bed = self._lookup(handle.object, handle.name)
+                diameter = bed.TubeDiameterValue
             if (
                 isinstance(diameter, bool)
                 or not isinstance(diameter, numbers.Real)
@@ -1656,7 +2809,8 @@ class Evaluator:
                 raise EvaluatorError(
                     f"{where}: TubeDiameterValue reads {diameter!r}, not a diameter"
                 )
-            tubes = bed.NumberOfTubes
+            with self._com_access("NumberOfTubes"):
+                tubes = bed.NumberOfTubes
             if (
                 isinstance(tubes, bool)
                 or not isinstance(tubes, numbers.Real)
@@ -1674,7 +2828,8 @@ class Evaluator:
                     f"given cross-section {area!r} m2"
                 )
             if self._voids is not None:
-                void = bed.VoidFraction
+                with self._com_access("VoidFraction"):
+                    void = bed.VoidFraction
                 if void != self._voids[vid]:
                     raise EvaluatorError(
                         f"{where}: VoidFraction reads {void!r}, not {self._voids[vid]!r}"
@@ -1693,58 +2848,119 @@ class Evaluator:
         to the deadline, the confirmations left out; None before the release."""
         step, released, solve_s, started = "write", False, 0.0, None
         self._reset_caps = {}
+        checking = None
         try:
             self._deadline_at = self._clock() + self._deadline_s("solve")
             with self.session.deadline(self._deadline_s("solve")):
-                self.session.hold()
+                if self._first_e1_point is not None:
+                    point = self._first_e1_point
+                    tray = self._variables.structural_tier[0].hysys_handle
+                    checking = f"{tray.name}.NumberOfTrays"
+                    with self._com_access(*_LOOKUP_MEMBERS, "NumberOfTrays"):
+                        count = self._resolve(tray).NumberOfTrays
+                    if count != point.stages:
+                        raise EvaluatorError(
+                            f"fixed column stage count or quench split differs: read {count!r}, expected {point.stages}"
+                        )
+                    checking = f"{point.quench_name}.SplitsValue"
+                    with self._com_access(*_LOOKUP_MEMBERS, "SplitsValue"):
+                        splits = tuple(
+                            self._lookup("operation", point.quench_name).SplitsValue
+                        )
+                    if splits != point.quench_splits:
+                        raise EvaluatorError(
+                            f"fixed column stage count or quench split differs: read {splits!r}, expected {point.quench_splits!r}"
+                        )
+                    if self._clock() >= self._deadline_at:
+                        raise _DeadlinePassed(
+                            "first-E1 fixed controls returned after the solve deadline"
+                        )
+                    self._first_e1_admitted = True
+                    checking = None
+                with self._com_access("Solver", "CanSolve"):
+                    self.session.hold()
                 self._write_settings(tolerances)
                 for vid, value in x.items():
-                    self._write(self._candidates[vid], value)
+                    variable = self._candidates[vid]
+                    with self._com_access(
+                        *_LOOKUP_MEMBERS,
+                        _member(variable.hysys_handle.member),
+                        "SetValue",
+                    ):
+                        self._write(variable, value)
                 step = "solve"
                 started = self._clock()
                 released = True
-                self.session.release()
+                with self._com_access("Solver", "CanSolve"):
+                    self.session.release()
                 self._wait_flags()
                 solve_s += self._clock() - started
                 started = None
                 self._confirm_quiescent()
                 for name in reset_columns:  # a ladder's column rung (session L's note)
-                    flowsheet = self._lookup("column_flowsheet", name)
+                    with self._com_access(*_LOOKUP_MEMBERS):
+                        flowsheet = self._lookup("column_flowsheet", name)
                     started = self._clock()
-                    flowsheet.Reset()
-                    flowsheet.Run()
+                    with self._com_access("Reset", "Run"):
+                        flowsheet.Reset()
+                        flowsheet.Run()
                     self._wait_flags()
                     solve_s += self._clock() - started
                     started = None
                     self._confirm_quiescent()
-                    self._reset_caps[name] = flowsheet.MaximumIterations  # I3
+                    with self._com_access("MaximumIterations"):
+                        self._reset_caps[name] = flowsheet.MaximumIterations  # I3
                 for column in self._inputs.columns:
                     if column.name in reset_columns:
                         continue
-                    flowsheet = self._lookup("column_flowsheet", column.name)
-                    if not _flag(flowsheet.CfsConverged, f"{column.name} CfsConverged"):
+                    with self._com_access(*_LOOKUP_MEMBERS, "CfsConverged"):
+                        flowsheet = self._lookup("column_flowsheet", column.name)
+                        converged = flowsheet.CfsConverged
+                    if not _flag(converged, f"{column.name} CfsConverged"):
                         started = self._clock()
-                        flowsheet.Run()
+                        with self._com_access("Run"):
+                            flowsheet.Run()
                         self._wait_flags()
                         solve_s += self._clock() - started
                         started = None
                         self._confirm_quiescent()
-                self._solver = self.session.case.Solver  # for the gate (R6.8)
+                with self._com_access("Solver"):
+                    self._solver = self.session.case.Solver  # for the gate (R6.8)
         except Exception as error:
-            if not (gate.is_timeout(error) or gate.is_com_error(error)):
-                raise
-            if gate.is_com_error(error) and _is_rpc_gone(error):
-                raise SessionError(  # a crash: the error exit (A9b; R3.1)
-                    f"HYSYS stopped answering when no deadline fired: {error}"
-                ) from error
-            if not released:
-                return gate.SolveOutcome(error=error, step=step), None
-            if started is not None:
+            if checking is not None:
+                phase = (
+                    ("G2 column reset" if reset_columns else "B7 retry")
+                    if self._first_e1_admitted
+                    else "initial admission"
+                )
+                evidence = _first_e1_evidence(phase, checking, error)
+                if not self._first_e1_admitted:
+                    self._raise_if_crashed(error, checking, "read", admission=evidence)
+                    raise FirstE1AdmissionError(evidence) from error
+                # Preserve ordinary owned-process crash detection and G1's recovery.
+                self._raise_if_crashed(
+                    error, f"fixed-control recheck {checking}", "read"
+                )
+                raise _FirstE1Recheck(evidence, error) from error
+            end = getattr(error, "_e1_member_failure_at", None)
+            if end is None:
                 end = self._clock()
-                if gate.is_timeout(error):
-                    end = min(end, self._deadline_at)
+            if gate.is_timeout(error):
+                end = min(end, self._deadline_at)
+            if started is not None:
                 solve_s += max(end - started, 0.0)
-            return gate.SolveOutcome(error=error, step=step), solve_s
+            elapsed = solve_s if released else None
+            if isinstance(error, _SettingRefused):
+                self._raise_if_crashed(error.__cause__, "setting write", "write")
+                raise
+            if not (gate.is_timeout(error) or gate.is_com_error(error)):
+                try:
+                    self._raise_if_crashed(error, step, step)
+                except _SessionCrash as crash:
+                    crash.solve_s = elapsed
+                    raise
+                raise
+            return gate.SolveOutcome(error=error, step=step), elapsed
         finally:
             self._deadline_at = math.inf
         return None, solve_s
@@ -1757,9 +2973,10 @@ class Evaluator:
             return
         for (word, name, member), value in self._sets[needed].items():
             try:
-                setattr(self._lookup(word, name), member, value)
+                with self._com_access(*_LOOKUP_MEMBERS, member):
+                    setattr(self._lookup(word, name), member, value)
             except Exception as error:
-                raise EvaluatorError(
+                raise _SettingRefused(
                     f"the {needed} setting {word} {name!r} {member} = {value!r} was "
                     f"refused: {error}"
                 ) from error
@@ -1770,10 +2987,13 @@ class Evaluator:
         if handle.object == "column_spec":
             flowsheet = self._lookup("column_flowsheet", handle.name)
             return flowsheet.Specifications.Item(handle.spec)
-        if handle.object == "tray_section":
-            column, _, section = handle.name.rpartition("/")
+        return self._read_object(handle.object, handle.name)
+
+    def _read_object(self, word: str, name: str) -> Any:
+        if word == "tray_section":
+            column, _, section = name.rpartition("/")
             return self._lookup("column_flowsheet", column).Operations.Item(section)
-        return self._lookup(handle.object, handle.name)
+        return self._lookup(word, name)
 
     def _write(self, variable: Variable, value: float) -> None:
         """Write one value through its handle (point 6)."""
@@ -1808,15 +3028,16 @@ class Evaluator:
             raise _DeadlinePassed("the wait passed its deadline")
 
     def _busy(self) -> bool:
-        if _flag(self.session.case.Solver.IsSolving, "IsSolving"):
+        with self._com_access("Solver", "IsSolving"):
+            busy = self.session.case.Solver.IsSolving
+        if _flag(busy, "IsSolving"):
             return True
-        return any(
-            _flag(
-                self._lookup("column_flowsheet", column.name).SolvingStatus,
-                f"{column.name} SolvingStatus",
-            )
-            for column in self._inputs.columns
-        )
+        for column in self._inputs.columns:
+            with self._com_access(*_LOOKUP_MEMBERS, "SolvingStatus"):
+                busy = self._lookup("column_flowsheet", column.name).SolvingStatus
+            if _flag(busy, f"{column.name} SolvingStatus"):
+                return True
+        return False
 
     def _wait_flags(self) -> None:
         """Poll until ``IsSolving`` and every column's ``SolvingStatus`` read False."""
@@ -1825,9 +3046,11 @@ class Evaluator:
             self._check_deadline()
 
     def _snapshot_json(self) -> dict[str, Any]:
-        return gate.read_snapshot(
-            self._lookup, self.session.case.Solver, self._inputs, self._reads
-        ).to_json()
+        with self._com_access(*_LOOKUP_MEMBERS, "Solver", *self._snapshot_members):
+            snapshot = gate.read_snapshot(
+                self._lookup, self.session.case.Solver, self._inputs, self._reads
+            )
+        return snapshot.to_json()
 
     def _confirm_quiescent(self) -> None:
         """Two snapshots one poll apart are equal (point 7); kept out of ``solve_s``."""
@@ -1841,7 +3064,40 @@ class Evaluator:
                 return
             first = second
 
-    def _gate(self) -> tuple[dict[str, Any], gate.Snapshot | None, float | None]:
+    def _costing_observations(self):
+        """These intensive readings affect only equipment costing on a stage-1 pass."""
+        reader = gate.live_reader(self._read_object, self._inputs.component_order)
+        observations = {}
+        member_error = None
+        for group, reads in self._costing_reads.items():
+            group_values = {}
+            for key, read in reads.items():
+                value = None
+                members = (*_LOOKUP_MEMBERS, read.member, "IsKnown", "GetValue")
+                try:
+                    with self._com_access(*members):
+                        observed = reader(read)
+                    if not gate.is_sentinel(observed):
+                        value = observed
+                except AttributeError as error:
+                    if not (
+                        hasattr(error, "_e1_member_failure_at") or error.name in members
+                    ):
+                        raise
+                    member_error = error
+                except Exception as error:
+                    codes = gate.com_codes(error)
+                    if (
+                        not codes
+                        or _is_rpc_gone(error)
+                        or not (_COSTING_READ_UNAVAILABLE & set(codes))
+                    ):
+                        raise
+                group_values[key] = value
+            observations[group] = group_values
+        return observations, member_error
+
+    def _gate(self) -> tuple[dict[str, Any], gate.Snapshot | None, float | None, dict]:
         """The gate with the scaling between its stages (points 1 and 8); the solver
         object was taken under the solve's deadline (R6.8)."""
         captured: dict[str, Any] = {}
@@ -1855,22 +3111,61 @@ class Evaluator:
             captured.update(snapshot=snapshot, s=s)
             return _scaling_reader(snapshot.reader(), s)
 
+        observations = {}
+        member_error = None
         try:
-            record = gate.run_gate(
-                lookup=self._lookup,
-                solver=self._solver,
-                inputs=self._inputs,
-                constraints=self._constraints,
-                read_guard=lambda: self.session.deadline(self._deadline_s("read")),
-                stage2_reader=stage2_reader,
-            )
+            with ExitStack() as outer:
+
+                @contextmanager
+                def read_guard():
+                    timer = self.session.deadline(self._deadline_s("read"))
+                    if self._costing_reads:
+                        # Keep this same timer for supplemental reads. Its final timeout
+                        # supersedes any COM failure produced by the deadline's kill.
+                        outer.enter_context(timer)
+                        timer = nullcontext()
+                    with (
+                        timer,
+                        self._com_access(*_LOOKUP_MEMBERS, *self._snapshot_members),
+                    ):
+                        yield
+
+                record = gate.run_gate(
+                    lookup=self._lookup,
+                    solver=self._solver,
+                    inputs=self._inputs,
+                    constraints=self._constraints,
+                    read_guard=read_guard,
+                    stage2_reader=stage2_reader,
+                )
+                if self._costing_reads and record["status"] == "ok":
+                    observations, member_error = self._costing_observations()
+            if member_error is not None:
+                # PID evidence is obtained after the COM read timer has settled.
+                self._raise_if_crashed(
+                    member_error, "costing read", "read", observed_member=True
+                )
+        except AttributeError as error:
+            self._raise_if_crashed(error, "gate read", "read")
+            raise
         except _NoProduct as stop:  # a flow below 0 passes stage 1: no scale factor
             stage1 = gate.classify(None, stop.snapshot, self._inputs)
             failed = gate.Stage1(
                 status="failed", failure_label="no_product", hidden=stage1.hidden
             )
-            return gate.gate_record(failed), None, None
-        return record, captured.get("snapshot"), captured.get("s")
+            return gate.gate_record(failed), None, None, {}
+        except Exception as error:
+            if not self._costing_reads or not (
+                gate.is_timeout(error) or gate.is_com_error(error)
+            ):
+                raise
+            return (
+                self._failed_record(gate.SolveOutcome(error=error, step="read")),
+                None,
+                None,
+                {},
+            )
+        return record, captured.get("snapshot"), captured.get("s"), observations
 
     def _run_engine(self, raw: dict[str, Any]) -> dict[str, Any]:
         """E2's engine on a point whose stage 1 passed, and ``derived`` from its result
@@ -1912,7 +3207,8 @@ class Evaluator:
         try:
             folder.mkdir(exist_ok=True)
             with self.session.deadline(self._deadline_s("save")):
-                self.session.save_as(folder / f"{verifies}.hsc")
+                with self._com_access("SaveAs"):
+                    self.session.save_as(folder / f"{verifies}.hsc")
         except SessionTimeout:
             raise
         except OSError as error:  # V1.3: a folder that cannot be made
@@ -1920,10 +3216,7 @@ class Evaluator:
                 f"{folder} cannot hold the verify case: {error}"
             ) from error
         except Exception as error:
-            if gate.is_com_error(error) and _is_rpc_gone(error):
-                raise SessionError(
-                    f"HYSYS stopped answering at the save when no deadline fired: {error}"
-                ) from error
+            self._raise_if_crashed(error, "verification save", "solve")
             if gate.is_com_error(error):
                 raise EvaluatorError(
                     f"the verify case {verifies}.hsc could not be saved: {error}"

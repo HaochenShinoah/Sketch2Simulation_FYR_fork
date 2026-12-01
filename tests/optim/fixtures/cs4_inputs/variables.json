@@ -264,7 +264,7 @@
       "id": "convergence",
       "kind": "hidden",
       "class": "hidden",
-      "handled_by": "stage 1 of the gate passes; feasibility classifier (labels from every phase; steers the Bayesian phase)"
+      "handled_by": "stage 1 of the gate passes; feasibility classifier (labels from every phase; steers densification); in a backbone COBYQA run a failure the G2 ladder cannot recover ends the run, its best point kept"
     }
   ],
   "objectives": [

@@ -20,7 +20,7 @@ import pytest
 from sketch2sim.optim import spec_manifest as sm
 from sketch2sim.optim import specification as sp
 from sketch2sim.optim.design_basis import load_design_basis
-from sketch2sim.optim.hysys.com_facts import Member, Registry, load_registry
+from sketch2sim.optim.hysys.com_facts import Registry, load_registry
 from sketch2sim.optim.specification import SpecificationError
 from tests.optim import standin_completed_case as st
 from tests.optim.standin_completed_case import no_real_hysys  # noqa: F401 - the guard
@@ -46,6 +46,10 @@ def make_plan(
     record=None,
     utilities=None,
     monkeypatch=None,
+    design_basis=BASIS,
+    run3_acceptance=False,
+    partial_held_stoichiometry=False,
+    conditioned_cs4=False,
 ):
     case = st.write_case(tmp_path)
     data = record if record is not None else st.d0_record(case)
@@ -55,11 +59,14 @@ def make_plan(
     return sp.plan_d1(
         manifest,
         data,
-        BASIS,
+        design_basis,
         product=PRODUCT,
         registry=REGISTRY,
         utilities=utilities if utilities is not None else st.UTILITIES,
         case_file=case,
+        run3_acceptance=run3_acceptance,
+        partial_held_stoichiometry=partial_held_stoichiometry,
+        conditioned_cs4=conditioned_cs4,
     )
 
 
@@ -193,10 +200,52 @@ def test_the_rate_basis_against_the_oracle_record():
 # -- the table of COM members (point 2) ----------------------------------------------------
 
 
+# D1's pre-run declaration order. Each starting handle was verified in Run 3.
+_R3_STARTING_HANDLES = (
+    "simulation_case.Flowsheet.get",
+    "simulation_case.BasisManager.get",
+    "basis_manager.FluidPackages.Item.get",
+    "column.ColumnFlowsheet.get",
+)
+
+
+# Additional unqualified declarations supported by the current Run 4 publication.
+_R4_ADDITIONAL_USES = {
+    "flowsheet.MaterialStreams.Names.get",
+    "flowsheet.EnergyStreams.Names.get",
+    "column_flowsheet.Specifications.Item.get",
+    "reaction_set.name.get",
+    "separation_stage.name.get",
+    "unit_operation.AttachedProducts.Names.get",
+    "material_stream.Temperature.GetValue.call",
+    "material_stream.Pressure.SetValue.call",
+    "material_stream.Pressure.GetValue.call",
+    "pump.AdiabaticEfficiencyValue.put",
+    "pump.AdiabaticEfficiencyValue.get",
+    "compressor.CompAdiabaticEffValue.get",
+    "heater.PressureDrop.GetValue.call",
+    "cooler.PressureDrop.GetValue.call",
+    "pfr.HeatFlow.IsKnown.get",
+}
+
+
 def test_the_table_holds_against_the_registry():
     found = sp.check_members(REGISTRY)
     assert found.problems == ()
-    assert found.since_verified == ()
+    expected = set(_R3_STARTING_HANDLES) | _R4_ADDITIONAL_USES
+    assert found.since_verified == tuple(
+        row.use for row in sp.MEMBERS if row.use in expected
+    )
+    for use in _R4_ADDITIONAL_USES:
+        assert any(
+            entry.status == "verified" and "R4" in entry.probes and 26 in entry.sections
+            for entry in REGISTRY.find(*sp.use_parts(use))
+        ), use
+    for use in _R3_STARTING_HANDLES:
+        assert any(
+            entry.status == "verified" and "R3" in entry.probes and 25 in entry.sections
+            for entry in REGISTRY.find(*sp.use_parts(use))
+        ), use
 
 
 def test_every_unverified_use_is_on_the_tuple_for_run_3():
@@ -246,24 +295,17 @@ def test_a_use_outside_the_table_is_refused_and_a_newly_verified_row_reported():
     assert sp.check_members(REGISTRY, ["pfr.TotalVolume.GetValue.call"]).problems == (
         "the use 'pfr.TotalVolume.GetValue.call' is not in D1's table of COM members",
     )
-    added = Registry(
-        REGISTRY.hysys,
-        (
-            *REGISTRY.members,
-            Member(
-                "recycle.IsIgnored.get",
-                "recycle",
-                "IsIgnored",
-                "get",
-                "verified",
-                "",
-                "reads True",
-                ("P11",),
-                (13,),
-            ),
-        ),
+    # Omit one measured row in this test fixture, then restore the actual public record.
+    use = "column_flowsheet.Specifications.Item.get"
+    without = Registry(
+        REGISTRY.hysys, tuple(m for m in REGISTRY.members if m.id != use)
     )
-    assert sp.check_members(added).since_verified == ("recycle.IsIgnored.get",)
+    assert not without.is_verified(*sp.use_parts(use))
+    before = sp.check_members(without)
+    after = sp.check_members(REGISTRY)
+    assert before.problems == after.problems == ()
+    assert use in after.since_verified
+    assert tuple(u for u in after.since_verified if u != use) == before.since_verified
     twice = (*sp.MEMBERS, sp.MEMBERS[0])
     assert "twice" in sp.check_members(REGISTRY, table=twice).problems[0]
 
@@ -539,6 +581,156 @@ def test_the_plan_holds_the_protocols_blocks_in_order(tmp_path, monkeypatch, bas
 
 def _block(plan, name):
     return next(b for b in plan.blocks if b.name == name)
+
+
+def test_run3_maps_only_the_simulator_name_and_changes_the_base_key(tmp_path):
+    rest = st.load_json(st.SPEC_FILE)
+    ordinary = make_plan(tmp_path, rest=rest)
+    run3 = make_plan(tmp_path, rest=rest, run3_acceptance=True)
+    assert tuple(run3.spec.reaction_sets[run3.set_name].reactions) == ("HDA",)
+    assert ordinary.law == sp.hysys_law(HDA, "concentration")
+    assert ordinary.law.reaction == "HDA"
+    assert run3.law == dataclasses.replace(ordinary.law, reaction="HDA Catalytic")
+    for plan, version in ((ordinary, "m1-d1-2"), (run3, "m1-d1-2-run3")):
+        assert plan.inputs["base_key_inputs"]["d1_version"] == version
+        steps = [step for block in plan.blocks for step in block.steps]
+        assert [
+            step.law.reaction for step in steps if isinstance(step, sp.BuildReactionSet)
+        ] == [plan.law.reaction]
+        assert [
+            step.label
+            for step in steps
+            if isinstance(step, sp.Release) and step.observe_law
+        ] == (["open loop"] if plan is run3 else [])
+        assert [
+            (step.bed, step.handle) for step in steps if isinstance(step, sp.BedSet)
+        ] == [
+            (bed.hysys_name, "add_handle" if plan is run3 else sp.BED_SET_HANDLE)
+            for bed in plan.beds
+        ]
+    keys = [sp._thaw(plan.inputs["base_key_inputs"]) for plan in (ordinary, run3)]
+    assert sm.canonical_json(keys[0]) != sm.canonical_json(keys[1])
+    assert {**keys[0], "d1_version": keys[1]["d1_version"]} == keys[1]
+
+
+@pytest.mark.parametrize(
+    "change", ["case", "d0_case", "set", "reaction", "beds", "basis", "opt_in_type"]
+)
+def test_run3_refuses_ineligible_cases_and_ordinary_identity_is_generic(
+    tmp_path, monkeypatch, change
+):
+    rest = st.filled_rest()
+    record = st.d0_record(st.write_case(tmp_path))
+    design = BASIS
+    basis = "concentration"
+    switch = True
+    logical = "HDA"
+    if change == "case":
+        design = BASIS.model_copy(update={"case": "Another HDA case"})
+    elif change == "d0_case":
+        record["run_name"] = "another_case_with_the_same_reaction_and_beds"
+    elif change == "set":
+        rest["reaction_sets"]["Different set"] = rest["reaction_sets"].pop(
+            "HDA Catalytic Set"
+        )
+        rest["units"]["R-101"]["reaction_set"] = "Different set"
+    elif change == "reaction":
+        logical = "Other kinetics"
+        design = BASIS.model_copy(
+            update={"reactions": (HDA.model_copy(update={"name": logical}),)}
+        )
+        rest["reaction_sets"]["HDA Catalytic Set"]["reactions"] = [logical]
+    elif change == "beds":
+        rest["units"]["R-101"]["beds"].reverse()
+    elif change == "basis":
+        basis = "partial_pressure"
+    else:
+        switch = 1
+    args = dict(rest=rest, record=record, design_basis=design, monkeypatch=monkeypatch)
+    assert make_plan(tmp_path, basis, **args).law.reaction == logical
+    assert problems_of(make_plan, tmp_path, basis, run3_acceptance=switch, **args)
+
+
+def test_partial_held_stoichiometry_is_a_distinct_cs4_acceptance_profile(tmp_path):
+    historical = make_plan(tmp_path, run3_acceptance=True)
+    updated = make_plan(tmp_path, run3_acceptance=True, partial_held_stoichiometry=True)
+    old_key = dict(historical.inputs["base_key_inputs"])
+    new_key = dict(updated.inputs["base_key_inputs"])
+    assert old_key["d1_version"] == "m1-d1-2-run3"
+    assert new_key["d1_version"] == "m1-d1-2-cs4-partial-held-stoich"
+    assert {**old_key, "d1_version": new_key["d1_version"]} == new_key
+    assert updated.law == historical.law and updated.blocks == historical.blocks
+    assert problems_of(make_plan, tmp_path, partial_held_stoichiometry=True)
+    assert problems_of(
+        make_plan, tmp_path, run3_acceptance=True, partial_held_stoichiometry=1
+    )
+    other = BASIS.model_copy(update={"case": "a different case"})
+    assert problems_of(
+        make_plan,
+        tmp_path,
+        run3_acceptance=True,
+        partial_held_stoichiometry=True,
+        design_basis=other,
+    )
+
+
+def test_conditioned_cs4_has_its_own_key_and_keeps_the_regression_inputs(tmp_path):
+    profiles = [
+        ({}, sp.D1_VERSION),
+        ({"run3_acceptance": True}, sp.RUN3_D1_VERSION),
+        (
+            {"run3_acceptance": True, "partial_held_stoichiometry": True},
+            sp.CS4_PARTIAL_STOICH_VERSION,
+        ),
+        (
+            {
+                "run3_acceptance": True,
+                "partial_held_stoichiometry": True,
+                "conditioned_cs4": True,
+            },
+            sp.CS4_CONDITIONED_VERSION,
+        ),
+    ]
+    keys = []
+    for flags, version in profiles:
+        plan = make_plan(tmp_path, **flags)
+        key = dict(plan.inputs["base_key_inputs"])
+        assert key.pop("d1_version") == version
+        keys.append(key)
+    assert keys.count(keys[0]) == 4
+    assert len({version for _, version in profiles}) == 4
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        {"conditioned_cs4": True},
+        {"run3_acceptance": True, "conditioned_cs4": True},
+        {"partial_held_stoichiometry": True, "conditioned_cs4": True},
+        {
+            "run3_acceptance": True,
+            "partial_held_stoichiometry": True,
+            "conditioned_cs4": 1,
+        },
+    ],
+)
+def test_conditioned_cs4_rejects_incompatible_flags(tmp_path, flags):
+    assert problems_of(make_plan, tmp_path, **flags)
+
+
+def test_conditioned_cs4_refuses_another_case_or_reversed_recycles(tmp_path):
+    flags = {
+        "run3_acceptance": True,
+        "partial_held_stoichiometry": True,
+        "conditioned_cs4": True,
+    }
+    other = BASIS.model_copy(update={"case": "another case"})
+    assert problems_of(make_plan, tmp_path, design_basis=other, **flags)
+    rest = st.filled_rest()
+    rest["solve_order"][-2:] = ["close:RCY-2", "close:RCY-1"]
+    assert "RCY-1 then RCY-2" in " ".join(
+        problems_of(make_plan, tmp_path, rest=rest, **flags)
+    )
 
 
 def test_the_writes_follow_solve_order_and_read_every_value_back(plan):
@@ -948,6 +1140,39 @@ def test_the_listed_readings_expand_match_readings_over_the_snapshot():
     assert sp.snapshot_readings(SNAPSHOT)["stream:S:flow:A"] == 10.0
 
 
+def test_bed_set_comparison_is_opt_in_and_keeps_incomplete_fixture_evidence():
+    measured = sp.snapshot_readings(SNAPSHOT)
+    arguments = dict(
+        oracle=measured,
+        tolerances=dict.fromkeys(READINGS, 0.0),
+        record_exists=True,
+        reactor={
+            "passed": False,
+            "beds": [{"bed": "Bed 1", "error": "unreadable feed"}],
+        },
+        law={"A": 2.0},
+        oracle_law={"A": 2.0},
+    )
+    historical = sp.match_report(SNAPSHOT, **arguments)
+    assert (
+        historical["verdict"] == "failed (reactor check)"
+        and "bed_sets" not in historical
+    )
+    with pytest.raises(ValueError, match="supply both"):
+        sp.match_report(SNAPSHOT, **arguments, observed_bed_sets={"Bed 1": "Other"})
+    run6 = sp.match_report(
+        SNAPSHOT,
+        **arguments,
+        observed_bed_sets={"Bed 1": "Other"},
+        expected_bed_sets={"Bed 1": "Target"},
+    )
+    assert run6["bed_sets"] == {
+        "Bed 1": {"d1": "Other", "oracle": "Target", "same": False}
+    }
+    assert run6["verdict"] == "incomplete" and "unreadable feed" in run6["reason"]
+    assert "Bed 1.ReactionSet" in run6["failed"]
+
+
 def test_the_match_waits_while_the_record_is_absent_and_fails_once_it_exists():
     report = sp.match_report(
         SNAPSHOT,
@@ -965,6 +1190,50 @@ def test_the_match_waits_while_the_record_is_absent_and_fails_once_it_exists():
         reactor={"passed": True},
     )
     assert report["verdict"] == "failed"
+
+
+@pytest.mark.parametrize(("field", "expected"), [("phase", 0), ("basis_code", 3)])
+@pytest.mark.parametrize(
+    "representation",
+    ["whole_float", "near", "bool", "nan", "infinity", "sentinel", "text"],
+)
+def test_match_checks_discrete_law_codes_exactly_and_preserves_continuous_tolerance(
+    field, expected, representation
+):
+    value = {
+        "whole_float": float(expected),
+        "near": expected + 5e-10,
+        "bool": False,
+        "nan": math.nan,
+        "infinity": math.inf,
+        "sentinel": -32767,
+        "text": str(expected),
+    }[representation]
+    mine = sp.snapshot_readings(SNAPSHOT)
+    report = sp.match_report(
+        SNAPSHOT,
+        oracle=mine,
+        tolerances=dict.fromkeys(READINGS, 0.0),
+        record_exists=True,
+        reactor={"passed": True},
+        law={field: value, "beta": 5e-10},
+        oracle_law={field: expected, "beta": 0.0},
+    )
+    valid = representation == "whole_float"
+    assert report["reaction_set"][field]["same"] is valid
+    assert report["reaction_set"]["beta"]["same"] is True
+    assert report["verdict"] == ("pass" if valid else "failed")
+    if not valid:
+        repeated = sp.match_report(
+            SNAPSHOT,
+            oracle=mine,
+            tolerances=dict.fromkeys(READINGS, 0.0),
+            record_exists=True,
+            reactor={"passed": True},
+            law={field: value},
+            oracle_law={field: value},
+        )
+        assert repeated["reaction_set"][field]["same"] is False
 
 
 def test_the_match_passes_only_when_every_listed_reading_is_within():
@@ -1417,6 +1686,18 @@ def test_the_adapter_maps_the_records_keys_to_d1s_readings():
 def test_the_adapter_refuses_a_record_it_cannot_read(changes, message):
     problems = problems_of(sp.oracle_match_inputs, _record(**changes))
     assert any(message in p for p in problems), problems
+
+
+@pytest.mark.parametrize("member", ["Basis", "ReactionPhase"])
+@pytest.mark.parametrize("bad", [False, 5e-10, -32767, "3", math.nan, math.inf])
+def test_oracle_adapter_refuses_invalid_archived_law_codes(member, bad):
+    record = _record()
+    saved = record["basis"]["R-101"]["catalytic_reaction_as_read"]["before_save"][
+        "reaction"
+    ]
+    saved[member] = bad
+    with pytest.raises(SpecificationError, match=member):
+        sp.oracle_match_inputs(record)
 
 
 def test_a_bad_reading_is_listed_and_fails_the_match_and_a_stream_must_map():

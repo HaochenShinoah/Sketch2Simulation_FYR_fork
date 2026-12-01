@@ -488,7 +488,7 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Returns at once and ends the AspenHysys.exe process: gone after about 5 s (P1, P2), 4.6–6.9 s (P10), 6.9 s (P11), 4.7 s (P12), within 5.3 s with nothing to kill (P13). (2026-11-28: through HysysSession, P17's Quit, after a Close with a basis change still open, ended HYSYS with no kill: the session's exit record reads quit true and killed false; the first such Quit in a live run of the session, whose process P14 and P15 had killed.)",
+   "result": "Returns at once and ends the AspenHysys.exe process: gone after about 5 s (P1, P2), 4.6–6.9 s (P10), 6.9 s (P11), 4.7 s (P12), within 5.3 s with nothing to kill (P13). (2026-11-28: through HysysSession, P17's Quit, after a Close with a basis change still open, ended HYSYS with no kill: the session's exit record reads quit true and killed false; the first such Quit in a live run of the session, whose process P14 and P15 had killed.) R5: The session requested shutdown of its authenticated PID 24952, birth identity 134405324507184266. Quit returned and the process exited without a kill. Journal lines 38–39.",
    "probes": [
     "P1",
     "P2",
@@ -496,7 +496,8 @@
     "P11",
     "P12",
     "P13",
-    "P17"
+    "P17",
+    "R5"
    ],
    "sections": [
     1,
@@ -504,7 +505,23 @@
     13,
     14,
     16,
-    20
+    20,
+    27
+   ]
+  },
+  {
+   "id": "application.Quit.call.2",
+   "object": "application",
+   "member": "Quit",
+   "access": "call",
+   "status": "verified",
+   "condition": "on the authenticated single Run 6 HYSYS process after both cases had closed",
+   "result": "Quit returned and PID 14228, birth 134405438792643800, exited without a kill. The terminal host census had no running or unreadable Aspen process. Journal lines 1862–1863.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -573,6 +590,36 @@
    ],
    "sections": [
     1
+   ]
+  },
+  {
+   "id": "application.SimulationCases.Open.call.3",
+   "object": "application",
+   "member": "SimulationCases.Open",
+   "access": "call",
+   "status": "verified",
+   "condition": "on the physically distinct Run 5 copy of the closed Run 4 cs4 case, while the host held a read lock on the verified copy identity",
+   "result": "The copy opened and activated. The first survey was taken before any new plant write. All 208 selected readings equalled the matching retained Run 4 values exactly. Journal lines 6–13.",
+   "probes": [
+    "R5"
+   ],
+   "sections": [
+    27
+   ]
+  },
+  {
+   "id": "application.SimulationCases.Open.call.4",
+   "object": "application",
+   "member": "SimulationCases.Open",
+   "access": "call",
+   "status": "verified",
+   "condition": "with one registered HYSYS process, first on the locked D0 copy, then on an independently locked copy of the newly saved and closed D1 bytes",
+   "result": "Both Opens returned case handles. The host asked each pywin32 IDispatch for its controlling IUnknown using QueryInterface(IID_IUnknown). The retained producer identity and the reopened identity differed in the same PID 14228. Journal lines 8–9 and 1336–1337.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -652,6 +699,23 @@
    ],
    "sections": [
     24
+   ]
+  },
+  {
+   "id": "basis_manager.FluidPackages.Item.get",
+   "object": "basis_manager",
+   "member": "FluidPackages.Item",
+   "access": "get",
+   "status": "verified",
+   "condition": "on reopening D0’s completed cs4 case on SRK, at D1 entry before its first write",
+   "result": "Returned the fluid package handle. Its PropertyPackageName then read SRK. Journal line 46. R4 repeated this access on the reopened D0 cs4 case (journal line 46).",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
    ]
   },
   {
@@ -772,6 +836,23 @@
    ]
   },
   {
+   "id": "column.ColumnFlowsheet.get",
+   "object": "column",
+   "member": "ColumnFlowsheet",
+   "access": "get",
+   "status": "verified",
+   "condition": "on reopening D0’s completed cs4 case on SRK, at D1 entry before its first write",
+   "result": "Returned the flowsheet of T-101 Benzene Column. The next reads found its Main Tower and 25 trays. Journal line 86. R4 repeated this access on the reopened D0 cs4 case (journal line 86).",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "column.CondenserDuty.put",
    "object": "column",
    "member": "CondenserDuty",
@@ -870,6 +951,21 @@
    ]
   },
   {
+   "id": "column.TopWaterProduct.get.2",
+   "object": "column",
+   "member": "TopWaterProduct",
+   "access": "get",
+   "status": "negative",
+   "condition": "on T-101 with no attached water-draw stream, in the initial D0 inventory and the conditioned producer and reopened inventories",
+   "result": "The getter raised COM E_FAIL (inner scode −2147467259) in each inventory. The three attached products were identified by the other named getters. Journal lines 29, 1277 and 1807.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
    "id": "column_flowsheet.ActiveSpecifications.Names.get",
    "object": "column_flowsheet",
    "member": "ActiveSpecifications.Names",
@@ -887,21 +983,38 @@
    ]
   },
   {
+   "id": "column_flowsheet.ActiveSpecifications.Names.get.2",
+   "object": "column_flowsheet",
+   "member": "ActiveSpecifications.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "under the hold after D1 deactivated the seven named T-101 specifications",
+   "result": "The active-name list was empty. Journal lines 394–408.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
    "id": "column_flowsheet.CfsConverged.get",
    "object": "column_flowsheet",
    "member": "CfsConverged",
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "True after a converged Run(); False after an infeasible spec, after Reset() and in the silent not-run state, with -32767 products and no exception; part of the practical oracle with DegreesOfFreedom and IsKnown.",
+   "result": "True after a converged Run(); False after an infeasible spec, after Reset() and in the silent not-run state, with -32767 products and no exception; part of the practical oracle with DegreesOfFreedom and IsKnown. R5: T-101 reported True, and the distinct product-flow check passed after both verified heater releases. Neither move invoked the conditional tower Run. Journal lines 20–21 and 28–29.",
    "probes": [
     "P1",
-    "P2"
+    "P2",
+    "R5"
    ],
    "sections": [
     5,
     8,
-    11
+    11,
+    27
    ]
   },
   {
@@ -927,13 +1040,15 @@
    "access": "get",
    "status": "verified",
    "condition": "straight after SimulationCases.Open of a saved case",
-   "result": "Reads True without a new solve: the solution is stored in the .hsc.",
+   "result": "Reads True without a new solve: the solution is stored in the .hsc. R5: T-101 was converged with known products in the as-found quiescent survey of the read-locked private copy. Journal lines 11–13.",
    "probes": [
     "P2",
-    "P11"
+    "P11",
+    "R5"
    ],
    "sections": [
-    1
+    1,
+    27
    ]
   },
   {
@@ -1241,13 +1356,30 @@
    ]
   },
   {
+   "id": "column_flowsheet.NetMolarLiquidFlowsValue.get",
+   "object": "column_flowsheet",
+   "member": "NetMolarLiquidFlowsValue",
+   "access": "get",
+   "status": "negative",
+   "condition": "on P5’s unconverged column, indexing the first and last entries of the raw Value property",
+   "result": "The first and last raw values were both 0. These endpoints establish no converged stage loads, units or stage mapping. P5 journal line 9.",
+   "probes": [
+    "P5"
+   ],
+   "sections": [
+    5,
+    10,
+    11
+   ]
+  },
+  {
    "id": "column_flowsheet.NetMolarVapourFlowsValue.get",
    "object": "column_flowsheet",
    "member": "NetMolarVapourFlowsValue",
    "access": "get",
    "status": "tlb",
-   "condition": "",
-   "result": "Named in section 10 as the vapour-load source for the Python column sizing (cf.NetMolarVapourFlowsValue); section 11 (points 7 and 8) counts the column's internal flows among the verified read paths, but no row records a value read from it.",
+   "condition": "as a source of valid stage loads for sizing a converged column",
+   "result": "Listed in the type library. P5 read raw endpoints on an unconverged column. The converged flow profile, its units and its stage mapping remain unverified.",
    "probes": [
     "TLB",
     "P4",
@@ -1255,6 +1387,23 @@
     "P6"
    ],
    "sections": [
+    10,
+    11
+   ]
+  },
+  {
+   "id": "column_flowsheet.NetMolarVapourFlowsValue.get.2",
+   "object": "column_flowsheet",
+   "member": "NetMolarVapourFlowsValue",
+   "access": "get",
+   "status": "negative",
+   "condition": "on P5’s unconverged column, indexing the first and last entries of the raw Value property",
+   "result": "The first and last raw values were both −32767 (unknown). These endpoints establish no converged stage loads, units or stage mapping. P5 journal line 9.",
+   "probes": [
+    "P5"
+   ],
+   "sections": [
+    5,
     10,
     11
    ]
@@ -1296,11 +1445,12 @@
    "object": "column_flowsheet",
    "member": "PressuresValue",
    "access": "get",
-   "status": "tlb",
-   "condition": "",
-   "result": "Listed in the type library; not read.",
+   "status": "verified",
+   "condition": "on P2's 10-tray T-100 column, with the solver held after the two stage-pressure writes and before the first solve",
+   "result": "The 12-element array returned 180 at zero-based index 1 and 200 at index 10. Its other ten entries were -32767. Separate top and bottom tray pressure handles read 180 and 200 kPa. The array unit and general stage-index mapping remain unverified. The receiving-tray pressure in solved cs4 remains open. P2 journal line 9.",
    "probes": [
-    "TLB"
+    "TLB",
+    "P2"
    ],
    "sections": [
     5
@@ -1546,15 +1696,19 @@
    "object": "column_flowsheet",
    "member": "Specifications.Item",
    "access": "get",
-   "status": "tlb",
-   "condition": "",
-   "result": "Listed among the members of the column's Specifications collection (Names, Item, Add, Remove); the facts file states no call of it.",
+   "status": "verified",
+   "condition": "on the named specifications of P2’s test column and P11’s cs4 column, and on the seven existing T-101 specifications during the R4 held deactivation",
+   "result": "P2 obtained Reflux Ratio and Distillate Rate by name, activated both and read five named specification types (P2 line 11, hysys_column_rxn_probe.py lines 264–276). P11 deactivated the specifications by named lookup and selected its active set (P11 lines 13–14, hysys_cs4_oracle.py lines 661–670). R4 returned a handle for each of the seven existing specifications on T-101 (R4 lines 394–406).",
    "probes": [
     "TLB",
-    "P2"
+    "P2",
+    "P11",
+    "R4"
    ],
    "sections": [
-    5
+    5,
+    13,
+    26
    ]
   },
   {
@@ -1820,6 +1974,23 @@
    ]
   },
   {
+   "id": "column_specification.IncludedComponents.Names.get",
+   "object": "column_specification",
+   "member": "IncludedComponents.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "After IncludedComponents.Add(\"Benzene\"), Names returned [\"Benzene\"] for the recovery and fraction specifications in P8. R2 read the same list on both Benzene Purity and Benzene Recovery on T-101.",
+   "probes": [
+    "P8",
+    "R2"
+   ],
+   "sections": [
+    10,
+    23
+   ]
+  },
+  {
    "id": "column_specification.IsActive.get",
    "object": "column_specification",
    "member": "IsActive",
@@ -2018,6 +2189,21 @@
    ]
   },
   {
+   "id": "column_specification.TypeName.get",
+   "object": "column_specification",
+   "member": "TypeName",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "On T-101 of the unsolved cs4 build, the two specifications returned their added types: \"clmcompfracspec\" for Benzene Purity and \"clmcomprecoveryspec\" for Benzene Recovery (R2).",
+   "probes": [
+    "R2"
+   ],
+   "sections": [
+    23
+   ]
+  },
+  {
    "id": "compressor.AdiabaticEfficiency.get",
    "object": "compressor",
    "member": "AdiabaticEfficiency",
@@ -2068,16 +2254,22 @@
    "object": "compressor",
    "member": "CompAdiabaticEffValue",
    "access": "get",
-   "status": "tlb",
-   "condition": "",
-   "result": "Listed (get/put) in the compressor's live type information; no row records a value read back (section 10 records the writes, CompAdiabaticEffValue = 80 and 85, in P5 and P6), although section 11 (point 8) counts compressor efficiencies, read and write, among the verified paths.",
+   "status": "verified",
+   "condition": "on the P5 and P6 compressors and on C-101AB after its held efficiency writes in P11 and R4",
+   "result": "P4 identified the member in the type library. P5 read 75.0 percent initially and 80.0 after the write (line 6). P6 read 75.0 initially and 85.0 after its final write (line 10). On C-101AB both P11 (line 9) and R4 (lines 359–360) read back 75.0 percent after setting it.",
    "probes": [
     "TLB",
-    "P4"
+    "P4",
+    "P5",
+    "P6",
+    "P11",
+    "R4"
    ],
    "sections": [
     10,
-    11
+    11,
+    13,
+    26
    ]
   },
   {
@@ -2087,13 +2279,32 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "= 80 re-solves the unit, power 169.7 → 159.1 kW (P5 read the power too early); = 85 with a CanSolve toggle gives 149.7 kW. Usable as a variable or a fixed design value.",
+   "result": "= 80 re-solves the unit, power 169.7 → 159.1 kW (P5 read the power too early); = 85 with a CanSolve toggle gives 149.7 kW. Usable as a variable or a fixed design value. P5 wrote 80.0 percent (line 6). P6 wrote 80.0 and then 85.0 (line 10, hysys_firedheater_effect_probe.py lines 297 and 302). P11 wrote 75.0 on C-101AB and read it back as 75.0 (line 9). R4 wrote and read back 75.0 on the same named compressor (lines 358–360).",
    "probes": [
     "P5",
-    "P6"
+    "P6",
+    "P11",
+    "R4"
    ],
    "sections": [
-    10
+    10,
+    13,
+    26
+   ]
+  },
+  {
+   "id": "compressor.CompAdiabaticEffValue.get.2",
+   "object": "compressor",
+   "member": "CompAdiabaticEffValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "at the reopened and returned surveys of the closed Run 4 cs4 copy with C-101AB in service",
+   "result": "The efficiency read 75.0 percent in both surveys. No compressor efficiency write was made. Shaft duty from the separate Q-C-101AB energy stream changed from 50.632196990 to 50.646111042 kW. Journal lines 13 and 32.",
+   "probes": [
+    "R5"
+   ],
+   "sections": [
+    27
    ]
   },
   {
@@ -2829,6 +3040,21 @@
    ]
   },
   {
+   "id": "cooler.PressureDrop.GetValue.call",
+   "object": "cooler",
+   "member": "PressureDrop.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on D0's reopened cs4 SRK case, immediately after the held writes",
+   "result": "GetValue(\"kPa\") on E-102 and E-105 returned 10 and 20 kPa respectively. Journal lines 339 and 456.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
    "id": "cooler.PressureDrop.SetValue.call",
    "object": "cooler",
    "member": "PressureDrop.SetValue",
@@ -2880,14 +3106,18 @@
    "access": "call",
    "status": "verified",
    "condition": "after SetUtilityTagName",
-   "result": "Returns \"LP Steam\". (2026-11-28: R2, read each of D0's five tags back as written)",
+   "result": "Returns \"LP Steam\". (2026-11-28: R2, read each of D0's five tags back as written) R3: After D1 set the tags on T-101’s column subflowsheet, the read returned Cooling Water on Q-Condenser and MP Steam on Q-Reboiler. Journal lines 123 and 129. R4 repeated this access on the reopened D0 cs4 case (journal lines 123 and 129).",
    "probes": [
     "P2",
-    "R2"
+    "R2",
+    "R3",
+    "R4"
    ],
    "sections": [
     8,
-    23
+    23,
+    25,
+    26
    ]
   },
   {
@@ -2961,14 +3191,18 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "SetUtilityTagName(\"LP Steam\") tags the energy stream with a built-in utility; the tag reads back through GetUtilityTagName. (2026-11-28: R2, on main-flowsheet energy streams of the cs4 build: HP Steam, Fired Heat (1000), Cooling Water and LP Steam, each read back)",
+   "result": "SetUtilityTagName(\"LP Steam\") tags the energy stream with a built-in utility; the tag reads back through GetUtilityTagName. (2026-11-28: R2, on main-flowsheet energy streams of the cs4 build: HP Steam, Fired Heat (1000), Cooling Water and LP Steam, each read back) R3: On the column subflowsheet of T-101 in D0’s reopened cs4 case, the calls returned for Cooling Water on Q-Condenser and MP Steam on Q-Reboiler. The following tag reads confirmed both assignments. Journal lines 122 and 128. R4 repeated this access on the reopened D0 cs4 case (journal lines 122 and 128).",
    "probes": [
     "P2",
-    "R2"
+    "R2",
+    "R3",
+    "R4"
    ],
    "sections": [
     8,
-    23
+    23,
+    25,
+    26
    ]
   },
   {
@@ -3101,6 +3335,57 @@
    ]
   },
   {
+   "id": "flowsheet.EnergyStreams.Add.call",
+   "object": "flowsheet",
+   "member": "EnergyStreams.Add",
+   "access": "call",
+   "status": "verified",
+   "condition": "",
+   "result": "Creates a main-flowsheet energy stream by name. P11 added seven in phase A. R2 added Q-P-101AB, Q-E-101, Q-H-101, Q-C-101AB, Q-E-102, Q-E-103 and Q-E-105 under its structural hold after the switch to SRK.",
+   "probes": [
+    "P11",
+    "R2"
+   ],
+   "sections": [
+    13,
+    23
+   ]
+  },
+  {
+   "id": "flowsheet.EnergyStreams.Item.get",
+   "object": "flowsheet",
+   "member": "EnergyStreams.Item",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "Returns a main-flowsheet energy stream by name. P11 and P14 used it to read duties. R2 retrieved the five streams whose utility tags D0 wrote.",
+   "probes": [
+    "P11",
+    "P14",
+    "R2"
+   ],
+   "sections": [
+    13,
+    18,
+    23
+   ]
+  },
+  {
+   "id": "flowsheet.EnergyStreams.Names.get",
+   "object": "flowsheet",
+   "member": "EnergyStreams.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the solved cs4 main flowsheet during the D1 oracle snapshot",
+   "result": "The name list contained seven streams, Q-P-101AB, Q-E-101, Q-H-101, Q-C-101AB, Q-E-102, Q-E-103 and Q-E-105. Journal line 1138.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
    "id": "flowsheet.EnergyStreams.Remove.call",
    "object": "flowsheet",
    "member": "EnergyStreams.Remove",
@@ -3115,6 +3400,21 @@
    "sections": [
     13,
     23
+   ]
+  },
+  {
+   "id": "flowsheet.MaterialStreams.Names.get",
+   "object": "flowsheet",
+   "member": "MaterialStreams.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the solved cs4 main flowsheet during the D1 oracle snapshot",
+   "result": "The name list contained 28 material streams, including both recycle estimates, both bed interconnections and Column Feed. Journal line 969.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
    ]
   },
   {
@@ -3443,6 +3743,23 @@
    ]
   },
   {
+   "id": "fluid_package.ReactionPackage.ReactionSets.Names.get.4",
+   "object": "fluid_package",
+   "member": "ReactionPackage.ReactionSets.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "on reopening D0’s completed cs4 case on SRK, at D1 entry before its first write",
+   "result": "The journal recorded an empty list of package reaction sets before D1 created its set. Journal line 53. R4 repeated this access on the reopened D0 cs4 case (journal line 53).",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "fluid_package.ReactionPackage.ReactionSets.Remove.call",
    "object": "fluid_package",
    "member": "ReactionPackage.ReactionSets.Remove",
@@ -3677,6 +3994,23 @@
    ]
   },
   {
+   "id": "heater.FeedStream.put",
+   "object": "heater",
+   "member": "FeedStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "",
+   "result": "P11 assigned Preheated Feed to the replacement H-101 and read the name back. R2 assigned Preheated Feed to H-101 Feed Heater under its structural hold after the switch to SRK.",
+   "probes": [
+    "P11",
+    "R2"
+   ],
+   "sections": [
+    13,
+    23
+   ]
+  },
+  {
    "id": "heater.FeedTemperature.get",
    "object": "heater",
    "member": "FeedTemperature",
@@ -3689,6 +4023,21 @@
    ],
    "sections": [
     4
+   ]
+  },
+  {
+   "id": "heater.PressureDrop.GetValue.call",
+   "object": "heater",
+   "member": "PressureDrop.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on D0's reopened cs4 SRK case, immediately after the held writes",
+   "result": "GetValue(\"kPa\") on E-101, H-101 and E-103 returned 30, 20 and 30 kPa respectively. Journal lines 287, 295 and 373.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
    ]
   },
   {
@@ -3854,6 +4203,36 @@
    ]
   },
   {
+   "id": "kinetic_reaction.BaseComponent.get.2",
+   "object": "kinetic_reaction",
+   "member": "BaseComponent",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned Toluene. Journal line 504.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.BaseComponent.get.3",
+   "object": "kinetic_reaction",
+   "member": "BaseComponent",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned Toluene. Journal lines 503, 1011, 1541.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
    "id": "kinetic_reaction.Basis.get",
    "object": "kinetic_reaction",
    "member": "Basis",
@@ -3871,6 +4250,23 @@
     9,
     11,
     12
+   ]
+  },
+  {
+   "id": "kinetic_reaction.Basis.get.2",
+   "object": "kinetic_reaction",
+   "member": "Basis",
+   "access": "get",
+   "status": "verified",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each returned 3. Journal lines 182 and 197. R4 repeated this held result on both handles on journal lines 182 and 197.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
    ]
   },
   {
@@ -3923,6 +4319,51 @@
    ]
   },
   {
+   "id": "kinetic_reaction.Basis.get.3",
+   "object": "kinetic_reaction",
+   "member": "Basis",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned 3. Journal line 505.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.Basis.get.4",
+   "object": "kinetic_reaction",
+   "member": "Basis",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add and a fresh Reactions.Item lookup",
+   "result": "Read 3. Journal lines 181, 196.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.Basis.get.5",
+   "object": "kinetic_reaction",
+   "member": "Basis",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned 3. Journal lines 504, 1012, 1542.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
    "id": "kinetic_reaction.BasisUnits.get",
    "object": "kinetic_reaction",
    "member": "BasisUnits",
@@ -3943,6 +4384,68 @@
    ]
   },
   {
+   "id": "kinetic_reaction.BasisUnits.get.2",
+   "object": "kinetic_reaction",
+   "member": "BasisUnits",
+   "access": "get",
+   "status": "verified",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each returned kgmole/m3. Journal lines 190 and 205. R4 repeated this held result on both handles on journal lines 190 and 205.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.BasisUnits.get.3",
+   "object": "kinetic_reaction",
+   "member": "BasisUnits",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned kgmole/m3. Journal line 506.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.BasisUnits.get.4",
+   "object": "kinetic_reaction",
+   "member": "BasisUnits",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add and a fresh Reactions.Item lookup",
+   "result": "Read kgmole/m3. Journal lines 189, 204.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.BasisUnits.get.5",
+   "object": "kinetic_reaction",
+   "member": "BasisUnits",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned kgmole/m3. Journal lines 505, 1013, 1543.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
    "id": "kinetic_reaction.ComponentForwardOrderValue.get",
    "object": "kinetic_reaction",
    "member": "ComponentForwardOrderValue",
@@ -3957,6 +4460,23 @@
    "sections": [
     6,
     12
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ComponentForwardOrderValue.get.2",
+   "object": "kinetic_reaction",
+   "member": "ComponentForwardOrderValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each returned (1, 0.5, 0, 0). Journal lines 180 and 195. R4 repeated this held result on both handles on journal lines 180 and 195.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
    ]
   },
   {
@@ -3975,6 +4495,51 @@
    ]
   },
   {
+   "id": "kinetic_reaction.ComponentForwardOrderValue.get.3",
+   "object": "kinetic_reaction",
+   "member": "ComponentForwardOrderValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned (1, 0.5, 0, 0). Journal line 501.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ComponentForwardOrderValue.get.4",
+   "object": "kinetic_reaction",
+   "member": "ComponentForwardOrderValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add and a fresh Reactions.Item lookup",
+   "result": "Read (1, 0.5, 0, 0). Journal lines 179, 194.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ComponentForwardOrderValue.get.5",
+   "object": "kinetic_reaction",
+   "member": "ComponentForwardOrderValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned (1, 0.5, 0, 0). Journal lines 500, 1008, 1538.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
    "id": "kinetic_reaction.ComponentReverseOrderValue.get",
    "object": "kinetic_reaction",
    "member": "ComponentReverseOrderValue",
@@ -3990,6 +4555,23 @@
    ]
   },
   {
+   "id": "kinetic_reaction.ComponentReverseOrderValue.get.2",
+   "object": "kinetic_reaction",
+   "member": "ComponentReverseOrderValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each returned (0, 0, 0, 0). Journal lines 181 and 196. R4 repeated this held result on both handles on journal lines 181 and 196.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "kinetic_reaction.ComponentReverseOrderValue.put",
    "object": "kinetic_reaction",
    "member": "ComponentReverseOrderValue",
@@ -4002,6 +4584,51 @@
    ],
    "sections": [
     12
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ComponentReverseOrderValue.get.3",
+   "object": "kinetic_reaction",
+   "member": "ComponentReverseOrderValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned (0, 0, 0, 0). Journal line 502.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ComponentReverseOrderValue.get.4",
+   "object": "kinetic_reaction",
+   "member": "ComponentReverseOrderValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add and a fresh Reactions.Item lookup",
+   "result": "Read (0, 0, 0, 0). Journal lines 180, 195.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ComponentReverseOrderValue.get.5",
+   "object": "kinetic_reaction",
+   "member": "ComponentReverseOrderValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned (0, 0, 0, 0). Journal lines 501, 1009, 1539.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -4099,6 +4726,23 @@
    ]
   },
   {
+   "id": "kinetic_reaction.ForwardActivationEnergy.get.7",
+   "object": "kinetic_reaction",
+   "member": "ForwardActivationEnergy",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each raised DISP_E_EXCEPTION (−2147352567) with E_FAIL (−2147467259). Journal lines 184 and 199. R4 repeated this held result on both handles on journal lines 184 and 199.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "kinetic_reaction.ForwardActivationEnergy.put",
    "object": "kinetic_reaction",
    "member": "ForwardActivationEnergy",
@@ -4112,6 +4756,66 @@
    "sections": [
     6,
     12
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardActivationEnergy.get.8",
+   "object": "kinetic_reaction",
+   "member": "ForwardActivationEnergy",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned 148113.837077052. Journal line 495.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardActivationEnergy.get.9",
+   "object": "kinetic_reaction",
+   "member": "ForwardActivationEnergy",
+   "access": "get",
+   "status": "negative",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add",
+   "result": "Raised COM E_FAIL (inner scode −2147467259). Journal line 183.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardActivationEnergy.get.10",
+   "object": "kinetic_reaction",
+   "member": "ForwardActivationEnergy",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through a fresh Reactions.Item lookup",
+   "result": "Read 148113.837077052. Journal line 198.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardActivationEnergy.get.11",
+   "object": "kinetic_reaction",
+   "member": "ForwardActivationEnergy",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned 148113.837077052. Journal lines 494, 1002, 1532.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -4209,6 +4913,23 @@
    ]
   },
   {
+   "id": "kinetic_reaction.ForwardFrequencyFactor.get.7",
+   "object": "kinetic_reaction",
+   "member": "ForwardFrequencyFactor",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each raised DISP_E_EXCEPTION (−2147352567) with E_FAIL (−2147467259). Journal lines 183 and 198. R4 repeated this held result on both handles on journal lines 183 and 198.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "kinetic_reaction.ForwardFrequencyFactor.put",
    "object": "kinetic_reaction",
    "member": "ForwardFrequencyFactor",
@@ -4222,6 +4943,66 @@
    "sections": [
     6,
     12
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardFrequencyFactor.get.8",
+   "object": "kinetic_reaction",
+   "member": "ForwardFrequencyFactor",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned 28330000. Journal line 494.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardFrequencyFactor.get.9",
+   "object": "kinetic_reaction",
+   "member": "ForwardFrequencyFactor",
+   "access": "get",
+   "status": "negative",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add",
+   "result": "Raised COM E_FAIL (inner scode −2147467259). Journal line 182.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardFrequencyFactor.get.10",
+   "object": "kinetic_reaction",
+   "member": "ForwardFrequencyFactor",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through a fresh Reactions.Item lookup",
+   "result": "Read 28330000. Journal line 197.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardFrequencyFactor.get.11",
+   "object": "kinetic_reaction",
+   "member": "ForwardFrequencyFactor",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned 28330000. Journal lines 493, 1001, 1531.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -4319,6 +5100,23 @@
    ]
   },
   {
+   "id": "kinetic_reaction.ForwardTemperatureExponent.get.7",
+   "object": "kinetic_reaction",
+   "member": "ForwardTemperatureExponent",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each raised DISP_E_EXCEPTION (−2147352567) with E_FAIL (−2147467259). Journal lines 185 and 200. R4 repeated this held result on both handles on journal lines 185 and 200.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "kinetic_reaction.ForwardTemperatureExponent.put",
    "object": "kinetic_reaction",
    "member": "ForwardTemperatureExponent",
@@ -4347,6 +5145,66 @@
    ],
    "sections": [
     18
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardTemperatureExponent.get.8",
+   "object": "kinetic_reaction",
+   "member": "ForwardTemperatureExponent",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned 0. Journal line 496.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardTemperatureExponent.get.9",
+   "object": "kinetic_reaction",
+   "member": "ForwardTemperatureExponent",
+   "access": "get",
+   "status": "negative",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add",
+   "result": "Raised COM E_FAIL (inner scode −2147467259). Journal line 184.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardTemperatureExponent.get.10",
+   "object": "kinetic_reaction",
+   "member": "ForwardTemperatureExponent",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through a fresh Reactions.Item lookup",
+   "result": "Read 0. Journal line 199.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ForwardTemperatureExponent.get.11",
+   "object": "kinetic_reaction",
+   "member": "ForwardTemperatureExponent",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned 0. Journal lines 495, 1003, 1533.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -4394,18 +5252,22 @@
    "access": "get",
    "status": "negative",
    "condition": "after EndBasisChange and AssociateFluidPackage, with the six Arrhenius parameters written, before the set is attached to a PFR (on SRK)",
-   "result": "Raises DISP_E_EXCEPTION with E_FAIL. The next read, after the set was attached to a PFR and solved, gave -41,952; which of the two made it readable is not separated. (2026-11-28, later: in P18, on HDA re-created by rpm.Reactions.Add on the cs4 case after the switch of its live package to SRK, it raised after AssociateFluidPackage and EndBasisChange too, read through a new lookup rpm.Reactions.Item(\"HDA\"), whose identity with the reaction Reactions.Add returned cannot be told by its name, before R-101's set was written; there the stoichiometry read the sentinel and the six Arrhenius parameters raised as well: kinetic_reaction.ReactantStoichCoefValue.get.2 and ForwardFrequencyFactor.get.3 with its five twins.) (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.) (2026-11-29: P16 read the same in part 0, on SRK in a new case, through the build's handle after EndBasisChange, as P14 did; and on HDA Catalytic, built after the removal and the switch on the live SRK package of the cs4 case, through a new lookup and through the build's handle alike after EndBasisChange, with the solver held, before the beds' sets were written. After part 2's sequence it read -41,952 (get.5): section 24.)",
+   "result": "Raises DISP_E_EXCEPTION with E_FAIL. The next read, after the set was attached to a PFR and solved, gave -41,952; which of the two made it readable is not separated. (2026-11-28, later: in P18, on HDA re-created by rpm.Reactions.Add on the cs4 case after the switch of its live package to SRK, it raised after AssociateFluidPackage and EndBasisChange too, read through a new lookup rpm.Reactions.Item(\"HDA\"), whose identity with the reaction Reactions.Add returned cannot be told by its name, before R-101's set was written; there the stoichiometry read the sentinel and the six Arrhenius parameters raised as well: kinetic_reaction.ReactantStoichCoefValue.get.2 and ForwardFrequencyFactor.get.3 with its five twins.) (2026-11-28, later still: P19, which made the same sequence again, read the same after EndBasisChange and before the release, through the lookup and, a first execution, through the handle Reactions.Add returned alike, so in that state the read does not depend on the handle; after the release both read the law back: section 22.) (2026-11-29: P16 read the same in part 0, on SRK in a new case, through the build's handle after EndBasisChange, as P14 did; and on HDA Catalytic, built after the removal and the switch on the live SRK package of the cs4 case, through a new lookup and through the build's handle alike after EndBasisChange, with the solver held, before the beds' sets were written. After part 2's sequence it read -41,952 (get.5): section 24.) R3: On D0’s completed SRK case after EndBasisChange and before either bed received its set, the solver was still held. The Reactions.Add handle and a fresh Reactions.Item lookup each raised DISP_E_EXCEPTION (−2147352567) with E_FAIL (−2147467259). Journal lines 192 and 207. R4 repeated this held result on both handles on journal lines 192 and 207.",
    "probes": [
     "P14",
     "P16",
     "P18",
-    "P19"
+    "P19",
+    "R3",
+    "R4"
    ],
    "sections": [
     18,
     21,
     22,
-    24
+    24,
+    25,
+    26
    ]
   },
   {
@@ -4437,6 +5299,51 @@
    ],
    "sections": [
     24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.HeatOfReactionValue.get.6",
+   "object": "kinetic_reaction",
+   "member": "HeatOfReactionValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned -41952. Journal line 509. The log supplies no independent unit for this value.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.HeatOfReactionValue.get.7",
+   "object": "kinetic_reaction",
+   "member": "HeatOfReactionValue",
+   "access": "get",
+   "status": "negative",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add and a fresh Reactions.Item lookup",
+   "result": "Raised COM E_FAIL (inner scode −2147467259). Journal lines 191, 206.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.HeatOfReactionValue.get.8",
+   "object": "kinetic_reaction",
+   "member": "HeatOfReactionValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned -41952. Journal lines 508, 1016, 1546.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -4492,6 +5399,68 @@
     9,
     11,
     12
+   ]
+  },
+  {
+   "id": "kinetic_reaction.RateUnits.get.2",
+   "object": "kinetic_reaction",
+   "member": "RateUnits",
+   "access": "get",
+   "status": "verified",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each returned kgmole/m3-s. Journal lines 191 and 206. R4 repeated this held result on both handles on journal lines 191 and 206.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.RateUnits.get.3",
+   "object": "kinetic_reaction",
+   "member": "RateUnits",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned kgmole/m3-s. Journal line 507.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.RateUnits.get.4",
+   "object": "kinetic_reaction",
+   "member": "RateUnits",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add and a fresh Reactions.Item lookup",
+   "result": "Read kgmole/m3-s. Journal lines 190, 205.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.RateUnits.get.5",
+   "object": "kinetic_reaction",
+   "member": "RateUnits",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned kgmole/m3-s. Journal lines 506, 1014, 1544.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -4574,6 +5543,23 @@
    ]
   },
   {
+   "id": "kinetic_reaction.ReactantStoichCoefValue.get.6",
+   "object": "kinetic_reaction",
+   "member": "ReactantStoichCoefValue",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each returned (-1, -32767, -32767, -32767), in reaction order Toluene, Hydrogen, Benzene, Methane. The first coefficient matched its written −1. The three sentinels made the full read unavailable. Journal lines 179 and 194. R4 repeated this held result on both handles on journal lines 179 and 194.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "kinetic_reaction.ReactantStoichCoefValue.put",
    "object": "kinetic_reaction",
    "member": "ReactantStoichCoefValue",
@@ -4586,6 +5572,66 @@
    ],
    "sections": [
     12
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReactantStoichCoefValue.get.7",
+   "object": "kinetic_reaction",
+   "member": "ReactantStoichCoefValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned (-1, -1, 1, 1). Journal line 500.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReactantStoichCoefValue.get.8",
+   "object": "kinetic_reaction",
+   "member": "ReactantStoichCoefValue",
+   "access": "get",
+   "status": "negative",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add",
+   "result": "Read (−1, −32767, −32767, −32767). Only the first coefficient was available. Journal line 178.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReactantStoichCoefValue.get.9",
+   "object": "kinetic_reaction",
+   "member": "ReactantStoichCoefValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through a fresh Reactions.Item lookup",
+   "result": "Read (-1, -1, 1, 1). Journal line 193.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReactantStoichCoefValue.get.10",
+   "object": "kinetic_reaction",
+   "member": "ReactantStoichCoefValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned (-1, -1, 1, 1). Journal lines 499, 1007, 1537.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -4605,6 +5651,36 @@
     12,
     21,
     24
+   ]
+  },
+  {
+   "id": "kinetic_reaction.Reactants.Names.get",
+   "object": "kinetic_reaction",
+   "member": "Reactants.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned (Toluene, Hydrogen, Benzene, Methane). Journal line 503.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.Reactants.Names.get.2",
+   "object": "kinetic_reaction",
+   "member": "Reactants.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned (Toluene, Hydrogen, Benzene, Methane). Journal lines 502, 1010, 1540.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -4628,6 +5704,23 @@
    ]
   },
   {
+   "id": "kinetic_reaction.ReactionPhase.get.2",
+   "object": "kinetic_reaction",
+   "member": "ReactionPhase",
+   "access": "get",
+   "status": "verified",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each returned 0. Journal lines 189 and 204. R4 repeated this held result on both handles on journal lines 189 and 204.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "kinetic_reaction.ReactionPhase.put",
    "object": "kinetic_reaction",
    "member": "ReactionPhase",
@@ -4641,6 +5734,51 @@
    ],
    "sections": [
     12
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReactionPhase.get.3",
+   "object": "kinetic_reaction",
+   "member": "ReactionPhase",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned 0. Journal line 508.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReactionPhase.get.4",
+   "object": "kinetic_reaction",
+   "member": "ReactionPhase",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add and a fresh Reactions.Item lookup",
+   "result": "Read 0. Journal lines 188, 203.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReactionPhase.get.5",
+   "object": "kinetic_reaction",
+   "member": "ReactionPhase",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned 0. Journal lines 507, 1015, 1545.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -4738,6 +5876,23 @@
    ]
   },
   {
+   "id": "kinetic_reaction.ReverseActivationEnergy.get.7",
+   "object": "kinetic_reaction",
+   "member": "ReverseActivationEnergy",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each raised DISP_E_EXCEPTION (−2147352567) with E_FAIL (−2147467259). Journal lines 187 and 202. R4 repeated this held result on both handles on journal lines 187 and 202.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "kinetic_reaction.ReverseActivationEnergy.put",
    "object": "kinetic_reaction",
    "member": "ReverseActivationEnergy",
@@ -4751,6 +5906,51 @@
    "sections": [
     6,
     12
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseActivationEnergy.get.8",
+   "object": "kinetic_reaction",
+   "member": "ReverseActivationEnergy",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned 148113.837077052. Journal line 498.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseActivationEnergy.get.9",
+   "object": "kinetic_reaction",
+   "member": "ReverseActivationEnergy",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add and a fresh Reactions.Item lookup",
+   "result": "Read 148113.837077052. Journal lines 186, 201.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseActivationEnergy.get.10",
+   "object": "kinetic_reaction",
+   "member": "ReverseActivationEnergy",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned 148113.837077052. Journal lines 497, 1005, 1535.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -4848,6 +6048,23 @@
    ]
   },
   {
+   "id": "kinetic_reaction.ReverseFrequencyFactor.get.7",
+   "object": "kinetic_reaction",
+   "member": "ReverseFrequencyFactor",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each raised DISP_E_EXCEPTION (−2147352567) with E_FAIL (−2147467259). Journal lines 186 and 201. R4 repeated this held result on both handles on journal lines 186 and 201.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "kinetic_reaction.ReverseFrequencyFactor.put",
    "object": "kinetic_reaction",
    "member": "ReverseFrequencyFactor",
@@ -4861,6 +6078,66 @@
    "sections": [
     6,
     12
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseFrequencyFactor.get.8",
+   "object": "kinetic_reaction",
+   "member": "ReverseFrequencyFactor",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned 0. Journal line 497.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseFrequencyFactor.get.9",
+   "object": "kinetic_reaction",
+   "member": "ReverseFrequencyFactor",
+   "access": "get",
+   "status": "negative",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add",
+   "result": "Raised COM E_FAIL (inner scode −2147467259). Journal line 185.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseFrequencyFactor.get.10",
+   "object": "kinetic_reaction",
+   "member": "ReverseFrequencyFactor",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through a fresh Reactions.Item lookup",
+   "result": "Read 0. Journal line 200.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseFrequencyFactor.get.11",
+   "object": "kinetic_reaction",
+   "member": "ReverseFrequencyFactor",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned 0. Journal lines 496, 1004, 1534.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -4958,6 +6235,23 @@
    ]
   },
   {
+   "id": "kinetic_reaction.ReverseTemperatureExponent.get.7",
+   "object": "kinetic_reaction",
+   "member": "ReverseTemperatureExponent",
+   "access": "get",
+   "status": "negative",
+   "condition": "after EndBasisChange on D0’s reopened completed cs4 SRK case, with the solver held before either bed had received its set",
+   "result": "The Reactions.Add handle and a fresh Reactions.Item lookup each raised DISP_E_EXCEPTION (−2147352567) with E_FAIL (−2147467259). Journal lines 188 and 203. R4 repeated this held result on both handles on journal lines 188 and 203.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "kinetic_reaction.ReverseTemperatureExponent.put",
    "object": "kinetic_reaction",
    "member": "ReverseTemperatureExponent",
@@ -4972,6 +6266,51 @@
    "sections": [
     6,
     12
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseTemperatureExponent.get.8",
+   "object": "kinetic_reaction",
+   "member": "ReverseTemperatureExponent",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh Reactions.Item lookup after the first solver release and quiescence on D0's completed cs4 SRK case, before D1's explicit final-specification column run",
+   "result": "HDA Catalytic returned 0. Journal line 499.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseTemperatureExponent.get.9",
+   "object": "kinetic_reaction",
+   "member": "ReverseTemperatureExponent",
+   "access": "get",
+   "status": "verified",
+   "condition": "on HDA Catalytic after EndBasisChange on the fresh cs4 D1 build, while held before the first release, through the handle returned by Reactions.Add and a fresh Reactions.Item lookup",
+   "result": "Read 0. Journal lines 187, 202.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "kinetic_reaction.ReverseTemperatureExponent.get.10",
+   "object": "kinetic_reaction",
+   "member": "ReverseTemperatureExponent",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned 0. Journal lines 498, 1006, 1536.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -5013,13 +6352,15 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads the component mole-fraction vector.",
+   "result": "Reads the component mole-fraction vector. In the first paid E1 evaluation of the conditioned cs4 case, the Benzene component in the S15 stream named Benzene was 0.9949999893968319. The internal T-101 draw retained only its separate stage-1 pass flag.",
    "probes": [
     "P1",
-    "P2"
+    "P2",
+    "E1"
    ],
    "sections": [
-    3
+    3,
+    29
    ]
   },
   {
@@ -5150,6 +6491,21 @@
    ]
   },
   {
+   "id": "material_stream.MolarFlow.GetValue.call",
+   "object": "material_stream",
+   "member": "MolarFlow.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on the Toluene and Hydrogen feeds and the Separator Gas RCY and Column Bottoms RCY tear estimates under the D1 hold, in that order",
+   "result": "The four SetValue writes in kgmole/h returned. The immediate GetValue reads gave 108.7, 301, 801.4 and 35.7 kgmole/h. Journal lines 218–219, 234–235, 250–251 and 266–267.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
    "id": "material_stream.MolarFlow.SetValue.call",
    "object": "material_stream",
    "member": "MolarFlow.SetValue",
@@ -5162,6 +6518,21 @@
    ],
    "sections": [
     3
+   ]
+  },
+  {
+   "id": "material_stream.MolarFlow.SetValue.call.2",
+   "object": "material_stream",
+   "member": "MolarFlow.SetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on the Toluene and Hydrogen feeds and the Separator Gas RCY and Column Bottoms RCY tear estimates under the D1 hold, in that order",
+   "result": "The four SetValue writes in kgmole/h returned. The immediate GetValue reads gave 108.7, 301, 801.4 and 35.7 kgmole/h. Journal lines 218–219, 234–235, 250–251 and 266–267.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
    ]
   },
   {
@@ -5180,6 +6551,36 @@
    ]
   },
   {
+   "id": "material_stream.Pressure.GetValue.call",
+   "object": "material_stream",
+   "member": "Pressure.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on the Toluene and Hydrogen feeds and the Separator Gas RCY and Column Bottoms RCY tear estimates under the D1 hold, in that order",
+   "result": "The four SetValue writes in kPa returned. The immediate GetValue reads gave 190, 2550, 2390 and 280 kPa absolute. Journal lines 214–215, 230–231, 246–247 and 262–263.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "material_stream.Pressure.SetValue.call",
+   "object": "material_stream",
+   "member": "Pressure.SetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on the Toluene and Hydrogen feeds and the Separator Gas RCY and Column Bottoms RCY tear estimates under the D1 hold, in that order",
+   "result": "The four SetValue writes in kPa returned. The immediate GetValue reads gave 190, 2550, 2390 and 280 kPa absolute. Journal lines 214–215, 230–231, 246–247 and 262–263.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
    "id": "material_stream.Temperature.get",
    "object": "material_stream",
    "member": "Temperature",
@@ -5195,19 +6596,66 @@
    ]
   },
   {
+   "id": "material_stream.Temperature.GetValue.call",
+   "object": "material_stream",
+   "member": "Temperature.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on the Toluene and Hydrogen feeds and the Separator Gas RCY and Column Bottoms RCY tear estimates under the D1 hold, in that order",
+   "result": "The four SetValue writes in C returned. The immediate GetValue reads gave 25, 25, 38 and 147 °C. Journal lines 210–211, 226–227, 242–243 and 258–259.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "material_stream.Temperature.GetValue.call.2",
+   "object": "material_stream",
+   "member": "Temperature.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on Heated Feed, the H-101 outlet, immediately after the held writes and again after release on the Run 4 forensic copy",
+   "result": "GetValue(\"C\") returned 605 °C at the hot checkpoint and 600 °C on return, both under hold and after release. Journal lines 17, 20, 25 and 28.",
+   "probes": [
+    "R5"
+   ],
+   "sections": [
+    27
+   ]
+  },
+  {
+   "id": "material_stream.Temperature.GetValue.call.3",
+   "object": "material_stream",
+   "member": "Temperature.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "after one solver release in the cold, paid E1 evaluation of the conditioned cs4 Run 6 case, at the two solved R-101 bed outlets",
+   "result": "GetValue(\"C\") returned 655.003044508237 °C on R-101 Bed 1 Outlet and 655.0006430884382 °C on Reactor Effluent (Bed 2). Both exceeded the 655 °C stage-2 limit.",
+   "probes": [
+    "E1"
+   ],
+   "sections": [
+    29
+   ]
+  },
+  {
    "id": "material_stream.Temperature.SetValue.call",
    "object": "material_stream",
    "member": "Temperature.SetValue",
    "access": "call",
    "status": "verified",
    "condition": "on a heater or cooler product stream",
-   "result": "Specifies the unit's outlet; a heater outlet set colder than its inlet still solves, with a negative duty (-36 kW) and no warning.",
+   "result": "Specifies the unit's outlet; a heater outlet set colder than its inlet still solves, with a negative duty (-36 kW) and no warning. R5: With the solver held, H-101’s Heated Feed outlet accepted SetValue(605, \"C\") and then SetValue(600, \"C\"). Its immediate GetValue(\"C\") returned the target in both moves. Journal lines 16–21 and 24–29.",
    "probes": [
-    "P1"
+    "P1",
+    "R5"
    ],
    "sections": [
     3,
-    4
+    4,
+    27
    ]
   },
   {
@@ -5223,6 +6671,21 @@
    ],
    "sections": [
     3
+   ]
+  },
+  {
+   "id": "material_stream.Temperature.SetValue.call.3",
+   "object": "material_stream",
+   "member": "Temperature.SetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on the Toluene and Hydrogen feeds and the Separator Gas RCY and Column Bottoms RCY tear estimates under the D1 hold, in that order",
+   "result": "The four SetValue writes in C returned. The immediate GetValue reads gave 25, 25, 38 and 147 °C. Journal lines 210–211, 226–227, 242–243 and 258–259.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
    ]
   },
   {
@@ -5276,6 +6739,27 @@
    ]
   },
   {
+   "id": "mixer.Product.put",
+   "object": "mixer",
+   "member": "Product",
+   "access": "put",
+   "status": "verified",
+   "condition": "",
+   "result": "P3 and P7 assigned the mixer product in new cases. Under the structural hold R2 assigned R-101 Bed 2 Inlet to R-101 Quench Mixer. P16 made the same assignment after the SRK switch and R-101 removal. After release and the column sequence, AttachedProducts listed R-101 Bed 2 Inlet and the relative mixer balance was -8.6e-17.",
+   "probes": [
+    "P3",
+    "P7",
+    "P16",
+    "R2"
+   ],
+   "sections": [
+    9,
+    10,
+    23,
+    24
+   ]
+  },
+  {
    "id": "pfr.Feeds.Add.call",
    "object": "pfr",
    "member": "Feeds.Add",
@@ -5312,6 +6796,36 @@
    ]
   },
   {
+   "id": "pfr.HeatFlow.GetValue.call",
+   "object": "pfr",
+   "member": "HeatFlow.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on each solved cs4 bed in the D1 gate and again in C3.1",
+   "result": "Both reads on each bed returned 0 kW with HeatFlow.IsKnown true. Journal lines 944–949 and 1222–1227.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "pfr.HeatFlow.IsKnown.get",
+   "object": "pfr",
+   "member": "HeatFlow.IsKnown",
+   "access": "get",
+   "status": "verified",
+   "condition": "on each solved cs4 bed in the D1 gate and again in C3.1",
+   "result": "Both reads on each bed returned true. The paired GetValue(\"kW\") reads each gave 0. Journal lines 944–949 and 1222–1227.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
    "id": "pfr.HeatTransfer.get",
    "object": "pfr",
    "member": "HeatTransfer",
@@ -5344,6 +6858,21 @@
     15,
     16,
     24
+   ]
+  },
+  {
+   "id": "pfr.NumberOfSegments.get.2",
+   "object": "pfr",
+   "member": "NumberOfSegments",
+   "access": "get",
+   "status": "verified",
+   "condition": "on each named catalytic PFR at the returned 600 °C producer and independently reopened cs4 endpoints",
+   "result": "Bed 1 returned 20 and Bed 2 returned 20 (segments) at both endpoints. Journal lines 1223, 1236, 1753, 1766.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -5424,6 +6953,21 @@
    ],
    "sections": [
     12
+   ]
+  },
+  {
+   "id": "pfr.PressureDropValue.get.2",
+   "object": "pfr",
+   "member": "PressureDropValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on each named catalytic PFR at the returned 600 °C producer and independently reopened cs4 endpoints",
+   "result": "Bed 1 returned 50 and Bed 2 returned 50 (kPa) at both endpoints. Journal lines 1222, 1235, 1752, 1765.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -5611,6 +7155,98 @@
    ]
   },
   {
+   "id": "pfr.ReactionSet.put.4",
+   "object": "pfr",
+   "member": "ReactionSet",
+   "access": "put",
+   "status": "verified",
+   "condition": "on the two existing R-101 beds of D0's completed cs4 SRK case, while the solver was held",
+   "result": "D1 assigned the original ReactionSets.Add handle to both beds. Both writes returned. Their immediate set names were HDA Catalytic Set. Journal lines 315–317 and 333–335.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "pfr.ReactionSet.get.6",
+   "object": "pfr",
+   "member": "ReactionSet",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the two existing R-101 beds of D0's completed cs4 SRK case, while held immediately after assignment of the ReactionSets.Add handle",
+   "result": "Both bed getters returned handles. Their names each read HDA Catalytic Set. Journal lines 316–317 and 334–335.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "pfr.ReactionSet.get.7",
+   "object": "pfr",
+   "member": "ReactionSet",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the two existing R-101 beds of D0's completed cs4 SRK case, through fresh bed lookups after the first release and quiescence, before the explicit final-specification column run",
+   "result": "Both bed getters returned handles. Their names each read HDA Catalytic Set. Journal lines 510–517.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "pfr.ReactionSet.get.8",
+   "object": "pfr",
+   "member": "ReactionSet",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Fresh lookups of R-101 Bed 1 and Bed 2 each returned a set handle in all three phases. Each handle’s name was HDA Catalytic Set. Journal lines 511, 515, 1019, 1023, 1549, 1553.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "pfr.TotalVolume.GetValue.call",
+   "object": "pfr",
+   "member": "TotalVolume.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "with unit \"m3\" on the two R-101 catalytic beds of the cs4 SRK case, in P16’s part-8 sensitivity-1 surveys and R5’s 600 °C surveys at reopening and after the first heater return",
+   "result": "P16 recorded 31.038073392511983 m³ for Bed 1 and 12.428427836366676 m³ for Bed 2 in each of the nine readings. R5 read the same two volumes at both endpoints. P16 journal line 522 and R5 journal lines 13 and 32.",
+   "probes": [
+    "P16",
+    "R5"
+   ],
+   "sections": [
+    24,
+    27
+   ]
+  },
+  {
+   "id": "pfr.TotalVolume.GetValue.call.2",
+   "object": "pfr",
+   "member": "TotalVolume.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on each named catalytic PFR at the returned 600 °C producer and independently reopened cs4 endpoints",
+   "result": "Bed 1 returned 31.038073392511983 and Bed 2 returned 12.428427836366676 (m³) at both endpoints. Journal lines 1220, 1233, 1750, 1763.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
    "id": "pfr.TotalVolume.SetValue.call",
    "object": "pfr",
    "member": "TotalVolume.SetValue",
@@ -5735,6 +7371,21 @@
    ]
   },
   {
+   "id": "pfr.TubeLengthValue.get.2",
+   "object": "pfr",
+   "member": "TubeLengthValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on each named catalytic PFR at the returned 600 °C producer and independently reopened cs4 endpoints",
+   "result": "Bed 1 returned 7.470491953825809 and Bed 2 returned 2.991373497192691 (m) at both endpoints. Journal lines 1219, 1232, 1749, 1762.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
    "id": "pfr.TubeLengthValue.put",
    "object": "pfr",
    "member": "TubeLengthValue",
@@ -5792,16 +7443,33 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads 1 by default. (2026-11-27: P14 read 1 again, on a new PFR in a new SRK case.) (2026-11-29: P16 read 1 on the standalone PFR of its part 0 and on both beds of R-101, by default after their Add, after part 2's sequence and at the save: section 24.)",
+   "result": "Reads 1 by default. (2026-11-27: P14 read 1 again, on a new PFR in a new SRK case.) (2026-11-29: P16 read 1 on the standalone PFR of its part 0 and on both beds of R-101, by default after their Add, after part 2's sequence and at the save: section 24.) R4 measured 1.0 on each solved bed in the separate C3.1 observations, journal lines 1215 and 1216.",
    "probes": [
     "P10",
     "P14",
-    "P16"
+    "P16",
+    "R4"
    ],
    "sections": [
     12,
     18,
-    24
+    24,
+    26
+   ]
+  },
+  {
+   "id": "pfr.VoidFraction.get.2",
+   "object": "pfr",
+   "member": "VoidFraction",
+   "access": "get",
+   "status": "verified",
+   "condition": "on each named catalytic PFR at the returned 600 °C producer and independently reopened cs4 endpoints",
+   "result": "Bed 1 returned 1 and Bed 2 returned 1 (dimensionless) at both endpoints. Journal lines 1221, 1234, 1751, 1764.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -5809,16 +7477,37 @@
    "object": "pump",
    "member": "AdiabaticEfficiencyValue",
    "access": "put",
-   "status": "tlb",
-   "condition": "",
-   "result": "Listed as writable in the pump's live type information (the pump's name for its efficiency); no row records a write, although section 11 (point 8) counts pump efficiencies, read and write, among the verified paths.",
+   "status": "verified",
+   "condition": "on P-101AB Toluene Feed Pumps under the solver hold on the P11 and R4 cs4 cases",
+   "result": "P4 identified the writable member in the type library. P11 held the solver, wrote 75.0 percent, and read back 75.0 (line 9, hysys_cs4_oracle.py lines 574–584). R4 recorded the same write and readback (lines 281–283).",
    "probes": [
     "TLB",
-    "P4"
+    "P4",
+    "P11",
+    "R4"
    ],
    "sections": [
     10,
-    11
+    11,
+    13,
+    26
+   ]
+  },
+  {
+   "id": "pump.AdiabaticEfficiencyValue.get",
+   "object": "pump",
+   "member": "AdiabaticEfficiencyValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on P-101AB Toluene Feed Pumps immediately after its held efficiency write in P11 and R4",
+   "result": "The native pump read back 75.0 percent on both occasions. P11 journal line 9 and R4 journal lines 281–283.",
+   "probes": [
+    "P11",
+    "R4"
+   ],
+   "sections": [
+    13,
+    26
    ]
   },
   {
@@ -5948,6 +7637,23 @@
    ]
   },
   {
+   "id": "reaction_package_manager.ReactionSets.Add.call.4",
+   "object": "reaction_package_manager",
+   "member": "ReactionSets.Add",
+   "access": "call",
+   "status": "verified",
+   "condition": "inside D1’s basis change on the reopened completed cs4 SRK case, with the solver held and no reaction or set listed at entry",
+   "result": "Returned a handle for the new HDA Catalytic Set. Journal line 137. R4 repeated this access on the reopened D0 cs4 case (journal line 137).",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "reaction_package_manager.ReactionSets.Count.get",
    "object": "reaction_package_manager",
    "member": "ReactionSets.Count",
@@ -6015,15 +7721,19 @@
    "access": "get",
    "status": "verified",
    "condition": "outside a basis change",
-   "result": "Reads [\"Set-1\"] in P3's new case after EndBasisChange (its log's record basis), and [\"HDA Set\"] on the converged closed-loop cs4 case (P17, before the hold of its step 3). (2026-11-28, later: P18 read [\"HDA Set\"] there before the hold, and exactly [\"HDA Set\"] after the removal, the set's re-creation under its old name and EndBasisChange, with the solver held: one entry, so the old set did not come back as a second set; whether the one listed is the new set cannot be told by its name.)",
+   "result": "Reads [\"Set-1\"] in P3's new case after EndBasisChange (its log's record basis), and [\"HDA Set\"] on the converged closed-loop cs4 case (P17, before the hold of its step 3). (2026-11-28, later: P18 read [\"HDA Set\"] there before the hold, and exactly [\"HDA Set\"] after the removal, the set's re-creation under its old name and EndBasisChange, with the solver held: one entry, so the old set did not come back as a second set; whether the one listed is the new set cannot be told by its name.) R3: At D1 entry on the reopened completed cs4 SRK case the journal recorded an empty case set list. After D1 created and associated HDA Catalytic Set and ended the basis change, the case listed that name (journal line 178). Journal line 56. R4 repeated this access on the reopened D0 cs4 case (journal line 56).",
    "probes": [
     "P3",
     "P17",
-    "P18"
+    "P18",
+    "R3",
+    "R4"
    ],
    "sections": [
     20,
-    21
+    21,
+    25,
+    26
    ]
   },
   {
@@ -6114,6 +7824,23 @@
    ]
   },
   {
+   "id": "reaction_package_manager.Reactions.Add.call.5",
+   "object": "reaction_package_manager",
+   "member": "Reactions.Add",
+   "access": "call",
+   "status": "verified",
+   "condition": "inside D1’s basis change on the reopened completed cs4 SRK case, with the solver held and no reaction or set listed at entry",
+   "result": "Returned the handle for the new kinetic reaction named HDA Catalytic. Journal line 138. R4 repeated this access on the reopened D0 cs4 case (journal line 138).",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
    "id": "reaction_package_manager.Reactions.Count.get",
    "object": "reaction_package_manager",
    "member": "Reactions.Count",
@@ -6168,12 +7895,16 @@
    "access": "get",
    "status": "verified",
    "condition": "outside a basis change",
-   "result": "Reads [\"HDA\"] on the converged closed-loop cs4 case before the hold, and [\"HDA\"] again after HDA was re-created under its name inside the basis change and EndBasisChange, with the solver held: one entry, so the old reaction did not come back as a second one; whether the one listed is the one Reactions.Add created cannot be told by its name.",
+   "result": "Reads [\"HDA\"] on the converged closed-loop cs4 case before the hold, and [\"HDA\"] again after HDA was re-created under its name inside the basis change and EndBasisChange, with the solver held: one entry, so the old reaction did not come back as a second one; whether the one listed is the one Reactions.Add created cannot be told by its name. R3: At D1 entry on the reopened completed cs4 SRK case the journal recorded an empty case reaction list. Journal line 59. R4 repeated this access on the reopened D0 cs4 case (journal line 59).",
    "probes": [
-    "P18"
+    "P18",
+    "R3",
+    "R4"
    ],
    "sections": [
-    21
+    21,
+    25,
+    26
    ]
   },
   {
@@ -6236,6 +7967,36 @@
    ]
   },
   {
+   "id": "reaction_set.ActiveReactions.Names.get.2",
+   "object": "reaction_set",
+   "member": "ActiveReactions.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "through a fresh lookup of HDA Catalytic Set after the first release and quiescence on the reopened D0 cs4 SRK case",
+   "result": "The one active reaction was HDA Catalytic. Journal lines 490–492.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "reaction_set.ActiveReactions.Names.get.3",
+   "object": "reaction_set",
+   "member": "ActiveReactions.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "Each fresh observation returned (HDA Catalytic). Journal lines 491, 999, 1529.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
    "id": "reaction_set.AssociateFluidPackage.call",
    "object": "reaction_set",
    "member": "AssociateFluidPackage",
@@ -6281,6 +8042,53 @@
    ],
    "sections": [
     24
+   ]
+  },
+  {
+   "id": "reaction_set.AssociateFluidPackage.call.4",
+   "object": "reaction_set",
+   "member": "AssociateFluidPackage",
+   "access": "call",
+   "status": "verified",
+   "condition": "inside D1’s basis change on the reopened completed cs4 SRK case, with the solver held and no reaction or set listed at entry",
+   "result": "The call on HDA Catalytic Set returned in both runs (line 171), and both package and case listed it after EndBasisChange (lines 177–178). R3 stopped before bed attachment or a solve. R4 assigned it to both existing beds under the hold (lines 315–317 and 333–335), released and reached the closed-loop comparison.",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
+   ]
+  },
+  {
+   "id": "reaction_set.name.get",
+   "object": "reaction_set",
+   "member": "name",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the assigned bed sets under the hold and on the fresh set and both bed sets after first-release quiescence on D0 cs4",
+   "result": "Every read gave HDA Catalytic Set. Journal lines 317, 335, 491, 513 and 517.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
+   "id": "reaction_set.name.get.2",
+   "object": "reaction_set",
+   "member": "name",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the fresh cs4 D1 build after first-release quiescence, at the 600 °C producer endpoint after one heater excursion, and before any plant write on the independently reopened saved-byte copy",
+   "result": "The set lookup and the handles read back from both beds each gave HDA Catalytic Set in all three phases. Journal lines 490, 512, 516, 998, 1020, 1024, 1528, 1550, 1554.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -6656,6 +8464,25 @@
    ]
   },
   {
+   "id": "recycle.IsIgnored.get",
+   "object": "recycle",
+   "member": "IsIgnored",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "P11 read True after setting IsIgnored to True (A.tears). R2 read True on RCY-1 and RCY-2 under the structural hold and again after release. P16 read True on both after ignoring the converged recycles and read False under the hold when closing each recycle.",
+   "probes": [
+    "P11",
+    "P16",
+    "R2"
+   ],
+   "sections": [
+    13,
+    23,
+    24
+   ]
+  },
+  {
    "id": "recycle.IsIgnored.put",
    "object": "recycle",
    "member": "IsIgnored",
@@ -6682,14 +8509,16 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Counts iterations per solve: in the solve that closed RCY-2 it read 5 for RCY-2 and 3 for RCY-1.",
+   "result": "Counts iterations per solve: in the solve that closed RCY-2 it read 5 for RCY-2 and 3 for RCY-1. R5: The RCY-1 and RCY-2 end-state arrays were [0] and [1] at reopening, then [6] and [6] at the 600 °C return. These are end-state counters. Journal lines 12–13 and 31–32.",
    "probes": [
     "TLB",
-    "P11"
+    "P11",
+    "R5"
    ],
    "sections": [
     7,
-    13
+    13,
+    27
    ]
   },
   {
@@ -6864,13 +8693,14 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Enum Unconverged 0, Converged 1, Ignored 2, MaxIterations 3: reads 1 when the loop closes (P3: 3 iterations; P7: 6 after a tear insertion), 3 at the 10-iteration cap (purge 0), no exception or hang; Unconverged for RCY-2 when it is closed first and at the failed purity point (P11); Converged for both recycles of the oracle (P11) and after P13's restore.",
+   "result": "Enum Unconverged 0, Converged 1, Ignored 2, MaxIterations 3: reads 1 when the loop closes (P3: 3 iterations; P7: 6 after a tear insertion), 3 at the 10-iteration cap (purge 0), no exception or hang; Unconverged for RCY-2 when it is closed first and at the failed purity point (P11); Converged for both recycles of the oracle (P11) and after P13's restore. R5: Both active cs4 recycles returned code 1 on reopening and at each of the two heater checkpoints. Journal lines 13, 20–21, 28–29 and 32.",
    "probes": [
     "TLB",
     "P3",
     "P7",
     "P11",
-    "P13"
+    "P13",
+    "R5"
    ],
    "sections": [
     7,
@@ -6878,7 +8708,8 @@
     9,
     10,
     13,
-    16
+    16,
+    27
    ]
   },
   {
@@ -7075,6 +8906,21 @@
    ]
   },
   {
+   "id": "separation_stage.name.get",
+   "object": "separation_stage",
+   "member": "name",
+   "access": "get",
+   "status": "verified",
+   "condition": "when D1 selected the T-101 condenser stage for its final temperature specification",
+   "result": "The stage name read Condenser. Journal line 539.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
    "id": "simulation_case.Activate.call",
    "object": "simulation_case",
    "member": "Activate",
@@ -7090,6 +8936,38 @@
    ],
    "sections": [
     1
+   ]
+  },
+  {
+   "id": "simulation_case.Activate.call.2",
+   "object": "simulation_case",
+   "member": "Activate",
+   "access": "call",
+   "status": "verified",
+   "condition": "on each Open handle in the same cs4 session, first for the D0 copy and then the independent persistence copy",
+   "result": "Both activations returned. The host authenticated the corresponding opened paths and distinct controlling COM identities. Journal lines 8–9 and 1336–1337.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "simulation_case.BasisManager.get",
+   "object": "simulation_case",
+   "member": "BasisManager",
+   "access": "get",
+   "status": "verified",
+   "condition": "on reopening D0’s completed cs4 case on SRK, at D1 entry before its first write",
+   "result": "Returned the case basis manager used to retrieve the fluid package. Journal line 45. R4 repeated this access on the reopened D0 cs4 case (journal line 45).",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
    ]
   },
   {
@@ -7131,7 +9009,7 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Close(False) returns in 0.03–0.06 s; followed by SimulationCases.Open it resets the case by reopening. (2026-11-28: P17's Close(False) returned while, by the probe's own calls, a basis change was still open (no EndBasisChange after ReactionSets.Remove) and the solver held; nothing read the case after it, and Quit then ended HYSYS with no kill.) (2026-11-28, later: P18's Close(False) returned after EndBasisChange with the solver still held (no release had run) and R-101's set unreadable; nothing read the case after it, and Quit then ended HYSYS with no kill.) (2026-11-28: R2, Close(False) after D0's save returned)",
+   "result": "Close(False) returns in 0.03–0.06 s; followed by SimulationCases.Open it resets the case by reopening. (2026-11-28: P17's Close(False) returned while, by the probe's own calls, a basis change was still open (no EndBasisChange after ReactionSets.Remove) and the solver held; nothing read the case after it, and Quit then ended HYSYS with no kill.) (2026-11-28, later: P18's Close(False) returned after EndBasisChange with the solver still held (no release had run) and R-101's set unreadable; nothing read the case after it, and Quit then ended HYSYS with no kill.) (2026-11-28: R2, Close(False) after D0's save returned) R5: Close(False) returned for the same registered private case after its one heater excursion. The heated-return condition was never saved. Journal line 35.",
    "probes": [
     "P1",
     "P2",
@@ -7140,13 +9018,47 @@
     "P12",
     "P17",
     "P18",
-    "R2"
+    "R2",
+    "R5"
    ],
    "sections": [
     1,
     20,
     21,
-    23
+    23,
+    27
+   ]
+  },
+  {
+   "id": "simulation_case.Close.call.2",
+   "object": "simulation_case",
+   "member": "Close",
+   "access": "call",
+   "status": "verified",
+   "condition": "first on the conditioned producer after SaveAs, then on the separate reopened saved-file copy in the same session",
+   "result": "Both Close(False) calls returned. The saved-source hash and the separately opened copy’s hash matched at verified closeout. Journal lines 1329 and 1859.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
+   "id": "simulation_case.Flowsheet.get",
+   "object": "simulation_case",
+   "member": "Flowsheet",
+   "access": "get",
+   "status": "verified",
+   "condition": "on reopening D0’s completed cs4 case on SRK, at D1 entry before its first write",
+   "result": "Returned the case flowsheet handle used to retrieve RCY-1. Journal line 60. R4 repeated this access on the reopened D0 cs4 case (journal line 60).",
+   "probes": [
+    "R3",
+    "R4"
+   ],
+   "sections": [
+    25,
+    26
    ]
   },
   {
@@ -7420,6 +9332,21 @@
    ]
   },
   {
+   "id": "simulation_case.SaveAs.call.5",
+   "object": "simulation_case",
+   "member": "SaveAs",
+   "access": "call",
+   "status": "verified",
+   "condition": "after the conditioned producer's verified D1.1 stage-1 pass, with the solver free",
+   "result": "Saved the new 717,733-byte base.hsc. Its closed bytes matched an independent persistence copy, whose 208 readings exactly reproduced the producer. Journal lines 993, 1251, 1329 and 1337.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
    "id": "simulation_case.SaveCopyAs.call",
    "object": "simulation_case",
    "member": "SaveCopyAs",
@@ -7447,6 +9374,24 @@
    ],
    "sections": [
     1
+   ]
+  },
+  {
+   "id": "simulation_case.Solver.get",
+   "object": "simulation_case",
+   "member": "Solver",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "P1 and P2 accessed the case solver to write CanSolve and read IsSolving. In R2 the solver getter returned after D0's second release, immediately before IsSolving read False.",
+   "probes": [
+    "P1",
+    "P2",
+    "R2"
+   ],
+   "sections": [
+    2,
+    23
    ]
   },
   {
@@ -7670,6 +9615,38 @@
    ]
   },
   {
+   "id": "solver.CanSolve.get",
+   "object": "solver",
+   "member": "CanSolve",
+   "access": "get",
+   "status": "verified",
+   "condition": "during the first 605 °C and 600 °C Heated Feed moves on the reopened closed-loop cs4 cases of P16 and R5",
+   "result": "Read False under the hold and True after release for both targets on both runs. P16 lines 384–385 and 387–389. R5 lines 16–19 and 24–27. This is the solver state, separate from the column and recycle convergence results.",
+   "probes": [
+    "P16",
+    "R5"
+   ],
+   "sections": [
+    24,
+    27
+   ]
+  },
+  {
+   "id": "solver.CanSolve.put.12",
+   "object": "solver",
+   "member": "CanSolve",
+   "access": "put",
+   "status": "verified",
+   "condition": "on the closed-loop cs4 forensic copy, while holding then releasing the solver for the first 605 °C and 600 °C Heated Feed moves",
+   "result": "Both holds and releases returned, followed by quiescence. Total times for release plus wait were 2.857 s at 605 °C and 1.352 s at 600 °C. Lines 16–21 and 24–29. The condition-specific outcomes on other case histories retain their own entries.",
+   "probes": [
+    "R5"
+   ],
+   "sections": [
+    27
+   ]
+  },
+  {
    "id": "solver.IsForgetting.get",
    "object": "solver",
    "member": "IsForgetting",
@@ -7691,16 +9668,18 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Readable; on the probe flowsheets the solve had finished by the time the SetValue call returned (waited at most 0.01 s). (2026-11-28: R2, False at its first read after the release of the completed, unspecified cs4 case)",
+   "result": "Readable; on the probe flowsheets the solve had finished by the time the SetValue call returned (waited at most 0.01 s). (2026-11-28: R2, False at its first read after the release of the completed, unspecified cs4 case) R5: The reopened and returned surveys found the solver idle. The two moves completed their quiescence waits. Journal lines 11–13, 18–21, 26–32.",
    "probes": [
     "TLB",
     "P1",
     "P2",
-    "R2"
+    "R2",
+    "R5"
    ],
    "sections": [
     2,
-    23
+    23,
+    27
    ]
   },
   {
@@ -7890,6 +9869,21 @@
    ],
    "sections": [
     23
+   ]
+  },
+  {
+   "id": "tray_section.BottomStagePressure.get.4",
+   "object": "tray_section",
+   "member": "BottomStagePressure",
+   "access": "get",
+   "status": "verified",
+   "condition": "on T-101 in the fresh cs4 D1 build, first at entry and then on readback after writing the named end pressure",
+   "result": "GetValue(\"kPa\") returned the −32767 sentinel at entry and then 280 kPa after the write. Journal lines 102, 388.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
    ]
   },
   {
@@ -8179,6 +10173,21 @@
    ]
   },
   {
+   "id": "tray_section.TopStagePressure.get.3",
+   "object": "tray_section",
+   "member": "TopStagePressure",
+   "access": "get",
+   "status": "verified",
+   "condition": "on T-101 in the fresh cs4 D1 build, first at entry and then on readback after writing the named end pressure",
+   "result": "GetValue(\"kPa\") returned the −32767 sentinel at entry and then 250 kPa after the write. Journal lines 97, 382.",
+   "probes": [
+    "R6"
+   ],
+   "sections": [
+    28
+   ]
+  },
+  {
    "id": "tray_section.TopStagePressure.SetValue.call",
    "object": "tray_section",
    "member": "TopStagePressure.SetValue",
@@ -8204,12 +10213,32 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Readable.",
+   "result": "In P2 and P6 the tray-section temperature handle supplied GetValue(\"C\"). The retained records give 102.3683788872192 °C in P2 and 104.16554562153107 °C on P6’s converged isolated column. P2 line 21 and P6 line 3.",
    "probes": [
-    "P2"
+    "P2",
+    "P6"
    ],
    "sections": [
     5
+   ]
+  },
+  {
+   "id": "tray_section.TopStageTemperature.GetValue.call",
+   "object": "tray_section",
+   "member": "TopStageTemperature.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "at the main tray section in P2 and on P6’s converged isolated column, and at the T-101 main tray section during the cold E1 evaluation",
+   "result": "GetValue(\"C\") read 102.3683788872192 °C in P2 and 104.16554562153107 °C in P6. P2 line 21 and P6 line 3. The P16 condenser-vessel temperature is a separate measurement. On the cold paid E1 evaluation of the conditioned cs4 case, the T-101 Benzene Column/Main Tower costing read returned 112.76568152982554 °C.",
+   "probes": [
+    "P2",
+    "P6",
+    "E1"
+   ],
+   "sections": [
+    5,
+    10,
+    29
    ]
   },
   {
@@ -8580,6 +10609,21 @@
    ]
   },
   {
+   "id": "unit_operation.AttachedProducts.Names.get",
+   "object": "unit_operation",
+   "member": "AttachedProducts.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the two existing cs4 tees during held specification",
+   "result": "The V-102 overhead tee listed Separator Gas and S16. The C-101AB tee listed Recycle Gas and Quench Gas. Journal lines 350 and 363.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
+   ]
+  },
+  {
    "id": "unit_operation.EnergyStream.put",
    "object": "unit_operation",
    "member": "EnergyStream",
@@ -8824,6 +10868,36 @@
    "sections": [
     13,
     23
+   ]
+  },
+  {
+   "id": "vessel.VesselPressureDrop.GetValue.call",
+   "object": "vessel",
+   "member": "VesselPressureDrop.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on V-103 of cs4 on SRK, after solver release, with R-101 Bed 1 and R-101 Bed 2",
+   "result": "P16 wrote 2110 kPa under the hold. After release, GetValue(\"kPa\") read 2110 on V-103 and both outlets read 280 kPa (3.after).",
+   "probes": [
+    "P16"
+   ],
+   "sections": [
+    24
+   ]
+  },
+  {
+   "id": "vessel.VesselPressureDrop.GetValue.call.2",
+   "object": "vessel",
+   "member": "VesselPressureDrop.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on D0's reopened cs4 SRK case, immediately after the held writes",
+   "result": "GetValue(\"kPa\") on V-101, V-102 and V-103 returned 0, 0 and 2110 kPa respectively. Journal lines 275, 347 and 369.",
+   "probes": [
+    "R4"
+   ],
+   "sections": [
+    26
    ]
   },
   {

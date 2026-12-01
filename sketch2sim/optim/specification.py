@@ -88,6 +88,8 @@ __all__ = [
     "BED_SET_HANDLE",
     "BED_SET_HANDLES",
     "COLUMN_RETRIES",
+    "CS4_CONDITIONED_VERSION",
+    "CS4_PARTIAL_STOICH_VERSION",
     "CONDENSER",
     "D0_STAGE2B_KEYS",
     "D1_DIR",
@@ -116,6 +118,7 @@ __all__ = [
     "OracleInputs",
     "MEMBERS",
     "RATE_BASES",
+    "RUN3_D1_VERSION",
     "REACTION_SET_CALLS",
     "REACTION_SET_FIRST",
     "REACTOR_CHECK_BAND",
@@ -164,6 +167,7 @@ __all__ = [
     "plan_d1",
     "reactor_check",
     "read_d0_record",
+    "same_law_value",
     "same_value",
     "snapshot_readings",
     "use_parts",
@@ -187,10 +191,20 @@ class SpecificationError(ValueError):
 
 # -- the defaults decided in auto mode, each in one named place ----------------------------
 
-D1_VERSION = "m1-d1-1"
+D1_VERSION = "m1-d1-2"
 """The version constant of D1's code, bumped by hand when a code change can change a
 base case (schemas section 12, "a version constant of the build code"). Recorded among
 the base key's inputs (point 9)."""
+
+RUN3_D1_VERSION = "m1-d1-2-run3"
+"""The explicit cs4 acceptance protocol creates and attaches a different simulator reaction."""
+
+CS4_PARTIAL_STOICH_VERSION = "m1-d1-2-cs4-partial-held-stoich"
+"""The cs4 profile permitting partial held stoichiometry, approved after Run 3."""
+
+CS4_CONDITIONED_VERSION = "m1-d1-3-cs4-conditioned-reopen"
+"""Run 6 alone closes both recycles, conditions the case and checks its saved bytes."""
+
 
 D1_DIR = "d1"
 """D1's outputs lie in ``d1/<run_id>/`` below the run folder (point 9: an interim,
@@ -525,6 +539,9 @@ LAW_MEMBERS: tuple[str, ...] = (
     "ReactionPhase",
 )
 """The members of a kinetic law that D1 writes and reads again after EndBasisChange."""
+_RUN3_REACTION = ("Toluene Hydrodealkylation", "HDA Catalytic Set", "HDA")
+_RUN3_BEDS = ("R-101 Bed 1", "R-101 Bed 2")
+_FIRST_RELEASE = "through a fresh handle after the first open-loop release and quiescence on D1's completed case"
 _P18 = (
     "probe 18 (run 1c, stamp 20261128_090546) read the law re-created on the live SRK "
     "package after EndBasisChange, with the solver held: the registry's negatives "
@@ -535,10 +552,7 @@ _P18 = (
 
 MEMBERS: tuple[MemberRow, ...] = (
     # -- the session, the solver and the case
-    _r(
-        "simulation_case.Solver.get",
-        "HysysSession.hold and release; every probe, e.g. probe 11 (hysys_cs4_oracle.py) line 486",
-    ),
+    _v("simulation_case.Solver.get"),
     _v("solver.CanSolve.put"),
     _v("solver.IsSolving.get"),
     _v(
@@ -566,7 +580,7 @@ MEMBERS: tuple[MemberRow, ...] = (
         entry="collection.Item.get",
         source="registry collection.Item.get: S.Item on the flowsheet's MaterialStreams (probe 11)",
     ),
-    _r("flowsheet.EnergyStreams.Item.get", "probe 11 line 436, its snapshot's duties"),
+    _v("flowsheet.EnergyStreams.Item.get"),
     _r(
         "flowsheet.MaterialStreams.Names.get",
         "probe 11 line 442 (completion_exec.MEMBERS)",
@@ -617,10 +631,7 @@ MEMBERS: tuple[MemberRow, ...] = (
         "verified outside a basis change with HDA listed (probe 18, record 3.before); [] read only inside a basis change after a removal (.get.2); on a case with no reaction a first execution, as its siblings @no_set",
         "outside a basis change, on a case with no reaction",
     ),
-    _r(
-        "recycle.IsIgnored.get",
-        "probe 11's recycle_state (hysys_cs4_oracle.py line 392), record D.sensitivities: true",
-    ),
+    _v("recycle.IsIgnored.get"),
     _v(
         "recycle.RecycleConvergence.get@ignored",
         "with IsIgnored True",
@@ -729,6 +740,37 @@ MEMBERS: tuple[MemberRow, ...] = (
         )
         for member in LAW_MEMBERS
     ),
+    *(
+        _f(
+            f"kinetic_reaction.{member}.get@after_end",
+            "P16 read both units and reported E_FAIL on heat on its held SRK case; D1's completed case is a first execution",
+            "after EndBasisChange on D1's held SRK case",
+        )
+        for member in ("BasisUnits", "RateUnits", "HeatOfReactionValue")
+    ),
+    *(
+        _f(
+            f"kinetic_reaction.{member}.get@first_release",
+            "P16 read its law after its column sequence; the first quiescent release of D1 has not run",
+            _FIRST_RELEASE,
+        )
+        for member in (
+            *LAW_MEMBERS,
+            "BasisUnits",
+            "RateUnits",
+            "HeatOfReactionValue",
+            "BaseComponent",
+            "Reactants.Names",
+        )
+    ),
+    *(
+        _f(
+            f"{member}@first_release",
+            "P16 read its bed sets on its own build; these reads at D1's first quiescent release are unverified",
+            _FIRST_RELEASE,
+        )
+        for member in ("reaction_set.ActiveReactions.Names.get", "pfr.ReactionSet.get")
+    ),
     # -- step 5, the writes under the hold (Appendix A of F2's brief)
     _v(
         "material_stream.Temperature.SetValue.call",
@@ -764,8 +806,10 @@ MEMBERS: tuple[MemberRow, ...] = (
     _v("material_stream.ComponentMolarFractionValue.get"),
     _v("vessel.VesselPressureDrop.SetValue.call"),
     _f(
-        "vessel.VesselPressureDrop.GetValue.call",
-        "no probe read a vessel's pressure drop back (Appendix A of F2's brief)",
+        "vessel.VesselPressureDrop.GetValue.call@under_hold",
+        "D1 reads immediately after the write. P16 read V-103 after solver release "
+        "(facts section 24, record 3.after).",
+        _HOLD,
     ),
     _r(
         "pump.AdiabaticEfficiencyValue.put",
@@ -1743,6 +1787,7 @@ class Release:
     """The release and the quiescence wait (``wait_quiescent``)."""
 
     label: str
+    observe_law: bool = False
     step = "solve"
 
 
@@ -1752,7 +1797,13 @@ class BuildReactionSet:
 
     set_name: str
     law: HysysLaw
+    run3_acceptance: bool = False
     step = "write"
+
+    def matches(self, member: str, value: Any, expected: Any) -> bool:
+        if self.run3_acceptance:
+            return same_law_value(member, value, expected)
+        return same_value(value, expected)
 
 
 @dataclass(frozen=True)
@@ -1996,7 +2047,11 @@ class D1Plan:
         )
 
     def deadline_total(self, timeouts: D1Timeouts) -> float:
-        return timeouts.total(recycles=len(self.closure_order))
+        """Sum of core D1 deadlines. The Run 6 science hook has separate caller bounds."""
+        total = timeouts.total(recycles=len(self.closure_order))
+        if self.inputs["base_key_inputs"]["d1_version"] == CS4_CONDITIONED_VERSION:
+            total += timeouts.read_s  # verify the actual solver after the excursion
+        return total
 
 
 # -- the planner (points 1, 4, 5 and 12) ------------------------------------------------------
@@ -2029,6 +2084,19 @@ def same_value(read: Any, wanted: Any, tol: float = READ_BACK_REL_TOL) -> bool:
             same_value(a, b, tol) for a, b in zip(read, wanted, strict=True)
         )
     return read == wanted
+
+
+def _is_law_code(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return False
+    return value != gate.SENTINEL and (isinstance(value, int) or value.is_integer())
+
+
+def same_law_value(member: str, read: Any, expected: Any) -> bool:
+    """Compare HYSYS enum codes exactly and continuous kinetic values at the read-back tolerance."""
+    if member in ("Basis", "basis_code", "ReactionPhase", "phase"):
+        return _is_law_code(read) and _is_law_code(expected) and read == expected
+    return same_value(read, expected)
 
 
 def _parse_solve_order(
@@ -2167,7 +2235,12 @@ def _stream_writes(
 
 
 def _unit_writes(
-    unit_id: str, unit: Any, d0: D0Record, set_name: str, problems: list[str]
+    unit_id: str,
+    unit: Any,
+    d0: D0Record,
+    set_name: str,
+    problems: list[str],
+    bed_handle: str,
 ) -> list[Step]:
     """The writes of one unit's turn in ``solve_order`` (step 5)."""
     steps: list[Step] = []
@@ -2220,7 +2293,7 @@ def _unit_writes(
                         bed.hysys_name, float(volume.value), float(diameter.value)
                     )
                 )
-            steps.append(BedSet(bed.hysys_name, set_name, BED_SET_HANDLE))
+            steps.append(BedSet(bed.hysys_name, set_name, bed_handle))
         return steps
     if isinstance(unit, Tee):
         hysys_name = d0.operation_of(unit_id)[0] if unit_id in d0.units else None
@@ -2285,7 +2358,7 @@ def _unit_writes(
                         "set_value",
                         number,
                         "vessel.VesselPressureDrop.SetValue.call",
-                        "vessel.VesselPressureDrop.GetValue.call",
+                        "vessel.VesselPressureDrop.GetValue.call@under_hold",
                         "kPa",
                     )
                 )
@@ -2462,6 +2535,9 @@ def plan_d1(
     registry: Registry,
     utilities: Mapping[str, Any],
     case_file: str | Path,
+    run3_acceptance: bool = False,
+    partial_held_stoichiometry: bool = False,
+    conditioned_cs4: bool = False,
 ) -> D1Plan:
     """The protocol for the completed case, or a refusal before HYSYS starts (points 1,
     4, 5 and 12).
@@ -2471,7 +2547,14 @@ def plan_d1(
     typed design basis; ``product`` (stream id, component); ``registry`` the registry of
     COM members; ``utilities`` the workbook's utilities table as a plain mapping
     (``spec_manifest.utility_tag``); ``case_file`` the completed case, whose sha256 must
-    be the record's. Raises :class:`SpecificationError` naming every problem."""
+    be the record's. ``run3_acceptance=True`` selects the cs4 two-bed protocol of
+    Haochen's run 3 answers of 30 November. Its original held-read rule is retained.
+    With that protocol, ``partial_held_stoichiometry=True`` selects the separately
+    versioned rule approved after Run 3. With both flags, ``conditioned_cs4=True``
+    requests Run 6’s single excursion after the RCY-1, RCY-2 closures. Its caller
+    must supply the registered science procedure and check the saved case on reopening.
+    Raises :class:`SpecificationError`
+    naming every problem."""
     problems: list[str] = []
     try:
         spec = spec_manifest.parse_manifest(manifest)
@@ -2607,6 +2690,47 @@ def plan_d1(
         )
     if stage_problems:
         raise SpecificationError(stage_problems)
+    beds = _bed_plans(spec, d0)
+    if type(run3_acceptance) is not bool:
+        raise SpecificationError("run3_acceptance must be a Boolean")
+    if type(partial_held_stoichiometry) is not bool:
+        raise SpecificationError("partial_held_stoichiometry must be a Boolean")
+    if type(conditioned_cs4) is not bool:
+        raise SpecificationError("conditioned_cs4 must be a Boolean")
+    if conditioned_cs4 and (
+        not partial_held_stoichiometry or tuple(closure) != ("RCY-1", "RCY-2")
+    ):
+        raise SpecificationError(
+            "conditioned cs4 requires partial held stoichiometry and RCY-1 then RCY-2"
+        )
+    if partial_held_stoichiometry and not run3_acceptance:
+        raise SpecificationError(
+            "partial held stoichiometry requires the cs4 acceptance protocol"
+        )
+    if run3_acceptance and (
+        d0.run_name != "m1_cs4"
+        or (design_basis.case, set_name, law.reaction) != _RUN3_REACTION
+        or tuple(bed.hysys_name for bed in beds) != _RUN3_BEDS
+        or not isinstance(spec.units.get("R-101"), Reactor)
+        or tuple(bed.hysys_name for bed in spec.units["R-101"].beds) != _RUN3_BEDS
+        or basis != "concentration"
+        or design_basis.property_package.name != "SRK"
+    ):
+        raise SpecificationError(
+            "run 3 acceptance requires the two cs4 HDA beds on the SRK concentration basis"
+        )
+    d1_version = D1_VERSION
+    if run3_acceptance:
+        d1_version = (
+            CS4_PARTIAL_STOICH_VERSION
+            if partial_held_stoichiometry
+            else RUN3_D1_VERSION
+        )
+        if conditioned_cs4:
+            d1_version = CS4_CONDITIONED_VERSION
+        # cs4 manifest's R-101 note and P16's measured active reaction.
+        law = dataclasses.replace(law, reaction="HDA Catalytic")
+    bed_handle = "add_handle" if run3_acceptance else BED_SET_HANDLE
     blocks = _blocks(
         spec,
         d0,
@@ -2619,8 +2743,9 @@ def plan_d1(
         utilities,
         column_products,
         design_basis.property_package.name,
+        run3_acceptance,
+        bed_handle,
     )
-    beds = _bed_plans(spec, d0)
     names = _lookup_names(spec, d0)
     reactor_feeds, reactor_outlets = _reactor_boundary(spec, d0)
     plan_inputs = {
@@ -2639,7 +2764,7 @@ def plan_d1(
         "interim_readings": {
             "IS_IGNORED_KINDS": list(IS_IGNORED_KINDS),
             "REACTION_SET_FIRST": REACTION_SET_FIRST,
-            "BED_SET_HANDLE": BED_SET_HANDLE,
+            "BED_SET_HANDLE": bed_handle,
             "COLUMN_RETRIES": COLUMN_RETRIES,
         },
         "base_key_inputs": {
@@ -2647,7 +2772,7 @@ def plan_d1(
             "manifest_sha256": spec.manifest_sha256,
             "ir_hashes": dict(d0.ir_hashes),
             "d0_version": d0.d0_version,
-            "d1_version": D1_VERSION,
+            "d1_version": d1_version,
         },
     }
     plan = D1Plan(
@@ -2853,6 +2978,8 @@ def _blocks(
     utilities: Mapping[str, Any],
     column_products: Sequence[str],
     package: str,
+    run3_acceptance: bool,
+    bed_handle: str,
 ) -> tuple[Block, ...]:
     """Steps 1 to 9 of point 1 as blocks; ``package`` is the design basis's property
     package, which D0 set (the manifest's completion block is never read here)."""
@@ -3071,8 +3198,10 @@ def _blocks(
                     tear=True,
                 )
         elif word == "unit":
-            writes += _unit_writes(uid, spec.units[uid], d0, set_name, problems)
-    build = BuildReactionSet(set_name, law)
+            writes += _unit_writes(
+                uid, spec.units[uid], d0, set_name, problems, bed_handle
+            )
+    build = BuildReactionSet(set_name, law, run3_acceptance)
     if REACTION_SET_FIRST:
         # step 4, the reaction set under the hold, then step 5 (row D1's order)
         blocks.append(Block("reaction_set", "reaction_set_s", (Hold(), build)))
@@ -3090,7 +3219,9 @@ def _blocks(
         blocks.append(Block("writes", "writes_s", (Hold(), *first)))
         blocks.append(Block("reaction_set", "reaction_set_s", (build, *later)))
     # steps 6 and 7
-    blocks.append(Block("release", "release_s", (Release("open loop"),)))
+    blocks.append(
+        Block("release", "release_s", (Release("open loop", run3_acceptance),))
+    )
     blocks.append(
         Block(
             "column_startup",
@@ -3387,6 +3518,8 @@ def match_report(
     reactor: Mapping[str, Any] | None,
     law: Mapping[str, Any] | None = None,
     oracle_law: Mapping[str, Any] | None = None,
+    observed_bed_sets: Mapping[str, str] | None = None,
+    expected_bed_sets: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """The match of D1's base case against the oracle, on plain values (point 7).
 
@@ -3397,7 +3530,10 @@ def match_report(
     reading D1 has no value for gives ``failed``, also while the record is absent; one
     with no tolerance gives ``waits`` while the record is absent and ``failed`` once it
     exists; one the oracle has no value for gives ``failed``. ``not_compared`` lists the
-    oracle's readings off the list."""
+    oracle's readings off the list. Run 6 supplies both bed-set mappings and
+    distinguishes a missing comparison from a complete measured mismatch."""
+    if (observed_bed_sets is None) != (expected_bed_sets is None):
+        raise ValueError("supply both the observed and expected bed sets")
     mine = snapshot_readings(snapshot)
     oracle = dict(oracle or {})
     tolerances = dict(tolerances or {})
@@ -3439,7 +3575,7 @@ def match_report(
             key: {
                 "d1": law.get(key),
                 "oracle": oracle_law.get(key),
-                "same": same_value(law.get(key), oracle_law.get(key)),
+                "same": same_law_value(key, law.get(key), oracle_law.get(key)),
             }
             for key in sorted(oracle_law)
         }
@@ -3450,7 +3586,33 @@ def match_report(
     else:
         waits.append("the reaction set")
     reactor_passed = isinstance(reactor, Mapping) and reactor.get("passed") is True
-    if failed:
+    bed_rows = {}
+    incomplete = []
+    if expected_bed_sets is not None:
+        for bed, target in expected_bed_sets.items():
+            actual = observed_bed_sets.get(bed)
+            same = actual == target
+            bed_rows[bed] = {"d1": actual, "oracle": target, "same": same}
+            if not isinstance(actual, str) or not actual.strip():
+                incomplete.append(f"{bed}.ReactionSet was unreadable")
+            if not same:
+                failed.append(f"{bed}.ReactionSet")
+        for row in rows:
+            if row["result"] not in ("within", "failed: outside"):
+                incomplete.append(f"{row['reading']}: {row['result']}")
+        if law_rows is None:
+            incomplete.append("the active reaction law was not compared")
+        if not isinstance(reactor, Mapping) or not reactor.get("beds"):
+            incomplete.append("the reactor check has no observed bed rows")
+        else:
+            incomplete.extend(
+                f"{row['bed']}: {row['error']}"
+                for row in reactor["beds"]
+                if "error" in row
+            )
+    if incomplete:
+        verdict = "incomplete"
+    elif failed:
         verdict = "failed"
     elif not reactor_passed:
         verdict = "failed (reactor check)"
@@ -3460,6 +3622,8 @@ def match_report(
         verdict = "pass"
     return {
         "verdict": verdict,
+        **({"bed_sets": bed_rows} if expected_bed_sets is not None else {}),
+        **({"reason": "; ".join(incomplete)} if incomplete else {}),
         "statistic": MATCH_TOLERANCE_STATISTIC,
         "oracle_record": str(spec_manifest.ORACLE_RECORD_PATH),
         "record_exists": record_exists,
@@ -3645,8 +3809,9 @@ def oracle_match_inputs(record: Mapping[str, Any]) -> OracleInputs:
 
 
 def _whole(value: Any, where: str, problems: list[str]) -> Any:
-    if isinstance(value, bool) or not isinstance(value, int):
-        problems.append(f"{where}: is not a whole number ({value!r})")
+    # The archived probe JSON stores enum codes as integers; -32767 is unknown.
+    if not isinstance(value, int) or not _is_law_code(value):
+        problems.append(f"{where}: is not a known whole number ({value!r})")
     return value
 
 

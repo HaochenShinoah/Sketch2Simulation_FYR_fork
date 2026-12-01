@@ -54,16 +54,24 @@ SECTION_10_COLUMNS = {
                    "source_year", "region", "source"],
     "tbl_emissions": ["stream", "region", "value", "unit", "basis", "ncv_over_gcv",
                       "year", "revision", "gwp_basis", "source"],
+    "tbl_heating_values": ["component", "value", "unit", "basis", "source", "source_year"],
     "tbl_u_by_service": ["service", "U_W_m2K", "source", "source_year"],
     "tbl_correlations": ["equipment_class", "size_basis", "size_unit", "s_min", "s_max",
                          "K1", "K2", "K3", "C1", "C2", "C3", "B1", "B2", "F_M",
                          "cost_year", "cepci", "source", "note"],
+    "tbl_capex_items": ["scope", "item", "equipment_class", "material", "form", "B1", "B2",
+                        "F_M", "F_BM", "F_BM0", "pressure_profile", "basis", "source", "base_source"],
+    "tbl_capex_pressure": ["pressure_profile", "side", "branch", "lower_barg", "upper_barg",
+                           "mode", "C1", "C2", "C3", "source"],
+    "tbl_capex_sizing": ["scope", "item_or_service", "quantity", "value", "unit",
+                         "required_F", "basis", "source"],
     # the schemas name the utilities columns loosely ("supply and return
     # temperature or pressure", "efficiency with its heating_value basis")
     "tbl_utilities": ["utility", "hysys_utility_tag", "price_method", "supply_T_C",
                       "return_T_C", "pressure_barg", "a0", "a1", "ax", "at", "b0", "b1",
                       "by", "bt", "x_quantity", "x_min", "x_max", "price", "unit",
-                      "efficiency", "heating_value", "source", "source_year"],
+                      "efficiency", "heating_value", "latent_heat_kJ_kg", "heat_capacity_kJ_kgK",
+                      "density_kg_m3", "source", "source_year"],
 }  # fmt: skip
 SECTION_10_DEFAULTS = {
     "run": {"operating_hours": 8000, "weight_capex": 1, "weight_opex": 1,
@@ -79,10 +87,13 @@ SECTION_10_DEFAULTS = {
                "design_pressure_margin_fraction": 0.10,
                "design_pressure_margin_kPa": 170, "dT_min_C": 10,
                "refrigeration_cop_fraction": 0.6,
-               "primary_energy_factor_electricity": 1.9},
+               "primary_energy_factor_electricity": 1.9,
+               "electric_drive_efficiency_compressor": 0.90, "electric_drive_efficiency_pump": 0.86},
     "optimizer": {"solve_budget": 400, "morris_r": 10, "sobol_factor": 2,
-                  "hv_plateau_pct": 1.0, "hv_window": 30, "eval_timeout_s": 60,
-                  "seed": 0},
+                  "backbone_evals_per_run": 30, "augmentation_delta": 0.001,
+                  "cap_fraction_capex": 0.5, "cobyqa_radius_init": 0.1,
+                  "cobyqa_radius_final": 0.001, "hv_plateau_pct": 1.0, "hv_window": 30,
+                  "eval_timeout_s": 60, "seed": 0},
 }  # fmt: skip
 # the run inputs with no default (run_name is required; a blank one is refused)
 RUN_BLANK = ["run_name", "production_target", "product_name", "purity_min", "notes",
@@ -126,10 +137,6 @@ TRAY_SHIPPED_PHRASES = {
     ),
     "tray_efficiency_absorption": ("the shipped 0.15 is a project choice",),
 }
-# the optimizer rows of the COBYQA backbone, removed with it by decision 14
-REMOVED_BY_DECISION_14 = ("backbone_evals_per_run", "augmentation_delta",
-                          "cap_fraction_capex", "cobyqa_radius_init",
-                          "cobyqa_radius_final")  # fmt: skip
 
 
 @pytest.fixture(scope="module")
@@ -176,6 +183,22 @@ def values_to_check(wb) -> list[str]:
     return lines
 
 
+def test_material_price_assumptions_are_listed_on_the_readme(template):
+    rows = {row["material"]: row for row in table_rows(template, "tbl_prices")}
+    flags = values_to_check(template)
+    for material in ("toluene", "hydrogen"):
+        row = rows[material]
+        assert row["basis"] == "spot"
+        assert (
+            "spot basis is assumed for this project and is not yet verified"
+            in row["source"]
+        )
+        assert f"tbl_prices '{material}': {row['source']}" in flags
+    hydrogen = rows["hydrogen"]["source"]
+    assert "Example 8.10 gives the price with no source, date or basis" in hydrogen
+    assert "year 2008 is inferred" in hydrogen
+
+
 def test_template_is_package_data():
     assert TEMPLATE_PATH.name == "optim_settings.xlsx"
     assert TEMPLATE_PATH.parent.name == "settings"
@@ -205,8 +228,7 @@ def test_the_bracketed_defaults_of_section_10(template):
     optimizer = long_values(template, "optimizer")
     assert optimizer["eval_timeout_s"]["unit"] == "s"  # B7; the 60 s placeholder
     assert "tr_collapses" not in optimizer  # deleted by A14b
-    for key in REMOVED_BY_DECISION_14:  # the COBYQA backbone (plan section 9.6)
-        assert key not in optimizer, key
+    assert list(optimizer) == list(SECTION_10_DEFAULTS["optimizer"])
 
 
 def test_the_tables_of_section_10(template):
@@ -276,6 +298,13 @@ def test_every_default_carries_a_source_and_a_year(template):
             if "key" in row and (row["value"] is None or row["key"] in user_inputs):
                 continue
             assert row.get("source"), (name, row)
+            if name in {"tbl_capex_items", "tbl_capex_pressure", "tbl_capex_sizing"}:
+                # These three tables carry their edition and year in the citation.
+                assert (
+                    "Turton et al. (2012)" in row["source"]
+                    and "4th ed." in row["source"]
+                )
+                continue
             year = row.get("source_year", row.get("year", row.get("cost_year")))
             assert isinstance(year, int), (name, row)
 

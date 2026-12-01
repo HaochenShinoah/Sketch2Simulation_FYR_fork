@@ -40,6 +40,19 @@ class TestKernels:
     def test_lmtd_of_equal_differences_is_that_difference(self):
         assert sizing.lmtd(20.0, 20.0) == 20.0
 
+    @pytest.mark.parametrize("hi", [40.0000000000401, 40.0000000000008])
+    def test_nearly_equal_terminal_differences_give_a_symmetric_mean(self, hi):
+        lo = 40.0
+        mean = sizing.lmtd(lo, hi)
+        # Here the exact log mean differs from the midpoint by less than one ulp.
+        midpoint = lo + (hi - lo) / 2
+        assert lo < mean < hi
+        assert mean == pytest.approx(midpoint, rel=0, abs=math.ulp(midpoint))
+        assert sizing.lmtd(hi, lo) == mean
+
+    def test_widely_separated_terminal_differences_still_give_a_finite_mean(self):
+        assert sizing.lmtd(1e-300, 1e300) == pytest.approx(1e300 / (600 * math.log(10)))
+
     def test_lmtd_is_the_log_mean(self):
         assert sizing.lmtd(20.0, 10.0) == pytest.approx(
             10.0 / math.log(2.0), rel=1e-12
@@ -125,7 +138,7 @@ class TestTable:
             sizing.class_gaps(cs4, ["Reactors: Packed bed"])
 
 
-def _size(cs4, oracle, *, stream_T_C=None, beds=True):
+def _size(cs4, oracle, *, stream_T_C=None, beds=(29.82, 11.19)):
     d = oracle["duties_kW"]
     duties = {
         "E-101": d["Q-E-101"],
@@ -152,7 +165,9 @@ def _size(cs4, oracle, *, stream_T_C=None, beds=True):
         powers_kW={"P-101A/B": d["Q-P-101AB"], "C-101A/B": d["Q-C-101AB"]},
         utilities=utilities,
         stream_T_C=stream_T_C,
-        bed_volumes_m3={"R-101 Bed 1": 29.82, "R-101 Bed 2": 11.19} if beds else None,
+        bed_volumes_m3={"R-101 Bed 1": beds[0], "R-101 Bed 2": beds[1]}
+        if beds is not None
+        else None,
         beds={"R-101": ("R-101 Bed 1", "R-101 Bed 2")},
         compressor_efficiency={"C-101A/B": 0.75},
         columns={"T-101": (25, True)},
@@ -184,6 +199,37 @@ class TestSizes:
             len(v) for v in sizing.CS4_COST_TABLE.values() if not isinstance(v, str)
         )
 
+    def test_provisional_correlation_mappings_are_flagged_on_each_item(
+        self, cs4, oracle
+    ):
+        items, _, flags = _size(cs4, oracle)
+        pump = next(item for item in items if item.spec.key == "P-101A/B")
+        assert pump.spec.reason in pump.flags
+        assert "unconfirmed against Turton's Table 1.7" in pump.spec.reason
+        assert pump.spec.reason in flags["P-101A/B"]
+        assert any(
+            "C-101A/B drive: correlation class unconfirmed" in flag
+            for flag in flags["C-101A/B"]
+        )
+
+    @pytest.mark.parametrize("temperatures_available", [True, False])
+    def test_missing_exchanger_coefficient_names_the_resolved_row(
+        self, cs4, oracle, temperatures_available
+    ):
+        streams = {name: s["T_C"] for name, s in oracle["streams"].items()}
+        del cs4["sizing"]["u_by_service_W_m2K"]["gas-cooling water"]
+        _, sizes, flags = _size(
+            cs4, oracle, stream_T_C=streams if temperatures_available else None
+        )
+        assert sizes["E-102"]["area_m2"] is None
+        assert any(
+            "sizing.u_by_service_W_m2K.gas-cooling water missing" in flag
+            for flag in flags["E-102"]
+        )
+        assert (sizes["E-101"]["area_m2"] is not None) == temperatures_available
+        assert sizes["E-103"]["area_m2"] is None
+        assert any("no shipped U service fits" in flag for flag in flags["E-103"])
+
     def test_areas_come_with_the_stream_temperatures(self, cs4, oracle):
         streams = oracle["streams"]
         temperatures = {name: s["T_C"] for name, s in streams.items()}
@@ -211,8 +257,29 @@ class TestSizes:
         assert sizes["E-101"]["area_m2"] is None
         assert any("at or below 0" in t for t in flags["E-101"])
 
+    @pytest.mark.parametrize(
+        ("beds", "name", "value"),
+        [((-1, 10), "R-101 Bed 1", "-1.0"), ((10, 0), "R-101 Bed 2", "0.0")],
+    )
+    def test_a_nonpositive_bed_invalidates_only_its_vessel(
+        self, cs4, oracle, beds, name, value
+    ):
+        items, sizes, flags = _size(cs4, oracle, beds=beds)
+        assert sizes["R-101"]["volume_m3"] is None
+        assert sizes["P-101A/B"]["shaft_power_kW"] > 0
+        assert any(f"{name} is nonpositive ({value} m3)" in f for f in flags["R-101"])
+        assert any(
+            "size of R-101" in gap for gap in sizing.capex_or_missing(cs4, items)[2]
+        )
+
+    def test_a_nonfinite_bed_after_a_nonpositive_bed_is_still_refused(
+        self, cs4, oracle
+    ):
+        with pytest.raises(MetricsError, match="R-101 Bed 2.*finite"):
+            _size(cs4, oracle, beds=(-1, float("nan")))
+
     def test_missing_bed_volumes_leave_r101_unsized(self, cs4, oracle):
-        _, sizes, flags = _size(cs4, oracle, beds=False)
+        _, sizes, flags = _size(cs4, oracle, beds=None)
         assert sizes["R-101"]["volume_m3"] is None
         assert any("bed volumes are missing" in t for t in flags["R-101"])
 
@@ -272,6 +339,25 @@ class TestCapex:
             prices_used=[],
         )
         assert block["capex_grassroots_MUSD"] > capex
+
+    def test_costing_flags_retain_the_item_key_inside_a_group(self, cs4):
+        equipment = "Pressure vessels: Vertical"
+        # Synthetic Eq. A.4 factors exercise the reporting path on this test's copy.
+        row = metrics.correlation_row(cs4, equipment)
+        row.update(B1=1.0, B2=2.0, F_M=1.0)
+        vessel = sizing.CostSpec("R-101/shell", equipment, "bed_volume", "test")
+        item = sizing.SizedItem("R-101", vessel, row["s_min"], "m3")
+        flags = {"R-101": ["existing size qualification"]}
+        capex, by_unit, missing = sizing.capex_or_missing(
+            cs4, [item], flags_by_unit=flags
+        )
+        assert capex > 0 and by_unit["R-101"]["bare_module"] > 0 and missing == ()
+        assert flags == {
+            "R-101": [
+                "existing size qualification",
+                f"R-101/shell: {metrics.FLAG_PRESSURE_FACTOR_GAP_EQ_A2}",
+            ]
+        }
 
     def test_no_items_give_no_capex(self, cs4):
         assert sizing.capex_or_missing(cs4, []) == (None, None, ("no cost item",))

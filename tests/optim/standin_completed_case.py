@@ -941,17 +941,14 @@ class _KineticReaction(_Strict):
         return self._world.reactions[self._rxn]
 
     @property
-    def Reactants(self) -> _Adder:
-        def add(name: str) -> None:
-            if name not in self._world.components:
-                raise StandinComError(f"no component {name!r}")
-            self._state["reactants"].append(name)
-
-        return _Adder(self._world, "kinetic_reaction.Reactants.Add.call", add)
+    def Reactants(self) -> _Reactants:
+        return _Reactants(self._world, self._state)
 
     def __getattr__(self, member: str) -> Any:
         if member.startswith("_") or (
-            member not in self._writable and member not in ("BasisUnits", "RateUnits")
+            member not in self._writable
+            and member
+            not in ("BasisUnits", "RateUnits", "BaseComponent", "HeatOfReactionValue")
         ):
             raise AttributeError(
                 f"kinetic reaction: the stand-in has no member {member!r}"
@@ -968,12 +965,18 @@ class _KineticReaction(_Strict):
             raise StandinComError(
                 f"{use}: never written (DISP_E_EXCEPTION with E_FAIL)"
             )
-        if self._world.after_end_law == "p18" and state.get("_ended"):
-            # run 1c (probe 18): after EndBasisChange, the solver held, on SRK
+        if (
+            self._world.held
+            and self._world.after_end_law in ("p16", "p18")
+            and state.get("_ended")
+        ):
             if member == "ReactantStoichCoefValue":
                 return tuple(SENTINEL for _ in state["reactants"])
-            if member.startswith(("Forward", "Reverse")):
-                raise StandinComError(f"{use}: after EndBasisChange (E_FAIL, run 1c)")
+            if (
+                member.startswith(("Forward", "Reverse"))
+                or member == "HeatOfReactionValue"
+            ):
+                raise StandinComError(f"{use}: after EndBasisChange (E_FAIL)")
         value = state[member]
         return tuple(value) if isinstance(value, list) else value
 
@@ -989,15 +992,21 @@ class _KineticReaction(_Strict):
         self._state[member] = value
 
 
-class _Adder(_Strict):
-    def __init__(
-        self, world: CompletedCase, use: str, add: Callable[[str], Any]
-    ) -> None:
-        self._world, self._use, self._add = world, use, add
+class _Reactants(_Strict):
+    def __init__(self, world: CompletedCase, state: dict[str, Any]) -> None:
+        self._world, self._state = world, state
 
-    def Add(self, name: str) -> Any:
-        self._world.used(self._use)
-        return self._add(name)
+    def Add(self, name: str) -> None:
+        self._world.used("kinetic_reaction.Reactants.Add.call")
+        if name not in self._world.components:
+            raise StandinComError(f"no component {name!r}")
+        self._state.setdefault("BaseComponent", name)
+        self._state["reactants"].append(name)
+
+    @property
+    def Names(self) -> tuple[str, ...]:
+        self._world.used("kinetic_reaction.Reactants.Names.get")
+        return tuple(self._state["reactants"])
 
 
 class _ActiveReactions(_Strict):
@@ -1018,11 +1027,8 @@ class _ActiveReactions(_Strict):
         return self._world.names(self._world.reaction_sets.get(self._set_name, ()))
 
 
-class _SetHandle(_Strict):
+class _SetHandle(_ReactionSetRef):
     """A reaction set, as ``ReactionSets.Add`` and ``ReactionSets.Item`` return it."""
-
-    def __init__(self, world: CompletedCase, name: str) -> None:
-        self._world, self._set_name = world, name
 
     @property
     def ActiveReactions(self) -> _ActiveReactions:
@@ -1103,7 +1109,8 @@ class _Reactions(_Strict):
             raise StandinComError(f"{use}: outside a basis change")
         if kind != "kineticrxn" or name in self._world.reactions:
             raise StandinComError(f"{use}: the stand-in adds only a new kineticrxn")
-        self._world.reactions[name] = {"reactants": []}
+        # A finite synthetic heat independent of planned kinetics.
+        self._world.reactions[name] = {"reactants": [], "HeatOfReactionValue": -41000.0}
         return _KineticReaction(self._world, name)
 
     @property
@@ -1320,7 +1327,9 @@ class CompletedCase:
         of reads of ``SolvingStatus`` that read True; ``products_known`` False keeps the
         column's products unknown whatever ``CfsConverged`` reads (two facts, registry
         ``column_flowsheet.CfsConverged.get.2``); ``after_end_law`` ``"p18"`` reads the
-        law after ``EndBasisChange`` and a bed's ``ReactionSet`` as run 1c did;
+        law after ``EndBasisChange`` and a bed's ``ReactionSet`` as run 1c did.
+        ``"p16"`` simulates the held law failures before the first release and
+        readable solved values after it. All stand-in reads are synthetic;
         ``bed_physics`` solves each bed from what was written to it (its tube length,
         count and diameter, its pressure drop and segments, the law of its set);
         ``after_solve`` runs after each solve; ``activation_resets_orders`` makes

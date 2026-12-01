@@ -37,6 +37,10 @@ import hashlib
 import json
 import os
 import secrets
+import stat
+import time
+from contextlib import contextmanager
+from functools import wraps
 from pathlib import Path
 from typing import Any
 
@@ -84,9 +88,72 @@ def sha256_file(path: str | Path) -> str:
     return digest.hexdigest()
 
 
+def rename_open_file(stream, target, *, replace=False):
+    """Rename an owned Windows handle. Replacement keeps open snapshot readers on their original generation."""
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    filename = str(target)
+
+    class RenameInfo(ctypes.Structure):
+        _fields_ = [
+            ("replace", wintypes.DWORD),
+            ("root", wintypes.HANDLE),
+            ("length", wintypes.DWORD),
+            ("filename", ctypes.c_wchar * (len(filename.encode("utf-16-le")) // 2 + 1)),
+        ]
+
+    info = RenameInfo(
+        3 if replace else 0, None, len(filename.encode("utf-16-le")), filename
+    )
+    setter = ctypes.WinDLL("kernel32", use_last_error=True).SetFileInformationByHandle
+    setter.argtypes = (wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD)
+    setter.restype = wintypes.BOOL
+    if not setter(
+        msvcrt.get_osfhandle(stream.fileno()),
+        22
+        if replace
+        else 3,  # FileRenameInfoEx with REPLACE_IF_EXISTS | POSIX_SEMANTICS
+        ctypes.byref(info),
+        ctypes.sizeof(info),
+    ):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def _write_windows_manifest(path: Path, data: bytes) -> None:
+    """Write, verify and publish a unique private handle while readers retain their snapshots."""
+    import _winapi
+    import msvcrt
+
+    target = _private_path(path).absolute()
+    temp = target.with_name(f".run-manifest-{secrets.token_hex(12)}.tmp")
+    handle = _winapi.CreateFile(
+        str(temp), _winapi.GENERIC_READ | _winapi.GENERIC_WRITE | 0x10000, 1, 0, 1, 0, 0
+    )  # DELETE access, FILE_SHARE_READ and CREATE_NEW.
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDWR | os.O_BINARY)
+    except BaseException:
+        _winapi.CloseHandle(handle)
+        raise
+    with os.fdopen(fd, "w+b") as output:
+        output.write(data)
+        output.flush()
+        os.fsync(fd)
+        output.seek(0)
+        if output.read() != data:
+            raise RunFolderError(
+                "closed C0 manifest content differs from its publication"
+            )
+        rename_open_file(output, _private_path(target), replace=True)
+
+
 def write_bytes_atomic(path: Path, data: bytes) -> None:
     """Write through a temporary file, flushed to disk, then renamed over ``path``."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt" and path.name == MANIFEST_NAME:
+        _write_windows_manifest(path, data)
+        return
     tmp = path.with_name(path.name + ".tmp")
     with open(tmp, "wb") as handle:
         handle.write(data)
@@ -98,6 +165,36 @@ def write_bytes_atomic(path: Path, data: bytes) -> None:
 def write_json_atomic(path: Path, data: Any) -> None:
     text = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     write_bytes_atomic(path, text.encode("utf-8"))
+
+
+def _private_path(path: Path) -> Path:
+    """C0 writes only through regular, unaliased paths under its selected root."""
+    absolute = path.absolute()
+    for part in (absolute, *absolute.parents):
+        try:
+            info = part.lstat()
+        except FileNotFoundError:
+            continue
+        if (
+            stat.S_ISLNK(info.st_mode)
+            or getattr(info, "st_file_attributes", 0)
+            & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            or stat.S_ISREG(info.st_mode)
+            and info.st_nlink != 1
+        ):
+            raise RunFolderError(f"redirected or aliased C0 path: {part}")
+    if absolute != absolute.resolve():
+        raise RunFolderError(f"redirected C0 path: {path}")
+    return path
+
+
+def _manifest_writer(method):
+    @wraps(method)
+    def write(self, *args, **kwargs):
+        with self.manifest_transaction():
+            return method(self, *args, **kwargs)
+
+    return write
 
 
 class RunFolder:
@@ -117,6 +214,62 @@ class RunFolder:
 
     # -- manifest --------------------------------------------------------
 
+    @contextmanager
+    def manifest_transaction(self):
+        """Serialize ordinary C0 and M2 read/modify/replace transactions across processes."""
+        _private_path(self.path).mkdir(parents=True, exist_ok=True)
+        path = _private_path(self.path / ".m2-manifest.lock")
+        with path.open("a+b") as handle:
+            if not os.path.samestat(
+                os.fstat(handle.fileno()), _private_path(path).stat()
+            ):
+                raise RunFolderError(f"changed C0 manifest lock: {path}")
+            deadline = time.monotonic() + 10
+            while True:
+                try:
+                    if os.name == "nt":
+                        import msvcrt
+
+                        handle.seek(0)
+                        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                    else:
+                        import fcntl
+
+                        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError as exc:
+                    if time.monotonic() >= deadline:
+                        raise RunFolderError(
+                            f"another owner holds {path.name}"
+                        ) from exc
+                    time.sleep(0.02)
+            # Closing the same handle releases this OS lock, including on an exception.
+            for leaf in (
+                self.manifest_path,
+                self.manifest_path.with_suffix(".json.tmp"),
+            ):
+                _private_path(leaf)
+            yield
+
+    def _manifest_bytes(self) -> bytes:
+        """Read an immutable opened generation. Windows writers may replace its directory entry."""
+        path = _private_path(self.manifest_path)
+        if os.name != "nt":
+            return path.read_bytes()
+        import _winapi
+        import msvcrt
+
+        handle = _winapi.CreateFile(
+            str(path), _winapi.GENERIC_READ, 1 | 4, 0, _winapi.OPEN_EXISTING, 0, 0
+        )
+        try:
+            fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+        except BaseException:
+            _winapi.CloseHandle(handle)
+            raise
+        with os.fdopen(fd, "rb") as stream:
+            return stream.read()
+
     def read_manifest(self) -> dict[str, Any] | None:
         if not self.manifest_path.exists():
             if self.settings_path.exists() or self.settings_history.exists():
@@ -127,7 +280,7 @@ class RunFolder:
                 )
             return None
         try:
-            manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+            manifest = json.loads(self._manifest_bytes().decode("utf-8"))
         except (OSError, ValueError) as exc:  # bad JSON or bytes that are not UTF-8
             raise RunFolderError(
                 f"{self.manifest_path} is unreadable ({exc}). Restore it from a copy, or "
@@ -208,24 +361,26 @@ class RunFolder:
         if name not in TRACKED_INPUTS:
             raise ValueError(f"unknown tracked input {name!r}")
         digest = sha256_file(file)
-        manifest = self._manifest()
-        recorded = manifest["inputs"].get(name)
-        if recorded is not None:
-            if recorded["sha256"] != digest:
-                raise RunFolderError(
-                    f"run_name {self.run_name!r} recorded a different "
-                    f"{name.replace('_', ' ')} at first use (run_id {recorded.get('run_id')})"
-                )
-            return digest
-        manifest["inputs"][name] = {
-            "sha256": digest,
-            "file_name": Path(file).name,
-            "run_id": run_id or self.run_id,
-            "recorded_at": iso(now or utc_now()),
-        }
-        write_json_atomic(self.manifest_path, manifest)
+        with self.manifest_transaction():
+            manifest = self._manifest()
+            recorded = manifest["inputs"].get(name)
+            if recorded is not None:
+                if recorded["sha256"] != digest:
+                    raise RunFolderError(
+                        f"run_name {self.run_name!r} recorded a different "
+                        f"{name.replace('_', ' ')} at first use (run_id {recorded.get('run_id')})"
+                    )
+                return digest
+            manifest["inputs"][name] = {
+                "sha256": digest,
+                "file_name": Path(file).name,
+                "run_id": run_id or self.run_id,
+                "recorded_at": iso(now or utc_now()),
+            }
+            write_json_atomic(self.manifest_path, manifest)
         return digest
 
+    @_manifest_writer
     def begin_invocation(
         self,
         *,
@@ -263,6 +418,7 @@ class RunFolder:
         write_bytes_atomic(self.workbook_copy, workbook_bytes)
         return self.run_id
 
+    @_manifest_writer
     def update_invocation(self, **fields: Any) -> None:
         manifest = self._manifest()
         for entry in reversed(manifest["invocations"]):

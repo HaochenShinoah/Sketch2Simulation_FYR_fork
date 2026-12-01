@@ -8,10 +8,11 @@ the file. After the structure, the root model's validator checks the values
 * ranges: the ``min`` / ``max`` cells of each long-form row and the hard limits
   of the catalogue (0 <= interest_rate < 1, operating_hours <= 8760, ...);
 * a unit allow-list per key, and the unit of each utility's price;
-* relations: n_dep <= n_life; the weights are not all zero; one region
-  across the prices and the grid emission factor; the price method fixed per
-  utility row; a declared heating-value basis on every per-GJ fuel quantity,
-  with the fuel's ``ncv_over_gcv`` present.
+* relations: n_dep <= n_life; cobyqa_radius_final < cobyqa_radius_init; the
+  weights are not all zero; one region across the prices and the grid
+  emission factor; the price method fixed per utility row; a declared
+  heating-value basis on every per-GJ fuel quantity, with the fuel's
+  ``ncv_over_gcv`` present.
 
 The same model re-validates the file once the Knowledge Agent C1.1 has added
 its fills; any problem is raised as :class:`SettingsError` (or
@@ -32,9 +33,11 @@ from pydantic import (
 )
 
 from sketch2sim.optim.settings.catalogue import (
+    CAPEX_TABLES,
     EMISSION_STREAM_PATTERN,
     HEATING_VALUES,
     KEYS,
+    LOADER_VERSION,
     MATERIAL_PATTERN,
     RUN_NAME_PATTERN,
     TABLES_BY_NAME,
@@ -47,6 +50,8 @@ from sketch2sim.optim.settings.catalogue import (
     norm,
 )
 from sketch2sim.optim.settings.errors import Problem, SettingsError
+
+from .capex_inputs import capex_row_path, check_capex_inputs
 
 META_KEYS: tuple[str, ...] = ("workbook", "workbook_sha256", "read_at", "sha256")
 
@@ -99,6 +104,7 @@ PriceRow = _row_model(
     extra={"confidence": (float | None, None)},
 )
 EmissionRow = _row_model(TABLES_BY_NAME["tbl_emissions"], drop=("stream",))
+HeatingValueRow = _row_model(TABLES_BY_NAME["tbl_heating_values"], drop=("component",))
 # The free-text note stays in the workbook (like every long-form note).
 CorrelationRow = _row_model(TABLES_BY_NAME["tbl_correlations"], drop=("note",))
 
@@ -143,9 +149,25 @@ SizingSection = _section_model("sizing")
 OptimizerSection = _section_model("optimizer")
 
 
+CapexSection = create_model(
+    "CapexSection",
+    __base__=_Strict,
+    **{
+        section: (list[_row_model(TABLES_BY_NAME[name])], ...)
+        for name, section in CAPEX_TABLES.items()
+    },
+)
+
+
 class _RootChecks(_Strict):
     @model_validator(mode="after")
     def _check_values(self, info: ValidationInfo):
+        if "capex_inputs" in self.model_fields_set and self.capex_inputs is None:
+            raise ValueError("capex_inputs must contain all three tables when present")
+        if self.loader_version == LOADER_VERSION and self.capex_inputs is None:
+            raise ValueError(
+                "the scoped loader version requires the complete capex_inputs section"
+            )
         context = info.context or {}
         problems = check_values(
             self.model_dump(),
@@ -169,8 +191,10 @@ ResolvedSettingsModel = create_model(
     utilities=(dict[str, UtilityRow], ...),
     prices=(dict[str, PriceRow], ...),
     emissions=(dict[str, EmissionRow], ...),
+    heating_values=(dict[str, HeatingValueRow], ...),
     sizing=(SizingSection, ...),
     correlations=(list[CorrelationRow], ...),
+    capex_inputs=(CapexSection | None, None),
     optimizer=(OptimizerSection, ...),
     blank_required=(list[str], ...),
     blank_rows_filled_by_C11=(list[str], ...),
@@ -271,6 +295,14 @@ def check_values(data: dict, *, ranges: dict, origins: dict) -> list[Problem]:
         elif not isinstance(value, str):
             problems.append(Problem(where(dotted), f"text expected, found {value!r}"))
 
+    scoped = data.get("capex_inputs")
+    if scoped is not None:
+        for table_name, section in CAPEX_TABLES.items():
+            table = TABLES_BY_NAME[table_name]
+            for row in scoped[section]:
+                label = capex_row_path(section, row)
+                problems.extend(_check_row_columns(table, row, label, where))
+        problems.extend(check_capex_inputs(data, where))
     problems.extend(_check_relations(data, where))
     problems.extend(_check_tables(data, where))
     return problems
@@ -313,6 +345,20 @@ def _check_relations(data: dict, where) -> list[Problem]:
     if n_life is not None and n_dep is not None and n_dep > n_life:
         problems.append(
             Problem(where("economics.n_dep"), f"n_dep {n_dep} exceeds n_life {n_life}")
+        )
+    r_init = _value(data, "optimizer", "cobyqa_radius_init")
+    r_final = _value(data, "optimizer", "cobyqa_radius_final")
+    # check_values already reports an invalid type at the affected field.
+    if (
+        isinstance(r_init, float)
+        and isinstance(r_final, float)
+        and not r_final < r_init
+    ):
+        problems.append(
+            Problem(
+                where("optimizer.cobyqa_radius_final"),
+                "cobyqa_radius_final must be below cobyqa_radius_init",
+            )
         )
     weights = [
         _value(data, "run", "weights", k)
@@ -380,6 +426,7 @@ def _check_tables(data: dict, where) -> list[Problem]:
 
     problems.extend(_check_utilities(data, where))
     problems.extend(_check_prices_and_emissions(data, where))
+    problems.extend(_check_heating_values(data, where))
 
     table = TABLES_BY_NAME["tbl_u_by_service"]
     for service, setting in data["sizing"]["u_by_service_W_m2K"].items():
@@ -416,6 +463,39 @@ def _check_tables(data: dict, where) -> list[Problem]:
             problems.append(
                 Problem(where(label + ".B1"), "give both B1 and B2 or neither")
             )
+    return problems
+
+
+def _check_heating_values(data: dict, where) -> list[Problem]:
+    problems: list[Problem] = []
+    table = TABLES_BY_NAME["tbl_heating_values"]
+    components = set()
+    basis_locations = {}
+    for component, row in data["heating_values"].items():
+        label = f"heating_values.{component}"
+        key = norm(component)
+        if not key:
+            problems.append(Problem(where(label), "a HYSYS component name is required"))
+        elif key in components:
+            problems.append(Problem(where(label), f"duplicate component '{component}'"))
+        components.add(key)
+        problems.extend(_check_row_columns(table, row, label, where))
+        if isinstance(row["source"], str) and not row["source"].strip():
+            problems.append(Problem(where(label + ".source"), "required cell is blank"))
+        basis = row["basis"]
+        if basis in HEATING_VALUES:
+            basis_locations.setdefault(basis, where(label + ".basis"))
+    if len(basis_locations) > 1:
+        examples = ", ".join(
+            f"{basis} at {location}"
+            for basis, location in sorted(basis_locations.items())
+        )
+        problems.append(
+            Problem(
+                "heating_values",
+                f"all components must use one basis, HHV or NCV ({examples})",
+            )
+        )
     return problems
 
 
@@ -458,6 +538,22 @@ def _check_utilities(data: dict, where) -> list[Problem]:
                         )
                     )
 
+        if rule.family == "steam":
+            need("latent_heat_kJ_kg", why="steam duty to mass")
+        else:
+            blank("latent_heat_kJ_kg", why="only steam uses latent heat")
+        if rule.family == "cooling_water":
+            need(
+                "heat_capacity_kJ_kgK",
+                "density_kg_m3",
+                why="cooling-water duty to volume",
+            )
+        else:
+            blank(
+                "heat_capacity_kJ_kgK",
+                "density_kg_m3",
+                why="only cooling water uses these properties",
+            )
         if row["price_method"] != rule.price_method:
             fixed = rule.price_method or "blank"
             problems.append(

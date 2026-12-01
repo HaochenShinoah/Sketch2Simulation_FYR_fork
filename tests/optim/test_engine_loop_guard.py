@@ -5,7 +5,7 @@ and passes. numpy only: every refusal here comes before phase 0's design."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pytest
@@ -15,12 +15,12 @@ from sketch2sim.optim.engine.harness.problems import (
     HARNESS_PROBLEMS,
     Outcome,
 )
+from sketch2sim.optim.engine.harness.runner import _SingleObjectiveHarness
 from sketch2sim.optim.engine.harness.standin import StandInEvaluator
 from sketch2sim.optim.engine.loop import (
     ObjectiveMissing,
     Search,
     _named,
-    run_search,
 )
 from sketch2sim.optim.engine.record import SearchRecord
 from sketch2sim.optim.engine.space import ObjectiveSpec
@@ -58,7 +58,7 @@ class _NullObjective:
 def _run(problem, missing=None):
     standin = StandInEvaluator(problem, solve_budget=SETTINGS.solve_budget)
     with pytest.raises(ObjectiveMissing) as caught:
-        run_search(
+        search = _SingleObjectiveHarness(
             standin.evaluate,
             lambda: standin.rows,
             base_case_id=standin.base_case_id,
@@ -67,8 +67,8 @@ def _run(problem, missing=None):
             objective=ObjectiveSpec("f"),
             record=SearchRecord(None),
             screening_metric_ids=("f",),
-            missing=missing,
         )
+        search.run(screen=True, missing=missing)
     return standin, str(caught.value)
 
 
@@ -94,6 +94,14 @@ def test_gaps_that_do_not_name_the_objective_do_not_refuse(missing) -> None:
     assert _named(missing, "f") == []
 
 
+def test_objective_specific_e2_input_reasons_keep_an_empty_tuple_clear() -> None:
+    assert _named({"f": ()}, "f") == []
+    assert _named({"f": ("first source", "second source")}, "f") == [
+        "f: first source",
+        "f: second source",
+    ]
+
+
 def test_a_converged_row_without_the_objective_is_the_error_exit() -> None:
     standin, message = _run(_NullObjective())
     assert standin.solves == 1  # the base row, before phase 0's design
@@ -112,10 +120,14 @@ def test_a_row_that_failed_stage_1_passes_the_guard() -> None:
         standin.evaluate,
         lambda: standin.rows,
         base_case_id=standin.base_case_id,
-        spec=standin.spec,
+        spec=replace(
+            standin.spec,
+            objectives=tuple(
+                ObjectiveSpec(key) for key in ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
+            ),
+        ),
         settings=SETTINGS,
-        objective=ObjectiveSpec("f"),
         record=SearchRecord(None),
     )
-    row = search._search_row(Request(x=standin.spec.held, origin="base")).row
+    row = search.evaluate(Request(x=standin.spec.held, origin="base")).row
     assert row["gate"]["status"] == "failed" and row["metrics"] is None

@@ -20,7 +20,25 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-LOADER_VERSION = "0.1"
+HISTORICAL_LOADER_VERSION = "0.2"
+LOADER_VERSION = "0.3"
+
+CAPEX_TABLES: dict[str, str] = {
+    "tbl_capex_items": "items",
+    "tbl_capex_pressure": "pressure_branches",
+    "tbl_capex_sizing": "sizing",
+}
+CAPEX_FORMS = ("equation_a4", "direct_module", "fired_heater", "sieve_trays")
+CAPEX_QUANTITIES = ("overall_heat_transfer_coefficient", "working_fill_fraction")
+CAPEX_SIZING_BASES = (
+    "worked",
+    "conditional",
+    "generic_preliminary",
+    "project_assumption",
+    "unresolved",
+)
+CAPEX_U_UNIT = "W/(m²·K)"
+
 
 Kind = Literal["number", "integer", "text", "run_name", "date", "flag"]
 
@@ -550,6 +568,26 @@ KEYS: tuple[KeySpec, ...] = (
         "Primary energy per unit of electricity (reporting only).",
         POSITIVE,
     ),
+    _key(
+        "sizing",
+        "electric_drive_efficiency_compressor",
+        "number",
+        ("-",),
+        True,
+        ("sizing", "electric_drive_efficiency_compressor"),
+        "Electric-drive efficiency used to convert compressor shaft power to electricity drawn.",
+        OPEN_FRACTION,
+    ),
+    _key(
+        "sizing",
+        "electric_drive_efficiency_pump",
+        "number",
+        ("-",),
+        True,
+        ("sizing", "electric_drive_efficiency_pump"),
+        "Electric-drive efficiency used to convert pump shaft power to electricity drawn.",
+        OPEN_FRACTION,
+    ),
     # optimizer sheet (plan section 7.1)
     _key(
         "optimizer",
@@ -559,7 +597,7 @@ KEYS: tuple[KeySpec, ...] = (
         True,
         ("optimizer", "solve_budget"),
         "Search rows a search may store (origins base, screening, init, "
-        "bayes); check rows are not counted (B2).",
+        "backbone, densify); check rows are not counted (B2).",
         AT_LEAST_ONE,
     ),
     _key(
@@ -585,13 +623,65 @@ KEYS: tuple[KeySpec, ...] = (
     ),
     _key(
         "optimizer",
+        "backbone_evals_per_run",
+        "integer",
+        ("-",),
+        True,
+        ("optimizer", "backbone_evals_per_run"),
+        "COBYQA calls per backbone run, a start served from the ledger included (B2).",
+        AT_LEAST_ONE,
+    ),
+    _key(
+        "optimizer",
+        "augmentation_delta",
+        "number",
+        ("-",),
+        True,
+        ("optimizer", "augmentation_delta"),
+        "Augmentation weight of the augmented single-objective minima.",
+        POSITIVE,
+    ),
+    _key(
+        "optimizer",
+        "cap_fraction_capex",
+        "number",
+        ("-",),
+        True,
+        ("optimizer", "cap_fraction_capex"),
+        "CapEx cap of the capped backbone runs, as a fraction of the way from "
+        "the ideal to the nadir.",
+        Limits(lower=0, lower_strict=True, upper=1, upper_strict=True),
+    ),
+    _key(
+        "optimizer",
+        "cobyqa_radius_init",
+        "number",
+        ("-",),
+        True,
+        ("optimizer", "cobyqa_radius_init"),
+        "Initial trust-region radius of COBYQA, in scaled variables.",
+        OPEN_FRACTION,
+    ),
+    _key(
+        "optimizer",
+        "cobyqa_radius_final",
+        "number",
+        ("-",),
+        True,
+        ("optimizer", "cobyqa_radius_final"),
+        "Final trust-region radius of COBYQA, in scaled variables; below "
+        "cobyqa_radius_init.",
+        POSITIVE,
+    ),
+    _key(
+        "optimizer",
         "hv_plateau_pct",
         "number",
         ("%",),
         True,
         ("optimizer", "stopping", "hv_plateau_pct"),
         "Plateau rule: the search stops when the hypervolume rises by less "
-        "than this percentage across hv_window feasible bayes rows (A14a).",
+        "than this percentage across hv_window feasible densify rows (A14a).",
         POSITIVE,
     ),
     _key(
@@ -601,7 +691,7 @@ KEYS: tuple[KeySpec, ...] = (
         ("-",),
         True,
         ("optimizer", "stopping", "hv_window"),
-        "Window of the plateau rule, in feasible bayes rows.",
+        "Window of the plateau rule, in feasible densify rows.",
         AT_LEAST_ONE,
     ),
     _key(
@@ -834,6 +924,24 @@ TABLES: tuple[TableSpec, ...] = (
                 "Heating-value basis of the efficiency (NCV or HHV).",
                 choices=HEATING_VALUES,
             ),
+            _col(
+                "latent_heat_kJ_kg",
+                "number",
+                "Steam latent heat in kJ/kg.",
+                limits=POSITIVE,
+            ),
+            _col(
+                "heat_capacity_kJ_kgK",
+                "number",
+                "Cooling-water specific heat capacity in kJ/(kg K).",
+                limits=POSITIVE,
+            ),
+            _col(
+                "density_kg_m3",
+                "number",
+                "Cooling-water density in kg/m3.",
+                limits=POSITIVE,
+            ),
             _col("source", "text", "Sources of the row.", True),
             _col("source_year", "integer", "Year of the source.", True),
         ),
@@ -934,6 +1042,46 @@ TABLES: tuple[TableSpec, ...] = (
         caption="Emission factors",
     ),
     TableSpec(
+        "emissions",
+        "tbl_heating_values",
+        "wide",
+        "Heating values of gas-phase components on a common HHV or NCV basis.",
+        columns=(
+            _col("component", "text", "HYSYS component name.", True),
+            _col(
+                "value",
+                "number",
+                "Component molar heating value.",
+                True,
+                limits=POSITIVE,
+            ),
+            _col(
+                "unit", "text", "Unit of the heating value.", True, choices=("kJ/mol",)
+            ),
+            _col(
+                "basis",
+                "text",
+                "Common heating-value basis for these components.",
+                True,
+                choices=HEATING_VALUES,
+            ),
+            _col(
+                "source",
+                "text",
+                "Source of the heating value, including the component phase.",
+                True,
+            ),
+            _col(
+                "source_year",
+                "integer",
+                "Year of the source measurement or calculation.",
+                True,
+            ),
+        ),
+        key_columns=("component",),
+        caption="Heating values of components",
+    ),
+    TableSpec(
         "sizing",
         "tbl_sizing",
         "long",
@@ -1011,6 +1159,178 @@ TABLES: tuple[TableSpec, ...] = (
         ),
         key_columns=("equipment_class",),
         caption="Purchased-cost correlations",
+    ),
+    TableSpec(
+        "correlations",
+        "tbl_capex_items",
+        "wide",
+        "Purchased items and cited material and base-condition factors for a named scope.",
+        columns=(
+            _col("scope", "text", "The equipment scope, e.g. cs4.", True),
+            _col("item", "text", "One purchase in that scope.", True),
+            _col(
+                "equipment_class",
+                "text",
+                "Exact purchased-cost class from tbl_correlations.",
+                True,
+            ),
+            _col("material", "text", "Construction or drive subtype.", True),
+            _col(
+                "form",
+                "text",
+                "The applicable Turton module form.",
+                True,
+                choices=CAPEX_FORMS,
+            ),
+            _col("B1", "number", "Eq. A.4 base installation coefficient."),
+            _col("B2", "number", "Eq. A.4 material/pressure coefficient."),
+            _col("F_M", "number", "Eq. A.4 material factor.", limits=POSITIVE),
+            _col(
+                "F_BM",
+                "number",
+                "Selected Table A.5 installed module factor.",
+                limits=POSITIVE,
+            ),
+            _col(
+                "F_BM0",
+                "number",
+                "Supported base-condition Table A.5 module factor.",
+                limits=POSITIVE,
+            ),
+            _col(
+                "pressure_profile",
+                "text",
+                "Eq. A.2 vessel_a2, a named pressure profile, or blank when the form takes no pressure.",
+            ),
+            _col(
+                "basis",
+                "text",
+                "Cited equipment choice or expressly labelled project assumption.",
+                True,
+            ),
+            _col(
+                "source",
+                "text",
+                "Source of the class, form and installed factors.",
+                True,
+            ),
+            _col(
+                "base_source",
+                "text",
+                "Source of the base-condition factor or Eq. A.4 base relation.",
+            ),
+        ),
+        key_columns=("scope", "item"),
+        caption="Scoped CapEx purchases",
+    ),
+    TableSpec(
+        "correlations",
+        "tbl_capex_pressure",
+        "wide",
+        "Operating gauge pressure branches, with explicit unity and strict fit endpoints.",
+        columns=(
+            _col(
+                "pressure_profile",
+                "text",
+                "Profile referenced by a purchased item.",
+                True,
+            ),
+            _col(
+                "side",
+                "text",
+                "Pressure-side evidence required by this branch.",
+                True,
+                choices=(
+                    "both_or_tubes",
+                    "shell_and_tubes",
+                    "tubes_only",
+                    "governing",
+                    "process_tubes",
+                ),
+            ),
+            _col("branch", "text", "Named pressure range for this side.", True),
+            _col(
+                "lower_barg",
+                "number",
+                "Strict lower limit in barg, blank for the low branch beginning at zero.",
+            ),
+            _col(
+                "upper_barg",
+                "number",
+                "Strict upper limit in barg.",
+                True,
+                limits=POSITIVE,
+            ),
+            _col(
+                "mode",
+                "text",
+                "Constant unity or Eq. A.3.",
+                True,
+                choices=("unity", "equation_a3"),
+            ),
+            _col("C1", "number", "Eq. A.3 coefficient C1."),
+            _col("C2", "number", "Eq. A.3 coefficient C2."),
+            _col("C3", "number", "Eq. A.3 coefficient C3."),
+            _col("source", "text", "Edition and pressure table.", True),
+        ),
+        key_columns=("pressure_profile", "side", "branch"),
+        caption="CapEx pressure branches (barg)",
+    ),
+    TableSpec(
+        "sizing",
+        "tbl_capex_sizing",
+        "wide",
+        "Scoped heat-transfer and working-volume inputs, including unresolved services.",
+        columns=(
+            _col("scope", "text", "Equipment or generic service scope.", True),
+            _col(
+                "item_or_service",
+                "text",
+                "One identified purchase or named service.",
+                True,
+            ),
+            _col(
+                "quantity",
+                "text",
+                "Physical quantity in this row.",
+                True,
+                choices=CAPEX_QUANTITIES,
+            ),
+            _col(
+                "value",
+                "number",
+                "Positive supported value, blank when unresolved.",
+                limits=POSITIVE,
+            ),
+            _col(
+                "unit",
+                "text",
+                "Unit of this quantity.",
+                True,
+                choices=(CAPEX_U_UNIT, "fraction"),
+            ),
+            _col(
+                "required_F",
+                "number",
+                "Required exchanger correction factor, when the U depends on F.",
+                limits=FRACTION,
+            ),
+            _col(
+                "basis",
+                "text",
+                "How this value was obtained or why it is unresolved.",
+                True,
+                choices=CAPEX_SIZING_BASES,
+            ),
+            _col(
+                "source",
+                "text",
+                "Source, applicability and explanation for an unresolved value.",
+                True,
+            ),
+        ),
+        key_columns=("scope", "item_or_service", "quantity"),
+        caption="Scoped CapEx sizing",
     ),
     TableSpec(
         "optimizer",

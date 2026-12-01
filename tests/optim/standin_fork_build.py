@@ -46,11 +46,13 @@ when it is opened, and :data:`COLUMNS`, T-101's column flowsheet.
 - A Close ends the case's handles, a removed operation's or stream's handle raises, and
   an Open restores what was saved at that path, or the inventory the stand-in was built
   with (registry ``simulation_case.Close.call``: a Close then an Open resets the case).
-- Test choices that HYSYS has not shown: a resize moves the feed to the nearest stage,
-  rounding a half up (it reproduces every recorded move, P11 and P13; the 10 to 25 move
-  from stage 5 lands on 12.5, which is not recorded); a resize keeps the stage pressures
-  (an increase erased the bottom pressure on cs5's absorber, P12); the stage pressures
-  read the unknown sentinel unless the test sets them.
+- On the unsolved cs4 build after the switch to SRK, run 2 read Column Feed at stage
+  5 of 10 on T-101's Main Tower and at 12 immediately after the resize to 25. For
+  other resizes the stand-in scales the feed stage in proportion and rounds a half up.
+  This also gives the readings from P11 and P13. Other half-stage ties are unmeasured.
+- The stand-in keeps the stage pressures during a resize. An increase erased the
+  bottom pressure on cs5's absorber (P12). The stage pressures read the unknown
+  sentinel unless the test sets them.
 - ``fail_at`` makes a member raise, or stall until a deadline's timer fires and then
   raise as a killed server does (:meth:`StandinHysys.used`); with ``dead_after_kill``
   every later use raises too, as a server that is gone.
@@ -731,8 +733,17 @@ class _TraySection(_Strict):
         if held:  # the held write returns and is dropped (registry .put.4)
             return
         old, new = column["trays"], int(value)
-        if column["feed_stage"] is not None:  # HYSYS moves the feed in proportion
-            column["feed_stage"] = max(1, int(column["feed_stage"] * new / old + 0.5))
+        stage = column["feed_stage"]
+        if (
+            (old, stage, new) == (10, 5, 25)
+            and column["name"] == "T-101 Benzene Column"
+            and column["tray_section"] == "Main Tower"
+            and column["feed"] == "Column Feed"
+            and world.package == "SRK"
+        ):
+            column["feed_stage"] = 12  # R2, d0.column, before DeleteFeedStream
+        elif stage is not None:
+            column["feed_stage"] = max(1, int(stage * new / old + 0.5))
         column["trays"] = new
 
     @property

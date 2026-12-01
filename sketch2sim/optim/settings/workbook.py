@@ -40,6 +40,7 @@ from openpyxl.utils import get_column_letter, range_boundaries
 from openpyxl.utils.datetime import WINDOWS_EPOCH, from_excel
 
 from sketch2sim.optim.settings.catalogue import (
+    CAPEX_TABLES,
     DATA_SHEETS,
     DATE_TEXT_PATTERN,
     KEYS,
@@ -219,7 +220,10 @@ def _locate_tables(wb, problems: list[Problem]) -> dict[str, tuple]:
                 )
                 continue
             located[spec.name] = (ws, table)
+    scoped = CAPEX_TABLES.keys() & located.keys()
     for spec in TABLES:
+        if spec.name in CAPEX_TABLES and not scoped:
+            continue
         if spec.name not in located and spec.sheet in wb.sheetnames:
             problems.append(Problem(spec.sheet, f"the Table '{spec.name}' is missing"))
     return located

@@ -323,6 +323,16 @@ def test_record_input_tracks_only_the_image_and_the_descriptor_text(image, runs_
     assert not runs_root.exists()
 
 
+def test_record_input_refuses_a_missing_file_before_creating_the_run_folder(
+    tmp_path, runs_root
+):
+    with pytest.raises(FileNotFoundError):
+        RunFolder(runs_root, RUN).record_input(
+            "descriptor_text", tmp_path / "missing.txt"
+        )
+    assert not runs_root.exists()
+
+
 # ---------------------------------------------------------------------------
 # Write-once settings history
 # ---------------------------------------------------------------------------

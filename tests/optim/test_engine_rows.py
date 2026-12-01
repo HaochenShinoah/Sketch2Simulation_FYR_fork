@@ -34,9 +34,9 @@ ROWS = [
     _row(3, "screening", "failed", label="column_unconverged"),
     _row(4, "init"),
     _row(5, "eps_pair", verifies=1),
-    _row(6, "bayes", "failed", label="timeout"),
+    _row(6, "densify", "failed", label="timeout"),
     _row(7, "drift_check", verifies=4),
-    _row(8, "bayes"),
+    _row(8, "densify"),
     _row(9, "base", base="bc-2"),
     _row(10, "verify", base="bc-2", verifies=9),
 ]
@@ -49,7 +49,7 @@ def test_search_rows_of_one_base_case_in_ledger_order() -> None:
 
 
 def test_search_rows_narrowed_by_origin() -> None:
-    assert [r["eval_id"] for r in search_rows(ROWS, "bc-1", ("bayes",))] == [6, 8]
+    assert [r["eval_id"] for r in search_rows(ROWS, "bc-1", ("densify",))] == [6, 8]
     assert [r["eval_id"] for r in search_rows(ROWS, "bc-1", ("base", "init"))] == [1, 4]
     with pytest.raises(RowError):
         search_rows(ROWS, "bc-1", ("verify",))
@@ -80,7 +80,7 @@ def test_views_change_no_row() -> None:
 @pytest.mark.parametrize(
     "row",
     [
-        _row(1, "densify"),
+        _row(1, "bayes"),
         _row(1, None),
         {"eval_id": 1, "base_case_id": "bc-1", "origin": "base"},
         _row(1, "base", status="unknown"),

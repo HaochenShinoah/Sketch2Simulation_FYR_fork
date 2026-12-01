@@ -1,4 +1,4 @@
-"""The trust region of phase 2 (plan section 5, row E3; plan 9.4, rows B4 and A14b; point
+"""The trust region for phase 3 and the scalar predecessor (plan 7.1, B4/A14b; point
 10 of ``orch_decisions_m_optimizer.md``, 2026-11-28, auto mode, for Haochen's
 confirmation).
 
@@ -21,7 +21,7 @@ Decided and built here:
   (prod lambda_j)^(1/d) from the objective GP's ARD lengthscales over the kept variables
   (geometric mean 1, so the volume stays L^d), clipped to the unit cube.
 * **The centre and B4's success** are read on the 1-D hypervolume of the eligible rows
-  (:data:`ELIGIBLE_ORIGINS`: ``base``, ``init``, ``bayes``; B3). Centre: the feasible
+  (:data:`ELIGIBLE_ORIGINS`: ``base``, ``init``, ``backbone``, ``densify``; B3). Centre: the feasible
   eligible row with the lowest objective; with none feasible, the converged one with the
   least total violation, ties by the objective (SCBO's rule); with none converged, the
   base row. Success: the first feasible eligible row, a feasible row that raises the
@@ -35,13 +35,29 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Any, Literal
 
 import numpy as np
 
-from sketch2sim.optim.engine.feasibility import is_feasible, total_violation
-from sketch2sim.optim.engine.hypervolume import hypervolume_1d, raises_hypervolume
-from sketch2sim.optim.engine.reference import minimized, objective_value
+from sketch2sim.optim.engine.feasibility import (
+    is_feasible,
+    is_null,
+    measured_scaled_slack,
+    total_violation,
+)
+from sketch2sim.optim.engine.hypervolume import (
+    exact_hypervolume_contributions,
+    hypervolume,
+    hypervolume_1d,
+    raises_hypervolume,
+)
+from sketch2sim.optim.engine.reference import (
+    Frame,
+    ReferencePoint,
+    minimized,
+    objective_value,
+)
 from sketch2sim.optim.engine.rows import converged, search_rows
 from sketch2sim.optim.engine.space import ObjectiveSpec
 
@@ -54,6 +70,7 @@ __all__ = [
     "SHRINK_FACTOR",
     "SUCCESS_TOLERANCE",
     "Counters",
+    "DensifyGeometry",
     "Incumbent",
     "TrustRegion",
     "TrustRegionError",
@@ -86,9 +103,8 @@ EXPANSION_FACTOR = 2.0
 SHRINK_FACTOR = 0.5
 """The factor of a shrink, the halving (A14b)."""
 
-ELIGIBLE_ORIGINS: tuple[str, ...] = ("base", "init", "bayes")
-"""The origins of the rows that may be centres, and whose hypervolume B4 and A14a read
-(B3; point 10)."""
+ELIGIBLE_ORIGINS: tuple[str, ...] = ("base", "init", "backbone", "densify")
+"""The origins that can supply centres (B3). The scalar predecessor also uses them for B4/A14a."""
 
 Event = Literal["expand", "shrink", "collapse", "stop"]
 
@@ -247,9 +263,8 @@ def choose_centre(
 
 @dataclass(frozen=True)
 class Incumbent:
-    """What B4 compares a new row with: whether an eligible row is feasible, the eligible
-    rows' 1-D hypervolume against the reference value, and their least total violation
-    (+inf when no eligible row converged)."""
+    """B4 state over a supplied population, with its feasibility, hypervolume and least
+    total violation (positive infinity if no measured violation is available)."""
 
     any_feasible: bool
     hypervolume: float
@@ -305,3 +320,197 @@ def is_success(
         return False
     violation = total_violation(row)
     return violation is not None and violation < before.least_violation
+
+
+@dataclass(frozen=True)
+class _GeometryRow:
+    row: Mapping[str, Any]
+    point: tuple[float, ...]
+    violation: float | None
+    feasible: bool
+
+
+class DensifyGeometry:
+    """Phase-3 geometry for a single base in one frozen, lower-is-better frame.
+
+    Pass the chosen contribution population to `centre` and the chosen B4/A14a
+    population to `incumbent`. Both arguments contain ledger rows before filtering for
+    feasibility. Neither method chooses which eligible search origins the caller includes.
+    Production supplies its complete frozen required_slacks, including outlet slacks.
+    """
+
+    def __init__(
+        self,
+        base_case_id: str,
+        objectives: Sequence[ObjectiveSpec],
+        frame: Frame | None,
+        reference: ReferencePoint | None,
+        *,
+        required_slacks: Sequence[str] | None = None,
+    ) -> None:
+        if not isinstance(base_case_id, str) or not base_case_id.strip():
+            raise TrustRegionError("phase 3 needs a nonempty base-case ID")
+        self._base_case_id = base_case_id
+        if isinstance(required_slacks, (str, bytes)):
+            raise TrustRegionError("required slacks must be a sequence of nonempty IDs")
+        slack_ids = tuple(() if required_slacks is None else required_slacks)
+        if any(not isinstance(name, str) or not name.strip() for name in slack_ids):
+            raise TrustRegionError("required slack IDs must be nonempty strings")
+        self._required_slacks = frozenset(slack_ids)
+        if len(self._required_slacks) != len(slack_ids):
+            raise TrustRegionError("required slack IDs must be distinct")
+        self._objectives = tuple(objectives)
+        ids = [o.id for o in self._objectives]
+        if len(ids) < 2 or len(set(ids)) != len(ids):
+            raise TrustRegionError("phase 3 needs at least two distinct objectives")
+        if (frame is None) != (reference is None):
+            raise TrustRegionError(
+                "a frozen frame and its reference must be supplied together"
+            )
+        self._frame = None
+        self._reference = None
+        if frame is not None and reference is not None:
+            ideal = {}
+            nadir = {}
+            ref_values = []
+            for obj in self._objectives:
+                lo = frame.ideal.get(obj.id)
+                hi = frame.nadir.get(obj.id)
+                ref = reference.values.get(obj.id)
+                if any(is_null(v) for v in (lo, hi, ref)):
+                    raise TrustRegionError(
+                        f"{obj.id}: incomplete frozen frame or reference"
+                    )
+                span = minimized(hi, obj) - minimized(lo, obj)
+                if (
+                    not math.isfinite(span)
+                    or span < 0
+                    or (obj.id in frame.flat and span != 0)
+                ):
+                    raise TrustRegionError(
+                        f"{obj.id}: invalid frozen ideal-nadir range"
+                    )
+                ideal[obj.id], nadir[obj.id] = float(lo), float(hi)
+                ref_values.append(float(ref))
+            self._frame = Frame(
+                ideal, nadir, frame.rule, frame.n_rows, tuple(frame.flat)
+            )
+            self._reference = self._normalize(ref_values)
+
+    def _normalize(self, values: Sequence[float]) -> tuple[float, ...]:
+        if self._frame is None:
+            raise TrustRegionError(
+                "a converged phase-3 observation needs the frozen frame and reference"
+            )
+        point = tuple(
+            self._frame.normalize(v, obj)
+            for v, obj in zip(values, self._objectives, strict=True)
+        )
+        if not all(math.isfinite(x) for x in point):
+            raise TrustRegionError(
+                "phase-3 normalization produced a nonfinite coordinate"
+            )
+        return point
+
+    def _measure(self, population: Sequence[Mapping[str, Any]]) -> list[_GeometryRow]:
+        seen_ids = set()
+        measurements = []
+        for row in search_rows(population, self._base_case_id):
+            eval_id = row.get("eval_id")
+            if (
+                isinstance(eval_id, bool)
+                or not isinstance(eval_id, int)
+                or eval_id in seen_ids
+            ):
+                raise TrustRegionError(
+                    f"invalid or repeated phase-3 evaluation ID {eval_id!r}"
+                )
+            seen_ids.add(eval_id)
+            if not converged(row):
+                continue
+            values = []
+            for obj in self._objectives:
+                value = objective_value(row, obj.id)
+                if value is None:
+                    raise TrustRegionError(
+                        f"converged row {eval_id} lacks finite objective {obj.id}"
+                    )
+                values.append(value)
+            raw_slacks = row["gate"].get("slacks")
+            if (
+                not isinstance(raw_slacks, Mapping)
+                or not self._required_slacks.issubset(raw_slacks)
+                or any(measured_scaled_slack(row, name) is None for name in raw_slacks)
+            ):
+                violation = math.inf
+            else:
+                # Includes every recorded optional outcome and detects unpaired keys.
+                violation = total_violation(row)
+            measurements.append(
+                _GeometryRow(
+                    row,
+                    self._normalize(values),
+                    violation,
+                    is_feasible(row) and violation == 0,
+                )
+            )
+        return measurements
+
+    def incumbent(self, measured_rows: Sequence[Mapping[str, Any]]) -> Incumbent:
+        """Measured B4/A14a state over the caller's current-base population."""
+        observations = self._measure(measured_rows)
+        points = [item.point for item in observations if item.feasible]
+        hv = hypervolume(points, self._reference) if points else 0.0
+        least = min(
+            (item.violation for item in observations if item.violation is not None),
+            default=math.inf,
+        )
+        return Incumbent(bool(points), hv, least)
+
+    def centre(
+        self, contribution_rows: Sequence[Mapping[str, Any]]
+    ) -> Mapping[str, Any] | None:
+        """Select a measured centre by exclusive loss, normalized sum and evaluation ID.
+
+        All feasible members of the supplied population affect contribution. The selected
+        row must also have a centre-eligible origin. If no such row is feasible, return
+        the least-violating converged candidate. There is no measured centre if none
+        converged.
+        """
+        observations = self._measure(contribution_rows)
+        candidates = [
+            item for item in observations if item.row["origin"] in ELIGIBLE_ORIGINS
+        ]
+        if not candidates:
+            return None
+
+        def ties(item: _GeometryRow) -> tuple[Fraction, int]:
+            # Even a finite, rounded sum can conceal a one-ULP dominance difference.
+            return sum(map(Fraction, item.point), Fraction()), item.row["eval_id"]
+
+        if any(item.feasible for item in candidates):
+            feasible = [item for item in observations if item.feasible]
+            losses = exact_hypervolume_contributions(
+                [item.point for item in feasible], self._reference
+            )
+            eligible = (
+                (item, loss)
+                for item, loss in zip(feasible, losses, strict=True)
+                if item.row["origin"] in ELIGIBLE_ORIGINS
+            )
+            item, _ = min(eligible, key=lambda pair: (-pair[1], *ties(pair[0])))
+            return item.row
+        return min(candidates, key=lambda item: (item.violation, *ties(item))).row
+
+    @staticmethod
+    def success(before: Incumbent, after: Incumbent, *, served: bool) -> bool:
+        """B4 for one proposal, using the same explicit population before and after it."""
+        if not isinstance(served, bool):
+            raise TrustRegionError("served must be a Boolean")
+        if served:
+            return False
+        if before.any_feasible:
+            return after.any_feasible and raises_hypervolume(
+                before.hypervolume, after.hypervolume
+            )
+        return after.any_feasible or after.least_violation < before.least_violation

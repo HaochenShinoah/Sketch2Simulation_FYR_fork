@@ -2,8 +2,8 @@
 ``orch_decisions_m_optimizer.md``, 2026-11-28, auto mode, for Haochen's confirmation).
 
 * **The point** is A15's rule over E1's :func:`~sketch2sim.optim.evaluator.reference_rows`
-  (the rows of origin ``base``, ``screening`` and ``init`` before the first ``bayes``
-  row; the feasible ones when at least 10 are feasible, else the converged ones): per
+  (the rows of origin ``base``, ``screening`` and ``init`` before the first backbone
+  or densification row; the feasible ones when at least 10 are feasible, else the converged ones): per
   objective, the worst value plus :data:`REFERENCE_MARGIN` x the range (max - min over the
   same rows), "an additive margin, because OpEx can be negative" (plan 7.2). It is frozen
   when phase 1 ends and each search (each seed) uses its own point in the loop.
@@ -27,8 +27,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from sketch2sim.optim.engine.feasibility import measured_scaled_slack
 from sketch2sim.optim.engine.space import ObjectiveSpec
-from sketch2sim.optim.evaluator import is_feasible, reference_rows
+from sketch2sim.optim.evaluator import (
+    REFERENCE_ORIGINS,
+    converged,
+    is_feasible,
+    reference_cutoff,
+    reference_rows,
+)
 
 __all__ = [
     "A15_MIN_FEASIBLE",
@@ -38,6 +45,7 @@ __all__ = [
     "ReferencePoint",
     "frame_from_rows",
     "from_rows",
+    "measured_feasible",
     "minimized",
     "objective_value",
     "reference_from_rows",
@@ -171,21 +179,53 @@ def frame_from_rows(
     return Frame(ideal, nadir, rule, len(rows), tuple(flat))
 
 
+def measured_feasible(row: Mapping[str, Any], required: Sequence[str]) -> bool:
+    """A passing E1 gate with a measured nonnegative pair for every required outcome."""
+    gate = row["gate"]
+    raw, scaled = gate.get("slacks"), gate.get("scaled_slacks")
+    return (
+        is_feasible(row)
+        and isinstance(raw, Mapping)
+        and isinstance(scaled, Mapping)
+        and raw.keys() == scaled.keys()
+        and set(required) <= raw.keys()
+        and all(measured_scaled_slack(row, key) is not None for key in raw)
+    )
+
+
 def search_reference(
     rows: Sequence[Mapping[str, Any]],
     base_case_id: str,
     objectives: Sequence[ObjectiveSpec],
+    *,
+    required_slacks: Sequence[str] | None = None,
 ) -> tuple[ReferencePoint | None, Frame | None]:
-    """The point and the frame when phase 1 ends, over E1's ``reference_rows``; both
-    ``None`` when no converged row exists (or no row carries an objective)."""
-    pool = reference_rows(rows, base_case_id)
+    """Freeze A15 and B5 on complete objective vectors from the returned design.
+
+    A declared constraint set uses signed, measured raw/scaled pairs. The
+    historical standalone call keeps E1's original reference-row semantics.
+    """
+    if required_slacks is None:
+        pool = reference_rows(rows, base_case_id)
+        feasible = [r for r in pool if is_feasible(r)]
+    else:
+        cutoff = reference_cutoff(rows)
+        pool = [
+            r
+            for r in rows
+            if r.get("base_case_id") == base_case_id
+            and r.get("origin") in REFERENCE_ORIGINS
+            and r["eval_id"] < cutoff
+            and converged(r)
+            and all(objective_value(r, obj.id) is not None for obj in objectives)
+        ]
+        feasible = [r for r in pool if measured_feasible(r, required_slacks)]
     if not pool:
         return None, None
-    all_feasible = all(is_feasible(r) for r in pool)
-    point_rule = (
-        "feasible" if all_feasible and len(pool) >= A15_MIN_FEASIBLE else "converged"
-    )
-    feasible = [r for r in pool if is_feasible(r)]
+    if len(feasible) >= A15_MIN_FEASIBLE:
+        pool, point_rule = feasible, "feasible"
+    else:
+        point_rule = "converged"
     if len(feasible) >= FRAME_MIN_FEASIBLE:
         frame_rows, frame_rule = feasible, "feasible"
     else:

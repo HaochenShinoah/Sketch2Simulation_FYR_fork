@@ -15,14 +15,13 @@ negative.
   row's plant-wide load (point 8). An X outside [x_min, x_max] is computed and
   flagged, never clamped or raised. The fuel price enters b as stored (HHV),
   flagged (point 8 (3)).
-- Steam and cooling water need the duty in kg and m3 (point 7). No workbook
-  column gives the conversion yet (H1): the kernels take it as a required
-  argument, and the assembly reads the proposed columns
+- Steam and cooling water need the duty in kg and m3 (point 7). The kernels
+  take the conversion properties from the resolved utility columns
   :data:`STEAM_LATENT_HEAT`, :data:`CW_HEAT_CAPACITY` and :data:`CW_DENSITY`;
   where a column is absent, OpEx is None with the column named in ``missing``.
 - Fired heat is the duty / the furnace efficiency, put on the fuel price's
   basis by ``ncv_over_gcv``, at the region's fuel price (point 9). Electricity
-  is the power drawn (``metrics.DRIVE_EFFICIENCY``, 1.0, flagged) times the
+  is the shaft power divided by the resolved drive efficiency, times the
   market price.
 - Raw materials: each feed stream's whole mass (its component flows times the
   given molecular weights) at ``prices.<material>`` in USD/t (point 10). The
@@ -79,9 +78,7 @@ __all__ = [
 # Defaults decided in auto mode (orch_decisions_k_e2_part2.md), one place each
 # ---------------------------------------------------------------------------
 
-# Point 7 and H1: the proposed tbl_utilities columns that turn a duty into the
-# priced quantity. None ships; Haochen's answer adds them, and the catalogue
-# then carries them into settings_resolved.json under these names.
+# Point 7 and H1: resolved utility properties that turn a duty into its priced quantity.
 STEAM_LATENT_HEAT = "latent_heat_kJ_kg"
 CW_HEAT_CAPACITY = "heat_capacity_kJ_kgK"
 CW_DENSITY = "density_kg_m3"
@@ -92,20 +89,20 @@ KELVIN_OFFSET = 273.15
 # Point 8 (3): the fuel price enters the b term as stored in the workbook (HHV
 # for the shipped row); the article's own basis is a reading not yet made.
 UV_FUEL_PRICE_AS_STORED = True
-FLAG_UV_FUEL_BASIS = (
-    "uv_fuel_price: the fuel price enters b as stored (HHV), the article's basis "
-    "not read"
+_UV_FUEL_BASIS_TEXT = (
+    "uv_fuel_price: the fuel price enters b as stored ({basis}), the article's "
+    "basis not read"
 )
+FLAG_UV_FUEL_BASIS = _UV_FUEL_BASIS_TEXT.format(basis="HHV")
 
 # Point 8 (2): an X outside the row's validity range is computed and flagged.
 FLAG_X_BELOW = "uv_capacity_below_x_min"
 FLAG_X_ABOVE = "uv_capacity_above_x_max"
 
-# Point 10: a feed is priced on its whole mass (cs4's S3, 95/5 H2/CH4, at
-# prices.hydrogen), the interim reading for Haochen's confirmation.
+# Point 10: cs4's hydrogen price applies to the whole S3 feed, including methane.
 FEED_PRICE_BASIS = "whole_stream_mass"
 
-# Point 10 and H2: the proposed section of heating values per component (kJ/mol
+# Point 10 and H2: the resolved section of heating values per component (kJ/mol
 # = MJ/kmol, with its basis), and the name of the credited-stream gap.
 HEATING_VALUE_SECTION = "heating_values"
 MISSING_CREDITED_STREAMS = "plan: the credited streams (H2)"
@@ -132,7 +129,6 @@ _MJ_PER_GJ = 1e3
 
 def _power(name: str, base: float | None, exponent: float) -> float:
     """base ** exponent; an exponent of 0 gives 1 without reading the base."""
-    exponent = metrics.finite(f"exponent of {name}", exponent)
     if exponent == 0:
         return 1.0
     if base is None:
@@ -156,12 +152,15 @@ def uv_coefficient(
     first_name: str = "X",
 ) -> float:
     """c0 + c1 first^e1 T^et: Ulrich-Vasudevan's a (first = X) or b (first = Y)."""
-    term = (
-        metrics.finite("c1", c1)
-        * _power(first_name, first, first_exponent)
-        * _power("T (K)", t_k, t_exponent)
-    )
-    return metrics.finite("the coefficient", metrics.finite("c0", c0) + term)
+    c0 = metrics.finite("c0", c0)
+    c1 = metrics.finite("c1", c1)
+    first_exponent = metrics.finite(f"exponent of {first_name}", first_exponent)
+    t_exponent = metrics.finite("exponent of T (K)", t_exponent)
+    if c1 == 0:
+        return c0
+    first_power = _power(first_name, first, first_exponent)
+    t_power = _power("T (K)", t_k, t_exponent)
+    return metrics.finite("the coefficient", c0 + c1 * first_power * t_power)
 
 
 def uv_price(
@@ -221,7 +220,7 @@ def fired_fuel_GJ_h(
     efficiency: float,
     efficiency_basis: str,
     price_basis: str,
-    ncv_over_gcv: float,
+    ncv_over_gcv: float | None,
 ) -> float:
     """Fuel for a fired duty, on the fuel price's basis: |Q| / efficiency, converted."""
     eff = metrics.positive("furnace efficiency", efficiency)
@@ -235,12 +234,20 @@ def fired_fuel_GJ_h(
 
 def electricity_kWh_h(power_kW: float, drive_efficiency: float) -> float:
     """Electricity drawn per hour: |P| / the drive efficiency (point 9)."""
-    eff = metrics.positive("drive efficiency", drive_efficiency)
-    if eff > 1.0:
-        raise MetricsError(
-            f"drive efficiency must be in (0, 1], got {drive_efficiency!r}"
-        )
-    return abs(metrics.finite("power_kW", power_kW)) / eff
+    return metrics.purchased_electricity_kW(power_kW, drive_efficiency)
+
+
+def _negative_component_flows(
+    flows: Mapping[str, float], stream: str | None = None
+) -> list[str]:
+    issues = []
+    for component, flow in sorted(flows.items()):
+        key = f"{stream}/{component}" if stream is not None else component
+        label = f"component flow {key}"
+        value = metrics.finite(label, flow)
+        if value < 0:
+            issues.append(f"{label} is negative ({value!r} kgmole/h)")
+    return issues
 
 
 def stream_mass_kg_h(
@@ -248,14 +255,16 @@ def stream_mass_kg_h(
     molecular_weights: Mapping[str, float],
 ) -> float:
     """A stream's whole mass: sum of component flow x molecular weight (point 10)."""
+    issues = _negative_component_flows(component_flows_kgmole_h)
+    if issues:
+        raise MetricsError(", ".join(issues))
     total = []
     for component, flow in sorted(component_flows_kgmole_h.items()):
         weight = molecular_weights.get(component)
         if weight is None:
             raise MetricsError(f"no molecular weight for {component!r}")
         total.append(
-            metrics.finite(f"{component} flow", flow)
-            * metrics.positive(f"{component} molecular weight", weight)
+            float(flow) * metrics.positive(f"{component} molecular weight", weight)
         )
     return metrics.finite("the stream mass", math.fsum(total))
 
@@ -265,15 +274,15 @@ def credit_GJ_h(
     heating_values_MJ_kmol: Mapping[str, float],
 ) -> float:
     """A credited stream's energy: sum of component flow x heating value (GJ/h)."""
+    issues = _negative_component_flows(component_flows_kgmole_h)
+    if issues:
+        raise MetricsError(", ".join(issues))
     total = []
     for component, flow in sorted(component_flows_kgmole_h.items()):
         value = heating_values_MJ_kmol.get(component)
         if value is None:
             raise MetricsError(f"no heating value for {component!r}")
-        total.append(
-            metrics.finite(f"{component} flow", flow)
-            * metrics.finite(f"{component} heating value", value)
-        )
+        total.append(float(flow) * metrics.finite(f"{component} heating value", value))
     return metrics.finite("the credited energy", math.fsum(total)) / _MJ_PER_GJ
 
 
@@ -297,6 +306,20 @@ class UvRow:
     heat_capacity_kJ_kgK: float | None = None
     rise_K: float | None = None
     density_kg_m3: float | None = None
+
+    @property
+    def missing_price_axes(self) -> tuple[str, ...]:
+        """Blank settings used by a nonzero term of the UV price correlation."""
+        c = self.constants
+        path = f"utilities.{self.name}"
+        missing = []
+        if self.y is None and c.get("b1") and c.get("by"):
+            missing.append(f"{path}.pressure_barg")
+        if self.t_k is None and (
+            (c.get("a1") and c.get("at")) or (c.get("b1") and c.get("bt"))
+        ):
+            missing.append(f"{path}.supply_T_C")
+        return tuple(missing)
 
 
 @dataclass(frozen=True)
@@ -373,9 +396,12 @@ def _uv_row(settings: Mapping[str, Any], name: str, missing: list[str]) -> UvRow
         for column, value in ((CW_HEAT_CAPACITY, cp), (CW_DENSITY, rho)):
             if value is None:
                 missing.append(f"{path}.{column} (H1)")
-        if rise is None:
-            missing.append(f"{path}.supply_T_C and return_T_C")
+        if supply is None:
+            missing.append(f"{path}.supply_T_C")
+        if ret is None:
+            missing.append(f"{path}.return_T_C")
         out = replace(out, heat_capacity_kJ_kgK=cp, rise_K=rise, density_kg_m3=rho)
+    missing.extend(out.missing_price_axes)
     return out
 
 
@@ -565,13 +591,29 @@ class Opex:
     missing: tuple[str, ...] = ()
 
 
+def _usable_flows(
+    stream: Feed | Credited, missing: list[str], flags: dict[str, list[str]]
+) -> bool:
+    flows = stream.component_flows_kgmole_h
+    if flows is None:
+        missing.append(f"raw:component flows of {stream.stream}")
+        return False
+    issues = _negative_component_flows(flows, stream.stream)
+    if issues:
+        flags.setdefault("opex_MUSD_y", []).extend(issues)
+        return False
+    return True
+
+
 def _annual(usd_h: float | None, hours: float | None) -> float | None:
     if usd_h is None or hours is None:
         return None
     return metrics.finite("an annual cost", usd_h * hours / _USD_PER_MUSD)
 
 
-def _x_flags(row: UvRow, x: float) -> list[str]:
+def _x_flags(row: UvRow, x: float | None) -> list[str]:
+    if x is None:
+        return []
     out = []
     if row.x_min is not None and x < row.x_min:
         out.append(f"{FLAG_X_BELOW}: {row.name} X = {x!r} < {row.x_min!r}")
@@ -656,12 +698,18 @@ def compute(
             ready = (
                 row is not None
                 and len(row.constants) == len(_UV_CONSTANTS)
+                and not row.missing_price_axes
+                and (
+                    (x is not None and x > 0)
+                    or row.constants["a1"] == 0
+                    or row.constants["ax"] == 0
+                )
                 and rows.cepci is not None
                 and rows.fuel_price is not None
             )
             if q is not None and q == 0:
                 cost = 0.0
-            elif q is not None and x is not None and ready and x > 0:
+            elif q is not None and ready:
                 price = uv_price(
                     row.constants,
                     x=x,
@@ -683,7 +731,10 @@ def compute(
                 and rows.furnace is not None
                 and rows.fuel_price is not None
                 and rows.fuel_price_basis is not None
-                and rows.ncv_over_gcv is not None
+                and (
+                    rows.furnace[1] == rows.fuel_price_basis
+                    or rows.ncv_over_gcv is not None
+                )
             ):
                 fuel_gj = fired_fuel_GJ_h(
                     q,
@@ -695,18 +746,17 @@ def compute(
                 cost = fuel_gj * rows.fuel_price
                 prices_used.add(f"prices.{rows.fuel}")
         elif family == "electricity":
-            flags.setdefault(load.key, []).append(metrics.FLAG_DRIVE_EFFICIENCY)
-            if q is not None and q == 0:
+            drawn = load.electrical_draw_kW(missing)
+            if drawn == 0:
                 cost = 0.0
-            elif q is not None and rows.electricity_price is not None:
-                cost = (
-                    electricity_kWh_h(q, metrics.DRIVE_EFFICIENCY)
-                    * rows.electricity_price
-                )
+            elif drawn is not None and rows.electricity_price is not None:
+                cost = drawn * rows.electricity_price
                 prices_used.add(f"utilities.{load.utility}")
         usd_h[load.key] = cost
     if uv_used:
-        flags.setdefault("opex_MUSD_y", []).append(FLAG_UV_FUEL_BASIS)
+        flags.setdefault("opex_MUSD_y", []).append(
+            _UV_FUEL_BASIS_TEXT.format(basis=rows.fuel_price_basis or "unknown basis")
+        )
     utility_costs = {
         key: _annual(value, rows.hours) for key, value in sorted(usd_h.items())
     }
@@ -714,13 +764,10 @@ def compute(
     materials: dict[str, float | None] = {}
     for feed in feeds:
         price = rows.material_prices.get(feed.material)
-        if feed.component_flows_kgmole_h is None:
-            missing.append(f"raw:component flows of {feed.stream}")
+        if not _usable_flows(feed, missing, flags):
             materials[feed.stream] = None
             continue
         mass = stream_mass_kg_h(feed.component_flows_kgmole_h, molecular_weights)
-        if mass < 0:
-            raise MetricsError(f"feed {feed.stream} has a negative mass flow {mass!r}")
         if price is None:
             materials[feed.stream] = None
             continue
@@ -739,8 +786,7 @@ def compute(
                 and rows.fuel_price_basis is not None
                 and rows.heating_value_basis == rows.fuel_price_basis
             )
-            if stream.component_flows_kgmole_h is None:
-                missing.append(f"raw:component flows of {stream.stream}")
+            if not _usable_flows(stream, missing, flags):
                 credits[stream.stream] = None
                 continue
             if not ready:

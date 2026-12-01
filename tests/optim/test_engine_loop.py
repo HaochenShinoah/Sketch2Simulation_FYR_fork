@@ -1,6 +1,4 @@
-"""Tests of E3's loop driver (sketch2sim.optim.engine.loop) on the harness's stand-in
-evaluator and the seeded random proposer, so phase 2 needs no torch (points 3, 8, 10,
-12 and 13 of orch_decisions_m_optimizer.md, and the brief's "Done looks like")."""
+"""Regression tests for the isolated analytic qLogNEI predecessor and for the production boundary."""
 
 # ruff: noqa: E402
 from __future__ import annotations
@@ -15,12 +13,20 @@ import dataclasses
 import itertools
 import json
 import math
+from pathlib import Path
 
 import numpy as np
 
 from sketch2sim.optim.engine import loop
-from sketch2sim.optim.engine.config import E4Fields, OptimizerSettings, build_config
+from sketch2sim.optim.engine.config import (
+    FOUR_PHASE_UNAVAILABLE,
+    ConfigError,
+    E4Fields,
+    OptimizerConfig,
+    OptimizerSettings,
+)
 from sketch2sim.optim.engine.harness.problems import HARNESS_PROBLEMS, HarnessProblem
+from sketch2sim.optim.engine.harness.runner import _SingleObjectiveHarness
 from sketch2sim.optim.engine.harness.standin import StandInEvaluator
 from sketch2sim.optim.engine.loop import Search, random_proposer, run_search
 from sketch2sim.optim.engine.problems import AnalyticProblem
@@ -29,11 +35,11 @@ from sketch2sim.optim.engine.reference import search_reference
 from sketch2sim.optim.engine.rows import converged
 from sketch2sim.optim.engine.space import ObjectiveSpec
 from sketch2sim.optim.engine.trust_region import choose_centre, eligible_rows
-from sketch2sim.optim.evaluator import BudgetSpent, EvaluatorError, is_feasible
+from sketch2sim.optim.evaluator import BudgetSpent, EvaluatorError, Request, is_feasible
 
 BRANIN = HARNESS_PROBLEMS["branin_c20"]
 F = ObjectiveSpec("f")
-PHASES = ("base", "screening", "init", "bayes")
+PHASES = ("base", "screening", "init", "backbone", "densify")
 HELD = BRANIN.spec().held  # u = 0.25 in both coordinates
 SHA = "0" * 64
 SKIPPED = {"drift_check": "skipped: the centre is not a converged row"}
@@ -75,14 +81,16 @@ class _Log:
 
 
 def _run(folder=None, problem=BRANIN, standin=None, alter=None, settings=None, **kw):
-    """One ``run_search`` on the stand-in, its record in ``folder`` (None: memory)."""
+    """One regression of the analytic predecessor with a Morris phase on its stand-in."""
     settings = settings or _settings()
     standin = standin or StandInEvaluator(problem, solve_budget=settings.solve_budget)
     log = _Log(standin, alter)
     kw.setdefault("proposer", random_proposer)
     kw.update(base_case_id=standin.base_case_id, spec=standin.spec, settings=settings)
     kw.update(objective=F, record=SearchRecord(folder), screening_metric_ids=("f",))
-    return run_search(log, lambda: standin.rows, **kw), standin, log
+    search_id = kw.pop("search_id", None)
+    search = _SingleObjectiveHarness(log, lambda: standin.rows, **kw)
+    return search.run(screen=True, search_id=search_id), standin, log
 
 
 def _read(folder, name="search.json"):
@@ -94,7 +102,7 @@ _TARGETS = ((0.9, 0.1), (0.1, 0.9))
 
 class _Masked(HarnessProblem):
     """Branin with its disc, converging on the Morris grid only ("grid": every base,
-    init and bayes row fails) or within 0.01 of ``_TARGETS`` only ("islands")."""
+    init and densify row fails) or within 0.01 of ``_TARGETS`` only ("islands")."""
 
     def crashes(self, u):
         if self.name == "grid":
@@ -144,10 +152,10 @@ def test_the_phases_in_order_until_solve_budget_then_the_eps_pairs(main) -> None
     head = ["base"] + ["screening"] * 4 * (2 + 1) + ["init"] * 2 * (2 + 1)
     pairs = log.of("eps_pair")
     assert origins[: len(head) + len(pairs)] == head + ["eps_pair"] * len(pairs)
-    assert set(origins[len(head) + len(pairs) :]) == {"bayes", "drift_check"}
+    assert set(origins[len(head) + len(pairs) :]) == {"densify", "drift_check"}
     assert (result.stop_rule, result.entered) == (loop.STOP_BUDGET, True)
     last = log.calls[-1]
-    assert (last["request"].origin, last["served"]) == ("bayes", None)  # BudgetSpent
+    assert (last["request"].origin, last["served"]) == ("densify", None)  # BudgetSpent
     search = [r["origin"] for r in standin.rows if r["origin"] in PHASES]
     assert search == sorted(search, key=PHASES.index) and len(search) == 60
     distinct = {tuple(c["request"].x.values()) for c in log.of("screening")}
@@ -185,11 +193,17 @@ def test_search_json_optimizer_config_and_screening_json(main) -> None:
     frame.update(rule="feasible", n_rows=len(feasible), flat=[])
     assert (data["reference_point"], data["frame"]) == (point, frame)
     assert (result.reference.as_json(), result.frame.as_json()) == (point, frame)
-    later = [r for r in standin.rows if r["origin"] == "bayes" and is_feasible(r)]
+    later = [r for r in standin.rows if r["origin"] == "densify" and is_feasible(r)]
     assert min(r["metrics"]["f"] for r in later) < min(feasible)  # and stayed frozen
     config, stored = _read(folder, "optimizer_config.json"), data["e4"]
-    built = build_config(_settings(), E4Fields.from_json(stored), ["f"], ("g",), SHA)
-    assert config == built.model_dump(mode="json")
+    assert config["active_variables"] == stored["active_variables"]
+    assert (
+        config["settings_sha256"],
+        config["objectives"],
+        config["outcome_constraints"],
+    ) == (SHA, ["f"], ["g"])
+    assert [p["name"] for p in config["phases"]] == ["screening", "init", "bayes"]
+    assert config["phases"][2]["acquisition"] == "qLogNEI"
     assert config["phases"][1]["points"] == 6  # sobol_factor x (d + 1)
     screening = _read(folder, "screening.json")
     assert (screening["not_searched"], screening["kept"]) == ([], ["x1", "x2"])
@@ -208,11 +222,11 @@ def test_each_request_names_the_candidates_inside_their_bounds(main) -> None:
     for q in (c["request"] for c in log.calls):
         assert set(q.x) == {"x1", "x2"}
         assert all(c.lower <= q.x[c.id] <= c.upper for c in standin.spec.candidates)
-        assert q.acq_s == (1.5 if q.origin == "bayes" else None)  # bayes rows only
+        assert q.acq_s == (1.5 if q.origin == "densify" else None)  # densify rows only
     assert {r["acq_s"] for r in standin.rows} == {None, 1.5}
     assert log.made == standin.rows  # E3 never changes a row
     _, _, log = _run(clock=itertools.count(10**6, -1).__next__)  # a clock run back
-    assert {c["request"].acq_s for c in log.of("bayes")} == {0.0}
+    assert {c["request"].acq_s for c in log.of("densify")} == {0.0}
 
 
 def test_the_centre_is_an_eligible_row_and_the_random_point_lies_in_its_box() -> None:
@@ -236,7 +250,7 @@ def test_the_centre_is_an_eligible_row_and_the_random_point_lies_in_its_box() ->
 
     result, standin, _ = _run(alter=best, proposer=spy)
     assert any(is_feasible(r) for r in standin.rows if r["origin"] == "screening")
-    assert {s[0] for s in seen} <= {"base", "init", "bayes"}  # never a Morris row
+    assert {s[0] for s in seen} <= {"base", "init", "densify"}  # never a Morris row
     assert {s[2] for s in seen} == {2} and seen[0][1] == 0.8 > min(s[1] for s in seen)
     assert any(e.get("success") for e in result.events)  # B4 reads the eligible rows
 
@@ -282,7 +296,7 @@ def test_a_repeated_proposal_is_a_served_failure_and_ends_it(tmp_path, new) -> N
         return dict(x), {}
 
     result, standin, log = _run(tmp_path, proposer=same)
-    served = [c["served"] for c in log.of("bayes")]
+    served = [c["served"] for c in log.of("densify")]
     assert served[:new] == [False] * new and set(served[new:]) == {True}
     assert new or len(served) == 7 * 4  # seven halvings of max(4, d) failures each
     events = [e["event"] for e in result.events if e["event"]]
@@ -290,21 +304,21 @@ def test_a_repeated_proposal_is_a_served_failure_and_ends_it(tmp_path, new) -> N
     assert not any(e["success"] for e in result.events if e["served"])
     assert result.stop_rule == loop.STOP_COLLAPSE == "collapse with no new row"
     assert _read(tmp_path)["stop_rule"] == loop.STOP_COLLAPSE
-    assert sum(r["origin"] == "bayes" for r in standin.rows) == new
+    assert sum(r["origin"] == "densify" for r in standin.rows) == new
 
 
 @pytest.mark.parametrize("crash", [False, True])
-def test_the_plateau_rule_counts_feasible_bayes_rows_only(crash) -> None:
+def test_the_plateau_rule_counts_feasible_densify_rows_only(crash) -> None:
     def near(search, index):  # distinct feasible points by the base row, no better
         if crash and index % 2 == 0:  # a crashed row has no hypervolume
             return search.space.x_from_unit({"x1": 1e-3 * (index + 1), "x2": 0.0}), {}
         return search.space.x_from_unit({"x1": 0.25 + 1e-4 * (index + 1)}), {}
 
     result, standin, log = _run(settings=_settings(hv_window=3), proposer=near)
-    bayes = [r for r in standin.rows if r["origin"] == "bayes"]
+    densify = [r for r in standin.rows if r["origin"] == "densify"]
     assert result.stop_rule == loop.STOP_PLATEAU == "plateau"
-    assert sum(map(is_feasible, bayes)) == 3
-    assert len(bayes) == len(log.of("bayes")) == (6 if crash else 3)
+    assert sum(map(is_feasible, densify)) == 3
+    assert len(densify) == len(log.of("densify")) == (6 if crash else 3)
 
 
 def test_budget_spent_in_phase_0_or_right_after_phase_1(tmp_path, main) -> None:
@@ -317,10 +331,10 @@ def test_budget_spent_in_phase_0_or_right_after_phase_1(tmp_path, main) -> None:
     phase = sum(r["origin"] in PHASES[:3] for r in main[1].rows)
     result, _, log = _run(settings=_settings(solve_budget=phase))
     assert result.stop_rule == loop.STOP_BUDGET and result.reference is not None
-    assert log.of("eps_pair") and [c["served"] for c in log.of("bayes")] == [None]
+    assert log.of("eps_pair") and [c["served"] for c in log.of("densify")] == [None]
 
 
-@pytest.mark.parametrize("origin", ["screening", "init", "eps_pair", "bayes"])
+@pytest.mark.parametrize("origin", ["screening", "init", "eps_pair", "densify"])
 def test_every_other_exception_passes_through(tmp_path, origin) -> None:
     error = {"init": KeyError, "eps_pair": RuntimeError}.get(origin, EvaluatorError)
 
@@ -342,11 +356,11 @@ def test_no_converged_row_when_phase_1_ends(tmp_path) -> None:
     assert search_reference(standin.rows, "harness", [F]) == (None, None)
     rules = {"kept": "no usable metric: nothing screened out"}
     assert data["e4"]["rules"] == rules and not log.of("eps_pair")
-    bayes = [e for e in result.events if "event" in e]
-    assert {e["centre"] for e in bayes} == {1}  # around the failed base row
-    events = [e["event"] for e in bayes[24:32]]
+    densify = [e for e in result.events if "event" in e]
+    assert {e["centre"] for e in densify} == {1}  # around the failed base row
+    events = [e["event"] for e in densify[24:32]]
     assert events == [None] * 3 + ["collapse"] + [None] * 3 + ["shrink"]
-    assert bayes[28]["length"] == 0.8  # the length and the counters start again
+    assert densify[28]["length"] == 0.8  # the length and the counters start again
     assert result.events[loop.DRIFT_EVERY] == SKIPPED and not log.of("drift_check")
     assert result.stop_rule == loop.STOP_BUDGET and not any(map(converged, log.made))
 
@@ -363,7 +377,7 @@ def test_a_failed_centre_is_not_drift_checked_though_morris_rows_converged() -> 
 def test_the_first_converged_row_of_phase_2_sets_point_and_frame(tmp_path) -> None:
     result, standin, _ = _run(tmp_path, problem=ISLANDS, proposer=_hit)
     first, second = [r for r in standin.rows if converged(r)][:2]
-    assert (first["origin"], second["origin"]) == ("bayes", "bayes")
+    assert (first["origin"], second["origin"]) == ("densify", "densify")
     assert second["metrics"]["f"] < first["metrics"]["f"]  # a better row moves nothing
     f, rule, data = first["metrics"]["f"], "first converged row", _read(tmp_path)
     point = {"values": {"f": f}, "rule": rule, "n_rows": 1}
@@ -383,7 +397,7 @@ def test_a_reentered_search_keeps_the_point_its_phase_2_set(tmp_path) -> None:
     assert result.entered and _read(tmp_path)["reference_point"] == point
 
 
-def test_a_drift_check_after_every_25th_new_bayes_row() -> None:
+def test_a_drift_check_after_every_25th_new_densify_row() -> None:
     def alternate(search, index):  # every other proposal is the base row's x: served
         return (dict(HELD), {}) if index % 2 else random_proposer(search, index)
 
@@ -395,7 +409,7 @@ def test_a_drift_check_after_every_25th_new_bayes_row() -> None:
     result, standin, log = _run(settings=settings, proposer=alternate)
     new, due = 0, []
     for i, call in enumerate(log.calls):
-        if call["request"].origin == "bayes" and call["served"] is False:
+        if call["request"].origin == "densify" and call["served"] is False:
             new += 1
             due += [i + 1] if new % 25 == 0 else []
     origins = [c["request"].origin for c in log.calls]
@@ -428,7 +442,7 @@ def test_dropped_and_not_searched_variables_are_held_at_initial(tmp_path) -> Non
     assert (len(log.of("screening")), len(log.of("init"))) == (4 * (7 + 1), 2 * (6 + 1))
     assert {c["request"].x["x8"] for c in log.calls} == {0.25}  # held in every request
     assert len({c["request"].x["x7"] for c in log.of("screening")}) > 1
-    after = log.of("init", "bayes", "drift_check")
+    after = log.of("init", "densify", "drift_check")
     assert {c["request"].x["x7"] for c in after} == {0.25}  # dropped: held after it
     screening = _read(tmp_path, "screening.json")
     assert (screening["not_searched"], screening["kept"]) == (["x8"], list(kept))
@@ -443,7 +457,7 @@ def test_stored_e4_fields_are_reused(tmp_path) -> None:
     assert result.e4 == E4Fields(("x1",), {}, "e4", {})
     assert _read(tmp_path)["e4"] == stored
     assert (len(log.of("screening")), len(log.of("init"))) == (12, 2 * (1 + 1))
-    assert {c["request"].x["x2"] for c in log.of("init", "bayes")} == {HELD["x2"]}
+    assert {c["request"].x["x2"] for c in log.of("init", "densify")} == {HELD["x2"]}
     assert _read(tmp_path, "optimizer_config.json")["active_variables"] == ["x1"]
 
 
@@ -454,7 +468,9 @@ def test_the_harness_calls_the_phases_and_budget_spent_propagates(tmp_path) -> N
     kw.update(record=SearchRecord(tmp_path), screening_metric_ids=("f",))
     with pytest.raises(ValueError, match="not an objective"):
         Search(standin.evaluate, rows, objective=ObjectiveSpec("opex_MUSD_y"), **kw)
-    search = Search(standin.evaluate, rows, objective=F, proposer=random_proposer, **kw)
+    search = _SingleObjectiveHarness(
+        standin.evaluate, rows, objective=F, proposer=random_proposer, **kw
+    )
     assert search.base_row()["x"] == HELD
     e4 = search.choose_kept(None)  # the harness's empty phase 0 (point 14)
     assert e4.rules["kept"] == "phase 0 empty (harness): every searched candidate kept"
@@ -468,3 +484,453 @@ def test_the_harness_calls_the_phases_and_budget_spent_propagates(tmp_path) -> N
     with pytest.raises(BudgetSpent):
         search.bayes()
     assert sum(r["origin"] in PHASES for r in standin.rows) == 20
+
+
+def _physical_search(folder, *, calls=None, **kwargs):
+    standin = StandInEvaluator(BRANIN, solve_budget=40)
+    ids = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
+    spec = dataclasses.replace(
+        standin.spec,
+        objectives=tuple(ObjectiveSpec(key) for key in ids),
+        gp_slacks=("reactor_bed1_T_max", "reactor_bed2_T_max", "purity_min"),
+    )
+
+    def evaluate(request):
+        if calls is not None:
+            calls.append(("evaluate", request.origin))
+        evaluation = standin.evaluate(request)
+        row = copy.deepcopy(evaluation.row)
+        if not request.is_check and row["metrics"] is not None:
+            row["metrics"].update(dict.fromkeys(ids, row["metrics"]["f"]))
+        return dataclasses.replace(evaluation, row=row)
+
+    def rows():
+        if calls is not None:
+            calls.append(("rows", None))
+        return standin.rows
+
+    options = dict(
+        spec=spec,
+        settings=_settings(),
+        base_case_id="harness",
+        settings_sha256=SHA,
+        record=SearchRecord(folder),
+    )
+    return Search(evaluate, rows, **(options | kwargs)), standin
+
+
+def test_normal_e4_entry_writes_the_approved_sequence_from_the_full_spec(tmp_path):
+    search, standin = _physical_search(tmp_path)
+    spec = search.spec
+    ids = tuple(o.id for o in spec.objectives)
+    with pytest.raises(ConfigError, match="Morris screening"):
+        search.choose_kept(None)
+    search.base_row()
+    result = search.screening()
+    search.settings_sha256 = "…"
+    with pytest.raises(ConfigError, match="frozen settings_sha256"):
+        search.choose_kept(result)
+    assert not list(tmp_path.iterdir())
+    search.settings_sha256 = SHA
+    e4 = search.choose_kept(result)
+    config = OptimizerConfig.model_validate(_read(tmp_path, "optimizer_config.json"))
+    assert config.active_variables == e4.active_variables
+    assert config.objectives == ids and config.outcome_constraints == spec.gp_slacks
+    assert [phase.name for phase in config.phases] == [
+        "screening",
+        "init",
+        "backbone",
+        "densify",
+    ]
+    assert config.settings_sha256 == SHA
+    before = len(standin.rows)
+    with pytest.raises(ConfigError) as caught:
+        search.bayes()
+    assert str(caught.value) == FOUR_PHASE_UNAVAILABLE
+    assert len(standin.rows) == before
+
+
+@pytest.mark.parametrize(
+    "ids",
+    [
+        ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t"),
+        ("opex_MUSD_y",),
+        ("opex_MUSD_y", "capex_MUSD", "co2e_kg_t"),
+        ("f1", "f2", "f3"),
+    ],
+)
+@pytest.mark.parametrize("finished", [False, True])
+def test_invalid_production_identity_or_roles_have_no_side_effects(
+    tmp_path, monkeypatch, ids, finished
+):
+    spec = dataclasses.replace(
+        BRANIN.spec(), objectives=tuple(ObjectiveSpec(key) for key in ids)
+    )
+    settings, record = _settings(), SearchRecord(tmp_path)
+    if finished:
+        record.set("stop_rule", loop.STOP_BUDGET)
+        record.set("stop_limits", settings.stop_limits())
+        record.set("seed", 17)
+    saved = copy.deepcopy(record.data)
+    files = {f.name: f.read_bytes() for f in tmp_path.iterdir()}
+
+    def untouched(*args, **kwargs):
+        pytest.fail(
+            "production refusal called the evaluator, ledger, clock, proposer or search record"
+        )
+
+    for method in ("get", "set", "write_config", "write_screening"):
+        monkeypatch.setattr(record, method, untouched)
+    with pytest.raises(ConfigError) as caught:
+        run_search(
+            untouched,
+            untouched,
+            base_case_id="harness",
+            spec=spec,
+            settings=settings,
+            record=record,
+            search_id="new",
+            clock=untouched,
+            proposer=untouched,
+        )
+    if ids[0] == "capex_MUSD":
+        assert "calculated search identity" in str(caught.value)
+    else:
+        assert "requires these objectives in order" in str(caught.value)
+    assert record.data == saved
+    assert {f.name: f.read_bytes() for f in tmp_path.iterdir()} == files
+
+
+@pytest.fixture(scope="module")
+def physical_screening():
+    search, _ = _physical_search(None)
+    search.base_row()
+    return search.screening()
+
+
+def _saved_bytes(folder):
+    return {f.name: f.read_bytes() for f in folder.iterdir() if f.is_file()}
+
+
+@pytest.mark.parametrize("phase", ["base_row", "screening"])
+@pytest.mark.parametrize(
+    "objectives",
+    [
+        (("f", "min"),),
+        (("opex_MUSD_y", "min"), ("capex_MUSD", "min"), ("co2e_kg_t", "min")),
+        (("capex_MUSD", "min"), ("opex_MUSD_y", "max"), ("co2e_kg_t", "min")),
+    ],
+)
+def test_direct_phase_rejects_bad_physical_objectives_before_evaluation(
+    tmp_path, phase, objectives
+):
+    spec = dataclasses.replace(
+        BRANIN.spec(), objectives=tuple(ObjectiveSpec(*o) for o in objectives)
+    )
+
+    def untouched(*args):
+        pytest.fail("invalid production objectives reached a callback")
+
+    with pytest.raises(ConfigError, match="four-phase search"):
+        search = Search(
+            untouched,
+            untouched,
+            base_case_id="test",
+            spec=spec,
+            settings=_settings(),
+            record=SearchRecord(tmp_path),
+        )
+        getattr(search, phase)()
+    assert _saved_bytes(tmp_path) == {}
+
+
+@pytest.mark.parametrize("bad", [{}, [], None, False, 0, ""])
+def test_a_present_false_valued_e4_is_validated_before_public_writes(
+    tmp_path, physical_screening, bad
+):
+    search, _ = _physical_search(tmp_path)
+    search.record.set("e4", bad)
+    before = _saved_bytes(tmp_path)
+    with pytest.raises(ConfigError, match="stored E4 fields"):
+        search.choose_kept(physical_screening)
+    assert _saved_bytes(tmp_path) == before and search.record.data == {"e4": bad}
+    assert search.e4 is None
+
+
+@pytest.mark.parametrize(
+    "existing",
+    [
+        "legacy",
+        "harness",
+        "malformed",
+        "null",
+        "missing",
+        "current-e4-missing",
+        "old-rows",
+    ],
+)
+def test_ambiguous_or_predecessor_record_keeps_every_saved_byte(
+    tmp_path, physical_screening, existing
+):
+    source, _ = _physical_search(tmp_path)
+    source.choose_kept(physical_screening)
+    source.record.set("seed", _settings().seed)
+    source.record.set("stop_rule", loop.STOP_BUDGET)
+    source.record.set("stop_limits", _settings().stop_limits())
+    config = tmp_path / "optimizer_config.json"
+    if existing in ("legacy", "harness"):
+        archive = (
+            Path(__file__).resolve().parents[2]
+            / "benchmarks/m2/branin_c20/qlognei_b25/seed_0/optimizer_config.json"
+        )
+        historical = json.loads(archive.read_text(encoding="utf-8"))
+        assert historical["active_variables"] == source.e4.as_json()["active_variables"]
+        if existing == "harness":
+            historical["engine"] = (
+                "single-objective analytic predecessor: screening -> sobol -> trust_region_qlognei"
+            )
+        config.write_text(json.dumps(historical), encoding="utf-8")
+    elif existing == "malformed":
+        config.write_text("{", encoding="utf-8")
+    elif existing == "null":
+        config.write_text("null", encoding="utf-8")
+    elif existing == "missing":
+        config.unlink()
+    elif existing == "current-e4-missing":
+        record = _read(tmp_path)
+        del record["e4"]
+        (tmp_path / "search.json").write_text(json.dumps(record), encoding="utf-8")
+    elif existing == "old-rows":
+        (tmp_path / "rows.jsonl").write_text('{"origin":"bayes"}\n', encoding="utf-8")
+    before = _saved_bytes(tmp_path)
+    search, _ = _physical_search(tmp_path)
+    old = copy.deepcopy(search.record.data)
+    with pytest.raises(ValueError):
+        search.choose_kept(physical_screening)
+    assert _saved_bytes(tmp_path) == before and search.record.data == old
+    assert search.e4 is None
+
+
+def test_same_four_phase_folder_refreshes_stop_limits_with_its_search_identity(
+    tmp_path, physical_screening
+):
+    identity = "1" * 64
+    initial, _ = _physical_search(tmp_path, search_id=identity)
+    chosen = initial.choose_kept(physical_screening)
+    initial.record.set("stop_rule", loop.STOP_BUDGET)
+    initial.record.set("stop_limits", _settings().stop_limits())
+    unchanged, _ = _physical_search(tmp_path, search_id=identity)
+    assert unchanged.choose_kept(physical_screening) == chosen
+    baseline = _read(tmp_path, "optimizer_config.json")
+    changed = _settings(solve_budget=75, hv_window=23, hv_plateau_pct=0.5)
+    replay, _ = _physical_search(
+        tmp_path, search_id=identity, settings=changed, settings_sha256="2" * 64
+    )
+    assert replay.choose_kept(physical_screening) == chosen
+    assert _read(tmp_path, "optimizer_config.json") == baseline | {
+        "settings_sha256": "2" * 64,
+        "solve_budget": 75,
+        "stopping": {"hv_window": 23, "hv_plateau_pct": 0.5},
+    }
+    assert _read(tmp_path)["search_id"] == identity
+    assert _read(tmp_path)["stop_rule"] == loop.STOP_BUDGET
+
+
+@pytest.mark.parametrize(
+    "changed",
+    ["radius-without-id", "different-id", "seed", "sobol-factor", "conflicting-e4"],
+)
+def test_conflicting_prior_identity_is_refused_before_writes(
+    tmp_path, physical_screening, changed
+):
+    identity = "1" * 64
+    initial, _ = _physical_search(tmp_path, search_id=identity)
+    initial.choose_kept(physical_screening)
+    kwargs = {"search_id": identity}
+    if changed == "radius-without-id":
+        kwargs = {
+            "settings": _settings(cobyqa_radius_init=0.18),
+            "settings_sha256": "3" * 64,
+        }
+    elif changed == "different-id":
+        kwargs["search_id"] = "4" * 64
+    elif changed == "seed":
+        kwargs["settings"] = _settings(seed=22)
+    elif changed == "sobol-factor":
+        kwargs["settings"] = _settings(sobol_factor=3)
+    elif changed == "conflicting-e4":
+        initial.record.set("e4", {"active_variables": ["x1"], "scaling": {}})
+    before = _saved_bytes(tmp_path)
+    with pytest.raises(ConfigError):
+        replay, _ = _physical_search(tmp_path, **kwargs)
+        replay.choose_kept(physical_screening)
+    assert _saved_bytes(tmp_path) == before
+
+
+def test_fresh_pre_e4_rows_are_allowed_but_post_e4_rows_with_no_config_are_ambiguous(
+    tmp_path, physical_screening
+):
+    initial, standin = _physical_search(tmp_path)
+    standin.rows.append({"origin": "densify"})
+    with pytest.raises(ConfigError, match="post-screening rows"):
+        initial.choose_kept(physical_screening)
+    assert _saved_bytes(tmp_path) == {}
+    standin.rows[:] = [{"origin": "base"}, {"origin": "screening"}]
+    initial.choose_kept(physical_screening)
+    assert len(_read(tmp_path, "optimizer_config.json")["phases"]) == 4
+
+
+def test_hash_named_folder_and_saved_search_id_must_agree(tmp_path, physical_screening):
+    identity = "1" * 64
+    folder = tmp_path / "search" / identity
+    folder.mkdir(parents=True)
+    first, _ = _physical_search(folder, search_id=identity)
+    first.choose_kept(physical_screening)
+    first.record.set("search_id", "2" * 64)
+    before = _saved_bytes(folder)
+    replay, _ = _physical_search(folder, search_id=identity)
+    with pytest.raises(ConfigError, match="disagrees with the search folder"):
+        replay.choose_kept(physical_screening)
+    assert _saved_bytes(folder) == before
+
+
+def test_a_changed_digest_without_independent_identity_preserves_unidentified_config(
+    tmp_path, physical_screening
+):
+    original, _ = _physical_search(tmp_path)
+    chosen = original.choose_kept(physical_screening)
+    repeat, _ = _physical_search(tmp_path)
+    assert repeat.choose_kept(physical_screening) == chosen
+    prior = _saved_bytes(tmp_path)
+    unknown, _ = _physical_search(
+        tmp_path,
+        settings=_settings(solve_budget=70, cobyqa_radius_init=0.2),
+        settings_sha256="d" * 64,
+    )
+    with pytest.raises(ConfigError, match="calculated and stored search_id"):
+        unknown.choose_kept(physical_screening)
+    assert _saved_bytes(tmp_path) == prior
+
+
+def test_fresh_identified_e4_fields_can_precede_first_config(
+    tmp_path, physical_screening
+):
+    identity = "f" * 64
+    search, _ = _physical_search(tmp_path, search_id=identity)
+    search.record.set("search_id", identity)
+    chosen = {"active_variables": ["x1"], "scaling": {}, "source": "e4", "rules": {}}
+    search.record.set("e4", chosen)
+    assert search.choose_kept(physical_screening).as_json() == chosen
+    assert _read(tmp_path, "optimizer_config.json")["active_variables"] == ["x1"]
+    assert _read(tmp_path)["e4"] == chosen
+
+
+def test_replaced_spec_cannot_bypass_direct_phase_guard(tmp_path):
+    search, standin = _physical_search(tmp_path)
+    search.spec = dataclasses.replace(search.spec, objectives=(F,))
+    with pytest.raises(ConfigError, match="four-phase search"):
+        search.base_row()
+    assert standin.solves == 0 and _saved_bytes(tmp_path) == {}
+
+
+def test_four_phase_file_cannot_relabel_predecessor_evaluation_rows(
+    tmp_path, physical_screening
+):
+    search, _ = _physical_search(tmp_path)
+    search.choose_kept(physical_screening)
+    before = _saved_bytes(tmp_path)
+    replay, standin = _physical_search(tmp_path)
+    standin.rows.append({"origin": "bayes"})
+    with pytest.raises(ConfigError, match="predecessor bayes rows"):
+        replay.choose_kept(physical_screening)
+    assert _saved_bytes(tmp_path) == before
+    assert standin.rows == [{"origin": "bayes"}]
+
+
+@pytest.mark.parametrize("id_source", ["saved", "folder", "both"])
+@pytest.mark.parametrize("supplied", [None, "different", "matching"])
+def test_an_interrupted_identified_search_checks_id_before_adopting_its_prefix(
+    tmp_path, physical_screening, id_source, supplied
+):
+    identity = "b" * 64
+    folder = tmp_path
+    if id_source in ("folder", "both"):
+        folder = tmp_path / "search" / identity
+        folder.mkdir(parents=True)
+    expected = {"matching": identity, "different": "c" * 64, None: None}[supplied]
+    calls = []
+    search, standin = _physical_search(folder, search_id=expected, calls=calls)
+    if id_source in ("saved", "both"):
+        search.record.set("search_id", identity)
+    search.record.set("seed", search.settings.seed)
+    standin.rows[:] = [{"origin": "base"}, {"origin": "screening"}]
+    before = _saved_bytes(folder)
+    state = copy.deepcopy(search.record.data)
+    if supplied == "matching":
+        search.choose_kept(physical_screening)
+        assert _read(folder)["search_id"] == identity
+        assert _read(folder, "optimizer_config.json")["settings_sha256"] == SHA
+    else:
+        with pytest.raises(ConfigError, match="search_id"):
+            search.choose_kept(physical_screening)
+        assert _saved_bytes(folder) == before and search.record.data == state
+        assert search.e4 is None and calls == []
+
+
+@pytest.mark.parametrize(
+    "hook",
+    [
+        "eps_pairs",
+        "evaluate",
+        "rows",
+        "freeze_reference",
+        "region_box",
+        "base_row",
+        "screening",
+        "initial_design",
+    ],
+)
+def test_mutated_objectives_block_every_e1_callback_after_a_valid_base(tmp_path, hook):
+    calls = []
+    search, standin = _physical_search(tmp_path, calls=calls)
+    base = search.base_row()
+    assert base["gate"]["status"] == "ok" and len(standin.rows) == 1
+    search.spec = dataclasses.replace(
+        search.spec, objectives=tuple(reversed(search.spec.objectives))
+    )
+    check = Request(x=base["x"], origin="eps_pair", verifies=base["eval_id"])
+    calls.clear()
+    with pytest.raises(ConfigError, match="four-phase search"):
+        if hook == "evaluate":
+            search.evaluate(check)
+        else:
+            getattr(search, hook)()
+    assert calls == [] and len(standin.rows) == 1 and _saved_bytes(tmp_path) == {}
+
+
+def test_valid_epsilon_check_can_return_without_any_physical_search_objective(tmp_path):
+    search, standin = _physical_search(tmp_path)
+    base = search.base_row()
+    search.eps_pairs()
+    assert [row["origin"] for row in standin.rows] == ["base", "eps_pair"]
+    check = search.evaluate(
+        Request(x=base["x"], origin="eps_pair", verifies=base["eval_id"])
+    )
+    assert check.served and check.row["gate"]["status"] == "ok"
+    assert set(o.id for o in search.spec.objectives).isdisjoint(check.row["metrics"])
+
+
+@pytest.mark.parametrize("hook", ["base_row", "eps_pairs", "rows"])
+def test_identified_prefix_cannot_be_extended_or_read_through_an_unidentified_search(
+    tmp_path, hook
+):
+    calls = []
+    search, standin = _physical_search(tmp_path, calls=calls)
+    search.base_row()
+    search.record.set("search_id", "b" * 64)
+    before = _saved_bytes(tmp_path)
+    calls.clear()
+    with pytest.raises(ConfigError, match="calculated search_id"):
+        getattr(search, hook)()
+    assert calls == [] and len(standin.rows) == 1
+    assert _saved_bytes(tmp_path) == before

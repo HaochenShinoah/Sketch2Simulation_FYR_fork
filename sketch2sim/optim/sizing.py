@@ -11,25 +11,26 @@ bed volumes; every constant from ``settings_resolved.json``.
   return being a condensing utility at its supply temperature; F = 1
   (:data:`F_UTILITY_EXCHANGER`, flagged); U from the hand-written service of
   :data:`CS4_SERVICES`. A terminal difference at or below 0 gives no area.
-- Vessels wait for a fill-fraction row (H6) and a verified liquid-density read;
-  the column diameter waits for its pinned flooding source. Both are None,
-  flagged, never Turton's or the template's 1.5 m.
+- The historical vessel and column sizes wait for inventory and diameter.
+  The optional cs4 assignments accept a supported separator inventory and
+  vapour-capacity check, or a per-point diameter from a verified sizing source.
 - Pumps take the power drawn as their shaft power; a compressor its fluid
   power = the power drawn x the efficiency the manifest writes (C-101: 75 %),
   flagged; the fired heater its duty.
 - R-101 is one vertical vessel holding both beds, costed at the written bed
   volumes x scale_factor (A2): the sum of ``raw.bed_volumes_m3``.
-- One cost item per HYSYS unit: an installed spare (A/B) is not costed.
+- The compressor and its drive are separate purchases, as are the column shell,
+  trays, condenser and reboiler. An installed spare (A/B) is not costed.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
-from sketch2sim.optim import metrics
+from sketch2sim.optim import capex_costing, metrics
 from sketch2sim.optim.metrics import CostItem, MetricsError
 
 __all__ = [
@@ -51,10 +52,13 @@ __all__ = [
     "SizedItem",
     "capex_or_missing",
     "class_gaps",
+    "cost_table_gaps",
+    "area_coefficient",
     "compressor_fluid_power_kW",
     "cylinder_from_volume",
     "exchanger_area_m2",
     "lmtd",
+    "service_u",
     "size_items",
     "terminal_differences",
 ]
@@ -122,8 +126,8 @@ class CostSpec:
 
 
 # Point 15: the cs4 table, unit id -> its items (or NO_COST_ITEM with a reason).
-# Classes are shipped rows, each "unconfirmed" until Turton's Table 1.7 is read.
-_UNCONFIRMED = "class unconfirmed until Turton's Table 1.7 is read"
+# K's hand-back lists these class mappings as unconfirmed against Table 1.7.
+_UNCONFIRMED = "correlation class unconfirmed against Turton's Table 1.7"
 CS4_COST_TABLE: dict[str, tuple[CostSpec, ...] | str] = {
     "V-101": (
         CostSpec(
@@ -155,7 +159,7 @@ CS4_COST_TABLE: dict[str, tuple[CostSpec, ...] | str] = {
             "Pressure vessels: Vertical",
             "bed_volume",
             "one vessel holding both beds (point 15)",
-            (FLAG_TEMPERATURE_GAP, FLAG_CATALYST_NOT_COSTED),
+            (FLAG_TEMPERATURE_GAP, FLAG_CATALYST_NOT_COSTED, _UNCONFIRMED),
         ),
     ),
     "C-101A/B": (
@@ -204,9 +208,15 @@ def lmtd(dt1: float, dt2: float) -> float:
     """Log-mean temperature difference of two terminal differences, both above 0."""
     a = metrics.positive("terminal difference 1 (K)", dt1)
     b = metrics.positive("terminal difference 2 (K)", dt2)
-    if math.isclose(a, b, rel_tol=1e-12, abs_tol=0.0):
+    if a == b:
         return a
-    return (a - b) / math.log(a / b)
+    lo, hi = min(a, b), max(a, b)
+    delta = hi - lo
+    relative_difference = delta / lo
+    if math.isfinite(relative_difference):
+        return delta / math.log1p(relative_difference)
+    # The ratio can overflow even when the logarithmic mean is representable.
+    return delta / (math.log(hi) - math.log(lo))
 
 
 def terminal_differences(
@@ -280,6 +290,10 @@ class SizedItem:
     size_unit: str | None
     flags: tuple[str, ...] = ()
     missing: tuple[str, ...] = ()
+    scope: str | None = None
+    pressure: capex_costing.OperatingPressure | None = None
+    diameter: capex_costing.Observation | None = None
+    tray_count: int | None = None
 
 
 # Point 14: the size kinds of the table, with the unit of each and the field
@@ -303,35 +317,87 @@ def _field(unit: str, key: str, name: str) -> str:
     return f"{key[len(unit) :].strip(' /')}_{name}" if key.startswith(unit) else name
 
 
+def service_u(settings: Mapping[str, Any], service: str) -> tuple[float | None, str]:
+    """The resolved service coefficient in W/m2 K and its settings path."""
+    path = f"sizing.u_by_service_W_m2K.{service}"
+    sizing_rows = settings.get("sizing", {})
+    table = (
+        sizing_rows.get("u_by_service_W_m2K", {})
+        if isinstance(sizing_rows, Mapping)
+        else {}
+    )
+    cell = table.get(service) if isinstance(table, Mapping) else None
+    if cell is None or (isinstance(cell, Mapping) and cell.get("value") is None):
+        return None, path
+    value = metrics.setting_number(settings, "sizing", "u_by_service_W_m2K", service)
+    return metrics.positive(path, value), path
+
+
+def area_coefficient(
+    settings: Mapping, key: str, utility: str | None, *, scope: str | None = None
+) -> tuple[float | None, str]:
+    """Return the bound U or the specific missing path for the E2 read planner."""
+    if scope == "cs4" and "capex_inputs" in settings:
+        # E-104 and E-106 are identified by these column duties and utilities.
+        column_utilities = {"T-101/cond": "Cooling Water", "T-101/reb": "MP Steam"}
+        if key in column_utilities and utility != column_utilities[key]:
+            return None, f"unmatched cs4 column duty {key} on {utility!r}"
+        if key in ("E-103", "E-105"):
+            steam = utility is not None and metrics.utility_family(utility) == "steam"
+            if (key == "E-103" and not steam) or (
+                key == "E-105" and utility != "Cooling Water"
+            ):
+                return None, f"no approved U for the {key} duty on {utility!r}"
+            return capex_costing.sizing_value(
+                settings,
+                scope,
+                key,
+                "overall_heat_transfer_coefficient",
+                correction=F_UTILITY_EXCHANGER,
+            )
+    service = CS4_SERVICES.get(key)
+    if service is None:
+        return None, "no shipped U service fits (H5)"
+    return service_u(settings, service)
+
+
 def _area(
     settings: Mapping[str, Any],
     key: str,
     duty_kW: float | None,
     utility: str | None,
     stream_T_C: Mapping[str, float] | None,
+    *,
+    scope: str | None = None,
+    physical_ends: tuple[capex_costing.Observation, capex_costing.Observation]
+    | None = None,
 ) -> tuple[float | None, list[str]]:
     flags: list[str] = []
-    service = CS4_SERVICES.get(key)
     ends = CS4_EXCHANGER_STREAMS.get(key)
     if duty_kW is None:
         return None, [f"{FLAG_AREA_NOT_COMPUTED}: the duty read is missing"]
-    if service is None:
-        return None, [f"{FLAG_AREA_NOT_COMPUTED}: no shipped U service fits (H5)"]
-    if ends is None:
-        return None, [f"{FLAG_AREA_NOT_COMPUTED}: no reachable read of the inlet"]
-    if stream_T_C is None:
-        return None, [
-            f"{FLAG_AREA_NOT_COMPUTED}: raw group stream_T_C absent (session I adds it)"
-        ]
-    if ends[0] not in stream_T_C or ends[1] not in stream_T_C:
-        return None, [f"{FLAG_AREA_NOT_COMPUTED}: no temperature read of {ends}"]
-    table = settings.get("sizing", {}).get("u_by_service_W_m2K", {})
-    cell = table.get(service) if isinstance(table, Mapping) else None
-    if not isinstance(cell, Mapping) or cell.get("value") is None:
-        return None, [
-            f"{FLAG_AREA_NOT_COMPUTED}: sizing.u_by_service.{service} missing"
-        ]
-    u = metrics.positive(f"sizing.u_by_service.{service}", cell["value"])
+    u, path = area_coefficient(settings, key, utility, scope=scope)
+    if u is None:
+        detail = (
+            f"{path} missing" if path.startswith(("sizing.", "capex_inputs.")) else path
+        )
+        return None, [f"{FLAG_AREA_NOT_COMPUTED}: {detail}"]
+    if physical_ends is not None:
+        t_in, t_out = (capex_costing.observed(read) for read in physical_ends)
+        if t_in is None or t_out is None:
+            return None, [
+                f"{FLAG_AREA_NOT_COMPUTED}: missing bound process-end temperature"
+            ]
+    else:
+        if ends is None:
+            return None, [f"{FLAG_AREA_NOT_COMPUTED}: no reachable read of the inlet"]
+        if stream_T_C is None:
+            return None, [
+                f"{FLAG_AREA_NOT_COMPUTED}: raw group stream_T_C absent (session I adds it)"
+            ]
+        if ends[0] not in stream_T_C or ends[1] not in stream_T_C:
+            return None, [f"{FLAG_AREA_NOT_COMPUTED}: no temperature read of {ends}"]
+        t_in, t_out = stream_T_C[ends[0]], stream_T_C[ends[1]]
     row = metrics.wide_row(settings, "utilities", utility) if utility else None
     supply = (
         None
@@ -344,19 +410,93 @@ def _area(
         ]
     back = metrics.row_value(row, "return_T_C", path=f"utilities.{utility}")
     heating = metrics.utility_family(utility) in metrics.HEATING_FAMILIES
-    dt1, dt2 = terminal_differences(
-        stream_T_C[ends[0]], stream_T_C[ends[1]], supply, back, heating=heating
-    )
+    dt1, dt2 = terminal_differences(t_in, t_out, supply, back, heating=heating)
+    if scope == "cs4" and duty_kW != 0:
+        if (key == "E-103" and t_out <= t_in) or (key == "E-105" and t_out >= t_in):
+            direction = "increase" if heating else "decrease"
+            return None, [
+                f"{FLAG_AREA_NOT_COMPUTED}: {key} sensible liquid service requires a "
+                f"temperature {direction} from inlet {t_in:g} to outlet {t_out:g} °C"
+            ]
     if dt1 <= 0 or dt2 <= 0:
         return None, [
             f"{FLAG_AREA_NOT_COMPUTED}: a terminal difference at or below 0 "
             f"({dt1!r} K, {dt2!r} K)"
         ]
     flags.append(FLAG_F_ASSUMED)
-    if ends[0] == ends[1]:
-        flags.append("process side taken as isothermal at the column bottoms")
+    if ends is not None and ends[0] == ends[1]:
+        if physical_ends is None or physical_ends[0] == physical_ends[1]:
+            flags.append("process side taken as isothermal at the column bottoms")
     area = exchanger_area_m2(duty_kW, u, F_UTILITY_EXCHANGER, lmtd(dt1, dt2))
     return area, flags
+
+
+def _bed_volume(
+    names: Sequence[str], volumes: Mapping[str, float] | None
+) -> tuple[float | None, list[str]]:
+    if not names or volumes is None:
+        return None, ["volume: the bed volumes are missing from the row"]
+    flags = []
+    values = []
+    for name in names:
+        if name not in volumes:
+            flags.append(f"volume: the bed volumes are missing from the row ({name})")
+            continue
+        value = metrics.finite(f"bed volume {name}", volumes[name])
+        if value <= 0:
+            flags.append(f"volume: {name} is nonpositive ({value!r} m3)")
+        values.append(value)
+    return (None if flags else math.fsum(values)), flags
+
+
+def _record_flags(
+    by_unit: dict[str, list[str]], unit: str, key: str, messages: Sequence[str]
+) -> None:
+    unit_flags = by_unit.setdefault(unit, [])
+    for text in messages:
+        message = text if key == unit else f"{key}: {text}"
+        if message not in unit_flags:
+            unit_flags.append(message)
+
+
+def _cs4_item(unit: str, spec: CostSpec) -> bool:
+    choices = CS4_COST_TABLE.get(unit)
+    return isinstance(choices, tuple) and any(
+        entry.key == spec.key and entry.size == spec.size for entry in choices
+    )
+
+
+def _bound_purchase(settings: Mapping, unit: str, spec: CostSpec) -> Mapping | None:
+    if not _cs4_item(unit, spec):
+        return None
+    return capex_costing.purchase(settings, "cs4", spec.key)
+
+
+def _separator_size(
+    settings: Mapping, unit: str, physical: capex_costing.PhysicalInputs
+):
+    fill, path = capex_costing.sizing_value(
+        settings, "cs4", unit, "working_fill_fraction"
+    )
+    if fill is None:
+        return None, [
+            f"volume: {path} missing; a supported inventory basis is required"
+        ]
+    flow = physical.separators.get(unit)
+    throughput = capex_costing.observed(flow.liquid_m3_h) if flow else None
+    if flow is None or throughput is None or throughput <= 0:
+        return None, ["volume: scaled, verified liquid throughput (m3/h) missing"]
+    if (
+        flow.holdup_setting not in ("holdup_min_feed", "holdup_min_reflux")
+        or not flow.holdup_source.strip()
+    ):
+        return None, ["volume: a supported workbook holdup assignment is missing"]
+    if not flow.capacity_source.strip():
+        return None, ["volume: supporting separator vapour-capacity check missing"]
+    minutes = metrics.positive(
+        "holdup (min)", metrics.setting_number(settings, "sizing", flow.holdup_setting)
+    )
+    return throughput * minutes / (60 * fill), []
 
 
 def size_items(
@@ -371,6 +511,8 @@ def size_items(
     beds: Mapping[str, Sequence[str]],
     compressor_efficiency: Mapping[str, float],
     columns: Mapping[str, tuple[int, bool]],
+    scope: str | None = None,
+    physical: capex_costing.PhysicalInputs | None = None,
 ) -> tuple[list[SizedItem], dict[str, dict[str, Any]], dict[str, list[str]]]:
     """Every item of the table sized from one point's scaled reads.
 
@@ -378,6 +520,10 @@ def size_items(
     by unit. A size that waits is None and flagged; nothing is raised for a
     converged point's values.
     """
+    # The caller must bind the study and its equipment/duties explicitly. Names and
+    # CostSpec equality alone cannot identify the plant.
+    scoped = scope == "cs4" and "capex_inputs" in settings
+    reads = physical or capex_costing.PhysicalInputs()
     items: list[SizedItem] = []
     sizes: dict[str, dict[str, Any]] = {}
     flags: dict[str, list[str]] = {}
@@ -385,10 +531,25 @@ def size_items(
         if isinstance(specs, str):
             continue
         for spec in specs:
+            assigned = _bound_purchase(settings, unit, spec) if scoped else None
+            if assigned is not None:
+                spec = replace(
+                    spec,
+                    equipment_class=assigned["equipment_class"],
+                    reason=assigned["basis"],
+                    flags=tuple(flag for flag in spec.flags if flag != _UNCONFIRMED),
+                )
+            diameter = reads.diameters_m.get(unit) if scoped else None
+            d = capex_costing.observed(diameter)
+            tray_count = None
             size_unit, name = SIZE_KINDS[spec.size]
             item_flags = list(spec.flags)
+            if spec.reason == _UNCONFIRMED:
+                item_flags.append(spec.reason)
             size: float | None = None
-            if spec.size == "shaft_power":
+            if scoped and not _cs4_item(unit, spec):
+                item_flags.append("no authenticated cs4 equipment and duty mapping")
+            elif spec.size == "shaft_power":
                 value = powers_kW.get(unit)
                 size = None if value is None else abs(value)
             elif spec.size == "fluid_power":
@@ -407,59 +568,80 @@ def size_items(
                     duties_kW.get(spec.key),
                     utilities.get(spec.key),
                     stream_T_C,
+                    scope="cs4" if scoped else None,
+                    physical_ends=reads.exchanger_ends_C.get(spec.key)
+                    if scoped
+                    else None,
                 )
                 item_flags.extend(more)
             elif spec.size == "bed_volume":
-                names = beds.get(unit, ())
-                if (
-                    bed_volumes_m3 is not None
-                    and names
-                    and all(n in bed_volumes_m3 for n in names)
-                ):
-                    size = math.fsum(
-                        metrics.positive(f"bed volume {n}", bed_volumes_m3[n])
-                        for n in names
-                    )
-                else:
-                    item_flags.append(
-                        "volume: the bed volumes are missing from the row"
-                    )
+                size, more = _bed_volume(beds.get(unit, ()), bed_volumes_m3)
+                item_flags.extend(more)
             elif spec.size == "vessel_volume":
-                item_flags.append(FLAG_VESSEL_WAITS)
+                if scoped:
+                    size, more = _separator_size(settings, unit, reads)
+                    item_flags.extend(more)
+                else:
+                    item_flags.append(FLAG_VESSEL_WAITS)
             elif spec.size in ("tower_volume", "tray_area"):
-                item_flags.append(FLAG_DIAMETER_NOT_PINNED)
-                if spec.size == "tower_volume" and unit in columns:
+                if d is None or d <= 0:
+                    item_flags.append(FLAG_DIAMETER_NOT_PINNED)
+                if unit in columns and (spec.size == "tower_volume" or scoped):
                     n_stages, has_cr = columns[unit]
                     column = metrics.column_size(
                         settings, n_stages=n_stages, has_condenser_or_reboiler=has_cr
                     )
-                    sizes.setdefault(unit, {})["diameter_m"] = None
+                    tray_count = column.trays
+                    sizes.setdefault(unit, {})["diameter_m"] = (
+                        d if d and d > 0 else None
+                    )
                     sizes[unit]["height_m"] = column.height_m
+                    if d is not None and d > 0:
+                        area = math.pi * d**2 / 4
+                        size = (
+                            area * column.height_m
+                            if spec.size == "tower_volume"
+                            else area
+                        )
             if size is not None and size == 0:
                 size = None
                 item_flags.append("size: zero, no cost item")
             sizes.setdefault(unit, {})[_field(unit, spec.key, name)] = size
-            if size is not None:
+            if size is not None and (not scoped or assigned is not None):
                 row = metrics.correlation_row(settings, spec.equipment_class)
-                purchased = (
-                    metrics.purchased_cost(
-                        settings, spec.equipment_class, size, row["size_unit"]
+                if scoped:
+                    # On this path never even extrapolate a purchased cost outside its range.
+                    if row["size_unit"] != size_unit:
+                        raise MetricsError(
+                            f"{spec.key!r}: incompatible purchased-size unit {size_unit!r}"
+                        )
+                    if size < row["s_min"]:
+                        item_flags.append(metrics.FLAG_SIZE_BELOW_S_MIN)
+                    elif size > row["s_max"]:
+                        item_flags.append(metrics.FLAG_SIZE_ABOVE_S_MAX)
+                else:
+                    item_flags.extend(
+                        metrics.purchased_cost(
+                            settings, spec.equipment_class, size, size_unit
+                        ).flags
                     )
-                    if row.get("size_unit") == size_unit
-                    else None
+            if scoped and assigned is None:
+                item_flags.append(
+                    f"capex_inputs.items.cs4.{spec.key}: missing or inapplicable assignment"
                 )
-                if purchased is None:
-                    raise MetricsError(
-                        f"{spec.equipment_class!r} takes its size in "
-                        f"{row.get('size_unit')!r}, the table gives {size_unit!r}"
-                    )
-                item_flags.extend(purchased.flags)
-            flags.setdefault(unit, []).extend(
-                f"{spec.key}: {text}" if spec.key != unit else text
-                for text in item_flags
-            )
+            _record_flags(flags, unit, spec.key, item_flags)
             items.append(
-                SizedItem(unit=unit, spec=spec, size=size, size_unit=size_unit)
+                SizedItem(
+                    unit,
+                    spec,
+                    size,
+                    size_unit,
+                    flags=tuple(item_flags),
+                    scope="cs4" if scoped else None,
+                    pressure=reads.pressures.get(spec.key) if scoped else None,
+                    diameter=diameter,
+                    tray_count=tray_count,
+                )
             )
     return items, sizes, {k: sorted(set(v)) for k, v in flags.items()}
 
@@ -483,14 +665,131 @@ def class_gaps(settings: Mapping[str, Any], classes: Sequence[str]) -> tuple[str
     return tuple(gaps)
 
 
+def cost_table_gaps(
+    settings: Mapping,
+    table: Mapping[str, tuple[CostSpec, ...] | str],
+    *,
+    scope: str | None = None,
+) -> tuple[str, ...]:
+    """Static C0 gaps. Physical readings are assessed separately at the evaluation."""
+    purchases = [
+        (unit, spec)
+        for unit, specs in table.items()
+        if not isinstance(specs, str)
+        for spec in specs
+    ]
+    if scope != "cs4" or "capex_inputs" not in settings:
+        return class_gaps(settings, [spec.equipment_class for _, spec in purchases])
+    gaps = []
+    for unit, spec in purchases:
+        row = _bound_purchase(settings, unit, spec)
+        if row is None:
+            gaps.append(f"capex_inputs.items.cs4.{spec.key}")
+        else:
+            metrics.correlation_row(settings, row["equipment_class"])
+            fields = (
+                ("B1", "B2", "F_M")
+                if row["form"] == "equation_a4"
+                else ("F_BM", "F_BM0")
+            )
+            gaps.extend(
+                f"capex_inputs.items.cs4.{spec.key}.{k}"
+                for k in fields
+                if row.get(k) is None
+            )
+    return tuple(sorted(set(gaps)))
+
+
+def _scoped_capex(
+    settings: Mapping, items: Sequence[SizedItem], flags_by_unit, costing_factors
+):
+    missing: set[str] = set()
+    by_unit: dict[str, dict[str, float]] = {}
+    seen: set[str] = set()
+    for item in items:
+        key = item.spec.key
+        if key in seen:
+            raise MetricsError(f"duplicate scoped cost item {key!r}")
+        seen.add(key)
+        row = _bound_purchase(settings, item.unit, item.spec)
+        reasons = list(item.missing)
+        if row is None:
+            reasons.append(f"missing scoped assignment for {key}")
+        elif row["equipment_class"] != item.spec.equipment_class:
+            reasons.append(f"{key}: purchase class changed since sizing")
+            row = None
+        pressure = capex_costing.pressure_factors(
+            settings, row, item.pressure, item.diameter
+        )
+        if costing_factors is not None:
+            costing_factors[key] = pressure
+        if item.size is None:
+            reasons.append(f"size of {key}")
+        elif row is not None:
+            basis = metrics.correlation_row(settings, row["equipment_class"])
+            if item.size_unit != basis["size_unit"]:
+                raise MetricsError(
+                    f"{key}: incompatible purchased-size unit {item.size_unit!r}"
+                )
+            if not basis["s_min"] <= item.size <= basis["s_max"]:
+                reasons.append(
+                    f"size of {key} outside [{basis['s_min']}, {basis['s_max']}] {item.size_unit}"
+                )
+        factors = None
+        if row is not None:
+            factors, cause = capex_costing.module_factors(
+                row, pressure, item.tray_count
+            )
+            if cause:
+                reasons.append(f"{key}: {cause}")
+        if reasons:
+            missing.update(reasons)
+            if flags_by_unit is not None:
+                _record_flags(flags_by_unit, item.unit, key, reasons)
+            continue
+        cp = metrics.purchased_cost(
+            settings, row["equipment_class"], item.size, item.size_unit
+        ).cp0_USD
+        part = by_unit.setdefault(
+            item.unit, {"bare_module": 0.0, "base_bare_module": 0.0}
+        )
+        for name, mult in zip(
+            ("bare_module", "base_bare_module"), factors, strict=True
+        ):
+            part[name] += metrics.positive(f"{key}: {name}", cp * mult) / 1e6
+    if missing or not items:
+        return None, None, tuple(sorted(missing or {"no cost item"}))
+    factor = metrics.positive(
+        "contingency_fee_factor",
+        metrics.setting_number(settings, "economics", "contingency_fee_factor"),
+    )
+    total = factor * math.fsum(unit["bare_module"] for unit in by_unit.values())
+    return (
+        metrics.positive("scoped total module cost", total),
+        dict(sorted(by_unit.items())),
+        (),
+    )
+
+
 def capex_or_missing(
-    settings: Mapping[str, Any], items: Sequence[SizedItem]
+    settings: Mapping[str, Any],
+    items: Sequence[SizedItem],
+    *,
+    flags_by_unit: dict[str, list[str]] | None = None,
+    costing_factors: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[float | None, dict[str, dict[str, float]] | None, tuple[str, ...]]:
     """CapEx (MUSD) and its breakdown by unit, or None with the reasons.
 
     CapEx needs every item's size and every class's factors; anything short of
     that gives None and the missing rows, never a partial sum (G's point 8).
+    When supplied, flags_by_unit receives the costing flags with their item keys.
     """
+    if any(item.scope is not None for item in items):
+        if any(item.scope != "cs4" for item in items):
+            raise MetricsError(
+                "inconsistent purchase scopes in one capital-cost calculation"
+            )
+        return _scoped_capex(settings, items, flags_by_unit, costing_factors)
     missing: list[str] = []
     for item in items:
         if item.size is None:
@@ -515,7 +814,10 @@ def capex_or_missing(
     )
     by_unit: dict[str, dict[str, float]] = {}
     for item in items:
-        entry = costed.item(item.spec.key).as_json()
+        item_cost = costed.item(item.spec.key)
+        if flags_by_unit is not None:
+            _record_flags(flags_by_unit, item.unit, item.spec.key, item_cost.flags)
+        entry = item_cost.as_json()
         unit = by_unit.setdefault(
             item.unit, {"bare_module": 0.0, "base_bare_module": 0.0}
         )

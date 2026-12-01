@@ -57,7 +57,12 @@ def cs4(cs4_workbook: Path) -> dict:
 
 def _loads(oracle: dict, scale: float = 1.0) -> list[Load]:
     return [
-        Load(key, utility, oracle["duties_kW"][name] * scale)
+        Load(
+            key,
+            utility,
+            oracle["duties_kW"][name] * scale,
+            drive_efficiency=1.0 if utility == "Electricity" else None,
+        )
         for key, (name, utility) in CS4_STREAMS.items()
     ]
 
@@ -183,6 +188,43 @@ class TestProbe11:
             (d["Q-P-101AB"] + d["Q-C-101AB"]) / 1000
         )
 
+    def test_net_furnace_energy_survives_a_missing_fuel_row(self, cs4):
+        rows = ec.read_rows({**cs4, "prices": {}}, ["Fired Heat"])
+        result = ec.compute(
+            rows, [Load("H-101", "Fired Heat", 1000)], product_kg_h=1000
+        )
+        assert result.energy_GJ_t == pytest.approx(3.6 / 0.85)
+        assert result.final_thermal_MW == 1
+        assert result.co2e_kg_t is None
+        assert "prices.<fuel> (a row of role fuel)" in result.missing
+
+    @pytest.mark.parametrize(
+        ("utility", "factor_basis", "energy_per_t", "emissions_per_t"),
+        [
+            ("Fired Heat", "NCV", 3.6 / 0.85, 3.6 / 0.85 * 56.15),
+            ("Fired Heat", "HHV", 3.6 / 0.85, None),
+            ("HP Steam", "HHV", None, 3.6 / 0.80 * 56.15),
+            ("HP Steam", "NCV", None, None),
+        ],
+    )
+    def test_missing_ratio_affects_only_the_terms_requiring_conversion(
+        self, cs4, utility, factor_basis, energy_per_t, emissions_per_t
+    ):
+        factor = cs4["emissions"]["natural_gas_combustion"]
+        factor.update(basis=factor_basis, ncv_over_gcv=None)
+        rows = ec.read_rows(cs4, [utility])
+        result = ec.compute(rows, [Load("Q", utility, 1000)], product_kg_h=1000)
+        assert result.final_thermal_MW == 1
+        if energy_per_t is None:
+            assert result.energy_GJ_t is None
+        else:
+            assert result.energy_GJ_t == pytest.approx(energy_per_t)
+        if emissions_per_t is None:
+            assert result.co2e_kg_t is None
+        else:
+            assert result.co2e_kg_t == pytest.approx(emissions_per_t)
+        assert "emissions.natural_gas_combustion.ncv_over_gcv" in rows.missing
+
     def test_cooling_water_enters_no_number(self, cs4, oracle):
         loads = _loads(oracle)
         r = ec.compute(_rows(cs4), loads, product_kg_h=_product_kg_h(oracle))
@@ -220,10 +262,42 @@ class TestProbe11:
         b = ec.compute(rows, _loads(oracle, s), product_kg_h=12500.0)
         assert "co2e_kg_t" not in b.flags
 
-    def test_electricity_is_flagged_for_its_drive_efficiency(self, cs4, oracle):
-        r = ec.compute(_rows(cs4), _loads(oracle), product_kg_h=_product_kg_h(oracle))
-        assert r.flags["P-101A/B"] == (metrics.FLAG_DRIVE_EFFICIENCY,)
-        assert r.flags["C-101A/B"] == (metrics.FLAG_DRIVE_EFFICIENCY,)
+    def test_electricity_drawn_drives_primary_energy_and_scope2(self, cs4):
+        rows = ec.read_rows(cs4, ["Electricity"])
+        loads = [
+            Load("pump", "Electricity", -86, 0.86),
+            Load("compressor", "Electricity", 90, 0.90),
+        ]
+        result = ec.compute(rows, loads, product_kg_h=1000)
+        assert result.duty_by_utility_kW == {"Electricity": 176}
+        assert result.final_electrical_MW == pytest.approx(0.2)
+        assert result.primary_MW == pytest.approx(0.2 * rows.primary_energy_factor)
+        assert result.energy_GJ_t == pytest.approx(
+            0.2 * rows.primary_energy_factor * 3.6
+        )
+        assert result.co2e_kg_t == pytest.approx(200 * rows.grid_kg_kWh)
+        assert result.flags["pump"] == (metrics.FLAG_DUTY_SIGN,)
+
+    @pytest.mark.parametrize("shaft_kW", [0, 86])
+    def test_missing_efficiency_keeps_shaft_power_and_thermal_terms(
+        self, cs4, shaft_kW
+    ):
+        rows = ec.read_rows(cs4, ["Electricity", "Fired Heat"])
+        result = ec.compute(
+            rows,
+            [Load("missing", "Electricity", shaft_kW), Load("H", "Fired Heat", 1000)],
+            product_kg_h=1000,
+        )
+        assert result.missing == ("drive efficiency of missing",)
+        assert result.duty_by_utility_kW == {
+            "Electricity": shaft_kW,
+            "Fired Heat": 1000,
+        }
+        assert result.final_thermal_MW == 1
+        assert result.scope1_fired_kg_h == pytest.approx(3.6 / 0.85 * 56.15)
+        assert result.final_electrical_MW is None and result.scope2_kg_h is None
+        assert result.primary_MW is None and result.energy_GJ_t is None
+        assert result.co2e_kg_t is None and result.co2e_annual_t_y is None
 
 
 class TestEdges:

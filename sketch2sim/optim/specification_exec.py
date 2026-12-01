@@ -24,7 +24,8 @@ result logged as soon as it returns:
 5. ``writes``: every value of ``solve_order`` under the hold, each read back, the goals
    later. ``specification.REACTION_SET_FIRST`` False swaps 4 and 5 into schemas section
    2's order.
-6. ``release`` with :func:`wait_quiescent`, then ``column_startup``: the column test
+6. ``release`` with :func:`wait_quiescent`. Run 3 then reads the active law and both
+   beds' sets through fresh handles. Next comes ``column_startup``: the column test
    (plan section 7.1), one ``cf.Run()`` when it fails.
 7. ``final_specs``: the condenser-temperature specification created, every goal read
    back, the final specifications active, ``cf.Run()``, the column test (with
@@ -58,6 +59,7 @@ import hashlib
 import json
 import math
 import time
+import uuid
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -67,14 +69,19 @@ from . import gate, spec_manifest
 from .hysys import HysysSession, SessionError, SessionTimeout
 from .specification import (
     BASE_CASE_FILE,
+    BASIS_CODES,
+    CS4_CONDITIONED_VERSION,
+    CS4_PARTIAL_STOICH_VERSION,
     D1_RECORD_FILE,
-    D1_VERSION,
     FIRST_EXECUTIONS_RUN3,
     FORK_ROOT,
     GATE_RECORD_FILE,
     GATED_MANIFEST_FILE,
     LOOKUP_WORDS,
     MATCH_REPORT_FILE,
+    ORACLE_LAW_MEMBERS,
+    ORACLE_LAW_VECTORS,
+    RUN3_D1_VERSION,
     TRAY_SECTION,
     Activate,
     AddTemperatureSpec,
@@ -101,13 +108,19 @@ from .specification import (
     match_report,
     oracle_match_inputs,
     reactor_check,
+    same_law_value,
     same_value,
+    snapshot_readings,
 )
 
 __all__ = [
     "QUIESCENCE_POLL_S",
     "SENTINEL",
+    "CS4Conditioning",
+    "ConditioningEvidence",
+    "ConditioningRequest",
     "D1Result",
+    "observe_d1_endpoint",
     "build_reaction_set",
     "case_lookup",
     "run_d1",
@@ -163,6 +176,37 @@ class D1Result:
     verdict: str | None
 
 
+@dataclass(frozen=True)
+class ConditioningRequest:
+    """Identity of the live D1 invocation passed to its one conditioning callback."""
+
+    registration_uuid: str
+    run_id: str
+    manifest_sha256: str
+    opened_path: Path
+
+
+@dataclass(frozen=True)
+class ConditioningEvidence:
+    """Raw excursions and observations returned by the registered Run 6 science driver."""
+
+    request: ConditioningRequest
+    baseline: dict[str, Any]
+    hot_move: dict[str, Any]
+    return_move: dict[str, Any]
+    returned: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class CS4Conditioning:
+    """The Run 6 host binds an authenticated D0 opening, numerical reference and hook."""
+
+    registration_uuid: str
+    opened_path: str | Path
+    reference_copy: str | Path
+    observe: Callable[[HysysSession, ConditioningRequest], ConditioningEvidence]
+
+
 def _attr(obj: Any, path: str) -> Any:
     for part in path.split("."):
         obj = getattr(obj, part)
@@ -193,11 +237,22 @@ def _names(value: Any) -> tuple[str, ...]:
 
 def _short(value: Any) -> Any:
     """A JSON-safe short form of a call's result, for the log."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
     if value is None or isinstance(value, bool | int | float | str):
         return value
     if isinstance(value, list | tuple):
         return [_short(v) for v in value][:40]
     return type(value).__name__
+
+
+def _partial_values(value: Any) -> Any:
+    """Freeze the complete observed prefix for a strict JSON journal, including bad raw reads."""
+    if isinstance(value, Mapping):
+        return {key: _partial_values(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_partial_values(item) for item in value]
+    return _short(value)
 
 
 class _Recorder:
@@ -310,11 +365,43 @@ class _Run:
     blocks: list[dict[str, Any]] = field(default_factory=list)
     law_read_back: dict[str, Any] = field(default_factory=dict)
     law_after_end: dict[str, Any] = field(default_factory=dict)
+    observed_law: dict[str, Any] | None = None
+    conditioning: dict[str, Any] | None = None
+    endpoint: dict[str, Any] | None = None
     set_handle: Any = None
     last_polls: int = 0
     oracle: OracleInputs | None = None
     oracle_record: dict[str, Any] | None = None
     tags: list[dict[str, Any]] = field(default_factory=list)
+
+    def start_endpoint(
+        self, phase: str, registration_uuid: str, opened_path: str | Path
+    ) -> None:
+        self.endpoint = {
+            "phase": phase,
+            "registration_uuid": registration_uuid,
+            "run_id": self.out.name,
+            "opened_path": str(opened_path),
+            "failed_at": "entry",
+            "observations": {},
+        }
+
+    def endpoint_stage(self, stage: str, **completed: Any) -> None:
+        if self.endpoint is not None:
+            self.endpoint["failed_at"] = stage
+            self.endpoint["observations"].update(completed)
+
+    def endpoint_failure(self, error: BaseException) -> None:
+        if self.endpoint is not None:
+            self.log(
+                "d1_endpoint_partial",
+                _partial_values(
+                    {
+                        **self.endpoint,
+                        "error": {"type": type(error).__name__, "message": str(error)},
+                    }
+                ),
+            )
 
     # -- the log
     def call(
@@ -1031,12 +1118,33 @@ class _Run:
             self.hold()
         elif isinstance(step, Release):
             self.release(step.label)
+            if step.observe_law:
+                try:
+                    self.observed_law = _first_release_law(self)
+                except Exception as error:
+                    if gate.is_com_error(error):
+                        raise SpecificationError(
+                            f"run 3's first-release reaction evidence is unreadable: {error}"
+                        ) from error
+                    raise
         elif isinstance(step, BuildReactionSet):
             build_reaction_set(self, step)
         elif isinstance(step, BedGeometry):
             self.bed_geometry(step)
         elif isinstance(step, BedSet):
-            self.bed_set(step)
+            try:
+                self.bed_set(step)
+            except Exception as error:
+                version = self.plan.inputs["base_key_inputs"]["d1_version"]
+                if version in (
+                    RUN3_D1_VERSION,
+                    CS4_PARTIAL_STOICH_VERSION,
+                    CS4_CONDITIONED_VERSION,
+                ) and gate.is_com_error(error):
+                    raise SpecificationError(
+                        f"{step.bed}: held attachment or set read-back failed: {error}"
+                    ) from error
+                raise
         elif isinstance(step, TeeSplits):
             self.tee_splits(step)
         elif isinstance(step, Activate):
@@ -1132,7 +1240,7 @@ def build_reaction_set(run: _Run, step: BuildReactionSet) -> None:
         back = run.call(f"kinetic_reaction.{member}.get", lambda: getattr(rxn, member))
         back = tuple(back) if isinstance(back, list | tuple) else back
         read_back[member] = back
-        if not same_value(back, value):
+        if not step.matches(member, back, value):
             raise SpecificationError(
                 f"{law.reaction}.{member}: read back {back!r} after {value!r}"
             )
@@ -1203,28 +1311,79 @@ def build_reaction_set(run: _Run, step: BuildReactionSet) -> None:
         read_back=run.law_read_back,
         ok=True,
     )
-    _after_end(run, step, rxn)
+    try:
+        _after_end(run, step, rxn)
+    except Exception as error:
+        if step.run3_acceptance and gate.is_com_error(error):
+            raise SpecificationError(
+                f"after EndBasisChange the held set or law is unreadable: {error}"
+            ) from error
+        raise
+
+
+def _held_stoichiometry(
+    value: Any, written: tuple[float, ...], *, partial: bool
+) -> str:
+    """Classify a held vector without filling in any unreadable coefficient."""
+    if not isinstance(value, tuple) or len(value) != len(written):
+        return "mismatch"
+    if any(isinstance(v, bool) or not isinstance(v, int | float) for v in value):
+        return "mismatch"
+    if SENTINEL not in value:
+        return (
+            "matched"
+            if same_law_value("ReactantStoichCoefValue", value, written)
+            else "mismatch"
+        )
+    for coefficient, expected in zip(value, written, strict=True):
+        if coefficient != SENTINEL and (not partial or coefficient != expected):
+            return "mismatch"
+    return "deferred"
 
 
 def _after_end(run: _Run, step: BuildReactionSet, rxn: Any) -> None:
     """After ``EndBasisChange``, with the solver held: the set must be the package's and
     the case's, and the law must read as written through the handle ``Reactions.Add``
-    returned and then through a fresh ``Reactions.Item``. Each read is recorded, one
-    that raises a COM error too (its error, not its value), before D1 decides; a server
-    that is gone ends the block as any COM error does."""
+    returned and then through a fresh ``Reactions.Item``. Run 3 deferred a full
+    stoichiometric sentinel vector and E_FAIL on Arrhenius parameters and heat.
+    The separately versioned cs4 profile also permits matching partial vectors.
+    Each deferral requires a complete fresh observation after the first release."""
     law = step.law
+    partial_stoichiometry = run.plan.inputs["base_key_inputs"]["d1_version"] in (
+        CS4_PARTIAL_STOICH_VERSION,
+        CS4_CONDITIONED_VERSION,
+    )
     problems: list[str] = []
 
-    def attempt(label: str, use: str, fn: Callable[[], Any], **context: Any) -> Any:
+    def attempt(
+        label: str,
+        use: str,
+        fn: Callable[[], Any],
+        *,
+        defer_e_fail: bool = False,
+        **context: Any,
+    ) -> Any:
         try:
             return run.call(use, fn, **context), None
         except Exception as error:
-            if not gate.is_com_error(error) or _server_gone(error):
+            codes = gate.com_codes(error)
+            if codes is None or _server_gone(error):
                 raise
-            problems.append(
-                f"after EndBasisChange, {label} raised {type(error).__name__}"
-            )
-            return None, {"error": f"{type(error).__name__}: {error}"}
+            diagnostic = {
+                "error": f"{type(error).__name__}: {error}",
+                "hresult": codes[0],
+                "scode": codes[1],
+            }
+            # com_codes returns an inner code only for DISP_E_EXCEPTION.
+            if defer_e_fail and _E_FAIL in codes:
+                diagnostic["deferred"] = (
+                    "observed E_FAIL; mandatory after first release"
+                )
+            else:
+                problems.append(
+                    f"after EndBasisChange, {label} raised {type(error).__name__}"
+                )
+            return None, diagnostic
 
     sets: dict[str, Any] = {}
     package = run.package()
@@ -1264,19 +1423,48 @@ def _after_end(run: _Run, step: BuildReactionSet, rxn: Any) -> None:
                 run.law_after_end[handle_name] = error
                 continue
         seen: dict[str, Any] = {}
-        for member, wanted in law.written():
+        members = list(law.written())
+        if step.run3_acceptance:
+            members.extend(
+                (
+                    ("BasisUnits", law.basis_units),
+                    ("RateUnits", law.rate_units),
+                    ("HeatOfReactionValue", None),
+                )
+            )
+        for member, wanted in members:
             value, error = attempt(
                 f"through {handle_name}, {member}",
                 f"kinetic_reaction.{member}.get@after_end",
                 lambda m=member, h=handle: getattr(h, m),
                 handle=handle_name,
+                defer_e_fail=step.run3_acceptance
+                and (
+                    member in ORACLE_LAW_MEMBERS.values()
+                    or member == "HeatOfReactionValue"
+                ),
             )
             if error is not None:
                 seen[member] = error
                 continue
             value = tuple(value) if isinstance(value, list | tuple) else value
             seen[member] = _short(value)
-            if not same_value(value, wanted):
+            if step.run3_acceptance and member == "ReactantStoichCoefValue":
+                status = _held_stoichiometry(
+                    value, law.stoichiometry, partial=partial_stoichiometry
+                )
+                if status == "deferred":
+                    seen[member] = {
+                        "value": list(value),
+                        "deferred": "observed -32767 stoichiometry; mandatory after first release",
+                    }
+                    continue
+                valid = status == "matched"
+            elif member == "HeatOfReactionValue":
+                valid = _number(value) is not None
+            else:
+                valid = step.matches(member, value, wanted)
+            if not valid:
                 problems.append(
                     f"after EndBasisChange, through {handle_name}, {member} reads "
                     f"{value!r}, not {wanted!r}"
@@ -1289,6 +1477,164 @@ def _after_end(run: _Run, step: BuildReactionSet, rxn: Any) -> None:
     )
     if problems:
         raise SpecificationError(problems)
+
+
+_E_FAIL = -2147467259
+
+
+def _first_release_law(
+    run: _Run, *, read_point: str = "after_first_release_quiescence"
+) -> dict[str, Any]:
+    """Read the one active reaction and both bed attachments on this quiescent case."""
+    plan = run.plan
+    first_release = read_point == "after_first_release_quiescence"
+    where = "after first release" if first_release else read_point
+    tag = "first_release" if first_release else read_point
+    if run.session.held or run.session.case_path is None:
+        raise SpecificationError(f"{where} requires the open case with the solver free")
+
+    def require(label: str, value: Any, expected: Any) -> None:
+        if not same_law_value(label, value, expected):
+            raise SpecificationError(
+                f"{where} {label} reads {value!r}, expected {expected!r}"
+            )
+
+    def names(label: str, value: Any) -> tuple[str, ...]:
+        if isinstance(value, str):
+            value = (value,)
+        if not isinstance(value, list | tuple) or not all(
+            isinstance(name, str) and name for name in value
+        ):
+            raise SpecificationError(
+                f"{where} {label}: Names must return text or an ordered sequence of text names (got {type(value).__name__})"
+            )
+        return tuple(value)
+
+    observed = {
+        "read_point": read_point,
+        "run_id": run.out.name,
+        "case_path": str(run.session.case_path.resolve()),
+        "d0_run_id": plan.d0.run_id,
+        "manifest_sha256": plan.manifest_sha256,
+        "completed_case_sha256": plan.inputs["completed_case_sha256"],
+    }
+    if not first_release:
+        run.endpoint_stage("law", observed_law=observed)
+    rpm = run.rpm()
+    rset = run.call(
+        "reaction_package_manager.ReactionSets.Item.get",
+        lambda: rpm.ReactionSets.Item(plan.set_name),
+        name=plan.set_name,
+    )
+    set_name = run.call("reaction_set.name.get", lambda: rset.name)
+    observed["reaction_set"] = set_name
+    require("reaction set", set_name, plan.set_name)
+    raw_active = run.call(
+        f"reaction_set.ActiveReactions.Names.get@{tag}",
+        lambda: rset.ActiveReactions.Names,
+    )
+    observed["active_reactions"] = raw_active
+    active = names("active reactions", raw_active)
+    observed["active_reactions"] = list(active)
+    require("active reactions", active, (plan.law.reaction,))
+    reaction = observed["reaction"] = active[0]
+    handle = run.call(
+        "reaction_package_manager.Reactions.Item.get",
+        lambda: rpm.Reactions.Item(reaction),
+        name=reaction,
+    )
+
+    def read(member: str) -> Any:
+        return run.call(
+            f"kinetic_reaction.{member}.get@{tag}",
+            lambda: _attr(handle, member),
+            reaction=reaction,
+            reaction_set=set_name,
+        )
+
+    values = observed["law"] = {}
+    for group in (ORACLE_LAW_MEMBERS, ORACLE_LAW_VECTORS):
+        for key, member in group.items():
+            values[key] = read(member)
+    values["reactants"] = read("Reactants.Names")
+    values["reactants"] = list(names("reactants", values["reactants"]))
+
+    # P14 resolved the COM object's default member using str(). Retain missing
+    # and numeric sentinels so an unavailable endpoint name cannot look like text.
+    def base_component_read():
+        value = handle.BaseComponent
+        if not first_release and (
+            value is None or isinstance(value, (bool, int, float))
+        ):
+            return value
+        return str(value)
+
+    values["base_component"] = run.call(
+        f"kinetic_reaction.BaseComponent.get@{tag}",
+        base_component_read,
+        reaction=reaction,
+        reaction_set=set_name,
+    )
+    for key, member in (
+        ("basis_code", "Basis"),
+        ("basis_units", "BasisUnits"),
+        ("rate_units", "RateUnits"),
+        ("phase", "ReactionPhase"),
+    ):
+        values[key] = read(member)
+    values["basis"] = next(
+        (name for name, code in BASIS_CODES.items() if code == values["basis_code"]),
+        None,
+    )
+    for key, value in values.items():
+        expected = getattr(plan.law, key)
+        if first_release:
+            require(key, value, expected)
+        elif not _law_member_observed(key, value, expected):
+            raise SpecificationError(
+                f"{where} {key} is unreadable or untyped: {value!r}"
+            )
+    heat = observed["heat_of_reaction_value"] = read("HeatOfReactionValue")
+    if _number(heat) is None:
+        raise SpecificationError(f"{where} HeatOfReactionValue is unreadable: {heat!r}")
+    bed_sets = observed["bed_sets"] = {}
+    for bed in plan.beds:
+        op = run.operation(bed.hysys_name)
+        attached = run.call(
+            f"pfr.ReactionSet.get@{tag}",
+            lambda: op.ReactionSet,
+            name=bed.hysys_name,
+        )
+        bed_sets[bed.hysys_name] = run.call(
+            "reaction_set.name.get", lambda: attached.name
+        )
+        if first_release:
+            require(f"{bed.hysys_name}.ReactionSet", bed_sets[bed.hysys_name], set_name)
+        elif (
+            not isinstance(bed_sets[bed.hysys_name], str)
+            or not bed_sets[bed.hysys_name].strip()
+        ):
+            raise SpecificationError(
+                f"{where} {bed.hysys_name} has no identifiable reaction set"
+            )
+    return observed
+
+
+def _law_member_observed(member: str, value: Any, expected: Any) -> bool:
+    """A typed, attributable reading may differ from the nominal law at an endpoint."""
+    if isinstance(expected, str):
+        return isinstance(value, str) and bool(value.strip())
+    if isinstance(expected, (tuple, list)):
+        if not isinstance(value, (tuple, list)) or len(value) != len(expected):
+            return False
+        return all(
+            _law_member_observed(member, part, wanted)
+            for part, wanted in zip(value, expected, strict=True)
+        )
+    number = _number(value)
+    return number is not None and (
+        member not in ("basis_code", "phase") or number.is_integer()
+    )
 
 
 _SERVER_GONE = frozenset({-2147023170, -2147023174, -2147417848})
@@ -1401,17 +1747,35 @@ def _write_json(path: Path, data: Any) -> None:
     temporary.replace(path)
 
 
-def _snapshot(run: _Run) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+def _snapshot(
+    run: _Run, *, measure_geometry: bool = False
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     """D1's snapshot for the match (point 7) and the reads of the reactor check."""
     plan = run.plan
     order = plan.d0.component_order
+    streams: dict[str, Any] = {}
+    duties: dict[str, Any] = {}
+    beds: dict[str, Any] = {}
+    recycles: dict[str, Any] = {}
+    reads: dict[str, dict[str, Any]] = {}
+    voids: dict[str, Any] = {}
+    snapshot = {
+        "components": list(order),
+        "streams": streams,
+        "duties_kW": duties,
+        "beds": beds,
+        "recycles": recycles,
+    }
+    if measure_geometry:
+        run.endpoint_stage(
+            "snapshot", snapshot=snapshot, void_fractions=voids, reactor_inputs=reads
+        )
     fs = run.flowsheet()
     names = _names(
         run.call(
             "flowsheet.MaterialStreams.Names.get", lambda: fs.MaterialStreams.Names
         )
     )
-    streams: dict[str, Any] = {}
     for name in names:
         s = run.stream(name)
         flows = run.call(
@@ -1420,36 +1784,34 @@ def _snapshot(run: _Run) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
             name=name,
         )
         values = [_number(v) for v in flows]
-        streams[name] = {
-            "T_C": _number(
+        component_flows = None
+        if len(values) == len(order) and (measure_geometry or None not in values):
+            component_flows = {
+                c: None if v is None else v * 3600.0
+                for c, v in zip(order, values, strict=True)
+            }
+        state: dict[str, Any] = {}
+        streams[name] = state
+        if measure_geometry:
+            state["flows_kgmole_h"] = component_flows
+        for key, member, unit in (
+            ("T_C", "Temperature", "C"),
+            ("P_kPa", "Pressure", "kPa"),
+            ("F_kgmole_h", "MolarFlow", "kgmole/h"),
+        ):
+            state[key] = _number(
                 run.call(
-                    "material_stream.Temperature.GetValue.call",
-                    lambda s=s: s.Temperature.GetValue("C"),
+                    f"material_stream.{member}.GetValue.call",
+                    lambda s=s, member=member, unit=unit: getattr(s, member).GetValue(
+                        unit
+                    ),
                     name=name,
                 )
-            ),
-            "P_kPa": _number(
-                run.call(
-                    "material_stream.Pressure.GetValue.call",
-                    lambda s=s: s.Pressure.GetValue("kPa"),
-                    name=name,
-                )
-            ),
-            "F_kgmole_h": _number(
-                run.call(
-                    "material_stream.MolarFlow.GetValue.call",
-                    lambda s=s: s.MolarFlow.GetValue("kgmole/h"),
-                    name=name,
-                )
-            ),
-            "flows_kgmole_h": None
-            if None in values or len(values) != len(order)
-            else {c: v * 3600.0 for c, v in zip(order, values, strict=True)},
-        }
+            )
+        state["flows_kgmole_h"] = component_flows
     energy = _names(
         run.call("flowsheet.EnergyStreams.Names.get", lambda: fs.EnergyStreams.Names)
     )
-    duties: dict[str, Any] = {}
     for name in energy:
         e = run.call(
             "flowsheet.EnergyStreams.Item.get",
@@ -1477,8 +1839,6 @@ def _snapshot(run: _Run) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
                 name=name,
             )
         )
-    beds = {}
-    reads: dict[str, dict[str, Any]] = {}
     for bed in plan.beds:
         op = run.operation(bed.hysys_name)
         length = run.call(
@@ -1490,8 +1850,45 @@ def _snapshot(run: _Run) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
             "outlet": bed.outlet,
             "outlet_T_C": streams.get(bed.outlet, {}).get("T_C"),
             "L_m": _number(length),
-            "V_m3": bed.volume,
         }
+        if not measure_geometry:
+            beds[bed.hysys_name]["V_m3"] = bed.volume
+        if measure_geometry:
+            measured = beds[bed.hysys_name]
+            measured["planned_V_m3"] = bed.volume
+            volume = run.call(
+                "pfr.TotalVolume.GetValue.call",
+                lambda op=op: op.TotalVolume.GetValue("m3"),
+                name=bed.hysys_name,
+            )
+            measured["V_m3"] = _number(volume)
+            for key, member in (
+                ("void_fraction", "VoidFraction"),
+                ("dP_kPa", "PressureDropValue"),
+                ("segments", "NumberOfSegments"),
+            ):
+                measured[key] = _number(
+                    run.call(
+                        f"pfr.{member}.get",
+                        lambda op=op, member=member: getattr(op, member),
+                        name=bed.hysys_name,
+                    )
+                )
+                if key == "void_fraction":
+                    voids[bed.hysys_name] = measured[key]
+            if (
+                measured["V_m3"] is None
+                or measured["V_m3"] <= 0
+                or measured["void_fraction"] is None
+                or not 0 < measured["void_fraction"] <= 1
+                or measured["dP_kPa"] is None
+                or measured["segments"] is None
+                or not measured["segments"].is_integer()
+                or measured["segments"] < 1
+            ):
+                raise SpecificationError(
+                    f"invalid measured geometry on {bed.hysys_name}: {measured}"
+                )
         for stream in (bed.inlet, bed.outlet):
             state = streams.get(stream, {})
             entry = {
@@ -1499,6 +1896,7 @@ def _snapshot(run: _Run) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
                 "P_kPa": state.get("P_kPa"),
                 "flows": state.get("flows_kgmole_h"),
             }
+            reads[stream] = entry
             if plan.law.basis == "concentration":
                 s = run.stream(stream)
                 entry["molar_density"] = _number(
@@ -1508,40 +1906,258 @@ def _snapshot(run: _Run) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
                         name=stream,
                     )
                 )
-            reads[stream] = entry
     base = plan.law.base_component
     fed = [streams.get(n, {}).get("flows_kgmole_h") for n in plan.reactor_feeds]
     out = [streams.get(n, {}).get("flows_kgmole_h") for n in plan.reactor_outlets]
     conversion = None
-    if fed and out and None not in fed and None not in out:
+    if (
+        fed
+        and out
+        and all(
+            state is not None and (not measure_geometry or state.get(base) is not None)
+            for state in (*fed, *out)
+        )
+    ):
         feed = math.fsum(f[base] for f in fed)
         conversion = (
             (feed - math.fsum(o[base] for o in out)) / feed if feed > 0 else None
         )
-    recycles = {}
+    snapshot["conversion"] = conversion
     for name in plan.recycles:
         op = run.operation(name)
-        recycles[name] = {
-            "convergence": run.call(
-                "recycle.RecycleConvergence.get",
-                lambda op=op: int(op.RecycleConvergence),
-                name=name,
-            ),
-            "iterations": run.call(
-                "recycle.IterationNumberValue.get",
-                lambda op=op: op.IterationNumberValue,
-                name=name,
-            ),
+        row = recycles[name] = {}
+        row["convergence"] = run.call(
+            "recycle.RecycleConvergence.get",
+            lambda op=op: int(op.RecycleConvergence),
+            name=name,
+        )
+        row["iterations"] = run.call(
+            "recycle.IterationNumberValue.get",
+            lambda op=op: op.IterationNumberValue,
+            name=name,
+        )
+    # Historical snapshots retain their original field order.
+    return {
+        k: snapshot[k]
+        for k in (
+            "components",
+            "conversion",
+            "streams",
+            "duties_kW",
+            "beds",
+            "recycles",
+        )
+    }, reads
+
+
+_P16_REFERENCE_SHA256 = (
+    "7e2160c545fc4639c91d114e0982b6bf3a0890fda8aaf3a499f9a6cc6dc4027e"
+)
+
+
+def _conditioned_identity(
+    session: HysysSession, plan: D1Plan, registration_uuid: str, opened_path: str | Path
+) -> Path:
+    if plan.inputs["base_key_inputs"]["d1_version"] != CS4_CONDITIONED_VERSION:
+        raise SpecificationError("this observation requires the Run 6 cs4 procedure")
+    try:
+        valid_uuid = (
+            isinstance(registration_uuid, str)
+            and str(uuid.UUID(registration_uuid)) == registration_uuid
+        )
+    except ValueError:
+        valid_uuid = False
+    if not valid_uuid:
+        raise SpecificationError("Run 6 requires a canonical registration UUID")
+    opened = Path(opened_path).resolve()
+    if (
+        session.case is None
+        or session.held
+        or session.case_path is None
+        or session.case_path.resolve() != opened
+    ):
+        raise SpecificationError(
+            "Run 6 requires the registered open case with solver free"
+        )
+    return opened
+
+
+def _free_idle(run: _Run) -> None:
+    solver = _SeenSolver(run, lambda: run.case)
+    if solver.CanSolve is not True or solver.IsSolving is not False:
+        raise SpecificationError(f"{run.block} requires an observed free, idle solver")
+
+
+def _heater_at(raw: Any, target: float) -> bool:
+    value = _number(raw)
+    return value is not None and abs(value - target) <= 1e-9
+
+
+def _conditioning_snapshot(
+    section: Mapping[str, Any], oracle: OracleInputs, plan: D1Plan
+) -> None:
+    """Check the complete recorded roster, including misses in an untouched baseline."""
+    if section["problems"] != []:
+        raise SpecificationError("Run 6 checkpoint reported failed fixed controls")
+    controls, snapshot = section["controls"], section["snapshot"]
+    if (
+        controls.get("read_errors")
+        or controls["can_solve"] is not True
+        or controls["is_solving"] is not False
+        or snapshot["converged"] is not True
+        or snapshot["column"]["converged"] is not True
+        or snapshot["column"]["products_known"] is not True
+    ):
+        raise SpecificationError("Run 6 checkpoint lacks a free, idle, converged case")
+    if (
+        snapshot["package"] != "SRK"
+        or tuple(snapshot["components"]) != plan.d0.component_order
+        or snapshot["unknown_streams"] != []
+        or not _heater_at(snapshot["streams"]["Heated Feed"]["T_C"], 600.0)
+        or set(snapshot["recycles"]) != set(plan.recycles)
+    ):
+        raise SpecificationError("Run 6 checkpoint lacks its registered nominal state")
+    sensitivity_names = {"Flow", "Temp", "Pres", "Comp", "Enth", "VapFrac"}
+    for name, read in snapshot["recycles"].items():
+        values = read["sensitivities"]
+        if (
+            read["ignored"] is not False
+            or _number(read["convergence"]) != 1
+            or _number(read["max"]) != 100
+            or set(values) != sensitivity_names
+            or any(_number(x) != 1 for x in values.values())
+        ):
+            raise SpecificationError(
+                f"Run 6 checkpoint has invalid recycle settings on {name}"
+            )
+    readings = section["readings"]
+    if len(readings) != len(oracle.readings) or {
+        row["label"] for row in readings
+    } != set(oracle.readings):
+        raise SpecificationError("Run 6 checkpoint lacks the complete P16 roster")
+    reactor = snapshot["reactor"]
+    physical = snapshot_readings(
+        {
+            **snapshot,
+            "conversion": reactor["conversion"],
+            "beds": {
+                bed.hysys_name: {
+                    "outlet_T_C": reactor["beds"][bed.hysys_name]["T_out_C"]
+                }
+                for bed in plan.beds
+            },
         }
-    snapshot = {
-        "components": list(order),
-        "conversion": conversion,
-        "streams": streams,
-        "duties_kW": duties,
-        "beds": beds,
-        "recycles": recycles,
+    )
+    for row in readings:
+        label, observed = row["label"], _number(row["observed"])
+        target, band = oracle.readings[label], oracle.tolerances[label]
+        saved = row["saved"]
+        if (
+            observed is None
+            or _number(physical.get(label)) != observed
+            or _number(row["band"]) != band
+            or _number(saved["target"]) != target
+            or isinstance(saved["signed_delta"], bool)
+            or saved["signed_delta"] != observed - target
+            or saved["within"] is not (abs(observed - target) <= band)
+        ):
+            raise SpecificationError(
+                f"Run 6 checkpoint invalid P16 observation for {label}"
+            )
+
+
+def _conditioning_move(row: Mapping[str, Any], target: float, plan: D1Plan) -> None:
+    """Check the held and released readbacks and the solved column and recycles."""
+    release = row["release"]
+    follow = row.get("column")
+    targets = [
+        row[name] for name in ("target_C", "held_read_C", "read_after_release_C")
+    ]
+    recycle = row["recycles"]
+    if (
+        row["checkpoint_reached"] is not True
+        or row["held"] is not False
+        or "error" in row
+        or row.get("control_errors")
+        or row.get("unavailable_readings")
+        or any(not _heater_at(value, target) for value in targets)
+        or release["can_solve"] is not True
+        or _number(release["idle_s"]) is None
+        or release["idle_s"] < 0
+        or row["column_converged"] is not True
+        or row["products_known"] is not True
+        or set(recycle) != set(plan.recycles)
+        or any(_number(value) != 1 for value in recycle.values())
+        or _number(row["conversion"]) is None
+        or any(_number(row["exits"][bed.hysys_name]) is None for bed in plan.beds)
+        or (
+            follow is not None
+            and (
+                follow["run"] != "ok"
+                or follow["converged"] is not True
+                or _number(follow["idle"]) is None
+                or follow["idle"] < 0
+            )
+        )
+    ):
+        raise SpecificationError(f"Run 6 lacks a complete verified {target:g} C move")
+
+
+def _condition_after_recycles(run: _Run, protocol: CS4Conditioning) -> None:
+    """Use only the result of the callback for this case and this invocation."""
+    if run.observed_law is None or run.oracle is None:
+        raise SpecificationError(
+            "conditioning requires the verified P16 copy and first-release law observation"
+        )
+    case = run.case
+    opened = _conditioned_identity(
+        run.session, run.plan, protocol.registration_uuid, protocol.opened_path
+    )
+    request = ConditioningRequest(
+        protocol.registration_uuid, run.out.name, run.plan.manifest_sha256, opened
+    )
+    run.block = "conditioning"
+    evidence = protocol.observe(run.session, request)
+    if (
+        not isinstance(evidence, ConditioningEvidence)
+        or evidence.request is not request
+        or evidence.baseline is evidence.returned
+        or run.case is not case
+        or run.session.case_path != opened
+    ):
+        raise SpecificationError(
+            "Run 6 conditioning did not return evidence for this open case"
+        )
+    try:
+        _conditioning_snapshot(evidence.baseline, run.oracle, run.plan)
+        _conditioning_move(evidence.hot_move, 605.0, run.plan)
+        _conditioning_move(evidence.return_move, 600.0, run.plan)
+        _conditioning_snapshot(evidence.returned, run.oracle, run.plan)
+    except (KeyError, TypeError, AttributeError) as error:
+        raise SpecificationError(
+            f"incomplete Run 6 conditioning evidence: {error}"
+        ) from error
+    move = evidence.return_move
+    survey = evidence.returned["snapshot"]["reactor"]
+    if move["conversion"] != survey["conversion"] or any(
+        move["exits"][bed.hysys_name] != survey["beds"][bed.hysys_name]["T_out_C"]
+        for bed in run.plan.beds
+    ):
+        raise SpecificationError("returned move contradicts the settled nominal survey")
+    run.conditioning = {
+        "registration_uuid": request.registration_uuid,
+        "run_id": request.run_id,
+        "opened_path": str(opened),
+        "manifest_sha256": request.manifest_sha256,
+        "baseline": evidence.baseline,
+        "hot_move": evidence.hot_move,
+        "return_move": evidence.return_move,
+        "returned": evidence.returned,
     }
-    return snapshot, reads
+    with run.session.deadline(run.timeouts.read_s):
+        _free_idle(run)
+    if run.session.held:
+        raise SpecificationError("Run 6 conditioning left the session hold active")
 
 
 def run_d1(
@@ -1554,6 +2170,7 @@ def run_d1(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
     poll_s: float = QUIESCENCE_POLL_S,
+    conditioning: CS4Conditioning | None = None,
 ) -> D1Result:
     """D1's entry point (point 8): run the plan on the completed case that run 3's caller
     has reopened, gate it, and on stage 1 "ok" save ``base.hsc`` in ``out_dir``
@@ -1578,7 +2195,37 @@ def run_d1(
         raise SpecificationError(
             "the solver is held: run 3's caller hands D1 the case with the solver free"
         )
-    oracle, oracle_record = _read_oracle()
+    conditioned = (
+        plan.inputs["base_key_inputs"]["d1_version"] == CS4_CONDITIONED_VERSION
+    )
+    if conditioned:
+        if not isinstance(conditioning, CS4Conditioning) or not callable(
+            conditioning.observe
+        ):
+            raise SpecificationError(
+                "Run 6 requires its registered conditioning procedure"
+            )
+        _conditioned_identity(
+            session, plan, conditioning.registration_uuid, conditioning.opened_path
+        )
+        tail = plan.blocks[-4:]
+        expected_blocks = ("close:RCY-1", "column:RCY-1", "close:RCY-2", "column:RCY-2")
+        if (
+            plan.closure_order != ("RCY-1", "RCY-2")
+            or tuple(block.name for block in tail) != expected_blocks
+            or any(
+                block.steps[-1:] != (RecycleTest(name),)
+                for block, name in zip(tail[1::2], plan.recycles, strict=True)
+            )
+        ):
+            raise SpecificationError(
+                "Run 6 requires both ordered recycle closure tests"
+            )
+        oracle, oracle_record = _conditioned_oracle(conditioning.reference_copy)
+    else:
+        if conditioning is not None:
+            raise SpecificationError("conditioning supplied to an ordinary D1 plan")
+        oracle, oracle_record = _read_oracle()
     out.mkdir(parents=True)
     run = _Run(session, plan, timeouts, log, sleep, clock, poll_s, out)
     run.oracle, run.oracle_record = oracle, oracle_record
@@ -1625,6 +2272,21 @@ def run_d1(
         run.blocks.append(
             _block_entry(run, begun, f"COM error at {run.step_word}: {error}")
         )
+    else:
+        if conditioning is not None:
+            try:
+                _condition_after_recycles(run, conditioning)
+            except Exception as error:
+                _write_record(
+                    run,
+                    status="error",
+                    error=error,
+                    stop=None,
+                    gate_record=None,
+                    base=None,
+                    check=None,
+                )
+                raise
     return _finish(run, outcome, stop)
 
 
@@ -1634,6 +2296,156 @@ def _block_entry(run: _Run, begun: float, outcome: str) -> dict[str, Any]:
         "deadline_s": run.block_seconds,
         "seconds": round(run.clock() - begun, 6),
         "outcome": outcome,
+    }
+
+
+def _match_observations(
+    run: _Run, *, phase: str | None = None, registration_uuid: str | None = None
+) -> dict[str, Any]:
+    """Read this case and compare the observed law and values with the numerical reference."""
+    run.block = f"{phase}_endpoint" if phase is not None else "snapshot"
+    run.block_seconds = run.timeouts.snapshot_s
+    with run.session.deadline(run.timeouts.snapshot_s):
+        run.endpoint_stage("law")
+        law = (
+            run.observed_law
+            if phase is None
+            else _first_release_law(run, read_point=run.block)
+        )
+        snapshot, reads = _snapshot(run, measure_geometry=phase is not None)
+    if phase is not None and law is None:
+        raise SpecificationError(f"{phase}: no fresh endpoint law observation")
+    # The approved reactor fixture uses the specified law and bed geometry.
+    # Its independent stream conditions and the oracle law comparison are observed.
+    run.endpoint_stage("reactor_check")
+    check = reactor_check(run.plan.law, run.plan.beds, reads)
+    run.endpoint_stage("comparison", reactor_check=check)
+    oracle = run.oracle
+    report = match_report(
+        snapshot,
+        oracle=None if oracle is None else oracle.readings,
+        tolerances=None if oracle is None else oracle.tolerances,
+        record_exists=oracle is not None,
+        reactor=check,
+        law=law["law"] if law is not None else None,
+        oracle_law=None if oracle is None else oracle.law,
+        observed_bed_sets=law["bed_sets"] if phase is not None else None,
+        expected_bed_sets={bed.hysys_name: run.plan.set_name for bed in run.plan.beds}
+        if phase is not None
+        else None,
+    )
+    if oracle is not None and law is None:
+        report["verdict"] = "incomplete"
+        report["reason"] = (
+            "no first-release observation of the active law and both bed sets"
+        )
+    report.update(
+        oracle_record_read=run.oracle_record,
+        oracle_keys_unmapped=None if oracle is None else list(oracle.unmapped),
+        oracle_readings_bad=None if oracle is None else list(oracle.bad),
+        snapshot=snapshot,
+    )
+    if phase is not None:
+        report.update(
+            phase=phase,
+            registration_uuid=registration_uuid,
+            run_id=run.out.name,
+            oracle_record=run.oracle_record["path"],
+            opened_path=law["case_path"],
+            observed_law=law,
+            void_fractions={
+                name: bed["void_fraction"] for name, bed in snapshot["beds"].items()
+            },
+            reactor_inputs=reads,
+        )
+        run.endpoint_stage("comparison", match_report=report)
+        if report["verdict"] == "incomplete":
+            run.endpoint_failure(SpecificationError(report["reason"]))
+    return report
+
+
+def observe_d1_endpoint(
+    session: HysysSession,
+    plan: D1Plan,
+    *,
+    registration_uuid: str,
+    run_id: str,
+    opened_path: str | Path,
+    reference_copy: str | Path,
+    phase: str,
+    timeouts: D1Timeouts,
+    log: Log,
+) -> dict[str, Any]:
+    """Read an already opened Run 6 endpoint. Gate failure ends the observation.
+
+    This function creates no file. Its caller authenticates the opened bytes,
+    performs the independent plant/C3.1 survey and closes the case.
+    """
+    if phase not in ("producer", "reopened"):
+        raise SpecificationError("endpoint phase must be producer or reopened")
+    if (
+        not isinstance(run_id, str)
+        or not run_id
+        or run_id in (".", "..")
+        or Path(run_id).name != run_id
+    ):
+        raise SpecificationError("Run 6 requires the D1 run id")
+    if not isinstance(timeouts, D1Timeouts):
+        raise TypeError("timeouts must be a D1Timeouts")
+    opened = _conditioned_identity(session, plan, registration_uuid, opened_path)
+    run = _Run(
+        session,
+        plan,
+        timeouts,
+        log,
+        time.sleep,
+        time.monotonic,
+        QUIESCENCE_POLL_S,
+        Path(run_id),
+    )
+    run.start_endpoint(phase, registration_uuid, opened)
+    try:
+        run.oracle, run.oracle_record = _conditioned_oracle(reference_copy)
+        run.block = f"{phase}_entry"
+        with session.deadline(timeouts.read_s):
+            _free_idle(run)
+        run.block = f"{phase}_gate"
+        run.endpoint_stage("gate")
+        gate_record = gate.run_gate(
+            lookup=case_lookup(session, plan, _recorder=run),
+            solver=_SeenSolver(run, lambda: run.case),
+            inputs=plan.gate_inputs,
+            read_guard=lambda: session.deadline(timeouts.gate_s),
+        )
+        run.endpoint_stage("gate", gate=gate_record)
+        report = None
+        if gate_record["status"] == "ok":
+            report = _match_observations(
+                run, phase=phase, registration_uuid=registration_uuid
+            )
+        else:
+            run.endpoint_failure(
+                SpecificationError(f"stage 1: {gate_record['failure_label']}")
+            )
+    except Exception as error:
+        run.endpoint_failure(error)
+        raise
+    return {
+        "registration_uuid": registration_uuid,
+        "run_id": run_id,
+        "phase": phase,
+        "opened_path": str(opened),
+        "gate": gate_record,
+        "match_report": report,
+        **{
+            key: None if report is None else report[key]
+            for key in (
+                "observed_law",
+                "void_fractions",
+                "reactor_inputs",
+                "reactor_check",
+            )
+        },
     }
 
 
@@ -1647,6 +2459,13 @@ def _finish(
     run.block = "gate"
     run.block_seconds = timeouts.gate_s
     reading = outcome is None
+    if run.conditioning is not None:
+        run.start_endpoint(
+            "producer",
+            run.conditioning["registration_uuid"],
+            run.conditioning["opened_path"],
+        )
+        run.endpoint_stage("gate")
     try:
         record = gate.run_gate(
             lookup=case_lookup(session, plan, _recorder=run),
@@ -1657,7 +2476,9 @@ def _finish(
             path=gate_path,
             read_guard=(lambda: session.deadline(timeouts.gate_s)) if reading else None,
         )
+        run.endpoint_stage("gate", gate=record)
     except BaseException as error:
+        run.endpoint_failure(error)
         _write_record(
             run,
             status="error",
@@ -1678,13 +2499,19 @@ def _finish(
             if record["status"] != "ok"
             else f"the protocol stopped: {stop.reason if stop else outcome}"
         )
+        run.endpoint_failure(SpecificationError(why))
         _write_json(
             match_path,
-            {"verdict": "failed", "reason": why, "hidden": record.get("hidden")},
+            {
+                "verdict": "incomplete" if run.endpoint is not None else "failed",
+                "reason": why,
+                "hidden": record.get("hidden"),
+            },
         )
         status = "failed"
     else:
         run.block = "save"
+        run.endpoint_stage("save")
         base = run.out / BASE_CASE_FILE
         try:
             run.block_seconds = timeouts.save_s
@@ -1696,33 +2523,22 @@ def _finish(
                 )
             _wait_for_file(run, base)
             _write_json(run.out / GATED_MANIFEST_FILE, _thaw(plan.manifest))
-            run.block = "snapshot"
-            run.block_seconds = timeouts.snapshot_s
-            with session.deadline(timeouts.snapshot_s):
-                snapshot, reads = _snapshot(run)
-            check = reactor_check(plan.law, plan.beds, reads)
-            oracle = run.oracle
-            report = match_report(
-                snapshot,
-                oracle=None if oracle is None else oracle.readings,
-                tolerances=None if oracle is None else oracle.tolerances,
-                record_exists=oracle is not None,
-                reactor=check,
-                law=plan.law.as_json(),
-                oracle_law=None if oracle is None else oracle.law,
-            )
-            report["oracle_record_read"] = run.oracle_record
-            report["oracle_keys_unmapped"] = (
-                None if oracle is None else list(oracle.unmapped)
-            )
-            report["oracle_readings_bad"] = None if oracle is None else list(oracle.bad)
-            report["snapshot"] = snapshot
+            if run.conditioning is None:
+                report = _match_observations(run)
+            else:
+                report = _match_observations(
+                    run,
+                    phase="producer",
+                    registration_uuid=run.conditioning["registration_uuid"],
+                )
+            check = report["reactor_check"]
             _write_json(match_path, report)
         except BaseException as error:
+            run.endpoint_failure(error)
             _write_json(
                 match_path,
                 {
-                    "verdict": "failed",
+                    "verdict": "incomplete" if run.endpoint is not None else "failed",
                     "reason": f"{run.block}: {type(error).__name__}: {error}",
                     "base_case_saved": base.exists(),
                 },
@@ -1737,7 +2553,7 @@ def _finish(
                 check=check,
             )
             raise
-        status = "ok"
+        status = "failed" if report["verdict"] == "incomplete" else "ok"
     d1_path = _write_record(
         run,
         status=status,
@@ -1759,16 +2575,59 @@ def _finish(
     )
 
 
-def _read_oracle() -> tuple[OracleInputs | None, dict[str, Any] | None]:
+def _conditioned_oracle(
+    reference_copy: str | Path,
+) -> tuple[OracleInputs, dict[str, Any]]:
+    if (
+        not isinstance(reference_copy, (str, Path))
+        or Path(reference_copy).resolve().suffix.lower() != ".json"
+    ):
+        raise SpecificationError("Run 6 requires its registered numerical working copy")
+    inputs, identity = _read_oracle(reference_copy)
+    if (
+        inputs is None
+        or identity is None
+        or len(inputs.readings) != 208
+        or set(inputs.readings) != set(inputs.tolerances)
+        or sum(value == 0 for value in inputs.tolerances.values()) != 55
+        or inputs.bad
+    ):
+        raise SpecificationError(
+            "Run 6 requires all 208 P16 bands including 55 exact values"
+        )
+    return inputs, identity
+
+
+def _read_oracle(
+    reference_copy: str | Path | None = None,
+) -> tuple[OracleInputs | None, dict[str, Any] | None]:
     """The oracle's record at ``spec_manifest.ORACLE_RECORD_PATH``, the one named
     setting, read when D1 is called (a test passes another path through it): its match
     inputs (``specification.oracle_match_inputs``), and its path and sha256; ``(None,
     None)`` while it does not exist. A record D1 cannot read refuses before any COM
     access and before ``out_dir`` is made."""
     path = FORK_ROOT / spec_manifest.ORACLE_RECORD_PATH
+    if reference_copy is not None:
+        path = Path(reference_copy).resolve(strict=True)
+        protected = FORK_ROOT / "tools/hysys_probes/results"
+        for name in (
+            "probe16_cs4_oracle.json",
+            "probe16_cs4_oracle.hsc",
+            "probe11_cs4_oracle.hsc",
+        ):
+            original = protected / name
+            if original.exists() and path.samefile(original):
+                raise SpecificationError(
+                    "Run 6 requires a distinct P16 numerical working copy"
+                )
     if not path.exists():
         return None, None
     data = path.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if reference_copy is not None and digest != _P16_REFERENCE_SHA256:
+        raise SpecificationError(
+            "Run 6 numerical working copy differs from registered P16"
+        )
     try:
         record = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as error:
@@ -1776,7 +2635,7 @@ def _read_oracle() -> tuple[OracleInputs | None, dict[str, Any] | None]:
             f"the oracle's record {path} is not UTF-8 JSON: {error}"
         ) from error
     inputs = oracle_match_inputs(record)
-    return inputs, {"path": str(path), "sha256": hashlib.sha256(data).hexdigest()}
+    return inputs, {"path": str(path), "sha256": digest}
 
 
 def _wait_for_file(run: _Run, path: Path) -> None:
@@ -1807,7 +2666,7 @@ def _write_record(
     path = run.out / D1_RECORD_FILE
     used = set(run.uses)
     data = {
-        "d1_version": D1_VERSION,
+        "d1_version": plan.inputs["base_key_inputs"]["d1_version"],
         "run_id": run.out.name,
         "run_name": plan.d0.run_name,
         "d0_run_id": plan.d0.run_id,
@@ -1816,6 +2675,7 @@ def _write_record(
         "deadline_total_s": plan.deadline_total(run.timeouts),
         "law": plan.law.as_json(),
         "law_read_back": run.law_read_back or None,
+        "observed_law": run.observed_law,
         "law_after_end": run.law_after_end or None,
         "objects": run.objects,
         "blocks": run.blocks,
@@ -1847,5 +2707,10 @@ def _write_record(
         "first_executions_used": [u for u in FIRST_EXECUTIONS_RUN3 if u in used],
         "since_verified": list(plan.since_verified),
     }
+    if plan.inputs["base_key_inputs"]["d1_version"] == CS4_CONDITIONED_VERSION:
+        data["conditioning"] = run.conditioning
+        data["deadline_scope"] = (
+            "core D1 blocks; the host bounds the science hook separately"
+        )
     _write_json(path, data)
     return path

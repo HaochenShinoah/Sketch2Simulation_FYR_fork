@@ -22,7 +22,13 @@ from typing import Any
 
 from sketch2sim.optim.evaluator import is_feasible
 
-__all__ = ["is_feasible", "is_null", "scaled_slack", "total_violation"]
+__all__ = [
+    "is_feasible",
+    "is_null",
+    "measured_scaled_slack",
+    "scaled_slack",
+    "total_violation",
+]
 
 
 def is_null(value: Any) -> bool:
@@ -73,3 +79,23 @@ def scaled_slack(row: Mapping[str, Any], entry_id: str) -> float | None:
         return None
     value = scaled[entry_id]
     return None if is_null(value) else float(value)
+
+
+def measured_scaled_slack(row: Mapping[str, Any], entry_id: str) -> float | None:
+    """Read a stage-1-passing row's finite signed and scaled slack as a pair.
+
+    The divisor is positive. A raw zero can only yield zero. A nonzero raw value
+    keeps its sign, including when division underflows to signed zero. The caller
+    retains the raw comparison for physical feasibility in that case.
+    """
+    value = scaled_slack(row, entry_id)
+    if value is None:
+        return None
+    signed = row["gate"].get("slacks")
+    if not isinstance(signed, Mapping) or is_null(raw := signed.get(entry_id)):
+        return None
+    if raw == 0:
+        return value if value == 0 else None
+    if math.copysign(1.0, raw) != math.copysign(1.0, value):
+        return None
+    return value

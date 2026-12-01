@@ -63,10 +63,8 @@ __all__ = [
     "COOLING_FAMILIES",
     "CRF_REL_TOL",
     "DISTILLATION_EFFICIENCY",
-    "DRIVE_EFFICIENCY",
     "EQ_A2_GAP_CLASSES",
     "EQ_A4_CLASS_PREFIXES",
-    "FLAG_DRIVE_EFFICIENCY",
     "FLAG_DUTY_SIGN",
     "FLAG_PRESSURE_FACTOR_GAP_EQ_A2",
     "FLAG_SIZE_ABOVE_S_MAX",
@@ -94,6 +92,7 @@ __all__ = [
     "item_cost",
     "ledger_derived",
     "positive",
+    "purchased_electricity_kW",
     "production_t_y",
     "purchased_cost",
     "row_value",
@@ -224,12 +223,6 @@ KW_TO_GJ_PER_H = 0.0036
 # ratio").
 HEATING_VALUE_BASES: tuple[str, ...] = ("NCV", "HHV")
 
-# Point 9: the electricity a pump or compressor draws is its energy stream's
-# power / this efficiency. No workbook row gives a drive efficiency (H8), so it
-# is 1.0 and every power is flagged.
-DRIVE_EFFICIENCY = 1.0
-FLAG_DRIVE_EFFICIENCY = "drive_efficiency: 1.0 assumed, no workbook row (H8)"
-
 # Point 5: a negative duty or power read is counted as its magnitude and flagged.
 FLAG_DUTY_SIGN = "duty_sign: negative read, |Q| counted"
 
@@ -241,12 +234,24 @@ class Load:
     ``key`` is the raw key (the manifest's unit id, ``T-101/cond`` and
     ``T-101/reb`` for a column's two duties), ``utility`` the workbook row name
     the engine resolved, ``kW`` the value as read times s, or None when the raw
-    row lacks it.
+    row lacks it. For Electricity, kW is shaft power. The engine supplies the
+    pump or compressor's resolved drive efficiency.
     """
 
     key: str
     utility: str
     kW: float | None
+    drive_efficiency: float | None = None
+
+    def electrical_draw_kW(self, missing: list[str]) -> float | None:
+        """Purchased electricity for this shaft-power read, with any drive gap named."""
+        if self.drive_efficiency is None:
+            missing.append(f"drive efficiency of {self.key}")
+            return None
+        if self.kW is None:
+            _checked_drive_efficiency(self.drive_efficiency)
+            return None
+        return purchased_electricity_kW(self.kW, self.drive_efficiency)
 
 
 # ---------------------------------------------------------------------------
@@ -468,6 +473,21 @@ def positive(name: str, value: Any) -> float:
     return _positive(name, value)
 
 
+def _checked_drive_efficiency(value: float) -> float:
+    eff = _positive("drive efficiency", value)
+    if eff > 1.0:
+        raise MetricsError(f"drive efficiency must be in (0, 1], got {value!r}")
+    return eff
+
+
+def purchased_electricity_kW(power_kW: float, drive_efficiency: float) -> float:
+    """Electricity drawn in kW from shaft power and a resolved efficiency in (0, 1]."""
+    eff = _checked_drive_efficiency(drive_efficiency)
+    return _finite(
+        "purchased electricity (kW)", abs(_finite("power_kW", power_kW)) / eff
+    )
+
+
 def setting_value(settings: Mapping[str, Any], *path: str) -> tuple[Any, Any]:
     """The value and unit of one long-form scalar: the accessor of point 2.
 
@@ -525,7 +545,7 @@ def utility_family(name: str) -> str:
 
 
 def convert_heating_value(
-    energy: float, from_basis: str, to_basis: str, ncv_over_gcv: float
+    energy: float, from_basis: str, to_basis: str, ncv_over_gcv: float | None
 ) -> float:
     """A fuel energy (or a per-energy quantity's denominator) moved between bases.
 
@@ -538,10 +558,12 @@ def convert_heating_value(
             raise MetricsError(
                 f"{label} must be one of {', '.join(HEATING_VALUE_BASES)}, got {basis!r}"
             )
+    energy = _finite("energy", energy)
+    if from_basis == to_basis and ncv_over_gcv is None:
+        return energy
     ratio = _finite("ncv_over_gcv", ncv_over_gcv)
     if not 0.0 < ratio <= 1.0:
         raise MetricsError(f"ncv_over_gcv must be in (0, 1], got {ncv_over_gcv!r}")
-    energy = _finite("energy", energy)
     if from_basis == to_basis:
         return energy
     if from_basis == "HHV":
@@ -1012,9 +1034,9 @@ def _crf(settings: Mapping[str, Any]) -> tuple[float, int, float]:
 
 
 def _breakdown(
-    capex_MUSD: float,
+    settings: Mapping[str, Any],
+    capex_MUSD: float | None,
     capex_by_unit_MUSD: Mapping[str, Mapping[str, float]],
-    contingency_fee_factor: float,
 ) -> list[float]:
     """Each item's base bare-module cost, from a breakdown that sums to CapEx."""
     if not isinstance(capex_by_unit_MUSD, Mapping) or not capex_by_unit_MUSD:
@@ -1041,13 +1063,17 @@ def _breakdown(
                 f"capex_by_unit_MUSD.{key}.base_bare_module", entry["base_bare_module"]
             )
         )
-    expected = _total_module(contingency_fee_factor, bare)
-    if not math.isclose(capex_MUSD, expected, rel_tol=CAPEX_SUM_REL_TOL, abs_tol=0.0):
-        raise MetricsError(
-            f"capex_MUSD {capex_MUSD!r} is not contingency_fee_factor x the "
-            f"breakdown's bare-module sum ({expected!r}): a partial breakdown "
-            "cannot give the grass-roots cost"
-        )
+    if capex_MUSD is not None:
+        factor = _number(settings, "economics", "contingency_fee_factor")
+        expected = _total_module(factor, bare)
+        if not math.isclose(
+            capex_MUSD, expected, rel_tol=CAPEX_SUM_REL_TOL, abs_tol=0.0
+        ):
+            raise MetricsError(
+                f"capex_MUSD {capex_MUSD!r} is not contingency_fee_factor x the "
+                f"breakdown's bare-module sum ({expected!r}): a partial breakdown "
+                "cannot give the grass-roots cost"
+            )
     return base
 
 
@@ -1117,8 +1143,7 @@ def derived_columns(
     _check_settings(settings)
     capex_MUSD = _positive("capex_MUSD", capex_MUSD)
     opex_MUSD_y = _finite("opex_MUSD_y", opex_MUSD_y)
-    contingency_fee_factor = _number(settings, "economics", "contingency_fee_factor")
-    bases = _breakdown(capex_MUSD, capex_by_unit_MUSD, contingency_fee_factor)
+    bases = _breakdown(settings, capex_MUSD, capex_by_unit_MUSD)
     price_years, mixed_basis = _price_years(settings, prices_used)
     i, n_life, crf = _crf(settings)
     n_dep = _integer(settings, "economics", "n_dep")
@@ -1174,25 +1199,22 @@ def ledger_derived(
             "settings are not frozen (sha256 is None): a ledger row needs the "
             "settings_sha256 of the frozen settings_resolved.json"
         )
-    if isinstance(prices_used, (str, bytes)) or not isinstance(
-        prices_used, (list, tuple)
-    ):
+    if capex_MUSD is not None and capex_by_unit_MUSD is None:
         raise MetricsError(
-            f"prices_used must be a list of settings paths, got {prices_used!r}"
+            "capex_by_unit_MUSD may be None only when capex_MUSD is None"
         )
-    if capex_MUSD is not None:
-        _positive("capex_MUSD", capex_MUSD)
-        if capex_by_unit_MUSD is None:
-            raise MetricsError(
-                "capex_by_unit_MUSD may be None only when capex_MUSD is None"
-            )
-    elif capex_by_unit_MUSD is not None and not isinstance(capex_by_unit_MUSD, Mapping):
-        raise MetricsError(
-            f"capex_by_unit_MUSD must be a mapping or None, got {capex_by_unit_MUSD!r}"
-        )
-    if opex_MUSD_y is not None:
-        _finite("opex_MUSD_y", opex_MUSD_y)
     if capex_MUSD is None or opex_MUSD_y is None:
+        _price_years(settings, prices_used)
+        if capex_MUSD is not None:
+            capex_MUSD = _positive("capex_MUSD", capex_MUSD)
+        if capex_by_unit_MUSD is not None:
+            if not isinstance(capex_by_unit_MUSD, Mapping):
+                raise MetricsError(
+                    f"capex_by_unit_MUSD must be a mapping or None, got {capex_by_unit_MUSD!r}"
+                )
+            _breakdown(settings, capex_MUSD, capex_by_unit_MUSD)
+        if opex_MUSD_y is not None:
+            _finite("opex_MUSD_y", opex_MUSD_y)
         return None
     block = derived_columns(
         settings,

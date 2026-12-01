@@ -651,6 +651,7 @@ class PurityMinConstraint(_Constraint):
 
     The read names exactly one component, the product. ``purity_min`` lies strictly
     between 0 and 1, and the scale must equal 1 - ``purity_min`` (plan section 7.1).
+    A measured product fraction outside [0, 1] has no physical purity slack.
     """
 
     type: Literal["purity_min"]
@@ -676,7 +677,13 @@ class PurityMinConstraint(_Constraint):
         return problems
 
     def _signed_slack(self, reader: Reader) -> float:
-        return read_value(self.read, reader) - self.limit.value
+        fraction = read_value(self.read, reader)
+        if not 0.0 <= fraction <= 1.0:
+            raise ConstraintError(
+                f"{_label(self.read)}, component {self.read.components[0]!r}: "
+                f"product mole fraction {fraction!r} is outside [0, 1]"
+            )
+        return fraction - self.limit.value
 
 
 Constraint = (

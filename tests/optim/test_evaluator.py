@@ -15,15 +15,16 @@ from __future__ import annotations
 import builtins
 import contextlib
 import copy
+import hashlib
 import json
 import math
 import os
 import random
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from pydantic import ValidationError
 
 from sketch2sim.optim import economics, gate
 from sketch2sim.optim import evaluator as ev
@@ -234,6 +235,7 @@ def build(
     settings_data=None,
     lookup=None,
     folder=None,
+    inputs=INPUTS,
     **kw,
 ):
     backend = fake.FakeHysys(regions=regions)
@@ -248,7 +250,7 @@ def build(
         base_case_path=BASE,
         search_folder=folder,
         variables=parse_variables(data or cs4_json()),
-        inputs=INPUTS,
+        inputs=inputs,
         settings=settings_data or settings(),
         run_id="r-test",
         base_case_id="bc-test",
@@ -560,7 +562,7 @@ class TestRequest:
             {"x": {"a": 10**400}, "origin": "base"},  # R5.10
             {"x": {}, "origin": "verify"},
             {"x": {}, "origin": "init", "verifies": 1},
-            {"x": {}, "origin": "densify"},
+            {"x": {}, "origin": "bayes"},
             {"x": {}, "origin": "init", "acq_s": -1.0},
             {"x": {}, "origin": "verify", "verifies": True},
         ):
@@ -583,7 +585,7 @@ class TestRequest:
         _, e = build(tmp_path)
         e.evaluate(e.base_request())
         x = moved(e, H101_Tout=630.0).x
-        row = e.evaluate(ev.Request(x=x, origin="bayes", acq_s=0.25)).row
+        row = e.evaluate(ev.Request(x=x, origin="densify", acq_s=0.25)).row
         assert row["acq_s"] == 0.25 and lines(e)[-1]["acq_s"] == 0.25
         assert row["run_id"] == "r-test" and row["manifest_sha256"] == SHA
 
@@ -663,19 +665,133 @@ class TestFailures:
         assert row["n_solves"] == 0 and row["solve_s"] is None
         assert sum(c.kind == "release" for c in backend.calls) == releases
 
-    def test_a_dead_hysys_outside_a_deadline_is_the_error_exit(self, tmp_path):
+    def test_a_dead_hysys_outside_a_deadline_keeps_its_failed_row(self, tmp_path):
         backend, e = build(tmp_path)  # R3.1
         e.evaluate(e.base_request())
         backend.table.kill(backend.pid, backend.table.processes[backend.pid].started)
-        with pytest.raises(SessionError, match="stopped answering"):
-            e.evaluate(moved(e, H101_Tout=630.0))
-        assert len(lines(e)) == 1
+        request = moved(e, H101_Tout=630.0)
+        failed = e.evaluate(request)
+        assert failed.row["gate"]["failure_label"] == "com_error"
+        assert e.evaluate(request).served
+        assert lines(e)[1] == failed.row
+        assert failed.row["g1_events"][-1]["outcome"] == "reopened"
 
     def test_no_scale_factor_for_a_flow_at_or_below_zero(self):
         assert ev.scale_factor(100.0, 0.0, 78.0) is None
         assert ev.scale_factor(100.0, -1.0, 78.0) is None
         assert ev.scale_factor(100.0, 1e-310, 78.0) is None  # R5.6: s not finite
         assert ev.scale_factor(78.0, 1.0, 78.0) == 1.0
+
+
+def _evaluate_with_product_fraction(monkeypatch, backend, evaluator, request, fraction):
+    original = backend.fractions
+    product = INPUTS.product
+
+    def fractions(stream):
+        values = list(original(stream))
+        if stream == product.stream:
+            values[fake.COMPONENTS.index(product.component)] = fraction
+        return tuple(values)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(backend, "fractions", fractions)
+        return evaluator.evaluate(request).row
+
+
+class TestUnpinnedPurity:
+    @staticmethod
+    def data():
+        data = cs4_json()
+        # Use the unpinned product constraint on the synthetic flowsheet.
+        data["constraints"] = [
+            DUTY_ENTRY,
+            {
+                "id": "purity_min",
+                "kind": "outcome",
+                "type": "purity_min",
+                "class": "measurable",
+                "read": {
+                    "object": "stream",
+                    "name": INPUTS.product.stream,
+                    "member": "ComponentMolarFractionValue",
+                    "components": [INPUTS.product.component],
+                    "unit": "mol fraction",
+                },
+                "limit": {"value": 0.2606, "unit": "mol fraction"},
+                "source": "cs5 minimum on the fake product",
+                "slack_scale": {
+                    "value": 0.7394,
+                    "unit": "mol fraction",
+                    "from": "1 - purity_min",
+                },
+            },
+        ]
+        return data
+
+    @pytest.mark.parametrize("invalid, endpoint", [(-0.01, 0.0), (1.2, 1.0)])
+    def test_invalid_fraction_remains_in_ledger_and_next_point_runs(
+        self, tmp_path, monkeypatch, invalid, endpoint
+    ):
+        backend, evaluator = build(tmp_path, data=self.data())
+        row = _evaluate_with_product_fraction(
+            monkeypatch, backend, evaluator, evaluator.base_request(), invalid
+        )
+        record = row["gate"]
+        assert record["status"] == "ok" and record["failure_label"] is None
+        assert record["slacks"]["purity_min"] is None
+        assert record["scaled_slacks"]["purity_min"] is None
+        assert record["slacks"]["duty_H101"] > 0
+        assert set(record["slack_errors"]) == {"purity_min"}
+        (problem,) = record["slack_errors"]["purity_min"]
+        assert f"stream {INPUTS.product.stream!r}" in problem
+        assert f"component {INPUTS.product.component!r}" in problem
+        assert repr(invalid) in problem
+        assert row["raw"]["product"]["x_benzene"] == invalid
+        assert not ev.is_feasible(row)
+        assert lines(evaluator) == [row]
+
+        following = _evaluate_with_product_fraction(
+            monkeypatch, backend, evaluator, moved(evaluator, H101_Tout=630.0), endpoint
+        )
+        gate_record = following["gate"]
+        assert gate_record["status"] == "ok" and gate_record["failure_label"] is None
+        assert gate_record["slack_errors"] == {}
+        assert gate_record["slacks"]["purity_min"] == pytest.approx(endpoint - 0.2606)
+        assert gate_record["scaled_slacks"]["purity_min"] == pytest.approx(
+            (endpoint - 0.2606) / 0.7394
+        )
+        assert ev.is_feasible(following) is (endpoint >= 0.2606)
+        assert following["raw"]["product"]["x_benzene"] == endpoint
+        assert lines(evaluator) == [row, following]
+
+    @pytest.mark.parametrize("fraction", [gate.SENTINEL, math.nan, math.inf])
+    def test_unknown_and_nonfinite_purity_still_fail_stage_one(
+        self, tmp_path, monkeypatch, fraction
+    ):
+        backend, evaluator = build(tmp_path, data=self.data())
+        row = _evaluate_with_product_fraction(
+            monkeypatch, backend, evaluator, evaluator.base_request(), fraction
+        )
+        assert row["gate"]["failure_label"] == "sentinel"
+        assert row["gate"]["slacks"] is None
+        assert lines(evaluator) == [row]
+
+    @pytest.mark.parametrize("fraction", [-0.01, 0.0, 1.0, 1.2, 0.995])
+    def test_pinned_product_keeps_its_stage_one_tolerance(
+        self, tmp_path, monkeypatch, fraction
+    ):
+        pin = gate.Pin(**INPUTS.product.model_dump(), value=0.995)
+        backend, evaluator = build(
+            tmp_path, inputs=INPUTS.model_copy(update={"pin": pin})
+        )
+        row = _evaluate_with_product_fraction(
+            monkeypatch, backend, evaluator, evaluator.base_request(), fraction
+        )
+        assert row["gate"]["failure_label"] == (
+            None if fraction == pin.value else "spec_not_met"
+        )
+        assert row["gate"]["hidden"]["purity_spec_met"] is (fraction == pin.value)
+        assert lines(evaluator) == [row]
 
 
 # -- check rows -------------------------------------------------------------------------------------
@@ -820,10 +936,11 @@ class TestDrift:
         assert not ev.is_feasible(a_row(1, "base", slacks={"a": None}))
         assert not ev.is_feasible(a_row(1, "base", ok=False, slacks={"a": 1.0}))
 
-    def test_the_row_set_is_cut_at_the_first_bayes_row(self):
+    @pytest.mark.parametrize("origin", ["backbone", "densify"])
+    def test_the_row_set_is_cut_at_the_first_optimizer_row(self, origin):
         rows = [a_row(1, "base", slacks={})]
         rows += [a_row(i, "screening", slacks={"a": -1.0}) for i in range(2, 6)]
-        rows += [a_row(6, "bayes", slacks={}), a_row(7, "init", slacks={})]
+        rows += [a_row(6, origin, slacks={}), a_row(7, "init", slacks={})]
         rows += [a_row(8, "screening", slacks={}, base="other")]
         assert [r["eval_id"] for r in ev.reference_rows(rows, "bc")] == [1, 2, 3, 4, 5]
 
@@ -837,7 +954,7 @@ class TestDrift:
         rows = [a_row(i, "init", metrics={"m": float(i), "z": 1.0}) for i in (1, 2, 3)]
         ranges = ev.metric_ranges(rows)
         assert ranges == {"m": 2.0, "z": 0.0}
-        subject = a_row(9, "bayes", metrics={"m": 5.0, "z": 1.0})
+        subject = a_row(9, "densify", metrics={"m": 5.0, "z": 1.0})
         assert (
             ev.drifted(a_row(10, "drift_check", metrics={"m": 5.02}), subject, ranges)
             is False
@@ -924,6 +1041,365 @@ class TestBedCheck:
             e.evaluate(moved(e, H101_Tout=630.0))
 
 
+class TestE2RawInputs:
+    def test_stream_temperatures_and_component_flows_reach_the_metrics_engine(
+        self, tmp_path
+    ):
+        name = "Heated Feed"
+        reads = {
+            **RAW,
+            "stream_T_C": {
+                name: Read(object="stream", name=name, member="Temperature", unit="C")
+            },
+            "component_flows_kgmole_h": {
+                f"S8/{component}": Read(
+                    object="stream",
+                    name=name,
+                    member="ComponentMolarFlowValue",
+                    unit="kgmole/h",
+                    components=[component],
+                )
+                for component in ("Methane", "Toluene", "Benzene")
+            },
+        }
+        engine = StubEngine()
+        _, evaluator = build(tmp_path, raw_reads=reads, metrics_engine=engine)
+        row = evaluator.evaluate(evaluator.base_request()).row
+        scale = row["scale_factor"]
+        assert scale != pytest.approx(1.0)
+        assert row["gate"]["status"] == "ok"
+        assert row["raw"]["stream_T_C"] == {name: pytest.approx(row["x"]["H101_Tout"])}
+        assert row["raw"]["component_flows_kgmole_h"] == pytest.approx(
+            {
+                "S8/Methane": 50.0 * scale,
+                "S8/Toluene": fake.TOLUENE_FEED_KGMOLE_H * scale,
+                "S8/Benzene": 0.0,
+            }
+        )
+        assert engine.calls[0]["results"] == row["raw"]
+
+    @pytest.mark.parametrize("mapping", [False, True], ids=["metadata", "mapping"])
+    @pytest.mark.parametrize(
+        "reverse_groups, reverse_keys",
+        [(False, False), (True, False), (False, True), (True, True)],
+    )
+    def test_equivalent_raw_plans_execute_in_the_same_order(
+        self, tmp_path, mapping, reverse_groups, reverse_keys
+    ):
+        # Two aliases share a physical read; a COM failure and a timeout would
+        # otherwise yield different labels for the same evaluator-input hash.
+        prior = Read(object="stream", name="Prior read", member="Temperature", unit="C")
+        inputs = INPUTS.model_copy(update={"extra_reads": (prior,)})
+        heat = {
+            key: Read(object="energy_stream", name=name, member="HeatFlow", unit="kW")
+            for key, name in [
+                ("a", "Shared meter"),
+                ("b", "Shared meter"),
+                ("c", "Broken meter"),
+                ("d", "Late meter"),
+            ]
+        }
+        temp = Read(
+            object="stream", name="Late temperature", member="Temperature", unit="C"
+        )
+        groups = [("duties_kW", heat), ("stream_T_C", {temp.name: temp})]
+        typed = dict(groups)
+        ordered = {
+            group: dict(reversed(list(reads.items()))) if reverse_keys else reads
+            for group, reads in (reversed(groups) if reverse_groups else groups)
+        }
+        plan = (
+            ordered
+            if mapping
+            else [
+                dict(
+                    group=group,
+                    key=key,
+                    **read.model_dump(exclude={"note"}),
+                    **{"class": "extensive" if group == "duties_kW" else "intensive"},
+                )
+                for group, reads in ordered.items()
+                for key, read in reads.items()
+            ]
+        )
+        calls = []
+        meter = SimpleNamespace(IsKnown=True, GetValue=lambda unit: 42.0)
+
+        def lookup(backend):
+            default = stand_in(backend)
+
+            def read(word, name):
+                if name in (
+                    "Prior read",
+                    "Shared meter",
+                    "Broken meter",
+                    "Late meter",
+                    "Late temperature",
+                ):
+                    calls.append(name)
+                    if name == "Broken meter":
+                        raise fake.hysys_error(fake.E_FAIL)
+                    if name.startswith("Late"):
+                        raise SessionTimeout("synthetic timeout")
+                    return SimpleNamespace(HeatFlow=meter, Temperature=meter)
+                return default(word, name)
+
+            return read
+
+        _, first = build(tmp_path / "reference", raw_reads=typed, inputs=inputs)
+        _, evaluator = build(
+            tmp_path / "ordered", raw_reads=plan, lookup=lookup, inputs=inputs
+        )
+        assert evaluator.inputs_sha256 == first.inputs_sha256
+        row = evaluator.evaluate(evaluator.base_request()).row
+        assert row["gate"]["failure_label"] == "com_error"
+        assert calls == ["Prior read", "Shared meter", "Broken meter"]
+
+    def test_unknown_component_flow_is_a_gate_sentinel_before_metrics(self, tmp_path):
+        stream = SimpleNamespace(
+            MolarFlow=SimpleNamespace(IsKnown=True),
+            ComponentMolarFlowValue=tuple(
+                fake.UNKNOWN if name == "Methane" else 0.0 for name in fake.COMPONENTS
+            ),
+        )
+        read = Read(
+            object="stream",
+            name="Metered Feed",
+            member="ComponentMolarFlowValue",
+            unit="kgmole/h",
+            components=["Methane"],
+        )
+        engine = StubEngine()
+        _, evaluator = build(
+            tmp_path,
+            lookup=lambda b: stand_in(b, extra={("stream", read.name): stream}),
+            raw_reads={**RAW, "component_flows_kgmole_h": {"S3/Methane": read}},
+            metrics_engine=engine,
+        )
+        row = evaluator.evaluate(evaluator.base_request()).row
+        assert row["gate"]["failure_label"] == "sentinel"
+        assert row["raw"] is None and not engine.calls
+
+    @pytest.mark.parametrize(
+        "group,key,member,unit,components",
+        [
+            ("stream_T_C", "S3", "Temperature", "C", None),
+            ("stream_T_C", "Hydrogen", "Pressure", "kPa", None),
+            ("stream_T_C", "Hydrogen", "Temperature", "K", None),
+            (
+                "component_flows_kgmole_h",
+                "S3/Hydrogen",
+                "ComponentMolarFlowValue",
+                "kgmole/h",
+                None,
+            ),
+            (
+                "component_flows_kgmole_h",
+                "S3/Hydrogen",
+                "ComponentMolarFlowValue",
+                "kgmole/h",
+                ["Methane"],
+            ),
+            (
+                "component_flows_kgmole_h",
+                "S3/Hydrogen",
+                "ComponentMolarFlowValue",
+                "kgmole/h",
+                ["Hydrogen", "Methane"],
+            ),
+        ],
+    )
+    def test_new_group_read_must_match_its_physical_quantity(
+        self, tmp_path, group, key, member, unit, components
+    ):
+        read = Read(
+            object="stream",
+            name="Hydrogen",
+            member=member,
+            unit=unit,
+            components=components,
+        )
+        with pytest.raises(ev.EvaluatorError, match=group):
+            build(tmp_path, raw_reads={group: {key: read}})
+
+    def test_physical_metrics_plan_runs_through_the_public_evaluator(
+        self, tmp_path, cs4_workbook
+    ):
+        from sketch2sim.optim import metrics_engine
+        from sketch2sim.optim.settings import load_settings
+
+        frozen = load_settings(cs4_workbook).data
+        frozen["sha256"] = settings_sha256(frozen)
+        stream = metrics_engine.EnergyStreamPlan(
+            "E-102", "E-102", "Q-E-102", "Cooling Water", "duties_kW"
+        )
+        feed = metrics_engine.StreamPlan(
+            "S3", "Hydrogen", ("Hydrogen", "Methane"), "hydrogen"
+        )
+        plan = metrics_engine.EnginePlan(
+            product="Benzene",
+            components=fake.COMPONENTS,
+            molecular_weights=fake.MOLECULAR_WEIGHTS,
+            energy_streams=(stream,),
+            feeds=(feed,),
+            credited_streams=(),
+            units=("E-102",),
+        )
+        engine = metrics_engine.MetricsEngine(settings=frozen, plan=plan)
+        entries = engine.read_plan()
+        typed = {}
+        for entry in entries:
+            handle = Read(
+                **{
+                    field: entry[field]
+                    for field in ("object", "name", "member", "unit", "components")
+                }
+            )
+            typed.setdefault(entry["group"], {})[entry["key"]] = handle
+        _, evaluator = build(
+            tmp_path, raw_reads=entries, settings_data=frozen, metrics_engine=engine
+        )
+        row = evaluator.evaluate(evaluator.base_request()).row
+        assert row["gate"]["status"] == "ok"
+        assert row["raw"]["component_flows_kgmole_h"]["S3/Methane"] == 0.0
+        assert row["raw"]["component_flows_kgmole_h"]["S3/Hydrogen"] == pytest.approx(
+            row["x"]["H2_to_tol_fresh"]
+            * fake.TOLUENE_FEED_KGMOLE_H
+            * row["scale_factor"]
+        )
+        assert (
+            row["raw"]["stream_T_C"]["Cooled Reactor Effluent"] == row["x"]["E102_Tout"]
+        )
+        assert row["metrics"]["purity"] == row["raw"]["product"]["x_benzene"]
+        evaluator.close()
+        _, same = build(
+            tmp_path, raw_reads=typed, settings_data=frozen, metrics_engine=engine
+        )
+        assert same.inputs_sha256 == row["evaluator_inputs_sha256"]
+        assert same.evaluate(same.base_request()).served
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            {"unit": "kgmole/s"},
+            {"class": "intensive"},
+            {"object": "operation"},
+            {"member": "Temperature"},
+            {"key": "S3/Toluene"},
+            {"components": ["Methane", "Toluene"]},
+            {"extra": 4},
+            {"group": "mystery"},
+        ],
+    )
+    def test_invalid_engine_description_refuses_before_any_read(self, tmp_path, change):
+        entry = dict(
+            group="component_flows_kgmole_h",
+            key="S3/Methane",
+            object="stream",
+            name="Hydrogen",
+            member="ComponentMolarFlowValue",
+            unit="kgmole/h",
+            components=["Methane"],
+        )
+        entry["class"] = "extensive"
+        with pytest.raises(ev.EvaluatorError):
+            build(tmp_path, raw_reads=[{**entry, **change}])
+
+    def test_repeated_engine_entry_is_not_silently_overwritten(self, tmp_path):
+        read = {
+            "group": "stream_T_C",
+            "key": "Benzene",
+            "name": "Benzene",
+            "object": "stream",
+            "unit": "C",
+            "member": "Temperature",
+            "class": "intensive",
+            "components": None,
+        }
+        with pytest.raises(
+            ev.EvaluatorError, match="duplicate metrics read stream_T_C.Benzene"
+        ):
+            build(tmp_path, raw_reads=(read, read))
+
+    def test_old_origin_refuses_live_resume_before_tail_repair(self, tmp_path):
+        _, first = build(tmp_path)
+        row = dict(first.evaluate(first.base_request()).row, origin="bayes")
+        path = first.ledger.path
+        first.close()
+        historical = (json.dumps(row) + "\n" + '{"unfinished":').encode("utf-8")
+        path.write_bytes(historical)
+        with pytest.raises(ev.EvaluatorError, match="retired bayes origin"):
+            build(tmp_path)
+        assert path.read_bytes() == historical
+
+    def test_components_for_one_feed_cannot_name_two_hysys_streams(self, tmp_path):
+        flow = Read(
+            object="stream",
+            name="Hydrogen",
+            member="ComponentMolarFlowValue",
+            unit="kgmole/h",
+            components=["Hydrogen"],
+        )
+        other = flow.model_copy(update={"name": "Toluene", "components": ("Methane",)})
+        with pytest.raises(ev.EvaluatorError, match="stream S3 names both"):
+            build(
+                tmp_path,
+                raw_reads={
+                    "component_flows_kgmole_h": {
+                        "S3/Hydrogen": flow,
+                        "S3/Methane": other,
+                    }
+                },
+            )
+
+    def test_unknown_component_refuses_at_setup(self, tmp_path):
+        flow = Read(
+            object="stream",
+            name="Hydrogen",
+            member="ComponentMolarFlowValue",
+            unit="kgmole/h",
+            components=["Ethane"],
+        )
+        with pytest.raises(ev.EvaluatorError, match="S3/Ethane: component absent"):
+            build(tmp_path, raw_reads={"component_flows_kgmole_h": {"S3/Ethane": flow}})
+
+    def test_version_only_callable_retains_the_preceding_inputs_digest(self):
+        inputs = dict(
+            search_settings={},
+            reporting_settings={},
+            bed_areas_m2={},
+            reference_flows_kgmole_h={},
+            engine_version=StubEngine.version,
+        )
+        assert (
+            ev.evaluator_inputs_sha256(**inputs)
+            == "ac053470b6842eef035cbf17e09192ea973d612002ef3788330b760357dfd36b"
+        )
+
+    def test_different_engine_configuration_refuses_to_reuse_a_ledger(self, tmp_path):
+        engine = StubEngine()
+        engine.configuration_sha256 = "a" * 64
+        _, first = build(tmp_path, metrics_engine=engine)
+        row = first.evaluate(first.base_request()).row
+        path = first.ledger.path
+        stored = path.read_bytes()
+        first.close()
+        _, same = build(tmp_path, metrics_engine=engine)
+        assert same.inputs_sha256 == row["evaluator_inputs_sha256"]
+        same.close()
+        engine.configuration_sha256 = "b" * 64
+        with pytest.raises(ev.EvaluatorError, match="evaluator_inputs_sha256"):
+            build(tmp_path, metrics_engine=engine)
+        assert path.read_bytes() == stored
+
+    @pytest.mark.parametrize("digest", ["short", "G" * 64, 1])
+    def test_malformed_engine_configuration_digest_is_refused(self, tmp_path, digest):
+        engine = StubEngine()
+        engine.configuration_sha256 = digest
+        with pytest.raises(ev.EvaluatorError, match="configuration_sha256"):
+            build(tmp_path, metrics_engine=engine)
+
+
 # -- construction, identity -------------------------------------------------------------------------
 
 
@@ -989,6 +1465,211 @@ class TestConstruction:
 
 
 class TestSearchIdentity:
+    def test_verified_components_match_the_preexisting_search_id(self, monkeypatch):
+        answered, frozen = cs4_json(), settings()
+        assert (
+            ev.search_identity(SHA, answered, frozen).search_id
+            == "6dd4436781c91b834aaef6f2bca596d71297d8756b1f0e2f78342223a147179f"
+        )
+        monkeypatch.setattr(ev, "EVALUATION_CODE_VERSION", "2")
+        identity = ev.search_identity(SHA, answered, frozen)
+        expected = {
+            "evaluation_code_version": "2",
+            "manifest_sha256": SHA,
+            "settings_identity_sha256": "f2a6576a659fc71a646a84ca7d69ec2f2c04843cc500aac243bc0da286f0708f",
+            "variables_sha256": "9662151da82a43dd3988025447af53c38e9b003db2e5095973506adab7e4c92d",
+        }
+        # These values were recorded using the unmodified E1 v2 function on the
+        # fake cs4 input above. The legacy aggregate is pinned independently.
+        assert identity.as_dict() == expected
+        assert (
+            identity.search_id
+            == "e428b03acf1458d4206e538bf22ed064087cbdb67dcccc5fe6e5af3c65560fb4"
+        )
+        assert identity.search_id == ev.search_id(SHA, answered, frozen)
+        assert identity == ev.search_identity(SHA, parse_variables(answered), frozen)
+        with pytest.raises(AttributeError):
+            identity.manifest_sha256 = "f" * 64
+        identity.as_dict().clear()
+        assert identity.as_dict() == expected
+
+    def test_verified_result_identifies_which_constituent_changed(self, monkeypatch):
+        answered, frozen = cs4_json(), settings()
+        one = ev.search_identity(SHA, answered, frozen)
+        variants = [
+            ("manifest_sha256", ev.search_identity("1" * 64, answered, frozen)),
+            (
+                "variables_sha256",
+                ev.search_identity(SHA, cs4_json(H101_Tout=590.0), frozen),
+            ),
+            (
+                "settings_identity_sha256",
+                ev.search_identity(SHA, answered, settings(timeout=31)),
+            ),
+        ]
+        monkeypatch.setattr(ev, "EVALUATION_CODE_VERSION", "test-next-version")
+        variants.append(
+            ("evaluation_code_version", ev.search_identity(SHA, answered, frozen))
+        )
+        for changed_field, other in variants:
+            assert {k for k, v in one.as_dict().items() if other.as_dict()[k] != v} == {
+                changed_field
+            }
+            assert other.search_id != one.search_id
+        assert one.evaluation_code_version == "3"
+
+    def test_a_new_frozen_stop_budget_preserves_the_verified_search_identity(self):
+        answered, first, later = cs4_json(), settings(budget=400), settings(budget=500)
+        assert first["sha256"] != later["sha256"]
+        original = ev.search_identity(SHA, answered, first)
+        assert original.settings_identity_sha256 != first["sha256"]
+        assert ev.search_identity(SHA, answered, later) == original
+
+    def test_planning_or_asserted_old_inputs_do_not_become_verified_evidence(self):
+        answered, frozen = cs4_json(), settings()
+        sealed = ev.search_identity(SHA, answered, frozen)
+        unsealed = {k: v for k, v in frozen.items() if k != "sha256"}
+        assert ev.search_id(SHA, answered, unsealed) == sealed.search_id
+        with pytest.raises(ev.EvaluatorError, match="not the frozen"):
+            ev.search_identity(SHA, answered, unsealed)
+        frozen["optimizer"]["solve_budget"]["value"] += 1
+        with pytest.raises(ev.EvaluatorError, match="not the frozen"):
+            ev.search_identity(SHA, answered, frozen)
+        with pytest.raises(TypeError):
+            ev.SearchIdentity(**sealed.as_dict())
+        with pytest.raises(TypeError):
+            ev.SearchIdentity(sealed.search_id)
+        with pytest.raises(ev.EvaluatorError, match="does not parse"):
+            ev.search_identity(SHA, sealed.as_dict(), settings())
+        unanswered = json.loads(CS4_FILE.read_bytes())
+        assert len(ev.search_id(SHA, unanswered, settings())) == 64
+        with pytest.raises(ev.EvaluatorError, match="not ready"):
+            ev.search_identity(SHA, unanswered, settings())
+        answered["variables"][0]["initial"] = 700.0
+        with pytest.raises(ev.EvaluatorError, match="outside"):
+            ev.search_identity(SHA, answered, settings())
+
+    @staticmethod
+    def _bound(backend, folder, variables, frozen):
+        def never_look_up(*args):
+            pytest.fail("identity inspected the simulator")
+
+        return ev.Evaluator(
+            session=backend.session(),
+            lookup=never_look_up,
+            base_case_path=BASE,
+            search_folder=folder,
+            variables=variables,
+            inputs=INPUTS,
+            settings=frozen,
+            run_id="identity",
+            base_case_id="bc-test",
+            manifest_sha256=SHA,
+            search_settings=SEARCH_SET,
+            reporting_settings=REPORTING_SET,
+            bed_areas_m2=AREAS,
+            reference_flows_kgmole_h=FLOWS,
+        )
+
+    def test_bound_e1_carries_identity_without_a_simulator_call(self, tmp_path):
+        answered, frozen = cs4_json(), settings()
+        original = ev.search_identity(SHA, answered, frozen)
+        backend = fake.FakeHysys()
+        with self._bound(
+            backend, tmp_path, parse_variables(answered), frozen
+        ) as evaluator:
+            assert evaluator.search_identity == original
+            assert evaluator.settings_sha256 == frozen["sha256"]
+            with pytest.raises(AttributeError):
+                evaluator.search_identity = original
+            frozen["optimizer"]["eval_timeout_s"]["value"] = 31
+            assert evaluator.search_identity == original
+            assert not evaluator.ledger.path.exists()
+        assert not backend.calls
+
+    @pytest.mark.parametrize(
+        ("repeated_id", "expected", "legacy_digest"),
+        [
+            (
+                "H101_Tout",
+                "is used more than once",
+                "5b7a198862db0670d20513d1146eec7626d8da3ebfebc9a3c1b653fb944eda0e",
+            ),
+            (
+                "H101_second",
+                "write the same handle",
+                "4bcb325f2a3d95916eec3a881ecaac04602355b7b01096b1089036da2104b9a9",
+            ),
+        ],
+    )
+    def test_verified_inputs_cross_check_public_typed_variables(
+        self, tmp_path, monkeypatch, repeated_id, expected, legacy_digest
+    ):
+        monkeypatch.setattr(ev, "EVALUATION_CODE_VERSION", "2")
+        original = parse_variables(cs4_json())
+        duplicate = original.variables[0].model_copy(update={"id": repeated_id})
+        typed = replace(original, variables=(*original.variables, duplicate))
+        frozen = settings()
+        backend = fake.FakeHysys()
+
+        assert ev.search_id(SHA, typed, frozen) == legacy_digest
+        with pytest.raises(ev.EvaluatorError, match=expected) as on_mapping:
+            ev.search_identity(SHA, typed.as_json(), frozen)
+        with pytest.raises(ev.EvaluatorError, match=expected) as on_typed:
+            ev.search_identity(SHA, typed, frozen)
+        with pytest.raises(ev.EvaluatorError, match=expected) as on_bound:
+            self._bound(backend, tmp_path, typed, frozen)
+        assert str(on_typed.value) == str(on_bound.value) == str(on_mapping.value)
+        assert not list(tmp_path.iterdir())
+        assert not backend.calls
+
+    @pytest.mark.parametrize("bound", [False, True])
+    def test_mutation_between_settings_hashes_uses_the_authenticated_snapshot(
+        self, tmp_path, monkeypatch, bound
+    ):
+        original = parse_variables(cs4_json())
+        frozen = settings()
+        expected = ev.search_identity(SHA, original, frozen)
+        new = ev.search_identity(SHA, original, settings(timeout=31.0))
+        backend = fake.FakeHysys()
+
+        def mutate_after_full_hash(snapshot):
+            digest = settings_sha256(snapshot)
+            frozen["optimizer"]["eval_timeout_s"]["value"] = 31.0
+            return digest
+
+        monkeypatch.setattr(ev, "settings_sha256", mutate_after_full_hash)
+        if bound:
+            with self._bound(backend, tmp_path, original, frozen) as evaluator:
+                assert evaluator.search_identity == expected
+                assert evaluator.settings_sha256 == frozen["sha256"]
+                assert evaluator._eval_timeout_s == 30.0
+                assert not evaluator.ledger.path.exists()
+        else:
+            assert ev.search_identity(SHA, original, frozen) == expected
+        assert not backend.calls
+        assert ev.search_id(SHA, original, frozen) == new.search_id
+        with pytest.raises(ev.EvaluatorError, match="not the frozen"):
+            ev.search_identity(SHA, original, frozen)
+
+    def test_bound_reads_the_same_variables_snapshot_as_identity(self, tmp_path):
+        original = parse_variables(cs4_json())
+        candidates = list(original.variables)
+        supplied = replace(
+            original,
+            variables=candidates,
+            structural_tier=list(original.structural_tier),
+        )
+        backend = fake.FakeHysys()
+        with self._bound(backend, tmp_path, supplied, settings()) as evaluator:
+            base = dict(evaluator.base_request().x)
+            candidates.clear()
+            assert evaluator.base_request().x == base
+            assert evaluator.search_identity == ev.search_identity(
+                SHA, original, settings()
+            )
+        assert not backend.calls
+
     def test_it_is_deterministic_and_moves_with_each_part(self):
         data, s = cs4_json(), settings()
         one = ev.search_id(SHA, data, s)
@@ -1179,19 +1860,19 @@ class TestPortR1RawReads:
 class TestPortR1CheckRows:
     def test_check_subjects(self, tmp_path):
         """R1: test_p2_check_subjects. An eps_pair checks base, screening or init; a drift
-        check base, init or bayes; a verify any search row."""
+        check base, init or densify; a verify any search row."""
         _, e = build(tmp_path)
         e.evaluate(e.base_request())
         init = e.evaluate(moved(e, origin="init", H101_Tout=630.0)).row["eval_id"]
-        bayes = e.evaluate(moved(e, origin="bayes", H101_Tout=631.0)).row["eval_id"]
+        densify = e.evaluate(moved(e, origin="densify", H101_Tout=631.0)).row["eval_id"]
         scr = e.evaluate(moved(e, origin="screening", H101_Tout=632.0)).row["eval_id"]
         with pytest.raises(ev.EvaluatorError, match="origin"):
-            e.evaluate(e.check_request("eps_pair", bayes))
+            e.evaluate(e.check_request("eps_pair", densify))
         with pytest.raises(ev.EvaluatorError, match="origin"):
             e.evaluate(e.check_request("drift_check", scr))
         assert not e.evaluate(e.check_request("eps_pair", scr)).served
         assert not e.evaluate(e.check_request("drift_check", init)).served
-        assert not e.evaluate(e.check_request("verify", bayes)).served
+        assert not e.evaluate(e.check_request("verify", densify)).served
 
     def test_a_check_row_is_not_held_to_the_current_bounds(self, tmp_path):
         """R1: test_p2_a_check_row_is_not_held_to_the_current_bounds; the first Evaluator
@@ -1244,7 +1925,7 @@ class TestPortR1Lookup:
         """R1: test_p3_the_search_key_leaves_the_origin_out_and_compares_after_float."""
         _, e = build(tmp_path)
         base = e.evaluate(e.base_request()).row
-        hit = e.evaluate(moved(e, origin="bayes"))
+        hit = e.evaluate(moved(e, origin="densify"))
         assert hit.served and hit.row["origin"] == "base"
         assert hit.row["eval_id"] == base["eval_id"]
         ints = {
@@ -2134,7 +2815,7 @@ class TestPortR2Identity:
     def test_the_identity_moves_with_the_code_version(self, monkeypatch):
         data, s = cs4_json(), settings()
         one = ev.search_id(SHA, data, s)
-        monkeypatch.setattr(ev, "EVALUATION_CODE_VERSION", "2")
+        monkeypatch.setattr(ev, "EVALUATION_CODE_VERSION", "test-next-version")
         assert ev.search_id(SHA, data, s) != one
 
     def test_every_row_records_the_inputs_hash(self, tmp_path):
@@ -2194,15 +2875,6 @@ _r3_FORMS = fake.POST_KILL_FORMS
 _r3_LABELS = set(gate.FAILURE_LABELS)
 _r3_NAMED_EXITS = (RestartLimit, SessionError, ev.EvaluatorError, ev.EvaluatorStop)
 """R3's named exits: a scenario that raises anything else fails."""
-_r3_ERROR_EXITS = (
-    ev.EvaluatorError,
-    SessionError,  # RestartLimit included
-    LookupError,
-    AttributeError,
-    ValidationError,
-)
-"""The error exit of i_interface_change.md, section 4: what evaluate raises from E1, the
-session, the live lookup or pywin32."""
 _r3_TIMEOUT_S = 30.0  # settings()'s eval_timeout_s
 _r3_SLACK_S = 1.0
 """One poll (0.5 s) plus reads: the most a step may run past its deadline."""
@@ -2625,7 +3297,9 @@ class TestPortR3Restarts:
         h.evaluate(h.e.base_request())
         h.session.start_timeout_s = 50.0  # DispatchEx takes 77 s on the fake
         h.backend.stall = "solver.CanSolve"
-        with pytest.raises(SessionError, match="did not start") as caught:
+        with pytest.raises(
+            SessionError, match="Process ownership was unverified"
+        ) as caught:
             h.evaluate(h.moved(H101_Tout=630.0))
         assert type(caught.value) is SessionError  # R3.7: an error of restart()
         h.check(1)
@@ -2869,30 +3543,20 @@ class TestPortR3OutsideDeadlines:
 
     @pytest.mark.parametrize("form", ["unavailable", "lookup"])
     def test_hysys_dying_between_points(self, tmp_path, form):
-        """HYSYS ends outside any deadline (a crash): the session still holds the app. The
-        next point is the error exit (i_interface_change.md, 3.5 and section 4), and no failed
-        row is stored for an x that did nothing wrong. The RPC forms give SessionError (R3.1);
-        pywin32's lookup form an AttributeError, which section 4 names an error exit."""
+        """B7 recovers both the RPC loss and a failed lookup corroborated by its lost PID."""
         h = _r3_Harness(tmp_path, post_kill=form)
         h.evaluate(h.e.base_request())
         pid = h.backend.pid
         h.backend.table.kill(pid, h.backend.table.processes[pid].started)
-        outcomes = []
-        for i in range(2):
-            try:
-                row = h.evaluate(h.moved(H101_Tout=630.0 + i)).row
-                outcomes.append(row["gate"]["failure_label"])
-            except _r3_ERROR_EXITS as error:
-                outcomes.append(type(error).__name__)
-                break
-            except Exception as error:  # an exception type section 4 does not name
-                pytest.fail(
-                    f"point {i + 2}: {type(error).__name__}: {error}; before: {outcomes}"
-                )
-        assert "com_error" not in outcomes, outcomes
-        expected = "AttributeError" if form == "lookup" else "SessionError"
-        assert outcomes == [expected]
-        h.check(1)
+        request = h.moved(H101_Tout=630.0)
+        row = h.evaluate(request).row
+        assert row["gate"]["failure_label"] == "com_error"
+        assert row["g1_events"][0]["evidence"] == (
+            "owned_pid_ended" if form == "lookup" else "rpc_disconnect"
+        )
+        assert h.evaluate(request).served
+        assert h.evaluate(h.moved(H101_Tout=631.0)).row["gate"]["status"] == "ok"
+        h.check(3)
 
 
 # -- 8. more failure paths ------------------------------------------------------------------------
@@ -3313,14 +3977,17 @@ class TestPortR4Request:
         with pytest.raises(ev.EvaluatorError, match="failed row"):
             e.evaluate(e.check_request("verify", failed))
 
-    def test_k30_check_subjects_of_a_bayes_row(self, tmp_path):  # M23, M24, M94
+    @pytest.mark.parametrize("origin", ["backbone", "densify"])
+    def test_k30_check_subjects_of_an_optimizer_row(
+        self, tmp_path, origin
+    ):  # M23, M24, M94
         _, e = build(tmp_path)
         e.evaluate(e.base_request())
-        bayes = e.evaluate(moved(e, origin="bayes", H101_Tout=630.0)).row["eval_id"]
-        assert not e.evaluate(e.check_request("verify", bayes)).served
-        assert not e.evaluate(e.check_request("drift_check", bayes)).served
+        subject = e.evaluate(moved(e, origin=origin, H101_Tout=630.0)).row["eval_id"]
+        assert not e.evaluate(e.check_request("verify", subject)).served
+        assert not e.evaluate(e.check_request("drift_check", subject)).served
         with pytest.raises(ev.EvaluatorError, match="origin"):
-            e.evaluate(e.check_request("eps_pair", bayes))
+            e.evaluate(e.check_request("eps_pair", subject))
 
 
 # -- point 4: the ledger writer ----------------------------------------------------------------
@@ -3603,10 +4270,10 @@ class TestPortR4Construction:
     def test_k24_the_code_version_is_pinned_and_moves_the_id(
         self, monkeypatch
     ):  # M72, M73
-        assert ev.EVALUATION_CODE_VERSION == "1"
+        assert ev.EVALUATION_CODE_VERSION == "3"
         data, s = cs4_json(), settings()
         one = ev.search_id(SHA, data, s)
-        monkeypatch.setattr(ev, "EVALUATION_CODE_VERSION", "2")
+        monkeypatch.setattr(ev, "EVALUATION_CODE_VERSION", "test-next-version")
         assert ev.search_id(SHA, data, s) != one
 
     def test_k25_initial_outside_its_bounds_is_refused(self, tmp_path):  # M74
@@ -4677,7 +5344,7 @@ class TestPortR6RefusedWrite:
 # -- R6's seeded fuzz (fuzz_core.py), reduced --------------------------------------------------
 
 _r6_IDS = [v.id for v in fake.CS4_VARIABLES]
-_r6_FUZZ_SEARCH_ORIGINS = ("screening", "init", "bayes")
+_r6_FUZZ_SEARCH_ORIGINS = ("screening", "init", "backbone", "densify")
 _r6_ALLOWED = (ev.EvaluatorError, ev.BudgetSpent, RestartLimit, SessionError)
 _r6_STALL_POINTS = (
     "solver.CanSolve",
@@ -5370,7 +6037,9 @@ class _RowStepLadder:
 
 
 class TestLadderRequestsOfL:  # orch_decisions_l_ladder.md, I1 to I3
-    def test_a_crash_at_the_gates_read_is_the_error_exit(self, tmp_path, monkeypatch):
+    def test_a_crash_at_the_gates_read_is_recorded_and_reopened(
+        self, tmp_path, monkeypatch
+    ):
         _, e = build(tmp_path)
         e.evaluate(e.base_request())
         original = gate.run_gate
@@ -5382,9 +6051,10 @@ class TestLadderRequestsOfL:  # orch_decisions_l_ladder.md, I1 to I3
             return original(**{**kw, "lookup": gone})
 
         monkeypatch.setattr(gate, "run_gate", run_gate)
-        with pytest.raises(SessionError, match="gate's read"):
-            e.evaluate(moved(e, H101_Tout=630.0))
-        assert len(lines(e)) == 1
+        row = e.evaluate(moved(e, H101_Tout=630.0)).row
+        assert row["gate"]["failure_label"] == "com_error"
+        assert row["g1_events"][0]["operation"] == "gate read"
+        assert lines(e)[1] == row
 
     def test_no_completed_solve_after_a_com_error_at_the_read(
         self, tmp_path, monkeypatch
@@ -5542,15 +6212,16 @@ class TestI1:
         [fake.call_failed, fake.server_unavailable],
         ids=["RPC_S_CALL_FAILED", "RPC_S_SERVER_UNAVAILABLE"],
     )
-    def test_both_rpc_codes_at_the_read_are_the_error_exit(
+    def test_both_rpc_codes_at_the_read_keep_their_failed_row(
         self, tmp_path, monkeypatch, make_error
     ):
         _, e = build(tmp_path)
         e.evaluate(e.base_request())
         _read_raises(monkeypatch, make_error)
-        with pytest.raises(SessionError, match="gate's read"):
-            e.evaluate(moved(e, H101_Tout=630.0))
-        assert len(_rows(e)) == 1
+        row = e.evaluate(moved(e, H101_Tout=630.0)).row
+        assert row["gate"]["hidden"]["com_error"]["hresult"] == make_error().hresult
+        assert row["recovery"] is None and row["metrics"] is None
+        assert _rows(e)[1] == row
 
     @pytest.mark.parametrize(
         "make_error",
@@ -5594,7 +6265,7 @@ class TestI1:
         assert row["n_solves"] == 2
         assert e.session.restarts_without_solve == 1
 
-    def test_rpc_gone_at_a_ladder_steps_read_is_the_error_exit(
+    def test_rpc_gone_at_a_ladder_steps_read_cannot_cure_the_point(
         self, tmp_path, monkeypatch
     ):
         def plan(context):
@@ -5606,19 +6277,23 @@ class TestI1:
         backend, e = build(
             tmp_path, regions=(region("column_cap"),), ladder=StubLadder(plan)
         )
-        with pytest.raises(SessionError, match="gate's read"):
-            e.evaluate(e.base_request())
-        assert _rows(e) == []
+        row = e.evaluate(e.base_request()).row
+        assert row["gate"]["failure_label"] == "com_error"
+        assert row["recovery_rung"] == 0 and row["recovery"] is None
+        assert _rows(e) == [row]
 
-    def test_rpc_gone_at_a_check_rows_read_is_the_error_exit(
+    def test_rpc_gone_at_a_check_rows_read_keeps_the_failed_check(
         self, tmp_path, monkeypatch
     ):
         _, e = build(tmp_path)
         e.evaluate(e.base_request())
         _read_raises(monkeypatch, fake.server_unavailable)
-        with pytest.raises(SessionError, match="gate's read"):
-            e.evaluate(e.check_request("eps_pair", 1))
-        assert len(_rows(e)) == 1
+        request = e.check_request("eps_pair", 1)
+        row = e.evaluate(request).row
+        assert row["gate"]["failure_label"] == "com_error"
+        assert row["verifies"] == 1 and row["n_solves"] == 1
+        assert e.evaluate(request).served
+        assert _rows(e)[1] == row
 
 
 # -- I2 ---------------------------------------------------------------------------------------
@@ -5881,13 +6556,13 @@ class SeqEngine(StubEngine):
 
 
 def test_l05_l06_a_metric_drift_is_true_and_switches_to_cold(tmp_path):
-    # base m=1, init m=2, a bayes row m=100 (outside the row set), then the drift check of
+    # base m=1, init m=2, a densify row m=100 (outside the row set), then the drift check of
     # row 1 at m=1.5: |1.5-1| = 0.5 > 1 % of the row set's range 1.0
     engine = SeqEngine([1.0, 2.0, 100.0, 1.5])
     _, e = build(tmp_path, metrics_engine=engine)
     e.evaluate(e.base_request())
     e.evaluate(moved(e, origin="init", H101_Tout=630.0))
-    e.evaluate(moved(e, origin="bayes", H101_Tout=632.0))
+    e.evaluate(moved(e, origin="densify", H101_Tout=632.0))
     row = e.evaluate(e.check_request("drift_check", 1)).row
     assert row["warm_start_noise"] is True and e.cold
 
@@ -5895,12 +6570,12 @@ def test_l05_l06_a_metric_drift_is_true_and_switches_to_cold(tmp_path):
 # -- the pure functions of point 2 ------------------------------------------------------------
 
 
-def test_o04_the_cut_is_the_first_bayes_row_of_several():
+def test_o04_the_cut_is_the_first_densify_row_of_several():
     rows = [
         a_row(1, "base", slacks={}),
-        a_row(2, "bayes", slacks={}),
+        a_row(2, "backbone", slacks={}),
         a_row(3, "screening", slacks={}),
-        a_row(4, "bayes", slacks={}),
+        a_row(4, "densify", slacks={}),
     ]
     assert [r["eval_id"] for r in ev.reference_rows(rows, "bc")] == [1]
 
@@ -6757,3 +7432,929 @@ def test_r16_no_step_after_a_step_that_timed_out(tmp_path, monkeypatch):
     _, e = build(tmp_path, regions=(region("column_cap"),), ladder=StubLadder(plan))
     e.evaluate(e.base_request())
     assert seen["step"] == (True, "timeout", True)
+
+
+class TestCrashMonitor:
+    def test_failed_restart_is_committed_before_the_monitors_error_exit(
+        self, tmp_path, monkeypatch
+    ):
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+        e.session.restarts_without_solve = 3
+        pid = backend.pid
+        backend.table.kill(pid, backend.table.processes[pid].started)
+        request = moved(e, H101_Tout=630.0)
+        with pytest.raises(RestartLimit):
+            e.evaluate(request)
+        row = lines(e)[1]
+        assert row["gate"]["failure_label"] == "com_error"
+        restart = row["g1_events"][-1]
+        assert (restart["outcome"], restart["error_type"], restart["count_after"]) == (
+            "failed",
+            "RestartLimit",
+            3,
+        )
+        assert row == e._monitor.read()[2]
+        e.close()
+        backend, reopened = build(tmp_path)
+        baseline = len(backend.calls)
+        assert reopened.evaluate(request).row == row
+        assert len(backend.calls) == baseline
+        reopened.close()
+
+    @pytest.mark.parametrize("boundary", ["restart", "before_append", "after_append"])
+    def test_interrupted_crash_stays_failed_once(self, tmp_path, monkeypatch, boundary):
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+        request = moved(e, H101_Tout=630.0)
+        pid = backend.pid
+        backend.table.kill(pid, backend.table.processes[pid].started)
+        original = e.ledger.append
+
+        def stop(row=None):
+            if boundary == "after_append":
+                original(row)
+            raise KeyboardInterrupt()
+
+        with monkeypatch.context() as patch:
+            if boundary == "restart":
+                patch.setattr(e.session, "restart", stop)
+            else:
+                patch.setattr(e.ledger, "append", stop)
+            with pytest.raises(KeyboardInterrupt):
+                e.evaluate(request)
+        journal = e._monitor.read()[2]
+        assert journal["gate"]["failure_label"] == "com_error"
+        assert journal["g1_events"][-1]["outcome"] == (
+            "unknown" if boundary == "restart" else "reopened"
+        )
+        e.close()
+        for _ in range(2):
+            backend, reopened = build(tmp_path)
+            before = len(backend.calls)
+            cached = reopened.evaluate(request)
+            assert cached.served and cached.row == journal == lines(reopened)[1]
+            assert len(lines(reopened)) == 2 and len(backend.calls) == before
+            reopened.close()
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            "point",
+            "id",
+            "base",
+            "manifest",
+            "inputs",
+            "gate",
+            "origin",
+            "foreign_run",
+            "previous_row",
+        ],
+    )
+    def test_orphan_with_conflicting_identity_cannot_spend_another_call(
+        self, tmp_path, monkeypatch, change
+    ):
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+        pid = backend.pid
+        backend.table.kill(pid, backend.table.processes[pid].started)
+        request = moved(e, H101_Tout=630.0)
+        with monkeypatch.context() as patch:
+
+            def stop(row):
+                raise KeyboardInterrupt()
+
+            patch.setattr(e.ledger, "append", stop)
+            with pytest.raises(KeyboardInterrupt):
+                e.evaluate(request)
+        orphan = e._monitor.read()[2]
+        if change == "point":
+            orphan["x"]["H101_Tout"] = 631.0
+        elif change == "id":
+            (e.ledger.folder / "g1/2.json").unlink()
+            orphan["eval_id"] = 3
+        elif change == "base":
+            orphan["base_case_id"] = "another-base"
+        elif change == "manifest":
+            orphan["manifest_sha256"] = "f" * 64
+        elif change == "inputs":
+            orphan["evaluator_inputs_sha256"] = "a" * 64
+        elif change == "gate":
+            orphan["gate"]["status"] = "ok"
+        elif change == "origin":
+            orphan["origin"] = "eps_pair"
+            orphan["verifies"] = 1
+        elif change == "foreign_run":
+            orphan["run_id"] = "another-run"
+            orphan["g1_events"][0]["request"]["run_id"] = "another-run"
+        else:
+            prior = lines(e)[0]
+            prior["acq_s"] = 15.0
+            e.ledger.path.write_text(json.dumps(prior) + "\n", encoding="ascii")
+        e._monitor.write(orphan)
+        stored = e.ledger.path.read_bytes()
+        folder = e.ledger.folder
+        e.close()
+        with pytest.raises(ev.EvaluatorError, match="G1 checkpoint"):
+            build(tmp_path, folder=folder)
+        assert (folder / ev.LEDGER_NAME).read_bytes() == stored
+
+    def test_missing_monitor_recovers_from_the_ledger_and_conflict_refuses(
+        self, tmp_path
+    ):
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+        pid = backend.pid
+        backend.table.kill(pid, backend.table.processes[pid].started)
+        row = e.evaluate(moved(e, H101_Tout=630.0)).row
+        path = e.ledger.folder / "g1" / "2.json"
+        path.unlink()
+        e.close()
+        _, rebuilt = build(tmp_path)
+        assert rebuilt._monitor.read() == {2: row}
+        changed = copy.deepcopy(row)
+        changed["g1_events"][-1]["outcome"] = "unknown"
+        rebuilt._monitor.write(changed)
+        rebuilt.close()
+        with pytest.raises(ev.EvaluatorError, match="conflicts with evaluation 2"):
+            build(tmp_path)
+
+    def test_timeout_retry_completed_on_its_own_scientific_evidence(
+        self, tmp_path, monkeypatch
+    ):
+        backend, e = build(tmp_path)
+        real = e._attempt
+        calls = 0
+
+        def timed_once(request, times):
+            nonlocal calls
+            calls += 1
+            backend.stall = "solver.CanSolve" if calls == 1 else None
+            return real(request, times)
+
+        monkeypatch.setattr(e, "_attempt", timed_once)
+        row = e.evaluate(e.base_request()).row
+        assert calls == 2 and row["gate"]["status"] == "ok"
+        assert len(row["g1_events"]) == 1 and row["g1_events"][0]["event"] == "restart"
+        assert row == e._monitor.read()[1]
+        e.ledger.path.write_bytes(b"")
+        e.close()
+        with pytest.raises(ev.EvaluatorError, match="G1 checkpoint"):
+            build(tmp_path)
+
+    def test_unknown_member_with_unreadable_original_pid_stays_an_error(
+        self, tmp_path, monkeypatch
+    ):
+        h = _r3_Harness(tmp_path, post_kill="lookup")
+        h.evaluate(h.e.base_request())
+        pid = h.backend.pid
+        h.backend.table.kill(pid, h.backend.table.processes[pid].started)
+        monkeypatch.setattr(h.backend.table, "entries", lambda pids: {})
+        with pytest.raises(AttributeError):
+            h.evaluate(h.moved(H101_Tout=630.0))
+        assert len(lines(h.e)) == 1 and h.e._monitor.read() == {}
+        h.e.close()
+
+    def test_unrelated_python_attribute_error_never_triggers_process_diagnostics(
+        self, tmp_path, monkeypatch
+    ):
+        _, e = build(tmp_path)
+        e.evaluate(e.base_request())
+
+        def bug():
+            raise AttributeError("ordinary Python callback bug")
+
+        def unexpected():
+            pytest.fail("Python errors must not run a process census")
+
+        monkeypatch.setattr(e.session, "hold", bug)
+        monkeypatch.setattr(e.session.processes, "listed", unexpected)
+        with pytest.raises(AttributeError, match="ordinary Python"):
+            e.evaluate(moved(e, H101_Tout=630.0))
+        assert len(lines(e)) == 1
+        e.close()
+
+    @pytest.mark.parametrize("operation", ["reopen", "verification save"])
+    def test_loss_on_a_check_reopen_or_save_keeps_the_failed_subject(
+        self, tmp_path, monkeypatch, operation
+    ):
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+        request = e.check_request("verify", 1)
+        name = "open" if operation == "reopen" else "save_as"
+        real = getattr(e.session, name)
+
+        def fail_once(path):
+            monkeypatch.setattr(e.session, name, real)
+            raise fake.server_unavailable()
+
+        monkeypatch.setattr(e.session, name, fail_once)
+        row = e.evaluate(request).row
+        assert row["g1_events"][0]["operation"] == operation
+        assert row["gate"]["failure_label"] == "com_error" and row["metrics"] is None
+        assert row["verifies"] == 1 and e.evaluate(request).served
+        assert row["g1_events"][-1]["base_case_id"] == e.base_case_id
+        assert e.session.case_path == Path(BASE).resolve()
+        assert not any(call.kind == "save_as" for call in backend.calls)
+        e.close()
+
+    def test_fourth_uninterrupted_crash_refuses_restart_and_preserves_all_four_failures(
+        self, tmp_path, monkeypatch
+    ):
+        backend, e = build(tmp_path)
+        _read_raises(monkeypatch, fake.server_unavailable)
+        requests = [
+            e.base_request(),
+            *(moved(e, H101_Tout=t) for t in (628.0, 629.0, 630.0)),
+        ]
+        for count, request in enumerate(requests[:-1], 1):
+            row = e.evaluate(request).row
+            assert row["g1_events"][-1]["count_after"] == count
+            assert row["gate"]["failure_label"] == "com_error"
+        with pytest.raises(RestartLimit):
+            e.evaluate(requests[-1])
+        rows = lines(e)
+        assert len(rows) == 4
+        assert e._monitor.read() == {row["eval_id"]: row for row in rows}
+        assert rows[-1]["g1_events"][-1]["error_type"] == "RestartLimit"
+        assert sum(call.kind == "start" for call in backend.calls) == 4
+        e.close()
+
+    def test_failed_timeout_only_restart_keeps_a_distinct_unpaid_attempt_diagnostic(
+        self, tmp_path
+    ):
+        h = _r3_Harness(tmp_path)
+        h.evaluate(h.e.base_request())
+        h.session.start_timeout_s = 50.0
+        h.backend.stall = "solver.CanSolve"
+        with pytest.raises(SessionError, match="after a restart"):
+            h.evaluate(h.moved(H101_Tout=630.0))
+        assert len(lines(h.e)) == 1
+        attempts = list((h.e.ledger.folder / "g1" / "restart_attempts").glob("*.json"))
+        assert len(attempts) == 1
+        audit = json.loads(attempts[0].read_bytes())
+        assert attempts[0].stem == audit["attempt_id"]
+        assert (
+            audit["scientific_row"] is None
+            and audit["registration"]["attempted_eval_id"] == 2
+        )
+        assert audit["registration"]["x"]["H101_Tout"] == 630.0
+        assert audit["g1_events"][-1]["outcome"] == "failed"
+        assert audit["g1_events"][-1]["count_after"] == 1
+        assert h.e._monitor.read() == {}
+        h.e.close()
+        _, e = build(
+            tmp_path,
+            folder=h.e.ledger.folder,
+            settings_data=settings(timeout=_r3_TIMEOUT_S),
+        )
+        new = e.evaluate(moved(e, H101_Tout=631.0)).row
+        assert new["eval_id"] == 2 and "g1_events" not in new
+        assert audit == json.loads(attempts[0].read_bytes())
+        e.close()
+
+
+class TestCrashCorrections:
+    @staticmethod
+    def _kill(backend):
+        pid = backend.pid
+        birth = backend.table.processes[pid].started
+        backend.table.kill(pid, birth)
+        return pid, birth
+
+    @staticmethod
+    def _pending(tmp_path, monkeypatch, check=False):
+        backend, evaluator = build(tmp_path)
+        evaluator.evaluate(evaluator.base_request())
+        request = (
+            evaluator.check_request("verify", 1)
+            if check
+            else moved(evaluator, H101_Tout=630.0)
+        )
+        TestCrashCorrections._kill(backend)
+        with monkeypatch.context() as patch:
+
+            def interrupt(row):
+                raise KeyboardInterrupt()
+
+            patch.setattr(evaluator.ledger, "append", interrupt)
+            with pytest.raises(KeyboardInterrupt):
+                evaluator.evaluate(request)
+        return evaluator, request, evaluator._monitor.read()[2]
+
+    @pytest.mark.parametrize("publication,outcome", [(1, "unknown"), (2, "reopened")])
+    def test_fsynced_journal_before_first_or_second_rename_recovers_once(
+        self, tmp_path, monkeypatch, publication, outcome
+    ):
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+        self._kill(backend)
+        request = moved(e, H101_Tout=630.0)
+        final = e.ledger.folder / "g1" / "2.json"
+        temp = final.with_suffix(".json.tmp")
+        replace_file = os.replace
+        calls = 0
+
+        def interrupted(source, destination):
+            nonlocal calls
+            if Path(destination) == final:
+                calls += 1
+                if calls == publication:
+                    raise KeyboardInterrupt()
+            replace_file(source, destination)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "replace", interrupted)
+            with pytest.raises(KeyboardInterrupt):
+                e.evaluate(request)
+        expected = json.loads(temp.read_bytes())["row"]
+        assert expected["g1_events"][-1]["outcome"] == outcome
+        assert final.exists() == (publication == 2)
+        e.close()
+        for _ in range(2):
+            backend, resumed = build(tmp_path)
+            before = len(backend.calls)
+            result = resumed.evaluate(request)
+            assert (
+                result.served and result.row == expected == resumed._monitor.read()[2]
+            )
+            assert lines(resumed) == [resumed.ledger.rows[0], expected]
+            assert len(backend.calls) == before and not temp.exists()
+            resumed.close()
+
+    def test_fsynced_mirror_of_an_existing_failed_row_is_promoted(self, tmp_path):
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+        self._kill(backend)
+        request = moved(e, H101_Tout=630.0)
+        paid = e.evaluate(request).row
+        stored = e.ledger.path.read_bytes()
+        final = e.ledger.folder / "g1" / "2.json"
+        temp = final.with_suffix(".json.tmp")
+        final.replace(temp)
+        e.close()
+        backend, resumed = build(tmp_path)
+        before = len(backend.calls)
+        assert resumed.evaluate(request).served and resumed._monitor.read() == {2: paid}
+        assert (
+            resumed.ledger.path.read_bytes() == stored and len(backend.calls) == before
+        )
+        assert final.exists() and not temp.exists()
+        resumed.close()
+
+    @pytest.mark.parametrize(
+        "change",
+        ["incomplete", "duplicate_identity", "point", "restart", "bad_checksum"],
+    )
+    def test_conflicting_temp_preserves_both_publications_and_ledger(
+        self, tmp_path, monkeypatch, change
+    ):
+        e, _, _ = self._pending(tmp_path, monkeypatch)
+        final = e.ledger.folder / "g1" / "2.json"
+        temp = final.with_suffix(".json.tmp")
+        payload = json.loads(final.read_bytes())
+        if change == "incomplete":
+            temp.write_bytes(b'{"search_id"')
+        elif change == "duplicate_identity":
+            temp.write_bytes(
+                final.read_bytes().replace(
+                    b'"run_id":', b'"run_id": "another-producer", "run_id":', 1
+                )
+            )
+        else:
+            if change == "point":
+                payload["row"]["x"]["H101_Tout"] += 1
+            if change == "restart":
+                payload["row"]["g1_events"][-1]["count_after"] += 1
+            payload.pop("sha256")
+            payload["sha256"] = (
+                "0" * 64
+                if change == "bad_checksum"
+                else hashlib.sha256(ev.canonical_json(payload)).hexdigest()
+            )
+            temp.write_text(json.dumps(payload), encoding="utf-8")
+        files = (e.ledger.path, final, temp)
+        before = [p.read_bytes() for p in files]
+        e.close()
+        with pytest.raises(ev.EvaluatorError, match="G1"):
+            build(tmp_path)
+        assert [p.read_bytes() for p in files] == before
+
+    @pytest.mark.parametrize(
+        "kind",
+        [
+            "matching_object",
+            "matching_prefix",
+            "point",
+            "subject",
+            "producer",
+            "duplicate_producer",
+            "short",
+            "malformed",
+        ],
+    )
+    def test_pending_crash_checks_unterminated_ledger_identity(
+        self, tmp_path, monkeypatch, kind
+    ):
+        e, request, expected = self._pending(tmp_path, monkeypatch, check=True)
+        tail_row = copy.deepcopy(expected)
+        if kind == "point":
+            tail_row["x"]["H101_Tout"] += 1
+        elif kind == "subject":
+            tail_row["verifies"] += 1
+        elif kind == "producer":
+            tail_row["run_id"] = "different-producer"
+        tail = json.dumps(
+            tail_row, ensure_ascii=True, allow_nan=False, separators=(",", ":")
+        ).encode("ascii")
+        if kind == "matching_prefix":
+            tail = tail.split(b',"gate":', 1)[0] + b',"ga'
+        elif kind == "duplicate_producer":
+            tail = tail.replace(
+                b'"run_id":', b'"run_id":"another-producer","run_id":', 1
+            )
+        elif kind == "short":
+            tail = b'{"eval_id":2,'
+        elif kind == "malformed":
+            tail = b'{"broken"[;'
+        with e.ledger.path.open("ab") as writer:
+            writer.write(tail)
+        original = e.ledger.path.read_bytes()
+        proof = e.ledger.folder / "g1" / "2.json"
+        evidence = proof.read_bytes()
+        e.close()
+        if kind.startswith("matching_"):
+            backend, resumed = build(tmp_path)
+            before = len(backend.calls)
+            assert (
+                resumed.evaluate(request).served and resumed.ledger.rows[-1] == expected
+            )
+            assert len(lines(resumed)) == 2 and len(backend.calls) == before
+            resumed.close()
+        else:
+            with pytest.raises(ev.EvaluatorError, match="ledger row conflicts"):
+                build(tmp_path)
+            assert e.ledger.path.read_bytes() == original
+        assert proof.read_bytes() == evidence
+
+    def test_successful_temp_without_a_paid_row_never_supplies_scientific_evidence(
+        self, tmp_path, monkeypatch
+    ):
+        backend, e = build(tmp_path)
+        attempt = e._attempt
+        calls = 0
+
+        def timed_once(request, times):
+            nonlocal calls
+            calls += 1
+            backend.stall = "solver.CanSolve" if calls == 1 else None
+            return attempt(request, times)
+
+        monkeypatch.setattr(e, "_attempt", timed_once)
+        assert e.evaluate(e.base_request()).row["gate"]["status"] == "ok"
+        final = e.ledger.folder / "g1" / "1.json"
+        temp = final.with_suffix(".json.tmp")
+        final.replace(temp)
+        e.ledger.path.write_bytes(b"")
+        saved = temp.read_bytes()
+        e.close()
+        with pytest.raises(ev.EvaluatorError, match="G1 checkpoint"):
+            build(tmp_path)
+        assert (
+            temp.read_bytes() == saved
+            and not final.exists()
+            and not e.ledger.path.read_bytes()
+        )
+
+    def test_slow_settings_diagnosis_stays_outside_the_originating_timer(
+        self, tmp_path, monkeypatch
+    ):
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+        request = e.check_request("verify", 1)
+        lookup = e._lookup
+        real_census = ev.census
+        timers = []
+
+        class Refused:
+            def __setattr__(obj, name, value):
+                monkeypatch.setattr(e, "_lookup", lookup)
+                self._kill(backend)
+                raise fake.property_put_failed("Item." + name)
+
+        def settings_lookup(word, name):
+            if word == "column_flowsheet":
+                return Refused()
+            return lookup(word, name)
+
+        def slow_census(provider):
+            timers.append(backend.clock.next_deadline())
+            backend.clock.advance(70)
+            return real_census(provider)
+
+        monkeypatch.setattr(e, "_lookup", settings_lookup)
+        monkeypatch.setattr(ev, "census", slow_census)
+        row = e.evaluate(request).row
+        assert timers == [None]
+        assert row["gate"]["failure_label"] == "com_error" and row["n_solves"] == 0
+        assert row["g1_events"][0]["operation"] == "setting write"
+        assert row["g1_events"][0]["evidence"] == "owned_pid_ended"
+        assert not row["recovery"] and row == e._monitor.read()[2]
+        before = len(backend.calls)
+        assert e.evaluate(request).served and len(backend.calls) == before
+        e.close()
+
+    @pytest.mark.parametrize("delay", [0, 7, 70])
+    def test_paid_solve_time_ends_at_com_failure_before_pid_diagnosis(
+        self, tmp_path, monkeypatch, delay
+    ):
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+        request = moved(e, H101_Tout=630.0)
+        real_census = ev.census
+        timers = []
+
+        def failed_release():
+            backend.clock.advance(2)
+            self._kill(backend)
+            raise fake.member_lookup_failed("Open.Solver")
+
+        def delayed_census(provider):
+            timers.append(backend.clock.next_deadline())
+            backend.clock.advance(delay)
+            return real_census(provider)
+
+        monkeypatch.setattr(e.session, "release", failed_release)
+        monkeypatch.setattr(ev, "census", delayed_census)
+        row = e.evaluate(request).row
+        assert timers == [None]
+        assert (row["solve_s"], row["n_solves"]) == (2, 1)
+        assert row["gate"]["failure_label"] == "com_error"
+        assert row["g1_events"][0]["evidence"] == "owned_pid_ended"
+        assert e.evaluate(request).served
+        e.close()
+
+    @pytest.mark.parametrize(
+        "operation,message",
+        [
+            ("sleep", "DelayConfig.interval"),
+            ("sleep", "DelayConfig.IsSolving"),
+            ("hold", "DelayConfig.interval"),
+        ],
+    )
+    def test_python_callback_does_not_attribute_an_unrelated_dead_pid(
+        self, tmp_path, monkeypatch, operation, message
+    ):
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+
+        def python_error(*args):
+            self._kill(backend)
+            raise AttributeError(message)
+
+        def unexpected(provider):
+            pytest.fail("an unrelated Python error ran a census")
+
+        if operation == "sleep":
+            monkeypatch.setattr(e, "_sleep", python_error)
+        else:
+            monkeypatch.setattr(e.session, "hold", python_error)
+        monkeypatch.setattr(ev, "census", unexpected)
+        with pytest.raises(AttributeError, match=message):
+            e.evaluate(moved(e, H101_Tout=630.0))
+        assert len(lines(e)) == 1 and not e._monitor.read()
+        e.close()
+
+    def test_empty_provider_failure_is_unknown_even_for_a_confirmed_member_access(
+        self, tmp_path, monkeypatch
+    ):
+        from sketch2sim.optim.hysys.processes import ProcessTableError
+
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+        backend.post_kill = "lookup"
+        self._kill(backend)
+
+        def unavailable():
+            raise ProcessTableError("")
+
+        monkeypatch.setattr(backend.table, "listed", unavailable)
+        with pytest.raises(AttributeError):
+            e.evaluate(moved(e, H101_Tout=630.0))
+        assert len(lines(e)) == 1 and not e._monitor.read()
+        e.close()
+
+    @pytest.mark.parametrize("proved", [True, False])
+    def test_lost_reopened_bed_uses_its_own_authenticated_process_once(
+        self, tmp_path, monkeypatch, proved
+    ):
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+        backend.post_kill = "unavailable"
+        first = self._kill(backend)
+        lookup = e._lookup
+        original_census = ev.census
+        seen = []
+
+        class DeadBed:
+            @property
+            def TubeDiameterValue(obj):
+                seen.append(self._kill(backend))
+                raise fake.member_lookup_failed("<unknown>.TubeDiameterValue")
+
+        def lookup_after_restart(word, name):
+            if word == "operation" and name in DIAMETERS and backend.pid != first[0]:
+                return DeadBed()
+            return lookup(word, name)
+
+        def census_after_timer(provider):
+            assert backend.clock.next_deadline() is None
+            backend.clock.advance(70)
+            observed = original_census(provider)
+            return observed if proved else replace(observed, error="")
+
+        monkeypatch.setattr(e, "_lookup", lookup_after_restart)
+        monkeypatch.setattr(ev, "census", census_after_timer)
+        with pytest.raises(SessionError if proved else AttributeError):
+            e.evaluate(moved(e, H101_Tout=630.0))
+        failed = lines(e)[1]
+        crash, restart = failed["g1_events"]
+        assert (crash["pid"], crash["started"]) == first
+        assert len(seen) == 1 and first != seen[0]
+        assert restart["outcome"] == "failed" and restart["count_after"] == 1
+        if proved:
+            again = restart["crash_during_restart"]
+            assert (again["pid"], again["started"]) == seen[0]
+            assert (
+                again["operation"] == "restart bed check"
+                and again["evidence"] == "owned_pid_ended"
+            )
+        else:
+            assert "crash_during_restart" not in restart
+        assert (
+            failed == e._monitor.read()[2]
+            and failed["gate"]["failure_label"] == "com_error"
+        )
+        assert sum(call.kind == "start" for call in backend.calls) == 2
+        e.close()
+
+
+class TestCompleteCrashEvidence:
+    @pytest.mark.parametrize("paid", [False, True])
+    def test_duplicate_full_line_cannot_hide_another_producer(
+        self, tmp_path, monkeypatch, paid
+    ):
+        e, request, expected = TestCrashCorrections._pending(
+            tmp_path, monkeypatch, check=True
+        )
+        if paid:
+            e.ledger.append(expected)
+        lines_on_disk = e.ledger.path.read_bytes().splitlines(keepends=True)
+        index = 1 if paid else 0
+        lines_on_disk[index] = lines_on_disk[index].replace(
+            b'"run_id":', b'"run_id":"unrelated-producer","run_id":', 1
+        )
+        body = b"".join(lines_on_disk)
+        e.ledger.path.write_bytes(body)
+        proof_path = e.ledger.folder / "g1" / "2.json"
+        proof = proof_path.read_bytes()
+        e.close()
+        with pytest.raises(ev.EvaluatorError, match="duplicate field"):
+            build(tmp_path)
+        assert e.ledger.path.read_bytes() == body and proof_path.read_bytes() == proof
+        assert request.verifies == 1
+
+    @staticmethod
+    def _begin(tmp_path, trigger):
+        backend, e = build(tmp_path)
+        e.evaluate(e.base_request())
+        original = (e.session.own_pid, e.session.own_started)
+        backend.post_kill = "unavailable"
+        if trigger == "crash":
+            TestCrashCorrections._kill(backend)
+        else:
+            backend.stall = "solver.CanSolve"
+        return backend, e, original, moved(e, H101_Tout=630.0)
+
+    @staticmethod
+    def _observed_restart(e, request, trigger):
+        if trigger == "crash":
+            records = lines(e)
+            assert (
+                len(records) == 2 and records[1]["gate"]["failure_label"] == "com_error"
+            )
+            assert records[1] == e._monitor.read()[2]
+            crash, restart = records[1]["g1_events"]
+            assert (
+                crash["request"]["x"] == request.x
+                and crash["evidence"] == "rpc_disconnect"
+            )
+            return restart
+        assert len(lines(e)) == 1 and not e._monitor.read()
+        attempts = list((e.ledger.folder / "g1" / "restart_attempts").glob("*.json"))
+        assert len(attempts) == 1
+        attempt = json.loads(attempts[0].read_bytes())
+        assert (
+            attempt["scientific_row"] is None
+            and attempt["registration"]["x"] == request.x
+        )
+        assert attempt["registration"]["attempted_eval_id"] == 2
+        (restart,) = attempt["g1_events"]
+        return restart
+
+    @pytest.mark.parametrize("trigger", ["crash", "timeout"])
+    @pytest.mark.parametrize(
+        "member", ["SimulationCases", "SimulationCases.Open", "Activate"]
+    )
+    def test_real_proxy_failure_in_g1s_internal_open_keeps_the_new_process_identity(
+        self, tmp_path, monkeypatch, trigger, member
+    ):
+        backend, e, original, request = self._begin(tmp_path, trigger)
+        enter = fake._Com._enter
+        identities = []
+        census_before = ev.census
+        calls = []
+
+        def stop_before_member(proxy, name, put=False):
+            if proxy._pid != original[0] and name == member:
+                identities.append(TestCrashCorrections._kill(backend))
+                backend.post_kill = "lookup"
+                backend.stall = None
+            return enter(proxy, name, put)
+
+        def diagnose_after_timer(provider):
+            calls.append(backend.clock.next_deadline())
+            backend.clock.advance(70)
+            return census_before(provider)
+
+        monkeypatch.setattr(fake._Com, "_enter", stop_before_member)
+        monkeypatch.setattr(ev, "census", diagnose_after_timer)
+        with pytest.raises(SessionError):
+            e.evaluate(request)
+        assert calls == [None] and len(identities) == 1
+        restart = self._observed_restart(e, request, trigger)
+        assert restart["outcome"] == "failed" and restart["count_after"] == 1
+        detail = restart["crash_during_restart"]
+        assert (
+            detail["evidence"] == "owned_pid_ended"
+            and detail["error"]["hresult"] is None
+        )
+        assert detail["operation"].endswith(member.rsplit(".", 1)[-1])
+        assert (detail["pid"], detail["started"]) == identities[0] != original
+        assert sum(call.kind == "start" for call in backend.calls) == 2
+        stored = e.ledger.path.read_bytes()
+        e.close()
+        if trigger == "crash":
+            next_backend, resumed = build(tmp_path)
+            before = len(next_backend.calls)
+            replay = resumed.evaluate(request)
+            assert replay.served and replay.row == resumed._monitor.read()[2]
+            assert (
+                resumed.ledger.path.read_bytes() == stored
+                and len(next_backend.calls) == before
+            )
+            resumed.close()
+
+    @pytest.mark.parametrize(
+        "state",
+        [
+            "absent",
+            "reused",
+            "live",
+            "incomplete_census",
+            "empty_provider_error",
+            "no_authenticated_birth",
+        ],
+    )
+    def test_internal_open_distinguishes_observed_process_loss_and_unknown_evidence(
+        self, tmp_path, monkeypatch, state
+    ):
+        backend, e, original, request = self._begin(tmp_path, "crash")
+        enter = fake._Com._enter
+        census_before = ev.census
+        seen = []
+
+        def selected(proxy, name, put=False):
+            if proxy._pid != original[0] and name == "Activate":
+                if state == "live":
+                    raise fake.member_lookup_failed("Open.Activate")
+                pid, birth = TestCrashCorrections._kill(backend)
+                backend.post_kill = "lookup"
+                if state == "absent":
+                    backend.table.processes.pop(pid)
+                elif state == "reused":
+                    backend.table.processes[pid] = fake.Entry(2, birth + 1)
+                elif state == "no_authenticated_birth":
+                    e.session.own_started = None
+            return enter(proxy, name, put)
+
+        def diagnostic(provider):
+            seen.append(e.session.own_pid)
+            observed = census_before(provider)
+            if state == "incomplete_census":
+                return replace(observed, unreadable=frozenset({e.session.own_pid}))
+            if state == "empty_provider_error":
+                return replace(observed, error="")
+            return observed
+
+        monkeypatch.setattr(fake._Com, "_enter", selected)
+        monkeypatch.setattr(ev, "census", diagnostic)
+        proved = state in ("absent", "reused")
+        with pytest.raises(SessionError if proved else AttributeError):
+            e.evaluate(request)
+        restart = self._observed_restart(e, request, "crash")
+        if proved:
+            assert restart["crash_during_restart"]["evidence"] == "owned_pid_" + state
+        else:
+            assert "crash_during_restart" not in restart
+        assert len(seen) == (0 if state == "no_authenticated_birth" else 1)
+        assert sum(call.kind == "start" for call in backend.calls) == 2
+        e.close()
+
+    @pytest.mark.parametrize(
+        "location", ["path", "argument", "log", "start", "same_identity"]
+    )
+    def test_dotted_python_error_or_old_process_does_not_become_a_second_crash(
+        self, tmp_path, monkeypatch, location
+    ):
+        from sketch2sim.optim.hysys import session as session_module
+
+        backend, e, original, request = self._begin(tmp_path, "crash")
+
+        def python_error():
+            if backend.pid != original[0]:
+                TestCrashCorrections._kill(backend)
+            raise AttributeError("Open.Activate")
+
+        if location == "path":
+            real_path = session_module.Path
+
+            def path(value):
+                if backend.pid != original[0]:
+                    python_error()
+                return real_path(value)
+
+            monkeypatch.setattr(session_module, "Path", path)
+        elif location == "argument":
+
+            def string_argument(value):
+                if isinstance(value, Path) and backend.pid != original[0]:
+                    TestCrashCorrections._kill(backend)
+                    raise AttributeError("SimulationCases.Open")
+                return str(value)
+
+            monkeypatch.setattr(session_module, "str", string_argument, raising=False)
+        elif location == "log":
+
+            def logger(event, record):
+                if event == "open" and backend.pid != original[0]:
+                    python_error()
+
+            monkeypatch.setattr(e.session, "_log_sink", logger)
+        elif location == "start":
+            monkeypatch.setattr(e.session, "start", python_error)
+        else:
+
+            def stale_restart():
+                backend.post_kill = "lookup"
+                e.session.case = None
+                e.session.open(e._base)
+
+            monkeypatch.setattr(e.session, "restart", stale_restart)
+
+        def unexpected(provider):
+            pytest.fail(
+                "a Python callback or the old process issued a second diagnostic"
+            )
+
+        monkeypatch.setattr(ev, "census", unexpected)
+        with pytest.raises(AttributeError):
+            e.evaluate(request)
+        assert "crash_during_restart" not in self._observed_restart(e, request, "crash")
+        e.close()
+
+    def test_an_expired_internal_open_deadline_keeps_the_existing_error_exit(
+        self, tmp_path, monkeypatch
+    ):
+        backend, e, original, request = self._begin(tmp_path, "crash")
+        enter = fake._Com._enter
+
+        def hang_only_in_new_process(proxy, name, put=False):
+            if proxy._pid != original[0] and name == "SimulationCases.Open":
+                backend.stall = "application.SimulationCases.Open"
+            return enter(proxy, name, put)
+
+        def unexpected(provider):
+            pytest.fail("a settled genuine timeout issued a missing-member census")
+
+        monkeypatch.setattr(fake._Com, "_enter", hang_only_in_new_process)
+        monkeypatch.setattr(ev, "census", unexpected)
+        with pytest.raises(SessionError, match="after a restart"):
+            e.evaluate(request)
+        restart = self._observed_restart(e, request, "crash")
+        assert (
+            restart["error_type"] == "SessionTimeout"
+            and "crash_during_restart" not in restart
+        )
+        assert sum(call.kind == "start" for call in backend.calls) == 2
+        e.close()

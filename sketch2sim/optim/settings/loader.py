@@ -48,7 +48,10 @@ from sketch2sim.optim.run_folder import (
     sha256_bytes,
     utc_now,
 )
+from sketch2sim.optim.settings.capex_inputs import capex_row_path
 from sketch2sim.optim.settings.catalogue import (
+    CAPEX_TABLES,
+    HISTORICAL_LOADER_VERSION,
     KEYS,
     KEYS_BY_ROW_ID,
     LOADER_VERSION,
@@ -276,7 +279,11 @@ def load_settings(
     meta = {
         "workbook": path.name,
         "workbook_sha256": sha256_bytes(raw),
-        "loader_version": LOADER_VERSION,
+        "loader_version": (
+            LOADER_VERSION
+            if CAPEX_TABLES.keys() <= content.wide.keys()
+            else HISTORICAL_LOADER_VERSION
+        ),
         "read_at": iso(now or utc_now()),
     }
     data, ranges, origins, resolve_problems = resolve(content, (), meta)
@@ -531,6 +538,15 @@ def resolve(
     data["prices"] = dict(sorted(data["prices"].items()))
     data["emissions"] = dict(sorted(data["emissions"].items()))
 
+    heating_values = {}
+    for row in content.wide.get("tbl_heating_values", []):
+        component = row.get("component")
+        label = f"heating_values.{component}"
+        heating_values[component] = _wide_dict(
+            row, label, origins, drop=("component",), provenance=f"workbook:{label}"
+        )
+    data["heating_values"] = dict(sorted(heating_values.items()))
+
     u_by_service: dict[str, Any] = {}
     for row in content.wide.get("tbl_u_by_service", []):
         service = row.get("service")
@@ -564,6 +580,31 @@ def resolve(
         ],
         "equipment_class",
     )
+
+    if CAPEX_TABLES.keys() & content.wide.keys():
+        if not CAPEX_TABLES.keys() <= content.wide.keys():
+            problems.append(
+                Problem(
+                    "capex_inputs",
+                    "all three scoped CapEx tables must be present together",
+                )
+            )
+        else:
+            data["capex_inputs"] = {}
+            for table_name, section in CAPEX_TABLES.items():
+                spec = TABLES_BY_NAME[table_name]
+                rows = []
+                for row in content.wide[table_name]:
+                    label = capex_row_path(section, row)
+                    rows.append(
+                        _wide_dict(row, label, origins, provenance=f"workbook:{label}")
+                    )
+                data["capex_inputs"][section] = sorted(
+                    rows,
+                    key=lambda r: tuple(
+                        (norm(str(r[k])), str(r[k])) for k in spec.key_columns
+                    ),
+                )
 
     data["blank_required"] = blank_required
     data[FILLED_LIST] = sorted(filled)
@@ -655,7 +696,6 @@ def _wide_dict(
     """One wide row as a dict, with choice cells mapped to their canonical spelling."""
     table: TableSpec = row.table
     out: dict[str, Any] = {}
-    origins[label] = row.ref(table.key_columns[0])
     for col in table.columns:
         if col.name in drop:
             continue
@@ -666,7 +706,17 @@ def _wide_dict(
             elif col.name == "unit":
                 value = norm_unit(value)
         out[col.name] = value
-        origins[f"{label}.{col.name}"] = row.ref(col.name)
+    labels = (label,)
+    if table.name in CAPEX_TABLES:
+        # Diagnostic checks see canonical choice spellings. A workbook may
+        # supply another accepted spelling, which its provenance still identifies.
+        resolved_label = capex_row_path(CAPEX_TABLES[table.name], out)
+        if resolved_label != label:
+            labels = (label, resolved_label)
+    for row_label in labels:
+        origins[row_label] = row.ref(table.key_columns[0])
+        for name in out:
+            origins[f"{row_label}.{name}"] = row.ref(name)
     out["provenance"] = provenance
     return out
 
@@ -814,8 +864,10 @@ _SECTION_ORDER = (
     "utilities",
     "prices",
     "emissions",
+    "heating_values",
     "sizing",
     "correlations",
+    "capex_inputs",
     "optimizer",
     "blank_required",
     FILLED_LIST,
@@ -825,7 +877,7 @@ _SECTION_ORDER = (
 
 
 def _order_sections(data: dict[str, Any]) -> None:
-    ordered = {k: data[k] for k in _SECTION_ORDER}
+    ordered = {k: data[k] for k in _SECTION_ORDER if k != "capex_inputs" or k in data}
     data.clear()
     data.update(ordered)
 
@@ -903,6 +955,10 @@ class _Absent:
 
 
 _ABSENT = _Absent()
+_CAPEX_CHANGE_KEYS = {
+    f"capex_inputs.{section}": TABLES_BY_NAME[name].key_columns
+    for name, section in CAPEX_TABLES.items()
+}
 
 
 def _flatten(obj: Any, prefix: str = "") -> dict[str, Any]:
@@ -912,7 +968,12 @@ def _flatten(obj: Any, prefix: str = "") -> dict[str, Any]:
         for key, value in obj.items():
             out.update(_flatten(value, f"{prefix}.{key}" if prefix else str(key)))
     elif isinstance(obj, list):
+        columns = _CAPEX_CHANGE_KEYS.get(prefix)
         for index, value in enumerate(obj):
+            if columns and isinstance(value, dict) and all(k in value for k in columns):
+                key = canonical_json([value[k] for k in columns]).decode("utf-8")
+                out.update(_flatten(value, prefix + key))
+                continue
             if isinstance(value, dict):
                 tag = value.get("label", value.get("equipment_class", index))
             elif isinstance(value, str):
@@ -1062,7 +1123,7 @@ def run_c0(
         inputs=inputs,
         workbook_bytes=loaded.workbook_bytes,
         workbook_sha256=loaded.workbook_sha256,
-        loader_version=LOADER_VERSION,
+        loader_version=loaded.data["loader_version"],
         run_id=run_id,
         now=now,
     )

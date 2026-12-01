@@ -46,7 +46,7 @@ __all__ = [
     "to_x",
 ]
 
-SEED_STREAMS: dict[str, int] = {"morris": 0, "sobol": 1, "bayes": 2}
+SEED_STREAMS: dict[str, int] = {"morris": 0, "sobol": 1, "densify": 2}
 """The seed streams of a search, one per phase that draws random numbers (point 6)."""
 
 
@@ -170,14 +170,31 @@ def purity_min_entry(file: VariablesFile) -> str | None:
     return ids[0] if ids else None
 
 
+def _slack_ids(names: Sequence[str], field_name: str) -> tuple[str, ...]:
+    if isinstance(names, (str, bytes)) or not isinstance(names, Sequence):
+        raise SpaceError(f"{field_name} must be an ordered sequence of slack IDs")
+    ids = tuple(names)
+    if any(not isinstance(name, str) or not name.strip() for name in ids):
+        raise SpaceError(f"{field_name} must contain nonblank slack IDs")
+    if len(set(ids)) != len(ids):
+        raise SpaceError(f"{field_name} IDs repeat")
+    return ids
+
+
 @dataclass(frozen=True)
 class SearchSpec:
-    """What E3 reads of ``variables.json`` (or what the harness gives in its place)."""
+    """The search inputs and the two views of measured outcome constraints.
+
+    Parsed variables always supply the full ordered ``required_slacks`` tuple. Only
+    older direct synthetic constructors leave it unspecified (``None``). Their GP
+    targets and explicitly supplied synthetic outcomes retain their declared order.
+    """
 
     candidates: tuple[Candidate, ...]
     objectives: tuple[ObjectiveSpec, ...]
     gp_slacks: tuple[str, ...] = ()
     purity_min: str | None = None
+    required_slacks: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         ids = [c.id for c in self.candidates]
@@ -189,6 +206,13 @@ class SearchSpec:
             raise SpaceError("no candidate is searched: every opposed_by is empty")
         if not self.objectives:
             raise SpaceError("a search needs at least one objective")
+        gp = _slack_ids(self.gp_slacks, "gp_slacks")
+        object.__setattr__(self, "gp_slacks", gp)
+        if self.required_slacks is not None:
+            required = _slack_ids(self.required_slacks, "required_slacks")
+            if not set(gp).issubset(required):
+                raise SpaceError("gp_slacks must be a subset of required_slacks")
+            object.__setattr__(self, "required_slacks", required)
 
     @classmethod
     def from_variables(cls, file: VariablesFile) -> SearchSpec:
@@ -208,10 +232,9 @@ class SearchSpec:
         if not file.objectives:
             raise SpaceError("variables.json lists no objective")
         objectives = tuple(ObjectiveSpec(o.id, o.direction) for o in file.objectives)
-        slacks = tuple(
-            e.id for e in file.outcome_entries() if not e.id.startswith(OUTLET_PREFIX)
-        )
-        return cls(tuple(candidates), objectives, slacks, purity_min_entry(file))
+        required = tuple(entry.id for entry in file.outcome_entries())
+        gp = tuple(name for name in required if not name.startswith(OUTLET_PREFIX))
+        return cls(tuple(candidates), objectives, gp, purity_min_entry(file), required)
 
     @property
     def searched(self) -> tuple[str, ...]:
