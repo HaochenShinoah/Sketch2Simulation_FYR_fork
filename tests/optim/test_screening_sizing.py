@@ -445,3 +445,27 @@ def test_small_plant_without_flow_reads_waits_with_reasons(settings):
     assert priced.capex_MUSD is None
     assert any("component flows not read" in m for m in priced.missing)
     assert any("missing:" in f for f in flags["FLASH"])
+
+
+def test_material_classes_from_the_hottest_port(settings):
+    table = ss.build_cost_table(ss.units_from_d0(h.small_plant_record()))
+    classes = ss.material_classes(table, {"Feed hot": 420.0, "Feed P": 30.0, "Gas out": 150.0})
+    assert classes["HEATER"] == {"material": ss.STAINLESS_STEEL, "hottest_C": 420.0,
+                                 "stream": "Feed hot"}  # fmt: skip
+    assert classes["COOLER"]["material"] == ss.CARBON_STEEL
+    assert classes["COLUMN"] == {"material": ss.CARBON_STEEL, "hottest_C": None, "stream": None}
+    assert "VALVE" not in classes
+    edge = ss.material_classes(table, {"Feed hot": 400.0})
+    assert edge["HEATER"]["material"] == ss.CARBON_STEEL  # 400 C itself is not above
+
+
+def test_stainless_steel_rows_price_the_same_size_higher(settings):
+    exchanger = item("X", ss.EXCHANGER, "area", 100.0, "cooler", pressure=2.0)
+    carbon = ss.price_screening(settings, [exchanger])
+    stainless = ss.price_screening(settings, [exchanger], materials={"X": ss.STAINLESS_STEEL})
+    cp = carbon.items["X"]["cp0_USD"]
+    close(carbon.items["X"]["bare_module_MUSD"], cp * (1.63 + 1.66) / 1e6)
+    close(stainless.items["X"]["bare_module_MUSD"], cp * (1.63 + 1.66 * 2.70) / 1e6)
+    assert stainless.items["X"]["material"] == ss.STAINLESS_STEEL
+    with pytest.raises(ss.ScreeningError, match="material class"):
+        ss.price_screening(settings, [exchanger], materials={"X": "brass"})

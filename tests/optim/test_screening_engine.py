@@ -94,7 +94,7 @@ def raw_for(engine, *, temperatures, pressures, flows, duties, powers, product, 
     for entry in engine.read_plan():
         group, key, name = entry["group"], entry["key"], entry["name"]
         if group == "stream_T_C":
-            raw[group][key] = temperatures[name]
+            raw[group][key] = temperatures.get(name, 25.0)  # stand-in ambient
         elif group == "costing_stream_P_kPa":
             raw[group][key] = pressures(name)
         elif group == "component_flows_kgmole_h":
@@ -428,7 +428,7 @@ def test_a_point_the_estimate_cannot_price_is_a_failed_evaluation(tmp_path, froz
     )
     monkeypatch.setattr(
         ss, "price_screening",
-        lambda settings, items: ss.ScreeningCapex(None, None, {}, {}, ("X: stand-in gap",)),
+        lambda settings, items, **kw: ss.ScreeningCapex(None, None, {}, {}, ("X: stand-in gap",)),
     )  # fmt: skip
 
     class NoLadder:
@@ -452,3 +452,54 @@ def test_a_point_the_estimate_cannot_price_is_a_failed_evaluation(tmp_path, froz
     assert "missing: X: stand-in gap" in row["gate"]["sizing_failure"]["reasons"]
     assert row["raw"] is not None and row["scale_factor"] is not None
     assert row["metrics"]["capex_MUSD"] is None and not converged(row)
+
+
+# -- rule 1 (Haochen, 1 Dec 2026): one material class per unit for the whole run ------
+
+
+def test_the_material_class_is_decided_once_at_the_first_point_and_kept(frozen):
+    engine = development_engine(frozen)
+    assert engine.material_classes is None
+    first = engine(results=development_raw(engine), utilities=None, settings=frozen)
+    classes = first["e2_breakdown"]["screening_material_classes"]
+    assert first["e2_breakdown"]["screening_material_basis"] == "decided at this point"
+    # The cooler and the reactor see the 600 C stand-in effluent: stainless steel.
+    assert classes["E-102"] == classes["R-101"] == ss.STAINLESS_STEEL
+    assert classes["E-105"] == classes["V-103"] == ss.CARBON_STEEL
+    items = first["e2_breakdown"]["capex_screening_items"]
+    assert items["E-102"]["material"] == ss.STAINLESS_STEEL and items["E-102"]["F_M"] == 2.70
+    assert items["R-101"]["F_M"] == 3.10 and items["E-105"]["F_M"] == 1.0
+    # A later point keeps the run's classes, whatever its temperatures.
+    raw = development_raw(engine)
+    raw["stream_T_C"] = {k: 30.0 for k in raw["stream_T_C"]}
+    second = engine(results=raw, utilities=None, settings=frozen)
+    assert second["e2_breakdown"]["screening_material_classes"] == classes
+    assert second["e2_breakdown"]["screening_material_basis"] == "decided at an earlier point"
+    assert engine.material_classes == classes
+
+
+def test_given_material_classes_are_used_and_written_once(frozen, tmp_path):
+    table = ss.build_cost_table(ss.units_from_d0(h.small_plant_record()))
+    given = {unit: ss.STAINLESS_STEEL for unit, specs in table.items()
+             if not isinstance(specs, str)}  # fmt: skip
+    engine = metrics_engine.MetricsEngine(
+        settings=frozen, plan=small_plan(), cost_table=table, costing_scope="screening",
+        material_classes=given,
+    )  # fmt: skip
+    out = engine(results=small_raw(engine), utilities=None, settings=frozen)
+    breakdown = out["e2_breakdown"]
+    assert breakdown["screening_material_basis"] == "given"
+    assert breakdown["capex_screening_items"]["COMP"]["F_BM"] == 5.75
+    assert breakdown["capex_screening_items"]["COMP drive"]["F_BM"] == 1.5
+    path = tmp_path / "screening_basis.json"
+    digest = ss.write_screening_basis(path, engine)
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    assert stored["material_classes"] == given and len(digest) == 64
+    with pytest.raises(FileExistsError):
+        ss.write_screening_basis(path, engine)
+    fresh = small_engine(frozen)
+    with pytest.raises(ss.ScreeningError, match="not decided"):
+        ss.write_screening_basis(tmp_path / "other.json", fresh)
+    with pytest.raises(metrics.MetricsError, match="screening scope"):
+        metrics_engine.MetricsEngine(settings=frozen, plan=small_plan(), cost_table=table,
+                                     material_classes=given)

@@ -56,7 +56,9 @@ from sketch2sim.optim.sizing import NO_COST_ITEM, CostSpec
 __all__ = [
     "CAPEX_BASIS",
     "CAPEX_LABEL",
+    "CARBON_STEEL",
     "CLASS_ROWS",
+    "CLASS_ROWS_SS",
     "COMPRESSOR",
     "DEFAULT",
     "DRIVE",
@@ -71,6 +73,7 @@ __all__ = [
     "SCREENING_DEFAULTS",
     "SETTINGS_READ",
     "SIEVE_TRAYS",
+    "STAINLESS_STEEL",
     "TOWER",
     "TYPE_KIND",
     "VERTICAL_VESSEL",
@@ -93,14 +96,17 @@ __all__ = [
     "fp_equation_a2",
     "fp_equation_a3",
     "governing_pressure_barg",
+    "material_classes",
     "ideal_gas_density",
     "price_screening",
     "read_requests",
+    "screening_basis",
     "screening_defaults_sha256",
     "size_screening",
     "unit_kind",
     "units_from_d0",
     "utility_for_duty",
+    "write_screening_basis",
 ]
 
 CAPEX_BASIS = "screening_estimate"
@@ -348,11 +354,92 @@ step 2). ``class:<equipment class>`` entries hold the class's bare-module form
 and factors and its pressure rule; the purchased curve itself (Table A.1) is the
 workbook's ``correlations`` row of the same class."""
 
+CARBON_STEEL = "carbon_steel"
+STAINLESS_STEEL = "stainless_steel"
+
+SCREENING_DEFAULTS.update(
+    {
+        "material_threshold_C": (
+            400.0,
+            "C",
+            DEFAULT,
+            "Haochen's rule 1 of 1 Dec 2026 (AMENDMENTS.md): a unit whose hottest "
+            "port is above 400 C at the run's base point is priced as stainless steel",
+        ),
+        f"class_ss:{EXCHANGER}": (
+            _a4(1.63, 1.66, 2.70, "equation_a3", _A3_SHELL_AND_TUBE),
+            "-",
+            DEFAULT,
+            f"{_T4}: Table A.3 ID 5 (SS shell / SS tube) with Figure A.18, F_M 2.70 "
+            "(the workbook's scoped row reads the same ID), PDF p. 1009-1010",
+        ),
+        f"class_ss:{REBOILER}": (
+            _a4(1.63, 1.66, 2.70, "equation_a3", _A3_SHELL_AND_TUBE),
+            "-",
+            DEFAULT,
+            f"{_T4}: Table A.3 ID 5 (SS shell / SS tube) with Figure A.18, F_M 2.70",
+        ),
+        f"class_ss:{PUMP}": (
+            _a4(1.89, 1.35, 2.30, "equation_a3", _A3_PUMP),
+            "-",
+            DEFAULT,
+            f"{_T4}: Table A.3 ID 39 (stainless centrifugal pump) with Figure A.18, "
+            "F_M 2.30 (chart read, PDF p. 1010)",
+        ),
+        f"class_ss:{VERTICAL_VESSEL}": (
+            _a4(2.25, 1.82, 3.10, "equation_a2"),
+            "-",
+            DEFAULT,
+            f"{_T4}: Table A.3 ID 20 (SS) with Figure A.18, F_M 3.10 (the workbook's "
+            f"scoped reactor row reads the same ID); {_A2_SOURCE}",
+        ),
+        f"class_ss:{HORIZONTAL_VESSEL}": (
+            _a4(1.49, 1.52, 3.10, "equation_a2"),
+            "-",
+            DEFAULT,
+            f"{_T4}: Table A.3 ID 20 (SS) with Figure A.18, F_M 3.10; {_A2_SOURCE}",
+        ),
+        f"class_ss:{TOWER}": (
+            _a4(2.25, 1.82, 3.10, "equation_a2"),
+            "-",
+            DEFAULT,
+            f"{_T4}: Table A.3 ID 20 (SS) with Figure A.18, F_M 3.10; {_A2_SOURCE}",
+        ),
+        f"class_ss:{SIEVE_TRAYS}": (
+            {**_fbm("sieve_trays", 1.85), "F_BM0": 1.0},
+            "-",
+            DEFAULT,
+            f"{_T4}: Table A.6 ID 61 (SS trays) with Figure A.19, F_BM 1.85; base "
+            "ID 60 (CS) 1.00 (the workbook's scoped trays row), PDF p. 1012-1014",
+        ),
+        f"class_ss:{COMPRESSOR}": (
+            {**_fbm("direct_module", 5.75), "F_BM0": 2.75},
+            "-",
+            DEFAULT,
+            f"{_T4}: Table A.6 ID 2 (SS centrifugal compressor) with Figure A.19, "
+            "F_BM 5.75 (chart read); base ID 1 (CS) 2.75, PDF p. 1012-1014",
+        ),
+        f"class_ss:{FIRED_HEATER}": (
+            {**_fbm("fired_heater", 2.80, "equation_a3", _A3_FIRED), "F_BM0": 2.15},
+            "-",
+            DEFAULT,
+            f"{_T4}: Table A.6 ID 55 (SS tubes) with Figure A.19, F_BM 2.80; base ID "
+            "53 (CS tubes) 2.15 (the workbook's scoped fired-heater row)",
+        ),
+    }
+)
+
 CLASS_ROWS: dict[str, Mapping[str, Any]] = {
     name.removeprefix("class:"): entry[0]
     for name, entry in SCREENING_DEFAULTS.items()
     if name.startswith("class:")
 }
+CLASS_ROWS_SS: dict[str, Mapping[str, Any]] = {
+    name.removeprefix("class_ss:"): entry[0]
+    for name, entry in SCREENING_DEFAULTS.items()
+    if name.startswith("class_ss:")
+}
+"""Stainless-steel rows; a class without one (the electric drive) keeps its row."""
 
 SETTINGS_READ: tuple[str, ...] = (
     "correlations.<class> (Table A.1: K1-K3, s_min, s_max, size_unit, cepci)",
@@ -1040,6 +1127,7 @@ def read_requests(
             if not isinstance(spec, ScreeningSpec):
                 raise ScreeningInputError(f"{spec.key}: not a screening item")
             pressure.update(spec.streams())
+            temperature.update(spec.streams())  # rule 1: the hottest port, at the base
             if spec.kind in ("heater", "cooler"):
                 temperature.update(spec.streams("FeedStream", "ProductStream"))
             elif spec.kind in ("flash_drum", "liquid_drum", "three_phase_separator"):
@@ -1056,6 +1144,70 @@ def read_requests(
         "pressure": tuple(sorted(pressure)),
         "flows": tuple(sorted(flows)),
     }
+
+
+def material_classes(
+    table: Mapping[str, tuple[CostSpec, ...] | str],
+    stream_T_C: Mapping[str, float | None] | None,
+) -> dict[str, dict[str, Any]]:
+    """Rule 1 (Haochen, 1 Dec 2026): each costed unit's material class from the
+    hottest temperature read at its ports, decided once per run at the base point:
+    above ``material_threshold_C`` stainless steel, otherwise carbon steel. A unit
+    with no port temperature read is carbon steel, and says so (``hottest_C`` None)."""
+    threshold = default("material_threshold_C")
+    temperatures = stream_T_C or {}
+    out: dict[str, dict[str, Any]] = {}
+    for unit, specs in sorted(table.items()):
+        if isinstance(specs, str) or not specs:
+            continue
+        hottest = None
+        for stream in specs[0].streams():
+            value = temperatures.get(stream)
+            if value is None:
+                continue
+            value = metrics.finite(f"temperature of {stream}", value)
+            if hottest is None or value > hottest[0]:
+                hottest = (value, stream)
+        hot = hottest is not None and hottest[0] > threshold
+        out[unit] = {
+            "material": STAINLESS_STEEL if hot else CARBON_STEEL,
+            "hottest_C": None if hottest is None else hottest[0],
+            "stream": None if hottest is None else hottest[1],
+        }
+    return out
+
+
+def screening_basis(engine: Any) -> dict[str, Any]:
+    """The run's fixed sizing basis, for ``screening_basis.json`` in the run folder."""
+    return {
+        "format": "s2s-screening-basis-1",
+        "engine_version": engine.version,
+        "screening_defaults_sha256": screening_defaults_sha256(),
+        "material_threshold_C": default("material_threshold_C"),
+        "material_classes": engine.material_classes,
+        "column_vapour_rule": (
+            "condenser duty / Trouton latent heat at the top temperature + vapour "
+            "distillate; a column without a condenser: its top vapour product"
+        ),
+        "drum_rule": (
+            "flash drum: vertical, sizing.holdup_min_reflux; liquid drum and three-phase "
+            "separator: horizontal, sizing.holdup_min_feed; half full, L/D "
+            "sizing.vessel_L_over_D, Turton Table 11.6 rule 9 gas check"
+        ),
+    }
+
+
+def write_screening_basis(path: Any, engine: Any) -> str:
+    """Write ``screening_basis.json`` once (never overwritten); return its SHA-256."""
+    from pathlib import Path
+
+    basis = screening_basis(engine)
+    if basis["material_classes"] is None:
+        raise ScreeningError("the material classes are not decided yet (no priced point)")
+    text = json.dumps(_plain(basis), sort_keys=True, indent=2, ensure_ascii=False)
+    with Path(path).open("x", encoding="utf-8") as handle:
+        handle.write(text + "\n")
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _mass_and_moles(
@@ -1474,7 +1626,12 @@ def _pressure_factor(
     return {"usable_factor": fp, "disposition": "fitted", "reason": None, "rule": rule}, flags
 
 
-def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) -> ScreeningCapex:
+def price_screening(
+    settings: Mapping[str, Any],
+    items: Sequence[ScreenItem],
+    *,
+    materials: Mapping[str, str] | None = None,
+) -> ScreeningCapex:
     """Price every item: Cp0 by Turton's Eq. A.1 at the size (or the curve's edge),
     the bare-module factor by the class's form through ``capex_costing.module_factors``,
     and the total module cost; None with reasons when any item has no size."""
@@ -1498,7 +1655,12 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
         cls = item.spec.equipment_class
         if cls not in CLASS_ROWS:
             raise ScreeningError(f"{key}: no screening class row for {cls!r}")
+        material = (materials or {}).get(item.unit, CARBON_STEEL)
+        if material not in (CARBON_STEEL, STAINLESS_STEEL):
+            raise ScreeningError(f"{item.unit}: unknown material class {material!r}")
         row = CLASS_ROWS[cls]
+        if material == STAINLESS_STEEL:
+            row = CLASS_ROWS_SS.get(cls, row)
         curve = metrics.correlation_row(settings, cls)
         if curve.get("size_unit") != item.size_unit:
             raise ScreeningError(
@@ -1568,6 +1730,7 @@ def price_screening(settings: Mapping[str, Any], items: Sequence[ScreenItem]) ->
             "unit": item.unit,
             "equipment_class": cls,
             "form": row["form"],
+            "material": material,
             "size": size,
             "size_unit": item.size_unit,
             "priced_size": priced,

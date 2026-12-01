@@ -725,6 +725,7 @@ class MetricsEngine:
             str, tuple[sizing.CostSpec, ...] | str
         ] = sizing.CS4_COST_TABLE,
         costing_scope: str | None = None,
+        material_classes: Mapping[str, str] | None = None,
     ) -> None:
         self._digest = _frozen_digest(settings)
         # A caller can retain its input dictionaries. Size and cost each row
@@ -744,6 +745,17 @@ class MetricsEngine:
             )
         screening = costing_scope == SCREENING_SCOPE
         self._costing_scope = costing_scope
+        # Rule 1 (Haochen, 1 Dec 2026): one material class per unit for the whole
+        # run; given by the launcher (from the run folder), or decided at the first
+        # priced point (the base row). Not in the configuration hash, so a resumed
+        # run that passes the stored classes keeps its identity.
+        if material_classes is not None and not screening:
+            raise MetricsError("material_classes belong to the screening scope")
+        self._materials: dict[str, str] | None = (
+            None if material_classes is None else dict(material_classes)
+        )
+        self._materials_evidence: dict[str, Any] | None = None
+        self._materials_basis = "given" if material_classes is not None else None
         if screening and (
             plan.costing_binding is not None or full_study_selected(settings)
         ):
@@ -1153,7 +1165,22 @@ class MetricsEngine:
             columns=self._plan.columns,
             compressor_efficiency=self._plan.compressor_efficiency,
         )
-        priced = self._pricing.price_screening(settings, items)
+        basis = self._materials_basis
+        if self._materials is None:
+            self._materials_evidence = self._pricing.material_classes(
+                self._cost_table, temperatures
+            )
+            self._materials = {
+                unit: entry["material"] for unit, entry in self._materials_evidence.items()
+            }
+            basis, self._materials_basis = "decided at this point", "decided at an earlier point"
+        unknown = sorted(
+            {m for m in self._materials.values()}
+            - {self._pricing.CARBON_STEEL, self._pricing.STAINLESS_STEEL}
+        )
+        if unknown:
+            raise MetricsError(f"unknown material classes {unknown}")
+        priced = self._pricing.price_screening(settings, items, materials=self._materials)
         screening_flags = {
             unit: sorted(set(size_flags.get(unit, ())) | set(priced.flags_by_unit.get(unit, ())))
             for unit in sorted(set(size_flags) | set(priced.flags_by_unit))
@@ -1174,10 +1201,18 @@ class MetricsEngine:
                 "capex_screening_edge_share": priced.edge_share,
                 "screening_flags": screening_flags,
                 "screening_defaults_sha256": self._pricing.screening_defaults_sha256(),
+                "screening_material_classes": dict(self._materials),
+                "screening_material_basis": basis,
+                "screening_material_evidence": self._materials_evidence,
                 "capex_strict_MUSD": strict,
                 "capex_strict_missing": [] if strict is not None else list(strict_missing),
             },
         }
+
+    @property
+    def material_classes(self) -> dict[str, str] | None:
+        """The run's material class per unit (rule 1), None until decided."""
+        return None if self._materials is None else dict(self._materials)
 
     @property
     def costing_scope(self) -> str | None:
