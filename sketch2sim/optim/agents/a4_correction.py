@@ -9,42 +9,52 @@ and ``relax_limit`` (tier 3) are never offered until they are built.
 
 This module holds what both the observer and the agent use: the menu, the trigger and the
 decision, the actions available for a trigger (worked out in code), the labelled fallback
-and the events log of a search folder (``a4_events.jsonl``). It imports no harness at
-module level, so the observer runs with the agents off and before B-S2's harness is
-merged.
+and the events log of a search folder (``a4_events.jsonl``); and the agent itself: the
+strict schema, the prompt, the check in code and the decider (``make_decider``), which
+calls B-S2's harness. The harness is imported when a decider is made, never at module
+level, so the observer runs with the agents off and before B-S2's harness is merged.
 
 What reaches the model is built from fractions of an interval, counts and ids only: no
-value or bound in natural units, no drawing and no text of any case (amendment 6, list
-"A-S3", item 10; RULES.md rule 16).
+value or bound in natural units, no drawing, no record file of the fork and no text of
+any case (amendment 6, list "A-S3", item 10; amendment 4, item 7; RULES.md rule 16).
 """
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import os
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 __all__ = [
+    "AGENT",
     "BASE_MENU",
     "CLOSING_EVENTS",
     "EVENTS_FILE",
     "MENU",
+    "SCHEMA",
+    "SCHEMA_NAME",
     "SUMMARY_FILE",
+    "SYSTEM_PROMPT",
     "TIER",
     "TRIGGER_KINDS",
+    "A4Decider",
     "A4Decision",
     "A4State",
     "EventsLog",
     "Trigger",
     "VariableView",
     "available_actions",
+    "build_prompt",
     "fallback",
+    "make_decider",
     "trigger_id",
+    "validate",
 ]
 
 MENU: tuple[str, ...] = (
@@ -253,6 +263,413 @@ def available_actions(trigger: Trigger, state: A4State) -> dict[str, dict[str, A
             }
     menu["stop"] = {}
     return {action: menu[action] for action in MENU if action in menu}
+
+
+# -- the agent: schema, prompt, check and decider (brief step 3) ------------------------------
+
+AGENT = "A4"
+SCHEMA_NAME = "a4_decision"
+MAX_REASON = 300
+MIN_SHRUNK_WIDTH = 0.5  # a shrink keeps at least half of the interval (brief step 3)
+MAX_RELAX = (
+    0.10  # a limit of class heuristic moves outward by at most 10 % (brief step 3)
+)
+
+SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "action": {"type": "string", "enum": list(MENU)},
+        "reset_mode": {"type": ["string", "null"], "enum": [*RESET_MODES, None]},
+        "variable_id": {"type": ["string", "null"]},
+        "new_lower_u": {"type": ["number", "null"]},
+        "new_upper_u": {"type": ["number", "null"]},
+        "limit_id": {"type": ["string", "null"]},
+        "relax_fraction": {"type": ["number", "null"]},
+        "reason": {
+            "type": "string",
+            "description": f"why, in plain words; at most {MAX_REASON} characters",
+        },
+    },
+    "required": [
+        "action",
+        "reset_mode",
+        "variable_id",
+        "new_lower_u",
+        "new_upper_u",
+        "limit_id",
+        "relax_fraction",
+        "reason",
+    ],
+    "additionalProperties": False,
+}
+"""The strict JSON schema of A4's answer (brief step 3): every key required, nothing else
+allowed; an argument the action does not use is null."""
+
+USES: Mapping[str, tuple[str, ...]] = {
+    "continue": (),
+    "reset": ("reset_mode",),
+    "restart": (),
+    "shrink_bound": ("variable_id", "new_lower_u", "new_upper_u"),
+    "relax_limit": ("limit_id", "relax_fraction"),
+    "stop": (),
+}
+"""The arguments each action uses; every other argument is null."""
+
+SYSTEM_PROMPT = f"""\
+You are A4, the self-correction agent of an optimization run. The run searches the inputs
+of a process simulation for good trade-offs between its objectives; each point of the
+search is one solve of the flowsheet by a process simulator. A point can fail: a unit
+that does not converge, a check that fails, or the simulator process that ends. Code
+treats every failed point first (a ladder of retries). You are asked only at a trigger:
+the simulator process ended (crash), several recent points failed (cluster), or the base
+case did not converge. You choose one action from the list you are given; code checks
+your choice and applies it.
+
+What the actions do:
+- continue: nothing beyond what code already does. Choose it when the failures look
+  isolated or the run has recovered.
+- reset, reset_mode "once": the next point starts from the stored base case instead of
+  from the last solved point. Useful when a failed point may have left a bad state behind.
+- reset, reset_mode "cold_rest_of_run": every later point starts from the stored base
+  case. Slower; useful when failures keep following each other.
+- restart: end the simulator process, start a new one and reopen the base case. Offered
+  only while a restart is in reserve.
+- stop: stop the search now; it can be resumed later by the same command. Choose it only
+  when the run cannot make progress.
+- shrink_bound and relax_limit: only when they are listed for this trigger.
+
+Rules:
+- Choose only an action listed under "Actions you may choose now", within its limits.
+- Every argument that your action does not use is null.
+- Positions are fractions of a variable's interval: 0 is its lower bound, 1 its upper.
+- reason: one or two plain sentences, at most {MAX_REASON} characters, saying why.
+- Answer with one JSON object that follows the schema; nothing else.
+"""
+
+_TRIGGER_TEXT = {
+    "crash": (
+        "the simulator process of the run ended while the last row of the window was "
+        "being solved. Code has already started a new simulator and reopened the base "
+        "case; that row stays one failed point and is not solved again."
+    ),
+    "cluster": "several recent search rows failed (see the rows of the window).",
+    "base_unconverged": (
+        "the base row (every variable at its base point) failed. The search cannot "
+        "compare its points with a base that did not converge."
+    ),
+}
+
+_TRIED = ("failed", "cured", "timeout", "no_product")
+"""The results of a rung that made a call (the rungs tried)."""
+
+
+def _fraction(value: float | None) -> float | None:
+    return None if value is None else round(float(value), 3)
+
+
+def _row_for_prompt(row: Mapping[str, Any], variables: Sequence[VariableView]) -> dict:
+    """One row as A4 sees it: ids, the origin, x as fractions, the gate's word, the
+    ladder's words and G1's events by name. No value in natural units."""
+    x = row.get("x") if isinstance(row.get("x"), Mapping) else {}
+    gate = row.get("gate") if isinstance(row.get("gate"), Mapping) else {}
+    ok = gate.get("status") == "ok"
+    out: dict[str, Any] = {
+        "eval_id": row.get("eval_id"),
+        "origin": row.get("origin"),
+        "x": {
+            v.id: _fraction(v.fraction(x.get(v.id)))
+            for v in variables
+            if v.searched and v.fraction(x.get(v.id)) is not None
+        },
+        "converged": ok,
+        "failure_label": None if ok else gate.get("failure_label"),
+    }
+    recovery = row.get("recovery")
+    if isinstance(recovery, Mapping):
+        rungs = recovery.get("rungs") if isinstance(recovery.get("rungs"), list) else []
+        out["ladder"] = {
+            "ended": recovery.get("ended"),
+            "rungs_tried": [
+                f"{r.get('name')}: {r.get('result')}"
+                for r in rungs
+                if isinstance(r, Mapping) and r.get("result") in _TRIED
+            ],
+        }
+    events = row.get("g1_events")
+    if isinstance(events, list) and events:
+        out["g1_events"] = [
+            f"{e.get('event')}: {e.get('outcome')}"
+            if e.get("event") == "restart"
+            else str(e.get("event"))
+            for e in events
+            if isinstance(e, Mapping)
+        ]
+    return out
+
+
+def build_prompt(
+    trigger: Trigger, state: A4State, available: Mapping[str, Mapping[str, Any]]
+) -> tuple[str, str]:
+    """``(system, user)``: the trigger, the state and the actions open now, in fractions of
+    an interval, counts and ids only (brief step 3)."""
+    variables = [
+        {
+            "id": v.id,
+            "unit": v.unit,
+            "class": v.cls or "none",
+            "searched": v.searched,
+            "base": _fraction(v.fraction(v.initial)),
+        }
+        for v in state.variables
+    ]
+    total = state.budget_total
+    budget = (
+        f"{state.budget_used} used of {total} ({max(0, total - state.budget_used)} left)"
+        if isinstance(total, int)
+        else f"{state.budget_used} used"
+    )
+    earlier = [
+        {
+            k: line.get(k)
+            for k in ("kind", "action", "args", "source", "applied", "outcome")
+        }
+        for line in state.earlier
+    ]
+    parts = [
+        f"Trigger: {trigger.kind}: {_TRIGGER_TEXT[trigger.kind]}",
+        f"Phase of the search: {state.phase}.",
+        f"Search rows: {budget}.",
+        "Restarts of the simulator since its last completed solve: "
+        f"{state.restarts_without_solve} (the session refuses a fourth in a row).",
+        f"Restarts made by you in this run: {state.restarts_by_a4} of "
+        f"{state.max_restarts_by_a4}.",
+        "Every later point starts from the base case already: "
+        + ("yes." if state.cold else "no."),
+        "",
+        "Variables (base: the base point as a fraction of the variable's interval):",
+        json.dumps(variables, indent=1),
+        "",
+        "Rows of the window, oldest first (x: each searched variable as a fraction of "
+        "its interval):",
+        json.dumps(
+            [_row_for_prompt(r, state.variables) for r in state.window], indent=1
+        ),
+        "",
+        "Your earlier decisions in this run:",
+        json.dumps(earlier, indent=1) if earlier else "none",
+        "",
+        "Actions you may choose now, with their limits:",
+        json.dumps(available, indent=1),
+    ]
+    return SYSTEM_PROMPT, "\n".join(parts)
+
+
+def _why_not_available(action: str, trigger: Trigger, state: A4State) -> str:
+    if action == "restart":
+        if trigger.kind == "crash":
+            return (
+                "restart is not offered at a crash trigger: code has restarted the "
+                "simulator already"
+            )
+        if state.restarts_without_solve > 1:
+            return (
+                "restart is not offered now: no restart is left in reserve before the "
+                "session's limit"
+            )
+        return "restart is not offered now: you have used your restarts in this run"
+    if action == "shrink_bound":
+        if trigger.kind == "base_unconverged":
+            return "shrink_bound is not offered when the base case did not converge"
+        if state.tier < 2:
+            return "shrink_bound is not built yet: it is not offered"
+        if not state.before_boundary:
+            return "shrink_bound is offered only before the Morris-to-Sobol boundary"
+        return "shrink_bound has no variable left to shrink"
+    if action == "relax_limit":
+        if trigger.kind == "base_unconverged":
+            return "relax_limit is not offered when the base case did not converge"
+        if not state.heuristic_limits:
+            return "relax_limit has no target: no limit of class heuristic exists"
+        return "relax_limit is not built yet: it is not offered"
+    return f"{action} is not offered for this trigger"
+
+
+def validate(
+    answer: Mapping[str, Any], trigger: Trigger, state: A4State
+) -> tuple[A4Decision | None, list[str]]:
+    """The check in code (brief step 3): the decision, or None and the problems, each one
+    plain sentence that the harness feeds back to the model."""
+    if not isinstance(answer, Mapping):
+        return None, ["the answer must be one JSON object"]
+    problems: list[str] = []
+    action = answer.get("action")
+    available = available_actions(trigger, state)
+    if action not in MENU:
+        problems.append(f"{action!r} is not an action of the menu {list(MENU)}")
+    elif action not in available:
+        problems.append(
+            _why_not_available(action, trigger, state)
+            + f"; choose one of {list(available)}"
+        )
+    uses = USES.get(action, ()) if isinstance(action, str) else ()
+    for name in A4Decision.ARGUMENTS:
+        if name not in uses and answer.get(name) is not None:
+            problems.append(f"{name} must be null for the action {action}")
+    if action == "reset":
+        modes = available.get("reset", {}).get("reset_mode", list(RESET_MODES))
+        mode = answer.get("reset_mode")
+        if mode not in RESET_MODES:
+            problems.append(f"reset needs reset_mode, one of {list(RESET_MODES)}")
+        elif mode not in modes:
+            problems.append(
+                "reset_mode cold_rest_of_run is not available: every later point "
+                "starts from the base case already"
+            )
+    if action == "shrink_bound":
+        problems.extend(_shrink_problems(answer, state))
+    if action == "relax_limit":
+        problems.extend(_relax_problems(answer, state))
+    reason = answer.get("reason")
+    if not isinstance(reason, str) or not reason.strip():
+        problems.append("the reason is blank: give one plain sentence")
+    elif len(reason) > MAX_REASON:
+        problems.append(
+            f"the reason has {len(reason)} characters; at most {MAX_REASON}"
+        )
+    if problems:
+        return None, problems
+    return (
+        A4Decision(
+            str(action),
+            **{name: answer.get(name) for name in USES[str(action)]},
+            reason=reason.strip(),
+            source="llm",
+        ),
+        [],
+    )
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    value = float(value)
+    return value if value == value and abs(value) != float("inf") else None
+
+
+def _shrink_problems(answer: Mapping[str, Any], state: A4State) -> list[str]:
+    problems: list[str] = []
+    name = answer.get("variable_id")
+    view = next((v for v in state.variables if v.id == name), None)
+    if view is None:
+        return [f"variable_id {name!r} is not a variable of the run"]
+    if not view.searched:
+        problems.append(
+            f"{name} is not searched: only a searched variable can be shrunk"
+        )
+    if view.cls == "hard":
+        problems.append(f"{name} is of class hard: its bounds are never shrunk")
+    if name in state.shrunk:
+        problems.append(f"{name} has been shrunk once in this run already")
+    lo, hi = _number(answer.get("new_lower_u")), _number(answer.get("new_upper_u"))
+    base = view.fraction(view.initial)
+    if lo is None or hi is None:
+        return [*problems, "new_lower_u and new_upper_u must both be numbers"]
+    if not (0.0 <= lo < hi <= 1.0):
+        problems.append(
+            "the new interval must lie inside the old one: 0 <= new_lower_u < new_upper_u <= 1"
+        )
+    elif base is None or not (lo < base < hi):
+        problems.append("the base point must lie strictly inside the new interval")
+    if lo == 0.0 and hi == 1.0:
+        problems.append("a shrink moves at least one side of the interval")
+    if hi - lo < MIN_SHRUNK_WIDTH:
+        problems.append(
+            f"the new interval keeps {hi - lo:.3f} of the old width; at least "
+            f"{MIN_SHRUNK_WIDTH} must stay"
+        )
+    return problems
+
+
+def _relax_problems(answer: Mapping[str, Any], state: A4State) -> list[str]:
+    problems: list[str] = []
+    limit = answer.get("limit_id")
+    if limit not in state.heuristic_limits:
+        problems.append(
+            f"limit_id {limit!r} is not a limit of class heuristic; only such a limit "
+            "can be relaxed, never a hard or measured limit or a solver tolerance"
+        )
+    fraction = _number(answer.get("relax_fraction"))
+    if fraction is None or not 0.0 < fraction <= MAX_RELAX:
+        problems.append(
+            f"relax_fraction must be above 0 and at most {MAX_RELAX}, moving the limit "
+            "outward"
+        )
+    return problems
+
+
+class A4Decider:
+    """``decide(trigger, state)`` through B-S2's harness: one agent call with up to three
+    tries; the harness feeds each refusal back; after three refusals, or a failed model
+    call, the labelled fallback. ``record_outcome`` adds an action's outcome to the
+    call's record."""
+
+    def __init__(
+        self,
+        ctx: Any,
+        run_agent: Callable[..., Any],
+        record_outcome: Callable[[Any, str, Mapping[str, Any]], None] | None,
+    ) -> None:
+        self.ctx = ctx
+        self._run_agent = run_agent
+        self._record_outcome = record_outcome
+
+    def __call__(self, trigger: Trigger, state: A4State) -> A4Decision:
+        available = available_actions(trigger, state)
+        system, user = build_prompt(trigger, state, available)
+        outcome = self._run_agent(
+            agent=AGENT,
+            ctx=self.ctx,
+            system_prompt=system,
+            user_prompt=user,
+            schema=SCHEMA,
+            schema_name=SCHEMA_NAME,
+            validate=lambda parsed: validate(parsed, trigger, state),
+            fallback=fallback,
+        )
+        value = outcome.value
+        if not isinstance(value, A4Decision):
+            raise TypeError(
+                f"the harness returned {type(value).__name__} for A4, not an A4Decision"
+            )
+        return dataclasses.replace(
+            value,
+            source=outcome.source,
+            fallback_reason=outcome.fallback_reason,
+            call_id=outcome.call_id,
+            tries=int(outcome.tries),
+        )
+
+    def record_outcome(self, call_id: str | None, outcome: Mapping[str, Any]) -> None:
+        if call_id and self._record_outcome is not None:
+            self._record_outcome(self.ctx, call_id, outcome)
+
+
+def make_decider(
+    ctx: Any,
+    *,
+    run_agent: Callable[..., Any] | None = None,
+    record_outcome: Callable[[Any, str, Mapping[str, Any]], None] | None = None,
+) -> A4Decider:
+    """A4's decider for one run folder (``ctx``: the harness's ``AgentContext``, with the
+    log folder ``<run folder>/agents``). The harness's ``run_agent`` and
+    ``record_outcome`` are imported here unless given (the seam the tests use). The
+    deadline per try (120 s) and the effort come from A4's own entry of the pin."""
+    if run_agent is None:
+        from sketch2sim.optim.agents import _harness  # B-S2's; imported only here
+
+        run_agent = _harness.run_agent
+        record_outcome = record_outcome or _harness.record_outcome
+    return A4Decider(ctx, run_agent, record_outcome)
 
 
 # -- the events log of a search folder (brief step 4) -----------------------------------------

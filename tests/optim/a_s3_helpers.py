@@ -184,6 +184,106 @@ def request(origin: str = "densify") -> Any:
     return Request(x={"a": 5.0, "b": 200.0, "c": 0.25}, origin=origin)
 
 
+class FakeHarness:
+    """``run_agent`` and ``record_outcome`` with the signatures of B-S2's harness
+    (``BRIEF_B-S2_agents.md`` section 7; ``_harness.py`` at 936acd9), for the tests until
+    the harness is merged. Each try takes the next scripted answer (a dict, or an
+    exception: a failed model call); the answer goes through ``validate``; the problems of
+    a refused try are put into the next prompt, as the harness does; after three failed
+    tries the labelled fallback, with the reason of the last try. No model is called."""
+
+    MAX_TRIES = 3
+
+    def __init__(self, *answers: Any) -> None:
+        self.answers = list(answers)
+        self.calls: list[dict[str, Any]] = []
+        self.records: dict[str, list[dict[str, Any]]] = {}
+
+    def run_agent(
+        self,
+        *,
+        agent: str,
+        ctx: Any,
+        system_prompt: str,
+        user_prompt: str,
+        schema: dict,
+        schema_name: str,
+        validate: Callable[[Any], tuple[Any, list[str]]],
+        fallback: Callable[[str], Any],
+        images_b64: tuple[str, ...] = (),
+    ) -> Any:
+        call_id = f"call-{len(self.calls) + 1}"
+        prompts, errors, outcomes = [], [], []
+        value, prompt = None, user_prompt
+        for attempt in range(1, self.MAX_TRIES + 1):
+            prompts.append(prompt)
+            item = self.answers.pop(0) if self.answers else {}
+            if isinstance(item, BaseException):
+                outcomes.append("llm_error")
+                errors.append((f"{type(item).__name__}: {item}",))
+            else:
+                value, problems = validate(item)
+                if not problems:
+                    outcomes.append("accepted")
+                    errors.append(())
+                    break
+                outcomes.append("rejected")
+                errors.append(tuple(problems))
+            prompt = (
+                user_prompt
+                + "\n\nThe checks in code found these problems:\n"
+                + ("\n".join(f"- {p}" for p in errors[-1]))
+            )
+        if outcomes[-1] == "accepted":
+            source, reason = "llm", None
+        else:
+            source = "fallback"
+            reason = "rejected_3" if outcomes[-1] == "rejected" else "llm_error"
+            value = fallback(reason)
+        self.calls.append(
+            {
+                "agent": agent,
+                "call_id": call_id,
+                "system_prompt": system_prompt,
+                "prompts": prompts,
+                "schema": schema,
+                "schema_name": schema_name,
+                "images": len(images_b64),
+                "outcomes": outcomes,
+            }
+        )
+        return SimpleNamespace(
+            agent=agent,
+            call_id=call_id,
+            value=value,
+            source=source,
+            fallback_reason=reason,
+            tries=len(outcomes),
+            errors=tuple(errors),
+        )
+
+    def record_outcome(
+        self, ctx: Any, call_id: str, outcome: Mapping[str, Any]
+    ) -> None:
+        self.records.setdefault(call_id, []).append(dict(outcome))
+
+
+def answer(action: str = "continue", **kwargs: Any) -> dict[str, Any]:
+    """A well-formed answer of A4's schema (every key present)."""
+    out = {
+        "action": action,
+        "reset_mode": None,
+        "variable_id": None,
+        "new_lower_u": None,
+        "new_upper_u": None,
+        "limit_id": None,
+        "relax_fraction": None,
+        "reason": f"stand-in answer: {action}",
+    }
+    out.update(kwargs)
+    return out
+
+
 class Clock:
     """A clock that a decider can move."""
 

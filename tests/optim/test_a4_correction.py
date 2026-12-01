@@ -8,6 +8,7 @@ three made-up candidates on [0, 1]; no number of a case is used.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -28,8 +29,10 @@ from .a_s3_helpers import (
     VARIABLES,
     Clock,
     FakeEvaluator,
+    FakeHarness,
     FakeSession,
     ScriptedDecider,
+    answer,
     decision,
     request,
     row,
@@ -611,3 +614,324 @@ def test_the_reserve_keeps_a_call_and_time_for_the_crash_trigger(
             "not_asked",
             monitor.NOT_ASKED_CALLS,
         )
+
+
+# -- the agent: the schema, the prompt, the check and the decider (brief step 3) ----------------
+
+CRASH = a4.Trigger("crash", (3, 4, 5), 5)
+CLUSTER = a4.Trigger("cluster", (2, 3, 4, 5), 5)
+BASE = a4.Trigger("base_unconverged", (1,), 1)
+TIER2 = {"tier": 2, "before_boundary": True}
+
+
+def _state(trigger, **changes):
+    values = dict(
+        window=(),
+        variables=VARIABLES,
+        phase="trust-region BO",
+        budget_used=12,
+        budget_total=40,
+        restarts_without_solve=0,
+        restarts_by_a4=0,
+        max_restarts_by_a4=2,
+        cold=False,
+    )
+    values.update(changes)
+    return a4.A4State(trigger=trigger, **values)
+
+
+def test_the_schema_is_strict_and_closed():
+    properties = a4.SCHEMA["properties"]
+    assert a4.SCHEMA["additionalProperties"] is False
+    assert a4.SCHEMA["required"] == list(properties)
+    assert properties["action"]["enum"] == list(a4.MENU)
+    assert properties["reset_mode"]["enum"] == ["once", "cold_rest_of_run", None]
+    for name in a4.A4Decision.ARGUMENTS:
+        assert "null" in properties[name]["type"]
+    harness = pytest.importorskip("sketch2sim.optim.agents._harness")  # from merge 1
+    assert harness.strict_schema_problems(a4.SCHEMA) == []
+
+
+def test_the_actions_open_for_each_trigger_are_worked_out_in_code():
+    def menu(trigger, **changes):
+        return list(a4.available_actions(trigger, _state(trigger, **changes)))
+
+    assert menu(CRASH) == ["continue", "reset", "stop"]  # G1 restarted already
+    assert menu(CLUSTER) == ["continue", "reset", "restart", "stop"]
+    assert menu(BASE) == ["continue", "reset", "restart", "stop"]
+    assert "restart" not in menu(CLUSTER, restarts_without_solve=2)
+    assert "restart" not in menu(CLUSTER, restarts_by_a4=2)
+    assert "shrink_bound" in menu(CLUSTER, **TIER2)
+    assert "shrink_bound" not in menu(CLUSTER, tier=2)  # after the boundary
+    assert menu(BASE, **TIER2) == ["continue", "reset", "restart", "stop"]
+    assert "relax_limit" not in menu(CLUSTER, tier=3)  # no limit of class heuristic
+    cold = a4.available_actions(CLUSTER, _state(CLUSTER, cold=True))
+    assert cold["reset"] == {"reset_mode": ["once"]}
+    assert cold["restart"] == {"restarts_left_for_a4": 2}
+
+
+SHRINK_A = {"variable_id": "a", "new_lower_u": 0.1, "new_upper_u": 0.9}
+
+
+@pytest.mark.parametrize(
+    "trigger, changes, given, problem",
+    [
+        (CLUSTER, {}, answer("jump"), "'jump' is not an action of the menu"),
+        (
+            CLUSTER,
+            {},
+            answer("shrink_bound", **SHRINK_A),
+            "shrink_bound is not built yet",
+        ),
+        (
+            BASE,
+            TIER2,
+            answer("shrink_bound", **SHRINK_A),
+            "not offered when the base case did not converge",
+        ),
+        (
+            CLUSTER,
+            TIER2,
+            answer("shrink_bound", **{**SHRINK_A, "variable_id": "c"}),
+            "c is not searched",
+        ),
+        (
+            CLUSTER,
+            TIER2,
+            answer("shrink_bound", **{**SHRINK_A, "variable_id": "c"}),
+            "c is of class hard",
+        ),
+        (
+            CLUSTER,
+            TIER2,
+            answer("shrink_bound", **{**SHRINK_A, "new_lower_u": -0.1}),
+            "must lie inside the old one",
+        ),
+        (
+            CLUSTER,
+            TIER2,
+            answer(
+                "shrink_bound", **{**SHRINK_A, "new_lower_u": 0.6, "new_upper_u": 1}
+            ),
+            "the base point must lie strictly inside",
+        ),
+        (
+            CLUSTER,
+            TIER2,
+            answer(
+                "shrink_bound", **{**SHRINK_A, "new_lower_u": 0.3, "new_upper_u": 0.7}
+            ),
+            "at least 0.5 must stay",
+        ),
+        (
+            CLUSTER,
+            {**TIER2, "shrunk": ("a",)},
+            answer("shrink_bound", **SHRINK_A),
+            "has been shrunk once",
+        ),
+        (
+            CLUSTER,
+            {"tier": 3},
+            answer("relax_limit", limit_id="L", relax_fraction=0.05),
+            "relax_limit has no target",
+        ),
+        (
+            CLUSTER,
+            {"tier": 3, "heuristic_limits": ("L",)},
+            answer("relax_limit", limit_id="L", relax_fraction=0.2),
+            "at most 0.1",
+        ),
+        (
+            CLUSTER,
+            {"restarts_without_solve": 2},
+            answer("restart"),
+            "no restart is left in reserve",
+        ),
+        (
+            CLUSTER,
+            {"restarts_by_a4": 2},
+            answer("restart"),
+            "you have used your restarts",
+        ),
+        (CRASH, {}, answer("restart"), "restart is not offered at a crash trigger"),
+        (CLUSTER, {}, answer("continue", reason="  "), "the reason is blank"),
+        (CLUSTER, {}, answer("continue", reason="x" * 301), "at most 300"),
+        (
+            CLUSTER,
+            {},
+            answer("continue", reset_mode="once"),
+            "reset_mode must be null for the action continue",
+        ),
+        (CLUSTER, {}, answer("reset"), "reset needs reset_mode"),
+        (
+            CLUSTER,
+            {"cold": True},
+            answer("reset", reset_mode="cold_rest_of_run"),
+            "cold_rest_of_run is not available",
+        ),
+    ],
+)
+def test_each_illegal_answer_is_refused_with_its_problem(
+    trigger, changes, given, problem
+):
+    made, problems = a4.validate(given, trigger, _state(trigger, **changes))
+    assert made is None and any(problem in p for p in problems), problems
+
+
+def test_legal_answers_become_decisions_from_the_model():
+    made, problems = a4.validate(
+        answer("reset", reset_mode="cold_rest_of_run", reason=" r "),
+        CLUSTER,
+        _state(CLUSTER),
+    )
+    assert problems == [] and made == a4.A4Decision(
+        "reset", reset_mode="cold_rest_of_run", reason="r", source="llm"
+    )
+    made, problems = a4.validate(
+        answer("shrink_bound", **SHRINK_A), CLUSTER, _state(CLUSTER, **TIER2)
+    )
+    assert problems == [] and made.args() == SHRINK_A
+    for trigger in (CRASH, CLUSTER, BASE):
+        made, problems = a4.validate(answer("stop"), trigger, _state(trigger))
+        assert problems == [] and made.action == "stop"
+
+
+def _decider(harness):
+    return a4.make_decider(
+        "agents folder",
+        run_agent=harness.run_agent,
+        record_outcome=harness.record_outcome,
+    )
+
+
+def test_a_refused_answer_is_fed_back_once_and_the_next_try_is_accepted():
+    harness = FakeHarness(answer("restart"), answer("reset", reset_mode="once"))
+    made = _decider(harness)(CRASH, _state(CRASH))
+    assert (made.action, made.reset_mode, made.source) == ("reset", "once", "llm")
+    assert (made.tries, made.call_id, made.fallback_reason) == (2, "call-1", None)
+    call = harness.calls[0]
+    assert call["agent"] == "A4" and call["schema"] is a4.SCHEMA
+    assert call["schema_name"] == a4.SCHEMA_NAME and call["images"] == 0
+    assert call["outcomes"] == ["rejected", "accepted"]
+    assert "restart is not offered at a crash trigger" in call["prompts"][1]
+    assert call["system_prompt"] == a4.SYSTEM_PROMPT
+
+
+def test_three_refusals_give_the_labelled_fallback_continue():
+    harness = FakeHarness(
+        answer("restart"), answer("jump"), answer("continue", reason="")
+    )
+    made = _decider(harness)(CRASH, _state(CRASH))
+    assert (made.action, made.source, made.fallback_reason, made.tries) == (
+        "continue",
+        "fallback",
+        "rejected_3",
+        3,
+    )
+    assert made.call_id == "call-1"
+    failed = _decider(FakeHarness(*(RuntimeError("no answer"),) * 3))(
+        CRASH, _state(CRASH)
+    )
+    assert (failed.source, failed.fallback_reason) == ("fallback", "llm_error")
+
+
+def test_an_outcome_goes_to_the_record_of_its_call():
+    harness = FakeHarness()
+    decide = _decider(harness)
+    decide.record_outcome("call-7", {"action_outcome": {"failures_after": 0}})
+    decide.record_outcome(None, {"action_outcome": {}})
+    assert harness.records == {"call-7": [{"action_outcome": {"failures_after": 0}}]}
+
+
+_NUMBER = re.compile(r"(?<![A-Za-z_\d.])-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
+
+
+def test_the_prompt_holds_fractions_counts_and_ids_only():
+    """No value in natural units reaches A4: the made-up bounds, values, process ids and
+    error texts below are all left out; every number is a count, an id or a fraction."""
+    variables = (
+        a4.VariableView("a", "C", "guess", 12.5, 87.25, 41.75, True),
+        a4.VariableView("b", "kPa", "heuristic", 101.3, 287.9, 215.7, True),
+        a4.VariableView("c", "-", "hard", 0.0, 7.5, 3.25, False),
+    )
+    natural = {"a": 61.9, "b": 133.3, "c": 3.25}
+    window = (
+        row(4, "densify", x=natural),
+        row(
+            5,
+            "densify",
+            ok=False,
+            label="column_unconverged",
+            x=natural,
+            rungs=((1, "resolve", "failed"), (2, "halve", "cured")),
+            ended="cured",
+        ),
+        row(6, "densify", crash=True, restart_pid=4711, x=natural),
+    )
+    window[2]["g1_events"][0].update(
+        pid=4711, started=98765, error={"message": "E 77.7"}
+    )
+    trigger = a4.Trigger("crash", (4, 5, 6), 6)
+    state = _state(
+        trigger,
+        window=window,
+        variables=variables,
+        earlier=(
+            {
+                "kind": "cluster",
+                "action": "reset",
+                "args": {"reset_mode": "once"},
+                "source": "llm",
+                "applied": True,
+                "outcome": {
+                    "failures_before": 3,
+                    "failures_after": 1,
+                    "rows_after": 10,
+                },
+            },
+        ),
+    )
+    system, user = a4.build_prompt(trigger, state, a4.available_actions(trigger, state))
+    for text in (system, user):
+        for match in _NUMBER.finditer(text):
+            value = float(match.group())
+            assert value.is_integer() or 0.0 <= value <= 1.0, match.group()
+    for leak in ("12.5", "87.25", "41.75", "101.3", "287.9", "215.7", "7.5", "3.25"):
+        assert leak not in user
+    for leak in ("61.9", "133.3", "4711", "98765", "77.7", "start_x", "pid"):
+        assert leak not in user
+    a_x = round((61.9 - 12.5) / (87.25 - 12.5), 3)
+    b_x = round((133.3 - 101.3) / (287.9 - 101.3), 3)
+    assert f'"x": {{\n   "a": {a_x},\n   "b": {b_x}\n  }}' in user  # fractions of x
+    assert f'"base": {round((41.75 - 12.5) / (87.25 - 12.5), 3)}' in user
+    assert "resolve: failed" in user and "halve: cured" in user
+    assert "restart: reopened" in user and '"c"' in user
+
+
+def test_the_decider_through_the_observer_logs_its_call_and_the_switch_holds(tmp_path):
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    harness = FakeHarness(answer("reset", reset_mode="once"))
+    observer = _observer(tmp_path, evaluator, decide=_decider(harness))
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request())
+    evaluate(request())
+    made = _events(tmp_path)[1]
+    assert (made["event"], made["source"], made["call_id"]) == (
+        "decision",
+        "llm",
+        "call-1",
+    )
+    assert made["args"] == {"reset_mode": "once"} and made["tries"] == 1
+
+    folder = tmp_path / "switch"
+    folder.mkdir()
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    harness = FakeHarness(answer("restart"), answer("restart"), answer("restart"))
+    observer = _observer(
+        folder, evaluator, decide=_decider(harness), stop_on_fallback=True
+    )
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request())
+    with pytest.raises(monitor.A4Stop, match="fallback: rejected_3"):
+        evaluate(request())
+    assert len(evaluator.calls) == 1
