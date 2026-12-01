@@ -18,10 +18,11 @@
 |---|---|---|---|
 | 0 | Branch, working folder, this note | none yet | ab573cf |
 | 1 | The harness `sketch2sim/optim/agents/_harness.py` (+ `agents/__init__.py`), the guard `tests/optim/agents_guard.py` (fixture `no_live_llm`, fake `ScriptedModel`), `tests/optim/test_agents_harness.py` | `test_agents_harness.py`: 31 passed; ruff clean | 936acd9 |
+| 1b | L0 prepared: `sketch2sim/optim/agents/live_check.py` subcommand `smoke`, `tests/optim/test_agents_live_check.py`; the command under "L0" | `test_agents_*.py`: 38 passed | (this commit) |
 
 ## Next step
 
-Step 1b: L0 prepared as one command in `sketch2sim/optim/agents/live_check.py` (subcommand `smoke`), with its stand-in test in `tests/optim/test_agents_live_check.py`; the command written under "L0" below. Then step 2, A2 (`a2_strategy.py`, `tests/optim/test_agents_a2.py`; brief section 4, step 2).
+Step 2, A2: `sketch2sim/optim/agents/a2_strategy.py` with `tests/optim/test_agents_a2.py` (brief section 4, step 2): the prompt from the `ScreeningResult`, the schema `{active_variables, log_variables, reason}`, the validator against `default_e4`'s rules, the fallback `default_e4`, `choose_e4`, `make_e4_chooser`, and the integration test with `engine.loop.default_e4` monkeypatched in the stand-in four-phase search. Also: say in this note whether a stored search folder can be read back into a `ScreeningResult` (amendment 6, B-S2 item 7). L0 runs when the key file is in place (question 1).
 
 ## The harness as built (for A-S1, A-S3, B-S1)
 
@@ -46,7 +47,17 @@ L0 checks the strict schema at effort `high` with nothing stripped. `medium` and
 
 ## L0
 
-(prepared in step 1; the one command goes here)
+Prepared (step 1b). One call through the harness with a tiny strict schema (an enum, an integer, a nullable number, an array of objects) and no case data; it fixes the pin entry of the agent `L0` and shows whether the model takes the strict schema at effort `high` with nothing stripped. It waits for the key file (question 1). The one command, in PowerShell, from the working folder:
+
+```
+cd C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s2-agents-6adc5e; $env:S2S_OPTIM_LIVE_LLM='1'; $env:S2S_LLM_TIMEOUT='600'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m sketch2sim.optim.agents.live_check smoke --live --log-dir C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\b-s2_L0
+```
+
+- It refuses (exit 2, no call) without the flag, without a key, or with a client time limit above 600 s, and refuses a second live L0 into the same folder unless `--again` is given. Exit 0: accepted with nothing stripped; exit 1: the fallback (the tries say why).
+- It prints one JSON object: call id, source, fallback reason, per try the outcome, error class, `finish`, `stripped_params`, `omitted_params`, seconds and token counts, and the pin entry. No prompt, key or header.
+- The log stays in `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\b-s2_L0` (git-ignored, machine A's notes folder): `llm_calls.jsonl`, `L0_<call id>.json`, `model_pin.json`.
+- Dry run done on 1 Dec, about 23:20 (the same command without `--live` and without the flag): it printed the plan with model `gpt-6-astra` (the configuration's default; the key file may change it if it sets the models), api `responses`, background mode on, client limit 600 s; it named the two missing things (the flag, the key) and made no folder.
+- After L0: its outcome, the pin entry and the token counts go into this note; if the schema was downgraded or the effort lowered, the same hour, under "Questions for Haochen", and the pin is set to what the model accepts before any other live call (amendment 6, B-S2 item 4; PLAN.md gate G1).
 
 ## HYSYS runs
 
