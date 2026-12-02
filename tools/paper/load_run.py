@@ -55,6 +55,7 @@ __all__ = [
     "OBJECTIVES",
     "OBJECTIVE_LABELS",
     "RunTables",
+    "item_lines",
     "load_run",
     "main",
     "non_dominated",
@@ -436,7 +437,9 @@ def _flags_of(row: Mapping[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def _item_lines(row: Mapping[str, Any]) -> list[dict[str, Any]]:
+def item_lines(row: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """One line per screening item of a stored row (``ITEM_COLUMNS``); the total-module
+    factor is the row's own CapEx over its bare-module sum."""
     items = _items_of(row)
     bare = {k: _number(v.get("bare_module_MUSD")) for k, v in items.items()}
     priced = {k: b for k, b in bare.items() if b is not None}
@@ -827,7 +830,7 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
             )
         )
         tables.flags.extend(_flags_of(row))
-        tables.capex_items.extend(_item_lines(row))
+        tables.capex_items.extend(item_lines(row))
     missing = [p.get("eval_id") for p in paper if p.get("eval_id") not in rows]
     if missing:
         notes.append(f"paper lines without an E1 row: {missing}")

@@ -163,7 +163,7 @@ def write_run(
     search_id = hashlib.sha256(f"{name}|{arm}|{seed}".encode()).hexdigest()[:16]
     search = folder / "search" / search_id
     search.mkdir(parents=True)
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng([seed, 0 if arm == "engine" else 1])  # each arm its own points
     origins = ["base"]
     if arm == "engine":
         plan = [("screening", 6), ("init", 4), ("backbone", 6), ("densify", 6)]
