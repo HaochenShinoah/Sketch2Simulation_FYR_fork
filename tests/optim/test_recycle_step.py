@@ -287,3 +287,15 @@ def test_hysys_gone_is_fatal_and_nothing_is_undone() -> None:
     block.call = call
     record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
     assert record["error"]["fatal"] is True and record["error"]["undo"] == {} and hysys.step_releases == 0
+
+
+def test_an_iteration_count_read_as_a_one_element_tuple_is_a_number() -> None:
+    hysys = RecycleFake()
+
+    def solve() -> None:
+        RecycleFake.step_solve(hysys)
+        hysys.recycles["Loop one"].IterationNumberValue = (1.0,)  # as HYSYS V11 answered in try P9-1
+
+    hysys.step_solve = solve
+    record = rc.close(h.FakeBlock(hysys), d0_record(), {"recycle": "LOOP-1", "max_iterations": 15})
+    assert record["ok"] and record["result"]["iterations"] == 1 and record["result"]["max_iterations"] == 15

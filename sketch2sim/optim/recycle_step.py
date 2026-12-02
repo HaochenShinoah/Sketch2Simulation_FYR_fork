@@ -84,6 +84,12 @@ def columns(d0_record: Mapping[str, Any]) -> list[str]:
     return [str(c["hysys_name"]) for c in (d0_record.get("columns") or {}).values() if isinstance(c, Mapping) and c.get("hysys_name")]
 
 
+def _unpack(value: Any) -> Any:
+    """A one-element tuple or list as its element: HYSYS V11 answered the get of a Recycle's iteration count with
+    one (R-S1's try P9-1)."""
+    return value[0] if isinstance(value, list | tuple) and len(value) == 1 else value
+
+
 def _finite(value: Any) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
 
@@ -174,7 +180,7 @@ class _Calls:
         self.writes += 1
         self.call(label, lambda: setattr(obj, member, value), object_kind="recycle", member=member, access="put",
                   value=value, source=source, ref=ref, **record)
-        back = self.call(f"recycle.{member}.get", lambda: getattr(obj, member), **record)
+        back = _unpack(self.call(f"recycle.{member}.get", lambda: getattr(obj, member), **record))
         if not _same(back, value):
             raise RecycleStepError(f"{record.get('name', 'recycle')}.{member}: read back {back!r} after {value!r}")
         return back
@@ -231,7 +237,7 @@ class _Calls:
     def recycle_state(self, op: Any, name: str) -> dict[str, Any]:
         ignored = self.call("recycle.IsIgnored.get", lambda: op.IsIgnored, name=name)
         code = self.call("recycle.RecycleConvergence.get", lambda: op.RecycleConvergence, name=name)
-        number = _known(code)
+        number = _known(_unpack(code))
         return {"is_ignored": bool(ignored), "code": None if number is None else int(number),
                 "state": STATES.get(int(number), f"code {number}") if number is not None else "unknown"}
 
@@ -332,9 +338,9 @@ def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *
         start = io.recycle_state(op, name)
         if not start["is_ignored"]:
             raise RecycleStepError(f"{name}: IsIgnored reads false at the start ({start['state']}); the step closes an ignored Recycle")
-        before = {"max_iterations": _known(io.call("recycle.MaximumIterationsValue.get", lambda: op.MaximumIterationsValue, name=name))}
+        before = {"max_iterations": _known(_unpack(io.call("recycle.MaximumIterationsValue.get", lambda: op.MaximumIterationsValue, name=name)))}
         for key, member, _ in SENSITIVITIES:
-            before[key] = _known(io.call(f"recycle.{member}.get", lambda m=member: getattr(op, m), name=name))
+            before[key] = _known(_unpack(io.call(f"recycle.{member}.get", lambda m=member: getattr(op, m), name=name)))
         sensitivity = params.get("sensitivity")
         wanted = {} if sensitivity is None else (
             dict(sensitivity) if isinstance(sensitivity, Mapping) else {key: sensitivity for key, _, _ in SENSITIVITIES})
@@ -368,8 +374,8 @@ def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *
                 converged = bool(io.call("column_flowsheet.CfsConverged.get", lambda f=cf: f.CfsConverged, name=column))
             tested[column] = {"converged": converged, "runs": runs, "idle_after_run": idle_after_run}
         end = io.recycle_state(op, name)
-        iterations = _known(io.call("recycle.IterationNumberValue.get", lambda: op.IterationNumberValue, name=name))
-        cap = _known(io.call("recycle.MaximumIterationsValue.get", lambda: op.MaximumIterationsValue, name=name))
+        iterations = _known(_unpack(io.call("recycle.IterationNumberValue.get", lambda: op.IterationNumberValue, name=name)))
+        cap = _known(_unpack(io.call("recycle.MaximumIterationsValue.get", lambda: op.MaximumIterationsValue, name=name)))
         others = {}
         for other, place in places.items():
             if other != uid:
