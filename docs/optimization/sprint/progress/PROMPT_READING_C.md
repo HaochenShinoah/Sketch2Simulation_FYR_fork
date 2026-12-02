@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 8 of 14 (sketch2sim\optim\spec_loop\defaults.csv); items 1–7 done; Reading 1 (c75d50c) done · 2026-12-02 21:37:47 +00:00
+State: Reading 2 · commit 02ebc53 · on item 9 of 14 (sketch2sim\optim\step_defaults.csv); items 1–8 done; Reading 1 (c75d50c) done · 2026-12-02 21:38:02 +00:00
 
 # Prompt reading, machine C
 
@@ -413,3 +413,18 @@ Read: SYSTEM_PROMPT (lines 387–420) and MAX_REASON (line 341, 300); the same t
 Looked at, not counted: as in Reading 1 (run control only).
 
 Verdict: no hint found
+
+### Item 8. sketch2sim\optim\spec_loop\defaults.csv
+
+Last commit that changed it: 792ea9a (the same as in Reading 1)
+
+The file at 02ebc53 is, row for row, the header and 14 rows that Reading 1 read.
+
+Hint 8.1 (general citation that lands on cs4's value; still there, same row)
+- Row: `HX-DP,DEFAULT,pressure_drop,20,kPa,value,"Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed. (2012), Table 11.11 (Heuristics for Heat Exchangers), rule 5, PDF page 386",the lower end of 0.2 to 0.62 bar for services other than boiling; rule 5 gives 0.1 bar for boiling`
+- Why: one value for every exchanger, taken at the end of the handbook's range where cs4's own exchanger drops sit (about 0.2 bar on H-101 and E-103, as I recall the stream table).
+- General wording: a value by service, from the same rule: "10 kPa where a side boils or condenses; otherwise the middle of 20 to 62 kPa, about 40 kPa", or let the slot's range span 10 to 62 kPa and say that the value is a heuristic estimate.
+
+Looked at, not counted: as in Reading 1 (PUMP-EFF, COMP-EFF, the zero drops, the stage range 10 to 100, the run limits).
+
+Verdict: 1 hint
