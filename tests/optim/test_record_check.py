@@ -707,7 +707,9 @@ def test_a_run_of_record_passes_along_the_hash_chain(tmp_path):
     failed = {k: v["details"] for k, v in links(result).items() if v["status"] != "pass"}
     assert failed == {}, failed
     assert result["passed"] is True
-    assert set(links(result)) == {1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13, "run ids", "record", "chain record", "audit"}
+    assert set(links(result)) == {
+        1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13, "run ids", "prompt audit", "record", "chain record", "audit"
+    }
     assert result["audit_sha256"] == {"the chain run": _sha(chain.run / AUDIT), "the search": _sha(record.run / AUDIT)}
     info = result["chain_info"]
     assert "fork_written_by: stage" in info and "values with origin user_added: 0" in info
@@ -1282,3 +1284,24 @@ def test_chaingit_answers_only_dec7s_history(tmp_path):
     git = ChainGit(chain_for(record, tmp_path))
     assert git(["rev-list", "--first-parent", rc.DEC7])[0] == 0
     assert git(["rev-list", "--first-parent", "origin/main"]) == (128, "")
+
+
+def test_link_3_takes_the_forks_attempt_cases_and_an_earlier_d0_attempts_fold_folder(tmp_path):
+    # the review of 2 Dec, findings 1 and 4: the fork keeps each attempt's case beside its final
+    # case; an earlier d0 attempt leaves its own recorded fold folder; and the fold line is
+    # printed on a failure too (finding 5)
+    from .test_plain_base import _lines as chain_lines
+
+    run = fold_chain(tmp_path)
+    (run / "fork" / "outputs" / "U1_attempt1.hsc").write_bytes(b"SYNTHETIC first attempt")
+    earlier = "20261201T235959Z-e0e0e0"
+    (run / "fork" / "outputs" / f"fold_{earlier}").mkdir()
+    write_json(run / rc.D0_DRIVER.format(run_id=earlier), {"fold": {"folder": f"fork/outputs/fold_{earlier}"}})
+    chain_lines(run / "status.jsonl", [{"stage": "d0", "run_id": earlier, "exit_code": 5},
+                                       {"stage": "d0", "run_id": FOLD_RUN, "exit_code": 0}])
+    line = fold_link(run)
+    assert line["status"] == rc.PASS and line["details"] == ["fold: 1 return(s) folded"], line
+    (run / "fork" / "outputs" / "fold_20261201T000000Z-0a0a0a").mkdir()  # recorded by nobody
+    line = fold_link(run)
+    assert line["status"] == rc.FAIL and "fold: 1 return(s) folded" in line["details"], line
+    assert any(d.startswith("unrecorded files in fork/outputs: fold_20261201T000000Z-0a0a0a") for d in line["details"])

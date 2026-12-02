@@ -640,12 +640,13 @@ def _item7(f: Folder, seams: Seams, git: Any) -> Result:
     if gate.get("marker_removed") is not True:
         problems.append("the marker was not removed")
     notes = [f"{len(converged)} converged rows with the three objectives; stop rule {stop}"]
+    always = []  # printed whether item 7 passes or fails
     if DENSIFY_RECORD_KEY in record:
         line = _after_unresolved(record[DENSIFY_RECORD_KEY], rows)
-        (notes if line else problems).append(
+        (always if line else problems).append(
             line or f"search.json's {DENSIFY_RECORD_KEY} is not a record of runs"
         )
-    return (FAIL, problems) if problems else (PASS, notes)
+    return (FAIL, problems + always) if problems else (PASS, notes + always)
 
 
 def _after_unresolved(value: Any, rows: Sequence[Mapping[str, Any]]) -> str | None:
@@ -932,6 +933,8 @@ FOLDED_ROLE = "distillate"
 BOTTOM_ROLE = "bottoms"
 HEATERS = frozenset({"heaterop"})
 NOT_REPRODUCED = "fold not reproduced"
+ATTEMPT = "_attempt"
+"""The mark of an attempt's case that the fork keeps beside its final case."""
 PROMPT_AUDIT = "prompt_audit.txt"
 """The chain run's prompt audit (C-R's ``tools/sprint/run_case.py``); its result line is
 its last line that begins with ``result: `` (amendment 21A, 21A.6, R12 (b))."""
@@ -1109,6 +1112,20 @@ def refold(build: FoldBuild, unit_view: Any, topology: Any) -> tuple[Any, Any, l
     return view, topo, folds, unfolded
 
 
+def recorded_fold(chain: ChainRun, name: str) -> bool:
+    """Whether a subfolder ``fold_<run id>`` of ``fork/outputs`` is the fold folder of a d0
+    run that ``status.jsonl`` records and whose own ``d0_driver_<run id>.json`` names it (an
+    earlier attempt of stage d0, which writes its fold folder before its HYSYS steps)."""
+    if not name.startswith("fold_"):
+        return False
+    run_id = name[len("fold_"):]
+    ran = {str(line.get("run_id")) for line in chain.status if line.get("stage") == "d0"}
+    driver = _json_or(chain.run / D0_DRIVER.format(run_id=run_id), {})
+    fold = driver.get("fold") if isinstance(driver, Mapping) else None
+    folder = str((fold or {}).get("folder") or "").replace("\\", "/") if isinstance(fold, Mapping) else ""
+    return run_id in ran and folder == (FORK_CASES / name).as_posix()
+
+
 def fold_problems(chain: ChainRun, fold: Mapping[str, Any], run_id: str) -> list[str]:
     """Link 3 where ``d0_driver_<run_id>.json`` names a fold (20.2.2, point 10): (i) the
     fork's case, step 7 and step 9 hash to the record's ``original`` entries; (ii) the three
@@ -1121,7 +1138,9 @@ def fold_problems(chain: ChainRun, fold: Mapping[str, Any], run_id: str) -> list
         problems.append(f"the fold record's folder is {fold.get('folder')!r}, not {folder.as_posix()}")
     hashes = fold.get("hashes") or {}
     original, folded = hashes.get("original") or {}, hashes.get("folded") or {}
-    cases = sorted((chain.run / FORK_CASES).glob("*.hsc"))
+    # the fork's executor keeps each attempt as <case>_attemptN.hsc and copies the
+    # successful one to <case>.hsc (agent_utils._keep_successful_case): the final case
+    cases = sorted(p for p in (chain.run / FORK_CASES).glob("*.hsc") if ATTEMPT not in p.stem)
     if len(cases) != 1:
         problems.append(f"{len(cases)} built cases in {FORK_CASES.as_posix()}/, not one")
     case = cases[0] if cases else None
@@ -1266,6 +1285,7 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
         built = {_sha(p) for p in outputs.glob("*.hsc")}
         if not hashes.get("case") or hashes.get("case") not in built:
             problems.append(f"d0_record.json: inputs.hashes.case is not a built case in {FORK_CASES.as_posix()}/")
+    subfolders = [n for n in subfolders if not recorded_fold(chain, n)]
     if subfolders:
         problems.append(f"{UNRECORDED}: {', '.join(subfolders)}")
     for key, rel in (("unit_view", UNIT_VIEW), ("topology", TOPOLOGY)):
@@ -1276,7 +1296,7 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
         allowed = {_sha(chain.run / rel), _sha(folded_copy.get(key.removesuffix("_sha256")))} - {None}
         if key in block_inputs and block_inputs[key] not in (allowed or {None}):
             problems.append(f"basis_block.json: inputs.{key} is not the fork record's {rel.as_posix()}")
-    out.append(_link(3, "the fork record", problems, notes))
+    out.append(_link(3, "the fork record", problems + notes if problems else [], notes))
     problems = []
     basis_file = chain._file("basis", "basis_block.json")
     try:

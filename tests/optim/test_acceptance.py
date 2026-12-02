@@ -753,7 +753,8 @@ def check_once(tmp_path, reader, *, bench=False):
         run_id=out.name, bench=bench, code_commit=None, echo=lambda line: None,
     )
     record = json.loads((out / "acceptance.json").read_text(encoding="utf-8"))
-    return code, record, json.loads((out / "gate_inputs.json").read_text(encoding="utf-8"))
+    checked = out / "gate_inputs.json"  # none when no gate ran (a claim with problems)
+    return code, record, json.loads(checked.read_text(encoding="utf-8")) if checked.is_file() else None
 
 
 def test_the_gates_run_with_the_weights_the_checker_read_never_the_claims(tmp_path):
@@ -774,7 +775,7 @@ def test_a_claimed_weight_beyond_1e_6_is_a_mismatch_and_only_recorded_with_bench
     code, record, checked = check_once(tmp_path / "chain", StandInReader(weights=READ_FAR))
     assert code == ac.EXIT_NOT_ACCEPTED
     assert any("molecular weight of 'Comp-A'" in p for p in record["inputs"]["inputs_check"])
-    assert checked["molecular_weights"] == READ_FAR  # the gates took the read weights all the same
+    assert checked is None and record["gate"]["with_pin"]["status"] == "not run"  # R7 (1)
     code, record, checked = check_once(tmp_path / "bench", StandInReader(weights=READ_FAR), bench=True)
     assert code == ac.EXIT_ACCEPTED and record["inputs"]["inputs_check"] == "bench"
     difference = record["inputs"]["molecular_weights_claim"]["Comp-A"]["relative_difference"]
@@ -782,7 +783,7 @@ def test_a_claimed_weight_beyond_1e_6_is_a_mismatch_and_only_recorded_with_bench
 
 
 @pytest.mark.parametrize("bench", [False, True], ids=["chain", "bench"])
-def test_a_weight_hysys_does_not_give_is_a_mismatch_in_every_run_and_the_gates_take_the_claims(tmp_path, bench):
+def test_a_weight_hysys_does_not_give_is_a_mismatch_in_every_run_and_no_gate_runs(tmp_path, bench):
     reader = StandInReader(weights={"Comp-A": 40.000004})  # Comp-B: HYSYS gave no weight
     code, record, checked = check_once(tmp_path, reader, bench=bench)
     assert code == ac.EXIT_NOT_ACCEPTED
@@ -791,9 +792,9 @@ def test_a_weight_hysys_does_not_give_is_a_mismatch_in_every_run_and_the_gates_t
     assert record["inputs"]["molecular_weights_claim"]["Comp-B"] == {
         "claim": 60.0, "relative_difference": None, "gate_uses": "claim"
     }
-    used = {"Comp-A": 40.000004, "Comp-B": 60.0}  # the claim's weight for that component alone
-    assert checked["molecular_weights"] == used
-    assert [dict(g.molecular_weights) for g in reader.gate_inputs] == [used, used]
+    # a claim with problems runs no gate (amendment 21A, 21A.6, R7 (1)): nothing checked
+    assert checked is None and reader.gate_inputs == []
+    assert record["gate"]["with_pin"]["status"] == "not run"
 
 
 def check_with_pin(tmp_path, pin, *, bench):
