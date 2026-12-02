@@ -75,7 +75,17 @@ Inputs of development cases written by the custodian (each row is filled when th
 
 | Case | File | Size (bytes) | SHA-256 | Hashed on |
 |---|---|---|---|---|
-| cs4 | the cs4 user sheet: to be filled | to be filled | to be filled | to be filled |
+| cs4 | `dev_cases/cs4/setting_cs4.xlsx` (the workbook, version 1, second issue) | 57419 | `f69b4058293dcf9ff94ffe2231f3f9e40d4e43f926e863ec6c2dda6eee9ae38c` | 2 Dec 2026, 19:31, from git at d800aba of sprint/custodian-cs4-sheet |
+| cs4 | `dev_cases/cs4/answers.json` (version 2, draft) | 4124 | `8cc1478c91e93d8648c2dae094acca89e6237653c7b03c10c9d06fc693113406` | 2 Dec 2026, 19:31, from git at d800aba of sprint/custodian-cs4-sheet |
+| cs4 | `dev_cases/cs4/source.json` | 128924 | `4c0c7aceeba378522a1a4a11273e336eb71f7437abd7b1ad373c6d22e4cc54f9` | 2 Dec 2026, 19:31, from git at d800aba of sprint/custodian-cs4-sheet |
+| cs4 | `dev_cases/cs4/reactions.json` (version 1) | 1946 | `a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658` | 2 Dec 2026, 19:31, from git at d800aba of sprint/custodian-cs4-sheet |
+| cs4 | `dev_cases/cs4/drawing.json` | 283 | `403c2b5bcb3f127fe15fe6a67d087d6c18414d5fc9ebddfad4937b1265e4a71b` | 2 Dec 2026, 19:31, from git at d800aba of sprint/custodian-cs4-sheet |
+| cs4's separation section | `dev_cases/cs4_separation/setting_cs4_separation.xlsx` (the workbook, version 1) | 57312 | `225cf3cc489983a19220da1d42fc414c1b6c4901a4094dfcaf48baebf96a068c` | 2 Dec 2026, 19:31, from git at d800aba of sprint/custodian-cs4-sheet |
+| cs4's separation section | `dev_cases/cs4_separation/answers.json` (version 2, draft) | 3004 | `3e731d5c96819c10be0b3cd25fa52f5cc78b0b950608498110a4a5aae68aefc8` | 2 Dec 2026, 19:31, from git at d800aba of sprint/custodian-cs4-sheet |
+| cs4's separation section | `dev_cases/cs4_separation/source.json` | 132064 | `81a934cfb8434f9cb7911bba4f721a8924d1811a12a3283cf40333e902300f63` | 2 Dec 2026, 19:31, from git at d800aba of sprint/custodian-cs4-sheet |
+| cs4's separation section | `dev_cases/cs4_separation/drawing.json` | 331 | `8963305251f197ad7597eebb688869f9a83a42b8248fafea011c7a07de1ecc18` | 2 Dec 2026, 19:31, from git at d800aba of sprint/custodian-cs4-sheet |
+
+The nine rows above were entered on 2 December 2026, at about 19:38, on Haochen's word of about 19:35 ("Yes, enter them"; `briefs/AMENDMENTS.md`, amendment 21A). They are the custodian's files of commit ee83203 on `sprint/custodian-cs4-sheet` (note d800aba): version 2 of each `answers.json`, whose content audits read PASS on 2 December at 18:37. The advising session computed each size and SHA-256 from git and compared them with the custodian's note. Each `answers.json` stays a draft until Haochen has confirmed its values (due Thu 3 Dec, 20:00). A changed file is a new version with a new row; the rows above stay. The workbooks are version 1 and serve part tests only; version 2 of each workbook, from the general template, gets its own rows.
 
 The overlap of each development case with each test (shared components, package, unit types) is written by the custodian before the tag, kept with the test inputs, hashed here, and published after the last attempt closes. The note also states which development case shares components with a test, and whether the session that chose the test knew it.
 
