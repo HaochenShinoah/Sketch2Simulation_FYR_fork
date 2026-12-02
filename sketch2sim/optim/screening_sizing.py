@@ -19,7 +19,8 @@ ports), never by a case tag, so a new simple flowsheet is priced the same way:
   from the stage count), sieve trays by tray area, a fixed-tube condenser and a
   kettle reboiler by area;
 - a plug-flow reactor: a vertical vessel by its bed volume (catalyst not
-  costed);
+  costed); a bed that no search variable moves keeps the base folder's volume,
+  scaled with the point (:func:`base_bed_volumes`);
 - a mixer, tee, valve or logical operation: no cost item.
 
 Every size comes from readings E1 already takes (duties, powers, stream
@@ -54,6 +55,7 @@ from sketch2sim.optim.metrics import MetricsError
 from sketch2sim.optim.sizing import NO_COST_ITEM, CostSpec
 
 __all__ = [
+    "BED_VOLUME_FIELD",
     "CAPEX_BASIS",
     "CAPEX_LABEL",
     "CARBON_STEEL",
@@ -64,6 +66,7 @@ __all__ = [
     "DRIVE",
     "EXCHANGER",
     "FIRED_HEATER",
+    "FLAG_BED_HELD",
     "FLAG_CATALYST",
     "FLAG_EDGE_BELOW",
     "FLAG_PARALLEL",
@@ -96,6 +99,7 @@ __all__ = [
     "fp_equation_a2",
     "fp_equation_a3",
     "a3_branches",
+    "base_bed_volumes",
     "governing_pressure_barg",
     "material_classes",
     "ideal_gas_density",
@@ -122,6 +126,14 @@ FLAG_PARALLEL = "priced_as_parallel_units"
 FLAG_CATALYST = "catalyst not costed (first charge and replacement)"
 FLAG_ISOTHERMAL = "process side taken as isothermal at the product temperature"
 FLAG_NO_PRESSURE = "no port pressure read: F_P = 1 (ambient) taken"
+FLAG_BED_HELD = "bed volume held at the base folder's value"
+"""The flag of a bed that no search variable moves: its size is the base folder's
+volume times the point's scale factor (brief A-S2, cost general, task 2)."""
+
+BED_VOLUME_FIELD = "volume_m3"
+"""The field of each entry of ``beds`` in a base folder's ``physical.json`` that holds
+the bed volume in m3, as the reaction step wrote and read it back (STRUCTURE.md, 4.6
+and 4.8, change 4). :func:`base_bed_volumes` is its one reader."""
 
 
 class ScreeningError(MetricsError):
@@ -814,6 +826,48 @@ def build_cost_table(
     return ScreeningCostTable(table)
 
 
+def base_bed_volumes(physical: Mapping[str, Any]) -> dict[str, float]:
+    """The base folder's bed volumes in m3, by bed (its HYSYS operation name), from the
+    folder's ``physical.json``: the one reader of :data:`BED_VOLUME_FIELD`.
+
+    A bed without the field is left out (its volume comes from a search variable, or
+    the estimate names it as not sized). A bed without a name, a bed named twice, or a
+    volume that is not a finite number above 0 is refused.
+    """
+    if not isinstance(physical, Mapping):
+        raise ScreeningInputError("physical.json must be a mapping")
+    beds = physical.get("beds")
+    if not isinstance(beds, Sequence) or isinstance(beds, (str, bytes)):
+        raise ScreeningInputError("physical.json beds must be a list")
+    seen: set[str] = set()
+    volumes: dict[str, float] = {}
+    for index, bed in enumerate(beds):
+        where = f"physical.json beds[{index}]"
+        if not isinstance(bed, Mapping):
+            raise ScreeningInputError(f"{where} is not a mapping")
+        name = bed.get("hysys_name")
+        if not isinstance(name, str) or not name.strip():
+            raise ScreeningInputError(f"{where}: hysys_name must be a non-blank text")
+        if name in seen:
+            raise ScreeningInputError(f"{where}: the bed {name!r} is named twice")
+        seen.add(name)
+        if BED_VOLUME_FIELD not in bed:
+            continue
+        volume = bed[BED_VOLUME_FIELD]
+        if (
+            isinstance(volume, bool)
+            or not isinstance(volume, (int, float))
+            or not math.isfinite(volume)
+            or volume <= 0
+        ):
+            raise ScreeningInputError(
+                f"{where}: {BED_VOLUME_FIELD} must be a finite number above 0, "
+                f"got {volume!r}"
+            )
+        volumes[name] = float(volume)
+    return volumes
+
+
 # ---------------------------------------------------------------------------
 # Kernels over plain floats
 # ---------------------------------------------------------------------------
@@ -1369,6 +1423,8 @@ def size_screening(
     bed_volumes_m3: Mapping[str, float] | None,
     columns: Mapping[str, tuple[int, bool]],
     compressor_efficiency: Mapping[str, float],
+    base_bed_volumes_m3: Mapping[str, float] | None = None,
+    scale_factor: float | None = None,
 ) -> tuple[list[ScreenItem], dict[str, dict[str, Any]], dict[str, list[str]]]:
     """Every screening item sized from one point's scaled reads.
 
@@ -1376,6 +1432,11 @@ def size_screening(
     ``<unit>/cond`` and ``<unit>/reb``), ``powers_kW`` by unit id, the stream
     groups by HYSYS stream name. Returns the items, the sizes by unit and the
     flags by unit; a size that cannot be made is None with its reasons.
+
+    A bed's volume is the point's own value in ``bed_volumes_m3`` (a search variable
+    moves it; already scaled), else its base folder's volume in
+    ``base_bed_volumes_m3`` (:func:`base_bed_volumes`) times the point's
+    ``scale_factor``, flagged :data:`FLAG_BED_HELD`.
     """
     pressures = stream_P_kPa or {}
     dt_min = metrics.setting_number(settings, "sizing", "dT_min_C")
@@ -1451,11 +1512,29 @@ def size_screening(
                     )
             elif kind == "pfr":
                 volumes = bed_volumes_m3 or {}
-                found = [volumes.get(name) for name in spec.operations]
-                if not spec.operations or any(v is None for v in found):
-                    missing.append(
-                        f"the bed volume of {', '.join(spec.operations)} is not in the row"
-                    )
+                held = base_bed_volumes_m3 or {}
+                found = []
+                for name in spec.operations:
+                    value = volumes.get(name)
+                    if value is None and name in held and scale_factor is not None:
+                        value = held[name] * scale_factor
+                        flags.append(
+                            f"{FLAG_BED_HELD}: {name}, {held[name]:.6g} m3 times the "
+                            "point's scale factor (no search variable moves it)"
+                        )
+                    found.append(value)
+                unsized = [n for n, v in zip(spec.operations, found) if v is None]
+                if not spec.operations or unsized:
+                    if scale_factor is None and any(n in held for n in unsized):
+                        missing.append(
+                            f"the bed volume of {', '.join(unsized)} is held at the base "
+                            "folder's value, but the point's scale factor is not given"
+                        )
+                    else:
+                        missing.append(
+                            f"the bed volume of {', '.join(spec.operations)} is not in "
+                            "the row"
+                        )
                 else:
                     size = math.fsum(metrics.finite("bed volume", v) for v in found)
                     if size > 0:

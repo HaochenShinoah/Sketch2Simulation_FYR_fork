@@ -737,6 +737,7 @@ class MetricsEngine:
         ] = sizing.CS4_COST_TABLE,
         costing_scope: str | None = None,
         material_classes: Mapping[str, str] | None = None,
+        base_bed_volumes_m3: Mapping[str, float] | None = None,
     ) -> None:
         self._digest = _frozen_digest(settings)
         # A caller can retain its input dictionaries. Size and cost each row
@@ -767,6 +768,13 @@ class MetricsEngine:
         )
         self._materials_evidence: dict[str, Any] | None = None
         self._materials_basis = "given" if material_classes is not None else None
+        # Brief A-S2 (cost, general), task 2: the base folder's bed volumes
+        # (screening_sizing.base_bed_volumes). A bed that no search variable moves is
+        # sized from its base volume times the point's scale factor. None or an empty
+        # mapping: no bed is held, and the configuration hash is unchanged.
+        if base_bed_volumes_m3 and not screening:
+            raise MetricsError("base_bed_volumes_m3 belongs to the screening scope")
+        self._base_beds: dict[str, float] = {}
         if screening and (
             plan.costing_binding is not None or full_study_selected(settings)
         ):
@@ -917,6 +925,25 @@ class MetricsEngine:
                         f"{_REFUSAL_PREFIX}: the given material classes do not fit the "
                         f"cost table: {'; '.join(problems)}"
                     )
+            if base_bed_volumes_m3:
+                bed_names = {
+                    name
+                    for specs in self._cost_table.values()
+                    if not isinstance(specs, str)
+                    for spec in specs
+                    if spec.kind == "pfr"
+                    for name in spec.operations
+                }
+                foreign = sorted(set(base_bed_volumes_m3) - bed_names)
+                if foreign:
+                    raise MetricsError(
+                        f"{_REFUSAL_PREFIX}: base bed volumes for {foreign}, which no "
+                        "plug-flow item of the cost table holds"
+                    )
+                self._base_beds = {
+                    str(name): metrics.positive(f"the base bed volume of {name}", volume)
+                    for name, volume in sorted(base_bed_volumes_m3.items())
+                }
         self._scope = "cs4" if plan.costing_binding is not None else None
         if plan.costing_binding:
             actual_duties = {
@@ -976,6 +1003,10 @@ class MetricsEngine:
                 # Delta review, item 3: the CO2e rule of a refrigeration load is part
                 # of what a row means; a plant without one keeps its hash.
                 configuration["refrigeration_co2e_approved"] = REFRIGERATION_CO2E_APPROVED
+            if self._base_beds:
+                # Task 2: held bed volumes price every point; a base without them
+                # keeps its hash.
+                configuration["screening_base_bed_volumes_m3"] = dict(self._base_beds)
         self._configuration_sha256 = hashlib.sha256(
             json.dumps(
                 configuration,
@@ -1238,9 +1269,13 @@ class MetricsEngine:
         capex, _, missing = sizing.capex_or_missing(self._settings, items)
         return capex, missing
 
-    def _screening_capex(self, results, duties, powers, temperatures, flows, beds):
+    def _screening_capex(
+        self, results, duties, powers, temperatures, flows, beds, scale_factor=None
+    ):
         """Size and price every item of the screening table at one point."""
         settings = self._settings
+        if scale_factor is not None:
+            scale_factor = metrics.positive("the scale factor", scale_factor)
         pressures = {
             key: None if value is None else self._number("costing_stream_P_kPa", key, value)
             for key, value in (self._group(results, "costing_stream_P_kPa") or {}).items()
@@ -1274,6 +1309,8 @@ class MetricsEngine:
             bed_volumes_m3=beds,
             columns=self._plan.columns,
             compressor_efficiency=self._plan.compressor_efficiency,
+            base_bed_volumes_m3=self._base_beds or None,
+            scale_factor=scale_factor,
         )
         basis = self._materials_basis
         if self._materials is None:
@@ -1427,6 +1464,12 @@ class MetricsEngine:
     def material_classes(self) -> dict[str, str] | None:
         """The run's material class per unit (rule 1), None until decided."""
         return None if self._materials is None else dict(self._materials)
+
+    @property
+    def base_bed_volumes_m3(self) -> dict[str, float]:
+        """The base folder's bed volumes that the screening scope holds, by bed (brief
+        A-S2, cost general, task 2); empty when none is given."""
+        return dict(self._base_beds)
 
     @property
     def costing_scope(self) -> str | None:
@@ -1928,7 +1971,7 @@ class MetricsEngine:
         screening = None
         if self._costing_scope == SCREENING_SCOPE:
             screening = self._screening_capex(
-                results, duties, powers, temperatures, flows, beds
+                results, duties, powers, temperatures, flows, beds, scale_factor
             )
             sizes, size_flags = screening["sizes"], screening["flags"]
             capex_MUSD = screening["capex_MUSD"]

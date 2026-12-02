@@ -752,28 +752,25 @@ def test_e1_turns_a_point_the_engine_marks_into_a_sizing_failure():
     assert unmarked.record["status"] == "ok"
 
 
-# -- a plug-flow bed with no bed variable (brief A-S2, cost general, task 1) ------------
+# -- a plug-flow bed with no bed variable (brief A-S2, cost general, tasks 1 and 2) ----
 
-# Today E1 puts a bed volume into the row only from a variable of kind bed_length
-# (evaluator.Evaluator._raw), so a bed that no variable moves has no size: the screening
-# estimate cannot price it ("the bed volume of ... is not in the row"), and E1 turns the
-# point into a sizing_failed evaluation. Task 2 prices the bed from the base folder's
-# volume_m3 (STRUCTURE.md, 4.6 and 4.8, change 4).
-NO_BED_SIZE = (
-    "today the bed volume reaches the row only from a bed_length variable, so the "
-    "estimate cannot size the bed: 'the bed volume of ... is not in the row' "
-    "(screening_sizing.size_screening), and E1 marks the point sizing_failed"
-)
+# Before task 2, E1 put a bed volume into the row only from a variable of kind
+# bed_length (evaluator.Evaluator._raw), so a bed that no variable moves had no size:
+# "the bed volume of ... is not in the row", and E1 marked the point sizing_failed (the
+# two tests below were committed as expected failures for that reason). Task 2: every
+# point takes the base folder's volume_m3 (STRUCTURE.md, 4.6 and 4.8, change 4) times
+# the point's scale factor, flagged; a bed variable's point value replaces it.
 
 
 def chain_engine(settings, plan, d0_record, physical):
     """The launcher's screening factory (``run_search._default_engine``) over a base
-    folder: the D0 record's cost table and the screening scope. ``physical`` is the
-    base folder's ``physical.json``; the fix of task 2 reads its bed volumes."""
+    folder, with the one keyword of A-S2's request to A-S1: the D0 record's cost table,
+    the screening scope and the base folder's bed volumes (``physical.json``)."""
     table = ss.build_cost_table(ss.units_from_d0(d0_record))
     return metrics_engine.MetricsEngine(
-        settings=settings, plan=plan, cost_table=table, costing_scope="screening"
-    )
+        settings=settings, plan=plan, cost_table=table, costing_scope="screening",
+        base_bed_volumes_m3=ss.base_bed_volumes(physical),
+    )  # fmt: skip
 
 
 def reactor_plan() -> EnginePlan:
@@ -812,20 +809,22 @@ REACTOR_PHYSICAL = h.stand_in_physical(
 )  # fmt: skip
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=NO_BED_SIZE)
 def test_a_bed_no_variable_moves_is_priced_from_the_base_folder_volume(frozen):
     engine = chain_engine(frozen, reactor_plan(), h.small_reactor_record(), REACTOR_PHYSICAL)
     raw = reactor_raw(engine)
     assert "bed_volumes_m3" not in raw
-    out = engine(results=raw, utilities=None, settings=frozen)
+    # E1 passes the point's scale factor to the screening engine (task 2).
+    out = engine(results=raw, utilities=None, settings=frozen, scale_factor=1.25)
     capex = out["metrics"]["capex_MUSD"]
     assert capex is not None and capex > 0, out["flags"].get("capex_MUSD")
     item = out["e2_breakdown"]["capex_screening_items"]["CONVERTER"]
-    assert item["size"] == pytest.approx(h.REACTOR_BED_VOLUME_M3)
+    assert item["size"] == pytest.approx(h.REACTOR_BED_VOLUME_M3 * 1.25)
     assert any("held at the base folder's value" in f for f in out["flags"]["CONVERTER"])
+    # R-S1's request 5: the price reads the bed's volume only; the vessel's diameter
+    # for Eq. A.2 comes from that volume at the workbook's L/D, never from the bed.
+    assert any("from the bed volume at L/D" in f for f in out["flags"]["CONVERTER"])
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=NO_BED_SIZE)
 def test_e1_prices_the_beds_without_a_bed_variable_on_the_stand_in(tmp_path, frozen):
     from . import fake_hysys as fake
     from . import test_capex_evaluator_integration as integ
@@ -865,3 +864,64 @@ def test_e1_prices_the_beds_without_a_bed_variable_on_the_stand_in(tmp_path, fro
     item = row["e2_breakdown"]["capex_screening_items"][unit]
     assert item["size"] == pytest.approx(sum(volumes.values()) * row["scale_factor"])
     assert any("held at the base folder's value" in f for f in row["e2_flags"][unit])
+
+
+def test_a_bed_variable_replaces_the_held_value(frozen):
+    engine = chain_engine(frozen, reactor_plan(), h.small_reactor_record(), REACTOR_PHYSICAL)
+    raw = {**reactor_raw(engine), "bed_volumes_m3": {h.REACTOR_BED: 20.0}}
+    out = engine(results=raw, utilities=None, settings=frozen, scale_factor=1.25)
+    assert out["e2_breakdown"]["capex_screening_items"]["CONVERTER"]["size"] == 20.0
+    assert not any(ss.FLAG_BED_HELD in f for f in out["flags"]["CONVERTER"])
+
+
+def test_a_held_bed_without_the_scale_factor_is_not_sized(frozen):
+    engine = chain_engine(frozen, reactor_plan(), h.small_reactor_record(), REACTOR_PHYSICAL)
+    out = engine(results=reactor_raw(engine), utilities=None, settings=frozen)
+    assert out["metrics"]["capex_MUSD"] is None
+    assert (
+        "missing: CONVERTER: the bed volume of Converter bed is held at the base "
+        "folder's value, but the point's scale factor is not given"
+    ) in out["flags"]["capex_MUSD"]
+
+
+def test_the_base_bed_volumes_are_read_from_physical_json():
+    physical = h.stand_in_physical([
+        {"hysys_name": "Bed A", "outlet": "A out", "area_m2": 1.0, "void_fraction": 0.4,
+         "volume_m3": 3},
+        {"hysys_name": "Bed B", "outlet": "B out", "area_m2": 1.0, "void_fraction": 0.4},
+    ])  # fmt: skip
+    assert ss.base_bed_volumes(physical) == {"Bed A": 3.0}
+    assert ss.base_bed_volumes(h.stand_in_physical([])) == {}
+    for bad in (0, -1.0, float("nan"), True, "3"):
+        beds = [{"hysys_name": "Bed A", ss.BED_VOLUME_FIELD: bad}]
+        with pytest.raises(ss.ScreeningInputError, match="finite number above 0"):
+            ss.base_bed_volumes(h.stand_in_physical(beds))
+    with pytest.raises(ss.ScreeningInputError, match="named twice"):
+        ss.base_bed_volumes(h.stand_in_physical([{"hysys_name": "X"}, {"hysys_name": "X"}]))
+    with pytest.raises(ss.ScreeningInputError, match="hysys_name"):
+        ss.base_bed_volumes(h.stand_in_physical([{"volume_m3": 1.0}]))
+    with pytest.raises(ss.ScreeningInputError, match="beds must be a list"):
+        ss.base_bed_volumes({"beds": "Bed A"})
+
+
+def test_the_base_bed_volumes_are_checked_and_hashed_at_build(frozen):
+    plain = chain_engine(frozen, reactor_plan(), h.small_reactor_record(), h.stand_in_physical([]))
+    held = chain_engine(frozen, reactor_plan(), h.small_reactor_record(), REACTOR_PHYSICAL)
+    table = ss.build_cost_table(ss.units_from_d0(h.small_reactor_record()))
+    none = metrics_engine.MetricsEngine(settings=frozen, plan=reactor_plan(), cost_table=table,
+                                        costing_scope="screening")  # fmt: skip
+    # A base without bed volumes keeps its configuration hash; held volumes enter it.
+    assert plain.configuration_sha256 == none.configuration_sha256
+    assert held.configuration_sha256 != none.configuration_sha256
+    assert held.base_bed_volumes_m3 == {h.REACTOR_BED: h.REACTOR_BED_VOLUME_M3}
+    with pytest.raises(metrics.MetricsError, match="no plug-flow item"):
+        metrics_engine.MetricsEngine(settings=frozen, plan=reactor_plan(), cost_table=table,
+                                     costing_scope="screening",
+                                     base_bed_volumes_m3={"Another bed": 1.0})  # fmt: skip
+    with pytest.raises(metrics.MetricsError, match="must be positive"):
+        metrics_engine.MetricsEngine(settings=frozen, plan=reactor_plan(), cost_table=table,
+                                     costing_scope="screening",
+                                     base_bed_volumes_m3={h.REACTOR_BED: 0.0})  # fmt: skip
+    with pytest.raises(metrics.MetricsError, match="belongs to the screening scope"):
+        metrics_engine.MetricsEngine(settings=frozen, plan=small_plan(),
+                                     base_bed_volumes_m3={h.REACTOR_BED: 1.0})  # fmt: skip
