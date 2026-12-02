@@ -24,11 +24,20 @@ Order after it (amendment 4, item 3; amendment 8): step 2 (the crop's draft answ
 |---|---|---|---|
 | 0 | Branch `sprint/b-s1-spec-loop`, this note | none | c8839a5 |
 | 1 | The crop: `tools\sprint\crop_oracle2.py` (checks the drawing's SHA-256, paints three white rectangles, crops, saves PNG with no resizing; `--verify` recomputes and compares), `docs\optimization\sprint\oracle2\cs4_separation.png` and `crop.json`, `tests\optim\test_crop_oracle2.py` | `test_crop_oracle2.py`: 10 passed | a9422dd |
+| 3 | Probe 20 written, not run: `tools\hysys_probes\hysys_b_s1_probe20.py` (parts a to f; g not run: run 6 has no conversion reactor), the stand-in `tests\optim\fake_spec_flowsheet.py` (`FakeSpecFlowsheet`, on `fake_hysys.py`'s classes, which it does not edit), `tests\optim\test_spec_loop_probe20.py`. Review agent: launched 2 Dec, about 02:05; findings and fixes are recorded here when it reports | `test_spec_loop_probe20.py`: 9 passed (with the stream's other tests and `test_fake_hysys.py`: 187 passed) | 84c3a2f |
 | 2 | The crop's source sheet `oracle2\source.json` (177 lines from Turton 4th ed.: Figure 1.5, Tables 1.5, 1.7 and 13.1, Example 13.2, section 13.5, Problem 13.7) and draft answer sheet `oracle2\answers.json` (version 1, status draft, 25 entries; approval question 1 above), `oracle2\SOURCE_NOTES.md`; the format check `sketch2sim\optim\spec_loop\answers.py` (`load_answers` with named errors `UnitNotAllowed`, `MissingSource`, `ComparisonOnly`, `BadBasis`, `BadLocation`, `BadValue`, `BadDefaultRow`; `check_against_source`, checks 1 to 6 of ANSWERS_FORMAT.md) | `test_spec_loop_answers.py`: 22 passed | baf15a4 |
 
 ## HYSYS runs
 
-None.
+None so far.
+
+Probe 20, planned: on machine A on Wednesday 2 December only if A-S1's note at its branch head records that its one cs4 evaluation of that morning is finished, no `logs\notes_A\HYSYS_IN_USE_*.md` exists, the start is before 12:00 and the review's fixes are pushed; otherwise on machine B. The script checks the protected hashes before and after, run 6's base hash before the copy, writes and removes the marker, and keeps a 30-minute wall deadline. Command on machine A, from this worktree folder (the run folder, the base and the protected cases are found in the main checkout):
+
+```
+C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe tools\hysys_probes\hysys_b_s1_probe20.py --marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_B-S1.md
+```
+
+On machine B, from the main checkout: the same with `--marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_B\HYSYS_IN_USE_B-S1.md`. After the run: commit the log `tools\hysys_probes\results\probe20_<stamp>.jsonl`, freeze the script, then the P20 registry entries, facts section 31 and the appendix (brief step 4).
 
 Protected hashes expected on every machine (RULES.md section 5): probe11 `e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60`, probe16 `9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048`.
 
