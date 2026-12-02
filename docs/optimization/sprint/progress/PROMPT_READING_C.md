@@ -1,4 +1,4 @@
-State: Reading 1 · commit c75d50c · on item 9 of 14 (sketch2sim\optim\step_defaults.csv); items 1–8 done · 2026-12-02 20:34:18 +00:00
+State: Reading 1 · commit c75d50c · on item 10 of 14 (sketch2sim\optim\agents\handbook_heuristics.csv); items 1–9 done · 2026-12-02 20:35:13 +00:00
 
 # Prompt reading, machine C
 
@@ -111,6 +111,14 @@ Looked at, not counted: PUMP-EFF and COMP-EFF write no value and keep HYSYS's ow
 
 Verdict: 1 hint
 
+### Item 9. sketch2sim\optim\step_defaults.csv
+
+Last commit that changed it: 6fb0890
+
+Looked at, not counted: PFR-DIAMETER (1.0 m) and PFR-PRESSURE-DROP (0 kPa) are stated modelling conventions and do not land on cs4's reactor (R-101 about 2.3 m across, about 1 bar drop, as I recall). BED-TRIALS, BED-TRIALS-MAX, BED-SIZE-TOL-K and BED-PASSES-MAX describe sizing each bed until its exit lies within 1 K of a temperature limit, repeated on the closed loop "because sizing a later bed moves an earlier bed's outlet". That method fits cs4's adiabatic, temperature-limited bed(s) inside a gas recycle, but the rows carry no cs4 value; whether the method suits other reactors is a question about the code, not judged here. RECYCLE-CAP-MAX's example "as when a column solves in every pass" fits cs4's toluene loop through T-101 but is common to any loop with a column. PFR-SEGMENTS, PFR-SEGMENTS-MAX, STEP-RELEASE-S, RECYCLE-SENSITIVITY, RECYCLE-CAP-MIN and RECYCLE-SEED-FRACTION are run limits or simulator defaults.
+
+Verdict: no hint found
+
 ### Not read
 
 Files and names that a prompt refers to or puts in and that this reading did not open:
@@ -118,3 +126,5 @@ Files and names that a prompt refers to or puts in and that this reading did not
 - sketch2sim\optim\engine\config.py: KEEP_DEFAULT, E4_OFFER, LOG_RATIO (put into A2's SYSTEM_PROMPT, item 5).
 - case_basis: STAGE_RANGE_MIN, STAGE_RANGE_MAX (named in the notes of defaults.csv rows COLUMN-STAGES-MIN and COLUMN-STAGES-MAX, item 8; the rows say they are the same ends, 10 and 100).
 - The HYSYS registry entries named in defaults.csv (item 8): pump.AdiabaticEfficiencyValue.get, compressor.CompAdiabaticEffValue.get, vessel.VesselPressureDrop.GetValue.call.2, condenser.VesselPressureDropValue.put, reboiler.VesselPressureDropValue.put (the registry file was not opened).
+- The HYSYS registry entries named in step_defaults.csv (item 9): pfr.TubeDiameterValue.put, pfr.PressureDropValue.put, pfr.NumberOfSegments.get, pfr.NumberOfSegments.put, recycle.FlowSensitivityValue.get "and its five siblings".
+- Code names in step_defaults.csv (item 9): recycle_step.cold_seed, reaction_step (mode closed_loop).
