@@ -358,6 +358,26 @@ def test_only_the_reader_call_may_send_an_image(log_dir):
                  images_b64=("aGVsbG8=",))
 
 
+def test_the_builder_sends_an_image_only_in_an_open_book_run(log_dir):
+    """STRUCTURE.md section 9, switch 1; RULES.md rule 23."""
+    fake = ScriptedModel(GOOD)
+    out = call(AgentContext(log_dir=log_dir, call=fake, book="open"), agent="builder", images_b64=("aGVsbG8=",))
+    assert out.source == "llm" and fake.calls[0]["images_b64"] == ("aGVsbG8=",)
+    assert lines(log_dir)[0]["n_images"] == 1
+    (record,) = [r for r in h.read_records(log_dir) if r["agent"] == "builder"]
+    assert record["book"] == "open" and record["n_images"] == 1
+    for book in (None, "closed"):
+        with pytest.raises(HarnessError, match="rule 23"):
+            call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD), book=book), agent="builder",
+                 images_b64=("aGVsbG8=",))
+    for agent in ("basis", "reviewer", "A1", "A2", "A3", "A4"):  # open book opens nothing else
+        with pytest.raises(HarnessError, match="rule 16"):
+            call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD), book="open"), agent=agent,
+                 images_b64=("aGVsbG8=",))
+    with pytest.raises(HarnessError, match="book must be one of"):
+        call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD), book="half"), agent="builder")
+
+
 def test_the_calls_of_a1_to_a3_carry_no_image(log_dir):
     for agent in ("A1", "A2", "A3"):
         fake = ScriptedModel(GOOD)

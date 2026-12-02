@@ -40,8 +40,9 @@ is taken with the reason ``llm_disabled`` and nothing is called.
 
 The model is the one that the fork's configuration already uses (``configured_model``);
 the harness names no model of its own (amendment 6). Images are passed on only for the
-agent ``reader`` (the reader call of B-S1's value agent); every other agent, A1 to A4 and
-the value filler among them, refuses an image (RULES.md rule 16).
+agent ``reader`` (the reader call of B-S1's value agent), and for the agent ``builder`` when
+the call's context carries ``book`` = ``"open"`` (an open-book run, RULES.md rule 23);
+every other agent refuses an image (RULES.md rule 16). The call record names the book.
 
 The log holds no key and no request header: prompts are the agents' own texts, and an
 error text is cut short and has anything shaped like a key or a bearer token removed.
@@ -80,7 +81,14 @@ LIVE_ENV = "S2S_OPTIM_LIVE_LLM"
 """The environment flag a live call needs besides ``AgentContext.live``."""
 
 IMAGE_AGENTS = frozenset({"reader"})
-"""Agents that may send an image: the reader call of B-S1's value agent only."""
+"""Agents that may send an image in any run: the reader call of B-S1's value agent."""
+
+OPEN_BOOK_IMAGE_AGENTS = frozenset({"builder"})
+"""Agents that may send an image only when the call's context carries ``book`` =
+``"open"`` (``STRUCTURE.md`` section 9, switch 1; ``RULES.md`` rule 23)."""
+
+BOOKS = ("closed", "open")
+"""The values of ``AgentContext.book``; None is a closed-book run."""
 
 LOG_FILE = "llm_calls.jsonl"
 PIN_FILE = "model_pin.json"
@@ -230,7 +238,9 @@ class AgentContext:
 
     ``model``, ``effort``, ``max_output_tokens`` and ``deadline_s`` left at ``None`` take
     the fork's configuration's model and the agent's own ``AGENT_PIN`` entry, so one
-    context serves every agent of a run. ``call`` is a fake ``llm.complete`` for tests."""
+    context serves every agent of a run. ``call`` is a fake ``llm.complete`` for tests.
+    ``book`` is ``"open"`` only in an open-book run (``STRUCTURE.md`` section 9): then,
+    and only then, the ``builder`` may send the drawing as an image."""
 
     log_dir: Path
     live: bool = False
@@ -239,6 +249,7 @@ class AgentContext:
     max_output_tokens: int | None = None
     deadline_s: float | None = None
     call: Callable[..., llm.LLMResult] | None = None
+    book: str | None = None
 
     def settings_for(self, agent: str, *, live: bool) -> dict[str, Any]:
         """The model, effort, output cap and deadline of one agent's call."""
@@ -606,11 +617,15 @@ def run_agent(
     schema_issues = strict_schema_problems(schema)
     if schema_issues:
         raise HarnessError(f"{agent}: the schema is not strict: {'; '.join(schema_issues)}")
+    if ctx.book is not None and ctx.book not in BOOKS:
+        raise HarnessError(f"book must be one of {list(BOOKS)} or None, not {ctx.book!r}")
     images = tuple(images_b64 or ())
-    if images and agent not in IMAGE_AGENTS:
+    open_book = ctx.book == "open" and agent in OPEN_BOOK_IMAGE_AGENTS
+    if images and agent not in IMAGE_AGENTS and not open_book:
         raise HarnessError(
             f"{agent}: an agent that proposes values, variables or bounds gets no image "
-            "(RULES.md rule 16); only the reader call may send one"
+            "(RULES.md rule 16); only the reader call may send one, and the builder in an "
+            "open-book run (book = open; RULES.md rule 23)"
         )
     mode = _mode(ctx)
     live = mode == "live"
@@ -629,7 +644,7 @@ def run_agent(
             settings=None, schema=schema, schema_name=schema_name, schema_sha=schema_sha,
             inputs_sha=inputs_sha, system_prompt=system_prompt, user_prompt=user_prompt,
             n_images=len(images), source="fallback", reason=LLM_DISABLED, tries=[],
-            value=value, answer=None,
+            value=value, answer=None, book=ctx.book,
         )
         _write_json(log_dir / f"{agent}_{call_id}.json", record)
         return AgentOutcome(agent, call_id, value, "fallback", LLM_DISABLED, 0, ())
@@ -744,7 +759,7 @@ def run_agent(
         settings=settings, schema=schema, schema_name=schema_name, schema_sha=schema_sha,
         inputs_sha=inputs_sha, system_prompt=system_prompt, user_prompt=user_prompt,
         n_images=len(images), source=source, reason=reason, tries=tries, value=value,
-        answer=accepted_answer,
+        answer=accepted_answer, book=ctx.book,
     )
     _write_json(log_dir / f"{agent}_{call_id}.json", record)
     errors = tuple(tuple(t["validation_errors"]) for t in tries)
@@ -794,6 +809,7 @@ def _record(
     tries: Sequence[Mapping[str, Any]],
     value: Any,
     answer: Any,
+    book: str | None = None,
 ) -> dict[str, Any]:
     return {
         "format": RECORD_FORMAT,
@@ -813,6 +829,7 @@ def _record(
         "system_prompt_sha256": _sha256(system_prompt or ""),
         "user_prompt_sha256": _sha256(user_prompt),
         "n_images": n_images,
+        "book": book,
         "source": source,
         "fallback_reason": reason,
         "tries": len(tries),
@@ -1018,6 +1035,7 @@ __all__ = [
     "AGENT_PIN",
     "AgentContext",
     "AgentOutcome",
+    "BOOKS",
     "DEADLINE",
     "DEFAULT_DEADLINE_S",
     "DEFAULT_EFFORT",
@@ -1032,6 +1050,7 @@ __all__ = [
     "LOG_FILE",
     "LiveCallRefused",
     "MAX_TRIES",
+    "OPEN_BOOK_IMAGE_AGENTS",
     "PIN_FILE",
     "PIN_KEYS",
     "PIN_NOT_KEPT",
