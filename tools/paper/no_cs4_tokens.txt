@@ -142,3 +142,16 @@ number 28330000.0
 [class: names]
 path sketch2sim/optim/plain_base_bench.py
 path tools/bench/acceptance_bench.py
+
+# Added on 2 Dec 2026 on the advising session's word (amendment 19, 19.3, D8; confirmed by Haochen,
+# amendment 19A, C3): the four strict cost modules and the three bench files of part P12b, which
+# STRUCTURE.md section 10 lists as bench since amendment 19. Written at the end so that no earlier
+# token line moves.
+[class: names]
+path sketch2sim/optim/metrics_engine.py
+path sketch2sim/optim/sizing.py
+path sketch2sim/optim/capex_costing.py
+path sketch2sim/optim/column_hydraulics.py
+path tools/bench/cs4_settings_rows.py
+path tools/bench/cs4_settings/
+path tools/bench/p12b_price_sheet.py
