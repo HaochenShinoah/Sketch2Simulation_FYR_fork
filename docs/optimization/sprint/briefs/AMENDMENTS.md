@@ -533,3 +533,94 @@ Approved by Haochen on 2 December.
 3. Amendment 6, decision 6: whether Haochen still ends a run's HYSYS once by hand in a kill check. Gate G2, which asked for it, is withdrawn; A-S3's crash-only test H1 runs first. Not decided; Haochen decides.
 4. The open points of `STRUCTURE.md`, section 12, and of `ACCEPTANCE.md`, section 3, point 4, keep their owners and dates.
 5. The source of the feed in the sheet of cs4's separation section (`USER_SHEET.md`, section 7, point 6; `STRUCTURE.md`, section 12, point 13). Not decided; Haochen decides at Wed 13:00. Fallback B and gate NG3 wait for it.
+
+## 11. Nine decisions of 2 December, about 12:20; all streams
+
+Decided by Haochen on 2 December 2026, at about 12:20, before any test run. Written by the advising session. Where an earlier amendment, a brief, `PLAN.md` or `START_PROMPTS.md` differs from this amendment, this amendment holds. `RULES.md` wins over it. Each stream records this amendment in its progress note under "Decisions received". The custodian does not read this file (its brief, section 3): its brief and `USER_SHEET.md` carry what concerns it, and it records the advising session's message that cites this amendment. On the order of the build's parts, `STRUCTURE.md` 6.1 holds where `PARTS.md` or `TIMELINE.md` differs, until they are brought in line (11.2; 11.5, point 7).
+
+### 11.1 His words, and the nine decisions
+
+At about 12:20, on the nine points that the advising session put to him: "Yes, confirm all these nine point."
+
+1. The feed of cs4's separation section comes from the published stream table, with a remark and a disclosure (option (a) of `USER_SHEET.md`, section 7, point 6). So 10.12, point 5, is closed; fallback B and gate NG3 hold.
+2. The order of the build's parts for a flowsheet with Recycles is the order that R-S1's bench runs of 2 December support (`STRUCTURE.md`, 6.1), with the recycle step's mode "seed without an estimate" and the reaction step's mode "size on the closed loop". Stated limits: shown on one flowsheet, with bench values for the other units.
+3. The fork build of cs4 of 2 December (part P1; three cycles, one of them the feed-pump return line that the drawing shows) is kept. No further fork run on cs4.
+4. The product purity in the cs4 sheet is the user's requirement, recorded with its page. This answers the custodian's question 1.
+5. Prices and utility data may come from the textbook's general tables, with the page (`USER_SHEET.md`, section 4, point 9).
+6. A temperature or pressure that the problem text itself sets for a unit may go into the sheet, with page and line. A value from a solved table stays forbidden (`USER_SHEET.md`, section 2.1).
+7. Oracle 3: Haochen approves it after a look. The look has not happened yet, so Oracle 3's fork stage still waits for it.
+8. On machine A's next account two build sessions run at once, A-S1 and B-S2; the others one at a time. 10.11, point 8, is decided as proposed.
+9. `KNOWLEDGE_FLOW.md`, section 4: only the SHA-256 of each of its two lists stands there until attempt 1 of both tests has ended; then the full list.
+
+### 11.2 What changes in which document
+
+| Document | Change |
+|---|---|
+| `STRUCTURE.md` | 5 the builder row (the answer `cold_seed`); 6.1 the long order (with Recycles) and the short order; 6.2 tee splits with the solver free, the answer `cold_seed`, the cold seed by code under the round-0 hold; 7 the free-solver write as entry 3; 8 the two modes, the loop test, the one-pass use of mode `closed_loop`, the first-volume rule as R-S1's; 11 items 8 to 13; 12 points 8 and 13 closed, point 3 marked "proposed: A-S2", new point 15 |
+| `USER_SHEET.md` | 2.1 new class U9 and the purity sentence; 4 points 1, 2 and 9; 5 steps 5, 6 and 7 and the layout; 7.6 option (a) decided |
+| `KNOWLEDGE_FLOW.md` | section 4 (decision 9); section 5, item 9 (the two new rows of `step_defaults.csv`) and item 12 (decision 1) |
+| `FREEZE.md` | Disclosures: the three bullets that said "not decided" on these points |
+| `RULES.md` | head (the order of texts names amendment 11); section 2, Oracle 2's row (decision 1); section 4, R-S1's row (its drivers 22b to 30c and their files); section 5, the smoke deadline; section 8 (decision 8) |
+| `TIMELINE.md` | section 1, row N3, and section 4, machine B, rows Sat and Sun 00:00-12:00 (the long order); section 6, point 4 (budget and deadline not decided); section 7 (the decisions of Wed 13:00 taken). The gates do not change. |
+| `START_PROMPTS.md` | every read of `briefs/AMENDMENTS.md` names amendments 10 and 11; section A, point 7 (decision 8) |
+| `BRIEF_CUSTODIAN_cs4_sheet.md` | sections 1, 4, 5 (step 6) and 7 (task 2; new task 6) (decisions 1, 4, 5 and 6) |
+| `PARTS.md` | owed, not yet made: P9's cs4 test (whole cs4 in the long order: the seed in round 0; the closures in parts 5 and 8) and its line "A change of 6.1 needs Haochen's word" (6.1 is changed by decision 2); section 4, point 5 (NG4): on whole cs4 P8 is read at part `column_start` only. Owner: the advising session (11.5, point 7). |
+| `ACCEPTANCE.md`, the other briefs | no change; where a brief differs, this amendment holds |
+
+### 11.3 What changes for each stream
+
+**R-S1** (machine C, `C:\work\wt_r-s1`):
+
+1. Put the recycle step's mode "seed without an estimate" into `recycle_step.py` as code, with stand-in tests (`STRUCTURE.md`, section 8, point 1). It runs under the round-0 hold, after the other slot values are written and before the release, as in the bench run. Its fraction is the new row `RECYCLE-SEED-FRACTION` of `step_defaults.csv`, labelled an operational starting point.
+2. Put the reaction step's mode `closed_loop` ("size on the closed loop") into `reaction_step.py`, with stand-in tests (section 8, point 3): the bed-by-bed sizing in passes; the cap on the passes is the new row `BED-PASSES-MAX` of `step_defaults.csv`; the result's end snapshot decides `met`. A part may set the cap to one pass (part 6 of the long order); the result then also gives each bed's own `met`. Mode `build` is the step as it is today.
+3. Write the function that tells from the D0 record's connections whether a Recycle's loop passes through a column (section 8, point 2), with stand-in tests. Name it in your note.
+4. Then one bench run of the whole long order of 6.1 through these modes: a new bench driver, frozen once run, that calls only the steps' public functions (no private call from a driver). One review agent first; the light gate.
+5. Your HYSYS facts F1 to F4 go into the registry through B-S1. Keep your request lines to B-S1.
+
+**B-S1** (machine B):
+
+1. Build the parts in the new order of `STRUCTURE.md` 6.1: the long order when the D0 record holds a Recycle, else the short order. In the long order the column step is called in two halves (`column_start`, `column_final`).
+2. Call every step through the door's `logged_block`.
+3. Write every tee split through the door's free-solver write (already on your branch: `writer.SOLVER_FREE`).
+4. `spec_loop/instructions/builder.md` may describe the order in general words: no case name, no number of a case. The values call takes, for each tear, either four values or the answer `cold_seed` with a reason. `cold_seed` is a valid answer, not a fallback (`STRUCTURE.md`, 6.2).
+5. Add R-S1's facts F1 to F4 to the registry from R-S1's request lines, once your row of `RULES.md`, section 4, allows it (11.5, point 6).
+6. Task 10 (the section) waits only for the custodian's folder `dev_cases/cs4_separation/`. R-S1's P1 folder stays the one fork folder of cs4 (decision 3).
+
+**Custodian** (machine A). The custodian does not read this file. Its brief (section 5, step 6; section 7, tasks 2 and 6) and `USER_SHEET.md` carry these points; the advising session's message names each task.
+
+1. Decisions 1, 4, 5 and 6 answer your questions. `USER_SHEET.md`, sections 2.1, 4 and 7.6, now hold them.
+2. Write the sheet of cs4's separation section: the folder `dev_cases/cs4_separation/`, under option (a) of `USER_SHEET.md` 7.6. It is due as 7.6 says, counted from the hour of the advising session's message that cites this amendment.
+3. Add the prices and utilities to the cs4 sheet under decision 5 (the book's general tables, each value with its page), as a new version with new hashes.
+4. Keep the purity as the user's requirement, with its page (decision 4). A temperature or pressure that the problem text sets for a unit may go in as class U9 (decision 6).
+5. Then `drawing.json` for both folders (your brief, section 7, tasks 1 and 2). Every value still needs its page.
+
+**The other streams:**
+
+1. A-S1: one of the two places on machine A (decision 8). Propose the budget and the deadline of a search of record in your note (11.5, point 1).
+2. B-S2: the other place. On whole cs4 the basis agent reads P1's fork record, which has three cycles: one tear per cycle (`completion.check_tears`). Task 7 (the section's basis block) waits only for the custodian's section folder.
+3. A-S3: one at a time; a place only for its HYSYS turns, at a step boundary of the session whose place it takes (10.11, point 8, sub-point 2). A smoke that holds a restart has a 30-minute deadline (`RULES.md`, section 5).
+4. A-S2: one at a time. A base may now hold a reactor sized on the closed loop: the cost reads each bed's `volume_m3` of `physical.json` as before. Nothing else changes.
+5. C-R: Oracle 3's fork stage still waits for Haochen's look (decision 7). Task 5, point 4 (the section) waits only for the custodian's folder. Every chain run on cs4 takes P1's fork folder with `--fork-from` (decision 3).
+6. P-S1: one at a time on machine A. The table "values by origin" gets the row "section feed from the published solution" (`USER_SHEET.md` 7.6) and counts the cold seeds with origin `rule`. The no-cs4 audit also reads the new rows of `step_defaults.csv`.
+
+### 11.4 Decisions of the advising session of this morning
+
+These are the advising session's decisions, not Haochen's word. They stood in its report to him of about 12:10. He confirmed the nine decisions of that report. He has not confirmed these, and he may withdraw any of them.
+
+1. The bench changes for R-S1's tests: the bench copies of the hand block with one added tear and of the bench manifest with one draw name changed (`tools/hysys_probes/results/probe22_bench_*`), and the drivers 23b to 30c, each a bench driver with its own review.
+2. The two fallback rows of `step_defaults.csv`, `PFR-DIAMETER` and `PFR-PRESSURE-DROP`, are modelling conventions. They are written only when neither the builder agent nor HYSYS gives a value.
+3. A smoke that holds a restart has a deadline of 30 minutes (`RULES.md`, section 5).
+4. The early partial builds of `sprint/int-gen-1` on Wednesday morning, before the first planned build of Thu 08:00 (`PARTS.md`, section 5).
+5. B-S1's fork run of the crop (its task 6), started from the main checkout, as part P1 was.
+
+One more decision of the advising session is new in this amendment: `STRUCTURE.md`, section 12, point 8. B-S1 generates the case-free extract of the verified call list from the registry.
+
+### 11.5 Open points that stay open
+
+1. The budget and the deadline of a search of record. The agents-off search of 2 December did 136 of 150 rows in 4 hours, and F1 refuses a run that closed below its budget. A-S1 proposes; the advising session decides before Sat 12:00 (`STRUCTURE.md`, section 12, point 15).
+2. Four lines of the write log of part P4 have no read-back. B-S1 explains them in its note; the advising session decides at its next look whether P4's status holds.
+3. Who clears the cs4 names in the cost code (`STRUCTURE.md`, section 12, point 2): the advising session, after P-S1's first count, by Fri 20:00.
+4. `STRUCTURE.md`, section 12, point 1 (a base whose only gate label is `balance`): Haochen, by Thu 20:00.
+5. The stop point of a base-case attempt of a test (`--stop-after`; 10.12, point 1), and where test 1 runs: Haochen, before the tag `test-freeze`.
+6. `RULES.md`, section 4, lets B-S1 add only P20 entries to the registry. So R-S1's facts F1 to F4 wait (11.3, B-S1, point 5). The advising session proposes the change of B-S1's row; until it is made, that row holds.
+7. `PARTS.md` is not yet in line with decision 2 (11.2, its row). The advising session makes that change at its next edit of `PARTS.md`. Until then `STRUCTURE.md` 6.1 holds on the order of parts.
