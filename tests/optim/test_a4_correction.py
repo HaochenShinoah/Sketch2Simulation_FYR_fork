@@ -2671,3 +2671,237 @@ def test_a_random_arms_rows_are_not_called_sobol_in_the_prompt():
     design, Sobol points in the engine and random points in the random arm, so A4 is
     shown "initial design", never a Sobol design that a random arm does not have."""
     assert monitor.PHASES["init"] == "initial design (Sobol or random points)"
+
+
+# -- phase 3 after a backbone run that ended on an unresolved identity (2 Dec, 20:54) ----
+#
+# The advising session's word of 2 December, about 20:54: the search goes on to phase 3
+# when the only backbone runs that did not complete ended on
+# ``numerical_identity_unresolved``; a run that ended for any other reason, a cap held for
+# review among them, still stops the search before phase 3, as before. ``search.json``
+# names those runs under ``loop.DENSIFY_AFTER_UNRESOLVED``. The caller opts in
+# (``densify_after_unresolved``); without it every caller keeps the old stop (the frozen
+# VehicleSafety harness and its test pin it), and a resume follows the stored record.
+
+
+def _scripted_densify(monkeypatch):
+    """Scripted densify proposals inside the unit box, drawn from the engine's own seed of
+    each densify index, so that a resume proposes the same points (no acquisition model:
+    at the acquisition time measured on machine A, about 2 minutes a row, amendment
+    21B.2, the real model would take hours for the rehearsal's 92 rows)."""
+
+    def proposal(self, rows, centre, region, frame, required, seed):
+        u = 0.2 + 0.6 * ((seed % 9973) / 9973)
+        return self.space.x_from_unit([u] * len(self.space.kept)), {}
+
+    monkeypatch.setattr(loop._FourPhaseSearch, "_proposal", proposal)
+
+
+def _ending(monkeypatch, endings):
+    """``backbone._solve`` as built, except for the subproblems (0-based, in the
+    backbone's order) in ``endings``: after the real solve, "unresolved" raises the
+    backbone's own ``_UnknownPoint`` (as a re-read that it cannot tie to one measured row
+    does), and any other text becomes the run's reason. A replay ends the same way.
+    Returns the names of the runs that reached the solver."""
+    from sketch2sim.optim.engine import backbone
+
+    real, seen = backbone._solve, []
+
+    def solve(evaluate, space, subproblem, run, archive, checkpoints, **options):
+        names = ["min " + o.id + " (augmented)" for o in space.spec.objectives] + [
+            "min OpEx under CapEx cap",
+            "min OpEx under CapEx and CO2e caps",
+        ]
+        index = names.index(run.name)
+        seen.append(run.name)
+        real(evaluate, space, subproblem, run, archive, checkpoints, **options)
+        if endings.get(index) == "unresolved":
+            raise backbone._UnknownPoint(
+                backbone.NumericalIdentity(
+                    "constraint", (0.0, 1.0, 0.5), (7, 9), "a stand-in of this test"
+                )
+            )
+        if index in endings:
+            run.reason = endings[index]
+
+    monkeypatch.setattr(backbone, "_solve", solve)
+    return seen
+
+
+def _origins(folder):
+    from collections import Counter
+
+    lines = (folder / "evaluations.jsonl").read_text(encoding="utf-8").splitlines()
+    return Counter(json.loads(line)["origin"] for line in lines if line.strip())
+
+
+# the names as literals, so that a build without the change fails on its behaviour
+UNRESOLVED = "numerical_identity_unresolved"
+DENSIFY_KEY = "densify_after_unresolved_backbone"
+OPT_IN = {"densify_after_unresolved": True}
+# the plateau rule as SETTINGS has it (window 30): it cannot end these short searches
+PHASE3_SETTINGS = replace(HOOK_SETTINGS, hv_window=30, hv_plateau_pct=1.0)
+
+
+def test_phase_3_follows_a_backbone_whose_only_incomplete_run_is_unresolved(
+    tmp_path, monkeypatch
+):
+    """With the opt-in: run 4 ends on ``numerical_identity_unresolved`` and run 5 never
+    starts. Before the change the search ended there with no stop rule and no densify
+    row; now phase 3 starts, the search ends on its solve budget, and ``search.json``
+    says why."""
+    _scripted_densify(monkeypatch)
+    seen = _ending(monkeypatch, {3: "unresolved"})
+    result = dispatch(_port(), SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
+    assert len(seen) == 4  # run 5 never reached the solver
+    assert [run.reason for run in result.backbone.runs][3:] == [UNRESOLVED]
+    assert result.stop_rule == loop.STOP_BUDGET
+    assert _origins(tmp_path)["densify"] > 0
+    record = _search_json(tmp_path)
+    assert record["stop_rule"] == loop.STOP_BUDGET
+    assert record[DENSIFY_KEY] == {
+        "reason": "numerical_identity_unresolved",
+        "runs": [
+            {
+                "subproblem": 4,
+                "name": "min OpEx under CapEx cap",
+                "reason": "numerical_identity_unresolved",
+                "objective_calls": result.backbone.runs[3].objective_calls,
+                "context": "constraint",
+                "candidate_eval_ids": [7, 9],
+            }
+        ],
+        "not_started": [5],
+    }
+    # the marker of a search that stopped after its backbone is not written
+    assert not any(e.get("backbone") == "incomplete" for e in result.events)
+    assert (loop.UNRESOLVED_BACKBONE_RUN, loop.DENSIFY_AFTER_UNRESOLVED) == (
+        UNRESOLVED,
+        DENSIFY_KEY,
+    )
+
+
+def test_without_the_opt_in_an_unresolved_backbone_still_stops_the_search(
+    tmp_path, monkeypatch
+):
+    """Without the opt-in (every caller before this change: the M2 driver, the frozen
+    VehicleSafety harness and its tests) the same backbone stops the search as before:
+    no stop rule, no densify row, the blocking run in the events, no record key."""
+    _scripted_densify(monkeypatch)
+    _ending(monkeypatch, {3: "unresolved"})
+    result = dispatch(_port(), SearchRecord(tmp_path), PHASE3_SETTINGS)
+    assert result.stop_rule is None and _origins(tmp_path)["densify"] == 0
+    assert DENSIFY_KEY not in _search_json(tmp_path)
+    (event,) = [e for e in result.events if e.get("backbone") == "incomplete"]
+    assert [(i["subproblem"], i["reason"]) for i in event["blocking_runs"]] == [
+        (4, UNRESOLVED)
+    ]
+
+
+def test_a_resume_follows_the_stored_record_with_or_without_the_opt_in(
+    tmp_path, monkeypatch
+):
+    """A search that went on after an unresolved backbone and was cut off in phase 3
+    resumes the same way from its record, also when the resuming call does not opt in:
+    the replayed backbone ends on the same run, the key stays as written, and the search
+    ends on its solve budget."""
+    _scripted_densify(monkeypatch)
+    _ending(monkeypatch, {3: "unresolved"})
+    port, densify = _port(), []
+
+    def cut_in_phase_3(request):
+        if request.origin == "densify":
+            densify.append(request)
+            if len(densify) == 3:
+                raise _PowerCut("stopped at the third densify point")
+        return port.evaluate(request)
+
+    with pytest.raises(_PowerCut):
+        dispatch(
+            port,
+            SearchRecord(tmp_path),
+            PHASE3_SETTINGS,
+            evaluate=cut_in_phase_3,
+            **OPT_IN,
+        )
+    first = _search_json(tmp_path)
+    assert first["stop_rule"] is None and DENSIFY_KEY in first
+    assert _origins(tmp_path)["densify"] == 2
+    result = dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS)
+    assert result.stop_rule == loop.STOP_BUDGET
+    assert _origins(tmp_path)["densify"] > 2
+    assert _search_json(tmp_path)[DENSIFY_KEY] == first[DENSIFY_KEY]
+
+
+@pytest.mark.parametrize(
+    "endings, blocking",
+    [
+        ({3: "solver_unsuccessful"}, [(4, "solver_unsuccessful")]),
+        (
+            {1: "solver_unsuccessful", 3: "unresolved"},
+            [(2, "solver_unsuccessful"), (4, "numerical_identity_unresolved")],
+        ),
+    ],
+    ids=["another-reason", "another-reason-beside-unresolved"],
+)
+def test_a_backbone_run_that_ends_for_another_reason_still_stops_the_search(
+    tmp_path, monkeypatch, endings, blocking
+):
+    """With the opt-in, a backbone run that ends for any other reason, alone or beside an
+    unresolved one, stops the search before phase 3 as before: no stop rule, no densify
+    row, the blocking runs in the events, and no ``DENSIFY_AFTER_UNRESOLVED`` in
+    ``search.json``."""
+    _scripted_densify(monkeypatch)
+    _ending(monkeypatch, endings)
+    result = dispatch(_port(), SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
+    assert result.stop_rule is None
+    assert _origins(tmp_path)["densify"] == 0
+    record = _search_json(tmp_path)
+    assert record["stop_rule"] is None
+    assert DENSIFY_KEY not in record
+    (event,) = [e for e in result.events if e.get("backbone") == "incomplete"]
+    assert [(i["subproblem"], i["reason"]) for i in event["blocking_runs"]] == blocking
+
+
+def test_the_rehearsals_profile_goes_on_to_phase_3_on_the_stand_in(
+    tmp_path, monkeypatch
+):
+    """A-S1's stand-in reproduction (``logs/notes_A/test_zz_a_s1_backbone_incomplete.py``,
+    2 Dec 20:56) of the rehearsal D1-1's profile as designed (amendment 21B.3): 7 searched
+    variables (``purge`` held), budget 282, Morris r 10, 30 calls per backbone run, the
+    plateau rule off, seed 1. Backbone run 4 ends after 19 calls on
+    ``numerical_identity_unresolved``; before the change the search ended at 190 rows
+    with no Bayesian row and no stop rule. With the launcher's engine call opted in (here
+    patched, as the launcher's one line would do it) it ends on its solve budget with
+    Bayesian rows. Through A-S1's launcher: runs where the launcher is in the tree."""
+    import functools
+
+    rs = pytest.importorskip("sketch2sim.optim.run_search")
+    trs = pytest.importorskip("tests.optim.test_run_search")
+    s1 = pytest.importorskip("tests.optim.a_s1_helpers")
+    _scripted_densify(monkeypatch)
+    monkeypatch.setattr(
+        rs, "engine_search", functools.partial(loop.run_search, **OPT_IN)
+    )
+    case = trs.Case(tmp_path, budget=282, held=("purge",))
+    case.workbook = s1.workbook(
+        tmp_path, budget=282, morris_r=10, sobol_factor=2, backbone=30, name="design.xlsx"
+    )
+    code = case.run(
+        arm="engine",
+        seed=1,
+        engine=trs.StandInEngine(),
+        optimizer={"stopping.hv_window": "1000"},
+    )
+    line = case.line()
+    origins = _origins(case.search_dir())
+    record = _search_json(case.search_dir())
+    assert code == 0 and line["stop_rule"] == loop.STOP_BUDGET
+    assert (origins["base"], origins["screening"], origins["init"]) == (1, 80, 14)
+    assert origins["backbone"] == 95 and origins["densify"] > 0
+    unresolved = record[DENSIFY_KEY]
+    assert unresolved["not_started"] == [5]
+    assert [
+        (r["subproblem"], r["name"], r["objective_calls"], r["candidate_eval_ids"])
+        for r in unresolved["runs"]
+    ] == [(4, "min OpEx under CapEx cap", 19, [261, 288])]
