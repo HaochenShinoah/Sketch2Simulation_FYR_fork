@@ -387,6 +387,13 @@ MORRIS_R_NOTE = (
     "first cs4 Morris run, which fixes morris_r."
 )
 HP_STEAM_LATENT_SOURCE = "Turton et al., 4th ed. (2012), Example 8.9(a), E-101"
+CW_HEAT_CAPACITY_SOURCE = (
+    "Cooling-water heat capacity in kJ/(kg K) follows Turton et al., "
+    "4th ed. (2012), Example 8.9(b)."
+)
+"""The original sentence on the cooling-water heat capacity in the source of its row."""
+CW_DENSITY_SOURCE = "Water density in kg/m3 follows Example 20.5."
+"""The original sentence on the water density in the same source."""
 CORRELATIONS_README = (
     "OpenPyTEA attribution. Selected cs4 curves cite their fourth-edition check. "
     "Their scoped material and pressure factors are in the two CapEx tables."

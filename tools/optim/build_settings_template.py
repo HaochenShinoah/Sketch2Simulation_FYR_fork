@@ -315,16 +315,12 @@ TRAY_HEURISTICS = (
     "distillation of light hydrocarbons and aqueous solutions and of 10 to 20 % for gas "
     "absorption and stripping"
 )
-TRAY_TURTON = (
-    "the shipped 0.6 is the overall efficiency of Turton et al., 4th ed. (2012), Problem "
-    "13.7 and Example 11.2(e) (with a margin of 10 %), and the average plate efficiency the "
-    "book reports for an operating column of light aromatics, a value it places within the "
-    "range found for such columns (section 21.3.2, Figures 21.16 and 21.18); checked in the "
-    "full text on 2026-11-26; decision 15 (2) of the plan"
-)
+TRAY_TURTON = "the shipped 0.6 is the low end of that range (DEFAULT)"
 
 
 def _tray_distillation_source(sentence: str) -> str:
+    if sentence == TRAY_TURTON:  # the general template: the range first, then the value
+        return f"W13 (change list of 2026-11-26): {TRAY_HEURISTICS}; {sentence}; {TRAY_SET_VALUE}"
     return (
         f"W13 (change list of 2026-11-26): {sentence}; it lies inside the range for "
         f"distillation: {TRAY_HEURISTICS}; {TRAY_SET_VALUE}"
@@ -336,6 +332,12 @@ TRAY_NOTE = (
     "Real trays = ceil(stages / efficiency), the stages of the tray section (condenser "
     "and reboiler excluded); column height and tray cost use them. C0 refuses 0 and "
     "any value above 1."
+)
+DRIVE_SOURCE = (
+    "Turton et al., 4th ed. (2012), Figure 8.7 (the efficiency of an electric drive against "
+    "its shaft power): one DEFAULT value for every drive of the class; the chart's value "
+    "depends on the shaft power, and a rule by shaft power is proposed for a ruling "
+    "(sprint stream A-S2, part P12b)"
 )
 SIZING = {
     "tray_spacing_m": (
@@ -463,8 +465,7 @@ SIZING = {
         "energy",
         0,
         1,
-        "Turton et al., 4th ed. (2012), Figure 8.7, read at the shaft power of the compressor "
-        "of Example 8.9(d).",
+        DRIVE_SOURCE,
         2012,
         "Electricity drawn is shaft power divided by drive efficiency.",
     ),
@@ -474,8 +475,7 @@ SIZING = {
         "energy",
         0,
         1,
-        "Turton et al., 4th ed. (2012), Figure 8.7, read at the shaft power of the pump of "
-        "Example 8.9(f).",
+        DRIVE_SOURCE,
         2012,
         "Electricity drawn is shaft power divided by drive efficiency.",
     ),
@@ -719,7 +719,22 @@ def _steam(
     }
 
 
-HP_STEAM_LATENT_SOURCE = "Turton et al., 4th ed. (2012), Example 8.9(a)"
+HP_STEAM_LATENT_SOURCE = (
+    "a DEFAULT kept unchanged for part P12b; the NIST Chemistry WebBook steam table gives "
+    "1698.0 kJ/kg at 42.013 bar absolute (enthalpies 2799.8 and 1101.8 kJ/kg, read on "
+    "2026-12-02), which is proposed for a ruling (sprint stream A-S2)"
+)
+
+CW_HEAT_CAPACITY_SOURCE = (
+    "Cooling-water heat capacity in kJ/(kg K): 4.18, the heat capacity of liquid water "
+    "from 30 to 40 C at 1.0132 bar, 4.1793 to 4.1798 kJ/(kg K) in the NIST Chemistry "
+    "WebBook (read on 2026-12-02), rounded."
+)
+
+CW_DENSITY_SOURCE = (
+    "Water density in kg/m3: 1000, a rounded value (the NIST Chemistry WebBook gives 992.22 "
+    "to 995.65 kg/m3 for liquid water from 30 to 40 C at 1.0132 bar, read on 2026-12-02)."
+)
 
 UTILITIES = [
     _steam(
@@ -769,8 +784,7 @@ UTILITIES = [
         "source": f"{UV_SOURCE}: a = 1.0e-4 + 3.0e-5 q^-1 (grass-roots row 7e-5 + "
         "2.5e-5 q^-1), b = 0.003, USD/m3, valid for 0.01 < q < 10 m3/s; levels 30 -> 40 C "
         f"(the cost basis; return below 45 C) from {TURTON_83}; HYSYS utility name read "
-        "by probe 2. Cooling-water heat capacity in kJ/(kg K) follows Turton et al., "
-        "4th ed. (2012), Example 8.9(b). Water density in kg/m3 follows Example 20.5.",
+        f"by probe 2. {CW_HEAT_CAPACITY_SOURCE} {CW_DENSITY_SOURCE}",
         "source_year": 2006,
     },
     {
@@ -1091,6 +1105,13 @@ def bench_tables() -> tuple[dict, dict]:
     utilities = [
         {**row, "source": row["source"].replace(HP_STEAM_LATENT_SOURCE, bench.HP_STEAM_LATENT_SOURCE)}
         if row["utility"] == "HP Steam"
+        else {
+            **row,
+            "source": row["source"]
+            .replace(CW_HEAT_CAPACITY_SOURCE, bench.CW_HEAT_CAPACITY_SOURCE)
+            .replace(CW_DENSITY_SOURCE, bench.CW_DENSITY_SOURCE),
+        }
+        if row["utility"] == "Cooling Water"
         else row
         for row in UTILITIES
     ]
