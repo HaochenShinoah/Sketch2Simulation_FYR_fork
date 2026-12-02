@@ -2,7 +2,7 @@
 
 Use this on laptop B, after its setup and its checks have passed (checklist steps 9 to 22), and only when the B-S1 session on computer A has stopped. Laptop B runs this one session.
 
-The prompt below is a copy of `docs/optimization/sprint/START_PROMPTS.md` at commit 741398e. If the two ever differ, `START_PROMPTS.md` wins.
+The prompt below is a copy of `docs/optimization/sprint/START_PROMPTS.md` at commit 6c38498. If the two ever differ, `START_PROMPTS.md` wins.
 
 ## 1. B-S1: the builder
 

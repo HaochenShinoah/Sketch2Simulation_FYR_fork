@@ -38,4 +38,4 @@ On 2 December at about 12:20 you confirmed nine decisions. Amendment 11 in `docs
 
 Ask the adviser's successor on computer A. It has the plan, the state of every stream and the open points.
 
-The prompts in files 2 to 5 are copies of `docs/optimization/sprint/START_PROMPTS.md` at commit 741398e. If they ever differ, `START_PROMPTS.md` wins.
+The prompts in files 2 to 5 are copies of `docs/optimization/sprint/START_PROMPTS.md` at commit 6c38498. If they ever differ, `START_PROMPTS.md` wins.

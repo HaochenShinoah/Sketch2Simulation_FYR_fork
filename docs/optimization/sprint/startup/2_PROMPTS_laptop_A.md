@@ -2,7 +2,7 @@
 
 Use these on computer A (this computer), after you switched the Claude app to the next account. Start the sessions in the order of this file. Two build sessions run at the same time (your decision of 2 December): first A-S1 and B-S2. The others start one at a time when the adviser's successor says a place is free.
 
-The prompt below is a copy of `docs/optimization/sprint/START_PROMPTS.md` at commit 741398e. If the two ever differ, `START_PROMPTS.md` wins.
+The prompt below is a copy of `docs/optimization/sprint/START_PROMPTS.md` at commit 6c38498. If the two ever differ, `START_PROMPTS.md` wins.
 
 ## 1. The adviser's successor (start this one FIRST)
 

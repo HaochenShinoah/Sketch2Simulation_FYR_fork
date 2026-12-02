@@ -2,7 +2,7 @@
 
 Use these on laptop C, after its setup and its checks have passed (checklist steps 9 to 22), and only when the R-S1 and C-R sessions on computer A have stopped. Start R-S1 first, then C-R. Both run on laptop C's one account.
 
-The prompt below is a copy of `docs/optimization/sprint/START_PROMPTS.md` at commit 741398e. If the two ever differ, `START_PROMPTS.md` wins.
+The prompt below is a copy of `docs/optimization/sprint/START_PROMPTS.md` at commit 6c38498. If the two ever differ, `START_PROMPTS.md` wins.
 
 ## 1. R-S1: the general steps (start this one first)
 

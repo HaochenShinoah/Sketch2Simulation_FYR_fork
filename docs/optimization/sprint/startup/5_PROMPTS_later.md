@@ -2,7 +2,7 @@
 
 You do not need these at 13:00. The first is for today at 16:00. The other two are for Friday evening, after the tag `test-freeze`, when a test attempt is read.
 
-The prompt below is a copy of `docs/optimization/sprint/START_PROMPTS.md` at commit 741398e. If the two ever differ, `START_PROMPTS.md` wins.
+The prompt below is a copy of `docs/optimization/sprint/START_PROMPTS.md` at commit 6c38498. If the two ever differ, `START_PROMPTS.md` wins.
 
 ## 1. Today 16:00, computer A: the custodian of test inputs
 
