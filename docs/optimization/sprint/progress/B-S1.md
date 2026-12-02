@@ -9,9 +9,9 @@
 ## Working folder and branch
 
 - Branch: `sprint/b-s1-spec-loop`, cut from the head of `origin/sprint/dec7` at 22ec6ac (amendment 8). Upstream: `origin/sprint/b-s1-spec-loop`.
-- Machine A, until Wednesday 2 December, about 14:00 (amendment 8, item 1): working folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s1-spec-loop-4de3e3` (a worktree folder the app made for this session; it holds the branch). Python: `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`, run from inside that folder; `import sketch2sim` resolves to `<working folder>\sketch2sim\__init__.py` (checked 1 Dec, about 23:50).
-- Machine B, from Wednesday about 14:00: working folder the main checkout `C:\work\Sketch2Simulation_FYR_fork` (RULES.md section 6). The first time there: `git fetch`, then `git switch sprint/b-s1-spec-loop` (it creates the local branch from origin), then `git pull --ff-only`. Machine A's worktree folder is then left alone (nothing is committed there again).
-- Git-ignored inputs, read where they lie in machine A's main checkout and copied before any use that could change them, never committed: the textbook PDF `docs\optimization\Turton's Fourth Edition.pdf`; the cs4 base folder `runs\m1_cs4\d1\20261130T202437Z-d2037d` (run 6); the protected `tools\hysys_probes\results\probe16_cs4_oracle.hsc` (read never; copied only by a light-gated run). `tools\hysys_probes\results\probe16_cs4_oracle.json` is tracked in git and is read only by `compare_oracle2.py`.
+- Machine B, from Wednesday 2 December, about 14:00 (amendment 8, item 1; RULES.md section 6): working folder the main checkout `C:\work\Sketch2Simulation_FYR_fork`. The first time there: `git fetch`, then `git switch sprint/b-s1-spec-loop` (it creates the local branch from origin), then `git pull --ff-only`. Python: `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`. HYSYS marker: `C:\work\Sketch2Simulation_FYR_fork\logs\notes_B\HYSYS_IN_USE_B-S1.md`. Before the first HYSYS stage there, check what "Only on machine A" lists.
+- Machine A, until Wednesday about 14:00 only: working folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s1-spec-loop-4de3e3`, a worktree folder the app made for this session. It exists only on machine A; after the move nothing is committed there again.
+- Inputs git does not carry, read where they lie and copied before any use that could change them, never committed: the textbook PDF `docs\optimization\Turton's Fourth Edition.pdf`; the cs4 base folder `runs\m1_cs4\d1\20261130T202437Z-d2037d` (run 6); the protected `tools\hysys_probes\results\probe16_cs4_oracle.hsc` (never opened; hashed by every light gate). `tools\hysys_probes\results\probe16_cs4_oracle.json` and `probe11_cs4_oracle.hsc` are tracked in git; the JSON is read only by `compare_oracle2.py`.
 
 ## Next step
 
@@ -54,7 +54,15 @@ Protected hashes expected on every machine (RULES.md section 5): probe11 `e53fc1
 
 ## Only on machine A
 
-Nothing yet (no run folder, no probe result).
+Checked 2 Dec, about 01:55. Everything B-S1 has made is committed and pushed: the code, the tests, the crop (`oracle2\cs4_separation.png`, `crop.json`), the source and answer sheets and this note. Nothing needs to be redone on machine B.
+
+- Run folders: none. B-S1 has run no HYSYS step and no fork build. If probe 20 runs on machine A on Wednesday morning, its log `tools\hysys_probes\results\probe20_<stamp>.jsonl` is committed after the run; its run folder `runs\new_probe20\<run_id>` (only a work copy of run 6's base) stays on machine A and is not needed later. This list is updated after that run.
+- The worktree folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s1-spec-loop-4de3e3` and this session's scratch files: not needed.
+- What machine B needs that git does not carry (Haochen copies each one that machine B lacks; the next session checks each by its SHA-256 before the first HYSYS stage, with `Get-FileHash -Algorithm SHA256`):
+  - `tools\hysys_probes\results\probe16_cs4_oracle.hsc`, SHA-256 `9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048`. `.gitignore` un-ignores it, but it is in no commit. Every light gate of the command and of probe 20 hashes it and refuses when it is missing (RULES.md, the checklist, expects it on every machine).
+  - `runs\m1_cs4\d1\20261130T202437Z-d2037d\base.hsc` (run 6), SHA-256 `7eeda86b51312ef9641214b42dc6c658af2a8d6c21d7183d8a838638616dc7f7`: probe 20 works on a copy of it (RULES.md: run 6 is copied to machines B and C by hand).
+  - `.env` (the key file) in machine B's main checkout: only for the fork stage's paid model calls, on Haochen's word; Haochen copies it himself.
+  - The textbook PDF: only to change the crop's source sheet; no run needs it.
 
 ## Notes for the next account
 
@@ -100,24 +108,13 @@ Requests addressed to B-S1 (read 1 Dec, about 23:50, at the branch heads of A-S1
 
 ## Resume prompt
 
-On machine A (tonight, until Wednesday about 14:00):
+For machine B, from Wednesday 2 December about 14:00 (Haochen pastes it into a new session there). Until then this session goes on in machine A's worktree folder named under "Working folder and branch".
 
 ```
-You continue sprint work stream B-S1 on machine A, in the working folder that progress/B-S1.md names for machine A.
-Read docs/optimization/sprint/RULES.md, briefs/BRIEF_B-S1_spec_loop.md, briefs/AMENDMENTS.md and progress/B-S1.md in full.
-git fetch; stay on sprint/b-s1-spec-loop in that folder (never switch to a branch that a worktree folder holds); git pull --ff-only.
+You continue sprint work stream B-S1 on machine B, in the main checkout C:\work\Sketch2Simulation_FYR_fork (B-S1's worktree folder exists only on machine A).
+Read docs/optimization/sprint/RULES.md, briefs/BRIEF_B-S1_spec_loop.md, briefs/AMENDMENTS.md (amendments 2 and 4 to 9 above all) and progress/B-S1.md in full.
+git fetch; git switch sprint/b-s1-spec-loop; git pull --ff-only. Check by SHA-256 that machine B has what progress/B-S1.md lists under "Only on machine A".
 Read the requests addressed to B-S1 in the other branches' progress notes and in REHEARSALS.md.
 Do the next step named in the progress note, editing only files your stream owns.
-Commit and push after each step and update the progress note. HYSYS only under the light gate.
-```
-
-On machine B (from Wednesday about 14:00; Haochen pastes this one):
-
-```
-You continue sprint work stream B-S1 on machine B, in the working folder that progress/B-S1.md names for machine B (the main checkout).
-Read docs/optimization/sprint/RULES.md, briefs/BRIEF_B-S1_spec_loop.md, briefs/AMENDMENTS.md and progress/B-S1.md in full.
-git fetch; switch to sprint/b-s1-spec-loop in that folder if it is not checked out (never where a worktree folder holds it); git pull --ff-only.
-Read the requests addressed to B-S1 in the other branches' progress notes and in REHEARSALS.md.
-Do the next step named in the progress note, editing only files your stream owns.
-Commit and push after each step and update the progress note. HYSYS only under the light gate.
+Commit and push after each step and update the progress note. HYSYS only under the light gate (marker logs\notes_B\HYSYS_IN_USE_B-S1.md).
 ```
