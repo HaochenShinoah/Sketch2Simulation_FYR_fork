@@ -50,7 +50,6 @@ class StandInEngine:
     def __init__(self, missing=None, unsized=lambda call: False):
         self.missing_by_objective = dict(missing or {})
         self.calls = 0
-        self.scale_factors: list[float | None] = []  # as E1 passed them, call by call
         self.unsized = unsized  # which calls cannot be costed (SYNTHETIC)
 
     def read_plan(self):
@@ -69,10 +68,10 @@ class StandInEngine:
         )
 
     def __call__(self, *, results, utilities, settings, scale_factor=None, cost_point=None):
-        # The keywords of the real engine (`MetricsEngine.__call__`): since A-S2's 2252847,
-        # E1 passes the point's scale factor to a screening engine. SYNTHETIC: unused here.
+        # The keywords of the real engine (`MetricsEngine.__call__`), so that the stand-in
+        # takes whatever E1 passes (since A-S2's 34548df, the scale factor only to a screening
+        # engine that holds base bed volumes, which this one does not). SYNTHETIC: unused.
         self.calls += 1
-        self.scale_factors.append(scale_factor)
         heater = abs(results["duties_kW"]["H-101"])
         cooler = abs(results["duties_kW"]["E-102"])
         beds = sum((results.get("bed_volumes_m3") or {}).values())
@@ -1443,7 +1442,6 @@ def test_with_e1s_marking_f1_replays_a_sizing_failure_inside_the_morris_rows(tmp
     engine = StandInEngine(unsized=lambda call: call == 4)  # inside the Morris rows
     code = case.run(arm="engine", engine=engine)
     assert code == 0, case.output
-    assert any(s is not None for s in engine.scale_factors)  # E1's screening path ran
     rows = case.rows()
     [failed] = [r for r in rows if r["gate"].get("failure_label") == "sizing_failed"]
     assert failed["origin"] == "screening" and failed["gate"]["status"] == "failed"

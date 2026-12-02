@@ -163,6 +163,8 @@ DUTY_SIGN_SOURCE = (
 COMPONENT_FLOW_UNIT = "kgmole/h"
 """M1's per-component flows are printed in this unit; HYSYS's vector reads kgmole/s
 (``material_stream.ComponentMolarFlowValue.get``)."""
+DUTY_ERROR_PREFIX, FLOWS_ERROR_PREFIX = "duty:", "flows:"
+"""The keys of ``Reading.read_errors``: ``duty:<unit>`` (M4) and ``flows:<stream>`` (M1)."""
 
 LOOP_DIR, D0_DIR, BASIS_DIR, ACCEPT_DIR, FORK_DIR = "loop", "d0", "basis", "accept", "fork"
 UNIT_VIEW = Path("logs") / "step7_unit_view.json"
@@ -738,13 +740,16 @@ class Reading:
     component_flows: dict[str, list[float] | None] = field(default_factory=dict)
     """per feed, product and Recycle stream: its component molar flows in
     :data:`COMPONENT_FLOW_UNIT`, in the D0 record's component order (M1)."""
+    read_errors: dict[str, str] = field(default_factory=dict)
+    """a benchmark read that HYSYS refused (a plain COM error), by ``duty:<unit>`` or
+    ``flows:<stream>``: that value is then not measured, and the text is kept."""
 
 
 class CaseReader(Protocol):
     """The HYSYS side of one check (the live reader opens the working copy; a stand-in
     gives readings directly)."""
 
-    def read(self, places: Places) -> Reading: ...
+    def read(self, places: Places, *, benchmark_reads: bool = True) -> Reading: ...
 
     def gate(self, inputs: gate.GateInputs) -> dict[str, Any]: ...
 
@@ -916,25 +921,46 @@ def _worst(*statuses: str) -> str:
     return max(statuses, key=lambda s: _RANK[s])
 
 
+def _finite(value: Any) -> float | None:
+    """A read value as a finite float, or None (no number, NaN or infinite)."""
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def component_balance(reading: Reading, places: Places) -> dict[str, Any]:
     """M1's part per component (ACCEPTANCE.md, section 2): for each component, in
     :data:`COMPONENT_FLOW_UNIT`, the flow in (the feeds) less the flow out (the products),
-    less each Recycle's own mismatch (what enters it less what leaves it; a Recycle whose
-    outlet holds more than its inlet makes that much, which then leaves in the products).
-    For a case with no reaction each component's difference passes when it is at most
-    ``gate.BALANCE_REL_TOL`` times the feeds' whole molar flow; a case with a reaction
-    gets its numbers alone (``numbers only``). ``not measured`` when a stream's flows were
-    not read."""
+    less what each Recycle takes in beyond what it gives out (``recycle_inlet_less_outlet``;
+    a Recycle whose outlet holds more than its inlet makes that much, which then leaves in
+    the products). So ``difference`` is the gate's residual of ``gate._balance`` (products
+    less feeds plus each Recycle's inlet less its outlet) with its sign turned, per
+    component and in moles. For a case with no reaction each component's difference passes
+    when it is at most ``gate.BALANCE_REL_TOL`` times the feeds' whole molar flow: on that
+    scale a trace component (a flow below that bound) can vanish and still pass. A case
+    with a reaction gets its numbers alone (``numbers only``). ``not measured`` when a
+    stream's flows were not read, or nothing enters. A STATED LIMIT: a reaction is seen
+    only by the type of a unit (:func:`is_reactor_type`); a reaction held by a unit of
+    another type (a reaction set on a column or a separator) is not seen, and that case's
+    components are then judged, and may fail although the case is right."""
     order = list(places.component_order)
-    tear = [s for r in places.recycles for s in (r.inlet, r.outlet)]
     out: dict[str, Any] = {
         "reaction": places.has_reaction,
         "unit": COMPONENT_FLOW_UNIT,
         "tolerance": gate.BALANCE_REL_TOL,
+        "read_errors": {
+            k: v for k, v in reading.read_errors.items() if k.startswith(FLOWS_ERROR_PREFIX)
+        },
     }
-    if not order or None in tear:  # no component order, or a Recycle without its streams
-        out.update(status="not measured", components=None, unread=[])
+    unread = sorted(f"{r.name}: no inlet or no outlet" for r in places.recycles if not (r.inlet and r.outlet))
+    if not order or unread:
+        out.update(status="not measured", components=None, unread=unread or ["no component order"])
         return out
+    tear = [s for r in places.recycles for s in (r.inlet, r.outlet)]
     needed = [*places.feeds, *places.products, *tear]
     vectors = {n: reading.component_flows.get(n) for n in needed}
     unread = sorted({n for n, v in vectors.items() if v is None or len(v) != len(order)})
@@ -946,24 +972,25 @@ def component_balance(reading: Reading, places: Places) -> dict[str, Any]:
         return math.fsum(vectors[n][i] for n in names)
 
     feed_total = math.fsum(total(places.feeds, i) for i in range(len(order)))
+    judged = not places.has_reaction and feed_total > 0
     components = {}
     for i, name in enumerate(order):
         flow_in, flow_out = total(places.feeds, i), total(places.products, i)
-        mismatch = math.fsum(vectors[r.inlet][i] - vectors[r.outlet][i] for r in places.recycles)
-        difference = flow_in - flow_out - mismatch
+        inlet_less_outlet = math.fsum(vectors[r.inlet][i] - vectors[r.outlet][i] for r in places.recycles)
+        difference = flow_in - flow_out - inlet_less_outlet
         status = None
-        if not places.has_reaction:
+        if judged:
             status = "pass" if abs(difference) <= gate.BALANCE_REL_TOL * feed_total else "fail"
         components[name] = {
             "in": flow_in,
             "out": flow_out,
-            "recycle_mismatch": mismatch,
+            "recycle_inlet_less_outlet": inlet_less_outlet,
             "difference": difference,
             "status": status,
         }
     if places.has_reaction:
         status = "numbers only"
-    elif not feed_total > 0:
+    elif not judged:
         status = "not measured"  # nothing enters: no scale for the differences
     else:
         status = "fail" if any(c["status"] == "fail" for c in components.values()) else "pass"
@@ -1001,8 +1028,12 @@ def benchmark(
         error, overall, detail = None, "not measured", "the gate gave no balance"
     per = component_balance(reading, places)
     failing = [c for c, v in (per.get("components") or {}).items() if v["status"] == "fail"]
-    detail += f"; per component ({COMPONENT_FLOW_UNIT}): {per['status']}" + (f" {failing}" if failing else "")
-    # a case with a reaction: its numbers per component are printed and never judged
+    detail += f"; per component ({COMPONENT_FLOW_UNIT}): {per['status']}" + (
+        f" {failing}" if failing else ""
+    )
+    # Haochen's word of 2 Dec, about 17:40 (ACCEPTANCE.md, section 8; amendment 19): for a
+    # case with no reaction M1 is the worse of its overall part and its part per
+    # component; with a reaction, the overall part alone (the numbers per component printed)
     m1 = _bench("M1", overall if places.has_reaction else _worst(overall, per["status"]), error, detail)
     m1["per_component"] = per
     m2 = _bench(
@@ -1039,10 +1070,21 @@ def benchmark(
         )
         if names
     ]
+    # Haochen's word of 2 Dec, about 17:40 (ACCEPTANCE.md, section 8; amendment 19): M4
+    # passes when both its temperature part and its sign part pass (the sign expected per
+    # unit type from a verified read, with its source: EXPECTED_DUTY_SIGN, DUTY_SIGN_SOURCE)
     m4 = _bench(
         "M4",
         _worst(temperature, sign),
-        {"temperature": temperature, "sign": sign, "sign_source": DUTY_SIGN_SOURCE, "units": temps},
+        {
+            "temperature": temperature,
+            "sign": sign,
+            "sign_source": DUTY_SIGN_SOURCE,
+            "units": temps,
+            "read_errors": {
+                k: v for k, v in reading.read_errors.items() if k.startswith(DUTY_ERROR_PREFIX)
+            },
+        },
         "; ".join(notes) or "every heater heats and every cooler cools, each with the duty's expected sign",
     )
     pressures, low, unread = {}, [], []
@@ -1075,8 +1117,9 @@ def converged_only(accepted: bool, bench: Sequence[Mapping[str, Any]]) -> bool |
     by_id = {b["id"]: b for b in bench}
     if any(by_id[i]["status"] in ("fail", "not measured") for i in ("M1", "M3", "M5", "M6")):
         return True
-    # M4 by its parts, each on "fail": the temperatures, and the sign of the duties since
-    # its read is verified (probe P1, DUTY_SIGN_SOURCE); M2 stays outside (no verified read)
+    # M4 by its parts, each on "fail": the temperatures, and the sign of the duties (Haochen's
+    # word of 2 Dec, about 17:40; ACCEPTANCE.md, section 8; its read is verified by probe
+    # P1); M2 stays outside (no verified read)
     m4 = by_id["M4"]["value"] or {}
     return m4.get("temperature") == "fail" or m4.get("sign") == "fail"
 
@@ -1285,7 +1328,9 @@ class LiveReader:
             }
         return out
 
-    def read(self, places: Places) -> Reading:
+    def read(self, places: Places, *, benchmark_reads: bool = True) -> Reading:
+        """One state's readings. ``benchmark_reads`` False leaves out M4's duties and M1's
+        component flows: the read after the reopen, whose readings serve B5 alone."""
         from sketch2sim.optim import completion_exec
 
         with self.session.deadline(seconds_left(self.deadline_at, self.read_s)):
@@ -1318,48 +1363,78 @@ class LiveReader:
             reading.components = list(case_reading.components)
             reading.package = case_reading.property_package
             reading.product_fraction = self.product_fraction(places, reading)
-            reading.duties = self.duties(places)
-            reading.component_flows = self.component_flows(places, reading)
+            if benchmark_reads:
+                reading.duties = self.duties(places, reading.read_errors)
+                reading.component_flows = self.component_flows(places, reading, reading.read_errors)
             return reading
 
-    def duties(self, places: Places) -> dict[str, float | None]:
+    @staticmethod
+    def _refused(error: BaseException) -> bool:
+        """A plain COM refusal of HYSYS (an int HRESULT that names no lost or busy server):
+        a benchmark read that ends so is not measured, as a weight is "absent" on the same
+        rule; anything else (a lost server, a timeout, an attribute or other error) ends
+        the check with no verdict, as before."""
+        return isinstance(getattr(error, "hresult", None), int) and not session_failure(error)
+
+    def duties(self, places: Places, errors: dict[str, str] | None = None) -> dict[str, float | None]:
         """M4: each heater's and cooler's duty in kW, read through its one energy stream of
         the D0 record (``energy_stream.HeatFlow.GetValue.call``, verified: P1, P2, P4), or
-        None when the record names no single energy stream of the unit, or the duty is not
-        known or no finite number."""
+        None when the record names no single energy stream of the unit, the duty is not
+        known, it reads HYSYS's empty value (``gate.is_sentinel``) or no finite number, or
+        HYSYS refused the read (:meth:`_refused`; its text into ``errors``)."""
         out: dict[str, float | None] = {}
         for name, *_ in places.heaters:
             energy = places.heater_energy.get(name)
+            out[name] = None
             if not energy:
-                out[name] = None
                 continue
-            heat = self.lookup("energy_stream", energy).HeatFlow
-            value = float(heat.GetValue("kW")) if bool(heat.IsKnown) else None
-            out[name] = value if value is not None and math.isfinite(value) else None
+            try:
+                heat = self.lookup("energy_stream", energy).HeatFlow
+                raw = heat.GetValue("kW") if bool(heat.IsKnown) else None
+            except Exception as error:  # noqa: BLE001 - only a plain COM refusal is "not read"
+                if not self._refused(error):
+                    raise
+                if errors is not None:
+                    errors[f"{DUTY_ERROR_PREFIX}{name}"] = f"{type(error).__name__}: {error}"
+                continue
+            value = _finite(raw)
+            if value is not None and not gate.is_sentinel(value):
+                out[name] = value
         return out
 
-    def component_flows(self, places: Places, reading: Reading) -> dict[str, list[float] | None]:
+    def component_flows(
+        self, places: Places, reading: Reading, errors: dict[str, str] | None = None
+    ) -> dict[str, list[float] | None]:
         """M1: the component molar flows of each feed, product and Recycle stream, in
         :data:`COMPONENT_FLOW_UNIT` (``material_stream.ComponentMolarFlowValue.get``,
         verified: P1, P2; it reads kgmole/s), or None when the stream's flow is not known
-        (its vector then reads HYSYS's empty value, -32767), or the vector is not one finite
-        flow of at least 0 per component of the D0 record's order."""
+        (its vector then reads HYSYS's empty value, -32767), the vector is not one finite
+        flow of at least 0 per component of the D0 record's order, or HYSYS refused the read
+        (:meth:`_refused`; its text into ``errors``)."""
         names = {*places.feeds, *places.products}
         names |= {s for r in places.recycles for s in (r.inlet, r.outlet) if s}
         out: dict[str, list[float] | None] = {}
         for name in sorted(names):
-            stream = self.lookup("stream", name)
-            known = ((reading.streams.get(name) or {}).get("MolarFlow") or {}).get("known")
-            if known is None:  # not among the streams read for B1 to B5
-                known = bool(stream.MolarFlow.IsKnown)
-            if not known:
-                out[name] = None
+            out[name] = None
+            try:
+                stream = self.lookup("stream", name)
+                known = ((reading.streams.get(name) or {}).get("MolarFlow") or {}).get("known")
+                if known is None:  # not among the streams read for B1 to B5
+                    known = bool(stream.MolarFlow.IsKnown)
+                raw = list(stream.ComponentMolarFlowValue) if known else None
+            except Exception as error:  # noqa: BLE001 - only a plain COM refusal is "not read"
+                if not self._refused(error):
+                    raise
+                if errors is not None:
+                    errors[f"{FLOWS_ERROR_PREFIX}{name}"] = f"{type(error).__name__}: {error}"
                 continue
-            vector = [float(v) * 3600.0 for v in stream.ComponentMolarFlowValue]
-            good = len(vector) == len(places.component_order) and all(
-                math.isfinite(v) and v >= 0.0 for v in vector
-            )
-            out[name] = vector if good else None
+            vector = None if raw is None else [_finite(v) for v in raw]
+            if (
+                vector is not None
+                and len(vector) == len(places.component_order)
+                and all(v is not None and v >= 0.0 for v in vector)
+            ):
+                out[name] = [v * 3600.0 for v in vector]  # kgmole/s to kgmole/h
         return out
 
     def product_fraction(self, places: Places, reading: Reading) -> float | None:
@@ -1485,7 +1560,7 @@ def run_check(
     after, reopen_error = None, None
     try:
         reader.save_reopen(accepted_path)
-        after = reader.read(places)
+        after = reader.read(places, benchmark_reads=False)  # B5 compares; the benchmark reads `before`
     except AcceptanceError:
         raise
     except Exception as error:  # noqa: BLE001 - B5's failure is a verdict, with its reason
