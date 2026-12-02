@@ -1,0 +1,145 @@
+{
+  "format": "s2s-answers-1",
+  "case": "cs4_separation",
+  "version": 1,
+  "status": "draft",
+  "source_sheet_sha256": "90048767c7538d8ff9de774bf6020e5fd3489f238462697d02bb363e53d68cd2",
+  "property_package": "not given",
+  "components": [
+    {
+      "id": "a01",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "value": "Hydrogen",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "p09"
+    },
+    {
+      "id": "a02",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "value": "Methane",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "p10"
+    },
+    {
+      "id": "a03",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "value": "Benzene",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "p11"
+    },
+    {
+      "id": "a04",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "value": "Toluene",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "p12"
+    }
+  ],
+  "product": {
+    "stream": "15",
+    "component": "Benzene",
+    "purity": {
+      "id": "a05",
+      "quantity": "purity",
+      "location": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "value": 0.996,
+      "unit": "fraction",
+      "basis": "mole",
+      "source": "answer",
+      "source_ref": "p07"
+    }
+  },
+  "values": [
+    {
+      "id": "a06",
+      "quantity": "flow",
+      "location": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "value": 1247.0,
+      "unit": "kmol/h",
+      "source": "answer",
+      "source_ref": "p03"
+    },
+    {
+      "id": "a07",
+      "quantity": "composition",
+      "location": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "value": {
+        "Hydrogen": 0.523378,
+        "Methane": 0.3547197,
+        "Benzene": 0.0930307,
+        "Toluene": 0.0288716
+      },
+      "unit": "fraction",
+      "basis": "mole",
+      "source": "answer",
+      "source_ref": "p05"
+    },
+    {
+      "id": "a08",
+      "quantity": "temperature",
+      "location": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "value": 654,
+      "unit": "C",
+      "source": "answer",
+      "source_ref": "p01"
+    },
+    {
+      "id": "a09",
+      "quantity": "pressure",
+      "location": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "value": 24.0,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "answer",
+      "source_ref": "p02"
+    }
+  ],
+  "columns": [
+    {
+      "label": "T-101",
+      "stages": "not given",
+      "feed_stage": "not given",
+      "condenser_type": "not given"
+    }
+  ]
+}
