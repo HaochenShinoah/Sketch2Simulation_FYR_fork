@@ -862,3 +862,88 @@ def test_a_deadline_on_the_read_back_still_leaves_a_line_per_attempt(tmp_path):
         door.write(_feed_items()[:1], part="column", round_=0, by="rule", held=False)
     lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
     assert [x["seq"] for x in lines] == [1] and lines[0]["read_back_ok"] is None
+
+
+class _SolvingSession(_FreeSession):
+    """A session whose solve settles after a given number of reads."""
+
+    def __init__(self, solving_reads=2):
+        super().__init__()
+        self.left = solving_reads
+        outer = self
+
+        class _Solver:
+            @property
+            def IsSolving(self):  # noqa: N802 - the COM name
+                outer.left -= 1
+                return outer.left > 0
+
+        self.case = SimpleNamespace(Solver=_Solver(), Flowsheet="the flowsheet")
+
+
+def test_the_block_serves_the_steps_calls_hold_release_and_wait(tmp_path):
+    """Review 4, item 2 (R-S1's request 1): the reaction step's ``_Steps`` form."""
+    events = []
+    session = _SolvingSession()
+    door = _door(tmp_path, session, lambda w, n: None, events=events)
+    door.sleep = lambda s: None
+    bed = SimpleNamespace(TubeLengthValue=None)
+    with door.block("reaction", part="reaction", round_=1, by="step:reaction") as block:
+        assert block.case is session.case
+        # a read through a registry id: an event, no write-log line
+        assert (
+            block.call(
+                "simulation_case.Flowsheet.get", lambda: block.case.Flowsheet, {}
+            )
+            == "the flowsheet"
+        )
+        assert block.hold() == 1
+        block.call(
+            "pfr.TubeLengthValue.put",
+            lambda: setattr(bed, "TubeLengthValue", 2.5),
+            {"step": "reaction", "name": "Bed 1", "value": 2.5},
+        )
+        with pytest.raises(wr.DoorRefused, match="with the solver free"):
+            block.call(
+                "condenser.CondenserType.put",
+                lambda: None,
+                {"name": "C-1/Condenser", "value": 1},
+            )
+        timing = block.release()
+        assert (
+            set(timing) == {"seconds", "settle_reads"} and timing["settle_reads"] >= 1
+        )
+        session.left = 2
+        assert block.wait_idle()["settle_reads"] >= 1
+        with pytest.raises(wr.DoorRefused, match="closed-book"):
+            block.call(
+                "pfr.TubeLengthValue.put",
+                lambda: None,
+                {"name": "Bed 1", "value": 3.0, "source": "web", "ref": "a page"},
+            )
+        with pytest.raises(wr.DoorRefused, match="needs its ref"):
+            block.call(
+                "pfr.TubeLengthValue.put", lambda: None, {"name": "Bed 1", "ref": " "}
+            )
+        with pytest.raises(ValueError, match="no registry id"):
+            block.call("a free label", lambda: None, {"name": "Bed 1"})
+    assert bed.TubeLengthValue == 2.5 and session.holds == 1 and session.releases == 1
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert [(x["object_kind"], x["member"], x["access"]) for x in lines] == [
+        ("pfr", "TubeLengthValue", "put"),
+        ("condenser", "CondenserType", "put"),
+        ("pfr", "TubeLengthValue", "put"),
+        ("pfr", "TubeLengthValue", "put"),
+    ]
+    first = lines[0]
+    assert (first["object_name"], first["value"], first["hold"], first["ok"]) == (
+        "Bed 1",
+        2.5,
+        1,
+        True,
+    )
+    assert first["source"] == "rule" and first["ref"] == "reaction"
+    assert [x["ok"] for x in lines] == [True, False, False, False]
+    kinds = [e for e, _ in events]
+    assert "block_read" in kinds and "block_hold" in kinds and "block_release" in kinds
+    assert "block_idle" in kinds

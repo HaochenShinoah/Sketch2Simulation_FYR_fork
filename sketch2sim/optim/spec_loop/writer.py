@@ -205,6 +205,31 @@ def write_held(
     return result
 
 
+def _settle(door: Any, *, release: bool) -> dict[str, Any]:
+    """Release the solver (when asked) and read ``solver.IsSolving`` until it is False,
+    under the door's release deadline (as :func:`write_held` does after its writes)."""
+    session, clock = door.session, door.clock
+    started, reads, still_solving = clock(), 0, False
+    with session.deadline(door.release_deadline_s):
+        if release:
+            session.release()
+        while True:
+            reads += 1
+            if not bool(session.case.Solver.IsSolving):
+                break
+            if clock() - started > door.release_deadline_s:
+                still_solving = True  # the session's deadline raises on leaving
+                break
+            door.sleep(SETTLE_POLL_S)
+    seconds = round(clock() - started, 3)
+    if still_solving:
+        raise SessionTimeout(
+            f"the solve had not settled {door.release_deadline_s} s after the"
+            f" {'release' if release else 'write'} (IsSolving still true)"
+        )
+    return {"seconds": seconds, "settle_reads": reads}
+
+
 # -- the door (STRUCTURE.md, section 7; BRIEF_B-S1_builder.md, task 4) ---------------------
 
 READ_BACK_S = 60.0
@@ -583,33 +608,47 @@ class Door:
         set built inside one basis change). Each ``block.call(label, fn, record)`` is
         logged before and after and gives one write-log line; under ``held=True`` the
         block runs inside one hold and ends with one release under its deadline."""
-        hold = 0
+        block = LoggedBlock(
+            self, label, part=part, round_=round_, by=by, call_id=call_id, hold=0
+        )
         if held:
-            self.holds += 1
-            hold = self.holds
-            self.session.hold()
+            block.hold()
         self.log(
             "block_begin",
-            {"label": label, "part": part, "round": round_, "by": by, "hold": hold},
-        )
-        block = LoggedBlock(
-            self, label, part=part, round_=round_, by=by, call_id=call_id, hold=hold
+            {
+                "label": label,
+                "part": part,
+                "round": round_,
+                "by": by,
+                "hold": block.hold_no,
+            },
         )
         try:
             yield block
         finally:
-            if held:
-                with self.session.deadline(self.release_deadline_s):
-                    self.session.release()
+            if block.hold_no:
+                block.release()
             self.log("block_end", {"label": label, "calls": block.calls})
 
 
 class LoggedBlock:
-    """One block of the door (:meth:`Door.block`). ``call(label, fn, record)``: ``record``
-    names the call's ``object_kind``, ``object_name``, ``member``, ``access``, and when it
-    writes a value its ``value``, ``unit``, ``source`` and ``ref``. The member must be
-    verified in the registry for its kind and access, else :class:`DoorRefused` (logged).
-    The call's error is logged and raised again; its return value is returned."""
+    """One block of the door (:meth:`Door.block`, ``logged_block``): a step's verified
+    sequence of COM calls. The step makes every call through :meth:`call`; the case is
+    :attr:`case`; the solver is held and released only through :meth:`hold` and
+    :meth:`release`, and :meth:`wait_idle` waits for a solve started with the solver free
+    (R-S1's request 1; review 4, item 2).
+
+    ``call(label, fn, record)`` runs ``fn()`` and returns its value; an error is logged and
+    raised again. The call's object kind, member and access come from ``record``
+    (``object_kind``, ``member``, ``access``) or, when it does not name them, from
+    ``label`` as a registry id (``<kind>.<member>.<access>`` with an optional ``.<n>``);
+    the object's name is ``record["object_name"]`` or ``record["name"]``. A write (access
+    ``put`` or ``call``) gives one write-log line, with ``value``, ``unit``, ``source``
+    (one of the closed origins, default ``rule``; ``web`` only in an open-book run) and
+    ``ref`` (default the block's label); a read (``get``) gives one event, no line. Before
+    the call: the member must be verified in the registry, the origin and the ``ref``
+    checked as the door checks a proposal, and a member of :data:`NOT_UNDER_HOLD` is not
+    written under the hold; else :class:`DoorRefused` (logged)."""
 
     RECORD_KEYS = ("object_kind", "object_name", "member", "access")
 
@@ -631,52 +670,133 @@ class LoggedBlock:
             round_,
             by,
         )
-        self.call_id, self.hold, self.calls = call_id, hold, 0
+        self.call_id, self.hold_no, self.calls = call_id, hold, 0
+
+    # -- the solver ------------------------------------------------------------------
+    @property
+    def case(self) -> Any:
+        """The open simulation case."""
+        return self.door.session.case
+
+    def hold(self) -> int:
+        """Hold the solver (``solver.CanSolve`` False); returns the hold's number, which
+        the write-log lines of the calls under it carry."""
+        if self.hold_no:
+            raise SessionError(f"block {self.label!r} holds the solver already")
+        door = self.door
+        door.holds += 1
+        self.hold_no = door.holds
+        door.session.hold()
+        door.log("block_hold", {"label": self.label, "hold": self.hold_no})
+        return self.hold_no
+
+    def release(self) -> dict[str, Any]:
+        """Release the solver and wait, under the door's release deadline, until it is
+        idle (``solver.IsSolving`` False); returns ``seconds`` and ``settle_reads``.
+        :class:`SessionTimeout` when the solve has not settled."""
+        if not self.hold_no:
+            raise SessionError(f"block {self.label!r} holds no solver to release")
+        hold, self.hold_no = self.hold_no, 0
+        timing = _settle(self.door, release=True)
+        self.door.log("block_release", {"label": self.label, "hold": hold, **timing})
+        return timing
+
+    def wait_idle(self) -> dict[str, Any]:
+        """Wait, under the door's release deadline, until a solve that a write with the
+        solver free started is idle; returns ``seconds`` and ``settle_reads``."""
+        if self.hold_no:
+            raise SessionError(f"block {self.label!r} holds the solver: nothing solves")
+        timing = _settle(self.door, release=False)
+        self.door.log("block_idle", {"label": self.label, **timing})
+        return timing
+
+    # -- the calls -------------------------------------------------------------------
+    def _record(self, label: str, record: Mapping[str, Any]) -> dict[str, Any]:
+        out = dict(record)
+        if not all(out.get(k) for k in ("object_kind", "member", "access")):
+            parts = label.split(".")
+            if parts and parts[-1].isdigit():
+                parts = parts[:-1]
+            if len(parts) < 3 or parts[-1] not in ("get", "put", "call"):
+                raise ValueError(
+                    f"block call {label!r}: no object kind, member and access in its"
+                    " record, and its label is no registry id"
+                )
+            out.setdefault("object_kind", parts[0])
+            out.setdefault("member", ".".join(parts[1:-1]))
+            out.setdefault("access", parts[-1])
+        out["object_name"] = (
+            out.get("object_name") or out.get("name") or out["object_kind"]
+        )
+        return out
+
+    def _problems(self, rec: Mapping[str, Any]) -> list[str]:
+        from .proposals import SOURCES
+
+        door, problems = self.door, []
+        if not door.registry.is_verified(
+            rec["object_kind"], rec["member"], rec["access"]
+        ):
+            problems.append("not verified in the registry")
+        if rec["access"] == "get":
+            return problems
+        source = rec.get("source", "rule")
+        if source not in SOURCES:
+            problems.append(f"source {source!r} is not one of {SOURCES}")
+        if source == "web" and door.book != "open":
+            problems.append("origin web is refused in a closed-book run")
+        if not str(rec.get("ref", self.label)).strip():
+            problems.append("a value needs its ref")
+        if self.hold_no and str(rec["member"]).split(".")[-1] in NOT_UNDER_HOLD:
+            problems.append(f"{rec['member']} is written with the solver free")
+        return problems
 
     def call(self, label: str, fn: Callable[[], Any], record: Mapping[str, Any]) -> Any:
         door = self.door
-        missing = [k for k in self.RECORD_KEYS if not record.get(k)]
-        if missing:
-            raise ValueError(f"block call {label!r}: the record lacks {missing}")
+        rec = self._record(label, record)
+        problems = self._problems(rec)
+        if rec["access"] == "get":
+            return self._read(label, fn, rec, problems)
         door.seq += 1
         line: dict[str, Any] = {
             "seq": door.seq,
             "time_utc": _utc(),
             "part": self.part,
             "round": self.round_,
-            "hold": self.hold,
-            "object_kind": record["object_kind"],
-            "object_name": record["object_name"],
-            "member": record["member"],
-            "access": record["access"],
-            "value": record.get("value"),
-            "unit": record.get("unit", ""),
-            "source": record.get("source", "rule"),
-            "ref": record.get("ref", self.label),
-            "slot": record.get("slot", ""),
+            "hold": self.hold_no,
+            "object_kind": rec["object_kind"],
+            "object_name": rec["object_name"],
+            "member": rec["member"],
+            "access": rec["access"],
+            "value": rec.get("value"),
+            "unit": rec.get("unit", ""),
+            "source": rec.get("source", "rule"),
+            "ref": rec.get("ref", self.label),
+            "slot": rec.get("slot", ""),
             "by": self.by,
             "call_id": self.call_id,
             "block": self.label,
             "label": label,
         }
-        verified = door.registry.is_verified(
-            record["object_kind"], record["member"], record["access"]
-        )
-        if not verified:
+        if problems:
             line.update(
                 ok=False,
-                error={"class": "DoorRefused", "text": "not verified in the registry"},
+                error={"class": "DoorRefused", "text": "; ".join(problems)},
                 read_back=None,
                 read_back_ok=None,
             )
             door._append(WRITE_LOG, line)
             door.log(
                 "block_call_refused",
-                {"label": label, **{k: record[k] for k in self.RECORD_KEYS}},
+                {
+                    "label": label,
+                    "problems": problems,
+                    **{k: rec[k] for k in self.RECORD_KEYS},
+                },
             )
             raise DoorRefused(
-                f"{record['object_kind']}.{record['member']} ({record['access']}) is not"
-                " verified in the registry"
+                f"{rec['object_kind']}.{rec['member']} ({rec['access']}): "
+                + "; ".join(problems)
             )
         door.log("block_call_begin", {"label": label, "seq": line["seq"]})
         self.calls += 1
@@ -694,4 +814,35 @@ class LoggedBlock:
         line.update(ok=True, error=None, read_back=None, read_back_ok=None)
         door._append(WRITE_LOG, line)
         door.log("block_call_end", {"label": label, "seq": line["seq"], "ok": True})
+        return value
+
+    def _read(
+        self,
+        label: str,
+        fn: Callable[[], Any],
+        rec: Mapping[str, Any],
+        problems: Sequence[str],
+    ) -> Any:
+        """A read: checked in the registry, logged as an event, no write-log line."""
+        door = self.door
+        names = {k: rec[k] for k in self.RECORD_KEYS}
+        if problems:
+            door.log(
+                "block_read_refused",
+                {"label": label, "problems": list(problems), **names},
+            )
+            raise DoorRefused(
+                f"{rec['object_kind']}.{rec['member']} ({rec['access']}): "
+                + "; ".join(problems)
+            )
+        self.calls += 1
+        try:
+            value = fn()
+        except Exception as error:
+            door.log(
+                "block_read",
+                {"label": label, "ok": False, "error": _error(error), **names},
+            )
+            raise
+        door.log("block_read", {"label": label, "ok": True, **names})
         return value
