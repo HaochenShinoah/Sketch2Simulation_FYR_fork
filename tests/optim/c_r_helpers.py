@@ -381,6 +381,87 @@ def write_structure_md(path: Path, bench: list[str]) -> Path:
     return _text(path, f"# Made-up page\n\n## 10 The bench list\n\n| Bench files and folders | What |\n|---|---|\n{rows}\n\n| Modules | Why |\n|---|---|\n| `made_up.py` | no |\n")
 
 
+SECTION_10_AT_HEAD = """## 10 The bench list
+
+"Bench" means: kept in the tree for part tests. The chain never imports a bench module and never reads a bench file. One exception, stated: the light gate hashes the two protected oracle cases before and after each HYSYS stage (`RULES.md` section 5). It opens them only to hash them. The audit shows these opens, and the two file names in the light gate's code (`run_search.PROTECTED_NAMES` among them), as "allowed: hash only". One more class (decided by Haochen on 2 December, about 14:25; `briefs/AMENDMENTS.md`, amendment 13): the audit's own names (`audit_no_cs4`, `no_cs4_tokens`, `no_cs4_audit` and the format id of the audit's output), wherever a module names them, are shown as "allowed: the audit's own name". Nothing else is ever "allowed".
+
+| Bench files and folders (never opened by the chain) | What it is |
+|---|---|
+| `runs/m1_cs4/`, `runs/m1_cs4_oracle/`, `runs/cs4_base_run6/`, `runs/cs4_base_run6b/`, `runs/cs4_first_e1_run6/`, `runs/cs4_full_study/` | the D0 and D1 folders of run 6, its base folder, A-S1's bench re-export of that base with `base_reads.json` (new), earlier cs4 runs |
+| `runs/cs4_inputs/`; `tests/optim/fixtures/cs4_inputs/` (`design_basis.json`, `modelling_register.json`, `spec_manifest.json`, `variables.json`); `tests/optim/fixtures/cs4/` (`cs4_completion.json`, `completion_block.json`, the stored fork files) | the hand-written cs4 inputs: design basis, register, spec manifest, variables skeleton, completion block; the stored fork build |
+| `tools/hysys_probes/`, with `results/probe11_cs4_oracle.hsc`, `results/probe16_cs4_oracle.hsc` and their `.json` records | the probes and the oracle files |
+| `docs/optimization/sprint/oracle2/answers.json`, `source.json` (on `sprint/b-s1-spec-loop`) | the hand sheet of cs4's separation section; it holds agent choices (`USER_SHEET.md` section 7). A chain run on the section reads the custodian's sheet in `dev_cases/cs4_separation/` instead (section 2). |
+| `docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md`, `docs/optimization/sprint/FACTS.md` | facts files with cs4 numbers; never put into a prompt |
+
+| Bench modules in `sketch2sim/optim/` (never imported by the chain) | Why it is bench | Imported today by a module of the chain | Who removes the import |
+|---|---|---|---|
+| `specification.py` | step D1, the planner: guards on the cs4 run name, the bed names of R-101 and the package | `agents/a1_variables.py` (`KIND_OF_TYPE`); `plain_base.py` (inside `export_from_d1`) | B-S2; A-S1 |
+| `specification_exec.py` | step D1, the executor, with the run-6 conditioning | `run_search.py`, at the top of the module; `case_lookup` serves every evaluation | A-S1, with `base_lookup.py` (3.2) |
+| `m2_invocation.py`, `m2_first_e1_point.py`, `m2_first_e1_attestation.py`; `scenario_evidence.py`, `scenario_materiality.py`, `scenario_run.py` | custody of the cs4 runs of November; the cs4 scenario study | `pareto_run.py` imports `m2_invocation`; `nominal_report.py` imports the last three, inside functions. `evaluator.py`, corrected with amendment 20 (20.4, point 7): since A-S2's commit cc26aed (in `sprint/int-gen-1`, not yet on `sprint/dec7`) E1 imports no `m2_*` module; it admits a fixed first-E1 point by its interface, runs that point's own checks and makes their ValueError the error exit; only the bench driver `m2_driver.py` passes a point, after checking its class, and the chain passes none. Before cc26aed, `evaluator.py` imported the first three, inside functions or for type checking | A-S1; for `evaluator.py`: section 12 |
+| `reactor.py` | the W10 reactor module, with cs4 species and cs4's reactor arrangement | none found (only `specification.py`, a bench module, imports it) | no action; R-S1 does not import it |
+| `cs4_study_controls.py`, `m2_driver.py`, `m2_regression.py`, `m2_run3_evidence.py`, `m2_run4_evidence.py`, `m2_run6_evidence.py`, `scenario_observation.py`, `base_store.py`, `base_store_evidence.py` | cs4 studies and their evidence | none found | no action |
+| the functions `plain_base.export_from_d1` and `spec_loop/accept.accept` | the bench exporter of run 6; the builder's own four rules | they are functions of chain modules | A-S1 moves the first to a bench module; B-S1 keeps the second off the chain's path (4.6) |
+
+Bench files added on 2 December (amendment 12; both are A-S1's): `sketch2sim/optim/plain_base_bench.py` (it holds `export_from_d1`, moved out of `plain_base.py`) and `tools/bench/acceptance_bench.py` (the bench script of the checker; `ACCEPTANCE.md`, section 6). The chain imports neither.
+
+Bench modules and files added by amendment 19 (19.3, D8; ruled by the advising session on 2 December 2026; confirmed by Haochen on 2 December 2026, about 17:34; amendment 19A, C3). (1) The four strict cost modules `sketch2sim/optim/metrics_engine.py`, `sizing.py`, `capex_costing.py` and `column_hydraulics.py` stay unchanged and become bench modules. The chain's cost code is the new module `sketch2sim/optim/cost_engine.py` (A-S2; amendment 19, D1). (2) The three bench files of part P12b, all A-S2's: `tools/bench/cs4_settings_rows.py`, `tools/bench/cs4_settings/optim_settings.xlsx` and `tools/bench/p12b_price_sheet.py`. Once the changes of D1 to D3 are in a build, the chain imports none of these modules and reads none of these files. Until then the chain still imports the strict modules (the facts at bc1d5d7 below). P-S1 adds bench path tokens for them to its token list (amendment 19, 19.3, D8). Facts at bc1d5d7 (the look of 17:17): `evaluator.py`, `run_search.py`, `screening_sizing.py` and `nominal_report.py` still import the strict modules; A-S2's and A-S1's changes of D1 to D3 remove these imports.
+
+Four modules parse hand-written inputs: `spec_manifest.py`, `design_basis.py`, `register.py`, `basis_check.py`. The chain may import them for their general classes (`variables.py`, `plain_base.py`, `pareto_run.py`, `nominal_report.py` and `agents/a1_variables.py` do so today; R-S1 will use `design_basis.Reaction`). The files that they parse for cs4 are bench files and are never read. The audit shows these imports as "listed", not as hits.
+
+Chain modules that hold cs4 names in their code today (found by search on 2 December). The string audit counts each as a hit until its owner clears it. The run of record needs 0 hits. (1) The cost code; A-S2 clears it (section 12, point 2; amendment 12; A-S2 lists the names in task 6 of its brief); counted under part P17: `metrics_engine.py`, `sizing.py`, `capex_costing.py`, `column_hydraulics.py`, `settings/capex_inputs.py` (R-101, T-101, H-101 in the strict cost path). `metrics_engine.py` also holds `_CS4_CARBON_ATOMS` (the carbon atoms of cs4's four species), the flag text `FLAG_PURGE_CO2` (it names a cs4 stream) and the field `cs4_purge_stream`. They make the printed flag "purge combustion" on every evaluation; they do not enter the CO2e objective (today `co2e_kg_h` holds `process` 0.0). How this flag becomes case-free (removed, or carbon atoms from a HYSYS read that a probe verifies): ruled by the advising session on 2 December 2026; confirmed by Haochen on 2 December 2026, about 17:34 (amendment 19, 19.3, D6; amendment 19A, C3; section 12, point 12). `FULL_STUDY_VERSION` (the text "e2-5-cs4-full-study") is defined in `metrics_engine.py` and used by `evaluator.py`. `evaluator.py` holds the error text "scoped physical reads require the authenticated cs4 costing plan", in the screening-scope admission (near lines 1797-1821 on `sprint/dec7`); `RULES.md` section 4 gives A-S2 additive edits there, and one stated exception for this text. (2) A-S1, parts P12, P16 and P17: `nominal_report.py` (the R-101 sections of the report); `record_check.py` (`RECORD_BASE_SHA256`; item 1's pins); `plain_base.py` (`FULL_STUDY_NAME`, used in `check_run_name` and `check_folder`); `run_search.py` (the refusal text "scoped cs4 version"; the help text of `--crash-drill-after`). (3) R-S1, part P3: `completion_exec.py` (the string constants `_MEMBER_TABLE` and `_STAGE_2_TABLE` hold cs4 unit and component names; `_RECHECK_TABLE` holds none today. `RULES.md` section 4 lets R-S1 edit all three tables. R-S1 cuts the evidence column to case-free words, moves it to a bench file, or removes it: `BRIEF_R-S1_steps.md`, section 7). P-S1's first count on `sprint/int-gen-1` replaces this list, and each file in it gets an owner by Thu 20:00.
+
+How the no-cs4 audit proves it (new: `tools/paper/audit_no_cs4.py`, P-S1). The stage `audit` writes `audit/no_cs4_audit.json` into every chain run folder. A search run folder gets its own file. `record_check` prints PASS only when both files read 0 hits for the commit of their run (3.3, step 5).
+
+1. The import audit. It lists every module of `sketch2sim` and `tools` that the run's commands load, imports inside functions included. P-S1 chooses the method (a search of the source, or a list that each command writes at its end) and names it in the output. A bench module in the list is a hit. The audit also lists every input path of `run_case_command.json`; a path under the bench list (the first table above, or `docs/optimization/sprint/oracle2/` other than the crop image) is a hit.
+2. The string audit. `tools/paper/no_cs4_tokens.txt` (new) holds two classes of tokens. Class "names": the cs4 case name, unit tags, run ids, bench paths, oracle file names. Class "values and species": cs4's component names and its distinctive numbers, which P-S1 takes from the bench files. The audit searches for each token in the code of every listed module and in every text that an agent reads (system prompts, schema texts, instruction files, `defaults.csv`, `step_defaults.csv`, `handbook_heuristics.csv`). A token in code or in an agent's text is a hit. In the new files of section 2 a token in a comment or a docstring is a hit too. In an older shared module a token in a comment or a docstring is not a hit: the output lists each such mention with file and line, and the paper prints their number. The string audit does not search the user prompts of a run: they are built from the case's own inputs. `prompt_audit.txt` (C-R) searches every logged prompt for the sheet's comparison-only values and for book citations.
+3. Fields of the output: `format`, `code_commit`, `method`, `modules`, `import_hits`, `string_hits` (each: file, line, token, class, place), `comment_mentions`, `listed`, `allowed`, `hits` (a number), `token_list_sha256`, `registry_mentions`, `fork_text_mentions` (point 4).
+4. Two listed classes (decided by Haochen on 2 December, about 14:25; `briefs/AMENDMENTS.md`, amendment 13). They are counted and printed; they are not hits. (a) `registry_mentions`: the mentions in the evidence fields `condition` and `result` of `hysys/hysys_com_facts.json`. Code reads the registry's kind, member, access and status; no agent reads the file. (b) `fork_text_mentions`: the mentions in the fork's own instruction and recipe files (`sketch2sim/instructions/`, which holds `hysys_template_base.py`, and `sketch2sim/RAG/`), which `RULES.md` rule 10 freezes. `KNOWLEDGE_FLOW.md`, section 5, states both numbers.
+
+"""
+"""STRUCTURE.md, section 10 ("The bench list"), copied whole from origin/sprint/dec7 at
+cbbfdaa (the page last changed at 4c2bd19) on 2 December 2026, about 20:30 UTC: the outside
+reviewer's R19, passed on to C-R by amendment 21A (21A.6). The chain reads the live page;
+this copy tests its reading of the forms that the page uses: several paths in one cell, a
+bare file name beside a path, names inside a folder after "with" or in parentheses, an
+extension alone, a branch name."""
+
+
+def write_structure_md_at_head(path: Path, section: str = SECTION_10_AT_HEAD) -> Path:
+    """A page with section 10 as it stands at the head of sprint/dec7 (or ``section``),
+    followed by a section 11."""
+    return _text(path, f"# STRUCTURE.md, a copy of section 10\n\n{section}## 11 Stated limits\n\nmade up\n")
+
+
+STOP_MESSAGE = "made up: 12.5 kmol/h of stream 7 is not drawn"
+"""The message of a stand-in named stop: it holds numbers, which the public record never
+carries (RULES.md rule 17)."""
+
+
+def named_stop_line(questions: Path, code: Any) -> str:
+    """One ``named_stop`` line of spec_loop_log.jsonl as B-S1's ``Log`` writes it: the stop's
+    code, its message and the path of the questions file that it wrote."""
+    line = {"t": 1.5, "utc": "2026-12-02T20:00:00Z", "event": "named_stop", "stop": code, "message": STOP_MESSAGE, "questions": str(questions)}
+    return json.dumps(line, ensure_ascii=False) + "\n"
+
+
+def b_s1_questions(stage: str, code: Any) -> str:
+    """A questions file of a named stop as B-S1's ``d0_driver.write_questions`` writes it
+    (format b-s1-questions-1; made-up content)."""
+    record = {"format": "b-s1-questions-1", "run_id": "20261202T200000", "stage": stage, "stop": code, "message": STOP_MESSAGE, "questions": ["made up: which stream is drawn?"]}
+    return json.dumps(record, indent=2) + "\n"
+
+
+def b_s2_basis_questions(code: Any) -> str:
+    """basis/<run_id>/questions.json of a named stop as B-S2's ``basis_agent`` writes it
+    (format b-s2-basis-questions-1; made-up content)."""
+    record = {
+        "format": "b-s2-basis-questions-1", "run_id": "20261202T200000", "stage": "basis", "stop": code,
+        "fallback_reason": None, "call_id": None, "message": STOP_MESSAGE, "problems": ["made up"],
+        "questions": ["made up: which unit?"], "inputs": {},
+    }
+    return json.dumps(record, indent=2) + "\n"
+
+
 PLANT_NUMBER = 73.25
 """The planted number of the plant (made up; brief task 5, point 2)."""
 PLANT_URL = "https://made-up.example/handbook/table"

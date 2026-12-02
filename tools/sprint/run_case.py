@@ -105,10 +105,13 @@ Flags:
                        stand-ins (main(argv, hooks=...))
 
 The bench list: the paths in back quotes in the first column of the first table of
-STRUCTURE.md, section 10 (this checkout's page, else its copy at origin/sprint/dec7; a
-bare file name stands beside the path before it), under this checkout and under the main
-checkout. The run folder, every file a flag names and --fork-from must lie outside it; a
-page that cannot be read refuses the command. The chain reads the page, never a bench file.
+STRUCTURE.md, section 10 (this checkout's page, else its copy at origin/sprint/dec7): a
+path from the checkout root; a name after "with" or in parentheses, or a bare file name,
+inside the folder of the path before it; an extension alone, the files of that extension
+beside the files before it in the cell; a name after "on" is a branch, not a path. Each
+path under this checkout and under the main checkout. The run folder, every file a flag
+names and --fork-from must lie outside it; a page that cannot be read refuses the command.
+The chain reads the page, never a bench file.
 
 Deadlines (minutes): checks 5, fork 45, basis 30, d0 20, loop 90, accept 30 (the reviewer
 then gets up to 15 more), export 10, dry_run 10, search 240. No stage gets more than what
@@ -169,7 +172,10 @@ Files written into the run folder:
   stage_<child>.out.txt, stage_<child>.err.txt   each child's output
   stop_record.json         on a stop: everything the chain knows about it
   stop_record_public.json  on a stop: the keys stage, error_class, code_file and line (a
-                           string of digits, or null); no message text and no number
+                           string of digits, or null); no message text and no number; a
+                           named stop's error_class is named_stop:<code>, the code read
+                           from the stage's questions file (only lower-case letters
+                           joined by underscores; else named_stop)
   prompt_audit.txt         every logged prompt (the strings of each llm_calls.jsonl, and the
                            transcript of each agents/*.json record, under the run folder) and
                            the fork's script (fork/outputs/*.py), searched for each value of
@@ -625,27 +631,52 @@ def bench_tables(text: str, name: str) -> list[list[str]]:
     return tables
 
 
+_BENCH_TOKEN = re.compile(r"`([^`]+)`")
+_BENCH_MARK = re.compile(r"\bwith\b|[();]")
+
+
 def bench_list(text: str, name: str, roots: Sequence[Path] | None = None) -> list[Path]:
-    """The paths of the first table of the bench list: every token in back quotes in its
-    first column that holds a "/"; a bare file name stands beside the path before it in the
-    same cell (in the folder that path names, or beside the file it names). Each path under
-    each checkout root."""
+    """The paths of the first table of the bench list, read from the tokens in back quotes
+    in its first column (STRUCTURE.md section 10 as it stood at cbbfdaa; R19). A token that
+    holds a "/" is a path from the checkout root, and the folder of the cell's next names
+    (the path itself if it ends in "/", else its file's folder). After "with", or inside
+    parentheses, a token is a name inside that folder, until the next ")" or ";" (before
+    any path of its cell, a token with a "/" is a path from the root); a bare file name
+    stands there too. A token that is only an extension (`.json`) names the file
+    of that extension beside each file named before it in the cell. A token right after
+    "on" names a branch, not a path. Each path under each checkout root."""
     tables = bench_tables(text, name)
     found: list[Path] = []
     for row in tables[0] if tables else []:
         cells = row.split("|")
         first = cells[1] if len(cells) > 2 else ""
         base: str | None = None
-        for token in (t.strip() for t in re.findall(r"`([^`]+)`", first)):
-            if "/" in token:
-                rel = token.rstrip("/")
-                base = rel if token.endswith("/") else rel.rsplit("/", 1)[0]
-            elif base is not None and "." in token:
-                rel = f"{base}/{token}"
+        inside = False
+        files: list[str] = []
+        at = 0
+        for match in _BENCH_TOKEN.finditer(first):
+            gap, at = first[at:match.start()], match.end()
+            for mark in _BENCH_MARK.findall(gap):
+                inside = mark in ("with", "(")
+            token = match.group(1).strip()
+            if re.search(r"\bon\s*$", gap):
+                continue  # a branch
+            if re.fullmatch(r"\.[A-Za-z0-9]+", token):
+                rels = [f"{file.rsplit('.', 1)[0]}{token}" for file in files]
             else:
-                continue
-            for root in roots or (REPO,):
-                found.append((Path(root) / rel).resolve())
+                if "/" in token and (not inside or base is None):
+                    rel = token.rstrip("/")
+                    base = rel if token.endswith("/") else rel.rsplit("/", 1)[0]
+                elif base is not None and ("/" in token or "." in token):
+                    rel = f"{base}/{token.rstrip('/')}"
+                else:
+                    continue
+                if not token.endswith("/") and "." in rel.rsplit("/", 1)[-1]:
+                    files.append(rel)
+                rels = [rel]
+            for rel in rels:
+                for root in roots or (REPO,):
+                    found.append((Path(root) / rel).resolve())
     if not found:
         raise Refused(f"the bench list cannot be read: no path in the first table of {name}")
     return found
@@ -1020,16 +1051,34 @@ def _relative(path: str) -> str:
         return Path(path).name
 
 
-def error_class_and_code(stage: str, result: ChildResult, log_text: str = "") -> tuple[str, str]:
+STOP_CODE = re.compile(r"[a-z]+(?:_[a-z]+)*")
+"""A named stop's code as the public record may carry it: lower-case letters joined by
+single underscores, so no digit and no number of the case (RULES.md rule 17)."""
+
+
+def stop_code(value: Any) -> str | None:
+    """``value`` when it may stand in the public record as a named stop's code (STOP_CODE,
+    at most 64 characters), else None."""
+    if isinstance(value, str) and len(value) <= 64 and STOP_CODE.fullmatch(value):
+        return value
+    return None
+
+
+def error_class_and_code(stage: str, result: ChildResult, log_text: str = "", named: str | None = None) -> tuple[str, str]:
     """The error class and the code location (``file:line``, repository-relative) of a
     stopped stage: a deadline by its name; a verdict of accept (13, 14) by its exit code's
-    name; else the last Python traceback of the child's error output or of the log lines
-    this child wrote, else the name of its exit code, with its command's module."""
+    name; a named stop (exit 6 of fork, basis, d0 or loop) as ``named_stop:<code>`` with
+    the code ``named`` that the stage's record gives (R27; else ``named_stop``) and its
+    command's module, whatever traceback the child logged before it; else the last Python
+    traceback of the child's error output or of the log lines this child wrote, else the
+    name of its exit code, with its command's module."""
     code = CHILD_MODULE.get(result.child, RUN_CASE)
     if result.timed_out:
         return "deadline", code
     if stage == "accept" and result.exit_code in VERDICTS:
         return ACCEPT_EXITS[result.exit_code], code
+    if EXIT_NAMES.get(stage, {}).get(result.exit_code) == "named_stop":
+        return (f"named_stop:{named}" if stop_code(named) else "named_stop"), code
     frame, klass = None, None
     for raw in (result.stderr_tail, log_text):
         # a traceback logged inside JSON has its quotes and backslashes escaped
@@ -1798,6 +1847,35 @@ class Chain:
             return set()
         return {p.name for p in root.iterdir() if p.is_dir() and RUN_ID.match(p.name)}
 
+    def named_stop_code(self, stage: str, log_text: str, run_id: str | None) -> str | None:
+        """The code of a named stop, read from the stage's record (R27): for basis,
+        basis/<run_id>/questions.json (B-S2); for fork, d0 and loop, the questions file in
+        the run folder that the last "named_stop" line of this child's spec_loop_log.jsonl
+        names (B-S1's write_questions), else that line's "stop". None when there is none,
+        or when it may not stand in the public record (stop_code)."""
+        if stage == "basis":
+            record = _json(self.folder / "basis" / run_id / "questions.json") if run_id else None
+            return stop_code(record.get("stop")) if isinstance(record, Mapping) else None
+        line: Mapping[str, Any] | None = None
+        for raw in log_text.splitlines():
+            try:
+                entry = json.loads(raw)
+            except ValueError:
+                continue
+            if isinstance(entry, Mapping) and entry.get("event") == "named_stop":
+                line = entry
+        if line is None:
+            return None
+        named = line.get("questions")
+        record = None
+        if isinstance(named, str) and named:
+            path = Path(named) if Path(named).is_absolute() else REPO / named  # a child runs in REPO
+            if under(path, [self.folder]):
+                record = _json(path)
+        if isinstance(record, Mapping) and "stop" in record:
+            return stop_code(record.get("stop"))
+        return stop_code(line.get("stop"))
+
     def run_stage(self, stage: str) -> tuple[int, dict[str, Any] | None]:
         """Run one stage; returns the chain's exit code (0 to go on) and a stop record."""
         if stage == "fork" and self.args.fork_from is not None:
@@ -1850,7 +1928,10 @@ class Chain:
         self.status(stage, result, run_id=run_id, **extra)
         if result.timed_out or result.exit_code != 0:
             log_text = _tail(log_path, 200000, log_mark) if stage in ("fork", "d0", "loop") else ""
-            klass, location = error_class_and_code(stage, result, log_text)
+            named = None
+            if not result.timed_out and EXIT_NAMES.get(stage, {}).get(result.exit_code) == "named_stop":
+                named = self.named_stop_code(stage, log_text, run_id)
+            klass, location = error_class_and_code(stage, result, log_text, named)
             return left_code or EXIT["stopped"], self.stop(stage, result, klass, location, "")
         if stage == "fork":
             builds = [p for p in (self.folder / "fork" / "outputs").glob("*.hsc") if "_attempt" not in p.stem]
