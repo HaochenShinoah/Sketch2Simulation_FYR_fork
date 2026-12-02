@@ -374,11 +374,26 @@ class TraySection(_Com):
         return self._got("NumberOfTrays", STANDIN_TRAYS)
 
 
+STANDIN_VESSEL_DP_KPA = 0.0  # a fixture: a column part's pressure drop before a write
+
+
+def _vessel_dp(part: _Com, key: str) -> float:
+    """A column part's ``VesselPressureDropValue`` get (verified by probe 32, registry
+    section 33): what its put wrote, else :data:`STANDIN_VESSEL_DP_KPA`."""
+    part._enter("VesselPressureDropValue")
+    value = part._backend.column.get(key, STANDIN_VESSEL_DP_KPA)
+    return part._got("VesselPressureDropValue", value)
+
+
 class Condenser(_Com):
     _kind = "condenser"
 
     def _put_CondenserType(self, value: Any) -> None:  # noqa: N802
         self._backend.column["condenser_type"] = int(value)
+
+    @property
+    def VesselPressureDropValue(self) -> float:  # noqa: N802
+        return _vessel_dp(self, "condenser_dp")
 
     def _put_VesselPressureDropValue(self, value: Any) -> None:  # noqa: N802
         self._backend.column["condenser_dp"] = float(value)
@@ -386,6 +401,10 @@ class Condenser(_Com):
 
 class Reboiler(_Com):
     _kind = "reboiler"
+
+    @property
+    def VesselPressureDropValue(self) -> float:  # noqa: N802
+        return _vessel_dp(self, "reboiler_dp")
 
     def _put_VesselPressureDropValue(self, value: Any) -> None:  # noqa: N802
         self._backend.column["reboiler_dp"] = float(value)

@@ -32,6 +32,7 @@ application,Quit,call,verified
 application,SimulationCases.Add,call,verified
 application,SimulationCases.Item,get,negative
 application,SimulationCases.Open,call,verified
+application,Visible,put,negative
 application,Visible,put,verified
 basis_manager,EndBasisChange,call,verified
 basis_manager,FluidPackages.Item,get,verified
@@ -137,6 +138,9 @@ condenser,Pressure,get,negative
 condenser,SeparationStage,get,verified
 condenser,VesselPressure,get,verified
 condenser,VesselPressure.SetValue,call,negative
+condenser,VesselPressureDrop.GetValue,call,verified
+condenser,VesselPressureDrop.Value,get,verified
+condenser,VesselPressureDropValue,get,verified
 condenser,VesselPressureDropValue,put,verified
 conversion_reaction,BalanceErrorValue,get,verified
 conversion_reaction,BalanceStoichiometry,call,tlb
@@ -363,6 +367,9 @@ real_variable,SetValue,call,verified
 real_variable,State,get,verified
 real_variable,Value,get,verified
 reboiler,EnergyStream,put,tlb
+reboiler,VesselPressureDrop.GetValue,call,verified
+reboiler,VesselPressureDrop.Value,get,verified
+reboiler,VesselPressureDropValue,get,verified
 reboiler,VesselPressureDropValue,put,verified
 recycle,CompSensitivityValue,get,verified
 recycle,CompSensitivityValue,put,verified

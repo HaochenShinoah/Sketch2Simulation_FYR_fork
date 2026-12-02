@@ -646,6 +646,21 @@
    ]
   },
   {
+   "id": "application.Visible.put.2",
+   "object": "application",
+   "member": "Visible",
+   "access": "put",
+   "status": "negative",
+   "condition": "right after DispatchEx(\"HYSYS.Application\") returned in a HYSYS that could not reach its license server (the machine's VPN to it was down)",
+   "result": "Writing False raised DISP_E_EXCEPTION, \"unexpected error\", with scode 0xC00D271E (-1072879842), twice (DispatchEx had returned after 59 s and 33 s); Quit then returned and ended the process without a kill. With the license server reachable again the same start took 12 s and the put returned.",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
    "id": "basis_manager.EndBasisChange.call",
    "object": "basis_manager",
    "member": "EndBasisChange",
@@ -2688,18 +2703,65 @@
    ]
   },
   {
+   "id": "condenser.VesselPressureDrop.GetValue.call",
+   "object": "condenser",
+   "member": "VesselPressureDrop.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on a column's condenser (ColumnFlowsheet.Operations.Item(\"Condenser\")), the column not run; before any write, and after one release, on the condenser looked up again after a put of VesselPressureDropValue under one hold",
+   "result": "GetValue(\"kPa\") read 0.0 before; 5.0 after the put of 5.0; 0.0 after each of two puts of 0.0: each time equal to VesselPressureDropValue's get and to VesselPressureDrop.Value.",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
+   "id": "condenser.VesselPressureDrop.Value.get",
+   "object": "condenser",
+   "member": "VesselPressureDrop.Value",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a column's condenser (ColumnFlowsheet.Operations.Item(\"Condenser\")), the column not run; before any write, and after one release, on the condenser looked up again after a put of VesselPressureDropValue under one hold",
+   "result": "Read 0.0 before; 5.0 after the put of 5.0; 0.0 after each of two puts of 0.0 (kPa, HYSYS's internal unit of pressure): equal to GetValue(\"kPa\").",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
+   "id": "condenser.VesselPressureDropValue.get",
+   "object": "condenser",
+   "member": "VesselPressureDropValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a column's condenser (ColumnFlowsheet.Operations.Item(\"Condenser\")), the column not run; under the hold right after the put, and after one release, on the condenser looked up again",
+   "result": "Read 0.0 before any write. A put of 5.0, then of 0.0, then of 0.0 again, each under its own hold: the get under the hold read the value just put, and after the release (the solver idle at its first look) it read 5.0, 0.0 and 0.0, equal to the values put.",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
    "id": "condenser.VesselPressureDropValue.put",
    "object": "condenser",
    "member": "VesselPressureDropValue",
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "0 accepted; with the two stage pressures set the column reached DegreesOfFreedom 0 and ran.",
+   "result": "0 accepted; with the two stage pressures set the column reached DegreesOfFreedom 0 and ran. (2026-12-02: P32 put 5.0, then 0.0, then 0.0, each under its own hold, on the condenser of a column that was not run; every put returned, and the get read the value back under the hold and after the release: section 33.)",
    "probes": [
-    "P2"
+    "P2",
+    "P32"
    ],
    "sections": [
-    5
+    5,
+    33
    ]
   },
   {
@@ -8599,18 +8661,65 @@
    ]
   },
   {
+   "id": "reboiler.VesselPressureDrop.GetValue.call",
+   "object": "reboiler",
+   "member": "VesselPressureDrop.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on a column's reboiler (ColumnFlowsheet.Operations.Item(\"Reboiler\")), the column not run; before any write, and after one release, on the reboiler looked up again after a put of VesselPressureDropValue under one hold",
+   "result": "GetValue(\"kPa\") read 0.0 before; 5.0 after the put of 5.0; 0.0 after each of two puts of 0.0: each time equal to VesselPressureDropValue's get and to VesselPressureDrop.Value.",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
+   "id": "reboiler.VesselPressureDrop.Value.get",
+   "object": "reboiler",
+   "member": "VesselPressureDrop.Value",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a column's reboiler (ColumnFlowsheet.Operations.Item(\"Reboiler\")), the column not run; before any write, and after one release, on the reboiler looked up again after a put of VesselPressureDropValue under one hold",
+   "result": "Read 0.0 before; 5.0 after the put of 5.0; 0.0 after each of two puts of 0.0 (kPa, HYSYS's internal unit of pressure): equal to GetValue(\"kPa\").",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
+   "id": "reboiler.VesselPressureDropValue.get",
+   "object": "reboiler",
+   "member": "VesselPressureDropValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a column's reboiler (ColumnFlowsheet.Operations.Item(\"Reboiler\")), the column not run; under the hold right after the put, and after one release, on the reboiler looked up again",
+   "result": "Read 0.0 before any write. A put of 5.0, then of 0.0, then of 0.0 again, each under its own hold: the get under the hold read the value just put, and after the release (the solver idle at its first look) it read 5.0, 0.0 and 0.0, equal to the values put.",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
    "id": "reboiler.VesselPressureDropValue.put",
    "object": "reboiler",
    "member": "VesselPressureDropValue",
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "0 accepted; with the two stage pressures set the column reached DegreesOfFreedom 0 and ran.",
+   "result": "0 accepted; with the two stage pressures set the column reached DegreesOfFreedom 0 and ran. (2026-12-02: P32 put 5.0, then 0.0, then 0.0, each under its own hold, on the reboiler of a column that was not run; every put returned, and the get read the value back under the hold and after the release: section 33.)",
    "probes": [
-    "P2"
+    "P2",
+    "P32"
    ],
    "sections": [
-    5
+    5,
+    33
    ]
   },
   {
