@@ -1,6 +1,53 @@
 # R-S1 progress: the general steps (reaction step, recycle step)
 
+## REQUEST LINES TO B-S1: R-S1's steps inside a chain run on whole cs4
+
+Written Wed 2 Dec, 22:12 to 22:20 UTC, on the advising session's message of 22:10 (point 1). They go to B-S1 through Haochen. The code read is the build `458b060` of `sprint/int-gen-1`, and R-S1's code at this branch's head. Today `stage.stop_on_other_order` stops stage loop before HYSYS: with `long_order` when the D0 record holds a Recycle, and with `reaction_part` when it holds plug-flow beds. Gate NG1 (b)'s D0 record holds both (RCY-1, RCY-2, `R-101 bed 1`, `R-101 bed 2`).
+
+1. **The long order in stage loop.** In place of those two stops, the long order of `STRUCTURE.md` 6.1 through H4's `spec_loop/step_calls.py`, with R-S1's modules passed in (`reaction` = `sketch2sim.optim.reaction_step`, `recycle` = `sketch2sim.optim.recycle_step`). The parts and their calls, in this order:
+   - `round0`: inside round 0's block and hold, `step_calls.seed_round0`, which calls `recycle_step.seed(block, d0_record, {"estimates": {<Recycle id>: <estimate, or "cold_seed">}}, held_by_caller=True)`. The open-loop release is the stage's.
+   - `reaction`: `reaction_step.run(block, d0_record, reactions, params, limits=limits, mode="build")`, with `reactions, limits = reaction_step.read_reactions(<the --reactions file>)` and `params` the agent's (`beds`, `trial_budget`) or `{}`.
+   - `column_start` and `open_loop`: the stage's.
+   - One part `recycle:<id>` per loop without a column, in the order of `recycle_step.closing_order(d0_record)["without_column"]`: `recycle_step.close(block, d0_record, {"recycle": <id>, "max_iterations": <n>, "sensitivity": <s>})`.
+   - `reaction_resize`: `reaction_step.run(..., mode="closed_loop", max_passes=1)`.
+   - `column_final`: the stage's.
+   - One part `recycle:<id>` per loop through a column (`["through_column"]`), with the same call.
+   - `reaction_closed`: `reaction_step.run(..., mode="closed_loop")` with no `max_passes` (the row `BED-PASSES-MAX` caps the passes).
+   - `done`.
+
+   Each call gets a door block (`LoggedBlock`) of its own. The step makes every COM call through `block.call(label, fn, record)`, holds and releases only through `block.hold()` and `block.release()`, and waits only with `block.wait_idle()`, never under its own hold (R18 and R18b). The step returns its record and writes no file.
+2. **The records.** The stage writes each step's whole record (`step`, `params`, `result`, `ok`, `seconds`, `error`) into the run folder as `steps/<n>_reaction.json` or `steps/<n>_recycle.json`, with the part's name and the part's pass test beside it.
+3. **One pass test per part, H4's; B-S1's `free_rounds` changes, not R-S1's records.** For every part that calls a step of R-S1, the pass test is `step_calls.step_ok(part, record, closed=<the Recycles closed before this one>)`, which reads R-S1's words. `free_rounds.pass_reaction` and `free_rounds.pass_recycle` (`free_rounds.py` lines 909 to 918 and 930 to 940 at `458b060`; nothing calls them yet) read other words:
+   - (a) `pass_reaction` reads `beds[i]["outlet_known"]`. R-S1's bed says **`solved`**: true when the bed's outlet stream reads known (`reaction_step.py`, lines 1042 and 1093).
+   - (b) `pass_recycle` compares each state with `"Converged"`. R-S1's word is the lowercase **`converged`**: `recycle_step.STATES = {0: "unconverged", 1: "converged", 2: "ignored", 3: "max_iterations"}`, else `"unknown"` or `"code <n>"`; it is also H4's `step_calls.CONVERGED`.
+   - (c) `pass_recycle` also reads a mapping `recycles[<name>]["state"]`. R-S1's `close` record gives this Recycle's **`state`**, the other Recycles' states in **`others`** (`{<id>: <state>}`), and the columns in **`columns_converged`** (`{<column>: true or false}`).
+
+   Why B-S1's side should change: these words are in R-S1's records since P7 and P9 (the bench records of P7, P9 and P31-1 hold them), H4's module already reads them, and two pass tests of one part could disagree. Best: `free_rounds` calls `step_calls.step_ok` for these parts and keeps no copy of its own.
+4. **The words of R-S1's records**, for the pass tests, the builder's context and the paper:
+   - Reaction, mode `build`, `result`: `mode`, `set_name`, `reactions`, `law_after_release`, `first_release`, `target`, `beds` (a list), and `met` (every bed met). Each bed holds `name`, `inlet`, `outlet`, `solved`, `met` (solved, the base component reacts, and the exit is inside its band), `volume_m3`, `diameter_m`, `tubes`, `void_fraction`, `outlet_temperature_C`, `conversion`, `first_volume_m3`, `trials` and `hysys_read_at_start`. The record's `ok` is `result.met`.
+   - Reaction, mode `closed_loop`, `result`: `target`, `max_passes`, `passes` (each with `pass`, `beds`, `trials`, `off` and `after`), `settled` (no bed off its band after the last pass), `beds` (each also with `sizing_met`, `start_volume_m3` and `trials`), `sizings_met` and `met`.
+   - Recycle, mode `seed`, `result`: `held`, `held_by_caller`, and `recycles` (`{<id>: what was written or kept}`).
+   - Recycle, mode `close`, `result`: `recycle`, `hysys_name`, `state`, `code`, `is_ignored`, `iterations`, `max_iterations`, `settings_before`, `settings_written`, `columns_converged`, `columns`, `others`, `start`, `release` and `idle`.
+   - `error`, in either step. `class` is `refused` before any COM call (with `problems`), `stop` for a named stop (with `problems`), or else the exception's name (with `text`). `fatal` means the case cannot be used (HYSYS gone, a session error, or a failed undo): end the stage. `case_changed` means the step wrote to the case: go back to the part's checkpoint before another try. Also `undo`, and for the reaction step `progress`, `mode` and `max_passes`.
+5. **What the free rounds read from R-S1's records:**
+   - the pass test of item 3;
+   - on a failure, `error.class` and `error.problems` (refused or stopped: the builder's next parameters), `error.fatal` (end the stage) and `error.case_changed` (go back to the checkpoint);
+   - for the builder's context, each bed's `volume_m3`, `outlet_temperature_C`, `conversion` and `met`, and each Recycle's `state`, `iterations` and `max_iterations`.
+6. **`max_iterations` in each `close` call on cs4**, at least 30, unless the advising session accepts R-S1's default row of "Budgets and caps" (`RECYCLE-CAP-DEFAULT`), which makes the step write 30 itself. A Recycle's own cap read 10 on the bench case, and a closure from a cold seed needed 10 (P9C-1).
+7. **A stand-in test of the whole long order** on the fake with R-S1's real steps, before the first HYSYS run. `tests/optim/r_s1_helpers.py` (`StepFakeHysys`, `FakeBlock`, the invented case) may be imported.
+8. **By when, and the inputs.**
+   - Items 1 to 7: in the build of Thu 3 Dec, 20:00 if B-S1's order allows it (the fold and the gates come first, 21A.5, item 3); else in the build of Fri 4 Dec, 12:00, so that task 11 (whole cs4 on machine B, from Fri 20:00) runs on them.
+   - The fork folder of task 11: R-S1 proposes F62-1 (`runs\cs4_r-s1_fork62_20261202T200722Z`, on `gpt-6.2-astra`, the record of gate NG1 (b)); the advising session decides.
+   - After each whole-cs4 run, on R-S1's request line: the step records and the `rounds.jsonl` lines of the parts `reaction`, `reaction_resize`, `reaction_closed` and `recycle:<id>`, in B-S1's note; or the run folder's SHA-256 list and a copy for machine A.
+
 ## RESUME (a fresh session, under any account, starts here)
+
+**22:14 UTC, Wed 2 Dec: A-S1's long search holds machine A's HYSYS since 21:58 (marker `HYSYS_IN_USE_A-S1.md`, 4 to 10 hours). R-S1 runs NO pytest and NO HYSYS on machine A while it stands.** Done on the advising session's message of 22:10, without tests and without HYSYS:
+- point 1: the numbered request lines to B-S1, at the top of this note;
+- point 2: the numbers R-S1 proposes under rule 24, after the table of "Budgets and caps". `step_defaults.csv` changes only after the advising session's answer to the lists (Thu 3 Dec, 16:00);
+- point 3: the section "A cooled reactor today, step by step".
+
+Gate NG1 (b) is met, by the advising session's reader at 22:10. Next, when the marker is gone and on the advising session's answer: the rows of `step_defaults.csv` and the new `RECYCLE-CAP-DEFAULT` in `recycle_step.close`, each with a stand-in test that fails first.
 
 **21:19 UTC, Wed 2 Dec: work without HYSYS, on the advising session's message of about 21:11.** R18 is done (`78a5b08`; Done row R18; its review: OK), and the review's point 2 is fixed in the reaction step (`a6fdd26`; Done row R18b; its review: OK; 156 stand-in tests passed at 21:24). R33 is prepared and waits for its row in `RULES.md` ("Next step", item 7). The account of the fork run's three HYSYS tries and what R-S1 needs from B-S1 are written (the two sections after "Budgets and caps"). From about 22:00 a long search rehearsal holds machine A's HYSYS for hours: R-S1 runs no pytest and no HYSYS on machine A until its marker is gone. On PAUSE: finish the step, keep this block current, commit, push what is tested, stop. R31 is done too (nine lists, 21:20).
 
@@ -167,6 +214,23 @@ Amendment 21, 21.3, point 1 (due Thu 3 Dec, 12:00). Written Wed 2 Dec, 20:15 UTC
 | The stage `d0` command's `--deadline-min` | 20 min | the command line (T6-D1) | A hung D0 run. | No. T6-D1 took 34 s. | Stays. |
 | The bench drivers' `--deadline-min` (probes 22 to 31; frozen once run) | 30 min for probe 31 (P31-1); each probe's own | the command line; the defaults inside the frozen drivers | A hung bench run. | No. P31-1 took 2 min 35 s. | Unchanged: the drivers are frozen and are not on the chain's path. |
 
+**The numbers R-S1 proposes under rule 24** (written Wed 2 Dec, 22:13 UTC, on the advising session's message of 22:10, point 2: at least three times the measured need, and finite). No file changes before the advising session's answer to the lists (due Thu 3 Dec, 16:00).
+
+| Row or flag | Today | Proposed | Measured need | Where it is set | What else changes |
+|---|---|---|---|---|---|
+| `BED-TRIALS`: a bed's trial budget when the agent gives none | 10 | **30** | 10 trials: P9ZB-1's bed 2 met on its 10th trial, and P31-1 gave the same sizing | `sketch2sim/optim/step_defaults.csv` line 6; read by `reaction_step.py` lines 718 and 868 | nothing in code |
+| `BED-TRIALS-MAX`: the upper end of the agent's `trial_budget` | 20 | **60** (twice the default, as today) | follows the default | line 7; `check_params` lines 460 to 464 | nothing in code; the row's note on 40 minutes is rewritten |
+| `BED-PASSES-MAX`: the passes of mode `closed_loop` | 4 | **12** | 4 passes: P9ZC-1 and P31-1's `reaction_closed` settled in the fourth and last pass | line 13; `_passes_cap` line 396, `check_params` lines 430 to 433, `run` line 688 | nothing in code. H4's `reaction_resize` keeps its one pass, which is the design of `STRUCTURE.md` 6.1, part 6, not a limit. |
+| `RECYCLE-CAP-DEFAULT` (a new row): the cap written when a `close` call gives no `max_iterations` | no row: the cap the case holds stays (HYSYS's own, 10 on the bench case, P9-1) | **30** | 10 iterations: P9C-1, RCY-2 from a cold seed | a new row of `step_defaults.csv`, written by `recycle_step.close` (near line 581) with origin `DEFAULT` and ref `step_defaults.csv:RECYCLE-CAP-DEFAULT`, inside `RECYCLE-CAP-MIN` and `RECYCLE-CAP-MAX` | a change in R-S1's code, with a stand-in test that fails first; request line 6 to B-S1 then falls away |
+| `RECYCLE-CAP-MAX` | 50 | 50, unchanged | 10 | line 12 | nothing |
+| `RECYCLE-CAP-MIN` | 10 | 10, unchanged (a floor; it ends no run) | - | line 11 | nothing |
+| `PFR-SEGMENTS-MAX` | 200 | 200, unchanged (the range of an agent's value; it ends no run) | - | line 5 | nothing |
+| `STEP-RELEASE-S` | 120 s | follows B-S1's `RELEASE-S` (no code of R-S1 reads it) | - | line 9 | nothing |
+| The fork command's `--deadline-min` | 45 | **95** | 30 min 52 s (F62-1) | the command line | nothing |
+| Stage d0's `--deadline-min` | 20 (50 in NG1b-D1) | **50** | 37 s (NG1b-D1); D0's own step bounds add up to 2830 s | the command line | nothing |
+
+The time these numbers allow: P31-1 ran the whole long order on the bench in 2 min 35 s, under 3 s per trial. The worst case of `reaction_closed` at the proposed numbers is 12 passes of 2 beds of 30 trials, 720 trials or about 36 minutes, inside stage loop's 90 minutes (B-S1's safety net). A healthy run uses far less.
+
 ## The fork run F62-1: what its three HYSYS tries show (for the paper's account of the fork stage)
 
 The advising session's point 2 of about 21:11 UTC and amendment 21B, 21B.2. Written Wed 2 Dec, 21:18 UTC. The source is the pipeline's own record in `runs\cs4_r-s1_fork62_20261202T200722Z\fork`: the executor's three logs, `logs\step9_runtime_issues_for_fixer.txt`, `logs\llm_calls.jsonl`, the prompts of step 5, and the generated scripts in `outputs`. This morning's record (P1, `runs\cs4_r-s1_fork_20261202T072600Z`, one try) is the comparison. This is a fact for the account, not a request to change the fork (rule 10 freezes it).
@@ -202,7 +266,28 @@ Written Wed 2 Dec, 21:18 UTC, from the code of the build `02ebc53` and B-S1's br
   2. **Every `close` call on cs4 gives `max_iterations` of at least 30.** Today `_close_params` passes what the part's parameters give. A Recycle's own cap on the bench case read 10, and a closure from a cold seed needed 10 iterations (P9C-1; "Budgets and caps"). The value may come from the values agent or from a rule in `step_calls`. **By:** with item 1.
   3. **The fork folder of task 11.** B-S1's brief names "R-S1's P1 fork folder" (this morning's, on `gpt-6-astra`). Gate NG1 (b) now rests on the fork record F62-1 on `gpt-6.2-astra` (`runs\cs4_r-s1_fork62_20261202T200722Z`). Which one task 11 takes is the advising session's choice; R-S1 proposes F62-1, the record of the pinned model. Haochen copies it to machine B, checked against `progress\R-S1_fork62_20261202T200722Z_sha256.json`. **By:** Fri 4 Dec, 20:00.
   4. **After each whole-cs4 run on machine B (task 11):** the step records and the `rounds.jsonl` lines of the parts `reaction`, `reaction_resize`, `reaction_closed` and `recycle:<id>` in B-S1's note, or the run folder's SHA-256 list and a copy for machine A, on R-S1's request line.
+- **Superseded at 22:20 UTC** by the numbered "REQUEST LINES TO B-S1" at the top of this note; the items above stay as the record of 21:18.
 - **What R-S1 does meanwhile (no HYSYS):** R31's lists for P1, P3, P7 and P9 (Fri 4 Dec, 18:00), and the copy of R33 (prepared; it waits for its row in `RULES.md`). On B-S1's word R-S1 may also look at the wiring's diff and its stand-in test, read only.
+
+## A cooled reactor today, step by step (the stated limit of `STRUCTURE.md` section 11, item 3)
+
+The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. The code read is `458b060` of `sprint/int-gen-1` for D0 and its driver, and this branch's head for R-S1's steps; the run is tonight's NG1b-D1 on whole cs4. Nothing here was run for this section.
+
+1. **The fork's build gives the reactor an energy stream.** The pipeline's fixed helper `connect_energy(unit_key)` adds an energy stream named `E-` plus the unit's HYSYS name and sets it as the unit's `EnergyStream`; it writes no duty. On cs4 the fork's model called it on the reactor in both records: P1's script, line 896, and F62-1's, line 898, both `connect_energy("R-101")`. A drawing whose reactor is cooled gives the fork the same reason to do so.
+2. **The reactor's type decides what follows.** The fork's model picks the type from the helper's list: `reactor_conversion`, `reactor_pfr`, `reactor_cstr`, `reactor_equilibrium` or `reactor_gibbs`. Both cs4 records used `reactor_conversion` (`conversionreactorop`). D0 builds a reactor only through a substitution in the basis block (`d0_driver.SUBSTITUTED_TYPES`, lines 62 to 71). D0's closed list has two members for reactors, and both take only a `conversionreactorop` (`completion.CLOSED_LIST`, lines 1500 to 1526): `conversion_reactor_as_two_beds` (two plug-flow beds with a cold-shot mixer) and `conversion_reactor_as_pfr` (one plug-flow bed).
+   - A cooled reactor that the fork builds as a conversion reactor goes on to point 3.
+   - Of any other type (a plug-flow reactor, a stirred tank, equilibrium, Gibbs), no member takes it. The D0 driver stops with the named stop `unsupported_unit` and a question, before HYSYS, when the block substitutes nothing (`d0_driver.py`: the check from line 1149, its raise at line 1160). D0 refuses a substitution whose `from` is not the unit's type (`completion.member_for` and `plan_substitutions`, lines 1530 to 1567). Such a case does not run.
+3. **The D0 driver lets the reactor's energy stream pass, with no stop and no question.** `ENERGY_TYPES` holds only `pumpop`, `compressor`, `heaterop` and `coolerop` (line 56). `EnergyStreamPresent` looks only at the units in the block's `energy_streams` (lines 1187 to 1191). The block cannot list the reactor there: a unit whose type after substitution is not one of those four ends in `energy_units_differ` (`_check_energy_units`, from line 1307, its raise at line 1355). Tonight's NG1b-D1 passed with R-101's stream in the build.
+4. **D0's substitution removes the reactor and its energy stream, and lists the stream only in its record.** Both members put the reactor's energy stream into `remove_energy_streams` (`completion.py`, lines 1445 and 1481). The record lists it under `completion.substitute_units[<i>].removed.energy_streams`. Tonight's D0 record (NG1b-D1) reads `"removed": {"units": ["R-101"], "operations": ["Reactor"], "streams": [], "energy_streams": ["E-Reactor"]}`. Each new bed carries two invariants (`completion._adiabatic_bed`, line 1359): no energy stream on the bed (`<unit>:<role>:energy_stream`), and the bed's `HeatFlow` at 0.0 kW (`<unit>:<role>:adiabatic`).
+5. **The reaction step builds the user's kinetics on adiabatic beds.** Its parameters are only `beds` (`volume_m3`, `diameter_m`, `pressure_drop_kPa`, `segments`) and `trial_budget` (`reaction_step.BED_KEYS` and `PARAM_KEYS`, lines 61 and 62): no duty, no heat-transfer setting, no coolant. Only forward power laws in the gas phase, with a rate per bed volume or per reactor volume, are built (`build_law`, line 296). Any other law is a named stop with a question.
+6. **The sizing.**
+   - With an exit-temperature limit in the reactions sheet (cs4: 655 C, `max`), the step searches each bed's volume until its exit lies within 1 K of the limit on the safe side (`BED-SIZE-TOL-K`). The bed then reads `met`: solved, the base component reacts, and the exit is inside its band (`_met`, line 1022).
+   - With no limit, the bed keeps its first volume (the first-volume rule) or the agent's volume. It reads `met` when it is solved and the base component reacts (`_within` with no limit is always true, line 1012).
+7. **What a run on a cooled reactor therefore shows today.**
+   - For an exothermic reaction that the drawing cools: the adiabatic bed heats along its length, so a `max` limit cuts the volume earlier, and the conversion per pass is lower than the cooled reactor's would be. Every record reads `met`, and none says "cooled".
+   - For a reactor the drawing heats: the adiabatic bed cools and its rate falls. A `min` limit cuts it; with no limit, the conversion is simply lower.
+   - The loops then close on that lower conversion, with more unreacted feed recycled. The column, the costs and the search work from that base.
+8. **Where a reader finds this in a run's files:** the fork's build script (`connect_energy` on the reactor); D0's record (the reactor's `removed.energy_streams`, and the beds' invariants `...:energy_stream` and `...:adiabatic`); the reaction step's record (no duty; each bed's `met`, `conversion` and `outlet_temperature_C`). No step stops or asks about it.
 
 ## HYSYS runs
 
@@ -235,6 +320,12 @@ Written Wed 2 Dec, 21:18 UTC, from the code of the build `02ebc53` and B-S1's br
 
 ## Decisions received
 
+- **The advising session's message of 22:10 UTC** (no answer asked). Its reader found gate NG1 (b) met from R-S1's two run folders: the fork record, the basis call accepted on try 1, stage d0 exit 0 with P1 to P4, the block's canonical hash equal. It copies R-S1's PARTS lines with its next amendment, with the status that `PARTS.md`, section 2, allows for a part test from `sprint/int-gen-1`. A long search holds machine A's HYSYS since 21:58 (`HYSYS_IN_USE_A-S1.md`, 4 to 10 hours): no pytest and no HYSYS of R-S1 while it stands. Its three points:
+  1. numbered request lines to B-S1 on what R-S1's steps need from stage loop inside a chain run on whole cs4 (the calls, the records, the words of each state) and what B-S1's free rounds must read from R-S1's records, including which side changes for `outlet_known` against `solved` and `"Converged"` against `converged`;
+  2. the numbers R-S1 proposes under rule 24 for the trial budget, the passes cap and a Recycle cap default where a call gives none, and where each is set; `step_defaults.csv` changes only after the advising session's answer (Thu 3 Dec, 16:00);
+  3. what a run on a case with a cooled reactor shows today, step by step.
+
+  Done at 22:12 to 22:14: the request lines (top of the note; B-S1's `free_rounds` should change, and R-S1's words stay `solved` and `converged`), the proposed numbers (after the table of "Budgets and caps"), and the section "A cooled reactor today, step by step".
 - **A-S2's messages of 21:15 and 21:17 UTC**: A-S2 asked for one HYSYS slot of at most 20 minutes for its task 5 (one cs4 evaluation, on the advising session's word of about 21:07); R-S1 answered "go now" (R-S1's HYSYS runs of tonight were done). A-S2's task 5 ran 21:16:13 to 21:17:03 (exit 0); its marker was gone at 21:17:22.
 - **The advising session's message of about 21:11 UTC** (no answer asked): the fork run and gate NG1 (b) are seen; an agent of the advising session reads both run folders, and it copies R-S1's proposed PARTS lines when the files prove them; R-S1's records are in the build `02ebc53` of `sprint/int-gen-1` (merge only). With spare usage tonight, R-S1 goes on with what needs no HYSYS: (1) the outside reviewer's findings of 21A.6 that name R-S1 (R18 and R33): the code parts and their stand-in tests; R33's committed copy waits until the row of `RULES.md` that 21A.7 names stands, prepared now; (2) from 21B.2 and R-S1's own run: what each of the fork record's three HYSYS tries shows, from the pipeline's own log, and whether the second failure is one that a held-out drawing could meet too (a fact for the paper's account of the fork stage, not a request to change the fork); (3) R-S1's next step toward the whole-cs4 chain: what R-S1 needs from B-S1 and by when. From about 22:00 a long search rehearsal holds machine A's HYSYS for hours: no pytest and no HYSYS run of R-S1 on machine A until its marker is gone. Before Haochen switches the account the advising session sends PAUSE: finish the step, write the RESUME block, commit, push what is tested, stop. Done: (1) R18 (`78a5b08`; Done row R18), R33 prepared ("Next step", item 7); (2) section "The fork run F62-1: what its three HYSYS tries show"; (3) section "What R-S1 needs from B-S1 for the whole-cs4 chain".
 - **A-S2's message of 20:57 UTC** ("yes" or "no" asked): one more window of about 6 minutes with no HYSYS run, for a rerun of 4 test files (`test_evaluator.py` and three of A-S2's own; one pytest process), because its first run showed 6 frozen cases failing from A-S2's own call form, now fixed; A-S2's guard ends its run at once if a marker is written. R-S1's answer, about 20:58: "yes": no HYSYS start before 21:04 UTC, or before A-S2's end message if that comes earlier (R-S1's stage d0 still waited for its review agent).
