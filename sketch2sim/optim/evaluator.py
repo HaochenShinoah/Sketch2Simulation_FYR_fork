@@ -44,7 +44,7 @@ from collections.abc import Callable, Mapping, Sequence
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any, Protocol
 
 from pydantic import ValidationError
 
@@ -74,10 +74,6 @@ from sketch2sim.optim.variables import (
     check_ready_for_search,
     parse_variables,
 )
-
-if TYPE_CHECKING:
-    from sketch2sim.optim.m2_first_e1_attestation import FirstE1Pin
-    from sketch2sim.optim.m2_first_e1_point import FirstE1Point
 
 try:  # the lock of the second-writer guard (second task, point 4)
     import msvcrt
@@ -302,6 +298,55 @@ _LOOKUP_MEMBERS = (
 class EvaluatorError(ValueError):
     """A request, an input or a ledger E1 refuses, or a step that cannot go on: in a run it
     is the error exit (A9b)."""
+
+
+class FirstPoint(Protocol):
+    """A fixed first evaluation that a bench driver passes (``first_e1_point``), with the
+    checks it carries. E1 imports no module of the bench for it (amendment 12, 12.3,
+    stream A-S2, point 3): it asks for this interface, and turns a refusal of one of these
+    checks (a ``ValueError``) into an :class:`EvaluatorError`, as it did before."""
+
+    x: Mapping[str, float]
+
+    def check_catalogue(self, manifest_sha256: str, catalogue: Any, base_case_id: Any) -> Any: ...
+
+    def variables_identity(self, base_case_id: Any) -> str: ...
+
+    def check_evaluator(
+        self, inputs: Any, search: Any, reporting: Any, areas: Any, voids: Any, flows: Any
+    ) -> Any: ...
+
+    def check_paths(
+        self,
+        run_id: Any,
+        base_case_id: Any,
+        search_folder: Any,
+        base_case_path: Any,
+        identity: Any,
+        settings_sha256: Any,
+        pin: Any,
+    ) -> Any: ...
+
+    def check_invocation(
+        self, run_id: Any, base_case_id: Any, settings_digest: Any, identity: Any
+    ) -> Any: ...
+
+
+_FIRST_POINT_CHECKS: tuple[str, ...] = (
+    "check_catalogue",
+    "variables_identity",
+    "check_evaluator",
+    "check_paths",
+    "check_invocation",
+)
+
+
+def _check_first_point(point: Any) -> None:
+    """A first-E1 point has the interface of :class:`FirstPoint`, else E1 refuses it."""
+    if not isinstance(getattr(point, "x", None), Mapping) or not all(
+        callable(getattr(point, name, None)) for name in _FIRST_POINT_CHECKS
+    ):
+        raise EvaluatorError("a verified first-E1 point is required")
 
 
 class FirstE1AdmissionError(EvaluatorError):
@@ -638,7 +683,7 @@ def _bind_search_sources(
     variables_json: Any,
     settings: Mapping,
     *,
-    point: FirstE1Point | None = None,
+    point: FirstPoint | None = None,
     base_case_id: str | None = None,
 ) -> tuple[VariablesFile, dict]:
     """Initialize the identity and return the same detached inputs for a bound E1."""
@@ -656,14 +701,12 @@ def _bind_search_sources(
         if bounds_problems:
             raise EvaluatorError("; ".join(bounds_problems))
     else:
-        from .m2_first_e1_point import FirstE1Point
-        from .m2_invocation import MissingSource
-
-        if type(point) is not FirstE1Point:
-            raise EvaluatorError("a verified FirstE1Point is required")
+        _check_first_point(point)
         try:
             point.check_catalogue(manifest_sha256, variables, base_case_id)
-        except MissingSource as error:
+        except EvaluatorError:
+            raise
+        except ValueError as error:  # the point's refusal: a source is missing
             raise EvaluatorError(str(error)) from error
     if not isinstance(settings, Mapping):
         raise EvaluatorError("variables.json and the settings are JSON objects")
@@ -704,7 +747,7 @@ class SearchIdentity:
         variables: VariablesFile,
         settings: Mapping,
         *,
-        point: FirstE1Point | None = None,
+        point: FirstPoint | None = None,
         base_case_id: str | None = None,
     ) -> tuple[SearchIdentity, VariablesFile, dict]:
         identity = object.__new__(cls)
@@ -1653,8 +1696,8 @@ class Evaluator:
         bed_void_fractions: Mapping[str, float] | None = None,
         ladder: Callable[[Any], Any] | None = None,
         validate_history: Callable[[Sequence[Mapping[str, Any]]], None] | None = None,
-        first_e1_point: FirstE1Point | None = None,
-        first_e1_pin: FirstE1Pin | None = None,
+        first_e1_point: FirstPoint | None = None,
+        first_e1_pin: Any = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -1739,8 +1782,6 @@ class Evaluator:
                 "member written by one set would stay on the case under the other"
             )
         if first_e1_point is not None:
-            from .m2_invocation import MissingSource
-
             try:
                 first_e1_point.check_evaluator(
                     inputs,
@@ -1759,7 +1800,9 @@ class Evaluator:
                     self.settings_sha256,
                     first_e1_pin,
                 )
-            except MissingSource as error:
+            except EvaluatorError:
+                raise
+            except ValueError as error:  # the point's refusal: a source is missing
                 raise EvaluatorError(str(error)) from error
         self._engine = metrics_engine
         engine_version = None
@@ -2031,8 +2074,6 @@ class Evaluator:
             raise EvaluatorError("evaluate takes a Request")
         self._check_request(request)
         if self._first_e1_point is not None:
-            from .m2_invocation import MissingSource
-
             try:
                 self._first_e1_point.check_invocation(
                     self.run_id,
@@ -2040,7 +2081,9 @@ class Evaluator:
                     self.settings_sha256,
                     self._search_identity,
                 )
-            except MissingSource as error:
+            except EvaluatorError:
+                raise
+            except ValueError as error:  # the point's refusal: a source is missing
                 raise EvaluatorError(str(error)) from error
             # Detach the checked inputs before a caller or a recovery callback can edit x.
             request = Request(self._first_e1_point.x, "base", acq_s=request.acq_s)
