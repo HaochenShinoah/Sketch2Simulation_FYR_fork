@@ -1,0 +1,8 @@
+{
+ "format": "b-s2-run-folder-sha256-1",
+ "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_basis-diff_4",
+ "files": {
+  "basis/20261202T204352Z-957a52/basis_block.json": "86983cb0692348b4a58b5825d6251549976162e640cd52af4030077ad712ec33",
+  "basis_diff.json": "1bb534745adb59c53bdef27e57a45435a1094c59d6381e3e5331384b42f85ae0"
+ }
+}

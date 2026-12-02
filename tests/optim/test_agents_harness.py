@@ -124,6 +124,35 @@ def test_invalid_json_then_valid_is_accepted_on_try_2_with_the_errors_fed_back(l
     assert first["user_prompt_sha256"] != second["user_prompt_sha256"]
 
 
+def _rejected_answer(chars: int) -> str:
+    """A rejected answer (its size is above 10) whose JSON text is exactly ``chars`` long."""
+    shell = json.dumps({"choice": "left", "size": 50.0, "note": ""})
+    text = json.dumps({"choice": "left", "size": 50.0, "note": "x" * (chars - len(shell))})
+    assert len(text) == chars
+    return text
+
+
+def test_a_rejected_answer_of_up_to_20000_characters_is_quoted_back_whole(log_dir):
+    # amendment 22, 22.4, item 15: A1's answers reached 6107 characters, and 6000 cut them
+    rejected = _rejected_answer(15000)
+    fake = ScriptedModel(rejected, GOOD)
+    out = call(AgentContext(log_dir=log_dir, call=fake))
+    assert out.tries == 2 and out.source == "llm"
+    prompt_2 = fake.calls[1]["user_prompt"]
+    assert "size must be at most 10" in prompt_2
+    assert rejected in prompt_2
+
+
+def test_a_rejected_answer_longer_than_20000_characters_is_cut_at_20000(log_dir):
+    rejected = _rejected_answer(25000)
+    fake = ScriptedModel(rejected, GOOD)
+    out = call(AgentContext(log_dir=log_dir, call=fake))
+    assert out.tries == 2 and out.source == "llm"
+    prompt_2 = fake.calls[1]["user_prompt"]
+    assert rejected[:20000] in prompt_2
+    assert rejected[:20001] not in prompt_2
+
+
 def test_errors_of_try_n_appear_in_the_prompt_of_try_n_plus_1(log_dir):
     fake = ScriptedModel(
         {"choice": "left", "size": -1.0, "note": None},

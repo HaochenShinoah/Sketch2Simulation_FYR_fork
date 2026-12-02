@@ -434,3 +434,48 @@ def test_the_reviewer_call_carries_its_wall_budget(tmp_path):
     # a try starts only when it can end inside the budget, so the call ends by the budget,
     # before a 15-minute cap, with time left to write review.json
     assert rv.REVIEW_BUDGET_S < 15 * 60 and rv.REVIEW_BUDGET_S >= 300.0
+
+
+# -- a failed blocking line is a concern (the advising session's message of 2 Dec, 22:08, item 1) --
+
+
+def make_failed_run(tmp_path, failed="B4"):
+    """A run whose check failed on the blocking line ``failed`` and is not accepted."""
+    run = make_run(tmp_path)
+    path = run / "accept" / ACCEPT_ID / "acceptance.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    for item in record["blocking"]:
+        if item["id"] == failed:
+            item["passed"] = False
+            item["detail"] = "the product's flow is not known"
+    record["accepted"] = False
+    record["converged_only"] = None
+    path.write_text(json.dumps(record), encoding="utf-8")
+    return run
+
+
+def test_a_note_about_a_failed_blocking_line_is_refused_then_a_concern_is_accepted(tmp_path):
+    run = make_failed_run(tmp_path)
+    note = {"remarks": [{"about": "B4", "kind": "note", "text": "The product's flow is not known."}]}
+    concern = {"remarks": [{"about": "B4", "kind": "concern", "text": "The product's flow is not known."}]}
+    fake = ScriptedModel(note, concern)
+    result = rv.run_review(run, ctx=AgentContext(log_dir=run / "agents", call=fake))
+    assert result.outcome.tries == 2 and result.outcome.source == "llm"
+    expected = "B4 is a blocking line that failed; a remark about it is a concern, not a note"
+    assert any(expected in p for p in result.outcome.errors[0]), result.outcome.errors[0]
+    assert expected in fake.calls[1]["user_prompt"]
+    assert [(r["about"], r["kind"]) for r in result.review["remarks"]] == [("B4", "concern")]
+
+
+def test_a_note_about_a_blocking_line_that_passed_stands(tmp_path):
+    run = make_failed_run(tmp_path)
+    fake = ScriptedModel({"remarks": [{"about": "B1", "kind": "note", "text": "The column converged."}]})
+    result = rv.run_review(run, ctx=AgentContext(log_dir=run / "agents", call=fake))
+    assert result.outcome.tries == 1 and result.outcome.source == "llm"
+    assert [(r["about"], r["kind"]) for r in result.review["remarks"]] == [("B1", "note")]
+
+
+def test_the_instructions_make_a_failed_blocking_line_a_concern():
+    text = rv.INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "a blocking line that failed (a remark about it is always a concern)" in text
+    assert "makes the case wrong or weak, or may make it so although it converged" in text
