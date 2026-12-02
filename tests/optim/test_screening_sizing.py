@@ -90,7 +90,7 @@ def test_every_screening_class_has_its_table_a1_row_in_the_template(settings):
                 "flooding_fraction"):  # fmt: skip
         assert metrics.setting_number(settings, "sizing", key) > 0
     for service in (ss.SERVICE_CONDENSER, ss.SERVICE_REBOILER):
-        u, _ = ss.sizing.service_u(settings, service)
+        u, _ = ss.cost_engine.service_u(settings, service)
         assert u is not None
 
 
@@ -123,7 +123,7 @@ def test_hand_check_fixed_tube_cooler(settings):
         heating=False, dt_min_K=10.0,
     )
     assert flags == []
-    close(ss.sizing.lmtd(110.0, 30.0), 61.5724)
+    close(ss.cost_engine.lmtd(110.0, 30.0), 61.5724)
     close(area, 32.4821)
     priced = ss.price_screening(
         settings, [item("X", ss.EXCHANGER, "area", area, "cooler", pressure=10.0)]
