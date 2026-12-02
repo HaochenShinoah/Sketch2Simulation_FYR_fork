@@ -1,0 +1,78 @@
+# Progress note: stream C-R, the rehearsal runner
+
+Brief: `docs/optimization/sprint/briefs/BRIEF_C-R_rehearsal.md`, read with `RULES.md`, every amendment in `briefs/AMENDMENTS.md` and `ANSWERS_FORMAT.md`.
+
+## Questions for Haochen
+
+1. **Oracle 3: approve the source sheet and both images** (brief, section 12, question 1). Step 3 (the fork's record of both renderings, without HYSYS) and step 5 (the fork build of the clean rendering) wait for this, and for Oracle 3's row in FREEZE.md's table "Development cases" with the drawing hashes. Step 3 also needs the key file in the folder it runs from; only you copy it. Steps 4, 6 and 7 do not wait. The files to look at are not written yet (step 1 and step 2 come next); this line will name them.
+2. **Live agent calls on Oracle 3** (brief, section 12, question 2). The approval of the fork's paid calls covers the fork. May the agents' live model calls (`--live-llm`) in steps 10 and 11 also run without asking each time? Without it those runs use the agents' fallbacks, and the rehearsal of record differs from the test command in that flag. Needed by Friday 4 December, 19:00.
+
+## Working folder and branch
+
+- Machine A, from 2 December about 01:00 until the move: the worktree folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\c-r-rehearsal-9bb307` (made by the desktop app), branch `sprint/c-r-rehearsal`, cut at 0a39ad4 (the head of `sprint/dec7`). `import sketch2sim` resolves inside that folder. Nothing is edited, switched or committed in the main checkout of machine A or in another session's folder.
+- Machine C, from Wednesday 2 December about 14:30: the main checkout `C:\work\Sketch2Simulation_FYR_fork`, the same branch (resume prompt below). From then on the folder on machine A does not push this branch.
+
+## Done (step, commit)
+
+| Step | What | Tests | Commit |
+|---|---|---|---|
+| 0 | Branch `sprint/c-r-rehearsal` cut at 0a39ad4 and pushed; this note | none | (this commit) |
+
+## Next step
+
+Step 1: Oracle 3's source sheet (`source.md`, `source.json`), answer sheet (`answers.json`) and workbook (`setting_oracle3.xlsx`) in `docs/optimization/sprint/dev_cases/oracle3/`, with `tests/optim/test_draw_oracle3.py`.
+
+Tonight and Wednesday morning on machine A only the steps that need no HYSYS and no live model call: 0, 1, 2, 7, and probes 21a and 21b written, green on the stand-in and reviewed by one review agent, but not run.
+
+## HYSYS runs
+
+None. No HYSYS is started on machine A by this stream.
+
+## Paid model calls
+
+0.
+
+## Decisions received
+
+- 2 December 2026, early morning (about 01:00): the stream started on machine A, in the worktree folder the app made, on Haochen's word of 1 December, late evening, that the night is used to push the work forward (relayed by the advising session). On machine A it does only the steps that need no HYSYS and no live model call. It moves to machine C on Wednesday at about 14:30.
+- Amendment 1 (cost rules of the screening estimate): received. Read for what Oracle 3 exercises in the estimate.
+- Amendment 2 (test values stay out of builder-facing documents): received. This stream read `FACTS.md` only at the head of `sprint/dec7` (0a39ad4), and only its section `base_case_for_tests`.
+- Amendment 3 (a new case through the cost estimate and the launcher): received. Oracle 3's cold cooler takes the refrigeration row and its feed has no price row; both flags must show in the ledger.
+- Amendment 4 (the input side of a new case): received. `case_basis.py` read with `git show origin/sprint/c-cb-case-basis:sketch2sim/optim/case_basis.py` at d8b9a7b; never imported from that branch. Its declared DEFAULT stage range is 10 to 100 equilibrium stages.
+- Amendment 5 (rules for every stream): received. Rules 15 to 20; progress notes name a test by its name and unit types only; requests through git; one stream per folder; the six-line resume prompt; the two permissions of 1 December (the chain command may end the AspenHysys.exe it started itself, by its recorded id, and no other; C-R runs the fork's paid model calls for Oracle 3 without asking each time and counts them here).
+- Amendment 6 (the minimum target): received. C-R's steps do not change while the gates hold; C-R is the named reserve (it parks at a step boundary if gate G4 or G5 is missed); requests to B-S2 wait until A1 to A3 are pushed; a request about `case_basis.py` goes to C-CB.
+- Amendment 7 (Wednesday starts at 13:00): received. Machines B and C from Wednesday 13:00; C-R on machine C from about 14:30.
+- Amendment 8 (B-S1 and C-CB on machine A on Tuesday night): received. Machine C starts C-R only. If the account's weekly usage reaches about 80 %, B-S1 and C-CB pause first.
+- Amendment 9 and RULES.md rule 17a (after a test's attempt 1; re-labelling a test as a case study): received; nothing in them for this stream now.
+
+## Requests to other streams
+
+None yet.
+
+## Requests received
+
+Read on 2 December at about 01:10, at the branch heads of A-S1 c816e48, A-S2 1a8380c, A-S3 66fd67d, B-S1 abc7720, B-S2 c53e727 and C-CB d8b9a7b: no request addressed to C-R.
+
+## What this stream read
+
+- In full, at 0a39ad4 of `sprint/dec7`: `RULES.md`, `briefs/BRIEF_C-R_rehearsal.md`, `briefs/AMENDMENTS.md`, `ANSWERS_FORMAT.md`, the C-R block and the introduction of `START_PROMPTS.md`, `PLAN.md` from its section "Three machines" to the end, and sections 1 to 10 of `briefs/BRIEF_B-S1_spec_loop.md`.
+- `FREEZE.md`: the Status, the table "Development cases", the section "Search profile, order and commands", the rules of the freeze and the section "Amendments to the rules". A listing of the headings of `FREEZE.md` showed the heading lines of the test sections; one of them names the source of a test. Nothing under those headings was read, the source was not opened or searched for, and nothing of it is used.
+- `FACTS.md`: only the section `base_case_for_tests`.
+- `case_basis.py` and the note `progress/C-CB.md` at the head of `origin/sprint/c-cb-case-basis` (d8b9a7b); in the other streams' notes, only the lines that name C-R.
+- At the start of the session the desktop app placed the index of Claude's auto-memory for this repository in the session's context. No memory file was opened, and nothing of it is used.
+- The shared notes folder of the session group (outside the repository) was listed by file name only. No note in it was opened: RULES.md rule 15 keeps build sessions out of the advising session's folders, and requests travel through git.
+
+## What exists only on machine A
+
+Nothing that the stream needs: every file of the stream is committed and pushed after each step. Kept on machine A and not needed on machine C: the worktree folder itself and its local branch `claude/c-r-rehearsal-9bb307` (the app's, unused, at 0a39ad4). This list is checked again before the move.
+
+## Resume prompt (machine C, from Wednesday 2 December about 14:30)
+
+```
+You continue sprint work stream C-R on machine C, in the main checkout C:\work\Sketch2Simulation_FYR_fork.
+There: git fetch; git switch sprint/c-r-rehearsal (no worktree folder on machine C holds it); git pull --ff-only.
+Read docs/optimization/sprint/RULES.md, briefs/BRIEF_C-R_rehearsal.md, briefs/AMENDMENTS.md and progress/C-R.md in full.
+Read the requests addressed to C-R in the other branches' progress notes and in REHEARSALS.md.
+Do the next step named in the progress note, editing only files your stream owns.
+Commit and push after each step and update the progress note. HYSYS only under the light gate.
+```
