@@ -5,15 +5,24 @@ variables are searched and every bound. Code builds the slots, reads the base va
 checks every answer and writes the file; the model makes only the choices, from a
 closed menu (amendment 6, decision 11).
 
-- **Slots.** With a skeleton file (cs4; the launcher's ``--variables``), the slots are
-  the skeleton's candidate variables and its structural tier, with their handles; a
-  variable the skeleton holds (``opposed_by: []``) stays held. Without one (a new case),
-  the slots come from ``a1_slots.py``. Before any call each slot's handle must be one
-  that E1 writes (``evaluator.write_kind``) and whose write the registry of verified COM
-  members holds (``REGISTRY_USE``); otherwise ``A1InputError``.
+- **Slots.** The presented path (``STRUCTURE.md`` 4.8): no skeleton; the slots come from
+  ``a1_slots.py``, on the values that the base folder's hand-over note
+  (``handover.json``) shows the base specifies. A base without the note (a bench base)
+  takes its slots from ``base_reads.json`` and the D0 record alone. With a skeleton file
+  (the launcher's ``--variables``; a bench test only), the slots are the skeleton's
+  candidate variables and its structural tier, with their handles; a variable the
+  skeleton holds (``opposed_by: []``) stays held. Before any call each slot's handle
+  must be one that E1 writes (``evaluator.write_kind``) and whose write the registry of
+  verified COM members holds (``REGISTRY_USE``); otherwise ``A1InputError``.
+- **What A1 reads** of the base folder (``STRUCTURE.md`` 4.8): ``plain_base.json``,
+  ``gate_record.json``, the ``structure_operations`` of ``d0_record.json`` (on a bench
+  base also its ``columns`` and ``handle_table``), ``base_reads.json``, the beds of
+  ``physical.json``, the Recycle names of ``lookup.json`` and the ``values`` of
+  ``handover.json``. Never ``base.hsc``, the drawing or the user sheet.
 - **Base values.** In this order: ``base_reads.json`` of the plain base folder, the
+  hand-over note's value (a bed's ``volume_m3`` of ``physical.json`` first), the
   ``reader`` (a ``constraints.Reader``), the skeleton's own ``initial``. A slot without
-  one is ``A1InputError``.
+  one is ``A1InputError`` on the skeleton path and no slot on the slot path.
 - **What the model sees** is written first to ``<log_dir>/a1_input.json``: ids,
   equipment, kinds, units, the handles' structural fields (object, name, the member's
   leading identifier, setter, index, spec, and whether a ``written_as`` rule exists),
@@ -53,6 +62,7 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from sketch2sim.optim.agents._harness import AgentContext, AgentOutcome, run_agent
@@ -60,7 +70,6 @@ from sketch2sim.optim.constraints import Read
 from sketch2sim.optim.design_basis import load_json
 from sketch2sim.optim.evaluator import EvaluatorError, write_kind
 from sketch2sim.optim.hysys.com_facts import Registry, load_registry
-from sketch2sim.optim.specification import KIND_OF_TYPE
 from sketch2sim.optim.variables import (
     Variable,
     VariablesError,
@@ -74,6 +83,30 @@ SCHEMA_NAME = "a1_variables"
 INPUT_FILE = "a1_input.json"
 INPUT_FORMAT = "b-s2-a1-input-1"
 PLAIN_BASE_FORMAT = "s2s-plain-base-1"
+HANDOVER_FORMAT = "s2s-handover-1"
+HANDOVER_VALUE_KEYS = ("object_kind", "object_name", "member", "value", "unit", "source", "ref")
+BENCH_NOTE = "no hand-over note (bench base)"
+"""What ``a1_input.json`` says of a base folder without ``handover.json``: a run on it is
+a bench run only (brief B-S2, task 2)."""
+
+KIND_OF_TYPE: Mapping[str, str] = MappingProxyType(
+    {
+        "heaterop": "heater",
+        "coolerop": "cooler",
+        "pumpop": "pump",
+        "compressor": "compressor",
+        "valveop": "valve",
+        "flashtank": "vessel",
+        "tankop": "vessel",
+        "mixerop": "mixer",
+        "teeop": "tee",
+        "pfreactorop": "pfr",
+        "distillation": "column",
+        "recycle": "recycle",
+    }
+)
+"""The registry's object kind of each HYSYS type name A1 meets (the kinds of
+``hysys_com_facts.json``); another type name is its own kind and gets no slot."""
 HANDBOOK_CSV = Path(__file__).with_name("handbook_heuristics.csv")
 HANDBOOK_COLUMNS = (
     "row_id",
@@ -255,8 +288,38 @@ class OperationInfo:
 
 
 @dataclass(frozen=True)
+class Bed:
+    """A plug-flow bed of ``physical.json`` (``STRUCTURE.md`` 4.6): its HYSYS name, its
+    outlet stream, its flow area, its void fraction and its volume (each as read)."""
+
+    hysys_name: str
+    outlet: str
+    area_m2: float
+    void_fraction: float | None = None
+    volume_m3: float | None = None
+
+
+@dataclass(frozen=True)
+class HandOverNote:
+    """The ``values`` of the base folder's ``handover.json`` (``STRUCTURE.md`` 4.8): per
+    (object kind, object name, member) the last write that was read back equal, with its
+    value, unit, origin (``source``) and reference."""
+
+    values: Mapping[tuple[str, str, str], Mapping[str, Any]]
+    book: str | None
+    sha256: str
+
+    def value(self, object_kind: str, object_name: str, member: str) -> Mapping[str, Any] | None:
+        return self.values.get((object_kind, object_name, member))
+
+
+@dataclass(frozen=True)
 class A1Inputs:
-    """What ``load_base_inputs`` read from a plain base folder (and the skeleton)."""
+    """What ``load_base_inputs`` read from a plain base folder (and the skeleton).
+
+    ``handover`` is None for a base folder without ``handover.json`` (a bench base); only
+    then do ``bench_columns`` and ``bench_handle_table`` hold the D0 record's ``columns``
+    and ``handle_table``."""
 
     base_folder: Path
     case_name: str
@@ -266,6 +329,11 @@ class A1Inputs:
     index_sha256: str
     skeleton: Mapping[str, Any] | None = None
     skeleton_path: Path | None = None
+    beds: tuple[Bed, ...] = ()
+    recycles: tuple[str, ...] = ()
+    handover: HandOverNote | None = None
+    bench_columns: Mapping[str, Any] = field(default_factory=dict)
+    bench_handle_table: Mapping[str, Any] = field(default_factory=dict)
 
 
 def _sha256_file(path: Path) -> str:
@@ -281,8 +349,8 @@ def _read_json(path: Path, what: str) -> Any:
 
 def operations_of(d0_record: Mapping[str, Any]) -> dict[str, OperationInfo]:
     """The operations of a D0 record: its ``structure_operations`` (HYSYS name ->
-    TypeName, feeds, products), the key ``specification.read_d0_record`` reads them
-    from. A1 needs nothing else of the record."""
+    TypeName, feeds, products). On a base with a hand-over note A1 needs nothing else of
+    the record."""
     given = d0_record.get("structure_operations") if isinstance(d0_record, Mapping) else None
     if not isinstance(given, Mapping):
         raise A1InputError("d0_record.json has no structure_operations")
@@ -297,11 +365,69 @@ def operations_of(d0_record: Mapping[str, Any]) -> dict[str, OperationInfo]:
     return out
 
 
+def _beds_of(physical: Any) -> tuple[Bed, ...]:
+    """The beds of ``physical.json``: each with a name, an outlet and a flow area above 0;
+    ``void_fraction`` and ``volume_m3`` when given."""
+    given = physical.get("beds") if isinstance(physical, Mapping) else None
+    if given is None:
+        return ()
+    if not isinstance(given, list):
+        raise A1InputError("physical.json: beds is a list")
+    beds = []
+    for i, bed in enumerate(given):
+        where = f"physical.json beds[{i}]"
+        if not isinstance(bed, Mapping) or not isinstance(bed.get("hysys_name"), str):
+            raise A1InputError(f"{where}: needs its hysys_name")
+        area = bed.get("area_m2")
+        if not _finite(area) or not area > 0:
+            raise A1InputError(f"{where}: area_m2 is a number above 0")
+        optional = {}
+        for key in ("void_fraction", "volume_m3"):
+            value = bed.get(key)
+            if value is not None and not _finite(value):
+                raise A1InputError(f"{where}: {key} is a finite number")
+            optional[key] = None if value is None else float(value)
+        beds.append(Bed(bed["hysys_name"], str(bed.get("outlet") or ""), float(area), **optional))
+    return tuple(beds)
+
+
+def _recycles_of(lookup: Any) -> tuple[str, ...]:
+    names = lookup.get("names") if isinstance(lookup, Mapping) else None
+    recycles = names.get("recycle") if isinstance(names, Mapping) else None
+    if recycles is None:
+        return ()
+    if not isinstance(recycles, list) or not all(isinstance(n, str) for n in recycles):
+        raise A1InputError("lookup.json: names.recycle is a list of names")
+    return tuple(recycles)
+
+
+def _hand_over_note(path: Path) -> HandOverNote:
+    """``handover.json``'s ``values``, keyed by (object kind, object name, member)."""
+    note = _read_json(path, "handover.json")
+    if not isinstance(note, Mapping) or note.get("format") != HANDOVER_FORMAT:
+        raise A1InputError(f"{path}: not a hand-over note of format {HANDOVER_FORMAT}")
+    given = note.get("values")
+    if not isinstance(given, list):
+        raise A1InputError(f"{path}: values is a list")
+    values: dict[tuple[str, str, str], Mapping[str, Any]] = {}
+    for i, entry in enumerate(given):
+        if not isinstance(entry, Mapping) or any(k not in entry for k in HANDOVER_VALUE_KEYS):
+            raise A1InputError(f"{path}: values[{i}] needs {', '.join(HANDOVER_VALUE_KEYS)}")
+        key = (str(entry["object_kind"]), str(entry["object_name"]), str(entry["member"]))
+        if key in values:
+            raise A1InputError(f"{path}: values names {'/'.join(key)} twice")
+        values[key] = dict(entry)
+    book = note.get("book")
+    return HandOverNote(values, str(book) if book is not None else None, _sha256_file(path))
+
+
 def load_base_inputs(base_folder: Path | str, skeleton: Path | str | None = None) -> A1Inputs:
-    """Read the plain base folder (``docs/optimization/sprint/BASE_FOLDER.md``): the
-    index and its hashes, the gate record (status ok), the D0 record's operations and
-    the optional ``base_reads.json``; and the skeleton variables file when one is given
-    (cs4). ``base.hsc`` is never opened."""
+    """Read the plain base folder (``docs/optimization/sprint/BASE_FOLDER.md``;
+    ``STRUCTURE.md`` 4.8): the index and its hashes, the gate record (status ok), the D0
+    record's operations, the optional ``base_reads.json``, the beds of
+    ``physical.json``, the Recycle names of ``lookup.json`` and the hand-over note
+    ``handover.json`` (optional: a bench base has none); and the skeleton variables file
+    when one is given (a bench test). ``base.hsc`` is never opened."""
     folder = Path(base_folder)
     index_path = folder / "plain_base.json"
     index = _read_json(index_path, "plain_base.json")
@@ -326,7 +452,22 @@ def load_base_inputs(base_folder: Path | str, skeleton: Path | str | None = None
     gate = _read_json(folder / files["gate_record"], "gate_record.json")
     if not isinstance(gate, Mapping) or gate.get("status") != "ok":
         raise A1InputError(f"{folder}: the gate record's status is not ok")
-    operations = operations_of(_read_json(folder / files["d0_record"], "d0_record.json"))
+    d0_record = _read_json(folder / files["d0_record"], "d0_record.json")
+    operations = operations_of(d0_record)
+    handover = None
+    if "handover" in optional:
+        handover = _hand_over_note(folder / optional["handover"])
+    beds: tuple[Bed, ...] = ()
+    if "physical" in files:
+        beds = _beds_of(_read_json(folder / files["physical"], "physical.json"))
+    recycles: tuple[str, ...] = ()
+    if "lookup" in files:
+        recycles = _recycles_of(_read_json(folder / files["lookup"], "lookup.json"))
+    bench_columns: Mapping[str, Any] = {}
+    bench_handle_table: Mapping[str, Any] = {}
+    if handover is None:  # a bench base: the D0 record alone gives the columns' parts
+        bench_columns = dict(d0_record.get("columns") or {})
+        bench_handle_table = dict(d0_record.get("handle_table") or {})
     base_reads: dict[str, float] = {}
     if "base_reads" in optional:
         raw = _read_json(folder / optional["base_reads"], "base_reads.json")
@@ -354,6 +495,11 @@ def load_base_inputs(base_folder: Path | str, skeleton: Path | str | None = None
         index_sha256=_sha256_file(index_path),
         skeleton=data,
         skeleton_path=skeleton_path,
+        beds=beds,
+        recycles=recycles,
+        handover=handover,
+        bench_columns=bench_columns,
+        bench_handle_table=bench_handle_table,
     )
 
 
@@ -392,6 +538,8 @@ class Slot:
     base_value: float
     base_source: str
     entry: Mapping[str, Any] = field(default_factory=dict)  # the skeleton's entry, if any
+    origin: str | None = None  # the hand-over note's origin of the base value, if any
+    context: Mapping[str, Any] | None = None  # e.g. a bed's flow area, shown to the model
 
     @property
     def structural(self) -> bool:
@@ -454,12 +602,8 @@ def unit_kind_of(handle: Any, operations: Mapping[str, OperationInfo]) -> str:
     return "stream"
 
 
-_EXTRA_KINDS = {"valveop": "valve"}
-"""TypeNames that ``specification.KIND_OF_TYPE`` does not hold (it has no valve)."""
-
-
 def _kind(type_name: str) -> str:
-    return KIND_OF_TYPE.get(type_name, _EXTRA_KINDS.get(type_name, type_name))
+    return KIND_OF_TYPE.get(type_name, type_name)
 
 
 def registry_problems(variable: Variable, kind: str, registry: Registry, operations: Mapping[str, OperationInfo]) -> list[str]:
@@ -609,28 +753,34 @@ def build_input(
         for c in constraints_of(inputs)
     ]
     fitting = {row.row_id for slot in slots for row in _rows_for(slot, rows)}
+
+    def variable(s: Slot) -> dict[str, Any]:
+        out = {
+            "id": s.id,
+            "equipment": s.equipment,
+            "unit": s.unit,
+            "unit_kind": s.unit_kind,
+            "slot": s.slot,
+            "quantity": s.quantity,
+            "handle": s.prompt_handle(),
+            "write_kind": s.write_kind,
+            "held": s.held,
+            "base_value": s.base_value,
+            "base_source": s.base_source,
+            "handbook_rows": [row.row_id for row in _rows_for(s, rows)],
+        }
+        if s.origin is not None:
+            out["base_origin"] = s.origin
+        if s.context:
+            out["context"] = dict(s.context)
+        return out
+
     return {
         "format": INPUT_FORMAT,
         "case_name": inputs.case_name,
-        "path": "skeleton" if inputs.skeleton is not None else "slots",
-        "variables": [
-            {
-                "id": s.id,
-                "equipment": s.equipment,
-                "unit": s.unit,
-                "unit_kind": s.unit_kind,
-                "slot": s.slot,
-                "quantity": s.quantity,
-                "handle": s.prompt_handle(),
-                "write_kind": s.write_kind,
-                "held": s.held,
-                "base_value": s.base_value,
-                "base_source": s.base_source,
-                "handbook_rows": [row.row_id for row in _rows_for(s, rows)],
-            }
-            for s in slots
-            if not s.structural
-        ],
+        "path": "skeleton (bench test only)" if inputs.skeleton is not None else "slots",
+        "hand_over_note": "handover.json" if inputs.handover is not None else BENCH_NOTE,
+        "variables": [variable(s) for s in slots if not s.structural],
         "structural": [
             {
                 "id": s.id,
@@ -661,6 +811,7 @@ For each variable in "variables" give:
 - confidence: from 0 to 1, how sure you are that the flowsheet converges and stays meaningful over the whole range.
 - opposed_by: for a kept variable, the ids of the objectives or outcome constraints that pull it in opposite directions (moving it one way improves one of them and worsens another); this trade-off is why it is searched. For a held variable, an empty list.
 For each entry in "structural" (an integer held during this search) give whole-number lower and upper with lower < base_value < upper.
+A variable may carry base_origin (who set the base value when the base case was built: the user's sheet, a default row, a rule or an agent) and context. A reactor bed's variable is its volume in m3, written as the tube length (volume divided by the bed's flow area in context); its context also gives the void fraction.
 
 Choose ranges wide enough to show the trade-offs and narrow enough that the base case still converges at the edges: stay inside the phase the base case is in, respect the constraints, and prefer the handbook rows where they fit. Hold a variable when no trade-off opposes it.
 Use each id exactly once. Answer with one JSON object that follows the schema."""
@@ -1064,7 +1215,12 @@ __all__ = [
     "A1Inputs",
     "A1Result",
     "AGENT",
+    "BENCH_NOTE",
+    "Bed",
     "DROPPED_FROM_SKELETON",
+    "HANDOVER_FORMAT",
+    "HandOverNote",
+    "KIND_OF_TYPE",
     "FALLBACK_CONFIDENCE",
     "FALLBACK_PROVENANCE",
     "FALLBACK_SPAN",

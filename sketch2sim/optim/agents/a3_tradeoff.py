@@ -298,7 +298,7 @@ def build_tables(search_folder: Path, rows: Sequence[Mapping], base_case_id: str
 _NUMBER = re.compile(
     r"(?<![\w.])(?<![A-Za-z]-)[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?"
 )
-"""A number written in a text: not part of a word or a tag (``CO2e``, ``R-101``)."""
+"""A number written in a text: not part of a word or a tag (``CO2e``, ``X-201``)."""
 
 
 def numbers_in(text: str) -> list[str]:

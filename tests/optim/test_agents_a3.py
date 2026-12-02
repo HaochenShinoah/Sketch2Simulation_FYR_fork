@@ -197,7 +197,7 @@ def test_rounding_at_the_digits_written_passes_and_a_tag_is_no_number(folder):
         assert a3.text_problems(f"about {written}", t, "x") == []
     assert a3.text_problems("about 17", t, "x")
     assert a3.text_problems("about 1,000", t, "x")
-    assert a3.numbers_in("CO2e at R-101 and V3 is 5 or -2.5") == ["5", "-2.5"]
+    assert a3.numbers_in("CO2e at X-201 and V3 is 5 or -2.5") == ["5", "-2.5"]
     assert a3.text_problems("point 14 has CO2e at its limit", t, "x") == []
 
 

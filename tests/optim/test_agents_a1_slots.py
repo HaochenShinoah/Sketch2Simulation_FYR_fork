@@ -98,16 +98,16 @@ def test_a_slot_without_a_base_value_is_listed_not_offered(tmp_path):
     assert any(r.startswith("P-1_P_out: no base value") for r in no_slot)
 
 
-def test_the_manifest_s_active_specs_that_are_not_fixed_are_preferred(tmp_path):
+def test_the_manifest_is_not_read(tmp_path):
+    # STRUCTURE.md 4.8: A1 reads the D0 record, not the spec manifest; on a bench base the
+    # column's specs are the D0 record's handle table's
     manifest = {"units": {"COL-1": {"specs": [
-        {"name": "Recovery", "type": "clmcomprecoveryspec", "active": True, "role": "tunable"},
-        {"name": "Purity", "type": "clmcompfracspec", "active": True, "role": "fixed"}]}}}
+        {"name": "Recovery", "type": "clmcomprecoveryspec", "active": True, "role": "tunable"}]}}}
     reads = {**SLOT_READS, "column_spec|COL-1/Recovery|GoalValue|-": 0.95}
     inputs = a1.load_base_inputs(write_slot_base(tmp_path / "base", reads=reads, manifest=manifest))
     slots, _ = a1_slots.slots_for(inputs, None, load_registry())
     ids = {s.id for s in slots}
-    assert "COL-1_Recovery" in ids and "COL-1_Reflux_Ratio" not in ids
-    assert next(s for s in slots if s.id == "COL-1_Recovery").quantity == "recovery"
+    assert "COL-1_Recovery" not in ids and "COL-1_Reflux_Ratio" in ids
 
 
 def test_propose_without_a_skeleton_writes_a_complete_file(tmp_path):
@@ -156,4 +156,4 @@ def test_a_case_with_no_slot_at_all_is_refused(tmp_path):
 
 
 def test_slot_ids_hold_no_forbidden_character():
-    assert a1_slots.slot_id("T-101 Benzene Column", "Reflux.Ratio:x") == "T-101_Benzene_Column_Reflux_Ratio_x"
+    assert a1_slots.slot_id("X-9 Splitter Column", "Reflux.Ratio:x") == "X-9_Splitter_Column_Reflux_Ratio_x"

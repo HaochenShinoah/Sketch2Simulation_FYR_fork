@@ -464,7 +464,7 @@ def build_parser() -> argparse.ArgumentParser:
         agent.add_argument("--again", action="store_true", help="allow a second live call in the folder")
         if name == "a1":
             agent.add_argument("--base", required=True, type=Path, help="the plain base folder (read only)")
-            agent.add_argument("--skeleton", type=Path, help="the skeleton variables file (cs4)")
+            agent.add_argument("--skeleton", type=Path, help="the skeleton variables file (a bench test only)")
         else:
             agent.add_argument("--search-folder", required=True, type=Path,
                                help="the stored search folder (read only)")

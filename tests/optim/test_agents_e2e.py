@@ -1,5 +1,5 @@
 """The real agents A1, A2 and A3 through A-S1's launcher on the stand-in (brief B-S2
-section 4, step 5; cs4's path: the skeleton is given).
+section 4, step 5; the skeleton path, a bench test: the skeleton is given).
 
 One stand-in launcher run (A-S1's ``Case`` on the fake backend) with ``--agents on``,
 B-S2's own A1, A2 and A3 behind A-S1's seam and the fake model ``ObedientModel``; A4 is
@@ -42,19 +42,19 @@ def real_agents(model: ObedientModel) -> rs.AgentHooks:
     )
 
 
-def test_the_real_agents_drive_a_stand_in_run_on_cs4s_path(tmp_path, chooser_hook, observer_hook):
+def test_the_real_agents_drive_a_stand_in_run_on_the_skeleton_path(tmp_path, chooser_hook, observer_hook):
     case = t_rs.Case(tmp_path, budget=12)
     model = ObedientModel()
     code = case.run(
         arm="engine",
         agents=True,
-        variables=case.variables,  # the skeleton: cs4's path
+        variables=case.variables,  # the skeleton path (a bench test)
         agent_hooks=real_agents(model),
         a4_hooks=t_rs.StubA4().hooks(),
         verify_front=True,
     )
     assert code == 0, case.output
-    run = case.runs / "cs4_s1_test"
+    (run,) = [p for p in case.runs.iterdir() if (p / "agents").is_dir()]
     agents = run / "agents"
 
     # A1: once, from the model; its input holds no bound; the skeleton's held variables stay held

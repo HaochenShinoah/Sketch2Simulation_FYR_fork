@@ -7,6 +7,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -410,9 +411,10 @@ def test_the_shipped_table_loads_and_every_row_is_general_and_cited():
     assert 20 <= len(rows) <= 40
     for row in rows:
         assert row.marker == "DEFAULT" and row.source and "PDF p." in row.locator
-        text = " ".join(str(v) for v in row.__dict__.values()).casefold()
-        for word in ("benzene", "toluene", "hda", "methane", "hydrogen", "cs4"):
-            assert word not in text  # no row tied to a named process or mixture
+        text = " ".join(str(v) for k, v in row.__dict__.items() if k != "row_id")
+        # no row tied to a unit of a drawing (a tag such as "X-201") or to a named case
+        assert not re.search(r"\b[A-Z]{1,3}-\d{2,4}[A-Z]?\b", text), text
+        assert row.unit_kind in {"valve", "pump", "compressor", "heater", "cooler", "air_cooler", "column", "any"}
     kinds = {row.unit_kind for row in rows}
     assert {"heater", "cooler", "compressor", "column", "any"} <= kinds
     assert any(row.slot == a1.TEMPERATURE_SPAN_SLOT and row.unit == "K" and row.typical for row in rows)

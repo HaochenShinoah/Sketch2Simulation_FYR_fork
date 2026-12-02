@@ -19,7 +19,7 @@ called and the default is returned with ``rules["a2_not_called"]``.
 
 The model sees variable ids, bounds, the screening's counts and normalized mu*, the
 default's ranking and its choice; no drawing, no case text and no hand-written bound
-(on cs4 the bounds are A1's).
+(with a skeleton file the bounds are A1's too).
 """
 
 from __future__ import annotations
