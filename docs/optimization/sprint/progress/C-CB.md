@@ -14,11 +14,12 @@ None yet.
 
 ## Done (step, commit)
 
-- Step 0: branch, signatures fixed (below), this note. Commit: this commit.
+- Step 0: branch, signatures fixed (below), this note. Commit 9e4db39.
+- Step 1: `sketch2sim/optim/case_basis.py` and `tests/optim/test_case_basis.py`; `pytest tests\optim\test_case_basis.py -q`: 122 passed. Commit 2a09b9e.
 
 ## Next step
 
-Step 1: `case_basis.py` and `test_case_basis.py`, tests green, pushed. Step 2: one review agent over both files, fixes, push. Step 3: this note lists each function, each DEFAULT with its source, and what B-S1 and C-R may rely on; then stop ("parked after the push").
+Step 2: one review agent over both files (running), fixes, push. Step 3: this note lists each function, each DEFAULT with its source, and what B-S1 and C-R may rely on; then stop ("parked after the push").
 
 ## Signatures (fixed at step 0; not changed afterwards)
 
