@@ -16,6 +16,8 @@ from sketch2sim.optim import (
 )
 from sketch2sim.optim.design_basis import parse_design_basis
 from sketch2sim.optim.settings import TEMPLATE_PATH, load_settings, settings_sha256
+
+from .a_s2_helpers import BENCH_WORKBOOK  # part P12b: cs4's rows, bench input
 from tests.optim import test_completion_run as d0
 from tests.optim import test_scenario_run as w9_examples
 from tests.optim.conftest import fill_run
@@ -151,7 +153,7 @@ def test_duplicate_cost_limitations_are_rejected_by_the_register_and_w9():
 
 def resolved_settings(tmp_path):
     template = tmp_path / "settings.xlsx"
-    shutil.copyfile(TEMPLATE_PATH, template)
+    shutil.copyfile(BENCH_WORKBOOK, template)
     resolved = load_settings(fill_run(template)).data
     resolved["sha256"] = settings_sha256(resolved)
     return resolved

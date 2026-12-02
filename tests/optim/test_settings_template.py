@@ -146,6 +146,15 @@ def template():
     wb.close()
 
 
+@pytest.fixture(scope="module")
+def bench_template():
+    from .a_s2_helpers import BENCH_WORKBOOK  # part P12b: cs4's rows, bench input
+
+    wb = openpyxl.load_workbook(BENCH_WORKBOOK)
+    yield wb
+    wb.close()
+
+
 def table_rows(wb, name):
     for ws in wb.worksheets:
         if name in ws.tables:
@@ -183,9 +192,9 @@ def values_to_check(wb) -> list[str]:
     return lines
 
 
-def test_material_price_assumptions_are_listed_on_the_readme(template):
-    rows = {row["material"]: row for row in table_rows(template, "tbl_prices")}
-    flags = values_to_check(template)
+def test_material_price_assumptions_are_listed_on_the_readme(bench_template):
+    rows = {row["material"]: row for row in table_rows(bench_template, "tbl_prices")}
+    flags = values_to_check(bench_template)
     for material in ("toluene", "hydrogen"):
         row = rows[material]
         assert row["basis"] == "spot"
@@ -297,6 +306,8 @@ def test_every_default_carries_a_source_and_a_year(template):
         for row in table_rows(template, name):
             if "key" in row and (row["value"] is None or row["key"] in user_inputs):
                 continue
+            if all(value is None for value in row.values()):
+                continue  # the blank row of an empty Table, which C0 skips (part P12b)
             assert row.get("source"), (name, row)
             if name in {"tbl_capex_items", "tbl_capex_pressure", "tbl_capex_sizing"}:
                 # These three tables carry their edition and year in the citation.
