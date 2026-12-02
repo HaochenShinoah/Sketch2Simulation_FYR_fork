@@ -42,10 +42,12 @@ closed menu (amendment 6, decision 11).
   (unit kind, slot, unit) and contains the bounds; at least one variable kept; then the
   built file through ``parse_variables``, ``check_ready_for_search``, ``check_bounds``,
   ``write_kind`` and the registry, with the skeleton's constraints unchanged.
-- **The fallback** (labelled, ``provenance: default:a1_fallback``): per slot the fitting
-  handbook row's range widened to contain the base value, else the base value
-  +- ``FALLBACK_SPAN`` of itself for a positive ratio-scale quantity, else the slot is
-  held; ``class`` ``guess``, ``confidence`` ``FALLBACK_CONFIDENCE``.
+- **The fallback** (labelled, ``provenance: default:a1_fallback``): per slot the range of a
+  handbook row of the slot's own quantity that holds the base value strictly inside it
+  and passes the physical checks; else the slot is held at its base value (amendment 18,
+  K8: no span is invented around a base value); a structural entry is held with the
+  neighbouring whole numbers as its bounds; ``class`` ``guess``, ``confidence``
+  ``FALLBACK_CONFIDENCE``.
 
 Code writes ``id``, ``equipment``, ``kind``, ``unit``, ``hysys_handle`` (unchanged from
 the skeleton), ``initial`` (the base value) and ``provenance`` (``default:<row_id>``
@@ -129,18 +131,19 @@ DROPPED_FROM_SKELETON = ("lower", "upper", "class", "confidence", "justification
 _PROSE_KEYS = frozenset({"note", "from", "source", "slack_scale", "handled_by", "enforced_by", "status"})
 """Free-text keys left out of everything the model sees (they may hold numbers)."""
 
-FALLBACK_SPAN = 0.25
-"""DEFAULT (brief B-S2 section 4, step 3: "base +-25%"; FACTS.md, four_agents; Haochen
-to confirm): the fallback's relative half-width for a positive ratio-scale quantity."""
-
 FALLBACK_CONFIDENCE = 0.3
-"""DEFAULT (brief B-S2 section 4, step 3; Haochen to confirm)."""
+"""DEFAULT (brief B-S2 section 4, step 3): the label ``confidence`` of a fallback entry. It
+only labels the entry; no code reads it to decide anything."""
 
 FALLBACK_PROVENANCE = "default:a1_fallback"
-TEMPERATURE_SPAN_SLOT = "temperature_span"
-"""The handbook row whose ``typical`` (in K) is the fallback's half-width for a
-temperature (brief B-S2 section 4, step 3: "base +- the CSV's DEFAULT temperature
-span")."""
+
+HELD_SPAN_REL = 1e-6
+HELD_SPAN_MIN = 1e-9
+"""A held variable's bounds: its base value +- ``HELD_SPAN_REL`` of itself (at least
+``HELD_SPAN_MIN``), only so that the file's rule ``lower < initial < upper`` holds. A held
+variable is never searched, so these bounds are a numerical tolerance, not a range of the
+process. In a fallback, A1 holds each variable that has no handbook range at its base
+value; no span is invented around a base value (amendment 18, K8)."""
 ABSOLUTE_ZERO_C = -273.15  # physics, not a handbook value
 CLASSES = ("heuristic", "guess")
 
@@ -1085,9 +1088,8 @@ def fallback_file(
         lower, upper = _fallback_bounds(slot, rows)
         keep = not slot.held and lower is not None
         if lower is None:
-            held.append(slot.id)
-            span = max(abs(slot.base_value) * FALLBACK_SPAN, 1e-6)
-            lower, upper = slot.base_value - span, slot.base_value + span
+            held.append(slot.id)  # no handbook range: held at its base value (K8)
+            lower, upper = held_bounds(slot.base_value)
         skeleton_opposed = list(slot.entry.get("opposed_by") or [])
         variables.append(
             _entry_for(
@@ -1099,36 +1101,33 @@ def fallback_file(
     structural = []
     for slot in slots:
         if slot.structural:
-            step = max(1, round(abs(slot.base_value) * FALLBACK_SPAN))
-            structural.append(_structural_entry(slot, max(1, int(slot.base_value) - step), int(slot.base_value) + step))
+            # held during every search: the neighbouring whole numbers, so that the file's
+            # rule lower < initial < upper holds (no span invented around the base value)
+            base = int(slot.base_value)
+            structural.append(_structural_entry(slot, max(1, base - 1), base + 1))
     data = {"variables": variables, "structural_tier": structural, **_skeleton_rest(inputs)}
     return data, tuple(held)
 
 
+def held_bounds(base: float) -> tuple[float, float]:
+    """The formal bounds of a held variable (``HELD_SPAN_REL``): never searched."""
+    span = max(abs(base) * HELD_SPAN_REL, HELD_SPAN_MIN)
+    return base - span, base + span
+
+
 def _fallback_bounds(slot: Slot, rows: Sequence[HandbookRow]) -> tuple[float | None, float | None]:
+    """The range of a handbook row of the slot's own quantity that holds the base value
+    strictly inside it and passes the physical checks; else ``(None, None)``: the slot is
+    held at its base value (amendment 18, K8). A range that does not hold the base value
+    bounds nothing here; no span is invented around a base value."""
     base = slot.base_value
     for row in _rows_for(slot, rows):
         if not row.bounds_slot(slot) or row.low is None or row.high is None:
             continue
-        lower, upper = row.low, row.high
-        if not lower < base:
-            lower = base - abs(base) * FALLBACK_SPAN if base != 0 else -FALLBACK_SPAN
-        if not base < upper:
-            upper = base + abs(base) * FALLBACK_SPAN if base != 0 else FALLBACK_SPAN
-        if not _physical_problems(slot, lower, upper):
-            return lower, upper
-    if slot.quantity in (*RATIO_SCALE, "reflux_ratio") and base > 0:
-        return base * (1 - FALLBACK_SPAN), base * (1 + FALLBACK_SPAN)
-    if slot.quantity == "temperature":
-        span = next(
-            (row.typical for row in rows
-             if row.slot == TEMPERATURE_SPAN_SLOT and row.unit == "K" and row.typical),
-            None,
-        )
-        if span is not None and base - span > ABSOLUTE_ZERO_C:
-            return base - span, base + span
-    if slot.quantity == "split_fraction" and 0 < base < 1:
-        return max(base * (1 - FALLBACK_SPAN), base / 2), min(base * (1 + FALLBACK_SPAN), (1 + base) / 2)
+        if not row.low < base < row.high:
+            continue
+        if not _physical_problems(slot, row.low, row.high):
+            return row.low, row.high
     return None, None
 
 
@@ -1223,8 +1222,9 @@ __all__ = [
     "KIND_OF_TYPE",
     "FALLBACK_CONFIDENCE",
     "FALLBACK_PROVENANCE",
-    "FALLBACK_SPAN",
     "HANDBOOK_COLUMNS",
+    "HELD_SPAN_MIN",
+    "HELD_SPAN_REL",
     "HANDBOOK_CSV",
     "HandbookRow",
     "INPUT_FILE",
@@ -1237,6 +1237,7 @@ __all__ = [
     "check_answer",
     "check_file",
     "fallback_file",
+    "held_bounds",
     "load_base_inputs",
     "load_handbook",
     "operations_of",

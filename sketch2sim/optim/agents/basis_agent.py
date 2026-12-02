@@ -10,10 +10,14 @@ it as ``STRUCTURE.md`` 4.3 lists, and writes ``basis/<run_id>/basis_block.json``
 
 There is no fallback in code. After the harness's last refused try the stage writes
 ``basis/<run_id>/questions.json`` with the harness's fallback reason, and the call record
-carries ``source`` ``fallback``: a named stop. Two named stops come before any call: a
-unit of a type that the chain cannot build (``unit_type``: neither a type of the build
-stage's templates nor a ``from`` type of D0's closed list; ``STRUCTURE.md`` section 1),
-and a fork record with no column, or with more than one (``column_count``).
+carries ``source`` ``fallback``: a named stop. Three named stops come before any call: a
+drawn return of a column that the chain's fold function reports and does not fold (by
+that function's own name, as stage d0 stops; amendment 20, 20.2.2, point 11); a unit of a
+type that the chain cannot build (``unit_type``: neither a type of the build stage's
+templates nor a ``from`` type of D0's closed list; ``STRUCTURE.md`` section 1); and a
+fork record with no column, or with more than one (``column_count``). The stage reads the
+fork record through the fold: the cycles, the units, the streams and the tears are those
+of the folded record, so a folded loop asks no tear.
 
 What the agent sees (``RULES.md`` rule 16; ``STRUCTURE.md`` 4.1, item 4): the units'
 ids, labels and HYSYS types; the streams' ids, labels and ends; the cycles of the graph;
@@ -28,7 +32,8 @@ The code of other streams stands behind one seam (:class:`Seam`, :func:`load_sea
 B-S1's ``d0_driver`` (``PACKAGE_ALIASES``, ``resolve_package``, ``read_fork_build``,
 ``condenser_type``, ``hysys_stages``) with the rows ``COLUMN-STAGES-MIN`` and
 ``COLUMN-STAGES-MAX`` of ``spec_loop/defaults.csv`` and the types of
-``spec_loop/templates.py``'s ``TEMPLATES``, and C-CB's
+``spec_loop/templates.py``'s ``TEMPLATES``, B-S1's one fold function (or, until it is in
+the checkout, ``d0_driver.reflux_returns``, which folds nothing), and C-CB's
 ``case_basis.default_stages``. On ``sprint/int-gen-1`` :func:`load_seam` imports them;
 the stand-in tests pass made-up functions. Nothing of that code is copied here.
 
@@ -84,6 +89,12 @@ EXIT = {"ok": 0, "refused": 2, "named_stop": 6, "error": 8}
 STOP_COLUMN_COUNT = "column_count"
 STOP_UNIT_TYPE = "unit_type"
 STOP_AGENT = "agent_fallback"
+
+BASIS_BUDGET_S = 1500.0
+"""The wall budget of the basis call (``run_agent``'s ``budget_s``). The chain command gives
+stage ``basis`` a cap of its own (C-R's, 30 minutes, with no grace), and three tries of the
+pin's 600 s could fill it; with this budget no try starts that could not end inside 25
+minutes, so the named stop and its ``questions.json`` are written before such a cap."""
 
 UNIT_VIEW = Path("fork/logs/step7_unit_view.json")
 TOPOLOGY = Path("fork/logs/step9_topology.json")
@@ -161,6 +172,29 @@ class SeamMissing(RuntimeError):
 
 
 @dataclass(frozen=True)
+class FoldStop:
+    """A return that the fold function reports and does not fold: stage basis stops by its
+    name before the paid call (amendment 20, 20.2.2, point 11), as stage d0 does."""
+
+    name: str
+    message: str
+    questions: tuple[Mapping[str, Any], ...] = ()
+
+
+@dataclass(frozen=True)
+class Folded:
+    """What the fold of the fork record gives stage basis: the folded step 7, step 9 and
+    build (the input unchanged when nothing is folded), the returned streams that it
+    removed, and the returns that it reports and does not fold."""
+
+    unit_view: Mapping[str, Any]
+    topology: Mapping[str, Any]
+    build: Any
+    folded: tuple[str, ...] = ()
+    stops: tuple[FoldStop, ...] = ()
+
+
+@dataclass(frozen=True)
 class Seam:
     """The code of other streams that stage ``basis`` calls, in one place.
 
@@ -172,7 +206,10 @@ class Seam:
     count into the tray section's (trays, feed tray); ``stage_range`` is (lowest,
     highest) number of stages; ``unit_types`` are the HYSYS types that the build stage has
     value slots for (B-S1's ``templates.TEMPLATES``; ``STRUCTURE.md`` section 1, a closed
-    list); ``default_stages(**inputs)`` is the DEFAULT stage rule."""
+    list); ``default_stages(**inputs)`` is the DEFAULT stage rule; ``fold(unit view,
+    topology, build, answers)`` is the chain's one fold of a drawn reflux return
+    (amendment 20, 20.2.2, point 5; B-S1's ``reflux_fold.fold_returns``), giving
+    :class:`Folded` (None: nothing is folded)."""
 
     package_list: tuple[str, ...]
     resolve_package: Callable[[str], str]
@@ -182,6 +219,7 @@ class Seam:
     stage_range: tuple[int, int]
     unit_types: frozenset[str]
     default_stages: Callable[..., Any] | None = None
+    fold: Callable[[Mapping[str, Any], Mapping[str, Any], Any, Mapping[str, Any] | None], Folded] | None = None
     origin: str = "stand-in"
 
 
@@ -221,8 +259,109 @@ def load_seam() -> Seam:
         stage_range=(low, high),
         unit_types=frozenset(t for t in templates.TEMPLATES if t != "feed"),
         default_stages=case_basis.default_stages,
+        fold=fold_from_spec_loop(
+            d0_driver, lambda answers: AnswerSheet(path=Path("answers.json"), sha256="", data=answers)
+        ),
         origin="spec_loop.d0_driver, spec_loop/defaults.csv, case_basis",
     )
+
+
+FOLD_MODULE = "sketch2sim.optim.spec_loop.reflux_fold"
+FOLD_FUNCTION = "fold_returns"
+"""The one fold function of the chain (amendment 20, 20.2.2, point 5), as B-S1 names it in
+its note (section H5): ``fold_returns(unit_view, topology, build, *, sheet=None)``."""
+STOP_DRAWN_RETURN = "drawn_reflux_return"
+"""Stage d0's name for a drawn reflux return that is not folded (B-S1's ``d0_driver``)."""
+
+
+def fold_from_spec_loop(
+    d0_driver: Any, answer_sheet: Callable[[Mapping[str, Any]], Any] | None = None
+) -> Callable[[Mapping[str, Any], Mapping[str, Any], Any, Mapping[str, Any] | None], Folded] | None:
+    """The fold for the seam: B-S1's one fold function when its module is in the checkout,
+    given the user sheet as ``answer_sheet`` makes it (so that an answer added by the user
+    stops the stage as it stops stage d0); until then today's detection
+    (``d0_driver.reflux_returns``), which folds nothing and reports each return that it
+    finds, so that the stage stops by stage d0's name before its paid call; None when
+    neither exists."""
+    import importlib
+
+    try:
+        module = importlib.import_module(FOLD_MODULE)
+    except ImportError:
+        module = None
+    function = getattr(module, FOLD_FUNCTION, None) if module is not None else None
+    if function is not None:
+
+        def fold(unit_view, topology, build, answers=None):
+            sheet = answer_sheet(answers) if answer_sheet is not None and answers is not None else None
+            return folded_from(function(unit_view, topology, build, sheet=sheet))
+
+        return fold
+    detect = getattr(d0_driver, "reflux_returns", None)
+    if detect is None:
+        return None
+    return lambda unit_view, topology, build, answers=None: detection_only(detect(build), unit_view, topology, build)
+
+
+def _field(value: Any, key: str, default: Any = None) -> Any:
+    if isinstance(value, Mapping):
+        return value.get(key, default)
+    return getattr(value, key, default)
+
+
+def folded_from(result: Any) -> Folded:
+    """B-S1's ``FoldResult`` as the stage reads it: ``unit_view``, ``topology`` and ``build``
+    (the three folded), ``folds`` (each with its ``returned`` stream) and ``not_folded``
+    (each with its stop's ``code``, its ``reason``, ``column``, ``returned`` and one
+    ``question``, an entry of ``questions.json``)."""
+    stops = tuple(
+        FoldStop(
+            name=str(_field(entry, "code")),
+            message=(
+                f"{_field(entry, 'code')} ({_field(entry, 'reason')}): stream"
+                f" {_field(entry, 'returned')} into column {_field(entry, 'column')}; the fold"
+                " reports it and does not fold it, so stage d0 would stop by the same name"
+            ),
+            questions=(dict(_field(entry, "question")),) if _field(entry, "question") else (),
+        )
+        for entry in _field(result, "not_folded") or ()
+    )
+    folded = tuple(str(_field(fold, "returned")) for fold in _field(result, "folds") or ())
+    return Folded(
+        unit_view=_field(result, "unit_view"),
+        topology=_field(result, "topology"),
+        build=_field(result, "build"),
+        folded=folded,
+        stops=stops,
+    )
+
+
+def detection_only(found: Sequence[Any], unit_view: Mapping[str, Any], topology: Mapping[str, Any], build: Any) -> Folded:
+    """Before the fold is in the checkout: every return found is a stop by stage d0's name,
+    with one question each; the record is given back unchanged (nothing is folded)."""
+    stops = []
+    for item in found:
+        column, returned = str(_field(item, "column")), str(_field(item, "returned"))
+        stops.append(
+            FoldStop(
+                name=STOP_DRAWN_RETURN,
+                message=(
+                    f"the fork record holds a drawn reflux return: stream {returned} into column"
+                    f" {column}, made by tee {_field(item, 'tee')}; no fold of it is in this"
+                    " checkout, so stage d0 would stop by the same name"
+                ),
+                questions=(
+                    {
+                        "id": f"basis.{STOP_DRAWN_RETURN}.{column}.{returned}",
+                        "about": [column, returned],
+                        "quantity": None,
+                        "asked": "a build of the chain that folds the drawn return into its column",
+                        "candidates": None,
+                    },
+                ),
+            )
+        )
+    return Folded(unit_view=unit_view, topology=topology, build=build, stops=tuple(stops))
 
 
 # -- the user sheet ----------------------------------------------------------------------
@@ -398,6 +537,8 @@ class ForkRecord:
     cycles: tuple[tuple[str, ...], ...]
     build: Any
     hashes: Mapping[str, str | None]
+    folded: tuple[str, ...] = ()  # the returned streams that the fold removed
+    fold_stops: tuple[FoldStop, ...] = ()  # the returns that the fold reports and does not fold
 
     def inlets(self, unit: str) -> list[str]:
         return [s.id for s in self.graph.streams.values() if s.to_unit == unit]
@@ -417,9 +558,12 @@ class ForkRecord:
         return {str(n).casefold() for n in names}
 
 
-def load_fork_record(run_folder: Path, seam: Seam) -> ForkRecord:
+def load_fork_record(run_folder: Path, seam: Seam, answers: Mapping[str, Any] | None = None) -> ForkRecord:
     """Read steps 7 and 9, hash ``fork_input.json`` when it is there, and parse the build
-    script through the seam. A missing or malformed file is a refused input."""
+    script through the seam; then fold the record through the seam's one fold function
+    (amendment 20, 20.2.2, point 11), and read the graph, the cycles, the types and the built
+    names from the folded record. The hashes stay those of the fork's own files. A missing
+    or malformed file is a refused input."""
     folder = Path(run_folder)
     paths = {"unit_view": folder / UNIT_VIEW, "topology": folder / TOPOLOGY}
     for what, path in paths.items():
@@ -428,9 +572,6 @@ def load_fork_record(run_folder: Path, seam: Seam) -> ForkRecord:
     try:
         unit_view = load_json(paths["unit_view"])
         topology = load_json(paths["topology"])
-        graph = completion.ir_graph(unit_view)
-        topology_energy(topology)
-        cycles = tuple(completion.simple_cycles(graph))
     except CompletionError as error:
         raise BasisInputError(f"the fork record: {_short(error)}") from error
     script = folder / BUILD_SCRIPT
@@ -440,6 +581,23 @@ def load_fork_record(run_folder: Path, seam: Seam) -> ForkRecord:
         build = seam.read_fork_build(script)
     except Exception as error:  # the seam's named stop or a parse error: the input is refused
         raise BasisInputError(f"the build script cannot be read: {_short(error)}") from error
+    folded_streams: tuple[str, ...] = ()
+    fold_stops: tuple[FoldStop, ...] = ()
+    if seam.fold is not None:
+        try:
+            folded = seam.fold(unit_view, topology, build, answers)
+        except Exception as error:  # the fold cannot read this record: the input is refused
+            raise BasisInputError(f"the fold of the fork record: {_short(error)}") from error
+        fold_stops = tuple(folded.stops)
+        if not fold_stops:  # with a stop the record stays as read; the stage stops before any call
+            unit_view, topology, build = folded.unit_view, folded.topology, folded.build
+            folded_streams = tuple(folded.folded)
+    try:
+        graph = completion.ir_graph(unit_view)
+        topology_energy(topology)
+        cycles = tuple(completion.simple_cycles(graph))
+    except CompletionError as error:
+        raise BasisInputError(f"the fork record: {_short(error)}") from error
     built_units = getattr(build, "units", None) or {}
     missing = [u for u in graph.units if u not in built_units]
     if missing:
@@ -457,7 +615,9 @@ def load_fork_record(run_folder: Path, seam: Seam) -> ForkRecord:
         "fork_input": _sha256_file(fork_input) if fork_input.is_file() else None,
         "build_script": _sha256_file(script),
     }
-    return ForkRecord(graph, types, built_names, cycles, build, hashes)
+    return ForkRecord(
+        graph, types, built_names, cycles, build, hashes, folded=folded_streams, fold_stops=fold_stops
+    )
 
 
 # -- what the sheet answers, and what the agent is asked ---------------------------------
@@ -1201,8 +1361,21 @@ def run_basis(
     if out_dir.exists():
         raise BasisInputError(f"{out_dir} exists already")
     sheet = load_sheet(answers_path, reactions_path)
-    record = load_fork_record(folder, seam)
+    record = load_fork_record(folder, seam, sheet.answers)
     inputs = _inputs(sheet, record)
+
+    if record.fold_stops:  # amendment 20, 20.2.2, point 11: a return that the fold does not fold
+        first = record.fold_stops[0]
+        record_file = _questions_file(
+            run_id=run_id,
+            stop=first.name,
+            message="; ".join(stop.message for stop in record.fold_stops),
+            questions=[dict(q) for stop in record.fold_stops for q in stop.questions],
+            inputs=inputs,
+        )
+        path = out_dir / QUESTIONS_FILE
+        write_json_atomic(path, record_file)
+        return BasisResult(EXIT["named_stop"], run_id, path, first.name, None)
 
     buildable = seam.unit_types | SUBSTITUTED_FROM
     outside = {u: t for u, t in record.types.items() if t not in buildable}
@@ -1277,6 +1450,7 @@ def run_basis(
         schema_name=SCHEMA_NAME,
         validate=lambda parsed: check_answer(parsed, plan),
         fallback=lambda reason: None,  # no fallback in code (STRUCTURE.md 4.3 and 5)
+        budget_s=BASIS_BUDGET_S,
     )
     if outcome.source != "llm":
         last = list(outcome.errors[-1]) if outcome.errors else []
