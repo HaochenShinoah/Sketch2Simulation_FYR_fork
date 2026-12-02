@@ -15,6 +15,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
+from sketch2sim.optim.hysys import SessionError, SessionTimeout
 from sketch2sim.optim.hysys.com_facts import load_registry
 from sketch2sim.optim.spec_loop import free_rounds as fr
 from sketch2sim.optim.spec_loop import templates as tpl
@@ -38,9 +41,10 @@ class Outcome:
 class Harness:
     """Scripted tries per call; the caller's ``validate`` decides each try."""
 
-    def __init__(self, calls):
+    def __init__(self, calls, images=0):
         self.script = [list(c) for c in calls]
         self.made = []
+        self.images = images
 
     def __call__(
         self,
@@ -54,14 +58,17 @@ class Harness:
         validate,
         fallback,
         images_b64=(),
+        budget_s=None,
     ):
-        assert agent == "builder" and not images_b64
+        assert agent == "builder" and len(images_b64) == self.images
         call_id = f"builder-{len(self.made) + 1}"
         self.made.append(
             {
                 "call_id": call_id,
                 "prompt": json.loads(user_prompt),
                 "system": system_prompt,
+                "budget_s": budget_s,
+                "images": len(images_b64),
             }
         )
         errors: list[str] = []
@@ -231,6 +238,12 @@ def _rounds(world):
     ]
 
 
+def _passes(world):
+    """The pass tests' verdicts, from the event log (``pass_test``): rounds.jsonl holds
+    only the fields that STRUCTURE.md 4.6 names (review T9-r, finding 5)."""
+    return [r for e, r in world.events if e == "pass_test"]
+
+
 def test_a_part_that_passes_at_once_is_checkpointed_without_a_call(tmp_path):
     harness = Harness([])
     world = _make(tmp_path, agent=harness)
@@ -393,6 +406,17 @@ def test_stop_ends_the_build_unsolved(tmp_path):
     )
     result = world.engine.run([_hot_part(world)])
     assert not result.solved and "nothing left to try" in result.stop_reason
+    # the builder's stop has its own line before the end (4.6)
+    rounds = _rounds(world)
+    assert [(r["action"], r["by"]) for r in rounds] == [
+        ("fixed", "code"),
+        ("stop", "llm"),
+    ]
+    assert rounds[1]["call_id"] == "builder-1"
+    assert rounds[1]["answer"]["reason"] == "nothing left to try"
+    stop = _passes(world)[-1]
+    assert (stop["action"], stop["by"], stop["passed"]) == ("stop", "llm", False)
+    assert stop["detail"] == {"outlet_temperature_set": False}
 
 
 def test_three_refused_tries_switch_back_to_the_fixed_menu(tmp_path):
@@ -403,8 +427,14 @@ def test_three_refused_tries_switch_back_to_the_fixed_menu(tmp_path):
     result = world.engine.run([part])
     assert not result.solved and result.free_rounds == "switched_back"
     assert "fixed menu ended" in result.stop_reason
-    actions = [r["action"] for r in _rounds(world)]
-    assert actions == ["fixed", "refused", "reset_and_run", "raise_cap_once"]
+    rounds = _rounds(world)
+    assert [(r["action"], r["by"]) for r in rounds] == [
+        ("fixed", "code"),
+        ("refused", "fallback"),
+        ("reset_and_run", "fallback"),
+        ("raise_cap_once", "fallback"),
+        ("stop", "fallback"),
+    ]
     assert len(runs) == 2  # the fixed action, then once more after the reset
     assert world.objects["C-1 Column"].MaximumIterations == 10000
 
@@ -505,3 +535,406 @@ def test_the_builders_instructions_hold_no_case_and_no_number():
     assert not re.search(r"\b[A-Z]{1,2}-?\d", text)
     for word in ("write", "call_step", "reset", "set_cap", "stop", "reason", "expect"):
         assert f"`{word}`" in text
+
+
+# -- task 9: the stage's parts on the engine ------------------------------------------------
+
+
+def _door_result(lines, refused=(), first_seq=1):
+    """A door's result: (slot, ok, read_back_ok) per line written, and the refused slots."""
+    return SimpleNamespace(
+        passed=[SimpleNamespace(proposal=SimpleNamespace(slot=s)) for s, _, _ in lines],
+        lines=[
+            {"seq": n, "ok": ok, "read_back_ok": back}
+            for n, (_, ok, back) in enumerate(lines, start=first_seq)
+        ],
+        refused=[
+            (SimpleNamespace(proposal=SimpleNamespace(slot=s)), ["a made-up problem"])
+            for s in refused
+        ],
+    )
+
+
+def test_the_tally_of_writes_takes_each_slots_latest_outcome():
+    tally = fr.WriteTally(frozenset("abcd"))
+    first = _door_result([("a", True, True), ("b", True, False), ("c", False, None)])
+    ok, detail = tally.test(first)
+    assert not ok and detail == {
+        "slots": 3,
+        "failed_slots": ["b", "c"],
+        "missing_slots": ["d"],
+        "failed_seq": [2, 3],
+        "refused": 0,
+    }
+    assert tally.test(first)[1]["slots"] == 3  # the same result counts once
+    # later writes of b, c and d that read back equal replace their earlier outcomes; a
+    # read the registry does not verify (null) is no failure
+    ok, detail = tally.test(
+        _door_result(
+            [("b", True, True), ("c", True, None), ("d", True, True)], first_seq=4
+        )
+    )
+    assert ok and detail["failed_slots"] == detail["missing_slots"] == []
+    assert detail["slots"] == 4
+    # a refused item is a failed write of its slot
+    ok, detail = tally.test(_door_result([], refused=["d"]))
+    assert not ok and detail["failed_slots"] == ["d"] and detail["refused"] == 1
+    # a result that is no door's (a step record, none) adds nothing
+    assert tally.test({"step": "column"})[1]["slots"] == 4
+
+
+def test_after_a_reset_one_write_does_not_pass_round_0():
+    """Review T9-r, finding 2: after a reset (a new generation) the case holds none of the
+    part's values, so each of its slots needs its write again; a write of anything that
+    is not a slot of the part (the builder's cap, its ref ``cap``) is not counted."""
+    tally = fr.WriteTally(frozenset("abc"))
+    assert tally.test(_door_result([(s, True, True) for s in "abc"]))[0]
+    ok, detail = tally.test(
+        _door_result([("a", True, True)], first_seq=4), generation=1
+    )
+    assert not ok and detail["missing_slots"] == ["b", "c"]
+    ok, detail = tally.test(
+        _door_result([("cap", True, None)], first_seq=5), generation=1
+    )
+    assert not ok and detail["slots"] == 1 and detail["missing_slots"] == ["b", "c"]
+    ok, detail = tally.test(
+        _door_result([("b", True, True), ("c", True, True)], first_seq=6), 1
+    )
+    assert ok and detail["slots"] == 3
+    # the next reset: every slot is missing again, and none means no pass
+    ok, detail = tally.test(None, generation=2)
+    assert not ok and detail["missing_slots"] == ["a", "b", "c"]
+
+
+def test_the_column_pass_test_needs_every_product_known_and_the_final_pair():
+    reads = {
+        "converged": True,
+        "degrees_of_freedom": 0,
+        "products_known": {"D": True, "B": True},
+        "final_pair_active": True,
+    }
+    assert fr.pass_column(reads) == (True, reads)
+    assert fr.pass_column({"step": "column", "result": reads})[0]  # a step record
+    for change in (
+        {"products_known": {"D": True, "B": False}},
+        {"products_known": {"D": True, "B": None}},
+        {"products_known": {}},
+        {"products_known": None},
+        {"final_pair_active": None},
+        {"final_pair_active": "yes"},
+        {"degrees_of_freedom": None},
+        {"converged": None},
+    ):
+        assert not fr.pass_column({**reads, **change})[0], change
+    assert not fr.pass_column(None)[0] and not fr.pass_column("converged")[0]
+
+
+def test_the_fixed_menu_raises_a_parts_own_cap(tmp_path):
+    """6.5: a part with its own cap raise (the column part: its step again with the cap
+    at the top of its range) gets it in place of the cap of every column."""
+    world = _make(tmp_path, agent=None)
+    raised = []
+    part = fr.Part(
+        "column",
+        lambda: {"converged": False},
+        lambda last: (bool(last and last.get("converged")), {}),
+        raise_cap=lambda: raised.append(1) or {"converged": True},
+    )
+    result = world.engine.run([part])
+    assert result.solved and raised == [1] and world.engine.resets == 1
+    assert [r["action"] for r in _rounds(world)] == [
+        "fixed",
+        "reset_and_run",
+        "raise_cap_once",
+        "passed",
+    ]
+    assert world.objects["C-1 Column"].MaximumIterations == 1000
+
+
+def test_a_cap_raised_on_every_column_does_not_pass_round_0(tmp_path):
+    """6.5: without a part's own cap raise, the fixed menu writes every column's cap; that
+    write is no value of the part, so round 0 keeps its failed result."""
+    world = _make(tmp_path, agent=None)
+    failed = SimpleNamespace(
+        lines=[{"seq": 1, "ok": False, "read_back_ok": None}], refused=[]
+    )
+    result = world.engine.run([fr.Part("round0", lambda: failed, fr.pass_round0)])
+    assert not result.solved
+    assert result.stop_reason == "the fixed menu ended on part round0"
+    assert [(r["action"], r["passed"]) for r in _passes(world)] == [
+        ("fixed", False),
+        ("reset_and_run", False),
+        ("raise_cap_once", False),
+        ("stop", False),
+    ]
+    assert world.objects["C-1 Column"].MaximumIterations == 10000
+
+
+def test_a_step_gives_its_own_error_and_sees_who_calls_it(tmp_path):
+    world = _make(tmp_path, agent=None)
+    seen = []
+
+    def step(params):
+        seen.append(dict(world.engine.calling))
+        return {"converged": False}, False, {"class": "NotConverged", "text": "made up"}
+
+    world.engine.steps = {"column": step}
+    record = world.engine.call_step(
+        "column", {"start_pair": "x"}, "column", by="rule", call_id=None
+    )
+    assert seen == [{"by": "rule", "call_id": None}]
+    assert record["ok"] is False
+    assert record["error"] == {"class": "NotConverged", "text": "made up"}
+    saved = json.loads(
+        (world.out / "steps" / "1_column.json").read_text(encoding="utf-8")
+    )
+    assert saved["error"]["class"] == "NotConverged" and saved["by"] == "rule"
+
+
+@pytest.mark.parametrize(
+    "error", [SessionError("HYSYS is gone"), SessionTimeout("a call past its deadline")]
+)
+def test_a_session_error_in_a_step_is_recorded_then_raised(tmp_path, error):
+    world = _make(tmp_path, agent=None)
+
+    def step(params):
+        raise error
+
+    world.engine.steps = {"column": step}
+    with pytest.raises(type(error)):
+        world.engine.call_step("column", {}, "column", by="rule", call_id=None)
+    saved = json.loads(
+        (world.out / "steps" / "1_column.json").read_text(encoding="utf-8")
+    )
+    assert saved["error"] == {
+        "class": type(error).__name__,
+        "text": str(error),
+        "fatal": True,
+    }
+
+
+def test_a_deadline_inside_a_part_ends_the_build_unsolved(tmp_path):
+    """6.4: a release or a call past its own deadline is a limit: unsolved, with why."""
+    world = _make(tmp_path, agent=None)
+
+    def late():
+        raise SessionTimeout("release: past its 60 s")
+
+    result = world.engine.run([fr.Part("round0", late, fr.pass_round0)])
+    assert not result.solved and result.last_part == "round0"
+    assert result.stop_reason == "a deadline: SessionTimeout: release: past its 60 s"
+    assert (
+        "free_rounds_stop",
+        {"reason": result.stop_reason, "part": "round0"},
+    ) in world.events
+
+
+def test_another_session_error_inside_a_part_ends_the_stage(tmp_path):
+    world = _make(tmp_path, agent=None)
+
+    def gone():
+        raise SessionError("HYSYS is gone")
+
+    with pytest.raises(SessionError, match="HYSYS is gone"):
+        world.engine.run([fr.Part("round0", gone, fr.pass_round0)])
+
+
+def test_the_builders_call_carries_the_drawing_only_when_it_is_given(tmp_path):
+    """Section 9: the drawing goes with the builder's calls only in an open-book run; the
+    call's budget is the time left before the deadline."""
+    world = _make(
+        tmp_path, agent=Harness([[_answer("stop")]], images=1), deadline_at=600.0
+    )
+    world.engine.images_b64 = ("a drawing",)
+    world.engine.run([_hot_part(world)])
+    (made,) = world.engine.run_agent.made
+    assert made["images"] == 1 and made["budget_s"] == 600.0
+    closed = _make(tmp_path / "closed", agent=Harness([[_answer("stop")]]))
+    closed.engine.run([_hot_part(closed)])
+    assert closed.engine.run_agent.made[0]["images"] == 0
+
+
+def test_the_stage_notes_its_own_line(tmp_path):
+    world = _make(tmp_path, agent=None)
+    world.engine.note(
+        "done", "fixed", "code", {"solved": True}, passed=True, detail={"built": "x"}
+    )
+    (line,) = _rounds(world)
+    assert (line["part"], line["action"], line["by"]) == ("done", "fixed", "code")
+    # the fields that STRUCTURE.md 4.6 names, and no other (review T9-r, finding 5);
+    # the short order has no Recycle
+    assert set(line) == {
+        "round",
+        "seconds",
+        "action",
+        "part",
+        "by",
+        "call_id",
+        "answer",
+        "refused",
+        "checkpoint",
+        "calls_used",
+        "report",
+    }
+    assert line["report"] == {"solved": True, "recycles": []}
+    (test,) = _passes(world)
+    assert (test["part"], test["passed"], test["detail"]) == (
+        "done",
+        True,
+        {"built": "x"},
+    )
+
+
+def test_the_fixed_menu_follows_the_order_it_is_given(tmp_path):
+    """6.5: the stage gives the plain chooser's order; another order of the same actions
+    is followed as given, and an order that does not end with ``stop`` is refused."""
+    from sketch2sim.optim.spec_loop import stage
+
+    assert stage.PlainChooser().order == fr.FIXED_ORDER
+    world = _make(tmp_path, agent=None)
+    world.engine.fixed_order = ("raise_cap_once", "stop")
+    result = world.engine.run([fr.Part("heater", None, lambda last: (False, {}))])
+    assert not result.solved and world.engine.resets == 0
+    assert [r["action"] for r in _rounds(world)] == ["fixed", "raise_cap_once", "stop"]
+    for order in ((), ("reset_and_run",), ("change_one_value", "stop")):
+        with pytest.raises(ValueError, match="no fixed menu"):
+            fr.FreeRounds(**{**_engine_fields(world.engine), "fixed_order": order})
+
+
+def _engine_fields(engine):
+    """The fields a new engine needs, taken from a made one."""
+    names = (
+        "session door out_dir work_case slots read_status steps step_checks cap_range"
+        " deadline_at log"
+    ).split()
+    return {n: getattr(engine, n) for n in names}
+
+
+def test_a_steps_flat_parameters_take_the_steps_own_form(tmp_path):
+    """Review T9-r, finding 1: the answer's params hold scalars; the step's own form (the
+    column: the pairs as lists, the start goals as a mapping) is what its check gets and
+    what the records hold. A name given twice is refused; the prompt shows the step's
+    parameters."""
+    from sketch2sim.optim.spec_loop import column_step
+
+    seen = []
+    harness = Harness([])
+    world = _make(tmp_path, agent=harness)
+    world.engine.step_forms = {"column": column_step.from_flat}
+    world.engine.step_checks = {"column": lambda p: seen.append(dict(p)) or []}
+    flat = [
+        {"name": "start_pair", "value": "reflux_ratio+distillate_rate"},
+        {"name": "final_pair", "value": "purity+reflux_ratio"},
+        {"name": "start_goal_reflux_ratio", "value": 2.0},
+        {"name": "start_goal_distillate_rate", "value": 50.0},
+        {"name": "iteration_cap", "value": 1000.0},
+    ]
+    answer = _answer("call_step", step="column", params=flat)
+    checked, problems = world.engine.check(answer, "column", "builder-1")
+    want = {
+        "start_pair": ["reflux_ratio", "distillate_rate"],
+        "final_pair": ["purity", "reflux_ratio"],
+        "start_goals": {"reflux_ratio": 2.0, "distillate_rate": 50.0},
+        "iteration_cap": 1000,
+    }
+    assert problems == [] and checked["params"] == want and seen == [want]
+    twice = _answer(
+        "call_step",
+        step="column",
+        params=[*flat, {"name": "iteration_cap", "value": 2}],
+    )
+    checked, problems = world.engine.check(twice, "column", "builder-1")
+    assert checked is None
+    assert problems[0] == "params name ['iteration_cap'] more than once"
+    world.engine.step_help = {
+        "column": {"start_pair": ["reflux_ratio+distillate_rate"]}
+    }
+    world.engine.ask("column", {"converged": False}, {"solved": False})
+    assert harness.made[-1]["prompt"]["step_params"] == {
+        "column": {"start_pair": ["reflux_ratio+distillate_rate"]}
+    }
+
+
+def test_a_free_round_write_cites_its_line_as_round_0_does(tmp_path):
+    """Review T9-r, finding 3: before, a free round's write ran ``check_proposal`` only, so
+    a value that cited an answer, a drawing value, a web page or an added answer was
+    written whatever it was."""
+    world = _make(tmp_path)
+    world.engine.slots = fr.Slots(
+        world.engine.slots.by_id,
+        cited={
+            "answer": {
+                "a5": {
+                    "id": "a5",
+                    "quantity": "temperature",
+                    "location": {"kind": "unit", "label": "H-1", "port": "outlet"},
+                    "value": 150,
+                    "unit": "C",
+                    "source": "answer",
+                }
+            },
+            "drawing": {"k1": {"id": "k1", "value": 80.0}},
+        },
+    )
+
+    def check(**fields):
+        entry = {
+            "slot_id": "H-1:outlet_temperature",
+            "value": 80.0,
+            "values": None,
+            "unit": "C",
+            "source": "llm",
+            "ref": "",
+            "reason": "a typical outlet",
+        }
+        entry.update(fields)
+        answer = _answer("write", proposals=[entry])
+        return world.engine.check(answer, "heater", "builder-1")
+
+    assert check()[1] == []
+    assert check(source="answer", ref="a5", value=150.0)[1] == []
+    assert check(source="answer", ref="a5", value=151.0)[1] == [
+        "H-1:outlet_temperature: the value does not equal answer 'a5' in 'C'"
+    ]
+    assert check(source="drawing", ref="k1")[1] == []
+    assert check(source="drawing", ref="k2")[1] == [
+        "H-1:outlet_temperature: the value does not equal the kept drawing value 'k2'"
+    ]
+    for source in ("web", "user_added"):
+        checked, problems = check(source=source, ref="x")
+        assert checked is None and "does not equal" in problems[0], problems
+
+
+def test_reset_and_checkpoint_run_under_their_deadline(tmp_path):
+    """Review T9-r, finding 6: each save, close and open of a checkpoint or a reset runs
+    under the session's deadline (``io_s``)."""
+    world = _make(tmp_path, agent=None)
+    world.engine.io_s = 42.0
+    seen = []
+    real = world.session.deadline
+
+    def deadline(seconds):
+        seen.append(seconds)
+        return real(seconds)
+
+    world.session.deadline = deadline
+    world.engine.checkpoint("d0")
+    world.engine.reset("d0")
+    assert seen == [42.0, 42.0, 42.0]
+
+
+def test_no_free_round_starts_that_one_builder_try_cannot_end_before_the_reserve(
+    tmp_path,
+):
+    """Review T9-r, finding 6: the harness bounds only the tries after the first, so a
+    free round starts only when one try fits before the deadline less the end reserve."""
+    clock = [0.0]
+    harness = Harness([[_answer("stop")]])
+    world = _make(tmp_path, agent=harness, deadline_at=100.0, clock=lambda: clock[0])
+    world.engine.try_s = 300.0
+    result = world.engine.run([_hot_part(world)])
+    assert not result.solved and harness.made == []
+    assert result.stop_reason == (
+        "wall deadline (less the end reserve): 100 s left, less than one try of the"
+        " builder (300 s)"
+    )

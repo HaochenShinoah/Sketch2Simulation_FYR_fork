@@ -1,19 +1,23 @@
 """The value filler: a reader call that sees the drawing, a class filter in code, and a
-filler call that never sees it (RULES.md rule 16; amendment 4, item 7; brief step 7).
+filler call that does not see it in a closed-book run (RULES.md rule 16; amendment 4,
+item 7; brief step 7; in an open-book run, rule 23 and ``STRUCTURE.md`` section 9).
 
-1. The reader (harness agent ``"reader"``, the one agent that may send an image) returns
-   each printed value with its place, its quantity class (``ANSWERS_FORMAT.md``), its
-   value and its unit.
+1. The reader (harness agent ``"reader"``, the one agent of a closed-book run that may
+   send an image) returns each printed value with its place, its quantity class
+   (``ANSWERS_FORMAT.md``), its value and its unit.
 2. :func:`filter_values` keeps the classes that FREEZE.md rule 5 names and drops every
    other class: duty, power, reflux, boil-up, ``other``, and any flow or composition that
    is not at a feed stream (the target product's flow included). What it drops goes to
    ``dropped_drawing_values.json`` at the top of the run folder with its place, class,
    unit and the reader's call id, never its value (:func:`write_dropped`).
-3. The filler (agent ``"builder"``, no image) sees the template slots of the case, the kept
-   values, the answer sheet's entries and ``defaults.csv``, and returns one proposal per
-   slot with its source and reason. Its check is :func:`validate_filler`:
+3. The filler (agent ``"builder"``; no image, but the drawing in an open-book run with
+   ``--drawing-to-builder``) sees the template slots of the case, the kept values, the
+   answer sheet's entries and ``defaults.csv``, and returns one proposal per slot with
+   its source and reason. Its check is :func:`validate_filler`:
    ``check_proposal`` on each item, every slot filled once (one slot of each group), an
-   ``answer`` or ``drawing`` value equal to the line it cites. Its fallback is
+   ``answer`` or ``drawing`` value equal to the line it cites, and no ``web`` or
+   ``user_added`` value, which round 0 has no line for (:func:`citation_problems`, which
+   the builder's free-round writes take too). Its fallback is
    :func:`fallback_fill`: each slot from the answer sheet, then from a DEFAULT row, the
    rest left as open questions; it never invents a value.
 
@@ -355,6 +359,8 @@ class FillResult:
     """The reader's kept drawing values a proposal may cite (acceptance's rule 4)."""
     reader_call_id: str | None = None
     """The reader's harness call, when the fill made one (counted in ``calls_used``)."""
+    kept: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """The kept drawing values by id, which a free round's ``drawing`` value cites."""
 
     @property
     def call_ids(self) -> list[str]:
@@ -573,21 +579,13 @@ def validate_filler(
             f"{inst.id}: {p}"
             for p in check_proposal(proposal, registry, inst.slot, defaults)
         ]
-        if proposal.source == "answer":
-            entry = answers.get(proposal.ref)
-            want = None if entry is None else to_slot_unit(entry, inst.slot)
-            if inst.slot.name == "composition" and isinstance(want, Mapping):
-                want = [float(want.get(c, 0.0)) for c in composition_order]
-            if want is None or not _same(want, value):
-                problems.append(
-                    f"{inst.id}: the value does not equal answer {proposal.ref!r} in {inst.slot.unit!r}"
-                )
-        if proposal.source == "drawing":
-            entry = kept.get(proposal.ref)
-            if entry is None or not _same(entry.get("value"), value):
-                problems.append(
-                    f"{inst.id}: the value does not equal the kept drawing value {proposal.ref!r}"
-                )
+        problems += citation_problems(
+            proposal,
+            inst.slot,
+            {"answer": answers, "drawing": kept},
+            composition_order=composition_order,
+            label=inst.id,
+        )
         if (
             proposal.source in ("llm", "repair")
             and not str(item.get("reason", "")).strip()
@@ -613,6 +611,45 @@ def validate_filler(
         elif count == 0 and not optional:
             problems.append(f"{inst.id}: not filled")
     return (None, problems) if problems else (proposals, [])
+
+
+CITING = ("answer", "drawing", "web", "user_added")
+"""The origins whose reference names a line of the run that the value must equal."""
+
+
+def citation_problems(
+    proposal: Proposal,
+    slot: Slot,
+    cited: Mapping[str, Mapping[str, Mapping[str, Any]]],
+    *,
+    composition_order: Sequence[str] = (),
+    label: str = "",
+) -> list[str]:
+    """A value that cites a line equals it (acceptance's rule 4; ``STRUCTURE.md``,
+    section 7). ``cited`` maps each origin of :data:`CITING` to its lines by id:
+    ``answer`` and ``user_added`` an entry of the sheet, the value converted to the
+    slot's unit by arithmetic only; ``drawing`` a kept drawing value; ``web`` a value
+    that the web path read from a saved page. An origin with no lines in this run (no
+    web path, no answer added after a failure) cites nothing, so its value is refused.
+    The round-0 filler and the builder's free-round writes take the same check."""
+    if proposal.source not in CITING:
+        return []
+    at = f"{label or proposal.slot}: "
+    entry = (cited.get(proposal.source) or {}).get(proposal.ref)
+    if proposal.source in ("answer", "user_added"):
+        want = None if entry is None else to_slot_unit(entry, slot)
+        if slot.name == "composition" and isinstance(want, Mapping):
+            want = [float(want.get(c, 0.0)) for c in composition_order]
+        if want is None or not _same(want, proposal.value):
+            word = "answer" if proposal.source == "answer" else "the added answer"
+            return [
+                f"{at}the value does not equal {word} {proposal.ref!r} in {slot.unit!r}"
+            ]
+        return []
+    if entry is None or not _same(entry.get("value"), proposal.value):
+        what = "kept drawing value" if proposal.source == "drawing" else "web value"
+        return [f"{at}the value does not equal the {what} {proposal.ref!r}"]
+    return []
 
 
 def _same(a: Any, b: Any) -> bool:
@@ -646,10 +683,13 @@ def fill(
     report: Mapping[str, Any] | None = None,
     log: Callable[[str, dict], None] = lambda e, r: None,
     extra_answers: Mapping[str, Mapping[str, Any]] | None = None,
+    drawing_to_builder: bool = False,
 ) -> FillResult:
     """The reader call (when an image is given), the filter, then the filler call; the
     filler's fallback is :func:`fallback_fill`. ``extra_answers`` are entries derived by
-    arithmetic on answers (``case.answers_by_slot``), shown and citable like answers."""
+    arithmetic on answers (``case.answers_by_slot``), shown and citable like answers.
+    ``drawing_to_builder``: an open-book run (``STRUCTURE.md`` section 9; ``RULES.md``
+    rule 23): the filler's call, a ``builder`` call, carries the drawing too."""
     kept: list[dict] = []
     reader_call_id: str | None = None
     if image_b64 is not None:
@@ -703,6 +743,7 @@ def fill(
             composition_order=composition_order,
         ),
         fallback=lambda reason: fallback.proposals,
+        images_b64=(image_b64,) if drawing_to_builder and image_b64 else (),
     )
     result = FillResult(
         list(outcome.value or []),
@@ -711,6 +752,7 @@ def fill(
         outcome.call_id,
         sorted(kept_by_id),
         reader_call_id,
+        kept=dict(kept_by_id),
     )
     log(
         "filler",

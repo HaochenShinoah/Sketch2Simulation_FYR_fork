@@ -36,7 +36,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ..hysys import SessionError, SessionTimeout
 from .proposals import SOURCES, Proposal
+from .values_agent import citation_problems
 from .writer import Door, DoorItem
 
 MENU = ("write", "call_step", "reset", "set_cap", "stop")
@@ -46,7 +48,8 @@ CALL_LIMIT = 40
 """At most this many model calls of ``reader`` and ``builder`` per run of the build
 stage (amendment 10, item 9.1)."""
 FIXED_ORDER = ("reset_and_run", "raise_cap_once", "stop")
-"""The plain chooser's order (``stage.PlainChooser``): the fixed menu without a model."""
+"""The fixed menu's order (6.5) when no other is given; the stage gives
+``stage.PlainChooser().order``, the same."""
 INSTRUCTIONS = Path(__file__).with_name("instructions") / "builder.md"
 
 _NULLABLE_TEXT = {"type": ["string", "null"]}
@@ -118,19 +121,83 @@ fields that the action does not use are null or empty."""
 @dataclass
 class Part:
     """One part of the build: its fixed action (code; None for a part with no action)
-    and its pass test, which gets the last action's result and returns (passed, detail)."""
+    and its pass test, which gets the last action's result and returns (passed, detail).
+    ``raise_cap`` is the fixed menu's "raise the cap once" for this part (the column part:
+    its step again with the cap at the top of its range); without it, the fixed menu
+    raises every column's cap, and the part's last result stays as it was."""
 
     name: str
     action: Callable[[], Any] | None
     passed: Callable[[Any], tuple[bool, dict[str, Any]]]
+    raise_cap: Callable[[], Any] | None = None
+
+
+@dataclass
+class WriteTally:
+    """The pass test of a part whose action writes values (round 0): each of the part's
+    slots (``expected``: the values its fixed action writes) has a write since the
+    part's last reset, and each one's latest write reads ``ok`` and does not read back
+    different (a later write of a slot replaces its earlier outcome). A write of
+    anything else (a cap, a column's specification) is not the part's and is not
+    counted. Each door result counts once; a refused item counts as a failed write of
+    its slot. After a reset the case holds none of them: every slot is missing again."""
+
+    expected: frozenset[str]
+    results: list[Any] = field(default_factory=list)
+    by_slot: dict[str, dict[str, Any]] = field(default_factory=dict)
+    generation: int = 0
+
+    def __post_init__(self) -> None:
+        self.expected = frozenset(str(s) for s in self.expected)
+
+    def add(self, result: Any, generation: int = 0) -> None:
+        if generation != self.generation:  # a reset: the case holds none of them now
+            self.results.clear()
+            self.by_slot.clear()
+            self.generation = generation
+        if not hasattr(result, "lines") or any(r is result for r in self.results):
+            return
+        self.results.append(result)
+        for item, line in zip(getattr(result, "passed", []) or [], result.lines):
+            if str(item.proposal.slot) in self.expected:
+                self.by_slot[str(item.proposal.slot)] = {
+                    "seq": line["seq"],
+                    "ok": bool(line["ok"]) and line["read_back_ok"] is not False,
+                }
+        for item, problems in getattr(result, "refused", []) or []:
+            if str(item.proposal.slot) in self.expected:
+                self.by_slot[str(item.proposal.slot)] = {
+                    "seq": None,
+                    "ok": False,
+                    "problems": list(problems),
+                }
+
+    def test(self, result: Any, generation: int = 0) -> tuple[bool, dict[str, Any]]:
+        self.add(result, generation)
+        failed = sorted(s for s, o in self.by_slot.items() if not o["ok"])
+        missing = sorted(self.expected - set(self.by_slot))
+        return not failed and not missing, {
+            "slots": len(self.by_slot),
+            "failed_slots": failed,
+            "missing_slots": missing,
+            "failed_seq": sorted(
+                o["seq"] for o in self.by_slot.values() if not o["ok"] and o["seq"]
+            ),
+            "refused": sum(1 for o in self.by_slot.values() if "problems" in o),
+        }
 
 
 @dataclass
 class Slots:
     """The slots a ``write`` may name: slot id to (template slot, object kind, object
-    name), as ``values_agent.instances_for`` binds them."""
+    name), as ``values_agent.instances_for`` binds them. ``cited`` holds the run's lines
+    by origin (``answer``: the sheet's entries with the converted and derived ones;
+    ``drawing``: the reader's kept values): a value that cites one must equal it, as in
+    round 0 (``values_agent.citation_problems``); an origin with no lines cites nothing."""
 
     by_id: Mapping[str, Any]
+    cited: Mapping[str, Mapping[str, Mapping[str, Any]]] = field(default_factory=dict)
+    composition_order: Sequence[str] = ()
 
     def item(
         self, entry: Mapping[str, Any], call_id: str
@@ -163,7 +230,13 @@ class Slots:
             str(entry.get("reason", "")),
             by=BUILDER,
             call_id=call_id,
-        ), []
+        ), citation_problems(
+            proposal,
+            inst.slot,
+            self.cited,
+            composition_order=self.composition_order,
+            label=inst.id,
+        )
 
 
 @dataclass
@@ -218,9 +291,41 @@ class FreeRounds:
     instructions: str | None = None
     checkpoints: dict[str, Path] = field(default_factory=dict)
     columns: Sequence[str] = ()
+    fixed_order: tuple[str, ...] = FIXED_ORDER
+    """The fixed menu's actions in turn (6.5), from the plain chooser: each of
+    :data:`FIXED_ORDER`, ending with ``stop``."""
+    step_forms: Mapping[
+        str, Callable[[Mapping[str, Any]], tuple[dict[str, Any], list[str]]]
+    ] = field(default_factory=dict)
+    """Per step, the builder's flat ``params`` (scalars, by :data:`ANSWER_SCHEMA`) to the
+    step's own form, with the conversion's problems (the column: ``column_step.from_flat``).
+    The converted form is what the step's check gets and what the records hold."""
+    step_help: Mapping[str, Any] = field(default_factory=dict)
+    """Per step, what the builder's prompt shows of its parameters (``step_params``)."""
+    read_recycles: Callable[[], Sequence[Mapping[str, Any]]] = lambda: ()
+    io_s: float = 120.0
+    """The deadline of each save, close and open of a checkpoint or a reset (the stage
+    gives ``stage.OPEN_S``)."""
+    try_s: float = 0.0
+    """The longest that one try of the builder's call may take (the harness pin's
+    ``deadline_s`` for ``builder``; the harness bounds only the tries after the first). A
+    free round starts only when one try fits before the deadline less the end reserve;
+    0 where no harness pin is known (a stand-in)."""
+    """Per Recycle, ``state``, ``ignored`` and ``iterations``: the ``recycles`` of each
+    line's ``report`` (4.6). The short order has no Recycle: none."""
+    images_b64: tuple[str, ...] = ()
+    """The drawing for the builder's calls: only in an open-book run with
+    ``--drawing-to-builder`` (``STRUCTURE.md`` section 9; the harness refuses an image for
+    ``builder`` unless the context's ``book`` is ``"open"``)."""
     last: Any = None
+    calling: dict[str, Any] = field(default_factory=dict)
+    """Who calls the step that runs now (``by``, ``call_id``): a step gives its writes
+    that origin (the rule's, or the builder's call)."""
     round_: int = 0
     step_count: int = 0
+    resets: int = 0
+    """How many times the working case was replaced by a checkpoint (a part's tally of
+    writes starts again after each)."""
     started: float = field(default=0.0)
 
     def __post_init__(self) -> None:
@@ -228,6 +333,13 @@ class FreeRounds:
             raise ValueError(f"free rounds are on or off, not {self.mode!r}")
         if self.run_agent is None:
             self.mode = "off"  # the agents are off: the fixed menu (6.5, case a)
+        self.fixed_order = tuple(self.fixed_order)
+        if (
+            not self.fixed_order
+            or self.fixed_order[-1] != "stop"
+            or not set(self.fixed_order) <= set(FIXED_ORDER)
+        ):
+            raise ValueError(f"no fixed menu: {self.fixed_order!r}")
         self.out_dir = Path(self.out_dir)
         (self.out_dir / "checkpoints").mkdir(parents=True, exist_ok=True)
         (self.out_dir / "steps").mkdir(parents=True, exist_ok=True)
@@ -241,7 +353,25 @@ class FreeRounds:
     def _round_line(
         self, part: str, action: str, by: str, report: Any, **extra: Any
     ) -> None:
+        """A line of ``rounds.jsonl`` with the fields that ``STRUCTURE.md`` 4.6 names, and
+        nothing else (section 4: a writer adds a field only after the page names it). The
+        pass test's verdict and what it found (``passed``, ``detail``) go to the event
+        log as ``pass_test``, by round, part and action (review T9-r, finding 5)."""
         record = report.record() if hasattr(report, "record") else report
+        if isinstance(record, Mapping) and "recycles" not in record:
+            record = {**record, "recycles": list(self.read_recycles())}
+        if "passed" in extra or "detail" in extra:
+            self.log(
+                "pass_test",
+                {
+                    "round": self.round_,
+                    "part": part,
+                    "action": action,
+                    "by": by,
+                    "passed": extra.pop("passed", None),
+                    "detail": extra.pop("detail", None),
+                },
+            )
         self._append(
             "rounds.jsonl",
             {
@@ -263,7 +393,8 @@ class FreeRounds:
     # -- checkpoints ------------------------------------------------------------------
     def checkpoint(self, name: str) -> Path:
         """Save the working case (solver free) and copy it to ``checkpoints/<name>.hsc``."""
-        self.session.save_as(self.work_case)
+        with self.session.deadline(self.io_s):
+            self.session.save_as(self.work_case)
         path = self.out_dir / "checkpoints" / f"{name}.hsc"
         shutil.copy2(self.work_case, path)
         self.checkpoints[name] = path
@@ -271,10 +402,14 @@ class FreeRounds:
         return path
 
     def reset(self, name: str) -> None:
-        """The working case becomes a copy of the checkpoint: close, copy, open."""
-        self.session.close()
+        """The working case becomes a copy of the checkpoint: close, copy, open, each
+        under its deadline (a timeout ends the build unsolved: :meth:`run`)."""
+        with self.session.deadline(self.io_s):
+            self.session.close()
         shutil.copy2(self.checkpoints[name], self.work_case)
-        self.session.open(self.work_case)
+        with self.session.deadline(self.io_s):
+            self.session.open(self.work_case)
+        self.resets += 1
         self.log("reset", {"checkpoint": name})
 
     # -- limits -----------------------------------------------------------------------
@@ -332,11 +467,20 @@ class FreeRounds:
                     f"step {step!r} is not available here ({sorted(self.steps)})"
                 )
             else:
-                params = {
-                    p["name"]: p["value"]
-                    for p in parsed.get("params") or []
-                    if isinstance(p, Mapping)
+                entries = [
+                    p for p in parsed.get("params") or [] if isinstance(p, Mapping)
+                ]
+                names = [str(p.get("name")) for p in entries]
+                twice = sorted({n for n in names if names.count(n) > 1})
+                if twice:
+                    problems.append(f"params name {twice} more than once")
+                params: dict[str, Any] = {
+                    str(p.get("name")): p.get("value") for p in entries
                 }
+                form = self.step_forms.get(step)
+                if form is not None:  # the builder's scalars to the step's own form
+                    params, more = form(params)
+                    problems += more
                 problems += self.step_checks.get(step, lambda _p: [])(params)
                 checked.update(step=step, params=params)
         elif action == "reset":
@@ -375,6 +519,11 @@ class FreeRounds:
                 "status": report.record() if hasattr(report, "record") else report,
                 "checkpoints": sorted(self.checkpoints),
                 "steps": sorted(self.steps),
+                "step_params": {
+                    s: self.step_help[s]
+                    for s in sorted(self.steps)
+                    if s in self.step_help
+                },
                 "slots": sorted(self.slots.by_id),
                 "minutes_left": round(minutes, 1),
                 "calls_left": self.call_limit - len(self.call_ids),
@@ -399,6 +548,9 @@ class FreeRounds:
             schema_name="free_round_action",
             validate=validate,
             fallback=lambda reason: None,
+            images_b64=tuple(self.images_b64),
+            # a try after the first starts only when it fits before the deadline
+            budget_s=max(1.0, self.deadline_at - self.clock()),
         )
         call_id = getattr(outcome, "call_id", None)
         if call_id:
@@ -477,15 +629,25 @@ class FreeRounds:
         by: str,
         call_id: str | None,
     ) -> dict[str, Any]:
-        """Run a step and write its record ``steps/<n>_<step>.json`` (4.6)."""
+        """Run a step and write its record ``steps/<n>_<step>.json`` (4.6). The step
+        returns ``(result, ok)``, or ``(result, ok, error)`` with its own error record. A
+        session error (HYSYS gone, or a call past its deadline) is recorded and then
+        raised: it ends the stage."""
         self.step_count += 1
         first = self.door.seq + 1
         began = self.clock()
         error = None
         result: dict[str, Any] = {}
         ok = False
+        fatal: BaseException | None = None
+        self.calling = {"by": by, "call_id": call_id}
         try:
-            result, ok = self.steps[step](params)
+            out = self.steps[step](params)
+            result, ok = out[0], out[1]
+            error = out[2] if len(out) > 2 else None
+        except SessionError as exc:
+            fatal = exc
+            error = {"class": type(exc).__name__, "text": str(exc)[:300], "fatal": True}
         except Exception as exc:  # noqa: BLE001 - recorded; the part's pass test decides
             error = {"class": type(exc).__name__, "text": str(exc)[:300]}
         record = {
@@ -507,17 +669,23 @@ class FreeRounds:
             encoding="utf-8",
             newline="\n",
         )
+        if fatal is not None:
+            raise fatal
         return record
 
     # -- the fixed menu (6.5) -----------------------------------------------------------
     def fixed(self, part: Part, n: int) -> str:
-        kind = FIXED_ORDER[min(n, len(FIXED_ORDER) - 1)]
+        kind = self.fixed_order[min(n, len(self.fixed_order) - 1)]
         if kind == "reset_and_run":
             last = list(self.checkpoints)[-1]
             self.reset(last)
             if part.action is not None:
                 self.last = part.action()
+        elif kind == "raise_cap_once" and part.raise_cap is not None:
+            self.last = part.raise_cap()
         elif kind == "raise_cap_once":
+            # a cap is no value of this part: its last result stays (a cap write must not
+            # read as a passed round 0)
             columns = [c for c in self.columns if self.cap_range(c)]
             items = [
                 DoorItem(
@@ -539,7 +707,7 @@ class FreeRounds:
                 for c in columns
             ]
             if items:
-                self.last = self.door.write(
+                self.door.write(
                     items, part=part.name, round_=self.round_, by="fallback", held=False
                 )
         return kind
@@ -567,6 +735,13 @@ class FreeRounds:
                     reason = self.limit()
                     if reason:
                         raise Stop(reason)
+                    left = self.deadline_at - self.clock()
+                    if self.mode == "on" and left < self.try_s:
+                        raise Stop(
+                            "wall deadline (less the end reserve): "
+                            f"{max(left, 0.0):.0f} s left, less than one try of the"
+                            f" builder ({self.try_s:g} s)"
+                        )
                     self.round_ += 1
                     if self.mode == "on":
                         answer, call_id, refused = self.ask(
@@ -588,13 +763,25 @@ class FreeRounds:
                                 refused=refused,
                             )
                             continue
-                        self.last = self.apply(answer, part.name, call_id)
-                        ok, detail = part.passed(self.last)
                         shown = {k: v for k, v in answer.items() if k != "items"}
                         if "items" in answer:
                             shown["proposals"] = [
                                 i.proposal.record() for i in answer["items"]
                             ]
+                        if answer["action"] == "stop":  # its line, then the end
+                            self._round_line(
+                                part.name,
+                                "stop",
+                                "llm",
+                                self.read_status(),
+                                call_id=call_id,
+                                answer=shown,
+                                refused=refused,
+                                passed=False,
+                                detail=detail,
+                            )
+                        self.last = self.apply(answer, part.name, call_id)
+                        ok, detail = part.passed(self.last)
                         self._round_line(
                             part.name,
                             answer["action"],
@@ -608,10 +795,20 @@ class FreeRounds:
                         )
                     else:
                         if (
-                            fixed_rounds >= len(FIXED_ORDER)
-                            or FIXED_ORDER[min(fixed_rounds, len(FIXED_ORDER) - 1)]
+                            fixed_rounds >= len(self.fixed_order)
+                            or self.fixed_order[
+                                min(fixed_rounds, len(self.fixed_order) - 1)
+                            ]
                             == "stop"
                         ):
+                            self._round_line(
+                                part.name,
+                                "stop",
+                                "fallback",
+                                self.read_status(),
+                                passed=False,
+                                detail=detail,
+                            )
                             raise Stop(f"the fixed menu ended on part {part.name}")
                         kind = self.fixed(part, fixed_rounds)
                         fixed_rounds += 1
@@ -631,7 +828,17 @@ class FreeRounds:
         except Stop as stop:
             self.log("free_rounds_stop", {"reason": str(stop), "part": last_part})
             return self.result(False, str(stop), last_part)
+        except SessionTimeout as error:
+            # a release or a call past its own deadline: a limit of 6.4, so the build
+            # ends unsolved with the reason (any other session error ends the stage)
+            reason = f"a deadline: {type(error).__name__}: {error}"
+            self.log("free_rounds_stop", {"reason": reason, "part": last_part})
+            return self.result(False, reason, last_part)
         return self.result(True, None, last_part)
+
+    def note(self, part: str, action: str, by: str, report: Any, **extra: Any) -> None:
+        """A line of ``rounds.jsonl`` written by the stage (the part ``done``)."""
+        self._round_line(part, action, by, report, **extra)
 
     def result(
         self, solved: bool, reason: str | None, last_part: str | None
@@ -673,22 +880,29 @@ def pass_round0(result: Any) -> tuple[bool, dict[str, Any]]:
 
 
 def pass_column(result: Mapping[str, Any] | None) -> tuple[bool, dict[str, Any]]:
-    """Converged; 0 degrees of freedom; products known; the final pair active."""
-    r = dict(result or {})
+    """Converged; 0 degrees of freedom; products known; the final pair active. Takes the
+    column's reads, or a step record (its ``result``). ``products_known`` is true when
+    every product reads known: a mapping of product to True, or True itself."""
+    r = dict(result or {}) if isinstance(result, Mapping) else {}
+    if "step" in r and "result" in r:
+        r = dict(r.get("result") or {})
+    known = r.get("products_known")
+    products_known = (
+        bool(known) and all(v is True for v in known.values())
+        if isinstance(known, Mapping)
+        else known is True
+    )
     ok = (
         bool(r.get("converged"))
         and r.get("degrees_of_freedom") == 0
-        and bool(r.get("products_known"))
-        and bool(r.get("final_pair_active"))
+        and products_known
+        and r.get("final_pair_active") is True
     )
     return ok, {
-        k: r.get(k)
-        for k in (
-            "converged",
-            "degrees_of_freedom",
-            "products_known",
-            "final_pair_active",
-        )
+        "converged": r.get("converged"),
+        "degrees_of_freedom": r.get("degrees_of_freedom"),
+        "products_known": known,
+        "final_pair_active": r.get("final_pair_active"),
     }
 
 

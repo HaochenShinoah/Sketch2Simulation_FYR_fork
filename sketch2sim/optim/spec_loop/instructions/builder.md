@@ -25,7 +25,7 @@ Never cite a value that the reader dropped, and never invent an id. Prefer the u
 A part of the build has failed its pass test. You get the part's name, what its pass test found, the status of the case (unknown streams, unsolved units, columns that have not converged, values that could not be read), the checkpoints that exist, the steps you may call, the slots, and the minutes and model calls that are left. Answer with exactly one action:
 
 - `write`: one or more values on slots of the case, each as in round 0. A value on anything that is not a slot of the case is refused.
-- `call_step`: run one of the general steps that are offered (`reaction`, `column`, `recycle`) with its parameters. The step checks them.
+- `call_step`: run one of the general steps that are offered (`reaction`, `column`, `recycle`) with its parameters. The step checks them. `params` is a list of `{name, value}` pairs, each value a number, a text, true or false; each name once. `step_params` in what you get names each offered step's parameters, with their units and ranges. For `column`: `start_pair` and `final_pair`, each two roles joined by `+` (for example `reflux_ratio+distillate_rate`); one `start_goal_<role>` for each role of the start pair (for example `start_goal_reflux_ratio`), in its unit; `iteration_cap`, a whole number in its range; `condenser_temperature_C`, for a partial condenser only. The start goals are your own estimates, with the reason in `reason`; a purity goal is the user sheet's purity.
 - `reset`: the working case becomes a copy of a checkpoint, named by you.
 - `set_cap`: the iteration cap of a column or a recycle, a whole number inside the range that code gives.
 - `stop`: end the build unsolved, when no action that is left can help.
@@ -44,5 +44,5 @@ Every action carries `reason` (why you chose it) and `expect` (what you expect t
 ## What you never do
 
 - Ask for code or a simulator object, or return anything but the JSON of the schema.
-- Use a value of a class that the filter drops: duties, powers, reflux and boil-up values, flows other than a feed's.
+- Use a value of a class that the filter drops: duties, powers, reflux and boil-up values, flows other than a feed's. (The column step's start goals are not such values: they are your own estimates for the start, never a number read from the drawing.)
 - Write a value without its source and reference.

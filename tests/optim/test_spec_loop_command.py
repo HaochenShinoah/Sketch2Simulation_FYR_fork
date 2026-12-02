@@ -391,7 +391,44 @@ def test_the_watchdog_kills_only_the_own_process_and_removes_the_marker(
     assert 555 in world.table.threads and 4242 not in world.table.threads
     assert not (folder / "hysys_left.json").exists() and not marker.exists()
     events = {e["event"]: e for e in _log(folder)}
-    assert events["wall_kill"]["gone"] is True
+    assert events["wall_kill"]["gone"] is True and events["wall_kill"]["killed"] is True
+    assert "wall_kill_failed" not in events
+
+
+@pytest.mark.parametrize("ends_by_itself", [False, True])
+def test_a_refused_kill_is_logged_and_the_watchdog_still_looks(
+    setup, monkeypatch, ends_by_itself
+):
+    """The P4 re-run's review, should-fix 3: the table's kill never raises; it returns
+    False when it refuses (the identity cannot be checked) or fails. That result is
+    logged, so a HYSYS that ends by itself does not read as killed, and one that stays
+    keeps the marker with ``hysys_left.json``."""
+    tmp_path, hooks, world, folder, marker, argv = _built(setup)
+    hooks.timer = timers = ManualTimers()
+    hooks.session_factory = lambda log: _Session(world.table)
+    monkeypatch.setattr(command.Watchdog, "KILL_POLL_S", 0.0)
+    monkeypatch.setattr(command.Watchdog, "KILL_WAIT_S", 0.0)
+    table = world.table
+
+    def refused(pid, started):
+        table.kills.append((pid, started))
+        if ends_by_itself:
+            table.threads.pop(pid, None)  # it ends on its own, not by the kill
+        return False
+
+    monkeypatch.setattr(table, "kill", refused)
+    monkeypatch.setattr(
+        command.d0_driver, "run", lambda session, **kwargs: timers.fire_running()
+    )
+    with pytest.raises(command.WallExit) as ended:
+        command.main([*argv, "--stage", "d0"], hooks=hooks)
+    assert ended.value.code == command.EXIT["wall"]
+    events = {e["event"]: e for e in _log(folder)}
+    assert events["wall_kill_failed"]["result"] is False
+    assert events["wall_kill"]["killed"] is False
+    assert events["wall_kill"]["gone"] is ends_by_itself
+    assert (folder / "hysys_left.json").exists() is not ends_by_itself
+    assert marker.exists() is not ends_by_itself
 
 
 def test_the_pipeline_runs_with_its_environment_pinned_and_ends_its_tree_on_timeout(
@@ -628,7 +665,7 @@ def test_after_its_kill_the_watchdog_waits_for_its_own_hysys_to_end(setup, monke
 
     def slow_kill(pid, started):
         table.kills.append((pid, started))
-        return False  # the process is still listed after the kill ...
+        return True  # the kill was made, and the process is still listed after it ...
 
     def entries(pids):
         looks.append(1)
@@ -648,6 +685,7 @@ def test_after_its_kill_the_watchdog_waits_for_its_own_hysys_to_end(setup, monke
     assert (
         events["wall_kill"]["gone"] is True and events["wall_kill_looks"]["looks"] >= 2
     )
+    assert events["wall_kill"]["killed"] is True and "wall_kill_failed" not in events
     assert not (folder / "hysys_left.json").exists() and not marker.exists()
 
 

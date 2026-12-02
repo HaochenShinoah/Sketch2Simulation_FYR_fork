@@ -24,23 +24,39 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    every specification off, so that no goal of the fork's build or of D0 acts during
    the pre-round (review 3, should-fix 8 (c)).
 5. The fill (the reader and A1 when a ``run_agent`` is given; else the fallback from the
-   answers and ``defaults.csv``) and a pre-round: every filled value but the column's
-   specifications, written under one hold and released, so that the column feed is
-   solved; its flow and the light key's fraction are read for the start pair
+   answers and ``defaults.csv``). A D0 record with a Recycle (the long order) or a
+   plug-flow bed (the reaction part) is a named stop before HYSYS: neither is wired
+   into the stage yet (:func:`stop_on_other_order`). So is a product that does not
+   leave the column at the top (:func:`overhead_draw`, ``product_not_overhead``): the
+   start rule below holds for a product at the top only. The working case as opened is
+   the checkpoint ``d0``.
+6. The parts of ``STRUCTURE.md`` 6.1, short order, on :class:`.free_rounds.FreeRounds`:
+   ``round0`` writes every filled value but the column's specifications under one hold
+   and one release, so that the column feed is solved (its pass test: each of its
+   slots has a write since the last reset and its latest write reads ok,
+   :class:`.free_rounds.WriteTally`); ``column`` reads the
+   feed's flow and the light key's fraction for the start pair
    (``templates.start_pair``: D = F z / x_D, the reflux ratio from
    ``case_basis.default_reflux`` on ``case_basis.alpha_from_boiling_points``; the
    heavy key is the component that boils next above the light key; an error of
-   ``case_basis`` is a named stop). The column is then reset through the door, and the
-   start pair switched on with its two goals under one hold (:func:`start_column`).
-6. The loop (:func:`.loop.run_spec_loop`): the fill with the start pair (source
-   ``rule``), the final pair (purity with the reflux ratio) once the start pair has
-   solved, then repairs by the chooser (A-S3's when given, else :class:`PlainChooser`).
+   ``case_basis`` is a named stop) and runs the column step (:func:`.column_step.run`:
+   the column reset through the door, the start pair, then the final pair, purity with
+   the reflux ratio, once the start pair has solved), passed when
+   :func:`.column_step.column_state` reads it converged with the final pair active;
+   ``open_loop`` has no action and passes when the status reads solved. A part that
+   fails gets the builder's free rounds (6.3; the drawing goes with them only with
+   ``--drawing-to-builder``), or the fixed menu (6.5: the agents off, ``--free-rounds
+   off``, or three refused tries): reset to the last checkpoint and run again, the cap
+   raised once (the column part: its step again at ``COLUMN-CAP-MAX``), stop. A passed
+   part saves ``checkpoints/<part>.hsc``; a limit of 6.4 (the wall deadline less the end
+   reserve, 40 calls, a release past its own deadline) ends the build unsolved.
 7. When the build has solved: the export parts in ``loop/<run_id>/export/``
    (``gate_inputs.json``, ``lookup.json``, ``physical.json``, ``spec_manifest.json`` and
    ``base_reads.json``: ``STRUCTURE.md`` 4.6, the forms of ``BASE_FOLDER.md``), read from
-   the open case; then ``built.hsc`` saved with the solver free and hashed after
-   ``Close``. ``loop_result.json`` ends the stage, solved or not, with ``solved`` and
-   ``inputs``. Acceptance, the base folder and the dry run are later stages (A-S1);
+   the open case, with every value the door wrote; then ``built.hsc`` saved with the
+   solver free and hashed after ``Close``. ``loop_result.json`` ends the stage, solved
+   or not, with the fields of 4.6 (``rounds.jsonl`` and ``steps/<n>_<step>.json`` hold
+   the rounds). Acceptance, the base folder and the dry run are later stages (A-S1);
    ``accept.accept`` stays a bench check off the chain's path.
 
 The stage returns an outcome word that the command maps to its exit code.
@@ -62,7 +78,7 @@ from typing import Any
 
 from ..hysys import SessionError, SessionTimeout, StartRefused
 from ..hysys.com_facts import load_registry
-from . import d0_driver
+from . import column_step, d0_driver
 from .accept import (
     MissingMolecularWeight,
     base_reads_key,
@@ -74,28 +90,33 @@ from .accept import (
 )
 from .answers import AnswerSheet
 from .case import CONDENSER_TEMPERATURE, CaseObjects, answers_by_slot, case_from_d0
+from .free_rounds import (
+    FreeRounds,
+    Part,
+    Slots,
+    WriteTally,
+    pass_column,
+    pass_open_loop,
+)
 from .loop import (
     RepairAction,
-    SpecLoopResult,
     active_specs,
     every_spec,
-    run_spec_loop,
     switch_pair,
     wanted_specs,
 )
-from .proposals import Proposal, check_proposal
+from .proposals import Proposal
 from .status import UnsolvedReport, make_lookup, read_status
 from .templates import (
     column_cap,
     load_defaults,
     release_deadline_s,
-    slot,
     slot_for,
     start_pair,
 )
 from .values_agent import (
     SPEC_CLASSES,
-    FillResult,
+    answer_entries,
     fallback_fill,
     fill,
     instances_for,
@@ -151,34 +172,22 @@ class LoopDeps:
     properties: (
         Callable[[Any, Sequence[str]], Mapping[str, Mapping[str, Any]]] | None
     ) = None
-    chooser: (
-        Callable[[UnsolvedReport, int, Sequence[RepairAction]], RepairAction] | None
-    ) = None
     reactions: Path | None = None
     """The user sheet's ``reactions.json`` (``--reactions``), for the reaction step."""
-
-
-@dataclass
-class StageFiller:
-    """``loop.ValueFiller`` for the stage: the round-0 fill is fixed before the loop (the
-    answers, the defaults, the start pair); repairs go to the chooser."""
-
-    first: FillResult
-    chooser: Callable[[UnsolvedReport, int, Sequence[RepairAction]], RepairAction]
-
-    def fill(self, report: Mapping[str, Any] | None) -> FillResult:
-        return self.first
-
-    def choose_repair(
-        self, report: UnsolvedReport, round_: int, history: Sequence[RepairAction]
-    ) -> RepairAction:
-        return self.chooser(report, round_, history)
+    free_rounds: str = "on"
+    """``--free-rounds``: ``"on"``, the builder's free rounds when a part fails its pass
+    test (with ``run_agent``); ``"off"``, the fixed menu (``STRUCTURE.md`` 6.5)."""
+    book: str = "closed"
+    """``"open"`` in an open-book run (``--drawing-to-builder`` or ``--web``; section 9)."""
+    drawing_to_builder: bool = False
+    """``--drawing-to-builder``: the builder's calls carry the drawing (open book)."""
 
 
 @dataclass
 class PlainChooser:
     """The repair chooser of a run without A-S3: reset and run, then raise the cap once,
-    then stop."""
+    then stop. Its order is the fixed menu of the parts (``STRUCTURE.md`` 6.5): the
+    stage gives it to :class:`.free_rounds.FreeRounds` as ``fixed_order``."""
 
     order: tuple[str, ...] = ("reset_and_run", "raise_cap_once", "stop")
     asked: list[int] = field(default_factory=list)
@@ -326,6 +335,18 @@ def fork_build_writes(
 # -- the column, the pre-round and the start pair -------------------------------------------
 
 
+def builder_try_s() -> float:
+    """The longest one try of the builder's call may take: the harness pin's
+    ``deadline_s`` for ``builder`` (B-S2's ``agents._harness``, on the int-gen builds),
+    so that no free round starts that would run into the end reserve (review T9-r,
+    finding 6). 0 where the harness is not in the tree."""
+    try:
+        from ..agents._harness import pin_entry_for
+    except ImportError:
+        return 0.0
+    return float(pin_entry_for("builder").deadline_s)
+
+
 def prepare_column(
     session: Any,
     lookup: Callable[[str, str], Any],
@@ -337,6 +358,10 @@ def prepare_column(
     log: Callable[[str, dict], None],
     door: Door,
     pair: tuple[str, str] = START_PAIR,
+    part: str = "column",
+    round_: int = 0,
+    by: str = "rule",
+    call_id: str | None = None,
 ) -> tuple[list[Proposal], tuple[str, ...]]:
     """The column before the pre-round (see the module's text, item 4); returns the
     switch proposals written and every specification of the column. Every name of
@@ -381,9 +406,10 @@ def prepare_column(
             DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
             for p in free
         ],
-        part="column",
-        round_=0,
-        by="rule",
+        part=part,
+        round_=round_,
+        by=by,
+        call_id=call_id,
         held=False,
     )
     stop_on_failed(prepared, "column_prepare", "the column's cap or condenser type")
@@ -401,9 +427,10 @@ def prepare_column(
         spec_name = f"{column}/{CONDENSER_TEMPERATURE}"
         with door.block(
             "condenser temperature specification",
-            part="column",
-            round_=0,
-            by="rule",
+            part=part,
+            round_=round_,
+            by=by,
+            call_id=call_id,
         ) as block:
             spec = block.call(
                 "add",
@@ -512,7 +539,9 @@ def prepare_column(
         )
         for name in sorted(set(every) | set(case.spec_names.values()) | set(keep))
     ]
-    result = door.write([DoorItem(p) for p in offs], part="column", round_=0, by="rule")
+    result = door.write(
+        [DoorItem(p) for p in offs], part=part, round_=round_, by=by, call_id=call_id
+    )
     if result.failed or result.refused:
         raise LoopStop(
             "spec_off_switch",
@@ -589,6 +618,10 @@ def start_column(
     log: Callable[[str, dict], None],
     pair: tuple[str, str] = START_PAIR,
     reset: bool = True,
+    part: str = "column",
+    round_: int = 0,
+    by: str = "rule",
+    call_id: str | None = None,
 ) -> list[Proposal]:
     """The column after the pre-round (review 3, should-fix 8 (c)): reset through the
     door's block (``column_flowsheet.Reset``), then, under one hold, the start pair (and a
@@ -601,7 +634,11 @@ def start_column(
     if reset:
         with session.deadline(COLUMN_S):
             with door.block(
-                "reset after the pre-round", part="column", round_=0, by="rule"
+                "reset after the pre-round",
+                part=part,
+                round_=round_,
+                by=by,
+                call_id=call_id,
             ) as block:
                 block.call(
                     "reset",
@@ -623,9 +660,10 @@ def start_column(
             DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
             for p in starts
         ],
-        part="column",
-        round_=0,
-        by="rule",
+        part=part,
+        round_=round_,
+        by=by,
+        call_id=call_id,
     )
     if result.failed or result.refused:
         raise LoopStop(
@@ -659,6 +697,9 @@ def erase_dropped(
     lookup: Callable[[str, str], Any],
     dropped: Sequence[Mapping[str, Any]],
     log: Callable[[str, dict], None],
+    *,
+    part: str = "round0",
+    round_: int = 0,
 ) -> int:
     """Each value of a dropped class that the fork's build wrote on a stream variable,
     freed with ``Erase`` (``real_variable.Erase``, verified) under one hold through the
@@ -669,8 +710,8 @@ def erase_dropped(
         return 0
     with door.block(
         "erase the fork build's dropped writes",
-        part="round0",
-        round_=0,
+        part=part,
+        round_=round_,
         by="rule",
         held=True,
     ) as block:
@@ -812,6 +853,51 @@ def read_feed(
     return (flow if good(flow) else None), (z if good(z) else None)
 
 
+def overhead_draw(
+    build: d0_driver.ForkBuild, column: str, product: Mapping[str, Any]
+) -> str:
+    """The role of the column product that the sheet's product is drawn from, when that
+    product leaves at the top. The draw is traced as D0 traces it
+    (``d0_driver._column_draw``: upstream through single-inlet units that are not
+    columns; an untraced product is D0's stop ``UntracedProduct``). The column's start
+    rule, ``templates.start_pair`` (D = F z / x_D, the product as the light key), holds
+    for a product at the top only, so any other role (``bottoms``, ``side_draw``,
+    ``water_draw``) is the named stop ``product_not_overhead``, before HYSYS opens, with
+    one question for the start goals (amendment 20, 20.3, R1 (a); amendment 21A, 21A.1,
+    point 2). The rule for a product at the bottom (``start_rule``, H6) is not wired."""
+    label = str(product["stream"])
+    key = d0_driver.match_stream(build, label)
+    draw = d0_driver._column_draw(build, column, key, label)
+    roles = {
+        build.streams.get(stream, stream): role
+        for role, stream in build.column_products.get(column, {}).items()
+    }
+    role = roles[draw]
+    if role in d0_driver.TOP_PRODUCT_ROLES:
+        return role
+    component = str(product["component"])
+    raise LoopStop(
+        "product_not_overhead",
+        f"the product {component!r} in {label!r} is drawn from the {role} of {column!r}"
+        f" ({draw!r}); the column's start rule takes a product that leaves at the top"
+        " (D = F z / x_D), and this build has no rule for a product drawn elsewhere",
+        [
+            {
+                "id": f"q_product_side_{column}",
+                "about": column,
+                "asked": "the column's start goals: the distillate rate and the reflux"
+                " ratio to start from",
+                "why": f"the product leaves the column as its {role}",
+                "product_stream": label,
+                "draw": draw,
+                "role": role,
+                "component": component,
+                "start_goals": ["distillate_rate", "reflux_ratio"],
+            }
+        ],
+    )
+
+
 def keys_of(component: str, boiling: Mapping[str, float]) -> tuple[str, str]:
     """The light key (the product component) and the heavy key: the component that boils
     next above it."""
@@ -866,6 +952,34 @@ def start_proposals(
 # -- the base -----------------------------------------------------------------------------------
 
 
+PLUG_FLOW_TYPES = frozenset({"pfreactorop"})
+
+
+def stop_on_other_order(record: Mapping[str, Any]) -> None:
+    """The stage builds the short order of ``STRUCTURE.md`` 6.1 without its reaction part:
+    ``round0``, ``column``, ``open_loop``, ``done``. A D0 record with a Recycle needs the
+    long order, and one with a plug-flow bed needs the reaction part (R-S1's step through
+    ``step_calls``); neither is wired into the stage yet, so each is a named stop before
+    HYSYS."""
+    if record.get("recycles"):
+        raise LoopStop(
+            "long_order",
+            "the D0 record holds a Recycle: the long order of STRUCTURE.md 6.1 is not"
+            " wired into the stage yet",
+        )
+    beds = sorted(
+        name
+        for name, op in (record.get("structure_operations") or {}).items()
+        if (op or {}).get("type") in PLUG_FLOW_TYPES
+    )
+    if beds:
+        raise LoopStop(
+            "reaction_part",
+            f"the D0 record holds plug-flow beds {beds}: the reaction part of STRUCTURE.md"
+            " 6.1 is not wired into the stage yet",
+        )
+
+
 def _dump(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -906,6 +1020,7 @@ def run_loop_stage(
         case = case_from_d0(record, build, sheet, unit_view=view)
         if case.column is None:
             raise LoopStop("no_column", "D0's record holds no column for the spec loop")
+        stop_on_other_order(record)
         defaults = load_defaults()
         registry = load_registry()
         case_basis = deps.case_basis
@@ -1012,6 +1127,8 @@ def run_loop_stage(
                 "product_stream",
                 f"the product stream {product['stream']!r} is not a stream of the build",
             )
+        # the start rule takes a product at the top: else a named stop before HYSYS
+        overhead_draw(build, str(case.column_label), product)
     except d0_driver.D0DriverStop as stop:  # LoopStop, and D0's own (NoUtility)
         path = d0_driver.write_questions(
             Path(folder.path), stop, run_id=run_id, stage="loop"
@@ -1026,6 +1143,11 @@ def run_loop_stage(
     source = completed_case(folder, record)
     shutil.copy2(source, work)
     log("work_copy", {"from": str(source), "to": str(work)})
+    # the checkpoint d0: the working copy of D0's case at the start (STRUCTURE.md 6.1)
+    d0_checkpoint = out / "checkpoints" / "d0.hsc"
+    d0_checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, d0_checkpoint)
+    log("checkpoint", {"name": "d0", "path": str(d0_checkpoint)})
     session = deps.session_factory(log)
     watchdog.session = session
     calls_made: list[str] = []  # this run's harness calls so far
@@ -1089,22 +1211,11 @@ def run_loop_stage(
             registry=registry,
             defaults=defaults,
             log=log,
-            book="closed",
+            book=deps.book,
             release_deadline_s=release_s,
         )
-        erase_dropped(door, lookup, dropped, log)
-        _, every = prepare_column(
-            session,
-            lookup,
-            case,
-            cap=column_cap(defaults),
-            switch_off=sorted({d["spec"] for d in dropped if d["spec"]}),
-            release_s=release_s,
-            log=log,
-            door=door,
-        )
+        image_b64 = base64.b64encode(Path(deps.image).read_bytes()).decode("ascii")
         if deps.run_agent is not None:
-            image_b64 = base64.b64encode(Path(deps.image).read_bytes()).decode("ascii")
             first = fill(
                 run_agent=deps.run_agent,
                 ctx=deps.agent_ctx,
@@ -1119,6 +1230,8 @@ def run_loop_stage(
                 log=log,
                 # derived and converted entries, citable by their ids (review 4)
                 extra_answers={**mapped.converted_entries(), **mapped.derived},
+                # an open-book run: the values call is a builder call too (section 9)
+                drawing_to_builder=bool(deps.drawing_to_builder),
             )
         else:
             first = fallback_fill(
@@ -1132,157 +1245,301 @@ def run_loop_stage(
                 {"source": "fallback", "agents": "off", "questions": first.questions},
             )
         calls_made = list(first.call_ids)
+        label = case.column_label
+        # round 0 writes every value but the column's specifications (STRUCTURE.md 6.1);
+        # those are the column step's first call (6.2): its condenser temperature and
+        # its purity, each with the origin the fill gave it
         pre = [p for p in first.proposals if p.object_kind != "column_specification"]
-        pre_round = door.write(
-            [
-                DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
-                for p in pre
-            ],
-            part="round0",
-            round_=0,
-            by="builder" if first.source == "llm" else "fallback",
-            call_id=first.call_id,
-        )
-        stop_on_failed(pre_round, "pre_round_write", "the pre-round's values")
-        feed = case.plan.unit(case.column).feeds
-        flow, z = (
-            read_feed(lookup, feed[0], component, case.component_order)
-            if feed
-            else (None, None)
-        )
-        log(
-            "column_feed",
-            {"stream": feed[0] if feed else None, "flow_kgmole_h": flow, "z": z},
-        )
-        if flow is None or z is None:
-            report = read_status(lookup, case.plan)
-            raise LoopStop(
-                "column_feed_unknown",
-                "the column feed is not solved after the pre-round",
-                [
-                    {
-                        "id": "q_column_feed",
-                        "about": case.column_label,
-                        "asked": "what leaves the upstream units unsolved",
-                        "unsolved": report.record(),
-                    }
-                ],
-            )
-        light, heavy = keys_of(component, boiling)
-        top = next(
-            (
-                float(p.value)
-                for p in first.proposals
-                if p.slot == f"{case.column_label}:top_pressure"
-            ),
-            None,
-        )
-        if top is None:
-            raise LoopStop("no_top_pressure", "the column's top pressure is not filled")
-        if case_basis is None:
-            # after round 0's pre-round, written and read back: the start pair needs it
-            raise LoopStop(
-                "case_basis_missing",
-                "case_basis.py arrives at merge 1; the start pair needs it",
-            )
-        try:
-            alpha = case_basis.alpha_from_boiling_points(
-                boiling[light], boiling[heavy], top
-            )
-            starts, pair = start_proposals(
+        given = {
+            p.slot: p
+            for p in first.proposals
+            if p.object_kind == "column_specification"
+        }
+        condenser_t = given.get(f"{label}:condenser_temperature")
+        purity_given = given.get(f"{label}:final_purity")
+        # round 0's pass test counts its own slots only: after a reset to d0 each one
+        # needs its write again (review T9-r, finding 2)
+        tally = WriteTally(frozenset(p.slot for p in pre))
+        column_params: dict[str, Any] = {}
+        rule_refs: dict[str, str] = {}
+        mode = "on" if deps.free_rounds == "on" else "off"
+
+        def round0_action() -> Any:
+            # the case is D0's (at the start, or after a reset to the checkpoint d0)
+            erase_dropped(door, lookup, dropped, log, round_=rounds.round_)
+            prepare_column(
+                session,
+                lookup,
                 case,
-                flow=flow,
-                z=z,
-                x_distillate=purity,
-                alpha=alpha,
-                case_basis=case_basis,
+                cap=column_cap(defaults),
+                switch_off=sorted({d["spec"] for d in dropped if d["spec"]}),
+                release_s=release_s,
+                log=log,
+                door=door,
+                part="round0",
+                round_=rounds.round_,
             )
-        except basis_errors(case_basis) as error:
-            # SeparationError, VolatilityError and their kind: review 3, should-fix 6
-            raise LoopStop(
-                "start_pair_basis",
-                f"the start pair cannot be computed: {type(error).__name__}: {error}",
+            return door.write(
                 [
-                    {
-                        "id": "q_start_pair",
-                        "about": case.column_label,
-                        "asked": "the column's separation (keys, purity, pressure)",
-                    }
+                    DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
+                    for p in pre
                 ],
-            ) from error
-        problems = [
-            f"{p.slot}: {problem}"
-            for p in starts
-            for problem in check_proposal(
-                p, registry, slot("distillation", p.slot.split(":")[1]), defaults
+                part="round0",
+                round_=rounds.round_,
+                by="builder" if first.source == "llm" else "fallback",
+                call_id=first.call_id,
             )
-        ]
-        if problems:
-            raise LoopStop("start_pair", "; ".join(problems))
-        _dump(
-            out / "start_pair.json",
-            {
-                "feed": feed[0],
-                "flow_kgmole_h": flow,
-                "z_light": z,
-                "x_distillate": purity,
-                "keys": [light, heavy],
-                "boiling_points_C": {light: boiling[light], heavy: boiling[heavy]},
-                "top_kPa": top,
-                "alpha": alpha,
-                **pair,
-            },
-        )
-        start_column(
-            session, lookup, case, starts=starts, every=every, door=door, log=log
-        )
-        filler = StageFiller(
-            FillResult(
-                [*first.proposals, *starts],
-                list(first.questions),
-                first.source,
-                first.call_id,
-            ),
-            deps.chooser or PlainChooser(),
-        )
-        keep = [CONDENSER_TEMPERATURE] if case.partial else []
-        looping = True
-        result: SpecLoopResult = run_spec_loop(
-            session,
-            case_path=work,
-            plan=case.plan,
-            answers=mapped.by_slot,
-            filler=filler,
-            registry=registry,
-            out_dir=out,
-            release_deadline_s=release_s,
-            wall_deadline_s=max(60.0, watchdog.remaining() - END_RESERVE_S),
-            log=log,
-            spec_names=case.spec_names,
-            keep_specs=keep,
-            start_pair=START_PAIR,
-            final_pair=FINAL_PAIR,
-            every={case.column: every},
+
+        def column_action() -> Any:
+            feed = case.plan.unit(case.column).feeds
+            flow, z = (
+                read_feed(lookup, feed[0], component, case.component_order)
+                if feed
+                else (None, None)
+            )
+            log(
+                "column_feed",
+                {"stream": feed[0] if feed else None, "flow_kgmole_h": flow, "z": z},
+            )
+            if flow is None or z is None:
+                report = read_status(lookup, case.plan)
+                raise LoopStop(
+                    "column_feed_unknown",
+                    "the column feed is not solved after round 0",
+                    [
+                        {
+                            "id": "q_column_feed",
+                            "about": label,
+                            "asked": "what leaves the upstream units unsolved",
+                            "unsolved": report.record(),
+                        }
+                    ],
+                )
+            light, heavy = keys_of(component, boiling)
+            top = next(
+                (
+                    float(p.value)
+                    for p in first.proposals
+                    if p.slot == f"{label}:top_pressure"
+                ),
+                None,
+            )
+            if top is None:
+                raise LoopStop(
+                    "no_top_pressure", "the column's top pressure is not filled"
+                )
+            if case_basis is None:
+                # after round 0, written and read back: the start pair needs it
+                raise LoopStop(
+                    "case_basis_missing",
+                    "case_basis.py arrives at merge 1; the start pair needs it",
+                )
+            try:
+                alpha = case_basis.alpha_from_boiling_points(
+                    boiling[light], boiling[heavy], top
+                )
+                pair = start_pair(flow, z, purity, alpha=alpha, case_basis=case_basis)
+                params = column_step.fallback_params(
+                    flow=flow,
+                    z=z,
+                    purity=purity,
+                    alpha=alpha,
+                    case_basis=case_basis,
+                    defaults=defaults,
+                    condenser_temperature_C=(
+                        float(condenser_t.value)
+                        if case.partial and condenser_t is not None
+                        else None
+                    ),
+                )
+            except (*basis_errors(case_basis), ValueError) as error:
+                # SeparationError, VolatilityError and their kind: review 3, should-fix 6
+                raise LoopStop(
+                    "start_pair_basis",
+                    f"the start pair cannot be computed: {type(error).__name__}: {error}",
+                    [
+                        {
+                            "id": "q_start_pair",
+                            "about": label,
+                            "asked": "the column's separation (keys, purity, pressure)",
+                        }
+                    ],
+                ) from error
+            _dump(
+                out / "start_pair.json",
+                {
+                    "feed": feed[0],
+                    "flow_kgmole_h": flow,
+                    "z_light": z,
+                    "x_distillate": purity,
+                    "keys": [light, heavy],
+                    "boiling_points_C": {light: boiling[light], heavy: boiling[heavy]},
+                    "top_kPa": top,
+                    "alpha": alpha,
+                    **pair,
+                },
+            )
+            column_params.clear()
+            column_params.update(params)
+            rule_refs.clear()
+            rule_refs.update({k: str(v) for k, v in pair["rules"].items()})
+            return rounds.call_step("column", params, "column", by="rule", call_id=None)
+
+        def column_call(params: Mapping[str, Any]) -> tuple[dict[str, Any], bool, Any]:
+            # the step's writes take the origin of who calls it: the rule (the part's
+            # fixed action, the fixed menu) or the builder's call (a free round)
+            by_rule = rounds.calling.get("by") in ("rule", "fallback")
+            call_id = rounds.calling.get("call_id")
+            record = column_step.run(
+                door,
+                session,
+                lookup,
+                case,
+                params,
+                purity=purity,
+                source="rule" if by_rule else "llm",
+                ref="column step" if by_rule else str(call_id or ""),
+                purity_ref=(
+                    purity_given.ref if purity_given is not None else "product.purity"
+                ),
+                condenser_origin=(
+                    (condenser_t.source, condenser_t.ref)
+                    if by_rule and condenser_t is not None
+                    else None
+                ),
+                goal_refs=dict(rule_refs) if by_rule else None,
+                by=str(rounds.calling.get("by") or "rule"),
+                call_id=call_id,
+                # the column's estimates from D0 cleared after round 0, as before the
+                # column step (review 3, should-fix 8 (c); P8's first run)
+                reset=True,
+                round_=rounds.round_,
+                log=log,
+            )
+            error = record.get("error")
+            if isinstance(error, Mapping) and error.get("fatal"):
+                timeout = error.get("class") == SessionTimeout.__name__
+                raise (SessionTimeout if timeout else SessionError)(
+                    str(error.get("text"))
+                )
+            return dict(record.get("result") or {}), bool(record.get("ok")), error
+
+        def column_check(params: Mapping[str, Any]) -> list[str]:
+            return column_step.check_params(
+                params, case=case, registry=registry, defaults=defaults, purity=purity
+            )
+
+        def column_raise_cap() -> Any:
+            # the fixed menu's one raise: the step again, the cap at COLUMN-CAP-FINAL
+            if not column_params:
+                return None
+            raised = {
+                **column_params,
+                "iteration_cap": column_cap(defaults, final=True),
+            }
+            return rounds.call_step(
+                "column", raised, "column", by="fallback", call_id=None
+            )
+
+        def column_passed(last: Any) -> tuple[bool, dict[str, Any]]:
+            # read from HYSYS after any action: a write or a reset changes the column too
+            return pass_column(column_step.column_state(lookup, case))
+
+        def open_loop_passed(last: Any) -> tuple[bool, dict[str, Any]]:
+            return pass_open_loop(read_status(lookup, case.plan), [])
+
+        cap_lo = int(defaults["COLUMN-CAP-MIN"].value)
+        cap_hi = int(defaults["COLUMN-CAP-MAX"].value)
+
+        def cap_range(obj: str) -> tuple[int, int] | None:
+            return (cap_lo, cap_hi) if obj == case.column else None
+
+        rounds = FreeRounds(
+            session=session,
             door=door,
+            out_dir=out,
+            work_case=work,
+            # a free round's cited value equals its line, as in round 0 (review T9-r,
+            # finding 3): the sheet's entries with the converted and derived ones, and
+            # the reader's kept drawing values; no web or added answer is citable yet
+            slots=Slots(
+                {i.id: i for i in instances},
+                cited={
+                    "answer": {
+                        **answer_entries(sheet),
+                        **mapped.converted_entries(),
+                        **mapped.derived,
+                    },
+                    "drawing": dict(first.kept),
+                },
+                composition_order=case.component_order,
+            ),
+            read_status=lambda: read_status(lookup, case.plan),
+            steps={"column": column_call},
+            step_checks={"column": column_check},
+            # the builder's call_step gives scalars: column_step's flat form
+            step_forms={"column": column_step.from_flat},
+            step_help={"column": column_step.flat_help(case, defaults)},
+            cap_range=cap_range,
+            deadline_at=time.monotonic() + watchdog.remaining() - END_RESERVE_S,
+            log=log,
+            run_agent=deps.run_agent if mode == "on" else None,
+            agent_ctx=deps.agent_ctx,
+            mode=mode,
+            call_ids=list(first.call_ids),
+            checkpoints={"d0": d0_checkpoint},
+            columns=(case.column,),
+            images_b64=(image_b64,) if deps.drawing_to_builder else (),
+            fixed_order=PlainChooser().order,
+            io_s=OPEN_S,
+            try_s=builder_try_s() if deps.run_agent is not None else 0.0,
         )
-        solved = bool(result.accepted)
-        call_ids = list(first.call_ids)
-        kept = result.record()
-        kept.pop("accepted")
+        parts = [
+            Part("round0", round0_action, lambda last: tally.test(last, rounds.resets)),
+            Part("column", column_action, column_passed, raise_cap=column_raise_cap),
+            Part("open_loop", None, open_loop_passed),
+        ]
+        looping = True
+        free = rounds.run(parts)
+        calls_made = list(rounds.call_ids)
+        state = column_step.column_state(lookup, case)
         loop_result = {
-            "solved": solved,
-            **kept,
-            "calls_used": len(call_ids),
-            "call_ids": call_ids,
+            "solved": free.solved,
+            "rounds": free.rounds,
+            "stop_reason": free.stop_reason,
+            "unsolved": None,
+            "active_pair": state.get("active_pair"),
+            "calls_used": len(calls_made),
+            "call_ids": calls_made,
             "seconds": None,
-            "free_rounds": "off",
-            "book": "closed",
+            "free_rounds": free.free_rounds,
+            "book": deps.book,
             "inputs": stage_inputs(folder, record_path, record, sheet, deps),
         }
-        if not solved:
+        # the last part and the checkpoints go to the event log: loop_result.json holds
+        # only the fields that STRUCTURE.md 4.6 names (review T9-r, finding 5)
+        log(
+            "loop_end",
+            {
+                "solved": free.solved,
+                "stop_reason": free.stop_reason,
+                "last_part": free.last_part,
+                "checkpoints": free.checkpoints,
+            },
+        )
+        if not free.solved:
+            try:
+                loop_result["unsolved"] = read_status(lookup, case.plan).record()
+            except Exception as error:  # noqa: BLE001 - HYSYS may be gone: recorded
+                loop_result["unsolved"] = {
+                    "read_error": f"{type(error).__name__}: {error}"
+                }
             loop_result["seconds"] = round(time.monotonic() - started, 3)
             _dump(out / "loop_result.json", loop_result)
-            log("loop_unsolved", {"stop_reason": result.stop_reason})
+            log(
+                "loop_unsolved",
+                {"stop_reason": free.stop_reason, "last_part": free.last_part},
+            )
             return "unsolved"
         built = out / "built.hsc"
         with session.deadline(OPEN_S):
@@ -1306,9 +1563,17 @@ def run_loop_stage(
             weight_sources=weight_sources,
             utilities=utilities,
             dT_min=dT_min,
-            proposals=result.proposals,
+            proposals=door.written,
             trays=trays,
             log=log,
+        )
+        rounds.note(
+            "done",
+            "fixed",
+            "code",
+            read_status(lookup, case.plan),
+            passed=True,
+            detail={"built": str(built)},
         )
         with session.deadline(OPEN_S):
             session.close()
@@ -1338,24 +1603,33 @@ def run_loop_stage(
                 {"class": type(error).__name__, "error": str(error)},
             )
             return "session"
-        # a release or a call past its deadline before the loop: a limit of 6.4, so the
-        # stage ends unsolved with the reason (inside the loop, the loop does this)
+        # a call past its deadline before the parts (the case's open): a limit of 6.4, so
+        # the stage ends unsolved with the reason (inside the parts, FreeRounds does this)
         log("loop_deadline", {"class": type(error).__name__, "error": str(error)})
+        log(
+            "loop_end",
+            {
+                "solved": False,
+                "stop_reason": f"deadline before the parts: {error}",
+                "last_part": None,
+                "checkpoints": {},
+            },
+        )
         _dump(
             out / "loop_result.json",
             {
                 "solved": False,
                 "rounds": 0,
-                "stop_reason": f"deadline before the loop: {error}",
+                "stop_reason": f"deadline before the parts: {error}",
                 "unsolved": None,
-                "proposals": 0,
-                "repairs": [],
                 "active_pair": None,
                 "calls_used": len(calls_made),
                 "call_ids": calls_made,
                 "seconds": round(time.monotonic() - started, 3),
-                "free_rounds": "off",
-                "book": "closed",
+                "free_rounds": "on"
+                if deps.free_rounds == "on" and deps.run_agent is not None
+                else "off",
+                "book": deps.book,
                 "inputs": stage_inputs(folder, record_path, record, sheet, deps),
             },
         )

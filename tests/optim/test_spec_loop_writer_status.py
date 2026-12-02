@@ -541,6 +541,29 @@ def test_a_release_error_carries_the_writes():
     assert len(raised.value.write_result.outcomes) == 1
 
 
+def test_any_error_of_the_release_carries_the_writes_and_is_logged():
+    """The P4 re-run's review, should-fix 2: a COM error at the release, not only a
+    :class:`SessionError`, carries the writes made and is logged as ``release_error``."""
+    session = _HeldSession()
+
+    def release():  # what a call raises once the wall watchdog has ended HYSYS
+        raise _ComError(-2147023174)  # RPC_S_SERVER_UNAVAILABLE
+
+    session.release = release
+    events = []
+    with pytest.raises(_ComError) as raised:
+        write_held(
+            session,
+            lambda word, name: SimpleNamespace(),
+            [_tray_count()],
+            release_deadline_s=30.0,
+            log=lambda e, r: events.append((e, r)),
+        )
+    assert len(raised.value.write_result.outcomes) == 1
+    assert [e for e, _ in events][-1] == "release_error"
+    assert events[-1][1]["error"]["class"] == "_ComError"
+
+
 def test_a_column_name_with_a_slash_is_split_at_its_last_slash():
     seen = []
 
@@ -617,6 +640,29 @@ def test_the_door_logs_one_line_per_write_attempt_and_reads_back(tmp_path):
     )
     assert lines[0]["read_back"] == pytest.approx(50.0)
     assert not result.failed and not result.refused
+
+
+def test_a_release_that_raises_a_com_error_logs_the_writes_made_as_made(tmp_path):
+    """The P4 re-run's review, should-fix 2: when the wall watchdog ends HYSYS during a
+    held release, the writes made before it stay ``ok`` in the write log (not
+    ``NotWritten``), unread, and the error goes on to the caller."""
+    fake = FakeSpecFlowsheet()
+    session, _ = _open(tmp_path, fake)
+    _build(session, [("E-1", "heaterop", "S1", "S2", "Q-E-1")])
+    events = []
+    door = _door(tmp_path, session, st.make_lookup(session), events=events)
+
+    def release():
+        raise _ComError(-2147023174)  # RPC_S_SERVER_UNAVAILABLE
+
+    session.release = release
+    with pytest.raises(_ComError):
+        door.write(_feed_items(), part="round0", round_=0, by="builder", call_id="c1")
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert len(lines) == 4
+    assert all(x["ok"] and x["error"] is None for x in lines)
+    assert all(x["read_back"] is None and x["read_back_ok"] is None for x in lines)
+    assert "release_error" in [e for e, _ in events]
 
 
 class _Var:
@@ -1676,3 +1722,22 @@ def test_a_bare_setvalue_is_read_back_through_getvalue(tmp_path):
         )
     (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
     assert line["read_back"] == 2.0 and line["read_back_ok"] is True
+
+
+def test_the_door_keeps_every_proposal_it_wrote_in_order(tmp_path):
+    """Task 9: the export's base reads take the written slots from ``Door.written``: every
+    proposal written without an error, across the door's writes; a refused one is not."""
+    stream = SimpleNamespace(Temperature=_Var(12.0))
+    door = _door(tmp_path, _FreeSession(), lambda word, name: stream)
+    good = _feed_items()[0]
+    wrong_unit = wr.DoorItem(
+        replace(good.proposal, unit="K"), good.slot, "a wrong unit"
+    )
+    first = door.write([good], part="round0", round_=0, by="builder")
+    door.write([wrong_unit], part="round0", round_=0, by="builder")
+    later = replace(good.proposal, value=60.0)
+    door.write(
+        [wr.DoorItem(later, good.slot, "again")], part="column", round_=1, by="builder"
+    )
+    assert first.written == [good.proposal]
+    assert door.written == [good.proposal, later]

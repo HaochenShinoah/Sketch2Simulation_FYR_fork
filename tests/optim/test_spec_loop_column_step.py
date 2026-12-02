@@ -339,3 +339,162 @@ def test_purity_with_the_distillate_rate_held_is_a_pair_of_the_step():
     active = set(record["result"]["active"])
     assert active == {"A Purity", "Distillate Rate", "Condenser Temperature"}
     assert column.specs["Distillate Rate"].Goal.value == 100.0
+
+
+# -- task 9: the column part's reads and the origins of the step's writes -------------------
+
+
+def test_the_column_state_names_the_active_pair():
+    column, lookup, case, door, events, out = _setup()
+    record = cs.run(
+        door, door.session, lookup, case, PARAMS, purity=0.99, ref="c-1", log=door.log
+    )
+    assert record["result"]["active_pair"] == ["purity", "reflux_ratio"]
+    assert record["result"]["final_pair_active"] is True
+    state = cs.column_state(lookup, case)
+    assert state["active_pair"] == ["purity", "reflux_ratio"]
+    assert state["final_pair_active"] is True and state["converged"] is True
+    start = {"Reflux Ratio", "Distillate Rate", "Condenser Temperature"}
+    for name, spec in column.specs.items():
+        spec.IsActive = name in start
+    state = cs.column_state(lookup, case)
+    assert state["active_pair"] == ["reflux_ratio", "distillate_rate"]
+    assert state["final_pair_active"] is False
+    for (
+        name,
+        spec,
+    ) in column.specs.items():  # a partial condenser without its temperature
+        spec.IsActive = name in ("A Purity", "Reflux Ratio")
+    assert cs.column_state(lookup, case)["active_pair"] is None
+
+
+def test_a_column_that_cannot_be_read_is_unread():
+    _, _, case, *_ = _setup()
+
+    def gone(word, name):
+        raise RuntimeError("the column is gone")
+
+    state = cs.column_state(gone, case)
+    assert state["active_pair"] is None and state["final_pair_active"] is False
+    assert (
+        state["converged"] is None
+        and "the column is gone" in state["read_errors"]["column"]
+    )
+
+
+def test_the_step_keeps_each_goals_own_origin():
+    """The condenser temperature keeps its answer's origin; a start goal its rule's ref."""
+    column, lookup, case, door, events, out = _setup()
+    record = cs.run(
+        door,
+        door.session,
+        lookup,
+        case,
+        PARAMS,
+        purity=0.99,
+        ref="column step",
+        source="rule",
+        log=door.log,
+        condenser_origin=("answer", "a23"),
+        goal_refs={"reflux_ratio": "COLUMN-RR-START"},
+    )
+    assert record["ok"] is True
+    lines = [
+        json.loads(x)
+        for x in (out / "write_log.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+
+    def origin(spec):
+        found = [
+            (x["source"], x["ref"])
+            for x in lines
+            if x["object_name"].endswith(f"/{spec}")
+            and x["member"] in ("Goal.SetValue", "GoalValue")
+        ]
+        assert found, spec
+        return found[0]
+
+    assert origin("Condenser Temperature") == ("answer", "a23")
+    assert origin("Reflux Ratio") == ("rule", "COLUMN-RR-START")
+    assert origin("Distillate Rate") == ("rule", "column step")
+
+
+# -- review T9-r, finding 1: the builder's flat form ----------------------------------------
+
+FLAT = {
+    "start_pair": "reflux_ratio+distillate_rate",
+    "final_pair": "purity+reflux_ratio",
+    "start_goal_reflux_ratio": 2.0,
+    "start_goal_distillate_rate": 100.0,
+    "condenser_temperature_C": 40.0,
+    "iteration_cap": 1000.0,
+}
+
+
+def test_the_flat_form_gives_the_steps_own_parameters():
+    """A free round's params hold scalars only (free_rounds.ANSWER_SCHEMA): the pairs as
+    two roles joined by "+", one start_goal_<role> per role, a whole cap written 1000.0."""
+    column, lookup, case, door, events, out = _setup()
+    params, problems = cs.from_flat(FLAT)
+    assert problems == [] and params == PARAMS
+    assert isinstance(params["iteration_cap"], int)
+    kw = {"case": case, "registry": door.registry, "defaults": door.defaults}
+    assert cs.check_params(params, purity=0.99, **kw) == []
+    # the step's own form is kept as it is (the rule's calls)
+    assert cs.from_flat(PARAMS) == (PARAMS, [])
+
+
+def test_the_flat_form_leaves_its_faults_to_the_check():
+    column, lookup, case, door, events, out = _setup()
+    kw = {"case": case, "registry": door.registry, "defaults": door.defaults}
+    params, problems = cs.from_flat({**FLAT, "start_goals": "both forms"})
+    assert problems == [
+        "start_goals and start_goal_<role> are two forms of one parameter: give one"
+    ]
+    odd = {
+        **FLAT,
+        "start_pair": "reflux_ratio, distillate_rate",  # not joined by "+"
+        "iteration_cap": 1000.5,  # no whole number
+        "start_goal_boil_up": 3.0,  # no role of the start pair
+        "web_page": "x",
+    }
+    params, problems = cs.from_flat(odd)
+    assert problems == [] and params["iteration_cap"] == 1000.5
+    text = " ".join(cs.check_params(params, purity=0.99, **kw))
+    for part in (
+        "start_pair is one of",
+        "iteration_cap",
+        "unknown parameter 'web_page'",
+    ):
+        assert part in text
+
+
+def test_the_prompt_shows_the_columns_own_pairs_goals_and_ranges():
+    column, lookup, case, door, events, out = _setup()
+    shown = cs.flat_help(case, door.defaults)
+    assert shown["column"] == "T-1 Column"
+    assert shown["start_pair"][0] == "reflux_ratio+distillate_rate"
+    assert set(shown["start_pair"]) == {
+        "reflux_ratio+distillate_rate",
+        "purity+reflux_ratio",
+        "purity+recovery",
+        "purity+distillate_rate",
+    }
+    assert shown["start_goal_distillate_rate"]["unit"] == "kgmole/h"
+    assert shown["condenser_temperature_C"]["optional"] is True
+    lo, hi = (int(door.defaults[k].value) for k in ("COLUMN-CAP-MIN", "COLUMN-CAP-MAX"))
+    assert shown["iteration_cap"] == {"whole number in": [lo, hi]}
+    # a total condenser without a recovery specification: neither is shown
+    total = CaseObjects(
+        case.plan,
+        [],
+        {},
+        column=case.column,
+        column_label=case.column_label,
+        spec_names={k: v for k, v in case.spec_names.items() if k != "recovery"},
+        partial=False,
+    )
+    shown = cs.flat_help(total, door.defaults)
+    assert "purity+recovery" not in shown["start_pair"]
+    assert "start_goal_recovery" not in shown
+    assert "condenser_temperature_C" not in shown
