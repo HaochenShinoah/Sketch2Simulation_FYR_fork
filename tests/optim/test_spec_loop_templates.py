@@ -35,7 +35,7 @@ def test_every_slot_names_a_verified_member_or_its_probe(registry):
                 hysys_type,
                 slot.name,
             )
-    assert pending == [("valveop", "pressure_drop", "P20")]
+    assert pending == []  # probe 20 verified the valve's own pressure drop
 
 
 def test_each_group_offers_one_of_several_slots():
@@ -96,8 +96,17 @@ def test_a_good_proposal_passes(registry, defaults):
 
 def test_each_fault_is_reported(registry, defaults):
     slot = tpl.slot("heaterop", "outlet_temperature")
+    # a member of the type library only (DutyValue's put is verified since probe 20)
     refused = Proposal(
-        "heater", "U-1", "DutyValue", "put", 100.0, "kW", "llm", "c1", "duty"
+        "heater",
+        "U-1",
+        "ProductTemperatureValue",
+        "put",
+        120.0,
+        "C",
+        "llm",
+        "c1",
+        "outlet_temperature",
     )
     assert any(
         "not verified" in p for p in check_proposal(refused, registry, slot, defaults)
@@ -150,9 +159,15 @@ def test_each_fault_is_reported(registry, defaults):
 
 
 def test_a_pending_member_is_refused_until_its_probe(registry, defaults):
-    slot = tpl.slot("valveop", "pressure_drop")
+    import dataclasses
+
+    verified = tpl.slot("valveop", "pressure_drop")
+    assert (
+        check_proposal(_proposal(verified, 100.0), registry, verified, defaults) == []
+    )
+    slot = dataclasses.replace(verified, pending="P99")
     assert any(
-        "waits for probe P20" in p
+        "waits for probe P99" in p
         for p in check_proposal(_proposal(slot, 100.0), registry, slot, defaults)
     )
 

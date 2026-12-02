@@ -934,9 +934,12 @@ def stage_loop(
     fields = dict(hooks.loop or {}) if hooks is not None else {}
     if hooks is None:
         # a real run: the fixed repair menu (STRUCTURE.md 6.5) until the free rounds
-        # exist; B-S2's harness with --agents on; the component read once probe 20 has
-        # run; no gate (the stage no longer accepts)
+        # exist; B-S2's harness with --agents on; the component read through the members
+        # probe 20 verified (registry section 31); no gate (the stage no longer accepts)
+        from .components import read_properties
+
         fields["chooser"] = stage.PlainChooser()
+        fields["properties"] = read_properties
         fields.update(dict(seam or {}))
     fields.setdefault(
         "session_factory",

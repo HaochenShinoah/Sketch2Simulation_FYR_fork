@@ -456,8 +456,9 @@ def test_the_shipped_registry_loads_and_names_its_version(shipped):
     assert shipped.hysys == "Aspen HYSYS V11 (build 110395)"
     statuses = {m.status for m in shipped.members}
     assert statuses == {"verified", "negative", "tlb"}
-    # Section 29 records the first paid E1 evaluation of the accepted Run 6 base.
-    assert all(1 <= s <= 29 for m in shipped.members for s in m.sections)
+    # Section 29 records the first paid E1 evaluation of the accepted Run 6 base;
+    # section 31 records probe 20 (section 30 cites no registry entry).
+    assert all(1 <= s <= 31 for m in shipped.members for s in m.sections)
 
 
 def test_first_e1_cites_only_the_three_measured_members(shipped):

@@ -845,12 +845,13 @@ def run_loop_stage(
             raise LoopStop(
                 "properties_unverified",
                 "the boiling points and molecular weights are read from HYSYS only through"
-                " members a probe has verified (probe 20, part (e)); none is wired yet",
+                " members a probe has verified; this run was given no such read",
                 [
                     {
                         "id": "q_properties",
                         "about": "component properties",
-                        "asked": "run probe 20 and add its registry entries; then wire the read",
+                        "asked": "the read of components.read_properties (probe 20, registry"
+                        " section 31)",
                     }
                 ],
             )

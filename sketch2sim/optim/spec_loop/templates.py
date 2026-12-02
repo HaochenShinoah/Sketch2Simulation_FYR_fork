@@ -6,7 +6,8 @@ product stream, its energy stream, or a part of a column), the registry member a
 access, the unit of the value, its physical range, the ``defaults.csv`` row that may
 fill it, and its group: of the slots of one group exactly one is filled (a heater's
 outlet temperature or its duty). A slot whose member waits for a probe names it in
-``pending`` (the valve's own pressure drop waits for probe 20).
+``pending``; none does since probe 20 verified the valve's own pressure drop
+(``valve.PressureDrop.SetValue``, registry section 31).
 
 The column's start pair comes from code (:func:`start_pair`): the distillate rate from
 the feed and the purity target, the reflux ratio from ``case_basis.default_reflux``; the
@@ -222,7 +223,6 @@ TEMPLATES: Mapping[str, tuple[Slot, ...]] = {
             "pressure_drop",
             *DP_RANGE,
             group="outlet",
-            pending="P20",
         ),
     ),
     "flashtank": (
