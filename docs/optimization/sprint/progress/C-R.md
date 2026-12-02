@@ -715,7 +715,7 @@ Written on 2 December at about 06:40, after task 1 (4ca51cd). `run_case.py` call
 
 ## Requests received
 
-Read on 2 December at about 23:15 to 23:27 UTC on machine C (after `git fetch` at 23:15 and 23:25; changed since 21:50: `sprint/dec7` ea83504, amendment 22, under "Decisions received"; `sprint/int-gen-1` 458b060, the build of 22:07, which holds C-R at f65bb7e through 29f8a73; B-S1 dd9d194, aaba2ea, 877380f, 3e87af0, c1a905d, then 39dc630; A-S1 2b376b6, then 39bf40d; A-S2 7666cd7; A-S3 ea1a980; B-S2 7e88f56, then c0c4b15; R-S1 7d00b67; the suite runner ecdc988; the outside reviewer 182f17f; the prompt reading ade88f0): one line to C-R each from B-S1 and B-S2, and two findings of the outside reviewer that name C-R (R37, passed on by amendment 22; R50, not passed on).
+Read on 2 December at about 23:15 to 23:25 UTC on machine C (after `git fetch` at 23:15 and 23:25; changed since 21:50: `sprint/dec7` ea83504, amendment 22, under "Decisions received"; `sprint/int-gen-1` 458b060, the build of 22:07, which holds C-R at f65bb7e through 29f8a73; B-S1 dd9d194, aaba2ea, 877380f, 3e87af0, c1a905d, then 39dc630; A-S1 2b376b6, then 39bf40d; A-S2 7666cd7; A-S3 ea1a980; B-S2 7e88f56, then c0c4b15; R-S1 7d00b67; the suite runner ecdc988; the outside reviewer 182f17f; the prompt reading ade88f0): one line to C-R each from B-S1 and B-S2, and two findings of the outside reviewer that name C-R (R37, passed on by amendment 22; R50, not passed on).
 
 - **B-S2** (c0c4b15; 22.4, item 16, for C-R): the value of `S2S_LLM_TIMEOUT` for the `basis` and reviewer children is `sketch2sim.optim.agents._harness.pin_entry_for(<agent>).deadline_s`, today 600.0 for `basis` and 300.0 for `reviewer` (`AGENT_PIN`, `_harness.py`, lines 193 to 206). Taken for the next step (RESUME, exact next step, item 3).
 
@@ -854,7 +854,7 @@ Read again on 2 December at about 06:20 (new plan): the heads of B-S1 dce8c2b, A
 
 ## What this stream read
 
-- On machine C, 2 December at about 23:15 to 23:27 UTC:
+- On machine C, 2 December at about 23:15 to 23:25 UTC:
   - amendment 22 at the head of `sprint/dec7` (ea83504), all of it, with `git show`; of `RULES.md` at the same head, section 6 and C-R's row of section 4, found by a search for "amendment 22" and "pytest";
   - every line that names C-R in the notes of A-S1 (2b376b6, then 39bf40d), A-S3 (ea1a980), B-S1 (c1a905d, then 39dc630, with `B-S1_H1_H4.md` and `B-S1_H3.md`; its "Requests to other streams" of 22:21 and its rows FW and H5), B-S2 (7e88f56, then c0c4b15), R-S1 (7d00b67), the suite runner (ecdc988) and the outside reviewer (182f17f: its resume, its list of headings and the findings R37, R41, R49 to R51 and R53), at their heads with `git show`; A-S2 (7666cd7) and the prompt reading (ade88f0) hold no line naming C-R;
   - with `git log` and `git merge-base --is-ancestor`: the last commits of B-S1 and of `sprint/int-gen-1`, and which of 2eafb5f, 64870f1, 20ad3a6, 7c009ba, dd9d194, 8b50990 and 39d34cd the build 458b060 holds (all but dd9d194);
