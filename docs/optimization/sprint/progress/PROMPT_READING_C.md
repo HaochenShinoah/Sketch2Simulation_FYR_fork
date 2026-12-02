@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 1 of 14 (sketch2sim\optim\agents\instructions\basis.md); Reading 1 (c75d50c) done · 2026-12-02 21:35:10 +00:00
+State: Reading 2 · commit 02ebc53 · on item 2 of 14 (sketch2sim\optim\spec_loop\instructions\builder.md); item 1 done; Reading 1 (c75d50c) done · 2026-12-02 21:36:02 +00:00
 
 # Prompt reading, machine C
 
@@ -321,3 +321,30 @@ Files and names that a prompt refers to or puts in and that this reading did not
 Commit of sprint/int-gen-1 read: 02ebc53 (asked for by the advising session through Haochen, 2 Dec about 21:30; Reading 1 read c75d50c). Every item exists at 02ebc53 at the same path.
 
 How the files were read: as in Reading 1, every item read again at 02ebc53, with the same two stand-alone ast scripts for the Python files. By the last commit of each path, only sketch2sim\optim\agents\basis_agent.py changed after Reading 1 (b2e48e4 then, 64870f1 now); every other item has the same last commit as in Reading 1.
+
+In each entry below, "Why" is kept short; the longer reasoning of a hint that Reading 1 already gave stands there.
+
+### Item 1. sketch2sim\optim\agents\instructions\basis.md
+
+Last commit that changed it: 20ad3a6 (the same as in Reading 1)
+
+The text at 02ebc53 is, line for line, the 40 lines that Reading 1 read. The new line that the advising session names must therefore have come before c75d50c (after the build 5da8789 that the brief named), and Reading 1 has already judged it. Which line it is cannot be told here without a diff, which the brief forbids. The subject of the merge c75d50c, which git switch printed, names "B-S2's basis line".
+
+Hint 1.1 (still there, same words)
+- Quote: "A conversion reactor becomes adiabatic plug-flow reactor beds that the user's kinetics drive."
+- Why: every conversion reactor is made adiabatic, as cs4's packed bed R-101 is; a drawing whose reactor has a heating or cooling medium needs another thermal model.
+- General wording: "A conversion reactor becomes plug-flow reactor beds that the user's kinetics drive. Make them adiabatic only when the drawing shows no heating or cooling medium on the reactor; otherwise give the medium or duty that the drawing shows."
+
+Hint 1.2 (still there, same words)
+- Quote: "Choose two beds with a cold-shot mixer between them only when the reactor has exactly two inlets, one of which is a cold shot (a cooler stream fed between the beds to limit the temperature), and one product."
+- Why: the only multi-bed form is cs4's reactor shape as I recall it (hot feed, one cold stream of recycle gas, Turton's stream 7, one effluent); a reactor with several cold shots or interstage coolers has no form. Recall of where stream 7 enters is not certain: check against the cs4 drawing.
+- General wording: "When a reactor has cold-shot inlets, use one bed more than the number of cold shots, with a mixer ahead of each bed after the first; name the feed to the first bed, each cold shot in order, and the product."
+
+Hint 1.3 (layout, weak; still there, same words)
+- Quote: "4. **The column**: its number of stages, the basis of that number, and its feed stage, where the sheet does not give them."
+- Why: written for one column, as cs4 has (T-101).
+- General wording: "4. **Each column**: for every column whose stages the sheet does not give, its number of stages, the basis of that number, and its feed stage."
+
+Looked at, not counted: as in Reading 1 (the property-package sentence, the fired-heater rule, the tear preference, "take about twice that minimum").
+
+Verdict: 3 hints
