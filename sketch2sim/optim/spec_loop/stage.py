@@ -1619,30 +1619,47 @@ def energy_stream_entry(
     (``given``, from the command's ``d0_driver_<run_id>.json``). For a heater or cooler
     whose utility D0 took by the provisional rule ``utility_without_outlet`` (no outlet
     temperature was answered before round 0), the rule ``utility_for`` on its solved
-    outlet temperature, the highest for heating and the lowest for cooling: the cost reads
-    this entry (``metrics_engine.plan_from_manifest``), never the tag in the case. When
-    the outlet cannot be read, or no utility of the workbook reaches it, the provisional
-    utility stays and ``rule`` says so (R-S1's request 13 (a))."""
+    outlet temperature, the highest for heating and the lowest for cooling (R-S1's
+    request 13 (a)). The OpEx reads this entry (``metrics_engine.plan_from_manifest``).
+    The D0 record still holds the provisional tag, which A-S2's screening CapEx reads
+    for the unit's class, so the entry names it in ``d0_tag`` (``provisional`` true):
+    a reader of D0's tags takes this entry's utility instead (request to A-S1 and A-S2,
+    the review of request 13, item 1).
+
+    A provisional utility is never kept unchosen (the review's item 5): an outlet that
+    cannot be read stops the export (``outlet_not_read``), and an outlet that no
+    utility of the workbook reaches stops it as D0 stopped with an answered outlet
+    (:class:`d0_driver.NoUtility`, ``no_utility``)."""
     entry: dict[str, Any] = {"hysys_name": hysys_name, "utility": given["utility"]}
     if not (rule and rule.get("provisional")):
         return entry
-    kind = str(rule["kind"])
+    kind, unit = str(rule["kind"]), rule.get("unit")
     temperatures = [t for t in outlet_temperatures if t is not None]
-    kept = f"{rule.get('reason')}; kept"
     if not temperatures:
-        entry["rule"] = f"{kept}: the solved outlet temperature could not be read"
-        return entry
-    outlet = max(temperatures) if kind == d0_driver.HEATING else min(temperatures)
-    try:
-        utility, why = d0_driver.utility_for(
-            kind, outlet, utilities, dT_min, unit=rule.get("unit")
+        raise LoopStop(
+            "outlet_not_read",
+            f"{unit}: the solved outlet temperature could not be read, so the {kind}"
+            f" utility that D0 took provisionally ({given['utility']}) cannot be"
+            " chosen again",
+            [
+                {
+                    "id": f"q_outlet_{unit}",
+                    "about": unit,
+                    "kind": kind,
+                    "asked": "the solved outlet temperature (its product's Temperature)",
+                }
+            ],
         )
-    except d0_driver.NoUtility as error:
-        entry["rule"] = f"{kept}: {error}"
-        return entry
+    outlet = max(temperatures) if kind == d0_driver.HEATING else min(temperatures)
+    utility, why = d0_driver.utility_for(kind, outlet, utilities, dT_min, unit=unit)
     entry.update(
         utility=utility,
-        rule=f"{why}; on the solved outlet (D0 tagged {given['utility']}, provisional)",
+        rule=f"{why}; on the solved outlet",
+        d0_tag={
+            "utility": given["utility"],
+            "rule": rule.get("rule"),
+            "provisional": True,
+        },
     )
     return entry
 

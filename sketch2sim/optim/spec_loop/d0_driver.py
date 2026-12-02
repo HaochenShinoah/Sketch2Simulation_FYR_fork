@@ -1045,8 +1045,10 @@ def _check_energy_units(
 ) -> None:
     """The block's energy units against the build: each is a unit of the build whose
     type after substitution takes an energy stream, and each unit of such a type is
-    among them unless the fork's build attached one already (:class:`EnergyUnitsDiffer`;
-    :class:`EnergyStreamPresent` stops a unit in both)."""
+    among them (:class:`EnergyUnitsDiffer`). A unit the fork's build powered already
+    stops here too when the block leaves it out: D0 would leave its stream untagged and
+    its duty uncosted (the review of R-S1's request 13, item 4); when the block lists
+    it, :class:`EnergyStreamPresent` stops it."""
     questions = []
     for unit in energy_units:
         if unit not in build.units:
@@ -1070,14 +1072,19 @@ def _check_energy_units(
         if (
             type_after_substitution(build, block, unit) in ENERGY_TYPES
             and unit not in energy_units
-            and unit not in build.energy
         ):
+            why = "its type takes an energy stream and the block gives it none"
+            if unit in build.energy:
+                why += (
+                    "; the fork's build attached one, which D0 would leave untagged"
+                    " and uncosted"
+                )
             questions.append(
                 {
                     "id": f"q_energy_unit_{unit}",
                     "about": unit,
                     "asked": "an energy_streams entry for this unit",
-                    "why": "its type takes an energy stream and the block gives it none",
+                    "why": why,
                 }
             )
     if questions:

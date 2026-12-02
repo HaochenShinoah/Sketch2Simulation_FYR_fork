@@ -707,3 +707,23 @@ def test_a_marker_of_the_same_name_is_never_overwritten(tmp_path):
     with pytest.raises(command.Refused):
         gate.__enter__()
     assert own.read_text(encoding="utf-8") == "left by an earlier run\n"
+
+
+def test_a_marker_that_cannot_be_written_or_logged_is_removed(tmp_path):
+    """The review of request 13, item 6: a marker made but not written (a full disk,
+    a dropped share) stayed empty and refused every later run; so did one whose
+    ``marker_written`` line could not be logged."""
+    own = tmp_path / "notes" / "HYSYS_IN_USE_B-S1.md"
+    gate = command.Gate(own, tmp_path, {}, lambda event, record: None, None)
+    with pytest.raises(TypeError):  # write(None): the write fails after the create
+        gate.__enter__()
+    assert not own.exists() and not gate.written
+
+    def log(event, record):
+        if event == "marker_written":
+            raise OSError("the log's share dropped")
+
+    gate = command.Gate(own, tmp_path, {}, log, "text\n")
+    with pytest.raises(OSError):
+        gate.__enter__()
+    assert not own.exists() and not gate.written

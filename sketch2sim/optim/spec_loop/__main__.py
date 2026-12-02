@@ -381,16 +381,23 @@ class Gate:
 
     def _create_marker(self) -> None:
         """Create the marker exclusively: a marker of the same name, kept by an earlier
-        run with its note, is never overwritten (R-S1's request 13 (c))."""
+        run with its note, is never overwritten (R-S1's request 13 (c)). A marker this
+        call made and could not write is removed again: an empty marker would refuse
+        every later run (the review of request 13, item 6)."""
         self.marker.parent.mkdir(parents=True, exist_ok=True)
         try:
-            with open(self.marker, "x", encoding="utf-8", newline="\n") as handle:
-                handle.write(self.text)
+            handle = open(self.marker, "x", encoding="utf-8", newline="\n")
         except FileExistsError:
             raise Refused(
                 f"the marker {self.marker} stands already (an earlier run may have left"
                 " a HYSYS: read its note)"
             ) from None
+        try:
+            with handle:
+                handle.write(self.text)
+        except BaseException:
+            self.marker.unlink(missing_ok=True)
+            raise
 
     def __enter__(self) -> Gate:
         # made first and searched for after: of two commands that start together, at
@@ -413,6 +420,10 @@ class Gate:
                 raise Refused(
                     f"a protected case's hash differs or it is missing: {wrong}"
                 )
+            self.log(
+                "marker_written",
+                {"path": str(self.marker), "stream": marker_stream(self.marker)},
+            )
         except BaseException as error:
             self.marker.unlink(missing_ok=True)
             self.log(
@@ -421,10 +432,6 @@ class Gate:
             )
             raise
         self.written = True
-        self.log(
-            "marker_written",
-            {"path": str(self.marker), "stream": marker_stream(self.marker)},
-        )
         return self
 
     def keep_marker(self, reason: str) -> None:

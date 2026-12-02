@@ -7,7 +7,20 @@
       "to": "SRK"
     },
     "substitute_units": [],
-    "energy_streams": [],
+    "energy_streams": [
+      {
+        "unit_id": "E-102"
+      },
+      {
+        "unit_id": "C-101A/B"
+      },
+      {
+        "unit_id": "E-103"
+      },
+      {
+        "unit_id": "E-105"
+      }
+    ],
     "tears": [],
     "preflight": [
       "no column with external condenser or reboiler units",
