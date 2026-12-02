@@ -1,6 +1,6 @@
 # SUITES_C: the suite runner on machine C
 
-STATE (2026-12-02 19:49 UTC): last commit tested: 5da8789 (9217 passed, 122 failed, 4 skipped, 6 errors; ended 19:46:08 UTC); suite running: no; next round: about 20:20 UTC.
+STATE (2026-12-02 20:09 UTC): last commit tested: 5da8789 (run 1: 9217 passed, 122 failed, 4 skipped, 6 errors; ended 19:46:08 UTC); suite running: yes (5da8789 run 2, with `-rfE --tb=line --basetemp=C:\work\t_c`, started 20:07:14 UTC; log and clock file `logs\suites_5da8789_run2.*` in `C:\work\wt_c_suites_run`); next round: about 21:20 UTC.
 
 The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on each new head of `sprint/int-gen-1` and writes only this note. It starts no HYSYS, makes no model call, installs nothing and judges nothing: a failed test is a line here.
 
@@ -8,13 +8,21 @@ The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on ea
 
 - Note: `C:\work\wt_c_suites`, branch `sprint/c-suites`, pushed as `origin/sprint/c-suites`.
 - Code: `C:\work\wt_c_suites_run`, a detached worktree of the main checkout, made on 2 Dec at about 17:55 UTC with `git -C C:\work\Sketch2Simulation_FYR_fork worktree add --detach C:\work\wt_c_suites_run origin/sprint/int-gen-1`. Nothing is edited or committed there. Each round detaches it at the commit under test.
-- Command, started in the background from inside `C:\work\wt_c_suites_run`: `$env:PYTHONPATH = 'C:\work\wt_c_suites_run'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m pytest tests\optim tests\paper -q -p no:cacheprovider`. Its output goes to `logs\suites_<commit>.log`. The same command line reads the clock (UTC) before and after the run into `logs\suites_<commit>.clock.txt`, with pytest's exit code. The list below is also kept as `logs\suites_<commit>.fails.tsv`. These files are git-ignored and stay on machine C.
+- Command, started in the background from inside `C:\work\wt_c_suites_run`: `$env:PYTHONPATH = 'C:\work\wt_c_suites_run'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m pytest tests\optim tests\paper -q -p no:cacheprovider`. Since 5da8789's run 2 (20:07 UTC), on the advising session's word through Haochen (see "Decisions received"), the same command ends with `-rfE --tb=line --basetemp=C:\work\t_c`. Its output goes to `logs\suites_<commit>.log` (a second run of one commit: `logs\suites_<commit>_run2.log`). The same command line reads the clock (UTC) before and after the run into `logs\suites_<commit>.clock.txt`, with pytest's exit code. The list below is also kept as `logs\suites_<commit>.fails.tsv`. These files are git-ignored and stay on machine C.
+- Temp folder: `C:\work\t_c`, made empty on 2 Dec at 20:07 UTC for pytest's `--basetemp` and used for nothing else. pytest removes it and makes it again at the start of each run.
 - With that `PYTHONPATH`, `sketch2sim` resolves to `C:\work\wt_c_suites_run\sketch2sim\__init__.py` (checked with `importlib.util.find_spec`, without importing the package, on 2 Dec at 17:57 UTC). Python 3.13.17.
-- This session was opened on `C:\work\Sketch2Simulation_FYR_fork` (C-R's checkout), not on `C:\work\wt_c_suites` as the startup file says. It works there only by absolute paths into the two folders above, edits, switches and commits nothing in C-R's checkout, and reads and writes no auto-memory.
+- This session was opened on `C:\work\Sketch2Simulation_FYR_fork` (C-R's checkout), not on `C:\work\wt_c_suites` as the startup file says. It works there only by absolute paths into the two folders above and the temp folder, edits, switches and commits nothing in C-R's checkout, and reads and writes no auto-memory.
 
 ## Results (newest first)
 
-### 5da8789: 9217 passed, 122 failed, 4 skipped, 6 errors
+### 5da8789, run 2 (with `-rfE --tb=line --basetemp=C:\work\t_c`): running
+
+- Commit: 5da8789c48f13ebcdade599a9760a40d7a324ba3, the same commit as run 1 below. Run again because run 1 still shows the failures on long paths (the advising session's word through Haochen). `git status` of the run folder before the run: detached at that commit, working tree clean.
+- C-R's marker `logs\notes_C\HYSYS_IN_USE_C-R.md`: absent at 20:06 UTC. No other Python process was running on machine C when the run started.
+- `tools\bench\cs4_settings\optim_settings.xlsx`: it exists in the run folder at 5da8789, and git tracks it at that commit. It is also in the tree of 7446ff5. Checked at 20:07 UTC with `Test-Path`, `git ls-files` and `git cat-file -e`.
+- Start: 2026-12-02 20:07:14 UTC. End: running.
+
+### 5da8789 (run 1): 9217 passed, 122 failed, 4 skipped, 6 errors
 
 - Commit: 5da8789c48f13ebcdade599a9760a40d7a324ba3, the head of `sprint/int-gen-1` at 19:08 UTC (the build of Wed 2 Dec, 18:12). `git status` of the run folder: detached at that commit and clean, before and after the run.
 - C-R's marker `logs\notes_C\HYSYS_IN_USE_C-R.md`: absent at 19:08 UTC. When the run started, C-R's own test files (`tests/optim/test_run_case.py` and others) were running from C-R's checkout on this machine.
@@ -397,7 +405,8 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_
 - Amendment 13, 13.3, point 4: while a search holds HYSYS on machine A, the other sessions there run no full suite. This is why the suites run here.
 - Amendment 16C: the suite runner and its note; the first result on machine C is its baseline; the advising session copies the counts into `PARTS.md`, section 5; the suites do not run while C-R's marker names a search; no edit, switch or commit in C-R's checkout.
 - Amendment 19A (on `origin/sprint/dec7` at 14b5602; read at 19:08 UTC): it gives the suite runner no task and does not tell it to stop. Its rule for every stream on `FREEZE.md` (find a section by its exact heading; never list the headings) does not reach this runner, which reads nothing of `FREEZE.md`.
+- The advising session, through Haochen (received on 2 Dec at about 20:06 UTC; amendment 21A is to carry it): from the next round on, run pytest with `-rfE --tb=line` and with `--basetemp` set to a short folder made for it, so the test paths stay short (made: `C:\work\t_c`); quote the first 200 characters of each `AssertionError`; say whether `tools\bench\cs4_settings\optim_settings.xlsx` exists in the run folder; run 5da8789 once more with these flags if its first run still shows the failures on long paths. Its run 1 still shows them, so run 2 started at 20:07 UTC, in place of the rest of the 30-minute wait that followed run 1.
 
 ## Resume
 
-Continue with the prompt of `docs/optimization/sprint/startup/6_PROMPTS_extra_laptop_C.md`, section 1, unchanged. If the state line says a suite is running, look first at its clock file in `C:\work\wt_c_suites_run\logs\`: an END line means it has ended and its log holds the counts. Without an END line it may still be running: start no second run beside it, and end no process that this account did not start.
+Continue with the prompt of `docs/optimization/sprint/startup/6_PROMPTS_extra_laptop_C.md`, section 1, with the change of "Decisions received" (amendment 21A, once pushed): end the pytest command with `-rfE --tb=line --basetemp=C:\work\t_c`, quote the first 200 characters of each `AssertionError`, and say whether `tools\bench\cs4_settings\optim_settings.xlsx` exists in the run folder. If the state line says a suite is running, look first at its clock file in `C:\work\wt_c_suites_run\logs\`: an END line means it has ended and its log holds the counts. Without an END line it may still be running: start no second run beside it, and end no process that this account did not start.
