@@ -1,0 +1,823 @@
+"""The acceptance checker of the chain's stage ``accept`` (ACCEPTANCE.md; STRUCTURE.md,
+section 2, row 6, and section 4.7; brief A-S1, intake, task 2).
+
+``python -m sketch2sim.optim.acceptance --run-folder DIR --answers JSON --marker MD
+--deadline-min N [--bench]``
+
+It judges the case that the build stage saved, ``loop/<run_id>/built.hsc`` of the
+complete build result with the greatest run id, by two lists. The blocking list (B1 to
+B5) decides; the benchmark list (M1 to M6) is printed and counted and never decides. It
+writes into ``accept/<run_id>/``: ``acceptance.json``, ``accepted.hsc`` (the copy that B5
+saves), ``gate_inputs.json`` (the claim as checked), ``gate_record.json`` (stage 1 of the
+gate with the pin) and ``gate_record_nopin.json``.
+
+Exit codes: 0 accepted and searchable; 13 not accepted; 14 accepted, not searchable. Any
+other end gives no verdict: 2 refused, 3 start refused, 4 session, 5 a protected file
+changed, 8 error, 9 a HYSYS left behind, 11 wall deadline (STRUCTURE.md, 3.1, point 8).
+
+It trusts no file that the builder wrote. Its places come from the D0 record, the fork
+record and the user sheet (:func:`places_from`). ``export/gate_inputs.json`` is a claim:
+its columns, Recycles, feed and product streams and component order are compared with the
+D0 record, and its product and pin with the user sheet, before it is used
+(:func:`claim_problems`); a mismatch is "not accepted" with the reason
+``gate_inputs_mismatch``. Molecular weights come only from HYSYS, through a member that a
+probe has verified (:data:`MOLECULAR_WEIGHT_MEMBER`); until one is named the checker
+refuses with exit 2, "molecular weights not verified". There is no table fallback.
+
+This module holds the checker's judgement (pure functions over plain readings) and its
+command. The HYSYS side, which reads a case, is a seam (:class:`CaseReader`): the live
+reader runs over an open case; the stand-in tests give readings directly. The module
+holds no name of any case.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import math
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+from sketch2sim.optim import gate
+
+__all__ = [
+    "CHECKER_VERSION",
+    "EXIT_ACCEPTED",
+    "EXIT_NOT_ACCEPTED",
+    "EXIT_NOT_SEARCHABLE",
+    "FORMAT",
+    "MOLECULAR_WEIGHT_MEMBER",
+    "CaseReader",
+    "ChainInputs",
+    "Line",
+    "Places",
+    "Reading",
+    "check_claim",
+    "claim_problems",
+    "find_inputs",
+    "judge",
+    "places_from",
+    "render",
+]
+
+FORMAT = "s2s-acceptance-1"
+CHECKER_VERSION = "a-s1-acceptance-1"
+
+EXIT_ACCEPTED = 0
+EXIT_REFUSED = 2
+EXIT_START = 3
+EXIT_SESSION = 4
+EXIT_PROTECTED = 5
+EXIT_ERROR = 8
+EXIT_LEFT_BEHIND = 9
+EXIT_DEADLINE = 11
+EXIT_NOT_ACCEPTED = 13
+EXIT_NOT_SEARCHABLE = 14
+
+REREAD_REL_TOL = 1e-6
+"""B5: a value read again after the save and the reopen equals the value before within
+this relative tolerance (the tolerance of the builder's existing save-and-reopen rule)."""
+
+MOLECULAR_WEIGHT_MEMBER: tuple[str, str, str] | None = None
+"""The (object kind, member, access) through which the checker reads each component's
+molecular weight from HYSYS. None until a probe has verified such a member and the
+builder's stream has named it in its note (ACCEPTANCE.md, section 4, point 3; STRUCTURE.md,
+section 12, point 11): the checker then refuses with exit 2."""
+
+MW_NOT_VERIFIED = "molecular weights not verified"
+MISMATCH = "gate_inputs_mismatch"
+CONVERGED = "Converged"
+STREAM_MEMBERS: tuple[tuple[str, str], ...] = (
+    ("Temperature", "C"),
+    ("Pressure", "kPa"),
+    ("MolarFlow", "kgmole/h"),
+)
+"""The three values of a stream that B1 needs known and B5 compares after the reopen."""
+
+HEATER_TYPES = ("heaterop",)
+COOLER_TYPES = ("coolerop",)
+MOVER_TYPES = ("pumpop", "compressor")
+RECYCLE_TYPE = "recycle"
+PURITY_SPEC_TYPE = "clmcompfracspec"
+
+LOOP_DIR, D0_DIR, BASIS_DIR, ACCEPT_DIR, FORK_DIR = "loop", "d0", "basis", "accept", "fork"
+UNIT_VIEW = Path("logs") / "step7_unit_view.json"
+TOPOLOGY = Path("logs") / "step9_topology.json"
+
+
+class AcceptanceError(Exception):
+    """A refusal before any verdict (exit 2), with the reason."""
+
+
+def _json(path: Path) -> Any:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def sha256_file(path: str | Path | None) -> str | None:
+    if path is None:
+        return None
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+# -- the inputs of one check ---------------------------------------------------------------
+
+
+def _run_ids(stage_dir: Path) -> list[Path]:
+    """The run folders of a stage, greatest run id first (a run id begins with a UTC
+    time stamp, so the order of the names is the order of the runs)."""
+    if not stage_dir.is_dir():
+        return []
+    return sorted((p for p in stage_dir.iterdir() if p.is_dir()), key=lambda p: p.name, reverse=True)
+
+
+def latest_complete(stage_dir: Path, complete: Callable[[Path], bool]) -> Path | None:
+    """The complete result with the greatest run id (STRUCTURE.md, 3.1: folder times are
+    never used)."""
+    return next((p for p in _run_ids(stage_dir) if complete(p)), None)
+
+
+def _solved(folder: Path) -> bool:
+    path = folder / "loop_result.json"
+    if not path.is_file():
+        return False
+    try:
+        return _json(path).get("solved") is True
+    except (OSError, ValueError):
+        return False
+
+
+@dataclass(frozen=True)
+class ChainInputs:
+    """The files one check reads, found in the chain's run folder."""
+
+    run_folder: Path
+    loop: Path
+    built: Path
+    claim: Path
+    write_log: Path | None
+    d0_record: Path
+    basis_block: Path | None
+    unit_view: Path
+    topology: Path
+    answers: Path
+
+    def hashes(self) -> dict[str, str | None]:
+        return {
+            "d0_record": sha256_file(self.d0_record),
+            "answers": sha256_file(self.answers),
+            "unit_view": sha256_file(self.unit_view),
+            "topology": sha256_file(self.topology),
+            "write_log": sha256_file(self.write_log),
+            "basis_block": sha256_file(self.basis_block),
+            "gate_inputs_claim": sha256_file(self.claim),
+        }
+
+
+def find_inputs(run_folder: str | Path, answers: str | Path, *, bench: bool = False) -> ChainInputs:
+    """The inputs of a check, or :class:`AcceptanceError` naming what is missing. With
+    ``bench`` the write log and the basis block may be absent (ACCEPTANCE.md, section 6,
+    point 1)."""
+    run = Path(run_folder)
+    problems: list[str] = []
+    loop = latest_complete(run / LOOP_DIR, _solved)
+    if loop is None:
+        raise AcceptanceError(f"{run / LOOP_DIR}: no build result with solved true")
+    d0 = latest_complete(run / D0_DIR, lambda p: (p / "d0_record.json").is_file())
+    basis = latest_complete(run / BASIS_DIR, lambda p: (p / "basis_block.json").is_file())
+    built, claim = loop / "built.hsc", loop / "export" / "gate_inputs.json"
+    write_log = loop / "write_log.jsonl"
+    unit_view, topology = run / FORK_DIR / UNIT_VIEW, run / FORK_DIR / TOPOLOGY
+    for path, what in (
+        (built, "the built case"),
+        (claim, "the claim export/gate_inputs.json"),
+        (unit_view, "the fork record's unit view"),
+        (topology, "the fork record's topology"),
+        (Path(answers), "the answers file"),
+    ):
+        if not path.is_file():
+            problems.append(f"{what} is missing: {path}")
+    if d0 is None:
+        problems.append(f"{run / D0_DIR}: no D0 record")
+    if not bench:
+        if not write_log.is_file():
+            problems.append(f"the write log is missing: {write_log}")
+        if basis is None:
+            problems.append(f"{run / BASIS_DIR}: no basis block")
+    if problems:
+        raise AcceptanceError("; ".join(problems))
+    return ChainInputs(
+        run_folder=run,
+        loop=loop,
+        built=built,
+        claim=claim,
+        write_log=write_log if write_log.is_file() else None,
+        d0_record=d0 / "d0_record.json",
+        basis_block=(basis / "basis_block.json") if basis is not None else None,
+        unit_view=unit_view,
+        topology=topology,
+        answers=Path(answers),
+    )
+
+
+# -- the places, from the D0 record, the fork record and the user sheet ----------------------
+
+
+@dataclass(frozen=True)
+class ColumnPlace:
+    unit_id: str
+    name: str
+    feeds: tuple[str, ...]
+    products: tuple[str, ...]
+    purity_spec: str | None
+
+
+@dataclass(frozen=True)
+class RecyclePlace:
+    unit_id: str
+    name: str
+    inlet: str | None
+    outlet: str | None
+
+
+@dataclass(frozen=True)
+class UnitPlace:
+    unit_id: str
+    objects: tuple[tuple[str, str], ...]
+    """(HYSYS name, type name) of each object the case must hold for this unit."""
+
+
+@dataclass(frozen=True)
+class Places:
+    units: tuple[UnitPlace, ...]
+    columns: tuple[ColumnPlace, ...]
+    recycles: tuple[RecyclePlace, ...]
+    feeds: tuple[str, ...]
+    products: tuple[str, ...]
+    energy_streams: tuple[str, ...]
+    component_order: tuple[str, ...]
+    product_stream: str | None
+    product_component: str | None
+    purity: float | None
+    heaters: tuple[tuple[str, str, str, str | None], ...]
+    """(name, type, inlet stream, outlet stream) of each heater and cooler."""
+    movers: tuple[tuple[str, str, str, str], ...]
+    """(name, type, inlet stream, outlet stream) of each pump and compressor."""
+    problems: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    """Places that the inputs do not give, by the id of the line that needs them (B3:
+    the units; B4: the product); each fails that line."""
+
+
+def _streams(op: Mapping[str, Any], key: str) -> list[str]:
+    energy = set(op.get("energy") or ())
+    return [s for s in op.get(key) or () if s not in energy]
+
+
+def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answers: Mapping[str, Any]) -> Places:
+    """The places of the check (ACCEPTANCE.md, section 4, point 3). Feeds and products of
+    the flowsheet are the streams that the D0 record's read-back operations feed and never
+    produce, and produce and never feed; energy streams are left out."""
+    problems: dict[str, list[str]] = {"B3": [], "B4": []}
+    table = d0_record.get("handle_table") or {}
+    operations: Mapping[str, Any] = d0_record.get("structure_operations") or {}
+    produced = {s for op in operations.values() for s in _streams(op, "products")}
+    fed = {s for op in operations.values() for s in _streams(op, "feeds")}
+    energy = sorted({s for op in operations.values() for s in op.get("energy") or ()})
+    # the units of the fork record, each as the objects the handle table gives
+    units: list[UnitPlace] = []
+    records = unit_view.get("units_unit_view") if isinstance(unit_view, Mapping) else None
+    if not isinstance(records, list):
+        problems["B3"].append("the fork record's unit view has no units_unit_view list")
+        records = []
+    handles = table.get("units") or {}
+    for record in records:
+        uid = record.get("unit_id") if isinstance(record, Mapping) else None
+        entry = handles.get(uid) if uid is not None else None
+        if not isinstance(entry, Mapping):
+            problems["B3"].append(f"the fork record's unit {uid!r} has no handle in the D0 record")
+            continue
+        if isinstance(entry.get("objects"), list):
+            objects = tuple((o.get("hysys_name"), o.get("type")) for o in entry["objects"])
+        else:
+            objects = ((entry.get("hysys_name"), entry.get("type")),)
+        units.append(UnitPlace(str(uid), objects))
+    # the columns, with the product purity specification the D0 record names
+    product = answers.get("product") if isinstance(answers, Mapping) else None
+    product = product if isinstance(product, Mapping) else {}
+    label, component = product.get("stream"), product.get("component")
+    streams = table.get("streams") or {}
+    stream_entry = streams.get(label) if label is not None else None
+    product_stream = stream_entry.get("hysys_name") if isinstance(stream_entry, Mapping) else None
+    if product_stream is None:
+        problems["B4"].append(f"the sheet's product stream {label!r} has no handle in the D0 record")
+    purity_entry = product.get("purity")
+    purity = purity_entry.get("value") if isinstance(purity_entry, Mapping) else None
+    if not (isinstance(purity, (int, float)) and not isinstance(purity, bool) and 0 < purity < 1):
+        problems["B4"].append("the sheet's product purity is not a mole fraction between 0 and 1")
+        purity = None
+    elif isinstance(purity_entry, Mapping) and purity_entry.get("basis") not in (None, "mole"):
+        problems["B4"].append("the sheet's product purity is not on a mole basis")
+    columns: list[ColumnPlace] = []
+    for uid, column in (d0_record.get("columns") or {}).items():
+        name = column.get("hysys_name")
+        op = operations.get(name) or {}
+        specs = [
+            s.get("name")
+            for s in column.get("specs") or ()
+            if s.get("type") == PURITY_SPEC_TYPE
+            and component in (s.get("component") or ())
+            and (product_stream is None or s.get("draw") in (None, product_stream))
+        ]
+        columns.append(
+            ColumnPlace(
+                str(uid),
+                str(name),
+                tuple(_streams(op, "feeds")),
+                tuple(_streams(op, "products")),
+                specs[0] if len(specs) == 1 else None,
+            )
+        )
+    recycles = []
+    for uid, recycle in (d0_record.get("recycles") or {}).items():
+        name = recycle.get("hysys_name")
+        op = operations.get(name) or {}
+        feeds, outs = _streams(op, "feeds"), _streams(op, "products")
+        recycles.append(
+            RecyclePlace(
+                str(uid),
+                str(name),
+                feeds[0] if len(feeds) == 1 else None,
+                outs[0] if len(outs) == 1 else None,
+            )
+        )
+    heaters, movers = [], []
+    for name, op in operations.items():
+        kind = op.get("type")
+        feeds, outs = _streams(op, "feeds"), _streams(op, "products")
+        if kind in HEATER_TYPES + COOLER_TYPES and feeds and outs:
+            heaters.append((name, kind, feeds[0], outs[0]))
+        elif kind in MOVER_TYPES and feeds and outs:
+            movers.append((name, kind, feeds[0], outs[0]))
+    return Places(
+        units=tuple(units),
+        columns=tuple(columns),
+        recycles=tuple(recycles),
+        feeds=tuple(sorted(fed - produced)),
+        products=tuple(sorted(produced - fed)),
+        energy_streams=tuple(energy),
+        component_order=tuple(d0_record.get("component_order") or ()),
+        product_stream=product_stream,
+        product_component=component,
+        purity=purity,
+        heaters=tuple(heaters),
+        movers=tuple(movers),
+        problems={k: tuple(v) for k, v in problems.items()},
+    )
+
+
+# -- the claim ---------------------------------------------------------------------------
+
+
+def claim_problems(claim: gate.GateInputs, places: Places) -> list[str]:
+    """Where the builder's ``export/gate_inputs.json`` differs from the D0 record and the
+    user sheet (ACCEPTANCE.md, section 4, point 3). Molecular weights are compared with the
+    weights read from HYSYS by :func:`weight_problems`."""
+    problems = []
+    want_columns = {c.name: (sorted(c.feeds), sorted(c.products)) for c in places.columns}
+    got_columns = {c.name: (sorted(c.feeds), sorted(c.products)) for c in claim.columns}
+    if want_columns != got_columns:
+        problems.append(f"columns: the claim gives {got_columns}, the D0 record {want_columns}")
+    want_recycles = {r.name: (r.inlet, r.outlet) for r in places.recycles}
+    got_recycles = {r.name: (r.inlet, r.outlet) for r in claim.recycles}
+    if want_recycles != got_recycles:
+        problems.append(
+            f"recycles: the claim gives {got_recycles}, the D0 record {want_recycles}"
+        )
+    for what, got, want in (
+        ("feeds", sorted(claim.feeds), list(places.feeds)),
+        ("products", sorted(claim.products), list(places.products)),
+    ):
+        if got != want:
+            problems.append(f"{what}: the claim gives {got}, the D0 record {want}")
+    if tuple(claim.component_order) != places.component_order:
+        problems.append(
+            f"component order: the claim gives {list(claim.component_order)}, the D0 "
+            f"record {list(places.component_order)}"
+        )
+    if (claim.product.stream, claim.product.component) != (
+        places.product_stream,
+        places.product_component,
+    ):
+        problems.append(
+            f"product: the claim gives {claim.product.stream!r} / {claim.product.component!r}, "
+            f"the sheet {places.product_stream!r} / {places.product_component!r}"
+        )
+    pin = claim.pin
+    if pin is None:
+        problems.append("pin: the claim gives none")
+    elif (pin.stream, pin.component) != (places.product_stream, places.product_component) or (
+        places.purity is None or not math.isclose(pin.value, places.purity, rel_tol=0, abs_tol=1e-12)
+    ):
+        problems.append(
+            f"pin: the claim gives {pin.stream!r} / {pin.component!r} / {pin.value!r}, the "
+            f"sheet {places.product_stream!r} / {places.product_component!r} / {places.purity!r}"
+        )
+    return problems
+
+
+def weight_problems(claim: gate.GateInputs, weights: Mapping[str, float]) -> list[str]:
+    """The claim's molecular weights against those read from HYSYS (relative 1e-6)."""
+    problems = []
+    for component in claim.component_order:
+        got, read = claim.molecular_weights.get(component), weights.get(component)
+        if read is None:
+            problems.append(f"molecular weight of {component!r}: not read from HYSYS")
+        elif got is None or not math.isclose(got, read, rel_tol=REREAD_REL_TOL):
+            problems.append(
+                f"molecular weight of {component!r}: the claim gives {got!r}, HYSYS {read!r}"
+            )
+    return problems
+
+
+def check_claim(path: Path, places: Places) -> tuple[gate.GateInputs | None, list[str]]:
+    """The claim parsed as ``GateInputs`` and its problems against the places."""
+    try:
+        claim = gate.GateInputs.model_validate(_json(path))
+    except (OSError, ValueError) as error:
+        return None, [f"the claim is not valid gate inputs: {error}"]
+    return claim, claim_problems(claim, places)
+
+
+# -- the readings of one case state ---------------------------------------------------------
+
+
+@dataclass
+class Reading:
+    """What the checker reads from the open case, as plain values (one state: before the
+    save, or after the reopen). Unknown or unreadable values are None."""
+
+    solver_idle: bool | None = None
+    columns: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """per column: ``converged`` (bool), ``degrees_of_freedom`` (int), ``active`` (the
+    names of ``ActiveSpecifications``)."""
+    streams: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """per stream: for each of :data:`STREAM_MEMBERS` ``{"known": bool, "value": float}``."""
+    recycles: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """per Recycle: ``state`` (text of ``RecycleConvergence``), ``ignored`` (bool),
+    ``iterations``, ``max_iterations``."""
+    operations: dict[str, str] = field(default_factory=dict)
+    """every operation of the case: HYSYS name to type name (D0's own reader)."""
+    components: list[str] | None = None
+    package: str | None = None
+    product_fraction: float | None = None
+    duties: dict[str, float | None] = field(default_factory=dict)
+
+
+class CaseReader(Protocol):
+    """The HYSYS side of one check (the live reader opens the working copy; a stand-in
+    gives readings directly)."""
+
+    def read(self, places: Places) -> Reading: ...
+
+    def gate(self, inputs: gate.GateInputs) -> dict[str, Any]: ...
+
+    def molecular_weights(self, components: Sequence[str]) -> tuple[dict[str, float], str]: ...
+
+    def save_reopen(self, path: Path) -> None: ...
+
+
+# -- the judgement --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Line:
+    id: str
+    passed: bool
+    read: dict[str, Any]
+    detail: str
+
+    def as_json(self) -> dict[str, Any]:
+        return {"id": self.id, "passed": self.passed, "read": self.read, "detail": self.detail}
+
+
+def _value(reading: Reading, stream: str, member: str) -> tuple[bool, float | None]:
+    entry = (reading.streams.get(stream) or {}).get(member) or {}
+    return entry.get("known") is True, entry.get("value")
+
+
+def line_b1(reading: Reading, places: Places) -> Line:
+    problems = []
+    if reading.solver_idle is not True:
+        problems.append("the solver is not idle")
+    columns, known = {}, {}
+    for column in places.columns:
+        state = reading.columns.get(column.name) or {}
+        columns[column.name] = {
+            "converged": state.get("converged"),
+            "degrees_of_freedom": state.get("degrees_of_freedom"),
+        }
+        if state.get("converged") is not True:
+            problems.append(f"column {column.name} is not converged")
+        for stream in column.products:
+            flags = {m: _value(reading, stream, m)[0] for m, _ in STREAM_MEMBERS}
+            known[stream] = flags
+            unknown = [m for m, ok in flags.items() if not ok]
+            if unknown:
+                problems.append(f"{stream}: {', '.join(unknown)} not known")
+    if not places.columns:
+        problems.append("the D0 record names no column")
+    return Line(
+        "B1",
+        not problems,
+        {"solver_idle": reading.solver_idle, "columns": columns, "products_known": known},
+        "; ".join(problems) or "solver idle; every column converged; its products known",
+    )
+
+
+def line_b2(reading: Reading, places: Places) -> Line:
+    problems = []
+    expected = {r.name for r in places.recycles}
+    in_case = {n for n, t in reading.operations.items() if t == RECYCLE_TYPE}
+    if reading.operations and in_case != expected:
+        problems.append(
+            f"the case holds the Recycles {sorted(in_case)}, the D0 record {sorted(expected)}"
+        )
+    read = {}
+    for recycle in places.recycles:
+        state = reading.recycles.get(recycle.name) or {}
+        read[recycle.name] = dict(state)
+        if state.get("state") != CONVERGED:
+            problems.append(f"{recycle.name} reads {state.get('state')!r}, not Converged")
+        if state.get("ignored") is not False:
+            problems.append(f"{recycle.name}: IsIgnored is {state.get('ignored')!r}, not false")
+    return Line(
+        "B2",
+        not problems,
+        {"recycles": read},
+        "; ".join(problems) or ("every Recycle converged" if read else "no Recycle"),
+    )
+
+
+def line_b3(reading: Reading, places: Places) -> Line:
+    problems = list(places.problems.get("B3", ()))
+    missing = []
+    for unit in places.units:
+        for name, kind in unit.objects:
+            got = reading.operations.get(name)
+            if got is None:
+                missing.append(f"{unit.unit_id}: {name!r} is not in the case")
+            elif got != kind:
+                missing.append(f"{unit.unit_id}: {name!r} is a {got}, not a {kind}")
+    problems += missing
+    return Line(
+        "B3",
+        not problems,
+        {"units": len(places.units), "operations": len(reading.operations)},
+        "; ".join(problems) or "every unit of the fork record is present",
+    )
+
+
+def line_b4(reading: Reading, places: Places) -> Line:
+    problems = list(places.problems.get("B4", ()))
+    flow_known, flow = (False, None)
+    if places.product_stream is not None:
+        flow_known, flow = _value(reading, places.product_stream, "MolarFlow")
+        if not flow_known:
+            problems.append(f"the product stream's flow is not known")
+        elif not (isinstance(flow, (int, float)) and flow > 0):
+            problems.append(f"the product stream's flow is {flow!r}, not above zero")
+    holders = [c for c in places.columns if c.purity_spec is not None]
+    active: dict[str, Any] = {}
+    if len(holders) != 1:
+        problems.append("the D0 record names no single purity specification on the product component")
+    else:
+        column = holders[0]
+        names = (reading.columns.get(column.name) or {}).get("active")
+        active[column.name] = names
+        if not isinstance(names, list) or column.purity_spec not in names:
+            problems.append(f"{column.purity_spec!r} is not among the active specifications of {column.name}")
+    return Line(
+        "B4",
+        not problems,
+        {"product_flow": flow, "product_flow_known": flow_known, "active": active},
+        "; ".join(problems) or "the product flows; its purity specification is active",
+    )
+
+
+def _close(a: Any, b: Any) -> bool:
+    if a is None or b is None:
+        return a is b
+    return math.isclose(float(a), float(b), rel_tol=REREAD_REL_TOL, abs_tol=0.0) or (a == b == 0)
+
+
+def line_b5(before: Reading, after: Reading | None, places: Places, error: str | None = None) -> Line:
+    if after is None:
+        return Line("B5", False, {}, error or "the case was not saved and reopened")
+    problems = []
+    for line in (line_b1(after, places), line_b2(after, places), line_b3(after, places), line_b4(after, places)):
+        if not line.passed:
+            problems.append(f"after the reopen {line.id}: {line.detail}")
+    differ = []
+    for stream in places.feeds + places.products:
+        for member, _unit in STREAM_MEMBERS:
+            a, b = _value(before, stream, member), _value(after, stream, member)
+            if a[0] != b[0] or not _close(a[1], b[1]):
+                differ.append(f"{stream}.{member}: {a[1]!r} then {b[1]!r}")
+    if differ:
+        problems.append("values differ after the reopen: " + "; ".join(differ))
+    return Line(
+        "B5",
+        not problems,
+        {"compared": len(places.feeds + places.products) * len(STREAM_MEMBERS)},
+        "; ".join(problems) or "saved, reopened and read again: equal",
+    )
+
+
+def _bench(id_: str, status: str, value: Any, detail: str) -> dict[str, Any]:
+    return {"id": id_, "status": status, "value": value, "detail": detail}
+
+
+def benchmark(
+    reading: Reading,
+    places: Places,
+    gate_nopin: Mapping[str, Any] | None,
+    basis_block: Mapping[str, Any] | None,
+) -> list[dict[str, Any]]:
+    """M1 to M6 (ACCEPTANCE.md, section 2): each ``pass``, ``fail`` or ``not measured``."""
+    hidden = (gate_nopin or {}).get("hidden") or {}
+    error = hidden.get("balance_rel_error")
+    if isinstance(error, (int, float)):
+        m1 = _bench(
+            "M1",
+            "pass" if error <= gate.BALANCE_REL_TOL else "fail",
+            error,
+            f"relative error {error:.3g}; gate {gate_nopin.get('status')} {gate_nopin.get('failure_label')}",
+        )
+    else:
+        m1 = _bench("M1", "not measured", None, "the gate gave no balance")
+    m2 = _bench(
+        "M2", "not measured", None, "CanModify is not a verified read (ACCEPTANCE.md, M2)"
+    )
+    if basis_block is None or reading.components is None or reading.package is None:
+        m3 = _bench("M3", "not measured", None, "no basis block, or the names were not read")
+    else:
+        want = sorted(basis_block.get("required") or ())
+        ok = sorted(reading.components) == want and reading.package == basis_block.get("package")
+        m3 = _bench(
+            "M3",
+            "pass" if ok else "fail",
+            {"components": reading.components, "package": reading.package},
+            "" if ok else f"the basis block gives {want} and {basis_block.get('package')!r}",
+        )
+    temps, wrong, missing = {}, [], []
+    for name, kind, inlet, outlet in places.heaters:
+        t_in, t_out = _value(reading, inlet, "Temperature")[1], _value(reading, outlet, "Temperature")[1]
+        temps[name] = {"in": t_in, "out": t_out, "duty": reading.duties.get(name)}
+        if t_in is None or t_out is None:
+            missing.append(name)
+        elif (kind in HEATER_TYPES and not t_out > t_in) or (kind in COOLER_TYPES and not t_out < t_in):
+            wrong.append(name)
+    m4_status = "fail" if wrong else ("not measured" if missing else "pass")
+    m4 = _bench(
+        "M4",
+        m4_status,
+        {"temperature": m4_status, "sign": "not measured", "units": temps},
+        f"wrong direction: {wrong}" if wrong else "the sign of the duties: not measured (no verified read)",
+    )
+    pressures, low, unread = {}, [], []
+    for name, _kind, inlet, outlet in places.movers:
+        p_in, p_out = _value(reading, inlet, "Pressure")[1], _value(reading, outlet, "Pressure")[1]
+        pressures[name] = {"in": p_in, "out": p_out}
+        if p_in is None or p_out is None:
+            unread.append(name)
+        elif not p_out > p_in:
+            low.append(name)
+    m5 = _bench(
+        "M5",
+        "fail" if low else ("not measured" if unread else "pass"),
+        pressures,
+        f"outlet not above inlet: {low}" if low else "",
+    )
+    fraction = reading.product_fraction
+    if fraction is None or places.purity is None:
+        m6 = _bench("M6", "not measured", fraction, "the product's mole fraction was not read")
+    else:
+        ok = fraction >= places.purity - gate.PURITY_PIN_TOL
+        m6 = _bench("M6", "pass" if ok else "fail", fraction, f"the sheet's purity {places.purity}")
+    return [m1, m2, m3, m4, m5, m6]
+
+
+def converged_only(accepted: bool, bench: Sequence[Mapping[str, Any]]) -> bool | None:
+    """ACCEPTANCE.md, section 3, point 2."""
+    if not accepted:
+        return None
+    by_id = {b["id"]: b for b in bench}
+    if any(by_id[i]["status"] in ("fail", "not measured") for i in ("M1", "M3", "M5", "M6")):
+        return True
+    return (by_id["M4"]["value"] or {}).get("temperature") == "fail"
+
+
+def _gate_summary(record: Mapping[str, Any] | None, *, balance: bool) -> dict[str, Any]:
+    record = record or {}
+    out = {"status": record.get("status"), "failure_label": record.get("failure_label")}
+    if balance:
+        out["balance_rel_error"] = (record.get("hidden") or {}).get("balance_rel_error")
+    return out
+
+
+def judge(
+    *,
+    places: Places,
+    before: Reading,
+    after: Reading | None,
+    gate_nopin: Mapping[str, Any] | None,
+    gate_pin: Mapping[str, Any] | None,
+    basis_block: Mapping[str, Any] | None,
+    inputs_problems: Sequence[str],
+    reopen_error: str | None = None,
+) -> dict[str, Any]:
+    """The verdict of one check, as the fields ``blocking`` to ``searchable`` of
+    ``acceptance.json``, with ``exit`` (0, 13 or 14) and ``reasons``."""
+    blocking = [line_b1(before, places), line_b2(before, places), line_b3(before, places), line_b4(before, places)]
+    blocking.append(line_b5(before, after, places, reopen_error))
+    lines_pass = all(line.passed for line in blocking)
+    reasons = [] if not inputs_problems else [MISMATCH]
+    accepted = lines_pass and not inputs_problems
+    bench = benchmark(before, places, gate_nopin, basis_block)
+    searchable = bool(gate_pin) and gate_pin.get("status") == "ok"
+    if not accepted:
+        code = EXIT_NOT_ACCEPTED
+    else:
+        code = EXIT_ACCEPTED if searchable else EXIT_NOT_SEARCHABLE
+    return {
+        "blocking": [line.as_json() for line in blocking],
+        "accepted": accepted,
+        "converged_only": converged_only(accepted, bench),
+        "benchmark": bench,
+        "gate": {
+            "with_pin": _gate_summary(gate_pin, balance=False),
+            "no_pin": _gate_summary(gate_nopin, balance=True),
+        },
+        "searchable": searchable,
+        "exit": code,
+        "reasons": reasons,
+    }
+
+
+def render(verdict: Mapping[str, Any]) -> list[str]:
+    """The four lines that the checker prints (ACCEPTANCE.md, section 3)."""
+    lines = {b["id"]: ("pass" if b["passed"] else "fail") for b in verdict["blocking"]}
+    accepted = "yes" if verdict["accepted"] else "no"
+    tail = " ".join(f"{i} {lines[i]}" for i in ("B1", "B2", "B3", "B4", "B5"))
+    if verdict.get("reasons"):
+        tail += " (" + ", ".join(verdict["reasons"]) + ")"
+    only = {True: "yes", False: "no", None: "-"}[verdict["converged_only"]]
+    counts = {s: sum(1 for b in verdict["benchmark"] if b["status"] == s) for s in ("pass", "fail", "not measured")}
+    pin = verdict["gate"]["with_pin"]
+    return [
+        f"ACCEPTED: {accepted}{' ' * (15 - len(accepted))}{tail}",
+        f"CONVERGED ONLY: {only}",
+        f"BENCHMARK: {counts['pass']} pass, {counts['fail']} fail, {counts['not measured']} not measured (of 6)",
+        f"SEARCHABLE: {'yes' if verdict['searchable'] else 'no'}{' ' * 13}gate with the pin: {pin['status']} {pin['failure_label']}",
+    ]
+
+
+def acceptance_record(
+    *,
+    run_id: str,
+    code_commit: str | None,
+    inputs: ChainInputs,
+    built_sha256: str,
+    accepted_path: Path | None,
+    verdict: Mapping[str, Any],
+    inputs_check: Any,
+    weights_source: str | None,
+    now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc),
+) -> dict[str, Any]:
+    """``acceptance.json`` (ACCEPTANCE.md, section 5)."""
+    return {
+        "format": FORMAT,
+        "run_id": run_id,
+        "time_utc": now().isoformat(timespec="seconds"),
+        "code_commit": code_commit,
+        "checker_version": CHECKER_VERSION,
+        "case": {
+            "built_sha256": built_sha256,
+            "path": None if accepted_path is None else str(accepted_path),
+            "sha256": sha256_file(accepted_path) if accepted_path is not None and accepted_path.is_file() else None,
+        },
+        "inputs": {
+            "build_run_id": inputs.loop.name,
+            **{f"{k}_sha256": v for k, v in inputs.hashes().items()},
+            "inputs_check": inputs_check,
+            "molecular_weights_source": weights_source,
+        },
+        "blocking": verdict["blocking"],
+        "accepted": verdict["accepted"],
+        "converged_only": verdict["converged_only"],
+        "benchmark": verdict["benchmark"],
+        "gate": verdict["gate"],
+        "searchable": verdict["searchable"],
+    }
