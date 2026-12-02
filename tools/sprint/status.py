@@ -5,9 +5,10 @@
 After ``git fetch <remote>`` (skipped with --no-fetch) it prints, for each branch under
 ``<remote>/sprint/``: its last commit (hash, time, subject); for the progress notes that
 the branch owns (``docs/optimization/sprint/progress/<stream>.md``, read at the head of
-the newest branch whose name holds the stream's name), the first line of the section
-"Next step"; and every request addressed to a named stream, from the section "Requests to
-other streams" of each note and the section "Requests" of ``REHEARSALS.md``. At the end
+the newest branch whose name holds the stream's name and that holds the note), the first
+line of the section "Next step"; and every request addressed to a named stream or to the
+custodian, from the section "Requests to other streams" of each note and the section
+"Requests" of ``REHEARSALS.md``. At the end
 it lists the requests again by the stream they are addressed to. With --run it prints the
 stage lines of ``<run folder>/status.jsonl`` (stage, start, end, exit code, deadline).
 
@@ -33,6 +34,8 @@ NOTES = "docs/optimization/sprint/progress"
 REHEARSALS = "docs/optimization/sprint/REHEARSALS.md"
 STREAM = re.compile(r"\b([A-Z]-(?:S\d|R|CB))\b")
 """A stream's name: A-S1, B-S2, C-R, C-CB, P-S1, R-S1 and the like."""
+ADDRESSEE = re.compile(r"\b([A-Z]-(?:S\d|R|CB)|[Cc]ustodian)\b")
+"""The addressee of a request: a stream's name, or the custodian."""
 REQUEST_SECTIONS = ("requests to other streams", "requests")
 WIDTH = 200
 """Characters of a request or a next step on the screen (the note holds the whole line)."""
@@ -85,7 +88,7 @@ def next_step(text: str) -> str:
 
 def requests(text: str, sender: str) -> list[tuple[str, str]]:
     """``(addressee, line)`` for each line of a requests section that names a stream
-    other than the sender."""
+    other than the sender, or the custodian (the first one named)."""
     found = []
     for title, lines in sections(text).items():
         if title not in REQUEST_SECTIONS:
@@ -94,7 +97,8 @@ def requests(text: str, sender: str) -> list[tuple[str, str]]:
             stripped = line.strip()
             if not stripped or stripped.lower().startswith(("none", "(none")):
                 continue
-            names = [name for name in STREAM.findall(stripped) if name != sender]
+            named = (name.lower() if name.lower() == "custodian" else name for name in ADDRESSEE.findall(stripped))
+            names = [name for name in named if name != sender]
             if names:
                 found.append((names[0], stripped))
     return found
@@ -131,11 +135,16 @@ def _has_path(repo: Path, branch: str, path: str) -> bool:
     return True
 
 
-def owner(stream: str, candidates: list[Branch]) -> Branch | None:
+def owner(stream: str, candidates: list[Branch], holds: dict[str, set[str]] | None = None) -> Branch | None:
     """The newest branch whose name holds the stream's name (``C-R`` in
-    ``sprint/c-r-rehearsal``)."""
+    ``sprint/c-r-rehearsal``) and that holds the stream's note (``holds``: the streams
+    whose note each branch holds)."""
     key = stream.lower()
-    mine = [b for b in candidates if re.search(rf"/sprint/{re.escape(key)}(?:-|$)", b.name)]
+    mine = [
+        b
+        for b in candidates
+        if re.search(rf"/sprint/{re.escape(key)}(?:-|$)", b.name) and (holds is None or stream in holds.get(b.name, ()))
+    ]
     return max(mine, key=lambda b: b.unix) if mine else None
 
 
@@ -148,8 +157,9 @@ def render(repo: Path, remote: str, fetched: bool) -> list[str]:
     found = branches(repo, remote)
     lines = [f"status of {remote}/sprint/* ({'after git fetch' if fetched else 'without git fetch'})", ""]
     by_stream: dict[str, list[tuple[str, str]]] = {}
-    streams = sorted({s for b in found for s in notes_on(repo, b.name)})
-    owned = {s: owner(s, found) for s in streams}
+    holds = {b.name: set(notes_on(repo, b.name)) for b in found}
+    streams = sorted({s for names in holds.values() for s in names})
+    owned = {s: owner(s, found, holds) for s in streams}
     for branch in found:
         lines.append(f"{branch.name}  {branch.commit}  {branch.time}  {branch.subject}")
         for stream, home in owned.items():

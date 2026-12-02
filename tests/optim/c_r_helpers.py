@@ -12,9 +12,11 @@ exit 0 writes the hand-over files of its stage in the forms of ``STRUCTURE.md`` 
 complete result of the stage before it, as section 3.1 says ("Which result a stage
 reads"), and records that result's run id and SHA-256 under ``inputs``. The plan (written
 by the test) holds ``run_folder`` and, per child, ``exit`` (the exit code), ``sleep_s``,
-``write`` (more files relative to the run folder, with their text), ``stderr`` (text
-written to the error output) and ``standard``. Every child appends its name and the real
-argv it got to ``<run folder>/children.jsonl``.
+``spawn_s`` (a grandchild that sleeps this long; its process id goes into
+``grandchild_<child>.pid``), ``write`` (more files relative to the run folder, with their
+text), ``stderr`` (text written to the error output) and ``standard``. Every child appends
+its name, the real argv it got and its ``S2S_OPTIM_LIVE_LLM`` to
+``<run folder>/children.jsonl``.
 
 Nothing here starts HYSYS, reads a test file or calls a model; the case of :func:`make_case`
 is made up and belongs to no case of the sprint.
@@ -23,8 +25,9 @@ Imported by the tests (``from tests.optim import c_r_helpers``): :func:`make_cas
 :func:`load_run_case`, :func:`hooks_for`, :func:`write_plan`, :func:`make_table` (a
 ``FakeProcessTable`` that can start an AspenHysys.exe during a stage, extended by
 subclassing as RULES.md section 4 asks; ``fake_hysys.py`` is not edited),
-:func:`write_freeze_md` and :func:`write_structure_md` (stand-in pages for the checks of a
-test and for the bench list).
+:func:`write_freeze_md`, :func:`freeze_sections_of` and :func:`write_structure_md`
+(stand-in pages for the checks of a test and for the bench list), :func:`reseal` and
+:func:`harness_record`.
 """
 
 from __future__ import annotations
@@ -33,8 +36,10 @@ import datetime as dt
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import secrets
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -94,6 +99,22 @@ def _input(found: tuple[str, Path] | None) -> dict[str, Any] | None:
     return None if found is None else {"run_id": found[0], "sha256": _sha(found[1])}
 
 
+def harness_record(agent: str, call_id: str, user_prompt: str, answer_text: str, **extra: Any) -> dict[str, Any]:
+    """A made-up harness record of one call, in the form of ``agents/<agent>_<call_id>.json``:
+    the transcript holds the system prompt and each try's prompt and answer; the other keys
+    hold hashes and numbers."""
+    return {
+        "agent": agent,
+        "call_id": call_id,
+        "prompt_sha256": hashlib.sha256(user_prompt.encode("utf-8")).hexdigest(),
+        "transcript": {
+            "system_prompt": f"made-up system prompt of the {agent} agent",
+            "tries": [{"try": 1, "user_prompt": user_prompt, "answer_text": answer_text, "outcome": "accepted", "problems": []}],
+        },
+        **extra,
+    }
+
+
 def standard(child: str, folder: Path, argv: list[str], plan: dict[str, Any]) -> None:
     """The hand-over files of a stage, made up, in the forms of STRUCTURE.md section 4."""
     case = plan.get("case_label", "madeup")
@@ -132,6 +153,8 @@ def standard(child: str, folder: Path, argv: list[str], plan: dict[str, Any]) ->
                 "inputs": {"answers": _sha(Path(_flag(argv, "--answers"))), "fork_input": _sha(fork_input) if fork_input.is_file() else None},
             },
         )
+        # the harness record of the call, in its form (agents/<agent>_<call_id>.json)
+        _dump(folder / "agents" / "basis_c1.json", harness_record("basis", "c1", "made-up basis prompt", "{}"))
     elif child == "d0":
         block = newest_complete(folder / "basis", "basis_block.json")
         run = folder / "d0" / _run_id()
@@ -202,11 +225,15 @@ def child(name: str, plan_path: Path, argv: list[str]) -> int:
     folder = Path(plan["run_folder"])
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / "children.jsonl", "a", encoding="utf-8", newline="\n") as handle:
-        handle.write(json.dumps({"child": name, "argv": argv}) + "\n")
+        handle.write(json.dumps({"child": name, "argv": argv, "live_env": os.environ.get("S2S_OPTIM_LIVE_LLM")}) + "\n")
     step = plan.get("stages", {}).get(name, {})
     code = int(step.get("exit", 0))
     if name == "dry_run" and "exit" not in step:
         code = 0 if (folder / "base" / "plain_base.json").is_file() else 7
+    if step.get("spawn_s"):
+        # a grandchild that outlives its parent unless the chain ends the tree
+        grandchild = subprocess.Popen([sys.executable, "-c", f"import time; time.sleep({float(step['spawn_s'])})"])
+        _text(folder / f"grandchild_{name}.pid", str(grandchild.pid))
     if step.get("sleep_s"):
         time.sleep(float(step["sleep_s"]))
     if code == 0 and step.get("standard", True) or step.get("standard") == "always":
@@ -315,10 +342,37 @@ def write_fork_folder(folder: Path, image: Path) -> Path:
     return folder
 
 
-def write_freeze_md(path: Path, hashes: list[str]) -> Path:
-    """A stand-in freeze page: the made-up hashes above its table "Development cases"."""
-    rows = "\n".join(f"| made-up file {i} | {digest} |" for i, digest in enumerate(hashes))
-    return _text(path, f"# Made-up freeze page\n\n## Made-up case\n\n| File | SHA-256 |\n|---|---|\n{rows}\n\n## Development cases\n\nnone\n")
+def write_freeze_md(path: Path, sections: dict[str, list[str]]) -> Path:
+    """A stand-in freeze page: a "## " section per heading, each with its made-up hashes,
+    above its table "Development cases"."""
+    parts = ["# Made-up freeze page", ""]
+    for heading, hashes in sections.items():
+        rows = "\n".join(f"| made-up file {i} | {digest} |" for i, digest in enumerate(hashes))
+        parts += [f"## {heading}", "", "| File | SHA-256 |", "|---|---|", rows, ""]
+    parts += ["## Development cases", "", "none", ""]
+    return _text(path, "\n".join(parts))
+
+
+def freeze_sections_of(case: dict[str, Path], label: str = "madeup") -> dict[str, list[str]]:
+    """The sections of a stand-in freeze page for a made-up case: its drawing and workbook
+    in the section of the case, its sheet files in a section of their own."""
+    return {
+        f"Test case {label}": [_sha(case["image"]), _sha(case["workbook"])],
+        "Answer and source sheets": [_sha(p) for key, p in case.items() if key not in ("image", "workbook")],
+    }
+
+
+def reseal(case: dict[str, Path]) -> None:
+    """After a change of the made-up source sheet: its new SHA-256 into the answer sheet and
+    into drawing.json."""
+    digest = _sha(case["source"])
+    answers = json.loads(case["answers"].read_text(encoding="utf-8"))
+    answers["source_sheet_sha256"] = digest
+    _dump(case["answers"], answers)
+    drawing_path = case["source"].parent / "drawing.json"
+    drawing = json.loads(drawing_path.read_text(encoding="utf-8"))
+    drawing["source_sheet"]["sha256"] = digest
+    _dump(drawing_path, drawing)
 
 
 def write_structure_md(path: Path, bench: list[str]) -> Path:
@@ -417,12 +471,26 @@ def make_table():
     from tests.optim.fake_hysys import FakeProcessTable, VirtualClock
 
     class StartingTable(FakeProcessTable):
-        """Starts an AspenHysys.exe on request: a running entry with a start time."""
+        """Starts an AspenHysys.exe on request: a running entry with a start time. With
+        ``listing_fails`` its listing fails; with ``kill_fails`` its kill answers False."""
+
+        listing_fails = False
+        kill_fails = False
 
         def start_hysys(self, pid: int, started: int | None = 1_000_000) -> None:
             from sketch2sim.optim.hysys import Entry
 
             self.processes[pid] = Entry(5, started)
+
+        def listed(self) -> frozenset[int]:
+            if self.listing_fails:
+                from sketch2sim.optim.hysys.processes import ProcessTableError
+
+                raise ProcessTableError("made-up listing failure")
+            return super().listed()
+
+        def kill(self, pid: int, started: int) -> bool:
+            return False if self.kill_fails else super().kill(pid, started)
 
     return StartingTable(VirtualClock())
 

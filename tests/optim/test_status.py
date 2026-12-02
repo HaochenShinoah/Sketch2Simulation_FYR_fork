@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -133,6 +134,34 @@ def test_requests_to_streams_of_any_letter_are_listed(status, repo, capsys):
     assert "P-S1 -> R-S1: - R-S1: a made-up step name." in out
     tail = out.split("requests by the stream they are addressed to:")[1]
     assert "  R-S1:\n    from P-S1: - R-S1: a made-up step name." in tail
+
+
+def test_the_owner_is_the_newest_branch_that_holds_the_note(status, repo, capsys):
+    # a newer branch with the stream's name, but without its note
+    _git(repo, "switch", "-q", "-c", "sprint/c-r-rehearsal-r3", "main")
+    (repo / "made_up.txt").write_text("no note here\n", encoding="utf-8")
+    _git(repo, "add", "made_up.txt")
+    later = {**os.environ, "GIT_AUTHOR_DATE": "2099-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2099-01-01T00:00:00Z"}
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "no note"],
+        cwd=repo, env=later, capture_output=True, check=True, timeout=60,
+    )
+    _git(repo, "push", "-q", "origin", "sprint/c-r-rehearsal-r3")
+    _git(repo, "switch", "-q", "main")
+    assert status.main(["--no-fetch"], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "origin/sprint/c-r-rehearsal-r3  " in out
+    assert "C-R next step: New next step." in out.split("origin/sprint/c-r-rehearsal-r2")[1].split("origin/sprint/c-r-rehearsal-r3")[0]
+
+
+def test_requests_to_the_custodian_are_listed(status, repo, capsys):
+    _commit_note(repo, "sprint/q-s1-made-up", "Q-S1", _note("Q-S1", "Made-up step.", ["- To the custodian: a made-up question."]))
+    _git(repo, "switch", "-q", "main")
+    assert status.main(["--no-fetch"], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "Q-S1 -> custodian: - To the custodian: a made-up question." in out
+    tail = out.split("requests by the stream they are addressed to:")[1]
+    assert "  custodian:\n    from Q-S1: - To the custodian: a made-up question." in tail
 
 
 def test_run_prints_the_stage_lines(status, repo, tmp_path, capsys):

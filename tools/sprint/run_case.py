@@ -56,18 +56,19 @@ Flags:
   --source-sheet       the machine-readable source sheet (required for both kinds)
   --reactions          reactions.json (USER_SHEET.md, section 2.2), when the drawing has a
                        reactor; passed to basis, loop and export
-  --run-folder         a new run folder (one chain per folder)
+  --run-folder         a new run folder: one that does not exist yet, or an empty one
   --marker             logs/notes_<machine>/HYSYS_IN_USE_<stream>.md, passed to the stages
                        that start HYSYS, which write and remove it; the chain itself holds
                        no marker
   --deadline-min       the wall deadline of the whole chain, in minutes
   --agents, --live-llm passed to basis (--live-llm), loop, the reviewer (--live-llm) and
-                       search; a chain run with --agents off is a part test
+                       search. With --live-llm these four children, and no other, get
+                       S2S_OPTIM_LIVE_LLM=1 (the chain removes it from every other child,
+                       and from all of them without --live-llm). A chain run with --agents
+                       off is a part test; a test needs --agents on --live-llm
   --fork-from          development only: a fork folder of an earlier run, with its
                        fork_input.json; copied instead of running the fork; refused when
-                       its image hash differs from --image, when it has no
-                       fork_input.json, and when it lies under a path of the bench list
-                       (STRUCTURE.md, section 10, first table)
+                       its image hash differs from --image or it has no fork_input.json
   --remark             copied into run_case_command.json (export copies it into
                        handover.json)
   --free-rounds        on or off, passed to loop
@@ -82,34 +83,53 @@ Flags:
   --fake               stand-in children; accepted only when a test hands the chain its
                        stand-ins (main(argv, hooks=...))
 
+The bench list: the paths in back quotes in the first column of the first table of
+STRUCTURE.md, section 10 (this checkout's page, else its copy at origin/sprint/dec7; a
+bare file name stands beside the path before it), under this checkout and under the main
+checkout. The run folder, every file a flag names and --fork-from must lie outside it; a
+page that cannot be read refuses the command. The chain reads the page, never a bench file.
+
 Deadlines (minutes): checks 5, fork 45, basis 30, d0 20, loop 90, accept 30 (the reviewer
-then gets up to 15 more), export 10, dry_run 10, search 240, audit 15. No stage gets more
-than what is left of --deadline-min after a reserve of 15 for the audit (the log says
-which rule set each deadline). A child that keeps its own --deadline-min (fork, d0, loop,
-accept, search) gets a grace of 5 minutes more before the chain ends its process tree
-(taskkill /T on the child's own process id); HYSYS, started through COM, is not in that
-tree.
+then gets up to 15 more), export 10, dry_run 10, search 240. No stage gets more than what
+is left of --deadline-min after a reserve of 15 for the audit (the log says which rule set
+each deadline); a stage with no time left is not started, and a reviewer with no time left
+is skipped. The audit always gets its own 15. A child that keeps its own --deadline-min
+(fork, d0, loop, accept, search) gets a grace of 5 minutes more; then the chain ends the
+child and every process the child started after its own start (psutil), but never an
+AspenHysys.exe (only the census below ends one) and never an older process.
 
 HYSYS: around fork (when it runs), d0, loop, accept and search the chain takes a process
 census (sketch2sim.optim.hysys.processes.census). Before the stage it goes on only when no
-AspenHysys.exe runs and no HYSYS_IN_USE_*.md lies in the marker's folder. After the stage
-it may end only an AspenHysys.exe whose process id is new in that second census, by that
-id and its recorded start time, logs it, and never touches any other process. Every child
-gets S2S_HYSYS_KEEP_OPEN=0 and PYTHONPATH set to this checkout. A fork stage that exits 0
+AspenHysys.exe runs and no HYSYS_IN_USE_*.md lies in the marker's folder. Right after the
+stage's HYSYS child, before anything else (the reviewer too), and also when that child
+could not be started, it takes the second census. It may end only an AspenHysys.exe whose
+process id is new in that second census, by that id and its recorded start time, and logs
+it. It ends nothing, and stops with exit 6, when the second census fails, when another
+stream's HYSYS_IN_USE_*.md lies in the marker's folder, or when the stage refused before
+starting HYSYS (exit 2 or 3, or a child that could not be started): a new process may
+then be another run's. It never touches any other process. Every child gets
+S2S_HYSYS_KEEP_OPEN=0 and PYTHONPATH set to this checkout. A fork stage that exits 0
 without an .hsc in <run folder>/fork/outputs is a stop.
+
+The checks. A test: each file's SHA-256 is looked up in FREEZE.md as it stands at the tag
+test-freeze (this checkout's page while that tag does not exist): the drawing's and the
+workbook's in the one section above the table "Development cases" whose heading holds
+--case as a word, the other files' anywhere above that table. A development case:
+drawing.json beside the source sheet must hold the drawing's SHA-256 under "images" and
+the source sheet's under "source_sheet", "sha256". answer_check.txt: checks 1 to 8 of
+ANSWERS_FORMAT.md; the rule of a DEFAULT row is "defaults.csv row <id>" or
+"step_defaults.csv row <id>" (an id of such a table under sketch2sim), or
+"<module>.<function>" (a function of a module under sketch2sim/optim).
 
 Files written into the run folder:
   run_case_command.json    the command line, the commit, git status, the machine, the path of
-                           the sketch2sim package, "book", "remark", "fork_from", and under
-                           "inputs" the path and SHA-256 of every file a flag names (links 1,
-                           2 and 9 of the hash chain, STRUCTURE.md 3.3)
-  freeze_check.txt         each given file's SHA-256: a test's against FREEZE.md (found above
-                           its table "Development cases"; FREEZE.md equal to its copy at the
-                           tag test-freeze when that tag exists); a development case's
-                           drawing against a JSON record beside its source sheet and the
-                           source sheet against drawing.json; the commit, git status, the
-                           machine, the HYSYS build. One line per file:
-                           "<name>: sha256 <hex>: <where found>"
+                           the sketch2sim package, "book", "remark", "fork_from", the page of
+                           the bench list, and under "inputs" the path and SHA-256 of every
+                           file a flag names (links 1, 2 and 9 of the hash chain,
+                           STRUCTURE.md 3.3)
+  freeze_check.txt         one line per file, "<name>: sha256 <hex>: <where found>"; the
+                           page read, the commit, git status, the machine, the HYSYS build;
+                           "result: pass" or "result: FAILED"
   answer_check.txt         checks 1 to 8 of ANSWERS_FORMAT.md
   status.jsonl             one line per stage: stage, start, end, exit_code, deadline_s,
                            timed_out, run_id (the newest run-id folder the stage made under
@@ -117,29 +137,37 @@ Files written into the run folder:
                            a second child (reviewer_exit, open_book_audit_exit) where there
                            is one
   run_case_log.jsonl       the census before and after each HYSYS stage, every process the
-                           chain ended (id and start time), the deadline rule of each stage,
-                           the source folder of --fork-from
+                           chain ended (id and start time) and every new one it did not end,
+                           with the reason, the deadline rule of each stage, the source
+                           folder of --fork-from
   stage_<child>.out.txt, stage_<child>.err.txt   each child's output
   stop_record.json         on a stop: everything the chain knows about it
   stop_record_public.json  on a stop: the keys stage, error_class, code_file and line (a
                            string of digits, or null); no message text and no number
-  prompt_audit.txt         every logged prompt (each llm_calls.jsonl under the run folder) and
-                           the fork's script (fork/outputs/*.py), searched for each value of the
-                           source sheet classed comparison only or production target, and for
-                           each provenance text and citation of the sheet files; a hit is
+  prompt_audit.txt         every logged prompt (the strings of each llm_calls.jsonl, and the
+                           transcript of each agents/*.json record, under the run folder) and
+                           the fork's script (fork/outputs/*.py), searched for each value of
+                           the source sheet classed comparison only or production target, and
+                           for each provenance text and citation of the sheet files; a hit is
                            named by the line's id, or by the file and key, never by its value
   level.json               the level of RULES.md section 2.1 that the evidence shows (key
-                           "level": "L0" to "L4", or null)
+                           "level": "L0" to "L4", or null), each stage's evidence read from
+                           the run id that status.jsonl gives for it
 
-Exit codes: 0 done (every stage up to the last one, and the audit, exit 0); 2 refused
-before any stage (flags, files, --fork-from, a run folder in use); 3 a check failed
-(freeze_check.txt or answer_check.txt), no stage started; 4 a stage stopped (its exit
-code, its deadline, a fork build without an .hsc, accept's 13 or 14): see
-stop_record_public.json; 5 a HYSYS stage could not start (an AspenHysys.exe runs, the
-census failed, or a HYSYS marker is present); 6 an AspenHysys.exe that the chain's own
-stage started could not be ended (ask Haochen); 7 every stage ran, but the audit stage did
-not end with 0 (audit/no_cs4_audit.json); 8 an error of the chain itself
-(stop_record.json).
+Exit codes:
+  0 done: every stage up to the last one, and the audit, exited 0
+  2 refused before any stage: flags, files, the bench list, --fork-from, a run folder that
+    is not new (the reason is printed)
+  3 a check failed (freeze_check.txt or answer_check.txt); no stage started
+  4 a stage stopped: its exit code, its deadline or no time left, a fork build without an
+    .hsc, accept's 13 or 14, a child that could not be started; see
+    stop_record_public.json
+  5 a HYSYS stage could not start: an AspenHysys.exe runs, the census failed, or a HYSYS
+    marker is present
+  6 an AspenHysys.exe new after a stage was not ended (it could not be, or it may be
+    another run's): ask Haochen
+  7 every stage ran, but the audit stage did not end with 0 (audit/no_cs4_audit.json)
+  8 an error of the chain itself (stop_record.json)
 
 The chain holds no path, name or value of any case; it imports nothing of the pipeline but
 the process table (sketch2sim.optim.hysys.processes), and it reads no bench file: the
@@ -149,6 +177,7 @@ bench list comes from STRUCTURE.md itself.
 from __future__ import annotations
 
 import argparse
+import csv
 import datetime as dt
 import hashlib
 import json
@@ -178,6 +207,11 @@ STAGES = ("checks", "fork", "basis", "d0", "loop", "accept", "export", "dry_run"
 HYSYS_STAGES = ("fork", "d0", "loop", "accept", "search")
 OWN_DEADLINE = ("fork", "d0", "loop", "accept", "search")
 RUN_ID_STAGES = ("basis", "d0", "loop", "accept", "search")
+LIVE_CHILDREN = ("basis", "loop", "reviewer", "search")
+LIVE_ENV = "S2S_OPTIM_LIVE_LLM"
+REFUSED_BEFORE_HYSYS = (2, 3)
+"""The exit codes with which a HYSYS stage refuses before it starts HYSYS: a process new
+after such a stage is not its own."""
 TEST_STOP_AFTER: tuple[str, ...] = ("loop",)
 """The --stop-after values a test may take (a base-case attempt). Today "loop"; it becomes
 ("dry_run",) only on Haochen's word and with the new line in FREEZE.md (amendment 10.12,
@@ -200,15 +234,20 @@ REVIEWER_CAP_MIN = 15.0
 RESERVE_MIN = 15.0
 GRACE_S = 300.0
 """A child that keeps its own --deadline-min gets this much more before the chain ends it."""
+RUN_CASE = "tools/sprint/run_case.py"
 
 FREEZE_MD = Path("docs") / "optimization" / "sprint" / "FREEZE.md"
 STRUCTURE_MD = Path("docs") / "optimization" / "sprint" / "STRUCTURE.md"
+SPRINT_REF = "origin/sprint/dec7"
 FREEZE_TAG = "test-freeze"
 DEV_TABLE_HEADING = re.compile(r"^##\s+Development cases\b", re.MULTILINE)
 BENCH_HEADING = re.compile(r"^##\s+10\b.*bench", re.MULTILINE | re.IGNORECASE)
 HYSYS_EXE_GLOB = ("Program Files/AspenTech", "Aspen HYSYS V*/AspenHysys.exe")
 AUDIT_TOOL = Path("tools") / "paper" / "audit_no_cs4.py"
 AUDIT_OPEN_BOOK = Path("tools") / "paper" / "audit_open_book.py"
+DEFAULT_TABLES = ("defaults.csv", "step_defaults.csv")
+HASH_TEXT = re.compile(r"[0-9a-fA-F]{32,}")
+"""A string of a logged record that is only a hash: never searched by the prompt audit."""
 
 EXIT = {
     "done": 0,
@@ -234,6 +273,7 @@ SPEC_LOOP_EXITS = {
     11: "wall_deadline",
     12: "limit_reached",
 }
+BASIS_EXITS = {2: "refused", 6: "named_stop", 8: "error_exit"}
 ACCEPT_EXITS = {
     2: "refused",
     3: "start_refused",
@@ -245,6 +285,7 @@ ACCEPT_EXITS = {
     13: "not_accepted",
     14: "not_searchable",
 }
+VERDICTS = (13, 14)
 RUN_SEARCH_EXITS = {
     2: "inputs_refused",
     3: "blank_rows",
@@ -262,6 +303,7 @@ SETTINGS_EXITS = {2: "workbook_refused", 3: "blank_rows", 4: "run_folder"}
 EXIT_NAMES = {
     "checks": SETTINGS_EXITS,
     "fork": SPEC_LOOP_EXITS,
+    "basis": BASIS_EXITS,
     "d0": SPEC_LOOP_EXITS,
     "loop": SPEC_LOOP_EXITS,
     "accept": ACCEPT_EXITS,
@@ -363,6 +405,10 @@ def append_jsonl(path: Path, data: Mapping[str, Any]) -> None:
         handle.write(json.dumps(dict(data), ensure_ascii=False, default=str) + "\n")
 
 
+def _norm(text: Any) -> str:
+    return re.sub(r"[^0-9a-z]+", "", str(text).lower())
+
+
 # --------------------------------------------------------------------------- hooks
 
 
@@ -374,8 +420,9 @@ class Hooks:
     or "reviewer" or "audit_open_book") into the stand-in's; ``table`` is the process
     table of the census; ``stage_caps_s`` overrides a stage's deadline in seconds;
     ``grace_s`` the grace of a child with its own deadline; ``after_child(child)`` runs
-    after a child ended and before the second census; ``structure_md`` replaces the page
-    that holds the bench list and ``freeze_md`` the freeze page of a test's check.
+    after a child ended (also one that could not start) and before the second census;
+    ``git`` replaces the git commands; ``structure_md`` replaces the page that holds the
+    bench list, and ``freeze_md`` the freeze page of a test's check (as if at the tag).
     """
 
     child_command: Callable[[str, list[str]], list[str]]
@@ -391,17 +438,21 @@ class Hooks:
 # --------------------------------------------------------------------------- the machine
 
 
-def git(args: Sequence[str], hooks: Hooks | None = None) -> str:
+def run_git(args: Sequence[str], hooks: Hooks | None = None) -> tuple[bool, str]:
+    """A git command in this checkout: whether it worked, and its output (or the error)."""
     if hooks is not None and hooks.git is not None:
-        return hooks.git(args)
+        return True, hooks.git(args)
     try:
         done = subprocess.run(["git", *args], cwd=REPO, capture_output=True, timeout=60, check=False)
     except (OSError, subprocess.SubprocessError) as error:
-        return f"git {' '.join(args)} failed: {error}"
-    out = done.stdout.decode("utf-8", "replace").strip()
+        return False, f"git {' '.join(args)} failed: {type(error).__name__}"
     if done.returncode != 0:
-        return f"git {' '.join(args)} exit {done.returncode}: {done.stderr.decode('utf-8', 'replace').strip()}"
-    return out
+        return False, f"git {' '.join(args)} exit {done.returncode}: {done.stderr.decode('utf-8', 'replace').strip()}"
+    return True, done.stdout.decode("utf-8", "replace").strip()
+
+
+def git(args: Sequence[str], hooks: Hooks | None = None) -> str:
+    return run_git(args, hooks)[1]
 
 
 def hysys_build(skip: bool) -> str:
@@ -422,32 +473,88 @@ def hysys_build(skip: bool) -> str:
         return f"{found[-1].name}: version not read ({type(error).__name__})"
 
 
-def bench_paths(page: Path) -> list[Path]:
-    """The paths of the first table of the bench list (STRUCTURE.md, section 10): every
-    path in back quotes in its first column. The chain reads the page, never a bench file."""
+def checkout_roots(hooks: Hooks | None = None) -> list[Path]:
+    """This checkout and, when it is a worktree, the main checkout (the parent of the git
+    common folder)."""
+    roots = [REPO.resolve()]
+    ok, common = run_git(["rev-parse", "--path-format=absolute", "--git-common-dir"], hooks)
+    if ok and common:
+        main = Path(common.strip()).resolve().parent
+        if main.is_dir() and main not in roots:
+            roots.append(main)
+    return roots
+
+
+def sprint_page(rel: Path, hooks: Hooks | None = None) -> tuple[str, str]:
+    """A sprint page: this checkout's copy, else its copy at origin/sprint/dec7."""
+    path = REPO / rel
+    if path.is_file():
+        return path.read_text(encoding="utf-8"), rel.as_posix()
+    ok, text = run_git(["show", f"{SPRINT_REF}:{rel.as_posix()}"], hooks)
+    if ok:
+        return text, f"{SPRINT_REF}:{rel.as_posix()}"
+    raise Refused(f"the bench list cannot be read: {rel.as_posix()} is missing here and at {SPRINT_REF}")
+
+
+def bench_tables(text: str, name: str) -> list[list[str]]:
+    """The tables of the page's section 10, each as its rows (header and rule dropped)."""
+    heading = BENCH_HEADING.search(text)
+    if heading is None:
+        raise Refused(f"the bench list cannot be read: {name} has no section 10 on the bench")
+    rest = text[heading.end():]
+    end = re.search(r"^##\s", rest, re.MULTILINE)
+    section = rest[: end.start()] if end else rest
+    tables: list[list[str]] = []
+    current: list[str] = []
+    for line in section.splitlines():
+        if line.lstrip().startswith("|"):
+            current.append(line.strip())
+        elif current:
+            tables.append(current[2:])
+            current = []
+    if current:
+        tables.append(current[2:])
+    return tables
+
+
+def bench_list(text: str, name: str, roots: Sequence[Path] | None = None) -> list[Path]:
+    """The paths of the first table of the bench list: every token in back quotes in its
+    first column that holds a "/"; a bare file name stands beside the path before it in the
+    same cell (in the folder that path names, or beside the file it names). Each path under
+    each checkout root."""
+    tables = bench_tables(text, name)
+    found: list[Path] = []
+    for row in tables[0] if tables else []:
+        cells = row.split("|")
+        first = cells[1] if len(cells) > 2 else ""
+        base: str | None = None
+        for token in (t.strip() for t in re.findall(r"`([^`]+)`", first)):
+            if "/" in token:
+                rel = token.rstrip("/")
+                base = rel if token.endswith("/") else rel.rsplit("/", 1)[0]
+            elif base is not None and "." in token:
+                rel = f"{base}/{token}"
+            else:
+                continue
+            for root in roots or (REPO,):
+                found.append((Path(root) / rel).resolve())
+    if not found:
+        raise Refused(f"the bench list cannot be read: no path in the first table of {name}")
+    return found
+
+
+def bench_paths(page: Path, roots: Sequence[Path] | None = None) -> list[Path]:
+    """The bench list of a page file (STRUCTURE.md, section 10, first table)."""
     try:
         text = Path(page).read_text(encoding="utf-8")
     except OSError:
         raise Refused(f"the bench list cannot be read: {page} is missing") from None
-    heading = BENCH_HEADING.search(text)
-    if heading is None:
-        raise Refused(f"the bench list cannot be read: {page} has no section 10 on the bench")
-    rows, started = [], False
-    for line in text[heading.end():].splitlines():
-        if line.startswith("|"):
-            started = True
-            rows.append(line)
-        elif started:
-            break
-    found: list[Path] = []
-    for row in rows[2:]:  # the header and its rule
-        first = row.split("|")[1] if row.count("|") >= 2 else ""
-        for token in re.findall(r"`([^`]+)`", first):
-            if "/" in token:
-                found.append((REPO / token.strip().rstrip("/")).resolve())
-    if not found:
-        raise Refused(f"the bench list cannot be read: no path in the first table of {page}")
-    return found
+    return bench_list(text, str(page), roots)
+
+
+def under(path: Path, bases: Iterable[Path]) -> bool:
+    path = Path(path).resolve()
+    return any(path == base or path.is_relative_to(base) for base in bases)
 
 
 # --------------------------------------------------------------------------- the checks
@@ -472,7 +579,7 @@ def _strings(data: Any) -> Iterable[str]:
 
 
 def input_files(args: argparse.Namespace) -> dict[str, Path]:
-    """Every user-sheet file and the drawing, by the flag that names it."""
+    """Every file a flag names: the drawing and the user-sheet files."""
     files = {
         "image": args.image,
         "workbook": args.workbook,
@@ -481,7 +588,34 @@ def input_files(args: argparse.Namespace) -> dict[str, Path]:
     }
     if args.reactions is not None:
         files["reactions"] = args.reactions
+    if args.variables is not None:
+        files["variables"] = args.variables
     return files
+
+
+def freeze_page(hooks: Hooks | None) -> tuple[str | None, str]:
+    """FREEZE.md as it stands at the tag test-freeze, or this checkout's page while the tag
+    does not exist (a stand-in page under the tests); None when it cannot be read."""
+    if hooks is not None and hooks.freeze_md is not None:
+        return Path(hooks.freeze_md).read_text(encoding="utf-8"), "a stand-in page"
+    ok, _ = run_git(["rev-parse", "-q", "--verify", f"refs/tags/{FREEZE_TAG}"], hooks)
+    if ok:
+        ok, text = run_git(["show", f"{FREEZE_TAG}:{FREEZE_MD.as_posix()}"], hooks)
+        return (text if ok else None), f"its copy at the tag {FREEZE_TAG}"
+    try:
+        return (REPO / FREEZE_MD).read_text(encoding="utf-8"), f"this checkout's page (the tag {FREEZE_TAG} does not exist)"
+    except OSError:
+        return None, f"this checkout's page (the tag {FREEZE_TAG} does not exist)"
+
+
+def freeze_sections(text: str) -> tuple[str, dict[str, str]]:
+    """The text above the table "Development cases", and its "## " sections by heading."""
+    match = DEV_TABLE_HEADING.search(text)
+    if match is None:
+        return "", {}
+    region = text[: match.start()]
+    parts = re.split(r"^(##\s[^\n]*)$", region, flags=re.MULTILINE)
+    return region, {parts[i].strip(): parts[i + 1] for i in range(1, len(parts) - 1, 2)}
 
 
 def freeze_check(args: argparse.Namespace, hooks: Hooks | None) -> tuple[bool, list[str]]:
@@ -497,72 +631,81 @@ def freeze_check(args: argparse.Namespace, hooks: Hooks | None) -> tuple[bool, l
     hashes = {name: sha256_file(path) for name, path in input_files(args).items()}
     ok = True
     if args.kind == "test":
-        page = hooks.freeze_md if hooks is not None and hooks.freeze_md is not None else REPO / FREEZE_MD
-        text = Path(page).read_text(encoding="utf-8")
-        tag = git(["rev-parse", "-q", "--verify", f"refs/tags/{FREEZE_TAG}"], hooks)
-        if re.fullmatch(r"[0-9a-f]{40}", tag or ""):
-            at_tag = git(["show", f"{FREEZE_TAG}:{FREEZE_MD.as_posix()}"], hooks)
-            same = at_tag.strip() == text.strip()
-            lines.append(f"FREEZE.md equal to its copy at the tag {FREEZE_TAG}: {'yes' if same else 'NO'}")
-            ok &= same
-        else:
-            lines.append(f"FREEZE.md: the tag {FREEZE_TAG} does not exist; compared with the working copy")
-        match = DEV_TABLE_HEADING.search(text)
-        if match is None:
-            lines.append("FREEZE.md has no heading 'Development cases': FAILED")
+        text, where_from = freeze_page(hooks)
+        lines.append(f"FREEZE.md read: {where_from}")
+        region, sections = freeze_sections(text or "")
+        if not region:
+            lines.append("FREEZE.md cannot be read or has no heading 'Development cases': FAILED")
+            lines.append("result: FAILED")
             return False, lines
-        region = text[: match.start()].lower()
+        word = re.compile(rf"(?<![A-Za-z0-9]){re.escape(args.case)}(?![A-Za-z0-9])", re.IGNORECASE)
+        mine = [heading for heading in sections if word.search(heading)]
+        if len(mine) != 1:
+            lines.append(f"FREEZE.md: {len(mine)} sections above 'Development cases' name the case in their heading: FAILED")
+            ok = False
+        own = sections[mine[0]].lower() if len(mine) == 1 else ""
         for name, digest in hashes.items():
-            rows = [i + 1 for i, row in enumerate(region.splitlines()) if digest in row]
-            ok &= bool(rows)
-            where = f"in FREEZE.md above 'Development cases', line {', '.join(map(str, rows))}" if rows else "NOT FOUND"
-            lines.append(f"{name}: sha256 {digest}: {where}")
+            if name in ("image", "workbook"):
+                found, place = digest in own, "in the section of the case"
+            else:
+                found, place = digest in region.lower(), "above 'Development cases'"
+            ok &= found
+            lines.append(f"{name}: sha256 {digest}: {('found ' if found else 'NOT FOUND ') + place}")
     else:
-        # the case's own records: the JSON files beside its source sheet, other than the
-        # sheet files; the drawing must be one they hash, and drawing.json's source sheet
-        # must be this one
-        folder = args.source_sheet.parent
-        sheets = {path.resolve() for path in input_files(args).values()}
-        records = sorted(p for p in folder.glob("*.json") if p.resolve() not in sheets)
-        holders = []
-        for record_path in records:
-            try:
-                record = json.loads(record_path.read_text(encoding="utf-8"))
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-                continue
-            if hashes["image"] in set(_strings(record)):
-                holders.append(record_path.name)
-            if record_path.name == "drawing.json" and isinstance(record, Mapping):
-                recorded = (record.get("source_sheet") or {}).get("sha256")
-                same = recorded == hashes["source sheet"]
-                ok &= same
-                lines.append(f"source sheet: equal to drawing.json's: {'yes' if same else 'NO'}")
-        ok &= bool(holders)
+        drawing = args.source_sheet.parent / "drawing.json"
+        try:
+            record = json.loads(drawing.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            record = None
+        if not isinstance(record, Mapping):
+            lines.append("drawing.json beside the source sheet: missing or not readable: FAILED")
+            record, ok = {}, False
+        images = set(_strings(record.get("images")))
+        sheet = record.get("source_sheet")
+        recorded = sheet.get("sha256") if isinstance(sheet, Mapping) else None
         for name, digest in hashes.items():
             if name == "image":
-                where = f"in {', '.join(holders)}" if holders else "NOT FOUND in a record beside the source sheet"
+                found = digest in images
+                where = "in drawing.json, images" if found else "NOT FOUND in drawing.json, images"
+            elif name == "source sheet":
+                found = digest == recorded
+                where = "equal to drawing.json, source_sheet" if found else "NOT EQUAL to drawing.json, source_sheet"
             else:
-                where = "development input"
+                found, where = True, "development input"
+            ok &= found
             lines.append(f"{name}: sha256 {digest}: {where}")
     lines.append(f"result: {'pass' if ok else 'FAILED'}")
     return ok, lines
 
 
-def _rule_exists(rule: str) -> bool:
-    """A DEFAULT rule exists in the code: its name appears in a file under sketch2sim/
-    (a defaults.csv row by its id)."""
-    rule = str(rule).strip()
-    if not rule:
+def rule_exists(rule: Any) -> bool:
+    """A DEFAULT row's rule exists in the code: "defaults.csv row <id>" or
+    "step_defaults.csv row <id>" (a row of such a table under sketch2sim, by its column
+    "id"), or "<module>.<function>" (a function of a module under sketch2sim/optim)."""
+    if not isinstance(rule, str) or not rule.strip():
         return False
-    needle = rule.split("row", 1)[1].strip() if rule.startswith("defaults.csv row") else rule
-    for path in (REPO / "sketch2sim").rglob("*"):
-        if path.suffix not in (".py", ".csv") or not path.is_file():
-            continue
-        try:
-            if needle in path.read_text(encoding="utf-8", errors="replace"):
-                return True
-        except OSError:
-            continue
+    rule = rule.strip()
+    match = re.fullmatch(r"(defaults\.csv|step_defaults\.csv) row (\S+)", rule)
+    if match:
+        name, row_id = match.groups()
+        for path in sorted((REPO / "sketch2sim").rglob(name)):
+            try:
+                with open(path, encoding="utf-8", newline="") as handle:
+                    if any((row.get("id") or "").strip() == row_id for row in csv.DictReader(handle)):
+                        return True
+            except (OSError, UnicodeDecodeError, csv.Error):
+                continue
+        return False
+    match = re.fullmatch(r"([A-Za-z_]\w*)\.([A-Za-z_]\w*)", rule)
+    if match:
+        module, function = match.groups()
+        definition = re.compile(rf"^def {re.escape(function)}\(", re.MULTILINE)
+        for path in sorted((REPO / "sketch2sim" / "optim").rglob(f"{module}.py")):
+            try:
+                if definition.search(path.read_text(encoding="utf-8")):
+                    return True
+            except (OSError, UnicodeDecodeError):
+                continue
     return False
 
 
@@ -602,6 +745,10 @@ def answer_problems(sheet: Any, source: Any, source_sha256: str, case: str) -> l
         problems.append("check 1: source_sheet_sha256 is not the SHA-256 of the source sheet")
     if "property_package" not in sheet:
         problems.append("format: property_package is missing (an entry or \"not given\")")
+    product = sheet.get("product")
+    purity = product.get("purity") if isinstance(product, Mapping) else None
+    if not (isinstance(purity, Mapping) and purity.get("basis") == "mole"):
+        problems.append("check 6: product.purity is not an entry with the basis mole")
     lines = {
         line.get("id"): line
         for line in source.get("values") or ()
@@ -638,8 +785,8 @@ def answer_problems(sheet: Any, source: Any, source_sha256: str, case: str) -> l
         if source_kind == "DEFAULT":
             if entry.get("value") is not None:
                 problems.append(f"check 5: {label}: a DEFAULT row carries a value")
-            if not _rule_exists(entry.get("rule", "")):
-                problems.append(f"check 5: {label}: its rule is not in the code")
+            if not rule_exists(entry.get("rule")):
+                problems.append(f"check 5: {label}: its rule is not a rule of the code")
             continue
         if source_kind not in ("drawing", "answer"):
             problems.append(f"{label}: source is not drawing, answer or DEFAULT")
@@ -681,20 +828,27 @@ class ChildResult:
 
 
 def end_child_tree(child: subprocess.Popen) -> dict[str, Any]:
-    """End the child's process tree by its own process id (held open by this Popen, so
-    the id is still the child's); HYSYS, started through COM, is not in that tree."""
-    record: dict[str, Any] = {"pid": child.pid}
-    if os.name == "nt":
-        try:
-            done = subprocess.run(
-                ["taskkill", "/T", "/F", "/PID", str(child.pid)],
-                capture_output=True,
-                timeout=60,
-                check=False,
-            )
-            record["taskkill_exit"] = done.returncode
-        except (OSError, subprocess.SubprocessError) as error:
-            record["taskkill_error"] = type(error).__name__
+    """End the child and every process it started after its own start (psutil; the
+    child's process id is held open by this Popen, so it is still the child's). A process
+    older than the child, which a reused parent id could show as its descendant, is kept;
+    so is an AspenHysys.exe, which only the census ends, by its id and start time."""
+    record: dict[str, Any] = {"pid": child.pid, "ended": [], "kept": []}
+    try:
+        import psutil  # noqa: PLC0415 - only when a child passes its deadline
+
+        parent = psutil.Process(child.pid)
+        born = parent.create_time()
+        for proc in parent.children(recursive=True):
+            try:
+                if proc.create_time() < born or proc.name().lower() == processes.IMAGE.lower():
+                    record["kept"].append(proc.pid)
+                    continue
+                proc.kill()
+                record["ended"].append(proc.pid)
+            except psutil.Error:
+                continue
+    except Exception as error:  # noqa: BLE001 - the child itself is still ended below
+        record["tree_error"] = type(error).__name__
     try:
         child.kill()
     except OSError:
@@ -703,6 +857,8 @@ def end_child_tree(child: subprocess.Popen) -> dict[str, Any]:
 
 
 def run_child(name: str, command: list[str], *, folder: Path, deadline_s: float, env: Mapping[str, str]) -> ChildResult:
+    if not deadline_s > 0:
+        raise ChainError(f"the child {name} would start with no time left")
     out_path, err_path = folder / f"stage_{name}.out.txt", folder / f"stage_{name}.err.txt"
     started = utc()
     with open(out_path, "wb") as out, open(err_path, "wb") as err:
@@ -712,7 +868,7 @@ def run_child(name: str, command: list[str], *, folder: Path, deadline_s: float,
             raise ChainError(f"the child {name} could not start: {type(error).__name__}") from None
         timed_out, killed = False, None
         try:
-            code = child.wait(timeout=max(deadline_s, 0.001))
+            code = child.wait(timeout=deadline_s)
         except subprocess.TimeoutExpired:
             timed_out = True
             killed = end_child_tree(child)
@@ -734,9 +890,12 @@ def run_child(name: str, command: list[str], *, folder: Path, deadline_s: float,
     )
 
 
-def _tail(path: Path, limit: int = 20000) -> str:
+def _tail(path: Path, limit: int = 20000, start: int = 0) -> str:
+    """The last ``limit`` bytes of a file, from byte ``start`` on."""
     try:
-        data = path.read_bytes()
+        with open(path, "rb") as handle:
+            handle.seek(start)
+            data = handle.read()
     except OSError:
         return ""
     return data[-limit:].decode("utf-8", "replace")
@@ -746,16 +905,25 @@ _TRACE_FRAME = re.compile(r'File "([^"]+)", line (\d+)')
 _TRACE_LAST = re.compile(r"^([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Stop|Refused|Exit|Timeout|Warning)[A-Za-z0-9_]*)\b")
 
 
-def error_class_and_code(stage: str, result: ChildResult, folder: Path) -> tuple[str, str]:
+def _relative(path: str) -> str:
+    try:
+        return Path(path).resolve().relative_to(REPO).as_posix()
+    except (ValueError, OSError):
+        return Path(path).name
+
+
+def error_class_and_code(stage: str, result: ChildResult, log_text: str = "") -> tuple[str, str]:
     """The error class and the code location (``file:line``, repository-relative) of a
-    stopped stage: the last Python traceback of the child's error output or of its log,
-    else the name of its exit code and its command's module."""
-    texts = [result.stderr_tail]
-    log = folder / "spec_loop_log.jsonl"
-    if stage in ("fork", "d0", "loop") and log.is_file():
-        texts.append(_tail(log, 200000))
+    stopped stage: a deadline by its name; a verdict of accept (13, 14) by its exit code's
+    name; else the last Python traceback of the child's error output or of the log lines
+    this child wrote, else the name of its exit code, with its command's module."""
+    code = CHILD_MODULE.get(result.child, RUN_CASE)
+    if result.timed_out:
+        return "deadline", code
+    if stage == "accept" and result.exit_code in VERDICTS:
+        return ACCEPT_EXITS[result.exit_code], code
     frame, klass = None, None
-    for raw in texts:
+    for raw in (result.stderr_tail, log_text):
         # a traceback logged inside JSON has its quotes and backslashes escaped
         text = raw.replace("\\\\", "\x00").replace('\\"', '"').replace("\x00", "\\")
         frames = _TRACE_FRAME.findall(text)
@@ -768,18 +936,10 @@ def error_class_and_code(stage: str, result: ChildResult, folder: Path) -> tuple
                 break
         if frame:
             break
-    if result.timed_out:
-        klass = "deadline"
-    elif klass is None:
+    if klass is None:
         klass = EXIT_NAMES.get(stage, {}).get(result.exit_code, "exit_unknown")
-    code = CHILD_MODULE.get(result.child, "tools/sprint/run_case.py")
     if frame is not None:
-        path, line = frame
-        try:
-            rel = Path(path).resolve().relative_to(REPO).as_posix()
-        except (ValueError, OSError):
-            rel = Path(path).name
-        code = f"{rel}:{line}"
+        code = f"{_relative(frame[0])}:{frame[1]}"
     return klass, code
 
 
@@ -855,23 +1015,43 @@ def sheet_texts(files: Mapping[str, Path]) -> list[tuple[str, str]]:
     return found
 
 
-def _decoded(path: Path) -> str:
-    """A searched file as text: a JSON lines file by the strings it holds, decoded."""
+def _logged_strings(data: Any) -> list[str]:
+    """The strings of a logged call: of a harness record (agents/<agent>_<call_id>.json)
+    its transcript (the system prompt, and each try's prompt and answer), of any other
+    record all its strings; never a string that is only a hash, never a JSON number."""
+    if isinstance(data, Mapping) and isinstance(data.get("transcript"), Mapping):
+        data = data["transcript"]
+    return [s for s in _strings(data) if not HASH_TEXT.fullmatch(s.strip())]
+
+
+def searched_text(path: Path) -> str:
+    """A searched file as text: the fork's script as it is; a JSON or JSON lines file by
+    the strings it logs, decoded (a part that is not JSON, as it is)."""
     text = path.read_text(encoding="utf-8", errors="replace")
-    if path.suffix != ".jsonl":
+    if path.suffix not in (".json", ".jsonl"):
         return text
-    parts = []
-    for raw in text.splitlines():
+    parts: list[str] = []
+    for chunk in text.splitlines() if path.suffix == ".jsonl" else [text]:
         try:
-            parts.extend(_strings(json.loads(raw)))
+            data = json.loads(chunk)
         except ValueError:
-            parts.append(raw)
+            parts.append(chunk)
+            continue
+        parts.extend(_logged_strings(data))
     return "\n".join(parts)
 
 
-def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[str, Path]) -> list[str]:
+def logged_prompt_files(folder: Path) -> list[Path]:
+    """Each llm_calls.jsonl and each agents/*.json under the run folder, and the fork's
+    script."""
     files = sorted(p for p in folder.rglob("llm_calls.jsonl") if p.is_file())
+    files += sorted(p for p in folder.rglob("*.json") if p.is_file() and p.parent.name == "agents")
     files += sorted(p for p in (folder / "fork" / "outputs").glob("*.py") if p.is_file())
+    return files
+
+
+def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[str, Path]) -> list[str]:
+    files = logged_prompt_files(folder)
     targets = [
         line
         for line in source.get("values") or ()
@@ -879,10 +1059,11 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
     ]
     texts_out = sheet_texts(sheet_files)
     lines = [
-        "prompt audit (FREEZE.md rule 18; STRUCTURE.md 4.1, point 4): every logged prompt and the fork's script,",
-        "searched for each value of the source sheet classed comparison only or production target, and for each",
-        "provenance text and citation of the sheet files. A hit is named by the line's id, or by the file and key,",
-        "never by its value. A number hit is a match of the number's text; it may be another quantity with the same number.",
+        "prompt audit (FREEZE.md rule 18; STRUCTURE.md 4.1, point 4): every logged prompt (the strings of each",
+        "llm_calls.jsonl, and the transcript of each agents/*.json record) and the fork's script, searched for each",
+        "value of the source sheet classed comparison only or production target, and for each provenance text and",
+        "citation of the sheet files. A hit is named by the line's id, or by the file and key, never by its value. A",
+        "number hit is a match of the number's text; it may be another quantity with the same number.",
         f"written: {utc()}",
         f"files searched: {len(files)}",
     ]
@@ -890,8 +1071,7 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         lines.append(f"  {path.relative_to(folder).as_posix()} sha256 {sha256_file(path)}")
     lines.append(f"lines searched: {', '.join(str(t.get('id')) for t in targets) or '(none)'}")
     lines.append(f"texts searched: {', '.join(name for name, _ in texts_out) or '(none)'}")
-    raw = {path: path.read_text(encoding="utf-8", errors="replace") for path in files}
-    decoded = {path: _decoded(path) for path in files}
+    content = {path: searched_text(path) for path in files}
     hits: list[str] = []
     for target in targets:
         value = target.get("value")
@@ -900,13 +1080,13 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         for number in numbers:
             if isinstance(number, (int, float)) and not isinstance(number, bool):
                 patterns += [_pattern(form) for form in sorted(_number_forms(number, str(target.get("unit", ""))))]
-        for path, text in raw.items():
+        for path, text in content.items():
             count = sum(len(p.findall(text)) for p in patterns)
             if count:
                 hits.append(f"  {target.get('id')}: {path.relative_to(folder).as_posix()}: {count}")
     for name, text in texts_out:
-        for path, content in decoded.items():
-            count = content.count(text)
+        for path, body in content.items():
+            count = body.count(text)
             if count:
                 hits.append(f"  {name}: {path.relative_to(folder).as_posix()}: {count}")
     lines.append(f"hits: {len(hits)}")
@@ -916,10 +1096,6 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
 
 
 # --------------------------------------------------------------------------- the level
-
-
-def _norm(text: Any) -> str:
-    return re.sub(r"[^0-9a-z]+", "", str(text).lower())
 
 
 def _jsonl(path: Path) -> list[dict[str, Any]]:
@@ -937,28 +1113,27 @@ def _jsonl(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def _json(path: Path) -> Any:
+def _json(path: Path | None) -> Any:
+    if path is None:
+        return None
     try:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
 
-def newest(folder: Path, name: str) -> Path | None:
-    """The file ``name`` in the run-id folder with the greatest run id under ``folder``."""
-    ids = sorted((p for p in folder.glob("*") if p.is_dir() and RUN_ID.match(p.name)), key=lambda p: p.name)
-    for run in reversed(ids):
-        if (run / name).is_file():
-            return run / name
-    return None
-
-
 def level_record(folder: Path, codes: Mapping[str, int | None], checks_ok: bool) -> dict[str, Any]:
-    """The highest level of RULES.md section 2.1 that the evidence files show."""
-    evidence: dict[str, Any] = {}
+    """The highest level of RULES.md section 2.1 that the evidence files show; each
+    stage's evidence is read from the run id that status.jsonl gives for it."""
+    run_ids = {line.get("stage"): line.get("run_id") for line in _jsonl(folder / "status.jsonl")}
+    evidence: dict[str, Any] = {"run_ids": {stage: run_ids.get(stage) for stage in RUN_ID_STAGES}}
 
     def done(level: str | None) -> dict[str, Any]:
         return {"format": "c-r-level-1", "level": level, "evidence": evidence, "written": utc()}
+
+    def result(stage: str, name: str) -> Path | None:
+        run_id = run_ids.get(stage)
+        return folder / stage / run_id / name if isinstance(run_id, str) and RUN_ID.match(run_id) else None
 
     # L0: the complete command with matching hashes, stopped at a named stage or further
     evidence["L0"] = {"checks": checks_ok, "command": (folder / "run_case_command.json").is_file()}
@@ -967,10 +1142,8 @@ def level_record(folder: Path, codes: Mapping[str, int | None], checks_ok: bool)
     # L1: the fork built the case; D0 completed it with the basis block's components and
     # package, as read back from HYSYS
     builds = [p.name for p in (folder / "fork" / "outputs").glob("*.hsc") if "_attempt" not in p.stem]
-    block_path = newest(folder / "basis", "basis_block.json")
-    record_path = newest(folder / "d0", "d0_record.json")
-    block = _json(block_path) if block_path else None
-    record = _json(record_path) if record_path else None
+    block = _json(result("basis", "basis_block.json"))
+    record = _json(result("d0", "d0_record.json"))
     read_back = False
     if isinstance(block, Mapping) and isinstance(record, Mapping):
         basis = record.get("basis_change") or {}
@@ -980,20 +1153,16 @@ def level_record(folder: Path, codes: Mapping[str, int | None], checks_ok: bool)
         read_back = bool(want) and after == want and bool(package) and (package == wanted or package.startswith(wanted))
     evidence["L1"] = {
         "fork_hsc": builds,
-        "basis_block": block_path.relative_to(folder).as_posix() if block_path else None,
-        "d0_record": record_path.relative_to(folder).as_posix() if record_path else None,
         "d0_read_back_matches_the_basis_block": read_back,
         "exit": {stage: codes.get(stage) for stage in ("fork", "basis", "d0")},
     }
     if not (builds and read_back and all(codes.get(s) == 0 for s in ("fork", "basis", "d0"))):
         return done("L0")
     # L2: accepted and searchable, and the folder check accepts base/
-    acceptance_path = newest(folder / "accept", "acceptance.json")
-    acceptance = _json(acceptance_path) if acceptance_path else None
+    acceptance = _json(result("accept", "acceptance.json"))
     accepted = isinstance(acceptance, Mapping) and acceptance.get("accepted") is True
     searchable = isinstance(acceptance, Mapping) and acceptance.get("searchable") is True
     evidence["L2"] = {
-        "acceptance": acceptance_path.relative_to(folder).as_posix() if acceptance_path else None,
         "accepted": accepted,
         "searchable": searchable,
         "base": (folder / "base" / "plain_base.json").is_file(),
@@ -1003,7 +1172,8 @@ def level_record(folder: Path, codes: Mapping[str, int | None], checks_ok: bool)
         return done("L1")
     # L3 and L4: the search in search/<run_id>/
     reached = "L2"
-    for path in sorted((folder / "search").glob("*/search/*/paper_summary.json")):
+    search_run = result("search", "search")
+    for path in sorted(search_run.glob("*/paper_summary.json")) if search_run is not None else []:
         search_dir = path.parent
         summary = _json(path)
         if not isinstance(summary, Mapping):
@@ -1095,6 +1265,8 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
         ):
             if value is not None:
                 raise Refused(f"{flag} is for a development case only")
+        if args.agents != "on" or not args.live_llm:
+            raise Refused("a test runs with its four agents on: give --agents on --live-llm")
     for name in ("image", "workbook", "answers", "source_sheet", "reactions", "variables"):
         path = getattr(args, name)
         if path is None:
@@ -1103,32 +1275,44 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
         setattr(args, name, path)
         if not path.is_file():
             raise Refused(f"--{name.replace('_', '-')} is not a file")
+    for path in (args.answers, args.source_sheet):
+        if not isinstance(_load_json(path), Mapping):
+            raise Refused(f"{path.name} is not a JSON object")
     if args.reactions is not None:
         reactions = _load_json(args.reactions)
         if not isinstance(reactions, Mapping) or reactions.get("format") != "s2s-reactions-1":
             raise Refused("--reactions is not an s2s-reactions-1 file")
     args.marker = args.marker.resolve()
     args.run_folder = args.run_folder.resolve()
-    if (args.run_folder / "run_case_command.json").exists():
-        raise Refused("the run folder holds a chain already: give a new --run-folder")
-    for path in input_files(args).values():
+    if args.run_folder.exists() and (not args.run_folder.is_dir() or any(args.run_folder.iterdir())):
+        raise Refused("the run folder exists and is not empty: give a new --run-folder")
+    roots = checkout_roots(hooks)
+    if hooks is not None and hooks.structure_md is not None:
+        bench, args.bench_page = bench_paths(hooks.structure_md, roots), "a stand-in page"
+    else:
+        text, args.bench_page = sprint_page(STRUCTURE_MD, hooks)
+        bench = bench_list(text, args.bench_page, roots)
+    if under(args.run_folder, bench):
+        raise Refused("the run folder lies under a path of the bench list (STRUCTURE.md, section 10)")
+    for name, path in input_files(args).items():
+        flag = "--" + name.replace(" ", "-")
         if path.is_relative_to(args.run_folder):
-            raise Refused("a file of the user sheet lies inside the run folder")
+            raise Refused(f"{flag} lies inside the run folder")
+        if under(path, bench):
+            raise Refused(f"{flag} lies under a path of the bench list (STRUCTURE.md, section 10)")
     if args.fork_from is not None:
-        check_fork_from(args, hooks)
+        check_fork_from(args, bench)
 
 
-def check_fork_from(args: argparse.Namespace, hooks: Hooks | None) -> None:
+def check_fork_from(args: argparse.Namespace, bench: Sequence[Path]) -> None:
     """--fork-from: a folder with its fork_input.json, of this drawing, under no path of the
     bench list."""
     source = args.fork_from.resolve()
     args.fork_from = source
     if not source.is_dir():
         raise Refused("--fork-from is not a folder")
-    page = hooks.structure_md if hooks is not None and hooks.structure_md is not None else REPO / STRUCTURE_MD
-    for bench in bench_paths(page):
-        if source == bench or source.is_relative_to(bench):
-            raise Refused("--fork-from lies under a path of the bench list (STRUCTURE.md, section 10)")
+    if under(source, bench):
+        raise Refused("--fork-from lies under a path of the bench list (STRUCTURE.md, section 10)")
     if source == args.run_folder or source.is_relative_to(args.run_folder):
         raise Refused("--fork-from lies inside the run folder")
     fork_input = source / "fork_input.json"
@@ -1234,7 +1418,7 @@ def planned_stages(args: argparse.Namespace) -> list[str]:
     else:
         last = args.stop_after or DEVELOPMENT_END
     run = list(STAGES[1:-1])
-    if not (last == "search"):
+    if last != "search":
         run.remove("search")
     if last in run:
         run = run[: run.index(last) + 1]
@@ -1252,7 +1436,7 @@ class Chain:
         self.codes: dict[str, int | None] = {}
         self.table = hooks.table if hooks is not None else processes.WindowsProcessTable()
         self.env = {
-            **os.environ,
+            **{key: value for key, value in os.environ.items() if key.upper() != LIVE_ENV},
             "S2S_HYSYS_KEEP_OPEN": "0",
             "PYTHONIOENCODING": "utf-8",
             "PYTHONPATH": str(REPO),
@@ -1265,16 +1449,19 @@ class Chain:
         return self.total_s - (time.monotonic() - self.start)
 
     def stage_deadline_s(self, stage: str, cap_min: float | None = None) -> tuple[float, str]:
+        """A stage's deadline in seconds and the rule that set it."""
         cap_s = (STAGE_CAP_MIN[stage] if cap_min is None else cap_min) * 60.0
         stand_in = self.hooks is not None and stage in self.hooks.stage_caps_s
         if stand_in:
             cap_s = float(self.hooks.stage_caps_s[stage])
-        room = self.left_s() - (0.0 if stage == "audit" else RESERVE_MIN * 60.0)
+        if stage == "audit":
+            return cap_s, f"the audit's own deadline ({cap_s / 60:g} min), always"
+        room = self.left_s() - RESERVE_MIN * 60.0
         if stand_in:
             room = max(room, cap_s)
         if cap_s <= room:
             return cap_s, f"the stage's own deadline ({cap_s / 60:g} min)"
-        return room, f"what is left of --deadline-min after the reserve ({room / 60:.1f} min)"
+        return room, f"what is left of --deadline-min after the audit's reserve ({room / 60:.2f} min)"
 
     def census(self, when: str, stage: str) -> processes.Census:
         found = processes.census(self.table)
@@ -1298,13 +1485,25 @@ class Chain:
         folder = self.args.marker.parent
         return sorted(p.name for p in folder.glob("HYSYS_IN_USE_*.md")) if folder.is_dir() else []
 
-    def status(self, stage: str, result: ChildResult | None, *, run_id: str | None = None, mode: str = "run", **extra: Any) -> None:
+    def status(
+        self,
+        stage: str,
+        result: ChildResult | None,
+        *,
+        run_id: str | None = None,
+        mode: str = "run",
+        exit_code: int | None = None,
+        deadline_s: float = 0.0,
+        **extra: Any,
+    ) -> None:
+        """One line of status.jsonl; without a child's result, ``exit_code`` and
+        ``deadline_s`` stand for it."""
         line = {
             "stage": stage,
             "start": result.started if result else utc(),
             "end": result.ended if result else utc(),
-            "exit_code": result.exit_code if result else extra.pop("exit_code", None),
-            "deadline_s": round(result.deadline_s, 3) if result else extra.pop("deadline_s", 0.0),
+            "exit_code": result.exit_code if result else exit_code,
+            "deadline_s": round(result.deadline_s, 3) if result else round(deadline_s, 3),
             "timed_out": result.timed_out if result else False,
             "run_id": run_id,
             "mode": mode,
@@ -1322,12 +1521,16 @@ class Chain:
         return command
 
     def child(self, child: str, deadline_s: float, own: bool, search_run: Path | None = None) -> ChildResult:
+        """Run one child with its deadline (and the grace of a child that keeps its own)."""
         outer = deadline_s + ((self.hooks.grace_s if self.hooks else GRACE_S) if own else 0.0)
-        command = self.command(child, deadline_s / 60.0, search_run)
-        result = run_child(child, command, folder=self.folder, deadline_s=outer, env=self.env)
-        if self.hooks is not None:
-            self.hooks.after_child(child)
-        return result
+        env = dict(self.env)
+        if self.args.live_llm and child in LIVE_CHILDREN:
+            env[LIVE_ENV] = "1"
+        try:
+            return run_child(child, self.command(child, deadline_s / 60.0, search_run), folder=self.folder, deadline_s=outer, env=env)
+        finally:
+            if self.hooks is not None:
+                self.hooks.after_child(child)
 
     def run_ids(self, stage: str) -> set[str]:
         """The run-id folders under <stage>/ (only the stages that make them)."""
@@ -1341,15 +1544,15 @@ class Chain:
         if stage == "fork" and self.args.fork_from is not None:
             return self.copy_fork()
         deadline_s, rule = self.stage_deadline_s(stage)
+        self.log("stage_deadline", {"stage": stage, "deadline_s": deadline_s, "rule": rule})
         if deadline_s <= 0:
             self.status(stage, None, exit_code=None, deadline_s=0.0)
-            return EXIT["stopped"], self.stop(stage, None, "deadline", "tools/sprint/run_case.py", "no time left before the stage")
-        self.log("stage_deadline", {"stage": stage, "deadline_s": deadline_s, "rule": rule})
+            return EXIT["stopped"], self.stop(stage, None, "deadline", RUN_CASE, "no time left before the stage: not started")
         before = None
         if stage in HYSYS_STAGES:
             if self.markers():
                 self.status(stage, None, exit_code=None, deadline_s=deadline_s)
-                return EXIT["hysys_start"], self.stop(stage, None, "marker_present", "tools/sprint/run_case.py", "a HYSYS marker is present")
+                return EXIT["hysys_start"], self.stop(stage, None, "marker_present", RUN_CASE, "a HYSYS marker is present")
             before = self.census("before", stage)
             if not before.may_start:
                 self.status(stage, None, exit_code=None, deadline_s=deadline_s)
@@ -1358,30 +1561,55 @@ class Chain:
         known = self.run_ids(stage)
         search_run = None
         if stage == "search":
-            run_id = new_run_id()
-            search_run = self.folder / "search" / run_id
+            search_run = self.folder / "search" / new_run_id()
             search_run.parent.mkdir(parents=True, exist_ok=True)
-        result = self.child(stage, deadline_s, stage in OWN_DEADLINE, search_run)
+        log_path = self.folder / "spec_loop_log.jsonl"
+        log_mark = log_path.stat().st_size if log_path.is_file() else 0
+        result: ChildResult | None = None
+        not_started = ""
+        left_code: int | None = None
+        try:
+            result = self.child(stage, deadline_s, stage in OWN_DEADLINE, search_run)
+        except ChainError as error:
+            not_started = str(error)
+        finally:
+            if before is not None:
+                # the second census, right after the HYSYS child and before anything else
+                left_code = self.end_new_hysys(stage, before, result.exit_code if result is not None else None, result is not None)
+        if result is None:
+            self.status(stage, None, exit_code=None, deadline_s=deadline_s)
+            return left_code or EXIT["stopped"], self.stop(stage, None, "child_not_started", RUN_CASE, not_started)
         made = sorted(self.run_ids(stage) - known)
         run_id = search_run.name if search_run is not None else (made[-1] if made else None)
         extra: dict[str, Any] = {}
         if stage == "accept" and run_id is not None and (self.folder / "accept" / run_id / "acceptance.json").is_file():
-            review_s, _ = self.stage_deadline_s("accept", REVIEWER_CAP_MIN)
-            review = self.child("reviewer", max(review_s, 0.0), False)
-            extra["reviewer_exit"] = review.exit_code
+            extra["reviewer_exit"] = self.reviewer()
         self.status(stage, result, run_id=run_id, **extra)
-        left_code = self.end_new_hysys(stage, before) if before is not None else None
         if result.timed_out or result.exit_code != 0:
-            klass, location = error_class_and_code(stage, result, self.folder)
-            code = EXIT["hysys_left"] if left_code else EXIT["stopped"]
-            return code, self.stop(stage, result, klass, location, "")
+            log_text = _tail(log_path, 200000, log_mark) if stage in ("fork", "d0", "loop") else ""
+            klass, location = error_class_and_code(stage, result, log_text)
+            return left_code or EXIT["stopped"], self.stop(stage, result, klass, location, "")
         if stage == "fork":
             builds = [p for p in (self.folder / "fork" / "outputs").glob("*.hsc") if "_attempt" not in p.stem]
             if not builds:
-                return EXIT["stopped"], self.stop(stage, result, "no_hsc", "tools/sprint/run_case.py", "the fork stage exited 0 without an .hsc")
+                return left_code or EXIT["stopped"], self.stop(stage, result, "no_hsc", RUN_CASE, "the fork stage exited 0 without an .hsc")
         if left_code:
-            return left_code, self.stop(stage, result, "hysys_left", "tools/sprint/run_case.py", "a new AspenHysys.exe could not be ended")
+            return left_code, self.stop(stage, result, "hysys_left", RUN_CASE, "a new AspenHysys.exe was not ended")
         return EXIT["done"], None
+
+    def reviewer(self) -> int | None:
+        """The reviewer after the checker, with what is left (up to 15 minutes); skipped
+        when no time is left."""
+        deadline_s, rule = self.stage_deadline_s("accept", REVIEWER_CAP_MIN)
+        self.log("stage_deadline", {"stage": "reviewer", "deadline_s": deadline_s, "rule": rule})
+        if deadline_s <= 0:
+            self.log("reviewer_not_started", {"reason": "no time left"})
+            return None
+        try:
+            return self.child("reviewer", deadline_s, False).exit_code
+        except ChainError as error:
+            self.log("reviewer_not_started", {"reason": str(error)})
+            return None
 
     def copy_fork(self) -> tuple[int, dict[str, Any] | None]:
         started = utc()
@@ -1394,26 +1622,43 @@ class Chain:
         result = ChildResult("fork", 0 if same else None, started, utc(), 0.0)
         self.status("fork", result, mode="copied", source=str(self.args.fork_from))
         if not same:
-            return EXIT["stopped"], self.stop("fork", result, "copy_differs", "tools/sprint/run_case.py", "the copied fork_input.json differs")
+            return EXIT["stopped"], self.stop("fork", result, "copy_differs", RUN_CASE, "the copied fork_input.json differs")
         return EXIT["done"], None
 
-    def end_new_hysys(self, stage: str, before: processes.Census) -> int | None:
-        """End every AspenHysys.exe new in the second census (its stage's own), by its id
-        and recorded start time; returns the hysys_left exit code when one could not be."""
+    def end_new_hysys(self, stage: str, before: processes.Census, child_exit: int | None, started: bool) -> int | None:
+        """The second census: end every AspenHysys.exe new in it, by its id and recorded
+        start time. Ends nothing when the census fails, when another stream's marker is
+        present, or when the stage refused before starting HYSYS (or never started): a new
+        process may then be another run's. Returns the code hysys_left when a new process
+        was not ended."""
         after = self.census("after", stage)
         if after.error is not None:
             self.log("census_after_failed", {"stage": stage, "error": after.error})
             return EXIT["hysys_left"]
         new = sorted((after.running | after.unreadable) - before.listed)
+        if not new:
+            return None
+        foreign = [name for name in self.markers() if name != self.args.marker.name]
+        if foreign:
+            reason = f"another stream's HYSYS marker is present ({', '.join(foreign)}): a new process may be its own"
+        elif not started:
+            reason = "the stage's child never started: a new process is not its own"
+        elif child_exit in REFUSED_BEFORE_HYSYS:
+            reason = f"the stage refused before starting HYSYS (exit {child_exit}): a new process is not its own"
+        else:
+            reason = ""
+        if reason:
+            self.log("not_ended", {"stage": stage, "pids": new, "reason": reason})
+            return EXIT["hysys_left"]
         failed = []
         for pid in new:
-            started = after.started.get(pid)
-            if started is None:
+            started_at = after.started.get(pid)
+            if started_at is None:
                 self.log("not_ended", {"stage": stage, "pid": pid, "reason": "no start time: the identity cannot be checked"})
                 failed.append(pid)
                 continue
-            ok = self.table.kill(pid, started)
-            self.log("ended" if ok else "not_ended", {"stage": stage, "pid": pid, "started": started})
+            ok = self.table.kill(pid, started_at)
+            self.log("ended" if ok else "not_ended", {"stage": stage, "pid": pid, "started": started_at, **({} if ok else {"reason": "the kill failed"})})
             if not ok:
                 failed.append(pid)
         return EXIT["hysys_left"] if failed else None
@@ -1438,17 +1683,18 @@ class Chain:
         return full
 
     def audit(self) -> int | None:
-        """Stage audit: the audit of STRUCTURE.md section 10 always, the open-book audit when the book is open."""
+        """Stage audit: the audit of STRUCTURE.md section 10 always, the open-book audit
+        when the book is open; each with the audit's own deadline."""
         deadline_s, rule = self.stage_deadline_s("audit")
         self.log("stage_deadline", {"stage": "audit", "deadline_s": deadline_s, "rule": rule})
-        result = self.child("audit", max(deadline_s, 0.0), False)
+        result = self.child("audit", deadline_s, False)
         extra: dict[str, Any] = {}
         code = result.exit_code
         if self.args.book == "open":
-            second = self.child("audit_open_book", max(self.stage_deadline_s("audit")[0], 0.0), False)
+            second = self.child("audit_open_book", deadline_s, False)
             extra["open_book_audit_exit"] = second.exit_code
-            if second.exit_code != 0:
-                code = second.exit_code if code == 0 else code
+            if second.exit_code != 0 and code == 0:
+                code = second.exit_code
         self.status("audit", result, **extra)
         self.codes["audit"] = code
         return code
@@ -1472,6 +1718,7 @@ def command_record(args: argparse.Namespace, argv: Sequence[str] | None, hooks: 
         "drawing_to_builder": bool(args.drawing_to_builder),
         "web": bool(args.web),
         "inputs": inputs,
+        "bench_page": args.bench_page,
         "commit": git(["rev-parse", "HEAD"], hooks),
         "git_status": git(["status", "--porcelain"], hooks),
         "machine": platform.node(),
@@ -1483,6 +1730,55 @@ def command_record(args: argparse.Namespace, argv: Sequence[str] | None, hooks: 
         "stages": ["checks", *planned_stages(args), "audit"],
         "fake": bool(args.fake),
     }
+
+
+def chain_error_location(error: BaseException) -> str:
+    """Where the chain's own error was raised: the last frame in this file, else the last
+    frame, as a repository-relative file and line."""
+    frames = traceback.extract_tb(error.__traceback__)
+    here = Path(__file__).resolve()
+    for frame in reversed(frames):
+        try:
+            if Path(frame.filename).resolve() == here:
+                return f"{RUN_CASE}:{frame.lineno}"
+        except OSError:
+            continue
+    return f"{_relative(frames[-1].filename)}:{frames[-1].lineno}" if frames else RUN_CASE
+
+
+def run_checks(args: argparse.Namespace, chain: Chain, hooks: Hooks | None) -> tuple[bool, Mapping[str, Any]]:
+    """Stage checks: freeze_check.txt and answer_check.txt; returns whether both passed,
+    and the source sheet."""
+    folder = args.run_folder
+    frozen_ok, freeze_lines = freeze_check(args, hooks)
+    write_text(folder / "freeze_check.txt", "\n".join(freeze_lines) + "\n")
+    sheet = _load_json(args.answers)
+    source = _load_json(args.source_sheet)
+    problems = answer_problems(sheet, source, sha256_file(args.source_sheet), args.case)
+    deadline_s, rule = chain.stage_deadline_s("checks")
+    chain.log("stage_deadline", {"stage": "checks", "deadline_s": deadline_s, "rule": rule})
+    workbook = None
+    if deadline_s > 0:
+        try:
+            workbook = chain.child("checks", deadline_s, False)
+        except ChainError as error:
+            chain.log("child_not_started", {"stage": "checks", "reason": str(error)})
+    chain.status("checks", workbook)
+    loads = workbook is not None and workbook.exit_code == 0
+    if not loads:
+        problems.append("check 7: the settings workbook does not load (its check command's exit code is not 0, or no time was left)")
+    answer_lines = [
+        f"answer check (ANSWERS_FORMAT.md, checks 1 to 8), {utc()}",
+        f"answer sheet sha256 {sha256_file(args.answers)}; source sheet sha256 {sha256_file(args.source_sheet)}",
+        f"check 7, the workbook loads: {'yes' if loads else 'NO'}",
+        *(f"problem: {p}" for p in problems),
+        f"result: {'pass' if not problems else 'FAILED'}",
+    ]
+    write_text(folder / "answer_check.txt", "\n".join(answer_lines) + "\n")
+    ok = frozen_ok and not problems
+    if not ok:
+        chain.stop("checks", workbook, "check_failed", RUN_CASE, "freeze_check.txt or answer_check.txt failed")
+    return ok, source
 
 
 def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> int:
@@ -1500,28 +1796,9 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
     checks_ok = False
     source: Mapping[str, Any] = {}
     try:
-        frozen_ok, freeze_lines = freeze_check(args, hooks)
-        write_text(folder / "freeze_check.txt", "\n".join(freeze_lines) + "\n")
-        sheet = _load_json(args.answers)
-        source = _load_json(args.source_sheet)
-        problems = answer_problems(sheet, source, sha256_file(args.source_sheet), args.case)
-        deadline_s, _ = chain.stage_deadline_s("checks")
-        workbook = chain.child("checks", deadline_s, False)
-        chain.status("checks", workbook)
-        if workbook.exit_code != 0:
-            problems.append("check 7: the settings workbook does not load (its check command's exit code is not 0)")
-        answer_lines = [
-            f"answer check (ANSWERS_FORMAT.md, checks 1 to 8), {utc()}",
-            f"answer sheet sha256 {sha256_file(args.answers)}; source sheet sha256 {sha256_file(args.source_sheet)}",
-            f"check 7, the workbook loads: {'yes' if workbook.exit_code == 0 else 'NO'}",
-            *(f"problem: {p}" for p in problems),
-            f"result: {'pass' if not problems else 'FAILED'}",
-        ]
-        write_text(folder / "answer_check.txt", "\n".join(answer_lines) + "\n")
-        checks_ok = frozen_ok and not problems
+        checks_ok, source = run_checks(args, chain, hooks)
         if not checks_ok:
             code = EXIT["checks"]
-            chain.stop("checks", workbook, "check_failed", "tools/sprint/run_case.py", "freeze_check.txt or answer_check.txt failed")
         else:
             for stage in planned_stages(args):
                 code, _ = chain.run_stage(stage)
@@ -1533,9 +1810,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         print(f"refused: {error}", file=sys.stderr)
     except Exception as error:  # noqa: BLE001 - the chain's own error, recorded
         code = EXIT["error"]
-        tb = traceback.extract_tb(error.__traceback__)
-        where = f"tools/sprint/run_case.py:{tb[-1].lineno}" if tb else "tools/sprint/run_case.py"
-        public = public_record("chain", type(error).__name__, where)
+        public = public_record("chain", type(error).__name__, chain_error_location(error))
         write_json(folder / "stop_record.json", {**public, "message": str(error), "traceback": traceback.format_exc()})
         write_json(folder / "stop_record_public.json", public)
     finally:
