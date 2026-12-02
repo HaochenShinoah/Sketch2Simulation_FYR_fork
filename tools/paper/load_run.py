@@ -688,12 +688,21 @@ def chain_and_search_agents(folder: str | Path) -> list[dict[str, Any]]:
     "search" and its ``search_run``. A folder with neither gives no row."""
     root = Path(folder)
     notes: list[str] = []
+
+    def tagged(side: str, search_run: str | None, found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        out = []
+        for row in found:
+            chain_agent = str(row.get("agent")).lower() in CHAIN_AGENTS
+            note = None if chain_agent == (side == "chain") else f"agent {row.get('agent')} found on the {side} side"
+            out.append({"side": side, "search_run": search_run, **row, "note": note})
+        return out
+
     if (root / RUN_MANIFEST).is_file():  # a launcher's run folder: its agents are the search's
-        return [{"side": "search", "search_run": root.name, **row} for row in _agent_rows(root, notes)[0]]
-    rows = [{"side": "chain", "search_run": None, **row} for row in _agent_rows(root, notes)[0]]
+        return tagged("search", root.name, _agent_rows(root, notes)[0])
+    rows = tagged("chain", None, _agent_rows(root, notes)[0])
     holder = root / SEARCH_DIR
     for search in sorted(d for d in holder.iterdir() if d.is_dir()) if holder.is_dir() else []:
-        rows += [{"side": "search", "search_run": search.name, **row} for row in _agent_rows(search, notes)[0]]
+        rows += tagged("search", search.name, _agent_rows(search, notes)[0])
     return rows
 
 

@@ -110,13 +110,16 @@ def test_every_table_from_made_up_runs_and_pages(tmp_path, capsys):
     assert chain_side == {"basis", "builder", "reader", "reviewer"}
     assert any(r["run_folder"] == chain.name and r["side"] == "search" and r["search_run"] == "20261204T010000Z-aaaaaa" for r in agents)
     assert all(r["side"] == "search" for r in agents if r["run_folder"] == search.name)
+    basis = next(r for r in agents if r["agent"] == "basis")
+    assert basis["calls"] == "1" and basis["tries"] == "1" and basis["accepted_on_try_1"] == "1" and basis["tokens_total"] == "100"
+    assert all(r["note"] == "" for r in agents)  # every agent on its own side
     campaign = {(r["source"], r["case"]): r for r in _rows(out / "campaign.csv")}
-    assert campaign[("REHEARSALS.md", "Case Q")]["started"] == "2" and campaign[("REHEARSALS.md", "Case Q")]["reached L2"] == "1"
+    assert campaign[("REHEARSALS.md", "Case Q")]["started"] == "2" and campaign[("REHEARSALS.md", "Case Q")]["converged and accepted (L2)"] == "1"
     assert campaign[("REHEARSALS.md", "Case R")]["no level"] == "1"
     assert campaign[("X-S9.md", "Case Q")]["started"] == "2"  # the table under "Done" is no run
-    assert campaign[("X-S9.md", "Case Q")]["reached L3"] == "2" and campaign[("X-S9.md", "Case Q")]["reached L4"] == "1"
+    assert campaign[("X-S9.md", "Case Q")]["search ran (L3)"] == "2" and campaign[("X-S9.md", "Case Q")]["front and report (L4)"] == "1"
     assert campaign[("ATTEMPTS_B.md", "test made-up")]["started"] == "1"
-    assert campaign[("all", "all")]["started"] == "6"
+    assert campaign[("all (each run once)", "all")]["started"] == "6"
     manifest = json.loads((out / "paper_tables_manifest.json").read_text(encoding="utf-8"))
     assert manifest["format"] == "s2s-paper-tables-1" and manifest["problems"] == []
     assert {o["file"] for o in manifest["outputs"]} == {
@@ -140,6 +143,17 @@ def test_parts_are_rendered(tmp_path, monkeypatch, capsys):
     out = tmp_path / "tables"
     assert pt.main(["--out", str(out), "--parts-ref", "HEAD"]) == 0
     assert "rendered: P0" in (out / "parts.md").read_text(encoding="utf-8")
+    # an evidence entry not found is a problem (exit 1), and the tables stand
+    monkeypatch.setattr(render_parts, "render", lambda tables, repo: ("rendered\n", False))
+    assert pt.main(["--out", str(tmp_path / "t2"), "--parts-ref", "HEAD"]) == 1
+    assert "PARTS.md: an evidence entry was not found" in capsys.readouterr().out
+
+    def unreadable(self, path):
+        raise render_parts.Refused("cannot be read")
+
+    monkeypatch.setattr(render_parts.Repo, "read_parts", unreadable)
+    assert pt.main(["--out", str(tmp_path / "t3"), "--parts-ref", "HEAD"]) == 1
+    assert (tmp_path / "t3" / "paper_tables_manifest.json").is_file() and (tmp_path / "t3" / "campaign.csv").is_file()
     capsys.readouterr()
 
 
@@ -152,3 +166,109 @@ def test_refusals(tmp_path, capsys):
     assert not (pt.REPO / "logs" / "never_made_tables").exists() and not (tmp_path / "t1").exists()
     err = capsys.readouterr().err
     assert "test's run folder" in err and "inside the run folder" in err and "inside the repository" in err
+
+
+# -- review 6 (2 Dec, about 23:50): the fixes, each with its input ---------------------------------
+
+SPLIT = """# Rehearsals
+
+| Date (UTC) | Case | Level (`level.json`) | Run folder |
+|---|---|---|---|
+| d1 | Case S | L2 | runs\\c_s_1 |
+
+| d2 | Case S | not L2; L1 | runs\\c_s_2 |
+| d3 | Case S | L1 | runs\\c_s_1 |
+"""
+NOTE_H1 = """# Progress note: stream Z, the rehearsal runner
+
+## Done
+
+| Step | Case | Level |
+|---|---|---|
+| T1 | Case S | L4 |
+
+## Rehearsals of stream Z
+
+| Run | Case | Level | Run folder |
+|---|---|---|---|
+| a | Case S | L3 | runs\\c_s_3 |
+| b | Case S | L3 | runs\\c_s_1 |
+
+```
+# a fenced line that looks like a heading
+| x | Level |
+|---|---|
+| y | L4 |
+```
+
+### Rehearsal checks
+
+| Check | Result |
+|---|---|
+| one | pass |
+"""
+
+
+def test_campaign_rows_are_neither_lost_nor_counted_twice(tmp_path, capsys):
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    (pages / "REHEARSALS.md").write_text(SPLIT, encoding="utf-8")
+    (pages / "Z-S1.md").write_text("\ufeff" + NOTE_H1, encoding="utf-8")  # a byte-order mark, as PowerShell writes
+    (pages / "copy").mkdir()
+    (pages / "copy" / "REHEARSALS.md").write_text(SPLIT, encoding="utf-8")  # the same text again
+    out = tmp_path / "tables"
+    args = ["--out", str(out), "--parts-ref", "none"]
+    for name in ("REHEARSALS.md", "Z-S1.md", "copy/REHEARSALS.md"):
+        args += ["--campaign", str(pages / name)]
+    assert pt.main(args) == 1
+    campaign = {(r["source"], r["case"]): r for r in _rows(out / "campaign.csv")}
+    # the row after the blank line counts; "Level (`level.json`)" is the level column; the
+    # row naming runs\c_s_1 again (d3, and run b of the note) counts once
+    assert campaign[("REHEARSALS.md", "Case S")]["started"] == "2"
+    assert campaign[("REHEARSALS.md", "Case S")]["converged and accepted (L2)"] == "2"  # "not L2; L1" takes its first level, reported
+    # the note: the H1 that names a rehearsal runner does not open a section; the table under
+    # "Done" and the fenced table do not count; run a counts
+    assert campaign[("Z-S1.md", "Case S")]["started"] == "1" and campaign[("Z-S1.md", "Case S")]["search ran (L3)"] == "1"
+    assert campaign[("all (each run once)", "all")]["started"] == "3"
+    problems = json.loads((out / "paper_tables_manifest.json").read_text(encoding="utf-8"))["problems"]
+    assert any("names 2 levels" in p for p in problems)
+    assert sum("already counted" in p for p in problems) == 2
+    assert any("the same text as REHEARSALS.md; read once" in p for p in problems)
+    assert any("has no column Level" in p and "Rehearsal checks" in p for p in problems)
+    capsys.readouterr()
+
+
+def test_runs_without_a_base_and_agents_read_once(tmp_path, capsys):
+    chain = make_chain_run(tmp_path / "chains")
+    (chain / "base" / "handover.json").unlink()  # a run that stopped before its base
+    _calls(chain, ["basis"])
+    (chain / "search").mkdir()
+    inner = s.write_run(chain / "search", "20261204T010000Z-aaaaaa", agents=True)
+    out = tmp_path / "tables"
+    assert pt.main(["--out", str(out), "--chain-run", str(chain), "--search-run", str(inner), "--parts-ref", "none"]) == 0
+    assert _rows(out / "values_by_origin.csv")[0]["checks"].startswith("no base")
+    agents = _rows(out / "agent_calls.csv")
+    keys = [(r["side"], r["search_run"], r["agent"]) for r in agents]
+    assert len(keys) == len(set(keys))  # the search inside the chain is read once
+    # a launcher folder found on the chain side is noted
+    odd = make_chain_run(tmp_path / "odd")
+    _calls(odd, ["A1"])
+    assert pt.main(["--out", str(tmp_path / "t2"), "--chain-run", str(odd), "--parts-ref", "none"]) == 0
+    assert _rows(tmp_path / "t2" / "agent_calls.csv")[0]["note"] == "agent A1 found on the chain side"
+    capsys.readouterr()
+
+
+def test_tests_and_the_main_checkout_are_refused(tmp_path, capsys):
+    chain = make_chain_run(tmp_path / "plain_name")
+    (chain / "run_case_command.json").write_text(json.dumps({"kind": "test", "argv": ["--kind", "test"]}), encoding="utf-8")
+    assert pt.main(["--out", str(tmp_path / "t1"), "--chain-run", str(chain), "--parts-ref", "none"]) == 2
+    sets = tmp_path / "test sets"
+    sets.mkdir()
+    (sets / "ATTEMPTS_B.md").write_text(ATTEMPTS, encoding="utf-8")
+    assert pt.main(["--out", str(tmp_path / "t2"), "--campaign", str(sets / "ATTEMPTS_B.md"), "--parts-ref", "none"]) == 2
+    main = render_parts.main_checkout(pt.REPO)
+    assert pt.main(["--out", str(main / "logs" / "never_made_tables_2"), "--parts-ref", "none"]) == 2
+    assert not (main / "logs" / "never_made_tables_2").exists()
+    assert not (tmp_path / "t1").exists() and not (tmp_path / "t2").exists()
+    err = capsys.readouterr().err
+    assert "--kind test" in err and "a folder named 'test sets'" in err and "inside the repository" in err
