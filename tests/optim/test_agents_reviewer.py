@@ -183,7 +183,7 @@ def test_accepted_remarks_are_written_with_their_counts(tmp_path):
     assert result.path == run / "accept" / ACCEPT_ID / "review.json"
     data = json.loads(result.path.read_text(encoding="utf-8"))
     assert set(data) == {"format", "run_id", "call_id", "source", "fallback_reason", "remarks", "counts", "inputs"}
-    assert data["format"] == "b-s2-review-1" and data["run_id"] == ACCEPT_ID
+    assert data["format"] == "s2s-review-1" == rv.REVIEW_FORMAT and data["run_id"] == ACCEPT_ID
     assert data["source"] == "llm" and data["fallback_reason"] is None
     assert data["call_id"] == result.outcome.call_id
     assert data["remarks"] == GOOD["remarks"]

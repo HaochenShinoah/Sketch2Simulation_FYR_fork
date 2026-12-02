@@ -6,8 +6,13 @@ Subcommands:
   schema (an enum, an integer, a nullable number, an array of objects) and no case data
   at all. It shows that the pinned model takes the strict schema at the pinned effort
   with nothing stripped, and returns usage. Its call fixes the pin of the agent ``L0``.
-- ``a1 --base <plain base folder> --skeleton <variables file> --run-folder <folder>``:
-  A1 once; writes ``<run folder>/variables.json`` and ``<run folder>/agents/``.
+- ``a1 --base <plain base folder> [--skeleton <variables file>] --run-folder <folder>``:
+  A1 once; writes ``<run folder>/variables.json`` and ``<run folder>/agents/``. Without
+  ``--skeleton`` A1 takes its slots from the base folder (``a1_slots``; the presented
+  path), with or without ``handover.json``; the skeleton is a bench test only. Without
+  ``--live`` it prints the slots' counts and the names and reasons of the slots that got
+  none, with no call and no file written. After a call it also prints the reactor
+  variables and the problems that the layer's own checks find in the written file.
 - ``a2 --search-folder <stored search folder> --run-folder <folder>``: A2 once on the
   stored ``screening.json`` and ``variables.json`` (read only).
 - ``a3 --search-folder <stored search folder> --run-folder <folder>``: A3 once on a copy
@@ -42,7 +47,7 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -313,25 +318,86 @@ def _agent_report(agent: str, args: argparse.Namespace, call_id: str | None, sou
     return 0 if source == "llm" else 1
 
 
+BED_MEMBER = "TubeLengthValue"
+"""The member of a bed-volume variable's handle: A1's reactor slot (E1's ``bed_length``)."""
+
+
+def _is_bed(handle: Any) -> bool:
+    return isinstance(handle, Mapping) and handle.get("member") == BED_MEMBER
+
+
+def _a1_slots(args: argparse.Namespace):
+    """The base folder's inputs, A1's slots and the slots that got none, with the registry
+    that A1 checks them against: no model call and no file written. Without
+    ``--skeleton`` these are the slots of the presented path (``a1_slots.slots_for``)."""
+    from sketch2sim.optim.agents import a1_slots
+    from sketch2sim.optim.agents import a1_variables as a1
+    from sketch2sim.optim.hysys.com_facts import load_registry
+
+    inputs = a1.load_base_inputs(args.base, skeleton=args.skeleton)
+    registry = load_registry()
+    if inputs.skeleton is None:
+        slots, no_slot = a1_slots.slots_for(inputs, None, registry)
+    else:
+        slots, no_slot = a1.skeleton_slots(inputs, None, registry), ()
+    return inputs, list(slots), tuple(no_slot), registry
+
+
+def _a1_shape(inputs: Any, slots: Sequence[Any], no_slot: Sequence[str]) -> dict[str, Any]:
+    """Counts and names only: the path, the note, the slots, the reactor slots and the
+    texts of the slots that got none (names and reasons, never a value)."""
+    from sketch2sim.optim.agents import a1_variables as a1
+
+    return {
+        "path": "slots" if inputs.skeleton is None else "skeleton (bench test only)",
+        "hand_over_note": "handover.json" if inputs.handover is not None else a1.BENCH_NOTE,
+        "slots": sum(1 for s in slots if not s.structural),
+        "structural_slots": sum(1 for s in slots if s.structural),
+        "reactor_slots": sum(1 for s in slots if _is_bed(s.handle)),
+        "no_slot": list(no_slot),
+    }
+
+
 def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
     from sketch2sim.optim.agents import a1_variables as a1
 
+    if not args.live:
+        # the plan, and A1's slots on this base folder, built without a call or a write
+        plan = _agent_plan("A1", args)
+        plan["live"] = False
+        plan["would_refuse"] = _live_problems(h.pin_entry_for("A1"))
+        try:
+            inputs, slots, no_slot, _ = _a1_slots(args)
+            plan.update(_a1_shape(inputs, slots, no_slot))
+        except (a1.A1InputError, OSError) as error:
+            plan["refused"] = f"{type(error).__name__}: {error}"
+        print(json.dumps(plan, indent=2))
+        return 0
     ctx, code = _agent_context("A1", args, call)
     if ctx is None:
         return code
     try:
-        inputs = a1.load_base_inputs(args.base, skeleton=args.skeleton)
-        result = a1.propose(inputs, ctx, reader=None)
-    except (a1.A1InputError, h.PinMismatch, h.HarnessError, h.LiveCallRefused) as error:
+        inputs, slots, no_slot, registry = _a1_slots(args)
+        result = a1.propose(inputs, ctx, reader=None, registry=registry)
+    except (a1.A1InputError, OSError, h.PinMismatch, h.HarnessError, h.LiveCallRefused) as error:
         return _refuse_agent("A1", f"{type(error).__name__}: {error}")
     out = Path(args.run_folder) / "variables.json"
     out.write_text(json.dumps(result.variables_json, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     variables = result.variables_json.get("variables", [])
+    shape = _a1_shape(inputs, slots, result.no_slot)
     extra = {
         "variables_json": str(out),
+        "path": shape["path"],
+        "hand_over_note": shape["hand_over_note"],
         "variables": len(variables),
         "kept": sum(1 for v in variables if v.get("opposed_by")),
         "structural": len(result.variables_json.get("structural_tier", [])),
+        "reactor_variables": sum(1 for v in variables if _is_bed(v.get("hysys_handle"))),
+        "reactor_kept": sum(1 for v in variables if _is_bed(v.get("hysys_handle")) and v.get("opposed_by")),
+        "no_slot": len(result.no_slot),
+        # the written file through the layer's own checks again: parse_variables,
+        # check_ready_for_search, check_bounds, the registry (P13's pass test)
+        "file_problems": len(a1.check_file(result.variables_json, inputs, registry)),
         "held_by_fallback": len(result.held_by_fallback),
         "fallback_problems": len(result.fallback_problems),
     }
@@ -454,7 +520,7 @@ def build_parser() -> argparse.ArgumentParser:
     smoke.add_argument("--log-dir", required=True, help="folder of the call log (made if missing)")
     smoke.add_argument("--live", action="store_true", help="call the model (else print the plan)")
     smoke.add_argument("--again", action="store_true", help="allow a second live L0 in the folder")
-    for name, text in (("a1", "A1 on a plain base folder and a skeleton variables file"),
+    for name, text in (("a1", "A1 on a plain base folder (its slots; a skeleton is a bench test only)"),
                        ("a2", "A2 on a stored search folder's Morris result"),
                        ("a3", "A3 on a stored search folder's verified front")):
         agent = sub.add_parser(name, help=text)
@@ -464,7 +530,8 @@ def build_parser() -> argparse.ArgumentParser:
         agent.add_argument("--again", action="store_true", help="allow a second live call in the folder")
         if name == "a1":
             agent.add_argument("--base", required=True, type=Path, help="the plain base folder (read only)")
-            agent.add_argument("--skeleton", type=Path, help="the skeleton variables file (a bench test only)")
+            agent.add_argument("--skeleton", type=Path,
+                               help="the skeleton variables file (a bench test only; without it A1 takes the base's slots)")
         else:
             agent.add_argument("--search-folder", required=True, type=Path,
                                help="the stored search folder (read only)")

@@ -26,6 +26,14 @@ def run(capsys, argv, call=None):
     return code, json.loads(out)
 
 
+def stable_text(report):
+    """The report without its time stamps and paths (the call id holds the clock time, the
+    folders a temporary path), so that a search for a made-up value finds only a leak."""
+    kept = {k: v for k, v in report.items() if k not in ("call_id", "run_folder", "variables_json", "log_dir")}
+    kept["tries"] = [{k: v for k, v in t.items() if k != "duration_s"} for t in report.get("tries", [])]
+    return json.dumps(kept)
+
+
 def test_the_smoke_schema_is_strict():
     assert h.strict_schema_problems(live_check.SMOKE_SCHEMA) == []
 
@@ -125,7 +133,7 @@ def test_live_check_a1_writes_variables_and_prints_no_value_of_the_case(tmp_path
     assert code == 0 and report["source"] == "llm" and report["kept"] == 4 and report["structural"] == 1
     assert "variables[].lower" in report["answer_fields"] and report["tries"][0]["n_problems"] == 0
     assert (run_folder / "variables.json").is_file() and (run_folder / "agents" / "a1_input.json").is_file()
-    text = json.dumps(report)
+    text = stable_text(report)
     for leak in ("HX1_T", "150", "S2", "COL-1"):
         assert leak not in text
 
@@ -177,6 +185,74 @@ def test_an_agent_check_without_live_prints_the_plan(tmp_path, capsys):
     code, plan = run(capsys, ["a2", "--run-folder", str(tmp_path / "c"), "--search-folder", str(tmp_path)])
     assert code == 0 and plan["live"] is False and plan["pin"]["deadline_s"] == 300.0
     assert not (tmp_path / "c").exists()
+
+
+# -- A1 without a skeleton: the base folder's slots (the presented path) ----------------------
+
+from sketch2sim.optim.agents import a1_slots  # noqa: E402
+from sketch2sim.optim.agents import a1_variables as a1  # noqa: E402
+from sketch2sim.optim.hysys.com_facts import load_registry  # noqa: E402
+from tests.optim import test_agents_a1_note as t_note  # noqa: E402
+
+
+def slot_answer(base):
+    """The made-up answer of ``test_agents_a1_note`` for the slots of this base folder."""
+    slots, _ = a1_slots.slots_for(a1.load_base_inputs(base), None, load_registry())
+    return t_note.answer_for(slots)
+
+
+def no_value_of(text, numbers):
+    return not any(f"{n:g}" in text or f"{n}" in text for n in numbers)
+
+
+def test_live_check_a1_without_a_skeleton_takes_the_base_folder_s_slots(tmp_path, capsys):
+    base = t_note.write_base(tmp_path / "base")
+    run_folder = tmp_path / "check_a1"
+    code, report = run(capsys, ["a1", "--live", "--run-folder", str(run_folder), "--base", str(base)],
+                       call=ScriptedModel(slot_answer(base)))
+    assert code == 0 and report["source"] == "llm" and report["tries"][0]["n_problems"] == 0
+    assert report["path"] == "slots" and report["hand_over_note"] == "handover.json"
+    assert report["reactor_variables"] == 2 and report["reactor_kept"] == 2  # one per bed, both kept
+    assert report["variables"] >= 4 and report["structural"] == 1 and report["file_problems"] == 0
+    assert report["no_slot"] > 0 and report["held_by_fallback"] == 0
+    written = json.loads((run_folder / "variables.json").read_text(encoding="utf-8"))
+    assert len(written["variables"]) == report["variables"]
+    text = stable_text(report)
+    for name in ("B-1_V", "HX-1_T_out", "madeup-note", "COL-1"):
+        assert name not in text  # counts and field names only, no slot and no case name
+    assert no_value_of(text, (400.0, 900.0, 1200.0, 8.0 * 0.8))
+
+
+def test_live_check_a1_on_a_bench_base_says_so(tmp_path, capsys):
+    base = t_note.write_base(tmp_path / "base", handover=False, reads=t_note.BENCH_READS)
+    code, report = run(capsys, ["a1", "--live", "--run-folder", str(tmp_path / "check_a1"), "--base", str(base)],
+                       call=ScriptedModel(slot_answer(base)))
+    assert code == 0 and report["source"] == "llm"
+    assert report["hand_over_note"] == a1.BENCH_NOTE and report["reactor_variables"] == 2
+    assert report["file_problems"] == 0
+
+
+def test_live_check_a1_without_live_lists_the_slots_and_writes_nothing(tmp_path, capsys):
+    base = t_note.write_base(tmp_path / "base", handover=False, reads=t_note.BENCH_READS)
+    before = sorted(p.name for p in base.iterdir())
+    run_folder = tmp_path / "check_a1"
+    code, plan = run(capsys, ["a1", "--run-folder", str(run_folder), "--base", str(base)])
+    assert code == 0 and plan["live"] is False and "refused" not in plan
+    assert plan["path"] == "slots" and plan["hand_over_note"] == a1.BENCH_NOTE
+    assert (plan["slots"], plan["structural_slots"], plan["reactor_slots"]) == (9, 1, 2)
+    assert "CX-2: its product S12 is a tear or estimate stream of RCY-1" in plan["no_slot"]
+    assert not run_folder.exists() and sorted(p.name for p in base.iterdir()) == before
+    assert no_value_of(json.dumps(plan["no_slot"]), (900.0, 400.0, 1200.0, 0.9, 4.0))
+
+
+def test_live_check_a1_without_live_names_a_refused_base_folder(tmp_path, capsys):
+    (tmp_path / "base").mkdir()  # no plain_base.json
+    code, plan = run(capsys, ["a1", "--run-folder", str(tmp_path / "c"), "--base", str(tmp_path / "base")])
+    assert code == 0 and plan["refused"].startswith("A1InputError")
+    code, out = run(capsys, ["a1", "--live", "--run-folder", str(tmp_path / "c"), "--base", str(tmp_path / "base")],
+                    call=ScriptedModel({}))
+    assert code == 2 and out["refused"].startswith("A1InputError")
+    assert not (tmp_path / "c" / "agents" / a1.INPUT_FILE).exists()
 
 
 def test_field_names_nest_and_list():
