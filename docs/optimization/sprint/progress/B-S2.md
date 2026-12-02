@@ -5,17 +5,29 @@
 2. **Q4, the structural tier (the column's stage count).** Do its bounds stay as built? From the model they are whole numbers checked by code. In a fallback the count is held at its base value, with the neighbouring whole numbers as bounds (base minus 1, at least 1, and base plus 1, which the file's rule lower < initial < upper needs). **Recommendation: yes.** K8 kept the model's bounds; the fallback's plus or minus 1 replaced plus or minus round(base × `FALLBACK_SPAN`) at fd2a1dd, because that span is gone.
 3. **Q5, a temperature in A1's fallback.** Is a temperature no longer given a half-width of 10 K in a fallback? Row HX-06 is removed; HX-04 keeps the same handbook value and is shown to the model for an outlet temperature. **Recommendation: yes.**
 
+## Pushed without a test run on machine A
+
+The advising session ruled at 23:37 on Wed 2 Dec: while D1-2's marker stands, local commits are pushed with no test run on machine A. That ruling adds to amendment 22, 22.7, item 1. A run by machine C's suite runner on a night build of `sprint/int-gen-1` counts as the test run for every test it runs. A test that machine C skips stays owed on machine A, to run when no marker stands. Each commit below is complete as written: ruff is clean and no pytest has run.
+
+| Commit (pushed Wed 2 Dec, about 23:40 UTC) | What | Test files owed | Also owed on machine A, when no marker stands |
+|---|---|---|---|
+| f420529 | The reviewer: a remark about a blocking line that failed is a `concern`. `reviewer.md` and `check_answer` (`failed_blocking`) say so. Amendment 22, 22.8, item 6. | `tests/optim/test_agents_reviewer.py`; the three new tests are `test_a_note_about_a_failed_blocking_line_is_refused_then_a_concern_is_accepted`, `test_a_note_about_a_blocking_line_that_passed_stands` and `test_the_instructions_make_a_failed_blocking_line_a_concern`. | The failing-first check against the code of 94f61b9: two of the three should fail there and the guard should pass. |
+| d7907ed | `_MAX_ECHO` 20000 (22.4, item 15). | `tests/optim/test_agents_harness.py`; the two new tests are `test_a_rejected_answer_of_up_to_20000_characters_is_quoted_back_whole` and `test_a_rejected_answer_longer_than_20000_characters_is_cut_at_20000`. | The failing-first check against the code of c0c4b15: both should fail there. |
+| 7c8f1b7 | R36 (22.8, item 9): the detection test forces its fallback, and two stage tests go through `load_seam()` and B-S1's fold on a neutral record. | `tests/optim/test_agents_basis.py` in a build that holds B-S1's fold, so `sprint/int-gen-1`: there `test_until_the_fold_is_built_each_return_found_stops_by_d0s_name`, `test_stage_basis_through_load_seam_folds_a_neutral_return_and_asks_no_tear` and `test_stage_basis_through_load_seam_stops_on_an_added_answer_that_names_the_return` run. On this branch the two stage tests are skipped. | Each of the three wrong versions that R36 names must fail one of the two stage tests: `fold=None` in `load_seam`, a misspelled `FOLD_MODULE`, and line 1410 without `sheet.answers`. |
+
+For all three, `test_agents_*.py` with `tests/test_config_env.py` and `tests/test_llm_layer.py` is owed. Machine C runs them in each night build. Every test that machine C's entry lists as skipped is named here once its note is read, and stays owed on machine A.
+
 **Wed 2 Dec 23:16 UTC, amendment 22 (ea83504) and the advising session's message of about 23:15** (section "Amendment 22: what it asks of B-S2"):
 - **P2's diff (22.2, item 5; due Thu 3 Dec, 12:00): done.**
   - The log tool `tests/optim/b_s2_basis_diff.py` ran at 23:16:39 on a byte copy of the block of record, 86983cb0 (R-S1's NG1b-B1).
   - `basis_diff.json` sha256 **1bb534745adb59c53bdef27e57a45435a1094c59d6381e3e5331384b42f85ae0**, not opened.
   - The folder's list is `progress/B-S2_b-s2_basis-diff_4_sha256.json`. The PARTS line is under "Proposed PARTS lines".
-- **Written and held while a marker stands** (22.7, item 1: no pytest on machine A while any `HYSYS_IN_USE_*` stands). Each is committed on a local ref only:
-  - the reviewer change: eee0bb8, ref `b-s2-held-reviewer-kind`;
-  - `_MAX_ECHO` 20000: 820964d, ref `b-s2-held-max-echo`;
-  - R36: 172cbe8, ref `b-s2-held-r36`.
+- **Pushed without a test run on machine A at about 23:40**, on the advising session's ruling of 23:37 (block "Pushed without a test run on machine A" above):
+  - the reviewer change: f420529;
+  - `_MAX_ECHO` 20000: d7907ed;
+  - R36: 7c8f1b7.
 
-  Both `_MAX_ECHO` and R36 are due Thu 3 Dec, 18:00. Each is tested, then pushed, once no marker stands. If a marker still holds one back at its date, this note says so and the push moves to the next build.
+  Until 23:38 each was held on a local ref (eee0bb8, 820964d, 172cbe8). The refs are deleted after the push. Their tests are owed as that block lists.
 - **The cold-shot stop (22.9, item 2; Fri 4 Dec, 10:00): a proposal for the advising session's word**, section "Amendment 22: what it asks of B-S2", (d).
   - Before any call, by structure, stop by name a reactor with an interstage-cooler loop.
   - In the answer, the agent names each reactor's cold shots; two or more is the named stop `reactor_form` with a question. Only the model can tell a cold shot from a feed.
@@ -57,24 +69,16 @@
 
 ## RESUME
 
-**State at Wed 2 Dec, 23:30 UTC (for a restart under the next account).** Amendment 22 (ea83504) is read.
-- **Its P2 request is done:** the diff of block 86983cb0 at 23:16, with its SHA-256 and the PARTS line in this note (pushed c0c4b15).
-- **Three changes are held on local refs, none pushed:**
-  - `b-s2-held-reviewer-kind` (eee0bb8): the reviewer kind;
-  - `b-s2-held-max-echo` (820964d): `_MAX_ECHO` 20000;
-  - `b-s2-held-r36` (172cbe8): R36.
-- **The working tree** holds all three changes, uncommitted. They touch six files: `instructions/reviewer.md`, `reviewer.py` and `test_agents_reviewer.py`; `_harness.py` and `test_agents_harness.py`; `test_agents_basis.py`. No two changes share a file.
-- **The cold-shot stop** waits for the advising session's word on the proposal in section "Amendment 22: what it asks of B-S2", (d). Its date is Fri 4 Dec, 10:00.
-- **When no marker stands, for each change:**
-  1. Check that `git diff <ref> -- <its files>` prints nothing.
-  2. Run its failing-first check:
-     - for the reviewer change and `_MAX_ECHO`: a `git archive` copy of c0c4b15 with the new test file laid over it;
-     - for R36: the bed and the three wrong versions of (b2), item 2.
-  3. Run `test_agents_*.py` with `tests/test_config_env.py` and `tests/test_llm_layer.py` on this folder.
-  4. Make one commit per change, by path, then push.
-  5. Delete the three refs with `git branch -D`.
+**State at Wed 2 Dec, 23:40 UTC (for a restart under the next account).** Amendment 22 (ea83504) and the advising session's ruling of 23:37 are read.
+- **P2's request is done:** the diff of block 86983cb0 at 23:16, with its SHA-256 and the PARTS line in this note (c0c4b15). The advising session checks that line from the files; the row moves in the next amendment if they prove it.
+- **Pushed without a test run on machine A** (the ruling of 23:37): f420529 (the reviewer kind), d7907ed (`_MAX_ECHO` 20000) and 7c8f1b7 (R36). Their owed tests are listed in the block "Pushed without a test run on machine A". The local refs `b-s2-held-*` are deleted.
+- **Machine C's counts:** at about 00:15 the advising session merges every stream's head into `sprint/int-gen-1` as a night build. The suite runner's round starts at about 00:35, and its note gives counts and failing tests at about 01:20. Read them with `git fetch` and `git show origin/sprint/c-suites:docs/optimization/sprint/progress/SUITES_C.md`. Fix B-S2's failures locally, push again, and name in the block every test that machine C skipped.
+- **Next, with no test run, no HYSYS and no paid call:**
+  - the interstage-cooler stop, part 1 of the proposal in section "Amendment 22: what it asks of B-S2", (d); it is local until pushed. Part 2 waits for the advising session's word.
+  - Then the outside reviewer's new findings for B-S2 (REVIEW_C at 182f17f) and the prompt reading's hints for B-S2's files, which the advising session sends within about 45 minutes of 23:37.
+- **When no marker stands:** run the checks the block lists as owed on machine A.
 
-Nothing runs. Everything but the three held changes is pushed. The last tests ran at 20:24 (`test_agents_*.py` with the two config and model test files: 320 passed, 1 skipped). `C:\work\wt_b-s2_runs` is detached at c75d50c since 22:10:36, clean.
+Nothing runs. Everything is pushed. The last tests ran at 20:24 (`test_agents_*.py` with the two config and model test files: 320 passed, 1 skipped). `C:\work\wt_b-s2_runs` is detached at c75d50c since 22:10:36, clean.
 - **Done since 14:49:**
   - L0, with proof 1 on `gpt-6.2-astra`;
   - A2, A1 and A3 live (A3 on F1-2's verified front at 20:06);
@@ -82,11 +86,11 @@ Nothing runs. Everything but the three held changes is pushed. The last tests ra
   - the reviewer's first live call at 21:12, and the reviewer on P10-3's three refused cases at 21:16 to 21:17;
   - code: R4 with the call's budget (20ad3a6), K8 (fd2a1dd), the fold's seam (a6b4820, b2e48e4), R22, R28 and R29 (64870f1);
   - notes: R31's lists (50efec0) and the list "Budgets and caps" (61d686a).
-- **Open for B-S2:** the three held changes (above); the cold-shot stop after the advising session's word; TW-05's range (optional).
+- **Open for B-S2:** the owed tests (above); the cold-shot stop (part 1 now, part 2 after the advising session's word); TW-05's range (optional).
 - **Waiting on others:** the advising session's word on the cold-shot proposal; the status of each proposed PARTS line (set by the advising session; P2's line of 23:16 moves the row, 22.2, item 5). The list "Budgets and caps" is answered (amendment 22, 22.4).
 - **Rules now:** no pytest on machine A while any marker `HYSYS_IN_USE_*` stands (amendment 22, 22.7, item 1; A-S1's D1-2 since 21:58, `HYSYS_IN_USE_A-S1.md`, 4 to 10 hours, deadline Fri 4 Dec 05:58:27). Model calls without HYSYS and the log tool are allowed.
 - **At the next start:** `git fetch`; read every amendment after 22 and this block; read the clock with a command before writing a time.
-  - `git status` shows the six files of the three held changes, and nothing else. Each change must equal its ref (see the steps above).
+  - `git status` shows a clean folder, or only the files of the change in hand.
   - Then wait for the advising session's word.
 
 **Resumed on Wed 2 December at 14:49 UTC** under machine A's next account (the advising session started this session; start prompt `START_PROMPTS.md`, section D, "B-S2"). At the start the folder was clean at e7f75d8, as expected, and nothing unexpected was found: `C:\work\wt_b-s2_runs` clean and detached at 3708b9b (its last switch 14:16, the advising session's), no `b-s2_*` folder and no HYSYS marker in `logs\notes_A`, no file of this folder newer than the pause. The session of this stream that was opened by mistake on another stream's folder left nothing here.
@@ -678,6 +682,15 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's ruling of 23:37** (for the hours while D1-2's marker stands; it goes into the next amendment and adds to 22.7, item 1, which still holds): received. B-S2 acts on it as follows:
+  - Push local commits without a test run on machine A, on `sprint/b-s2-agents`, by 00:10, with the block "Pushed without a test run on machine A" in this note. Done at about 23:40. Only code that is complete as written is pushed; the held code of amendment 22 may go in, item 6.
+  - At about 00:15 a night build of `sprint/int-gen-1` (merge only). Machine C's suite runner takes each new head; its round starts at about 00:35, and its counts are in `SUITES_C.md` at about 01:20.
+  - Machine C's run counts as the test run for every test it runs. A test that it skips stays owed on machine A.
+  - B-S2 reads its own failures there, fixes them locally and pushes again. While the marker stands, a night build follows about every 90 minutes.
+  - A night build is not the build for any HYSYS run until the suite runner's entry shows no new failure (22.7, item 8).
+  - Until the counts are there, B-S2 goes on with the next task that needs no test run, no HYSYS and no paid call: code and its tests together, local commits.
+  - Within about 45 minutes, the advising session sends the outside reviewer's new findings for B-S2 (REVIEW_C at 182f17f) and the prompt reading's hints for B-S2's files.
+  - Item 7: P2's line with the logged diff (c8dff8d) is being checked from the files; the row moves in the next amendment if they prove it.
 - **Amendment 22** (ea83504; Haochen's fourteen points of about 22:39, the answers to the lists "Budgets and caps" and the rulings of the evening): received. Read at 23:14, with the advising session's message of about 23:15. For B-S2:
   - **22.1, point 13:** the paid model checks without HYSYS (A1 to A4) total 24 instead of 20 (`RULES.md`, section 9).
   - **22.2, item 5:** P2's block of record is R-S1's 86983cb0; B-S2's a5932c6d is listed as a repeat. P2 moves to `passes on sprint/int-gen-1`, whole, when the SHA-256 of B-S2's `basis_diff.json` of 86983cb0 stands in a committed PARTS line. Done at 23:16; section "Amendment 22: what it asks of B-S2".
