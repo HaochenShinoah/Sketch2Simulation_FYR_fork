@@ -3028,3 +3028,134 @@ def test_a_key_written_before_the_identity_reason_still_resumes(tmp_path, monkey
     result = dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS)
     assert result.stop_rule == loop.STOP_BUDGET and _origins(tmp_path)["densify"] > 2
     assert _search_json(tmp_path)[DENSIFY_KEY] == old
+
+
+# -- the session's limit of restarts in a row as a keyword, with a wait ------------------
+#
+# Haochen's word of 2 December, about 22:39, point 1 (amendment 22, 22.1 and 22.3, item 9):
+# the frozen hysys/session.py takes the limit as a keyword, 3 by default as today; on
+# cs4 A-S1's launcher passes 12 with a wait of 30 (n - 1) s, at most 120 s. The defaults
+# keep today's behaviour (A-S3's note, section "Budgets and caps").
+
+
+def _restarting_session(**options):
+    from .test_hysys_session import FakeTable, make_session
+
+    session, events = make_session(FakeTable(), **options)
+    session.start()
+    session.open("base.hsc")
+    return session, events
+
+
+def _waits(events):
+    return [record["wait_s"] for event, record in events if event == "restart_wait"]
+
+
+def test_the_session_keeps_todays_limit_and_waits_nothing_by_default():
+    from sketch2sim.optim.hysys import RestartLimit
+
+    session, events = _restarting_session()
+    assert session.max_restarts_without_solve == 3
+    for _ in range(3):
+        session.restart()
+    with pytest.raises(RestartLimit):
+        session.restart()
+    assert _waits(events) == [] and events[-1] == ("restart_limit", {"restarts": 3})
+
+
+def test_twelve_restarts_in_a_row_wait_longer_each_time_and_the_thirteenth_is_refused():
+    from sketch2sim.optim.hysys import RestartLimit
+
+    session, events = _restarting_session(
+        max_restarts_without_solve=12, restart_wait_step_s=30.0
+    )
+    for _ in range(12):
+        session.restart()
+    with pytest.raises(RestartLimit, match="12 consecutive restarts"):
+        session.restart()
+    # the n-th restart in a row waits 30 (n - 1) s, at most 120 s; the first waits nothing
+    assert _waits(events) == [30.0, 60.0, 90.0] + [120.0] * 8
+    assert events[-1] == ("restart_limit", {"restarts": 12})
+
+
+def _restart_times(**options):
+    """The session's own (fake) time that each of four restarts in a row takes."""
+    session, events = _restarting_session(max_restarts_without_solve=12, **options)
+    times = []
+    for _ in range(4):
+        before = session._clock()
+        session.restart()
+        times.append(session._clock() - before)
+    return times, events
+
+
+def test_the_wait_is_slept_after_the_old_process_ends_and_before_the_start():
+    """Review of the proposal, finding 3: the wait is really slept on the session's own
+    clock (the same restarts with no wait take exactly that much less time), and it falls
+    between the end of the old process (the ``restart`` line) and the new ``start``."""
+    plain, _ = _restart_times()
+    waiting, events = _restart_times(restart_wait_step_s=30.0)
+    assert [w - p for w, p in zip(waiting, plain)] == pytest.approx(
+        [0.0, 30.0, 60.0, 90.0]
+    )
+    names = [event for event, _ in events]
+    at = [i for i, name in enumerate(names) if name == "restart_wait"]
+    assert len(at) == 3
+    for i in at:
+        assert names[i - 1] == "restart" and "start" in names[i + 1 :]
+
+
+def test_a_completed_solve_starts_the_count_and_the_wait_again():
+    session, events = _restarting_session(
+        max_restarts_without_solve=12, restart_wait_step_s=30.0
+    )
+    session.restart()
+    session.restart()
+    session.completed_solve()
+    session.restart()
+    assert _waits(events) == [30.0] and session.restarts_without_solve == 1
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"max_restarts_without_solve": 0},
+        {"max_restarts_without_solve": True},
+        {"max_restarts_without_solve": 2.5},
+        {"restart_wait_step_s": -1.0},
+        {"restart_wait_max_s": -1.0},
+        {"restart_wait_step_s": float("inf")},
+        {"restart_wait_step_s": float("nan")},
+        {"restart_wait_max_s": "120"},
+    ],
+)
+def test_the_session_refuses_a_limit_or_a_wait_it_cannot_keep(options):
+    from .test_hysys_session import FakeTable, make_session
+
+    with pytest.raises(ValueError):
+        make_session(FakeTable(), **options)
+
+
+def test_a4_keeps_one_restart_in_reserve_under_the_sessions_own_limit():
+    def menu(**changes):
+        return list(a4.available_actions(CLUSTER, _state(CLUSTER, **changes)))
+
+    assert "restart" in menu(restarts_without_solve=1)  # today's limit 3
+    assert "restart" not in menu(restarts_without_solve=2)
+    assert "restart" in menu(restarts_without_solve=10, max_restarts_without_solve=12)
+    assert "restart" not in menu(restarts_without_solve=11, max_restarts_without_solve=12)
+    state = _state(CLUSTER, restarts_without_solve=11, max_restarts_without_solve=12)
+    assert "no restart is left in reserve" in a4._why_not_available(
+        "restart", CLUSTER, state
+    )
+
+
+def test_a4s_prompt_names_the_sessions_limit_and_keeps_todays_words():
+    def user(**changes):
+        state = _state(CLUSTER, **changes)
+        return a4.build_prompt(CLUSTER, state, a4.available_actions(CLUSTER, state))[1]
+
+    assert "(the session refuses a fourth in a row)" in user()
+    assert "(the session refuses restart number 13 in a row)" in user(
+        max_restarts_without_solve=12
+    )

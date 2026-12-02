@@ -1121,6 +1121,9 @@ class A4Observer:
             budget_used=int(ledger.search_row_count()),
             budget_total=budget,
             restarts_without_solve=int(self.session.restarts_without_solve),
+            max_restarts_without_solve=int(
+                getattr(self.session, "max_restarts_without_solve", 3)
+            ),
             restarts_by_a4=self.restarts_by_a4,
             max_restarts_by_a4=self.settings.max_restarts_by_a4,
             cold=bool(getattr(self.evaluator, "cold", False)),
