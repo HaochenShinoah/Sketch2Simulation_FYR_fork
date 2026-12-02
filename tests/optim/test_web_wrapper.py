@@ -217,8 +217,12 @@ def test_the_plant_makes_its_two_run_folders(tmp_path):
     b = helpers.make_plant(tmp_path / "plant_b", "b")
     for plant in (a, b):
         folder = plant["run_folder"]
-        lines = ww.read_log(folder)
-        assert [x.get("query") or x.get("url") for x in lines] == ["made-up quantity", helpers.PLANT_URL]
+        (line,) = ww.read_log(folder)
+        assert line["url"] == helpers.PLANT_URL and line["blocked"] is False
+        assert line["page_file"] == plant["page_file"] and line["sha256"] == plant["page_sha256"]
+        calls = [json.loads(x) for x in (folder / "agents" / "llm_calls.jsonl").read_text(encoding="utf-8").splitlines()]
+        assert [c["call_id"] for c in calls] == [line["call_id"]] == ["call-plant"]
+        assert (folder / "loop" / plant["run_id"] / "loop_result.json").is_file()
         page = (folder / "web" / plant["page_file"]).read_text(encoding="utf-8")
         assert str(helpers.PLANT_NUMBER) in page
         assert hashlib.sha256((folder / "web" / plant["page_file"]).read_bytes()).hexdigest() == plant["page_sha256"]
@@ -231,3 +235,16 @@ def test_the_plant_makes_its_two_run_folders(tmp_path):
     assert write_a["source"] == "web" and write_a["ref"] == a["page_sha256"]
     assert write_b["source"] == "llm" and write_b["ref"] == "call-plant"
     assert a["page_sha256"] == b["page_sha256"]
+
+
+def test_the_plant_command_writes_both_folders(tmp_path):
+    import subprocess
+    import sys
+
+    from tests.optim import c_r_helpers as helpers
+
+    done = subprocess.run([sys.executable, str(helpers.HERE), "plant", str(tmp_path / "plants")], capture_output=True, timeout=120, check=True)
+    lines = [json.loads(x) for x in done.stdout.decode("utf-8").splitlines()]
+    assert [x["source"] for x in lines] == ["web", "llm"]
+    for name in ("plant_a", "plant_b"):
+        assert (tmp_path / "plants" / name / "web" / "web_log.jsonl").is_file()

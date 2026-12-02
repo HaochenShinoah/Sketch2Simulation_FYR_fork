@@ -365,9 +365,12 @@ def make_plant(folder: Path, run: str) -> dict[str, Any]:
     block.parent.mkdir(parents=True, exist_ok=True)
     block.write_text("# made-up block list\nblocked.example\n", encoding="utf-8")
     wrapper = ww.WebWrapper(folder, block_list=block, transport=PlantWeb())
-    hits = wrapper.search("made-up quantity", call_id="call-plant")
-    page = wrapper.fetch(hits.hits[0].url, call_id="call-plant")
-    _dump(folder / "run_case_command.json", {"kind": "development", "case": "madeup", "book": "open", "web": True, "drawing_to_builder": False, "remark": None})
+    page = wrapper.fetch(PLANT_URL, call_id="call-plant")
+    _text(
+        folder / "agents" / "llm_calls.jsonl",
+        json.dumps({"call_id": "call-plant", "agent": "builder", "try": 1, "live": False, "accepted": True}) + "\n",
+    )
+    _dump(folder / "run_case_command.json", {"kind": "development", "case": "madeup", "book": "open", "web": True, "drawing_to_builder": False, "remark": None, "argv": []})
     run_id = "20261202T070000Z-plant" + run
     line = {
         "seq": 1,
@@ -430,4 +433,13 @@ if __name__ == "__main__":
         if rest and rest[0] == "--":
             rest = rest[1:]
         raise SystemExit(child(sys.argv[2], Path(sys.argv[3]), rest))
-    raise SystemExit("usage: c_r_helpers.py child <child> <plan.json> -- <argv>")
+    if len(sys.argv) == 3 and sys.argv[1] == "plant":
+        # python tests/optim/c_r_helpers.py plant <folder>: the two plant folders,
+        # <folder>/plant_a (origin web) and <folder>/plant_b (origin llm)
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        for name in ("a", "b"):
+            made = make_plant(Path(sys.argv[2]) / f"plant_{name}", name)
+            print(json.dumps({k: str(v) for k, v in made.items()}))
+        raise SystemExit(0)
+    raise SystemExit("usage: c_r_helpers.py child <child> <plan.json> -- <argv> | plant <folder>")
