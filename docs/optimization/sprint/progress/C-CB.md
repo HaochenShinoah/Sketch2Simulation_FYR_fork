@@ -16,7 +16,8 @@ None open. The question of step 1 (a feed composition whose fractions do not add
 
 - Step 0: branch, signatures fixed (below), this note. Commit 9e4db39.
 - Step 1: `sketch2sim/optim/case_basis.py` and `tests/optim/test_case_basis.py`; 122 passed. Commits 2a09b9e and 05f3e06.
-- Step 2: one review agent read both files and re-derived every formula; its findings and what was done with each are under "Review" below. `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m pytest tests\optim\test_case_basis.py -q`: 134 passed; `ruff check` and `ruff format --check` clean on both files; a sweep of 1,000,000 calls with random and extreme inputs gave no exception other than the named errors and no result that is not finite. Commit: the one that adds this line.
+- Step 2: one review agent read both files and re-derived every formula; its findings and what was done with each are under "Review" below. `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m pytest tests\optim\test_case_basis.py -q`: 134 passed; `ruff check` and `ruff format --check` clean on both files; a sweep of 1,000,000 calls with random and extreme inputs gave no exception other than the named errors and no result that is not finite. Commit 683d990.
+- Step 3: this note lists each function, each DEFAULT with its source and what B-S1 and C-R may rely on (written at step 2, completed here). Parked after the push, 2 December 2026, about 00:35.
 
 ## Next step
 
