@@ -7,29 +7,37 @@ On a fresh copy of the passed D0 case (no bed volume from an earlier closed loop
 with its pass test; a part that fails its pass test ends the run there, recorded (a bench driver has no free rounds):
   1. round0: under one hold every slot value but the column's specifications, the tee splits and the tears' estimates
      (the bench manifest's values upstream and downstream of the beds, the column's stage pressures), every column
-     specification made inactive (the bench's stand-in for rule 16's deactivation of the fork's specifications: part 3
-     makes its start pair active); then under the same hold recycle_step.seed with the answer cold_seed for every
-     Recycle (held_by_caller); one release; then each tee's split with the solver free (fact F1). Pass: every write
-     reads back, the seed step reads ok, every split reads back.
+     specification made inactive (a bench difference: 6.1's round 0 leaves the specifications alone; this is the
+     bench's stand-in for rule 16's deactivation of the fork's specifications, so that the reaction step's releases
+     run with the column at rest; part 3 makes the start pair active); then under the same hold recycle_step.seed with
+     the answer cold_seed for every Recycle (held_by_caller); one release; then each tee's split with the solver free
+     (fact F1). Pass: every write reads back, the seed step reads ok and found a seed for every Recycle, every split
+     reads back.
   2. reaction: reaction_step.run, mode build (the set, the beds sized on the open loop). Pass: every bed solved, met.
   3. column_start: the column on its start pair only (the bench manifest's start-up specifications and goals, D1's
-     order), one release, the run. Pass: converged.
-  4. open_loop: no action. Pass: the column converged, every Recycle ignored, every bed's outlet known.
+     order), one release, the run. Pass: converged, the degrees of freedom read 0, every product's flow known.
+  4. open_loop: no action. Pass (the bench's stand-in for status.read_status): the column converged, every Recycle
+     ignored, every bed's outlet known.
   5. recycle:<name> for each loop without a column (closing_order's without_column, in the tears' order):
      recycle_step.close. Pass: this Recycle and every earlier one converged; the column converged.
   6. reaction_resize: reaction_step.run, mode closed_loop, max_passes 1. Pass: every bed solved, each bed's own sizing
      met (sizings_met).
   7. column_final: the switch to the final pair and a run (the bench manifest's final specifications; D1's retry from
-     the start pair once). Pass: converged, the final pair active.
+     the start pair once; a bench difference: as in probe 30c and D1, the switch's writes are made with the solver
+     free, where the builder's column step holds them). Pass: converged, the degrees of freedom read 0, every
+     product's flow known, the final pair active.
   8. recycle:<name> for each loop through a column (closing_order's through_column): recycle_step.close. Pass as 5.
   9. reaction_closed: reaction_step.run, mode closed_loop (its cap BED-PASSES-MAX); then the column and every Recycle
      read once more. Pass: the step's met (its end snapshot), the column converged, every Recycle converged.
- 10. done: the case saved with the solver free.
+ 10. done: the case saved with the solver free (the bench's stand-in for loop_result.json: the saved file's hash).
 After each part a snapshot (the column, each Recycle's state and iterations, each bed's volume and outlet against the
-sheet's limit). At the end the distance of the tears to probe 25's (--reference-record) and of the bed volumes to the P7
-try's (--reference-beds). Bench driver: the bench inputs and cs4 names stand here (it reads the bench manifest itself);
-the steps get none of them. Frozen once run. The gate, the block and the bench pieces are probe 30c's, copied; probe
-30c's driver-side cold seed, resize and outer pass are gone (the steps hold them now).
+sheet's limit); no checkpoint case per part (a bench driver). At the end the distance of the tears to probe 25's
+(--reference-record) and of the bed volumes to the P7 try's (--reference-beds). Bench driver: the bench inputs and cs4
+names stand here (it reads the bench manifest itself); the steps get none of them but the close settings that probes
+25 to 30c used (sensitivity 1, the manifest's value, and the cap 50). Before the marker: the inputs, the loop test
+over every Recycle, a temperature limit at the reactor, and each step's own parameter check for every call the run
+makes. Frozen once run. The gate, the block and the bench pieces are probe 30c's, copied; probe 30c's driver-side cold
+seed, resize and outer pass are gone (the steps hold them now).
 """
 
 from __future__ import annotations
@@ -65,15 +73,16 @@ NEW_TEE, NEW_TEE_FORWARD = "TEE_FROM_P-101A/B", "S2"
 RETURN_FRACTION = 1e-6  # the new tee's return fraction (probe 23b; a fraction of exactly 0 is not written)
 ALLOWED = "bench input chosen by R-S1, allowed by the advising session (2 Dec, about 08:25 UTC); no bench file holds it"
 HOOKS: dict = {}  # stand-in tests only: "session", "census", "registry", "seed", "split", "close", "step",
-#                   "column_pressures", "column_start", "column_switch", "exit"
+#                   "column_pressures", "column_start", "column_switch", "column_check", "exit"
 
 
 class PartFailed(RuntimeError):
-    """A part's pass test did not hold: the run ends there (a bench driver has no free rounds)."""
+    """A part's pass test did not hold: the run ends there (a bench driver has no free rounds); ``test`` is the test's
+    record, as a passed part keeps it."""
 
-    def __init__(self, part: str, reason: str) -> None:
-        super().__init__(f"part {part}: {reason}")
-        self.part, self.reason = part, reason
+    def __init__(self, part: str, test: dict) -> None:
+        super().__init__(f"part {part}: the pass test did not hold")
+        self.part, self.test = part, test
 
 
 def utc() -> str:
@@ -583,6 +592,19 @@ def column_converged(block, d0_record: dict) -> bool:
     return bool(block.call("column_flowsheet.CfsConverged.get", lambda: cf.CfsConverged, {"name": name}))
 
 
+def column_check(block, d0_record: dict) -> dict:
+    """6.1's column test: converged, the degrees of freedom read 0, every product's molar flow known."""
+    col, name, cf = _column(block, d0_record)
+    converged = bool(block.call("column_flowsheet.CfsConverged.get", lambda: cf.CfsConverged, {"name": name}))
+    dof = block.call("column_flowsheet.DegreesOfFreedom.get", lambda: cf.DegreesOfFreedom, {"name": name})
+    dof = dof[0] if isinstance(dof, (list, tuple)) and len(dof) == 1 else dof
+    flows = _flows(block, d0_record["structure_operations"][name]["products"])
+    known = {s: isinstance(f, (int, float)) and not isinstance(f, bool) and f != -32767 and math.isfinite(f)
+             for s, f in flows.items()}
+    return {"converged": converged, "degrees_of_freedom": dof, "products": flows, "products_known": all(known.values()),
+            "ok": converged and isinstance(dof, (int, float)) and not isinstance(dof, bool) and dof == 0 and all(known.values())}
+
+
 def state_now(block, d0_record: dict, limits) -> dict:
     """The snapshot after a part: the column, the Recycles, each bed's outlet against the limit and its volume."""
     return {"column_converged": column_converged(block, d0_record), "recycles": recycle_states(block, d0_record),
@@ -680,7 +702,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--d0-from", type=Path, required=True, help="a passed D0 run folder (holds d0/<run id>/)")
     ap.add_argument("--manifest", type=Path, default=MANIFEST, help="the bench manifest (the copy with P1's names)")
     ap.add_argument("--reactions", type=Path, required=True)
-    ap.add_argument("--reactions-sha256", default="", help="refuse a reactions file of another SHA-256")
+    ap.add_argument("--reactions-sha256", required=True, help="refuse a reactions file of another SHA-256")
     ap.add_argument("--reference-record", type=Path, help="probe 26's reference reading (the tears of probe 25's case)")
     ap.add_argument("--reference-beds", type=Path, help="the reaction step record of the P7 try whose case probe 25 used")
     ap.add_argument("--runs-root", type=Path, required=True)
@@ -708,8 +730,8 @@ def main(argv: list[str] | None = None) -> int:
         problems.append(f"sketch2sim resolves to {sketch2sim.__file__}, not under {REPO} (set PYTHONPATH)")
     if run.exists():
         problems.append(f"the try folder exists: {run}")
-    if args.reactions_sha256 and args.reactions.is_file() and sha256(args.reactions) != args.reactions_sha256:
-        problems.append(f"the reactions file's SHA-256 is {sha256(args.reactions)}, not {args.reactions_sha256}")
+    if not args.reactions.is_file() or sha256(args.reactions) != args.reactions_sha256:
+        problems.append(f"the reactions file {args.reactions} is missing or its SHA-256 is not {args.reactions_sha256}")
     records = sorted(args.d0_from.glob("d0/*/d0_record.json"))
     if len(records) != 1:
         problems.append(f"the D0 folder holds {len(records)} d0_record.json, not one")
@@ -728,6 +750,21 @@ def main(argv: list[str] | None = None) -> int:
         split = HOOKS.get("split", recycle_step.closing_order)(d0_record)
         if sorted(split["without_column"] + split["through_column"]) != sorted(recycle_step.recycles(d0_record)):
             problems.append(f"the loop test did not place every Recycle: {split}")
+        reactors = sorted(reaction_step.reactor_beds(d0_record))
+        for unit_id in reactors:
+            if not [x for x in limits if x.unit_label == unit_id and x.quantity == "temperature"]:
+                problems.append(f"the reactions file holds no temperature limit at {unit_id}: the beds would not be sized")
+        if not reactors:
+            problems.append("the D0 record holds no plug-flow bed")
+        # each step's own parameter check, for every call this run makes (a bad row of step_defaults.csv refuses here)
+        cold = {"estimates": {uid: recycle_step.COLD_SEED for uid in recycle_step.recycles(d0_record)}}
+        problems += [f"seed: {p}" for p in recycle_step.check_params("seed", cold, d0_record)]
+        for uid in recycle_step.recycles(d0_record):
+            problems += [f"close {uid}: {p}" for p in recycle_step.check_params(
+                "close", {"recycle": uid, "max_iterations": CAP, "sensitivity": SENSITIVITY}, d0_record)]
+        for mode, cap in (("build", None), ("closed_loop", 1), ("closed_loop", None)):
+            problems += [f"reaction {mode} {cap}: {p}" for p in reaction_step.check_params(
+                {}, d0_record, reactions, mode=mode, max_passes=cap)]
         if args.reference_record:
             ref_tears = json.loads(args.reference_record.read_text(encoding="utf-8")).get("tears_reference")
         if args.reference_beds:
@@ -800,6 +837,7 @@ def main(argv: list[str] | None = None) -> int:
     pressures_run = HOOKS.get("column_pressures", column_pressures)
     start_run = HOOKS.get("column_start", column_start)
     switch_run = HOOKS.get("column_switch", column_switch)
+    check_run = HOOKS.get("column_check", column_check)
     leave = HOOKS.get("exit", os._exit)
     fired = threading.Event()
 
@@ -840,8 +878,11 @@ def main(argv: list[str] | None = None) -> int:
         snaps[part] = state_now(block, d0_record, limits)
         write_json(run / "probe31_record.json", record)
 
+    current = {"part": "start"}  # the part that runs now: a failure of any kind is recorded under its name
+
     def closes(part: str, uids: list[str], closed: list[str]) -> None:
         for uid in uids:
+            current["part"] = f"recycle:{uid}"
             begun = time.monotonic()
             res = close_run(block, d0_record, {"recycle": uid, "max_iterations": CAP, "sensitivity": SENSITIVITY})
             step_file("recycle", res, f"recycle:{uid}")
@@ -853,7 +894,7 @@ def main(argv: list[str] | None = None) -> int:
                     "iterations": result.get("iterations"), "column_converged": col,
                     "closed_so_far": {u: states[u]["state"] for u in closed}}
             if not (res.get("ok") and all(states[u]["state"] == "converged" for u in closed) and col):
-                raise PartFailed(f"recycle:{uid}", f"{test}")
+                raise PartFailed(f"recycle:{uid}", test)
             passed(f"recycle:{uid}", begun, test)
 
     try:
@@ -864,6 +905,7 @@ def main(argv: list[str] | None = None) -> int:
         block = MinimalBlock(session, log, registry_status(), args.release_s)
         code = 1
         # part 1: round0
+        current["part"] = "round0"
         begun = time.monotonic()
         block.hold()
         done = [apply_write(block, w) for w in held_writes]
@@ -880,66 +922,75 @@ def main(argv: list[str] | None = None) -> int:
                  for uid, e in ((seeded.get("result") or {}).get("recycles") or {}).items()}
         test = {"writes": len(done), "not_read_back": bad, "seed_ok": seeded.get("ok"), "seed_error": seeded.get("error"),
                 "seeds": seeds}
-        if bad or not seeded.get("ok") or not all(s["found"] for s in seeds.values()):
-            raise PartFailed("round0", f"{test}")
+        if bad or not seeded.get("ok") or not seeds or not all(s["found"] for s in seeds.values()):
+            raise PartFailed("round0", test)
         passed("round0", begun, test)
         # part 2: reaction, mode build
+        current["part"] = "reaction"
         begun = time.monotonic()
         step = step_run(block, d0_record, reactions, {}, limits=limits)
         step_file("reaction", step, "reaction")
         test = _brief(step)
-        if not (step.get("ok") and all(b["solved"] for b in test["beds"])):
-            raise PartFailed("reaction", f"{test}")
+        if not (step.get("ok") and test["beds"] and all(b["solved"] for b in test["beds"])):
+            raise PartFailed("reaction", test)
         passed("reaction", begun, test)
         # part 3: column_start
+        current["part"] = "column_start"
         begun = time.monotonic()
         record["column_start"] = start_run(block, d0_record, manifest)
-        test = {"converged": (record["column_start"].get("startup") or {}).get("converged")}
-        if not test["converged"]:
-            raise PartFailed("column_start", f"{test}")
+        test = {"run": record["column_start"].get("startup"), "check": check_run(block, d0_record)}
+        if not ((record["column_start"].get("startup") or {}).get("converged") and test["check"]["ok"]):
+            raise PartFailed("column_start", test)
         passed("column_start", begun, test)
-        # part 4: open_loop
+        # part 4: open_loop (the bench's stand-in for status.read_status)
+        current["part"] = "open_loop"
         begun = time.monotonic()
         now = state_now(block, d0_record, limits)
         test = {"column_converged": now["column_converged"], "recycles": {u: s["state"] for u, s in now["recycles"].items()},
                 "beds_known": {b: v["T_C"] is not None for b, v in now["beds"].items()}}
-        if not (now["column_converged"] and all(s == "ignored" for s in test["recycles"].values()) and all(test["beds_known"].values())):
-            raise PartFailed("open_loop", f"{test}")
+        if not (now["column_converged"] and test["recycles"] and all(s == "ignored" for s in test["recycles"].values())
+                and test["beds_known"] and all(test["beds_known"].values())):
+            raise PartFailed("open_loop", test)
         passed("open_loop", begun, test)
         # part 5: the loops without a column
         closed: list[str] = []
         closes("5", split["without_column"], closed)
         # part 6: reaction_resize, mode closed_loop with one pass
+        current["part"] = "reaction_resize"
         begun = time.monotonic()
         step = step_run(block, d0_record, reactions, {}, limits=limits, mode="closed_loop", max_passes=1)
         step_file("reaction", step, "reaction_resize")
         test = _brief(step)
-        if not (step.get("error") is None and test["sizings_met"] and all(b["solved"] for b in test["beds"])):
-            raise PartFailed("reaction_resize", f"{test}")
+        if not (step.get("error") is None and test["sizings_met"] and test["beds"] and all(b["solved"] for b in test["beds"])):
+            raise PartFailed("reaction_resize", test)
         passed("reaction_resize", begun, test)
         # part 7: column_final
+        current["part"] = "column_final"
         begun = time.monotonic()
         record["column_final"] = switch_run(block, d0_record, manifest)
         final = record["column_final"]
-        test = {"converged": (final.get("final") or {}).get("converged"), "active": final.get("active"),
-                "final_names": final.get("final_names")}
-        if not (test["converged"] and set(test["active"] or ()) == set(test["final_names"] or ())):
-            raise PartFailed("column_final", f"{test}")
+        test = {"run": final.get("final"), "active": final.get("active"), "final_names": final.get("final_names"),
+                "check": check_run(block, d0_record)}
+        if not ((final.get("final") or {}).get("converged") and test["check"]["ok"] and test["final_names"]
+                and set(test["active"] or ()) == set(test["final_names"])):
+            raise PartFailed("column_final", test)
         passed("column_final", begun, test)
         # part 8: the loops through a column
         closes("8", split["through_column"], closed)
         # part 9: reaction_closed, mode closed_loop; then the column and every Recycle read once more
+        current["part"] = "reaction_closed"
         begun = time.monotonic()
         step = step_run(block, d0_record, reactions, {}, limits=limits, mode="closed_loop")
         step_file("reaction", step, "reaction_closed")
         test = _brief(step)
         states = recycle_states(block, d0_record)
         test.update(column_converged=column_converged(block, d0_record), recycles={u: s["state"] for u, s in states.items()})
-        if not (step.get("ok") and test["met"] and test["column_converged"]
+        if not (step.get("ok") and test["met"] and test["column_converged"] and test["recycles"]
                 and all(s == "converged" for s in test["recycles"].values())):
-            raise PartFailed("reaction_closed", f"{test}")
+            raise PartFailed("reaction_closed", test)
         passed("reaction_closed", begun, test)
         # part 10: done
+        current["part"] = "done"
         record["tears_after"] = tear_states(block, d0_record)
         if ref_tears:
             record["distance"] = distance(ref_tears, record["tears_after"])
@@ -948,7 +999,7 @@ def main(argv: list[str] | None = None) -> int:
                                              else abs(v["volume_m3"] - ref_beds[b]) / ref_beds[b])
                                          for b, v in end["bed_volumes"].items()}
         if session.held:
-            raise PartFailed("done", "the solver is held at the end")
+            raise PartFailed("done", {"held": True, "reason": "the solver is held at the end; no save"})
         saved = run / "p31_case.hsc"
         session.save_as(saved)
         for _ in range(40):
@@ -959,8 +1010,8 @@ def main(argv: list[str] | None = None) -> int:
         parts.append({"part": "done", "passed": bool(record["saved_case"]["sha256"]), "test": record["saved_case"]})
         code = 0 if record["saved_case"]["sha256"] else 1
     except PartFailed as stop:
-        record["failed_part"] = {"part": stop.part, "reason": stop.reason}
-        parts.append({"part": stop.part, "passed": False, "test": stop.reason})
+        record["failed_part"] = {"part": stop.part, "test": stop.test}
+        parts.append({"part": stop.part, "passed": False, "test": stop.test})
         try:
             snaps[f"failed_{stop.part}"] = state_now(block, d0_record, limits)
         except Exception as error:  # noqa: BLE001 - recorded only
@@ -968,8 +1019,16 @@ def main(argv: list[str] | None = None) -> int:
         code = 1
     except Exception as error:  # noqa: BLE001
         record["error"] = {"error": f"{type(error).__name__}: {error}", "traceback": traceback.format_exc()[-3000:]}
+        record["failed_part"] = {"part": current["part"], "error": record["error"]["error"]}
+        parts.append({"part": current["part"], "passed": False, "test": {"error": record["error"]["error"]}})
+        if "block" in locals():
+            try:
+                snaps[f"failed_{current['part']}"] = state_now(block, d0_record, limits)
+            except Exception as again:  # noqa: BLE001 - recorded only
+                record["failed_snapshot_error"] = f"{type(again).__name__}: {again}"
         code = 1
     finally:
+        record["held_at_quit"] = bool(getattr(session, "held", False))  # no save follows a held solver
         try:
             session.quit()
         except Exception as error:  # noqa: BLE001
