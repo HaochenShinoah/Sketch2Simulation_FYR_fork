@@ -1,0 +1,358 @@
+"""Stand-in tests of the reaction step (R-S1, part P7). No HYSYS: the fake of
+``r_s1_helpers`` (a ``FakeHysys`` subclass) and the door's block as the step calls it."""
+
+from __future__ import annotations
+
+import ast
+import io
+import json
+import math
+import tokenize
+from pathlib import Path
+
+import pytest
+
+from sketch2sim.optim import reaction_step as rs
+from tests.optim import r_s1_helpers as h
+
+ONE_BED = [("Bed-A", "Feed-1", "Out-1")]
+TWO_BEDS = [("Bed-A", "Feed-1", "Link-1"), ("Bed-B", "Link-2", "Out-2")]
+
+
+def limit(value: float, bound: str = "max") -> rs.Limit:
+    return rs.Limit("lim-1", "temperature", "RX-9", bound, value, "C")
+
+
+def test_read_reactions_reads_entries_and_limits(tmp_path: Path) -> None:
+    data = {
+        "format": "s2s-reactions-1", "case": "x", "version": 1,
+        "reactions": [json.loads(h.reaction().model_dump_json())],
+        "limits": [{"id": "lim-1", "quantity": "temperature", "location": {"kind": "unit", "label": "RX-9"},
+                    "bound": "max", "value": 350, "unit": "C", "provenance": "lit:an invented book, PDF p. 2"}],
+    }
+    path = tmp_path / "reactions.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    reactions, limits = rs.read_reactions(path)
+    assert reactions[0].name == "Rxn-1"
+    assert limits == (rs.Limit("lim-1", "temperature", "RX-9", "max", 350.0, "C"),)
+    data["format"] = "other"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(rs.ReactionStepError):
+        rs.read_reactions(path)
+
+
+@pytest.mark.parametrize(
+    ("unit", "orders", "basis", "factor"),
+    [
+        ("m3/(kmol s)", {"Comp-A": 1, "Comp-B": 1}, "concentration", 1.0),
+        ("L/(mol s)", {"Comp-A": 1, "Comp-B": 1}, "concentration", 1.0),
+        ("1/s", {"Comp-A": 1}, "concentration", 1.0),
+        ("1/h", {"Comp-A": 1}, "concentration", 1 / 3600),
+        ("kmol/(m3 s kPa^2)", {"Comp-A": 1, "Comp-B": 1}, "partial_pressure", 1.0),
+        ("kmol/(m3 s bar^2)", {"Comp-A": 1, "Comp-B": 1}, "partial_pressure", 1e-4),
+        ("m^0.75 kmol^-0.25 s^-1", {"Comp-A": 1, "Comp-B": 0.25}, "concentration", 1.0),
+    ],
+)
+def test_frequency_factor_basis_and_scale_by_named_rule(unit, orders, basis, factor) -> None:
+    law = rs.build_law(h.reaction(k0_unit=unit, k0=7.0, orders=orders))
+    assert law.basis == basis
+    assert law.basis_code == rs.BASIS_CODES[basis]
+    assert math.isclose(law.A, 7.0 * factor, rel_tol=1e-12)
+    assert law.E_reverse == law.E and law.A_reverse == 0.0 and law.beta_reverse == 0.0
+    assert law.reactants[0] == "Comp-A"
+
+
+def test_unconvertible_units_are_named_stops() -> None:
+    with pytest.raises(rs.ReactionStepError, match="fits neither"):
+        rs.build_law(h.reaction(k0_unit="m3/(kmol s)", orders={"Comp-A": 1}))
+    with pytest.raises(rs.ReactionStepError, match="no rule"):
+        rs.build_law(h.reaction(k0_unit="furlong/fortnight"))
+    with pytest.raises(rs.ReactionStepError, match="activation term"):
+        rs.build_law(h.reaction(E_unit="eV"))
+    with pytest.raises(rs.ReactionStepError, match="no rule converts"):
+        rs.activation_energy(1.0, "eV")
+    with pytest.raises(rs.ReactionStepError, match="no rule yet"):
+        rs.build_law(h.reaction(rate_basis="catalyst_mass"))
+    assert math.isclose(rs.build_law(h.reaction(E=6000.0, E_unit="K")).E, 6000.0 * rs.R_GAS)
+
+
+def test_check_params_names_every_problem() -> None:
+    d0 = h.d0_record(ONE_BED)
+    assert rs.check_params({}, d0, [h.reaction()]) == []
+    problems = rs.check_params(
+        {"beds": {"Bed-A": {"volume_m3": -1, "segments": 2.5, "colour": 1}, "Bed-Z": {}}, "trial_budget": 0, "x": 1},
+        d0, [h.reaction()],
+    )
+    text = " | ".join(problems)
+    for part in ("unknown key 'x'", "Bed-Z: not a plug-flow bed", "volume_m3: not above 0", "segments: a whole number",
+                 "colour: unknown key", "trial_budget"):
+        assert part in text, part
+
+
+def test_first_volume_rule_is_inlet_flow_over_inlet_rate() -> None:
+    law = rs.build_law(h.reaction(orders={"Comp-A": 1}, k0_unit="1/s", k0=0.5, E=0.0))
+    inlet = {"T_C": 100.0, "P_kPa": 500.0, "flows": {"Comp-A": 0.02, "Comp-B": 0.03, "Comp-C": 0.0},
+             "molar_density": 0.16}
+    # r = 0.5 * y_A * rho = 0.5 * 0.4 * 0.16; V = F_A / r
+    assert math.isclose(rs.first_volume([law], inlet), 0.02 / (0.5 * 0.4 * 0.16), rel_tol=1e-12)
+    with pytest.raises(rs.ReactionStepError):
+        rs.first_volume([law], {**inlet, "flows": {"Comp-A": 0.0, "Comp-B": 0.0, "Comp-C": 0.0}})
+
+
+def _run(beds, target, params=None, T_feed=300.0, **reaction_kw):
+    hysys = h.fake(beds, T=T_feed)
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, h.d0_record(beds), [h.reaction(**reaction_kw)], params or {},
+                    limits=() if target is None else (limit(target),))
+    return hysys, block, record
+
+
+def test_a_step_runs_on_an_invented_case_and_sizes_one_bed_to_its_limit() -> None:
+    hysys, block, record = _run(ONE_BED, target=340.0)
+    assert record["error"] is None, record["error"]
+    result = record["result"]
+    bed = result["beds"][0]
+    assert result["set_name"] == "RX-9 kinetic set"
+    assert bed["solved"] and bed["met"] and record["ok"]
+    assert 338.0 - 1e-9 <= bed["outlet_temperature_C"] <= 340.0
+    assert bed["conversion"] > 0
+    budget = int(rs.load_defaults()["BED-TRIALS"]["value"])
+    assert 1 < len(bed["trials"]) <= budget + 2  # the first reading, the budget, the best point again
+    expected = -hysys.V_SCALE * math.log(1 - (339.0 - 300.0) / hysys.DT_AD)
+    assert abs(bed["volume_m3"] - expected) / expected < 0.06
+    labels = [e["label"] for e in block.log if e.get("event") == "begin"]
+    assert labels.index("basis_manager.StartBasisChange.call") < labels.index("reaction_package_manager.ReactionSets.Add.call")
+    assert labels.index("basis_manager.EndBasisChange.call") < labels.index("pfr.ReactionSet.put")
+    assert labels[-1].startswith("pfr.")
+    rxn = hysys.step_case.BasisManager.ReactionPackageManager.Reactions.Item("Rxn-1")
+    assert rxn.ReverseActivationEnergy == rxn.ForwardActivationEnergy and rxn.ReverseFrequencyFactor == 0.0
+
+
+def test_two_beds_in_flow_order_each_to_its_limit() -> None:
+    hysys, block, record = _run(TWO_BEDS, target=340.0)
+    assert record["error"] is None, record["error"]
+    beds = record["result"]["beds"]
+    assert [b["name"] for b in beds] == ["Bed-A", "Bed-B"]
+    assert all(b["met"] for b in beds) and record["ok"]
+
+
+def test_no_limit_keeps_the_first_volume_and_a_given_volume_is_used() -> None:
+    _hysys, _block, record = _run(ONE_BED, target=None, params={"beds": {"Bed-A": {"volume_m3": 3.0}}})
+    bed = record["result"]["beds"][0]
+    assert len(bed["trials"]) == 1 and bed["solved"] and bed["met"]
+    assert math.isclose(bed["volume_m3"], 3.0, rel_tol=1e-9)
+
+
+def test_an_unreachable_limit_is_not_met_and_no_error() -> None:
+    _hysys, _block, record = _run(ONE_BED, target=500.0)
+    assert record["error"] is None and not record["ok"]
+    assert not record["result"]["beds"][0]["met"]
+
+
+def test_refusals_come_before_any_com_call() -> None:
+    hysys = h.fake(ONE_BED)
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {"beds": {"Nope": {}}})
+    assert record["error"]["class"] == "refused" and block.log == []
+
+
+def test_an_existing_set_name_is_a_named_stop() -> None:
+    hysys = h.fake(ONE_BED)
+    hysys.step_case.BasisManager.ReactionPackageManager.ReactionSets.Add("RX-9 kinetic set")
+    record = rs.run(h.FakeBlock(hysys), h.d0_record(ONE_BED), [h.reaction()], {})
+    assert record["error"]["class"] == "stop"
+
+
+def test_step_defaults_rows_have_sources_and_no_bench_origin() -> None:
+    rows = rs.load_defaults()
+    for name in ("PFR-DIAMETER", "PFR-PRESSURE-DROP", "PFR-SEGMENTS", "BED-TRIALS", "STEP-RELEASE-S",
+                 "RECYCLE-SENSITIVITY", "RECYCLE-CAP-MIN", "RECYCLE-CAP-MAX"):
+        assert name in rows
+    for row in rows.values():
+        source = row["source"].lower()
+        assert row["rule"] in ("value", "keep_hysys_default")
+        assert "operational limit" in source or "hysys's own" in source or "table" in source
+        for word in ("probe", "run 6", "oracle", "manifest", "fixture"):
+            assert word not in source, (row["id"], word)
+
+
+# -- test (b): no cs4 token on the step's code path ---------------------------------------------------
+
+STRICT = ("sketch2sim/optim/reaction_step.py", "sketch2sim/optim/recycle_step.py", "sketch2sim/optim/step_defaults.csv")
+
+
+def _code_only(source: str) -> str:
+    """The source without comments and docstrings."""
+    tree = ast.parse(source)
+    docs = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(getattr(first, "value", None), ast.Constant) and isinstance(first.value.value, str):
+                docs.add((first.lineno, first.end_lineno))
+    keep = []
+    for tok in tokenize.generate_tokens(io.StringIO(source).readline):
+        if tok.type == tokenize.COMMENT:
+            continue
+        if tok.type == tokenize.STRING and any(a <= tok.start[0] <= b for a, b in docs):
+            continue
+        keep.append(tok.string)
+    return " ".join(keep)
+
+
+def _imported_modules(path: Path) -> list[Path]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module:
+            found.append(path.parent / (node.module.replace(".", "/") + ".py"))
+        elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("sketch2sim"):
+            found.append(h.ROOT / (node.module.replace(".", "/") + ".py"))
+    return [p for p in found if p.exists()]
+
+
+def test_b_no_cs4_token_on_the_code_path() -> None:
+    hits, mentions = [], []
+    for rel in STRICT:
+        path = h.ROOT / rel
+        if path.exists():
+            hits += [(rel, t) for t in h.cs4_hits(path.read_text(encoding="utf-8"))]
+    for rel in STRICT[:2]:
+        path = h.ROOT / rel
+        if not path.exists():
+            continue
+        for module in _imported_modules(path):
+            text = module.read_text(encoding="utf-8")
+            hits += [(str(module.relative_to(h.ROOT)), t) for t in h.cs4_hits(_code_only(text))]
+            for n, line in enumerate(text.splitlines(), 1):
+                if h.cs4_hits(line):
+                    mentions.append(f"{module.relative_to(h.ROOT)}:{n}")
+    print("docstring or comment mentions in imported modules:", len(mentions), mentions[:20])
+    assert hits == []
+
+
+# -- the review of 2 Dec (before the first HYSYS use): the state after an error, the entry checks, the search --------------
+
+
+def test_an_error_after_the_hold_ends_the_basis_change_and_releases(monkeypatch) -> None:
+    monkeypatch.setattr(h.KineticReaction, "RateUnits", property(lambda self: "other-units"))
+    hysys = h.fake(ONE_BED)
+    record = rs.run(h.FakeBlock(hysys), h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),))
+    error = record["error"]
+    assert error["class"] == "stop" and error["case_changed"] is True and error["fatal"] is False
+    assert error["undo"] == {"basis_change_ended": True, "released": True}
+    assert hysys.step_case.BasisManager.in_change is False and hysys.step_held is False
+
+
+def test_a_component_order_other_than_the_d0_records_stops_before_any_write() -> None:
+    hysys = h.fake(ONE_BED)
+    d0 = h.d0_record(ONE_BED)
+    d0["component_order"] = list(reversed(d0["component_order"]))
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, d0, [h.reaction()], {})
+    assert record["error"]["class"] == "stop" and record["error"]["case_changed"] is False
+    assert not [e for e in block.log if str(e.get("label", "")).endswith(".put")]
+
+
+def test_a_reaction_name_the_case_holds_stops_before_the_basis_change() -> None:
+    hysys = h.fake(ONE_BED)
+    hysys.step_case.BasisManager.ReactionPackageManager.Reactions.Add("Rxn-1", "kineticrxn")
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {})
+    assert record["error"]["class"] == "stop" and "Rxn-1" in record["error"]["problems"][0]
+    assert "basis_manager.StartBasisChange.call" not in [e.get("label") for e in block.log]
+
+
+class _Gone(Exception):
+    hresult = -2147023174
+
+
+def test_hysys_gone_is_fatal_and_nothing_is_undone() -> None:
+    hysys = h.fake(ONE_BED)
+    block = h.FakeBlock(hysys)
+    original = block.call
+
+    def call(label, fn, record):
+        if label == "reaction_package_manager.Reactions.Add.call":
+            raise _Gone("server unavailable")
+        return original(label, fn, record)
+
+    block.call = call
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {})
+    assert record["error"]["fatal"] is True and record["error"]["undo"] == {}
+
+
+def test_a_limit_on_the_other_side_ends_the_search_early() -> None:
+    hysys = h.fake(ONE_BED)
+    record = rs.run(h.FakeBlock(hysys), h.d0_record(ONE_BED), [h.reaction()], {},
+                    limits=(rs.Limit("lim-1", "temperature", "RX-9", "min", 330.0, "C"),))
+    bed = record["result"]["beds"][0]
+    assert len(bed["trials"]) <= 4 and record["error"] is None
+
+
+def test_units_written_with_double_stars_parse() -> None:
+    law = rs.build_law(h.reaction(k0_unit="m**3 kmol**-1 s**-1"))
+    assert law.basis == "concentration"
+
+
+def test_a_bed_with_no_diameter_or_pressure_drop_takes_the_default_rows() -> None:
+    hysys = h.fake(ONE_BED)
+    bed = hysys.step_case.Flowsheet.Operations.items["Bed-A"]
+    bed.TubeDiameterValue, bed.PressureDropValue = -32767.0, -32767.0
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),))
+    assert record["error"] is None, record["error"]
+    writes = [e for e in block.log if e.get("event") == "begin" and e.get("label") in ("pfr.TubeDiameterValue.put", "pfr.PressureDropValue.put")]
+    assert {e["label"]: (e["value"], e["source"], e["ref"]) for e in writes} == {
+        "pfr.TubeDiameterValue.put": (1.0, "DEFAULT", "step_defaults.csv:PFR-DIAMETER"),
+        "pfr.PressureDropValue.put": (0.0, "DEFAULT", "step_defaults.csv:PFR-PRESSURE-DROP"),
+    }
+
+
+class _HysysError(Exception):
+    """A pywintypes.com_error stand-in: DISP_E_EXCEPTION with the scode in excepinfo[5]."""
+
+    hresult = -2147352567
+
+    def __init__(self, scode: int) -> None:
+        super().__init__("an error of HYSYS")
+        self.excepinfo = (0, None, None, None, 0, scode)
+
+
+def _new_bed(hysys, scode: int):
+    """Bed-A as a new bed whose diameter and pressure drop raise on a get until written."""
+    bed = hysys.step_case.Flowsheet.Operations.items["Bed-A"]
+    unset = {"TubeDiameterValue", "PressureDropValue"}
+
+    class NewBed(type(bed)):
+        def __getattribute__(self, name):
+            if name in unset:
+                raise _HysysError(scode)
+            return super().__getattribute__(name)
+
+        def __setattr__(self, name, value):
+            unset.discard(name)
+            super().__setattr__(name, value)
+
+    bed.__class__ = NewBed
+    return bed
+
+
+def test_a_new_bed_whose_geometry_gets_raise_e_fail_takes_the_default_rows() -> None:
+    hysys = h.fake(ONE_BED)
+    _new_bed(hysys, -2147467259)
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),))
+    assert record["error"] is None, record["error"]
+    writes = [e for e in block.log if e.get("event") == "begin" and e.get("label") in ("pfr.TubeDiameterValue.put", "pfr.PressureDropValue.put")]
+    assert {e["label"]: (e["value"], e["source"]) for e in writes} == {
+        "pfr.TubeDiameterValue.put": (1.0, "DEFAULT"), "pfr.PressureDropValue.put": (0.0, "DEFAULT")}
+
+
+def test_a_geometry_get_with_another_error_is_not_taken_as_unset() -> None:
+    hysys = h.fake(ONE_BED)
+    _new_bed(hysys, -2147024809)
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),))
+    assert record["ok"] is False and record["error"] is not None
+    assert not [e for e in block.log if e.get("label") == "pfr.TubeDiameterValue.put"]

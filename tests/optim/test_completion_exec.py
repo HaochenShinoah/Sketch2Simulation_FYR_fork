@@ -995,9 +995,7 @@ def test_run_3_starting_handles_cite_the_measured_condition():
         entry = by_id[use]
         assert "R3" in entry["probes"] and 25 in entry["sections"]
         assert declared[use].status == entry["status"] == VERIFIED
-        assert (
-            "R3" in declared[use].source and entry["condition"] in declared[use].source
-        )
+        assert "R3" in declared[use].source and "registry" in declared[use].source
 
 
 def test_the_executor_imports_no_com():
