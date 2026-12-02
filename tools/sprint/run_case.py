@@ -43,7 +43,8 @@ this order:
            when the book is open; then the chain's own prompt_audit.txt and level.json
 
 A development run ends after dry_run (then audit). A test runs on to search, unless
---stop-after names the one value TEST_STOP_AFTER allows. The source sheet is never passed
+--stop-after dry_run makes it a base-case attempt (TEST_STOP_AFTER), which ends with an
+accepted, exported and checked base (then audit). The source sheet is never passed
 to a child and never copied into the run folder: only the checks and the prompt audit
 read it.
 
@@ -79,8 +80,8 @@ Flags:
                        development only: the open-book switches, passed to loop; either
                        one makes the book "open" (run_case_command.json, key "book")
   --stop-after         the last stage before audit: for a development case any stage from
-                       checks to search (default dry_run); for a test only the values of
-                       TEST_STOP_AFTER
+                       checks to search (default dry_run); for a test only dry_run (a
+                       base-case attempt; TEST_STOP_AFTER)
   --solve-budget, --morris-r, --backbone-evals, --seed (default 1), --variables
                        passed to search (--variables: development only)
   --fake               stand-in children; accepted only when a test hands the chain its
@@ -110,7 +111,12 @@ process id is new in that second census, by that id and its recorded start time,
 it. It ends nothing, and stops with exit 6, when the second census fails, when another
 stream's HYSYS_IN_USE_*.md lies in the marker's folder, or when the stage refused before
 starting HYSYS (exit 2 or 3, or a child that could not be started): a new process may
-then be another run's. It never touches any other process. Every child gets
+then be another run's. It never touches any other process. A HYSYS stage's child that the
+chain ended at its deadline cannot remove its marker: the chain removes the marker that it
+passed when that child has exited, its second census left no HYSYS and no other stream's
+marker lies beside it, and otherwise keeps it (a HYSYS left behind keeps the marker); the
+log says which, and why. A child that ends by itself removes its own marker; a marker that it leaves stays, and
+the next HYSYS stage does not start. Every child gets
 S2S_HYSYS_KEEP_OPEN=0 and PYTHONPATH set to this checkout. A fork stage that exits 0
 without an .hsc in <run folder>/fork/outputs is a stop.
 
@@ -227,10 +233,11 @@ def runs_live(args: argparse.Namespace, child: str) -> bool:
 REFUSED_BEFORE_HYSYS = (2, 3)
 """The exit codes with which a HYSYS stage refuses before it starts HYSYS: a process new
 after such a stage is not its own."""
-TEST_STOP_AFTER: tuple[str, ...] = ("loop",)
-"""The --stop-after values a test may take (a base-case attempt). Today "loop"; it becomes
-("dry_run",) only on Haochen's word and with the new line in FREEZE.md (amendment 10.12,
-point 1)."""
+TEST_STOP_AFTER: tuple[str, ...] = ("dry_run",)
+"""The --stop-after values a test may take (a base-case attempt): "dry_run", by Haochen's
+answer to C-R's question 3 (2 December, about 16:50 UTC; amendment 10, 10.12, point 1;
+FREEZE.md, "Search profile, order and commands", which leaves the value to Haochen). A
+base-case attempt ends with an accepted, exported and checked base; no search."""
 DEVELOPMENT_END = "dry_run"
 STOP_AFTER = STAGES[:-1]
 STAGE_CAP_MIN = {
@@ -258,6 +265,8 @@ FREEZE_TAG = "test-freeze"
 DEV_TABLE_HEADING = re.compile(r"^##\s+Development cases\b", re.MULTILINE)
 BENCH_HEADING = re.compile(r"^##\s+10\b.*bench", re.MULTILINE | re.IGNORECASE)
 HYSYS_EXE_GLOB = ("Program Files/AspenTech", "Aspen HYSYS V*/AspenHysys.exe")
+HYSYS_PROG_ID = "HYSYS.Application"
+"""The COM name of HYSYS: its LocalServer32 names the executable on whichever drive it is."""
 AUDIT_TOOL = Path("tools") / "paper" / "audit_no_cs4.py"
 AUDIT_OPEN_BOOK = Path("tools") / "paper" / "audit_open_book.py"
 DEFAULT_TABLES = ("defaults.csv", "step_defaults.csv")
@@ -470,22 +479,69 @@ def git(args: Sequence[str], hooks: Hooks | None = None) -> str:
     return run_git(args, hooks)[1]
 
 
-def hysys_build(skip: bool) -> str:
-    """The file version of AspenHysys.exe, read without starting it (best effort)."""
+def registry_default(key: str) -> str | None:
+    """The default value of a key under HKEY_CLASSES_ROOT (in the 64-bit view, then the
+    32-bit one), or None; read only, Windows only."""
+    try:
+        import winreg  # noqa: PLC0415 - Windows only
+    except ImportError:
+        return None
+    for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+        try:
+            with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, key, 0, winreg.KEY_READ | view) as handle:
+                value, _kind = winreg.QueryValueEx(handle, "")
+        except OSError:
+            continue
+        if isinstance(value, str) and value.strip():
+            return value
+    return None
+
+
+def server_executable(command: str) -> str:
+    """The program of a LocalServer32 command line: its quoted part, else the text up to and
+    with ".exe" (in any letter case), else the text before its first switch."""
+    text = os.path.expandvars(command.strip())
+    if text.startswith('"'):
+        end = text.find('"', 1)
+        return text[1:end] if end > 0 else text[1:]
+    match = re.search(r"\.exe(?=\s|$)", text, flags=re.IGNORECASE)
+    return text[: match.end()] if match else text.split(" /")[0].strip()
+
+
+def hysys_executable(registry: Callable[[str], str | None] = registry_default, drive: Path | None = None) -> Path | None:
+    """HYSYS's executable, found without starting it: first the program that the COM name
+    HYSYS.Application is registered with, on any drive (on machine C it is on D:); else the
+    newest under Program Files\\AspenTech of the system drive; else None."""
+    clsid = registry(f"{HYSYS_PROG_ID}\\CLSID")
+    if not clsid:
+        current = registry(f"{HYSYS_PROG_ID}\\CurVer")
+        clsid = registry(f"{current.strip()}\\CLSID") if current else None
+    command = registry(f"CLSID\\{clsid.strip()}\\LocalServer32") if clsid else None
+    if command:
+        registered = Path(server_executable(command))
+        if registered.is_file():
+            return registered
+    root = drive if drive is not None else Path(os.environ.get("SystemDrive", "C:") + "/")
+    found = sorted((root / HYSYS_EXE_GLOB[0]).glob(HYSYS_EXE_GLOB[1]))
+    return found[-1] if found else None
+
+
+def hysys_build(skip: bool, find: Callable[[], Path | None] = hysys_executable) -> str:
+    """The file version of HYSYS's executable and its folder, read without starting it
+    (best effort)."""
     if skip:
         return "not read (stand-in run)"
-    drive = Path(os.environ.get("SystemDrive", "C:") + "/")
-    found = sorted((drive / HYSYS_EXE_GLOB[0]).glob(HYSYS_EXE_GLOB[1]))
-    if not found:
+    exe = find()
+    if exe is None:
         return "not found"
     try:
         import win32api  # noqa: PLC0415 - Windows only
 
-        info = win32api.GetFileVersionInfo(str(found[-1]), "\\")
+        info = win32api.GetFileVersionInfo(str(exe), "\\")
         ms, ls = info["FileVersionMS"], info["FileVersionLS"]
-        return f"{found[-1].name} {ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}"
+        return f"{exe.name} {ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}, in {exe.parent}"
     except Exception as error:  # noqa: BLE001 - recorded, never fatal
-        return f"{found[-1].name}: version not read ({type(error).__name__})"
+        return f"{exe.name}, version not read ({type(error).__name__}), in {exe.parent}"
 
 
 def checkout_roots(hooks: Hooks | None = None) -> list[Path]:
@@ -1011,6 +1067,48 @@ def _number_forms(value: float, unit: str) -> set[str]:
     return forms
 
 
+SHEET_MARK = "also a value of the sheet"
+"""The mark of a hit whose text is also a form of a specification value (amendment 16A, 16A.8,
+point 4): the user gives that value, so the prompt may hold it."""
+
+
+def _numbers(value: Any) -> list[float]:
+    """The numbers of a line's value: the value, or each value of a mapping (a composition);
+    never a bool, a text or a number that is not finite."""
+    values = list(value.values()) if isinstance(value, Mapping) else [value]
+    return [float(n) for n in values if isinstance(n, (int, float)) and not isinstance(n, bool) and math.isfinite(n)]
+
+
+def _zero_or_one(number: float, unit: str) -> bool:
+    """0 or 1 in any printed form: 0, 1, 1.0, 1.00, and as a percentage 0 % or 100 %."""
+    return number in (0.0, 1.0) or (_percent_unit(unit) and number in (0.0, 100.0))
+
+
+def _searched_forms(number: float, unit: str) -> set[str]:
+    """The forms that the audit searches for one number: those of ``_number_forms``, except
+    the text 0 or 1 that another number takes in another unit of its family, which cannot
+    show a leak (the reason of amendment 16A, 16A.8, point 4)."""
+    forms = _number_forms(number, unit)
+    return forms if _zero_or_one(number, unit) else forms - {"0", "1"}
+
+
+def _not_searched(line: Mapping[str, Any]) -> bool:
+    """A comparison-only line whose every number is 0 or 1 (amendment 16A, 16A.8, point 4)."""
+    numbers = _numbers(line.get("value"))
+    unit = str(line.get("unit", ""))
+    return line.get("class") == "comparison only" and bool(numbers) and all(_zero_or_one(n, unit) for n in numbers)
+
+
+def _sheet_forms(source: Mapping[str, Any]) -> set[str]:
+    """Every form of every number of the source sheet's specification lines."""
+    forms: set[str] = set()
+    for line in source.get("values") or ():
+        if isinstance(line, Mapping) and line.get("class") == "specification":
+            for number in _numbers(line.get("value")):
+                forms |= _number_forms(number, str(line.get("unit", "")))
+    return forms
+
+
 def _pattern(form: str) -> re.Pattern[str]:
     """The number as a whole token: no digit, and no dot or comma that belongs to a
     longer number, on either side ("2718," and "(2718)" match; "12718", "2718.5" and
@@ -1086,11 +1184,14 @@ def logged_prompt_files(folder: Path) -> list[Path]:
 
 def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[str, Path]) -> list[str]:
     files = logged_prompt_files(folder)
-    targets = [
+    audited = [
         line
         for line in source.get("values") or ()
         if isinstance(line, Mapping) and line.get("class") in AUDITED_CLASSES
     ]
+    left_out = [line for line in audited if _not_searched(line)]
+    targets = [line for line in audited if not _not_searched(line)]
+    sheet_forms = _sheet_forms(source)
     texts_out = sheet_texts(sheet_files)
     lines = [
         "prompt audit (FREEZE.md rule 18; STRUCTURE.md 4.1, point 4): every logged prompt (the strings of each",
@@ -1100,34 +1201,51 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         "number hit is a match of the number's text; it may be another quantity with the same number. A number is",
         "searched with or without final zeros, in the other units of its family, and a fraction also as a percentage",
         "and a percentage as a fraction.",
+        "Amendment 16A, 16A.8, point 4: a hit whose text is also a form of a number of a specification line of the",
+        f"same source sheet is marked \"{SHEET_MARK}\" (the user gives that value, so a prompt may hold it), and",
+        "the result rests on the hits not so marked. A comparison-only line whose number is 0 or 1 (also 0 or 100",
+        "with a percentage unit) is listed and counted, and not searched, since such a number cannot show a leak; for",
+        "the same reason a 0 or 1 beside other numbers of a line is not searched, nor the text 0 or 1 that a number",
+        "takes in another unit of its family.",
         f"written: {utc()}",
         f"files searched: {len(files)}",
     ]
     for path in files:
         lines.append(f"  {path.relative_to(folder).as_posix()} sha256 {sha256_file(path)}")
     lines.append(f"lines searched: {', '.join(str(t.get('id')) for t in targets) or '(none)'}")
+    named = f" ({', '.join(str(t.get('id')) for t in left_out)})" if left_out else ""
+    lines.append(f"comparison-only lines not searched because the number is 0 or 1: {len(left_out)}{named}")
     lines.append(f"texts searched: {', '.join(name for name, _ in texts_out) or '(none)'}")
     content = {path: searched_text(path) for path in files}
-    hits: list[str] = []
+    hits: list[tuple[str, bool]] = []
     for target in targets:
-        value = target.get("value")
-        numbers = list(value.values()) if isinstance(value, Mapping) else [value]
-        patterns = []
-        for number in numbers:
-            if isinstance(number, (int, float)) and not isinstance(number, bool):
-                patterns += [_pattern(form) for form in sorted(_number_forms(number, str(target.get("unit", ""))))]
+        unit = str(target.get("unit", ""))
+        forms: set[str] = set()
+        for number in _numbers(target.get("value")):
+            if not (target.get("class") == "comparison only" and _zero_or_one(number, unit)):
+                forms |= _searched_forms(number, unit)
+        patterns = [(_pattern(form), form in sheet_forms) for form in sorted(forms)]
         for path, text in content.items():
-            count = sum(len(p.findall(text)) for p in patterns)
-            if count:
-                hits.append(f"  {target.get('id')}: {path.relative_to(folder).as_posix()}: {count}")
+            where = f"  {target.get('id')}: {path.relative_to(folder).as_posix()}"
+            other = sum(len(p.findall(text)) for p, of_sheet in patterns if not of_sheet)
+            also = sum(len(p.findall(text)) for p, of_sheet in patterns if of_sheet)
+            if other:
+                hits.append((f"{where}: {other}", False))
+            if also:
+                hits.append((f"{where}: {also} ({SHEET_MARK})", True))
     for name, text in texts_out:
         for path, body in content.items():
             count = body.count(text)
             if count:
-                hits.append(f"  {name}: {path.relative_to(folder).as_posix()}: {count}")
+                hits.append((f"  {name}: {path.relative_to(folder).as_posix()}: {count}", False))
+    counted = sum(1 for _, marked in hits if not marked)
     lines.append(f"hits: {len(hits)}")
-    lines += hits
-    lines.append(f"result: {'no hit' if not hits else 'HITS, listed above'}")
+    lines += [hit for hit, _ in hits]
+    lines.append(f"hits not {SHEET_MARK}: {counted}")
+    if counted:
+        lines.append("result: HITS, listed above")
+    else:
+        lines.append(f"result: no hit{f' that is not {SHEET_MARK}' if hits else ''}")
     return lines
 
 
@@ -1612,6 +1730,8 @@ class Chain:
             if before is not None:
                 # the second census, right after the HYSYS child and before anything else
                 left_code = self.end_new_hysys(stage, before, result.exit_code if result is not None else None, result is not None)
+        if result is not None and result.timed_out and before is not None:
+            self.marker_after_deadline(stage, left_code, exited=result.exit_code is not None)
         if result is None:
             self.status(stage, None, exit_code=None, deadline_s=deadline_s)
             return left_code or EXIT["stopped"], self.stop(stage, None, "child_not_started", RUN_CASE, not_started)
@@ -1698,6 +1818,34 @@ class Chain:
             if not ok:
                 failed.append(pid)
         return EXIT["hysys_left"] if failed else None
+
+    def marker_after_deadline(self, stage: str, left_code: int | None, *, exited: bool) -> None:
+        """The marker of a HYSYS stage whose child the chain ended at its deadline: that child
+        can no longer remove it. The chain removes the marker that it passed only when the
+        child has exited (``exited``), its second census left no HYSYS of the stage
+        (``left_code`` None) and no other stream's marker lies beside it; otherwise the marker
+        stays (RULES.md section 5: a HYSYS left behind keeps the marker). Before the stage no
+        marker lay in that folder, so the file is the stage's own. Either way the log says
+        what was done and why."""
+        marker = self.args.marker
+        if not marker.exists():
+            return
+        foreign = [name for name in self.markers() if name != marker.name]
+        if not exited:
+            reason = "the child has not exited within 60 s of the end of its tree"
+        elif left_code is not None:
+            reason = "a HYSYS of the stage may be left: its second census did not end every new process"
+        elif foreign:
+            reason = f"another stream's HYSYS marker is present ({', '.join(foreign)})"
+        else:
+            try:
+                marker.unlink()
+            except OSError as error:
+                reason = f"it could not be removed: {error}"
+            else:
+                self.log("marker_removed", {"stage": stage, "marker": str(marker), "reason": "the chain ended the stage's child at its deadline, and its second census left no HYSYS of the stage"})
+                return
+        self.log("marker_kept", {"stage": stage, "marker": str(marker), "reason": reason})
 
     def stop(self, stage: str, result: ChildResult | None, klass: str, location: str, note: str) -> dict[str, Any]:
         public = public_record(stage, klass, location)

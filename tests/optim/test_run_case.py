@@ -208,26 +208,19 @@ def test_a_test_runs_on_to_search_then_audit(tmp_path):
     assert "FREEZE.md read: a stand-in page" in text
 
 
-@pytest.mark.parametrize("stop_after", ["checks", "fork", "basis", "d0", "accept", "export", "dry_run", "search"])
+@pytest.mark.parametrize("stop_after", ["checks", "fork", "basis", "d0", "loop", "accept", "export", "search"])
 def test_a_test_takes_only_the_stop_after_of_test_stop_after(tmp_path, stop_after):
     setup = Setup(tmp_path)
-    assert run_case.TEST_STOP_AFTER == ("loop",)
+    assert run_case.TEST_STOP_AFTER == ("dry_run",)
     assert setup.main("--stop-after", stop_after, kind="test") == run_case.EXIT["refused"]
     assert not setup.run.exists()
 
 
-def test_a_base_case_attempt_of_a_test_ends_after_loop(tmp_path):
+def test_a_base_case_attempt_of_a_test_ends_after_dry_run(tmp_path):
+    """Haochen's answer to C-R's question 3 (2 December, about 16:50 UTC): a base-case
+    attempt ends with an accepted, exported and checked base, and audit; no search."""
     setup = Setup(tmp_path)
     setup.test_kind()
-    assert setup.main("--stop-after", "loop", kind="test") == 0
-    assert [line["stage"] for line in setup.status()] == ["checks", "fork", "basis", "d0", "loop", "audit"]
-
-
-def test_the_prepared_change_to_dry_run_is_one_constant(tmp_path, monkeypatch):
-    monkeypatch.setattr(run_case, "TEST_STOP_AFTER", ("dry_run",))
-    setup = Setup(tmp_path)
-    setup.test_kind()
-    assert setup.main("--stop-after", "loop", kind="test") == run_case.EXIT["refused"]
     assert setup.main("--stop-after", "dry_run", kind="test") == 0
     assert [line["stage"] for line in setup.status()] == DEVELOPMENT
 
@@ -653,6 +646,51 @@ def test_the_command_record_and_freeze_check_start_the_hash_chain(tmp_path):
         assert re.search(rf"^{name}: sha256 {digest}: ", text, re.MULTILINE), name
 
 
+def _fake_exe(folder: Path, name: str = "aspenhysys.exe") -> Path:
+    """A made-up file in the place of HYSYS's executable: nothing is ever started."""
+    folder.mkdir(parents=True, exist_ok=True)
+    exe = folder / name
+    exe.write_bytes(b"not a program")
+    return exe
+
+
+@pytest.mark.parametrize("quoted", [False, True])
+def test_hysys_is_found_through_its_com_registration_on_any_drive(tmp_path, quoted):
+    """On machine C, HYSYS is on D:, not under the system drive's Program Files. Its
+    executable comes from the registration of HYSYS.Application (the review of proof 3,
+    finding 9). A stand-in registry; nothing is read from the machine's."""
+    exe = _fake_exe(tmp_path / "ASPEN" / "Aspen HYSYS V11.0")
+    command = f'"{exe}" /Automation' if quoted else f"{exe} /Automation"
+    registry = {"HYSYS.Application\\CLSID": "{MADE-UP}", "CLSID\\{MADE-UP}\\LocalServer32": command}
+    assert run_case.hysys_executable(registry.get, tmp_path / "no_drive") == exe
+
+
+def test_hysys_is_found_through_the_current_version_of_its_com_name(tmp_path):
+    exe = _fake_exe(tmp_path / "AspenTech" / "V12")
+    registry = {
+        "HYSYS.Application\\CurVer": "HYSYS.Application.V12",
+        "HYSYS.Application.V12\\CLSID": "{MADE-UP}",
+        "CLSID\\{MADE-UP}\\LocalServer32": f"{exe} /Automation",
+    }
+    assert run_case.hysys_executable(registry.get, tmp_path / "no_drive") == exe
+
+
+def test_without_a_registered_file_hysys_is_looked_for_under_program_files_of_the_drive(tmp_path):
+    exe = _fake_exe(tmp_path / "Program Files" / "AspenTech" / "Aspen HYSYS V12.1", "AspenHysys.exe")
+    assert run_case.hysys_executable({}.get, tmp_path) == exe
+    gone = {"HYSYS.Application\\CLSID": "{MADE-UP}", "CLSID\\{MADE-UP}\\LocalServer32": str(tmp_path / "gone" / "aspenhysys.exe")}
+    assert run_case.hysys_executable(gone.get, tmp_path) == exe
+    assert run_case.hysys_executable(gone.get, tmp_path / "no_drive") is None
+
+
+def test_the_hysys_build_line_names_the_found_file_and_its_folder(tmp_path):
+    exe = _fake_exe(tmp_path / "ASPEN" / "Aspen HYSYS V11.0")
+    line = run_case.hysys_build(False, find=lambda: exe)
+    assert line.startswith("aspenhysys.exe") and line.endswith(f", in {exe.parent}")
+    assert run_case.hysys_build(False, find=lambda: None) == "not found"
+    assert run_case.hysys_build(True, find=lambda: exe) == "not read (stand-in run)"
+
+
 # ---------------------------------------------------------------- task 1, point 8: the levels
 
 
@@ -847,6 +885,122 @@ def test_the_prompt_audit_turns_only_fractions_and_percentages(tmp_path, value, 
     assert not _hit(text) and "result: no hit" in text
 
 
+def _line(line_id: str, klass: str, value, unit: str) -> dict:
+    return {"id": line_id, "quantity": "other", "class": klass, "value": value, "unit": unit}
+
+
+def _audit_sheet(tmp_path: Path, lines: list[dict], prompt: str) -> list[str]:
+    """The audit's lines for made-up source lines and one logged prompt (no value of a case)."""
+    folder = tmp_path / "run"
+    (folder / "agents").mkdir(parents=True, exist_ok=True)
+    (folder / "agents" / "llm_calls.jsonl").write_text(json.dumps({"prompt": prompt}) + "\n", encoding="utf-8")
+    return run_case.prompt_audit({"values": lines}, folder, {})
+
+
+def _hit_lines(lines: list[str], line_id: str) -> list[str]:
+    return sorted(line for line in lines if line.startswith(f"  {line_id}: agents/llm_calls.jsonl: "))
+
+
+def _result(lines: list[str]) -> str:
+    return next(line for line in lines if line.startswith("result: "))
+
+
+def test_a_hit_whose_number_is_also_a_value_of_the_sheet_is_marked_and_the_result_rests_on_the_others(tmp_path):
+    """Amendment 16A, 16A.8, point 4, first item: the prompt may hold a value of a
+    specification line, which the user gives; a comparison-only line with the same number
+    is then no sign of a leak."""
+    lines = _audit_sheet(tmp_path, [_line("z1", "comparison only", 40, "kW"), _line("s1", "specification", 40, "C")], "the feed enters at 40.0 C")
+    assert _hit_lines(lines, "z1") == ["  z1: agents/llm_calls.jsonl: 1 (also a value of the sheet)"]
+    assert "hits: 1" in lines
+    assert "hits not also a value of the sheet: 0" in lines
+    assert _result(lines) == "result: no hit that is not also a value of the sheet"
+
+
+def test_a_hit_whose_number_is_no_value_of_the_sheet_is_not_marked_and_counts(tmp_path):
+    lines = _audit_sheet(tmp_path, [_line("z1", "comparison only", 41, "kW"), _line("s1", "specification", 40, "C")], "a duty of 41 kW at 40 C")
+    assert _hit_lines(lines, "z1") == ["  z1: agents/llm_calls.jsonl: 1"]
+    assert "hits not also a value of the sheet: 1" in lines
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_only_the_text_of_a_specification_value_is_marked(tmp_path):
+    """A comparison-only fraction 0.85 is searched as 0.85 and as 85. A specification of
+    85 C explains the text 85, not the text 0.85: the two counts stand on two lines."""
+    lines = _audit_sheet(
+        tmp_path,
+        [_line("z1", "comparison only", 0.85, "fraction"), _line("s1", "specification", 85, "C")],
+        "85 C at the inlet; a split of 0.85",
+    )
+    assert _hit_lines(lines, "z1") == ["  z1: agents/llm_calls.jsonl: 1", "  z1: agents/llm_calls.jsonl: 1 (also a value of the sheet)"]
+    assert "hits: 2" in lines and "hits not also a value of the sheet: 1" in lines
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_a_number_of_a_composition_or_in_another_unit_of_a_specification_line_is_a_value_of_the_sheet(tmp_path):
+    lines = _audit_sheet(
+        tmp_path,
+        [
+            _line("z1", "comparison only", 0.25, "fraction"),
+            _line("z2", "comparison only", 1500, "kg/h"),
+            _line("s1", "specification", {"Comp-A": 0.25, "Comp-B": 0.75}, "fraction"),
+            _line("s2", "specification", 1.5, "t/h"),
+        ],
+        "x = 0.25 and a feed of 1.5 t/h",
+    )
+    assert _hit_lines(lines, "z1") == ["  z1: agents/llm_calls.jsonl: 1 (also a value of the sheet)"]
+    assert _hit_lines(lines, "z2") == ["  z2: agents/llm_calls.jsonl: 1 (also a value of the sheet)"]
+    assert "hits not also a value of the sheet: 0" in lines
+
+
+def test_a_text_hit_is_never_a_value_of_the_sheet(tmp_path):
+    record = helpers.harness_record("builder", "c7", "the heater takes 31.4 kW; see lit:Made-Up Book, PDF p. 999", "{}")
+    setup = Setup(tmp_path, {"loop": {"write": {"agents/builder_c7.json": json.dumps(record)}}}, reactions=True)
+    assert setup.main() == 0
+    lines = setup.text("prompt_audit.txt").splitlines()
+    assert "  reactions.json:reactions[0].provenance: agents/builder_c7.json: 1" in lines
+    assert "hits not also a value of the sheet: 2" in lines
+
+
+@pytest.mark.parametrize(("value", "unit"), [(0, "kW"), (1, "fraction"), (1.0, ""), (0.0, "kg/h"), (100, "%"), (0, "mol%")])
+def test_a_comparison_only_line_whose_number_is_0_or_1_is_listed_and_counted_and_not_searched(tmp_path, value, unit):
+    """Amendment 16A, 16A.8, point 4, second item: such a number cannot show a leak."""
+    lines = _audit_sheet(tmp_path, [_line("z1", "comparison only", value, unit), _line("z2", "comparison only", 7.5, "kW")], "0 1 1.0 0.0 100 % 1.00 and 7.5 kW")
+    assert "comparison-only lines not searched because the number is 0 or 1: 1 (z1)" in lines
+    assert "lines searched: z2" in lines
+    assert _hit_lines(lines, "z1") == []
+    assert _hit_lines(lines, "z2") == ["  z2: agents/llm_calls.jsonl: 1"]
+
+
+def test_the_count_of_lines_not_searched_stands_also_when_it_is_0(tmp_path):
+    lines = _audit_sheet(tmp_path, [_line("z2", "comparison only", 7.5, "kW")], "no number")
+    assert "comparison-only lines not searched because the number is 0 or 1: 0" in lines
+    assert _result(lines) == "result: no hit"
+
+
+def test_a_line_with_several_numbers_is_left_out_only_when_each_is_0_or_1(tmp_path):
+    """A 0 or 1 beside other numbers of a line is not searched either; the line's other
+    numbers are."""
+    lines = _audit_sheet(
+        tmp_path,
+        [
+            _line("z1", "comparison only", {"Comp-A": 1.0, "Comp-B": 0.0}, "fraction"),
+            _line("z2", "comparison only", {"Comp-A": 0.0, "Comp-B": 0.6}, "fraction"),
+        ],
+        "0 and 1 and 0.0, then 0.6",
+    )
+    assert "comparison-only lines not searched because the number is 0 or 1: 1 (z1)" in lines
+    assert "lines searched: z2" in lines
+    assert _hit_lines(lines, "z2") == ["  z2: agents/llm_calls.jsonl: 1"]
+
+
+def test_the_text_0_or_1_of_a_number_in_another_unit_of_its_family_is_not_searched(tmp_path):
+    """A thousand kW is also 1 MW. The text 1 cannot show a leak (the reason that 16A.8,
+    point 4 gives); the line's other forms are searched."""
+    line = [_line("z1", "comparison only", 1000, "kW")]
+    assert _hit_lines(_audit_sheet(tmp_path / "a", line, "step 1 of the column"), "z1") == []
+    assert _hit_lines(_audit_sheet(tmp_path / "b", line, "a duty of 1,000 kW"), "z1") == ["  z1: agents/llm_calls.jsonl: 1"]
+
+
 # ---------------------------------------------------------------- the census, the markers, the records
 
 
@@ -948,6 +1102,70 @@ def test_its_own_marker_does_not_keep_its_own_hysys_alive(tmp_path):
     assert setup.main() == run_case.EXIT["hysys_start"]  # the next HYSYS stage sees the marker
     assert setup.table.killed == [777]
     assert setup.json("stop_record_public.json") == {"stage": "loop", "error_class": "marker_present", "code_file": "tools/sprint/run_case.py", "line": None}
+
+
+def _ended_at_its_deadline(tmp_path, *, hysys: bool = True, other_marker: bool = False) -> Setup:
+    """A loop stage that wrote its marker (and started HYSYS) before the chain ended it at
+    its deadline: the child itself can no longer remove the marker."""
+    setup = Setup(tmp_path, {"loop": {"sleep_s": 60}}, stage_caps_s={"loop": 1.0})
+
+    def after(child):
+        if child == "loop":
+            setup.marker_dir.mkdir(parents=True, exist_ok=True)
+            setup.marker.write_text("in use", encoding="utf-8")
+            if hysys:
+                setup.table.start_hysys(777, started=4242)
+            if other_marker:
+                (setup.marker_dir / "HYSYS_IN_USE_other.md").write_text("in use", encoding="utf-8")
+
+    setup.hooks.after_child = after
+    return setup
+
+
+def test_the_marker_of_a_child_ended_at_its_deadline_is_removed_when_no_hysys_is_left(tmp_path):
+    setup = _ended_at_its_deadline(tmp_path)
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert setup.table.killed == [777]
+    assert not setup.marker.exists()
+    removed = [e for e in setup.log() if e["event"] == "marker_removed"]
+    assert [(e["stage"], Path(e["marker"]).name) for e in removed] == [("loop", "HYSYS_IN_USE_C-R.md")]
+    assert setup.json("stop_record_public.json")["error_class"] == "deadline"
+    assert [line["stage"] for line in setup.status()][-1] == "audit"
+
+
+def test_the_marker_of_a_child_ended_at_its_deadline_stays_when_a_hysys_is_left(tmp_path):
+    setup = _ended_at_its_deadline(tmp_path)
+    setup.table.kill_fails = True
+    assert setup.main() == run_case.EXIT["hysys_left"]
+    assert setup.marker.exists()
+    kept = [e for e in setup.log() if e["event"] == "marker_kept"]
+    assert [e["stage"] for e in kept] == ["loop"] and "HYSYS" in kept[0]["reason"]
+    assert not any(e["event"] == "marker_removed" for e in setup.log())
+
+
+def test_the_marker_of_a_child_ended_at_its_deadline_stays_beside_another_streams_marker(tmp_path):
+    setup = _ended_at_its_deadline(tmp_path, hysys=False, other_marker=True)
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert setup.marker.exists()
+    kept = [e for e in setup.log() if e["event"] == "marker_kept"]
+    assert [e["stage"] for e in kept] == ["loop"] and "HYSYS_IN_USE_other.md" in kept[0]["reason"]
+
+
+def test_the_marker_stays_while_the_child_ended_at_its_deadline_has_not_exited(tmp_path, monkeypatch):
+    setup = _ended_at_its_deadline(tmp_path, hysys=False)
+    real = run_case.run_child
+
+    def not_exited(name, command, **kwargs):
+        result = real(name, command, **kwargs)
+        if name == "loop":
+            result.exit_code = None  # no exit code within 60 s of the kill
+        return result
+
+    monkeypatch.setattr(run_case, "run_child", not_exited)
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert setup.marker.exists()
+    kept = [e for e in setup.log() if e["event"] == "marker_kept"]
+    assert [e["stage"] for e in kept] == ["loop"] and "not exited" in kept[0]["reason"]
 
 
 @pytest.mark.parametrize("code", [2, 3])
