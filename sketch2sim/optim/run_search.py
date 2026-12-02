@@ -69,7 +69,7 @@ from typing import Any
 import numpy as np
 
 from sketch2sim.optim import evaluator as e1
-from sketch2sim.optim import metrics_engine, monitor, nominal_report, paper_log, recovery
+from sketch2sim.optim import cost_engine, metrics, monitor, nominal_report, paper_log, recovery
 from sketch2sim.optim import plain_base as pb
 from sketch2sim.optim import base_lookup
 from sketch2sim.optim.constraints import Read
@@ -784,9 +784,12 @@ def left_behind(table: Any, before: frozenset[int] | None, sessions: Sequence[An
 # -- the run -------------------------------------------------------------------------------
 
 
-COSTINGS: tuple[str, ...] = ("screening", "strict")
-"""``--costing``: A-S2's screening estimate by equipment class (the default), or the
-strict engine of before the sprint (``MetricsEngine`` with its strict cost table)."""
+COSTINGS: tuple[str, ...] = ("screening",)
+"""``--costing``: A-S2's screening estimate by equipment class, priced by the chain's
+cost engine (``cost_engine``). The strict engine of before the sprint is a bench engine:
+the launcher imports no strict cost module, and a bench run that needs it runs through
+``tools/bench/run_search_strict.py``, which gives the launcher its engine (amendment 19,
+19.3, D3)."""
 
 
 def _default_engine(
@@ -799,20 +802,18 @@ def _default_engine(
 ) -> Any:
     """E2's engine from the frozen settings and the energy plan (brief section 7.4):
     A-S2's screening factory (``screening_sizing.build_cost_table`` over the plain
-    base's D0 record, then ``MetricsEngine(..., costing_scope="screening")``), or with
-    ``costing="strict"`` the strict engine. Never a silent fallback: a screening engine
-    that is not on this branch is refused. A run resumed in a new process rebuilds the
-    screening engine with the material classes its base row fixed
-    (``basis_path``, A-S2's request under amendment 1, rule 1)."""
-    if costing == "strict":
-        return metrics_engine.MetricsEngine(settings=settings, plan=energy_plan)
+    base's D0 record, then the chain's ``cost_engine.MetricsEngine(...,
+    costing_scope="screening")``). Never a silent fallback: a screening estimate that is
+    not on this tree is refused. A run resumed in a new process rebuilds the screening
+    engine with the material classes its base row fixed (``basis_path``, A-S2's request
+    under amendment 1, rule 1)."""
     try:
         from sketch2sim.optim import screening_sizing  # A-S2's, from the merge on
     except ImportError:
         raise _Refused(
             EXIT_SETTINGS,
             "the screening CapEx estimate (A-S2's screening_sizing) is not on this "
-            "branch: merge it, or pass --costing strict",
+            "tree: merge it",
         ) from None
     table = screening_sizing.build_cost_table(
         screening_sizing.units_from_d0(base.d0_record)
@@ -824,7 +825,7 @@ def _default_engine(
     held = _held_bed_volumes(screening_sizing, base)
     if held:  # a base made by the chain holds each bed's volume (A-S2's request, 15:01)
         resumed["base_bed_volumes_m3"] = held
-    return metrics_engine.MetricsEngine(
+    return cost_engine.MetricsEngine(
         settings=settings,
         plan=energy_plan,
         cost_table=table,
@@ -853,7 +854,7 @@ def _held_bed_volumes(screening_sizing: Any, base: pb.PlainBase) -> dict[str, fl
     if not any(isinstance(b, Mapping) and pb.BED_OPTIONAL_KEYS[0] in b for b in beds):
         return {}
     reader = getattr(screening_sizing, "base_bed_volumes", None)
-    if reader is None or not _accepts_keyword(metrics_engine.MetricsEngine, "base_bed_volumes_m3"):
+    if reader is None or not _accepts_keyword(cost_engine.MetricsEngine, "base_bed_volumes_m3"):
         raise _Refused(
             EXIT_SETTINGS,
             "the base folder holds bed volumes (physical.json volume_m3), and this tree's "
@@ -932,12 +933,18 @@ def _check_engine(engine: Any) -> None:
     version = getattr(engine, "version", None)
     if not isinstance(version, str) or not version.strip():
         raise _Refused(EXIT_SETTINGS, "the metrics engine declares no version")
-    if version in (metrics_engine.SCOPED_VERSION, metrics_engine.FULL_STUDY_VERSION):
+    # the scoped and study versions are those that a costing module outside the chain
+    # registers (metrics.registered_costing, amendment 19, 19.3, D2): none in a chain
+    # process, which loads no strict cost module (D3)
+    registered = (getattr(metrics, "registered_costing", None) or (lambda: None))()
+    registered = registered if isinstance(registered, Mapping) else {}
+    scoped = {*(registered.get("scoped_versions") or ()), registered.get("full_study_version")}
+    if version in scoped - {None}:
         raise _Refused(
             EXIT_SETTINGS,
             f"the metrics engine is the scoped version {version!r}, which E1 admits only "
             "with an authenticated costing plan of its own; the launcher takes the "
-            "screening or the strict engine",
+            "screening engine, or on the bench the engine of a bench module",
         )
     for name in ("read_plan", "missing_by_objective"):
         if not hasattr(engine, name):
@@ -1617,7 +1624,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     # 4. E2's engine and the science reads
     gate_inputs = base.gate_inputs
     try:
-        energy_plan = metrics_engine.plan_from_manifest(
+        energy_plan = cost_engine.plan_from_manifest(
             base.manifest,
             product=gate_inputs.product.component,
             components=gate_inputs.component_order,
@@ -2261,7 +2268,14 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
 # -- the command line ----------------------------------------------------------------------
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    make_engine: Callable[[Mapping[str, Any], Any, pb.PlainBase], Any] | None = None,
+) -> int:
+    """The command line. ``make_engine``: the engine of a bench module that runs the
+    launcher with an engine of its own (``tools/bench/run_search_strict.py``; the run's
+    costing is then recorded as ``injected``); None: the chain's screening engine."""
     parser = argparse.ArgumentParser(
         prog="python -m sketch2sim.optim.run_search",
         description="Run one search from a plain base folder (sprint brief A-S1).",
@@ -2277,7 +2291,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--costing",
         choices=COSTINGS,
         default="screening",
-        help="CapEx: A-S2's screening estimate (default) or the strict engine",
+        help="CapEx: A-S2's screening estimate (the only one; a bench run with the strict "
+        "engine goes through tools/bench/run_search_strict.py)",
     )
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--deadline-min", type=float, required=True)
@@ -2354,7 +2369,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         dry_run=args.dry_run,
         solve_budget=args.solve_budget,
         optimizer=optimizer,
-        costing=args.costing,
+        costing="injected" if make_engine is not None else args.costing,
+        make_engine=make_engine,
         protected=args.protected,
         marker=args.marker,
         hv_frame=args.hv_frame,

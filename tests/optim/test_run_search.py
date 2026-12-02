@@ -440,13 +440,14 @@ def test_bad_optimizer_overrides_are_refused_before_c0(tmp_path, changes, words)
     assert not (case.runs / "cs4_s1_test").exists()
 
 
-def test_the_command_line_takes_optimizer_overrides(tmp_path, capsys):
+def test_the_command_line_takes_optimizer_overrides(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(rs, "_default_engine", lambda *args, **kwargs: StandInEngine())
     case = Case(tmp_path)
     argv = [
         "--base", str(case.base), "--variables", str(case.variables),
         "--workbook", str(case.workbook), "--run-folder", str(case.runs / "cli"),
         "--arm", "random", "--seed", "2", "--deadline-min", "5", "--dry-run",
-        "--costing", "strict", "--marker", str(case.marker), "--fork-root", str(tmp_path),
+        "--marker", str(case.marker), "--fork-root", str(tmp_path),
         "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
         "--optimizer", "morris_r=3", "--optimizer", "sobol_factor=1",
     ]
@@ -465,12 +466,13 @@ def test_the_command_line_takes_optimizer_overrides(tmp_path, capsys):
     assert resolved["backbone_evals_per_run"]["value"] == 7
 
 
-def test_the_short_flags_record_the_same_override_and_check_the_range(tmp_path, capsys):
+def test_the_short_flags_record_the_same_override_and_check_the_range(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(rs, "_default_engine", lambda *args, **kwargs: StandInEngine())
     case = Case(tmp_path)
     common = [
         "--base", str(case.base), "--variables", str(case.variables),
         "--workbook", str(case.workbook), "--arm", "random", "--seed", "2",
-        "--deadline-min", "5", "--dry-run", "--costing", "strict",
+        "--deadline-min", "5", "--dry-run",
         "--marker", str(case.marker), "--fork-root", str(tmp_path),
         "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
     ]
@@ -564,7 +566,7 @@ def test_the_default_engine_rebuilds_with_the_stored_material_classes(tmp_path, 
     import types
 
     import sketch2sim.optim as optim_package
-    from sketch2sim.optim import metrics_engine
+    from sketch2sim.optim import cost_engine
 
     calls = {}
 
@@ -575,7 +577,7 @@ def test_the_default_engine_rebuilds_with_the_stored_material_classes(tmp_path, 
     fake_module = types.SimpleNamespace(
         units_from_d0=lambda record: "units", build_cost_table=lambda units: "table"
     )
-    monkeypatch.setattr(metrics_engine, "MetricsEngine", Recorder)
+    monkeypatch.setattr(cost_engine, "MetricsEngine", Recorder)
     monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
     base = pb.check_folder(h.write_base(tmp_path))
@@ -1097,7 +1099,7 @@ def test_the_screening_basis_is_written_before_a_stop_and_a_stored_base_row_with
     rs.screening_basis_step(costing="screening", basis_path=basis, served=False, failed=True, write=undecided)
     with pytest.raises(RuntimeError):  # a costed base row that decides no basis is an error
         rs.screening_basis_step(costing="screening", basis_path=basis, served=False, failed=False, write=undecided)
-    rs.screening_basis_step(costing="strict", basis_path=basis, served=True, failed=False, write=undecided)
+    rs.screening_basis_step(costing="injected", basis_path=basis, served=True, failed=False, write=undecided)
 
 
 def test_a_handle_with_a_word_the_lookup_does_not_serve_is_refused_before_hysys():
@@ -1497,7 +1499,7 @@ def test_the_default_engine_passes_the_base_folders_bed_volumes(monkeypatch):
     import types
 
     import sketch2sim.optim as optim_package
-    from sketch2sim.optim import metrics_engine
+    from sketch2sim.optim import cost_engine
 
     calls = {}
 
@@ -1513,7 +1515,7 @@ def test_the_default_engine_passes_the_base_folders_bed_volumes(monkeypatch):
         units_from_d0=lambda record: "units", build_cost_table=lambda units: "table",
         base_bed_volumes=base_bed_volumes,
     )
-    monkeypatch.setattr(metrics_engine, "MetricsEngine", Recorder)
+    monkeypatch.setattr(cost_engine, "MetricsEngine", Recorder)
     monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
     chain = types.SimpleNamespace(
@@ -1529,12 +1531,12 @@ def test_the_default_engine_passes_the_base_folders_bed_volumes(monkeypatch):
         def __init__(self, *, settings, plan, cost_table=None, costing_scope=None, material_classes=None):
             calls["engine"] = "older"
 
-    monkeypatch.setattr(metrics_engine, "MetricsEngine", Older)
+    monkeypatch.setattr(cost_engine, "MetricsEngine", Older)
     with pytest.raises(rs._Refused, match="cannot take them"):
         rs._default_engine({"sha256": "s"}, "plan", chain)
     rs._default_engine({"sha256": "s"}, "plan", bench)  # the bench base still runs there
     assert calls["engine"] == "older"
-    monkeypatch.setattr(metrics_engine, "MetricsEngine", Recorder)
+    monkeypatch.setattr(cost_engine, "MetricsEngine", Recorder)
     del fake_module.base_bed_volumes  # a tree without A-S2's reader
     with pytest.raises(rs._Refused, match="cannot take them"):
         rs._default_engine({"sha256": "s"}, "plan", chain)
@@ -1545,7 +1547,7 @@ def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
     import types
 
     import sketch2sim.optim as optim_package
-    from sketch2sim.optim import metrics_engine
+    from sketch2sim.optim import cost_engine
 
     base = pb.check_folder(h.write_base(tmp_path))
     calls = {}
@@ -1558,7 +1560,7 @@ def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
         def __init__(self, **kwargs):
             calls["engine"] = kwargs
 
-    monkeypatch.setattr(metrics_engine, "MetricsEngine", Recorder)
+    monkeypatch.setattr(cost_engine, "MetricsEngine", Recorder)
     monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
     rs._default_engine({"sha256": "s"}, "the plan", base)
@@ -1569,10 +1571,8 @@ def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
         "cost_table": "table",
         "costing_scope": "screening",
     }
-    rs._default_engine({"sha256": "s"}, "the plan", base, costing="strict")
-    assert calls["engine"] == {"settings": {"sha256": "s"}, "plan": "the plan"}
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", None)
-    with pytest.raises(rs._Refused, match="--costing strict"):
+    with pytest.raises(rs._Refused, match="screening_sizing"):
         rs._default_engine({"sha256": "s"}, "the plan", base)
 
 
@@ -2021,12 +2021,12 @@ def test_the_dry_run_reports_a_changed_protected_file(tmp_path, monkeypatch):
 def test_the_command_line_dry_run(tmp_path, capsys, monkeypatch):
     import sys
 
+    monkeypatch.setattr(rs, "_default_engine", lambda *args, **kwargs: StandInEngine())
     case = Case(tmp_path)
     argv = [
         "--base", str(case.base), "--variables", str(case.variables),
         "--workbook", str(case.workbook), "--run-folder", str(case.runs / "cli"),
         "--arm", "lhs", "--seed", "7", "--deadline-min", "5", "--dry-run",
-        "--costing", "strict",  # A-S2's screening code joins this branch at the merge
         "--marker", str(case.marker), "--fork-root", str(tmp_path),
         "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
     ]
@@ -2228,3 +2228,88 @@ def test_the_expected_protected_hashes_are_those_of_rules_md_section_5():
     section = section[: section.index("\n## ", 4)]
     for name, digest in rs.PROTECTED_SHA256.items():
         assert f"{name.split('_')[0]} {digest}" in section, name
+
+
+# -- D3 of amendment 19, 19.3: the chain's cost engine, no strict cost module ----------------
+
+
+def test_the_launcher_loads_no_strict_cost_module():
+    # a fresh interpreter: importing the launcher loads cost_engine and none of the four
+    # strict modules (bench modules since A-S2's D1)
+    import os
+    import subprocess
+    import sys
+
+    code = (
+        "import sys; import sketch2sim.optim.run_search; "
+        "print(sorted(m for m in ('metrics_engine', 'sizing', 'capex_costing', 'column_hydraulics') "
+        "if 'sketch2sim.optim.' + m in sys.modules), 'sketch2sim.optim.cost_engine' in sys.modules)"
+    )
+    env = {**os.environ, "PYTHONPATH": str(rs.CODE_TREE)}
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=rs.CODE_TREE,
+                         env=env, check=True)
+    assert out.stdout.strip() == "[] True", out.stdout + out.stderr
+
+
+def test_the_strict_engine_is_not_offered(tmp_path, capsys):
+    assert rs.COSTINGS == ("screening",)
+    case = Case(tmp_path)
+    argv = ["--base", str(case.base), "--variables", str(case.variables), "--workbook", str(case.workbook),
+            "--run-folder", str(case.runs / "cli"), "--arm", "random", "--seed", "1", "--deadline-min", "5"]
+    with pytest.raises(SystemExit) as caught:
+        rs.main([*argv, "--costing", "strict"])
+    assert caught.value.code == 2 and "invalid choice: 'strict'" in capsys.readouterr().err
+
+
+def test_the_energy_plan_comes_from_the_chains_cost_engine(tmp_path, monkeypatch):
+    from sketch2sim.optim import cost_engine
+
+    real, products = cost_engine.plan_from_manifest, []
+
+    def plan_from_manifest(manifest, **kwargs):
+        products.append(kwargs["product"])
+        return real(manifest, **kwargs)
+
+    monkeypatch.setattr(cost_engine, "plan_from_manifest", plan_from_manifest)
+    case = Case(tmp_path)
+    assert case.run() == rs.EXIT_DONE, case.output
+    assert len(products) == 1
+
+
+def test_a_registered_scoped_engine_is_refused(monkeypatch):
+    from sketch2sim.optim import metrics
+
+    registered = {"scoped_versions": ("SYNTHETIC-scoped",), "full_study_version": "SYNTHETIC-study"}
+    monkeypatch.setattr(metrics, "registered_costing", lambda: registered, raising=False)
+
+    class Engine:
+        read_plan = missing_by_objective = None
+
+        def __init__(self, version):
+            self.version = version
+
+        def __call__(self, **kwargs):
+            return {}
+
+    for version in registered["scoped_versions"] + (registered["full_study_version"],):
+        with pytest.raises(rs._Refused, match="scoped version"):
+            rs._check_engine(Engine(version))
+    rs._check_engine(Engine("SYNTHETIC-screening"))
+    monkeypatch.setattr(metrics, "registered_costing", lambda: None, raising=False)
+    rs._check_engine(Engine("SYNTHETIC-scoped"))  # a chain process registers none
+
+
+def test_the_command_line_takes_the_engine_of_a_bench_module(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(rs, "run", lambda **kwargs: seen.update(kwargs) or 0)
+    argv = ["--base", "b", "--variables", "v", "--workbook", "w", "--run-folder", "r", "--arm", "engine",
+            "--seed", "1", "--deadline-min", "5"]
+
+    def engine(settings, plan, base):
+        return None
+
+    assert rs.main(argv, make_engine=engine) == 0
+    assert seen["make_engine"] is engine and seen["costing"] == "injected"
+    seen.clear()
+    assert rs.main(argv) == 0
+    assert seen["make_engine"] is None and seen["costing"] == "screening"
