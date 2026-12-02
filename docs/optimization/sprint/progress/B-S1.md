@@ -2,14 +2,14 @@
 
 HYSYS slot free since 07:24 (UTC, 2 Dec): probe 20 ended at 07:24:05, exit 0, its HYSYS quit, the protected hashes unchanged, the marker removed.
 
-## RESUME (updated 08:01 UTC, 2 Dec)
+## RESUME (updated 08:24 UTC, 2 Dec)
 
 ```
 Machine, folder, branch, last pushed commit: A, C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s1-spec-loop-4de3e3, sprint/b-s1-spec-loop, see git log (this note's commit)
-Task of BRIEF_B-S1_builder.md in progress, and its next action: task 6 (P4) on machine A by the advising session's leave: the commands under "HYSYS runs"; next one review agent reads them, then the fork build of the crop from the main checkout
-HYSYS: none running
+Task of BRIEF_B-S1_builder.md in progress, and its next action: task 6 (P4) on machine A: the fork build of the crop running since 08:22:45 UTC; then the bench basis block copied, D0, stage loop with the agents off, the forced deadline (commands under "HYSYS runs")
+HYSYS: the fork build of task 6, run folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_b-s1_p4_20261202T0830Z, marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_B-S1.md, wall deadline 09:22:44 UTC
 Live calls used in the current builder run: none (no builder run yet; no live call before the key file is in this folder)
-Waiting for: the review agent on task 6's commands
+Waiting for: the fork build's end
 Proposed PARTS lines not yet in PARTS.md: none
 ```
 
