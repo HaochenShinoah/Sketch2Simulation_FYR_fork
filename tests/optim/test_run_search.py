@@ -245,6 +245,7 @@ class Case:
             progress_note=self.note,
             audit=self.audit,
             watchdog=self.watchdog,
+            processes=standin.backend.table,  # the census of the light gate (review, B1)
             echo=self.output.append,
         )
         arguments.update(changes)
@@ -920,6 +921,193 @@ def test_a_try_of_record_ends_on_a_fallback(tmp_path, chooser_hook, observer_hoo
         assert made["stop_on_fallback"] is True  # A4's part of the switch
 
 
+@pytest.mark.parametrize("agent", ["A1", "A2", "A3"])
+def test_a_resumed_try_of_record_judges_each_stored_answer(tmp_path, chooser_hook, observer_hook, agent):
+    # review of the launcher, S1: the same command again on a folder whose stored answer
+    # is a fallback does not pass the switch, though no agent is asked again
+    case = Case(tmp_path, budget=12)
+    first = StubAgents(**{agent.lower(): "fallback" if agent != "A2" else "default"})
+    assert case.run(arm="engine", **agents_on(first)) == 0  # without the switch: kept, listed
+    again = StubAgents()  # a new answer would come from the model
+    assert case.run(arm="engine", **agents_on(again), try_of_record=True) == 11
+    assert again.calls["A1"] == 0 and again.calls["A3"] == 0
+    assert any("try of record" in o and agent in o for o in case.output)
+    outcomes_file = case.runs / "cs4_s1_test" / "agents" / rs.A1_RECORD_FILE
+    assert json.loads(outcomes_file.read_text(encoding="utf-8"))["source"] == first.sources["A1"]
+
+
+def test_a_variables_file_without_a1s_record_is_refused(tmp_path, chooser_hook, observer_hook):
+    case = Case(tmp_path, budget=10)
+    agents = StubAgents()
+    assert case.run(arm="random", **agents_on(agents)) == 0
+    record = case.runs / "cs4_s1_test" / "agents" / rs.A1_RECORD_FILE
+    record.unlink()  # a variables.json that A1 did not write through the launcher
+    assert case.run(arm="random", **agents_on(agents)) == 2
+    assert any("has no record of A1" in o for o in case.output) and agents.calls["A1"] == 1
+
+
+def stub_outcome():
+    return types_ns(
+        report="report.md", delivery=None, finished=True, source_notes=[],
+        verification=types_ns(status="verified_front", front=[{"eval_id": 1}]),
+    )
+
+
+def test_f1_gets_its_own_limit_and_the_gate_closes_before_a3(
+    tmp_path, chooser_hook, observer_hook, monkeypatch
+):
+    # review of the launcher, S2: F1's cold verification is limited from its own start,
+    # and A3 (no HYSYS) runs after the gate has closed and the watchdog ended
+    from sketch2sim.optim import pareto_run
+
+    case = Case(tmp_path, budget=12)
+    monkeypatch.setattr(pareto_run, "finish_nominal_search", lambda *a, **k: stub_outcome())
+    agents, seen = StubAgents(), {}
+    real = agents.tradeoff
+
+    def tradeoff(folder, rows, base_case_id, ctx):
+        seen["marker"], seen["events"] = case.marker.exists(), list(case.watchdog.events)
+        return real(folder, rows, base_case_id, ctx)
+
+    hooks = dataclasses.replace(agents.hooks(), write_tradeoff=tradeoff)
+    code = case.run(
+        arm="engine", agents=True, variables=None, agent_hooks=hooks,
+        a4_hooks=StubA4().hooks(), verify_front=True,
+    )
+    assert code == 0 and seen["marker"] is False
+    [(_, run_limit), (_, f1_limit), cancelled] = seen["events"]
+    assert f1_limit == 60.0 * rs.WATCH_F1_MIN and run_limit > 60.0 * 60
+    assert cancelled == ("cancel", False)
+
+
+def test_an_error_of_a3_or_of_the_counts_is_recorded_and_ends_only_a_try_of_record(
+    tmp_path, chooser_hook, observer_hook
+):
+    # review of the launcher, S3: steps after HYSYS never turn a stored search into exit 5
+    class Refusal(ValueError):
+        pass
+
+    def broken(*args):
+        raise RuntimeError("a pin mismatch, as a stand-in")
+
+    def refused(*args):
+        raise Refusal("no verified point")
+
+    def unreadable(log_dir):
+        raise OSError("the call log cannot be read")
+
+    for name, tradeoff, switch, code, a3 in [
+        ("plain", broken, False, 0, {"source": None, "error": "RuntimeError: a pin mismatch, as a stand-in"}),
+        ("record", broken, True, 11, None),
+        ("refused", refused, True, 0, {"not_run": "no verified point"}),
+    ]:
+        case = Case(tmp_path / name, budget=12)
+        hooks = dataclasses.replace(
+            StubAgents().hooks(), write_tradeoff=tradeoff, summarize=unreadable, a3_input_error=Refusal
+        )
+        assert case.run(
+            arm="engine", agents=True, variables=None, agent_hooks=hooks,
+            a4_hooks=StubA4().hooks(), try_of_record=switch,
+        ) == code
+        agents = case.summary()["agents"]
+        assert agents["summary"] == {"error": "OSError: the call log cannot be read"}
+        if a3 is not None:
+            assert agents["outcomes"]["A3"] == a3
+        else:
+            assert "A3 failed" in case.manifest()["invocations"][-1]["ended"]
+
+
+def test_run_audit_never_raises(tmp_path):
+    tree, run = tmp_path / "tree", tmp_path / "run"
+    run.mkdir()
+    write_tool(tree, "pass\n")
+
+    def undecodable(*args, **kwargs):
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+
+    record = rs.run_audit(run, tree=tree, runner=undecodable)
+    assert record["note"].startswith("audit failed: UnicodeDecodeError")
+
+
+def test_a_hysys_left_behind_keeps_the_marker(tmp_path):
+    # review of the launcher, B1: a HYSYS of the run that still runs at the end keeps the
+    # marker; the protected files are compared all the same
+    case = Case(tmp_path, budget=10)
+    standin = h.StandIn()
+
+    def stray(copy_path):  # a HYSYS that appears during the run and is not ended
+        standin.backend.table.processes[424242] = fake.Entry(5, standin.backend.clock.now)
+
+    standin.on_session = stray
+    assert case.run(arm="random", standin=standin) == 5
+    text = case.marker.read_text(encoding="utf-8")
+    assert "HYSYS LEFT BEHIND" in text and "424242" in text
+    ended = case.manifest()["invocations"][-1]
+    assert "left behind" in ended["ended"] and ended["audit"]["note"].endswith("left behind")
+    assert any(o.startswith("protected ") for o in case.output)  # the hashes compared
+
+
+def test_left_behind_names_kept_ids_new_processes_and_an_unreadable_census():
+    from sketch2sim.optim.hysys import processes as hp
+
+    class Table:
+        def __init__(self, running=(), fail=False):
+            self.running, self.fail = running, fail
+
+        def listed(self):
+            if self.fail:
+                raise hp.ProcessTableError("tasklist failed")
+            return list(self.running)
+
+        def entries(self, pids):
+            return {p: fake.Entry(3, 1.0) for p in pids}
+
+    kept = types_ns(own_pid=77)  # a session that could not end its own process
+    assert rs.left_behind(Table([1, 2]), frozenset({1}), [kept, types_ns(own_pid=None)]) == [2, 77]
+    assert rs.left_behind(Table([1]), frozenset({1}), []) == []
+    assert rs.left_behind(Table(fail=True), frozenset(), [])[0].startswith(
+        "the HYSYS processes could not be listed"
+    )
+    assert rs.left_behind(None, None, [kept]) == [77]
+
+
+def test_the_screening_basis_is_written_before_a_stop_and_a_stored_base_row_without_it_is_named(tmp_path):
+    # review of the launcher, S4
+    basis = tmp_path / rs.SCREENING_BASIS
+    written = []
+
+    def write():
+        written.append(1)
+        basis.write_text("{}", encoding="utf-8")
+
+    rs.screening_basis_step(costing="screening", basis_path=basis, served=False, failed=True, write=write)
+    assert written == [1] and basis.is_file()  # an unsized base row: the basis first, then the stop
+    rs.screening_basis_step(costing="screening", basis_path=basis, served=True, failed=False, write=write)
+    assert written == [1]  # once
+    basis.unlink()
+    with pytest.raises(rs.AskHaochen, match="cannot be rebuilt from a stored row"):
+        rs.screening_basis_step(costing="screening", basis_path=basis, served=True, failed=False, write=write)
+
+    def undecided():
+        raise RuntimeError("material classes are not decided yet")
+
+    rs.screening_basis_step(costing="screening", basis_path=basis, served=False, failed=True, write=undecided)
+    with pytest.raises(RuntimeError):  # a costed base row that decides no basis is an error
+        rs.screening_basis_step(costing="screening", basis_path=basis, served=False, failed=False, write=undecided)
+    rs.screening_basis_step(costing="strict", basis_path=basis, served=True, failed=False, write=undecided)
+
+
+def test_a_handle_with_a_word_the_lookup_does_not_serve_is_refused_before_hysys():
+    # review of the launcher, N3: column_energy_stream is a word of the plan, not of the lookup
+    plan = pb.LookupPlan(
+        lookup_names={"column_energy_stream": frozenset({"Q-cond"}), "stream": frozenset({"S1"})},
+        column="Col",
+    )
+    variable = types_ns(id="v1", hysys_handle=types_ns(object="column_energy_stream", name="Q-cond"))
+    parsed = types_ns(all_variables=lambda: [variable])
+    assert rs._handle_problems(parsed, plan) == ["v1 (column_energy_stream 'Q-cond')"]
+
+
 def test_without_the_switch_a_fallback_is_listed_and_the_run_goes_on(
     tmp_path, chooser_hook, observer_hook
 ):
@@ -1125,9 +1313,9 @@ def test_each_new_hysys_pid_goes_into_the_marker(tmp_path, monkeypatch):
                 backend.table.kill(backend.pid, backend.table.processes[backend.pid].started)
         return real_gate(**kwargs)
 
-    def close(self):
+    def close(self, left_behind=()):
         texts.append(self.marker.read_text(encoding="utf-8"))
-        return real_close(self)
+        return real_close(self, left_behind)
 
     monkeypatch.setattr(gate, "run_gate", run_gate)
     monkeypatch.setattr(rs.LightGate, "close", close)
