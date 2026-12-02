@@ -2715,11 +2715,14 @@ def _ending(monkeypatch, endings):
         index = names.index(run.name)
         seen.append(run.name)
         real(evaluate, space, subproblem, run, archive, checkpoints, **options)
-        if endings.get(index) == "unresolved":
+        if endings.get(index) in ("unresolved", "unauthenticated"):
+            why = (
+                "a stand-in of this test"
+                if endings[index] == "unresolved"
+                else "unauthenticated source for the constraint reread"
+            )
             raise backbone._UnknownPoint(
-                backbone.NumericalIdentity(
-                    "constraint", (0.0, 1.0, 0.5), (7, 9), "a stand-in of this test"
-                )
+                backbone.NumericalIdentity("constraint", (0.0, 1.0, 0.5), (7, 9), why)
             )
         if index in endings:
             run.reason = endings[index]
@@ -2769,6 +2772,7 @@ def test_phase_3_follows_a_backbone_whose_only_incomplete_run_is_unresolved(
                 "objective_calls": result.backbone.runs[3].objective_calls,
                 "context": "constraint",
                 "candidate_eval_ids": [7, 9],
+                "identity_reason": "a stand-in of this test",
             }
         ],
         "not_started": [5],
@@ -2905,3 +2909,73 @@ def test_the_rehearsals_profile_goes_on_to_phase_3_on_the_stand_in(
         (r["subproblem"], r["name"], r["objective_calls"], r["candidate_eval_ids"])
         for r in unresolved["runs"]
     ] == [(4, "min OpEx under CapEx cap", 19, [261, 288])]
+    assert [r["identity_reason"] for r in unresolved["runs"]] == [
+        "several possible measured origins in the all-shift enclosure"
+    ]
+
+
+# -- the two follow-ups of the advising session's reviewer on eb53977 (2 Dec, 22:08) ----
+
+
+def test_an_unauthenticated_solver_never_takes_the_opt_in(tmp_path, monkeypatch):
+    """When the solver is not the audited SciPy, the backbone cannot tie any re-read to a
+    measured row and ends on the same reason ("unauthenticated source ..."). The opt-in
+    must not send such a search quietly into phase 3: it stops before phase 3 as
+    without the opt-in."""
+    _scripted_densify(monkeypatch)
+    _ending(monkeypatch, {3: "unauthenticated"})
+    result = dispatch(_port(), SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
+    assert result.stop_rule is None and _origins(tmp_path)["densify"] == 0
+    assert DENSIFY_KEY not in _search_json(tmp_path)
+    (event,) = [e for e in result.events if e.get("backbone") == "incomplete"]
+    assert [(i["subproblem"], i["reason"]) for i in event["blocking_runs"]] == [
+        (4, UNRESOLVED)
+    ]
+
+
+def _cut_in_phase_3(tmp_path, monkeypatch):
+    """A search opted in, cut off at its third densify point; returns its port."""
+    _scripted_densify(monkeypatch)
+    _ending(monkeypatch, {3: "unresolved"})
+    port, densify = _port(), []
+
+    def cut(request):
+        if request.origin == "densify":
+            densify.append(request)
+            if len(densify) == 3:
+                raise _PowerCut("stopped at the third densify point")
+        return port.evaluate(request)
+
+    with pytest.raises(_PowerCut):
+        dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS, evaluate=cut, **OPT_IN)
+    return port
+
+
+def _rewrite_key(folder, change):
+    path = folder / "search.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    change(data[DENSIFY_KEY])
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_a_resume_stops_by_name_when_the_stored_key_differs(tmp_path, monkeypatch):
+    """On a resume the stored key is compared with the replayed backbone's; a difference
+    stops the search by name before phase 3 goes on, and nothing is written."""
+    port = _cut_in_phase_3(tmp_path, monkeypatch)
+    _rewrite_key(tmp_path, lambda key: key["runs"][0].update(candidate_eval_ids=[8]))
+    before = bytes_in(tmp_path)
+    with pytest.raises(ConfigError, match=f"the stored {DENSIFY_KEY} differs"):
+        dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
+    assert bytes_in(tmp_path) == before
+
+
+def test_a_key_written_before_the_identity_reason_still_resumes(tmp_path, monkeypatch):
+    """A key in the form of eb53977 (no ``identity_reason``; the rehearsal D1-2 writes it)
+    is compared without that field: the search resumes to its solve budget and the
+    stored key is not rewritten."""
+    port = _cut_in_phase_3(tmp_path, monkeypatch)
+    _rewrite_key(tmp_path, lambda key: [run.pop("identity_reason") for run in key["runs"]])
+    old = _search_json(tmp_path)[DENSIFY_KEY]
+    result = dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS)
+    assert result.stop_rule == loop.STOP_BUDGET and _origins(tmp_path)["densify"] > 2
+    assert _search_json(tmp_path)[DENSIFY_KEY] == old

@@ -115,8 +115,15 @@ before phase 3; without the opt-in every incomplete backbone does, as before."""
 
 DENSIFY_AFTER_UNRESOLVED = "densify_after_unresolved_backbone"
 """The key of ``search.json`` written when phase 3 starts after such a backbone: the reason,
-each run that ended on it (its subproblem number, name, calls, and the identity's context
-and candidate rows) and the subproblem numbers of the runs that never started."""
+each run that ended on it (its subproblem number, name, calls, and the identity's context,
+candidate rows and own reason) and the subproblem numbers of the runs that never started.
+A resume compares it with the replayed backbone and stops by name on a difference."""
+
+UNAUTHENTICATED_SOLVER = "unauthenticated source for the "
+"""The start of the identity's own reason when the solver is not the audited SciPy: the
+backbone ties a re-read to a measured row only for its native solver. The opt-in never
+applies to it, so a search on another solver stops before phase 3 as before (the advising
+session's reviewer, 2 December 2026)."""
 
 _MISSING = object()
 _SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -1554,13 +1561,18 @@ class _FourPhaseSearch(Search):
                 ),
             )
             self._report_backbone(backbone_result)
+            stored = self.record.get(DENSIFY_AFTER_UNRESOLVED, _MISSING)
             unresolved = (
                 _unresolved_backbone(backbone_result)
-                if self.densify_after_unresolved
-                or DENSIFY_AFTER_UNRESOLVED in self.record.data  # a resume follows it
+                if self.densify_after_unresolved or stored is not _MISSING
                 else None
             )
-            if unresolved is not None:
+            if stored is not _MISSING and not _same_unresolved(stored, unresolved):
+                raise ConfigError(
+                    f"the stored {DENSIFY_AFTER_UNRESOLVED} differs from the replayed "
+                    "backbone; the search stops before phase 3"
+                )
+            if unresolved is not None and stored is _MISSING:
                 # No {"backbone": "incomplete"} event: its readers take it for a search
                 # that stopped after its backbone (base_store_evidence, search_evidence).
                 self.record.set(DENSIFY_AFTER_UNRESOLVED, unresolved)
@@ -1623,15 +1635,19 @@ class _FourPhaseSearch(Search):
 
 def _unresolved_backbone(result: backbone.BackboneResult) -> dict[str, Any] | None:
     """The record of an incomplete backbone whose only incomplete runs ended on
-    ``UNRESOLVED_BACKBONE_RUN``, or None (a completed backbone, or one that phase 3 must
-    not follow). The runs after such a run never started: ``run_backbone`` returns there."""
+    ``UNRESOLVED_BACKBONE_RUN`` with an identity of the audited solver, or None (a
+    completed backbone, or one that phase 3 must not follow). The runs after such a run
+    never started: ``run_backbone`` returns there."""
     if result.completed:
         return None
     ended = [
         (index, run) for index, run in enumerate(result.runs, 1) if not run.completed
     ]
     if not ended or any(
-        run.reason != UNRESOLVED_BACKBONE_RUN or run.unsupported_caps
+        run.reason != UNRESOLVED_BACKBONE_RUN
+        or run.unsupported_caps
+        or run.numerical_identity is None
+        or run.numerical_identity.reason.startswith(UNAUTHENTICATED_SOLVER)
         for _, run in ended
     ):
         return None
@@ -1644,12 +1660,11 @@ def _unresolved_backbone(result: backbone.BackboneResult) -> dict[str, Any] | No
                 "name": run.name,
                 "reason": run.reason,
                 "objective_calls": run.objective_calls,
-                "context": None if identity is None else identity.context,
-                "candidate_eval_ids": (
-                    []
-                    if identity is None
-                    else [int(eval_id) for eval_id in identity.candidate_eval_ids]
-                ),
+                "context": identity.context,
+                "candidate_eval_ids": [
+                    int(eval_id) for eval_id in identity.candidate_eval_ids
+                ],
+                "identity_reason": identity.reason,
             }
         )
     return {
@@ -1658,6 +1673,26 @@ def _unresolved_backbone(result: backbone.BackboneResult) -> dict[str, Any] | No
         # five subproblems, as BackboneResult.completed counts them
         "not_started": list(range(len(result.runs) + 1, 6)),
     }
+
+
+def _same_unresolved(stored: Any, replayed: dict[str, Any] | None) -> bool:
+    """Whether a stored ``DENSIFY_AFTER_UNRESOLVED`` equals the replayed backbone's. A key
+    written before the identity's own reason was stored (``eb53977``) is compared without
+    that field, so that such a search can resume."""
+    if replayed is None or not isinstance(stored, dict):
+        return False
+    runs = stored.get("runs")
+    if isinstance(runs, list) and any(
+        isinstance(run, dict) and "identity_reason" not in run for run in runs
+    ):
+        replayed = {
+            **replayed,
+            "runs": [
+                {k: v for k, v in run.items() if k != "identity_reason"}
+                for run in replayed["runs"]
+            ],
+        }
+    return stored == replayed
 
 
 @dataclass(frozen=True)
