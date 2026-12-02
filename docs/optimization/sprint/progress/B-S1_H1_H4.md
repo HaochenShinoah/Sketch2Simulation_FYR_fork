@@ -14,18 +14,18 @@ None open. B-S1 answered H5's four points yes (row H5 lists them). H4's two ques
 - From 6fb0890, the records name `<Member>.SetValue` and `ComponentMolarFraction.SetValues`, access `call`. The registry verifies these.
 - The test `test_the_real_seed_under_the_callers_hold_writes_through_verified_members` shows this on an integrated tree. It passes with 0172814 and fails with a411009.
 
-## State (23:23 UTC, Wed 2 Dec)
+## State (23:25 UTC, Wed 2 Dec)
 
 - H1: done (row H1, `77a371f`).
 - H4: done (row H4, `b66c31b`). Both of its questions are answered (B-S1's `aaba2ea`; section "Questions for B-S1").
 - H5: done (row H5, `6e9b5d0`). Its guard inputs are B-S1's `88f6361` and `7f83866`, read as they are. Its tests also pass on a clean export of 5da8789, the build for part tests (row H5). Probe 33 checked its structure step on HYSYS. B-S1's wiring (`dd9d194`) calls it from stage `d0`, and added a public `refusals()` to `reflux_fold.py` (section "Decisions received").
-- H7: done (row H7, `84051e8`): point 12's stand-in tests in `tests/optim/test_spec_loop_reflux_fold.py`, and the draft of B-S1's list "Budgets and caps" in section "Budgets and caps", for B-S1 to adopt. Amendment 22, 22.4, answers the chain side of the lists, the draft's three points among them (section "Decisions received").
+- H7: done (row H7, `84051e8`): point 12's stand-in tests in `tests/optim/test_spec_loop_reflux_fold.py`, and the draft of B-S1's list "Budgets and caps" in section "Budgets and caps", for B-S1 to adopt. Amendment 22, 22.4, answers the chain side of the lists, the draft's three points among them (section "Decisions received"). B-S1 writes the list itself by Thu 3 Dec, 12:00.
 - H7b: done (row H7b, `3e87af0`): the chain folder of the `record_check` tests is written by stage `d0`'s own functions at `dd9d194`.
-- H10 (amendment 22, 22.8, item 4, and 22.12, item 5): R38's three failing tests and the stand-in test of `END_RESERVE_S`. Not started. It starts when `RULES.md`, section 4, names its files; the advising session enters them there once B-S1 has named them in its note. At `ea83504` the row names none, and `B-S1.md` at `c1a905d` names none. Its dates are B-S1's for the same findings: `END_RESERVE_S` Thu 3 Dec, 18:00; R38 Fri 4 Dec, 18:00.
+- H10 (amendment 22, 22.8, items 4 and 9, and 22.12, item 5): R38's three failing tests (the fold's read-back and step 7's ends check) and the stand-in test of `END_RESERVE_S` (22.4, item 5), in the new file `tests/optim/test_spec_loop_r38_end_reserve.py` (B-S1's message, received here at 23:25 UTC). Not started. It starts when both hold: `RULES.md`, section 4, the helpers' row, names that file (the advising session enters it), and B-S1 has written the interface in its note's section H10. B-S1 messages this session when both hold. Its dates are B-S1's for the same findings: `END_RESERVE_S` Thu 3 Dec, 18:00; R38 Fri 4 Dec, 18:00.
 - Amendments 21, 21A, 21B and 22: read at the head of `sprint/dec7` as each came (`cbbfdaa`, `987666a`, then `ea83504`).
-- Tests: this session runs no pytest while a marker `HYSYS_IN_USE_*` stands in `logs\notes_B` (section "Decisions received", amendment 22). None stood at 23:23 UTC.
-- Next action: none until H10's files are named; then H10.
-- Waits on: B-S1, to name H10's files in its note (22.12, item 4), and the advising session, to enter them in `RULES.md`, section 4.
+- Tests: no pytest on machine B while any file `logs\notes_B\HYSYS_IN_USE_*.md` exists (B-S1's rule since its message of 23:25 UTC: amendment 22, 22.7, item 1, applied to machine B). A commit made while a marker stands stays local; its tests run once the marker is gone, and then it is pushed. B-S1's marker for task 7's two HYSYS runs may stand for up to about 2 hours. None stood at 23:25 UTC.
+- Next action: none until B-S1's message that both conditions of H10 hold; then H10.
+- Waits on: B-S1, for the interface in its note's section H10 and its message, and the advising session, to enter the file in `RULES.md`, section 4.
 
 ## Decisions received
 
@@ -57,6 +57,11 @@ None open. B-S1 answered H5's four points yes (row H5 lists them). H4's two ques
   - 22.8, item 9, R36, the one new failure of `02ebc53` (22.10): `test_agents_basis.py::test_until_the_fold_is_built_each_return_found_stops_by_d0s_name`, an `AttributeError` at `reflux_fold.py:335`. Read here at `02ebc53`: the test passes `object()` as the build and expects the detection's fallback, which holds only while the fold's module is not in the checkout. With `reflux_fold.py` in the build, `basis_agent.fold_from_spec_loop` calls `fold_returns`, which reads `build.column_feeds` (line 335, in `_ways`); the fold's interface takes the `ForkBuild` of `d0_driver.read_fork_build` (`B-S1.md`, section H5). R36 goes to B-S2 (Thu 3 Dec, 18:00): force the fallback in that test, and add two stage tests through `load_seam` on neutral records. Nothing in `reflux_fold.py` changes for it.
   - 22.12, item 4 (B-S1): name the files of H9 and H10 in its note; `END_RESERVE_S` by Thu 3 Dec, 18:00. Item 5 (the helpers): H9 is the third session's (R35's stand-in tests and R39), H10 this session's; each starts when `RULES.md`, section 4, names its files, with B-S1's dates for the same findings. B-S1's message headed 22:58 UTC gave the third session a task it calls H9, the named stops R24 and R26 (`c1a905d`); that is another task than the amendment's H9 (the third session's note, `B-S1_H3.md`, question 7, asks B-S1 which name it keeps). Here "H10" means the amendment's H10 unless B-S1 says otherwise.
   - 22.2, item 5 (P2's caveats, read beside): amendment 20's fold clause was not exercised by NG1 (b)'s chain run on whole cs4 (no foldable return).
+- **B-S1's message on amendment 22** (received here at 23:25 UTC): received.
+  - (a) H10: R38's three failing tests (the fold's read-back and step 7's ends check) and the stand-in test of `END_RESERVE_S`, in the new file `tests/optim/test_spec_loop_r38_end_reserve.py`. It starts only when `RULES.md`, section 4, the helpers' row, names that file and B-S1 has written the interface in its note's section H10. B-S1 messages this session when both hold (section "State").
+  - (b) From now on, no pytest on machine B while any file `logs\notes_B\HYSYS_IN_USE_*.md` exists: amendment 22, 22.7, item 1, which names machine A, applied by B-S1 to machine B. It replaces this session's own reading in the bullet above. B-S1 starts task 7's two HYSYS runs, and its marker may stand for up to about 2 hours. A commit made meanwhile stays local; its tests run once the marker is gone, and then it is pushed.
+  - (c) 22.4, items 5, 8 and 18, answers the H7 draft of the list "Budgets and caps"; B-S1 writes the list itself by Thu 3 Dec, 12:00.
+  - Nothing else is asked of this session now.
 
 ## Budgets and caps (amendment 21, 21.3, point 1)
 
