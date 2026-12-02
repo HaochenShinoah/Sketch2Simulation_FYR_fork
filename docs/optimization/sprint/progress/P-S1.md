@@ -1,13 +1,28 @@
 # P-S1 progress (the paper tools, machine A, branch sprint/p-s1-paper-tools)
 
+## Pushed without a test run on machine A
+
+On the advising session's ruling of 2 Dec, 23:37 (D1-2's marker `HYSYS_IN_USE_A-S1.md` stands; no pytest on machine A while it stands). Each commit below holds complete code; its tests were written, parsed and traced by hand, never run. The suite runner on machine C counts as their run for every test it runs; what it skips stays owed and is run on machine A when no marker stands.
+
+| Commit | What | Test files owed |
+|---|---|---|
+| 3de9fdf | T7: `tools/paper/pack_run.py` (R31), review 4 fixed | `tests/paper/test_pack_run.py` (15 tests; `test_a_link_inside_the_folder_is_refused` skips where Windows refuses a symbolic link; `test_a_junction_inside_the_folder_is_refused` needs Windows) |
+| 6d248a5 | the note only | none |
+| 6b72859 | T8: two R37 path tokens in `tools/paper/no_cs4_tokens.txt`; T9: check (f) of `tools/paper/audit_open_book.py`, `tests/paper/web_block_cases.json`, review 5 fixed; the count of 458b060 | `tests/paper/test_audit_open_book.py` (5 new tests, and the 7 old ones again); `tests/paper/test_audit_no_cs4.py` (the token list changed; its tests use made-up lists, run once for safety) |
+
+Owed on machine A in any case: the whole `tests/paper` suite once no marker stands (pushed tests: rows T7 to T9).
+
 ## RESUME
 
 - **Un-parked on 2 Dec at 21:07 UTC** by the advising session (Haochen: spare usage). Its four tasks: (1) the bench path tokens of amendment 19, 19.3, D8, and the count of build 02ebc53: DONE (row T6); (2) the outside reviewer's findings that name P-S1 (amendment 21A, 21A.6): none is addressed to P-S1; R13's open point answered (section "Budgets and caps, and the outside review"); (3) amendment 21, 21.3, point 1: the line under "Budgets and caps": DONE; (4) R31: a PROPOSAL of a tool that packs a run folder of record (section "Proposal: packing a run folder of record (R31)"); not built, Haochen decides where archives are kept.
 - Machine A. Working folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\p-s1-paper-tools-9472cf`, branch `sprint/p-s1-paper-tools`. Brief: `docs/optimization/sprint/briefs/BRIEF_P-S1_audits.md` (read it with `git show origin/sprint/dec7:<path>`), with amendments 10 to the last one. Start prompt: `START_PROMPTS.md`, section D, "P-S1, the audits and the paper tables".
 - Last commit: see `git log -1` (this RESUME block is rewritten at every step).
 - State: tasks 0 to 4 done and reviewed; task 5 on 3708b9b and on 02ebc53 (section "The no-cs4 audit on sprint/int-gen-1"); rows T5a, T5b, R5 (review 3) and T6 done. `tests/paper`: 100 passed (21:12 UTC, no HYSYS marker standing).
-- Exact next step: the advising session's word on the R31 proposal (build it or not). Otherwise task 5 at the next build of `sprint/int-gen-1` (Thu 08:00), the count of the build that holds A-S2's and A-S1's commits of 19.3, steps (1) to (5), before Fri 20:00, and task 6 from Sat 5 Dec. If nothing is asked before the advising session's PAUSE: write PARKED and stop.
-- Waits on whom: the advising session (the R31 proposal). R-S1 and B-S1, how a cold seed's write-log line is marked (requests below). B-S1: the name of the case-free extract of the verified call list (amendment 12, 12.2, item 2). A-S2 and A-S1: the steps of 19.3 that bring the cost files to 0 hits.
+- **Since 22:07 UTC (the advising session's message):** R31's packing tool is BUILT (row T7: `tools/paper/pack_run.py`, `tests/paper/test_pack_run.py`), reviewed by one review agent (review 4, read only) and fixed once. **Its tests have NOT run yet**: a search holds machine A's HYSYS since 21:58 (marker `HYSYS_IN_USE_A-S1.md`), and no pytest runs on machine A while a marker stands. The commit of row T7 is LOCAL ONLY: push it only after `tests/paper` has run green.
+- **Since 23:15 UTC (amendment 22; the advising session's message):** the count of build 458b060 is done (69 hits; section "The build 458b060"); R37's two tokens are added (row T8); check (f) of the open-book audit (22.6) is written with its stand-in tests and the shared case file `tests/paper/web_block_cases.json` (row T9), and one review agent reads it. Rows T7 to T9 are LOCAL commits: their tests have not run (the marker `HYSYS_IN_USE_A-S1.md` of the search D1-2 stands since 21:58; its deadline is Fri 4 Dec, 05:58).
+- **23:37 UTC, the advising session's ruling:** rows T7 to T9 pushed without a test run on machine A (block above). Machine C's suite runner tests each new head of `sprint/int-gen-1`; its counts stand in `progress/SUITES_C.md` on `origin/sprint/c-suites`.
+- Exact next step: (1) after the night build of about 00:15: count its bench path tokens per stream into this note; (2) at about 01:20: read SUITES_C.md for failures in `tests/paper`, fix them locally, push again; (3) the outside reviewer's findings that the advising session sends; (4) meanwhile task 6 (the paper tables) on stand-ins, local commits; (5) when no `HYSYS_IN_USE_*` marker stands: run `tests/paper` on machine A, then clear the block above.
+- Waits on whom: C-R, the shared cases, `--block-list` in stage `audit` and the keys of `web/block_list.json` (request below). R-S1 and B-S1, how a cold seed's write-log line is marked (requests below). B-S1: the name of the case-free extract of the verified call list (amendment 12, 12.2, item 2). A-S2 and A-S1: the steps of 19.3 that bring the cost files to 0 hits.
 - Rules since amendment 13 that bind this stream: no pytest run on machine A while any `HYSYS_IN_USE_*` marker stands in `logs\notes_A` (amendment 19A; 21.2, point 7); from 88 % of the account's week, pause at a step boundary; at the advising session's PAUSE: finish the step, RESUME block, commit, push, stop.
 - Outside git (git-ignored `logs/notes_A/` of this worktree): `p_s1_audit_intgen_02ebc53.json` and `.txt` (the count of 02ebc53, token list of row T6), `p_s1_audit_intgen_02ebc53_oldlist.json` (the same tree with the token list of 453f598), `p_s1_audit_intgen_3708b9b_r3.json` and `.txt` (the count of record of 3708b9b), the earlier outputs of 3708b9b, `p_s1_plants_3708b9b/`, `p_s1_audit_self.json`, and the baselines of the morning.
 
@@ -82,6 +97,8 @@ Rules: never start HYSYS, make no live model call, write no value of a test case
 - **Amendment 21A** (the look of 19:17): 21A.6, the outside reviewer's findings R5 to R33: none is addressed to P-S1; R13 asks "whether the no-cs4 audit counts the line" of `settings/catalogue.py`: answered below; R31 (no passed row of `PARTS.md` can be checked from the repository): the advising session asks P-S1 for a proposal (its message of 21:07), below; 21A.8, item 3 (where the run folders of record are kept) is Haochen's.
 - **RULES.md rules 21 to 24 and section 4, my row** (read at 987666a): unchanged for P-S1 except rule 24 (amendment 21).
 - **The advising session's message of 2 Dec, 21:07 UTC**: un-parked; the four tasks of the RESUME block; no pytest while a `HYSYS_IN_USE_*` marker stands; PAUSE before the account switch.
+- **Amendment 22** (Haochen's word of 2 Dec, about 22:39, "Yes, accept 1 to 14"; read at about 23:16 UTC at `ea83504`: 22.1, 22.6, 22.7, 22.8 and 22.12 in full, the rest by the lines that name P-S1). For P-S1 (22.12, item 9): check (f) of `audit_open_book.py` (22.6: `--block-list FILE` per part, a refusal when a SHA-256 differs from `web/block_list.json`, the matching of sentence 5 over every `url`, `final_url` and saved hit, a copy that imports nothing of the chain, stand-in cases shared with C-R's tests), by Fri 4 Dec, 12:00 (code: pushed by Fri 10:00); R37's tokens for the bench files (22.8, item 9), Fri 4 Dec, 12:00; `pack_run.py` in time for the R31 lists of Fri 4 Dec, 18:00 (22.8, item 8: build it as proposed, one review agent, stand-in tests). 22.3, item 17: RULED, no limit of P-S1 ends a cs4 run. 22.7, item 1: while any `HYSYS_IN_USE_*` marker stands, no pytest on machine A; commit locally, test and push when none stands; a date that needs a test run holds only then. 22.7, item 8: 458b060 becomes the build for part tests once the suite runner shows no new failure against 02ebc53. 22.6, sentence 9: for a test, only the holder of the test inputs runs check (f) with the case part.
+- **The advising session's messages of 22:07 and 23:15 UTC**: build R31's tool; "values by origin" and the PARTS renderer if not done (they are: rows T2, T4, T5b); count 458b060 per owner; push only after the tests have run.
 - **The advising session's start message of this session** (2 Dec, about 14:40 UTC): follow the prompt of `START_PROMPTS.md` section D; record amendments 12 and 13; run the audit on `wt_int_gen` first, then the plants; build the two new classes with stand-in tests; PARKED when no step is left; at every step `git fetch`, read any new amendment, read the clock with a command before writing a time.
 
 ## Done
@@ -106,12 +123,81 @@ Rules: never start HYSYS, make no live model call, write no value of a test case
 | T5b | `results_index.py`: the launcher's run folder is also looked for two levels down, as `<chain run folder>/search/<run_id>/` (amendment 12, 12.3, P-S1, point 4; C-R's correction, point 3), the newest run id read when there are several (a note names it), and a try that stopped before its search found there by its agents' folder. `values_by_origin.py`: (1) a section run (amendment 12, 12.2, item 10): `handover.json` `remark` exactly "a published design exists; its feed is a solved stream of that design"; its values of origin `answer` whose `ref` is the `id` of an entry of the sheet's `answers.json` `values` with `location.role` `feed` stand in the row "section feed from the published solution", not in "user sheet"; the sheet is `--answers FILE`, else the `--answers` of `run_case_command.json` (also `--answers=...`; a relative path looked for from the working folder and each folder above the run folder); a fifth check: the sheet hashes to `chain.user_sheet.answers_sha256`; a section run with no sheet found is refused (exit 2). (2) The cold seeds (amendment 11, 11.3): values of origin `rule` whose last good write-log line has `by` `step:recycle`; "Cold seeds ...: N value(s) on M stream(s)" always printed, each marked in its table; the CSV has a new last column `row` | `tests/paper/test_values_by_origin.py`: 11 passed (new: a section run, with `--answers=` too; a remark that is not exact; a sheet with another hash, no sheet found, a sheet named by hand; cold seeds against a rule value by another writer and an agent's estimate by the recycle step, and 0 printed). `tests/paper/test_results_index.py`: 11 passed (new: the search run two levels down, two tries, a try with only its agents). `tests/paper`: 96 passed | b0d5ca7 |
 | R5 | Review 3 fixes (section "Review 3"). `audit_no_cs4.py`: a comment or docstring that names a token no longer hides the code hit of a joined path or joined string on its line (M1; the old code had it too): the skip and the per-line de-duplication now tell a note from code; the registry is read leaf by leaf of its parsed JSON with each leaf's own key and its position (S1: two keys on one line, an escaped token); a registry missing from the tree is listed, one that is not UTF-8 JSON refused (N3); a workbook's text members are read by their text with the runs of a string joined, every other member read as text, a binary member listed (S4); UTF-16 and UTF-32 fork texts read by their byte-order mark (N3); an agent's text inside a fork folder counted once, by the string audit (N1). `values_by_origin.py`: a cold seed is a value of origin `rule` on a stream whose last good line has `by` `step:recycle` or lies in the `write_seq` range of a `steps/<n>_recycle.json` record (S2); the sheet of a section run is first the path that `run_case_command.json` records under `inputs.answers.path` (S3); the CSV's `name_in_tables` reads the section-feed row for those values (N5). `test_results_index.py`: the two-levels-down test asserts the outcome (S5) | `tests/paper`: 100 passed (new: a comment beside a joined string, a joined path and a plain string; the registry by leaf with two keys on a line, an escape, a missing and a non-UTF-8 registry; a workbook with split runs, a CSV member and a binary member, a UTF-16 text, an agent's text in a fork folder; cold seeds by the step record, a Recycle object and a line outside the range; the recorded sheet path over argv; the empty chain folder against the begun one). On `wt_int_gen` at 3708b9b: 329 hits, unchanged (section below) | 453f598 |
 | T6 | Amendment 19, 19.3, D8 (confirmed in 19A, C3): seven bench path tokens at the end of `no_cs4_tokens.txt`, lines 151 to 157, under a third `[class: names]` heading (no earlier token line moved): the four strict cost modules `sketch2sim/optim/metrics_engine.py`, `sizing.py`, `capex_costing.py`, `column_hydraulics.py`, and the bench files `tools/bench/cs4_settings_rows.py`, the folder `tools/bench/cs4_settings/` and `tools/bench/p12b_price_sheet.py`; none was on the list. Token list SHA-256 `87ee7fb7a7ac8d88abc3db0ecf287fcdb6b249567954b2b62ee06e6e412c3ca5`. The count of build 02ebc53: section "The build 02ebc53" | `tests/paper`: 100 passed (no test reads the committed list's tokens) | this commit |
+| T7 | R31 built (the advising session's message of 22:07): `tools/paper/pack_run.py`. `python tools/paper/pack_run.py RUN_FOLDER --list FILE [--archive-dir DIR] [--hsc whole\|hash-only]` writes the list (format `s2s-run-folder-sha256-1`, a superset of R-S1's `r-s1-run-folder-sha256-1`: `format`, `run_folder` (absolute), `files` (path to SHA-256, every file), `bytes`, `archive` (`name`, `sha256`, `bytes`, `members`, or null), `left_out`, `hsc`, `tool_commit`, `made_utc`) and, with `--archive-dir`, the archive `<DIR>/<folder name>.zip` (deflated, sorted members, fixed time stamps and attributes; each member hashed while written and compared with the list). `--check LIST --archive FILE` or `--run-folder DIR` compares (exit 0 equal, 1 a difference, 2 refused); it also reads R-S1's lists. Refused: a path part that is `new_test_*`, `c_test*`, `test sets` or starts with `.env`, for the run folder, the list and the archive folder, and inside the run folder at any depth; a key file (`.env*`, `*.env`); a link or junction; a copy of a protected oracle case (the `hash-only` names of the token list); an archive folder in any git repository (a `.git` at or above it) or in the run folder; a list inside the run folder; an existing archive, temporary file or list. No archive place is named in the code (Haochen decides, 21A.8, item 3). Review 4's findings fixed once (section "Review 4") | `tests/paper/test_pack_run.py`: 15 tests written; NOT RUN YET (a HYSYS marker stands; see RESUME). Only parsed | 3de9fdf (local) |
+| T8 | R37 (amendment 22, 22.8, item 9): two path tokens at the end of `no_cs4_tokens.txt`, lines 163 and 164, under a fourth `[class: names]` heading: `tests/optim/fixtures/fork_records/cs4_p1/` and `tests/optim/fixtures/fork_records/cs4_section/` (the folders of the cs4 fork records that tests of chain modules read). The bench files of amendments 12 and 19 were already there (rows T5a and T6). Token list SHA-256 `ff730ac43496c67925f3615560ef6f20d5068b957845bc60d6934de4cb984a47` | no test reads the committed list's tokens; `tests/paper` to run with rows T7 and T9 | local commit |
+| T9 | Check (f) of `audit_open_book.py` (amendment 22, 22.6): `--block-list FILE`, once per part (format `s2s-web-block-1`: a header `# s2s-web-block-1 general` or `case`; a host, `label: NAME`, an http(s) prefix, `text: WORDS` and `none` in a case part only; any other line refused by its line number, never its text). One general and one case part must be given, and their kinds and SHA-256 values must equal those of `web/block_list.json`, both ways; else exit 2. Then no request that went out may match: every `url` and `final_url` of a fetch line not marked `blocked` true, every hit of every saved result list, the hit titles and the text of every other saved page against the `text:` entries. Matching as sentence 5, its own copy (no chain import): http and https alike, `www.`, ports 80 and 443 and a final dot dropped, percent-encoding undone, case ignored; host and subhosts; labels; prefixes; carried addresses in path or query; an address that cannot be parsed fails as `not_checkable`; a value that is only a SHA-256 (a test's hashed line) is left to its holder. Without `--block-list`, (f) reads "not run" and decides nothing, so today's chain call is unchanged. The output gains `block_list` (each part's kind, SHA-256 and entry count; never an entry). The stand-in cases are a data file, `tests/paper/web_block_cases.json` (43 addresses, 4 page texts, 13 malformed parts, all on reserved example names), written so that C-R's tests can read the same cases (request below). Review 5's findings fixed once (section "Review 5") | `tests/paper/test_audit_open_book.py`: 5 new tests (the shared cases and texts; malformed parts by line number only; a clean run with a refused and a hashed line, and a run with each kind of leak; parts that differ, a missing `block_list.json`, one part only, no part; a run where only (f) fails, a hashed address that went out, a refusal after a redirect, a refused line with a saved page, a fetched JSON page, a query listed). NOT RUN YET (marker); only parsed and traced by hand | local commit |
 
 ## Next step
 
-See RESUME: the advising session's word on the R31 proposal; the next build; task 6 from Sat.
+See RESUME: run `tests/paper` once no HYSYS marker stands, then push rows T7 to T9; the count of the next named build; task 6 from Sat.
 
 ## The no-cs4 audit on sprint/int-gen-1 (task 5)
+
+### The build 458b060 (2 Dec, 23:15 UTC; the token list of row T8)
+
+`C:\work\wt_int_gen` at 458b060 (the build of 22:07:53 UTC; it holds A-S2's `cost_engine.py` with E1 on the registry, A-S3's eb53977 and A-S1's 84c6d07), read only: `git status` empty before and after. The marker `HYSYS_IN_USE_A-S1.md` stood; the audit is no pytest run and reads files for a few seconds; the advising session asked for the count. Command as for 02ebc53, output `logs\notes_A\p_s1_audit_intgen_458b060.json`, SHA-256 `3529886334ec3acbd2d8004ef1ed1ab3984464e90f4b8e2f2deda43a9bda9262`; token list `ff730ac4...` (row T8; its two new tokens name test fixture folders, which no chain module reads, so they change no count here).
+
+- **69 hits (9 import, 60 string), 89 comment mentions, 58 listed, 30 allowed (4 hash only, 26 the audit's own name), 706 registry mentions, 148 fork text mentions; 119 modules reached (among them `cost_engine.py`, `evaluator.py`, `screening_sizing.py`); exit 1.**
+- **Per owner, what is left for 0 hits by Fri 4 Dec, 20:00:**
+  - **A-S2: 47**, all string hits of the class names in `settings/capex_inputs.py` (the cs4 unit tags and the case name; D4). Its 5 import hits of 02ebc53 are gone: `evaluator.py` and `screening_sizing.py` no longer import a strict module (D1 with D2).
+  - **A-S1: 20**: `run_search.py` line 72 imports `metrics_engine` at the top (D3); `nominal_report.py` 8 import hits (lines 433 and 1201 of `metrics_engine`; lines 1202, 1773, 1859, 2926, 3345 and 3349 of the three scenario modules, all inside functions) and 9 string hits of one unit tag (token line 53; lines 442, 454, 1155, 1156, 1168, 1227, 1236, 1242, 1290); `plain_base.py` line 193 (the case name, `FULL_STUDY_NAME`); `acceptance.py` line 157 (a bench folder's path, token line 94).
+  - **B-S1: 2**: `hysys/com_facts.py` line 33 and `spec_loop/__main__.py` line 1356, each a path joined from parts to a bench file or folder (token lines 96 and 94).
+  - Every other owner 0: A-S3, B-S2, C-R (7 names of the audit, allowed), R-S1, P-S1 (16 allowed), the frozen files (24 comment mentions), the fork (13 comment mentions; its 148 fork text mentions are listed, not hits).
+- From 02ebc53 (74) to 458b060 (69): A-S2's 5 import hits went with `cost_engine.py`; nothing else moved.
+
+Count per file and per owner (the owners of `RULES.md` section 4; a token named by its class only):
+
+| owner | file | import | names | values and species | comment mentions | allowed | registry_mentions | fork_text_mentions |
+|---|---|---|---|---|---|---|---|---|
+| A-S1 | `sketch2sim/optim/acceptance.py` | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
+| A-S1 | `sketch2sim/optim/nominal_report.py` | 8 | 9 | 0 | 1 | 0 | 0 | 0 |
+| A-S1 | `sketch2sim/optim/plain_base.py` | 0 | 1 | 0 | 1 | 0 | 0 | 0 |
+| A-S1 | `sketch2sim/optim/run_search.py` | 1 | 0 | 0 | 3 | 5 | 0 | 0 |
+| A-S2 | `sketch2sim/optim/energy_co2e.py` | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| A-S2 | `sketch2sim/optim/evaluator.py` | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| A-S2 | `sketch2sim/optim/metrics.py` | 0 | 0 | 0 | 3 | 0 | 0 | 0 |
+| A-S2 | `sketch2sim/optim/opex.py` | 0 | 0 | 0 | 3 | 0 | 0 | 0 |
+| A-S2 | `sketch2sim/optim/settings/capex_inputs.py` | 0 | 47 | 0 | 1 | 0 | 0 | 0 |
+| A-S3 | `sketch2sim/optim/monitor.py` | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| B-S1 | `sketch2sim/optim/completion.py` | 0 | 0 | 0 | 5 | 0 | 0 | 0 |
+| B-S1 | `sketch2sim/optim/completion_run.py` | 0 | 0 | 0 | 8 | 0 | 0 | 0 |
+| B-S1 | `sketch2sim/optim/gate.py` | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| B-S1 | `sketch2sim/optim/hysys/com_facts.py` | 0 | 1 | 0 | 1 | 0 | 0 | 0 |
+| B-S1 | `sketch2sim/optim/hysys/hysys_com_facts.json` | 0 | 0 | 0 | 0 | 0 | 706 | 0 |
+| B-S1 | `sketch2sim/optim/spec_loop/__main__.py` | 0 | 1 | 0 | 0 | 2 | 0 | 0 |
+| B-S1 | `sketch2sim/optim/spec_loop/stage.py` | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| B-S2 | `sketch2sim/optim/variables.py` | 0 | 0 | 0 | 5 | 0 | 0 | 0 |
+| C-R | `tools/sprint/run_case.py` | 0 | 0 | 0 | 1 | 7 | 0 | 0 |
+| P-S1 | `tools/paper/audit_no_cs4.py` | 0 | 0 | 0 | 0 | 16 | 0 | 0 |
+| R-S1 | `sketch2sim/optim/completion_exec.py` | 0 | 0 | 0 | 15 | 0 | 0 | 0 |
+| frozen (RULES.md section 4: no owner) | `sketch2sim/optim/__init__.py` | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| frozen (RULES.md section 4: no owner) | `sketch2sim/optim/basis_check.py` | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| frozen (RULES.md section 4: no owner) | `sketch2sim/optim/design_basis.py` | 0 | 0 | 0 | 3 | 0 | 0 | 0 |
+| frozen (RULES.md section 4: no owner) | `sketch2sim/optim/hysys/__init__.py` | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| frozen (RULES.md section 4: no owner) | `sketch2sim/optim/hysys/processes.py` | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
+| frozen (RULES.md section 4: no owner) | `sketch2sim/optim/register.py` | 0 | 0 | 0 | 4 | 0 | 0 | 0 |
+| frozen (RULES.md section 4: no owner) | `sketch2sim/optim/spec_manifest.py` | 0 | 0 | 0 | 12 | 0 | 0 | 0 |
+| the fork (rule 10, frozen) | `sketch2sim/RAG/components_list.xlsx` | 0 | 0 | 0 | 0 | 0 | 0 | 84 |
+| the fork (rule 10, frozen) | `sketch2sim/RAG/mixture_recipes.txt` | 0 | 0 | 0 | 0 | 0 | 0 | 7 |
+| the fork (rule 10, frozen) | `sketch2sim/coupling_normalizer.py` | 0 | 0 | 0 | 4 | 0 | 0 | 0 |
+| the fork (rule 10, frozen) | `sketch2sim/instructions/configuration_instructions_simple_v5.txt` | 0 | 0 | 0 | 0 | 0 | 0 | 25 |
+| the fork (rule 10, frozen) | `sketch2sim/instructions/hysys_template_base.py` | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| the fork (rule 10, frozen) | `sketch2sim/instructions/instantiation_instructions_simple_v5.txt` | 0 | 0 | 0 | 0 | 0 | 0 | 31 |
+| the fork (rule 10, frozen) | `sketch2sim/mixing_points_normalizer.py` | 0 | 0 | 0 | 7 | 0 | 0 | 0 |
+| the fork (rule 10, frozen) | `sketch2sim/utils/normalization_utils.py` | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
+
+| owner | import | names | values and species | comment mentions | allowed | registry_mentions | fork_text_mentions | hits |
+|---|---|---|---|---|---|---|---|---|
+| A-S1 | 9 | 11 | 0 | 5 | 5 | 0 | 0 | 20 |
+| A-S2 | 0 | 47 | 0 | 9 | 0 | 0 | 0 | 47 |
+| A-S3 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
+| B-S1 | 0 | 2 | 0 | 16 | 2 | 706 | 0 | 2 |
+| B-S2 | 0 | 0 | 0 | 5 | 0 | 0 | 0 | 0 |
+| C-R | 0 | 0 | 0 | 1 | 7 | 0 | 0 | 0 |
+| P-S1 | 0 | 0 | 0 | 0 | 16 | 0 | 0 | 0 |
+| R-S1 | 0 | 0 | 0 | 15 | 0 | 0 | 0 | 0 |
+| frozen (RULES.md section 4: no owner) | 0 | 0 | 0 | 24 | 0 | 0 | 0 | 0 |
+| the fork (rule 10, frozen) | 0 | 0 | 0 | 13 | 0 | 0 | 148 | 0 |
 
 ### The build 02ebc53 (2 Dec, 21:11 UTC; the token list of row T6)
 
@@ -315,7 +401,7 @@ Exit codes for C-R's stage `audit`: 0 no hit; 1 one hit or more (record it; it d
 
 **The outside reviewer's findings (21A.6).** None is addressed to P-S1. R13 left open "whether the no-cs4 audit counts the line" `settings/catalogue.py`, 1179: it did (3708b9b: 3 string hits in that file, token line 40, lines 1179, 1416 and 1437); at 02ebc53 the module is still reached and reads 0 hits and 0 mentions. `REVIEW_C.md`, area 6, checked the audit's tests "with no finding"; its line 290 (a bench import added to `reviewer.py`) is caught by the import audit, which walks from the reviewer's entry point.
 
-## Proposal: packing a run folder of record (R31; not built; for the advising session and Haochen)
+## Proposal: packing a run folder of record (R31; BUILT on the advising session's word of 22:07 as row T7; the text below is the proposal as written at 21:13)
 
 The finding: run folders lie under `runs\` and `logs\`, which git ignores, so no passed row of `PARTS.md` can be checked from the repository. Proposed, so that every stream makes its list the same way and a reader can check an archive against the repository:
 
@@ -326,6 +412,36 @@ The finding: run folders lie under `runs\` and `logs\`, which git ignores, so no
 5. **Which folders.** Those that the passed rows of `PARTS.md` name (21A.6, R31: P1, P2, P3, P7, P9, P10, P13, P15), and every run of record. The tool can also write the list alone (no `--archive-dir`) for the R31 request to R-S1, B-S2, A-S1 and A-S3, due Fri 4 Dec 18:00, so each stream need not write its own lister.
 6. **Open, for Haochen (21A.8, item 3):** where the archives are kept for a reader of the published repository (a release asset, a data repository, a drive), and whether the `.hsc` files go in whole.
 7. **Cost.** About one hour with stand-in tests (a made-up folder: equal bytes on two runs, a changed file found by `--check`, the refusals) and one review agent.
+
+## Review 5 (row T9, check (f))
+
+One review agent (2 Dec, read only, no Python run because of the HYSYS marker) read check (f), its tests and the shared cases against 22.6 and the wrapper at 458b060. It traced every test and case by hand and expected each to pass. Its findings, each fixed once:
+
+- Must-fix 1: a prefix entry with `*` (`https://*.example.org/`) was accepted and matched nothing, the very gap 22.6 names. Fixed: any `*` refuses the part; a prefix entry's host must be a host name or an IP address.
+- Must-fix 2: carried addresses without a scheme in the path, with one slash after the scheme, after `cache:`, protocol-relative, and after an encoded `=` were missed. Fixed: anything in the decoded path and query that reads as a host name (its last label letters and not a file ending such as `html`) is checked as an address; each form is a shared case.
+- Should-fix 3: IDN and full-width hosts passed; a backslash passed. Fixed: NFKC, ideographic and full-width dots read as dots, IDNA encoding, then a host name or IP address is required; a backslash or white space makes an address not checkable.
+- 4: dot segments and repeated slashes were not resolved. Fixed.
+- 5: a SHA-256 in place of an address on a line that went out was skipped. Fixed: it fails as not checkable; only a refused line keeps its hashed addresses unchecked (sentence 7).
+- 6: the url of a refusal after a redirect went out and was not checked; a refused line with a saved page was not flagged. Fixed, both.
+- 7: a text entry in a meta tag, after `&nbsp;`, split by a newline or a tag, or with `+` for spaces in a query was missed. Fixed: the raw text is read too, white space is squashed, `+` reads as a space in a query.
+- 8: a page's kind was taken from its content. Fixed: a page is a result list when its log line is a search.
+- 9: an inline `#` cut an entry. Fixed by a stated rule, pinned in the shared cases: a comment is a whole line that starts with `#`; an entry followed by a comment is malformed. C-R is asked to read entries the same way.
+- 10: the leaky test also failed (a); the hashed branch was never reached; the query's case was not pinned. Fixed: a run where only (f) fails, a hashed address that went out, and a case in another case are tests or shared cases now.
+- Notes, done: a search whose query holds a `text:` entry is listed under `queries_with_text_entry` for a reader (the rule of 22.6 does not block a query; for the advising session); `example.io` names replaced by `.test` names; the BOM and the special dots written as escapes. Notes, not changed: a query value that reads as a host with a label of the list is blocked (a file ending is exempt; a stated false positive on the safe side); a saved PDF or a page that is not UTF-8 gets no useful text check; the part's SHA-256 is over its bytes as they stand (BOM and line ends included), which C-R must compute the same way.
+
+## Review 4 (row T7, `pack_run.py`)
+
+One review agent (2 Dec, between about 22:08 and 22:13 UTC; read only; it ran no Python because of the HYSYS marker) read `tools/paper/pack_run.py` and `tests/paper/test_pack_run.py`. Each finding fixed once:
+
+- Must-fix 1: only the run folder's own path was checked, not its subfolders: packing `runs\` would have taken `runs\new_test_*` and `runs\c_test*`. Fixed: every folder at any depth is checked; a test's run folder, `test sets` or a `.env` folder inside refuses the whole folder.
+- Should-fix 2: "inside the repository" knew only this worktree, not the main checkout. Fixed: an archive folder with a `.git` entry at or above it is refused (any repository).
+- 3: the list and the archive folder were not checked against the forbidden places. Fixed.
+- 4: `.env.local`, `.envrc` and a `.env` folder were missed. Fixed: names that start with `.env` (files and folders) and files that end with `.env`.
+- 5: each file was read three times, so a folder still being written could give a list that disagrees with the archive. Fixed: hash and size in one read; each member hashed while it is written and compared with the list; a change refuses.
+- 6: a failed write left `<name>.zip.tmp`. Fixed: the temporary file is removed on failure, an existing one refuses, an archive folder made by the run and left empty is removed.
+- 7: a repeated member name in a forged archive could check equal. Fixed: every entry read by its own record; a repeated name is a difference.
+- 8: `--check --run-folder` applied no refusal and followed links. Fixed: the same checks and the same walk as packing.
+- Notes, fixed: `run_folder` recorded absolute; `+status-unknown` when git cannot give the status; a member that cannot be read (a CRC error) is a difference (exit 1), not a refusal; `--hsc hash-only` also leaves HYSYS backups `*.bk<n>` out; `--check` refuses the packing options. Notes, not changed: empty folders are not recorded; members carry a Zip64 field in their local header (Python reads it; some strict unzip tools warn); the archive's bytes depend on the zlib build (the docstring says so; `--check` compares members by SHA-256).
 
 ## Review 3 (rows T5a and T5b)
 
@@ -413,8 +529,11 @@ None. This stream never starts HYSYS.
 - **R-S1** (2 Dec, about 15:00 UTC, changed at 15:15 after review 3; the table "values by origin", amendment 11, 11.3): the table counts as a cold seed every value of origin `rule` on a stream whose last good write-log line has `by` `"step:recycle"`, or whose `seq` lies in the `write_seq` range of a `loop/<run_id>/steps/<n>_recycle.json` record (STRUCTURE.md 4.5, 4.6 and 6.2, point 2). Please keep the cold seed's values at origin `rule` and its step record with `write_seq`, or name in your note how you mark them, and I follow it.
 - **B-S1** (2 Dec, about 15:15 UTC): (1) the door gives today's code-run blocks `by` `"rule"`; when the round-0 cold seed of the recycle step is wired, please write its lines with `by` `"step:recycle"` (STRUCTURE.md 4.5: `"step:<name>"`) and its step record `steps/<n>_recycle.json` with `write_seq`, or name what you write. (2) Amendment 12, 12.2, item 2: please name the file of the case-free extract of the verified call list in your note; the string audit then searches it as an agent's text.
 
+- **C-R** (2 Dec, about 23:20 UTC; amendment 22, 22.6): the stand-in cases of the block list's matching that check (f) of `audit_open_book.py` uses are a data file, `tests/paper/web_block_cases.json` on `sprint/p-s1-paper-tools` (format `s2s-web-block-cases-1`: a general and a case part as lists of lines; 25 addresses, each with its expected reasons `<part>:<line>` or `not_checkable`; 10 malformed parts with the line number to name). Please read the same file in your tests of `web_wrapper.py`, so that the wrapper and the audit agree, or say in your note where your cases differ. Two readings the file pins that the format leaves open: a comment is a whole line that starts with `#` (an entry followed by a comment is malformed), and a part's SHA-256 is over its file's bytes as they stand. (2) Stage `audit`: when `book` is open, please call `audit_open_book.py` with `--block-list <general part> --block-list <case part>`, the two files the run used; without them check (f) reads "not run". (3) Please write `web/block_list.json` with one object per part holding `kind` (`general` or `case`) and `sha256`, as 22.6, sentence 8, says; the audit compares exactly these two keys.
+
 ### Answers to requests addressed to P-S1 (read 2 Dec, about 14:50 UTC, at the heads of A-S1, B-S2, C-R, R-S1)
 
+- **C-R, `REHEARSALS.md`, request 1** (2 Dec, about 16:25; run `runs\c_oracle3_1`; answered 2 Dec, 23:45 UTC). Which hits, whose: the count per file and owner of each build stands in the section "The no-cs4 audit on sprint/int-gen-1"; at 458b060: A-S2 47 (`settings/capex_inputs.py`, D4), A-S1 20 (`run_search.py`'s strict import, D3; `nominal_report.py`, `plain_base.py`, `acceptance.py`), B-S1 2 (two joined paths), every other owner 0; `spec_manifest.py:349` reads 0 since R-S1 moved the constant, `sizing.py` is a bench module since amendment 19 (D8), and `spec_loop/__main__.py`'s joined path is one of B-S1's 2. Allowed, never hits: the light gate's two protected names as strings of their own ("hash only") and the audit's own names (amendment 13); listed, never hits: the registry's evidence texts and the fork's own texts. From which build an Oracle 3 run can end with exit 0: the first build that holds the clearing of those 69 hits, planned for Fri 4 Dec, 20:00 (amendment 19, 19.3); today no build does, so every chain run ends with exit 7 as you say. C-R's files hold none of them.
 - **C-R** (its note, "P-S1", points 1 to 4). (1) Exit codes of both tools: 0 no hit (open-book: passed), 1 one hit or more (open-book: a check of a, b, d or e failed), 2 refused or an error. (2) The two file names in `run_case.py`: allowed since row T5a as "the audit's own name" (amendment 13); on 3708b9b they are 4 allowed entries and 0 hits. (3) The launcher's folder two levels down: row T5b. (4) The plant: done, both found (section "The plants of P18"); no other form needed.
 - **A-S1** (its note, "To P-S1", 2 Dec about 07:20): taken. The token file is committed with LF line ends; the output keeps `hits`, `code_commit` and `token_list_sha256` as they were, and adds `registry_mentions` and `fork_text_mentions` after them (STRUCTURE.md section 10, point 3); neither counts in `hits`. Open point 9: my proposal stands below; please answer in your note by Thu 20:00.
 - **B-S2** (its note, "P-S1"): taken; the string audit already searches the code of every module reached, `agents/instructions/*.md` and `agents/handbook_heuristics.csv`. Nothing to change.

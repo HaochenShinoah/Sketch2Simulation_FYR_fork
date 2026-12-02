@@ -191,3 +191,167 @@ def test_a_run_without_web_values_passes_and_the_script_runs_by_its_path(tmp_pat
     result = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
     assert result["pages"] == 0 and result["web_values"] == 0 and result["passed"]
     assert ob.main(["--run-folder", str(tmp_path / "absent")]) == ob.EXIT_REFUSED
+
+
+# -- check (f): the web block list (amendment 22, 22.6) ----------------------------------------
+
+import pytest  # noqa: E402
+
+CASES = json.loads((Path(__file__).with_name("web_block_cases.json")).read_text(encoding="utf-8"))
+
+
+def _part(tmp_path: Path, name: str, lines) -> Path:
+    path = tmp_path / name
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def _parts(tmp_path: Path):
+    return [ob.read_block_part(_part(tmp_path, "general.txt", CASES["general"])), ob.read_block_part(_part(tmp_path, "case.txt", CASES["case"]))]
+
+
+def test_the_shared_matching_cases(tmp_path):
+    parts = _parts(tmp_path)
+    for case in CASES["cases"]:
+        assert ob.block_reasons(case["address"], parts) == case["reasons"], case["address"]
+    for case in CASES["texts"]:
+        assert ob.page_text_reasons(case["text"].encode("utf-8"), parts) == case["reasons"], case["text"]
+
+
+def test_malformed_parts_are_refused_by_line_number_only(tmp_path):
+    for i, bad in enumerate(CASES["malformed"]):
+        path = _part(tmp_path, f"bad{i}.txt", bad["part"])
+        with pytest.raises(ob.Refused) as caught:
+            ob.read_block_part(path)
+        text = str(caught.value)
+        if bad["line"] is not None:
+            assert f"line {bad['line']}" in text, bad
+        for entry in bad["part"][1:]:
+            if not entry.startswith("#"):
+                assert entry not in text, bad  # the entry itself is never printed
+
+
+def _block_run(tmp_path: Path, parts_files, *, record=None) -> Path:
+    run = make_plant(tmp_path, origin="web")
+    parts = [ob.read_block_part(p) for p in parts_files]
+    record = record if record is not None else {"parts": [{"kind": p.kind, "sha256": p.sha256, "entries": len(p.entries)} for p in parts]}
+    (run / "web" / "block_list.json").write_text(json.dumps(record), encoding="utf-8")
+    return run
+
+
+def _add_log(run: Path, lines, pages=()) -> None:
+    log = run / "web" / "web_log.jsonl"
+    old = log.read_text(encoding="utf-8")
+    for name, data in pages:
+        (run / "web" / "pages" / name).write_bytes(data)
+    log.write_text(old + "".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+
+
+def test_f_passes_a_clean_run_and_fails_each_kind_of_leak(tmp_path, capsys):
+    files = [_part(tmp_path, "general.txt", CASES["general"]), _part(tmp_path, "case.txt", CASES["case"])]
+    args = ["--block-list", str(files[0]), "--block-list", str(files[1])]
+    run = _block_run(tmp_path / "clean", files)
+    refused_line = {"seq": 2, "call_id": "cw1", "url": "https://archive.example.org/x", "page_file": None, "sha256": None,
+                    "blocked": True, "error": None, "block_reason": "general:2"}
+    hashed_line = {"seq": 3, "call_id": "cw1", "url": "a" * 64, "final_url": "b" * 64, "page_file": None, "sha256": None,
+                   "blocked": True, "error": None, "block_reason": "case:2"}
+    _add_log(run, [refused_line, hashed_line])
+    assert ob.main(["--run-folder", str(run), *args]) == ob.EXIT_PASS
+    result = _result(run)
+    assert result["checks"]["f"] == {"passed": True, "problems": []}
+    assert [p["kind"] for p in result["block_list"]] == ["general", "case"]
+    # a fetch that went out to a blocked place, a redirect to one, a kept hit, a title, a page text
+    listing = json.dumps({"query": "q", "hits": [
+        {"url": "https://allowed.example.io/a", "title": "fine", "snippet": ""},
+        {"url": "https://shop.publisher.example.net/x", "title": "x", "snippet": ""},
+        {"url": "https://allowed.example.io/b", "title": "An Example Title of the Source Paper", "snippet": ""},
+    ]}).encode("utf-8")
+    page = b"<html><body>See 10.0000/EXAMPLE.0001 for the source.</body></html>"
+    leaky = _block_run(tmp_path / "leaky", files)
+    _add_log(
+        leaky,
+        [
+            {"seq": 2, "call_id": "cw1", "url": "http://search.example.com/q", "page_file": None, "sha256": None, "blocked": False},
+            {"seq": 3, "call_id": "cw1", "url": "https://allowed.example.io/r", "final_url": "https://cache.example.io/web/1/https://journal.example.net/vol9/paper123",
+             "page_file": None, "sha256": None, "blocked": False},
+            {"seq": 4, "call_id": "cw1", "query": "q", "page_file": "pages/list.json", "sha256": hashlib.sha256(listing).hexdigest(), "blocked": True},
+            {"seq": 5, "call_id": "cw1", "url": "https://allowed.example.io/p", "page_file": "pages/p2.html", "sha256": hashlib.sha256(page).hexdigest(), "blocked": False},
+        ],
+        pages=[("list.json", listing), ("p2.html", page)],
+    )
+    assert ob.main(["--run-folder", str(leaky), *args]) == ob.EXIT_FAIL
+    problems = _result(leaky)["checks"]["f"]["problems"]
+    assert "web log seq 2: its url is on the block list (general:4)" in problems
+    assert "web log seq 3: its final_url is on the block list (case:3)" in problems
+    assert "result list list.json, hit 1: on the block list (case:2)" in problems
+    assert "result list list.json, hit 2: on the block list (case:5)" in problems
+    assert "page p2.html: its text holds a text entry (case:4)" in problems
+    assert len(problems) == 5
+    assert "journal.example.net" not in capsys.readouterr().out  # an address or entry is never printed
+
+
+def test_f_refuses_parts_that_differ_from_the_run(tmp_path, capsys):
+    files = [_part(tmp_path, "general.txt", CASES["general"]), _part(tmp_path, "case.txt", CASES["case"])]
+    args = ["--block-list", str(files[0]), "--block-list", str(files[1])]
+    other = _part(tmp_path, "case2.txt", [*CASES["case"], "extra.example.org"])
+    run = _block_run(tmp_path / "a", [files[0], other])  # the run recorded another case part
+    assert ob.main(["--run-folder", str(run), *args]) == ob.EXIT_REFUSED
+    run2 = _block_run(tmp_path / "b", files)
+    (run2 / "web" / "block_list.json").unlink()
+    assert ob.main(["--run-folder", str(run2), *args]) == ob.EXIT_REFUSED
+    assert ob.main(["--run-folder", str(run2), "--block-list", str(files[0])]) == ob.EXIT_REFUSED  # one part only
+    err = capsys.readouterr().err
+    assert "differ from web/block_list.json" in err and "block_list.json is missing" in err and "one general and one case part" in err
+    # without --block-list, (f) is not run and decides nothing
+    assert ob.main(["--run-folder", str(run2)]) == ob.EXIT_PASS
+    assert _result(run2)["checks"]["f"] == {"passed": None, "problems": []} and _result(run2)["block_list"] is None
+    assert "(f) not run" in capsys.readouterr().out
+
+
+def test_f_alone_fails_a_run_and_reads_each_line_by_its_kind(tmp_path, capsys):
+    """Review 5: a run whose only fault is (f); a hashed address on a line that went out; a
+    refusal after a redirect; a refused line with a saved page; a fetched JSON page that
+    looks like a result list; a search whose query holds a text entry (listed, not failed)."""
+    files = [_part(tmp_path, "general.txt", CASES["general"]), _part(tmp_path, "case.txt", CASES["case"])]
+    args = ["--block-list", str(files[0]), "--block-list", str(files[1])]
+    blocked_page = b"<html><body>a page from a cache</body></html>"
+    run = _block_run(tmp_path / "only_f", files)
+    _add_log(
+        run,
+        [{"seq": 2, "call_id": "cw1", "url": "https://archive.example.org/x", "page_file": "pages/p2.html",
+          "sha256": hashlib.sha256(blocked_page).hexdigest(), "blocked": False}],
+        pages=[("p2.html", blocked_page)],
+    )
+    assert ob.main(["--run-folder", str(run), *args]) == ob.EXIT_FAIL
+    result = _result(run)
+    assert all(result["checks"][k]["passed"] for k in ("a", "b", "d", "e"))
+    assert result["checks"]["f"]["problems"] == ["web log seq 2: its url is on the block list (general:2)"]
+    json_page = json.dumps({"query": "x", "hits": [], "note": "10.0000/example.0001"}).encode("utf-8")
+    listing = json.dumps({"query": "q", "hits": []}).encode("utf-8")
+    run2 = _block_run(tmp_path / "kinds", files)
+    _add_log(
+        run2,
+        [
+            {"seq": 2, "call_id": "cw1", "url": "c" * 64, "page_file": "pages/p3.html",
+             "sha256": hashlib.sha256(blocked_page).hexdigest(), "blocked": False},
+            {"seq": 3, "call_id": "cw1", "url": "https://journal.example.net/vol9/paper123", "final_url": "https://other.example.test/",
+             "page_file": None, "sha256": None, "blocked": True},
+            {"seq": 4, "call_id": "cw1", "url": "https://allowed.example.test/a", "page_file": "pages/p4.html",
+             "sha256": hashlib.sha256(blocked_page).hexdigest(), "blocked": True},
+            {"seq": 5, "call_id": "cw1", "url": "https://allowed.example.test/j", "page_file": "pages/data.json",
+             "sha256": hashlib.sha256(json_page).hexdigest(), "blocked": False},
+            {"seq": 6, "call_id": "cw1", "query": "An Example Title of the Source Paper", "page_file": "pages/list.json",
+             "sha256": hashlib.sha256(listing).hexdigest(), "blocked": False},
+        ],
+        pages=[("p3.html", blocked_page), ("p4.html", blocked_page), ("data.json", json_page), ("list.json", listing)],
+    )
+    assert ob.main(["--run-folder", str(run2), *args]) == ob.EXIT_FAIL
+    result = _result(run2)
+    assert result["checks"]["f"]["problems"] == [
+        "web log seq 2: its url is on the block list (not_checkable)",
+        "web log seq 3: its url is on the block list (case:3)",
+        "web log seq 4: refused (blocked true) and yet a page was saved",
+        "page data.json: its text holds a text entry (case:4)",
+    ]
+    assert result["queries_with_text_entry"] == ["web log seq 6: the search's query holds a text entry (case:5)"]
+    capsys.readouterr()
