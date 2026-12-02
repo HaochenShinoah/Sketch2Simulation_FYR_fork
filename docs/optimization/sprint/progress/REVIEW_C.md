@@ -328,6 +328,13 @@ Pending, from the agents' parts: R2, R4, R13, R14 to R16, R18 to R22, R28, and t
 - Owner: B-S2.
 - Request: B-S2, add `reviewer` to `CHAIN_MODULES`.
 
+### R35. note: amendment 20 lets a general correction of the top rule in only if the three development cases keep their starts
+- Where: `docs/optimization/sprint/briefs/AMENDMENTS.md` at 987666a, line 1883 (20.3, R1, third point); code: `sketch2sim/optim/spec_loop/stage.py:1192` (the boiling order over every component of the case) and 1318 (`keys_of`), at 02ebc53.
+- Objection: the top rule takes its heavy key from every component of the case, not from the column's feed (R1). The ruling says the candidates "are narrowed to the components present in the column's feed only if a test shows that the starts on cs4, on its separation section and on Oracle 3 stay the same". So whether a general rule is corrected depends on what it does to the developed cases. A strong outside reader would call that a rule chosen around those cases. The narrowing follows from the definition of the keys, which are adjacent in volatility among the components of the column's feed, as 20.3, R1 (b) itself rules for the bottom rule.
+- Evidence: the ruling's text; `boiling = {c: float(props[c]["tb_C"]) for c in case.component_order}`; `start_rule.py:14` to 17 (the bottom rule takes its keys among the components present in the column's feed).
+- Owner: the advising session; B-S1 (`stage.py`).
+- Request: advising session, decide the top rule's candidates by the definition of the keys, and report the starts of the development cases as a result, not as a condition. B-S1, then take the heavy key among the components of the column's feed, as `start_rule.bottom_keys` does.
+
 ## Answered or moved
 
 - R5 (should fix; a base whose only gate label is `balance` was not searchable): fixed at 02ebc53. A-S1 8378467 (`plain_base.balance_only`, `plain_base.py:876` to 896, decides from the label and the gate's hidden reads; `judge`, `acceptance.py:1160`; `check_folder`, `plain_base.py:945` and 1022 to 1036; the export and the search's base check) and A-S2 6c4f48e and 6a73e23 (E1 costs such a base row by a second read: `evaluator.py:967`, 3372 to 3410). Tests: `test_acceptance.py:297` (balance alone gives exit 0 and SEARCHABLE yes; with `spec_not_met` or `no_product`, 14), `test_plain_base.py:213`, 230 and 256, `test_screening_engine.py:1408`, 1459 and 1499, `test_run_search.py:1986`. Read, not run. R10 stays open.
