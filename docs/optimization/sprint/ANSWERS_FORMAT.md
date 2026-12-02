@@ -165,7 +165,7 @@ An answer entry:
 | `source_ref` | for `"drawing"` and `"answer"`: the id of the `source.json` line it comes from |
 | `rule` | for `"DEFAULT"`: the name of a DEFAULT rule that exists in the code before the tag |
 
-A DEFAULT row carries no value: the run computes it and logs it (`RULES.md`, section 3, rule 18). A column's `stages` or `feed_stage` given as `"not given"` is filled at run time by the general stage rule of `case_basis` and logged as DEFAULT.
+A DEFAULT row carries no value: the run computes it and logs it (`RULES.md`, section 3, rule 18). A column's `stages` or `feed_stage` given as `"not given"` is filled at run time by the general stage rule of `case_basis` and logged as DEFAULT. A stage count that a sheet gives is the number of trays of the column's tray section: neither a condenser nor a reboiler is counted. A feed stage that a sheet gives is the feed tray, counted from the top tray of that section. Both are used as given, with no conversion (decided by Haochen on 2 December, about 14:25; `briefs/AMENDMENTS.md`, amendment 13).
 
 Example (it answers the example above):
 

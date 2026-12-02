@@ -1,7 +1,7 @@
 # ACCEPTANCE: when a built case may go to the search
 
 Repository path: docs/optimization/sprint/ACCEPTANCE.md
-Owner: the advising session (the two lists and every pass rule). Stream A-S1 owns the checker's code. A change needs Haochen's word. Section 8 holds points that wait for his word.
+Owner: the advising session (the two lists and every pass rule). Stream A-S1 owns the checker's code. A change needs Haochen's word. Section 8 holds the amendment of 2 December, which he confirmed.
 Written 2 December 2026, about 05:00, after Haochen approved the general-structure plan (briefs/AMENDMENTS.md, amendment 10).
 
 Stage `accept` of the chain (`STRUCTURE.md`, section 2) judges the case that the build stage saved. It uses two lists. The blocking list decides. The benchmark list is printed and counted, and never decides. This follows Haochen's words: "use whether a case converge as the only judgement ... make these problems ... as benchmark". `RULES.md` wins over this page. This page was revised at about 06:15, after two challengers read it and their findings were checked against the code.
@@ -45,7 +45,7 @@ BENCHMARK: <p> pass, <f> fail, <n> not measured (of 6)
 SEARCHABLE: yes | no             gate with the pin: <status> <label>
 ```
 
-1. ACCEPTED reads yes only when B1 to B5 all pass. Nothing else changes it.
+1. ACCEPTED reads yes only when B1 to B5 all pass and the claim `export/gate_inputs.json` matches the checked inputs (section 4, point 3; section 8). Nothing else changes it.
 2. CONVERGED ONLY reads yes when the case is accepted and one of M1, M3, M5 and M6 reads `fail` or `not measured`, or the temperature part of M4 reads `fail`. It reads no when the case is accepted and none of these does. It reads "-" when the case is not accepted. M2 and the sign part of M4 stay outside this rule until a probe verifies their reads: today they read `not measured` on every case, and with them the line would read yes on every case. The BENCHMARK line counts them. A case with "yes" is counted as converged, not as checked.
 3. SEARCHABLE reads yes when the gate's stage 1, run a second time with the pin of the checked `gate_inputs.json`, reads `ok`. The search's base row goes through the same gate with the same pin. The checker writes both records: `gate_record.json` (with the pin; it goes into the base folder) and `gate_record_nopin.json`. ACCEPTED never depends on the pin.
 4. A conflict, not decided. The search takes only a searchable base. The gate with the pin fails on the labels `balance` (which is M1), `spec_not_met` (which is M6), `sentinel` and `over_specified`. So these block the search in effect, against "never blocking". Until Haochen decides (by Thu 20:00; `STRUCTURE.md`, section 12, point 1), a case that is accepted and not searchable is counted as accepted, and the chain stops before `export`, because `plain_base.check_folder` refuses such a folder today. His choice: (a) A-S1 lets the folder check and the search take a base whose only label is `balance`, and the label is printed; or (b) he adds a sixth blocking line by name.
@@ -70,7 +70,7 @@ File: `<run folder>/accept/<run_id>/acceptance.json`. The stage `export` puts a 
 | `case` | object | `built_sha256` (of `built.hsc` as read); `path` and `sha256` of `accepted.hsc` after the save |
 | `inputs` | object | the run id of the build stage's result; the SHA-256 of `d0_record.json`, `answers.json`, step 7, step 9, `write_log.jsonl`, `basis_block.json` and the claim `export/gate_inputs.json`; `inputs_check` (`"ok"`, the mismatches, or `"bench"`); `molecular_weights_source` (the registry id of the member through which the checker read the weights; named in section 8) |
 | `blocking` | list of 5 | each: `id`, `passed`, `read` (the values read), `detail` |
-| `accepted` | true or false | all five passed |
+| `accepted` | true or false | all five passed, and the claim matched the checked inputs (section 8) |
 | `converged_only` | true, false or null | section 3, point 2 |
 | `benchmark` | list of 6 | M1 to M6, each: `id`, `status` (`"pass"`, `"fail"` or `"not measured"`), `value`, `detail` |
 | `gate` | object | `with_pin` (`status`, `failure_label`) and `no_pin` (`status`, `failure_label`, `balance_rel_error`) |
@@ -96,8 +96,8 @@ Before the checker judges any case of the builder, A-S1 runs it on bench inputs,
 
 The builder's first HYSYS run was on Wed 2 Dec at 08:33 (part P4). Section 7, point 3, holds from that run on. The checker had judged no case on HYSYS when the entries below were written.
 
-1. 2 December 2026, about 14:00. Three points of the checker as A-S1 built it. Each reads or changes a pass rule, so each needs Haochen's word (`briefs/AMENDMENTS.md`, amendment 12, 12.5, item 3). The advising session records them here; they are not its decisions. Until he answers, A-S1 changes nothing in them, and a result of the checker says that it was made under them.
+1. 2 December 2026. Three points of the checker as A-S1 built it. Each reads or changes a pass rule. Haochen confirmed all three on 2 December, at about 14:25 (his words: "Confirm all"; `briefs/AMENDMENTS.md`, amendment 12, 12.5, item 3, and amendment 13). This entry is the dated amendment that section 7, point 3, asks for. Runs judged by the checker before it: none.
    1. Line B4, the draw. B4's text names no draw. A-S1's checker takes "the component-fraction specification on the product component" as the column's one specification of that type on the product component, at any draw. Reason: on a flowsheet with a unit between the column and the sheet's product stream (a product cooler, for example), the specification sits at the column's draw, not at the product stream.
    2. Section 4, point 3, the pin. A-S1's checker accepts the claim's pin when its component and its purity are the sheet's, and its stream is the sheet's product stream or the draw of the specification of entry 1. Any other stream is a mismatch. Reason: the same as for entry 1. Benchmark line M6 always reads the sheet's product stream.
-   3. A claim that differs from the checked inputs. Section 3, point 1, says that only B1 to B5 decide ACCEPTED. Section 4, point 3, says that a mismatch is "not accepted", with the reason `gate_inputs_mismatch`. The two sentences differ. A-S1's checker follows section 4, point 3. Which sentence holds, and the exit code of a mismatch, are his to decide. A-S1 writes in its note what the checker prints and returns today.
-2. 2 December 2026, about 14:00, by the advising session (`briefs/AMENDMENTS.md`, amendment 12; provisional until Haochen confirms that amendment). A name, not a pass rule: the field `inputs.molecular_weights_source` of section 5.
+   3. A claim that differs from the checked inputs. Section 3, point 1, says that only B1 to B5 decide ACCEPTED. Section 4, point 3, says that a mismatch is "not accepted", with the reason `gate_inputs_mismatch`. The two sentences differ. A-S1's checker follows section 4, point 3. Decided: section 4, point 3, holds. Section 3, point 1, and section 5 now say the same. A mismatch ends with the exit code of "not accepted", 13.
+2. 2 December 2026, about 14:00, by the advising session (`briefs/AMENDMENTS.md`, amendment 12; confirmed by Haochen with that amendment). A name, not a pass rule: the field `inputs.molecular_weights_source` of section 5.

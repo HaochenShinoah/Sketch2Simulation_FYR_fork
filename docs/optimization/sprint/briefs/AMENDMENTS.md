@@ -629,6 +629,8 @@ One more decision of the advising session is new in this amendment: `STRUCTURE.m
 
 Written by the advising session's successor, which took over at 13:08. Every item is a decision of the advising session and NOT Haochen's word. He has not seen these items yet. They hold as provisional until he confirms them, and he may withdraw any of them (12.5, item 1). This amendment never wins over a decision of Haochen: where an item differs from one of his decisions in an earlier amendment or in a brief, his decision holds, and the stream tells the advising session. Apart from that, this amendment holds where an earlier amendment, a brief or `START_PROMPTS.md` differs from it. `RULES.md` wins over it. Each stream records this amendment in its progress note under "Decisions received". The custodian does not read this file: it got its items by message.
 
+Confirmed. Haochen confirmed this amendment on 2 December, at about 14:25 (his words: "Confirm all"; amendment 13, 13.1). Its items are no longer provisional.
+
 ### 12.1 What was checked
 
 1. Between 12:57 and 13:10 no branch head moved. Seven readers read the nine progress notes at their heads. Seven checkers then tried to refute each new claim from the files. `PARTS.md` holds what they proved.
@@ -759,3 +761,90 @@ A stream whose turn is not ready lets the next one go first and says so in its n
 11. What a stage count in an answer sheet means, for `ANSWERS_FORMAT.md`. B-S2 built: the count of the tray section, taken as it is given.
 12. A-S3's question 3 (a fix in `hysys/session.py`); the kill check by hand; B-S2's questions 3 to 5.
 13. "Green" for the integration branch (`TIMELINE.md`, section 5, point 5 (c)). The build of 13:21 has 25 failures: the 21 known environment failures; 3 tests of `test_m2_run6_evidence.py` that pin the exact source of `hysys/com_facts.py`, which B-S1's brief told it to change; and 1 test of B-S1 that fails by design on an integrated tree and that B-S1 guards. Proposed: the 3 join the list of known failures, because they test bench evidence of run 6 and nothing on the chain's path.
+
+## 13. Haochen's word of 2 December, about 14:25 and 14:33: amendment 12 confirmed; more work on machine A (all streams)
+
+Decided by Haochen on 2 December 2026. Written by the advising session. 13.1 holds his words and his decisions. 13.2 to 13.5 hold the assignment that the advising session made on his word; he may change any line of it. Where an earlier amendment, a brief, `START_PROMPTS.md`, `TIMELINE.md` or the startup folder differs from this amendment, this amendment holds. `RULES.md` wins over it. Each stream records this amendment in its progress note under "Decisions received". The custodian does not read this file: it got its items by message.
+
+### 13.1 His words, and what they decide
+
+At about 14:25:
+
+> "Confirm all; .env copied, please confirm, and just confirm we dont need to copy .evn to B and C for now right; I will start computer A/B/C session later, all other set up are done, just wanna your advice for other building session in claude what model + reason effort +ultracode or not you recommend? And one last thing a good news, I have two account without 5 hrs limit (this and another one), please assign tasks to this computer more and aiming to finishi things quicker."
+
+At about 14:33:
+
+> "Could you give me the model recommendation and I can start now? For those building session outside the prompt files for all computer, you can start them as your next session automatically, no need to wait for my confirmation"
+
+1. "Confirm all" answers the advising session's question whether he confirms amendment 12 with its recommendations for the points of 12.5. So amendment 12 is confirmed, and these points of 12.5 are decided:
+   - item 3: the three points of the checker as A-S1 built them (`ACCEPTANCE.md`, section 8);
+   - item 4: the audit's own names are a second allowed class; they are not renamed (`STRUCTURE.md`, section 10);
+   - item 5: the registry's evidence texts are listed on a line of their own and are not hits;
+   - item 6: the fork's own instruction files are listed and disclosed, not cleared (`KNOWLEDGE_FLOW.md`, section 5, item 13);
+   - item 8: no new stop rule goes into the engine;
+   - item 10: the bed-outlet instruction of the problem text stays out of the cs4 sheet (`USER_SHEET.md`, section 2.1);
+   - item 11: a stage count that an answer sheet gives is the number of trays of the tray section, taken as given (`ANSWERS_FORMAT.md`);
+   - item 13: the 3 tests of `test_m2_run6_evidence.py` count as known failures (`TIMELINE.md`, section 5, point 5).
+   Items 7 and 12 of 12.5 stay open.
+2. More work on machine A. Machine A's account has no 5-hour window, and a second such account is ready. This replaces decision 8 of amendment 11 and item 9 of 12.5.
+3. The advising session may start a build session whose prompt is not in the prompt files, without waiting for his confirmation.
+
+### 13.2 The assignment
+
+1. Machine A runs these streams at once: A-S1, B-S2, A-S3, A-S2, P-S1, R-S1 and the custodian. No stream waits for "a place". A stream that has no step left parks: it writes PARKED at the top of its note and stops, so that it uses nothing.
+2. R-S1 stays on machine A. It does not move to machine C. The advising session started its session at 14:34, with a prompt for machine A. For stream R-S1, read every document with this table:
+
+| Where a document says | Read |
+|---|---|
+| machine C | machine A |
+| `C:\work\wt_r-s1` | `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16` (local branch `claude/r-s1-steps-90ab16`; push with `git push origin HEAD:sprint/r-s1-steps`) |
+| `C:\work\wt_r-s1_runs` on machine C | `C:\work\wt_r-s1_runs` on machine A (it exists, detached at 3708b9b) |
+| `runs\c_r-s1_*` | `runs\cs4_r-s1_*` |
+| `logs\notes_C\HYSYS_IN_USE_R-S1.md` | `logs\notes_A\HYSYS_IN_USE_R-S1.md` |
+| a copy of R-S1's run folders to machine C | no copy |
+
+3. Machine C runs only C-R. Machine C's HYSYS is C-R's alone. Amendment 12, 12.3, R-S1, point 4 (the priority on machine C) falls away.
+4. Gates NG1 (b) and NG2 (a). What must be true does not change. They are read from R-S1's run folders on machine A: `runs\cs4_r-s1_chain_<stamp>` for NG1 (b), and `runs\cs4_r-s1_p7_<stamp>` for NG2 (a). `TIMELINE.md`, section 2, names these folders now.
+5. Where R-S1's session sits from Fri 20:00: the advising session decides by message, by Thu 20:00. This is unchanged.
+6. Some lines of other pages still name machine C for R-S1, or the limit of two sessions on machine A: `RULES.md` (sections 4 and 6), R-S1's brief, `TIMELINE.md` (sections 4 and 7), `START_PROMPTS.md`, the startup folder, `setup/MACHINE_SETUP.md` and `PARTS.md`. The advising session brings them in line at a later push. Until then this amendment holds.
+
+### 13.3 HYSYS on machine A
+
+This replaces 12.4. One run at a time, with the marker files. The streams that use machine A's HYSYS: A-S1, A-S3, A-S2 and R-S1.
+
+1. A run of at most 15 minutes goes before a long run when both wait. R-S1's bench runs and its D0 run are such runs. A long run that has started is never stopped for another run.
+2. The planned order from Wed 15:00:
+   1. A-S1: S3 completed on its copy, then F1 and F2 (about 100 to 110 minutes).
+   2. A-S3: the crash smoke with A4's live call, once its fixes are in a build.
+   3. A-S1: the bench test of the checker (part P10).
+   4. R-S1: its bench run of the whole long order; and its task 6 as soon as its three conditions hold (12.3, R-S1, point 3).
+   5. A-S1 with B-S2: the agents-on smoke on the bench.
+   6. A-S2: its one evaluation.
+   A stream whose turn is not ready lets the next one go first and says so in its note.
+3. The folder `C:\work\wt_a_runs`: only the stream that holds the marker switches it to another commit, and only when no run is in it. It writes each switch in its note.
+4. While a search holds HYSYS on machine A, the other sessions on machine A run only their own test files, never a full suite. Reason: the search's BO phase needs the processor.
+5. The agents-on smoke: A-S1 counts its rows with a dry run first. If they do not fit its 60 minutes, A-S1 says so in its note before the run, and the advising session rules.
+
+### 13.4 What follows for each stream
+
+**B-S2.** Your order changes, because gate NG1 (b) and gate NG1 (c) both pass through your session:
+
+1. L0.
+2. The basis agent live on cs4, in `C:\work\wt_b-s2_runs` (now at 3708b9b), as amendment 12, 12.3, B-S2, point 3, says. Then the request line to R-S1.
+3. `live_check a2`.
+4. `live_check a1`.
+5. `live_check a3`, as soon as A-S1's note names a verified front.
+
+**R-S1.** Your start prompt carries the lines of 13.2. Task 6 runs on machine A, in `C:\work\wt_r-s1_runs`.
+
+**C-R.** You are alone on machine C. R-S1 is not there: do not wait for R-S1 for a HYSYS turn, and ignore the lines of your prompt on R-S1's folder and R-S1's priority.
+
+**A-S1.** 13.3. S3's completion on its copy stays your first HYSYS turn (amendment 12, 12.2, item 7.1). There is no shorter way to a verified front: F1 needs phase 1 of the search complete.
+
+**A-S3, A-S2, P-S1.** You start now and do not wait for a place. Park when you have no step left.
+
+**B-S1.** No change of machine. The sheet of cs4's separation section exists: `dev_cases/cs4_separation/`, on `sprint/int-gen-1` at 3708b9b. So your task 10 no longer waits for it. The same holds for B-S2's task 7 and for C-R's task 5, point 4.
+
+### 13.5 Usage on machine A
+
+The guard stays (`TIMELINE.md`, section 3, point 6): from 88 % of the account's week P-S1 and A-S2 pause at a step boundary; from 92 % every session pauses with its RESUME block written. Haochen switches machine A to the second account when the advising session asks for it, and before he sleeps when the account stands above about half of its week.
