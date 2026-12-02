@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 6 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a3_tradeoff.py); items 1–5 done; Reading 1 (c75d50c) done · 2026-12-02 21:37:20 +00:00
+State: Reading 2 · commit 02ebc53 · on item 7 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a4_correction.py); items 1–6 done; Reading 1 (c75d50c) done · 2026-12-02 21:37:33 +00:00
 
 # Prompt reading, machine C
 
@@ -391,5 +391,15 @@ Last commit that changed it: 2a1dfc6 (the same as in Reading 1)
 Read: SYSTEM_PROMPT (lines 68–83) and REASON_MAX (line 54, 300); the same text as in Reading 1. It still puts in KEEP_DEFAULT, E4_OFFER and LOG_RATIO from another file (see "Not read" of this reading).
 
 Looked at, not counted: as in Reading 1 (Morris-screening and log-scale rules).
+
+Verdict: no hint found
+
+### Item 6. SYSTEM_PROMPT in sketch2sim\optim\agents\a3_tradeoff.py
+
+Last commit that changed it: b1aba99 (the same as in Reading 1)
+
+Read: SYSTEM_PROMPT (lines 112–121), a plain string; the same text as in Reading 1.
+
+Looked at, not counted: as in Reading 1 ("All metrics are minimized except purity, which is maximized."; knee and TAC-minimal points).
 
 Verdict: no hint found
