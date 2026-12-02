@@ -804,13 +804,15 @@ class FakeSpecFlowsheet:
         self.case_open = True
         self.opened.append(str(Path(path).resolve()))
         self._fresh()
-        stored = self.saved.get(str(Path(path).resolve()))
-        if stored is None:  # a copy of a saved case: found by its token
-            data = Path(path).read_bytes()
-            marker = b"saved by FakeSpecFlowsheet "
-            if marker in data:
-                token = data.split(marker, 1)[1][:6].decode("ascii", "replace")
-                stored = self.saved.get(f"token:{token}")
+        # the file's own token, never the path's last save: a checkpoint copied over the
+        # working case opens as that checkpoint, and a file this stand-in never saved
+        # (D0's case) opens as the seed builds it (review T9-r, finding 7)
+        stored = None
+        data = Path(path).read_bytes()
+        marker = b"saved by FakeSpecFlowsheet "
+        if marker in data:
+            token = data.split(marker, 1)[1][:6].decode("ascii", "replace")
+            stored = self.saved.get(f"token:{token}")
         if stored is not None:
             import copy as _copy
 

@@ -114,7 +114,10 @@ class Harness:
         )
         if schema_name == "free_round_action":
             call_id = f"builder-{len(self.calls)}"
-            value, problems = validate(self.free.pop(0) if self.free else STOP)
+            answer = self.free.pop(0) if self.free else STOP
+            if callable(answer):  # made from what the call is shown
+                answer = answer(user_prompt)
+            value, problems = validate(answer)
             if problems:
                 return Outcome(agent, call_id, None, "fallback", "rejected", 1)
             return Outcome(agent, call_id, value, "llm", None, 1)
@@ -259,6 +262,17 @@ def _log(folder: Path) -> list[dict]:
     ]
 
 
+def _passes(chain) -> list[dict]:
+    """The pass tests' verdicts (event ``pass_test``): rounds.jsonl holds only the fields
+    that STRUCTURE.md 4.6 names (review T9-r, finding 5)."""
+    return [e for e in _log(chain.folder) if e["event"] == "pass_test"]
+
+
+def _loop_end(chain) -> dict:
+    """The last part and the checkpoints (event ``loop_end``; not in loop_result.json)."""
+    return [e for e in _log(chain.folder) if e["event"] == "loop_end"][-1]
+
+
 def _jsonl(path: Path) -> list[dict]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
 
@@ -272,9 +286,24 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
     assert "accepted" not in result
     # the agents on: the free rounds were ready, and no part needed one
     assert result["free_rounds"] == "on" and result["book"] == "closed"
-    assert result["rounds"] == 0 and result["last_part"] == "open_loop"
-    assert set(result["checkpoints"]) == {"d0", "round0", "column", "open_loop"}
-    assert all(Path(p).is_file() for p in result["checkpoints"].values())
+    assert result["rounds"] == 0 and _loop_end(chain)["last_part"] == "open_loop"
+    checkpoints = _loop_end(chain)["checkpoints"]
+    assert set(checkpoints) == {"d0", "round0", "column", "open_loop"}
+    assert all(Path(p).is_file() for p in checkpoints.values())
+    # loop_result.json: the fields of STRUCTURE.md 4.6 and no other (finding 5)
+    assert set(result) == {
+        "solved",
+        "rounds",
+        "stop_reason",
+        "unsolved",
+        "active_pair",
+        "calls_used",
+        "call_ids",
+        "seconds",
+        "free_rounds",
+        "book",
+        "inputs",
+    }
     # the reader's call and the builder's (review 4, item 7)
     assert result["call_ids"] == ["reader-1", "A1-2"] and result["calls_used"] == 2
     assert result["seconds"] >= 0
@@ -411,7 +440,7 @@ def test_with_the_agents_off_the_tee_stays_open_and_the_loop_ends_unsolved(chain
         "raise_cap_once",
         "stop",
     ]
-    assert result["last_part"] == "open_loop"
+    assert _loop_end(chain)["last_part"] == "open_loop"
     assert result["stop_reason"] == "the fixed menu ended on part open_loop"
     assert "Tee from V-102 (overhead)" in result["unsolved"]["unsolved_units"]
     fill = [e for e in _log(chain.folder) if e["event"] == "fill"][0]
@@ -1100,7 +1129,7 @@ def test_a_round_0_value_that_does_not_land_starts_a_free_round(chain, monkeypat
     assert code == command.EXIT["unsolved"]
     out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
-    assert not result["solved"] and result["last_part"] == "round0"
+    assert not result["solved"] and _loop_end(chain)["last_part"] == "round0"
     assert result["free_rounds"] == "on" and result["rounds"] == 1
     assert "the builder stopped" in result["stop_reason"]
     assert result["call_ids"] == ["reader-1", "A1-2", "builder-3"]
@@ -1109,7 +1138,7 @@ def test_a_round_0_value_that_does_not_land_starts_a_free_round(chain, monkeypat
         ("round0", "fixed", "code"),
         ("round0", "stop", "llm"),
     ]
-    assert rounds[0]["detail"]["failed_slots"] == [f"{TEE}:splits"]
+    assert _passes(chain)[0]["detail"]["failed_slots"] == [f"{TEE}:splits"]
     assert rounds[1]["call_id"] == "builder-3"
     # the builder's call saw the part, its pass test and the slots it may write
     asked = chain.hooks.loop["run_agent"].calls[-1]
@@ -1165,7 +1194,9 @@ def test_a_round_0_write_that_fails_ends_unsolved_under_the_fixed_menu(
 
     def write(self, items, **kw):
         result = real(self, items, **kw)
-        if kw.get("part") == "round0" and result.lines:
+        # round 0's values (by the fill's origin), not the column's preparation, which
+        # the write log labels round 0 too since review T9-r, finding 5 (by "rule")
+        if kw.get("part") == "round0" and kw.get("by") != "rule" and result.lines:
             line = dict(result.lines[0], ok=False, error={"class": "Injected"})
             result.lines[0] = line
         return result
@@ -1176,7 +1207,7 @@ def test_a_round_0_write_that_fails_ends_unsolved_under_the_fixed_menu(
     assert code == command.EXIT["unsolved"]
     out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
-    assert not result["solved"] and result["last_part"] == "round0"
+    assert not result["solved"] and _loop_end(chain)["last_part"] == "round0"
     assert result["stop_reason"] == "the fixed menu ended on part round0"
     rounds = _jsonl(out / "rounds.jsonl")
     assert [r["action"] for r in rounds] == [
@@ -1185,10 +1216,12 @@ def test_a_round_0_write_that_fails_ends_unsolved_under_the_fixed_menu(
         "raise_cap_once",
         "stop",
     ]
-    assert all(not r["passed"] and r["detail"]["failed_slots"] for r in rounds)
+    passes = _passes(chain)
+    assert [r["action"] for r in passes] == [r["action"] for r in rounds]
+    assert all(not r["passed"] and r["detail"]["failed_slots"] for r in passes)
     resets = [e for e in _log(chain.folder) if e["event"] == "reset"]
     assert [e["checkpoint"] for e in resets] == ["d0"]
-    assert set(result["checkpoints"]) == {"d0"}
+    assert set(_loop_end(chain)["checkpoints"]) == {"d0"}
     assert not (out / "built.hsc").exists()
     assert not list((out / "steps").glob("*.json"))  # the column part never began
 
@@ -1224,7 +1257,7 @@ def test_a_deadline_ends_the_stage_unsolved(
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert not result["solved"] and result["rounds"] == 0
     assert result["stop_reason"].startswith(reason), result["stop_reason"]
-    assert result["last_part"] == part
+    assert _loop_end(chain)["last_part"] == part
     assert result["call_ids"] == calls and result["calls_used"] == len(calls)
     assert result["inputs"]["d0"]["sha256"]
 
@@ -1264,7 +1297,7 @@ def test_a_final_pair_out_of_reach_at_a_held_reflux_ratio_ends_unsolved(chain):
     out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert result["active_pair"] == ["purity", "reflux_ratio"]
-    assert result["last_part"] == "column"
+    assert _loop_end(chain)["last_part"] == "column"
     rounds = _jsonl(out / "rounds.jsonl")
     assert [r["action"] for r in rounds if r["part"] == "column"] == [
         "fixed",
@@ -1272,8 +1305,8 @@ def test_a_final_pair_out_of_reach_at_a_held_reflux_ratio_ends_unsolved(chain):
         "raise_cap_once",
         "stop",
     ]
-    assert rounds[-1]["detail"]["final_pair_active"] is True
-    assert rounds[-1]["detail"]["converged"] is False
+    assert _passes(chain)[-1]["detail"]["final_pair_active"] is True
+    assert _passes(chain)[-1]["detail"]["converged"] is False
     steps = sorted(
         (out / "steps").glob("*_column.json"), key=lambda p: int(p.name.split("_")[0])
     )
@@ -1424,7 +1457,11 @@ def test_a_free_round_of_the_builder_writes_the_open_tee_and_the_build_solves(ch
         ("open_loop", "passed", "code"),
         ("done", "fixed", "code"),
     ]
-    assert rounds[4]["passed"] is False and rounds[5]["passed"] is True
+    loop = [r for r in _passes(chain) if r["part"] == "open_loop"]
+    assert [(r["action"], r["passed"]) for r in loop] == [
+        ("fixed", False),
+        ("write", True),
+    ]
     assert rounds[5]["call_id"] == "builder-3"
     lines = _jsonl(out / "write_log.jsonl")
     split = [x for x in lines if x["object_name"] == "Tee from V-102 (overhead)"]
@@ -1438,6 +1475,185 @@ def test_a_free_round_of_the_builder_writes_the_open_tee_and_the_build_solves(ch
     ]
     assert [(p["source"], p["ref"]) for p in written] == [("llm", "builder-3")]
     assert (out / "built.hsc").is_file()
+
+
+def test_the_builders_call_of_the_column_step_passes_the_column_part(chain):
+    """Review T9-r, finding 1: a free round's params hold scalars only, and the column
+    step takes its pairs and start goals in the flat form (``column_step.from_flat``).
+    The rule's final pair is out of reach at the held reflux ratio; the builder keeps the
+    rule's start goals, moves the final pair to purity with the distillate rate, and the
+    build solves."""
+    chain.fake.out_of_reach = [("Benzene Purity", "Reflux Ratio")]
+    shown = []
+
+    def call(prompt):
+        shown.append(json.loads(prompt))
+        start = json.loads(
+            next((chain.folder / "loop").glob("*/start_pair.json")).read_text("utf-8")
+        )
+        return {
+            **STOP,
+            "action": "call_step",
+            "reason": "the purity is out of reach at the start's reflux ratio",
+            "expect": "the column converges with the purity and the distillate rate",
+            "step": "column",
+            "params": [
+                {"name": "start_pair", "value": "reflux_ratio+distillate_rate"},
+                {"name": "final_pair", "value": "purity+distillate_rate"},
+                {"name": "start_goal_reflux_ratio", "value": start["reflux_ratio"]},
+                {
+                    "name": "start_goal_distillate_rate",
+                    "value": start["distillate_kgmole_h"],
+                },
+                {"name": "iteration_cap", "value": 1000.0},
+            ],
+        }
+
+    chain.hooks.loop["run_agent"] = Harness(free=[call])
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == 0
+    out, result = _result(chain)
+    assert result["solved"] and result["rounds"] == 1
+    assert result["active_pair"] == ["purity", "distillate_rate"]
+    column = shown[0]["step_params"]["column"]
+    assert "purity+distillate_rate" in column["final_pair"]
+    assert column["iteration_cap"] == {"whole number in": [1000, 10000]}
+    rounds = [r for r in _jsonl(out / "rounds.jsonl") if r["part"] == "column"]
+    assert [(r["action"], r["by"]) for r in rounds] == [
+        ("fixed", "code"),
+        ("call_step", "llm"),
+        ("passed", "code"),
+    ]
+    column_passes = [r for r in _passes(chain) if r["part"] == "column"]
+    assert [(r["action"], r["passed"]) for r in column_passes] == [
+        ("fixed", False),
+        ("call_step", True),
+    ]
+    steps = sorted(
+        (out / "steps").glob("*_column.json"), key=lambda p: int(p.name.split("_")[0])
+    )
+    rule, builder = (json.loads(p.read_text("utf-8")) for p in steps)
+    assert rule["by"] == "rule" and builder["by"] == "builder"
+    assert builder["call_id"] == "builder-3" and builder["ok"] is True
+    # the records hold the step's own form, as the rule's call does
+    assert builder["params"]["start_pair"] == ["reflux_ratio", "distillate_rate"]
+    assert builder["params"]["final_pair"] == ["purity", "distillate_rate"]
+    assert builder["params"]["start_goals"] == rule["params"]["start_goals"]
+    assert builder["params"]["iteration_cap"] == 1000
+    assert rounds[1]["answer"]["params"] == builder["params"]
+    # each write and call of the builder's step is labelled with who called it (review
+    # T9-r, finding 5): the column part, the free round, the builder and its call
+    lines = _jsonl(out / "write_log.jsonl")
+    first, last = builder["write_seq"]
+    labels = {
+        (x["part"], x["round"], x["by"], x["call_id"])
+        for x in lines
+        if first <= x["seq"] <= last
+    }
+    assert labels == {("column", 1, "builder", "builder-3")}
+    # the column's preparation inside round 0 is labelled round 0
+    caps = [x for x in lines if x["member"] == "MaximumIterations"]
+    assert (caps[0]["part"], caps[0]["round"], caps[0]["by"]) == ("round0", 0, "rule")
+    goals = [
+        p
+        for p in _jsonl(out / "proposals.jsonl")
+        if p["ref"] == "builder-3" and p["object_kind"] == "column_specification"
+    ]
+    assert {p["source"] for p in goals} == {"llm"} and len(goals) == 2
+    assert (out / "built.hsc").is_file()
+
+
+def test_a_reset_to_d0_and_one_write_do_not_pass_round_0(chain, monkeypatch):
+    """Review T9-r, finding 2: the tee's split reads back different once; the builder
+    resets to ``d0`` (the case holds none of round 0's values then) and writes the split
+    alone. Round 0 does not pass on that one write: every other slot of it is missing,
+    and no checkpoint ``round0`` is saved from D0's case."""
+    from sketch2sim.optim.spec_loop import writer
+
+    real, seen = writer.Door.read_back, []
+
+    def differs_once(self, proposal):
+        record, ok = real(self, proposal)
+        if proposal.slot.endswith(":splits") and not seen:
+            seen.append(proposal.slot)
+            return record, False
+        return record, ok
+
+    monkeypatch.setattr(writer.Door, "read_back", differs_once)
+    reset = {
+        **STOP,
+        "action": "reset",
+        "reason": "start again from the case as opened",
+        "expect": "a clean case",
+        "checkpoint": "d0",
+    }
+    write = {
+        **STOP,
+        "action": "write",
+        "reason": "the split read back different",
+        "expect": "round 0 passes",
+        "proposals": [
+            {
+                "slot_id": f"{TEE}:splits",
+                "value": None,
+                "values": [0.8, 0.2],
+                "unit": "",
+                "source": "llm",
+                "ref": "",
+                "reason": "a made-up split of the stand-in",
+            }
+        ],
+    }
+    chain.hooks.loop["run_agent"] = Harness(free=[reset, write])
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"]
+    out, result = _result(chain)
+    rounds = _jsonl(out / "rounds.jsonl")
+    assert [(r["part"], r["action"]) for r in rounds] == [
+        ("round0", "fixed"),
+        ("round0", "reset"),
+        ("round0", "write"),
+        ("round0", "stop"),
+    ]
+    passes = _passes(chain)
+    assert [r["passed"] for r in passes] == [False, False, False, False]
+    missing = passes[2]["detail"]["missing_slots"]
+    assert missing and f"{TEE}:splits" not in missing
+    assert passes[2]["detail"]["failed_slots"] == []
+    assert set(_loop_end(chain)["checkpoints"]) == {"d0"}
+    assert result["stop_reason"].startswith("the builder stopped")
+
+
+def test_a_reset_opens_the_checkpoint_it_copies(chain):
+    """Review T9-r, finding 7: the stand-in's open gave back the working case's last save,
+    not the checkpoint copied over it. The column part fails; the builder resets to
+    ``d0`` after the checkpoint ``round0`` was saved: the case is D0's again."""
+    chain.fake.out_of_reach = [("Benzene Purity", "Reflux Ratio")]
+    reset = {
+        **STOP,
+        "action": "reset",
+        "reason": "start again from the case as opened",
+        "expect": "a clean case",
+        "checkpoint": "d0",
+    }
+    chain.hooks.loop["run_agent"] = Harness(free=[reset])
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"]
+    out, _ = _result(chain)
+    data = (out / "checkpoints" / "round0.hsc").read_bytes()
+    token = data.split(b"saved by FakeSpecFlowsheet ", 1)[1][:6].decode("ascii")
+    round0 = chain.fake.saved[f"token:{token}"]
+    # d0 is a copy of D0's case, which this stand-in never saved: it opens as its seed
+    # builds it, without the values that round 0 wrote
+    assert (
+        b"saved by FakeSpecFlowsheet"
+        not in (out / "checkpoints" / "d0.hsc").read_bytes()
+    )
+    assert chain.fake.values != round0["values"]
+    written = [x for x in _jsonl(out / "write_log.jsonl") if x["part"] == "round0"]
+    assert written and chain.fake.opened[-1].endswith("work.hsc")
+    resets = [e for e in _log(chain.folder) if e["event"] == "reset"]
+    assert [e["checkpoint"] for e in resets] == ["d0"]
 
 
 def test_with_free_rounds_off_the_fixed_menu_runs_with_the_agents_on(
@@ -1483,8 +1699,9 @@ def test_three_refused_answers_switch_the_stage_back_to_the_fixed_menu(
 
 
 def test_the_drawing_goes_to_the_builder_only_in_an_open_book_run(chain, monkeypatch):
-    """Section 9: ``--drawing-to-builder`` (with ``--agents on``) opens the book; the
-    builder's free round carries the drawing, the values call does not."""
+    """Section 9: ``--drawing-to-builder`` (with ``--agents on``) opens the book; every
+    builder call carries the drawing: the values call of round 0 (review T9-r, finding
+    4) and the free round."""
     _split_reads_back_different(monkeypatch)
     argv = [*chain.argv, "--stage", "loop", "--agents", "on", "--drawing-to-builder"]
     assert command.main(argv, hooks=chain.hooks) == command.EXIT["unsolved"]
@@ -1493,9 +1710,10 @@ def test_the_drawing_goes_to_the_builder_only_in_an_open_book_run(chain, monkeyp
     calls = chain.hooks.loop["run_agent"].calls
     assert [(c["agent"], c["images"]) for c in calls] == [
         ("reader", 1),
-        ("builder", 0),
+        ("builder", 1),
         ("builder", 1),
     ]
+    assert calls[1]["schema"] == "slot_values"
     assert calls[-1]["schema"] == "free_round_action"
     entry = _jsonl(chain.folder / "command.jsonl")[-1]
     assert entry["book"] == "open" and entry["drawing_to_builder"] is True
@@ -1509,7 +1727,12 @@ def test_a_closed_book_run_sends_the_builder_no_drawing(chain, monkeypatch):
     )
     _, result = _result(chain)
     assert result["book"] == "closed"
-    assert chain.hooks.loop["run_agent"].calls[-1]["images"] == 0
+    calls = chain.hooks.loop["run_agent"].calls
+    assert [(c["agent"], c["images"]) for c in calls] == [
+        ("reader", 1),
+        ("builder", 0),
+        ("builder", 0),
+    ]
 
 
 def test_the_drawing_to_the_builder_needs_the_agents_and_web_is_refused(chain, capsys):

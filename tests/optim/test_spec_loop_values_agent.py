@@ -33,9 +33,10 @@ class Outcome:
 class FakeHarness:
     """``run_agent`` of the stand-in: scripted answers per agent, the caller's check."""
 
-    def __init__(self, scripted):
+    def __init__(self, scripted, open_book=False):
         self.scripted = {k: list(v) for k, v in scripted.items()}
         self.calls = []
+        self.open_book = open_book  # rule 23: the builder may get the drawing
 
     def __call__(
         self,
@@ -50,7 +51,7 @@ class FakeHarness:
         fallback,
         images_b64=(),
     ):
-        if images_b64 and agent != "reader":
+        if images_b64 and agent != "reader" and not self.open_book:
             raise ValueError("only the reader may send an image (RULES.md rule 16)")
         self.calls.append(
             {
@@ -525,3 +526,102 @@ def test_an_answer_the_slot_cannot_take_is_asked_about_not_replaced(defaults):
     assert result.proposals == []
     assert [q["answer"] for q in result.questions] == ["x1"]
     assert "'psi'" in result.questions[0]["why"]
+
+
+# -- review T9-r, finding 3: a cited value equals its line, in round 0 and in free rounds --
+
+
+def test_round_0_has_no_web_value_and_no_added_answer_to_cite(registry, defaults):
+    """No web path and no answer added after a failure: a value of either origin cites
+    nothing and is refused; a kept drawing value cited by its id must equal it."""
+    for source in ("web", "user_added"):
+        answer = _good_answer()
+        answer["proposals"][0].update(source=source, ref="a page or an added answer")
+        problems = va.validate_filler(
+            answer,
+            _instances(),
+            registry,
+            defaults,
+            ANSWERS,
+            {},
+            composition_order=ORDER,
+        )[1]
+        assert any(
+            p.startswith("F-1:temperature: the value does not equal") for p in problems
+        ), problems
+    kept = {"k1": {"id": "k1", "value": 40}}
+    answer = _good_answer()
+    answer["proposals"][0].update(source="drawing", ref="k1")
+    args = (_instances(), registry, defaults, ANSWERS, kept)
+    assert va.validate_filler(answer, *args, composition_order=ORDER)[1] == []
+    answer["proposals"][0]["value"] = 41
+    assert va.validate_filler(answer, *args, composition_order=ORDER)[1] == [
+        "F-1:temperature: the value does not equal the kept drawing value 'k1'"
+    ]
+
+
+def test_a_citation_equals_its_line():
+    from sketch2sim.optim.spec_loop.proposals import Proposal
+
+    inst = next(i for i in _instances() if i.id == "F-1:pressure")
+
+    def cite(source, ref, value):
+        proposal = Proposal(
+            inst.object_kind,
+            inst.object_name,
+            inst.slot.member,
+            inst.slot.access,
+            value,
+            "kPa",
+            source,
+            ref,
+            inst.id,
+        )
+        return va.citation_problems(proposal, inst.slot, cited)
+
+    cited = {
+        "answer": ANSWERS,
+        "web": {"page-1": {"value": 500.0}},
+        "user_added": {"u1": ANSWERS["a2"]},
+    }
+    assert cite("answer", "a2", 500.0) == []  # 5 bar in kPa, by arithmetic
+    assert cite("answer", "a2", 5.0) == [
+        "F-1:pressure: the value does not equal answer 'a2' in 'kPa'"
+    ]
+    assert cite("web", "page-1", 500.0) == []
+    assert cite("web", "page-2", 500.0) == [
+        "F-1:pressure: the value does not equal the web value 'page-2'"
+    ]
+    assert cite("user_added", "u1", 500.0) == []
+    assert cite("user_added", "a2", 500.0) == [
+        "F-1:pressure: the value does not equal the added answer 'a2' in 'kPa'"
+    ]
+    assert cite("llm", "c-1", 1.0) == [] and cite("DEFAULT", "x", 1.0) == []
+
+
+def test_an_open_book_fill_gives_the_values_call_the_drawing(
+    tmp_path, registry, defaults
+):
+    """Review T9-r, finding 4 (``STRUCTURE.md`` section 9: in an open-book run the
+    builder's calls carry the drawing; the values call is a builder call). A closed-book
+    fill sends it to the reader alone (the test above)."""
+    harness = FakeHarness(
+        {"reader": [READER_OUTPUT], "builder": [_good_answer()]}, open_book=True
+    )
+    va.fill(
+        run_agent=harness,
+        ctx=None,
+        run_folder=tmp_path,
+        image_b64="aW1hZ2U=",
+        instances=_instances(),
+        sheet=Sheet(),
+        answers_by_slot=BY_SLOT,
+        registry=registry,
+        defaults=defaults,
+        composition_order=ORDER,
+        drawing_to_builder=True,
+    )
+    assert [(c["agent"], c["images"]) for c in harness.calls] == [
+        ("reader", ("aW1hZ2U=",)),
+        ("builder", ("aW1hZ2U=",)),
+    ]

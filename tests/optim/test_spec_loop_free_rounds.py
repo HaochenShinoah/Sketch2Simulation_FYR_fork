@@ -238,6 +238,12 @@ def _rounds(world):
     ]
 
 
+def _passes(world):
+    """The pass tests' verdicts, from the event log (``pass_test``): rounds.jsonl holds
+    only the fields that STRUCTURE.md 4.6 names (review T9-r, finding 5)."""
+    return [r for e, r in world.events if e == "pass_test"]
+
+
 def test_a_part_that_passes_at_once_is_checkpointed_without_a_call(tmp_path):
     harness = Harness([])
     world = _make(tmp_path, agent=harness)
@@ -406,9 +412,11 @@ def test_stop_ends_the_build_unsolved(tmp_path):
         ("fixed", "code"),
         ("stop", "llm"),
     ]
-    assert rounds[1]["call_id"] == "builder-1" and rounds[1]["passed"] is False
+    assert rounds[1]["call_id"] == "builder-1"
     assert rounds[1]["answer"]["reason"] == "nothing left to try"
-    assert rounds[1]["detail"] == {"outlet_temperature_set": False}
+    stop = _passes(world)[-1]
+    assert (stop["action"], stop["by"], stop["passed"]) == ("stop", "llm", False)
+    assert stop["detail"] == {"outlet_temperature_set": False}
 
 
 def test_three_refused_tries_switch_back_to_the_fixed_menu(tmp_path):
@@ -548,33 +556,54 @@ def _door_result(lines, refused=(), first_seq=1):
 
 
 def test_the_tally_of_writes_takes_each_slots_latest_outcome():
-    tally = fr.WriteTally()
+    tally = fr.WriteTally(frozenset("abcd"))
     first = _door_result([("a", True, True), ("b", True, False), ("c", False, None)])
     ok, detail = tally.test(first)
     assert not ok and detail == {
         "slots": 3,
         "failed_slots": ["b", "c"],
+        "missing_slots": ["d"],
         "failed_seq": [2, 3],
         "refused": 0,
     }
     assert tally.test(first)[1]["slots"] == 3  # the same result counts once
-    # later writes of b and c that read back equal replace their earlier outcomes; a
+    # later writes of b, c and d that read back equal replace their earlier outcomes; a
     # read the registry does not verify (null) is no failure
     ok, detail = tally.test(
-        _door_result([("b", True, True), ("c", True, None)], first_seq=4)
+        _door_result(
+            [("b", True, True), ("c", True, None), ("d", True, True)], first_seq=4
+        )
     )
-    assert ok and detail["failed_slots"] == [] and detail["slots"] == 3
+    assert ok and detail["failed_slots"] == detail["missing_slots"] == []
+    assert detail["slots"] == 4
     # a refused item is a failed write of its slot
     ok, detail = tally.test(_door_result([], refused=["d"]))
     assert not ok and detail["failed_slots"] == ["d"] and detail["refused"] == 1
-    # after a reset (a new generation) the case holds none of them: the tally starts again
+    # a result that is no door's (a step record, none) adds nothing
+    assert tally.test({"step": "column"})[1]["slots"] == 4
+
+
+def test_after_a_reset_one_write_does_not_pass_round_0():
+    """Review T9-r, finding 2: after a reset (a new generation) the case holds none of the
+    part's values, so each of its slots needs its write again; a write of anything that
+    is not a slot of the part (the builder's cap, its ref ``cap``) is not counted."""
+    tally = fr.WriteTally(frozenset("abc"))
+    assert tally.test(_door_result([(s, True, True) for s in "abc"]))[0]
     ok, detail = tally.test(
-        _door_result([("d", True, True)], first_seq=6), generation=1
+        _door_result([("a", True, True)], first_seq=4), generation=1
     )
-    assert ok and detail["slots"] == 1
-    # a result that is no door's (a step record, none) adds nothing; an empty tally fails
-    assert not tally.test(None, generation=2)[0]
-    assert tally.test({"step": "column"}, generation=2)[1]["slots"] == 0
+    assert not ok and detail["missing_slots"] == ["b", "c"]
+    ok, detail = tally.test(
+        _door_result([("cap", True, None)], first_seq=5), generation=1
+    )
+    assert not ok and detail["slots"] == 1 and detail["missing_slots"] == ["b", "c"]
+    ok, detail = tally.test(
+        _door_result([("b", True, True), ("c", True, True)], first_seq=6), 1
+    )
+    assert ok and detail["slots"] == 3
+    # the next reset: every slot is missing again, and none means no pass
+    ok, detail = tally.test(None, generation=2)
+    assert not ok and detail["missing_slots"] == ["a", "b", "c"]
 
 
 def test_the_column_pass_test_needs_every_product_known_and_the_final_pair():
@@ -632,7 +661,7 @@ def test_a_cap_raised_on_every_column_does_not_pass_round_0(tmp_path):
     result = world.engine.run([fr.Part("round0", lambda: failed, fr.pass_round0)])
     assert not result.solved
     assert result.stop_reason == "the fixed menu ended on part round0"
-    assert [(r["action"], r["passed"]) for r in _rounds(world)] == [
+    assert [(r["action"], r["passed"]) for r in _passes(world)] == [
         ("fixed", False),
         ("reset_and_run", False),
         ("raise_cap_once", False),
@@ -731,13 +760,29 @@ def test_the_stage_notes_its_own_line(tmp_path):
         "done", "fixed", "code", {"solved": True}, passed=True, detail={"built": "x"}
     )
     (line,) = _rounds(world)
-    assert (line["part"], line["action"], line["by"], line["passed"]) == (
+    assert (line["part"], line["action"], line["by"]) == ("done", "fixed", "code")
+    # the fields that STRUCTURE.md 4.6 names, and no other (review T9-r, finding 5);
+    # the short order has no Recycle
+    assert set(line) == {
+        "round",
+        "seconds",
+        "action",
+        "part",
+        "by",
+        "call_id",
+        "answer",
+        "refused",
+        "checkpoint",
+        "calls_used",
+        "report",
+    }
+    assert line["report"] == {"solved": True, "recycles": []}
+    (test,) = _passes(world)
+    assert (test["part"], test["passed"], test["detail"]) == (
         "done",
-        "fixed",
-        "code",
         True,
+        {"built": "x"},
     )
-    assert line["report"] == {"solved": True} and line["detail"] == {"built": "x"}
 
 
 def test_the_fixed_menu_follows_the_order_it_is_given(tmp_path):
@@ -763,3 +808,133 @@ def _engine_fields(engine):
         " deadline_at log"
     ).split()
     return {n: getattr(engine, n) for n in names}
+
+
+def test_a_steps_flat_parameters_take_the_steps_own_form(tmp_path):
+    """Review T9-r, finding 1: the answer's params hold scalars; the step's own form (the
+    column: the pairs as lists, the start goals as a mapping) is what its check gets and
+    what the records hold. A name given twice is refused; the prompt shows the step's
+    parameters."""
+    from sketch2sim.optim.spec_loop import column_step
+
+    seen = []
+    harness = Harness([])
+    world = _make(tmp_path, agent=harness)
+    world.engine.step_forms = {"column": column_step.from_flat}
+    world.engine.step_checks = {"column": lambda p: seen.append(dict(p)) or []}
+    flat = [
+        {"name": "start_pair", "value": "reflux_ratio+distillate_rate"},
+        {"name": "final_pair", "value": "purity+reflux_ratio"},
+        {"name": "start_goal_reflux_ratio", "value": 2.0},
+        {"name": "start_goal_distillate_rate", "value": 50.0},
+        {"name": "iteration_cap", "value": 1000.0},
+    ]
+    answer = _answer("call_step", step="column", params=flat)
+    checked, problems = world.engine.check(answer, "column", "builder-1")
+    want = {
+        "start_pair": ["reflux_ratio", "distillate_rate"],
+        "final_pair": ["purity", "reflux_ratio"],
+        "start_goals": {"reflux_ratio": 2.0, "distillate_rate": 50.0},
+        "iteration_cap": 1000,
+    }
+    assert problems == [] and checked["params"] == want and seen == [want]
+    twice = _answer(
+        "call_step",
+        step="column",
+        params=[*flat, {"name": "iteration_cap", "value": 2}],
+    )
+    checked, problems = world.engine.check(twice, "column", "builder-1")
+    assert checked is None
+    assert problems[0] == "params name ['iteration_cap'] more than once"
+    world.engine.step_help = {
+        "column": {"start_pair": ["reflux_ratio+distillate_rate"]}
+    }
+    world.engine.ask("column", {"converged": False}, {"solved": False})
+    assert harness.made[-1]["prompt"]["step_params"] == {
+        "column": {"start_pair": ["reflux_ratio+distillate_rate"]}
+    }
+
+
+def test_a_free_round_write_cites_its_line_as_round_0_does(tmp_path):
+    """Review T9-r, finding 3: before, a free round's write ran ``check_proposal`` only, so
+    a value that cited an answer, a drawing value, a web page or an added answer was
+    written whatever it was."""
+    world = _make(tmp_path)
+    world.engine.slots = fr.Slots(
+        world.engine.slots.by_id,
+        cited={
+            "answer": {
+                "a5": {
+                    "id": "a5",
+                    "quantity": "temperature",
+                    "location": {"kind": "unit", "label": "H-1", "port": "outlet"},
+                    "value": 150,
+                    "unit": "C",
+                    "source": "answer",
+                }
+            },
+            "drawing": {"k1": {"id": "k1", "value": 80.0}},
+        },
+    )
+
+    def check(**fields):
+        entry = {
+            "slot_id": "H-1:outlet_temperature",
+            "value": 80.0,
+            "values": None,
+            "unit": "C",
+            "source": "llm",
+            "ref": "",
+            "reason": "a typical outlet",
+        }
+        entry.update(fields)
+        answer = _answer("write", proposals=[entry])
+        return world.engine.check(answer, "heater", "builder-1")
+
+    assert check()[1] == []
+    assert check(source="answer", ref="a5", value=150.0)[1] == []
+    assert check(source="answer", ref="a5", value=151.0)[1] == [
+        "H-1:outlet_temperature: the value does not equal answer 'a5' in 'C'"
+    ]
+    assert check(source="drawing", ref="k1")[1] == []
+    assert check(source="drawing", ref="k2")[1] == [
+        "H-1:outlet_temperature: the value does not equal the kept drawing value 'k2'"
+    ]
+    for source in ("web", "user_added"):
+        checked, problems = check(source=source, ref="x")
+        assert checked is None and "does not equal" in problems[0], problems
+
+
+def test_reset_and_checkpoint_run_under_their_deadline(tmp_path):
+    """Review T9-r, finding 6: each save, close and open of a checkpoint or a reset runs
+    under the session's deadline (``io_s``)."""
+    world = _make(tmp_path, agent=None)
+    world.engine.io_s = 42.0
+    seen = []
+    real = world.session.deadline
+
+    def deadline(seconds):
+        seen.append(seconds)
+        return real(seconds)
+
+    world.session.deadline = deadline
+    world.engine.checkpoint("d0")
+    world.engine.reset("d0")
+    assert seen == [42.0, 42.0, 42.0]
+
+
+def test_no_free_round_starts_that_one_builder_try_cannot_end_before_the_reserve(
+    tmp_path,
+):
+    """Review T9-r, finding 6: the harness bounds only the tries after the first, so a
+    free round starts only when one try fits before the deadline less the end reserve."""
+    clock = [0.0]
+    harness = Harness([[_answer("stop")]])
+    world = _make(tmp_path, agent=harness, deadline_at=100.0, clock=lambda: clock[0])
+    world.engine.try_s = 300.0
+    result = world.engine.run([_hot_part(world)])
+    assert not result.solved and harness.made == []
+    assert result.stop_reason == (
+        "wall deadline (less the end reserve): 100 s left, less than one try of the"
+        " builder (300 s)"
+    )

@@ -30,8 +30,9 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    checkpoint ``d0``.
 6. The parts of ``STRUCTURE.md`` 6.1, short order, on :class:`.free_rounds.FreeRounds`:
    ``round0`` writes every filled value but the column's specifications under one hold
-   and one release, so that the column feed is solved (its pass test: each slot's
-   latest write reads ok, :class:`.free_rounds.WriteTally`); ``column`` reads the
+   and one release, so that the column feed is solved (its pass test: each of its
+   slots has a write since the last reset and its latest write reads ok,
+   :class:`.free_rounds.WriteTally`); ``column`` reads the
    feed's flow and the light key's fraction for the start pair
    (``templates.start_pair``: D = F z / x_D, the reflux ratio from
    ``case_basis.default_reflux`` on ``case_basis.alpha_from_boiling_points``; the
@@ -113,6 +114,7 @@ from .templates import (
 )
 from .values_agent import (
     SPEC_CLASSES,
+    answer_entries,
     fallback_fill,
     fill,
     instances_for,
@@ -331,6 +333,18 @@ def fork_build_writes(
 # -- the column, the pre-round and the start pair -------------------------------------------
 
 
+def builder_try_s() -> float:
+    """The longest one try of the builder's call may take: the harness pin's
+    ``deadline_s`` for ``builder`` (B-S2's ``agents._harness``, on the int-gen builds),
+    so that no free round starts that would run into the end reserve (review T9-r,
+    finding 6). 0 where the harness is not in the tree."""
+    try:
+        from ..agents._harness import pin_entry_for
+    except ImportError:
+        return 0.0
+    return float(pin_entry_for("builder").deadline_s)
+
+
 def prepare_column(
     session: Any,
     lookup: Callable[[str, str], Any],
@@ -342,6 +356,10 @@ def prepare_column(
     log: Callable[[str, dict], None],
     door: Door,
     pair: tuple[str, str] = START_PAIR,
+    part: str = "column",
+    round_: int = 0,
+    by: str = "rule",
+    call_id: str | None = None,
 ) -> tuple[list[Proposal], tuple[str, ...]]:
     """The column before the pre-round (see the module's text, item 4); returns the
     switch proposals written and every specification of the column. Every name of
@@ -386,9 +404,10 @@ def prepare_column(
             DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
             for p in free
         ],
-        part="column",
-        round_=0,
-        by="rule",
+        part=part,
+        round_=round_,
+        by=by,
+        call_id=call_id,
         held=False,
     )
     stop_on_failed(prepared, "column_prepare", "the column's cap or condenser type")
@@ -406,9 +425,10 @@ def prepare_column(
         spec_name = f"{column}/{CONDENSER_TEMPERATURE}"
         with door.block(
             "condenser temperature specification",
-            part="column",
-            round_=0,
-            by="rule",
+            part=part,
+            round_=round_,
+            by=by,
+            call_id=call_id,
         ) as block:
             spec = block.call(
                 "add",
@@ -517,7 +537,9 @@ def prepare_column(
         )
         for name in sorted(set(every) | set(case.spec_names.values()) | set(keep))
     ]
-    result = door.write([DoorItem(p) for p in offs], part="column", round_=0, by="rule")
+    result = door.write(
+        [DoorItem(p) for p in offs], part=part, round_=round_, by=by, call_id=call_id
+    )
     if result.failed or result.refused:
         raise LoopStop(
             "spec_off_switch",
@@ -594,6 +616,10 @@ def start_column(
     log: Callable[[str, dict], None],
     pair: tuple[str, str] = START_PAIR,
     reset: bool = True,
+    part: str = "column",
+    round_: int = 0,
+    by: str = "rule",
+    call_id: str | None = None,
 ) -> list[Proposal]:
     """The column after the pre-round (review 3, should-fix 8 (c)): reset through the
     door's block (``column_flowsheet.Reset``), then, under one hold, the start pair (and a
@@ -606,7 +632,11 @@ def start_column(
     if reset:
         with session.deadline(COLUMN_S):
             with door.block(
-                "reset after the pre-round", part="column", round_=0, by="rule"
+                "reset after the pre-round",
+                part=part,
+                round_=round_,
+                by=by,
+                call_id=call_id,
             ) as block:
                 block.call(
                     "reset",
@@ -628,9 +658,10 @@ def start_column(
             DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
             for p in starts
         ],
-        part="column",
-        round_=0,
-        by="rule",
+        part=part,
+        round_=round_,
+        by=by,
+        call_id=call_id,
     )
     if result.failed or result.refused:
         raise LoopStop(
@@ -664,6 +695,9 @@ def erase_dropped(
     lookup: Callable[[str, str], Any],
     dropped: Sequence[Mapping[str, Any]],
     log: Callable[[str, dict], None],
+    *,
+    part: str = "round0",
+    round_: int = 0,
 ) -> int:
     """Each value of a dropped class that the fork's build wrote on a stream variable,
     freed with ``Erase`` (``real_variable.Erase``, verified) under one hold through the
@@ -674,8 +708,8 @@ def erase_dropped(
         return 0
     with door.block(
         "erase the fork build's dropped writes",
-        part="round0",
-        round_=0,
+        part=part,
+        round_=round_,
         by="rule",
         held=True,
     ) as block:
@@ -1147,6 +1181,8 @@ def run_loop_stage(
                 log=log,
                 # derived and converted entries, citable by their ids (review 4)
                 extra_answers={**mapped.converted_entries(), **mapped.derived},
+                # an open-book run: the values call is a builder call too (section 9)
+                drawing_to_builder=bool(deps.drawing_to_builder),
             )
         else:
             first = fallback_fill(
@@ -1172,14 +1208,16 @@ def run_loop_stage(
         }
         condenser_t = given.get(f"{label}:condenser_temperature")
         purity_given = given.get(f"{label}:final_purity")
-        tally = WriteTally()
+        # round 0's pass test counts its own slots only: after a reset to d0 each one
+        # needs its write again (review T9-r, finding 2)
+        tally = WriteTally(frozenset(p.slot for p in pre))
         column_params: dict[str, Any] = {}
         rule_refs: dict[str, str] = {}
         mode = "on" if deps.free_rounds == "on" else "off"
 
         def round0_action() -> Any:
             # the case is D0's (at the start, or after a reset to the checkpoint d0)
-            erase_dropped(door, lookup, dropped, log)
+            erase_dropped(door, lookup, dropped, log, round_=rounds.round_)
             prepare_column(
                 session,
                 lookup,
@@ -1189,6 +1227,8 @@ def run_loop_stage(
                 release_s=release_s,
                 log=log,
                 door=door,
+                part="round0",
+                round_=rounds.round_,
             )
             return door.write(
                 [
@@ -1319,6 +1359,8 @@ def run_loop_stage(
                     else None
                 ),
                 goal_refs=dict(rule_refs) if by_rule else None,
+                by=str(rounds.calling.get("by") or "rule"),
+                call_id=call_id,
                 # the column's estimates from D0 cleared after round 0, as before the
                 # column step (review 3, should-fix 8 (c); P8's first run)
                 reset=True,
@@ -1368,10 +1410,27 @@ def run_loop_stage(
             door=door,
             out_dir=out,
             work_case=work,
-            slots=Slots({i.id: i for i in instances}),
+            # a free round's cited value equals its line, as in round 0 (review T9-r,
+            # finding 3): the sheet's entries with the converted and derived ones, and
+            # the reader's kept drawing values; no web or added answer is citable yet
+            slots=Slots(
+                {i.id: i for i in instances},
+                cited={
+                    "answer": {
+                        **answer_entries(sheet),
+                        **mapped.converted_entries(),
+                        **mapped.derived,
+                    },
+                    "drawing": dict(first.kept),
+                },
+                composition_order=case.component_order,
+            ),
             read_status=lambda: read_status(lookup, case.plan),
             steps={"column": column_call},
             step_checks={"column": column_check},
+            # the builder's call_step gives scalars: column_step's flat form
+            step_forms={"column": column_step.from_flat},
+            step_help={"column": column_step.flat_help(case, defaults)},
             cap_range=cap_range,
             deadline_at=time.monotonic() + watchdog.remaining() - END_RESERVE_S,
             log=log,
@@ -1383,6 +1442,8 @@ def run_loop_stage(
             columns=(case.column,),
             images_b64=(image_b64,) if deps.drawing_to_builder else (),
             fixed_order=PlainChooser().order,
+            io_s=OPEN_S,
+            try_s=builder_try_s() if deps.run_agent is not None else 0.0,
         )
         parts = [
             Part("round0", round0_action, lambda last: tally.test(last, rounds.resets)),
@@ -1399,8 +1460,6 @@ def run_loop_stage(
             "stop_reason": free.stop_reason,
             "unsolved": None,
             "active_pair": state.get("active_pair"),
-            "last_part": free.last_part,
-            "checkpoints": free.checkpoints,
             "calls_used": len(calls_made),
             "call_ids": calls_made,
             "seconds": None,
@@ -1408,6 +1467,17 @@ def run_loop_stage(
             "book": deps.book,
             "inputs": stage_inputs(folder, record_path, record, sheet, deps),
         }
+        # the last part and the checkpoints go to the event log: loop_result.json holds
+        # only the fields that STRUCTURE.md 4.6 names (review T9-r, finding 5)
+        log(
+            "loop_end",
+            {
+                "solved": free.solved,
+                "stop_reason": free.stop_reason,
+                "last_part": free.last_part,
+                "checkpoints": free.checkpoints,
+            },
+        )
         if not free.solved:
             try:
                 loop_result["unsolved"] = read_status(lookup, case.plan).record()
@@ -1487,6 +1557,15 @@ def run_loop_stage(
         # a call past its deadline before the parts (the case's open): a limit of 6.4, so
         # the stage ends unsolved with the reason (inside the parts, FreeRounds does this)
         log("loop_deadline", {"class": type(error).__name__, "error": str(error)})
+        log(
+            "loop_end",
+            {
+                "solved": False,
+                "stop_reason": f"deadline before the parts: {error}",
+                "last_part": None,
+                "checkpoints": {},
+            },
+        )
         _dump(
             out / "loop_result.json",
             {
@@ -1495,8 +1574,6 @@ def run_loop_stage(
                 "stop_reason": f"deadline before the parts: {error}",
                 "unsolved": None,
                 "active_pair": None,
-                "last_part": None,
-                "checkpoints": {},
                 "calls_used": len(calls_made),
                 "call_ids": calls_made,
                 "seconds": round(time.monotonic() - started, 3),

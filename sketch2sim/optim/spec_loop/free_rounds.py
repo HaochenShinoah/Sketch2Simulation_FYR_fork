@@ -38,6 +38,7 @@ from typing import Any
 
 from ..hysys import SessionError, SessionTimeout
 from .proposals import SOURCES, Proposal
+from .values_agent import citation_problems
 from .writer import Door, DoorItem
 
 MENU = ("write", "call_step", "reset", "set_cap", "stop")
@@ -133,14 +134,21 @@ class Part:
 
 @dataclass
 class WriteTally:
-    """The pass test of a part whose action writes values (round 0): every slot written
-    since the part's last reset reads ``ok`` and no read-back differs, by the latest
-    outcome of each slot (a later write of a slot replaces its earlier outcome). Each
-    door result counts once; a refused item counts as a failed write of its slot."""
+    """The pass test of a part whose action writes values (round 0): each of the part's
+    slots (``expected``: the values its fixed action writes) has a write since the
+    part's last reset, and each one's latest write reads ``ok`` and does not read back
+    different (a later write of a slot replaces its earlier outcome). A write of
+    anything else (a cap, a column's specification) is not the part's and is not
+    counted. Each door result counts once; a refused item counts as a failed write of
+    its slot. After a reset the case holds none of them: every slot is missing again."""
 
+    expected: frozenset[str]
     results: list[Any] = field(default_factory=list)
     by_slot: dict[str, dict[str, Any]] = field(default_factory=dict)
     generation: int = 0
+
+    def __post_init__(self) -> None:
+        self.expected = frozenset(str(s) for s in self.expected)
 
     def add(self, result: Any, generation: int = 0) -> None:
         if generation != self.generation:  # a reset: the case holds none of them now
@@ -151,23 +159,27 @@ class WriteTally:
             return
         self.results.append(result)
         for item, line in zip(getattr(result, "passed", []) or [], result.lines):
-            self.by_slot[str(item.proposal.slot)] = {
-                "seq": line["seq"],
-                "ok": bool(line["ok"]) and line["read_back_ok"] is not False,
-            }
+            if str(item.proposal.slot) in self.expected:
+                self.by_slot[str(item.proposal.slot)] = {
+                    "seq": line["seq"],
+                    "ok": bool(line["ok"]) and line["read_back_ok"] is not False,
+                }
         for item, problems in getattr(result, "refused", []) or []:
-            self.by_slot[str(item.proposal.slot)] = {
-                "seq": None,
-                "ok": False,
-                "problems": list(problems),
-            }
+            if str(item.proposal.slot) in self.expected:
+                self.by_slot[str(item.proposal.slot)] = {
+                    "seq": None,
+                    "ok": False,
+                    "problems": list(problems),
+                }
 
     def test(self, result: Any, generation: int = 0) -> tuple[bool, dict[str, Any]]:
         self.add(result, generation)
         failed = sorted(s for s, o in self.by_slot.items() if not o["ok"])
-        return bool(self.by_slot) and not failed, {
+        missing = sorted(self.expected - set(self.by_slot))
+        return not failed and not missing, {
             "slots": len(self.by_slot),
             "failed_slots": failed,
+            "missing_slots": missing,
             "failed_seq": sorted(
                 o["seq"] for o in self.by_slot.values() if not o["ok"] and o["seq"]
             ),
@@ -178,9 +190,14 @@ class WriteTally:
 @dataclass
 class Slots:
     """The slots a ``write`` may name: slot id to (template slot, object kind, object
-    name), as ``values_agent.instances_for`` binds them."""
+    name), as ``values_agent.instances_for`` binds them. ``cited`` holds the run's lines
+    by origin (``answer``: the sheet's entries with the converted and derived ones;
+    ``drawing``: the reader's kept values): a value that cites one must equal it, as in
+    round 0 (``values_agent.citation_problems``); an origin with no lines cites nothing."""
 
     by_id: Mapping[str, Any]
+    cited: Mapping[str, Mapping[str, Mapping[str, Any]]] = field(default_factory=dict)
+    composition_order: Sequence[str] = ()
 
     def item(
         self, entry: Mapping[str, Any], call_id: str
@@ -213,7 +230,13 @@ class Slots:
             str(entry.get("reason", "")),
             by=BUILDER,
             call_id=call_id,
-        ), []
+        ), citation_problems(
+            proposal,
+            inst.slot,
+            self.cited,
+            composition_order=self.composition_order,
+            label=inst.id,
+        )
 
 
 @dataclass
@@ -271,6 +294,25 @@ class FreeRounds:
     fixed_order: tuple[str, ...] = FIXED_ORDER
     """The fixed menu's actions in turn (6.5), from the plain chooser: each of
     :data:`FIXED_ORDER`, ending with ``stop``."""
+    step_forms: Mapping[
+        str, Callable[[Mapping[str, Any]], tuple[dict[str, Any], list[str]]]
+    ] = field(default_factory=dict)
+    """Per step, the builder's flat ``params`` (scalars, by :data:`ANSWER_SCHEMA`) to the
+    step's own form, with the conversion's problems (the column: ``column_step.from_flat``).
+    The converted form is what the step's check gets and what the records hold."""
+    step_help: Mapping[str, Any] = field(default_factory=dict)
+    """Per step, what the builder's prompt shows of its parameters (``step_params``)."""
+    read_recycles: Callable[[], Sequence[Mapping[str, Any]]] = lambda: ()
+    io_s: float = 120.0
+    """The deadline of each save, close and open of a checkpoint or a reset (the stage
+    gives ``stage.OPEN_S``)."""
+    try_s: float = 0.0
+    """The longest that one try of the builder's call may take (the harness pin's
+    ``deadline_s`` for ``builder``; the harness bounds only the tries after the first). A
+    free round starts only when one try fits before the deadline less the end reserve;
+    0 where no harness pin is known (a stand-in)."""
+    """Per Recycle, ``state``, ``ignored`` and ``iterations``: the ``recycles`` of each
+    line's ``report`` (4.6). The short order has no Recycle: none."""
     images_b64: tuple[str, ...] = ()
     """The drawing for the builder's calls: only in an open-book run with
     ``--drawing-to-builder`` (``STRUCTURE.md`` section 9; the harness refuses an image for
@@ -311,7 +353,25 @@ class FreeRounds:
     def _round_line(
         self, part: str, action: str, by: str, report: Any, **extra: Any
     ) -> None:
+        """A line of ``rounds.jsonl`` with the fields that ``STRUCTURE.md`` 4.6 names, and
+        nothing else (section 4: a writer adds a field only after the page names it). The
+        pass test's verdict and what it found (``passed``, ``detail``) go to the event
+        log as ``pass_test``, by round, part and action (review T9-r, finding 5)."""
         record = report.record() if hasattr(report, "record") else report
+        if isinstance(record, Mapping) and "recycles" not in record:
+            record = {**record, "recycles": list(self.read_recycles())}
+        if "passed" in extra or "detail" in extra:
+            self.log(
+                "pass_test",
+                {
+                    "round": self.round_,
+                    "part": part,
+                    "action": action,
+                    "by": by,
+                    "passed": extra.pop("passed", None),
+                    "detail": extra.pop("detail", None),
+                },
+            )
         self._append(
             "rounds.jsonl",
             {
@@ -333,7 +393,8 @@ class FreeRounds:
     # -- checkpoints ------------------------------------------------------------------
     def checkpoint(self, name: str) -> Path:
         """Save the working case (solver free) and copy it to ``checkpoints/<name>.hsc``."""
-        self.session.save_as(self.work_case)
+        with self.session.deadline(self.io_s):
+            self.session.save_as(self.work_case)
         path = self.out_dir / "checkpoints" / f"{name}.hsc"
         shutil.copy2(self.work_case, path)
         self.checkpoints[name] = path
@@ -341,10 +402,13 @@ class FreeRounds:
         return path
 
     def reset(self, name: str) -> None:
-        """The working case becomes a copy of the checkpoint: close, copy, open."""
-        self.session.close()
+        """The working case becomes a copy of the checkpoint: close, copy, open, each
+        under its deadline (a timeout ends the build unsolved: :meth:`run`)."""
+        with self.session.deadline(self.io_s):
+            self.session.close()
         shutil.copy2(self.checkpoints[name], self.work_case)
-        self.session.open(self.work_case)
+        with self.session.deadline(self.io_s):
+            self.session.open(self.work_case)
         self.resets += 1
         self.log("reset", {"checkpoint": name})
 
@@ -403,11 +467,20 @@ class FreeRounds:
                     f"step {step!r} is not available here ({sorted(self.steps)})"
                 )
             else:
-                params = {
-                    p["name"]: p["value"]
-                    for p in parsed.get("params") or []
-                    if isinstance(p, Mapping)
+                entries = [
+                    p for p in parsed.get("params") or [] if isinstance(p, Mapping)
+                ]
+                names = [str(p.get("name")) for p in entries]
+                twice = sorted({n for n in names if names.count(n) > 1})
+                if twice:
+                    problems.append(f"params name {twice} more than once")
+                params: dict[str, Any] = {
+                    str(p.get("name")): p.get("value") for p in entries
                 }
+                form = self.step_forms.get(step)
+                if form is not None:  # the builder's scalars to the step's own form
+                    params, more = form(params)
+                    problems += more
                 problems += self.step_checks.get(step, lambda _p: [])(params)
                 checked.update(step=step, params=params)
         elif action == "reset":
@@ -446,6 +519,11 @@ class FreeRounds:
                 "status": report.record() if hasattr(report, "record") else report,
                 "checkpoints": sorted(self.checkpoints),
                 "steps": sorted(self.steps),
+                "step_params": {
+                    s: self.step_help[s]
+                    for s in sorted(self.steps)
+                    if s in self.step_help
+                },
                 "slots": sorted(self.slots.by_id),
                 "minutes_left": round(minutes, 1),
                 "calls_left": self.call_limit - len(self.call_ids),
@@ -657,6 +735,13 @@ class FreeRounds:
                     reason = self.limit()
                     if reason:
                         raise Stop(reason)
+                    left = self.deadline_at - self.clock()
+                    if self.mode == "on" and left < self.try_s:
+                        raise Stop(
+                            "wall deadline (less the end reserve): "
+                            f"{max(left, 0.0):.0f} s left, less than one try of the"
+                            f" builder ({self.try_s:g} s)"
+                        )
                     self.round_ += 1
                     if self.mode == "on":
                         answer, call_id, refused = self.ask(

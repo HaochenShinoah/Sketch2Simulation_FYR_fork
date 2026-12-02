@@ -13,7 +13,9 @@ The agent chooses (``params``, checked by :func:`check_params` before any call):
 (a partial condenser only; optional) and ``iteration_cap`` (within the rows
 ``COLUMN-CAP-MIN`` and ``COLUMN-CAP-MAX``). :func:`fallback_params` is the labelled rule
 (origin ``rule``): the pairs of the stage, the start goals of ``templates.start_pair``
-with ``case_basis.default_reflux``, the start cap.
+with ``case_basis.default_reflux``, the start cap. The builder's free round gives the
+same parameters in a flat form of scalars (:func:`from_flat`; :func:`flat_help` is what
+its prompt shows of them).
 
 What the code does: with the solver free, the cap and a total condenser's type, and a
 partial condenser's temperature specification when it is missing; every specification
@@ -191,6 +193,71 @@ def check_params(
     return problems
 
 
+FLAT_GOAL = "start_goal_"
+"""The prefix of a start goal in the builder's flat form: ``start_goal_<role>``."""
+
+
+def from_flat(params: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """The step's parameters from the builder's flat form, with the problems of the
+    conversion. A free round's ``params`` hold scalars only (``free_rounds.ANSWER_SCHEMA``):
+    ``start_pair`` and ``final_pair`` as the two roles joined by ``+``
+    (``"reflux_ratio+distillate_rate"``), one ``start_goal_<role>`` for each role of the
+    start pair, ``condenser_temperature_C`` and ``iteration_cap`` as they are (a whole
+    number written ``60.0`` is 60). A parameter already in the step's form is kept as it
+    is; any other name is kept, so that :func:`check_params` names it."""
+    out: dict[str, Any] = {}
+    goals: dict[str, Any] = {}
+    for key, value in params.items():
+        if key in ("start_pair", "final_pair") and isinstance(value, str):
+            out[key] = [role.strip() for role in value.split("+")]
+        elif key.startswith(FLAT_GOAL):
+            goals[key[len(FLAT_GOAL) :]] = value
+        elif key == "iteration_cap" and isinstance(value, float) and value.is_integer():
+            out[key] = int(value)
+        else:
+            out[key] = value
+    if not goals:
+        return out, []
+    if "start_goals" in out:
+        return out, [
+            "start_goals and start_goal_<role> are two forms of one parameter: give one"
+        ]
+    out["start_goals"] = goals
+    return out, []
+
+
+def flat_help(case: CaseObjects, defaults: Mapping[str, Any]) -> dict[str, Any]:
+    """What the builder's prompt shows of this step's flat parameters
+    (:func:`from_flat`) for this column: the pairs its specifications allow, each start
+    goal's unit and range, the cap's range, and a partial condenser's temperature."""
+    pairs = ["+".join(p) for p in SPEC_PAIRS if all(r in case.spec_names for r in p)]
+    roles = list(dict.fromkeys(r for p in SPEC_PAIRS for r in p))
+    out: dict[str, Any] = {
+        "column": case.column,
+        "start_pair": pairs,
+        "final_pair": pairs,
+        "start_goals": (
+            "one start_goal_<role> for each role of the start pair, in its unit; a"
+            " purity goal is the sheet's purity; a role of the final pair that the start"
+            " pair does not hold takes the sheet's purity, and no other role can"
+        ),
+    }
+    for role in roles:
+        if role in case.spec_names:
+            tmpl = slot("distillation", GOAL_SLOTS["start"][role])
+            out[f"{FLAT_GOAL}{role}"] = {"unit": tmpl.unit, "range": [tmpl.lo, tmpl.hi]}
+    lo, hi = defaults["COLUMN-CAP-MIN"].value, defaults["COLUMN-CAP-MAX"].value
+    out["iteration_cap"] = {"whole number in": [int(lo), int(hi)]}
+    if case.partial:
+        tmpl = slot("distillation", "condenser_temperature")
+        out["condenser_temperature_C"] = {
+            "unit": tmpl.unit,
+            "range": [tmpl.lo, tmpl.hi],
+            "optional": True,
+        }
+    return out
+
+
 def fallback_params(
     *,
     flow: float,
@@ -305,10 +372,20 @@ def _read_goal(lookup: Callable[[str, str], Any], spec: str, unit: str) -> float
     return None if not math.isfinite(value) or value == -32767.0 else value
 
 
-def _run(session: Any, door: Door, cf: Any, column: str, round_: int) -> None:
+def _run(
+    session: Any,
+    door: Door,
+    cf: Any,
+    column: str,
+    round_: int,
+    *,
+    part: str = STEP,
+    by: str = "rule",
+    call_id: str | None = None,
+) -> None:
     with session.deadline(RUN_S):
         with door.block(
-            "run the column", part="column", round_=round_, by="rule"
+            "run the column", part=part, round_=round_, by=by, call_id=call_id
         ) as block:
             block.call(
                 "run",
@@ -339,6 +416,9 @@ def run(
     goal_refs: Mapping[str, str] | None = None,
     reset: bool = False,
     round_: int = 0,
+    part: str = STEP,
+    by: str = "rule",
+    call_id: str | None = None,
     log: Callable[[str, dict], None] = lambda e, r: None,
     clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, Any]:
@@ -347,8 +427,12 @@ def run(
     step's own ``source`` (the user sheet's answer in round 0's fill); ``goal_refs``
     gives a start goal's own ``ref`` by its role (the rule that made it); ``reset``
     resets the column through the door's block before the start pair (the stage's
-    call after round 0: review 3, should-fix 8 (c))."""
+    call after round 0: review 3, should-fix 8 (c)). ``part``, ``round_``, ``by`` and
+    ``call_id`` label every write and call of the step in the write log: who called it
+    (the rule, the fixed menu or the builder's call; review T9-r, finding 5)."""
     from .stage import LoopStop, prepare_column, start_column
+
+    labels = {"part": part, "round_": round_, "by": by, "call_id": call_id}
 
     begun, first_seq = clock(), door.seq + 1
     record: dict[str, Any] = {
@@ -384,6 +468,7 @@ def run(
             log=log,
             door=door,
             pair=start,
+            **labels,
         )
         goals = [
             goal_proposal(
@@ -436,9 +521,10 @@ def run(
             log=log,
             pair=start,
             reset=reset,
+            **labels,
         )
         cf = lookup("column_flowsheet", case.column)
-        _run(session, door, cf, case.column, round_)
+        _run(session, door, cf, case.column, round_, part=part, by=by, call_id=call_id)
         state = column_state(lookup, case)
         runs = 1
         record["result"] = {**state, "runs": runs}  # kept if a later call stops
@@ -467,9 +553,7 @@ def run(
                     DoorItem(p, slot("distillation", GOAL_SLOTS["final"]["purity"]))
                     for p in finals
                 ],
-                part="column",
-                round_=round_,
-                by="rule",
+                **labels,
             )
             wanted = wanted_specs(final, case.spec_names, keep)
             back = set(active_specs(lookup, case.column))
@@ -481,7 +565,16 @@ def run(
                     f" {[x['object_name'] for x in switched.failed]}, refused"
                     f" {[(i.proposal.object_name, p) for i, p in switched.refused]}",
                 )
-            _run(session, door, cf, case.column, round_)
+            _run(
+                session,
+                door,
+                cf,
+                case.column,
+                round_,
+                part=part,
+                by=by,
+                call_id=call_id,
+            )
             state = column_state(lookup, case)
             runs = 2
         state["runs"] = runs
