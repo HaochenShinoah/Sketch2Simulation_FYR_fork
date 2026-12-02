@@ -1313,3 +1313,26 @@ And a moment later, word for word ("case 4" is cs4):
    - A-S2's tests after the split (16B.1, H2). The bench workbook is byte for byte today's template, so every assertion of an existing test holds on it unchanged. A test whose assertions name a row written for cs4 reads the bench workbook from now on; this also holds for a fixture that such a test uses. A test whose assertions hold unchanged on the general template keeps `TEMPLATE_PATH`. No test is changed beyond the path of its input. A-S2 lists in its note which test and which fixture took which path.
    - Stage d0 and the basis block (16B.3, R1). The run for gate NG1 (b) takes the block that was made on the model which amendment 17 names. Before that, R-S1 may run stage d0 once as a part test on its block of 15:36, as soon as a build holds B-S1's correction: that run makes no model call.
    - `PARTS.md`, row P0, still lists N9, N11 and N3 as open. They are decided (16B.1). The row is corrected at the advising session's next push.
+
+## 16C. Haochen's offer of 2 December, about 16:35: two more sessions on machine C (a suite runner and an outside reviewer)
+
+Written by the advising session on 2 December 2026, at about 16:39. The number 17 stays reserved for the result of the model proofs of amendment 16. `RULES.md` wins over this amendment, and it holds the two new rows since this push. Each stream records this amendment in its progress note under "Decisions received".
+
+### 16C.1 His words
+
+At about 15:17:
+
+> "Hey one more thing! The claude account on computer B also dont havee 5hrs limit, so if you want you can assign more task to it if you want (i can help); computer c have a reset at 8 am tomorrow morning so if you can also a bit more task for it. I can help to start session manually."
+
+At about 16:35:
+
+> "Sorry what's the small questions? I can answer you here, other computer are all working fine, with very low usage used; if you want to let them do more things for us just tell me what to do"
+
+### 16C.2 Two sessions on machine C
+
+Haochen starts them with the prompts of `startup/6_PROMPTS_extra_laptop_C.md`. Both only read the project and write their own note. Neither starts HYSYS, makes a model call, or sends anything to a stream.
+
+1. The suite runner. It runs the suites `tests\optim` and `tests\paper` on each new head of `sprint/int-gen-1`, in its own detached folder `C:\work\wt_c_suites_run`. Its note is `docs/optimization/sprint/progress/SUITES_C.md` on the branch `sprint/c-suites`. Reason: while a search holds HYSYS on machine A, no full suite runs on machine A (amendment 13, 13.3, point 4), and searches run there from tonight on. The advising session takes the counts from that note into `PARTS.md`, section 5, with the machine named. The first result on machine C is its baseline.
+2. The outside reviewer. It reads the builds of `sprint/int-gen-1` as a strong reviewer of the published repository would: code on the chain's path that works only for one case; a value of a development case that is fed in beforehand; named stops that are not general; the acceptance checker against `ACCEPTANCE.md`; rows of `PARTS.md` whose claim cannot be checked again; tests that a wrong implementation would pass. Its note is `docs/optimization/sprint/progress/REVIEW_C.md` on the branch `sprint/c-review`: findings with a file and a line, the most serious first.
+3. A stream acts on a finding of the outside reviewer only when the advising session passes it on, as a request line or in an amendment. The reviewer writes to no stream.
+4. C-R: HYSYS on machine C stays yours alone. The suite runner does not run the suites while your marker names a search. Neither session edits, switches or commits in your checkout.
