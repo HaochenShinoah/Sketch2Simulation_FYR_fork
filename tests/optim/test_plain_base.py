@@ -440,3 +440,179 @@ class TestChainBase:
         physical["beds"][0]["volume"] = 1.0
         with pytest.raises(pb.PlainBaseError, match="unknown key"):
             h.write_base(tmp_path, "other", physical=physical)
+
+
+# == export-chain (brief A-S1, intake, task 3, point 3; STRUCTURE.md 3.1, 3.3, 4.8) ============
+
+
+def _w(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(data, (bytes, bytearray)):
+        path.write_bytes(data)
+    elif isinstance(data, str):
+        path.write_text(data, encoding="utf-8")
+    else:
+        path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def _lines(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return path
+
+
+class Chain:
+    """A synthetic chain run folder (made-up names and values) that export-chain accepts."""
+
+    LOOP, D0, BASIS, ACCEPT = "20261202T040000Z-loop01", "20261202T020000Z-d0rec1", "20261202T010000Z-basis1", "20261202T050000Z-acc001"
+
+    def __init__(self, tmp_path):
+        from sketch2sim.optim.completion_run import read_block
+
+        self.root = Path(tmp_path)
+        self.run = self.root / "runs" / "chain_1"
+        self.image = _w(self.root / "images" / "drawing.png", b"SYNTHETIC drawing")
+        self.answers = _w(self.root / "sheet" / "answers.json", {"product": {"stream": "P1", "component": "Benzene"}})
+        self.workbook = _w(self.root / "sheet" / "setting.xlsx", b"SYNTHETIC workbook")
+        sha = pb.sha256_file
+        img, ans, wb = sha(self.image), sha(self.answers), sha(self.workbook)
+        run = self.run
+        _w(run / "run_case_command.json", {
+            "book": "closed", "remark": "a stand-in remark", "fork_from": None,
+            "commit": "a" * 40, "git_status": "",
+            "inputs": {n: {"path": str(p), "sha256": sha(p)} for n, p in (
+                ("image", self.image), ("answers", self.answers), ("workbook", self.workbook))},
+        })
+        _w(run / "freeze_check.txt", f"image: sha256 {img}: drawing.json\nanswers: sha256 {ans}: FREEZE.md\n")
+        _lines(run / "status.jsonl", [
+            {"stage": "fork", "run_id": None, "exit_code": 0},
+            {"stage": "loop", "run_id": self.LOOP, "exit_code": 0},
+            {"stage": "accept", "run_id": self.ACCEPT, "exit_code": 0},
+        ])
+        _w(run / "fork" / "fork_input.json", {
+            "format": "s2s-fork-input-1", "image": {"path": str(self.image), "sha256": img},
+            "written_by": "stage", "code_commit": "b" * 40,
+        })
+        block = {"property_package": {"to": "Pkg"}}
+        self.basis = _w(run / "basis" / self.BASIS / "basis_block.json", {
+            "format": "s2s-basis-block-1", "package": "Pkg", "block": block, "required": ["Benzene"],
+            "columns": {}, "call_id": "call-basis",
+            "choices": [{"what": "package", "value": "Pkg", "reason": "stand-in", "source": "llm", "call_id": "call-basis"}],
+            "inputs": {"answers": ans, "reactions": None},
+        })
+        d0 = dict(h.D0_RECORD)
+        d0["inputs"] = {"hashes": {"completion_block": read_block(block).sha256}}
+        self.d0 = _w(run / "d0" / self.D0 / "d0_record.json", d0)
+        loop = run / "loop" / self.LOOP
+        _w(loop / "loop_result.json", {"solved": True})
+        self.write_log = _lines(loop / "write_log.jsonl", [
+            {"seq": 1, "object_kind": "stream", "object_name": "Feed", "member": "Temperature", "value": 20.0,
+             "unit": "C", "source": "answer", "ref": "a01", "ok": True, "read_back_ok": True},
+            {"seq": 2, "object_kind": "stream", "object_name": "Feed", "member": "Temperature", "value": 25.0,
+             "unit": "C", "source": "llm", "ref": "call-1", "ok": True, "read_back_ok": True},
+            {"seq": 3, "object_kind": "stream", "object_name": "Feed", "member": "Pressure", "value": 9.0,
+             "unit": "kPa", "source": "DEFAULT", "ref": "row-1", "ok": False, "read_back_ok": None},
+        ])
+        _w(loop / "export" / "lookup.json", h.lookup_json())
+        _w(loop / "export" / "physical.json", h.physical_json())
+        _w(loop / "export" / "spec_manifest.json", h.manifest_json(stage="spec_loop"))
+        _w(loop / "steps" / "1_column.json", {"step": "column", "by": "llm", "call_id": "call-2",
+                                               "reason": "stand-in", "params": {"condenser_temperature_C": 45.0}})
+        accept = run / "accept" / self.ACCEPT
+        self.accepted = _w(accept / "accepted.hsc", b"SYNTHETIC accepted case")
+        _w(accept / "gate_inputs.json", h.GATE_INPUTS.model_dump(mode="json"))
+        _w(accept / "gate_record.json", dict(h.GATE_RECORD))
+        self.acceptance = accept / "acceptance.json"
+        _w(self.acceptance, h.acceptance_json(
+            sha(self.accepted), searchable=True,
+            inputs={"build_run_id": self.LOOP, "answers_sha256": ans, "d0_record_sha256": sha(self.d0),
+                    "write_log_sha256": sha(self.write_log), "basis_block_sha256": sha(self.basis),
+                    "inputs_check": "ok"},
+        ))
+        _lines(run / "agents" / "llm_calls.jsonl", [{"call_id": "call-basis", "agent": "basis", "try": 1}])
+        _w(run / "agents" / "model_pin.json", {"format": "b-s2-pin-1", "agents": {}})
+        _w(run / "agents" / "builder_call-9.json", {"agent": "builder", "call_id": "call-9", "source": "fallback",
+                                                    "fallback_reason": "rejected_3"})
+
+    def export(self, **changes):
+        arguments = dict(case="standin", kind="development", image=self.image, answers=self.answers,
+                         workbook=self.workbook, fork_root=self.root)
+        arguments.update(changes)
+        return pb.export_chain(self.run, **arguments)
+
+
+class TestExportChain:
+    def test_the_chain_base_is_written_and_checked(self, tmp_path):
+        chain = Chain(tmp_path)
+        base = pb.check_folder(chain.export())
+        assert base.folder == chain.run / "base" and base.producer["stage"] == "spec_loop"
+        assert base.producer["run_id"] == Chain.LOOP and base.producer["code_commit"] == "a" * 40
+        assert (base.folder / "acceptance.json").read_bytes() == chain.acceptance.read_bytes()
+        note = base.handover
+        assert note["label"] == pb.LABEL_DEVELOPMENT and note["remark"] == "a stand-in remark"
+        assert note["chain"]["user_sheet"]["answers_sha256"] == pb.sha256_file(chain.answers)
+        assert note["chain"]["fork_written_by"] == "stage" and note["chain"]["fork_source_folder"] is None
+        assert note["attempts"]["loop"] == [{"run_id": Chain.LOOP, "exit": 0}]
+        assert [v["value"] for v in note["values"]] == [25.0]  # the last good write of each member
+        assert note["origin_counts"] == {"llm": 1}
+        assert note["fallbacks"] == [{"agent": "builder", "call_id": "call-9", "reason": "rejected_3"}]
+        whats = [c["what"] for c in note["choices"]]
+        assert whats == ["package", "column: condenser_temperature_C"]
+
+    @pytest.mark.parametrize(
+        ("damage", "words"),
+        [
+            (lambda c: _w(c.image, b"another drawing"), "link 1"),
+            (lambda c: _w(c.answers, {"product": {"stream": "P1", "component": "Benzene"}, "x": 1}), "link 2"),
+            (lambda c: _w(c.basis, {**json.loads(c.basis.read_text(encoding="utf-8")),
+                                    "block": {"property_package": {"to": "Other"}}}), "link 4"),
+            (lambda c: c.write_log.write_text(c.write_log.read_text(encoding="utf-8") + "\n", encoding="utf-8"),
+             "link 6"),
+            (lambda c: _w(c.accepted, b"another case"), "link 7"),
+        ],
+    )
+    def test_a_recorded_hash_that_differs_refuses_the_export(self, tmp_path, damage, words):
+        chain = Chain(tmp_path)
+        damage(chain)
+        with pytest.raises(pb.PlainBaseError) as caught:
+            chain.export()
+        assert words in str(caught.value) and not (chain.run / "base").exists()
+
+    @pytest.mark.parametrize(
+        ("changes", "words"),
+        [
+            ({"searchable": False}, "not searchable"),
+            ({"accepted": False}, "no accepted result"),
+        ],
+    )
+    def test_export_runs_only_after_the_checkers_exit_0(self, tmp_path, changes, words):
+        chain = Chain(tmp_path)
+        data = json.loads(chain.acceptance.read_text(encoding="utf-8"))
+        data.update(changes)
+        _w(chain.acceptance, data)
+        with pytest.raises(pb.PlainBaseError, match=words):
+            chain.export()
+
+    def test_a_bench_check_is_never_exported_and_a_base_never_rewritten(self, tmp_path):
+        chain = Chain(tmp_path)
+        data = json.loads(chain.acceptance.read_text(encoding="utf-8"))
+        data["inputs"]["inputs_check"] = "bench"
+        _w(chain.acceptance, data)
+        with pytest.raises(pb.PlainBaseError, match="bench check is never exported"):
+            chain.export()
+        data["inputs"]["inputs_check"] = "ok"
+        _w(chain.acceptance, data)
+        chain.export()
+        with pytest.raises(pb.PlainBaseError, match="never rewritten"):
+            chain.export()
+
+    def test_the_command_line(self, tmp_path, capsys):
+        chain = Chain(tmp_path)
+        argv = ["export-chain", "--run-folder", str(chain.run), "--case", "standin", "--kind", "development",
+                "--image", str(chain.image), "--answers", str(chain.answers), "--workbook", str(chain.workbook),
+                "--fork-root", str(tmp_path)]
+        assert pb.main(argv) == 0
+        line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+        assert line["folder"] == str(chain.run / "base")
+        assert pb.main(argv) == 7  # never rewritten

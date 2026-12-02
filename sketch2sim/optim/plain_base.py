@@ -57,6 +57,7 @@ __all__ = [
     "PlainBase",
     "PlainBaseError",
     "check_folder",
+    "export_chain",
     "check_run_name",
     "code_identity",
     "repo_root",
@@ -1198,13 +1199,310 @@ def write_plain_base(
     return dest
 
 
+# -- the general exporter of a chain run (STRUCTURE.md, 3.1 point 7, 3.3 and 4.8) -------------
+
+
+BASE_DIR = "base"
+"""The base folder inside a chain run folder."""
+
+
+def _greatest(stage_dir: Path, complete: Any) -> Path | None:
+    """The complete result with the greatest run id (a run id begins with a UTC time
+    stamp; folder times are never used)."""
+    if not stage_dir.is_dir():
+        return None
+    runs = sorted((p for p in stage_dir.iterdir() if p.is_dir()), key=lambda p: p.name, reverse=True)
+    return next((p for p in runs if complete(p)), None)
+
+
+def _json_or_none(path: Path) -> Any:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    out = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        if raw.strip():
+            item = json.loads(raw)
+            if isinstance(item, dict):
+                out.append(item)
+    return out
+
+
+def _accepted(folder: Path) -> bool:
+    data = _json_or_none(folder / OPTIONAL_FILES["acceptance"])
+    return isinstance(data, dict) and data.get("accepted") is True
+
+
+def _label(book: str, kind: str) -> str | None:
+    if book == "open":
+        return LABEL_OPEN
+    return LABEL_DEVELOPMENT if kind == "development" else None
+
+
+def _values_of(write_log: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Per (object_kind, object_name, member): the last write-log line with ``ok`` and
+    ``read_back_ok`` true (STRUCTURE.md 4.8, ``values``)."""
+    last: dict[tuple[Any, Any, Any], dict[str, Any]] = {}
+    for line in write_log:
+        if line.get("ok") is True and line.get("read_back_ok") is True:
+            key = (line.get("object_kind"), line.get("object_name"), line.get("member"))
+            last[key] = {k: line.get(k) for k in VALUE_KEYS}
+    return list(last.values())
+
+
+def _choices_of(basis_block: Mapping[str, Any], loop: Path) -> list[dict[str, Any]]:
+    """The reported agent choices: the basis block's, then the parameters of each general
+    step that the build's step records hold (the condenser temperature, the first bed
+    volume ...)."""
+    choices = [
+        {k: c.get(k) for k in CHOICE_KEYS}
+        for c in basis_block.get("choices") or ()
+        if isinstance(c, Mapping)
+    ]
+    steps = loop / "steps"
+    for path in sorted(steps.glob("*.json")) if steps.is_dir() else ():
+        record = _json_or_none(path)
+        if not isinstance(record, dict) or record.get("by") not in ("llm", "builder"):
+            continue
+        for name, value in (record.get("params") or {}).items():
+            choices.append(
+                {
+                    "what": f"{record.get('step')}: {name}",
+                    "value": value,
+                    "reason": record.get("reason"),
+                    "call_id": record.get("call_id"),
+                }
+            )
+    return choices
+
+
+def _fallbacks_of(agents: Path) -> list[dict[str, Any]]:
+    """Every agent call of the chain run that took its labelled fallback (the harness's
+    records ``<agent>_<call_id>.json``)."""
+    out = []
+    for path in sorted(agents.glob("*.json")) if agents.is_dir() else ():
+        record = _json_or_none(path)
+        if isinstance(record, dict) and record.get("call_id") and record.get("source") == "fallback":
+            out.append(
+                {
+                    "agent": record.get("agent"),
+                    "call_id": record.get("call_id"),
+                    "reason": record.get("fallback_reason"),
+                }
+            )
+    return out
+
+
+def export_chain(
+    run_folder: str | os.PathLike[str],
+    *,
+    case: str,
+    kind: str,
+    image: str | os.PathLike[str],
+    answers: str | os.PathLike[str],
+    workbook: str | os.PathLike[str],
+    reactions: str | os.PathLike[str] | None = None,
+    fork_root: str | os.PathLike[str] | None = None,
+) -> Path:
+    """Write ``<run folder>/base/`` from the chain's accepted result (stage ``export``).
+
+    It runs only after the checker's exit 0: the newest ``accept/<run_id>/`` whose
+    ``acceptance.json`` reads accepted and searchable. It takes ``gate_inputs.json`` and
+    ``gate_record.json`` from there, never the builder's, and the other parts from the
+    export folder of the build result that the checker judged. Before it writes, it hashes
+    the files of links 1, 2, 4, 6, 7 and 12 again and refuses when one differs from what
+    the earlier stages recorded (STRUCTURE.md, 3.3); it takes no hash from a file that only
+    its own flags name. It writes ``handover.json`` (4.8): ``book`` and ``remark`` from
+    ``run_case_command.json``, ``label`` by code, ``chain``, ``attempts`` from
+    ``status.jsonl``, ``choices``, ``values`` from the write log, ``origin_counts``,
+    ``fallbacks`` from the agents' records."""
+    run = Path(run_folder)
+    dest = run / BASE_DIR
+    problems: list[str] = []
+    if dest.exists():
+        raise PlainBaseError(f"{dest} exists: a base folder is never rewritten")
+    if kind not in KINDS:
+        raise PlainBaseError(f"--kind is one of {', '.join(KINDS)}")
+    accept = _greatest(run / "accept", _accepted)
+    if accept is None:
+        raise PlainBaseError(f"{run / 'accept'}: no accepted result: export runs only after the checker's exit 0")
+    acceptance = _json_or_none(accept / OPTIONAL_FILES["acceptance"])
+    if acceptance.get("searchable") is not True:
+        raise PlainBaseError(
+            f"{accept}: accepted, not searchable (the gate with the pin did not pass): no export"
+        )
+    acc_inputs = acceptance.get("inputs") or {}
+    if acc_inputs.get("inputs_check") == "bench":
+        raise PlainBaseError(f"{accept}: a bench check is never exported")
+    loop = run / "loop" / str(acc_inputs.get("build_run_id"))
+    export = loop / "export"
+    for path in (
+        accept / "accepted.hsc",
+        accept / "gate_inputs.json",
+        accept / "gate_record.json",
+        export / FILES["lookup"],
+        export / FILES["physical"],
+        export / FILES["manifest"],
+        loop / "write_log.jsonl",
+        run / "fork" / "fork_input.json",
+        run / "run_case_command.json",
+        run / "status.jsonl",
+        run / "freeze_check.txt",
+        run / "agents" / "llm_calls.jsonl",
+        run / "agents" / "model_pin.json",
+    ):
+        if not path.is_file():
+            problems.append(f"missing: {path}")
+    d0_dir = _greatest(run / "d0", lambda p: (p / "d0_record.json").is_file())
+    basis_dir = _greatest(run / "basis", lambda p: (p / "basis_block.json").is_file())
+    if d0_dir is None:
+        problems.append(f"{run / 'd0'}: no D0 record")
+    if basis_dir is None:
+        problems.append(f"{run / 'basis'}: no basis block")
+    if problems:
+        raise PlainBaseError(problems)
+    d0_path, basis_path = d0_dir / "d0_record.json", basis_dir / "basis_block.json"
+    d0_record, basis_block = _json_or_none(d0_path) or {}, _json_or_none(basis_path) or {}
+    fork_input = _json_or_none(run / "fork" / "fork_input.json") or {}
+    command = _json_or_none(run / "run_case_command.json") or {}
+    command_inputs = command.get("inputs") or {}
+    # link 1: the drawing
+    image_sha = sha256_file(image)
+    freeze = (run / "freeze_check.txt").read_text(encoding="utf-8")
+    if f"sha256 {image_sha}" not in freeze:
+        problems.append("link 1: the drawing's SHA-256 is not in freeze_check.txt")
+    if (fork_input.get("image") or {}).get("sha256") != image_sha:
+        problems.append("link 1: fork_input.json names another drawing")
+    # link 2: the user sheet, against run_case_command.json, the basis block and the checker
+    sheet = {
+        "answers": sha256_file(answers),
+        "workbook": sha256_file(workbook),
+        "reactions": sha256_file(reactions) if reactions is not None else None,
+    }
+    for name, digest in (("image", image_sha), *sheet.items()):
+        recorded = (command_inputs.get(name) or {}).get("sha256")
+        if digest is not None and recorded != digest:
+            problems.append(f"link 2: run_case_command.json records another {name}")
+    basis_hashes = set(map(str, (basis_block.get("inputs") or {}).values()))
+    for name in ("answers", "reactions"):
+        if sheet[name] is not None and sheet[name] not in basis_hashes:
+            problems.append(f"link 2: the basis block was made from another {name}")
+    if acc_inputs.get("answers_sha256") != sheet["answers"]:
+        problems.append("link 2: the checker judged with another answers file")
+    if acc_inputs.get("d0_record_sha256") != sha256_file(d0_path):
+        problems.append("the checker judged another D0 record")
+    # link 4: the basis block, as D0 read it
+    try:
+        from sketch2sim.optim.completion_run import read_block
+
+        canonical = read_block(basis_block.get("block") or {}).sha256
+    except Exception as error:  # noqa: BLE001 - named, then refused
+        canonical = f"unreadable ({type(error).__name__}: {error})"
+    recorded_block = ((d0_record.get("inputs") or {}).get("hashes") or {}).get("completion_block")
+    if canonical != recorded_block:
+        problems.append("link 4: the D0 record was made from another basis block")
+    if acc_inputs.get("basis_block_sha256") != sha256_file(basis_path):
+        problems.append("link 4: the checker judged another basis block")
+    # link 6: the write log; link 7: the accepted case
+    write_log_path = loop / "write_log.jsonl"
+    if acc_inputs.get("write_log_sha256") != sha256_file(write_log_path):
+        problems.append("link 6: the write log changed after the check")
+    case_sha = (acceptance.get("case") or {}).get("sha256")
+    if case_sha != sha256_file(accept / "accepted.hsc"):
+        problems.append("link 7: accepted.hsc is not the case the checker saved")
+    if problems:
+        raise PlainBaseError(problems)
+    # the hand-over note
+    book = command.get("book") or "closed"
+    write_log = _jsonl(write_log_path)
+    values = _values_of(write_log)
+    counts: dict[str, int] = {}
+    for value in values:
+        counts[str(value.get("source"))] = counts.get(str(value.get("source")), 0) + 1
+    attempts: dict[str, list[dict[str, Any]]] = {}
+    for line in _jsonl(run / "status.jsonl"):
+        attempts.setdefault(str(line.get("stage")), []).append(
+            {"run_id": line.get("run_id"), "exit": line.get("exit_code")}
+        )
+    gate_inputs = _json_or_none(accept / "gate_inputs.json") or {}
+    product_entry = (_json_or_none(Path(answers)) or {}).get("product") or {}
+    handover = {
+        "format": HANDOVER_FORMAT,
+        "book": book,
+        "label": _label(book, kind),
+        "remark": command.get("remark"),
+        "chain": {
+            "chain_run_id": run.name,
+            "code_commit": command.get("commit"),
+            "user_sheet": {
+                "answers_sha256": sheet["answers"],
+                "reactions_sha256": sheet["reactions"],
+                "workbook_sha256": sheet["workbook"],
+            },
+            "fork_input_sha256": sha256_file(run / "fork" / "fork_input.json"),
+            "basis_block_sha256": sha256_file(basis_path),
+            "write_log_sha256": sha256_file(write_log_path),
+            "llm_calls_sha256": sha256_file(run / "agents" / "llm_calls.jsonl"),
+            "model_pin_sha256": sha256_file(run / "agents" / "model_pin.json"),
+            "fork_written_by": fork_input.get("written_by"),
+            "fork_code_commit": fork_input.get("code_commit"),
+            "fork_source_folder": command.get("fork_from"),
+        },
+        "attempts": attempts,
+        "choices": _choices_of(basis_block, loop),
+        "values": values,
+        "origin_counts": counts,
+        "fallbacks": _fallbacks_of(run / "agents"),
+    }
+    reads = export / OPTIONAL_FILES["base_reads"]
+    return write_plain_base(
+        dest,
+        base_hsc=accept / "accepted.hsc",
+        base_sha256=case_sha,
+        gate_inputs=gate_inputs,
+        lookup=export / FILES["lookup"],
+        physical=export / FILES["physical"],
+        manifest=export / FILES["manifest"],
+        d0_record=d0_path,
+        gate_record=accept / "gate_record.json",
+        case_name=case,
+        kind=kind,
+        producer={
+            "stage": CHAIN_STAGE,
+            "run_id": loop.name,
+            "code_commit": command.get("commit") or "",
+        },
+        image=image,
+        product={
+            "stream_id": product_entry.get("stream"),
+            "stream": (gate_inputs.get("product") or {}).get("stream"),
+            "component": (gate_inputs.get("product") or {}).get("component"),
+        },
+        notes=[f"exported by export-chain from {accept.name} (checker) and {loop.name} (build)"],
+        base_reads=reads if reads.is_file() else None,
+        acceptance=accept / OPTIONAL_FILES["acceptance"],
+        handover=handover,
+        fork_root=fork_root,
+    )
+
+
 # -- the command line -------------------------------------------------------------------
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """``python -m sketch2sim.optim.plain_base check <folder>``: print the folder's
-    summary as one JSON line and exit 0, or the problems and exit 7. The bench exporter
-    of D1 folders is ``python -m sketch2sim.optim.plain_base_bench export-d1``."""
+    summary as one JSON line and exit 0, or the problems and exit 7.
+    ``... export-chain --run-folder DIR --case LABEL --kind development --image PNG
+    --answers JSON --workbook XLSX [--reactions JSON] [--fork-root R]``: write the chain's
+    base folder ``<run folder>/base`` (:func:`export_chain`), then check it the same way.
+    The bench exporter of D1 folders is ``python -m sketch2sim.optim.plain_base_bench
+    export-d1``."""
     import argparse
     import sys
 
@@ -1212,7 +1510,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check", help="check a plain base folder")
     check.add_argument("folder", type=Path)
+    export = commands.add_parser("export-chain", help="write a chain run's base folder")
+    export.add_argument("--run-folder", type=Path, required=True)
+    export.add_argument("--case", required=True)
+    export.add_argument("--kind", choices=KINDS, required=True)
+    for flag in ("--image", "--answers", "--workbook"):
+        export.add_argument(flag, type=Path, required=True)
+    export.add_argument("--reactions", type=Path)
+    export.add_argument("--fork-root", type=Path)
     args = parser.parse_args(argv)
+    if args.command == "export-chain":
+        try:
+            folder = export_chain(
+                args.run_folder,
+                case=args.case,
+                kind=args.kind,
+                image=args.image,
+                answers=args.answers,
+                workbook=args.workbook,
+                reactions=args.reactions,
+                fork_root=args.fork_root,
+            )
+        except PlainBaseError as error:
+            for problem in error.problems:
+                print(f"refused: {problem}", file=sys.stderr)
+            return 7
+        args = argparse.Namespace(command="check", folder=folder)
     if args.command == "check":
         try:
             base = check_folder(args.folder)
