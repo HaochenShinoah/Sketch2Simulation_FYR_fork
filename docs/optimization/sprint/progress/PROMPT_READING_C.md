@@ -1,4 +1,4 @@
-State: Reading 1 · commit c75d50c · on item 8 of 14 (sketch2sim\optim\spec_loop\defaults.csv); items 1–7 done · 2026-12-02 20:33:12 +00:00
+State: Reading 1 · commit c75d50c · on item 9 of 14 (sketch2sim\optim\step_defaults.csv); items 1–8 done · 2026-12-02 20:34:18 +00:00
 
 # Prompt reading, machine C
 
@@ -98,8 +98,23 @@ Looked at, not counted: the actions (continue, reset, restart, stop, shrink_boun
 
 Verdict: no hint found
 
+### Item 8. sketch2sim\optim\spec_loop\defaults.csv
+
+Last commit that changed it: 792ea9a
+
+Hint 8.1 (general citation that lands on cs4's value)
+- Row: `HX-DP,DEFAULT,pressure_drop,20,kPa,value,"Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed. (2012), Table 11.11 (Heuristics for Heat Exchangers), rule 5, PDF page 386",the lower end of 0.2 to 0.62 bar for services other than boiling; rule 5 gives 0.1 bar for boiling`
+- Why: the rule is a general handbook rule, but it gives a range, and the row picks one end of it for every exchanger. That end, 0.2 bar, is the drop of cs4's own exchangers as I recall its stream table (fired heater H-101 25.2 to 25.0 bar, column feed heater E-103 2.8 to 2.6 bar; E-101 about 0.3 bar and E-102 about 0.1 bar), which were set by the same book's heuristic. One fixed value for every exchanger, taken at the end of the range where cs4 sits, carries cs4's drop to other drawings. The row's note also says the boiling value is 0.1 bar but the row does not apply it.
+- General wording: a value by service, from the same rule: "10 kPa where a side boils or condenses; otherwise the middle of 20 to 62 kPa, about 40 kPa", or let the slot's range span 10 to 62 kPa and say that the value is a heuristic estimate.
+
+Looked at, not counted: PUMP-EFF and COMP-EFF write no value and keep HYSYS's own 75 percent; cs4's compressor C-101 is listed at about 75 percent in my recall, but a simulator default kept for every drawing is not carried from cs4. VESSEL-DP, CONDENSER-DP and REBOILER-DP (0 kPa) are modelling choices with no cs4 value. COLUMN-STAGES-MIN and COLUMN-STAGES-MAX (10 and 100, Seider) are a wide general range that does not land on T-101 (42 trays, about 20 to 25 theoretical stages). RELEASE-S, RELEASE-PER-STAGE-S and the four column caps are run limits ("a flowsheet of a few dozen units" is general).
+
+Verdict: 1 hint
+
 ### Not read
 
 Files and names that a prompt refers to or puts in and that this reading did not open:
 
 - sketch2sim\optim\engine\config.py: KEEP_DEFAULT, E4_OFFER, LOG_RATIO (put into A2's SYSTEM_PROMPT, item 5).
+- case_basis: STAGE_RANGE_MIN, STAGE_RANGE_MAX (named in the notes of defaults.csv rows COLUMN-STAGES-MIN and COLUMN-STAGES-MAX, item 8; the rows say they are the same ends, 10 and 100).
+- The HYSYS registry entries named in defaults.csv (item 8): pump.AdiabaticEfficiencyValue.get, compressor.CompAdiabaticEffValue.get, vessel.VesselPressureDrop.GetValue.call.2, condenser.VesselPressureDropValue.put, reboiler.VesselPressureDropValue.put (the registry file was not opened).
