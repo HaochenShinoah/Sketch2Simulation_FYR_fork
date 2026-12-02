@@ -2074,3 +2074,84 @@ def test_the_default_protected_files_are_found_by_name(tmp_path):
     assert [p.name for p in rs.default_protected(tmp_path)] == list(rs.PROTECTED_NAMES)
     assert rs.default_marker(tmp_path) == tmp_path / "logs" / "notes_A" / "HYSYS_IN_USE_A-S1.md"
     assert math.isfinite(1.0)
+
+
+# -- A-S3's opt-in after an unresolved backbone (the ruling of 2 Dec 2026, 21:21) -----------
+
+
+STANDIN_UNRESOLVED = {"reason": "SYNTHETIC stand-in", "runs": [{"subproblem": 4}], "not_started": [5]}
+"""A stand-in of the record that A-S3's engine writes under ``densify_after_unresolved_backbone``."""
+
+
+def _engine_taking_the_opt_in(seen):
+    """The engine of this tree behind a signature that takes A-S3's keyword: the value is
+    recorded, the engine is called without it (whether or not it takes it), and then the
+    stand-in record is written into the search's ``search.json``."""
+    real = rs.engine_search
+
+    def engine_search(evaluate, rows, *, densify_after_unresolved=False, **kwargs):
+        seen.append(densify_after_unresolved)
+        result = real(evaluate, rows, **kwargs)
+        kwargs["record"].set(rs.DENSIFY_RECORD_KEY, STANDIN_UNRESOLVED)
+        return result
+
+    return engine_search
+
+
+def test_the_engine_arm_passes_the_opt_in_and_the_summary_shows_it(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(rs, "engine_search", _engine_taking_the_opt_in(seen))
+    case = Case(tmp_path)
+    assert case.run() == rs.EXIT_DONE, case.output
+    assert seen == [True]
+    summary = case.summary()
+    assert summary[rs.DENSIFY_KEYWORD] is True
+    assert summary[rs.DENSIFY_RECORD_KEY] == STANDIN_UNRESOLVED
+    assert case.line()[rs.DENSIFY_RECORD_KEY] == STANDIN_UNRESOLVED
+
+
+def test_an_engine_without_the_opt_in_gets_no_keyword(tmp_path, monkeypatch):
+    real, passed = rs.engine_search, []
+
+    def engine_search(evaluate, rows, **kwargs):
+        passed.append(sorted(kwargs))
+        return real(evaluate, rows, **kwargs)
+
+    monkeypatch.setattr(rs, "engine_search", engine_search)
+    case = Case(tmp_path)
+    assert case.run() == rs.EXIT_DONE, case.output
+    assert len(passed) == 1 and rs.DENSIFY_KEYWORD not in passed[0]
+    assert case.summary()[rs.DENSIFY_KEYWORD] is None
+
+
+@pytest.mark.skipif(
+    rs.DENSIFY_KEYWORD not in inspect.signature(rs.engine_search).parameters,
+    reason="the engine of this tree has no densify_after_unresolved (A-S3's opt-in)",
+)
+def test_the_profile_as_designed_reaches_the_bayesian_phase_and_its_budget(tmp_path, monkeypatch):
+    # A-S1's reproduction of the rehearsal's end at 190 of 282 search rows (note, row D1-1):
+    # 7 searched variables (purge held), the profile as designed (solve budget 282, Morris
+    # r 10, Sobol 2(d'+1), 30 calls per backbone run), the plateau rule off; the backbone's
+    # run 4 ends on numerical_identity_unresolved. With the launcher's opt-in the Bayesian
+    # phase starts and the search ends on its solve budget. Each Bayesian point is scripted
+    # from the engine's seed of its densify index (as A-S3's test of eb53977 does): the
+    # model's acquisition, about 2 minutes a row on machine A, would take hours here.
+    from sketch2sim.optim.engine import loop
+
+    def proposal(self, rows, centre, region, frame, required, seed):
+        u = 0.2 + 0.6 * ((seed % 9973) / 9973)
+        return self.space.x_from_unit([u] * len(self.space.kept)), {}
+
+    monkeypatch.setattr(loop._FourPhaseSearch, "_proposal", proposal)
+    case = Case(tmp_path, budget=282, held=("purge",))
+    case.workbook = h.workbook(
+        tmp_path, budget=282, morris_r=10, sobol_factor=2, backbone=30, name="design.xlsx"
+    )
+    assert case.run(optimizer={"stopping.hv_window": "1000"}) == rs.EXIT_DONE, case.output
+    line = case.line()
+    assert (line["stop_rule"], line["rows"]) == (rs.STOP_BUDGET, 282), line
+    assert sum(1 for r in case.rows() if r["origin"] == "densify") > 0
+    summary = case.summary()
+    assert summary[rs.DENSIFY_KEYWORD] is True
+    assert summary[rs.DENSIFY_RECORD_KEY]["reason"] == "numerical_identity_unresolved", summary
+    assert line[rs.DENSIFY_RECORD_KEY] == summary[rs.DENSIFY_RECORD_KEY]

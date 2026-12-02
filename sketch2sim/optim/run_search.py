@@ -76,7 +76,7 @@ from sketch2sim.optim.constraints import Read
 from sketch2sim.optim.engine.config import optimizer_settings
 from sketch2sim.optim.engine.loop import STOP_BUDGET
 from sketch2sim.optim.engine.loop import run_search as engine_search
-from sketch2sim.optim.engine.record import SearchRecord
+from sketch2sim.optim.engine.record import SEARCH_JSON, RecordError, SearchRecord, read_json
 from sketch2sim.optim.engine.space import SearchSpec, SpaceError
 from sketch2sim.optim.run_folder import RunFolder, RunFolderError, write_json_atomic
 from sketch2sim.optim.settings import (
@@ -109,8 +109,16 @@ __all__ = [
     "unsized",
 ]
 
-LAUNCHER_VERSION = "a-s1-1"
+LAUNCHER_VERSION = "a-s1-2"
 """Bumped by hand when a change can change a ledger row or a paper line."""
+
+DENSIFY_KEYWORD = "densify_after_unresolved"
+"""A-S3's opt-in keyword of the engine's ``run_search`` (the ruling of 2 Dec 2026, 21:21): with
+True the Bayesian phase also starts when every incomplete backbone run ended on
+``numerical_identity_unresolved``. The engine arm passes True always, where the engine takes it."""
+DENSIFY_RECORD_KEY = "densify_after_unresolved_backbone"
+"""The key of ``search.json`` that records the opt-in's use, shown in ``paper_summary.json`` and
+in the last line."""
 
 ARMS: tuple[str, ...] = ("engine", "random", "lhs")
 
@@ -1111,6 +1119,16 @@ def _outcome_record(outcome: Any) -> dict[str, Any]:
     }
 
 
+def _search_record(search_dir: Path) -> Mapping[str, Any]:
+    """The engine's ``search.json`` of the search folder, read by the engine's own reader (no
+    NaN), or ``{}`` where it is absent or unreadable."""
+    try:
+        data = read_json(search_dir / SEARCH_JSON)
+    except RecordError:
+        return {}
+    return data if isinstance(data, Mapping) else {}
+
+
 def _summary_line(**fields: Any) -> str:
     return json.dumps(fields, ensure_ascii=True, default=str)
 
@@ -1177,6 +1195,7 @@ def run(
                 stop_rule=state["stop_rule"],
                 rows=state["rows"],
                 front=state.get("front"),
+                densify_after_unresolved_backbone=state.get(DENSIFY_RECORD_KEY),
                 exit=code,
             )
         )
@@ -1965,6 +1984,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     chooser_kwargs: dict[str, Any] = {}
                     if hooks is not None:  # A2 through A-S3's e4_chooser
                         chooser_kwargs["e4_chooser"] = a2_chooser(hooks.make_e4_chooser(ctx))
+                    if DENSIFY_KEYWORD in inspect.signature(engine_search).parameters:
+                        chooser_kwargs[DENSIFY_KEYWORD] = True  # always (ruling 21:21)
+                        state[DENSIFY_KEYWORD] = True
                     result = monitor.guarded_search(
                         guard,
                         evaluator,
@@ -2135,6 +2157,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     search_lines = [x for x in lines if x.get("eval_index") is not None]
     feasible = sum(1 for x in search_lines if x["feasible"] and x["converged"])
     unsized_rows = sum(1 for x in search_lines if x["failure_class"] == SIZING_FAILED)
+    state[DENSIFY_RECORD_KEY] = _search_record(search_dir).get(DENSIFY_RECORD_KEY)
     summary = {
         "arm": arm,
         "seed": seed,
@@ -2153,6 +2176,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "final_hv": curve[-1][1] if curve else None,
         "front_size": paper_log.front_size(lines),
         "front": state.get("front"),
+        DENSIFY_KEYWORD: state.get(DENSIFY_KEYWORD),
+        DENSIFY_RECORD_KEY: state[DENSIFY_RECORD_KEY],
         "objective_labels": dict(paper_log.OBJECTIVE_LABELS),
         "overrides": state.get("overrides"),
         "costing": a["costing"],
