@@ -341,21 +341,33 @@ def test_three_rejections_give_the_labelled_fallback(inputs, tmp_path):
     assert {v["confidence"] for v in data["variables"]} == {a1.FALLBACK_CONFIDENCE}
     assert (by_id["HX1_T"]["lower"], by_id["HX1_T"]["upper"]) == (50.0, 400.0)  # the row's range
     assert (by_id["TEE1_split"]["lower"], by_id["TEE1_split"]["upper"]) == (0.05, 0.95)
-    assert (by_id["FL1_P"]["lower"], by_id["FL1_P"]["upper"]) == (375.0, 625.0)  # +-25 %
+    assert (by_id["COL1_reflux"]["lower"], by_id["COL1_reflux"]["upper"]) == (1.0, 5.0)
+    # no handbook range: held at its base value, with no span invented (amendment 18, K8)
+    for vid, base in (("FL1_P", 500.0), ("FEED_ratio", 2.0)):
+        assert by_id[vid]["opposed_by"] == [] and vid in result.held_by_fallback, vid
+        assert (by_id[vid]["lower"], by_id[vid]["initial"], by_id[vid]["upper"]) == (
+            a1.held_bounds(base)[0], base, a1.held_bounds(base)[1]), vid
+        assert by_id[vid]["upper"] - by_id[vid]["lower"] <= 2e-6 * base, vid
+    (stages,) = data["structural_tier"]  # held: the neighbouring whole numbers
+    assert (stages["lower"], stages["initial"], stages["upper"]) == (19.0, 20.0, 21.0)
     assert by_id["COL1_P"]["opposed_by"] == []  # held in the skeleton: still held
     assert by_id["HX1_T"]["opposed_by"] == [o["id"] for o in OBJECTIVES]
     (record,) = read_records(ctx.log_dir)
     assert record["source"] == "fallback" and record["fallback_reason"] == "rejected_3"
 
 
-def test_the_fallback_uses_the_temperature_span_and_holds_what_no_rule_bounds(inputs, tmp_path):
-    rows = (ROWS[3],)  # only the temperature span
+def test_the_fallback_holds_each_variable_that_no_handbook_range_bounds(inputs, tmp_path):
+    rows = (ROWS[3],)  # only a "temperature span" row: a range of no slot's own quantity
     result, _, _ = run(inputs, tmp_path, llm.LLMError("x"), llm.LLMError("x"), llm.LLMError("x"), rows=rows)
-    assert result.outcome.fallback_reason == "llm_error" and result.fallback_problems == ()
+    assert result.outcome.fallback_reason == "llm_error"
     by_id = {v["id"]: v for v in result.variables_json["variables"]}
-    assert (by_id["HX1_T"]["lower"], by_id["HX1_T"]["upper"]) == (130.0, 170.0)
-    assert "COL1_reflux" not in result.held_by_fallback  # a reflux ratio > 0 takes +-25 %
-    assert by_id["TEE1_split"]["opposed_by"]  # a split inside (0, 1) takes +-25 %
+    # no span from that row, no +-25 % (amendment 18, K8): each is held at its base value
+    for vid, base in (("HX1_T", 150.0), ("FL1_P", 500.0), ("TEE1_split", 0.2), ("COL1_reflux", 2.0), ("FEED_ratio", 2.0)):
+        assert by_id[vid]["opposed_by"] == [] and vid in result.held_by_fallback, vid
+        assert (by_id[vid]["lower"], by_id[vid]["upper"]) == a1.held_bounds(base), vid
+        assert by_id[vid]["initial"] == base, vid
+    # nothing is left to search, and the layer's own check of the file says so
+    assert result.fallback_problems == ("no variable is kept: keep at least one",)
 
 
 def test_a1_runs_once_per_folder(inputs, tmp_path):
@@ -417,7 +429,10 @@ def test_the_shipped_table_loads_and_every_row_is_general_and_cited():
         assert row.unit_kind in {"valve", "pump", "compressor", "heater", "cooler", "air_cooler", "column", "any"}
     kinds = {row.unit_kind for row in rows}
     assert {"heater", "cooler", "compressor", "column", "any"} <= kinds
-    assert any(row.slot == a1.TEMPERATURE_SPAN_SLOT and row.unit == "K" and row.typical for row in rows)
+    # the fallback's old half-width row (slot "temperature_span") is gone (amendment 18, K8);
+    # the minimum approach stays as a row shown with an outlet temperature
+    assert not any(row.slot == "temperature_span" for row in rows)
+    assert any(row.slot == "outlet_temperature" and row.unit == "K" and row.typical for row in rows)
 
 
 def test_a_row_beside_the_slot_may_be_cited_without_its_range_and_another_unit_may_not(inputs, tmp_path):
@@ -439,13 +454,29 @@ def test_a_row_beside_the_slot_may_be_cited_without_its_range_and_another_unit_m
     assert f"handbook row {approach.row_id} is for any outlet_temperature in K" in fake.calls[1]["user_prompt"]
 
 
-def test_the_fallback_with_the_shipped_table_uses_the_approach_as_the_temperature_span(inputs, tmp_path):
+def test_the_fallback_with_the_shipped_table_holds_a_temperature_that_no_range_bounds(inputs, tmp_path):
     rows = a1.load_handbook()
     result, _, _ = run(inputs, tmp_path, llm.LLMError("x"), llm.LLMError("x"), llm.LLMError("x"), rows=rows)
     by_id = {v["id"]: v for v in result.variables_json["variables"]}
-    span = next(r.typical for r in rows if r.slot == a1.TEMPERATURE_SPAN_SLOT)
-    assert (by_id["HX1_T"]["lower"], by_id["HX1_T"]["upper"]) == (150.0 - span, 150.0 + span)
-    assert result.fallback_problems == ()
+    # the shipped rows beside a heater's outlet temperature are utilities and approaches,
+    # not a range of the outlet temperature itself: held at its base value (K8)
+    assert by_id["HX1_T"]["opposed_by"] == [] and "HX1_T" in result.held_by_fallback
+    assert (by_id["HX1_T"]["lower"], by_id["HX1_T"]["upper"]) == a1.held_bounds(150.0)
+
+
+def test_a_range_that_does_not_hold_the_base_value_bounds_nothing(inputs, tmp_path):
+    # the made-up heater row covers 50 to 400 C; a base value of 450 C lies outside it, so
+    # the row is not widened to reach it (no span invented): the slot is held (K8)
+    data = skeleton()
+    base = tmp_path / "base_hot"
+    reads = {**BASE_READS, "stream|S2|Temperature|C": 450.0}
+    path = tmp_path / "skeleton_hot.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    hot = a1.load_base_inputs(write_base(base, base_reads=reads), path)
+    result, _, _ = run(hot, tmp_path, llm.LLMError("x"), llm.LLMError("x"), llm.LLMError("x"))
+    by_id = {v["id"]: v for v in result.variables_json["variables"]}
+    assert by_id["HX1_T"]["opposed_by"] == [] and "HX1_T" in result.held_by_fallback
+    assert (by_id["HX1_T"]["lower"], by_id["HX1_T"]["upper"]) == a1.held_bounds(450.0)
 
 
 def test_a_valve_is_a_unit_kind_of_its_own():
