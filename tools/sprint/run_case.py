@@ -64,8 +64,11 @@ Flags:
   --agents, --live-llm passed to basis (--live-llm), loop, the reviewer (--live-llm) and
                        search. With --live-llm these four children, and no other, get
                        S2S_OPTIM_LIVE_LLM=1 (the chain removes it from every other child,
-                       and from all of them without --live-llm). A chain run with --agents
-                       off is a part test; a test needs --agents on --live-llm
+                       and from all of them without --live-llm); loop and search get
+                       --live-llm and the switch only with --agents on, since they have
+                       no agent without it (spec_loop refuses --live-llm alone). A chain
+                       run with --agents off is a part test; a test needs --agents on
+                       --live-llm
   --fork-from          development only: a fork folder of an earlier run, with its
                        fork_input.json; copied instead of running the fork; refused when
                        its image hash differs from --image or it has no fork_input.json
@@ -208,7 +211,19 @@ HYSYS_STAGES = ("fork", "d0", "loop", "accept", "search")
 OWN_DEADLINE = ("fork", "d0", "loop", "accept", "search")
 RUN_ID_STAGES = ("basis", "d0", "loop", "accept", "search")
 LIVE_CHILDREN = ("basis", "loop", "reviewer", "search")
+AGENT_CHILDREN = ("loop", "search")
+"""Live only with --agents on: without it they have no agent, and spec_loop refuses
+--live-llm (B-S1's note, 2 December)."""
 LIVE_ENV = "S2S_OPTIM_LIVE_LLM"
+
+
+def runs_live(args: argparse.Namespace, child: str) -> bool:
+    """Whether a child gets --live-llm and the live switch."""
+    if not args.live_llm or child not in LIVE_CHILDREN:
+        return False
+    return child not in AGENT_CHILDREN or args.agents == "on"
+
+
 REFUSED_BEFORE_HYSYS = (2, 3)
 """The exit codes with which a HYSYS stage refuses before it starts HYSYS: a process new
 after such a stage is not its own."""
@@ -1350,7 +1365,7 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
     """The real command line of a child (STRUCTURE.md 3.1, point 7)."""
     python = sys.executable
     folder = str(args.run_folder)
-    live = ["--live-llm"] if args.live_llm else []
+    live = ["--live-llm"] if runs_live(args, child) else []
     reactions = ["--reactions", str(args.reactions)] if args.reactions is not None else []
     if child == "checks":
         return [python, "-m", "sketch2sim.optim.settings", "check", str(args.workbook)]
@@ -1545,7 +1560,7 @@ class Chain:
         """Run one child with its deadline (and the grace of a child that keeps its own)."""
         outer = deadline_s + ((self.hooks.grace_s if self.hooks else GRACE_S) if own else 0.0)
         env = dict(self.env)
-        if self.args.live_llm and child in LIVE_CHILDREN:
+        if runs_live(self.args, child):
             env[LIVE_ENV] = "1"
         try:
             return run_child(child, self.command(child, deadline_s / 60.0, search_run), folder=self.folder, deadline_s=outer, env=env)

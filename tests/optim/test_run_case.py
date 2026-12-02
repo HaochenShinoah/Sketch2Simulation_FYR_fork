@@ -372,6 +372,17 @@ def test_only_the_live_children_get_the_live_switch(tmp_path, monkeypatch):
     assert {c["child"] for c in live.children() if c["live_env"] is None} == {"checks", "fork", "d0", "accept", "export", "dry_run", "audit"}
 
 
+def test_with_agents_off_the_loop_and_the_search_run_without_the_live_switch(tmp_path):
+    """B-S1's spec_loop refuses --live-llm without --agents on (its note at 7cfddae); the loop
+    and the search have no agent then. Basis and the reviewer still run live."""
+    setup = Setup(tmp_path)
+    assert setup.main("--agents", "off", "--live-llm", "--stop-after", "search") == 0
+    argv = {c["child"]: c["argv"] for c in setup.children()}
+    assert "--live-llm" not in argv["loop"] and "--live-llm" not in argv["search"]
+    assert argv["loop"][argv["loop"].index("--agents") + 1] == "off"
+    assert "--live-llm" in argv["basis"] and "--live-llm" in argv["reviewer"]
+    assert {c["child"] for c in setup.children() if c["live_env"] == "1"} == {"basis", "reviewer"}
+
 
 def test_accept_13_and_14_stop_the_chain_before_export_after_the_reviewer(tmp_path):
     trace = 'Traceback (most recent call last):\n  File "made_up.py", line 3, in f\nMadeUpError: made up\n'
