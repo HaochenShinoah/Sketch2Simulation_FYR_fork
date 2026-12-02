@@ -1085,3 +1085,18 @@ def test_a_deadline_before_the_loop_ends_the_stage_unsolved(
     assert result["stop_reason"].startswith("deadline before the loop")
     assert result["call_ids"] == calls and result["calls_used"] == len(calls)
     assert result["inputs"]["d0"]["sha256"]
+
+
+def test_without_case_basis_round_0_is_written_and_read_back_then_it_stops(chain):
+    """Task 6 (P4) before merge 1: the pre-round goes through the door; the start pair,
+    which needs case_basis, is a named stop."""
+    del chain.hooks.loop["case_basis"]
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stop"] == "case_basis_missing"
+    out = next((chain.folder / "loop").glob("*/write_log.jsonl")).parent
+    lines = _jsonl(out / "write_log.jsonl")
+    round0 = [x for x in lines if x["part"] == "round0"]
+    assert round0 and all(x["ok"] for x in round0)
+    assert any(x["read_back_ok"] is True for x in round0)

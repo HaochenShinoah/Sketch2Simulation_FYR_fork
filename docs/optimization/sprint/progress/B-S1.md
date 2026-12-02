@@ -2,14 +2,14 @@
 
 HYSYS slot free since 07:24 (UTC, 2 Dec): probe 20 ended at 07:24:05, exit 0, its HYSYS quit, the protected hashes unchanged, the marker removed.
 
-## RESUME (updated 07:56 UTC, 2 Dec)
+## RESUME (updated 08:01 UTC, 2 Dec)
 
 ```
 Machine, folder, branch, last pushed commit: A, C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s1-spec-loop-4de3e3, sprint/b-s1-spec-loop, see git log (this note's commit)
-Task of BRIEF_B-S1_builder.md in progress, and its next action: tasks 1 to 5 done, probe 20 included; review 4's items 1 to 7 fixed; item 8 open until the free rounds are wired; next: the advising session's answer on task 8's stand-in half, else stop at about 13:00 for the move to machine B (task 6 there)
+Task of BRIEF_B-S1_builder.md in progress, and its next action: task 6 (P4) on machine A by the advising session's leave: the commands under "HYSYS runs"; next one review agent reads them, then the fork build of the crop from the main checkout
 HYSYS: none running
 Live calls used in the current builder run: none (no builder run yet; no live call before the key file is in this folder)
-Waiting for: the advising session, whether task 8's stand-in half (column_step.py, no HYSYS) may start on machine A before 13:00
+Waiting for: the review agent on task 6's commands
 Proposed PARTS lines not yet in PARTS.md: none
 ```
 
@@ -123,6 +123,14 @@ The tasks of `BRIEF_B-S1_builder.md`, section 5, in the order of the advising se
 | Probe 20 | 2 Dec, 07:23:31 to 07:24:05 (33 s; HYSYS start 17.9 s) | A; `runs\new_probe20\20261202T072331Z-cdb377` (main checkout), a copy of run 6's base (SHA-256 `7eeda86b...` before the copy) | exit 0; parts (a) to (f) done, (g) not run (no conversion reactor in run 6); the case closed unsaved; HYSYS PID 20916 quit, not killed | protected hashes equal before and after; marker `logs\notes_A\HYSYS_IN_USE_B-S1.md` written and removed; two `AspenHysys.exe` entries of 13 and 17 Nov with no thread listed and left alone (ended, decision 16) |
 
 Probe 20's results (facts section 31): a valve's own drop through `PressureDrop.SetValue` (its `PressureDropValue` put raises); a heater's duty by `DutyValue` or its energy stream's `HeatFlow`; a pump's or compressor's outlet by its product stream's pressure or `ProductPressureValue`; on run 6's converged T-101 the start pair in place of D0's two and back, DOF 0, converged in 2 iterations each (the template's Reflux Rate is a `clmliquidflowspec`); molecular weights and normal boiling points through the fluid package's components; the unsolved signal of a valve without its outlet (T and P unknown, -32767). The script is frozen since this run: a fix is a new probe file.
+
+Task 6 (P4), planned on machine A this morning (the advising session's message of about 07:42 UTC: task 6 allowed here until 13:00 under six conditions). Run folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_b-s1_p4_20261202T0830Z` (machine A: `runs\cs4_*`). Each command in PowerShell from this worktree folder (so that `python -m` imports this branch's code), under the light gate with the marker `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_B-S1.md`; `<W>` = `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s1-spec-loop-4de3e3`, `<R>` = the run folder, `<A>` = `--case cs4_separation --image <W>\docs\optimization\sprint\oracle2\cs4_separation.png --answers <W>\docs\optimization\sprint\oracle2\answers.json --settings <W>\sketch2sim\optim\settings\optim_settings.xlsx --run-folder <R> --marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_B-S1.md`:
+
+1. The fork build of the crop (the one fork run on the crop of amendment 10, item 9, point 3; live model calls by the fork's own agents): `$env:PYTHONPATH = '<W>'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m sketch2sim.optim.spec_loop <A> --deadline-min 45 --stage fork --fork-root C:\work\Sketch2Simulation_FYR_fork`. `--fork-root` starts the fork's pipeline as a child with the main checkout as its working folder and `PYTHONPATH` (its fork files are those of this branch: no diff since `d29c419`); the fork's own `config.py` loads the key file from there; no session copies, prints or reads it. `fork_input.json` records the main checkout's commit.
+2. The bench basis block (no stage `basis` on this branch): `oracle2\basis_block_bench.json` (bench, B-S1; made by `b_s1_helpers.crop_basis_block` from the hand sheet) copied by hand to `<R>\basis\20261202T000000Z-bench0\basis_block.json`.
+3. D0 for the section: `... <A> --deadline-min 20 --stage d0`.
+4. Stage `loop` with the agents off: `... <A> --deadline-min 40 --stage loop --agents off`. Round 0 (the fallback's values from the hand sheet and `defaults.csv`) goes through the door under one hold and is read back; without `case_basis` (merge 1) the stage then stops by name at the start pair (`case_basis_missing`, exit 6).
+5. The forced deadline: a second `loop` run, `... <A> --deadline-min <m> --stage loop --agents off`, with `<m>` chosen from run 4's log so that the wall deadline falls after the session's start, in the pre-round's release or the work around it; it must end with exit 11 and only its own HYSYS ended.
 
 Probe 20, as planned before its run (task 2 of `BRIEF_B-S1_builder.md`; amendment 10, item 11.4): on machine A on Wednesday 2 December in B-S1's HYSYS turn, after A-S1's search with F1 and F2 and A-S3's H1, once A-S3 or the advising session says that H1 has ended and the slot is free; no `logs\notes_A\HYSYS_IN_USE_*.md` present; started before 12:00 and finished by 12:30. R-S1 goes first when both wait. Otherwise on machine B from 15:00. The script checks the protected hashes before and after, run 6's base hash before the copy, writes and removes the marker, and keeps a 30-minute wall deadline. It puts its own folder first on `sys.path` and records its commit (written and reviewed before `RULES.md` section 6's `PYTHONPATH` rule; not changed for it). Command on machine A, in PowerShell, from this worktree folder (the run folder `runs\new_probe20\<run_id>`, the base and the protected cases are found in the main checkout):
 

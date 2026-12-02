@@ -694,6 +694,19 @@ def basis_errors(case_basis: Any) -> tuple[type[BaseException], ...]:
     return (error,) if isinstance(error, type) and issubclass(error, Exception) else ()
 
 
+def needs_conversion(case: CaseObjects, by_slot: Mapping[str, Any]) -> bool:
+    """Whether a feed's answered flow is a mass flow or its composition is on a mass
+    basis (:func:`molar_feeds` converts them)."""
+    for label in set(case.feeds.values()):
+        flow = by_slot.get(f"{label}:molar_flow")
+        comp = by_slot.get(f"{label}:composition")
+        if flow is not None and flow.get("unit") != "kmol/h":
+            return True
+        if comp is not None and comp.get("basis", "mole") != "mole":
+            return True
+    return False
+
+
 def molar_feeds(
     case: CaseObjects,
     by_slot: dict[str, Any],
@@ -891,10 +904,7 @@ def run_loop_stage(
             try:
                 from .. import case_basis as case_basis  # noqa: PLC0415 - merge 1
             except ImportError:
-                raise LoopStop(
-                    "case_basis_missing",
-                    "case_basis.py arrives at merge 1; the start pair needs it",
-                ) from None
+                case_basis = None  # a named stop where it is needed (the start pair)
         if deps.properties is None:
             raise LoopStop(
                 "properties_unverified",
@@ -1054,6 +1064,12 @@ def run_loop_stage(
                 "boiling_points",
                 f"a normal boiling point is not read: {type(error).__name__}: {error}",
             ) from error
+        if case_basis is None and needs_conversion(case, mapped.by_slot):
+            raise LoopStop(
+                "case_basis_missing",
+                "a feed in mass units needs case_basis.mass_to_molar_feed; case_basis.py"
+                " arrives at merge 1",
+            )
         molar_feeds(case, mapped.by_slot, weights, case_basis, log)
         trays = (record.get("columns") or {}).get(case.column_label, {}).get("trays")
         release_s = release_deadline_s(int(trays or 0), defaults)
@@ -1154,6 +1170,12 @@ def run_loop_stage(
         )
         if top is None:
             raise LoopStop("no_top_pressure", "the column's top pressure is not filled")
+        if case_basis is None:
+            # after round 0's pre-round, written and read back: the start pair needs it
+            raise LoopStop(
+                "case_basis_missing",
+                "case_basis.py arrives at merge 1; the start pair needs it",
+            )
         try:
             alpha = case_basis.alpha_from_boiling_points(
                 boiling[light], boiling[heavy], top

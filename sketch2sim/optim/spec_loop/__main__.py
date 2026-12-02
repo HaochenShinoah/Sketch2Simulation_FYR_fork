@@ -643,6 +643,9 @@ def run_pipeline(
     env = dict(os.environ)
     env.update(PINNED_ENV)
     env["S2S_HSC_DIR"] = str(outputs)
+    # the fork's code and its key file are those of ``root`` (the fork's config.py loads
+    # .env from its working folder and its own checkout; nothing here reads it)
+    env["PYTHONPATH"] = str(root)
     command = [
         sys.executable,
         "-m",
@@ -658,7 +661,8 @@ def run_pipeline(
         {
             "command": command,
             "deadline_s": deadline_s,
-            "env": {k: env[k] for k in ("S2S_HSC_DIR", *PINNED_ENV)},
+            "env": {k: env[k] for k in ("S2S_HSC_DIR", "PYTHONPATH", *PINNED_ENV)},
+            "cwd": str(root),
         },
     )
     child = popen(
@@ -712,7 +716,13 @@ def stage_fork(
     watchdog: Watchdog,
     hooks: Hooks | None,
     root: Path,
+    fork_root: Path | None = None,
 ) -> int:
+    """The fork's build. ``fork_root`` (``--fork-root``, default ``root``) is the checkout
+    from which the fork's pipeline runs (its working folder and ``PYTHONPATH``): the main
+    checkout, whose fork files are those of every branch and whose key file the fork loads
+    itself. ``fork_input.json`` records that checkout's commit."""
+    fork_root = Path(fork_root or root)
     if folder.fork_output_dir.exists() and any(folder.fork_output_dir.iterdir()):
         raise Refused(
             f"{folder.fork_output_dir} holds a build already; the fork stage writes once"
@@ -750,7 +760,7 @@ def stage_fork(
                 image,
                 log,
                 deadline_s=max(60.0, watchdog.remaining() - FORK_RESERVE_S),
-                root=root,
+                root=fork_root,
                 watchdog=watchdog,
                 info=info,
             )
@@ -763,7 +773,7 @@ def stage_fork(
                 folder,
                 image=image,
                 command=info["command"] or "",
-                code_commit=git_commit(root),
+                code_commit=git_commit(fork_root),
                 start_utc=start_utc,
                 end_utc=utc(),
                 exit_code=info["exit_code"],
@@ -989,6 +999,13 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
         help="the user sheet's reactions.json (a case with a reactor); hashed and passed on",
     )
     parser.add_argument(
+        "--fork-root",
+        type=Path,
+        default=None,
+        help="the checkout from which the fork's pipeline runs (default: this code's);"
+        " the main checkout, where the fork finds its key file",
+    )
+    parser.add_argument(
         "--run-folder",
         type=Path,
         default=None,
@@ -1209,6 +1226,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
                         watchdog=watchdog,
                         hooks=hooks,
                         root=root,
+                        fork_root=args.fork_root,
                     )
                 if code == EXIT["ok"] and args.stage in ("d0", "all"):
                     code = stage_d0(

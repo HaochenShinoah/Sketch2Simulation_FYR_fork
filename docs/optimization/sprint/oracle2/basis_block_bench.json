@@ -1,0 +1,38 @@
+{
+  "format": "s2s-basis-block-1",
+  "package": "SRK",
+  "block": {
+    "property_package": {
+      "fluid_package": "Basis-1",
+      "to": "SRK"
+    },
+    "substitute_units": [],
+    "energy_streams": [],
+    "tears": [],
+    "preflight": [
+      "no column with external condenser or reboiler units",
+      "no unattached streams",
+      "every product and reaction species in the package",
+      "every tear cuts a cycle of the IR graph"
+    ]
+  },
+  "required": [
+    "Hydrogen",
+    "Methane",
+    "Benzene",
+    "Toluene"
+  ],
+  "columns": {
+    "T-101": {
+      "stages": 25,
+      "feed_stage": 12,
+      "stages_basis": "trays",
+      "reason": "bench: the hand sheet's counts",
+      "hysys_stages": 25,
+      "hysys_feed_stage": 12
+    }
+  },
+  "choices": [],
+  "call_id": null,
+  "inputs": {}
+}

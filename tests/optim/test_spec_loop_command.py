@@ -422,6 +422,11 @@ def test_the_pipeline_runs_with_its_environment_pinned_and_ends_its_tree_on_time
     env = calls["kwargs"]["env"]
     assert env["S2S_HYSYS_KEEP_OPEN"] == "0" and env["S2S_STRICT_CONNECTIONS"] == "1"
     assert env["S2S_HSC_DIR"] == str(folder.fork_output_dir.resolve())
+    # the fork runs from the root given (task 6: the main checkout, where its own
+    # config.py finds the key file): its working folder and its PYTHONPATH
+    assert calls["kwargs"]["cwd"] == str(tmp_path) and env["PYTHONPATH"] == str(
+        tmp_path
+    )
     assert Path(calls["command"][3]).is_absolute()
     assert watchdog.child_pid is None
 
@@ -552,3 +557,20 @@ def test_a_pipeline_that_fails_still_leaves_its_fork_input(setup):
         (folder / "fork" / "fork_input.json").read_text(encoding="utf-8")
     )
     assert record["exit_code"] is None
+
+
+def test_the_fork_root_flag_reaches_the_stage(setup, monkeypatch):
+    """``--fork-root`` names the checkout the fork's pipeline runs from (task 6)."""
+    tmp_path, hooks, world, folder, marker, argv = setup
+    seen = {}
+    real = command.stage_fork
+
+    def spy(*args, **kwargs):
+        seen["fork_root"] = kwargs.get("fork_root")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(command, "stage_fork", spy)
+    code = command.main(
+        [*argv, "--stage", "fork", "--fork-root", str(tmp_path)], hooks=hooks
+    )
+    assert code == command.EXIT["ok"] and seen["fork_root"] == tmp_path
