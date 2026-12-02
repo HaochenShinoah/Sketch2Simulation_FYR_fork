@@ -307,3 +307,52 @@ def test_a_bed_with_no_diameter_or_pressure_drop_takes_the_default_rows() -> Non
         "pfr.TubeDiameterValue.put": (1.0, "DEFAULT", "step_defaults.csv:PFR-DIAMETER"),
         "pfr.PressureDropValue.put": (0.0, "DEFAULT", "step_defaults.csv:PFR-PRESSURE-DROP"),
     }
+
+
+class _HysysError(Exception):
+    """A pywintypes.com_error stand-in: DISP_E_EXCEPTION with the scode in excepinfo[5]."""
+
+    hresult = -2147352567
+
+    def __init__(self, scode: int) -> None:
+        super().__init__("an error of HYSYS")
+        self.excepinfo = (0, None, None, None, 0, scode)
+
+
+def _new_bed(hysys, scode: int):
+    """Bed-A as a new bed whose diameter and pressure drop raise on a get until written."""
+    bed = hysys.step_case.Flowsheet.Operations.items["Bed-A"]
+    unset = {"TubeDiameterValue", "PressureDropValue"}
+
+    class NewBed(type(bed)):
+        def __getattribute__(self, name):
+            if name in unset:
+                raise _HysysError(scode)
+            return super().__getattribute__(name)
+
+        def __setattr__(self, name, value):
+            unset.discard(name)
+            super().__setattr__(name, value)
+
+    bed.__class__ = NewBed
+    return bed
+
+
+def test_a_new_bed_whose_geometry_gets_raise_e_fail_takes_the_default_rows() -> None:
+    hysys = h.fake(ONE_BED)
+    _new_bed(hysys, -2147467259)
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),))
+    assert record["error"] is None, record["error"]
+    writes = [e for e in block.log if e.get("event") == "begin" and e.get("label") in ("pfr.TubeDiameterValue.put", "pfr.PressureDropValue.put")]
+    assert {e["label"]: (e["value"], e["source"]) for e in writes} == {
+        "pfr.TubeDiameterValue.put": (1.0, "DEFAULT"), "pfr.PressureDropValue.put": (0.0, "DEFAULT")}
+
+
+def test_a_geometry_get_with_another_error_is_not_taken_as_unset() -> None:
+    hysys = h.fake(ONE_BED)
+    _new_bed(hysys, -2147024809)
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),))
+    assert record["ok"] is False and record["error"] is not None
+    assert not [e for e in block.log if e.get("label") == "pfr.TubeDiameterValue.put"]

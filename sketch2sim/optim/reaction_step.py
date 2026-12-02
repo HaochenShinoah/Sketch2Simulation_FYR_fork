@@ -496,6 +496,28 @@ def _server_gone(error: BaseException) -> bool:
     return getattr(error, "hresult", None) in _SERVER_GONE or scode in _SERVER_GONE
 
 
+_DISP_E_EXCEPTION, _E_FAIL = -2147352567, -2147467259
+
+
+def _unset(error: BaseException) -> bool:
+    """HYSYS's answer to the get of a value it does not hold yet: DISP_E_EXCEPTION carrying E_FAIL. Seen on HYSYS V11
+    for the diameter of a new plug-flow bed (R-S1's try P7-3), where a written value reads back."""
+    info = getattr(error, "excepinfo", None)
+    scode = info[5] if isinstance(info, tuple) and len(info) > 5 else None
+    return getattr(error, "hresult", None) == _DISP_E_EXCEPTION and scode == _E_FAIL
+
+
+def _read_or_unset(io: _Steps, label: str, fn: Callable[[], Any], name: str) -> Any:
+    """A bed value HYSYS may not hold yet: the error of an unset value reads as None (the builder agent's value or the
+    default row then applies); every other error passes through."""
+    try:
+        return io.call(label, fn, name=name)
+    except Exception as error:  # noqa: BLE001 - only the unset answer is taken; the rest is raised again
+        if _unset(error):
+            return None
+        raise
+
+
 class _Steps:
     """The step's calls, each through ``block.call`` with its registry id; the solver held and released only through
     the block; the state that an error must undo (an open basis change, a held solver) is tracked here."""
@@ -663,8 +685,9 @@ def _execute(
             "tubes": io.call("pfr.NumberOfTubes.get", lambda op=op: op.NumberOfTubes, name=bed.name),
             "void_fraction": io.call("pfr.VoidFraction.get", lambda op=op: op.VoidFraction, name=bed.name),
             "segments": io.call("pfr.NumberOfSegments.get", lambda op=op: op.NumberOfSegments, name=bed.name),
-            "diameter_m": io.call("pfr.TubeDiameterValue.get", lambda op=op: op.TubeDiameterValue, name=bed.name),
-            "pressure_drop_kPa": io.call("pfr.PressureDropValue.get", lambda op=op: op.PressureDropValue, name=bed.name),
+            "diameter_m": _read_or_unset(io, "pfr.TubeDiameterValue.get", lambda op=op: op.TubeDiameterValue, bed.name),
+            "pressure_drop_kPa": _read_or_unset(io, "pfr.PressureDropValue.get", lambda op=op: op.PressureDropValue,
+                                                bed.name),
         }
         if _known(held[bed.name]["void_fraction"]) != 1.0:
             raise ReactionStepError(f"{bed.name}: the void fraction reads {held[bed.name]['void_fraction']!r}, not 1: the law's volume is not the bed's")
