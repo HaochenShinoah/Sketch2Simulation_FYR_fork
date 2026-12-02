@@ -2933,6 +2933,36 @@ def test_an_unauthenticated_solver_never_takes_the_opt_in(tmp_path, monkeypatch)
     ]
 
 
+def test_a_solver_that_is_not_the_audited_one_never_takes_the_opt_in(
+    tmp_path, monkeypatch
+):
+    """Whatever the identity's reason says (another solver can end first on a nonfinite
+    or wrong-dimensional re-read), the opt-in applies only when this process's COBYQA is
+    the audited SciPy driver, asked as ``backbone._solve`` asks it."""
+    _scripted_densify(monkeypatch)
+    _ending(monkeypatch, {3: "unresolved"})
+    monkeypatch.setattr(loop, "_audited_solver", lambda: False)
+    result = dispatch(_port(), SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
+    assert result.stop_rule is None and _origins(tmp_path)["densify"] == 0
+    assert DENSIFY_KEY not in _search_json(tmp_path)
+
+
+def test_the_audited_solver_is_asked_as_the_backbone_asks_it(monkeypatch):
+    from sketch2sim.optim.engine import backbone
+
+    asked = []
+
+    def native(minimize, constraint_type):
+        asked.append((minimize, constraint_type))
+        return True
+
+    monkeypatch.setattr(backbone, "_authenticated_native", native)
+    from scipy.optimize import NonlinearConstraint, minimize
+
+    assert loop._audited_solver() is True
+    assert asked == [(minimize, NonlinearConstraint)]
+
+
 def _cut_in_phase_3(tmp_path, monkeypatch):
     """A search opted in, cut off at its third densify point; returns its port."""
     _scripted_densify(monkeypatch)
@@ -2952,21 +2982,40 @@ def _cut_in_phase_3(tmp_path, monkeypatch):
 
 
 def _rewrite_key(folder, change):
-    path = folder / "search.json"
-    data = json.loads(path.read_text(encoding="utf-8"))
-    change(data[DENSIFY_KEY])
-    path.write_text(json.dumps(data), encoding="utf-8")
+    """Change the stored key through the engine's own record, so that the file keeps the
+    engine's format (a resume rewrites ``search.json`` at its boundary)."""
+    import copy
+
+    record = SearchRecord(folder)
+    key = copy.deepcopy(record.get(DENSIFY_KEY))
+    change(key)
+    record.set(DENSIFY_KEY, key)
 
 
 def test_a_resume_stops_by_name_when_the_stored_key_differs(tmp_path, monkeypatch):
     """On a resume the stored key is compared with the replayed backbone's; a difference
-    stops the search by name before phase 3 goes on, and nothing is written."""
+    stops the search by name before phase 3 goes on. No file changes: the boundary's
+    replay rewrites ``search.json`` with the same bytes, and the key is not written."""
     port = _cut_in_phase_3(tmp_path, monkeypatch)
     _rewrite_key(tmp_path, lambda key: key["runs"][0].update(candidate_eval_ids=[8]))
     before = bytes_in(tmp_path)
     with pytest.raises(ConfigError, match=f"the stored {DENSIFY_KEY} differs"):
         dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
     assert bytes_in(tmp_path) == before
+
+
+def test_a_resume_whose_backbone_completes_now_stops_by_name(tmp_path, monkeypatch):
+    """The stored key says phase 3 followed an unresolved run 4; a replay in which run 4
+    completes (here: the stand-in ending removed) allows no phase 3 after it, so the
+    search stops by name, the key stays as stored and no densify row is added. (Rows that
+    such a diverging replay solves for run 5 stay in the ledger, as for any replay.)"""
+    port = _cut_in_phase_3(tmp_path, monkeypatch)
+    stored = _search_json(tmp_path)[DENSIFY_KEY]
+    monkeypatch.undo()  # the real backbone._solve again (and no scripted densify)
+    with pytest.raises(ConfigError, match=f"the stored {DENSIFY_KEY} is not reproduced"):
+        dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
+    assert _search_json(tmp_path)[DENSIFY_KEY] == stored
+    assert _origins(tmp_path)["densify"] == 2
 
 
 def test_a_key_written_before_the_identity_reason_still_resumes(tmp_path, monkeypatch):

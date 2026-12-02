@@ -1569,8 +1569,15 @@ class _FourPhaseSearch(Search):
             )
             if stored is not _MISSING and not _same_unresolved(stored, unresolved):
                 raise ConfigError(
-                    f"the stored {DENSIFY_AFTER_UNRESOLVED} differs from the replayed "
-                    "backbone; the search stops before phase 3"
+                    f"the stored {DENSIFY_AFTER_UNRESOLVED} "
+                    + (
+                        "is not reproduced: the replayed backbone allows no phase 3 "
+                        "(it completed, a run ended for another reason, or the solver "
+                        "is not the audited one)"
+                        if unresolved is None
+                        else "differs from the replayed backbone"
+                    )
+                    + "; the search stops before phase 3"
                 )
             if unresolved is not None and stored is _MISSING:
                 # No {"backbone": "incomplete"} event: its readers take it for a search
@@ -1651,6 +1658,10 @@ def _unresolved_backbone(result: backbone.BackboneResult) -> dict[str, Any] | No
         for _, run in ended
     ):
         return None
+    if not _audited_solver():
+        # another solver can also end on another identity reason first (a nonfinite or
+        # wrong-dimensional re-read is checked before the solver's audit)
+        return None
     runs = []
     for index, run in ended:
         identity = run.numerical_identity
@@ -1673,6 +1684,15 @@ def _unresolved_backbone(result: backbone.BackboneResult) -> dict[str, Any] | No
         # five subproblems, as BackboneResult.completed counts them
         "not_started": list(range(len(result.runs) + 1, 6)),
     }
+
+
+def _audited_solver() -> bool:
+    """Whether this process's COBYQA is the audited SciPy driver, asked as
+    ``backbone._solve`` asks it: only then does the backbone tie a re-read to a measured
+    row, and only then may phase 3 follow an unresolved run."""
+    from scipy.optimize import NonlinearConstraint, minimize
+
+    return backbone._authenticated_native(minimize, NonlinearConstraint)
 
 
 def _same_unresolved(stored: Any, replayed: dict[str, Any] | None) -> bool:
