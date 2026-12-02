@@ -164,6 +164,106 @@ def test_two_column_feeds_are_a_named_stop_with_questions(tmp_path, sheet, utili
     assert record["questions"][0]["feeds"] == ["Column Feed", "Flash Gas"]
 
 
+# A drawn reflux return (REHEARSALS.md, C-R's request 4: Oracle 3's T-101 -> S7 ->
+# "Reflux split" -> S8 -> T-101 at stage 1, S9 onward); here the crop's top product
+# S_DIST runs through E-105 into the tee.
+REFLUX_RETURN = (
+    "add_unit('RS', 'Reflux split', TYPES['tee'])",
+    "add_stream('S_RET', 'Reflux to upper column')",
+    "add_stream('S_ON', 'Product to storage')",
+    "connect('RS', 'S15', 'tee_in')",
+    "connect('RS', 'S_RET', 'tee_out')",
+    "connect('RS', 'S_ON', 'tee_out')",
+)
+
+
+def test_a_drawn_reflux_return_is_found_by_code(tmp_path):
+    build = _build(
+        tmp_path,
+        extra_lines=(*REFLUX_RETURN, "connect_column_feed('T-101', 'S_RET', stage=1)"),
+    )
+    assert drv.reflux_returns(build) == [
+        drv.RefluxReturn(
+            column="T-101",
+            product="S_DIST",
+            role="distillate",
+            via=("E-105",),
+            tee="RS",
+            returned="S_RET",
+            onward=("S_ON",),
+            place={"stage": 1, "position": None},
+        )
+    ]
+
+
+def test_a_drawn_reflux_return_is_a_named_stop_before_any_other_check(
+    tmp_path, sheet, utilities
+):
+    build = _build(
+        tmp_path,
+        extra_lines=(
+            *REFLUX_RETURN,
+            "connect_column_feed('T-101', 'S_RET', position='top')",
+        ),
+    )
+    rows, dT_min = utilities
+
+    def without_energy(data):  # a block that would stop on its energy units otherwise
+        data["block"]["energy_streams"] = []
+
+    with pytest.raises(drv.DrawnRefluxReturn) as stop:
+        drv.d0_arguments(
+            build, sheet, basis=_basis(without_energy), utilities=rows, dT_min=dT_min
+        )
+    path = drv.write_questions(tmp_path, stop.value, run_id="r3")
+    record = json.loads(path.read_text(encoding="utf-8"))
+    assert record["stop"] == "drawn_reflux_return"
+    (question,) = record["questions"]
+    assert (question["about"], question["returned"], question["tee"]) == (
+        "T-101",
+        "S_RET",
+        "RS",
+    )
+    assert question["onward"] == ["S_ON"] and question["via"] == ["E-105"]
+    assert question["place"] == {"stage": None, "position": "top"}
+    assert question["names"]["S_RET"] == "Reflux to upper column"
+    assert question["names"]["RS"] == "Reflux split"
+
+
+@pytest.mark.parametrize(
+    "feed",
+    [
+        "connect_column_feed('T-101', 'S_RET')",  # no place: the template's middle stage
+        "connect_column_feed('T-101', 'S_RET', stage=2)",
+        "connect_column_feed('T-101', 'S_RET', position='bottom')",
+    ],
+)
+def test_a_return_that_is_not_at_the_top_stays_two_column_feeds(
+    tmp_path, sheet, utilities, feed
+):
+    build = _build(tmp_path, extra_lines=(*REFLUX_RETURN, feed))
+    assert drv.reflux_returns(build) == []
+    rows, dT_min = utilities
+    with pytest.raises(drv.TwoColumnFeeds):
+        drv.d0_arguments(build, sheet, basis=_basis(), utilities=rows, dT_min=dT_min)
+
+
+def test_a_top_feed_split_from_the_bottoms_is_no_reflux_return(tmp_path):
+    build = _build(
+        tmp_path,
+        extra_lines=(
+            "add_unit('RS', 'Bottoms split', TYPES['tee'])",
+            "add_stream('S_RET', 'Bottoms to top')",
+            "add_stream('S_ON', 'Bottoms onward')",
+            "connect('RS', 'S11', 'tee_in')",
+            "connect('RS', 'S_RET', 'tee_out')",
+            "connect('RS', 'S_ON', 'tee_out')",
+            "connect_column_feed('T-101', 'S_RET', stage=1)",
+        ),
+    )
+    assert drv.reflux_returns(build) == []
+
+
 def test_the_basis_block_gives_package_components_and_stages_not_the_sheet(
     tmp_path, sheet, utilities
 ):
@@ -436,10 +536,30 @@ def test_a_unit_the_build_powered_and_the_block_leaves_out_is_a_named_stop(
 @pytest.mark.parametrize(
     ("line", "why"),
     [
-        ("connect('E-103', 'S18', role='single_in')", "keyword"),
+        (
+            "connect('E-103', 'S18', side='single_in')",
+            "unknown keyword argument 'side'",
+        ),
+        (
+            "connect('E-103', 'S18', 'single_in', role='single_in')",
+            "'role' given twice",
+        ),
+        ("connect('E-103', *ARGS)", "unpacked"),
+        ("connect('E-103', 'S18', **ARGS)", "unpacked"),
+        ("add_stream('S99', 'S99 Name', 'extra')", "more than 2 arguments"),
+        ("connect('E-103', stream_key='S18')", "fewer than 3 arguments (no role)"),
         ("add_unit('P-9', 'P-9 Pump', TYPES['pumpx'])", "TYPES"),
         ("connect(UNIT, 'S18', 'single_in')", "literal"),
         ("add_stream('S99')", "fewer"),
+        (
+            "connect_column_feed('T-101', 'S10', stage=N)",
+            "'stage' that is not a literal",
+        ),
+        ("connect_column_feed('T-101', 'S10', stage='1')", "whole number"),
+        ("connect_column_feed('T-101', 'S10', stage=0)", "whole number"),
+        ("connect_column_feed('T-101', 'S10', position='middle')", "'top' or 'bottom'"),
+        ("connect_column_product('T-101', 'S11', 'bottoms', phase='oil')", "phase"),
+        ("connect_energy('E-103', name=Q_NAME)", "'name' that is not a literal"),
     ],
 )
 def test_a_helper_call_not_fully_read_is_a_named_stop(tmp_path, line, why):
@@ -447,6 +567,64 @@ def test_a_helper_call_not_fully_read_is_a_named_stop(tmp_path, line, why):
         _build(tmp_path, extra_lines=(line,))
     assert why in stop.value.questions[0]["why"]
     assert stop.value.questions[0]["line"] > 0
+
+
+def test_keyword_arguments_are_bound_to_the_helpers_parameter_names(tmp_path):
+    """C-R's request 3 (REHEARSALS.md): Oracle 3's script calls
+    ``connect_column_feed("T-101", "S8", stage=1)``; the reader binds each argument, by
+    position or by keyword, to the template's parameter names and keeps the options."""
+    build = _build(
+        tmp_path,
+        extra_lines=(
+            "add_stream(key='S_RET', name='Reflux return')",
+            "connect_column_feed('T-101', 'S_RET', stage=1)",
+            "connect_column_feed('T-101', 'S_TOP', None, 'top')",
+            "add_unit('P-9', name='P-9 Pump', type_names=TYPES['pump'])",
+            "connect(unit_key='P-9', stream_key='S11', role='single_in')",
+            "connect_column_product('T-101', 'S_SIDE', role='side_draw', stage=5, phase='Liquid')",
+            "connect_energy('P-9', name='Q-P-9')",
+            "skip('E-102', 'S9', reason='drawn twice')",
+        ),
+    )
+    assert build.unread == []
+    assert build.streams["S_RET"] == "Reflux return"
+    assert build.column_feeds["T-101"] == ["S10", "S_RET", "S_TOP"]
+    assert build.feed_places["T-101"] == {
+        "S10": {"stage": None, "position": None},
+        "S_RET": {"stage": 1, "position": None},
+        "S_TOP": {"stage": None, "position": "top"},
+    }
+    assert build.units["P-9"] == drv.ForkUnit("P-9", "P-9 Pump", "pumpop")
+    assert ("P-9", "S11", "single_in") in build.connections
+    assert build.column_products["T-101"]["side_draw"] == "S_SIDE"
+    assert build.product_places["T-101"]["S_SIDE"] == {
+        "role": "side_draw",
+        "stage": 5,
+        "phase": "Liquid",
+    }
+    assert build.product_places["T-101"]["S11"] == {
+        "role": "bottoms",
+        "stage": None,
+        "phase": None,
+    }
+    assert build.energy["P-9"] == "Q-P-9"
+    assert ("E-102", "S9", "drawn twice") in build.skips
+
+
+def test_a_helper_the_script_defines_with_other_parameters_is_not_read(tmp_path):
+    with pytest.raises(drv.ForkBuildUnreadable) as stop:
+        _build(
+            tmp_path,
+            extra_lines=(
+                "def connect_column_feed(unit_key, stream_key, position=None, stage=None):",
+                "    raise SystemExit('never run')",
+            ),
+        )
+    (question,) = stop.value.questions  # the crop's one call of it
+    assert (
+        "connect_column_feed(unit_key, stream_key, stage, position)" in question["why"]
+    )
+    assert question["code"].startswith("connect_column_feed('T-101', 'S10')")
 
 
 def test_value_writes_include_value_puts_and_setattr_but_not_reads(tmp_path):
