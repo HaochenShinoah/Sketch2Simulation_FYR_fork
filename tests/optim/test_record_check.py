@@ -632,7 +632,9 @@ class ChainGit(Git):
         args = list(args)
         if args[:2] == ["rev-list", "--first-parent"]:
             self.asked.append(args)
-            return 0, "\n".join(sorted(self.dec7))
+            # only origin/sprint/dec7 is answered (amendment 21A, 21A.6, R15): a check that
+            # asked about another reference would read no history
+            return (0, "\n".join(sorted(self.dec7))) if args[2:] == [rc.DEC7] else (128, "")
         if args[0] == "show":
             self.asked.append(args)
             commit, path = args[1].split(":", 1)
@@ -725,6 +727,18 @@ def _rewrite(attribute, data):
     return lambda r, c: _w(getattr(c, attribute), data)
 
 
+def _edit_json(where, change):
+    """Change a JSON file of the chain run after its export: ``where(chain)`` is its path."""
+
+    def damage(r, c):
+        path = where(c)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        change(data)
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    return damage
+
+
 def _base_acceptance_without(key):
     """Take an input hash key out of base/acceptance.json (R11, R16: a missing key fails)."""
 
@@ -772,7 +786,17 @@ def _block_input(**values):
         (lambda r, c: (c.run / rc.PROMPT_AUDIT).unlink(), "prompt audit", "prompt_audit.txt: missing"),
         (lambda r, c: (c.run / rc.PROMPT_AUDIT).write_text("hits: 0\n", encoding="utf-8"), "prompt audit",
          "prompt_audit.txt: no result line"),
-        (lambda r, c: c.basis.write_text(c.basis.read_text(encoding="utf-8") + " ", encoding="utf-8"), 4, "another basis_block.json"),
+        # links 4 and 5: each check its own damage and sentence (amendment 21A, 21A.6, R16)
+        (_edit_json(lambda c: c.basis, lambda d: d.update(block="not a block")), 4,
+         "basis_block.json: the block cannot be read"),
+        (_edit_json(lambda c: c.d0, lambda d: d["inputs"]["hashes"].update(completion_block="0" * 64)), 4,
+         "d0_record.json was made from another basis block (inputs.hashes.completion_block)"),
+        (_edit_json(lambda c: c.run / "base" / "handover.json", lambda d: d["chain"].update(basis_block_sha256="0" * 64)),
+         4, "handover.json names another basis_block.json"),
+        (_edit_json(lambda c: c.run / "base" / "acceptance.json", lambda d: d["inputs"].update(basis_block_sha256="0" * 64)),
+         4, "acceptance.json names another basis_block.json"),
+        (_edit_json(lambda c: c.run / "base" / "acceptance.json", lambda d: d["inputs"].update(d0_record_sha256="0" * 64)),
+         5, "acceptance.json names another d0_record.json"),
         (lambda r, c: (c.d0.parent / "completed.hsc").write_bytes(b"x"), 5, "completed.hsc does not hash"),
         (lambda r, c: c.write_log.write_text(c.write_log.read_text(encoding="utf-8") + "\n", encoding="utf-8"),
          6, "not the one the checker judged"),
@@ -805,6 +829,7 @@ def test_a_run_not_on_dec7s_first_parent_history_fails_and_names_the_commit(tmp_
     ("change", "words"),
     [
         (lambda c: c.update(agents="off"), "does not hold --agents on and --live-llm"),
+        (lambda c: c.update(live_llm=False), "does not hold --agents on and --live-llm"),  # R15
         (lambda c: c.update(git_status=" M x.py"), "git_status is not empty"),
     ],
 )
@@ -1218,3 +1243,42 @@ def test_the_prompt_audits_result_line_is_printed(tmp_path):
         "details": ["result: PASS (SYNTHETIC: no hit)"],
     }
     assert "  - result: PASS (SYNTHETIC: no hit)" in rc.render(result)
+
+
+# -- the reviewer's R15: the run-of-record line's missing cases (amendment 21A, 21A.6) ---------
+
+
+def test_the_chain_runs_commit_must_be_the_one_that_made_its_base(tmp_path):
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    command = json.loads((chain.run / "run_case_command.json").read_text(encoding="utf-8"))
+    command["commit"] = "e" * 40
+    _w(chain.run / "run_case_command.json", command)
+    result = record.check(git=ChainGit(chain, dec7={COMMIT, CHAIN_COMMIT, "e" * 40}))
+    assert "run_case_command.json's commit is not plain_base.json's producer.code_commit" in link_text(
+        result, "chain record"
+    )
+
+
+def test_a_fallback_of_the_basis_agent_fails_the_run_of_record(tmp_path):
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+
+    def basis_fallback(chain):
+        _w(chain.run / "agents" / "basis_call-7.json", {"agent": "basis", "call_id": "call-7",
+                                                        "source": "fallback", "fallback_reason": "timeout"})
+
+    chain = chain_for(record, tmp_path, before_export=basis_fallback)
+    result = record.check(git=ChainGit(chain))
+    assert links(result)["chain record"]["status"] == "fail"
+    assert "a fallback of the basis agent (timeout)" in link_text(result, "chain record")
+
+
+def test_chaingit_answers_only_dec7s_history(tmp_path):
+    record = Record(tmp_path)
+    git = ChainGit(chain_for(record, tmp_path))
+    assert git(["rev-list", "--first-parent", rc.DEC7])[0] == 0
+    assert git(["rev-list", "--first-parent", "origin/main"]) == (128, "")

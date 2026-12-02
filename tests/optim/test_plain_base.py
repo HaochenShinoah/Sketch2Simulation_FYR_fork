@@ -519,6 +519,18 @@ def _lines(path, rows):
     return path
 
 
+def _edited(where, change):
+    """A damage of the stand-in chain: change the JSON file ``where(chain)`` in place."""
+
+    def damage(chain):
+        path = where(chain)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        change(data)
+        _w(path, data)
+
+    return damage
+
+
 class Chain:
     """A synthetic chain run folder (made-up names and values) that export-chain accepts."""
 
@@ -620,13 +632,28 @@ class TestExportChain:
     @pytest.mark.parametrize(
         ("damage", "words"),
         [
-            (lambda c: _w(c.image, b"another drawing"), "link 1"),
-            (lambda c: _w(c.answers, {"product": {"stream": "P1", "component": "Benzene"}, "x": 1}), "link 2"),
+            # each check of export_chain its own damage and sentence (amendment 21A, 21A.6, R16)
+            (lambda c: _w(c.run / "freeze_check.txt", "image: sha256 0\n"),
+             "link 1: the drawing's SHA-256 is not in freeze_check.txt"),
+            (_edited(lambda c: c.run / "fork" / "fork_input.json", lambda d: d["image"].update(sha256="0" * 64)),
+             "link 1: fork_input.json names another drawing"),
+            (_edited(lambda c: c.run / "run_case_command.json",
+                     lambda d: d["inputs"]["workbook"].update(sha256="0" * 64)),
+             "link 2: run_case_command.json records another workbook"),
+            (_edited(lambda c: c.basis, lambda d: d["inputs"].update(answers_sha256="0" * 64)),
+             "link 2: the basis block was made from another answers"),
+            (_edited(lambda c: c.acceptance, lambda d: d["inputs"].update(answers_sha256="0" * 64)),
+             "link 2: the checker judged with another answers file"),
+            (_edited(lambda c: c.acceptance, lambda d: d["inputs"].update(d0_record_sha256="0" * 64)),
+             "the checker judged another D0 record"),
             (lambda c: _w(c.basis, {**json.loads(c.basis.read_text(encoding="utf-8")),
-                                    "block": {"property_package": {"to": "Other"}}}), "link 4"),
+                                    "block": {"property_package": {"to": "Other"}}}),
+             "link 4: the D0 record was made from another basis block"),
+            (_edited(lambda c: c.acceptance, lambda d: d["inputs"].update(basis_block_sha256="0" * 64)),
+             "link 4: the checker judged another basis block"),
             (lambda c: c.write_log.write_text(c.write_log.read_text(encoding="utf-8") + "\n", encoding="utf-8"),
-             "link 6"),
-            (lambda c: _w(c.accepted, b"another case"), "link 7"),
+             "link 6: the write log changed after the check"),
+            (lambda c: _w(c.accepted, b"another case"), "link 7: accepted.hsc is not the case the checker saved"),
         ],
     )
     def test_a_recorded_hash_that_differs_refuses_the_export(self, tmp_path, damage, words):
