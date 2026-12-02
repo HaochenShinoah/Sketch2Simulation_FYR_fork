@@ -135,8 +135,9 @@ def loop_units(d0_record: Mapping[str, Any], recycle: str, *, closed: Sequence[s
     if problems:
         raise RecycleStepError(*problems)
     live = {places[recycle]["hysys_name"], *(places[u]["hysys_name"] for u in closed)}
-    cut = {p["hysys_name"] for p in places.values()} - live
-    graph = {name: op for name, op in _operations(d0_record).items() if name not in cut}
+    ops = _operations(d0_record)
+    cut = ({p["hysys_name"] for p in places.values()} | {n for n, op in ops.items() if op["type"] == "recycle"}) - live
+    graph = {name: op for name, op in ops.items() if name not in cut}
     taker = {s: name for name, op in graph.items() for s in op["feeds"]}
     maker = {s: name for name, op in graph.items() for s in op["products"]}
     place = places[recycle]
@@ -162,7 +163,8 @@ def closing_order(d0_record: Mapping[str, Any], order: Sequence[str] | None = No
     the tears (default: the D0 record's ``completion.tears``, then any other Recycle of its ``handle_table``). Each
     Recycle is tested with the loops without a column before it closed, as they are when it closes; a loop that
     passes through a column with fewer Recycles closed still does with more, so a Recycle found through a column
-    stays there. ``loops`` gives each Recycle's units and columns."""
+    stays there. ``loops`` gives each Recycle's units and columns; ``columns`` lists the columns the D0 record names
+    (none: every loop is without a column)."""
     places = recycles(d0_record)
     if order is None:
         tears = [str(t.get("recycle_unit")) for t in (d0_record.get("completion") or {}).get("tears") or ()
@@ -181,7 +183,8 @@ def closing_order(d0_record: Mapping[str, Any], order: Sequence[str] | None = No
         hit = [c for c in found if c in units]
         loops[uid] = {"units": units, "columns": hit, "closed_before": list(without)}
         (through if hit else without).append(uid)
-    return {"order": list(order), "without_column": without, "through_column": through, "loops": loops}
+    return {"order": list(order), "without_column": without, "through_column": through, "loops": loops,
+            "columns": list(found)}
 
 
 def _unpack(value: Any) -> Any:
@@ -295,9 +298,11 @@ class _Calls:
 
     def set_stream(self, stream: Any, member: str, value: float, unit: str, label: str, read: str, *, source: str,
                    ref: str, name: str) -> float:
+        # the record names the member and access as the registry entry of the label does (<Member>.SetValue, call),
+        # so that a door that reads them from the record checks the entry the label names
         self.writes += 1
-        self.call(label, lambda: getattr(stream, member).SetValue(value, unit), member=member, access="put",
-                  value=value, unit=unit, source=source, ref=ref, name=name)
+        self.call(label, lambda: getattr(stream, member).SetValue(value, unit), object_kind="material_stream",
+                  member=f"{member}.SetValue", access="call", value=value, unit=unit, source=source, ref=ref, name=name)
         back = self.call(read, lambda: getattr(stream, member).GetValue(unit), name=name)
         if not _same(back, value):
             raise RecycleStepError(f"{name}.{member}: read back {back!r} after {value!r} {unit}")
@@ -306,8 +311,9 @@ class _Calls:
     def set_fractions(self, stream: Any, values: list[float], *, source: str, ref: str, name: str) -> list[float]:
         self.writes += 1
         self.call("material_stream.ComponentMolarFraction.SetValues.call",
-                  lambda: stream.ComponentMolarFraction.SetValues(values, ""), member="ComponentMolarFraction",
-                  access="put", value=values, source=source, ref=ref, name=name)
+                  lambda: stream.ComponentMolarFraction.SetValues(values, ""), object_kind="material_stream",
+                  member="ComponentMolarFraction.SetValues", access="call", value=values, source=source, ref=ref,
+                  name=name)
         back = list(self.call("material_stream.ComponentMolarFractionValue.get",
                               lambda: stream.ComponentMolarFractionValue, name=name))
         if not _same(back, values):
@@ -403,7 +409,9 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
     reached = _downstream_of_estimates(ops, places)
     taker = {s: name for name, op in ops.items() for s in op["feeds"]}
     stream, path, read = places[uid]["estimate"], [], []
-    out: dict[str, Any] = {"rule": COLD_SEED_RULE, "fraction": fraction, "fraction_row": SEED_FRACTION_ROW, "path": path}
+    out: dict[str, Any] = {"rule": COLD_SEED_RULE, "fraction": fraction, "fraction_row": SEED_FRACTION_ROW, "path": path,
+                           "read": read}
+    # each unit at most once: on a cycle the walk would otherwise come round to the units it has seen
     while (unit := taker.get(stream)) is not None and unit not in path:
         path.append(unit)
         found = []
@@ -416,7 +424,7 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
                 found.append(state)
         if found:
             source = max(found, key=lambda s: s["molar_flow_kgmole_h"])
-            return {**out, "found": True, "source_stream": source["name"], "unit": unit, "source": source,
+            return {**out, "found": True, "source_stream": source["name"], "unit": unit, "source_state": source,
                     "values": {"T_C": source["T_C"], "P_kPa": source["P_kPa"],
                                "molar_flow_kgmole_h": fraction * source["molar_flow_kgmole_h"],
                                "composition": dict(source["composition"])}}
@@ -424,7 +432,7 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
         if not products:
             break
         stream = products[0]
-    return {**out, "found": False, "read": read,
+    return {**out, "found": False,
             "reason": "no unit on the walk has another inlet that HYSYS reads as known, with a flow, that no Recycle's "
                       "estimate reaches: the Recycle keeps HYSYS's own estimate"}
 
@@ -438,8 +446,11 @@ def cold_seed(block: Any, d0_record: Mapping[str, Any], recycle: str, *,
     reaches; when several qualify, the one with the largest molar flow. The seed is that inlet's temperature,
     pressure and composition, and the share ``RECYCLE-SEED-FRACTION`` of step_defaults.csv of its molar flow: an
     operational starting point, not a physical value. ``found`` false: no such inlet; the Recycle keeps HYSYS's own
-    estimate. Mode ``seed`` uses this rule for each tear whose estimate is the answer ``cold_seed``, under its hold, so
-    that the inlets it reads hold the values the caller wrote."""
+    estimate. The walk follows each unit's first product only, as the D0 record lists the products. Mode ``seed``
+    uses this rule for each tear whose estimate is the answer ``cold_seed``, before its first write; in round 0 of the
+    long order that is under the caller's hold, after the other slot values are written, so that the inlets it reads
+    hold those values. An inlet that reads known is taken as it reads: on a case solved before, a calculated stream
+    can still hold an earlier solution."""
     if recycle not in recycles(d0_record):
         raise RecycleStepError(f"{recycle!r} is not a Recycle of the D0 record")
     fraction = _seed_fraction(load_defaults() if defaults is None else defaults)

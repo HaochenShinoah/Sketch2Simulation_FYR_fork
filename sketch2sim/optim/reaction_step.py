@@ -676,17 +676,19 @@ def run(
                               "result": None, "ok": False, "seconds": 0.0, "error": None}
     rows = load_defaults() if defaults is None else defaults
     problems = check_params(params, d0_record, reactions, defaults=rows, mode=mode, max_passes=max_passes)
+    called = {"mode": mode, "max_passes": max_passes}  # a record with no result still says how the part called it
     if problems:
-        record["error"] = {"class": "refused", "problems": problems, "fatal": False, "case_changed": False}
+        record["error"] = {"class": "refused", "problems": problems, "fatal": False, "case_changed": False, **called}
         record["seconds"] = round(clock() - begun, 6)
         return record
     io = _Steps(block)
+    progress: dict[str, list[dict[str, Any]]] = {"passes": [], "trials": []}  # kept when an error ends the step
     try:
         if mode == "closed_loop":
             cap = _passes_cap(rows) if max_passes is None else int(max_passes)
-            record["result"] = _execute_closed_loop(io, d0_record, reactions, params, limits, rows, cap)
+            record["result"] = _execute_closed_loop(io, d0_record, reactions, params, limits, rows, cap, progress)
         else:
-            record["result"] = _execute(io, d0_record, reactions, params, limits, rows)
+            record["result"] = _execute(io, d0_record, reactions, params, limits, rows, progress)
         record["ok"] = bool(record["result"]["met"])
     except Exception as error:  # noqa: BLE001 - recorded; the caller decides
         gone = _server_gone(error) or any(c.__name__ in SESSION_ERRORS for c in type(error).__mro__)
@@ -695,14 +697,15 @@ def run(
             record["error"] = {"class": "stop", "problems": list(error.problems)}
         else:
             record["error"] = {"class": type(error).__name__, "text": str(error)}
-        record["error"].update(fatal=gone or any(v is not True for v in undo.values()), undo=undo, case_changed=io.writes > 0)
+        record["error"].update(fatal=gone or any(v is not True for v in undo.values()), undo=undo, case_changed=io.writes > 0,
+                               progress=progress, **called)
     record["seconds"] = round(clock() - begun, 6)
     return record
 
 
 def _execute(
     io: _Steps, d0_record: Mapping[str, Any], reactions: Sequence[Reaction], params: Mapping[str, Any],
-    limits: Sequence[Limit], rows: Mapping[str, Mapping[str, str]],
+    limits: Sequence[Limit], rows: Mapping[str, Mapping[str, str]], progress: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     groups = reactor_beds(d0_record)
     if len(groups) != 1:
@@ -830,7 +833,8 @@ def _execute(
             if inlet["known"]:
                 first[bed.name] = first_volume(laws, inlet)
                 geometry[bed.name] = _rewrite_volume(io, bed, geometry[bed.name], first[bed.name])
-        results.append(_size(io, bed, laws, order, density, geometry[bed.name], target, tol, budget, held[bed.name]))
+        results.append(_size(io, bed, laws, order, density, geometry[bed.name], target, tol, budget, held[bed.name],
+                             sink=None if progress is None else progress["trials"]))
     return {
         "mode": "build",
         "set_name": set_name,
@@ -846,11 +850,14 @@ def _execute(
 def _execute_closed_loop(
     io: _Steps, d0_record: Mapping[str, Any], reactions: Sequence[Reaction], params: Mapping[str, Any],
     limits: Sequence[Limit], rows: Mapping[str, Mapping[str, str]], cap: int,
+    progress: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """Mode ``closed_loop``: the set and the beds that mode ``build`` made are read (nothing is built); then passes of
     the bed-by-bed sizing in flow order, each bed from its present length with the same trial search, band and
     budget as mode ``build``; after each pass every bed is read again (the snapshot); another pass while a bed is off
-    its band, at most ``cap`` passes. The last snapshot is the result."""
+    its band, at most ``cap`` passes. The last snapshot is the result. Each finished pass, and each trial as it is
+    made, also goes into ``progress``, which the record keeps when an error ends the step."""
+    progress = {"passes": [], "trials": []} if progress is None else progress
     groups = reactor_beds(d0_record)
     if len(groups) != 1:
         raise ReactionStepError(f"the step takes one reactor at a time; the D0 record holds {sorted(groups)}")
@@ -900,7 +907,8 @@ def _execute_closed_loop(
                                         f"length {held['length_m']!r} does not allow a sizing")
             geom = {"diameter_m": D, "tubes": int(N), "area_m2": math.pi / 4.0 * D**2 * N, "length_m": L}
             start.setdefault(bed.name, L * geom["area_m2"])
-            one = _size(io, bed, laws, order, density, geom, target, tol, budget, held)
+            one = _size(io, bed, laws, order, density, geom, target, tol, budget, held, sink=progress["trials"],
+                        tag={"pass": k})
             trials[bed.name] += [{**t, "pass": k} for t in one["trials"]]
             last[bed.name] = one
             sized.append({**{key: v for key, v in one.items() if key != "trials"}, "trial_count": len(one["trials"])})
@@ -910,6 +918,7 @@ def _execute_closed_loop(
             "pass": k, "beds": sized, "trials": sum(s["trial_count"] for s in sized), "off": off,
             "after": [{key: b[key] for key in ("name", "volume_m3", "outlet_temperature_C", "solved", "met")} for b in snapshot],
         })
+        progress["passes"].append(passes[-1])
         if not off:
             break
     out = [{**b, "sizing_met": last[b["name"]]["met"], "start_volume_m3": start[b["name"]], "trials": trials[b["name"]]}
@@ -1035,7 +1044,10 @@ def _bed_now(io: _Steps, bed: Bed, laws: Sequence[Law], order, target: Limit | N
 
 
 def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None, tol: float, budget: int,
-          held: Mapping[str, Any]) -> dict[str, Any]:
+          held: Mapping[str, Any], *, sink: list[dict[str, Any]] | None = None,
+          tag: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """One bed sized by trial. Each trial also goes to ``sink`` (with the bed's name and ``tag``) as it is made, so
+    that a record ended by an error keeps it."""
     op = io.operation(bed.name)
     trials: list[dict[str, Any]] = []
     sign = 1.0 if target is None or target.bound == "max" else -1.0
@@ -1053,6 +1065,8 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         if read["known"] and read["inlet"]["flows"].get(base):
             row["conversion"] = 1.0 - read["outlet"]["flows"][base] / read["inlet"]["flows"][base]
         trials.append(row)
+        if sink is not None:
+            sink.append({"bed": bed.name, **(tag or {}), **row})
         if not read["known"] or target is None:
             return None
         return sign * (read["outlet"]["T_C"] - (target.value - sign * tol))
