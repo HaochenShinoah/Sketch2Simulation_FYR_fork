@@ -44,6 +44,13 @@ D0 = {
             "U-0": {"objects": [{"hysys_name": "PFR-a"}, {"hysys_name": "PFR-b"}]},
         }
     },
+    "structure_operations": {
+        "MIX-1": {"type": "mixerop", "feeds": ["Feed", "Back"], "products": ["Mixed"]},
+        "COL-1": {"type": "distillation", "feeds": ["Mixed"], "products": ["Product", "Bottom", "Side"]},
+        "HX-2": {"type": "heaterop", "feeds": ["Side"], "products": ["Side-hot"]},
+        "RCY-A": {"type": "recycle", "feeds": ["Bottom"], "products": ["Back"]},
+        "RCY-B": {"type": "recycle", "feeds": ["Loop-a"], "products": ["Loop-b"]},
+    },
 }
 CLAIM = {"product": {"stream": "Product", "component": "Comp-B"}}
 
@@ -187,7 +194,37 @@ def test_the_rules_choose_from_the_base_folders_records():
     assert choices["a"].hysys_name == "RCY-A" and choices["a"].line == "B2"
     assert choices["b"].hysys_name == "COL-1" and choices["b"].line == "B4"
     assert choices["b"].detail == {"column_unit_id": "U-3", "purity_spec": "Purity", "record_specs": ["Recovery"]}
-    assert choices["c"].hysys_name == "MIX-1" and choices["c"].line == "B3"  # U-0 is two objects, U-3 the column
+    # U-0 is two objects, U-3 the column, MIX-1 feeds the column: HX-2 is the unit at the edge
+    assert choices["c"].hysys_name == "HX-2" and choices["c"].line == "B3"
+    assert choices["c"].detail == {
+        "unit_id": "U-2", "type": "heaterop", "products": ["Side-hot"],
+        "expected_failing_lines": ["B3", "B5"],
+    }
+
+
+def test_the_unit_at_the_edge_that_makes_no_product_stream_goes_first():
+    d0 = json.loads(json.dumps(D0))
+    ops = d0["structure_operations"]
+    ops["COL-1"]["products"] = ["Draw", "Bottom", "Side"]
+    ops["HX-2"] = {"type": "coolerop", "feeds": ["Draw"], "products": ["Product"]}  # the product cooler
+    d0["handle_table"]["units"]["U-5"] = {"hysys_name": "VLV-5", "type": "valveop"}
+    ops["VLV-5"] = {"type": "valveop", "feeds": ["Side"], "products": ["Vent"]}
+    choice = bench.choose(d0, CLAIM)["c"]
+    assert choice.hysys_name == "VLV-5" and choice.detail["expected_failing_lines"] == ["B3", "B5"]
+    del d0["handle_table"]["units"]["U-5"]  # only the product cooler is at the edge: it is taken
+    choice = bench.choose(d0, CLAIM)["c"]
+    assert choice.hysys_name == "HX-2" and choice.detail["products"] == ["Product"]
+    assert choice.detail["expected_failing_lines"] == ["B3", "B4", "B5"]
+
+
+def test_without_a_unit_at_the_edge_rule_c_finds_nothing():
+    d0 = json.loads(json.dumps(D0))
+    d0["structure_operations"]["HX-2"]["products"] = ["Feed"]  # it feeds the mixer: no edge
+    with pytest.raises(bench.BenchError, match=r"\(c\): the D0 record's handle table has no unit at the edge"):
+        bench.choose(d0, CLAIM)
+    del d0["structure_operations"]  # no connections in the record: no edge either
+    with pytest.raises(bench.BenchError, match=r"\(c\)"):
+        bench.choose(d0, CLAIM)
 
 
 def test_a_rule_that_finds_nothing_is_named():
@@ -230,7 +267,7 @@ def test_each_broken_copy_holds_its_one_edit_and_base_hsc_is_never_opened(tmp_pa
     a, b, c = (saved_state(out / name) for _, _, name in bench.BROKEN)
     assert a["ignored"] == {"RCY-A": True, "RCY-B": False}
     assert b["specs"]["COL-1"] == {"Purity": False, "Recovery": True, "Reflux Ratio": True, "Boilup": False}
-    assert "MIX-1" not in c["operations"] and set(c["operations"]) == set(STATE["operations"]) - {"MIX-1"}
+    assert "HX-2" not in c["operations"] and set(c["operations"]) == set(STATE["operations"]) - {"HX-2"}
     # the record: every hash, every edit
     sha = acc.sha256_file(base / "base.hsc")
     assert record["base"]["sha256"] == record["base"]["sha256_after"] == sha
@@ -241,7 +278,7 @@ def test_each_broken_copy_holds_its_one_edit_and_base_hsc_is_never_opened(tmp_pa
     edits = {e["key"]: e["edit"] for e in record["broken"]}
     assert edits["a"] == {"member": "IsIgnored", "before": False, "after": True}
     assert edits["b"]["switched_off"] == "Purity" and edits["b"]["switched_on"] == "Recovery"
-    assert edits["c"] == {"member": "Operations.Remove", "removed": "MIX-1", "type": "mixerop",
+    assert edits["c"] == {"member": "Operations.Remove", "removed": "HX-2", "type": "heaterop",
                           "operations_before": 5, "operations_after": 4}
 
 

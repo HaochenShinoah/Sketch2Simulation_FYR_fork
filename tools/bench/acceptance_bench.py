@@ -21,9 +21,14 @@ the protected oracle files are only hashed, by the light gate.
     claim's product component (at the claim's product stream, or at no named draw), as the
     checker finds it. The other: the first of the column's other specifications in the D0
     record, then of its live ``Specifications.Names`` sorted, that is not active.
-(c) ``c_unit_deleted.hsc``: one unit operation deleted; B3. The unit: the first, by unit
-    id, of the D0 record's handle table whose entry is one HYSYS object and which is
-    neither a column nor a Recycle.
+(c) ``c_unit_deleted.hsc``: one unit operation deleted; B3. The unit: one at the edge of
+    the flowsheet, so that the rest of the case still solves: the first, by unit id, of the
+    D0 record's handle table whose entry is one HYSYS object, which is neither a column nor
+    a Recycle, and none of whose products in the D0 record's ``structure_operations`` is a
+    feed of any operation; a unit that does not make the claim's product stream goes before
+    one that does. B5 repeats B1 to B4 after the reopen, so it fails beside B3; a unit that
+    makes the product stream also leaves that stream without a flow (B4). The choice
+    records the lines expected to fail.
 
 Each edit runs under the session's deadline: the edit with the solver held, the release,
 the wait until ``Solver.IsSolving`` reads False, the edit read back, then ``SaveAs`` with
@@ -193,7 +198,17 @@ def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, 
             )
     recycle_names = set(recycles)
     units = {str(uid): u for uid, u in ((d0_record.get("handle_table") or {}).get("units") or {}).items()}
-    candidates = sorted(
+    operations = {
+        str(name): op
+        for name, op in (d0_record.get("structure_operations") or {}).items()
+        if isinstance(op, Mapping)
+    }
+    fed = {str(s) for op in operations.values() for s in op.get("feeds") or ()}
+
+    def outlets(unit: Mapping[str, Any]) -> list[str]:
+        return [str(s) for s in (operations.get(str(unit.get("hysys_name"))) or {}).get("products") or ()]
+
+    single = sorted(
         uid
         for uid, unit in units.items()
         if isinstance(unit, Mapping)
@@ -203,16 +218,32 @@ def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, 
         and str(unit.get("hysys_name")) not in recycle_names
         and str(unit.get("type") or "").lower() != acc.RECYCLE_TYPE
     )
-    if candidates:
-        unit = units[candidates[0]]
+    edge = [uid for uid in single if outlets(units[uid]) and not fed.intersection(outlets(units[uid]))]
+    apart = [uid for uid in edge if product.get("stream") not in outlets(units[uid])]
+    if edge:
+        uid = (apart or edge)[0]
+        unit = units[uid]
         out["c"] = Choice(
             "c", "B3", BROKEN[2][2], "operation", str(unit["hysys_name"]),
-            "the first unit of the D0 record's handle table, by unit id, that is one HYSYS "
-            "object and neither a column nor a Recycle",
-            {"unit_id": candidates[0], "type": unit.get("type")},
+            "the first unit at the edge of the flowsheet, by unit id, of the D0 record's handle "
+            "table: one HYSYS object, neither a column nor a Recycle, none of whose products "
+            "(the D0 record's structure_operations) is a feed of any operation; one that does "
+            "not make the claim's product stream before one that does",
+            {
+                "unit_id": uid,
+                "type": unit.get("type"),
+                "products": outlets(unit),
+                # B5 repeats B1 to B4 after the reopen; a unit that makes the product stream
+                # leaves that stream without a flow, so B4 fails beside B3
+                "expected_failing_lines": ["B3", "B5"] if apart else ["B3", "B4", "B5"],
+            },
         )
     else:
-        problems.append("(c): the D0 record's handle table has no unit of one object that is neither a column nor a Recycle")
+        problems.append(
+            "(c): the D0 record's handle table has no unit at the edge of the flowsheet (one "
+            "HYSYS object, neither a column nor a Recycle, none of whose products in "
+            "structure_operations is a feed of any operation)"
+        )
     if problems:
         raise BenchError("; ".join(problems))
     return out
