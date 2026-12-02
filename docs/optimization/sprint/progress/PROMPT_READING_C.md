@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 11 of 14 (sketch2sim\optim\spec_loop\instructions\web_search.md); items 1–10 done; Reading 1 (c75d50c) done · 2026-12-02 21:38:35 +00:00
+State: Reading 2 · commit 02ebc53 · on item 12 of 14 (READER_SYSTEM and FILLER_SYSTEM in sketch2sim\optim\spec_loop\values_agent.py); items 1–11 done; Reading 1 (c75d50c) done · 2026-12-02 21:38:58 +00:00
 
 # Prompt reading, machine C
 
@@ -453,3 +453,13 @@ Hint 10.1 (general citation that lands on cs4's value; low weight; still there, 
 Looked at, not counted: as in Reading 1 (HX-07, UT-02, UT-04 on cs4's utilities; UT-10's 600 °C and the missing direct-firing row; the relative column rules; the other general rows).
 
 Verdict: 1 hint
+
+### Item 11. sketch2sim\optim\spec_loop\instructions\web_search.md
+
+Last commit that changed it: c25ca2a (the same as in Reading 1)
+
+The text at 02ebc53 is, line for line, the 33 lines that Reading 1 read.
+
+Looked at, not counted: as in Reading 1 (no process value, range or example; the rules against searching the published design and against putting input values into a query).
+
+Verdict: no hint found
