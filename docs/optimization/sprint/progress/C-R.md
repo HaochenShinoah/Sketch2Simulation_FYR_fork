@@ -7,32 +7,37 @@
 
 ## RESUME
 
-**Machine C, main checkout `C:\work\Sketch2Simulation_FYR_fork`, branch `sprint/c-r-rehearsal`**, from 2 December 14:48 UTC (a fresh session; the session on machine A stopped at its pause of about 07:45 UTC and pushes nothing more). Last commits: 1b09b6a (the prompt audit's two items of 16A.8, point 4, and the line "HYSYS build"), 7beee25 (`TEST_STOP_AFTER` is `("dry_run",)`), 1a0e663 and a4df47d (this note: the run `runs\c_oracle3_2`, amendment 18, requests 3 to 6), 51176bf (the marker after a deadline end), then this note. Nothing of this stream is uncommitted. The untracked file `tools/hysys_probes/results/probe16_cs4_oracle.hsc` in this checkout is not this stream's: it is never opened, moved or added (the light gate only hashes it). Since amendment 16C, two more sessions work on machine C, each in its own folder: a suite runner and an outside reviewer. Neither touches this checkout, and HYSYS on machine C stays C-R's alone.
+**Machine C, main checkout `C:\work\Sketch2Simulation_FYR_fork`, branch `sprint/c-r-rehearsal`**, from 2 December 14:48 UTC (a fresh session; the session on machine A stopped at its pause of about 07:45 UTC and pushes nothing more). Last commits: 1b09b6a (the prompt audit's two items of 16A.8, point 4, and the line "HYSYS build"), 7beee25 (`TEST_STOP_AFTER` is `("dry_run",)`), 51176bf (the marker after a deadline end), 82ce4b1 (this note: the proposal of `--search-only`), then this note. Nothing of this stream is uncommitted. The untracked file `tools/hysys_probes/results/probe16_cs4_oracle.hsc` in this checkout is not this stream's: it is never opened, moved or added (the light gate only hashes it). Since amendment 16C, two more sessions work on machine C, each in its own folder: a suite runner and an outside reviewer. Neither touches this checkout, and HYSYS on machine C stays C-R's alone.
 
 - State:
-  - **Task 4, Oracle 3's later stages: run at bc1d5d7 into `runs\c_oracle3_2` (17:18 UTC); stopped at `basis` (refused input), as the review of the command had said.** B-S1's reader of the fork's build script refuses the keyword argument `stage=1` of the column's second feed. Behind that stop is a second one: the fork read the drawn reflux as an outside loop, so T-101 has two feeds, and D0 would stop on `TwoColumnFeeds`. No paid call, no HYSYS, no marker. Requests 3 to 6 are in `REHEARSALS.md` (record under "HYSYS runs").
-  - Amendment 18 (pushed 17:15): K6 confirms `dry_run`, and 7beee25 agrees with it ("Decisions received"). Due by Thu 3 Dec 20:00: the literal command lines of each test, the chain command with `--stop-after dry_run` and the search command.
-  - The chain removes the marker of a child that it ended at its deadline when its census left no HYSYS (51176bf; the review's check 5).
+  - **The advising session's message of about 18:50 UTC, through Haochen ("Decisions received"):** `--search-only` is ruled as proposed (points 1 to 3). New for tonight: a rehearsal of the closed-book chain on cs4's separation section from the build 5da8789 of `sprint/int-gen-1`, into `runs\c_section_1`, with one fork run on `gpt-6.2-astra`. Oracle 3 waits for amendment 20 (a drawn reflux return is folded into the column) and a build that holds every piece (target: the build of Thu 20:00).
+  - **The section's run `runs\c_section_1`: the review agent of the exact command started before 18:56 UTC; the light gate and the run follow its verdict.** The run answers three questions: (a) does stage `d0` stop on `drawn_reflux_return`, on `two_column_feeds`, or pass; (b) do stages `basis` and `d0` pass on machine C's HYSYS; (c) where does stage `loop` stop with the agents on.
+  - Amendments 19 and 19A received. For C-R: 19.4, point 2 (my two readings of the prompt audit: (a) confirmed, (b) on a condition), point 3 (RULED: the fixed pair `--optimizer stopping.hv_window=1000` for stage `search`) and point 4 (whether a loader compares the version numbers of two files of a sheet); 19A, C6 (`FREEZE.md` by exact heading only).
+  - B-S1 answered requests 2 (the chain passes `--account`), 3 (fcb314f, in 5da8789) and 4 (the named stop `drawn_reflux_return`).
   - All of C-R's tests: 229 passed at 51176bf. Paid model calls: 8, and the fork's embedding calls; none since proof 3.
-- Exact next step: the search of a test as its own command (amendment 18, K6; 18.2, C-R, point 2), as proposed in the section "The search of a test as its own command". A mode `--search-only` of `run_case.py`, built on stand-ins with tests that fail first. Then the literal command lines of both tests, from `--help`, in this note by Thu 3 Dec 20:00, with the search's deadline written `<deadline>`. If the advising session chooses the launcher's own command instead, only the lines are written.
+- Exact next step: the section's run, as the message gives it: the review's verdict, the light gate, the main checkout detached at 5da8789, the run in the background with `--deadline-min 270`. Then its record under "HYSYS runs", one `REHEARSALS.md` row per stop with a request to the owner of the code, and the answers to (a) to (c). A second run only after that record, and only with `--fork-from runs\c_section_1\fork` (one fork run).
 - Then, in this order:
-  1. The block list's rule and file (by Thu 3 Dec 22:00; `web_wrapper.py` reads that file; tests first).
-  2. Oracle 3 goes on when B-S1 reads the helpers' keyword arguments and the reflux return has an answer (requests 3 and 4), from a build that holds both. The run: the same command into `runs\c_oracle3_3`, with a new review agent and the light gate.
+  1. `--search-only` (ruled), on stand-ins with tests that fail first (a draft of the tests is in the session's scratch folder).
+  2. The fixed pair `--optimizer stopping.hv_window=1000` in `child_command`, stage `search` only (19.4, point 3), with a test that fails first.
+  3. `--account` for the children of `spec_loop` (B-S1's answer to request 2), with a test that fails first.
+  4. Two answers in this note: 19.4, point 2 (b) (is each left-out form counted on a line of its own in `prompt_audit.txt`? if not, a fix with a test that fails first), and 19.4, point 4 (does a loader of the chain's checks compare the version numbers of two files of a sheet?).
+  5. The literal command lines of both tests, from `--help`, in this note by Thu 3 Dec 20:00, with the search's deadline written `<deadline>`.
+  6. The web block list: its rule comes from the advising session before Thu 22:00; then its file, which `web_wrapper.py` reads, with tests first, and a request line before the new file (19.5, point 3).
+  7. Oracle 3 into `runs\c_oracle3_3` when a build holds every piece (amendment 20; target: the build of Thu 20:00), with a new review agent and the light gate.
 - Task 6 (the weekend command), before the tag:
-  - the search's flag `--optimizer stopping.hv_window=1000`, if the profile that Haochen confirms carries it (18.2, C-R, point 3; N1);
   - the test's deadline in `FREEZE.md`'s command lines, confirmed at the tag (my proposal in "Proposed caps of the stages");
   - `--help` final;
   - the SHA-256 of `run_case.py` at the candidate commit, in this note.
 - Waits on whom:
-  - B-S1: the keyword arguments of the fork's build helpers (request 3); the account for the marker (request 2); the `spec_loop` switches `--web` and `--drawing-to-builder` (task 5, points 3 and 4).
-  - B-S1, B-S2 and the advising session: the drawn reflux return of a column (request 4).
+  - B-S1: the fold of a drawn reflux return, in a build (amendment 20); the `spec_loop` switches `--web` and `--drawing-to-builder` (task 5, points 3 and 4).
   - B-S2: a budget for the basis call inside the stage's 30 minutes (request 6).
   - A-S1: the checker's marker text, and its marker after a HYSYS left behind (request 5); the measured time of a search of record (16B.7, point 2; N1).
-  - The advising session: the rule and file of the web block list (by Thu 3 Dec 22:00); its word on my two readings of 16A.8, point 4; the profile of the tests (N1, point 4), which decides A-S3's flag.
-  - P-S1 and the owners of the hits: the no-cs4 audit's hits (request 1; 316 hits at bc1d5d7).
+  - The advising session: the rule and file of the web block list (before Thu 22:00); the profile of the tests (N1, point 4); which of the outside reviewer's items R12, R19 and R27 it passes on to C-R.
+  - P-S1 and the owners of the hits: the no-cs4 audit's hits (request 1).
   - Haochen, at the tag: the profile, the test's deadline and `FREEZE.md`'s command lines.
 - Not to start:
   - a paid call on any model but `gpt-6.2-astra`, or a model variable set to another value (17.2; 17.3, point 4);
+  - a second fork run on the section without Haochen's word (the message of 18:50);
   - a change of `sketch2sim/config.py` or of `.env` (rule 10; 17.3, point 4);
   - an open-book run before Fri 12:00, or before the B-S1 commit whose note says its switches exist;
   - anything on HYSYS without the light gate;
@@ -49,10 +54,10 @@
      - the run in the background with its deadline;
      - the hashes again after it, then `git switch sprint/c-r-rehearsal`.
   5. If a session finds the checkout detached: look at the run folder's `status.jsonl` and the process table. Only when the run has ended (no process of `run_case.py`, the marker gone) switch back, then record the run. Never switch while it runs.
-- Brief: `briefs/BRIEF_C-R_chain.md`, with the sections of `briefs/BRIEF_C-R_rehearsal.md` that its section 3 keeps; amendments 10 to 18, and any later one.
-  - Read the plan's pages only at the head, with `git show origin/sprint/dec7:<path>` (amendment 18 at d050788). Never use a `git diff` of a sprint file against an older commit (RULES.md section 3, rule 15; "What this stream read", 16:28).
-  - Read another stream's note only at its head.
-  - Of `FREEZE.md`, find an allowed section by its own heading and print only that section, never a list of all headings ("What this stream read", 16:58).
+- Brief: `briefs/BRIEF_C-R_chain.md`, with the sections of `briefs/BRIEF_C-R_rehearsal.md` that its section 3 keeps; amendments 10 to 19A, the advising session's messages, and any later one.
+  - Read the plan's pages only at the head, with `git show origin/sprint/dec7:<path>` (amendment 19A at 14b5602). Never use a `git diff` of a sprint file against an older commit (RULES.md section 3, rule 15; "What this stream read", 16:28).
+  - Read another stream's note only at its head. A build of `sprint/int-gen-1` carries older copies of the plan's pages: never read a plan page there.
+  - Of `FREEZE.md`, find an allowed section by its exact heading (19A, C6) and print only that section, never a list of headings ("What this stream read", 16:58).
   - This branch stays cut at 0a39ad4 (no merged code is used). After the tag `test-freeze`: edit only in `C:\work\wt_c-r` (brief, section 10); Haochen copies the key file there.
 
 ## Questions for Haochen
@@ -304,6 +309,27 @@ No HYSYS is started on machine A by this stream. On machine C, two chain runs un
 
 ## Decisions received
 
+- The advising session's message of 2 December, about 18:50 UTC, through Haochen (pasted into this session; read at 18:51 UTC by this machine's clock): received.
+  1. The section "The search of a test as its own command": ruled my way, points 1 to 3 (the mode `--search-only` of `run_case.py`); not point 4. To be built as planned, with tests that fail first.
+  2. A new task for tonight, while Oracle 3 waits. It is the message that my brief asks for (cs4 stages that the advising session names by message): a rehearsal of the closed-book chain on cs4's separation section on machine C.
+     - From the newest build of `sprint/int-gen-1` (5da8789 or later), detached.
+     - The chain command with `--kind development`, the section's sheet in `dev_cases/cs4_separation/` (version 2; its `drawing.json` names the image and its hash), every stage from `checks` on, `--agents on --live-llm` where a stage takes them, into `runs\c_section_1`.
+     - One fork run on the section's drawing on `gpt-6.2-astra` (Haochen's word of 2 December, given with the message); no second one without Haochen's word.
+     - Before it, one review agent of the command and the light gate. A second run only after the record of the first.
+     - A rehearsal, a part test, never a result. Every started run is counted in this note. Each stop is a row in `REHEARSALS.md` with a request to the owner of the code. No fork record and no other stream's file changes.
+     - What the advising session wants to know tonight: (a) how the fork reads the column's overhead on the new model: does stage `d0` stop on `drawn_reflux_return`, on `two_column_feeds`, or pass; (b) whether stages `basis` and `d0` pass on machine C's HYSYS; (c) where stage `loop` stops with the agents on.
+  3. Oracle 3: amendment 20 (to be pushed tonight; not yet on `sprint/dec7` at 14b5602 when looked for at 18:55 UTC) rules that a drawn reflux return is folded into the column. The run into `runs\c_oracle3_3` follows when a build holds every piece (target: the build of Thu 20:00).
+  4. My own list stands: the literal command lines by Thu 3 Dec 20:00. The rule of the block list comes from the advising session before Thu 22:00.
+- Amendment 19A (Haochen's word of 2 December, about 17:34 and 17:40; read at 14b5602 at about 18:52 UTC): received.
+  - C6, for C-R: the Disclosures of `FREEZE.md` hold the entry on the headings that I saw at about 16:50 to 16:58; test 2 stays a test. I find a section of `FREEZE.md` by its exact heading and never list its headings. The rule is about what I read. It does not change the freeze check of `run_case.py`, which prints no heading of a test section (checked by the amendment's writer at 82ce4b1).
+  - For every stream: no part test from 7446ff5 until the advising session has found the cause of its failures; f72b66e stays the build for part tests (19A.3). The message of 18:50 names 5da8789 or later for the section's run. The rule on machine A's marker concerns machine A only.
+  - C1 to C5 and C7: nothing for C-R. The build f72b66e and every later one hold B-S2's model commit 2d80f87 (the defaults in `sketch2sim/config.py` read `gpt-6.2-astra`); C-R still sets the six variables to `gpt-6.2-astra` in the command line, with the dry run first.
+- Amendment 19 (the advising session's rulings of 2 December, about 17:37; read at 14b5602 at about 18:52 UTC): received. It holds no new word of Haochen.
+  - 19.4, point 2, my two readings of 16A.8, point 4 (section "Amendment 16A, 16A.8, point 4"): (a) confirmed: the mark goes by a match's text. (b) confirmed on one condition: a 0 or 1 beside other numbers of a line, and the text 0 or 1 that a number takes in another unit of its family, may be left out only if each left-out form is counted on a line of its own in `prompt_audit.txt`. To be checked in the code, and fixed with a test that fails first if needed (RESUME, "Then", item 4).
+  - 19.4, point 3, RULED: the fixed pair `--optimizer stopping.hv_window=1000` goes into `child_command` of `run_case.py`, for stage `search` only, with a stand-in test that fails first; the commit is named here. The numbers of the profile stay open for the tag (18.3, N1, point 4). This settles 18.2, C-R, point 3.
+  - 19.4, point 4 (the custodian's N14): each file of a sheet counts its own version and keeps its hash when it is unchanged (`reactions.json` version 1 beside `answers.json` version 2). C-R writes here whether a loader of the chain's checks compares the two version numbers (RESUME, "Then", item 4).
+  - 19.5: the two notices to C-R (the diff of 16:28; the headings of 16:50 to 16:58) are the ones self-reported under "What this stream read". For every stream: a time only after reading the clock; while a search holds machine A's HYSYS, only one's own test files (machine A); a new file needs a request line first (16A.4, point 1); `FREEZE.md` by exact heading only.
+  - 19.3, D3: the chain passes no `--costing` (checked by the advising session's reader agent). 19.1, 19.2 and 19.6: nothing else for C-R.
 - Amendment 18 (Haochen's word of 2 December, about 16:50, two more words between 17:05 and 17:14, and the advising session's notices; read at d050788 at about 17:16 UTC): received.
   - 18.1: the eight open points of 16B.5 are decided as recommended (K1 to K8), and nothing of 16A.9 is still open. For C-R, K6: `TEST_STOP_AFTER` is `("dry_run",)`. A base-case attempt of a test ends after `dry_run` with an accepted, exported and checked base. The search then runs as its own command, with its own deadline and a wide margin (16B.7, point 2). `FREEZE.md`'s section "Search profile, order and commands" holds one dated sentence with this; its profile line and its two command lines are unchanged.
   - 18.2, C-R, point 1, checked: 7beee25 agrees with K6 and with that sentence (read at d050788, that section only).
@@ -389,6 +415,18 @@ Written on 2 December at about 06:40, after task 1 (4ca51cd). `run_case.py` call
 
 ## Requests received
 
+Read on 2 December at about 18:53 UTC on machine C (after `git fetch` at 18:51; heads A-S1 df2065f, A-S2 3ae71ef, A-S3 24b04f8, B-S1 0ebab7f, B-S2 9d0e888, P-S1 453f598, R-S1 03b2efc, the custodian d800aba, the suite runner 318d9ba, the outside reviewer 50d8cef; `sprint/dec7` 14b5602, amendments 19 and 19A; `sprint/int-gen-1` 5da8789). The lines that name C-R, read in each note at its head:
+
+- **B-S1** (its request lines of about 18:08, row CR34 at fcb314f):
+  - Request 3, answered: `d0_driver.read_fork_build` binds each helper's arguments, by position or by keyword, to the template's parameter names, and keeps a column feed's `stage` and `position` and a column product's `stage` and `phase`. In the build 5da8789.
+  - Request 4: stage `d0` now stops by the name `drawn_reflux_return` before any other check, with one question per return in `questions.json`. The rule (`d0_driver.reflux_returns`): a feed of a column at its top, made by a tee whose one inlet comes from the same column's distillate or overhead vapour, directly or through units with one inlet and one outlet that are not columns. A second feed elsewhere stays `two_column_feeds`. B-S1 proposes the fold (way (a)) in three pieces (the record, the case, stage `basis`); the advising session's message of 18:50 says that amendment 20 rules the fold. Oracle 3 stops at `d0` by this name until the fold is in a build. C-R changes no fork record.
+  - Request 2 (the account), answered: the chain passes `--account` with the name of the account that the session running the chain works under, the same text that C-R writes into its own markers; `spec_loop` writes it into the marker and into `command.jsonl`, and no code reads it back. `spec_loop` at 5da8789 has the flag. To be built (RESUME, "Then", item 3).
+- **The outside reviewer of machine C** (`REVIEW_C.md` at 50d8cef, read at 5da8789). Its note says that it sends nothing to any stream: the advising session passes on what it accepts. Three items name C-R; noted, nothing built before the advising session's word:
+  - R12 (should fix): the prompt audit cannot tell a value printed on the drawing from a leak, and nothing acts on its result. Asked: report hits in the reader's answer and in the fork's script apart from hits in other prompts, marked "printed on the drawing" when the hit's text is a printed text of the drawing, rest the result line on the other hits, and write the result into `level.json`.
+  - R27 (below its twenty): the public stop record gives every stop of `d0` and of the loop the same class. Asked: add the stop's code to the class, for example `named_stop:drawn_reflux_return`.
+  - R19 (note): the reader of the bench list is tested only on a made-up page. Asked: run `bench_list` on a copy of the table as it stands at the head of `origin/sprint/dec7`, and assert its paths and the texts of the refusals.
+- A-S1, A-S2, A-S3, B-S2, R-S1, P-S1, the custodian and the suite runner: no new line names C-R. Requests 5 (A-S1) and 6 (B-S2) stay open.
+
 Read on 2 December at about 17:16 UTC on machine C (after `git fetch`; heads A-S1 7dbbca9, A-S2 a0728ca, A-S3 24b04f8, B-S1 81457cc, B-S2 426dfa6, P-S1 453f598, R-S1 f4a6459, the custodian 5414212; `sprint/dec7` d050788, amendment 18; `sprint/int-gen-1` still bc1d5d7). The lines that name C-R, read in each note at its head:
 
 - A-S3: its line of 16:38 (above, 16:41) stands. Amendment 18, 18.2, C-R, point 3 ties it to the profile that Haochen confirms.
@@ -453,6 +491,12 @@ Read again on 2 December at about 06:20 (new plan): the heads of B-S1 dce8c2b, A
 
 ## What this stream read
 
+- On machine C, 2 December from about 18:51 to 18:58 UTC:
+  - amendments 19 and 19A at 14b5602, with `git show` at the head;
+  - `STRUCTURE.md` at 14b5602: section 10 (the bench list), to see whether an input of the section's run lies under a bench path. Its copy at 5da8789 differs from the head's; it was compared by hash only and not read;
+  - at 5da8789 (the head of `sprint/int-gen-1`): the section's sheet in `dev_cases/cs4_separation/` (`drawing.json`, the first lines of `source.json`, the version line of `answers.json`; the blobs equal those at the head of the custodian's branch, except `SOURCES.md` and `content_audit.txt`, which were not read); the drawing `oracle2/cs4_separation.png` (its hash, and a look at a copy in the session's scratch folder); the default model lines of `sketch2sim/config.py`; `run_case.py`, equal to mine at 82ce4b1;
+  - at their heads, the lines that name C-R in every other note, and the list of findings in the outside reviewer's note (`REVIEW_C.md`);
+  - the command line and the review agent's brief of `runs\c_oracle3_2`, from this session's own log.
 - On machine C, 2 December from about 17:15 to 17:25 UTC:
   - amendment 18 at d050788, with `git show` at the head;
   - `FREEZE.md` at d050788: only its section "Search profile, order and commands", printed alone by a match of its heading (no other heading was printed);
