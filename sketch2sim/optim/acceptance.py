@@ -24,7 +24,11 @@ D0 record, and its product and pin with the user sheet, before it is used
 probe has verified (:data:`MOLECULAR_WEIGHT_MEMBER`, reached by :data:`MOLECULAR_WEIGHT_PATH`);
 while the registry of the tree does not hold every member of that path as verified, the
 command refuses with exit 2, "molecular weights not verified", before any HYSYS start. There
-is no table fallback.
+is no table fallback. Both gates run with the weights that the checker read, never the
+claim's, and the checked ``gate_inputs.json`` holds them; a claimed weight beyond relative
+1e-6 of the read is a mismatch (with ``--bench`` only recorded), and a weight that HYSYS
+does not give is a mismatch in every run (the advising session's rule of 2 December, 15:48,
+amendment 16A, waiting for Haochen's word).
 
 This module holds the checker's judgement (pure functions over plain readings) and its
 command. The HYSYS side, which reads a case, is a seam (:class:`CaseReader`): the live
@@ -87,6 +91,11 @@ PENDING_FILE = "acceptance.pending.json"
 REREAD_REL_TOL = 1e-6
 """B5: a value read again after the save and the reopen equals the value before within
 this relative tolerance (the tolerance of the builder's existing save-and-reopen rule)."""
+
+WEIGHT_REL_TOL = 1e-6
+"""A claimed molecular weight equals the one the checker read from HYSYS within this
+relative tolerance; it does not loosen (the advising session's rule of 2 December, 15:48:
+the chain's builder reads the same verified member on the same case)."""
 
 MOLECULAR_WEIGHT_MEMBER: tuple[str, str, str] = ("component", "MolecularWeightValue", "get")
 """The (object kind, member, access) through which the checker reads each component's
@@ -545,18 +554,50 @@ def no_verdict(error: BaseException) -> bool:
     return isinstance(error, SessionError) or session_failure(error)
 
 
-def weight_problems(claim: gate.GateInputs, weights: Mapping[str, float]) -> list[str]:
-    """The claim's molecular weights against those read from HYSYS (relative 1e-6)."""
+def weight_problems(
+    claim: gate.GateInputs, weights: Mapping[str, float], *, bench: bool = False
+) -> list[str]:
+    """The claim's molecular weights against those read from HYSYS. A component whose
+    weight HYSYS does not give is a mismatch in every run. A claimed weight beyond
+    :data:`WEIGHT_REL_TOL` of the read is a mismatch: the chain's builder reads the same
+    verified member on the same case, so a difference means that its weight was not read
+    from the case. With ``--bench`` (a claim made without HYSYS) that difference is only
+    recorded (:func:`weight_comparison`). The rule of the advising session of 2 December,
+    15:48 (amendment 16A)."""
     problems = []
     for component in claim.component_order:
         got, read = claim.molecular_weights.get(component), weights.get(component)
         if read is None:
             problems.append(f"molecular weight of {component!r}: not read from HYSYS")
-        elif got is None or not math.isclose(got, read, rel_tol=REREAD_REL_TOL):
+        elif not bench and (got is None or not math.isclose(got, read, rel_tol=WEIGHT_REL_TOL)):
             problems.append(
                 f"molecular weight of {component!r}: the claim gives {got!r}, HYSYS {read!r}"
             )
     return problems
+
+
+def weight_comparison(claim: gate.GateInputs, weights: Mapping[str, float]) -> dict[str, dict[str, Any]]:
+    """``inputs.molecular_weights_claim`` of ``acceptance.json``: per claimed component, the
+    claim's weight, its relative difference from the weight read (None when not read), and
+    which weight the gates use (``read``; ``claim`` for a component whose weight HYSYS did not
+    give)."""
+    out: dict[str, dict[str, Any]] = {}
+    for component in claim.component_order:
+        got, read = claim.molecular_weights.get(component), weights.get(component)
+        out[component] = {
+            "claim": got,
+            "relative_difference": None if read is None or got is None else abs(got - read) / abs(read),
+            "gate_uses": "read" if read is not None else "claim",
+        }
+    return out
+
+
+def checked_claim(claim: gate.GateInputs, weights: Mapping[str, float]) -> gate.GateInputs:
+    """The claim as both gates take it and as the checked ``gate_inputs.json`` holds it:
+    every molecular weight as the checker read it from HYSYS, never the claim's; the claim's
+    own only for a component whose weight HYSYS did not give (a mismatch in any run)."""
+    used = {c: weights.get(c, w) for c, w in claim.molecular_weights.items()}
+    return claim.model_copy(update={"molecular_weights": used})
 
 
 def check_claim(path: Path, places: Places) -> tuple[gate.GateInputs | None, list[str]]:
@@ -916,9 +957,14 @@ def acceptance_record(
     verdict: Mapping[str, Any],
     inputs_check: Any,
     weights_source: str | None,
+    weights_read: Mapping[str, float | None] | None = None,
+    weights_claim: Mapping[str, Any] | None = None,
     now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc),
 ) -> dict[str, Any]:
-    """``acceptance.json`` (ACCEPTANCE.md, section 5)."""
+    """``acceptance.json`` (ACCEPTANCE.md, section 5; ``inputs.molecular_weights`` and
+    ``inputs.molecular_weights_claim`` by the advising session's rule of 2 December, 15:48:
+    each weight as read, null when not read; each claimed weight with its relative
+    difference from the read and the weight the gates used)."""
     return {
         "format": FORMAT,
         "run_id": run_id,
@@ -935,6 +981,8 @@ def acceptance_record(
             **{f"{k}_sha256": v for k, v in inputs.hashes().items()},
             "inputs_check": inputs_check,
             "molecular_weights_source": weights_source,
+            "molecular_weights": None if weights_read is None else dict(weights_read),
+            "molecular_weights_claim": None if weights_claim is None else dict(weights_claim),
         },
         "blocking": verdict["blocking"],
         "accepted": verdict["accepted"],
@@ -1171,8 +1219,11 @@ def run_check(
     places = places_from(d0_record, unit_view, answers)
     claim, problems = check_claim(inputs.claim, places)
     weights, source = reader.molecular_weights(places.component_order)
+    compared = None
     if claim is not None:
-        problems += weight_problems(claim, weights)
+        problems += weight_problems(claim, weights, bench=bench)
+        compared = weight_comparison(claim, weights)
+        claim = checked_claim(claim, weights)  # the gates take the weights read, never the claim's
     out_dir.mkdir(parents=True, exist_ok=True)
     before = reader.read(places)
     gate_nopin = gate_pin = None
@@ -1213,6 +1264,8 @@ def run_check(
         verdict=verdict,
         inputs_check=inputs_check,
         weights_source=source,
+        weights_read={c: weights.get(c) for c in places.component_order},
+        weights_claim=compared,
     )
     _write_json(out_dir / name, record)
     for line in render(verdict):

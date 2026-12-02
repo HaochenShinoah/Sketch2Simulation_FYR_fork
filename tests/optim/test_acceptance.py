@@ -397,7 +397,7 @@ class StandInReader:
         self.before = before or good_reading()
         self.after = after if after is not None else copy.deepcopy(self.before)
         self.weights, self.pin_gate, self.reopen_error = weights, pin_gate, reopen_error
-        self.reads, self.gates, self.saved = 0, [], []
+        self.reads, self.gates, self.saved, self.gate_inputs = 0, [], [], []
 
     def read(self, places):
         self.reads += 1
@@ -405,6 +405,7 @@ class StandInReader:
 
     def gate(self, inputs):
         self.gates.append(inputs.pin)
+        self.gate_inputs.append(inputs)
         if inputs.pin is not None and self.pin_gate is not None:
             return self.pin_gate
         return gate_record()
@@ -457,6 +458,64 @@ def test_one_check_writes_the_files_of_accept(tmp_path):
     assert reader.gates[0] is None and reader.gates[1] is not None  # no pin, then the pin
     checked = json.loads((out / "gate_inputs.json").read_text(encoding="utf-8"))
     assert checked["pin"]["value"] == 0.95
+
+
+READ_CLOSE = {"Comp-A": 40.000004, "Comp-B": 60.0}  # Comp-A 1e-7 from the claim: within 1e-6
+READ_FAR = {"Comp-A": 40.0002, "Comp-B": 60.0}  # Comp-A 5e-6 from the claim: beyond 1e-6
+
+
+def check_once(tmp_path, reader, *, bench=False):
+    """One check in a folder of its own: its exit code, ``acceptance.json`` and the checked
+    ``gate_inputs.json``."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    run, answers = chain_folder(tmp_path, bench=bench)
+    out = run / "accept" / "20261202T060000Z-w"
+    code = ac.run_check(
+        inputs=ac.find_inputs(run, answers, bench=bench), reader=reader, out_dir=out,
+        run_id=out.name, bench=bench, code_commit=None, echo=lambda line: None,
+    )
+    record = json.loads((out / "acceptance.json").read_text(encoding="utf-8"))
+    return code, record, json.loads((out / "gate_inputs.json").read_text(encoding="utf-8"))
+
+
+def test_the_gates_run_with_the_weights_the_checker_read_never_the_claims(tmp_path):
+    # the advising session's rule of 2 Dec, 15:48 (amendment 16A; waits for Haochen's word)
+    reader = StandInReader(weights=READ_CLOSE)
+    code, record, checked = check_once(tmp_path, reader)
+    assert code == ac.EXIT_ACCEPTED and record["inputs"]["inputs_check"] == "ok"
+    assert [dict(g.molecular_weights) for g in reader.gate_inputs] == [READ_CLOSE, READ_CLOSE]
+    assert checked["molecular_weights"] == READ_CLOSE
+    assert record["inputs"]["molecular_weights"] == READ_CLOSE
+    compared = record["inputs"]["molecular_weights_claim"]
+    assert compared["Comp-A"]["claim"] == 40.0 and compared["Comp-A"]["gate_uses"] == "read"
+    assert compared["Comp-A"]["relative_difference"] == pytest.approx(1e-7, rel=1e-2)
+    assert compared["Comp-B"] == {"claim": 60.0, "relative_difference": 0.0, "gate_uses": "read"}
+
+
+def test_a_claimed_weight_beyond_1e_6_is_a_mismatch_and_only_recorded_with_bench(tmp_path):
+    code, record, checked = check_once(tmp_path / "chain", StandInReader(weights=READ_FAR))
+    assert code == ac.EXIT_NOT_ACCEPTED
+    assert any("molecular weight of 'Comp-A'" in p for p in record["inputs"]["inputs_check"])
+    assert checked["molecular_weights"] == READ_FAR  # the gates took the read weights all the same
+    code, record, checked = check_once(tmp_path / "bench", StandInReader(weights=READ_FAR), bench=True)
+    assert code == ac.EXIT_ACCEPTED and record["inputs"]["inputs_check"] == "bench"
+    difference = record["inputs"]["molecular_weights_claim"]["Comp-A"]["relative_difference"]
+    assert difference == pytest.approx(5e-6, rel=1e-2) and checked["molecular_weights"] == READ_FAR
+
+
+@pytest.mark.parametrize("bench", [False, True], ids=["chain", "bench"])
+def test_a_weight_hysys_does_not_give_is_a_mismatch_in_every_run_and_the_gates_take_the_claims(tmp_path, bench):
+    reader = StandInReader(weights={"Comp-A": 40.000004})  # Comp-B: HYSYS gave no weight
+    code, record, checked = check_once(tmp_path, reader, bench=bench)
+    assert code == ac.EXIT_NOT_ACCEPTED
+    assert any("'Comp-B': not read from HYSYS" in p for p in record["inputs"]["inputs_check"])
+    assert record["inputs"]["molecular_weights"] == {"Comp-A": 40.000004, "Comp-B": None}
+    assert record["inputs"]["molecular_weights_claim"]["Comp-B"] == {
+        "claim": 60.0, "relative_difference": None, "gate_uses": "claim"
+    }
+    used = {"Comp-A": 40.000004, "Comp-B": 60.0}  # the claim's weight for that component alone
+    assert checked["molecular_weights"] == used
+    assert [dict(g.molecular_weights) for g in reader.gate_inputs] == [used, used]
 
 
 def test_a_bench_check_is_marked_bench(tmp_path):
