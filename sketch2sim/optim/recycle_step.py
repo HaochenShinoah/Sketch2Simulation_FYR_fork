@@ -139,7 +139,7 @@ def check_params(mode: str, params: Mapping[str, Any], d0_record: Mapping[str, A
         return problems
     rows = load_defaults() if defaults is None else defaults
     problems += [f"params: unknown key {k!r}" for k in params if k not in CLOSE_KEYS]
-    if params.get("recycle") not in known:
+    if not isinstance(params.get("recycle"), str) or params["recycle"] not in known:
         problems.append(f"params.recycle: {params.get('recycle')!r} is not a Recycle of the D0 record")
     if params.get("max_iterations") is not None:
         cap, low, high = params["max_iterations"], _number(rows, "RECYCLE-CAP-MIN"), _number(rows, "RECYCLE-CAP-MAX")
@@ -164,6 +164,8 @@ class _Calls:
         self.case = block.case
         self.held = False
         self.writes = 0
+        self.released = False  # a release was started: the case may have solved since
+        self.activated = False  # a Recycle's IsIgnored was written false
 
     def call(self, label: str, fn: Callable[[], Any], **record: Any) -> Any:
         return self.block.call(label, fn, {"step": STEP, **record})
@@ -203,9 +205,9 @@ class _Calls:
         self.held = True
 
     def release(self) -> Any:
-        timing = self.block.release()
-        self.held = False
-        return timing
+        # marked first: a release that raises (its deadline, a COM error) is not started a second time by undo
+        self.held, self.released = False, True
+        return self.block.release()
 
     def undo(self) -> dict[str, Any]:
         done: dict[str, Any] = {}
@@ -250,7 +252,9 @@ def _fail(record: dict[str, Any], io: _Calls, error: Exception) -> None:
         record["error"] = {"class": "stop", "problems": list(error.problems)}
     else:
         record["error"] = {"class": type(error).__name__, "text": str(error)}
-    record["error"].update(fatal=gone or any(v is not True for v in undo.values()), undo=undo, case_changed=io.writes > 0)
+    # released: a release was started, so the case may have solved; activated: a Recycle's IsIgnored was written false
+    record["error"].update(fatal=gone or any(v is not True for v in undo.values()), undo=undo, case_changed=io.writes > 0,
+                           released=io.released, activated=io.activated)
 
 
 def seed(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
@@ -346,6 +350,7 @@ def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *
             settings["max_iterations"] = io.put(op, "MaximumIterationsValue", float(params["max_iterations"]),
                                                 label="recycle.MaximumIterationsValue.put", source="repair",
                                                 ref="params.max_iterations", name=name)
+        io.activated = True  # from here an error leaves the Recycle possibly active: the record says so
         io.put(op, "IsIgnored", False, label="recycle.IsIgnored.put", source="repair", ref=f"recycle:{uid}", name=name)
         release = io.release()
         idle = block.wait_idle()
@@ -355,11 +360,13 @@ def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *
             cf = io.call("column.ColumnFlowsheet.get", lambda c=cop: c.ColumnFlowsheet, name=column)
             converged = bool(io.call("column_flowsheet.CfsConverged.get", lambda f=cf: f.CfsConverged, name=column))
             runs = 0
+            idle_after_run = None
             if not converged:
                 io.call("column_flowsheet.Run.call.2", lambda f=cf: f.Run(), name=column)
                 runs = 1
+                idle_after_run = block.wait_idle()  # the solve the run starts downstream ends before the readings
                 converged = bool(io.call("column_flowsheet.CfsConverged.get", lambda f=cf: f.CfsConverged, name=column))
-            tested[column] = {"converged": converged, "runs": runs}
+            tested[column] = {"converged": converged, "runs": runs, "idle_after_run": idle_after_run}
         end = io.recycle_state(op, name)
         iterations = _known(io.call("recycle.IterationNumberValue.get", lambda: op.IterationNumberValue, name=name))
         cap = _known(io.call("recycle.MaximumIterationsValue.get", lambda: op.MaximumIterationsValue, name=name))

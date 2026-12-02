@@ -1,4 +1,4 @@
-"""Stand-in tests of the general recycle step (task 7): an invented case with two Recycles and one column, the door's
+"""Stand-in tests of the general recycle step (task 7): an invented case with two Recycles and its columns, the door's
 block as the step calls it (every label must be a registry id), and test (b) of task 2 on this step's code path."""
 
 from __future__ import annotations
@@ -23,6 +23,13 @@ class Var:
 
     def GetValue(self, unit: str = "") -> float:  # noqa: N802
         return EMPTY if self.value is None else self.value
+
+
+class DeafVar(Var):
+    """A value that does not take a write (it then reads back empty)."""
+
+    def SetValue(self, value: float, unit: str = "") -> None:  # noqa: N802
+        pass
 
 
 class EstimateStream:
@@ -69,14 +76,15 @@ class Items:
 
 class RecycleFake:
     """What ``h.FakeBlock`` drives (``step_case``, ``step_held``, ``step_solve``): a release closes each active
-    Recycle in ``iterations`` passes, or leaves one in ``never_closes`` at its cap; ``column_drops`` leaves the column
+    Recycle in ``iterations`` passes, or leaves one in ``never_closes`` at its cap; ``column_drops`` leaves every column
     unconverged after a release."""
 
-    def __init__(self, *, iterations: int = 4, never_closes=(), column_drops: bool = False) -> None:
+    def __init__(self, *, iterations: int = 4, never_closes=(), column_drops: bool = False,
+                 columns=("Column one",)) -> None:
         self.recycles = {"Loop one": Recycle(), "Loop two": Recycle()}
         self.streams = {"Loop one guess": EstimateStream(), "Loop two guess": EstimateStream()}
-        self.cf = ColumnFlowsheet()
-        ops = {**self.recycles, "Column one": SimpleNamespace(ColumnFlowsheet=self.cf)}
+        self.cfs = {name: ColumnFlowsheet() for name in columns}
+        ops = {**self.recycles, **{name: SimpleNamespace(ColumnFlowsheet=cf) for name, cf in self.cfs.items()}}
         self.step_case = SimpleNamespace(Flowsheet=SimpleNamespace(Operations=Items(ops), MaterialStreams=Items(self.streams)))
         self.step_held = False
         self.step_releases = 0
@@ -92,10 +100,11 @@ class RecycleFake:
             else:
                 op.RecycleConvergence, op.IterationNumberValue = 1, float(self.iterations)
         if self.column_drops:
-            self.cf.CfsConverged = False
+            for cf in self.cfs.values():
+                cf.CfsConverged = False
 
 
-def d0_record() -> dict:
+def d0_record(columns=("Column one",)) -> dict:
     def rcy(name: str, estimate: str) -> dict:
         return {"hysys_name": name, "type": "recycle", "tear_stream": f"{name} tear", "inlet": f"{name} in",
                 "estimate": {"hysys_name": estimate}}
@@ -103,7 +112,7 @@ def d0_record() -> dict:
     return {"component_order": list(ORDER),
             "handle_table": {"units": {"LOOP-1": rcy("Loop one", "Loop one guess"), "LOOP-2": rcy("Loop two", "Loop two guess"),
                                        "MIX-1": {"hysys_name": "Mixer one", "type": "mixerop"}}},
-            "columns": {"COL-1": {"hysys_name": "Column one"}}}
+            "columns": {f"COL-{i}": {"hysys_name": name} for i, name in enumerate(columns, 1)}}
 
 
 ESTIMATE = {"T_C": 40.0, "P_kPa": 300.0, "molar_flow_kgmole_h": 12.5, "composition": {"Comp-A": 0.5, "Comp-B": 0.5}}
@@ -129,9 +138,9 @@ def test_a_seed_then_close_run_on_an_invented_case() -> None:
     assert r["columns_converged"] == {"Column one": True} and r["others"] == {"LOOP-2": "ignored"}
     assert hysys.recycles["Loop one"].FlowSensitivityValue == 5.0 and hysys.recycles["Loop two"].IsIgnored is True
     tail = labels(block)[labels(block).index("recycle.MaximumIterationsValue.get"):]
-    order = ["hold", "recycle.FlowSensitivityValue.put.2", "recycle.VapFracSensitivityValue.put",
-             "recycle.MaximumIterationsValue.put", "recycle.IsIgnored.put", "release", "wait_idle",
-             "column_flowsheet.CfsConverged.get", "recycle.IterationNumberValue.get"]
+    order = ["hold", *(label for _, _, label in rc.SENSITIVITIES), "recycle.MaximumIterationsValue.put",
+             "recycle.IsIgnored.put", "release", "wait_idle", "column_flowsheet.CfsConverged.get",
+             "recycle.IterationNumberValue.get"]
     assert [tail.index(x) for x in order] == sorted(tail.index(x) for x in order)
     writes = {e["label"]: e["source"] for e in block.log if e.get("access") == "put"}
     assert writes["recycle.IsIgnored.put"] == "repair" and writes["material_stream.Temperature.SetValue.call.3"] == "llm"
@@ -165,6 +174,16 @@ def test_check_params_names_every_problem() -> None:
     assert rc.check_params("open", {}, d0_record()) and rc.check_params("close", {"recycle": "LOOP-1"}, d0_record()) == []
 
 
+def test_the_cap_range_and_booleans_and_a_listed_name() -> None:
+    def problems(**params):
+        return rc.check_params("close", {"recycle": "LOOP-1", **params}, d0_record())
+
+    assert problems(max_iterations=10) == [] and problems(max_iterations=50) == []
+    assert problems(max_iterations=9) and problems(max_iterations=51) and problems(max_iterations=True)
+    assert problems(sensitivity=True) and problems(sensitivity={"flow": False}) and problems(recycle=["LOOP-1"])
+    assert rc.check_params("seed", {"estimates": {"LOOP-1": {"T_C": True}}}, d0_record())
+
+
 def test_refusals_come_before_any_com_call() -> None:
     block = h.FakeBlock(RecycleFake())
     record = rc.seed(block, d0_record(), {"estimates": {"LOOP-1": {"P_kPa": 0.0}}})
@@ -181,6 +200,15 @@ def test_seed_with_no_estimates_holds_and_writes_nothing() -> None:
     assert record["result"]["recycles"]["LOOP-1"]["kept"] == {"T_C": None, "P_kPa": None, "molar_flow_kgmole_h": None}
 
 
+def test_a_seed_write_that_does_not_read_back_releases_the_solver() -> None:
+    hysys = RecycleFake()
+    hysys.streams["Loop one guess"].Pressure = DeafVar()
+    block = h.FakeBlock(hysys)
+    record = rc.seed(block, d0_record(), {"estimates": {"LOOP-1": ESTIMATE}})
+    assert record["error"]["class"] == "stop" and record["error"]["undo"] == {"released": True}
+    assert record["error"]["case_changed"] is True and record["error"]["activated"] is False and hysys.step_held is False
+
+
 def test_close_refuses_an_active_recycle_and_writes_nothing() -> None:
     hysys = RecycleFake()
     hysys.recycles["Loop one"].IsIgnored = False
@@ -190,12 +218,13 @@ def test_close_refuses_an_active_recycle_and_writes_nothing() -> None:
     assert "hold" not in labels(block) and not [e for e in block.log if e.get("access") == "put"]
 
 
-def test_a_column_that_lost_convergence_is_run_once() -> None:
-    hysys = RecycleFake(column_drops=True)
+def test_every_column_is_tested_and_one_that_lost_convergence_is_run_once() -> None:
+    hysys = RecycleFake(column_drops=True, columns=("Column one", "Column two"))
     block = h.FakeBlock(hysys)
-    record = rc.close(block, d0_record(), {"recycle": "LOOP-2"})
-    assert record["ok"] and record["result"]["columns"] == {"Column one": {"converged": True, "runs": 1}}
-    assert hysys.cf.runs == 1 and record["result"]["settings_written"] == {}
+    record = rc.close(block, d0_record(columns=("Column one", "Column two")), {"recycle": "LOOP-2"})
+    assert record["ok"] and record["result"]["columns_converged"] == {"Column one": True, "Column two": True}
+    assert [cf.runs for cf in hysys.cfs.values()] == [1, 1] and record["result"]["settings_written"] == {}
+    assert labels(block).count("wait_idle") == 3  # after the release, and after each column's run
 
 
 def test_a_recycle_at_its_cap_is_a_result_not_an_error() -> None:
@@ -222,4 +251,39 @@ def test_an_error_after_the_hold_releases_the_solver() -> None:
     record = rc.close(block, d0_record(), {"recycle": "LOOP-1", "max_iterations": 30})
     assert record["error"]["class"] == "stop" and record["error"]["undo"] == {"released": True}
     assert record["error"]["case_changed"] is True and record["error"]["fatal"] is False and hysys.step_held is False
-    assert hysys.recycles["Loop one"].IsIgnored is True
+    assert hysys.recycles["Loop one"].IsIgnored is True and record["error"]["activated"] is False
+
+
+def test_an_error_after_the_release_says_released_and_activated_and_releases_no_more() -> None:
+    hysys = RecycleFake()
+    block = h.FakeBlock(hysys)
+    original = block.call
+
+    def call(label, fn, record):
+        if label == "column.ColumnFlowsheet.get":
+            raise RuntimeError("the column could not be read")
+        return original(label, fn, record)
+
+    block.call = call
+    record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
+    assert record["error"]["class"] == "RuntimeError" and record["error"]["undo"] == {}
+    assert record["error"]["released"] is True and record["error"]["activated"] is True and hysys.step_releases == 1
+
+
+class _Gone(Exception):
+    hresult = -2147023174
+
+
+def test_hysys_gone_is_fatal_and_nothing_is_undone() -> None:
+    hysys = RecycleFake()
+    block = h.FakeBlock(hysys)
+    original = block.call
+
+    def call(label, fn, record):
+        if label == "recycle.IsIgnored.put":
+            raise _Gone("the server is gone")
+        return original(label, fn, record)
+
+    block.call = call
+    record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
+    assert record["error"]["fatal"] is True and record["error"]["undo"] == {} and hysys.step_releases == 0
