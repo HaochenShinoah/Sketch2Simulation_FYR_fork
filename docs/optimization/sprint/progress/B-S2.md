@@ -1,5 +1,16 @@
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**For Haochen, in one go: B-S2's questions 3 to 5 as yes or no** (the advising session's message of 22:08, item 4). Haochen decided all three in amendment 18, K8 (about 16:50), and B-S2 built them at fd2a1dd. So "yes" confirms what is built, and "no" asks B-S2 to change it.
+1. **Q3, A1's fallback.** When A1 falls back (no answer from the model), is a variable that no handbook range bounds held at its base value, with no invented span (`FALLBACK_SPAN`, plus or minus 25 %, removed)? **Recommendation: yes.** In a fallback run the search then never moves such a variable.
+2. **Q4, the structural tier (the column's stage count).** Do its bounds stay as built? From the model they are whole numbers checked by code. In a fallback the count is held at its base value, with the neighbouring whole numbers as bounds (base minus 1, at least 1, and base plus 1, which the file's rule lower < initial < upper needs). **Recommendation: yes.** K8 kept the model's bounds; the fallback's plus or minus 1 replaced plus or minus round(base × `FALLBACK_SPAN`) at fd2a1dd, because that span is gone.
+3. **Q5, a temperature in A1's fallback.** Is a temperature no longer given a half-width of 10 K in a fallback? Row HX-06 is removed; HX-04 keeps the same handbook value and is shown to the model for an outlet temperature. **Recommendation: yes.**
+
+**Wed 2 Dec 22:12 UTC, the advising session's message of 22:08** (section "The advising session's message of 22:08"):
+- **(1) Case b's B4 came out as a note.** The cause is that `reviewer.md` does not name a failed blocking line as a concern. A change is proposed and prepared: a held local commit eee0bb8 on the local ref `b-s2-held-reviewer-kind`, not pushed. Its tests run when A-S1's marker is gone.
+- **(2) The outside reviewer's findings for B-S2:** all done and pushed before the marker.
+- **(3) The two whole-cs4 blocks on the new fork record** differ only in T-101's stage count (24 against 22 theoretical stages) and in the wording of their reasons. B-S2 proposes R-S1's block (86983cb0), on which D0 ran, as the block of record for P2.
+- **(4) Q3 to Q5:** above.
+
 **Wed 2 Dec 21:12 UTC: the reviewer agent's first live call (P10, the reviewer half), on A-S1's P10-3 accepted check: accepted on try 1.**
 - Ran from `C:\work\wt_b-s2_runs` at 5da8789 (the build for part tests, 21B.5; moved there at 21:12:08), 21:12:28 to 21:12:46, on a byte copy of `runs\cs4_s1_accept_1\cases\copy\accept\20261202T203958Z-44f963\acceptance.json`. Nothing was written into A-S1's folder.
 - The answer, from the model with no fallback: 1 note and 4 concerns, each about a check id of the record. Every number in a text is a number of the inputs; only `review.json` was written.
@@ -30,7 +41,7 @@
 
 ## RESUME
 
-**State at Wed 2 Dec, 21:14 UTC (for a restart under the next account).** Everything is pushed (the head: `git log -1`), nothing runs, and no test is held. The last tests ran at 20:24: `test_agents_*.py` with the two config and model test files, 320 passed, 1 skipped. `C:\work\wt_b-s2_runs` is detached at 5da8789 since 21:12:08, clean.
+**State at Wed 2 Dec, 22:13 UTC (for a restart under the next account).** Nothing runs. **One change is held, not pushed:** the reviewer's rule that a remark about a failed blocking line is a concern (`instructions/reviewer.md`, `reviewer.py`, `tests/optim/test_agents_reviewer.py`; section "The advising session's message of 22:08", (1)). It is the held commit eee0bb8 on the local ref `b-s2-held-reviewer-kind`, and the same three files are changed but uncommitted in this folder. Its tests wait until A-S1's marker is gone (the long search since 21:58). Everything else is pushed. The last tests ran at 20:24: `test_agents_*.py` with the two config and model test files, 320 passed, 1 skipped. `C:\work\wt_b-s2_runs` is detached at c75d50c since 22:10:36, clean.
 - **Done since 14:49:**
   - L0, with proof 1 on `gpt-6.2-astra`;
   - A2, A1 and A3 live (A3 on F1-2's verified front at 20:06);
@@ -38,10 +49,13 @@
   - the reviewer's first live call at 21:12, and the reviewer on P10-3's three refused cases at 21:16 to 21:17;
   - code: R4 with the call's budget (20ad3a6), K8 (fd2a1dd), the fold's seam (a6b4820, b2e48e4), R22, R28 and R29 (64870f1);
   - notes: R31's lists (50efec0) and the list "Budgets and caps" (61d686a).
-- **Open for B-S2:** nothing. The reviewer also ran on P10-3's refused cases a, b and c (21:16 to 21:17, Haochen's word). The observation on a remark's kind (case b) waits for the advising session's word; nothing was changed for it.
+- **Open for B-S2:** the held reviewer change: test it when the marker is gone, then commit and push. The reviewer also ran on P10-3's refused cases a, b and c (21:16 to 21:17, Haochen's word).
 - **Waiting on others:** the advising session's answer to the list "Budgets and caps" (by Thu 3 Dec, 16:00), and the status of each proposed PARTS line (set by the advising session).
-- **Rules now:** no pytest on machine A while a search's marker stands (A-S1's rehearsal from about 22:00). Model calls without HYSYS are allowed.
-- **At the next start:** `git fetch`; read every amendment after 21B and this block; check that `git status` is clean; read the clock with a command before writing a time; then wait for the advising session's word.
+- **Rules now:** no pytest on machine A while a search's marker stands (A-S1's long search since 21:58, `HYSYS_IN_USE_A-S1.md`, 4 to 10 hours). Model calls without HYSYS are allowed.
+- **At the next start:** `git fetch`; read every amendment after 21B and this block; read the clock with a command before writing a time.
+  - `git status` shows only the three reviewer files changed. They must equal the held commit: `git diff refs/heads/b-s2-held-reviewer-kind -- sketch2sim/optim/agents/instructions/reviewer.md sketch2sim/optim/agents/reviewer.py tests/optim/test_agents_reviewer.py` prints nothing.
+  - When no search marker stands in `logs\notes_A`: the failing-first check of the three new tests against the code of 94f61b9 (a `git archive` copy in the scratch folder with the new test file laid over it: two should fail and the guard pass), then the tests, then one commit on `sprint/b-s2-agents`, a push, and `git branch -D b-s2-held-reviewer-kind`.
+  - Then wait for the advising session's word.
 
 **Resumed on Wed 2 December at 14:49 UTC** under machine A's next account (the advising session started this session; start prompt `START_PROMPTS.md`, section D, "B-S2"). At the start the folder was clean at e7f75d8, as expected, and nothing unexpected was found: `C:\work\wt_b-s2_runs` clean and detached at 3708b9b (its last switch 14:16, the advising session's), no `b-s2_*` folder and no HYSYS marker in `logs\notes_A`, no file of this folder newer than the pause. The session of this stream that was opened by mistake on another stream's folder left nothing here.
 
@@ -255,6 +269,49 @@ The agent did not run B-S1's real seam against this code, nor open any case file
 - **The fold and the tears** (amendment 20): B-S1's `fold_returns` on the record folds nothing and reports nothing; the record has no drawn return (R-S1's note: the column's overhead is integrated into the column, as this morning). It has 4 elementary cycles (3, 12, 9 and 6 streams), before and after the fold. `completion.check_tears`: `V-101 to P-101A/B` cuts cycles 0 and 1, `S8` cuts cycles 2 and 3; no cycle is uncut, and no tear is off a cycle or unknown. So amendment 20's rule for a folded return has nothing to apply to on this record.
 - **The diff** (`tests/optim/b_s2_basis_diff.py` from this folder at 0f2d8b0, 20:44:01, against the default bench block): `basis_diff.json` sha256 **94626f52516adceac4d63ed91128964bea1f6edea0ed5007337d8a7e1f122dba**. Not opened.
 - **Files:** the block `basis\20261202T204245Z-6f9c3e\basis_block.json` sha256 **a5932c6d8b77e3b1f8b46ed42026a5e044a6f4624cf0540bb10db55e56cf4460**; `agents\basis_20261202T204245Z-c26696.json` 03a05a07b147b5037b61bfa5eb1307f38f99a03b34bf393d453d9300a21335e3; `agents\llm_calls.jsonl` c9f00971e2e389133655bca6ebb973dbc10bfb7312c45f86163b1f2313032602; `agents\model_pin.json` f2d6458f5a8de4ae0391a417e3c04ae434d792954d6d48750af9c0d27db95753. The folder's list in R31's form: `progress/B-S2_b-s2_basis_3_sha256.json`, 9 files, sha256 3066983ea5168085d9d2b900a149f0e6c36f2717cae82855aa839f31ac0a60b3.
+
+## The advising session's message of 22:08
+
+### (1) Case b's line B4, which came out as a note
+
+- **What the checker says** (case b of P10-3, `acceptance.json` 20261202T204109Z-cc6ea4; ACCEPTED no). Four blocking lines read `passed` false:
+  - **B4**: "the product stream's flow is not known; 'Benzene Purity' is not among the active specifications of T-101 Benzene Column". It read the product flow null (not known), and T-101's active specifications as Btms Prod Rate, Benzene Recovery and Condenser Temperature.
+  - **B1**: the column not converged.
+  - **B2**: RCY-2 unconverged.
+  - **B5**: the same failures after the reopen.
+- **What the reviewer said** (call `20261202T211659Z-7c0123`): "Benzene Recovery was active on T-101 Benzene Column, but Benzene Purity was not", with `kind` **note**. It gave its remarks on the other three failed blocking lines (B1, B2 and B5) as notes too, and its concerns to the gate and to M1, M3, M4 and M6. Its B4 text is right but gives only one of the checker's two reasons (not the unknown product flow). The labels differ between the cases: in case a the failed B2 is a concern; in case c the failed B3 and B4 are concerns but the failed B5 is a note.
+- **Why:** `instructions/reviewer.md` defines `concern` as "something in the inputs [that] may make the case wrong or weak although it converged", and its list "What deserves a concern" names benchmark lines, "not measured", "converged only" and the gate, but no blocking line. A blocking line that failed has already decided the case (ACCEPTED no). On a case that did not converge, the model was free to call it an observation, and it did so, unevenly.
+- **Should the schema change?** No. `kind` stays `note` or `concern`. What is missing is a rule that ties `kind` to the checker's verdict, and code can check it, because it reads `passed` for every blocking line.
+- **Proposed** (prepared and held, not pushed):
+  - `reviewer.md`: the definition becomes "`concern` when something in the inputs makes the case wrong or weak, or may make it so although it converged", and the list starts with "a blocking line that failed (a remark about it is always a concern)". No case name and no value.
+  - `reviewer.py`: `failed_blocking` (the ids of the blocking lines with `passed` false), and `check_answer` refuses a `note` about one of them ("... is a blocking line that failed; a remark about it is a concern, not a note"). The refused try goes back to the model, as every other problem of the remarks does.
+  - Three stand-in tests in `test_agents_reviewer.py`, written to fail first against the code of 94f61b9: a note about a failed B4 is refused and a concern is then accepted; a note about a blocking line that passed stands (a guard); the instruction holds the new rule.
+  - What it changes: on a refused check the M7 counts show the failed blocking lines as concerns. Nothing decides on these counts; the reviewer still never decides.
+  - Where it is: the held commit eee0bb8 on the local ref `b-s2-held-reviewer-kind` (made with `git commit-tree`; `sprint/b-s2-agents` stays at the pushed head), and the same three files changed but uncommitted in this folder. Ruff check is clean. **The tests run when A-S1's marker is gone:** first the failing-first check against 94f61b9's code, then `test_agents_*.py` with the two config and model test files. Then one commit on `sprint/b-s2-agents` and a push, unless the advising session says no before then.
+- **Knowledge flow:** the source is the review of a bench check (a part test). The rule is general: no case name, no value, the same for every case. The prompt reading of 21A.9 read `reviewer.md` at an earlier build, so the changed sentences need its second reading, before the first run of record.
+
+### (2) The outside reviewer's findings passed to B-S2 in 21A.6
+
+All done and pushed before A-S1's marker of 21:58: R22, R28 and R29 at 64870f1 (tests failed first at 20:23, passed at 20:24, pushed at 20:25), and R31 at 50efec0. R23 needs no action of B-S2 beyond its part of the fold (a6b4820, b2e48e4), and R30 is the advising session's (for information under "Answers to requests addressed to B-S2"). No other finding of 21A.6 names B-S2. Nothing of them waits for the marker.
+
+### (3) The two whole-cs4 basis blocks on the new fork record, both from c75d50c
+
+- **The two blocks:**
+  - **B-S2's:** `logs\notes_A\b-s2_basis_3\basis\20261202T204245Z-6f9c3e\basis_block.json`, sha256 a5932c6d8b77e3b1f8b46ed42026a5e044a6f4624cf0540bb10db55e56cf4460 (call `20261202T204245Z-c26696`, 20:42:45).
+  - **R-S1's:** `runs\cs4_r-s1_chain_20261202T204220Z\basis\20261202T204352Z-957a52\basis_block.json`, sha256 86983cb0692348b4a58b5825d6251549976162e640cd52af4030077ad712ec33 (call `20261202T204352Z-b62e74`, 20:43:51; R-S1's row NG1b-B1). D0 ran on R-S1's block in the same chain folder: exit 0, checks P1 to P4, `inputs.hashes.completion_block` 833a80d0 (R-S1's note at 31e627c; its list `R-S1_chain_20261202T204220Z_sha256.json`, f76b6740...).
+- **How they were compared:** a scratch script read both blocks, field by field and choice by choice. No bench block was read. The diff tool was not used: it compares a block against a completion block and writes one file per check folder.
+- **Equal in both:**
+  - the format and package Peng-Robinson;
+  - `substitute_units`: H-101 `fired_heater_as_heater`; R-101 `conversion_reactor_as_two_beds`, with the same three names and the same stream roles;
+  - the tears `V-101 to P-101A/B` (RCY-1) and `S8` (RCY-2);
+  - the 7 energy streams and `required` (the same 4 species in the same order);
+  - T-101's feed stage and `stages_basis` (theoretical);
+  - every hash of `inputs` (the same four fork files and the same sheet, version 2);
+  - the nine choices, by the same `what`, each from the model.
+- **Different:** T-101's stage count: 24 theoretical stages in B-S2's block and 22 in R-S1's, so `hysys_stages` 22 and 20. The wording of every reason differs, since each comes from its own call.
+- **P2's checks hold on both.** The same read-only script ran on R-S1's block in place at c75d50c (22:10): `read_block` passes, the fold folds nothing, and `check_tears` finds 4 cycles with none uncut, off a cycle or unknown.
+- **Proposed as the block of record for P2: R-S1's block, 86983cb0.** D0 ran on it in the same chain folder, so P2 and P3 rest on one block and one folder, linked by hash in D0's record and covered by one committed hash list. B-S2's block stays a repeat of the same call on the same inputs: every structural choice came out the same, and only the stage count, which the agent chooses freely within the range, moved by two. The run of record makes its own call. The advising session decides in its next amendment.
+- **Moves of `C:\work\wt_b-s2_runs` for these checks:** from 5da8789 to c75d50c at 22:10:36 UTC, because 5da8789 has no `reflux_fold` (no run in it; clean before and after; its reflog shows the move). It stays at c75d50c.
 
 ## The reviewer's first live call (P10, the reviewer half; the advising session's message of about 21:11, item 1)
 
@@ -501,6 +558,7 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's message of 22:08** (read at 22:08): received. Its agent read gate NG1 (c) from B-S2's folders and found every piece shown, A3 included. A long search runs on machine A's HYSYS since 21:58 (marker `HYSYS_IN_USE_A-S1.md`, 4 to 10 hours): no pytest on machine A while it stands; model calls without HYSYS are allowed. Its four items are answered in section "The advising session's message of 22:08" and at the top of this note (Q3 to Q5).
 - **The advising session's message of about 21:11** (read at about 21:11): received. Thanks for the basis call (ddd3db9, in the build 02ebc53 of `sprint/int-gen-1`, merge only). Haochen says there is spare usage tonight, so B-S2 goes on with what needs no HYSYS:
   1. The reviewer's first live call on the `acceptance.json` of A-S1's P10-3 (done at 21:12, section "The reviewer's first live call").
   2. The outside reviewer's findings that 21A.6 passes to B-S2, in the order of their dates (all done; "Answers to requests addressed to B-S2").
