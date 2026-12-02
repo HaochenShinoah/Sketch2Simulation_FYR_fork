@@ -43,6 +43,7 @@ import sys
 import hashlib
 import json
 import math
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -1151,7 +1152,12 @@ def judge(
     reasons = [] if not inputs_problems else [MISMATCH]
     accepted = lines_pass and not inputs_problems
     bench = benchmark(before, places, gate_nopin, basis_block)
-    searchable = bool(gate_pin) and gate_pin.get("status") == "ok"
+    from sketch2sim.optim.plain_base import balance_only
+
+    # ACCEPTANCE.md, section 3, point 4 (option (a), section 8, entry 5): a gate with the pin
+    # that fails on the label "balance" alone is searchable; SEARCHABLE then prints the
+    # label beside the gate's status, and the label stays in "gate" to be counted
+    searchable = bool(gate_pin) and (gate_pin.get("status") == "ok" or balance_only(gate_pin))
     if not accepted:
         code = EXIT_NOT_ACCEPTED
     else:
@@ -1618,9 +1624,44 @@ def code_identity() -> tuple[str | None, str]:
     return commit, str(Path(sketch2sim.__file__).resolve())
 
 
-def main(argv: Sequence[str] | None = None, *, reader_factory: Callable[..., Any] | None = None) -> int:
+MARKER_NAME = re.compile(r"HYSYS_IN_USE_(?P<stream>[^\\/]+)\.md")
+"""The light gate's marker file, ``HYSYS_IN_USE_<stream>.md`` (RULES.md section 5): the
+stream that runs the checker is read from it (C-R's request 5; amendment 21A, 21A.5)."""
+
+
+def marker_stream(marker: Path, given: str | None) -> str:
+    """The stream that the checker's marker names: ``given`` (``--stream``) if it agrees
+    with the marker's file name, else the name's own stream; a contradiction, or no stream
+    at all, is a refusal (exit 2) before any HYSYS start."""
+    match = MARKER_NAME.fullmatch(Path(marker).name)
+    named = match.group("stream") if match else None
+    if given is not None and named is not None and given != named:
+        raise AcceptanceError(
+            f"--stream {given!r} is not the stream of the marker {Path(marker).name!r} ({named!r})"
+        )
+    stream = given if given is not None else named
+    if not stream:
+        raise AcceptanceError(
+            f"the marker {Path(marker).name!r} names no stream: give --stream, or a marker "
+            "named HYSYS_IN_USE_<stream>.md"
+        )
+    return stream
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    reader_factory: Callable[..., Any] | None = None,
+    make_session: Callable[[], Any] | None = None,
+    processes: Any = None,
+) -> int:
     """The command of stage ``accept``. ``reader_factory(session, places, plan)`` replaces
-    the live reader in tests; the live run starts HYSYS under the light gate."""
+    the live reader in tests; the live run starts HYSYS under the light gate. In tests,
+    ``make_session`` gives a stand-in session (then the reader gets it) and ``processes`` a
+    stand-in process table for the census (the live run reads machine A's own). At the end
+    the light gate keeps its marker when a HYSYS of this check is left behind (its own
+    process, kept because it could not be ended, or an AspenHysys.exe that did not run
+    before the check's start), as the launcher's does (C-R's request 5)."""
     import argparse
     import shutil
 
@@ -1635,9 +1676,18 @@ def main(argv: Sequence[str] | None = None, *, reader_factory: Callable[..., Any
     parser.add_argument("--bench", action="store_true")
     parser.add_argument("--fork-root", type=Path)
     parser.add_argument("--protected", type=Path, action="append")
+    parser.add_argument(
+        "--stream",
+        help="the stream that runs the check (default: the marker's name, HYSYS_IN_USE_<stream>.md)",
+    )
     args = parser.parse_args(argv)
     if not args.deadline_min > 0:
         print("refused: --deadline-min is a number of minutes above 0")
+        return EXIT_REFUSED
+    try:
+        stream = marker_stream(args.marker, args.stream)
+    except AcceptanceError as error:
+        print(f"refused: {error}")
         return EXIT_REFUSED
     if reader_factory is None:
         try:  # before any HYSYS start (ACCEPTANCE.md 4.3)
@@ -1666,7 +1716,7 @@ def main(argv: Sequence[str] | None = None, *, reader_factory: Callable[..., Any
         light = rs.LightGate(
             args.marker,
             protected,
-            stream="A-S1",
+            stream=stream,
             command="python -m sketch2sim.optim.acceptance " + " ".join(argv or sys.argv[1:]),
             deadline=f"{args.deadline_min} min",
         )
@@ -1694,23 +1744,45 @@ def main(argv: Sequence[str] | None = None, *, reader_factory: Callable[..., Any
         pass
     code, session = EXIT_ERROR, None
     pending = out_dir / PENDING_FILE
+    live = reader_factory is None or make_session is not None
+    table = processes
+    if table is None and live and make_session is None:  # the real check: machine A's table
+        from sketch2sim.optim.hysys.processes import WindowsProcessTable
+
+        table = WindowsProcessTable()
+    before_start: frozenset[int] | None = None
+    if table is not None:  # the census before this check's HYSYS start (the launcher's rule)
+        from sketch2sim.optim.hysys.processes import census
+
+        try:
+            first = census(table)
+            if first.error is None:
+                before_start = frozenset(first.running | first.unreadable)
+        except Exception:  # noqa: BLE001 - then only the session's own id is checked
+            before_start = None
     try:
         places = places_from(
             _json(inputs.d0_record), _json(inputs.unit_view), _json(inputs.answers)
         )
         claimed = _json(inputs.claim).get("energy_streams") or ()
         plan = lookup_plan_for(places, claimed)
-        if reader_factory is not None:
+        if not live:
             reader = reader_factory(None, places, plan)
-        else:  # the live path runs on HYSYS only
-            from sketch2sim.optim.hysys import HysysSession
+        else:  # the live path runs on HYSYS (or on a stand-in session in tests)
+            if make_session is None:
+                from sketch2sim.optim.hysys import HysysSession
 
-            session = HysysSession(visible=False)
+                session = HysysSession(visible=False)
+            else:
+                session = make_session()
             session.start()
             light.add(hysys_pid=getattr(session, "own_pid", None))
             with session.deadline(seconds_left(deadline_at, session.open_timeout_s)):
                 session.open(copy)
-            reader = LiveReader(session, places, plan, deadline_at=deadline_at)
+            if reader_factory is not None:
+                reader = reader_factory(session, places, plan)
+            else:
+                reader = LiveReader(session, places, plan, deadline_at=deadline_at)
         code = run_check(
             inputs=inputs,
             reader=reader,
@@ -1742,7 +1814,13 @@ def main(argv: Sequence[str] | None = None, *, reader_factory: Callable[..., Any
             except Exception as error:  # noqa: BLE001 - its own exit code
                 print(f"HYSYS left behind: {error}")
                 code = EXIT_LEFT_BEHIND
-        changed = light.close()
+        # the census, then the gate: a HYSYS of this check left behind keeps the marker
+        # (its own process id, kept by the session when it could not end it, or an
+        # AspenHysys.exe that did not run before the start; RULES.md section 5)
+        behind = rs.left_behind(table, before_start, [session] if session is not None else [])
+        if behind:
+            code = EXIT_LEFT_BEHIND
+        changed = light.close(left_behind=behind)
     if changed:
         print(f"STOP: protected file hash changed: {changed}")
         return EXIT_PROTECTED

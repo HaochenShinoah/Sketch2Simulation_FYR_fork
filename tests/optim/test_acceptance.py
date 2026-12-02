@@ -274,11 +274,37 @@ def test_a_claim_that_is_not_gate_inputs_is_a_problem(tmp_path):
 # -- the benchmark list, converged only, searchable -----------------------------------------------
 
 
-def test_searchable_follows_the_gate_with_the_pin():
-    result = verdict(gate_pin={"status": "failed", "failure_label": "balance", "hidden": {}})
+@pytest.mark.parametrize("label", ["sentinel", "spec_not_met", "over_specified", "column_unconverged"])
+def test_searchable_follows_the_gate_with_the_pin(label):
+    result = verdict(gate_pin={"status": "failed", "failure_label": label, "hidden": {}})
     assert result["accepted"] is True and result["searchable"] is False
     assert result["exit"] == ac.EXIT_NOT_SEARCHABLE
-    assert ac.render(result)[3].endswith("gate with the pin: failed balance")
+    assert ac.render(result)[3].endswith(f"gate with the pin: failed {label}")
+
+
+BALANCE_ONLY = {
+    "status": "failed",
+    "failure_label": "balance",
+    "hidden": {"balance_rel_error": 3e-4, "purity_spec_met": True, "product_flow_kgmole_h": 4.0},
+}
+
+
+@pytest.mark.parametrize(
+    ("hidden_change", "searchable"),
+    [({}, True), ({"purity_spec_met": None}, True), ({"purity_spec_met": False}, False), ({"product_flow_kgmole_h": 0.0}, False)],
+    ids=["balance-alone", "no-pin-read", "and-spec-not-met", "and-no-product"],
+)
+def test_a_gate_with_the_pin_that_fails_on_balance_alone_is_searchable(hidden_change, searchable):
+    # ACCEPTANCE.md, section 3, point 4, option (a) (section 8, entry 5; amendment 18, K7)
+    pin = copy.deepcopy(BALANCE_ONLY)
+    pin["hidden"].update(hidden_change)
+    result = verdict(gate_pin=pin)
+    assert result["accepted"] is True and result["searchable"] is searchable
+    assert result["exit"] == (ac.EXIT_ACCEPTED if searchable else ac.EXIT_NOT_SEARCHABLE)
+    assert result["gate"]["with_pin"] == {"status": "failed", "failure_label": "balance"}  # counted
+    line = ac.render(result)[3]
+    assert line.startswith(f"SEARCHABLE: {'yes' if searchable else 'no'}")
+    assert line.endswith("gate with the pin: failed balance")  # the label beside the status
 
 
 @pytest.mark.parametrize(
@@ -1202,6 +1228,107 @@ def test_the_command_refuses_missing_inputs_and_a_foreign_marker(tmp_path, capsy
     foreign.write_text("busy", encoding="utf-8")
     assert ac.main(gate_args(tmp_path, run, answers, "--bench"), reader_factory=factory) == ac.EXIT_REFUSED
     assert "another run holds HYSYS" in capsys.readouterr().out
+
+
+# -- C-R's request 5 (amendment 21A, 21A.5): the checker's marker and what it leaves behind --
+
+
+def marker_args(tmp_path, run, answers, marker_name, *extra):
+    args = gate_args(tmp_path, run, answers, *extra)
+    args[args.index("--marker") + 1] = str(tmp_path / "logs" / "notes_C" / marker_name)
+    return args
+
+
+def test_the_checkers_marker_names_the_stream_that_runs_it(tmp_path, capsys):
+    run, answers = chain_folder(tmp_path)
+    seen = []
+
+    def factory(session, places_, plan):
+        [marker] = (tmp_path / "logs" / "notes_C").iterdir()  # the one marker of this check
+        seen.append(marker.read_text(encoding="utf-8"))
+        return StandInReader()
+
+    args = marker_args(tmp_path, run, answers, "HYSYS_IN_USE_C-R.md")
+    assert ac.main(args, reader_factory=factory) == ac.EXIT_ACCEPTED
+    assert "- stream: C-R" in seen[0] and "A-S1" not in seen[0].splitlines()[0]
+    # a --stream that contradicts the marker's name, or a marker that names no stream
+    assert ac.main([*args, "--stream", "A-S1"], reader_factory=factory) == ac.EXIT_REFUSED
+    assert "is not the stream of the marker" in capsys.readouterr().out
+    odd = marker_args(tmp_path, run, answers, "busy.md")
+    assert ac.main(odd, reader_factory=factory) == ac.EXIT_REFUSED
+    assert "names no stream" in capsys.readouterr().out
+    assert ac.main([*odd, "--stream", "C-R"], reader_factory=factory) == ac.EXIT_ACCEPTED
+
+
+class StandInTable:
+    """A process table for the census (``hysys.processes``): AspenHysys.exe PIDs with
+    their thread counts; the laptop's two dead entries hold no thread."""
+
+    def __init__(self):
+        self.procs = {16716: 0, 24848: 0}
+
+    def listed(self):
+        return frozenset(self.procs)
+
+    def entries(self, pids):
+        from sketch2sim.optim.hysys.processes import Entry
+
+        return {p: Entry(self.procs[p]) for p in pids if p in self.procs}
+
+
+class StandInSession:
+    """The checker's HYSYS session, as its live path uses it: ``quit_error`` makes the
+    session keep its own process id (it could not end it); ``stray`` is an AspenHysys.exe
+    that appears and stays after the quit."""
+
+    open_timeout_s = 60.0
+
+    def __init__(self, table, *, quit_error=None, stray=None):
+        self.table, self.quit_error, self.stray, self.own_pid = table, quit_error, stray, None
+
+    def start(self):
+        self.own_pid = 4242
+        self.table.procs[4242] = 40
+
+    @contextlib.contextmanager
+    def deadline(self, seconds):
+        yield
+
+    def open(self, path):
+        self.opened = Path(path)
+
+    def quit(self):
+        if self.quit_error is not None:
+            raise self.quit_error
+        self.table.procs.pop(self.own_pid, None)
+        self.own_pid = None
+        if self.stray is not None:
+            self.table.procs[self.stray] = 12
+
+
+@pytest.mark.parametrize(
+    ("quit_error", "stray", "left"),
+    [(None, None, None), (RuntimeError("HYSYS did not end"), None, "4242"), (None, 5151, "5151")],
+    ids=["clean", "quit-failed", "stray-hysys"],
+)
+def test_a_hysys_the_check_leaves_behind_keeps_the_marker(tmp_path, capsys, quit_error, stray, left):
+    run, answers = chain_folder(tmp_path)
+    table = StandInTable()
+    session = StandInSession(table, quit_error=quit_error, stray=stray)
+    marker = tmp_path / "logs" / "notes_A" / "HYSYS_IN_USE_A-S1.md"
+    code = ac.main(
+        gate_args(tmp_path, run, answers),
+        reader_factory=lambda s, p, pl: StandInReader(),
+        make_session=lambda: session,
+        processes=table,
+    )
+    if left is None:
+        assert code == ac.EXIT_ACCEPTED and not marker.exists()
+        return
+    assert code == ac.EXIT_LEFT_BEHIND
+    text = marker.read_text(encoding="utf-8")  # the marker stays, and says why
+    assert "HYSYS LEFT BEHIND" in text and left in text
+    assert not list((run / "accept").glob("*/acceptance.json"))  # no verdict is published
 
 
 def test_the_module_holds_no_case_token():

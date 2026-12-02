@@ -6,6 +6,7 @@ No HYSYS: the folder's ``base.hsc`` is a few synthetic bytes, never opened.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
@@ -202,6 +203,58 @@ class TestRefusals:
         folder = h.write_base(tmp_path)
         h.rewrite(folder, "gate_record.json", {"status": "failed", "failure_label": "x"})
         refused(folder, "gate_record.json: status is 'failed'")
+
+    BALANCE_ONLY = {
+        "status": "failed",
+        "failure_label": "balance",
+        "hidden": {"balance_rel_error": 3e-4, "purity_spec_met": True, "product_flow_kgmole_h": 4.0},
+    }
+
+    def test_a_gate_that_fails_on_balance_alone_is_taken(self, tmp_path):
+        # ACCEPTANCE.md, section 3, point 4, option (a) (section 8, entry 5; amendment 18, K7):
+        # the writer and the folder check take it; the label stays in the gate record
+        folder = h.write_base(tmp_path, gate_record=self.BALANCE_ONLY)
+        index = h.read(folder, pb.INDEX)
+        assert index["gate_status"] == "failed"
+        base = pb.check_folder(folder)
+        assert base.gate_record["failure_label"] == "balance"
+
+    @pytest.mark.parametrize(
+        ("change", "words"),
+        [
+            ({"purity_spec_met": False}, "a failed gate is taken only on the label 'balance' alone"),
+            ({"product_flow_kgmole_h": 0.0}, "a failed gate is taken only on the label 'balance' alone"),
+        ],
+        ids=["and-spec-not-met", "and-no-product"],
+    )
+    def test_a_gate_that_fails_on_balance_and_another_label_is_refused(self, tmp_path, change, words):
+        record = copy.deepcopy(self.BALANCE_ONLY)
+        record["hidden"].update(change)
+        with pytest.raises(pb.PlainBaseError, match=words):
+            h.write_base(tmp_path, gate_record=record)
+
+    def test_the_index_names_the_gate_records_status(self, tmp_path):
+        folder = h.write_base(tmp_path, gate_record=self.BALANCE_ONLY)
+        index = h.read(folder, pb.INDEX)
+        index["gate_status"] = "ok"
+        h.rewrite(folder, pb.INDEX, index)
+        refused(folder, "gate_status is 'ok', but gate_record.json's status is 'failed'")
+
+    @pytest.mark.parametrize(
+        ("record", "taken"),
+        [
+            ({"status": "ok", "failure_label": None}, False),  # not failed: no rule needed
+            ({"status": "failed", "failure_label": "balance", "hidden": {}}, True),
+            ({"status": "failed", "failure_label": "balance"}, True),
+            ({"status": "failed", "failure_label": "sentinel", "hidden": {}}, False),
+            ({"status": "failed", "failure_label": "balance", "hidden": {"purity_spec_met": False}}, False),
+            ({"status": "failed", "failure_label": "balance", "hidden": {"product_flow_kgmole_h": 0.0}}, False),
+            ({"status": "failed", "failure_label": "balance", "hidden": {"product_flow_kgmole_h": 1e-9}}, True),
+            (None, False),
+        ],
+    )
+    def test_balance_only(self, record, taken):
+        assert pb.balance_only(record) is taken
 
     def test_the_writer_refuses_a_failed_gate_and_leaves_nothing(self, tmp_path):
         with pytest.raises(pb.PlainBaseError, match="not 'ok'"):
