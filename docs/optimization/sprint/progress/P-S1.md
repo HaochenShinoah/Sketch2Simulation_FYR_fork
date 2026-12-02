@@ -1,5 +1,17 @@
 # P-S1 progress (the paper tools, machine A, branch sprint/p-s1-paper-tools)
 
+## Pushed without a test run on machine A
+
+On the advising session's ruling of 2 Dec, 23:37 (D1-2's marker `HYSYS_IN_USE_A-S1.md` stands; no pytest on machine A while it stands). Each commit below holds complete code; its tests were written, parsed and traced by hand, never run. The suite runner on machine C counts as their run for every test it runs; what it skips stays owed and is run on machine A when no marker stands.
+
+| Commit | What | Test files owed |
+|---|---|---|
+| 3de9fdf | T7: `tools/paper/pack_run.py` (R31), review 4 fixed | `tests/paper/test_pack_run.py` (15 tests; `test_a_link_inside_the_folder_is_refused` skips where Windows refuses a symbolic link; `test_a_junction_inside_the_folder_is_refused` needs Windows) |
+| 6d248a5 | the note only | none |
+| 6b72859 | T8: two R37 path tokens in `tools/paper/no_cs4_tokens.txt`; T9: check (f) of `tools/paper/audit_open_book.py`, `tests/paper/web_block_cases.json`, review 5 fixed; the count of 458b060 | `tests/paper/test_audit_open_book.py` (5 new tests, and the 7 old ones again); `tests/paper/test_audit_no_cs4.py` (the token list changed; its tests use made-up lists, run once for safety) |
+
+Owed on machine A in any case: the whole `tests/paper` suite once no marker stands (pushed tests: rows T7 to T9).
+
 ## RESUME
 
 - **Un-parked on 2 Dec at 21:07 UTC** by the advising session (Haochen: spare usage). Its four tasks: (1) the bench path tokens of amendment 19, 19.3, D8, and the count of build 02ebc53: DONE (row T6); (2) the outside reviewer's findings that name P-S1 (amendment 21A, 21A.6): none is addressed to P-S1; R13's open point answered (section "Budgets and caps, and the outside review"); (3) amendment 21, 21.3, point 1: the line under "Budgets and caps": DONE; (4) R31: a PROPOSAL of a tool that packs a run folder of record (section "Proposal: packing a run folder of record (R31)"); not built, Haochen decides where archives are kept.
@@ -8,7 +20,8 @@
 - State: tasks 0 to 4 done and reviewed; task 5 on 3708b9b and on 02ebc53 (section "The no-cs4 audit on sprint/int-gen-1"); rows T5a, T5b, R5 (review 3) and T6 done. `tests/paper`: 100 passed (21:12 UTC, no HYSYS marker standing).
 - **Since 22:07 UTC (the advising session's message):** R31's packing tool is BUILT (row T7: `tools/paper/pack_run.py`, `tests/paper/test_pack_run.py`), reviewed by one review agent (review 4, read only) and fixed once. **Its tests have NOT run yet**: a search holds machine A's HYSYS since 21:58 (marker `HYSYS_IN_USE_A-S1.md`), and no pytest runs on machine A while a marker stands. The commit of row T7 is LOCAL ONLY: push it only after `tests/paper` has run green.
 - **Since 23:15 UTC (amendment 22; the advising session's message):** the count of build 458b060 is done (69 hits; section "The build 458b060"); R37's two tokens are added (row T8); check (f) of the open-book audit (22.6) is written with its stand-in tests and the shared case file `tests/paper/web_block_cases.json` (row T9), and one review agent reads it. Rows T7 to T9 are LOCAL commits: their tests have not run (the marker `HYSYS_IN_USE_A-S1.md` of the search D1-2 stands since 21:58; its deadline is Fri 4 Dec, 05:58).
-- Exact next step: when no `HYSYS_IN_USE_*` marker stands in `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A`: run `tests/paper` (every test file by its path), fix what fails, write the results into rows T7 and T9, push. Then the count of each new build that the advising session names, hits per owner.
+- **23:37 UTC, the advising session's ruling:** rows T7 to T9 pushed without a test run on machine A (block above). Machine C's suite runner tests each new head of `sprint/int-gen-1`; its counts stand in `progress/SUITES_C.md` on `origin/sprint/c-suites`.
+- Exact next step: (1) after the night build of about 00:15: count its bench path tokens per stream into this note; (2) at about 01:20: read SUITES_C.md for failures in `tests/paper`, fix them locally, push again; (3) the outside reviewer's findings that the advising session sends; (4) meanwhile task 6 (the paper tables) on stand-ins, local commits; (5) when no `HYSYS_IN_USE_*` marker stands: run `tests/paper` on machine A, then clear the block above.
 - Waits on whom: C-R, the shared cases, `--block-list` in stage `audit` and the keys of `web/block_list.json` (request below). R-S1 and B-S1, how a cold seed's write-log line is marked (requests below). B-S1: the name of the case-free extract of the verified call list (amendment 12, 12.2, item 2). A-S2 and A-S1: the steps of 19.3 that bring the cost files to 0 hits.
 - Rules since amendment 13 that bind this stream: no pytest run on machine A while any `HYSYS_IN_USE_*` marker stands in `logs\notes_A` (amendment 19A; 21.2, point 7); from 88 % of the account's week, pause at a step boundary; at the advising session's PAUSE: finish the step, RESUME block, commit, push, stop.
 - Outside git (git-ignored `logs/notes_A/` of this worktree): `p_s1_audit_intgen_02ebc53.json` and `.txt` (the count of 02ebc53, token list of row T6), `p_s1_audit_intgen_02ebc53_oldlist.json` (the same tree with the token list of 453f598), `p_s1_audit_intgen_3708b9b_r3.json` and `.txt` (the count of record of 3708b9b), the earlier outputs of 3708b9b, `p_s1_plants_3708b9b/`, `p_s1_audit_self.json`, and the baselines of the morning.
