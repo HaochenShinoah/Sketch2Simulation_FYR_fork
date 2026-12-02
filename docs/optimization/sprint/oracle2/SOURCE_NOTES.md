@@ -1,6 +1,6 @@
 # Oracle 2 (the cs4 crop): notes on the source sheet and the draft answer sheet
 
-Stream B-S1, step 2, written 2 December 2026, about 01:00. Files: `source.json` (format `s2s-source-1`) and `answers.json` (format `s2s-answers-1`, version 1, status **draft**), both in this folder, in the format of `docs/optimization/sprint/ANSWERS_FORMAT.md`. The drawing of the case is `cs4_separation.png` (`crop.json`), which prints stream numbers and unit tags only, so every value comes from the textbook.
+Stream B-S1, step 2, written 2 December 2026, about 00:00 (machine time, GMT). Files: `source.json` (format `s2s-source-1`) and `answers.json` (format `s2s-answers-1`, version 1, status **draft**), both in this folder, in the format of `docs/optimization/sprint/ANSWERS_FORMAT.md`. The drawing of the case is `cs4_separation.png` (`crop.json`), which prints stream numbers and unit tags only, so every value comes from the textbook.
 
 ## Source
 
@@ -47,7 +47,7 @@ How the pages were read: the textbook PDF in `docs\optimization` (git-ignored) s
 | a19 | pressure | V-104 | 2.5 bar | Table 1.7 |
 | a20 | pressure | stream 14 | 3.3 bar | figure flag |
 | a21, a22 | temperature, pressure | stream 15 (product) | 38 °C, 2.3 bar | figure flags |
-| a23 | temperature | V-104 (the reflux drum, T-101's partial condenser) | 112 °C | figure flag; the partial condenser's third specification (added 2 December, about 05:30, after probe 20's review found that run 6's T-101, a partial condenser, runs on purity, recovery and the condenser temperature) |
+| a23 | temperature | V-104 (the reflux drum, T-101's partial condenser) | 112 °C | figure flag; the partial condenser's third specification (added 2 December, about 00:30, after probe 20's review found that run 6's T-101, a partial condenser, runs on purity, recovery and the condenser temperature) |
 | a24 | stage_count | column T-101 | 25 | `conv_t101_stages`: 42 actual trays x 0.6 = 25.2, rounded (decision 15 (3); the user's reading) |
 | a25 | feed_stage | column T-101 | 12 | `conv_t101_feed`: tray 20 x 0.6 = 12 (decision 15 (3); the user's reading) |
 | a26 | condenser_type | column T-101 | partial | `user_t101_condenser`: the user's reading of the drawing (V-104's vent, stream 19, goes to the fuel gas; Table 1.5 gives it vapour fraction 1.0) |
