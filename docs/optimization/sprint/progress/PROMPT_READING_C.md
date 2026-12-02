@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 9 of 14 (sketch2sim\optim\step_defaults.csv); items 1–8 done; Reading 1 (c75d50c) done · 2026-12-02 21:38:02 +00:00
+State: Reading 2 · commit 02ebc53 · on item 10 of 14 (sketch2sim\optim\agents\handbook_heuristics.csv); items 1–9 done; Reading 1 (c75d50c) done · 2026-12-02 21:38:19 +00:00
 
 # Prompt reading, machine C
 
@@ -428,3 +428,13 @@ Hint 8.1 (general citation that lands on cs4's value; still there, same row)
 Looked at, not counted: as in Reading 1 (PUMP-EFF, COMP-EFF, the zero drops, the stage range 10 to 100, the run limits).
 
 Verdict: 1 hint
+
+### Item 9. sketch2sim\optim\step_defaults.csv
+
+Last commit that changed it: 6fb0890 (the same as in Reading 1)
+
+The file at 02ebc53 is, row for row, the header and 13 rows that Reading 1 read.
+
+Looked at, not counted: as in Reading 1 (PFR-DIAMETER and PFR-PRESSURE-DROP conventions; the bed-sizing rows that size each bed to an exit-temperature limit, a method that fits cs4's adiabatic bed(s) but carries no cs4 value; the run limits).
+
+Verdict: no hint found
