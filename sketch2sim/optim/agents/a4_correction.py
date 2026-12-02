@@ -4,8 +4,10 @@ A4 reacts to three triggers that the observer of a run (``monitor.A4Observer``) 
 E1's rows: a crash of HYSYS (``crash``), a cluster of failed points (``cluster``) and a
 base case that does not converge (``base_unconverged``). It chooses one action from a
 closed menu; a check in code accepts or refuses the choice; code applies it. Tier 1 of
-the menu is ``continue``, ``reset``, ``restart`` and ``stop``; ``shrink_bound`` (tier 2)
-and ``relax_limit`` (tier 3) are never offered until they are built.
+the menu is ``continue``, ``reset``, ``restart`` and ``stop``, and it is what a run and
+the model check offer by default. ``shrink_bound`` (tier 2) is built and offered only
+when the observer is made with ``menu_tier=2``, and only before the Morris-to-Sobol
+boundary. ``relax_limit`` (tier 3) is not built and never offered.
 
 This module holds what both the observer and the agent use: the menu, the trigger and the
 decision, the actions available for a trigger (worked out in code), the labelled fallback
@@ -221,7 +223,10 @@ def variable_views(source: Any) -> tuple[VariableView, ...]:
 
 @dataclass(frozen=True)
 class A4State:
-    """What the observer knows when a trigger is decided (built in code)."""
+    """What the observer knows when a trigger is decided (built in code). ``tier`` is
+    the highest tier of the menu offered: 1, the reviewed tier of a run, unless the
+    observer is made with ``menu_tier=2`` (delta review of 2 December, should-fix 1: the
+    model check builds its state with this default too)."""
 
     trigger: Trigger
     window: tuple[Mapping[str, Any], ...]
@@ -237,7 +242,7 @@ class A4State:
     shrunk: tuple[str, ...] = ()
     before_boundary: bool = False
     heuristic_limits: tuple[str, ...] = ()
-    tier: int = TIER
+    tier: int = 1
 
 
 @dataclass(frozen=True)
@@ -284,6 +289,19 @@ def fallback(reason: str) -> A4Decision:
     )
 
 
+def _shrinkable(view: VariableView) -> bool:
+    """Whether a bound shrink can pass for this variable: searched, of a class other than
+    unset and hard, with its base point strictly inside its interval (delta review of 2
+    December, nit 5)."""
+    base = view.fraction(view.initial)
+    return (
+        view.searched
+        and view.cls not in (None, "", "hard")
+        and base is not None
+        and 0.0 < base < 1.0
+    )
+
+
 def available_actions(trigger: Trigger, state: A4State) -> dict[str, dict[str, Any]]:
     """The actions open for this trigger, each with its limits (brief step 3), worked out
     in code from the state; the model sees exactly these."""
@@ -299,8 +317,9 @@ def available_actions(trigger: Trigger, state: A4State) -> dict[str, dict[str, A
             "restarts_left_for_a4": state.max_restarts_by_a4 - state.restarts_by_a4
         }
     if trigger.kind != "base_unconverged":
-        searched = [v.id for v in state.variables if v.searched and v.cls != "hard"]
-        shrinkable = [v for v in searched if v not in state.shrunk]
+        shrinkable = [
+            v.id for v in state.variables if _shrinkable(v) and v.id not in state.shrunk
+        ]
         if state.tier >= 2 and state.before_boundary and shrinkable:
             menu["shrink_bound"] = {
                 "variable_id": shrinkable,
@@ -535,7 +554,7 @@ def _why_not_available(action: str, trigger: Trigger, state: A4State) -> str:
         if trigger.kind == "base_unconverged":
             return "shrink_bound is not offered when the base case did not converge"
         if state.tier < 2:
-            return "shrink_bound is not built yet: it is not offered"
+            return "shrink_bound is not offered in this run"
         if not state.before_boundary:
             return "shrink_bound is offered only before the Morris-to-Sobol boundary"
         return "shrink_bound has no variable left to shrink"
@@ -625,6 +644,8 @@ def shrink_problems(answer: Mapping[str, Any], state: A4State) -> list[str]:
         )
     if view.cls == "hard":
         problems.append(f"{name} is of class hard: its bounds are never shrunk")
+    elif not view.cls:
+        problems.append(f"{name} has no class: its bounds are never shrunk")
     if name in state.shrunk:
         problems.append(f"{name} has been shrunk once in this run already")
     lo, hi = _number(answer.get("new_lower_u")), _number(answer.get("new_upper_u"))
@@ -927,6 +948,10 @@ def check_a4(
             if (folder / "search.json").exists()
             else {}
         )
+        if not isinstance(search, Mapping):
+            raise ValueError("search.json does not hold one JSON object")
+        # inside the guard: a malformed record fails every line (delta review, nit 8)
+        budget = _budget(folder, search)
     except (OSError, ValueError) as error:
         why = f"the search folder cannot be read: {type(error).__name__}: {error}"
         return [(f"A4 line {n}", False, why) for n in range(1, 7)]
@@ -934,7 +959,6 @@ def check_a4(
     # line 1: one crash_drill line, in the middle third of the budget, after Morris
     drills = [e for e in events if e.get("event") == "crash_drill"]
     drill = drills[0] if len(drills) == 1 else None
-    budget = _budget(folder, search)
     morris = sum(1 for r in rows if r.get("origin") in ("base", "screening"))
     if drill is None:
         results.append(
@@ -1174,7 +1198,8 @@ def stored_state(
     budget: int | None,
 ) -> A4State:
     """The state A4 is shown for a trigger of a stored ledger: as the observer builds it,
-    with no restart and no earlier decision (nothing was decided in that run)."""
+    with no restart and no earlier decision (nothing was decided in that run), on the
+    menu of a run's default tier 1 (``A4State.tier``)."""
     from sketch2sim.optim import monitor
 
     by_id = {r["eval_id"]: r for r in rows if "eval_id" in r}

@@ -8,6 +8,7 @@ single-objective harness keeps its qLogNEI algorithm.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -145,15 +146,37 @@ SPEC_EDITS = "spec_edits.jsonl"
 spec_edits.jsonl``, written before E4 and applied to every phase after it. The variables
 file is never edited (its hash is part of the search identity)."""
 
+SPEC_EDITS_SHA256 = "spec_edits_sha256"
+"""The key of ``search.json`` that freezes the bound shrinks E4 applied: the SHA-256 of
+``spec_edits.jsonl`` as E4 read it, written with ``e4``, and only when the file held a
+shrink. After E4 the file must stay as it was: a change is refused, never applied to the
+rest of the search (delta review of 2 December, should-fix 2)."""
+
+SHRINK_MIN_WIDTH = 0.5
+"""A shrink keeps at least half of a variable's interval (``BRIEF_A-S3_self_correction``,
+step 3; A4's own check, ``agents.a4_correction.MIN_SHRUNK_WIDTH``, is the same rule)."""
+
 
 def _spec_edits(record: SearchRecord) -> tuple[dict[str, Any], ...]:
     """The bound shrinks stored beside the record, checked; () without a folder or file."""
+    return _spec_edits_read(record)[0]
+
+
+def _spec_edits_read(
+    record: SearchRecord,
+) -> tuple[tuple[dict[str, Any], ...], str | None]:
+    """The checked bound shrinks stored beside the record, and the SHA-256 of the file's
+    bytes when it holds at least one (else None)."""
     folder = record.folder
     if folder is None or not (folder / SPEC_EDITS).exists():
-        return ()
+        return (), None
     edits: list[dict[str, Any]] = []
     seen: set[str] = set()
-    text = (folder / SPEC_EDITS).read_text(encoding="utf-8")
+    data = (folder / SPEC_EDITS).read_bytes()
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ConfigError(f"{SPEC_EDITS}: {error}") from None
     for number, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
             continue
@@ -180,13 +203,15 @@ def _spec_edits(record: SearchRecord) -> tuple[dict[str, Any], ...]:
             )
         seen.add(edit["variable_id"])
         edits.append(edit)
-    return tuple(edits)
+    return tuple(edits), (hashlib.sha256(data).hexdigest() if edits else None)
 
 
 def _shrunk(spec: SearchSpec, edits: Sequence[Mapping[str, Any]]) -> SearchSpec:
     """A copy of ``spec`` whose shrunk candidates have their new bounds, each a fraction
     of the original interval (0 and 1 keep the original bound exactly); ``spec`` itself
-    when there is no edit."""
+    when there is no edit. A shrink keeps at least half of the width and the base point
+    strictly inside, as A4's check does (a variable's class is not in the spec: A4's
+    check refuses a hard one)."""
     if not edits:
         return spec
     by_id = {edit["variable_id"]: edit["new_u"] for edit in edits}
@@ -197,6 +222,17 @@ def _shrunk(spec: SearchSpec, edits: Sequence[Mapping[str, Any]]) -> SearchSpec:
                 raise ConfigError(f"{SPEC_EDITS}: {c.id} is not a searched candidate")
             lo, hi = by_id.pop(c.id)
             span = c.upper - c.lower
+            if hi - lo < SHRINK_MIN_WIDTH:
+                raise ConfigError(
+                    f"{SPEC_EDITS}: {c.id} keeps {hi - lo:.3f} of its interval; at "
+                    f"least {SHRINK_MIN_WIDTH} of its width must stay"
+                )
+            base_u = (c.initial - c.lower) / span
+            if not lo < base_u < hi:
+                raise ConfigError(
+                    f"{SPEC_EDITS}: the new interval of {c.id} must hold the base point "
+                    "strictly inside"
+                )
             c = replace(
                 c,
                 lower=c.lower if lo == 0 else c.lower + lo * span,
@@ -394,8 +430,21 @@ class Search:
     def post_e4_spec(self) -> SearchSpec:
         """The spec of every phase after E4: the variables file's, with A4's bound
         shrinks of ``spec_edits.jsonl`` applied (stream A-S3, tier 2). The Morris design
-        and its replay keep the original spec."""
-        return _shrunk(self.spec, _spec_edits(self.record))
+        and its replay keep the original spec. Once the record holds ``e4``, the file
+        must be the one E4 applied (``SPEC_EDITS_SHA256``; none when it applied none):
+        a line added or removed since, or the file removed, is refused before anything
+        is written, on a resume and in F1's replay alike."""
+        edits, digest = _spec_edits_read(self.record)
+        if self.record.get("e4", _MISSING) is not _MISSING:
+            frozen = self.record.get(SPEC_EDITS_SHA256)
+            if digest != frozen:
+                raise ConfigError(
+                    f"{SPEC_EDITS} differs from the bound shrinks that E4 applied "
+                    f"({'none' if frozen is None else 'SHA-256 ' + str(frozen)[:12]}; "
+                    f"now {'none' if digest is None else 'SHA-256 ' + digest[:12]}): "
+                    "a shrink changes the search only at E4"
+                )
+        return _shrunk(self.spec, edits)
 
     def _write_design(self, e4: E4Fields, screening: dict, config: dict) -> None:
         if (
@@ -405,7 +454,12 @@ class Search:
             self.record.set("search_id", self.search_id)
         if self.record.get("seed") != self.settings.seed:
             self.record.set("seed", self.settings.seed)
-        self.record.set("e4", e4.as_json())
+        fields: dict[str, Any] = {"e4": e4.as_json()}
+        if "e4" not in self.record.data:  # E4's first write freezes the shrinks it applied
+            digest = _spec_edits_read(self.record)[1]
+            if digest is not None:
+                fields[SPEC_EDITS_SHA256] = digest
+        self.record.update(fields)
         # A retry can rebuild screening once the archived algorithm identifies these fields.
         self.record.write_config(config)
         self.record.write_screening(screening)
