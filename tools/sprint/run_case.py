@@ -80,7 +80,8 @@ Flags:
   --free-rounds        on or off, passed to loop
   --drawing-to-builder, --web
                        development only: the open-book switches, passed to loop; either
-                       one makes the book "open" (run_case_command.json, key "book")
+                       one makes the book "open" (run_case_command.json, key "book");
+                       --drawing-to-builder needs --agents on (the builder), as loop does
   --stop-after         the last stage before audit: for a development case any stage from
                        checks to search (default dry_run); for a test only dry_run (a
                        base-case attempt; TEST_STOP_AFTER)
@@ -1448,6 +1449,9 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
                 raise Refused(f"{flag} is for a development case only")
         if args.agents != "on" or not args.live_llm:
             raise Refused("a test runs with its four agents on: give --agents on --live-llm")
+    if args.drawing_to_builder and args.agents != "on":
+        # stage loop refuses it too (B-S1's 2eafb5f), but only after the fork, basis and d0
+        raise Refused("--drawing-to-builder needs --agents on (the builder)")
     for name in ("image", "workbook", "answers", "source_sheet", "reactions", "variables"):
         path = getattr(args, name)
         if path is None:

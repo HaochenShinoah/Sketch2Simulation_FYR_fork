@@ -612,7 +612,7 @@ def test_book_and_remark_go_into_the_command_record(tmp_path):
     assert "audit_open_book" not in [c["child"] for c in setup.children()]
     for flag in ("--web", "--drawing-to-builder"):
         other = Setup(tmp_path / flag.strip("-"))
-        assert other.main(flag) == 0
+        assert other.main(flag, agents=True) == 0  # the builder needs the agents on
         assert other.json("run_case_command.json")["book"] == "open"
         assert other.json("base/handover.json")["book"] == "open"
         audit = next(line for line in other.status() if line["stage"] == "audit")
@@ -625,6 +625,17 @@ def test_a_test_takes_no_open_book_switch(tmp_path, flag):
     setup.test_kind()
     extra = [flag] if flag != "--variables" else [flag, str(setup.case["answers"])]
     assert setup.main(*extra, kind="test") == run_case.EXIT["refused"]
+
+
+def test_the_drawing_to_the_builder_is_refused_without_the_agents_before_any_stage(tmp_path, capsys):
+    """Stage loop refuses --drawing-to-builder without --agents on (B-S1's 2eafb5f); the chain
+    refuses it at its free checks, before the fork, and not hours later at stage loop."""
+    setup = Setup(tmp_path)
+    assert setup.main("--drawing-to-builder", "--agents", "off") == run_case.EXIT["refused"]
+    assert "refused: --drawing-to-builder needs --agents on (the builder)" in capsys.readouterr().err
+    assert not setup.run.exists()
+    assert setup.main("--drawing-to-builder", agents=True) == 0
+    assert "--drawing-to-builder" in setup.argv_of("loop")
 
 
 # ---------------------------------------------------------------- task 1, point 7: status and the hash chain
