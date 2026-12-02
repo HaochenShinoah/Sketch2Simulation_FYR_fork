@@ -1,10 +1,18 @@
 """The reaction step of the build stage (STRUCTURE.md, section 8).
 
-One reaction set is built from the user's kinetics inside one basis change, under a new
-name made from the reactor's unit id. It is attached to every plug-flow bed of that
-reactor. Each bed's volume is written through its tube length. After the release the
-beds are read, and each bed is sized by trial towards the bed-exit temperature limit of
-the user sheet: one trial is hold, write the length, release, read.
+Mode ``build``: one reaction set is built from the user's kinetics inside one basis
+change, under a new name made from the reactor's unit id. It is attached to every
+plug-flow bed of that reactor. Each bed's volume is written through its tube length.
+After the release the beds are read, and each bed is sized by trial towards the bed-exit
+temperature limit of the user sheet: one trial is hold, write the length, release, read.
+
+Mode ``closed_loop`` ("size on the closed loop") builds nothing: on the set and the beds
+that mode ``build`` made, it repeats the bed-by-bed sizing in passes until no bed is off
+its band, at most ``max_passes`` passes (the row BED-PASSES-MAX of step_defaults.csv
+unless the caller sets fewer). Sizing a later bed can move an earlier bed's outlet: that
+is why the passes repeat. The result is read from the end snapshot: ``met`` is true only
+when, at the end, every bed is within its band; each bed also carries its own ``met``
+from its last sizing (``sizing_met``), which a caller with one pass reads.
 
 The step holds no write of its own: every COM call goes through the door's block,
 ``block.call(label, fn, record)``, with the registry id of the member as its label, and
@@ -52,6 +60,10 @@ GAS_REGIMES = ("homogeneous_gas", "heterogeneous_catalytic")
 RATE_VOLUMES = ("bed_volume", "reactor_volume")
 BED_KEYS = ("volume_m3", "diameter_m", "pressure_drop_kPa", "segments")
 PARAM_KEYS = ("beds", "trial_budget")
+MODES = ("build", "closed_loop")
+CLOSED_LOOP_KEYS = ("trial_budget",)
+"""Mode ``closed_loop`` keeps each bed's geometry and its set: the agent chooses only the trial budget."""
+PASSES_ROW = "BED-PASSES-MAX"
 LAW_MEMBERS = (
     "ReactantStoichCoefValue",
     "ComponentForwardOrderValue",
@@ -381,22 +393,50 @@ def _number(rows: Mapping[str, Mapping[str, str]], row_id: str) -> float:
     return float(rows[row_id]["value"])
 
 
+def _passes_cap(rows: Mapping[str, Mapping[str, str]]) -> int:
+    try:
+        cap = float(rows[PASSES_ROW]["value"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ReactionStepError(f"step_defaults.csv row {PASSES_ROW}: no number ({type(error).__name__})") from error
+    if not (math.isfinite(cap) and cap == int(cap) and cap >= 1):
+        raise ReactionStepError(f"step_defaults.csv row {PASSES_ROW}: {cap!r} is not a whole number of at least 1")
+    return int(cap)
+
+
 def check_params(
     params: Mapping[str, Any], d0_record: Mapping[str, Any], reactions: Sequence[Reaction],
-    *, defaults: Mapping[str, Mapping[str, str]] | None = None,
+    *, defaults: Mapping[str, Mapping[str, str]] | None = None, mode: str = "build",
+    max_passes: int | None = None,
 ) -> list[str]:
-    """The problems of a parameter set (empty: valid). ``params``: ``beds`` (bed name to
-    ``volume_m3``, ``diameter_m``, ``pressure_drop_kPa``, ``segments``, each optional) and
-    ``trial_budget``. A value left out keeps HYSYS's own or takes the first-volume rule."""
+    """The problems of a parameter set (empty: valid). Mode ``build``: ``params`` holds
+    ``beds`` (bed name to ``volume_m3``, ``diameter_m``, ``pressure_drop_kPa``,
+    ``segments``, each optional) and ``trial_budget``; a value left out keeps HYSYS's own
+    or takes the first-volume rule. Mode ``closed_loop``: ``params`` holds only
+    ``trial_budget`` (each bed keeps its geometry); ``max_passes``, set by the caller's
+    part, is a whole number from 1 to the row BED-PASSES-MAX."""
     rows = load_defaults() if defaults is None else defaults
     problems: list[str] = []
+    if mode not in MODES:
+        return [f"mode {mode!r} is not one of {MODES}"]
     if not isinstance(params, Mapping):
         return ["params: not an object"]
-    problems += [f"params: unknown key {k!r}" for k in params if k not in PARAM_KEYS]
+    keys = PARAM_KEYS if mode == "build" else CLOSED_LOOP_KEYS
+    problems += [f"params: unknown key {k!r}" + (" (mode closed_loop keeps each bed's geometry; beds are given in mode build)"
+                                                 if k == "beds" else "") for k in params if k not in keys]
+    if mode == "build" and max_passes is not None:
+        problems.append("max_passes: only mode closed_loop sizes in passes")
+    if mode == "closed_loop":
+        try:
+            cap = _passes_cap(rows)
+            if max_passes is not None and (isinstance(max_passes, bool) or not isinstance(max_passes, int)
+                                           or not 1 <= max_passes <= cap):
+                problems.append(f"max_passes: {max_passes!r} is not a whole number from 1 to {cap} (row {PASSES_ROW})")
+        except ReactionStepError as error:
+            problems += list(error.problems)
     beds = {b.name for group in reactor_beds(d0_record).values() for b in group}
     if not beds:
         problems.append("the D0 record holds no plug-flow bed")
-    for name, values in (params.get("beds") or {}).items():
+    for name, values in ((params.get("beds") or {}) if mode == "build" else {}).items():
         if name not in beds:
             problems.append(f"beds.{name}: not a plug-flow bed of the D0 record")
             continue
@@ -622,22 +662,31 @@ def run(
     limits: Sequence[Limit] = (),
     defaults: Mapping[str, Mapping[str, str]] | None = None,
     clock: Callable[[], float] = time.monotonic,
+    mode: str = "build",
+    max_passes: int | None = None,
 ) -> dict[str, Any]:
     """The step (STRUCTURE.md section 8). Returns the record of STRUCTURE.md 4.6 (``step``, ``params``, ``result``,
-    ``ok``, ``seconds``, ``error``); the caller writes it. After an error the step ends an open basis change and
+    ``ok``, ``seconds``, ``error``); the caller writes it. ``mode`` (fixed by the caller's part): ``build`` builds
+    the set and sizes the beds; ``closed_loop`` sizes the existing beds in passes, at most ``max_passes`` (default:
+    the row BED-PASSES-MAX). ``ok`` is the result's ``met``. After an error the step ends an open basis change and
     releases a held solver; ``error.case_changed`` says that the case holds writes of the step (reset it to the
     checkpoint), and ``error.fatal`` that the case cannot be used (HYSYS gone, or the undo failed)."""
     begun = clock()
-    record: dict[str, Any] = {"step": STEP, "params": dict(params), "result": None, "ok": False, "seconds": 0.0, "error": None}
+    record: dict[str, Any] = {"step": STEP, "params": dict(params) if isinstance(params, Mapping) else params,
+                              "result": None, "ok": False, "seconds": 0.0, "error": None}
     rows = load_defaults() if defaults is None else defaults
-    problems = check_params(params, d0_record, reactions, defaults=rows)
+    problems = check_params(params, d0_record, reactions, defaults=rows, mode=mode, max_passes=max_passes)
     if problems:
         record["error"] = {"class": "refused", "problems": problems, "fatal": False, "case_changed": False}
         record["seconds"] = round(clock() - begun, 6)
         return record
     io = _Steps(block)
     try:
-        record["result"] = _execute(io, d0_record, reactions, params, limits, rows)
+        if mode == "closed_loop":
+            cap = _passes_cap(rows) if max_passes is None else int(max_passes)
+            record["result"] = _execute_closed_loop(io, d0_record, reactions, params, limits, rows, cap)
+        else:
+            record["result"] = _execute(io, d0_record, reactions, params, limits, rows)
         record["ok"] = bool(record["result"]["met"])
     except Exception as error:  # noqa: BLE001 - recorded; the caller decides
         gone = _server_gone(error) or any(c.__name__ in SESSION_ERRORS for c in type(error).__mro__)
@@ -783,6 +832,7 @@ def _execute(
                 geometry[bed.name] = _rewrite_volume(io, bed, geometry[bed.name], first[bed.name])
         results.append(_size(io, bed, laws, order, density, geometry[bed.name], target, tol, budget, held[bed.name]))
     return {
+        "mode": "build",
         "set_name": set_name,
         "reactions": [asdict(law) for law in laws],
         "law_after_release": after,
@@ -790,6 +840,91 @@ def _execute(
         "target": None if target is None else asdict(target),
         "beds": results,
         "met": all(r["met"] for r in results),
+    }
+
+
+def _execute_closed_loop(
+    io: _Steps, d0_record: Mapping[str, Any], reactions: Sequence[Reaction], params: Mapping[str, Any],
+    limits: Sequence[Limit], rows: Mapping[str, Mapping[str, str]], cap: int,
+) -> dict[str, Any]:
+    """Mode ``closed_loop``: the set and the beds that mode ``build`` made are read (nothing is built); then passes of
+    the bed-by-bed sizing in flow order, each bed from its present length with the same trial search, band and
+    budget as mode ``build``; after each pass every bed is read again (the snapshot); another pass while a bed is off
+    its band, at most ``cap`` passes. The last snapshot is the result."""
+    groups = reactor_beds(d0_record)
+    if len(groups) != 1:
+        raise ReactionStepError(f"the step takes one reactor at a time; the D0 record holds {sorted(groups)}")
+    [(unit_id, beds)] = groups.items()
+    laws = [build_law(r) for r in reactions]
+    order = list(d0_record["component_order"])
+    set_name = _set_name(unit_id)
+    budget = params.get("trial_budget") or int(_number(rows, "BED-TRIALS"))
+    tol = _number(rows, "BED-SIZE-TOL-K")
+    target = _target(limits, unit_id)
+    density = any(law.basis == "concentration" for law in laws)
+    # 1. the start reads, solver free: the set and its reactions, each bed's set
+    bm, rpm, package = io.managers()
+    if set_name not in _names(io.call("reaction_package_manager.ReactionSets.Names.get", lambda: rpm.ReactionSets.Names)):
+        raise ReactionStepError(f"the case holds no reaction set named {set_name!r}: mode closed_loop sizes the beds "
+                                "that mode build made")
+    present = _names(io.call("reaction_package_manager.Reactions.Names.get", lambda: rpm.Reactions.Names))
+    missing = [law.reaction for law in laws if law.reaction not in present]
+    if missing:
+        raise ReactionStepError(f"the case holds no reactions named {missing}: mode closed_loop sizes the beds that "
+                                "mode build made")
+    for bed in beds:
+        op = io.operation(bed.name)
+        ref = io.call("pfr.ReactionSet.get", lambda op=op: op.ReactionSet, name=bed.name)
+        held_name = None if ref is None else str(io.call("reaction_set.name.get", lambda: ref.name, name=bed.name))
+        if held_name != set_name:
+            raise ReactionStepError(f"{bed.name}: its reaction set reads {held_name!r}, not {set_name!r}")
+    # 2. the passes
+    passes: list[dict[str, Any]] = []
+    last: dict[str, dict[str, Any]] = {}
+    trials: dict[str, list[dict[str, Any]]] = {bed.name: [] for bed in beds}
+    start: dict[str, Any] = {}
+    snapshot: list[dict[str, Any]] = []
+    for k in range(1, cap + 1):
+        sized = []
+        for bed in beds:
+            op = io.operation(bed.name)
+            held = {
+                "tubes": io.call("pfr.NumberOfTubes.get", lambda op=op: op.NumberOfTubes, name=bed.name),
+                "diameter_m": io.call("pfr.TubeDiameterValue.get", lambda op=op: op.TubeDiameterValue, name=bed.name),
+                "length_m": io.call("pfr.TubeLengthValue.get", lambda op=op: op.TubeLengthValue, name=bed.name),
+                "void_fraction": io.call("pfr.VoidFraction.get", lambda op=op: op.VoidFraction, name=bed.name),
+            }
+            D, N, L = _known(held["diameter_m"]), _known(held["tubes"]), _known(held["length_m"])
+            if D is None or not D > 0 or N is None or N < 1 or N != int(N) or L is None or not L > 0:
+                raise ReactionStepError(f"{bed.name}: diameter {held['diameter_m']!r}, tube count {held['tubes']!r} or "
+                                        f"length {held['length_m']!r} does not allow a sizing")
+            geom = {"diameter_m": D, "tubes": int(N), "area_m2": math.pi / 4.0 * D**2 * N, "length_m": L}
+            start.setdefault(bed.name, L * geom["area_m2"])
+            one = _size(io, bed, laws, order, density, geom, target, tol, budget, held)
+            trials[bed.name] += [{**t, "pass": k} for t in one["trials"]]
+            last[bed.name] = one
+            sized.append({**{key: v for key, v in one.items() if key != "trials"}, "trial_count": len(one["trials"])})
+        snapshot = [_bed_now(io, bed, laws, order, target, tol) for bed in beds]
+        off = [b["name"] for b in snapshot if target is not None and not (b["solved"] and _within(b["outlet_temperature_C"], target, tol))]
+        passes.append({
+            "pass": k, "beds": sized, "trials": sum(s["trial_count"] for s in sized), "off": off,
+            "after": [{key: b[key] for key in ("name", "volume_m3", "outlet_temperature_C", "solved", "met")} for b in snapshot],
+        })
+        if not off:
+            break
+    out = [{**b, "sizing_met": last[b["name"]]["met"], "start_volume_m3": start[b["name"]], "trials": trials[b["name"]]}
+           for b in snapshot]
+    return {
+        "mode": "closed_loop",
+        "set_name": set_name,
+        "target": None if target is None else asdict(target),
+        "band_K": 2 * tol,
+        "max_passes": cap,
+        "passes": passes,
+        "settled": not passes[-1]["off"],
+        "beds": out,
+        "sizings_met": all(b["sizing_met"] for b in out),
+        "met": all(b["met"] for b in out),
     }
 
 
@@ -864,6 +999,41 @@ def _read_bed(io: _Steps, bed: Bed, order) -> dict[str, Any]:
     return {"inlet": inlet, "outlet": outlet, "known": known and outlet["known"] and inlet["known"]}
 
 
+def _within(T: float | None, target: Limit | None, tol: float) -> bool:
+    """A bed's exit inside its band: never past the limit and at most 2 x tol inside it (with no limit: always)."""
+    if target is None:
+        return True
+    if T is None:
+        return False
+    sign = 1.0 if target.bound == "max" else -1.0
+    return sign * (T - target.value) <= 0 and abs(T - target.value) <= 2 * tol
+
+
+def _met(solved: bool, conversion: float | None, T: float | None, target: Limit | None, tol: float) -> bool:
+    """A bed is met when its outlet is known, the base component reacts, and its exit is inside its band."""
+    return bool(solved) and (conversion or 0.0) > 0.0 and _within(T, target, tol)
+
+
+def _bed_now(io: _Steps, bed: Bed, laws: Sequence[Law], order, target: Limit | None, tol: float) -> dict[str, Any]:
+    """One bed as HYSYS holds it now: its outlet, its volume from the read-back geometry, and ``met``."""
+    op = io.operation(bed.name)
+    read = _read_bed(io, bed, order)
+    tubes = _known(io.call("pfr.NumberOfTubes.get", lambda: op.NumberOfTubes, name=bed.name))
+    diameter = _known(io.call("pfr.TubeDiameterValue.get", lambda: op.TubeDiameterValue, name=bed.name))
+    length = _known(io.call("pfr.TubeLengthValue.get", lambda: op.TubeLengthValue, name=bed.name))
+    void = _known(io.call("pfr.VoidFraction.get", lambda: op.VoidFraction, name=bed.name))
+    volume = None if None in (tubes, diameter, length) else math.pi / 4.0 * diameter**2 * length * tubes
+    base = laws[0].base
+    conversion = None
+    if read["known"] and read["inlet"]["flows"].get(base):
+        conversion = 1.0 - read["outlet"]["flows"][base] / read["inlet"]["flows"][base]
+    solved = bool(read["known"])
+    T = read["outlet"]["T_C"]
+    return {"name": bed.name, "inlet": bed.inlet, "outlet": bed.outlet, "solved": solved,
+            "met": _met(solved, conversion, T, target, tol), "volume_m3": volume, "diameter_m": diameter,
+            "tubes": tubes, "void_fraction": void, "outlet_temperature_C": T, "conversion": conversion}
+
+
 def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None, tol: float, budget: int,
           held: Mapping[str, Any]) -> dict[str, Any]:
     op = io.operation(bed.name)
@@ -898,10 +1068,7 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
             trial(best["length_m"])
     last = trials[-1]
     solved = bool(last["known"])
-    reacted = (last.get("conversion") or 0.0) > 0.0
-    met = solved and reacted and (target is None or (
-        sign * (last["outlet_temperature_C"] - target.value) <= 0
-        and abs(last["outlet_temperature_C"] - target.value) <= 2 * tol))
+    met = _met(solved, last.get("conversion"), last["outlet_temperature_C"], target, tol)
     tubes = _known(io.call("pfr.NumberOfTubes.get", lambda: op.NumberOfTubes, name=bed.name))
     diameter = _known(io.call("pfr.TubeDiameterValue.get", lambda: op.TubeDiameterValue, name=bed.name))
     length = _known(io.call("pfr.TubeLengthValue.get", lambda: op.TubeLengthValue, name=bed.name))

@@ -299,3 +299,181 @@ def test_an_iteration_count_read_as_a_one_element_tuple_is_a_number() -> None:
     hysys.step_solve = solve
     record = rc.close(h.FakeBlock(hysys), d0_record(), {"recycle": "LOOP-1", "max_iterations": 15})
     assert record["ok"] and record["result"]["iterations"] == 1 and record["result"]["max_iterations"] == 15
+
+
+# -- the mode "seed without an estimate" and the loop test (amendment 11, 11.3) ----------------------------------------
+#
+# An invented flowsheet with three Recycles: a gas loop without a column (LOOP-1), a liquid loop through a column
+# (LOOP-2) and a pump-return loop (LOOP-3), coupled through one feed mixer, and a second column on a side branch that
+# leaves the gas loop and never returns.
+
+UNITS = {
+    "Gas machine": (["Loop one guess"], ["Gas machine out"]),
+    "Gas splitter": (["Gas machine out"], ["Gas to mixer", "Gas to side"]),
+    "Feed mixer": (["Fresh gas", "Gas to mixer", "Pumped liquid"], ["Mixed feed"]),
+    "Reactor bed": (["Mixed feed"], ["Hot effluent"]),
+    "Separator": (["Hot effluent"], ["Separator liquid", "Separator gas"]),
+    "Gas tee": (["Separator gas"], ["Loop one in", "Purge"]),
+    "Column one": (["Separator liquid"], ["Column top", "Loop two in"]),
+    "Liquid drum": (["Fresh liquid", "Loop two guess", "Loop three guess"], ["Drum out"]),
+    "Pump": (["Drum out"], ["Pump out"]),
+    "Pump tee": (["Pump out"], ["Pumped liquid", "Loop three in"]),
+    "Side column": (["Gas to side"], ["Side top", "Side bottom"]),
+}
+LOOPS = {"LOOP-1": ("Loop one", "Loop one in", "Loop one guess"),
+         "LOOP-2": ("Loop two", "Loop two in", "Loop two guess"),
+         "LOOP-3": ("Loop three", "Loop three in", "Loop three guess")}
+
+
+def flowsheet_record(units=UNITS, loops=LOOPS, cols=("Column one", "Side column")) -> dict:
+    ops = {name: {"type": "mixerop", "feeds": list(f), "products": list(p)} for name, (f, p) in units.items()}
+    ht = {}
+    for uid, (name, inlet, estimate) in loops.items():
+        ops[name] = {"type": "recycle", "feeds": [inlet], "products": [estimate]}
+        ht[uid] = {"hysys_name": name, "type": "recycle", "tear_stream": f"{uid} tear", "inlet": inlet,
+                   "estimate": {"hysys_name": estimate}}
+    return {"component_order": list(ORDER), "structure_operations": ops, "handle_table": {"units": ht},
+            "columns": {f"COL-{i}": {"hysys_name": c} for i, c in enumerate(cols, 1)},
+            "completion": {"tears": [{"stream_id": f"{uid} tear", "recycle_unit": uid} for uid in loops]}}
+
+
+def known(stream: EstimateStream, T: float, P: float, F: float, x: list[float]) -> EstimateStream:
+    stream.Temperature.value, stream.Pressure.value, stream.MolarFlow.value, stream.x = T, P, F, list(x)
+    return stream
+
+
+class SeedFake:
+    """What ``h.FakeBlock`` drives, for the flowsheet above: every stream readable, the fresh feeds known (and the
+    pumped liquid, which an estimate reaches, known with the largest flow, so that the rule must pass it over)."""
+
+    def __init__(self) -> None:
+        names = {s for f, p in UNITS.values() for s in (*f, *p)} | {s for _, i, e in LOOPS.values() for s in (i, e)}
+        self.streams = {name: EstimateStream() for name in names}
+        known(self.streams["Fresh gas"], 30.0, 2000.0, 100.0, [0.0, 0.9, 0.1])
+        known(self.streams["Fresh liquid"], 25.0, 150.0, 50.0, [1.0, 0.0, 0.0])
+        known(self.streams["Pumped liquid"], 60.0, 2500.0, 500.0, [0.5, 0.0, 0.5])
+        self.recycles = {name: Recycle() for name, _, _ in LOOPS.values()}
+        columns_ = {name: SimpleNamespace(ColumnFlowsheet=ColumnFlowsheet()) for name in ("Column one", "Side column")}
+        self.step_case = SimpleNamespace(Flowsheet=SimpleNamespace(Operations=Items({**self.recycles, **columns_}),
+                                                                   MaterialStreams=Items(self.streams)))
+        self.step_held = False
+        self.step_releases = 0
+
+    def step_solve(self) -> None:
+        self.step_releases += 1
+
+
+def test_the_loop_test_splits_the_coupled_loops_as_the_long_order_closes_them() -> None:
+    record = flowsheet_record()
+    split = rc.closing_order(record)
+    assert split["without_column"] == ["LOOP-1", "LOOP-3"] and split["through_column"] == ["LOOP-2"]
+    loops = split["loops"]
+    assert loops["LOOP-2"]["columns"] == ["Column one"] and loops["LOOP-2"]["closed_before"] == ["LOOP-1"]
+    assert "Side column" not in loops["LOOP-1"]["units"]  # a side branch that leaves the loop and never returns
+    assert set(loops["LOOP-3"]["units"]) == {"Liquid drum", "Pump", "Pump tee", "Loop three"}
+    assert {"Gas machine", "Gas splitter", "Feed mixer", "Reactor bed", "Separator", "Gas tee", "Loop one"} == set(
+        loops["LOOP-1"]["units"])
+    assert rc.loop_through_column(record, "LOOP-2") and not rc.loop_through_column(record, "LOOP-1")
+    # with the liquid loop closed first, the gas loop would run through the column: why the order matters
+    assert rc.loop_through_column(record, "LOOP-1", closed=["LOOP-2"])
+    assert rc.closing_order(record, ["LOOP-3", "LOOP-2", "LOOP-1"])["through_column"] == ["LOOP-2"]
+
+
+def test_a_cycle_with_two_tears_runs_through_the_later_one() -> None:
+    units = {"Unit A": (["A in"], ["A out"]), "Unit B": (["A out"], ["B out"]),
+             "Column one": (["Col in"], ["Col top", "C feed"]), "Unit C": (["C feed"], ["C out"])}
+    loops = {"LOOP-1": ("Loop one", "C out", "A in"), "LOOP-2": ("Loop two", "B out", "Col in")}
+    record = flowsheet_record(units, loops, cols=("Column one",))
+    split = rc.closing_order(record)
+    assert split["without_column"] == ["LOOP-1"] and split["through_column"] == ["LOOP-2"]
+    assert split["loops"]["LOOP-1"]["units"] == []  # its only cycle is cut at the other tear while that one is ignored
+
+
+def test_the_loop_test_refuses_what_the_record_does_not_hold() -> None:
+    record = flowsheet_record()
+    for call in (lambda: rc.loop_units(record, "LOOP-9"), lambda: rc.closing_order(record, ["LOOP-1", "LOOP-1"]),
+                 lambda: rc.loop_units(record, "LOOP-1", closed=["LOOP-8"])):
+        try:
+            call()
+        except rc.RecycleStepError:
+            continue
+        raise AssertionError("no named stop")
+    broken = flowsheet_record()
+    broken["structure_operations"]["Gas machine"]["feeds"] = []
+    try:
+        rc.loop_units(broken, "LOOP-1")
+    except rc.RecycleStepError as error:
+        assert "estimate stream" in str(error)
+    else:
+        raise AssertionError("no named stop")
+
+
+def test_a_cold_seed_copies_the_largest_known_inlet_that_no_estimate_reaches() -> None:
+    hysys = SeedFake()
+    block = h.FakeBlock(hysys)
+    record = rc.seed(block, flowsheet_record(), {"estimates": {"LOOP-1": rc.COLD_SEED, "LOOP-2": rc.COLD_SEED,
+                                                               "LOOP-3": ESTIMATE}})
+    assert record["ok"] and record["error"] is None, record["error"]
+    loops = record["result"]["recycles"]
+    seed = loops["LOOP-1"]["cold_seed"]
+    assert seed["found"] and seed["source_stream"] == "Fresh gas" and seed["unit"] == "Feed mixer"
+    assert seed["path"] == ["Gas machine", "Gas splitter", "Feed mixer"] and seed["rule"] == "recycle_step.cold_seed"
+    fraction = float(rc.load_defaults()["RECYCLE-SEED-FRACTION"]["value"])
+    s = hysys.streams["Loop one guess"]
+    assert (s.Temperature.value, s.Pressure.value, s.x) == (30.0, 2000.0, [0.0, 0.9, 0.1])
+    assert abs(s.MolarFlow.value - fraction * 100.0) < 1e-12
+    assert loops["LOOP-2"]["cold_seed"]["source_stream"] == "Fresh liquid" and loops["LOOP-2"]["source"] == "rule"
+    assert loops["LOOP-3"]["source"] == "llm" and record["result"]["held"] is True and hysys.step_releases == 0
+    writes = [e for e in block.log if e.get("access") == "put"]
+    rule = {(e["name"], e["source"], e["ref"]) for e in writes if e["name"] == "Loop one guess"}
+    assert rule == {("Loop one guess", "rule", "recycle_step.cold_seed")}
+    assert {e["ref"] for e in writes if e["name"] == "Loop three guess"} == {
+        f"params.estimates.LOOP-3.{k}" for k in ("T_C", "P_kPa", "molar_flow_kgmole_h", "composition")}
+    # the seeds are derived before any write, and the inlet that an estimate reaches is never read
+    begun = [(e["label"], e.get("name")) for e in block.log if e.get("event") == "begin"]
+    first_write = next(i for i, (label, _) in enumerate(begun) if ".SetValue" in label)
+    last_read = max(i for i, (_, name) in enumerate(begun) if name in ("Fresh gas", "Fresh liquid"))
+    assert last_read < first_write and "Pumped liquid" not in {name for _, name in begun}
+
+
+def test_a_cold_seed_with_no_known_inlet_keeps_hysys_values_and_says_so() -> None:
+    hysys = SeedFake()
+    hysys.streams["Fresh gas"].Temperature.value = None
+    block = h.FakeBlock(hysys)
+    record = rc.seed(block, flowsheet_record(), {"estimates": {"LOOP-1": rc.COLD_SEED}})
+    entry = record["result"]["recycles"]["LOOP-1"]
+    assert record["ok"] and entry["cold_seed"]["found"] is False and "kept" in entry and "written" not in entry
+    assert entry["cold_seed"]["path"][:3] == ["Gas machine", "Gas splitter", "Feed mixer"]
+    assert record["result"]["held"] is False and not [e for e in block.log if e.get("access") == "put"]
+
+
+def test_seed_under_the_callers_hold_takes_no_hold_of_its_own() -> None:
+    hysys = SeedFake()
+    block = h.FakeBlock(hysys)
+    record = rc.seed(block, flowsheet_record(), {"estimates": {"LOOP-1": rc.COLD_SEED}}, held_by_caller=True)
+    assert record["ok"] and record["result"]["held"] is True and record["result"]["held_by_caller"] is True
+    assert "hold" not in labels(block) and hysys.step_held is False and hysys.step_releases == 0
+
+
+def test_the_answer_cold_seed_and_its_fraction_row_are_checked() -> None:
+    record = flowsheet_record()
+    assert rc.check_params("seed", {"estimates": {"LOOP-1": "cold_seed"}}, record) == []
+    text = " ".join(rc.check_params("seed", {"estimates": {"LOOP-1": "warm_seed"}}, record))
+    assert "neither the answer 'cold_seed'" in text
+    rows = rc.load_defaults()
+    for bad in ("0", "2", "x", ""):
+        broken = {**rows, "RECYCLE-SEED-FRACTION": {**rows["RECYCLE-SEED-FRACTION"], "value": bad}}
+        assert rc.check_params("seed", {"estimates": {"LOOP-1": "cold_seed"}}, record, defaults=broken), bad
+    other = {**rows, "RECYCLE-SEED-FRACTION": {**rows["RECYCLE-SEED-FRACTION"], "value": "0.05"}}
+    hysys = SeedFake()
+    seeded = rc.seed(h.FakeBlock(hysys), record, {"estimates": {"LOOP-1": "cold_seed"}}, defaults=other)
+    assert seeded["ok"] and abs(hysys.streams["Loop one guess"].MolarFlow.value - 5.0) < 1e-12
+
+
+def test_the_public_rule_reads_only() -> None:
+    hysys = SeedFake()
+    block = h.FakeBlock(hysys)
+    seed = rc.cold_seed(block, flowsheet_record(), "LOOP-3")
+    assert seed["found"] and seed["source_stream"] == "Fresh liquid"
+    assert seed["values"]["composition"] == {"Comp-A": 1.0, "Comp-B": 0.0, "Comp-C": 0.0}
+    assert not [e for e in block.log if e.get("access") == "put"] and "hold" not in labels(block)

@@ -356,3 +356,109 @@ def test_a_geometry_get_with_another_error_is_not_taken_as_unset() -> None:
     record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),))
     assert record["ok"] is False and record["error"] is not None
     assert not [e for e in block.log if e.get("label") == "pfr.TubeDiameterValue.put"]
+
+
+# -- mode closed_loop ("size on the closed loop") -------------------------------------------------------
+
+
+class LoopFake(h.StepFakeHysys):
+    """The two beds on a closed loop: the feed's temperature rises with the last bed's conversion (a feed heated by the
+    product), so that sizing the later bed moves the earlier bed's outlet. Fixture numbers, not HYSYS results."""
+
+    COUPLING_K = 40.0
+
+    def __init__(self, beds, T0: float = 300.0) -> None:
+        self.T0, self.feed_flows = T0, {"Comp-A": 0.02, "Comp-B": 0.05}
+        super().__init__(order=h.ORDER, base="Comp-A", product="Comp-C", beds=beds, feed=(beds[0][1], T0, 900.0, self.feed_flows))
+
+    def step_solve(self) -> None:
+        last = self.step_case.Flowsheet.Operations.items[self.step_beds[-1][0]]
+        x = 1.0 - math.exp(-last.volume / self.V_SCALE) if last.ReactionSet is not None and last.volume > 0 else 0.0
+        self.step_case.Flowsheet.MaterialStreams.items[self.step_beds[0][1]].set(self.T0 + self.COUPLING_K * x, 900.0, self.feed_flows)
+        super().step_solve()
+
+
+LOOP_LIMIT = 360.0
+
+
+def _built_loop():
+    hysys = LoopFake(TWO_BEDS)
+    block = h.FakeBlock(hysys)
+    built = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(LOOP_LIMIT),))
+    assert built["error"] is None, built["error"]
+    return hysys, block
+
+
+def _in_band(T: float) -> bool:
+    tol = float(rs.load_defaults()["BED-SIZE-TOL-K"]["value"])
+    return LOOP_LIMIT - 2 * tol - 1e-9 <= T <= LOOP_LIMIT
+
+
+def test_closed_loop_repeats_the_passes_until_no_bed_is_off_its_band_and_builds_nothing() -> None:
+    hysys, block = _built_loop()
+    start = len(block.log)
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(LOOP_LIMIT),), mode="closed_loop")
+    assert record["error"] is None, record["error"]
+    result = record["result"]
+    assert result["mode"] == "closed_loop" and result["settled"] and result["met"] and record["ok"]
+    assert result["max_passes"] == int(rs.load_defaults()["BED-PASSES-MAX"]["value"])
+    passes = result["passes"]
+    assert 2 <= len(passes) <= result["max_passes"] and passes[0]["off"] == ["Bed-A"] and passes[-1]["off"] == []
+    assert [b["name"] for b in result["beds"]] == ["Bed-A", "Bed-B"]
+    for bed in result["beds"]:
+        assert bed["solved"] and bed["met"] and bed["sizing_met"] and _in_band(bed["outlet_temperature_C"])
+        assert bed["volume_m3"] > 0 and bed["conversion"] > 0 and {t["pass"] for t in bed["trials"]} <= set(range(1, len(passes) + 1))
+        assert set(bed) >= {"name", "inlet", "outlet", "solved", "met", "volume_m3", "diameter_m", "tubes", "void_fraction",
+                            "outlet_temperature_C", "conversion", "trials"}
+    labels = [e["label"] for e in block.log[start:] if e.get("event") == "begin"]
+    for built_only in ("basis_manager.StartBasisChange.call", "reaction_package_manager.ReactionSets.Add.call",
+                       "reaction_package_manager.Reactions.Add.call", "pfr.ReactionSet.put"):
+        assert built_only not in labels
+    writes = {(e["label"], e["source"]) for e in block.log[start:] if e.get("access") == "put"}
+    assert writes == {("pfr.TubeLengthValue.put", "rule")}
+
+
+def test_closed_loop_with_one_pass_gives_each_beds_own_met_and_reads_the_end_from_the_snapshot() -> None:
+    hysys, block = _built_loop()
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {"trial_budget": 12}, limits=(limit(LOOP_LIMIT),),
+                    mode="closed_loop", max_passes=1)
+    assert record["error"] is None, record["error"]
+    result = record["result"]
+    assert len(result["passes"]) == 1 and result["max_passes"] == 1
+    assert result["sizings_met"] and all(b["sizing_met"] for b in result["beds"])
+    assert not result["settled"] and not result["met"] and not record["ok"]  # the later bed moved the earlier one
+    first = result["beds"][0]
+    assert not first["met"] and not _in_band(first["outlet_temperature_C"]) and result["passes"][0]["off"] == ["Bed-A"]
+
+
+def test_closed_loop_on_a_case_without_the_set_is_a_named_stop_with_no_write() -> None:
+    hysys = LoopFake(TWO_BEDS)
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(LOOP_LIMIT),), mode="closed_loop")
+    assert record["error"]["class"] == "stop" and "mode build" in " ".join(record["error"]["problems"])
+    assert record["error"]["case_changed"] is False and not [e for e in block.log if e.get("access") == "put"]
+
+
+def test_closed_loop_parameters_and_the_mode_are_checked_before_any_com_call() -> None:
+    d0, rxn = h.d0_record(TWO_BEDS), [h.reaction()]
+    cap = int(rs.load_defaults()["BED-PASSES-MAX"]["value"])
+    assert rs.check_params({"trial_budget": 5}, d0, rxn, mode="closed_loop", max_passes=1) == []
+    assert rs.check_params({}, d0, rxn, mode="closed_loop", max_passes=cap) == []
+    for bad in (0, cap + 1, True, 1.0):
+        assert rs.check_params({}, d0, rxn, mode="closed_loop", max_passes=bad)
+    text = " ".join(rs.check_params({"beds": {"Bed-A": {"volume_m3": 2.0}}}, d0, rxn, mode="closed_loop"))
+    assert "'beds'" in text and "mode build" in text
+    assert rs.check_params({}, d0, rxn, mode="resize") and rs.check_params({}, d0, rxn, max_passes=2)
+    block = h.FakeBlock(LoopFake(TWO_BEDS))
+    record = rs.run(block, d0, rxn, {"beds": {}}, limits=(limit(LOOP_LIMIT),), mode="closed_loop")
+    assert record["error"]["class"] == "refused" and block.log == []
+    rows = {**rs.load_defaults(), "BED-PASSES-MAX": {**rs.load_defaults()["BED-PASSES-MAX"], "value": "0"}}
+    assert rs.check_params({}, d0, rxn, mode="closed_loop", defaults=rows)
+
+
+def test_closed_loop_with_no_limit_reads_the_beds_in_one_pass() -> None:
+    hysys, block = _built_loop()
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, mode="closed_loop")
+    result = record["result"]
+    assert record["error"] is None and len(result["passes"]) == 1 and result["settled"] and result["met"]
+    assert all(len(b["trials"]) == 1 for b in result["beds"]) and result["target"] is None
