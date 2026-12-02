@@ -848,3 +848,46 @@ This replaces 12.4. One run at a time, with the marker files. The streams that u
 ### 13.5 Usage on machine A
 
 The guard stays (`TIMELINE.md`, section 3, point 6): from 88 % of the account's week P-S1 and A-S2 pause at a step boundary; from 92 % every session pauses with its RESUME block written. Haochen switches machine A to the second account when the advising session asks for it, and before he sleeps when the account stands above about half of its week.
+
+## 14. Notices of the advising session of 2 December, about 15:10: the prompt files follow amendment 13; three notices to streams
+
+Written by the advising session on 2 December 2026. It holds no decision of Haochen and it changes no rule. 14.1 says which pages now follow amendment 13. 14.2 to 14.4 are notices and requests to four streams. Each stream that is named records its item in its progress note under "Decisions received". `RULES.md` wins over this amendment. The custodian does not read this file.
+
+### 14.1 Pages that now follow amendment 13
+
+1. `START_PROMPTS.md`. Section A: points 1, 7 and 9, and a new point 10 (the first message of a session that the advising session starts). Section C: machine C runs C-R only, and the prompt for R-S1 on machine C is withdrawn. Section D: a prompt for R-S1 on machine A; all streams at once; the HYSYS order of 13.3. Every prompt now names "amendments 10 to 13, and any later one", and its line "At the start of every step" tells the session to read each new amendment.
+2. A session that already runs changes nothing because of point 1 of this list: it has these lines from its start message, or from the line that Haochen pasted under its prompt.
+3. The startup folder `startup/`: its prompts are copies of `START_PROMPTS.md` of the same commit. Laptop C gets one prompt (C-R), and no copy of R-S1's run folders.
+4. `RULES.md`: section 1 (the line of Wed 2 Dec), section 4 (R-S1's row) and section 6 (R-S1's folders). The order of reading in section 3 now says "amendments 10 to the last one".
+5. Not yet in line: R-S1's brief, `TIMELINE.md` (sections 3, 4, 4a and 7), `setup/MACHINE_SETUP.md` and the owner machines in `PARTS.md`. Until a later push, read them with the table of amendment 13, 13.2.
+
+### 14.2 A-S1: what a closed session left
+
+On 2 December at about 14:36 a session of stream A-S1 was opened by mistake on R-S1's folder. Haochen closed it at about 14:45. The advising session read from the files what it left. The session of A-S1 that runs now did none of this.
+
+1. The folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_s1_m4_r1` exists. It was created at 14:41:16. It holds 29 files; the source `runs\cs4_s1_m4` holds 27. Its newest file is `dryrun.txt`, written at 14:41:52. Its files seem to lie one level deeper, in a folder `cs4_s1_m4` inside it.
+2. `C:\work\wt_a_runs` was switched at 14:41:35 from ab345fc to dec296a (its reflog shows it). No marker file exists.
+3. No search and no HYSYS run was started: at 14:49 no python process ran on machine A.
+
+What A-S1 does:
+
+1. Before your HYSYS turn, compare the copy with the source, file by file (SHA-256). You may use `runs\cs4_s1_m4_r1` only if every file of the source is in the copy with an equal hash, at the place where your launcher expects it.
+2. If that is not so: do not repair the folder and do not delete it. Make a new copy named `runs\cs4_s1_m4_r2`, use that one, and write both facts in your note. The advising session then corrects the name in amendment 12, 12.2, item 7.1.
+3. Set `C:\work\wt_a_runs` to the commit that your run needs when you hold the marker, and write the switch in your note (amendment 13, 13.3, point 3).
+
+For every stream that uses HYSYS on machine A: the two `AspenHysys.exe` processes that were started on 13 and 17 November are not yours. Never end them.
+
+### 14.3 B-S1 and B-S2: no citation enters a prompt
+
+The workbook of a user sheet has a cell that says where each value was found (its `source` cell: a page or a table of the published problem text). The custodian of the cs4 sheet asked whether such a citation may reach a model (its question S7). The advising session's answer of 14:17: no. An agent gets a value with its name and its unit, and never the citation.
+
+Request to B-S1 (the values agent and the builder's prompts) and to B-S2 (the basis agent, the reviewer agent, A1, A2 and A3): check in your code that no prompt of yours carries a `source` cell of the workbook, and write the result in your note in one line. If a prompt carries one, name the prompt, and remove the cell at your next step, with a stand-in test that fails first.
+
+### 14.4 C-R: two forms of a value that the prompt audit must find
+
+The custodian of the cs4 sheet reported two things (its question S9; the advising session passed them on at 14:17):
+
+1. A number in a JSON file drops a final zero that the printed sheet shows.
+2. Some values are printed both as a fraction and as a percentage.
+
+Request to C-R, who owns the prompt audit: check that your audit finds a value in each of these forms. If it does not, fix it, with a stand-in test that fails first. Write the result in your note.

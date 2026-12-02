@@ -1,12 +1,12 @@
 # Checklist for Wednesday 2 December, afternoon: every step in order
 
-Written by the setup-guide session at about 11:15 and brought up to date by the advising session at about 12:45: your nine decisions of 12:20 are taken, and the list of folders for laptop C is final. The prompts you paste are in the files `2_PROMPTS_laptop_A.md`, `3_PROMPT_laptop_B.md`, `4_PROMPTS_laptop_C.md` and `5_PROMPTS_later.md` of this folder.
+Written by the setup-guide session at about 11:15 and brought up to date by the advising session at about 12:45: your nine decisions of 12:20 are taken, and the list of folders for laptop C is final. At about 15:10 it was brought in line with amendment 13 (your word of about 14:25): R-S1 stays on computer A, so laptop C runs only C-R and needs no copy of R-S1's run folders, and all of computer A's streams run at the same time. The prompts you paste are in the files `2_PROMPTS_laptop_A.md`, `3_PROMPT_laptop_B.md`, `4_PROMPTS_laptop_C.md` and `5_PROMPTS_later.md` of this folder.
 
 - **A** = this computer. **B**, **C** = the two laptops. Repository on every machine: `C:\work\Sketch2Simulation_FYR_fork`.
 - Commands are in grey boxes, each with its machine. You type them yourself in PowerShell on that machine.
 - Move files with a USB stick. `.env` never by git, chat, e-mail, cloud, and never pasted into a session.
 
-What is new against 1 December: the advising session's successor starts first on A; a custodian clone on A; B runs B-S1 (moved from A with its start prompt, section B); C runs **R-S1, then C-R** (not C-CB); both laptops get the books; the run 6 base folder is no longer needed; run folders of this morning are copied instead; the test suite runs on **both** laptops.
+What is new against 1 December: the advising session's successor starts first on A; a custodian clone on A; B runs B-S1 (moved from A with its start prompt, section B); C runs **C-R only** (not C-CB; R-S1 stays on A, amendment 13); both laptops get the books; the run 6 base folder is no longer needed; run folders of this morning are copied instead; the test suite runs on **both** laptops.
 
 ---
 
@@ -25,11 +25,11 @@ What is new against 1 December: the advising session's successor starts first on
 git clone --branch sprint/dec7 https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork.git C:\work\custodian_clone
 ```
 
-   Then open a new session on the folder `C:\work\custodian_clone` and paste the prompt "Custodian of the cs4 sheet" of the file `2_PROMPTS_laptop_A.md` (start it when the successor says a place is free). (It is a clone of its own, so it shares no Claude memory with the build sessions.)
+   Then open a new session on the folder `C:\work\custodian_clone` and paste the prompt "Custodian of the cs4 sheet" of the file `2_PROMPTS_laptop_A.md` (it runs beside the other sessions). (It is a clone of its own, so it shares no Claude memory with the build sessions.)
 6. Copy `.env` by hand from `C:\work\Sketch2Simulation_FYR_fork\.env` into each folder on A that the progress notes name (the successor gives you the full list). At least:
    - `C:\work\wt_a_runs`
    - B-S2's worktree folder and A-S3's worktree folder under `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\` (their notes name them)
-7. Restart A's other sessions with the prompts of the file `2_PROMPTS_laptop_A.md`, each on its own worktree folder. Two build sessions run at the same time (your decision): first A-S1 and B-S2. Then, one at a time when the successor says a place is free: A-S3, P-S1, the custodian of the cs4 sheet, the short A-S2 task.
+7. Restart A's other sessions with the prompts of the file `2_PROMPTS_laptop_A.md`, each on its own worktree folder. Or tell the successor to start them for you. All of them run at the same time (your word of about 14:25; amendment 13): A-S1, B-S2, A-S3, P-S1, the custodian of the cs4 sheet, the short A-S2 task and R-S1 (prompt 8). Check the folder of each new session before you paste.
 8. **No stream starts HYSYS on A from 13:00 to 15:00** (your licence check).
 
 ## 13:30, B and C: setup (both laptops)
@@ -107,7 +107,7 @@ C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -c "import sketch2si
     - `C:\work\Sketch2Simulation_FYR_fork\docs\optimization\Turton's Fourth Edition.pdf` (make the clone first, so the folder exists)
     - the folder `C:\work\S2S_kb_sources\`
     - **R-S1's P1 fork folder**: `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_fork_20261202T072600Z` (check the name against R-S1's RESUME block)
-12. To **C only**: every folder under `C:\work\Sketch2Simulation_FYR_fork\runs\` whose name begins with `cs4_r-s1_` (21 folders, about 28 MB together; one of them is the P1 fork folder of step 11). Each folder holds its own `files_sha256.json`. R-S1's session on C checks the copies itself as its first step.
+12. Withdrawn at about 15:10 (amendment 13): R-S1 stays on A, so its run folders are not copied to C. If you copied them already, leave them there; nothing reads them.
 13. To **B only**: B-S1's run folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_b-s1_p4_20261202T0830Z` (60 files; their SHA-256 list is `docs\optimization\sprint\progress\B-S1_task6_files_sha256.json` on B-S1's branch). B-S1 checks the copy itself as its first step.
 14. **Not** the run 6 base folder (probe 20 ran on A this morning, so B does not need it). **No test file.**
 
@@ -161,16 +161,16 @@ New-Item -ItemType Directory -Force C:\work\Sketch2Simulation_FYR_fork\logs\note
 ## Start the sessions (only when that stream's session on A has stopped: its RESUME block says so)
 
 23. **B (about 14:00 to 15:00):** new session on `C:\work\Sketch2Simulation_FYR_fork`, paste the prompt of the file `3_PROMPT_laptop_B.md` (open the file in B's own clone, or in a browser on GitHub). It is the only session on B.
-24. **C, from 14:30:** new session on `C:\work\Sketch2Simulation_FYR_fork`, paste prompt 1 of the file `4_PROMPTS_laptop_C.md` (R-S1; it makes `C:\work\wt_r-s1` itself). Then a second new session on the same folder: paste prompt 2 of that file (C-R). Both on C's one account.
+24. **C, from 14:30:** new session on `C:\work\Sketch2Simulation_FYR_fork`, paste prompt 2 of the file `4_PROMPTS_laptop_C.md` (C-R). It is the only session on C: do NOT start R-S1 there (it stays on A; amendment 13).
 
 ## 15:00: did both laptops pass?
 
-25. If a laptop is not right after about two hours (build, licence, install, import check, suite): it does stand-in work only. You decide at 15:00 from `TIMELINE.md` section 4a: B fails → B-S1 works on A; C fails → R-S1 uses B's HYSYS in B-S1's gaps, C-R works on A on stand-ins; both fail → B-S1 and R-S1 share A's HYSYS, and the tests are not attempted.
+25. If a laptop is not right after about two hours (build, licence, install, import check, suite): it does stand-in work only. You decide at 15:00 from `TIMELINE.md` section 4a: B fails → B-S1 works on A; C fails → C-R works on A on stand-ins (R-S1 is on A already; amendment 13); both fail → B-S1 joins the HYSYS order on A (amendment 13, 13.3), and the tests are not attempted.
 
 ## 16:00 and later
 
 26. **16:00, on A:** start the **custodian of test inputs** (prompt 1 of the file `5_PROMPTS_later.md`): a new session on a folder outside the repository, next to the test inputs, that you name and create. It is not the custodian of the cs4 sheet; the two never share a session or a folder.
-27. **When a note asks:** copy `.env` into `C:\work\wt_b_runs` (on B) and `C:\work\wt_r-s1_runs` (on C) once those folders exist.
+27. **When a note asks:** copy `.env` into `C:\work\wt_b_runs` (on B) once that folder exists. (`C:\work\wt_r-s1_runs` is on A since amendment 13, and its key file is there.)
 28. **Any time:** switch a machine's account when its limit is used up (the session's RESUME block lets a fresh session continue with the same start prompt).
 
 ---
@@ -197,12 +197,12 @@ New-Item -ItemType Directory -Force C:\work\Sketch2Simulation_FYR_fork\logs\note
 |---|---|---|---|---|
 | `.env` | `C:\work\Sketch2Simulation_FYR_fork\.env` | `C:\work\wt_a_runs`, B-S2's and A-S3's worktree folders (full list: the successor) | A | 13:10 |
 | `.env` | same | main checkout `C:\work\Sketch2Simulation_FYR_fork\` | B and C | after the licence check |
-| `.env` | same | `C:\work\wt_b_runs` / `C:\work\wt_r-s1_runs` | B / C | when a note asks |
+| `.env` | same | `C:\work\wt_b_runs` | B | when a note asks |
 | probe 16 oracle | `...\tools\hysys_probes\results\probe16_cs4_oracle.hsc` | same path | B and C | 13:30 to 14:00 |
 | Textbook PDF | `...\docs\optimization\Turton's Fourth Edition.pdf` | same path | B and C | 13:30 to 14:00 |
 | Handbooks | `C:\work\S2S_kb_sources\` | same path | B and C | 13:30 to 14:00 |
 | P1 fork folder | `...\runs\cs4_r-s1_fork_20261202T072600Z` | same path | B and C | 13:30 to 14:00 (B at the latest Fri 18:00) |
-| R-S1's run folders | every folder `...\runs\cs4_r-s1_*` (21 folders, about 28 MB) | same paths | C | before R-S1 starts (14:30) |
+| R-S1's run folders | withdrawn (amendment 13): R-S1 stays on A | no copy | none | never |
 | B-S1's run folder | `...\runs\cs4_b-s1_p4_20261202T0830Z` | same path | B | before B-S1 starts |
 | Test inputs | the files FREEZE.md lists | same paths | the test laptop | Fri 20:00 to 22:00 only |
 
