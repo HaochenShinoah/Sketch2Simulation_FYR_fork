@@ -5,9 +5,7 @@
 ```
 Machine, folder, branch, last pushed commit: A, C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s1-spec-loop-4de3e3, sprint/b-s1-spec-loop, see git log (this note's commit)
 Task of BRIEF_B-S1_builder.md in progress, and its next action: tasks 1, 3, 4 and 5 done; task 2 (probe 20) running since 07:23 UTC; then its log, the P20 registry entries, facts section 31, the appendix, the `properties` read and the valve's pressure-drop slot; review 4 (one agent over the door, free_rounds.py and the stage) running
-HYSYS: probe 20, runs
-ew_probe2061202T072331Z-cdb377 (main checkout), marker C:\work\Sketch2Simulation_FYR_fork\logs
-otes_A\HYSYS_IN_USE_B-S1.md, wall deadline 07:53 UTC (30 min)
+HYSYS: probe 20, runs\new_probe20\20261202T072331Z-cdb377 (main checkout), marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_B-S1.md, wall deadline 07:53 UTC (30 min)
 Live calls used in the current builder run: none (no builder run yet; no live call before the key file is in this folder)
 Waiting for: probe 20's end (A-S3 freed machine A's slot at 07:21)
 Proposed PARTS lines not yet in PARTS.md: none
