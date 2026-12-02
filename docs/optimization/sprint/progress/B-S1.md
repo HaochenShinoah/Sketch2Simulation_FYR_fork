@@ -1,5 +1,14 @@
 # B-S1 progress (the spec loop: from a new drawing to a converged base case)
 
+## PAUSED on 2 December on Haochen's word
+
+Paused at about 01:51 (machine time, GMT) on Haochen's word, relayed by the advising session: "could you stop other agents besides the paper agent a bit, we are discussing a new plan which might affect the whole design, but just stop dont kill them, we cant gurantee the new plan will work." Until a message says resume, or gives a new order: no new step, no review agent, no HYSYS (probe 20 on hold), no model call.
+
+- Uncommitted: nothing. The branch head 6a43f95 (the resume prompt for machine B) is pushed and the working tree is clean. Outside the repository, a draft of the `base_reads.json` builder lies in this session's scratchpad (not needed: the next step writes it again).
+- Running at the pause, not stopped: review 3 (one review agent, read only, over `loop.py`, `accept.py`, `case.py`, `stage.py` and the loop stage of `__main__.py`, launched about 01:45). When it reports, its findings are recorded here and nothing is done with them.
+- The full suite at d89bda4 (started 01:47, ended during the pause): 7597 passed, 3 skipped, 21 failed. Every failure is in a `test_m2_*` module (`test_m2_first_e1_attestation.py`, `test_m2_first_e1_driver.py`, `test_m2_first_e1_attempt3.py`, `test_m2_deferred_run3.py`, `test_m2_run6_evidence.py`) and gives one reason: "unqualified M2 planning source: sketch2sim/optim/run_folder.py". B-S1 changed no file outside `sketch2sim\optim\spec_loop\` (`git diff 22ec6ac..HEAD`) and never `run_folder.py`. Not re-run because of the pause. B-S1's own 152 tests pass at 03a2f23.
+- The exact next step on resume: first, run those five `test_m2_*` files alone at this head and at `origin/sprint/dec7` 22ec6ac, to tell whether they fail at the base too, and write the answer here. Then item 1 of "Next step" below: record review 3's findings, fix them once, commit and push; then `base_reads.json` in the stage's export.
+
 ## Questions for Haochen
 
 1. **Approve the crop's answer sheet (brief step 2; needed before the first spec-loop run on the crop).** `docs\optimization\sprint\oracle2\answers.json`, version 1, status draft, 26 entries; each entry and its textbook line are listed in `docs\optimization\sprint\oracle2\SOURCE_NOTES.md` (table "The draft answer sheet"). Please confirm each value or correct it, and check by hand in HYSYS: the component names Hydrogen, Methane, Benzene, Toluene and the package name SRK. Three readings of B-S1's need your word: (a) Turton's pressures are read as absolute; (b) the stage count 25 and feed stage 12 come from decision 15 (3) (42 trays and feed tray 20 at the efficiency 0.6 of Problem 13.7); (c) the condenser is partial (V-104's vent, stream 19). On your yes, B-S1 sets status `confirmed` and records the date and time here.
