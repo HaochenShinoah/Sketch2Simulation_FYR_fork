@@ -36,8 +36,10 @@ this order:
            rehearsal, never a run of record): python -m sketch2sim.optim.run_search --base
            <run folder>/base --workbook XLSX --run-folder <run folder>/search/<run_id>
            --arm engine --seed N --deadline-min M --verify-front --marker MD --stream S
-           --agents {off,on} [--live-llm] [--solve-budget N] [--morris-r N]
-           [--backbone-evals N] [--variables JSON]
+           --agents {off,on} [--live-llm] --optimizer stopping.hv_window=1000
+           [--solve-budget N] [--morris-r N] [--backbone-evals N] [--variables JSON]
+           (the fixed pair keeps the launcher's plateau rule off: a search ends only on
+           its budget; amendment 19, 19.4, point 3)
   audit    always and last, also after a stop: python tools/paper/audit_no_cs4.py
            --run-folder DIR, and python tools/paper/audit_open_book.py --run-folder DIR
            when the book is open; then the chain's own prompt_audit.txt and level.json
@@ -256,6 +258,11 @@ REVIEWER_CAP_MIN = 15.0
 RESERVE_MIN = 15.0
 GRACE_S = 300.0
 """A child that keeps its own --deadline-min gets this much more before the chain ends it."""
+SEARCH_FIXED: tuple[str, ...] = ("--optimizer", "stopping.hv_window=1000")
+"""The fixed pair of every search command (amendment 19, 19.4, point 3, RULED): the
+launcher's own override that keeps its plateau rule from firing, so that a search of
+record ends only on its budget (amendment 16B, 16B.7, point 2). The numbers of the
+profile stay open for the tag (amendment 18, 18.3, N1, point 4)."""
 RUN_CASE = "tools/sprint/run_case.py"
 
 FREEZE_MD = Path("docs") / "optimization" / "sprint" / "FREEZE.md"
@@ -1548,6 +1555,7 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
             "--stream", stream,
             "--agents", args.agents,
             *live,
+            *SEARCH_FIXED,
         ]
         for flag, value in (
             ("--solve-budget", args.solve_budget),

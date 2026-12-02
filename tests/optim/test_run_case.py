@@ -336,6 +336,19 @@ def test_the_child_commands_are_those_of_structure_3_1(tmp_path):
     assert a("audit")[1:] == [str(run_case.REPO / "tools" / "paper" / "audit_no_cs4.py"), "--run-folder", run]
 
 
+def test_the_search_and_only_it_carries_the_fixed_pair_that_keeps_the_plateau_rule_off(tmp_path):
+    # amendment 19, 19.4, point 3 (RULED): a search of record ends only on its budget
+    # (16B.7, point 2), so the chain's search command holds the launcher's own override
+    setup = Setup(tmp_path)
+    assert setup.main("--agents", "on", "--live-llm", "--stop-after", "search", "--backbone-evals", "5") == 0
+    s = setup.argv_of("search")
+    assert s.count("--optimizer") == 1
+    assert s[s.index("--optimizer") + 1] == "stopping.hv_window=1000"
+    assert s[s.index("--backbone-evals") + 1] == "5"
+    others = {c["child"] for c in setup.children()} - {"search"}
+    assert others and all("--optimizer" not in setup.argv_of(child) for child in others)
+
+
 def test_each_flag_reaches_only_the_children_structure_names(tmp_path):
     setup = Setup(tmp_path, reactions=True)
     assert setup.main("--agents", "on", "--live-llm", "--free-rounds", "on", "--web", "--drawing-to-builder") == 0
