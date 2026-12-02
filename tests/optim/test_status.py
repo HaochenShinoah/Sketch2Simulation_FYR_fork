@@ -118,6 +118,23 @@ def test_a_note_is_read_at_the_head_of_its_newest_branch(status, repo, capsys):
     assert "C-R next step: New next step." in section
 
 
+def test_requests_to_streams_of_any_letter_are_listed(status, repo, capsys):
+    _commit_note(
+        repo,
+        "sprint/p-s1-made-up",
+        "P-S1",
+        _note("P-S1", "Made-up tools.", ["- C-R: a made-up key name.", "- R-S1: a made-up step name."]),
+    )
+    _git(repo, "switch", "-q", "main")
+    assert status.main(["--no-fetch"], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "P-S1 next step: Made-up tools." in out
+    assert "P-S1 -> C-R: - C-R: a made-up key name." in out
+    assert "P-S1 -> R-S1: - R-S1: a made-up step name." in out
+    tail = out.split("requests by the stream they are addressed to:")[1]
+    assert "  R-S1:\n    from P-S1: - R-S1: a made-up step name." in tail
+
+
 def test_run_prints_the_stage_lines(status, repo, tmp_path, capsys):
     run = tmp_path / "runs" / "c_made_up"
     run.mkdir(parents=True)

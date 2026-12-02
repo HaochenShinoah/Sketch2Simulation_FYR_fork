@@ -1,11 +1,15 @@
 # Progress note: stream C-R, the rehearsal runner
 
-**PAUSED on 2 December on Haochen's word** (early morning, relayed by the advising session: a new plan that may affect the whole design is being discussed). Start nothing until a message says resume or gives a new order.
+## RESUME
 
-- Stopped at: step 7, after its part 2 (c358dcf). Everything of the stream is committed and pushed; nothing is uncommitted in the worktree folder on machine A. One small edit was about to be made when the pause came and was not made: widen `STREAM` in `tools/sprint/status.py` to `[A-Z]-(?:S\d|R|CB)`, so that requests addressed to P-S1 (and other letters) are listed too.
-- Exact next step on resume: that edit with a stand-in test in `tests/optim/test_status.py`; then the last part of step 7, one review agent over `tools/sprint/run_case.py`, `tools/sprint/status.py`, `tests/optim/c_r_helpers.py`, `tests/optim/test_run_case.py` and `tests/optim/test_status.py` (fix its findings once, record them here); then probes 21a and 21b written and green on the stand-in, one review agent, not run. Steps 3 and 5 still wait for question 1; every HYSYS step waits for machine C.
+- Machine: A until Wed 2 Dec about 13:00, in the worktree folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\c-r-rehearsal-9bb307`, branch `sprint/c-r-rehearsal`. From Wed 14:30: machine C, a fresh session in the main checkout `C:\work\Sketch2Simulation_FYR_fork` (resume prompt at the end of this note); the folder on machine A then stops pushing.
+- Brief: `briefs/BRIEF_C-R_chain.md` (amendment 10), with the sections of `briefs/BRIEF_C-R_rehearsal.md` that its section 3 keeps. Read the plan documents with `git show origin/sprint/dec7:<path>`; this branch stays cut at 0a39ad4 (no re-cut needed: no merged code is used).
+- Last commit: see `git log -1`; done in the new brief: task 0 (this commit).
+- Exact next step: task 1, `tools/sprint/run_case.py` with the ten stages of `STRUCTURE.md` section 2 on stand-ins; then task 2 (one stand-in run through all ten stages, then one review agent); then task 5, parts 1 and 2 (`sketch2sim/optim/web_wrapper.py`; the plant, offline). All on stand-ins.
+- Waits on whom: task 3 (the endpoint check) needs the key file on machine C (Haochen, Wed 13:30 to 15:00). Task 4 and Oracle 3's fork stage need Haochen's approval of Oracle 3 (question 1) and its row in FREEZE.md. `TEST_STOP_AFTER` changes only on Haochen's word (amendment 10.12, point 1). Task 5, points 3 and 4: Fri 12:00 on machine C; point 4 also waits for Haochen's decision on the section's feed (USER_SHEET.md section 7, point 6). Probes 21a and 21b are withdrawn.
+- Not to start: HYSYS on machine A; task 3 before machine C; Oracle 3's fork stage before the approval.
 
-Brief: `docs/optimization/sprint/briefs/BRIEF_C-R_rehearsal.md`, read with `RULES.md`, every amendment in `briefs/AMENDMENTS.md` and `ANSWERS_FORMAT.md`.
+Brief of 1 December (kept where the new brief says so): `docs/optimization/sprint/briefs/BRIEF_C-R_rehearsal.md`, read with `RULES.md`, every amendment in `briefs/AMENDMENTS.md` and `ANSWERS_FORMAT.md`.
 
 ## Questions for Haochen
 
@@ -16,7 +20,10 @@ Brief: `docs/optimization/sprint/briefs/BRIEF_C-R_rehearsal.md`, read with `RULE
    - `oracle3_clean.png` and `oracle3_degraded.png`: the two renderings; `drawing.json` holds their hashes.
 
    For the row of Oracle 3 in FREEZE.md's table "Development cases" (the advising session adds it): `source.json` SHA-256 `cc8c3c499acb93559075c873f27881f2235254de627405b5975e06be6c5512c6`; `oracle3_clean.png` `3e13eff878bedbb4c84b0d7c2a8968225274a1108e5fe8b6db62fd6c6f2476fe` (1600 x 1000); `oracle3_degraded.png` `65f890ffa3d6907cb5b9bc0af4b2a2ba4138de225151ae8ec97e64a82c13bc12` (1006 x 644); components n-pentane, 2-methylpentane, n-hexane, n-heptane; Peng-Robinson. A change asked at the approval changes these hashes; this line is then rewritten.
-2. **Live agent calls on Oracle 3** (brief, section 12, question 2). The approval of the fork's paid calls covers the fork. May the agents' live model calls (`--live-llm`) in steps 10 and 11 also run without asking each time? Without it those runs use the agents' fallbacks, and the rehearsal of record differs from the test command in that flag. Needed by Friday 4 December, 19:00.
+2. ~~Live agent calls on Oracle 3~~: answered by amendment 10, item 9 (live calls allowed on Oracle 3 without asking each time; at most 40 calls of `reader` and `builder` per run of the build stage).
+3. **`TEST_STOP_AFTER`** (amendment 10.12, point 1): the `--stop-after` value of a base-case attempt of a test. Today `("loop",)`; `STRUCTURE.md` proposes `("dry_run",)`. The change is prepared behind the one constant, with its test, and is switched only after your word is recorded here under "Decisions received" and FREEZE.md holds the new line.
+
+For the advising session (task 4 of the new brief): is Oracle 3's sheet re-written under `USER_SHEET.md` with the package `"not given"` (`USER_SHEET.md` section 7, point 5)? Until you answer, version 1 stays (it holds the package as the user's reading).
 
 ## Working folder and branch
 
@@ -33,9 +40,11 @@ Brief: `docs/optimization/sprint/briefs/BRIEF_C-R_rehearsal.md`, read with `RULE
 | 7, part 1 | `tools/sprint/run_case.py`, the chain command: the checks (`freeze_check.txt`: a test's given files by SHA-256 in FREEZE.md above its table "Development cases", and equal to FREEZE.md at the tag `test-freeze` once it exists; a development case's drawing in a JSON record beside its source sheet and `drawing.json`'s source-sheet hash; `answer_check.txt`: checks 1 to 8 of `ANSWERS_FORMAT.md`, check 7 through `settings check`), then `fork`, `d0`, `loop` (B-S1's command, one run folder for the chain), `dry_run` and `search` (`run_search --arm engine`, the search with `--verify-front` so that F1 re-solves the front), each a child process with its deadline; the census around each HYSYS stage ends only a process new in its own second census, by id and start time; stop records; `prompt_audit.txt`; `level.json`. `tests/optim/c_r_helpers.py` (stand-in children, a made-up case, a process table that starts HYSYS on request) | `test_run_case.py`: 29 passed | 0c19c21 |
 | 7, part 2 | `tools/sprint/status.py`, the status page (per stream branch: last commit, the owned note's "Next step", requests by addressee; `--run`); `stop_record_public.json` keys `stage`, `error_class`, `code_file`, `line` (P-S1's request). Not yet reviewed | `test_status.py`: 6 passed; with the files above, 54 passed | c358dcf |
 
+| new 0 | Task 0 of `BRIEF_C-R_chain.md`: the RESUME block; `STREAM` of `status.py` widened to `[A-Z]-(?:S\d|R|CB)`, so that requests to P-S1 and R-S1 are listed | `test_status.py`: 7 passed | (this commit) |
+
 ## Next step
 
-See the PAUSED block at the top. On resume: the `STREAM` edit of `status.py` with its test; the review agent of step 7; then probes 21a and 21b (written, green on the stand-in, reviewed, not run).
+See the RESUME block at the top: task 1 of the new brief.
 
 Tonight and Wednesday morning on machine A only the steps that need no HYSYS and no live model call: 0, 1, 2, 7, and probes 21a and 21b written, green on the stand-in and reviewed by one review agent, but not run.
 
@@ -49,6 +58,7 @@ None. No HYSYS is started on machine A by this stream.
 
 ## Decisions received
 
+- 2 December 2026, about 06:10 (message of the advising session): the pause ends on Haochen's word. He approved the plan of one general structure at about 03:37 and allowed building to start. Amendment 10 (2 December, about 03:40) is received: one general chain from the drawing and the user sheet (`STRUCTURE.md`); cs4 is the test bench and never presented from run 6; C-R owns the chain command with the ten stages, Oracle 3 through the chain, the open-book builder's wrapper and switches (parts P17 and P18) and the weekend command; new brief `BRIEF_C-R_chain.md`; probes 21a and 21b withdrawn; old steps 8 to 12 withdrawn; the gates are NG1 to NG5; live calls on Oracle 3 and on cs4's separation section allowed (at most 40 of `reader` and `builder` per builder run); stage `loop` 90 minutes; rules 21 to 23 of RULES.md (the bench rule, no cs4 value in general code or agent texts, open-book runs). First tasks on machine A: task 0, tasks 1 and 2, task 5 parts 1 and 2, on stand-ins; no HYSYS on machine A; stop at about Wed 13:00 with everything pushed; from 88 % of the account's week, pause at a step boundary.
 - 2 December 2026, early morning (after about 02:40): PAUSED on Haochen's word, relayed by the advising session; no new step, no review agent, no HYSYS, no model call until resume. Only complete and green work was committed (c358dcf).
 - 2 December 2026, early morning (about 01:00): the stream started on machine A, in the worktree folder the app made, on Haochen's word of 1 December, late evening, that the night is used to push the work forward (relayed by the advising session). On machine A it does only the steps that need no HYSYS and no live model call. It moves to machine C on Wednesday at about 14:30.
 - Amendment 1 (cost rules of the screening estimate): received. Read for what Oracle 3 exercises in the estimate.

@@ -31,7 +31,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 NOTES = "docs/optimization/sprint/progress"
 REHEARSALS = "docs/optimization/sprint/REHEARSALS.md"
-STREAM = re.compile(r"\b([ABC]-(?:S\d|R|CB))\b")
+STREAM = re.compile(r"\b([A-Z]-(?:S\d|R|CB))\b")
+"""A stream's name: A-S1, B-S2, C-R, C-CB, P-S1, R-S1 and the like."""
 REQUEST_SECTIONS = ("requests to other streams", "requests")
 WIDTH = 200
 """Characters of a request or a next step on the screen (the note holds the whole line)."""
