@@ -25,6 +25,7 @@ from sketch2sim.optim.engine.space import Candidate
 from sketch2sim.optim.evaluator import EvaluatorStop
 from sketch2sim.optim.hysys import SessionError
 
+from . import fake_hysys as fake
 from .a_s3_helpers import (
     VARIABLES,
     Clock,
@@ -1193,7 +1194,7 @@ def test_an_outcome_line_follows_ten_search_rows_and_reaches_the_record(tmp_path
     assert (outcome["rows_after"], outcome["failures_after"]) == (10, 0)
     assert outcome["next_converged_eval_id"] == 2 and outcome["at_end"] is False
     assert outcome["call_id"] == "call-1"
-    record = harness.records["call-1"][0]["action_outcome"]
+    record = harness.records["call-1"][0]  # kept under the record's action_outcome
     assert record["action"] == "reset" and record["rows_after"] == 10
 
 
@@ -1663,6 +1664,51 @@ def _before_morris(folder):
                 lambda rows: [*rows, row(200, crash=True)],
             ),
         ),
+        (
+            2,  # the crash row is not the next row after the drill
+            lambda run, folder: _edit_lines(
+                folder / a4.EVENTS_FILE,
+                lambda e: [
+                    {**x, "before_eval_id": x["before_eval_id"] - 5}
+                    if x["event"] == "crash_drill"
+                    else x
+                    for x in e
+                ],
+            ),
+        ),
+        (
+            2,  # the crash is not of the process the drill ended
+            lambda run, folder: _edit_lines(
+                folder / a4.EVENTS_FILE,
+                lambda e: [
+                    {**x, "pid": 99} if x["event"] == "crash_drill" else x for x in e
+                ],
+            ),
+        ),
+        (
+            2,  # G1's restart after the crash failed; an earlier restart is not it
+            lambda run, folder: _edit_lines(
+                folder / "evaluations.jsonl",
+                lambda rows: [
+                    {
+                        **r,
+                        "g1_events": [
+                            {
+                                "event": "restart",
+                                "trigger": "session_unavailable",
+                                "outcome": "reopened",
+                                "pid": 20,
+                            },
+                            r["g1_events"][0],
+                            {**r["g1_events"][1], "outcome": "failed"},
+                        ],
+                    }
+                    if r.get("g1_events")
+                    else r
+                    for r in rows
+                ],
+            ),
+        ),
         (3, lambda run, folder: (run / "work" / "r1" / "session_log.jsonl").unlink()),
         (
             4,
@@ -1855,3 +1901,84 @@ def test_the_live_check_refuses_without_a_window_a_flag_or_a_fresh_folder(
     assert harness.calls == []
     with pytest.raises(SystemExit):
         a4.main([*args, "--windows", "4"])
+
+
+# -- the review's fixes (2 December) -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("action", ["reset once", "restart"])
+def test_a_trigger_found_at_the_drills_row_is_decided_before_the_drill(
+    tmp_path, action
+):
+    made = (
+        decision("reset", reset_mode="once")
+        if action == "reset once"
+        else decision("restart")
+    )
+    decider = ScriptedDecider(made, decision("continue"))
+    backend, evaluator, observer = _on_e1(
+        tmp_path, decider, drill=monitor.CrashDrill(4)
+    )
+    backend.post_kill = "unavailable"
+    folder = evaluator.ledger.folder
+    with evaluator:
+        evaluate = observer.wrap(evaluator.evaluate)
+        evaluate(evaluator.base_request())
+        backend.regions = (fake.Region("column_cap", {}),)
+        for fraction in (0.4, 0.45, 0.5):  # rows 2 to 4 fail: a cluster at row 4
+            assert evaluate(at_fraction(evaluator, fraction)).row["gate"]["status"] == (
+                "failed"
+            )
+        backend.regions = ()
+        evaluate(at_fraction(evaluator, 0.55))  # the cluster, then the drill: row 5
+        evaluate(at_fraction(evaluator, 0.6))  # the crash trigger, then row 6
+    kinds = _kinds(folder)
+    assert "apply_failed" not in kinds and "a4_error" not in kinds
+    first = kinds.index("crash_drill")
+    applied = [i for i, k in enumerate(kinds) if k == "applied"]
+    assert applied[0] < first  # the cluster's action met the living HYSYS
+    drill = _events(folder)[first]
+    crashed = _g1_rows(evaluator)
+    assert len(crashed) == 1 and crashed[0]["eval_id"] == drill["before_eval_id"] == 5
+    assert crashed[0]["g1_events"][0]["pid"] == drill["pid"]
+    assert [t.kind for t, _ in decider.asked] == ["cluster", "crash"]
+    assert backend.table.killed == [drill["pid"]]
+
+
+def test_the_drill_waits_while_hysys_has_gone_already(tmp_path):
+    from sketch2sim.optim.hysys.processes import Entry
+
+    session = FakeSession()
+    session.own_pid, session.own_started = 11, 7
+    session.processes, session.app = _Table(), None
+    evaluator = FakeEvaluator(
+        [row(i, "screening") for i in range(1, 7)], script=[row(7), row(8), row(9)]
+    )
+    clock = Clock()
+    drill = monitor.CrashDrill(
+        6, clock=clock, sleep=lambda s: setattr(clock, "now", clock.now + s)
+    )
+    observer = _observer(tmp_path, evaluator, session=session, drill=drill)
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request())  # no application: G1 restarts at this point; no drill
+    session.app = object()
+    session.processes.entry = Entry(0, 7)  # the own process has ended already
+    evaluate(request())
+    assert session.processes.killed == [] and _kinds(tmp_path) == []
+    session.processes.entry = Entry(4, 7)  # a running own process: the drill acts
+    with pytest.raises(SessionError, match="still runs"):
+        evaluate(request())
+    assert session.processes.killed == [11] and _kinds(tmp_path) == ["crash_drill"]
+
+
+def test_a_row_that_breaks_the_scan_on_a_resume_is_a_fault_not_a_stop(tmp_path):
+    def view(r):
+        if r["eval_id"] == 2:
+            raise KeyError("a row the view cannot read")
+        return r
+
+    evaluator = FakeEvaluator([row(1, "base"), row(2), row(3)], script=[row(4)])
+    observer = _observer(tmp_path, evaluator, decide=ScriptedDecider(), view=view)
+    assert any("scan of row 2" in p for p in observer.problems)
+    observer.wrap(evaluator.evaluate)(request())
+    assert len(evaluator.calls) == 1

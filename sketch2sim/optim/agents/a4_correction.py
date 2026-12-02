@@ -904,26 +904,38 @@ def check_a4(
         )
     ]
     crash_row = crash_rows[0] if len(crash_rows) == 1 else None
-    restart = next(
+    events_of_row = [
+        e for e in ((crash_row or {}).get("g1_events") or []) if isinstance(e, Mapping)
+    ]
+    crash = next((e for e in events_of_row if e.get("event") == "crash"), None)
+    restart = next(  # G1's restart after that crash, not one of _prepare's
         (
             e
-            for e in ((crash_row or {}).get("g1_events") or [])
-            if isinstance(e, Mapping) and e.get("event") == "restart"
+            for e in events_of_row
+            if e.get("event") == "restart" and e.get("trigger") == "crash"
         ),
         None,
     )
     label = ((crash_row or {}).get("gate") or {}).get("failure_label")
+    # the crash is the drill's: the next stored row after the drill, of the ended PID
+    induced = (
+        drill is not None
+        and crash_row is not None
+        and crash_row.get("eval_id") == drill.get("before_eval_id")
+        and (crash or {}).get("pid") == drill.get("pid")
+    )
     results.append(
         (
             "A4 line 2: crash row",
             crash_row is not None
+            and induced
             and restart is not None
             and restart.get("outcome") == "reopened"
             and label in ("com_error", "timeout"),
             f"{len(crash_rows)} rows with a crash"
             + (
                 f"; eval_id {crash_row.get('eval_id')}, label {label}, restart "
-                f"{(restart or {}).get('outcome')}"
+                f"{(restart or {}).get('outcome')}; the drill's crash: {induced}"
                 if crash_row is not None
                 else ""
             ),

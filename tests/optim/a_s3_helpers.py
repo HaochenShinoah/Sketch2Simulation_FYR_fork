@@ -125,6 +125,7 @@ class FakeSession:
     def __init__(self, *, fail: str | None = None) -> None:
         self.own_pid, self.own_started = 11, 1
         self.restarts_without_solve = 0
+        self.app: Any = object()
         self.case: Any = object()
         self.fail = fail
         self.log: list[str] = []

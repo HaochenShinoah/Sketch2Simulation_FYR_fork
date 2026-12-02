@@ -476,12 +476,23 @@ class CrashDrill:
         rows = int(evaluator.ledger.search_row_count())
         if rows < self.after_rows:
             return False
+        if getattr(session, "app", None) is None:
+            return False  # HYSYS has gone already: G1 restarts it at the next point
         pid, started = session.own_pid, session.own_started
         if not isinstance(pid, int) or not isinstance(started, int):
             raise SessionError(
                 "crash drill: the session has no identified own HYSYS process; nothing "
                 "is ended"
             )
+        before = census(session.processes)
+        if (
+            before.error is not None
+            or pid in before.unreadable
+            or _own_gone(before, pid, started)
+        ):
+            # Not running, or it cannot be told: the drill waits for a later call, so
+            # that its line is always followed by a crash that E1 sees (review, 2 Dec).
+            return False
         events.append(
             {
                 "event": "crash_drill",
@@ -729,10 +740,13 @@ class A4Observer:
         without its outcome line is watched again."""
         rows = sorted(
             (r for r in getattr(self.evaluator.ledger, "rows", []) if "eval_id" in r),
-            key=lambda r: r["eval_id"],
+            key=lambda r: str(r["eval_id"]).zfill(12),
         )
         for row in rows:
-            self._scan(row)
+            try:
+                self._scan(row)
+            except Exception as error:  # noqa: BLE001 - as _after: never stops a search
+                self._fault(f"scan of row {row.get('eval_id')!r} on resume", error)
         closed = self.events.closed()
         logged = {line.get("trigger_id") for line in self.events.of("trigger")}
         still_open = [t for t in self._found if t.trigger_id not in closed]
@@ -784,14 +798,16 @@ class A4Observer:
         return _Observed(self, evaluate)
 
     def _before(self, request: Any) -> None:
-        """(a) the drill if due, then (b) the decision of a pending trigger and its action.
-        A ``stop`` raises :class:`A4Stop` here, before the point."""
+        """(a) the decision of a pending trigger and its action, then (b) the drill if
+        due. A ``stop`` raises :class:`A4Stop` here, before the point and before the
+        drill. The order is the review's (2 December): with the brief's order, a trigger
+        found at the drill's row would be applied to a HYSYS the drill had just ended
+        (``reset once`` then fails at ``Close``; ``restart`` hides the crash from E1)."""
+        if self._pending is not None:
+            trigger, self._pending = self._pending, None
+            self._handle(trigger)
         if self.drill is not None:
             self.drill.run_if_due(self)
-        if self._pending is None:
-            return
-        trigger, self._pending = self._pending, None
-        self._handle(trigger)
 
     def _after(self, result: Any) -> None:
         """(c) the stored row through ``view``; a trigger found is decided at the next call.
@@ -887,10 +903,8 @@ class A4Observer:
             record = getattr(self.decide, "record_outcome", None)
             if record is not None and watched["call_id"]:
                 try:
-                    record(
-                        watched["call_id"],
-                        {"action_outcome": {"action": watched["action"], **outcome}},
-                    )
+                    # the harness keeps this mapping under the record's action_outcome
+                    record(watched["call_id"], {"action": watched["action"], **outcome})
                 except Exception as error:  # noqa: BLE001 - the harness's record
                     self._fault(f"record_outcome({watched['call_id']})", error)
         self._watched = waiting
