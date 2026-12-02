@@ -27,7 +27,8 @@ State at the last update (Wed 2 December, 06:37 UTC): **machine A. Brief receive
 | 0b | The brief recorded under "Decisions received"; the sections "Tries", "Knowledge used" and "Proposed PARTS lines" added. | none (no code) | `c79daa5` |
 | T1 | Task 1: the map of D1's typed steps as a table with registry ids; the answers on `BED_SET_HANDLES`, the law's read-back and `rate_basis` with the void fraction; the first-volume rule `first_volume_inlet_rate` (for the advising session to confirm). Section "Task 1". | none (no code) | `beca43e` |
 | T3a | Task 3 prepared: the wrapper of the fork re-run, its exact invocation, six stand-in cases passed; one review agent started. Section "Task 3". | six stand-in cases of the wrapper (no HYSYS, no model call) | `81a5574`, `4d6a5b4` |
-| T2 | Task 2 on stand-ins: `sketch2sim/optim/reaction_step.py` and `step_defaults.csv` (new), `tests/optim/r_s1_helpers.py` (a `FakeHysys` subclass with an invented reaction case, the door's block as the step calls it, the stand-in token list) and `tests/optim/test_reaction_step.py`. Section "Task 2". | `$env:PYTHONPATH = '<this folder>'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m pytest tests\optim\test_reaction_step.py -q`: 19 passed (test (a): invented names; test (b): 0 cs4 hits, 2 docstring mentions in `design_basis.py` lines 3 and 4) | (this commit) |
+| T2 | Task 2 on stand-ins: `sketch2sim/optim/reaction_step.py` and `step_defaults.csv` (new), `tests/optim/r_s1_helpers.py` (a `FakeHysys` subclass with an invented reaction case, the door's block as the step calls it, the stand-in token list) and `tests/optim/test_reaction_step.py`. Section "Task 2". | `$env:PYTHONPATH = '<this folder>'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m pytest tests\optim\test_reaction_step.py -q`: 19 passed (test (a): invented names; test (b): 0 cs4 hits, 2 docstring mentions in `design_basis.py` lines 3 and 4) | `1c6ce68` |
+| T8 | Task 8: the conversion-reactor check: no (built: yes; priced: no). Section "Task 8". | none (no code) | (this commit) |
 
 ## Next step
 
@@ -117,6 +118,14 @@ Answers to the brief's questions:
 5. A bed whose inlet is not yet known (it lies after another bed) takes the V0 of the bed before it; its own V0 is computed again once the beds before it are sized, and starts its trial bracket.
 6. Named stops (with a question; never a guess): an inlet value that reads unknown (-32767); no reaction with F_j > 0 and r_j > 0; a unit of k0 or E that no named rule converts; a law per catalyst mass or per void volume (no rule yet: the step keeps HYSYS's void fraction, reads it and logs it, and takes the volume as the bed volume).
 7. Use: the labelled fallback when the builder agent gives no first volume for a bed (`source` `rule`, `ref` `first_volume_inlet_rate`), and the start of each bed's trial bracket; the bed's length is then V0 / (pi/4 D^2 N) with D and N as written or read.
+
+## Task 8: can a conversion reactor with a user-given conversion per pass be built and priced?
+
+**No: it can be built, but not priced.** Checked Wed about 06:40 UTC, no HYSYS.
+
+- (a) Built: every call a build needs is verified in the registry: `reaction_package_manager.Reactions.Add.call` with the type string `conversionrxn`; `conversion_reaction.Reactants.Add.call` (the first reactant added is the base component: `conversion_reaction.BaseComponent.get` verified, `.put` negative); `conversion_reaction.ReactantStoichCoefValue.put` and `.get`; `conversion_reaction.ConversionCoefficientsValue.put` and `.get` (the conversion in percent as C0 + C1 T + C2 T^2; `.put.2` verified at run time inside a basis change followed by a solver release, `.put.3` negative without that toggle); `conversion_reactor.ReactionSet.put` and `.get`; `conversion_reactor.PressureDropValue.put`; the reads `conversion_reactor.RxnPercentConversionValue.get`, `ComponentTotalReactedValue.get`, `VapourProduct.get`; `conversion_reactor.LiquidProduct.put` (its `.get` is negative on an empty port). Not verified (type library only): `conversion_reactor.VolumeValue.put`, `ConversionValue.put`, `HeatOfReactionValue.get`, `VesselType.get`, `EnergyStream.get`.
+- (b) Priced: no. On `origin/sprint/a-s2-screening-capex`, `screening_sizing.py` maps `conversionreactorop` to the class `reactor_vessel` (line 511), which it sizes "by volume (no volume read is qualified)" (lines 806 to 809) and reports as missing: "no qualified volume read or residence-time rule for this reactor" (lines 1469 to 1470). The registry has no verified write of the vessel's volume either.
+- So no row for it in `PARTS.md` from R-S1's side.
 
 ## Task 3: P1, the fork re-run (prepared; not run)
 
