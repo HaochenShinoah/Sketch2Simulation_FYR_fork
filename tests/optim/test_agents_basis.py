@@ -20,6 +20,7 @@ from sketch2sim.optim.agents._harness import (
     strict_schema_problems,
 )
 from sketch2sim.optim.completion_run import read_block
+from sketch2sim.utils.normalization_utils import build_unit_view_from_structure
 from tests.optim.agents_guard import (
     ScriptedModel,
     no_live_llm,  # noqa: F401
@@ -778,7 +779,6 @@ def test_a_column_that_the_sheet_gives_whole_is_not_asked(tmp_path):
     "stages, feed, match",
     [
         (0, "not given", "not a whole number from 1"),
-        (3, "not given", "3 stages of the column 'CO1' lie outside the range 5 to 60"),
         (20, 25, "feed stage 25 of the column 'CO1' lies above its 20 stages"),
         ("not given", 70, "feed stage 70 of the column 'CO1' lies above its 60 stages"),
     ],
@@ -794,6 +794,94 @@ def test_a_sheet_count_outside_the_rules_is_a_refused_input_before_any_call(tmp_
     with pytest.raises(ba.BasisInputError, match=match):
         ba.run_basis(folder, a, r, ctx=AgentContext(log_dir=folder / "agents", call=fake), seam=standin_seam()[0])
     assert fake.calls == []
+
+
+# -- R28 (the outside review; amendment 21A, 21A.6, items 18 and 24): a stage count outside
+# the range of stage counts is a named stop with a question, not a refused input
+
+
+def stage_count_sheet(stages, added=None):
+    """A sheet whose column gives ``stages`` (or "not given"), with the user's answer
+    ``added`` to the question of the column's stage count (or none)."""
+    given = stages if stages == "not given" else entry("a31", "stage_count", stages, {"kind": "column", "label": "Still"})
+    column = {"label": "Still", "stages": given, "feed_stage": "not given", "condenser_type": "not given"}
+    changes = {"columns": [column]}
+    if added is not None:
+        answer = entry("a40", "stage_count", added, {"kind": "column", "label": "Still"})
+        changes["answers_to_questions"] = [{"id": "basis.column.CO1.stages", "answer": answer}]
+    return answers(**changes)
+
+
+@pytest.mark.parametrize(
+    "stages, added, who, value",
+    [
+        (3, None, "the sheet's", 3),
+        (61, None, "the sheet's", 61),
+        (3, 2, "the added answer's", 2),
+        ("not given", 70, "the added answer's", 70),
+    ],
+)
+def test_a_stage_count_outside_the_range_is_a_named_stop_with_a_question_before_any_call(
+    tmp_path, stages, added, who, value
+):
+    folder = make_folder(tmp_path)
+    a, r = write_sheet(tmp_path, stage_count_sheet(stages, added))
+    fake = ScriptedModel()
+    result = ba.run_basis(folder, a, r, ctx=AgentContext(log_dir=folder / "agents", call=fake), seam=standin_seam()[0])
+    assert fake.calls == []
+    assert (result.exit_code, result.stop, result.outcome) == (6, "stage_range", None)
+    assert result.path.name == "questions.json"
+    assert not (result.path.parent / "basis_block.json").exists()
+    stop = json.loads(result.path.read_text(encoding="utf-8"))
+    assert (stop["stop"], stop["call_id"], stop["fallback_reason"]) == ("stage_range", None, None)
+    assert f"{who} {value} stages of the column 'CO1' lie outside the range 5 to 60" in stop["message"]
+    (question,) = stop["questions"]
+    assert question["id"] == "basis.column.CO1.stages"
+    assert (question["about"], question["quantity"]) == ("CO1", "stage_count")
+    assert "5 to 60" in question["asked"]
+    assert stop["inputs"]["answers_sha256"]
+
+
+def test_an_answer_to_the_stop_replaces_the_sheets_count_outside_the_range(tmp_path):
+    answer = with_(GOOD, column={"unit_id": "CO1", "feed_stage": 11, "reason": "near the middle"})
+    folder, fake, result = run(tmp_path, answer, sheet=stage_count_sheet(3, added=24))
+    assert result.exit_code == 0, result
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert (block["columns"]["CO1"]["stages"], block["columns"]["CO1"]["hysys_stages"]) == (24, 24)
+    choice = {c["what"]: c for c in block["choices"]}["column.CO1.stages"]
+    assert (choice["value"], choice["source"], choice["call_id"]) == (24, "user_added", None)
+    assert "stage_range" in choice["reason"]
+
+
+def test_a_sheet_count_inside_the_range_still_wins_over_an_added_answer(tmp_path):
+    answer = with_(GOOD, column={"unit_id": "CO1", "feed_stage": 11, "reason": "near the middle"})
+    folder, fake, result = run(tmp_path, answer, sheet=stage_count_sheet(30, added=24))
+    assert result.exit_code == 0, result
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert block["columns"]["CO1"]["stages"] == 30
+    assert {c["what"]: c for c in block["choices"]}["column.CO1.stages"]["source"] == "answer"
+
+
+# -- R29 (the outside review; 21A.6, items 18 and 25): a unit typed by its ports
+
+
+def test_the_forks_step7_holds_no_type_so_no_mark_of_a_unit_typed_by_its_ports():
+    """The fork types a unit that its reader does not know by its ports, in step 6's build
+    script (``instantiation_instructions_simple_v5.txt``, "Unknown equipment"). Step 7,
+    which stage basis reads, keeps no type and no mark of how a type was chosen, even when
+    the structure carries one: so stage basis has no mark to stop on. If step 7 ever keeps
+    another field, this test fails, and B-S2 checks whether it marks such a unit."""
+    extraction = {
+        "units": [
+            {"id": "U1", "name": "Odd Box", "tags": ["t"], "hysys_overrides": {"k": 1}, "type": "heater", "typed_by": "ports"}
+        ],
+        "feed_streams": [{"id": "S1", "name": "In", "to_unit": "U1"}],
+        "product_streams": [{"id": "S2", "name": "Out", "from_unit": "U1"}],
+    }
+    view = build_unit_view_from_structure(extraction)
+    assert set(view) == {"units_unit_view"}
+    (unit,) = view["units_unit_view"]
+    assert set(unit) == {"unit_id", "unit_name", "tags", "streams_in", "streams_out", "hysys_overrides"}
 
 
 @pytest.mark.parametrize(
@@ -961,6 +1049,14 @@ def test_the_command_returns_6_on_column_count(tmp_path):
     a, r = write_sheet(tmp_path)
     code = ba.main(["--run-folder", str(folder), "--answers", str(a)], seam=standin_seam(units)[0])
     assert code == 6
+
+
+def test_the_command_returns_6_on_stage_range(tmp_path, capsys):
+    folder = make_folder(tmp_path)
+    a, r = write_sheet(tmp_path, stage_count_sheet(3))
+    code = ba.main(["--run-folder", str(folder), "--answers", str(a)], seam=standin_seam()[0], call=ScriptedModel())
+    assert code == 6
+    assert "named stop stage_range" in capsys.readouterr().out
 
 
 def test_the_command_returns_8_on_an_error_of_its_own(tmp_path):
