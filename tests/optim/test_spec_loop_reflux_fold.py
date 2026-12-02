@@ -1,5 +1,5 @@
 """Stand-in tests of ``spec_loop.reflux_fold``: the fold of a drawn reflux return (amendment
-20, 20.2.2; helper task H5).
+20, 20.2.2; helper tasks H5, H7 and H7b).
 
 The fork's build is a small script written here in the form the fork's template gives it,
 with neutral ids (units Q1, Q2, ...; streams W1, W2, ...; HYSYS names U1, ... and N1, ...;
@@ -7,13 +7,23 @@ no id names its role), and its ``step7_unit_view.json`` and ``step9_topology.jso
 worked out from that build. The structure step runs on a stand-in case of the members it
 calls, through the spec loop's lookup. The guard runs on the gates' fork records
 (``tests/optim/fixtures/fork_records``), read as they are. No HYSYS, no model call.
+
+These are the stand-in tests of 20.2.2, point 12. Each fails where its code is not there:
+without the module (as at 5da8789) the file stops at collection, and against a stub of the
+module's API that folds nothing every test fails (a test that expects nothing to change
+first checks that the same function folds the plain shape, :func:`live`). The tests of two
+other streams' code (stage basis, B-S2; ``record_check``, A-S1) are marked to fail while
+that code is not in the checkout (the section "point 12's tests of the other pieces").
 """
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import dataclasses
 import hashlib
+import importlib
+import importlib.util
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -42,6 +52,9 @@ TYPES = {
     "valveop": ["valveop"],
     "heaterop": ["heaterop"],
     "coolerop": ["coolerop"],
+    "tankop": ["tankop"],
+    "compressor": ["compressor"],
+    "expandop": ["expandop"],
 }
 '''
 
@@ -268,6 +281,17 @@ def assert_unchanged(result: rf.FoldResult, view, topology, build) -> None:
     assert dataclasses.asdict(result.build) == dataclasses.asdict(build)
 
 
+def live(tmp_path: Path) -> None:
+    """The control of a test that expects nothing to change: the same function folds the
+    plain shape (a tee directly after the distillate), so that a function that folds
+    nothing fails the test too."""
+    folder = tmp_path / "control"
+    folder.mkdir()
+    spec, build, view, topology = record(folder)
+    (fold,) = rf.fold_returns(view, topology, build).folds
+    assert fold.returned == spec["returned"]
+
+
 # -- the folds ------------------------------------------------------------------------------
 
 
@@ -427,6 +451,11 @@ STOPS = [
     pytest.param(
         "unit_on_the_way", {"way": ("pumpop", "heaterop")}, id="unit_on_the_way_2"
     ),
+    # point 3: "a cooler, a heater, a vessel, a compressor, any other"
+    pytest.param("unit_on_the_way", {"way": ("heaterop",)}, id="unit_on_the_way_3"),
+    pytest.param("unit_on_the_way", {"way": ("tankop",)}, id="unit_on_the_way_4"),
+    pytest.param("unit_on_the_way", {"way": ("compressor",)}, id="unit_on_the_way_5"),
+    pytest.param("unit_on_the_way", {"way": ("expandop",)}, id="unit_on_the_way_6"),
     pytest.param(
         "enters_by_position", {"place": {"position": "top"}}, id="enters_by_position"
     ),
@@ -602,6 +631,7 @@ def test_the_boilup_stop_comes_first(tmp_path, place):
     ids=["top_without_tee", "bottoms_without_tee_or_heater", "side_draw"],
 )
 def test_a_way_that_is_no_return_is_left_to_the_driver(tmp_path, options):
+    live(tmp_path)
     spec, build, view, topology = record(tmp_path, **options)
     result = rf.fold_returns(view, topology, build)
     assert result.folds == () and result.not_folded == ()
@@ -625,6 +655,8 @@ ALL_SHAPES = [
 def test_every_return_that_todays_detection_finds_is_folded_or_stopped(
     tmp_path, options
 ):
+    # on a shape where today's detection finds nothing, the loop below is empty
+    live(tmp_path)
     spec, build, view, topology = record(tmp_path, **options)
     result = rf.fold_returns(view, topology, build)
     taken = {(f.column, f.returned) for f in result.folds} | {
@@ -637,12 +669,14 @@ def test_every_return_that_todays_detection_finds_is_folded_or_stopped(
 # -- the guard: the gates' fork records -----------------------------------------------------
 
 
-def test_the_gates_have_fork_records():
+def test_the_gates_have_fork_records(tmp_path):
+    live(tmp_path)
     assert len(RECORDS) >= 2
 
 
 @pytest.mark.parametrize("name", RECORDS)
-def test_the_fork_records_of_the_gates_are_given_back_unchanged(name):
+def test_the_fork_records_of_the_gates_are_given_back_unchanged(tmp_path, name):
+    live(tmp_path)
     folder = FORK_RECORDS / name
     source = json.loads((folder / "SOURCE.json").read_text(encoding="utf-8"))
     listing = sorted(p.name for p in folder.iterdir())
@@ -709,6 +743,11 @@ class _FeedStreams:
     def __init__(self, case):
         self._case = case
 
+    @property
+    def Names(self):
+        self._case.calls.append("FeedStreams.Names")
+        return tuple(self._case.feeds)
+
     def Item(self, name):
         self._case.calls.append(f"FeedStreams.Item({name})")
         if name not in self._case.feeds:
@@ -743,10 +782,12 @@ class StandinCase:
     stage 5 and N4 on stage 1) and the tee U2 (its outlets N4 and N5). ``mode``: "both"
     (the tray section's DeleteFeedStream takes the exported main stream too, as the
     registry says), "feed" (it takes the feed only), "keeps" (it returns and changes
-    nothing), "fails" (it raises a COM error), "deadline" (it raises SessionTimeout)."""
+    nothing), "fails" (it raises a COM error), "deadline" (it raises SessionTimeout). Its
+    solver reads idle (``Solver.IsSolving``: the wait after the release in stage d0)."""
 
     def __init__(self, mode: str = "both"):
         self.mode = mode
+        self.Solver = SimpleNamespace(IsSolving=False)
         self.calls: list[str] = []
         self.streams = ["N1", "N2", "N3", "N4", "N5"]
         self.feeds = ["N1", "N4"]
@@ -900,3 +941,274 @@ def test_a_deadline_is_raised_again_after_its_line(tmp_path):
     (line,) = error.value.fold_structure
     assert line["error"].startswith("SessionTimeout") and logged == [line]
     assert case.calls == ["FeedStreams.Item(N4)", "DeleteFeedStream(N4)"]
+
+
+# -- point 12's tests of the other pieces (stage basis, record_check) ------------------------
+#
+# Point 12 also names two tests of code that other streams write: "stage basis asks no
+# tear" (B-S2, point 11) and "record_check reproduces the fold and refuses a fold record
+# that removes anything else" (A-S1, point 10). Each test below calls that code through its
+# public functions, on a fork record of this file's neutral shapes. It is marked to fail
+# while the code is not in the checkout, found by a line of its source that its request
+# fixes; the mark is strict, so a pass without that line fails too. Once the code is there
+# the mark falls away and the test must pass. The third piece of point 12's guard, "no fold
+# folder is written", is stage d0's (B-S1's wiring, with its own guard test): the fold
+# function writes no file at all (the guard above).
+
+
+def _source_holds(module: str, text: str) -> bool:
+    """True when ``module`` is in the checkout and its source holds ``text`` (read as
+    text: the module is not imported)."""
+    try:
+        found = importlib.util.find_spec(module)
+    except ImportError:
+        return False
+    if found is None or not found.origin or not found.origin.endswith(".py"):
+        return False
+    return text in Path(found.origin).read_text(encoding="utf-8")
+
+
+BASIS = "sketch2sim.optim.agents.basis_agent"
+RECORD_CHECK = "sketch2sim.optim.record_check"
+BASIS_FOLDS = _source_holds(BASIS, '"fold_returns"')
+"""Stage basis reads the fork record through B-S1's one fold function (point 11)."""
+CHECK_FOLDS = _source_holds(RECORD_CHECK, "fold not reproduced")
+"""record_check's link 3 knows the fold (point 10, (iii): the line "fold not reproduced")."""
+
+RUN_ID = "20261202T000000Z-a1b2c3"
+
+
+def fork_run(run: Path, **options):
+    """A run folder's ``fork/`` for a shape, where stage basis and record_check read it:
+    the build script in ``fork/outputs``, step 7 and step 9 in ``fork/logs``."""
+    outputs, logs = run / "fork" / "outputs", run / "fork" / "logs"
+    outputs.mkdir(parents=True)
+    logs.mkdir(parents=True)
+    spec, build, view, topology = record(outputs, **options)
+    (logs / "step7_unit_view.json").write_bytes(rf.dump_json(view))
+    (logs / "step9_topology.json").write_bytes(rf.dump_json(topology))
+    return spec, build, view, topology
+
+
+@pytest.mark.xfail(
+    not BASIS_FOLDS,
+    reason="stage basis through the fold (B-S2; 20.2.2, point 11) is not in this checkout",
+    strict=True,
+)
+@pytest.mark.parametrize("way", [(), ("pumpop",)])
+def test_stage_basis_asks_no_tear_for_a_folded_return(tmp_path, way):
+    basis = importlib.import_module(BASIS)
+    run = tmp_path / "run"
+    spec, build, view, topology = fork_run(run, way=way)
+    seam = basis.load_seam()
+    copied = basis.Copied(package=None, stages=None, feed_stage=None)
+    # without the fold, the drawn loop is a cycle of the record, and a tear is asked
+    unfolded = basis.load_fork_record(run, dataclasses.replace(seam, fold=None))
+    assert unfolded.cycles and basis.asks_for(unfolded, copied, "Q1").tears is True
+    # through the fold: the returned stream is gone, no cycle is left, no tear is asked
+    folded = basis.load_fork_record(run, seam)
+    assert folded.folded == (spec["returned"],) and folded.fold_stops == ()
+    assert spec["returned"] not in folded.graph.streams
+    assert folded.cycles == ()
+    assert basis.asks_for(folded, copied, "Q1").tears is False
+
+
+IR_NAMES = ("step7_unit_view.json", "step9_topology.json")
+CASE = "U1.hsc"
+"""The file name of the fork's built case; the folded copy keeps it."""
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+class StandinSession:
+    """The session's members that stage d0's structure step (``d0_driver.make_fold``) uses,
+    around a :class:`StandinCase`: ``open`` gives the case, ``save_as`` writes the copy's
+    file (and refuses while the solver is held, as the session does), ``close`` drops the
+    case. Its deadlines time nothing."""
+
+    def __init__(self, case: StandinCase):
+        self._standin = case
+        self.case: StandinCase | None = None
+        self.held = False
+
+    def open(self, path):
+        self.case = self._standin
+        return self.case
+
+    def hold(self):
+        self.held = True
+
+    def release(self):
+        self.held = False
+
+    def save_as(self, path):
+        if self.held:
+            raise AssertionError("SaveAs with the solver held")
+        Path(path).write_bytes(b"a stand-in of the folded copy of the fork's case")
+
+    def close(self):
+        self.case = None
+
+    @contextlib.contextmanager
+    def deadline(self, seconds):
+        yield
+
+
+FOLD_TIMEOUTS = SimpleNamespace(
+    open_s=1.0,
+    structure_s=1.0,
+    structure_release_s=1.0,
+    read_s=1.0,
+    save_s=1.0,
+    save_wait_s=1.0,
+    close_s=1.0,
+)
+"""D0's deadlines of the kinds the structure step takes; the stand-in session times
+nothing, and the wait for the saved file ends at its first look."""
+
+
+def chain_run(tmp_path: Path, edit=None) -> Path:
+    """A chain run folder after stage d0 folded a tee directly after the distillate, written
+    as stage d0 writes it (B-S1's ``dd9d194``; ``B-S1.md`` section H5, "The wiring"),
+    through its own functions:
+
+    - ``d0_driver.prepare_fold`` writes ``fork/outputs/fold_<run id>/`` with the folded
+      step 7 and step 9;
+    - ``make_fold`` makes the structure step on a :class:`StandinSession` and saves the
+      folded copy under the fork case's own file name;
+    - ``write_fold_record`` writes ``fold_record.json``, whose ``structure`` is the step's
+      mapping. The same block is the block ``fold`` of ``d0_driver_<run id>.json``.
+
+    ``d0/<run id>/d0_record.json`` holds what D0 records of its inputs
+    (``completion_run.input_hashes``): ``case_path``, the folded copy's path relative to
+    the run folder in POSIX form, and the hashes of the copy and of the folded files
+    (``folded_ir``). The fork's own files stay as the fork wrote them. ``edit`` changes the
+    folded step 7 before it is written; every hash follows it."""
+    run = tmp_path / "chain"
+    spec, build, view, topology = fork_run(run)
+    outputs, logs = run / "fork" / "outputs", run / "fork" / "logs"
+    case = outputs / CASE
+    case.write_bytes(b"a stand-in of the fork's built case")
+    result = rf.fold_returns(view, topology, build)
+    if edit is not None:
+        folded_view = copy.deepcopy(result.unit_view)
+        edit(folded_view)
+        result = dataclasses.replace(result, unit_view=folded_view)
+    plan = drv.prepare_fold(
+        SimpleNamespace(path=run, fork_output_dir=outputs),
+        RUN_ID,
+        result,
+        case=case,
+        ir=SimpleNamespace(files={name: _sha(logs / name) for name in IR_NAMES}),
+    )
+    standin = StandinCase()
+    structure = drv.make_fold(
+        StandinSession(standin),
+        plan,
+        timeouts=FOLD_TIMEOUTS,
+        log=lambda event, line: None,
+        lookup=make_lookup(SimpleNamespace(case=standin)),
+    )
+    block = drv.write_fold_record(plan, structure)
+    folded = drv.folded_ir(plan)
+    inputs = {
+        "case_path": plan.case.relative_to(run).as_posix(),
+        "hashes": {
+            "case": _sha(plan.case),
+            "unit_view": folded.files["step7_unit_view.json"],
+            "topology": folded.files["step9_topology.json"],
+        },
+    }
+    d0 = run / "d0" / RUN_ID
+    d0.mkdir(parents=True)
+    (d0 / "d0_record.json").write_bytes(rf.dump_json({"inputs": inputs}))
+    (run / f"d0_driver_{RUN_ID}.json").write_bytes(rf.dump_json({"fold": block}))
+    return run
+
+
+STRUCTURE_KEYS = {
+    "source",
+    "case",
+    "opened",
+    "held",
+    "lines",
+    "released",
+    "settle",
+    "read_back",
+    "checks",
+    "saved",
+    "closed",
+    "ok",
+    "error",
+}
+"""The keys of the fold record's ``structure`` once stage d0 has made the structure step
+(``d0_driver.make_fold``; B-S1's message of 2 Dec, 22:46 UTC). Before HYSYS starts, the
+value is null."""
+
+
+def test_the_chain_folder_is_what_stage_d0_writes(tmp_path):
+    # not marked: the folder that record_check is tested on must match stage d0's records
+    run = chain_run(tmp_path)
+    outputs = run / "fork" / "outputs"
+    folder = outputs / f"fold_{RUN_ID}"
+    block = json.loads((folder / "fold_record.json").read_text(encoding="utf-8"))
+    driver = json.loads((run / f"d0_driver_{RUN_ID}.json").read_text(encoding="utf-8"))
+    assert driver["fold"] == block
+    assert block["folder"] == f"fork/outputs/fold_{RUN_ID}"
+    assert [f["returned"] for f in block["folds"]] == ["W4"]
+    structure = block["structure"]
+    assert isinstance(structure, dict) and set(structure) == STRUCTURE_KEYS
+    assert structure["ok"] is True and structure["error"] is None
+    assert structure["saved"] is True and structure["closed"] is True
+    assert structure["source"] == structure["case"] == CASE
+    lines = structure["lines"]
+    assert len(lines) == 2 and all(line["ok"] for line in lines)
+    assert structure["checks"] == [dict.fromkeys(drv.FOLD_CHECKS, True)]
+    # D0's case_path: relative to the run folder, POSIX, the fork case's own file name
+    d0_record = run / "d0" / RUN_ID / "d0_record.json"
+    inputs = json.loads(d0_record.read_text(encoding="utf-8"))["inputs"]
+    assert inputs["case_path"] == f"fork/outputs/fold_{RUN_ID}/{CASE}"
+    folded = block["hashes"]["folded"]
+    assert _sha(run / inputs["case_path"]) == inputs["hashes"]["case"] == folded["case"]
+    for key, name in (("unit_view", IR_NAMES[0]), ("topology", IR_NAMES[1])):
+        assert inputs["hashes"][key] == folded[name] == _sha(folder / name)
+    assert block["hashes"]["original"] == {
+        "case": _sha(outputs / CASE),
+        **{name: _sha(run / "fork" / "logs" / name) for name in IR_NAMES},
+    }
+
+
+def link3(run: Path):
+    """record_check's chain links on the folder (no launcher run, no git), and its link 3."""
+    check = importlib.import_module(RECORD_CHECK)
+    links = check.chain_links(
+        SimpleNamespace(launchers=[]), check.ChainRun(run), lambda args: (1, "")
+    )
+    (line,) = [entry for entry in links if entry.get("link") == 3]
+    return check, links, line
+
+
+def _take_the_onward_stream_too(view: dict) -> None:
+    """A folded step 7 that also takes the onward stream W5 out of the tee."""
+    for unit in view["units_unit_view"]:
+        if unit["unit_id"] == "Q2":
+            unit["streams_out"] = [s for s in unit["streams_out"] if s["id"] != "W5"]
+
+
+ABSENT_LINK = "record_check's link 3 with the fold (A-S1; 20.2.2, point 10) is not in this checkout"
+
+
+@pytest.mark.xfail(not CHECK_FOLDS, reason=ABSENT_LINK, strict=True)
+def test_record_check_reproduces_the_fold(tmp_path):
+    check, links, line = link3(chain_run(tmp_path))
+    assert line["status"] == check.PASS, line["details"]
+    assert "fold: 1 return(s) folded" in json.dumps(links, default=str)
+
+
+@pytest.mark.xfail(not CHECK_FOLDS, reason=ABSENT_LINK, strict=True)
+def test_record_check_refuses_a_fold_that_removes_anything_else(tmp_path):
+    check, links, line = link3(chain_run(tmp_path, edit=_take_the_onward_stream_too))
+    assert line["status"] == check.FAIL
+    assert any("fold not reproduced" in str(d) for d in line["details"])

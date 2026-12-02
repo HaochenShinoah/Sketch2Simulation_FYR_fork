@@ -38,6 +38,7 @@ from typing import Any
 
 from ..hysys import SessionError, SessionTimeout
 from .proposals import SOURCES, Proposal
+from .step_calls import REACTION_PARTS, RECYCLE_PART, StepCallError, step_ok
 from .values_agent import citation_problems
 from .writer import Door, DoorItem
 
@@ -906,16 +907,30 @@ def pass_column(result: Mapping[str, Any] | None) -> tuple[bool, dict[str, Any]]
     }
 
 
-def pass_reaction(result: Mapping[str, Any] | None) -> tuple[bool, dict[str, Any]]:
-    """Every bed's outlet stream known, and the step's result reads ``met`` true."""
-    r = dict(result or {})
-    beds = r.get("beds") or []
-    known = bool(beds) and all(bool(b.get("outlet_known")) for b in beds)
-    return known and bool(r.get("met")), {
-        "beds": len(beds),
-        "outlets_known": known,
-        "met": r.get("met"),
+def _no_step_record(part: str, last: Any) -> tuple[bool, dict[str, Any]]:
+    """A part's last result that is no step's record (none yet, or a ``write``'s door
+    results) passes nothing."""
+    return False, {
+        "part": part,
+        "record": None if last is None else type(last).__name__,
     }
+
+
+def pass_reaction(
+    record: Any, *, part: str = "reaction"
+) -> tuple[bool, dict[str, Any]]:
+    """The pass test of a part of R-S1's step ``reaction`` (``STRUCTURE.md`` 6.1: part 2
+    ``reaction``, part 6 ``reaction_resize``, part 9 ``reaction_closed``) on its step's
+    record, R-S1's own or :meth:`FreeRounds.call_step`'s with R-S1's whole under
+    ``result``. It is ``step_calls.step_ok``, which reads R-S1's words: every bed
+    ``solved`` and the result's ``met`` true (``sizings_met`` in part 6; ``met`` alone in
+    part 9), never after an error. (It read a bed's ``outlet_known`` before, a word no
+    record of R-S1 holds; the advising session's word of 2 Dec, about 21:30.)"""
+    if part not in REACTION_PARTS:
+        raise StepCallError(f"part {part!r} is not a part of step reaction")
+    if not isinstance(record, Mapping):
+        return _no_step_record(part, record)
+    return step_ok(part, record)
 
 
 def pass_open_loop(
@@ -928,16 +943,20 @@ def pass_open_loop(
 
 
 def pass_recycle(
-    name: str,
-    order: Sequence[str],
-    recycles: Mapping[str, Mapping[str, Any]],
-    columns_converged: bool,
+    uid: str, record: Any, *, closed: Sequence[str] = ()
 ) -> tuple[bool, dict[str, Any]]:
-    """This Recycle and every earlier one read Converged; every column still converged."""
-    upto = list(order)[: list(order).index(name) + 1]
-    states = {n: recycles.get(n, {}).get("state") for n in upto}
-    ok = all(s == "Converged" for s in states.values()) and columns_converged
-    return ok, {"states": states, "columns_converged": columns_converged}
+    """The pass test of part ``recycle:<uid>`` (``STRUCTURE.md`` 6.1, parts 5 and 8) on
+    its step's record, R-S1's own or :meth:`FreeRounds.call_step`'s with R-S1's whole
+    under ``result``. It is ``step_calls.step_ok``, which reads R-S1's words: the record
+    is of this Recycle and its ``state`` reads ``converged``, so does each Recycle of
+    ``closed`` (closed before it, read from the result's ``others``), and every column
+    of ``columns_converged`` is converged; never after an error. (It compared
+    ``"Converged"``, HYSYS's word and not R-S1's, before; the advising session's word of
+    2 Dec, about 21:30.)"""
+    part = f"{RECYCLE_PART}{uid}"
+    if not isinstance(record, Mapping):
+        return _no_step_record(part, record)
+    return step_ok(part, record, closed=closed)
 
 
 def finite(value: Any) -> bool:

@@ -941,6 +941,9 @@ class D0Arguments:
     energy_streams: dict[str, dict[str, Any]]
     defaults: list[dict[str, Any]] = field(default_factory=list)
     fork_writes: list[dict[str, Any]] = field(default_factory=list)
+    fold: Any = None
+    """``reflux_fold.FoldResult`` when the fork's step 7 and step 9 were given (stage
+    ``d0``), else None. Its ``folds`` empty: the fork's record as it is."""
 
     def record(self) -> dict[str, Any]:
         return {
@@ -1119,6 +1122,23 @@ def _trace_to(
     return stream, tuple(reversed(via))
 
 
+def fork_fold(
+    build: ForkBuild,
+    sheet: AnswerSheet | None,
+    unit_view: Mapping[str, Any],
+    topology: Mapping[str, Any],
+) -> Any:
+    """The fork's record through ``reflux_fold.fold_returns``, the one fold function
+    (amendment 20, 20.2.2, point 5), as stage ``d0`` and stage ``loop`` read it: the
+    ``FoldResult``, or the named stop of the first return that the fold does not take
+    (``FoldResult.stop``). Nothing is written and the inputs stay as they are."""
+    from . import reflux_fold  # it imports this module
+
+    fold = reflux_fold.fold_returns(unit_view, topology, build, sheet=sheet)
+    fold.stop()
+    return fold
+
+
 def d0_arguments(
     build: ForkBuild,
     sheet: AnswerSheet,
@@ -1126,6 +1146,7 @@ def d0_arguments(
     basis: BasisBlock,
     utilities: Mapping[str, Utility],
     dT_min: float,
+    ir: Any = None,
 ) -> D0Arguments:
     """D0's arguments for a case, or a named stop. The package, the components, each
     column's stage count and feed stage, the substitutions, the tears and the units that
@@ -1134,9 +1155,19 @@ def d0_arguments(
     product, its component, and any outlet temperature that the utility rule reads (a
     heater or cooler without one takes :func:`utility_without_outlet`). A unit of a type
     that D0 builds only by a substitution (a reactor, a fired heater) needs its entry in
-    the block's ``substitute_units``; else it is a named stop by type. A drawn reflux
-    return (:func:`reflux_returns`) is the named stop :class:`DrawnRefluxReturn`, before
-    any other check."""
+    the block's ``substitute_units``; else it is a named stop by type.
+
+    The fold first (amendment 20, 20.2.2, point 5; 20.10, point 11): given ``ir``, the
+    fork's step 7 and step 9 (``completion_run.ForkIR``), the fork's record is read through
+    :func:`fork_fold`. A return that the fold does not take is its named stop; every check
+    below runs on the folded build, and the result's ``fold`` holds the fold. Without
+    ``ir``, nothing is folded. Either way a drawn reflux return left in the build
+    (:func:`reflux_returns`) is the named stop :class:`DrawnRefluxReturn`, before any other
+    check."""
+    fold = None
+    if ir is not None:
+        fold = fork_fold(build, sheet, ir.unit_view, ir.topology)
+        build = fold.build
     returns = reflux_returns(build)
     if returns:
         raise DrawnRefluxReturn(
@@ -1275,7 +1306,14 @@ def d0_arguments(
     # the block goes to D0 as the basis block wrote it: no key added or replaced, so
     # that P3's hash rule holds (R-S1's request 13 (b))
     return D0Arguments(
-        block, required, package, columns, energy_streams, defaults, list(build.writes)
+        block,
+        required,
+        package,
+        columns,
+        energy_streams,
+        defaults,
+        list(build.writes),
+        fold,
     )
 
 
@@ -1466,3 +1504,359 @@ def run(
         timeouts=timeouts,
         log=log,
     )
+
+
+# -- the fold of a drawn reflux return in stage d0 (amendment 20, 20.2.2) -------------------
+
+FOLD_PREFIX = "fold_"
+FOLD_RECORD = "fold_record.json"
+"""The fold's folder ``fork/outputs/fold_<run id>/`` of one run of stage ``d0`` and the
+fold record in it (amendment 20, 20.2.2, points 6 and 8)."""
+
+FOLD_READS = (
+    ("simulation_case", "Solver", "get"),
+    ("solver", "IsSolving", "get"),
+    ("column", "AttachedFeeds", "get"),
+    ("tray_section", "FeedStages.Names", "get"),
+    ("column_flowsheet", "FeedStreams.Names", "get"),
+    ("flowsheet", "MaterialStreams.Names", "get"),
+    ("unit_operation", "AttachedProducts.Names", "get"),
+)
+"""What the structure step reads besides ``reflux_fold.apply_structure``'s own reads: the
+wait after the release, and the folded form read back after it (probe 33, part 2;
+facts section 34)."""
+
+FOLD_POLL_S = 0.25
+"""The pause between two reads of ``Solver.IsSolving`` after the fold's release."""
+
+FOLD_CHECKS = (
+    "feed_gone_from_column",
+    "feed_gone_from_column_flowsheet",
+    "stream_gone",
+    "tee_keeps_its_onward_outlets",
+)
+"""What the folded form must read after the release, per fold."""
+
+
+@dataclass(frozen=True)
+class FoldPlan:
+    """A fold made ready before HYSYS starts (20.2.2, points 6 and 7): ``folder`` is
+    ``fork/outputs/fold_<run id>/`` (``folder_name`` its path in the run folder), which
+    holds the folded step 7 and step 9 already; ``source`` is the fork's built case, which
+    the structure step opens and never saves; ``case`` is the folded copy that it saves,
+    under the fork case's own file name; ``hashes`` the SHA-256 of the fork's three files
+    (``original``) and of the folded step 7 and step 9 (``folded``; the folded case's is
+    taken once it is saved and closed)."""
+
+    fold: Any
+    folder: Path
+    folder_name: str
+    source: Path
+    case: Path
+    hashes: Mapping[str, Mapping[str, str | None]]
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _sha256_path(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def fold_folder(fork_output_dir: Path, run_id: str) -> Path:
+    """The fold's folder of the stage ``d0`` run ``run_id``."""
+    return Path(fork_output_dir) / f"{FOLD_PREFIX}{run_id}"
+
+
+def prepare_fold(
+    folder: Any, run_id: str, fold: Any, *, case: Path, ir: Any
+) -> FoldPlan | None:
+    """None, and nothing written, when nothing is folded (the guard of 20.10, point 12
+    (a)). Else the fold's folder, new, with the folded ``step7_unit_view.json`` and
+    ``step9_topology.json`` (``reflux_fold.dump_json``: the same input gives the same
+    bytes), and the plan of the structure step. Called after every check of
+    :func:`d0_arguments` (20.10, point 11), before HYSYS starts. ``case`` is the fork's
+    built case and ``ir`` the fork's ``ForkIR``; neither is changed."""
+    if fold is None or not fold.folds:
+        return None
+    from ..completion_run import IR_FILES
+    from . import reflux_fold
+
+    out = fold_folder(folder.fork_output_dir, run_id)
+    if out.exists():
+        raise FileExistsError(
+            f"{out} exists: a run of stage d0 writes its fold folder once"
+        )
+    out.mkdir()
+    folded: dict[str, str | None] = {"case": None}
+    for name, data in zip(IR_FILES, (fold.unit_view, fold.topology)):
+        raw = reflux_fold.dump_json(data)
+        (out / name).write_bytes(raw)
+        folded[name] = _sha256_bytes(raw)
+    original = {"case": _sha256_path(case), **{n: ir.files[n] for n in IR_FILES}}
+    return FoldPlan(
+        fold,
+        out,
+        out.resolve().relative_to(Path(folder.path).resolve()).as_posix(),
+        Path(case),
+        out / Path(case).name,
+        {"original": original, "folded": folded},
+    )
+
+
+def fold_block(plan: FoldPlan, structure: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The fold record (20.2.2, point 8): ``fold_record.json`` and the block ``fold`` of
+    ``d0_driver_<run_id>.json``. ``reflux_fold``'s record with ``folder``, ``hashes``
+    and ``structure`` (None before the structure step). The folded case's hash is taken
+    only once the step has saved and closed it; until then it is None."""
+    hashes = {k: dict(v) for k, v in plan.hashes.items()}
+    if structure and structure.get("saved") and structure.get("closed"):
+        hashes["folded"]["case"] = _sha256_path(plan.case)
+    return {
+        **plan.fold.record(),
+        "folder": plan.folder_name,
+        "hashes": hashes,
+        "structure": None if structure is None else json.loads(json.dumps(structure)),
+    }
+
+
+def write_fold_record(
+    plan: FoldPlan, structure: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    """``fold_record.json`` in the fold's folder; returns its block, which is also the
+    block ``fold`` of the driver record (20.2.2, point 8). Stage ``d0`` writes both before
+    HYSYS starts (``structure`` None), so that a start that fails leaves the folder with
+    its record, and again after the structure step, whatever its outcome."""
+    block = fold_block(plan, structure)
+    (plan.folder / FOLD_RECORD).write_text(
+        json.dumps(block, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return block
+
+
+def folded_ir(plan: FoldPlan) -> Any:
+    """D0's ``ForkIR`` from the folded files, read as ``completion_run.load_ir`` reads the
+    fork's, with their files' SHA-256 (20.2.2, point 7)."""
+    from ..completion_run import IR_FILES, ForkIR, load_json
+
+    paths = [plan.folder / name for name in IR_FILES]
+    unit_view, topology = (load_json(p) for p in paths)
+    return ForkIR(unit_view, topology, {p.name: _sha256_path(p) for p in paths})
+
+
+def _names_of(collection: Any) -> list[str]:
+    """``collection.Names`` as strings (None counts as empty), as ``reflux_fold`` reads
+    them."""
+    raw = collection.Names
+    return [] if raw is None else [str(name) for name in raw]
+
+
+def folded_form(
+    session: Any, lookup: Callable[[str, str], Any], fold: Any
+) -> tuple[dict[str, Any], dict[str, bool]]:
+    """Read one fold's form back after the release (probe 33, part 2) and judge it: the
+    returned stream is no feed of the column or of its flowsheet and no stream of the main
+    flowsheet, and the tee's outlets are its onward streams. A failed read is recorded and
+    fails its check; a session error is raised."""
+    from ..hysys import SessionError
+
+    names = fold.hysys
+    column, tee, returned = names["column"], names["tee"], names["returned"]
+    read: dict[str, Any] = {"column": column, "tee": tee, "returned": returned}
+
+    def get(key: str, fn: Callable[[], Any]) -> list[str] | None:
+        try:
+            value = _names_of(fn())
+        except SessionError:
+            raise
+        except Exception as error:  # noqa: BLE001 - a COM error: recorded, the check fails
+            read[key] = {"error": f"{type(error).__name__}: {error}"[:300]}
+            return None
+        read[key] = value
+        return value
+
+    feeds = get("attached_feeds", lambda: lookup("operation", column).AttachedFeeds)
+    get(
+        "feed_stages",
+        lambda: lookup("tray_section", f"{column}/{names['tray_section']}").FeedStages,
+    )
+    inner = get("column_feeds", lambda: lookup("column_flowsheet", column).FeedStreams)
+    streams = get("material_streams", lambda: session.case.Flowsheet.MaterialStreams)
+    outlets = get("tee_outlets", lambda: lookup("operation", tee).AttachedProducts)
+    checks = {
+        "feed_gone_from_column": feeds is not None and returned not in feeds,
+        "feed_gone_from_column_flowsheet": inner is not None and returned not in inner,
+        "stream_gone": streams is not None and returned not in streams,
+        "tee_keeps_its_onward_outlets": outlets is not None
+        and sorted(outlets) == sorted(str(n) for n in names["onward"]),
+    }
+    return read, checks
+
+
+def _settle(
+    session: Any,
+    seconds: float,
+    clock: Callable[[], float],
+    sleep: Callable[[float], None],
+) -> dict[str, Any]:
+    """Read ``Solver.IsSolving`` until it reads False, at most ``seconds`` by this clock."""
+    begun, looks = clock(), 0
+    while True:
+        looks += 1
+        if not bool(session.case.Solver.IsSolving):
+            return {"idle": True, "looks": looks, "seconds": round(clock() - begun, 3)}
+        if clock() - begun >= seconds:
+            return {"idle": False, "looks": looks, "seconds": round(clock() - begun, 3)}
+        sleep(FOLD_POLL_S)
+
+
+def _wait_for_file(
+    path: Path,
+    seconds: float,
+    clock: Callable[[], float],
+    sleep: Callable[[float], None],
+) -> float | None:
+    """Seconds until ``path`` is a file, or None after ``seconds``."""
+    begun = clock()
+    while not path.is_file():
+        if clock() - begun >= seconds:
+            return None
+        sleep(FOLD_POLL_S)
+    return round(clock() - begun, 3)
+
+
+def make_fold(
+    session: Any,
+    plan: FoldPlan,
+    *,
+    timeouts: Any,
+    log: Callable[[str, dict], None],
+    lookup: Callable[[str, str], Any] | None = None,
+    registry: Any = None,
+    clock: Callable[[], float] | None = None,
+    sleep: Callable[[float], None] | None = None,
+) -> dict[str, Any]:
+    """The fold's structure step on HYSYS (20.2.2, point 4), in the form that probe 33
+    showed (B-S1's note, section H5): open the fork's built case (``plan.source``, never
+    saved), hold the solver, make ``reflux_fold.apply_structure``, release and wait until
+    the solver is idle, read the folded form back (:func:`folded_form`), save the folded
+    copy (``plan.case``) with the solver free, wait for its file, close. Each part has
+    D0's deadline of its kind (``open_s``, ``structure_s``, ``structure_release_s``,
+    ``read_s``, ``save_s``, ``save_wait_s``, ``close_s``).
+
+    Returns the record's ``structure`` block; its ``ok`` is true only when every line of
+    the step and every check holds and the copy is saved and closed. Each part that
+    fails ends the step there, and the case is closed without a save. A member that the
+    registry does not verify, of the reads here or of ``apply_structure``'s calls and
+    reads, refuses the step before any call (the open included). An error (a deadline, a
+    COM error) is raised again with the block so far as its ``fold_structure``."""
+    import time
+
+    from ..hysys import SessionError
+    from ..hysys.com_facts import load_registry
+    from . import reflux_fold
+    from .status import make_lookup
+
+    clock = time.monotonic if clock is None else clock
+    sleep = time.sleep if sleep is None else sleep
+    registry = load_registry() if registry is None else registry
+    calls = reflux_fold.structure_calls(plan.fold)
+    structure: dict[str, Any] = {
+        "source": plan.source.name,
+        "case": plan.case.name,
+        "opened": False,
+        "held": False,
+        "lines": [],
+        "released": False,
+        "settle": None,
+        "read_back": [],
+        "checks": [],
+        "saved": False,
+        "closed": False,
+        "ok": False,
+        "error": None,
+    }
+
+    def close(why: str) -> dict[str, Any]:
+        structure["error"] = why
+        log("fold_failed", {"error": why})
+        if session.case is not None:
+            with session.deadline(timeouts.close_s):
+                session.close()  # Close(False): nothing is saved
+            structure["closed"] = True
+        return structure
+
+    refused = [*registry.check(FOLD_READS), *reflux_fold.refusals(calls, registry)]
+    if refused:
+        structure["error"] = "refused before any call: " + "; ".join(refused)
+        log("fold_failed", {"error": structure["error"]})
+        return structure
+    lookup = make_lookup(session) if lookup is None else lookup
+    try:
+        with session.deadline(timeouts.open_s):
+            session.open(plan.source)
+        structure["opened"] = True
+        log("fold_open", {"path": str(plan.source)})
+        with session.deadline(timeouts.structure_s):
+            session.hold()
+            structure["held"] = True
+            try:
+                structure["lines"] = reflux_fold.apply_structure(
+                    session.case, calls, lookup=lookup, log=log, registry=registry
+                )
+            except SessionError as error:
+                structure["lines"] = list(getattr(error, "fold_structure", []))
+                raise
+        lines = structure["lines"]
+        if len(lines) != len(calls) or not all(line["ok"] for line in lines):
+            return close("a call of the structure step failed or read back wrong")
+        with session.deadline(timeouts.structure_release_s):
+            session.release()
+            structure["released"] = True
+            structure["settle"] = _settle(
+                session, timeouts.structure_release_s, clock, sleep
+            )
+        if not structure["settle"]["idle"]:
+            return close(
+                f"Solver.IsSolving still read True {timeouts.structure_release_s} s"
+                " after the release"
+            )
+        with session.deadline(timeouts.read_s):
+            for item in plan.fold.folds:
+                read, checks = folded_form(session, lookup, item)
+                structure["read_back"].append(read)
+                structure["checks"].append(checks)
+        log(
+            "fold_read_back",
+            {"read_back": structure["read_back"], "checks": structure["checks"]},
+        )
+        if not all(all(c.values()) for c in structure["checks"]):
+            return close(
+                "after the release the case does not read as the fold leaves it"
+            )
+        with session.deadline(timeouts.save_s):
+            session.save_as(plan.case)
+        waited = _wait_for_file(plan.case, timeouts.save_wait_s, clock, sleep)
+        if waited is None:
+            return close(
+                f"SaveAs returned and no file {plan.case.name} appeared within"
+                f" {timeouts.save_wait_s} s (registry simulation_case.SaveAs.call.4)"
+            )
+        structure["saved"] = True
+        log("fold_saved", {"path": str(plan.case), "waited_s": waited})
+        with session.deadline(timeouts.close_s):
+            session.close()
+        structure["closed"] = True
+    except Exception as error:
+        text = f"{type(error).__name__}: {error}"[:300]
+        before = structure["error"]
+        structure["error"] = f"{before}; then {text}" if before else text
+        error.fold_structure = structure  # type: ignore[attr-defined]
+        raise
+    structure["ok"] = True
+    return structure

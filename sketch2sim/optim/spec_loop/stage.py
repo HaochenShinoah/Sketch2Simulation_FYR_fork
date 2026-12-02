@@ -216,6 +216,81 @@ def completed_case(folder: Any, record: Mapping[str, Any]) -> Path | None:
     return path if digest == entry.get("sha256") else None
 
 
+def _d0_folded(record: Mapping[str, Any]) -> bool:
+    """Whether D0 ran on a folded copy: its record's case lies in a fold folder of
+    ``fork/outputs`` (amendment 20, 20.2.2, point 7)."""
+    case_path = (record.get("inputs") or {}).get("case_path")
+    if not isinstance(case_path, str):
+        return False
+    return Path(case_path).parent.name.startswith(d0_driver.FOLD_PREFIX)
+
+
+def fork_record(
+    folder: Any, record: Mapping[str, Any], sheet: AnswerSheet
+) -> tuple[d0_driver.ForkBuild, dict[str, Any] | None]:
+    """The fork's build and step 7 as stage ``d0`` gave them to D0 (amendment 20, 20.2.2,
+    point 9): read through ``d0_driver.fork_fold``, the function stage ``d0`` reads it
+    through, so that the case, the slots and the product's stream agree with D0's record.
+    D0's record must name the same fold: its case in a fold folder exactly when the fold
+    folds something, and then the folded step 7's and step 9's SHA-256 in its
+    ``inputs.hashes``; else the named stop ``fold_disagrees``. A return that the fold does
+    not take is its named stop, as in stage ``d0``. Without the fork's step 9 (a run folder
+    with step 7 only), step 7 is read as it is, and only a D0 record without a fold is
+    taken."""
+    from ..completion_run import IR_FILES
+    from . import reflux_fold
+
+    build = d0_driver.read_fork_build(
+        Path(folder.fork_output_dir) / d0_driver.SCRIPT_NAME
+    )
+    view_path, topology_path = (Path(folder.fork_log_dir) / n for n in IR_FILES)
+    folded_in_d0 = _d0_folded(record)
+
+    def disagrees(why: str) -> LoopStop:
+        return LoopStop(
+            "fold_disagrees",
+            f"the fork's record, read through the fold, does not agree with D0's record: {why}",
+            [
+                {
+                    "id": "q_fold",
+                    "about": "fold",
+                    "asked": "a D0 run on the fork's record as stage d0 folds it",
+                    "why": why,
+                    "d0_case": (record.get("inputs") or {}).get("case_path"),
+                }
+            ],
+        )
+
+    if not (view_path.is_file() and topology_path.is_file()):
+        if folded_in_d0:
+            raise disagrees(
+                "D0 ran on a folded case, and the fork's step 7 or step 9 is missing"
+            )
+        view = (
+            json.loads(view_path.read_text(encoding="utf-8"))
+            if view_path.is_file()
+            else None
+        )
+        return build, view
+    view = json.loads(view_path.read_text(encoding="utf-8"))
+    topology = json.loads(topology_path.read_text(encoding="utf-8"))
+    fold = d0_driver.fork_fold(build, sheet, view, topology)
+    if fold.folds and not folded_in_d0:
+        raise disagrees("the fold folds a return, and D0 ran on the fork's own case")
+    if folded_in_d0 and not fold.folds:
+        raise disagrees("D0 ran on a folded case, and the fold folds nothing")
+    if fold.folds:
+        hashes = (record.get("inputs") or {}).get("hashes") or {}
+        for key, data in (("unit_view", fold.unit_view), ("topology", fold.topology)):
+            digest = hashlib.sha256(reflux_fold.dump_json(data)).hexdigest()
+            if hashes.get(key) != digest:
+                raise disagrees(
+                    f"D0's {key} is not the folded file's (SHA-256 {hashes.get(key)!r},"
+                    f" the fold gives {digest!r})"
+                )
+    return fold.build, fold.unit_view
+
+
 def find_d0_record(folder: Any) -> tuple[Path, dict[str, Any]]:
     """D0's newest record in ``d0/`` whose completed case is there, unchanged."""
     found = []
@@ -1008,15 +1083,8 @@ def run_loop_stage(
     out.mkdir(parents=True, exist_ok=True)
     try:
         record_path, record = find_d0_record(folder)
-        build = d0_driver.read_fork_build(
-            Path(folder.fork_output_dir) / d0_driver.SCRIPT_NAME
-        )
-        view_path = Path(folder.fork_log_dir) / "step7_unit_view.json"
-        view = (
-            json.loads(view_path.read_text(encoding="utf-8"))
-            if view_path.is_file()
-            else None
-        )
+        # the fork's record through the fold, as stage d0 gave it to D0 (20.2.2, point 9)
+        build, view = fork_record(folder, record, sheet)
         case = case_from_d0(record, build, sheet, unit_view=view)
         if case.column is None:
             raise LoopStop("no_column", "D0's record holds no column for the spec loop")
@@ -1681,6 +1749,7 @@ def stage_inputs(
             "fork_input_sha256": sha(fork / "fork_input.json"),
             "script_sha256": sha(Path(folder.fork_output_dir) / d0_driver.SCRIPT_NAME),
             "step7_sha256": sha(Path(folder.fork_log_dir) / "step7_unit_view.json"),
+            "step9_sha256": sha(Path(folder.fork_log_dir) / "step9_topology.json"),
         },
         "answers_sha256": getattr(sheet, "sha256", None),
         "image_sha256": sha(deps.image),

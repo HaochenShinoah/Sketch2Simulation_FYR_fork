@@ -283,6 +283,8 @@ def instances_for(
         for slot in TEMPLATES.get(unit.hysys_type, ()):
             if slot.partial_only and not partial_condenser:
                 continue
+            if len(unit.products) < slot.min_products:
+                continue  # a tee with one outlet: no split to write (20.2.2, point 4)
             if slot.target == PRODUCT:
                 if len(unit.products) != 1:
                     continue
