@@ -1,0 +1,742 @@
+"""Stage basis, the basis agent (brief B-S2, task 1; STRUCTURE.md 4.3), on a made-up
+drawing and a scripted model: a fired heater, a conversion reactor with a cold shot, one
+column and two cycles. Every name and number here is made up and belongs to no case."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from sketch2sim.optim import completion
+from sketch2sim.optim.agents import basis_agent as ba
+from sketch2sim.optim.agents._harness import (
+    AgentContext,
+    read_records,
+    strict_schema_problems,
+)
+from sketch2sim.optim.completion_run import read_block
+from tests.optim.agents_guard import (
+    ScriptedModel,
+    no_live_llm,  # noqa: F401
+)
+
+pytestmark = pytest.mark.usefixtures("no_live_llm")
+
+UNITS = [
+    ("MX1", "Blender", "mixerop"),
+    ("FH1", "Furnace One", "dynamicfiredheaterop"),
+    ("RX1", "Converter", "conversionreactorop"),
+    ("CL1", "Chiller", "coolerop"),
+    ("SP1", "Knockout", "flashtank"),
+    ("TE1", "Splitter", "teeop"),
+    ("CO1", "Still", "distillation"),
+    ("PM1", "Lift Pump", "pumpop"),
+]
+STREAMS = [  # id, label, from unit, to unit
+    ("F1", "Fresh A", None, "MX1"),
+    ("S2", "Blend", "MX1", "FH1"),
+    ("FUEL", "Burner Supply", None, "FH1"),
+    ("STACK", "Stack", "FH1", None),
+    ("S3", "Hot Blend", "FH1", "RX1"),
+    ("Q1", "Quench A", None, "RX1"),
+    ("S4", "Converted", "RX1", "CL1"),
+    ("S5", "Chilled", "CL1", "SP1"),
+    ("S6", "Overhead Gas", "SP1", "TE1"),
+    ("G9", "Gas Return", "TE1", "MX1"),
+    ("BLEED", "Bleed", "TE1", None),
+    ("S7", "Knockout Liquid", "SP1", "CO1"),
+    ("TOP", "Top Cut", "CO1", None),
+    ("BOT", "Bottom Cut", "CO1", "PM1"),
+    ("L8", "Liquid Return", "PM1", "MX1"),
+]
+BUILD_MARKER = "MARKER_VALUE_WRITTEN_BY_BUILD = 4321.5"
+OVERRIDE_MARKER = 8765.25
+
+
+def entry(id_, quantity, value, location=None, **more):
+    return {
+        "id": id_,
+        "quantity": quantity,
+        "location": location or {"kind": "case", "label": "standin"},
+        "value": value,
+        "unit": "",
+        "source": "answer",
+        "source_ref": "p" + id_[1:],
+        **more,
+    }
+
+
+def answers(**changes):
+    sheet = {
+        "format": "s2s-answers-1",
+        "case": "standin",
+        "version": 1,
+        "status": "confirmed",
+        "source_sheet_sha256": "0" * 64,
+        "property_package": "not given",
+        "components": [entry(f"a0{i}", "component_name", f"Comp-{c}") for i, c in enumerate("ABCD", 1)],
+        "product": {
+            "stream": "Top Cut",
+            "component": "Comp-C",
+            "purity": entry("a05", "purity", 0.9, {"kind": "stream", "label": "Top Cut", "role": "product"}, basis="mole"),
+        },
+        "values": [
+            entry("a06", "flow", 100, {"kind": "stream", "label": "Fresh A", "role": "feed"}),
+            entry(
+                "a07",
+                "composition",
+                {"Comp-A": 0.5, "Comp-B": 0.5},
+                {"kind": "stream", "label": "Fresh A", "role": "feed"},
+                basis="mole",
+            ),
+        ],
+        "columns": [{"label": "Still", "stages": "not given", "feed_stage": "not given", "condenser_type": "not given"}],
+    }
+    sheet.update(changes)
+    return sheet
+
+
+CITED = "lit:Made-up Book, PDF p. 10"
+REACTIONS = {
+    "format": "s2s-reactions-1",
+    "case": "standin",
+    "version": 1,
+    "reactions": [
+        {
+            "name": "R-A",
+            "type": "kinetic",
+            "stoichiometry": {"Comp-A": -1.0, "Comp-B": -1.0, "Comp-C": 1.0, "Comp-E": 1.0},
+            "base_component": "Comp-A",
+            "kinetics": {
+                "form": "r = k0 * exp(-Ea / (R T)) * C_A * C_B",
+                "orders": {"Comp-A": 1.0, "Comp-B": 1.0},
+                "regime": "homogeneous_gas",
+                "rate_basis": "reactor_volume",
+                "reactor": {"unit_id": "Converter", "catalyst": False, "provenance": CITED},
+                "nominal": "set-1",
+                "parameter_sets": [
+                    {
+                        "id": "set-1",
+                        "role": "measured",
+                        "constants": {"k0": {"value": 1000.0, "unit": "1/s"}, "Ea": {"value": 100.0, "unit": "kJ/mol"}},
+                        "fitted_range": "unknown",
+                        "provenance": CITED,
+                    }
+                ],
+                "provenance": CITED,
+                "note": "as Made-up Book (2000) gives it",
+            },
+        }
+    ],
+    "limits": [
+        {
+            "id": "lim-1",
+            "quantity": "temperature",
+            "location": {"kind": "unit", "label": "Converter"},
+            "bound": "max",
+            "value": 600,
+            "unit": "C",
+            "provenance": CITED,
+        }
+    ],
+}
+
+GOOD = {
+    "package": {"name": "Package-X", "reason": "hydrocarbons and light gases"},
+    "substitutions": [
+        {
+            "unit_id": "FH1",
+            "from": "dynamicfiredheaterop",
+            "to": ["heaterop"],
+            "streams": None,
+            "reason": "a fired heater is modelled by its process side",
+        },
+        {
+            "unit_id": "RX1",
+            "from": "conversionreactorop",
+            "to": ["pfreactorop", "mixerop", "pfreactorop"],
+            "streams": {"feed": "S3", "cold_shot": "Q1", "product": "S4"},
+            "reason": "a cold shot enters the reactor",
+        },
+    ],
+    "tears": [
+        {"stream_id": "G9", "reason": "closes the gas loop at the blender"},
+        {"stream_id": "L8", "reason": "closes the liquid loop at the blender"},
+    ],
+    "column": {"unit_id": "CO1", "stages": 20, "stages_basis": "theoretical", "feed_stage": 10, "reason": "about twice the minimum"},
+    "add_species": [],
+}
+
+
+def with_(base, **changes):
+    out = json.loads(json.dumps(base))
+    out.update(changes)
+    return out
+
+
+def unit_view(units=UNITS, streams=STREAMS, overrides=None):
+    records = []
+    for unit_id, label, _ in units:
+        record = {
+            "unit_id": unit_id,
+            "unit_name": label,
+            "tags": [],
+            "streams_in": [{"id": s, "name": n, "from_unit": f} for s, n, f, t in streams if t == unit_id],
+            "streams_out": [{"id": s, "name": n, "to_unit": t} for s, n, f, t in streams if f == unit_id],
+        }
+        if overrides and unit_id in overrides:
+            record["hysys_overrides"] = overrides[unit_id]
+        records.append(record)
+    return {"units_unit_view": records}
+
+
+def topology(units=UNITS, streams=STREAMS):
+    return {
+        "units": {
+            unit_id: {
+                "name": label,
+                "feeds": [n for s, n, f, t in streams if t == unit_id],
+                "products": [n for s, n, f, t in streams if f == unit_id],
+            }
+            for unit_id, label, _ in units
+        },
+        "failed": [],
+        "notes": [],
+        "energy": [],
+    }
+
+
+def make_folder(tmp_path, units=UNITS, streams=STREAMS, *, fork_input=True, overrides=None):
+    folder = tmp_path / "run"
+    (folder / "fork" / "logs").mkdir(parents=True)
+    (folder / "fork" / "outputs").mkdir(parents=True)
+    (folder / ba.UNIT_VIEW).write_text(json.dumps(unit_view(units, streams, overrides)), encoding="utf-8")
+    (folder / ba.TOPOLOGY).write_text(json.dumps(topology(units, streams)), encoding="utf-8")
+    (folder / ba.BUILD_SCRIPT).write_text(f"# a made-up build script\n{BUILD_MARKER}\n", encoding="utf-8")
+    if fork_input:
+        (folder / ba.FORK_INPUT).write_text(json.dumps({"format": "s2s-fork-input-1", "written_by": "stage"}), encoding="utf-8")
+    return folder
+
+
+def write_sheet(tmp_path, sheet=None, reactions=REACTIONS):
+    a = tmp_path / "answers.json"
+    a.write_text(json.dumps(sheet if sheet is not None else answers()), encoding="utf-8")
+    r = None
+    if reactions is not None:
+        r = tmp_path / "reactions.json"
+        r.write_text(json.dumps(reactions), encoding="utf-8")
+    return a, r
+
+
+PACKAGES = ("Package-X", "Package-Y")
+
+
+def standin_seam(units=UNITS, *, partial=False, stage_range=(5, 60), default_stages=None):
+    """Made-up functions in place of B-S1's and C-CB's code."""
+    built = {u: SimpleNamespace(key=u, name=label, type=type_) for u, label, type_ in units}
+    seen = {}
+
+    def resolve(name):
+        for package in PACKAGES:
+            if package.casefold() == str(name).strip().casefold():
+                return package
+        raise ValueError(f"the package {name!r} is not in the made-up list")
+
+    def read_build(path):
+        seen["script"] = Path(path).name
+        return SimpleNamespace(units=built, column_products={})
+
+    def condenser(build, column, sheet):
+        seen["condenser"] = (column, sheet.get("format"))
+        return "partial" if partial else "total"
+
+    def stages(n, feed, is_partial):
+        return n - 2 - (1 if is_partial else 0), max(1, feed - 1)
+
+    seam = ba.Seam(
+        package_list=PACKAGES,
+        resolve_package=resolve,
+        read_fork_build=read_build,
+        condenser_type=condenser,
+        hysys_stages=stages,
+        stage_range=stage_range,
+        default_stages=default_stages,
+    )
+    return seam, seen
+
+
+def run(tmp_path, *script, sheet=None, reactions=REACTIONS, units=UNITS, streams=STREAMS, seam=None, **folder_kw):
+    folder = make_folder(tmp_path, units, streams, **folder_kw)
+    a, r = write_sheet(tmp_path, sheet, reactions)
+    fake = ScriptedModel(*script)
+    seam = seam or standin_seam(units)[0]
+    result = ba.run_basis(folder, a, r, ctx=AgentContext(log_dir=folder / "agents", call=fake), seam=seam)
+    return folder, fake, result
+
+
+def log_lines(folder):
+    path = folder / "agents" / "llm_calls.jsonl"
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+# -- accepted on the first try ------------------------------------------------------------
+
+
+def test_accepted_on_try_one_writes_the_block_of_structure_4_3(tmp_path):
+    folder, fake, result = run(tmp_path, GOOD)
+    assert result.exit_code == 0 and result.stop is None
+    assert result.path == folder / "basis" / result.run_id / "basis_block.json"
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert set(block) == {"format", "package", "block", "required", "columns", "choices", "call_id", "inputs"}
+    assert block["format"] == "s2s-basis-block-1"
+    assert block["package"] == block["block"]["property_package"]["to"] == "Package-X"
+    inner = block["block"]
+    assert set(inner) == {"property_package", "substitute_units", "energy_streams", "tears"}
+    read_block(inner)  # D0's reader accepts it
+    heater, beds = inner["substitute_units"]
+    assert heater == {"unit_id": "FH1", "from": "dynamicfiredheaterop", "to": ["heaterop"]}
+    assert completion.member_for(heater).id == "fired_heater_as_heater"
+    assert completion.member_for(beds).id == "conversion_reactor_as_two_beds"
+    assert beds["streams"] == {"feed": "S3", "cold_shot": "Q1", "product": "S4"}
+    assert beds["hysys_names"] == ["RX1 bed 1", "RX1 quench mixer", "RX1 bed 2"]
+    assert inner["energy_streams"] == [{"unit_id": u} for u in ("FH1", "CL1", "PM1")]
+    assert inner["tears"] == [
+        {"stream_id": "G9", "recycle_unit": "RCY-1"},
+        {"stream_id": "L8", "recycle_unit": "RCY-2"},
+    ]
+    graph = completion.ir_graph(unit_view())
+    verdict = completion.check_tears(graph, [t["stream_id"] for t in inner["tears"]])
+    assert verdict.every_cycle_cut and verdict.every_tear_cuts_a_cycle
+    assert block["required"] == ["Comp-A", "Comp-B", "Comp-C", "Comp-D", "Comp-E"]
+    assert block["columns"] == {
+        "CO1": {
+            "stages": 20,
+            "feed_stage": 10,
+            "stages_basis": "theoretical",
+            "reason": "about twice the minimum",
+            "hysys_stages": 18,
+            "hysys_feed_stage": 9,
+        }
+    }
+    call_id = result.outcome.call_id
+    assert block["call_id"] == call_id
+    whats = [c["what"] for c in block["choices"]]
+    assert whats == [
+        "package",
+        "substitution.FH1",
+        "substitution.RX1",
+        "reactor_beds.RX1",
+        "tear.G9",
+        "tear.L8",
+        "column.CO1.stages",
+        "column.CO1.feed_stage",
+        "column.CO1.stages_basis",
+    ]
+    assert all(c["source"] == "llm" and c["call_id"] == call_id for c in block["choices"])
+    assert next(c for c in block["choices"] if c["what"] == "reactor_beds.RX1")["value"] == 2
+    assert next(c for c in block["choices"] if c["what"] == "substitution.RX1")["value"] == "conversion_reactor_as_two_beds"
+    hashes = block["inputs"]
+    assert set(hashes) == {
+        "answers_sha256",
+        "reactions_sha256",
+        "unit_view_sha256",
+        "topology_sha256",
+        "fork_input_sha256",
+        "build_script_sha256",
+    }
+    assert all(isinstance(v, str) and len(v) == 64 for v in hashes.values())
+    assert len(fake.calls) == 1
+
+
+def test_every_call_is_logged_with_its_record(tmp_path):
+    folder, fake, result = run(tmp_path, GOOD)
+    lines = log_lines(folder)
+    assert [(line["agent"], line["try"], line["outcome"]) for line in lines] == [("basis", 1, "accepted")]
+    assert lines[0]["n_images"] == 0
+    (record,) = [r for r in read_records(folder / "agents") if r["agent"] == "basis"]
+    assert record["source"] == "llm" and record["call_id"] == result.outcome.call_id
+    assert record["accepted_try"] == 1
+    pin = json.loads((folder / "agents" / "model_pin.json").read_text(encoding="utf-8"))
+    assert pin["agents"]["basis"]["effort"] == "high"
+
+
+def test_the_prompt_holds_the_structure_and_nothing_else(tmp_path):
+    overrides = {"CL1": {"outlet_temperature": OVERRIDE_MARKER}}
+    folder, fake, result = run(tmp_path, GOOD, overrides=overrides)
+    call = fake.calls[0]
+    prompt = call["user_prompt"]
+    assert call["system_prompt"] == ba.INSTRUCTIONS.read_text(encoding="utf-8")
+    assert call.get("images_b64") in ((), None)
+    for unit_id, label, type_ in UNITS:
+        assert f"- {unit_id} | {label} | {type_}" in prompt
+    assert "S2 (MX1 -> FH1)" in prompt and "L8 (PM1 -> MX1)" in prompt
+    assert "conversion_reactor_as_two_beds" in prompt and "Package-Y" in prompt
+    assert "from 5 to 60" in prompt
+    assert "Comp-E" in prompt  # a species of the reactions is required already
+    assert "lit:" not in prompt and "PDF p." not in prompt and "Made-up Book" not in prompt
+    assert ba.CITATION_TEXT in prompt
+    assert "4321.5" not in prompt and "MARKER_VALUE" not in prompt  # nothing of the build script
+    assert str(OVERRIDE_MARKER) not in prompt  # no value that the fork's build wrote
+    assert "total" not in prompt.split("What you answer")[1]  # the condenser type stays in code
+
+
+def test_the_seam_reads_the_build_script_and_gives_the_condenser_type(tmp_path):
+    seam, seen = standin_seam(partial=True)
+    folder, fake, result = run(tmp_path, GOOD, seam=seam)
+    assert seen["script"] == "hysys_combined_latest.py"
+    assert seen["condenser"] == ("CO1", "s2s-answers-1")
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert (block["columns"]["CO1"]["hysys_stages"], block["columns"]["CO1"]["hysys_feed_stage"]) == (17, 9)
+
+
+def test_a_tray_count_is_not_converted(tmp_path):
+    answer = with_(GOOD, column={"unit_id": "CO1", "stages": 30, "stages_basis": "trays", "feed_stage": 12, "reason": "trays"})
+    folder, fake, result = run(tmp_path, answer)
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert (block["columns"]["CO1"]["hysys_stages"], block["columns"]["CO1"]["hysys_feed_stage"]) == (30, 12)
+
+
+def test_one_plug_flow_bed_needs_no_streams(tmp_path):
+    streams = [s for s in STREAMS if s[0] != "Q1"]
+    answer = with_(GOOD)
+    answer["substitutions"][1] = {
+        "unit_id": "RX1",
+        "from": "conversionreactorop",
+        "to": ["pfreactorop"],
+        "streams": None,
+        "reason": "one feed",
+    }
+    folder, fake, result = run(tmp_path, answer, streams=streams)
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    pfr = block["block"]["substitute_units"][1]
+    assert pfr == {"unit_id": "RX1", "from": "conversionreactorop", "to": ["pfreactorop"]}
+    assert completion.member_for(pfr).id == "conversion_reactor_as_pfr"
+    assert next(c for c in block["choices"] if c["what"] == "reactor_beds.RX1")["value"] == 1
+
+
+# -- refused once for each check of STRUCTURE.md 4.3, then accepted --------------------------
+
+
+def refused_then_accepted(tmp_path, bad, expected):
+    folder, fake, result = run(tmp_path, bad, GOOD)
+    assert result.exit_code == 0
+    assert result.outcome.tries == 2 and result.outcome.source == "llm"
+    first = result.outcome.errors[0]
+    assert any(expected in problem for problem in first), first
+    assert expected in fake.calls[1]["user_prompt"]  # the problems go into the next try
+    assert [line["outcome"] for line in log_lines(folder)] == ["rejected", "accepted"]
+    return first
+
+
+def test_refused_by_read_block(tmp_path):
+    bad = with_(GOOD, tears=[GOOD["tears"][0], GOOD["tears"][0], GOOD["tears"][1]])
+    refused_then_accepted(tmp_path, bad, "names a stream twice")
+
+
+def test_refused_by_member_for(tmp_path):
+    bad = with_(GOOD)
+    bad["substitutions"][1]["to"] = ["pfreactorop", "pfreactorop"]
+    refused_then_accepted(tmp_path, bad, "is not on D0's closed list")
+
+
+def test_refused_by_check_tears(tmp_path):
+    bad = with_(GOOD, tears=[GOOD["tears"][0]])
+    refused_then_accepted(tmp_path, bad, "hold no tear; every cycle needs one")
+
+
+def test_refused_by_resolve_package(tmp_path):
+    bad = with_(GOOD, package={"name": "Package-Z", "reason": "a guess"})
+    refused_then_accepted(tmp_path, bad, "'Package-Z' is not accepted")
+
+
+def test_refused_when_required_would_change(tmp_path):
+    bad = with_(GOOD, add_species=[{"name": "comp-a", "reason": "again"}])
+    refused_then_accepted(tmp_path, bad, "'comp-a' is required already")
+
+
+def test_refused_by_the_feed_stage_rule(tmp_path):
+    bad = with_(GOOD, column={**GOOD["column"], "feed_stage": 25})
+    refused_then_accepted(tmp_path, bad, "the feed stage 25 must lie between 1 and the 20 stages")
+
+
+def test_refused_by_the_stage_range(tmp_path):
+    bad = with_(GOOD, column={**GOOD["column"], "stages": 100, "feed_stage": 50})
+    refused_then_accepted(tmp_path, bad, "100 stages lie outside the range 5 to 60")
+
+
+def test_refused_for_a_wrong_from_type_and_a_missing_unit(tmp_path):
+    bad = with_(GOOD)
+    bad["substitutions"] = [dict(GOOD["substitutions"][0], **{"from": "heaterop"})]
+    first = refused_then_accepted(tmp_path, bad, "'from' must be the unit's HYSYS type")
+    assert any("no entry for ['RX1']" in p for p in first)
+
+
+def test_refused_for_streams_that_are_not_the_reactors(tmp_path):
+    bad = with_(GOOD)
+    bad["substitutions"][1]["streams"] = {"feed": "S3", "cold_shot": "Q1", "product": "S3"}
+    refused_then_accepted(tmp_path, bad, "must be the unit's one outlet")
+
+
+def test_refused_for_a_tear_that_d0_would_refuse(tmp_path):
+    into_reactor = with_(GOOD, tears=[{"stream_id": "S3", "reason": "cuts both"}])
+    refused_then_accepted(tmp_path, into_reactor, "which the member 'conversion_reactor_as_two_beds' replaces")
+
+
+def test_a_tear_into_the_column_is_refused_and_one_into_a_drum_is_not():
+    record = SimpleNamespace(graph=completion.ir_graph(unit_view()), types={u: t for u, _, t in UNITS})
+    assert ba.tear_problems(record, "S7", {}) and "onto the feeds" in ba.tear_problems(record, "S7", {})[0]
+    assert ba.tear_problems(record, "S5", {}) == []  # a flash drum's feeds take a Recycle
+    assert ba.tear_problems(record, "S4", {}) == []  # a cooler's single inlet
+
+
+def test_a_missing_reason_is_refused(tmp_path):
+    bad = with_(GOOD, package={"name": "Package-X", "reason": " "})
+    refused_then_accepted(tmp_path, bad, "package: give a reason in words")
+
+
+# -- three refusals: the named stop ----------------------------------------------------------
+
+
+def test_three_refusals_end_in_a_named_stop_with_questions(tmp_path):
+    bad = with_(GOOD, tears=[GOOD["tears"][0]])
+    folder, fake, result = run(tmp_path, bad, bad, bad)
+    assert result.exit_code == 6 and result.stop == "agent_fallback"
+    assert result.path == folder / "basis" / result.run_id / "questions.json"
+    assert not (folder / "basis" / result.run_id / "basis_block.json").exists()
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert record["format"] == "b-s2-basis-questions-1"
+    assert record["stage"] == "basis" and record["stop"] == "agent_fallback"
+    assert record["fallback_reason"] == "rejected_3"
+    assert record["call_id"] == result.outcome.call_id
+    assert any("hold no tear" in p for p in record["problems"])
+    assert [q["id"] for q in record["questions"]] == [
+        "basis.package",
+        "basis.substitution.FH1",
+        "basis.substitution.RX1",
+        "basis.tears",
+        "basis.column.CO1.stages",
+        "basis.column.CO1.feed_stage",
+    ]
+    assert record["inputs"]["answers_sha256"]
+    (call,) = [r for r in read_records(folder / "agents") if r["agent"] == "basis"]
+    assert call["source"] == "fallback" and call["fallback_reason"] == "rejected_3"
+    assert call["value"] is None  # no fallback in code
+    assert [line["outcome"] for line in log_lines(folder)] == ["rejected"] * 3
+
+
+def test_a_failed_model_call_is_a_named_stop_too(tmp_path):
+    folder, fake, result = run(tmp_path, RuntimeError, RuntimeError, RuntimeError)
+    assert result.exit_code == 6
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert record["fallback_reason"] == "llm_error"
+
+
+# -- choices that the sheet makes are copied, not asked ----------------------------------------
+
+
+def test_a_package_entry_of_the_sheet_is_copied_and_not_asked(tmp_path):
+    sheet = answers(property_package=entry("a20", "property_package", "package-y"))
+    answer = {k: v for k, v in GOOD.items() if k != "package"}
+    folder, fake, result = run(tmp_path, answer, sheet=sheet)
+    assert result.exit_code == 0
+    schema = fake.calls[0]["json_schema"]
+    assert "package" not in schema["properties"]
+    assert "package: not asked; the sheet gives Package-Y." in fake.calls[0]["user_prompt"]
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert block["package"] == "Package-Y"
+    package = block["choices"][0]
+    assert package == {
+        "what": "package",
+        "value": "Package-Y",
+        "reason": "given by the sheet (answers.json, entry a20)",
+        "source": "answer",
+        "call_id": None,
+    }
+
+
+def test_an_assisted_answer_is_copied_as_user_added(tmp_path):
+    stages = entry("a30", "stage_count", 24, {"kind": "column", "label": "Still"})
+    sheet = answers(answers_to_questions=[{"id": "basis.column.CO1.stages", "answer": stages}])
+    answer = with_(GOOD, column={"unit_id": "CO1", "feed_stage": 11, "reason": "near the middle"})
+    folder, fake, result = run(tmp_path, answer, sheet=sheet)
+    assert result.exit_code == 0, result
+    column_schema = fake.calls[0]["json_schema"]["properties"]["column"]
+    assert set(column_schema["properties"]) == {"unit_id", "feed_stage", "reason"}
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert block["columns"]["CO1"]["stages_basis"] == "trays"
+    assert (block["columns"]["CO1"]["hysys_stages"], block["columns"]["CO1"]["hysys_feed_stage"]) == (24, 11)
+    by_what = {c["what"]: c for c in block["choices"]}
+    assert by_what["column.CO1.stages"]["source"] == "user_added"
+    assert by_what["column.CO1.stages"]["call_id"] is None
+    assert by_what["column.CO1.feed_stage"]["source"] == "llm"
+
+
+def test_a_column_that_the_sheet_gives_whole_is_not_asked(tmp_path):
+    column = {
+        "label": "Still",
+        "stages": entry("a31", "stage_count", 22, {"kind": "column", "label": "Still"}),
+        "feed_stage": entry("a32", "feed_stage", 9, {"kind": "column", "label": "Still"}),
+        "condenser_type": "not given",
+    }
+    answer = {k: v for k, v in GOOD.items() if k != "column"}
+    folder, fake, result = run(tmp_path, answer, sheet=answers(columns=[column]))
+    assert result.exit_code == 0
+    assert "column" not in fake.calls[0]["json_schema"]["properties"]
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert block["columns"]["CO1"]["stages"] == 22 and block["columns"]["CO1"]["hysys_stages"] == 22
+    assert {c["source"] for c in block["choices"] if c["what"].startswith("column.")} == {"answer"}
+
+
+def test_a_sheet_count_outside_the_rules_is_a_refused_input(tmp_path):
+    column = {"label": "Still", "stages": entry("a31", "stage_count", 0), "feed_stage": "not given"}
+    folder = make_folder(tmp_path)
+    a, r = write_sheet(tmp_path, answers(columns=[column]))
+    with pytest.raises(ba.BasisInputError, match="not a whole number from 1"):
+        ba.run_basis(folder, a, r, ctx=AgentContext(log_dir=folder / "agents", call=ScriptedModel()), seam=standin_seam()[0])
+
+
+# -- column_count -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "units",
+    [
+        [(u, n, "flashtank" if u == "CO1" else t) for u, n, t in UNITS],
+        [*UNITS, ("CO2", "Second Still", "distillation")],
+    ],
+    ids=["no column", "two columns"],
+)
+def test_column_count_is_a_named_stop_before_any_call(tmp_path, units):
+    folder, fake, result = run(tmp_path, units=units, seam=standin_seam(units)[0])
+    assert fake.calls == []
+    assert result.exit_code == 6 and result.stop == "column_count" and result.outcome is None
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert record["stop"] == "column_count"
+    assert record["questions"][0]["id"] == "basis.column_count"
+    assert not (folder / "agents" / "llm_calls.jsonl").exists()
+
+
+# -- inputs -------------------------------------------------------------------------------------
+
+
+def test_without_fork_input_the_hash_is_null(tmp_path):
+    folder, fake, result = run(tmp_path, GOOD, fork_input=False)
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert block["inputs"]["fork_input_sha256"] is None
+
+
+def test_without_reactions_only_the_sheet_species_are_required(tmp_path):
+    folder, fake, result = run(tmp_path, GOOD, reactions=None)
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert block["required"] == ["Comp-A", "Comp-B", "Comp-C", "Comp-D"]
+    assert block["inputs"]["reactions_sha256"] is None
+    assert "reactions.json: none" in fake.calls[0]["user_prompt"]
+
+
+def test_a_unit_missing_from_the_build_script_is_a_refused_input(tmp_path):
+    seam = standin_seam(UNITS[:-1])[0]
+    with pytest.raises(ba.BasisInputError, match="holds no unit"):
+        run(tmp_path, GOOD, seam=seam)
+
+
+def test_a_malformed_reaction_is_a_refused_input(tmp_path):
+    reactions = json.loads(json.dumps(REACTIONS))
+    reactions["reactions"][0]["base_component"] = "Comp-C"
+    with pytest.raises(ba.BasisInputError, match="reactions"):
+        run(tmp_path, GOOD, reactions=reactions)
+
+
+def test_sheet_for_prompt_removes_provenance_and_citations():
+    copy, removed = ba.sheet_for_prompt(REACTIONS)
+    text = json.dumps(copy)
+    assert "provenance" not in text and "Made-up Book" not in text
+    assert "$.reactions[0].kinetics.note" in removed
+    assert "$.limits[0].provenance" in removed
+    assert copy["reactions"][0]["kinetics"]["form"] == REACTIONS["reactions"][0]["kinetics"]["form"]
+    assert ba.sheet_for_prompt({"label": "Top Cut", "rule": "defaults.csv row X"})[1] == []
+
+
+# -- the schema, the hint, the seam ----------------------------------------------------------
+
+
+def test_every_schema_is_strict(tmp_path):
+    folder = make_folder(tmp_path)
+    seam = standin_seam()[0]
+    record = ba.load_fork_record(folder, seam)
+    copied = ba.Copied(None, None, None)
+    for package in (True, False):
+        for stages, feed in ((True, True), (True, False), (False, True), (False, False)):
+            asks = ba.Asks(package, ("FH1", "RX1"), True, "CO1", stages, feed)
+            plan = SimpleNamespace(asks=asks, record=record, copied=copied)
+            assert strict_schema_problems(ba.answer_schema(plan)) == []
+
+
+def test_the_stage_rule_is_a_hint_only_when_its_inputs_are_known():
+    estimate = SimpleNamespace(n_stages=12, feed_stage=6)
+    seam = standin_seam(default_stages=lambda **inputs: estimate)[0]
+    known = {"alpha": 2.0, "x_distillate": 0.9, "x_bottoms": 0.1, "x_feed": 0.5}
+    hint = ba.stage_hint(seam, known)
+    assert "12 theoretical stages" in hint and "stage 6" in hint
+    assert ba.stage_hint(seam, {k: v for k, v in known.items() if k != "alpha"}) is None
+    assert ba.stage_hint(standin_seam()[0], known) is None
+
+
+def test_load_seam_needs_the_code_of_b_s1_and_c_cb():
+    try:
+        import sketch2sim.optim.case_basis  # noqa: F401
+        import sketch2sim.optim.spec_loop.d0_driver  # noqa: F401
+    except ImportError:
+        with pytest.raises(ba.SeamMissing, match="sprint/int-gen-1"):
+            ba.load_seam()
+    else:  # on sprint/int-gen-1
+        seam = ba.load_seam()
+        assert seam.package_list and seam.stage_range[0] <= seam.stage_range[1]
+
+
+def test_the_agent_pin_has_the_three_new_agents():
+    from sketch2sim.optim.agents._harness import AGENT_PIN
+
+    assert {"basis", "builder", "reviewer"} <= set(AGENT_PIN)
+
+
+# -- the command ----------------------------------------------------------------------------
+
+
+def test_the_command_writes_the_block_and_returns_0(tmp_path, capsys):
+    folder = make_folder(tmp_path, fork_input=False)
+    a, r = write_sheet(tmp_path)
+    code = ba.main(
+        ["--run-folder", str(folder), "--answers", str(a), "--reactions", str(r)],
+        seam=standin_seam()[0],
+        call=ScriptedModel(GOOD),
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "block written" in out and "bench only" in out
+    assert len(list((folder / "basis").glob("*/basis_block.json"))) == 1
+
+
+def test_the_command_refuses_a_missing_sheet_with_2(tmp_path):
+    folder = make_folder(tmp_path)
+    code = ba.main(["--run-folder", str(folder), "--answers", str(tmp_path / "none.json")], seam=standin_seam()[0])
+    assert code == 2
+
+
+def test_the_command_returns_6_on_column_count(tmp_path):
+    units = [(u, n, "flashtank" if u == "CO1" else t) for u, n, t in UNITS]
+    folder = make_folder(tmp_path, units)
+    a, r = write_sheet(tmp_path)
+    code = ba.main(["--run-folder", str(folder), "--answers", str(a)], seam=standin_seam(units)[0])
+    assert code == 6
+
+
+def test_the_command_returns_8_on_an_error_of_its_own(tmp_path):
+    folder = make_folder(tmp_path)
+    a, r = write_sheet(tmp_path)
+    seam = standin_seam()[0]
+    broken = ba.Seam(**{**seam.__dict__, "condenser_type": lambda *args: 1 / 0})
+    code = ba.main(["--run-folder", str(folder), "--answers", str(a)], seam=broken, call=ScriptedModel())
+    assert code == 8

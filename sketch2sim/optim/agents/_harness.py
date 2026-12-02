@@ -187,6 +187,12 @@ AGENT_PIN: Mapping[str, PinEntry] = {
     "A3": PinEntry(effort="high", max_output_tokens=32000, deadline_s=600.0),
     "A4": PinEntry(effort="low", max_output_tokens=16000, deadline_s=120.0),  # decision 9
     "L0": PinEntry(effort="high", max_output_tokens=32000, deadline_s=600.0),
+    # Proposed in progress/B-S2.md (STRUCTURE.md section 12, point 5); the advising
+    # session confirms. The basis agent runs before HYSYS starts; the builder thinks
+    # while HYSYS stays open, once per round; the reviewer writes short remarks.
+    "basis": PinEntry(effort="high", max_output_tokens=32000, deadline_s=600.0),
+    "builder": PinEntry(effort="medium", max_output_tokens=32000, deadline_s=300.0),
+    "reviewer": PinEntry(effort="medium", max_output_tokens=16000, deadline_s=300.0),
 }
 """One entry per agent (amendment 6, B-S2 item 3 (c)). An agent not listed takes
 ``DEFAULT_EFFORT``, ``DEFAULT_MAX_OUTPUT_TOKENS`` and ``DEFAULT_DEADLINE_S``."""
