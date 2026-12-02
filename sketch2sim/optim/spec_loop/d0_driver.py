@@ -162,6 +162,53 @@ class DrawnRefluxReturn(D0DriverStop):
     code = "drawn_reflux_return"
 
 
+class ForkSkipped(D0DriverStop):
+    """The fork's script left a listed stream unconnected (its call ``skip(unit, stream,
+    reason)``, read into ``ForkBuild.skips``), so D0 would build the case without that
+    connection (REVIEW_C's R24; amendment 21A). One question per distinct skip, in the
+    order of ``skips`` (:func:`skip_questions`); raised after the fold and the check of a
+    drawn reflux return, before every other check of :func:`d0_arguments`."""
+
+    code = "fork_skipped"
+
+
+def skip_question(
+    build: ForkBuild, unit: str, stream: str, reason: str
+) -> dict[str, Any]:
+    """The question of one skip of the fork's build: the unit's and the stream's keys and
+    HYSYS names (None where the build has no such unit or stream) and the fork's reason."""
+    found = build.units.get(unit)
+    return {
+        "id": f"q_skip_{unit}_{stream}",
+        "about": unit,
+        "asked": (
+            f"the fork's script left stream {stream} unconnected at unit {unit} ({reason}):"
+            " where does this stream connect, or may it leave the drawing?"
+        ),
+        "unit": unit,
+        "unit_name": found.name if found is not None else None,
+        "stream": stream,
+        "stream_name": build.streams.get(stream),
+        "reason": reason,
+    }
+
+
+def skip_questions(build: ForkBuild) -> list[dict[str, Any]]:
+    """The questions of :class:`ForkSkipped`, in the order of ``build.skips``, with no two
+    of one id: a skip that the script repeats with the same reason is asked once, and a
+    pair (unit, stream) skipped again for another reason takes a count in its id
+    (``q_skip_<unit>_<stream>_2``). The fork's ``skip()`` keeps every call, repeats too."""
+    questions: list[dict[str, Any]] = []
+    asked: dict[tuple[str, str], int] = {}
+    for unit, stream, reason in dict.fromkeys(tuple(skip) for skip in build.skips):
+        question = skip_question(build, unit, stream, reason)
+        count = asked[(unit, stream)] = asked.get((unit, stream), 0) + 1
+        if count > 1:
+            question["id"] = f"{question['id']}_{count}"
+        questions.append(question)
+    return questions
+
+
 class UnsupportedUnit(D0DriverStop):
     code = "unsupported_unit"
 
@@ -1163,7 +1210,8 @@ def d0_arguments(
     below runs on the folded build, and the result's ``fold`` holds the fold. Without
     ``ir``, nothing is folded. Either way a drawn reflux return left in the build
     (:func:`reflux_returns`) is the named stop :class:`DrawnRefluxReturn`, before any other
-    check."""
+    check; then a stream that the fork's script left unconnected (``build.skips``) is the
+    named stop :class:`ForkSkipped`, before every check that follows (REVIEW_C's R24)."""
     fold = None
     if ir is not None:
         fold = fork_fold(build, sheet, ir.unit_view, ir.topology)
@@ -1175,6 +1223,18 @@ def d0_arguments(
             f"({', '.join(f'{r.column} <- {r.returned}' for r in returns)}): a second "
             "column feed and a loop that the column's own condenser already makes",
             [r.question(build) for r in returns],
+        )
+    if build.skips:
+        raise ForkSkipped(
+            "the fork's build leaves streams unconnected that its script lists: "
+            + "; ".join(
+                f"{stream} at {unit} ({reason})"
+                for unit, stream, reason in dict.fromkeys(
+                    tuple(skip) for skip in build.skips
+                )
+            )
+            + ". D0 would build the case without these connections",
+            skip_questions(build),
         )
     block = json.loads(json.dumps(basis.block))
     substituted = {

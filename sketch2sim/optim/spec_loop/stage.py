@@ -26,7 +26,8 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
 5. The fill (the reader and A1 when a ``run_agent`` is given; else the fallback from the
    answers and ``defaults.csv``). A D0 record with a Recycle (the long order) or a
    plug-flow bed (the reaction part) is a named stop before HYSYS: neither is wired
-   into the stage yet (:func:`stop_on_other_order`). So is a product that does not
+   into the stage yet (:func:`stop_on_other_order`); so is a unit of a type the chain
+   does not build (``no_template``, REVIEW_C's R26). So is a product that does not
    leave the column at the top (:func:`overhead_draw`, ``product_not_overhead``): the
    start rule below holds for a product at the top only. The working case as opened is
    the checkpoint ``d0``.
@@ -108,6 +109,7 @@ from .loop import (
 from .proposals import Proposal
 from .status import UnsolvedReport, make_lookup, read_status
 from .templates import (
+    TEMPLATES,
     column_cap,
     load_defaults,
     release_deadline_s,
@@ -1030,12 +1032,35 @@ def start_proposals(
 PLUG_FLOW_TYPES = frozenset({"pfreactorop"})
 
 
+WIRED_TYPES = frozenset({"recycle"})
+"""Unit types of a D0 record that need no template of their own. A Recycle that D0
+inserted is listed in the record's ``recycles`` and stops ``long_order`` first; once the
+long order is wired, its step (R-S1's ``recycle_step``) closes it. So this set decides
+only for a Recycle that the fork's build made itself (the fork's ``TYPES`` hold one) and
+D0 did not list: the short order gives it no slot and closes nothing, and HYSYS's own
+iteration is left to converge it. Whether such a Recycle should stop ``long_order`` too
+is open (``B-S1.md``, row R24-26)."""
+
+
+def built_type(type_: Any) -> bool:
+    """Whether the chain builds a unit of this type: a template of ``templates.TEMPLATES``
+    (``feed`` names a stream, never a unit), a plug-flow bed (the reaction part) or a
+    Recycle (the long order)."""
+    return isinstance(type_, str) and (
+        (type_ in TEMPLATES and type_ != "feed")
+        or type_ in PLUG_FLOW_TYPES
+        or type_ in WIRED_TYPES
+    )
+
+
 def stop_on_other_order(record: Mapping[str, Any]) -> None:
     """The stage builds the short order of ``STRUCTURE.md`` 6.1 without its reaction part:
     ``round0``, ``column``, ``open_loop``, ``done``. A D0 record with a Recycle needs the
     long order, and one with a plug-flow bed needs the reaction part (R-S1's step through
     ``step_calls``); neither is wired into the stage yet, so each is a named stop before
-    HYSYS."""
+    HYSYS. Then a unit whose type the chain does not build (``built_type``) is the named
+    stop ``no_template``, with one question per such unit, sorted by the unit's name
+    (REVIEW_C's R26; amendment 21A)."""
     if record.get("recycles"):
         raise LoopStop(
             "long_order",
@@ -1052,6 +1077,30 @@ def stop_on_other_order(record: Mapping[str, Any]) -> None:
             "reaction_part",
             f"the D0 record holds plug-flow beds {beds}: the reaction part of STRUCTURE.md"
             " 6.1 is not wired into the stage yet",
+        )
+    others = sorted(
+        (str(name), (op or {}).get("type"))
+        for name, op in (record.get("structure_operations") or {}).items()
+        if not built_type((op or {}).get("type"))
+    )
+    if others:
+        listed = ", ".join(f"{name} ({type_})" for name, type_ in others)
+        raise LoopStop(
+            "no_template",
+            f"the D0 record holds units of a type the chain does not build: {listed}",
+            [
+                {
+                    "id": f"q_template_{name}",
+                    "about": name,
+                    "asked": (
+                        f"unit {name} is of type {type_!r}, for which the chain has no"
+                        " template and no step: which unit of a type the chain builds"
+                        " does its work, or may it leave the drawing?"
+                    ),
+                    "type": type_,
+                }
+                for name, type_ in others
+            ],
         )
 
 
