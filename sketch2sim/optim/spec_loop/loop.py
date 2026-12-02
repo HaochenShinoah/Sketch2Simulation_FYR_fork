@@ -1,0 +1,269 @@
+"""The spec loop: fill, check, write held, release, read what is unsolved, repair.
+
+Brief B-S1, step 8 (section 7 gives :func:`run_spec_loop`). Round 0 writes the filler's
+proposals under one hold, runs each column once and reads the status. While something
+is unsolved and fewer than ``max_rounds`` repairs were made, the filler's repair chooser
+picks one action of the closed menu (``values_agent.REPAIR_MENU``): change one value
+inside its range, switch the column's specification pair, reset and run the column,
+raise the column's cap once, or stop. The chooser is part of the filler, so that stream
+A-S3 can pass its own without editing this file. Every round is a line of
+``rounds.jsonl`` and every proposal a line of ``proposals.jsonl`` in ``out_dir``.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+from ..hysys import SessionTimeout
+from ..hysys.com_facts import Registry
+from .proposals import Proposal
+from .status import CasePlan, UnsolvedReport, make_lookup, read_status
+from .templates import SPEC_PAIRS
+from .values_agent import REPAIR_MENU, FillResult
+from .writer import write_held
+
+COLUMN_RUN_S = 120.0
+FINAL_CAP = 10000
+
+
+@dataclass(frozen=True)
+class RepairAction:
+    kind: str
+    proposals: tuple[Proposal, ...] = ()
+    pair: tuple[str, str] | None = None
+    reason: str = ""
+
+    def __post_init__(self) -> None:
+        if self.kind not in REPAIR_MENU:
+            raise ValueError(f"{self.kind!r} is not on the repair menu {REPAIR_MENU}")
+
+    def record(self) -> dict[str, Any]:
+        return {
+            "kind": self.kind,
+            "proposals": [p.record() for p in self.proposals],
+            "pair": list(self.pair) if self.pair else None,
+            "reason": self.reason,
+        }
+
+
+class ValueFiller(Protocol):
+    def fill(self, report: Mapping[str, Any] | None) -> FillResult: ...
+
+    def choose_repair(
+        self, report: UnsolvedReport, round_: int, history: Sequence[RepairAction]
+    ) -> RepairAction: ...
+
+
+@dataclass
+class SpecLoopResult:
+    accepted: bool
+    rounds: int
+    unsolved: UnsolvedReport | None
+    proposals: list[Proposal] = field(default_factory=list)
+    stop_reason: str | None = None
+    repairs: list[RepairAction] = field(default_factory=list)
+
+    def record(self) -> dict[str, Any]:
+        return {
+            "accepted": self.accepted,
+            "rounds": self.rounds,
+            "unsolved": None if self.unsolved is None else self.unsolved.record(),
+            "proposals": len(self.proposals),
+            "stop_reason": self.stop_reason,
+            "repairs": [r.record() for r in self.repairs],
+        }
+
+
+def _append(path: Path, record: Mapping[str, Any]) -> None:
+    with open(path, "a", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(dict(record), default=str) + "\n")
+
+
+def run_columns(
+    session: Any,
+    lookup: Any,
+    plan: CasePlan,
+    log: Callable[[str, dict], None],
+    *,
+    deadline_s: float = COLUMN_RUN_S,
+) -> None:
+    """``cf.Run()`` on each column once, under a deadline (``column_flowsheet.Run.call``)."""
+    for column in plan.columns:
+        with session.deadline(deadline_s):
+            lookup("column_flowsheet", column).Run()
+        log("column_run", {"column": column})
+
+
+def switch_pair(
+    column: str,
+    pair: tuple[str, str],
+    spec_names: Mapping[str, str],
+    keep: Sequence[str] = (),
+) -> list[Proposal]:
+    """IsActive writes that leave exactly ``pair`` (and ``keep``, the partial condenser's
+    temperature) active among the column's known specifications."""
+    wanted = {spec_names[role] for role in pair} | set(keep)
+    return [
+        Proposal(
+            "column_specification",
+            f"{column}/{name}",
+            "IsActive",
+            "put",
+            name in wanted,
+            "",
+            "repair",
+            f"pair:{'+'.join(pair)}",
+            "switch",
+        )
+        for name in sorted(set(spec_names.values()) | set(keep))
+    ]
+
+
+def run_spec_loop(
+    session: Any,
+    *,
+    case_path: Path,
+    plan: CasePlan,
+    answers: Mapping[str, Any],
+    filler: ValueFiller,
+    registry: Registry,
+    out_dir: Path,
+    max_rounds: int = 3,
+    release_deadline_s: float = 120.0,
+    wall_deadline_s: float = 2400.0,
+    log: Callable[[str, dict], None],
+    spec_names: Mapping[str, str] | None = None,
+    keep_specs: Sequence[str] = (),
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> SpecLoopResult:
+    """Fill, check, write held, release, read status; repair at most ``max_rounds``
+    times. ``case_path`` is opened when no case is open."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    started = clock()
+    if session.case is None:
+        with session.deadline(120.0):
+            session.open(case_path)
+    lookup = make_lookup(session)
+    spec_names = dict(spec_names or {})
+    proposals: list[Proposal] = []
+    repairs: list[RepairAction] = []
+    cap_raised = False
+
+    def write(batch: Sequence[Proposal], round_: int) -> None:
+        result = write_held(
+            session,
+            lookup,
+            batch,
+            release_deadline_s=release_deadline_s,
+            log=log,
+            sleep=sleep,
+            clock=clock,
+        )
+        for outcome in result.outcomes:
+            _append(out_dir / "proposals.jsonl", {"round": round_, **outcome.record()})
+        proposals.extend(o.proposal for o in result.outcomes if o.ok)
+
+    def status(round_: int, extra: Mapping[str, Any]) -> UnsolvedReport:
+        report = read_status(lookup, plan)
+        _append(
+            out_dir / "rounds.jsonl",
+            {
+                "round": round_,
+                "seconds": round(clock() - started, 3),
+                **extra,
+                "report": report.record(),
+            },
+        )
+        log(
+            "round",
+            {
+                "round": round_,
+                "solved": report.solved,
+                "unknown": report.unknown_streams,
+            },
+        )
+        return report
+
+    try:
+        fill = filler.fill(None)
+        _append(out_dir / "fill.jsonl", {"round": 0, **fill.record()})
+        if fill.questions:
+            log("open_questions", {"questions": fill.questions})
+        write(fill.proposals, 0)
+        run_columns(session, lookup, plan, log)
+        report = status(0, {"action": "fill", "source": fill.source})
+        round_ = 0
+        while not report.solved and round_ < max_rounds:
+            if clock() - started > wall_deadline_s:
+                return SpecLoopResult(
+                    False, round_, report, proposals, "wall deadline", repairs
+                )
+            action = filler.choose_repair(report, round_ + 1, repairs)
+            repairs.append(action)
+            round_ += 1
+            log("repair", {"round": round_, **action.record()})
+            if action.kind == "stop":
+                return SpecLoopResult(
+                    False,
+                    round_,
+                    report,
+                    proposals,
+                    f"repair: stop ({action.reason})",
+                    repairs,
+                )
+            if action.kind == "change_one_value":
+                if len(action.proposals) != 1:
+                    raise ValueError("change_one_value changes exactly one value")
+                write(list(action.proposals), round_)
+            elif action.kind == "switch_spec_pair":
+                if action.pair not in SPEC_PAIRS:
+                    raise ValueError(
+                        f"{action.pair!r} is not a specification pair of {SPEC_PAIRS}"
+                    )
+                for column in plan.columns:
+                    write(
+                        switch_pair(column, action.pair, spec_names, keep_specs), round_
+                    )
+            elif action.kind == "reset_and_run":
+                for column in plan.columns:
+                    with session.deadline(COLUMN_RUN_S):
+                        lookup("column_flowsheet", column).Reset()
+                    log("column_reset", {"column": column})
+            elif action.kind == "raise_cap_once":
+                if cap_raised:
+                    return SpecLoopResult(
+                        False,
+                        round_,
+                        report,
+                        proposals,
+                        "the cap was raised once already",
+                        repairs,
+                    )
+                cap_raised = True
+                for column in plan.columns:
+                    lookup("column_flowsheet", column).MaximumIterations = FINAL_CAP
+                    log("column_cap", {"column": column, "cap": FINAL_CAP})
+            run_columns(session, lookup, plan, log)
+            report = status(round_, {"action": action.kind})
+        if report.solved:
+            return SpecLoopResult(True, round_, report, proposals, None, repairs)
+        return SpecLoopResult(
+            False,
+            round_,
+            report,
+            proposals,
+            f"unsolved after {round_} repair rounds",
+            repairs,
+        )
+    except SessionTimeout as error:
+        log("loop_timeout", {"error": str(error)})
+        return SpecLoopResult(
+            False, len(repairs), None, proposals, f"deadline: {error}", repairs
+        )

@@ -123,6 +123,17 @@ class MaterialStream(_Com):
         return self._child(Fractions, self._name)
 
     @property
+    def ComponentMolarFractionValue(self) -> tuple[float, ...]:  # noqa: N802
+        self._enter("ComponentMolarFractionValue")
+        x = self._backend.fractions.get(self._name)
+        unknown = tuple(UNKNOWN for _ in self._backend.components)
+        known = (
+            x is not None
+            and self._backend.values.get((self._name, "MolarFlow"), UNKNOWN) != UNKNOWN
+        )
+        return self._got("ComponentMolarFractionValue", tuple(x) if known else unknown)
+
+    @property
     def MolecularWeightValue(self) -> float:  # noqa: N802
         self._enter("MolecularWeightValue")
         return self._got(
@@ -206,13 +217,75 @@ class Compressor(_Powered):
         self._put("ProductPressureValue", value)
 
 
+class _Ports(_Com):
+    """A unit's collection port (``Feeds``, ``Products``): ``Add(stream)``."""
+
+    _kind = "collection"
+
+    def Add(self, stream: Any) -> None:  # noqa: N802
+        self._enter("Add")
+        unit, port = self._name.rsplit(".", 1)
+        self._backend.units[unit]["ports"].setdefault(port, []).append(stream._name)
+        self._backend._after_write()
+
+
+class Flash(Unit):
+    """A two-phase flash drum (``flashtank``): ``Feeds.Add``, ``VapourProduct``,
+    ``LiquidProduct`` and its vessel pressure drop (HYSYS's 0 when not written)."""
+
+    _kind = "vessel"
+
+    @property
+    def Feeds(self) -> _Ports:  # noqa: N802
+        self._enter("Feeds")
+        return self._child(_Ports, f"{self._name}.Feeds")
+
+    @property
+    def VesselPressureDrop(self) -> SpecVariable:  # noqa: N802
+        return _var(self, "VesselPressureDrop", "kPa")
+
+    def _put_VapourProduct(self, value: Any) -> None:  # noqa: N802
+        self._put("VapourProduct", value)
+
+    def _put_LiquidProduct(self, value: Any) -> None:  # noqa: N802
+        self._put("LiquidProduct", value)
+
+
+class Tee(Unit):
+    """A tee (``teeop``): ``FeedStream``, ``Products.Add``, ``SplitsValue``."""
+
+    _kind = "tee"
+
+    @property
+    def Products(self) -> _Ports:  # noqa: N802
+        self._enter("Products")
+        return self._child(_Ports, f"{self._name}.Products")
+
+    @property
+    def SplitsValue(self) -> tuple:  # noqa: N802
+        self._enter("SplitsValue")
+        return self._got(
+            "SplitsValue",
+            tuple(self._backend.units[self._name]["puts"].get("SplitsValue", ())),
+        )
+
+    def _put_SplitsValue(self, value: Any) -> None:  # noqa: N802
+        self._backend.units[self._name]["puts"]["SplitsValue"] = tuple(
+            float(v) for v in value
+        )
+        self._backend._after_write()
+
+
 UNIT_TYPES: dict[str, type[Unit]] = {
     "valveop": Valve,
     "heaterop": Heater,
     "coolerop": Heater,
     "pumpop": Pump,
     "compressor": Compressor,
+    "flashtank": Flash,
+    "teeop": Tee,
 }
+FLASH_VAPOUR_SHARE = 0.5  # a fixture: the stand-in's flash sends half the feed overhead
 
 
 class ColumnSpec(_Com):
@@ -521,7 +594,7 @@ class Case(_Com):
 
     def SaveAs(self, path: str) -> None:  # noqa: N802
         self._enter("SaveAs")
-        self._backend.record("SaveAs", "save", str(path))
+        self._backend.save(str(path))
 
 
 class Cases(_Com):
@@ -569,6 +642,7 @@ class FakeSpecFlowsheet:
         self.unserved = set(unserved)
         self.calls: list[Call] = []
         self.opened: list[str] = []
+        self.saved: dict[str, dict] = {}
         self.record_reads = False
         self.post_kill = "lookup"
         self.next_pid = 50000
@@ -635,6 +709,33 @@ class FakeSpecFlowsheet:
         self.alive = False
         self.table.gone_at[self.pid] = self.clock.now + TIMES_S["quit_gone"]
 
+    def save(self, path: str) -> None:
+        """``SaveAs``: the state is kept under the path and a file written; an open of
+        that path restores it. A save with the solver held writes nothing
+        (``simulation_case.SaveAs.call.4``)."""
+        self.record("SaveAs", "save", str(path))
+        if self.held:
+            return
+        import copy as _copy
+
+        key = str(Path(path).resolve())
+        self.saved[key] = _copy.deepcopy(
+            {
+                k: getattr(self, k)
+                for k in (
+                    "values",
+                    "specified",
+                    "fractions",
+                    "streams",
+                    "energy",
+                    "units",
+                    "specs",
+                    "column",
+                )
+            }
+        )
+        Path(path).write_bytes(b"a stand-in case saved by FakeSpecFlowsheet")
+
     def open(self, path: str) -> Case:
         if not Path(path).is_file():
             raise hysys_error(E_FAIL)
@@ -643,6 +744,12 @@ class FakeSpecFlowsheet:
         self.case_open = True
         self.opened.append(str(Path(path).resolve()))
         self._fresh()
+        stored = self.saved.get(str(Path(path).resolve()))
+        if stored is not None:
+            import copy as _copy
+
+            for key, value in _copy.deepcopy(stored).items():
+                setattr(self, key, value)
         self.record("SimulationCases.Open", "open", str(path))
         return Case(self, str(path), username="Open", pid=self.pid, gen=self.case_gen)
 
@@ -694,7 +801,7 @@ class FakeSpecFlowsheet:
         cls = UNIT_TYPES.get(type_)
         if cls is None:
             raise hysys_error(E_FAIL)
-        self.units[name] = {"type": type_, "puts": {}}
+        self.units[name] = {"type": type_, "puts": {}, "ports": {}}
         return coll._child(cls, name)
 
     def get_unit(self, coll: Named, name: str) -> Any:
@@ -716,7 +823,13 @@ class FakeSpecFlowsheet:
 
     def unit_put(self, unit: Unit, member: str, value: Any) -> None:
         self._check_served(unit._kind, member, unit._name)
-        if member in ("FeedStream", "ProductStream", "EnergyStream"):
+        if member in (
+            "FeedStream",
+            "ProductStream",
+            "EnergyStream",
+            "VapourProduct",
+            "LiquidProduct",
+        ):
             value = value._name
         else:
             value = float(value)
@@ -854,7 +967,40 @@ class FakeSpecFlowsheet:
             for name, unit in self.units.items():
                 self._solve_unit(name, unit)
 
+    def _solve_flash_or_tee(self, name: str, unit: dict) -> None:
+        puts, ports = unit["puts"], unit["ports"]
+        if unit["type"] == "flashtank":
+            feeds = ports.get("Feeds", [])
+            outs = [
+                (puts.get("VapourProduct"), FLASH_VAPOUR_SHARE),
+                (puts.get("LiquidProduct"), 1.0 - FLASH_VAPOUR_SHARE),
+            ]
+            dp = self.values.get((name, "VesselPressureDrop"), 0.0)
+        else:
+            feeds = [puts.get("FeedStream")] if puts.get("FeedStream") else []
+            splits = puts.get("SplitsValue")
+            products = ports.get("Products", [])
+            if not splits or len(splits) != len(products):
+                return
+            outs = list(zip(products, splits))
+            dp = 0.0
+        if len(feeds) != 1 or not self._known(feeds[0]):
+            return
+        feed = feeds[0]
+        for stream, share in outs:
+            if stream is None:
+                continue
+            self._set_calc(stream, "Temperature", self.values[(feed, "Temperature")])
+            self._set_calc(stream, "Pressure", self.values[(feed, "Pressure")] - dp)
+            self._set_calc(
+                stream, "MolarFlow", self.values[(feed, "MolarFlow")] * share
+            )
+            self.fractions.setdefault(stream, self.fractions[feed])
+
     def _solve_unit(self, name: str, unit: dict) -> None:
+        if unit["type"] in ("flashtank", "teeop"):
+            self._solve_flash_or_tee(name, unit)
+            return
         puts = unit["puts"]
         feed, out = puts.get("FeedStream"), puts.get("ProductStream")
         if feed is None or out is None or not self._known(feed):
