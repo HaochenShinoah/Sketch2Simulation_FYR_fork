@@ -1679,3 +1679,112 @@ For every stream:
 2. `STRUCTURE.md`: 4.3, the two sentences on which utility the cost reads (19.2); section 5, the reviewer row (19.4, point 1); section 10, a new paragraph on the bench modules and files of D1, D8 and REQ-2, and the sentence on the purge flag in list 1 (19.3); section 11, the new item 15 (19.2); section 12, point 12 (19.3, D6). Each of these changes is marked "ruled by the advising session on 2 December 2026; to be confirmed by Haochen". Also section 12, point 11: a fact sentence on the member that the checker read in P10-2 (19.1); it holds no ruling, and its State column is not changed. The owner line is not changed.
 3. `RULES.md`, section 4, A-S2's row: the new files `sketch2sim\optim\cost_engine.py` and `tools\bench\p12b_price_sheet.py`; after the third exception, the sentences of D1: from A-S2's commit of `cost_engine.py` on, `metrics_engine.py`, `sizing.py`, `capex_costing.py` and `column_hydraulics.py` are bench modules and stay unchanged; the fourth exception in `evaluator.py` (D2, to be confirmed by Haochen).
 4. Not changed: `PARTS.md`, section 5; `ACCEPTANCE.md`; `USER_SHEET.md`; `FREEZE.md`; `KNOWLEDGE_FLOW.md`; `TIMELINE.md`.
+
+## 19A. Haochen's word of 2 December, about 17:34 and 17:40: the six points of 19.6 and three changes of ACCEPTANCE.md
+
+Decided by Haochen on 2 December 2026 (19A.1). Written by a writer agent of the advising session on 2 December 2026, from about 17:53 UTC. 19A.1 holds his words and what they decide (C1 to C7). 19A.2 says what follows for each stream. 19A.3 holds the builds since amendment 19 was written (C8). 19A.4 holds what is still put to Haochen. 19A.5 lists the pages changed. Where amendment 19 differs from this amendment, this amendment holds. `RULES.md` wins over this amendment. Each stream records this amendment in its progress note under "Decisions received". The custodian does not read this file: the advising session sends it the item "The custodian" of 19A.2 as a message.
+
+### 19A.1 His words, and what they decide
+
+At about 17:32 the advising session put six points to Haochen, each with its recommendation:
+
+1. which utility the cost reads: the export's choice; no frozen file changes; the utility of a unit is fixed during one search (19.2, with the sentence N4 of amendment 18);
+2. A-S2 may change the tests of the frozen file `tests/optim/test_capex_settings.py` that its proposal D4 needs, with no assertion of a general check changed;
+3. the texts of `STRUCTURE.md` that go with A-S2's proposals (D8's bench list; D6's purge potential leaving the chain; the reviewer row with the counts by proposer), and D2's exception for `sketch2sim/optim/evaluator.py`;
+4. B-S2 may change the passages of `README.md` that still name `gpt-6-astra` as the default model, in one commit of its own;
+5. the custodian's version 2 of the sheets keeps all its comparison-only lines (its point N15);
+6. the disclosure: the advising session (at 15:32) and C-R (at about 16:50 to 16:58) each saw the headings of the two test sections of `FREEZE.md`, and the heading of test 2's section names the publication that the test is taken from; neither read anything under those headings. Recommendation: record both in the Disclosures of `FREEZE.md`; test 2 stays; `FREEZE.md` is read by exact section heading only.
+
+At about 17:34, word for word:
+
+> "Yes, accept 1 to 6"
+
+At about 17:38 the advising session put to him the three changes of `ACCEPTANCE.md` that A-S1 asks for with its review finding 8 (A-S1's note on `origin/sprint/a-s1-launcher`, section "Requests to other streams", the request of about 17:40; commits d3cc673 and d87a0fb):
+
+- (a) M4 passes when both its temperature part and its sign part pass;
+- (b) for a case with no reaction, M1 is the worse of its overall part and its part per component;
+- (c) section 3, point 2: CONVERGED ONLY also reads yes when the sign part of M4 fails.
+
+At about 17:40, word for word:
+
+> "Yes, accept all 3"
+
+What his words decide:
+
+**C1. Point 1: which utility the cost reads.** 19.2 is confirmed: way (B), with (i). No frozen file changes. For this point, `completion_run.py` and `completion_exec.py` stay unchanged. R-S1's edit of the three string tables of `completion_exec.py` (`RULES.md`, section 4, R-S1's row) is not affected. D0 keeps its provisional tag. The cost reads the utility that the export chose, from the base's `spec_manifest.json`. During one search the utility of each unit is fixed. The sentence N4 of amendment 18 (18.4, point 2) is also confirmed: where the sheet answers no outlet temperature of a heater or a cooler, D0 tags a provisional utility, and the export chooses that unit's utility again from the solved outlet temperature. Way (A) is not taken. Since this push, `STRUCTURE.md` marks these texts "confirmed by Haochen on 2 December 2026, about 17:34": in 4.3, the sentence N4 of amendment 18 and the text of 19.2; in section 11, item 15 (the stated limit).
+
+**C2. Point 2: D4 is allowed.** Since this push, `RULES.md`, section 4, A-S2's row, says: A-S2 may change, in `tests/optim/test_capex_settings.py`, the tests that D4 needs. A-S2 lists these tests by name in its note before the commit that changes them. No assertion of a general check changes. 19.3, D4, no longer waits.
+
+**C3. Point 3: four texts confirmed.** Since this push, these marks read "confirmed by Haochen on 2 December 2026, about 17:34" in place of "to be confirmed by Haochen":
+- D2's exception: `RULES.md`, section 4, A-S2's row, the fourth exception (in `evaluator.py`);
+- D6's text: `STRUCTURE.md`, section 10, list 1, the sentence on the purge flag; and section 12, point 12. Its State column now reads "done";
+- D8's bench list: `STRUCTURE.md`, section 10, the paragraph "Bench modules and files added by amendment 19";
+- the reviewer row: `STRUCTURE.md`, section 5, the reviewer row, column "Reads", the counts by proposer (`proposer_counts`).
+
+**C4. Point 4: `README.md`.** B-S2 may change the passages of `README.md` that name `gpt-6-astra` as the model of the agents. It makes this change in one commit of its own on `sprint/b-s2-agents`. It changes nothing else in that file. The reviewer of amendment 19 found three such places. The writer of this amendment checked them on `sprint/dec7` at c75f8ad, and the same lines on `origin/sprint/b-s2-agents` at 426dfa6: the table of the `S2S_*_MODEL` variables at lines 65 to 68; the table of the agents' models at lines 142 to 146; and the sentence on the `gpt-6-astra` id in line 149. No other line of that file names `gpt-6-astra`. Since this push, `RULES.md`, section 4, B-S2's row, names this one change.
+
+**C5. Point 5: the custodian's version 2.** Version 2 of the sheets keeps all its comparison-only lines (the custodian's point N15). None of them goes. No value changes for this point. The custodian gets this as a message (19A.2, "The custodian").
+
+**C6. Point 6: the disclosure.** Since this push, the section "Disclosures" of `FREEZE.md` holds one new dated entry at its end. It records that on 2 December 2026 two sessions saw the headings of that file's two test sections while they looked for another section: the advising session at 15:32, and C-R at about 16:50 to 16:58. It records that the heading of test 2's section names the publication that the test is taken from, and that neither session read anything under those headings or opened the publication on that occasion (C-R's part is self-reported). Test 2 stays a test. From 2 December on, every stream finds a section of `FREEZE.md` by its exact heading. No stream lists the headings of `FREEZE.md`. 19.5, point 4 of the list "For every stream", said the same; it now holds on Haochen's word.
+
+**C7. The three changes of `ACCEPTANCE.md`.** Since this push, `ACCEPTANCE.md` holds the changes (a), (b) and (c): section 2, line M1 (change (b)); section 2, line M4 (change (a)); section 3, point 2 (change (c)). Section 8 holds the new entry 6, "confirmed by Haochen on 2 December 2026, about 17:40", with the reason: the checker now reads each component's balance, and each heater's and each cooler's duty with its sign. The runs judged before the entry: the bench tests P10-1 (at 0172814) and P10-2 (16:45 at bc1d5d7) were judged by the earlier rule. Step (3) of the bench test is run again. A-S1's commit d87a0fb counts the three rules (A-S1's note, Done row T2f8h). Checked by the writer: d87a0fb exists, was committed at 17:42:55 UTC, and is on `origin/sprint/a-s1-launcher`. In the code at d87a0fb, the writer read the rule of M1 for a case with no reaction, the function `converged_only` (M4's temperature part or sign part on `fail`), and the expected sign `EXPECTED_DUTY_SIGN` with its source `DUTY_SIGN_SOURCE` (probe P1). The writer did not run any test.
+
+### 19A.2 What follows for each stream
+
+**A-S2.**
+1. C1: the request of 19.2, point 3 (`utilities_from_manifest` and the argument `provisional` of `build_cost_table` in `screening_sizing.py`), stands as written. It is step (0) of the order in 19.3.
+2. C2: D4 is allowed. `RULES.md`, section 4, your row, holds the exact words. Before the commit, list in your note, by name, each test of `tests/optim/test_capex_settings.py` that you change. No assertion of a general check changes. D4 is step (5) of the order in 19.3.
+3. C3: D2's exception in `evaluator.py`, D6's text and D8's bench list are confirmed. The order of 19.3 stands.
+4. 19A.3: the build 7446ff5 holds your switch of the template b94b87c. On 7446ff5, 51 tests failed. The advising session looks for the cause and tells you.
+
+**A-S1.**
+1. C7: `ACCEPTANCE.md` now holds the three rules and section 8, entry 6. Your d87a0fb counts them. The hold of the rule changes in d3cc673 (Done row T2f8r: "held until `ACCEPTANCE.md` says so") ends with this push.
+2. C7: step (3) of the bench test of P10 runs again. It runs at a build of `sprint/int-gen-1` that holds d87a0fb and that `PARTS.md`, section 5, names for part tests. The build 7446ff5 holds d87a0fb. Until the advising session finds the cause of the failures on 7446ff5, no part test starts from 7446ff5 (19A.3). So this rerun waits for the advising session's word.
+3. C1: your request of 19.2, point 4 (`run_search._default_engine` builds the table with `utilities_from_manifest`), stands. You make it only after A-S2's commit of 19.2, point 3, is in a build of `sprint/int-gen-1`.
+4. 19A.3: the build 7446ff5 holds your bc6f797 and d87a0fb. The advising session tells you the cause of the failures on 7446ff5 when it has found it.
+
+**B-S2.**
+1. C4: change the passages of `README.md` that name `gpt-6-astra` as the model of the agents (lines 65 to 68, lines 142 to 146 and line 149 on `sprint/dec7` at c75f8ad; check them on your branch). Make this change in one commit of its own on `sprint/b-s2-agents`. Change nothing else in `README.md`. Name the commit in your note. `RULES.md`, section 4, your row, holds the exact words.
+2. C3: the reviewer row of `STRUCTURE.md`, section 5, with the counts by proposer (`proposer_counts`), is confirmed. Keep `proposer_counts` in the reviewer's prompt (19.4, point 1).
+3. 19A.3: the build f72b66e holds your model commit 2d80f87. So on f72b66e the four default models in `sketch2sim/config.py` read `gpt-6.2-astra`.
+
+**B-S1.**
+1. C1: the answer to your request "D0's utility against the frozen `completion_run.py`" is way (B), now confirmed by Haochen. Way (A) is not taken. For this point, `completion_run.py` and `completion_exec.py` stay unchanged. R-S1's edit of the three string tables of `completion_exec.py` (`RULES.md`, section 4, R-S1's row) is not affected. The sentence N4 of amendment 18 (D0's provisional tag; the export chooses again) is confirmed.
+2. 19A.3: the build f72b66e holds your review fixes a99dff6.
+
+**C-R.**
+1. C6: the entry on the headings that you saw at about 16:50 to 16:58 is in the Disclosures of `FREEZE.md` since this push. Test 2 stays a test.
+2. C6: find a section of `FREEZE.md` by its exact heading. Never list the headings of `FREEZE.md`. This rule is about what you read. It does not change the freeze check of `tools/sprint/run_case.py`, which prints no heading of a test section (checked by the writer in its code at 82ce4b1 on `sprint/c-r-rehearsal`).
+
+**Every stream.** Find a section of `FREEZE.md` by its exact heading. Never list the headings of `FREEZE.md` (C6). No part test starts from the build 7446ff5 until the advising session has found the cause of its failures; f72b66e stays the build for part tests (19A.3). While A-S1's marker `logs\notes_A\HYSYS_IN_USE_A-S1.md` stands, no session runs any test file on machine A (the advising session's message of 17:54, as A-S1's note at e3b9fe3 records it, point (3)). While that marker stands, this rule holds in place of amendment 13, 13.3, point 4, which let a session run its own test files.
+
+**The custodian.** The text below is the message. It may be sent as it stands.
+
+> To the custodian of the cs4 sheet, from the advising session (2 December 2026, written at about 17:53 UTC):
+>
+> N15. Haochen answered at about 17:34: version 2 of the sheets keeps all its comparison-only lines. None of them goes. No value of either sheet changes for this point.
+
+### 19A.3 The builds since amendment 19 was written (C8)
+
+These are facts for the streams. The advising session writes their rows into `PARTS.md`, section 5, itself. This amendment does not edit that section.
+
+1. `sprint/int-gen-1` f72b66e: committed at 17:35:45 UTC; pushed at 17:39 (amendment 19 gives 17:39:06). It holds B-S2's model commit 2d80f87, so the default models in `sketch2sim/config.py` read `gpt-6.2-astra`; A-S2's 34548df; B-S1's a99dff6; and version 2 of both cs4 sheets. Checked by the writer with `git merge-base --is-ancestor` for 2d80f87, 34548df and a99dff6; in `sketch2sim/config.py` at f72b66e, the four `DEFAULT_*_MODEL` lines read `gpt-6.2-astra`; `answers.json` of `dev_cases/cs4` and of `dev_cases/cs4_separation` at f72b66e read `"version": 2`. At f72b66e the checker is A-S1's 3a412ba (Done row T2f8). It already counts the three rules of C7. It lacks the review fixes of d3cc673 (Done row T2f8r): a plain COM refusal of a benchmark read can end the check with exit 8 and no verdict. A run of the checker at f72b66e records this in its note. Checked by the writer with `git merge-base --is-ancestor`: 3a412ba is in f72b66e; d3cc673 and d87a0fb are not.
+2. `sprint/int-gen-1` 7446ff5: committed at 17:46:07 UTC; pushed at 17:48 (the push time was not checked by the writer). It holds f72b66e, and also A-S1's bc6f797 and d87a0fb and A-S2's switch of the template b94b87c. Checked by the writer with `git merge-base --is-ancestor`. At about 17:53, `origin/sprint/int-gen-1` stood at 7446ff5.
+3. On 7446ff5 six test files ran on the merged tree: 288 passed and 51 failed. This count is the advising session's. The writer did not check it. A-S1's note at e3b9fe3 (the advising session's message of 17:54, point (3)) says that the advising session stopped its own test run on the builds, which ran from 17:49:32 to 17:51, under the rule of no test on machine A while A-S1's marker stands. A-S1's search F1-2 held machine A's HYSYS from 17:48:56 (point 4 below). Whether that stopped run is the run of 288 passed and 51 failed was not checked. Whether 288 and 51 are the counts of all six files was not checked. The advising session looks for the cause now and tells A-S1 and A-S2. Until the cause is found, no part test starts from 7446ff5, and f72b66e stays the build for part tests.
+4. A fact from A-S1's note (its head 3da08c0, committed at 17:49:46 UTC; self-reported, not checked by the writer): A-S1's search F1-1 ended at 17:46:26 with exit 5, and its row F1-2 started at 17:48:56 at f72b66e, with `--optimizer stopping.hv_window=1000`.
+
+### 19A.4 Still put to Haochen
+
+Point 7 of 19.6 is not closed by this amendment (the first two items below). The third item is a part of 19.6, point 6, that the point put to him at about 17:32 did not name:
+
+- the profile and the deadline of the tests (18.3, N1, point 4), after the search of A-S1 ends. The facts and the reader agent's proposal stand in 19.6, point 7;
+- his own check of the cs4 sheet by Thu 3 Dec 20:00 (the custodian's questions Q2, Q3 with S4, and Q4 with S5), on the custodian's version 2 once its content audit reads PASS; and the basis of the toluene price for workbook version 2;
+- whether `KNOWLEDGE_FLOW.md` also records the disclosure of C6 (19.6, point 6, recommended it; the point put to him at about 17:32 named only `FREEZE.md`). Until his word, `KNOWLEDGE_FLOW.md` is not changed for it.
+
+### 19A.5 Pages changed with this amendment
+
+1. `STRUCTURE.md`: 4.3, the marks on the sentence N4 of amendment 18 and on the text of 19.2 (C1); section 5, the reviewer row, the mark on the counts by proposer (C3); section 10, the mark of the paragraph "Bench modules and files added by amendment 19" (C3, D8) and the mark on the purge flag in list 1 (C3, D6); section 11, the mark of item 15 (C1); section 12, point 12, its mark, its column "Who" ("Haochen confirmed the text") and its State column ("done") (C3, D6). No other text changes.
+2. `RULES.md`, section 4: A-S2's row, the mark of the fourth exception (C3, D2) and the new permission for D4 (C2); B-S2's row, the one change of `README.md` (C4).
+3. `ACCEPTANCE.md`: section 2, lines M1 and M4; section 3, point 2; section 8, the new entry 6 (C7).
+4. `FREEZE.md`: the section "Disclosures", one new entry at its end (C6).
+5. Not changed: `PARTS.md` (section 5 is written by the advising session itself); `USER_SHEET.md`; `KNOWLEDGE_FLOW.md`; `TIMELINE.md`; `README.md` (B-S2 changes it, C4). 19.6, point 6, also named `KNOWLEDGE_FLOW.md` for this record; the point put to Haochen at about 17:32 named only `FREEZE.md`. This amendment does not change `KNOWLEDGE_FLOW.md`. Whether it gets an entry is still put to Haochen (19A.4).
