@@ -2,16 +2,34 @@
 
 HYSYS slot free since 07:24 (UTC, 2 Dec): probe 20 ended at 07:24:05, exit 0, its HYSYS quit, the protected hashes unchanged, the marker removed.
 
-## RESUME (updated 09:01 UTC, 2 Dec)
+## RESUME (updated 09:05 UTC, 2 Dec)
 
 ```
-Machine, folder, branch, last pushed commit: A, C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s1-spec-loop-4de3e3, sprint/b-s1-spec-loop, see git log (this note's commit)
-Task of BRIEF_B-S1_builder.md in progress, and its next action: tasks 1 to 6 done; task 8's stand-in half done (column_step.py, reviewed); P8 stopped after two tries (start pair converged; final pair not converged under the fixed menu); next: the advising session's word; stop at about 12:45 for the move to machine B
-HYSYS: none running (machine A's slot free since 08:36 UTC)
-Live calls used in the current builder run: none (no builder run yet; no live call before the key file is in this folder)
-Waiting for: the advising session's word
-Proposed PARTS lines not yet in PARTS.md: P4 and P8 (section \"Proposed PARTS lines\"); run folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_b-s1_p4_20261202T0830Z, its 60 files' SHA-256 in docs/optimization/sprint/progress/B-S1_task6_files_sha256.json (SHA-256 51eb5d1f...e239a8)
+Machine, folder, branch, last pushed commit: A until this morning's stop (the advising session's word: by 10:30 UTC); from 13:00 machine B, the main checkout C:\work\Sketch2Simulation_FYR_fork, branch sprint/b-s1-spec-loop (git fetch; git switch sprint/b-s1-spec-loop; git pull --ff-only); last pushed commit: see git log (this note's commit)
+Task of BRIEF_B-S1_builder.md in progress, and its next action: tasks 1 to 6 done, task 8's stand-in half done; P8 stopped (start pair converged on HYSYS; final pair not converged under the fixed menu); next on machine B: task 7 (the values agent with live calls) once the key file is there, then P6's first run with free rounds on (section "For the session on machine B")
+HYSYS: none running (machine A: no marker of B-S1's)
+Live calls used in the current builder run: none (no builder run yet; the fork's own calls in task 6's fork build only)
+Waiting for: Haochen's copy of the run folder to machine B (below) and the key file there
+Proposed PARTS lines not yet in PARTS.md: P4 and P8 (section "Proposed PARTS lines")
 ```
+
+## For the session on machine B (written 2 Dec, about 09:05 UTC)
+
+What passed this morning on machine A (details under "HYSYS runs", the rows of "Done"):
+- Probe 20 (07:23 to 07:24 UTC): the P20 registry entries (registry section 31), the component read (`spec_loop/components.py`), the valve's own drop.
+- Task 6 (P4), run folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_b-s1_p4_20261202T0830Z`: the crop's fork build from the main checkout (exit 0), D0 (exit 0), stage `loop` with the agents off (round 0 under one hold, read back: 28 lines ok, 24 read back true, 4 without a read-back, none different), the forced deadline (exit 11, only the session's own HYSYS ended). Status proposed: passed alone on cs4 (bench input), with two findings.
+- P8 (the column's first HYSYS contact, from `sprint/int-gen-1` in the detached folder `C:\work\wt_b_runs`): try 1 (`b46ddc0`): T-101 converged at its first run on the rule's start pair; try 2 (`ddc7d55`): the final pair (purity with the start's reflux ratio) switched and read back, not converged. Run folders `loop\20261202T085414Z-7a45e4` and `loop\20261202T085756Z-cc17fa` in the same run folder.
+- For Haochen's copy to machine B: the run folder above, 60 files, each with its SHA-256 in `docs/optimization/sprint/progress/B-S1_task6_files_sha256.json` (its own SHA-256 `51eb5d1fa22c125d6f139f147f8d46fd466c15b0bc4177e0d2fb43466de239a8`); it holds the crop's fork build (for `--fork-from`), D0's completed case, the loop runs.
+
+First steps on machine B:
+1. Check the copy of the run folder against the list (every file's SHA-256), and that `fork\fork_input.json` names the crop and commit `d29c419`.
+2. Task 7, the values agent with live calls (P5): stage `loop` with `--agents on --live-llm` on the section, from `sprint/int-gen-1` (B-S2's harness is there), once Haochen has put the key file in place; the tee's split then comes from the builder agent.
+3. Then P6's first run with free rounds on: the free rounds are not wired into the stage yet (task 3's `free_rounds.py`, review 4's item 8 open); the builder agent must repair a final pair that does not converge by changing a value (P8 try 2: the fixed menu changes none). The pair purity with the distillate rate held is in `SPEC_PAIRS` as an option since `edb72e3`; held at the start rule's D = F z / x_D it asks a recovery of 1, so the agent must choose its distillate rate.
+
+Open requests from R-S1 (its note, "Requests"):
+- Request 6 (the tee's split; corrected at 09:04 UTC by its try P7-2): on a two-product tee feeding an ignored Recycle, `tee.SplitsValue.put` under a held solver returned without an error and read back (-32767, -32767), for (1.0, 0.0) and for (0.999999, 1e-6); after the second, later writes in the same hold read back -32767 too. Asked of the door: an empty read-back after any write is a failed write (it is: a read-back that differs fails), and every held write's read-back checked before the release (the door reads back after the release today: a design change, open); the registry may record `tee.SplitsValue.put` as not always taking under a hold.
+- Request 4 (the product stream in a fork record whose names change from run to run): answered on 2 Dec about 08:18 UTC: the sheet's label is matched to the fork's stream key first (the drawing's id), the fork's name last; D0 traces it to the column's product role through the build's connections; a label that matches nothing is the named stop `UntracedProduct` (stage loop: `product_stream`). Checked on P1's fork script.
+- The four write-log lines with no read-back (task 6): the table after task 6's rows under "HYSYS runs": two block calls whose verified reads are not put on their lines; the condenser's and the reboiler's `VesselPressureDropValue`, whose read needs a probe.
 
 ## For A-S1: probe 20's verified molecular-weight member (2 Dec, 07:24 UTC)
 
