@@ -4,14 +4,16 @@
 
 - Machine A. Working folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\p-s1-paper-tools-9472cf`, branch `sprint/p-s1-paper-tools`. Brief: `docs/optimization/sprint/briefs/BRIEF_P-S1_audits.md` (read it with `git show origin/sprint/dec7:<path>`), with amendment 10.
 - Last commit: see `git log -1` (this RESUME block is rewritten at every step).
-- State: the five paper tools of 1-2 Dec are done (`tests\paper` 55 passed). Since 2 Dec, about 06:30, the stream works under its new brief. Task 0 (this block) is done.
-- Exact next step: task 1, the no-cs4 audit (`tools/paper/audit_no_cs4.py`, `tools/paper/no_cs4_tokens.txt`, `tests/paper/test_audit_no_cs4.py`), then its baseline on `C:\work\wt_int_cs4` into `logs\notes_A\p_s1_audit_baseline.json`, the count per file and class in this note. Then tasks 2, 3 and 4 of the brief.
-- Waits on whom: nothing for tasks 1 to 4. Task 3's two plant folders: agreed with C-R through the notes. Task 5 waits for `sprint/int-gen-1` (Thu 08:00).
+- State: the five paper tools of 1-2 Dec are done (`tests\paper` 55 passed). Since 2 Dec, about 06:30, the stream works under its new brief. Tasks 0 and 1 are done.
+- Exact next step: task 2, the table "values by origin" (`tools/paper/values_by_origin.py` with `tests/paper/test_values_by_origin.py`). Then tasks 3 and 4. Task 1 is done (section "The no-cs4 audit (task 1): baseline").
+- Waits on whom: nothing for tasks 2 to 4. The advising session: questions 2 and 3 (the audit's own names; the fork's prompt texts). Task 3's two plant folders: agreed with C-R through the notes. Task 5 waits for `sprint/int-gen-1` (Thu 08:00).
 - Usage guard: pause at a step boundary when the advising session says the account is at 88 % of its week.
 
 ## Questions for Haochen (open; work goes on meanwhile)
 
 1. ~~Owner of `tools\paper\`~~: answered by amendment 10 (items 10.6, 10.6.2 and 10.7; RULES.md section 4): P-S1 owns `tools\paper\` and `tests\paper\` on `sprint/p-s1-paper-tools`.
+2. **The audit's own names hold the case name (for the advising session).** The names that STRUCTURE.md fixes for this audit (the tool's file, the token list's file, the output file in `audit/` and the format id) contain the case name, token line 40 (class `names`). So the tool counts itself: 15 string hits in its own file today (docstring and code), and every chain module that will name the audit's output file (C-R's stage `audit`, A-S1's `record_check`) will count as well. The run of record needs 0 hits. I added no exception (the brief, sections 5 and 11) and did not hide the word. Two ways: (a) STRUCTURE.md renames the audit's files and format id without the case name; (b) a named exception for these four names, written by the advising session. Until decided, these hits stand.
+3. **The fork's own prompt texts.** The texts that the fork's agents read in stage `fork` (its instruction and template files) are not on the brief's list of agent texts; the audit searches them only where they are Python modules that the pipeline imports. The baseline has no hit in the fork's files, only 13 comment mentions. Should they join the list?
 
 ## Working folder and branch
 
@@ -67,10 +69,63 @@ Rules: never start HYSYS, make no live model call, write no value of a test case
 | R1 | Review fixes (1), `load_run.py`, `figures.py`, the stand-in: A3's choice read from `a3_tradeoff.json`'s `answer` (finding 1); a frame path recorded as typed looked for from the working folder and from each folder above the run folder, only a file with the run's recorded frame hash taken, and the recorded hash kept when no file is found, so `--frame` is checked against it and a lost frame refuses the curves without `--frame` (4); A4 judged at the drill's crash trigger through the `crash_drill` line's `before_eval_id`, every other trigger (a crash by itself included) counted as "other" (6); "from the model" needs an accepted live try with the pinned model for each record of source `llm`, and for A4's decision (7); a folder that stopped before its search read from its agents' files, with their commit (8); every invocation's commit kept (`code_commits`). The stand-in now writes the producers' layout (A3's `answer`, the drill's `before_eval_id`, pinned live tries) and has options for a fake caller, a crash by itself and an early stop | `tests\paper`: 45 passed (new: A3's choice; a relative frame path, a lost frame; the drill's trigger against a crash by itself; a record without a live try; an early stop; the ringed point and the default bars; a lost frame against `--frame`) | bcf3d17 |
 | R2 | Review fixes (2), `audit_forbidden.py`: `--diff` takes every changed file's name from `git diff --raw` (new empty and binary files included) and searches the whole new version of each changed file whose lines git does not show (a UTF-16 text, a workbook, any file git treats as binary) (finding 2); bytes that are not valid UTF-8 are searched as UTF-8 and as cp1252, in every mode and in the diff's lines (3); the mask ignores case even with `--case-sensitive`, a name in which a variant of an entry is still found is masked whole, and the list is read before any refusal so that every refusal text is masked (9); a folder that cannot be read is named and the audit exits 2; any unexpected error exits 2, masked (notes) | `tests\paper\test_audit_forbidden.py`: 15 passed (new: a UTF-16 note, a workbook, a binary file's name and an empty file's name in a diff; a stray byte and a cp1252 file; a case variant under `--case-sensitive` and a masked refusal; an unreadable folder and an unexpected error). Smoke on this repository's history with a made-up list: `--diff` and `--ref` as expected | ee49206 |
 | R3 | Review fixes (3), `reprice_sensitivity.py` and `results_index.py`: a front point that is dominated at the stored prices is never counted as leaving (10; the one-at-a-time table has the column `nominal_nondominated`); exit codes 10 (stopped by A4) and 11 (a try of record ended on a fallback) named (5); a try that A1's fallback ended before its search listed with its commit, agents and outcome (8); a `level.json` whose level is null shows "none" with a note, a level file that disagrees with search evidence below L3 is noted, any error in one folder is caught and the folder listed (11); every commit of a folder's invocations shown; `record_check.json` read in A-S1's format (`passed`, and the failing items, or `pass (tag pending)`) | `tests\paper`: 55 passed | b51b51b |
+| T1 | Task 1 of the new brief: `tools/paper/audit_no_cs4.py` (standard library only; `python tools/paper/audit_no_cs4.py --run-folder DIR`, also `--root`, `--out`, `--tokens`; exit 0 no hit, 1 hits, 2 refused) and `tools/paper/no_cs4_tokens.txt` (two classes; kinds name, path, hash-only, species, number; the rule for choosing numbers and the matching rules at its head, written before the first count). The import audit walks with `ast` from the entry points through every import (top, inside functions, type-checking), follows dynamic imports with a written module and child commands named in strings, stops at a bench module (an import hit; its own imports and text are not counted again), lists the four parser modules, missing entry points and the input paths of `run_case_command.json` (a bench path there is a hit). The string audit searches the reached modules and the agents' texts; a comment or docstring in an older module is a `comment_mention`, in a new file of STRUCTURE.md section 2 a hit; the two protected names go to `allowed`. Output fields exactly those of STRUCTURE.md section 10; a token is printed by its line and class only, and every printed path has tokens masked | `tests/paper/test_audit_no_cs4.py`: 8 passed (bench imports at the top and inside a function, a dynamic import, a child command, a token in code, in an instruction file, in `defaults.csv`, in a docstring of a new file (hit) and a comment of an old file (mention), the hash-only name, a missing entry point, input paths with the folder token's exception, the walk stopping at a bench module, the number rule, word boundaries, refusals). `tests/paper`: 63 passed. Baseline: section "The no-cs4 audit (task 1): baseline" | (this commit) |
 
 ## Next step
 
-Task 1 of the new brief: the no-cs4 audit and its baseline (see RESUME). Then tasks 2, 3 and 4.
+Task 2 of the new brief, the table "values by origin" (see RESUME). Then tasks 3 and 4; task 5 from the first build of `sprint/int-gen-1` (Thu 08:00).
+
+## The no-cs4 audit (task 1): baseline
+
+Run on 2 Dec at about 08:00 UTC: `python tools/paper/audit_no_cs4.py --root C:\work\wt_int_cs4 --out logs\notes_A\p_s1_audit_baseline.json` from this worktree (the integration tree read only: its `git status` was empty before and after; the tool's git queries take no lock). Tree at `ab345fc` (sprint/int-cs4-0). Token list SHA-256 `cb6026aaba2aacbeecae5e3218ac925ac7685bc323940d4f9dd9a22bc1c4bb32`; output SHA-256 `01d1a4aa1aa8b59a057e21b443a19252114064742a7eac344d1d37acf44dbe97` (git-ignored). Exit 1.
+
+Result: 347 hits (18 import, 329 string), 84 comment mentions, 22 listed (14 parser-module imports, 7 missing entry points, 1 child command named in a string), 2 allowed (the two protected names in `run_search.py`), 96 modules reached. The 18 import hits are exactly the imports of STRUCTURE.md section 10's second table: the D1 planner from `agents/a1_variables.py` (1) and from `plain_base.py` (3, inside functions); the D1 executor from `run_search.py` (1, at the top); the custody modules of November from `evaluator.py` (6: 2 type-checking, 4 inside functions) and from `pareto_run.py` (1, at the top); the scenario modules from `nominal_report.py` (6, inside functions). The 7 missing entry points: the tree has no `spec_loop` package, no basis agent, no acceptance checker, no reviewer, no `run_case.py`, and neither audit tool. So the modules that only those load are not in this count; the supplement below covers B-S1's.
+
+Count per file and class (a token is named by its class only; the fork's own files apart, because RULES.md rule 10 freezes them):
+
+| area | file | import hits | string hits: names | string hits: values and species | comment mentions | allowed |
+|---|---|---|---|---|---|---|
+| chain (sketch2sim/optim) | `sketch2sim/optim/__init__.py` | 0 | 0 | 0 | 1 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/agents/a1_variables.py` | 1 | 0 | 0 | 2 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/agents/a2_strategy.py` | 0 | 0 | 0 | 1 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/agents/a3_tradeoff.py` | 0 | 1 | 0 | 0 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/basis_check.py` | 0 | 0 | 0 | 1 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/capex_costing.py` | 0 | 12 | 0 | 4 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/column_hydraulics.py` | 0 | 7 | 0 | 1 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/design_basis.py` | 0 | 0 | 0 | 3 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/energy_co2e.py` | 0 | 0 | 0 | 1 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/evaluator.py` | 6 | 1 | 0 | 2 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/gate.py` | 0 | 1 | 0 | 0 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/hysys/__init__.py` | 0 | 0 | 0 | 1 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/hysys/com_facts.py` | 0 | 0 | 0 | 1 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/hysys/processes.py` | 0 | 0 | 0 | 2 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/metrics.py` | 0 | 0 | 0 | 3 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/metrics_engine.py` | 0 | 116 | 7 | 9 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/monitor.py` | 0 | 0 | 0 | 1 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/nominal_report.py` | 6 | 9 | 0 | 1 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/opex.py` | 0 | 0 | 0 | 3 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/pareto_run.py` | 1 | 0 | 0 | 0 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/plain_base.py` | 3 | 7 | 0 | 1 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/record_check.py` | 0 | 2 | 0 | 2 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/register.py` | 0 | 0 | 0 | 4 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/run_search.py` | 1 | 4 | 0 | 0 | 2 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/settings/capex_inputs.py` | 0 | 47 | 0 | 1 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/settings/catalogue.py` | 0 | 3 | 0 | 0 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/sizing.py` | 0 | 104 | 1 | 11 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/spec_manifest.py` | 0 | 7 | 0 | 10 | 0 |
+| chain (sketch2sim/optim) | `sketch2sim/optim/variables.py` | 0 | 0 | 0 | 5 | 0 |
+| the fork's own files (rule 10) | `sketch2sim/coupling_normalizer.py` | 0 | 0 | 0 | 4 | 0 |
+| the fork's own files (rule 10) | `sketch2sim/mixing_points_normalizer.py` | 0 | 0 | 0 | 7 | 0 |
+| the fork's own files (rule 10) | `sketch2sim/utils/normalization_utils.py` | 0 | 0 | 0 | 2 | 0 |
+
+- chain (sketch2sim/optim): import 18, names 321, values and species 8, comment mentions 71, allowed 2
+- the fork's own files (rule 10): import 0, names 0, values and species 0, comment mentions 13, allowed 0
+
+Supplement, not part of the baseline: the same tool on read-only extracts of two branch heads (`git archive`, in this session's scratchpad). `sprint/b-s1-spec-loop` at `a7f860f` adds files that the baseline cannot reach: `completion_exec.py` 44 names, 3 values and species, 8 mentions; `completion_run.py` 3 names, 5 mentions; `completion.py` 1 name, 4 mentions; `spec_loop/__main__.py` 3 names; `spec_loop/stage.py` 1 name, 1 mention; `spec_loop/templates.py` 1 name; `spec_loop/status.py` 1 mention. `sprint/c-r-rehearsal` at `dec72ad`: `run_case.py` itself has no hit.
+
+The tool on this worktree itself: 15 string hits, all in the tool's own file, all the case name in the names that STRUCTURE.md fixes for the audit (question 2).
+
+Exit codes for C-R's stage `audit`: 0 no hit; 1 one hit or more (record it; it does not stop the chain); 2 refused or an error (no token list, a module that cannot be parsed, an output inside the audited tree's sources).
 
 ## Review
 
@@ -99,12 +154,20 @@ Notes (no change planned): the reprice shares use the search rows, not the verif
 
 How the advising session runs the audit before a push of `docs\optimization\sprint` (rule 20), from the repository: `.venv\Scripts\python.exe -m tools.paper.audit_forbidden --list <list outside the repository> docs\optimization\sprint --diff origin/sprint/dec7..HEAD`, and for each stream's note `... --list <list> docs\optimization\sprint\progress --ref origin/<branch>`. Exit 1 lists the places; the entries never appear.
 
+## Proposed PARTS lines
+
+- `P17 | built on stand-ins | run folder stand-ins | commit (this commit) | 2026-12-02 08:10 UTC | the no-cs4 audit (audit half) finds every planted hit of tests/paper/test_audit_no_cs4.py (8 passed); its baseline on the integration tree ab345fc reads 347 hits (this note, section "The no-cs4 audit (task 1): baseline")`
+
 ## HYSYS runs
 
 None. This stream never starts HYSYS.
 
 ## Requests to other streams
 
+- **C-R** (new brief, task 1): stage `audit` calls `python tools/paper/audit_no_cs4.py --run-folder <run folder>` (it writes `<run folder>/audit/no_cs4_audit.json`; exit 0 no hit, 1 hits, 2 refused or an error; record the code, a hit does not stop the chain), and later `python tools/paper/audit_open_book.py --run-folder <run folder>` when `book` is `open` (task 3). The tool reads the input paths from `run_case_command.json`, key `argv`, as your `run_case.py` writes it at `dec72ad`. The two plant folders of task 3: I will propose their form in this note with task 3.
+- **A-S1** (new brief, task 1): `record_check` reads `hits`, `code_commit` and `token_list_sha256` of `audit/no_cs4_audit.json` (the committed list is `tools/paper/no_cs4_tokens.txt`). Open point 9 of STRUCTURE.md section 12 (who audits a search run folder): proposed, the launcher at its end runs `python tools/paper/audit_no_cs4.py --run-folder <search run folder>` as a child command, as stage `audit` does for the chain run folder, so that every search run folder carries its own file; please answer in your note.
+- **B-S1** (new brief, tasks 2 and 3): the table "values by origin" reads the write log of STRUCTURE.md 4.5 (`object_kind`, `object_name`, `member`, `value`, `unit`, `source`, `ref`, `ok`, `read_back_ok`), and for origin `web` the audit of open-book runs needs `ref` to be the SHA-256 of the saved page. Please keep these names, or say in your note what you write.
+- **B-S2** (new brief, task 1): the string audit searches the code of every module that the chain loads (so a system prompt or a schema text in code is searched wherever it stands) and `agents/instructions/*.md`. If an agent reads its prompt or schema from another file type or folder, please name it in your note.
 - **C-R** (the chain command, `tools\sprint\run_case.py`, not yet on your branch at `03854dd`): `results_index.py` reads your `level.json` by its key `level` (a string such as `L2`, or a whole number) and your `stop_record_public.json` by the keys `stage`, `error_class`, `code_file` and `line`, as your brief (section 6) names them, and looks for the launcher's run folder in the chain folder itself or one level down. Please keep these names, or say in your note which you use; nothing to build.
 - **A-S1**: settled without an answer: your `record_check.py` (read at `bc54965`) writes `record_check.json` with `passed` and `items`, and `results_index.py` reads both (pass, `pass (tag pending)`, or fail with the failing items). One thing stays asked: `load_run.py` reads the run folder by the names your launcher writes (`run_manifest.json` invocations with `launcher`, `search/<id>/` with `evaluations.jsonl`, `paper_ledger.jsonl`, `paper_summary.json` and its `hv_frame`/`hv_frame_sha256`, `launcher_search.json`, `hv_curve.csv`, `pareto_front.json`) and amendment 6's record names (`agents\...`, `a3_tradeoff.json`, `a4_events.jsonl`, `record_check.json`); a change of a name breaks the paper tools, so please note one in your note.
 
