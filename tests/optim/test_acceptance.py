@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import dataclasses
 import json
 from pathlib import Path
 
@@ -142,7 +143,7 @@ def test_a_good_case_is_accepted_and_searchable():
     assert result["accepted"] is True and result["searchable"] is True and result["exit"] == 0
     assert all(b["passed"] for b in result["blocking"])
     assert [b["status"] for b in result["benchmark"]] == ["pass", "not measured", "pass", "pass", "pass", "pass"]
-    assert result["converged_only"] is False  # M2 and the sign part of M4 stay outside
+    assert result["converged_only"] is False  # M2 stays outside; M4's sign part passes
     lines = ac.render(result)
     assert lines[0].startswith("ACCEPTED: yes") and lines[0].endswith("B1 pass B2 pass B3 pass B4 pass B5 pass")
     assert lines[1] == "CONVERGED ONLY: no"
@@ -309,6 +310,128 @@ def test_m1_reads_the_gates_balance():
 def test_without_a_basis_block_m3_is_not_measured():
     result = verdict(basis=None)
     assert result["benchmark"][2]["status"] == "not measured" and result["converged_only"] is True
+
+
+# -- finding 8 of the review: M1 per component, M4's duties and their sign ------------------
+
+
+def bench(result, bench_id):
+    return next(b for b in result["benchmark"] if b["id"] == bench_id)
+
+
+def test_the_places_name_each_heaters_energy_stream_and_whether_the_case_reacts():
+    p = places()
+    assert p.heater_energy == {"Heater": "Q-heat"} and p.has_reaction is True  # the Bed
+    d0 = copy.deepcopy(D0)
+    d0["structure_operations"]["Bed"]["type"] = "mixerop"
+    d0["structure_operations"]["Heater"]["energy"] = []
+    q = ac.places_from(d0, VIEW, ANSWERS)
+    assert q.has_reaction is False and q.heater_energy == {"Heater": None}
+    d0["structure_operations"]["Bed"]["type"] = "cstr"  # a reactor type outside the list
+    assert ac.places_from(d0, VIEW, ANSWERS).has_reaction is True
+
+
+@pytest.mark.parametrize(
+    ("duty", "sign", "status"),
+    [(50.0, "pass", "pass"), (-5.0, "fail", "fail"), (0.0, "fail", "fail"), (None, "not measured", "not measured")],
+    ids=["heats", "negative", "zero", "not-read"],
+)
+def test_m4_prints_each_duty_and_judges_its_sign_by_the_unit_type(duty, sign, status):
+    reading = good_reading()
+    reading.duties = {"Heater": duty}
+    result = verdict(before=reading)
+    m4 = bench(result, "M4")
+    assert m4["value"]["units"]["Heater"]["duty"] == duty and m4["value"]["temperature"] == "pass"
+    assert m4["value"]["sign"] == sign and m4["status"] == status
+    assert m4["value"]["sign_source"] == ac.DUTY_SIGN_SOURCE and "P1" in ac.DUTY_SIGN_SOURCE
+    assert result["accepted"] is True  # never blocking
+    # the sign part counts as the temperature part does: on "fail" (ACCEPTANCE.md 3.2)
+    assert result["converged_only"] is (sign == "fail")
+
+
+def test_a_coolers_duty_is_expected_positive_too():
+    p = dataclasses.replace(
+        places(), heaters=(("Chill", "coolerop", "Hot", "Cold"),), heater_energy={"Chill": "Q-chill"}
+    )
+    reading = ac.Reading(
+        streams={"Hot": stream(90.0, 1.0, 1.0), "Cold": stream(40.0, 1.0, 1.0)}, duties={"Chill": 30.0}
+    )
+    m4 = ac.benchmark(reading, p, GATE_OK, BASIS)[3]
+    assert m4["status"] == "pass" and m4["value"]["sign"] == "pass"
+    reading.duties["Chill"] = -30.0
+    m4 = ac.benchmark(reading, p, GATE_OK, BASIS)[3]
+    assert m4["status"] == "fail" and m4["value"]["sign"] == "fail" and "Chill" in m4["detail"]
+
+
+FLOWS = {"Feed": [6.0, 4.0], "Top": [6.0, 4.0], "Bottom": [1.0, 2.0], "Back": [1.0, 2.0]}
+"""Component molar flows in kgmole/h (Comp-A, Comp-B): the feed, the product and the
+Recycle's inlet and outlet of the made-up flowsheet."""
+
+
+def flows(**changes):
+    out = copy.deepcopy(FLOWS)
+    out.update(changes)
+    return out
+
+
+@pytest.mark.parametrize(
+    ("reacts", "component_flows", "per_status", "a_status", "m1_status"),
+    [
+        (False, flows(), "pass", "pass", "pass"),
+        (False, flows(Top=[5.0, 4.0]), "fail", "fail", "fail"),
+        # the Recycle makes 0.5 of Comp-A (its outlet above its inlet): the product holds it
+        (False, flows(Back=[1.5, 2.0], Top=[6.5, 4.0]), "pass", "pass", "pass"),
+        (False, flows(Top=None), "not measured", None, "not measured"),
+        (True, flows(Top=[5.0, 4.0]), "numbers only", None, "pass"),  # the overall part alone
+    ],
+    ids=["balanced", "short", "recycle-mismatch", "not-read", "reaction"],
+)
+def test_m1_per_component_judges_only_a_case_with_no_reaction(reacts, component_flows, per_status, a_status, m1_status):
+    p = dataclasses.replace(places(), has_reaction=reacts)
+    reading = good_reading()
+    reading.component_flows = component_flows
+    result = verdict(before=reading, places_=p)
+    m1 = bench(result, "M1")
+    per = m1["per_component"]
+    assert m1["value"] == 1e-7  # the overall part: the gate's error, as before
+    assert per["status"] == per_status and per["reaction"] is reacts and per["unit"] == "kgmole/h"
+    assert m1["status"] == m1_status and result["accepted"] is True
+    if per_status != "not measured":
+        a = per["components"]["Comp-A"]
+        assert a["status"] == a_status
+        assert a["difference"] == pytest.approx(a["in"] - a["out"] - a["recycle_mismatch"])
+    assert result["converged_only"] is (m1_status != "pass")
+
+
+def test_the_live_reader_reads_the_duties_and_the_component_flows_through_verified_members(monkeypatch):
+    import types
+
+    assert ("energy_stream", "HeatFlow.GetValue", "call") in ac.READ_MEMBERS
+    assert ("material_stream", "ComponentMolarFlowValue", "get") in ac.READ_MEMBERS
+    p = places()
+    units = []
+
+    def heat_flow(known, value):
+        return types.SimpleNamespace(IsKnown=known, GetValue=lambda unit: units.append(unit) or value)
+
+    energy = {"Q-heat": types.SimpleNamespace(HeatFlow=heat_flow(True, 50.0))}
+    per_s = {name: tuple(v / 3600.0 for v in vector) for name, vector in FLOWS.items()}  # kgmole/s
+    streams = {
+        name: types.SimpleNamespace(MolarFlow=types.SimpleNamespace(IsKnown=True), ComponentMolarFlowValue=vector)
+        for name, vector in per_s.items()
+    }
+    reader = live_reader(FakeWeightSession({}), monkeypatch)
+    reader.lookup = lambda kind, name: energy[name] if kind == "energy_stream" else streams[name]
+    assert reader.duties(p) == {"Heater": 50.0} and units == ["kW"]
+    read = reader.component_flows(p, ac.Reading())
+    assert sorted(read) == ["Back", "Bottom", "Feed", "Top"]
+    assert all(read[n] == pytest.approx(FLOWS[n]) for n in FLOWS)  # in kgmole/h
+    energy["Q-heat"] = types.SimpleNamespace(HeatFlow=heat_flow(False, -32767.0))
+    assert reader.duties(p) == {"Heater": None}  # an unknown duty is not read
+    streams["Top"].ComponentMolarFlowValue = (-32767.0, -32767.0)  # HYSYS's empty value
+    unknown = {"Feed": {"MolarFlow": {"known": False, "value": None}}}  # read for B1 already
+    read = reader.component_flows(p, ac.Reading(streams=unknown))
+    assert read["Top"] is None and read["Feed"] is None and read["Back"] == pytest.approx(FLOWS["Back"])
 
 
 # -- the inputs of a check and its record ----------------------------------------------------
