@@ -109,6 +109,9 @@ def test_a_component_heavier_than_the_product_is_not_a_key():
 
 
 def test_the_order_of_the_feed_does_not_matter():
+    # The feed of the first test (c1 0.2, c2 0.3, c3 0.5), in two other orders. The rule
+    # orders the present components by their boiling points, not by the feed: below c3
+    # (95 C) the nearer is still c2 (25 C), so the keys are still (c2, c3).
     z = {"c3": 0.5, "c1": 0.2, "c2": 0.3}
     assert sr.bottom_keys("c3", z, BOILING) == ("c2", "c3")
     assert sr.bottom_keys("c3", dict(reversed(z.items())), BOILING) == ("c2", "c3")
@@ -168,6 +171,8 @@ def test_a_component_at_the_products_boiling_point_is_a_named_stop():
 @pytest.mark.parametrize(
     ("z", "boiling"),
     [
+        # a fraction that is not a number in 0 to 1: not a number, below 0, above 1, a
+        # truth value, a text
         ({"c1": float("nan"), "c3": 0.5}, BOILING),
         ({"c1": -0.1, "c3": 0.5}, BOILING),
         ({"c1": 1.5, "c3": 0.5}, BOILING),
@@ -177,6 +182,7 @@ def test_a_component_at_the_products_boiling_point_is_a_named_stop():
         ({"c1": 0.5, "c3": 0.5}, {"c3": 95.0}),
         # the product without a boiling point
         ({"c1": 0.5, "c3": 0.5}, {"c1": -40.0}),
+        # a boiling point that is not finite
         ({"c1": 0.5, "c3": 0.5}, {"c1": float("inf"), "c3": 95.0}),
     ],
 )
@@ -220,6 +226,8 @@ def test_the_sides_are_summed_from_the_fractions_as_given():
 
 
 def test_a_feed_of_the_two_keys_has_no_side():
+    # Keys (c2, c3), and the feed holds nothing else: no component boils below c2 or above
+    # c3, so each side is a sum of nothing, 0.
     assert sr.bottom_sides({"c2": 0.4, "c3": 0.6}, BOILING, "c2", "c3") == (0.0, 0.0)
 
 
@@ -244,7 +252,9 @@ def test_keys_that_do_not_fit_the_feed_are_a_named_stop(z, light, heavy, code):
 @pytest.mark.parametrize(
     ("boiling", "code"),
     [
+        # c1 boils at the light key c2's own point, 25 C: on neither side of it
         ({"c1": 25.0, "c2": 25.0, "c3": 95.0, "c4": 130.0}, "light_key_tie"),
+        # c4 boils at the heavy key c3's own point, 95 C: on neither side of it
         ({"c1": -40.0, "c2": 25.0, "c3": 95.0, "c4": 95.0}, "heavy_key_tie"),
     ],
 )
@@ -295,12 +305,13 @@ def test_the_bottoms_take_the_heavy_keys_whole_flow_and_the_light_key_the_rest()
 
 def test_a_heavier_component_leaves_at_the_bottom_and_does_not_change_x_d():
     # F = 200 kgmole/h; feed: c1 0.1 (lighter), c2 0.3 (the light key), c5 0.5 (the
-    # product), c4 0.1 (heavier than the product); x_B = 0.8.
+    # product), c4 0.1 (heavier than the product); x_B = 0.8; alpha = 3, as given.
     #   the purity's reach: z_H / (z_H + z_heavier) = 0.5 / 0.6 = 0.8333 >= 0.8
     #   B = 200 x 0.5 / 0.8 = 125;  D = 200 - 125 = 75 kgmole/h
     #   the bottoms: c5 100 + c4 20 + light key 5 = 125
     #   the distillate: c1 20 + light key 55 = 75 (55 + 5 = 60 = F z_L)
     #   x_D = 1 - 20/75 = 11/15 = 0.73333
+    #   default_reflux is called with (alpha, z_L) = (3, 0.3), and x_D
     basis = StandInBasis()
     start = _start(
         200.0, 0.3, 0.5, 0.8, z_lighter=0.1, z_heavier=0.1, alpha=3.0, basis=basis
@@ -406,6 +417,13 @@ def test_a_light_fraction_outside_zero_to_one_is_a_named_stop(z_light, z_lighter
 @pytest.mark.parametrize(
     ("feed", "z_light", "z_heavy", "x_bottoms", "z_lighter", "z_heavier"),
     [
+        # Each row breaks one input of a good start (F 100, z_L 0.3, z_H 0.5, x_B 0.9,
+        # z_lighter 0.2, z_heavier 0: B = 50/0.9 = 55.6, D = 44.4, x_D = 1 - 20/44.4
+        # = 0.55), in the order of the arguments:
+        # F not a number above 0 (0, below 0, not a number, infinite, a truth value, a
+        # text); z_L and z_H not strictly between 0 and 1 (0, 1, not a number); x_B not in
+        # (0, 1] (0, 1.2, None); z_lighter and z_heavier not in [0, 1) (below 0, 1, not a
+        # number, a truth value)
         (0.0, 0.3, 0.5, 0.9, 0.2, 0.0),
         (-10.0, 0.3, 0.5, 0.9, 0.2, 0.0),
         (float("nan"), 0.3, 0.5, 0.9, 0.2, 0.0),
@@ -467,7 +485,7 @@ def test_case_basis_errors_pass_through_unchanged():
 
 def test_keys_sides_and_start_together():
     # The stage's order of calls: the keys, the sides, then the start. The feed of the
-    # second stand-in test above, with the product c5:
+    # sides test above (c1 0.1, c2 0.3, c5 0.4, c4 0.2), with the product c5:
     #   keys (c2, c5); z_lighter = 0.1 (c1); z_heavier = 0.2 (c4)
     #   F = 100, x_B = 0.6: reach 0.4 / 0.6 = 0.6667 >= 0.6
     #   B = 100 x 0.4 / 0.6 = 66.667;  D = 33.333
