@@ -10,7 +10,7 @@ It works in B-S1's folder `C:\work\Sketch2Simulation_FYR_fork` on `sprint/b-s1-s
 
 ## Questions for B-S1
 
-None open. Question 5 (H6) is answered by B-S1's message, received between 19:24 and 19:36 UTC (two clock reads in this session), and the code follows the answer. Question 6 needs no answer unless B-S1 objects.
+None open. Question 5 (H6) is answered by B-S1's message, received between 19:24 and 19:36 UTC (two clock reads in this session), and the code follows the answer. The advising session's word on it came later through B-S1 (section "Decisions received"). Question 6 needs no answer unless B-S1 objects.
 
 6. **H6 beyond the interface.** These need no answer unless you object.
    - A new function, `bottom_sides(z, boiling_C, light, heavy) -> (z_lighter, z_heavier)`. It sums the fractions of the present components that boil below the light key and above the heavy key, from the fractions as given (`math.fsum`, so the feed's order does not matter). The stage then needs no rule of its own for the sides: `bottom_sides` uses the same presence (`z[c] > 0`) and the same order as `bottom_keys`. It refuses keys that do not fit the feed (`bad_inputs`): a key not present, a light key not boiling below the heavy key, or a present component boiling between them.
@@ -57,6 +57,7 @@ None open. Question 5 (H6) is answered by B-S1's message, received between 19:24
      - The case x_D = 1: `StartRuleError` with the code `pure_distillate` when `z_lighter == 0` exactly, decided from the feed before `default_reflux` is called. It covers a binary column and any feed whose other components are all heavier than the product, so it is named after the balance, not `feed_only_keys`. The stage (B-S1's part) turns it into a named stop with a question for the start goals, as with `start_pair_basis`.
      - The rest stands: `bottom_keys` and `bottom_start` to the interface of `B-S1.md`, section "H6", on stand-ins.
    - **Done so** (row H6). The smaller point is gone with the answer: a heavier component now leaves at the bottom.
+   - **The advising session's word** (through B-S1; section "Decisions received"): keep the interface's balance and state the pure distillate as a limit. So ways (b) and (c) are not taken, and `pure_distillate` stays as a stated limit.
 
 Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-S1.md`, "Answers to the helpers' questions" (at `efc796b`). The code already does what the answers say, so nothing changed for them. Question 4 stands only if B-S1 objects.
 
@@ -87,6 +88,13 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **The advising session's word on question 5** (H6), through Haochen on Wed 2 Dec at about 21:30 UTC. B-S1 passed it on by message, received between 21:36:10 and 21:43:17 UTC (two clock reads of this session). In its words: "for H6 keep the interface's balance and state the pure-distillate case as a limit, as the helper proposes; my full word on it and on STRUCTURE.md 4.6 comes in the next amendment."
+  - H6 keeps the balance the interface states. Ways (b) and (c) of question 5 are not taken, and `case_basis.default_reflux` stays as it is.
+  - A feed with nothing lighter than the light key (`z_lighter == 0`) stays the named stop `pure_distillate`. It is now written as a stated limit in `start_rule.py`'s docstring (its section "Stated limits") and in "Known limits" below.
+  - `STRUCTURE.md` 4.6 is not touched before the next amendment.
+  - B-S1 records the word in `B-S1.md` and closes question 5's request there.
+- **H6 finished, and H8 taken** (the advising session, through Haochen, on Wed 2 Dec at about 21:30 UTC, in this session's chat). In its words: "finish H6 with tests whose expected numbers are worked by hand in the test's comments. Then new task H8, in a NEW test file of your own (tests\optim\test_spec_loop_general_case.py): stand-in tests that run the general stage on a small case that is not cs4 and not cs4's section (neutral unit ids, two components, one column, one heater), answering the outside reviewer's finding that the stage's tests run only on cs4's section (amendment 21A, 21A.6, R14 and R21). Each test states which rule of the stage it shows. Edit no file of B-S1's."
+  - H6's test file had its numbers worked by hand in the comments, but six tests lacked some of that working, and one comment named the wrong feed. Comments only are added and corrected; no test changes.
 - **Amendment 21** (`sprint/dec7` at `cbbfdaa`; 21.1 to 21.4 read, for B-S1's request). Haochen's word of about 19:12: on cs4 no hard budget is set, for the algorithms or for the agents (`RULES.md`, rule 24).
   - For this session it means the list "Budgets and caps" of 21.3, point 1 ("B-S1 and its helpers"), due Thu 3 Dec, 12:00.
   - B-S1 asked for it by message, received between 20:10:48 and 20:22:38 UTC (two clock reads of this session). B-S1 takes it into its own list.
@@ -100,13 +108,14 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (20:24 UTC, Wed 2 Dec)
+## State (21:44 UTC, Wed 2 Dec)
 
+- H8: taken (section "Decisions received"). Its test file is in progress, and nothing of it is committed yet.
 - Amendment 21A: received (section "Decisions received"). It asks nothing of this session.
 - Amendment 21: received. The list "Budgets and caps" for B-S1's list is written (section below). B-S1 takes it in by Thu 3 Dec, 12:00.
-- H6: done (row H6 below) at `101319b`.
+- H6: done (row H6 below) at `101319b`. The pure distillate is a stated limit, on the advising session's word. The limit's text in the docstring and the last of the hand working in the test comments came after `101319b`.
   - Next action: B-S1 wires the three calls in `stage.py` (section "How B-S1 wires H6"). B-S1 writes by Fri 4 Dec, 10:00, whether H6 enters the build of Fri 12:00.
-  - Waits on: B-S1, for the wiring. A column with a pure distillate also waits on the advising session, through B-S1's request (question 5, ways (b) and (c)).
+  - Waits on: B-S1, for the wiring. The advising session's full word on the pure distillate comes in its next amendment.
   - Until H6 is wired, a product at the bottom stops before HYSYS with `product_not_overhead`, in stage `loop` since B-S1's `d70963e` (row PNO; B-S1's message).
   - Nothing is left for this session unless B-S1 asks for a change.
 - H3: done (row H3 below) at `c25ca2a`, and in the build 5da8789. Due NG2 (Fri 12:00).
@@ -246,7 +255,7 @@ H6:
 - **The reflux rule sees two keys.** `default_reflux` sees the column as its two keys. So the lighter components in the distillate count in x_D as if they were heavy key.
   - With many of them, x_D falls to or below the vapour in equilibrium with the feed, and `default_reflux` refuses the start (`SeparationError`, which the stage turns into `start_pair_basis`).
   - In the tests, x_D = 11/15 with z_L = 0.3 passes at alpha = 3 and is refused at alpha = 8.
-- **A pure distillate stops** (`pure_distillate`). That is every column whose feed holds nothing lighter than the light key, a binary column among them. It holds until the advising session rules on B-S1's request (question 5).
+- **A pure distillate stops** (`pure_distillate`). That is every column whose feed holds nothing lighter than the light key, a binary column among them. It is a stated limit, on the advising session's word (section "Decisions received"). That session's full word comes in its next amendment.
 - **Presence is exact.** A component is present when its fraction is above 0, with no threshold, since a threshold would be a new constant. So a trace counts: as the light key when it boils next below the product, and in `z_lighter`. A lighter trace too small to move x_D below 1 in a float gives `light_fraction_out_of_range`.
 - **The fractions are not checked to sum to 1**, since a tolerance would be a new constant. `bottom_sides` sums them as given.
 

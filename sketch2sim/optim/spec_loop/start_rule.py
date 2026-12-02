@@ -35,8 +35,8 @@ split between the two products.
 - The reflux ratio is ``case_basis.default_reflux(alpha, z_L, x_D)``, as it is. It needs x_D
   strictly below 1. Take a feed with no component lighter than the light key: the two keys
   alone, or the keys with heavier components only. Its distillate is the light key alone, so
-  x_D = 1. That is the named stop ``pure_distillate``. It is decided from the feed
-  (``z_lighter == 0``) before ``default_reflux`` is called.
+  x_D = 1. That is the named stop ``pure_distillate``, the first stated limit below. It is
+  decided from the feed (``z_lighter == 0``) before ``default_reflux`` is called.
 - The start pair stays the distillate rate and the reflux ratio.
 
 Stops. A stop of the rule is a :class:`StartRuleError`, a ``ValueError``, with its ``code``
@@ -47,10 +47,16 @@ Stops. A stop of the rule is a :class:`StartRuleError`, a ``ValueError``, with i
   positive;
 - a ``VolatilityError`` for an alpha not above 1.
 
-A stated limit. Like the top rule, the reflux rule sees the column as its two keys
-(``case_basis``: every x is the light key's fraction, and the heavy key's is 1 - x). The
-lighter components in the distillate lower x_D as if they were heavy key. So with many of
-them, ``default_reflux`` may refuse the start (``SeparationError``).
+Stated limits. The rule keeps the interface's balance and states these two limits, on the
+advising session's word through B-S1 (the helper's question 5):
+
+- A pure distillate. A column whose feed holds nothing lighter than the light key, a binary
+  column among them, is not started: it stops with ``pure_distillate``. Its distillate
+  would be the light key alone, and ``default_reflux`` as it is needs x_D strictly below 1.
+- The two keys of the reflux rule. Like the top rule, the reflux rule sees the column as its
+  two keys (``case_basis``: every x is the light key's fraction, and the heavy key's is
+  1 - x). The lighter components in the distillate lower x_D as if they were heavy key. So
+  with many of them, ``default_reflux`` may refuse the start (``SeparationError``).
 """
 
 from __future__ import annotations
