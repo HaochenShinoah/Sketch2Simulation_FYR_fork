@@ -964,8 +964,8 @@ def test_the_bench_build_reproduces_the_bench_workbook(tmp_path):
 
 def test_the_general_template_holds_no_row_written_for_cs4(general_template, tmp_path):
     """No scoped purchase or sizing input of a study, no price or heating value of the
-    case's species, and no data cell that names the case, one of its unit tags or one of
-    its species (the readme's column text waits for task 6, decision D5)."""
+    case's species, and no cell that names the case, one of its unit tags or one of its
+    species, the readme included (its last such text went with decision D5 of task 6)."""
     import re
 
     import openpyxl
@@ -990,7 +990,6 @@ def test_the_general_template_holds_no_row_written_for_cs4(general_template, tmp
     found = [
         f"{ws.title}!{cell.coordinate}"
         for ws in book.worksheets
-        if ws.title != "readme"
         for row in ws.iter_rows()
         for cell in row
         if isinstance(cell.value, str) and pattern.search(cell.value)
@@ -1187,3 +1186,30 @@ def test_the_shipped_template_names_no_part_of_the_project():
             if isinstance(cell.value, str) and pattern.search(cell.value)
         ]
     assert found == []
+
+
+def test_the_readme_words_the_scope_without_the_case_and_the_bench_keeps_its_text(
+    general_template,
+):
+    """Amendment 19, 19.3, D5: the catalogue's text of ``tbl_capex_items.scope`` names no
+    case, and ``readme_rows`` takes ``full_study=``; the two bench builds keep the
+    original text, so the bench workbook stays the template's own bytes."""
+    from sketch2sim.optim.settings.catalogue import readme_rows
+    from tools.bench import cs4_settings_rows as bench
+
+    key = ("tbl_capex_items", "scope")
+    (scope,) = [row for row in readme_rows() if (row.table, row.key) == key]
+    assert "cs4" not in scope.meaning.lower()
+    assert len(readme_rows(full_study=True)) == len(readme_rows(full_study=False))
+    with pytest.raises(TypeError):
+        readme_rows(cs4_full_study=True)
+
+    def meaning(path):
+        with closing_book(path) as book:
+            for row in book["readme"].iter_rows(values_only=True):
+                if row[1:3] == key:
+                    return row[7]
+        raise AssertionError(f"no readme row {key} in {path}")
+
+    assert meaning(general_template) == scope.meaning
+    assert meaning(h.BENCH_WORKBOOK) == bench.README_MEANINGS[key] != scope.meaning

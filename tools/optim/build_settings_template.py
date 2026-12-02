@@ -1403,8 +1403,16 @@ def flagged_values(wide=None, long=None, correlations_line=None) -> list[str]:
 
 
 def write_readme(
-    ws, *, cs4_full_study=False, wide=None, long=None, correlations_line=None
+    ws,
+    *,
+    cs4_full_study=False,
+    wide=None,
+    long=None,
+    correlations_line=None,
+    meanings=None,
 ) -> None:
+    """The readme sheet. ``meanings`` ((Table, key or column) -> text) replaces the
+    catalogue's meaning of a column in a bench build, which keeps its original texts."""
     ws.column_dimensions["A"].width = 16
     for letter, width in zip("BCDEFGH", (30, 34, 10, 22, 10, 30, 100)):
         ws.column_dimensions[letter].width = width
@@ -1484,7 +1492,7 @@ def write_readme(
         start=1,
     ):
         ws.cell(r, j, name).font = Font(bold=True)
-    for row in readme_rows(cs4_full_study=cs4_full_study):
+    for row in readme_rows(full_study=cs4_full_study):
         r += 1
         values = (
             row.sheet,
@@ -1494,7 +1502,7 @@ def write_readme(
             row.units,
             row.required,
             row.limits,
-            row.meaning,
+            (meanings or {}).get((row.table, row.key), row.meaning),
         )
         for j, value in enumerate(values, start=1):
             ws.cell(r, j, value).alignment = wrap
@@ -1520,10 +1528,11 @@ def build(
         and out.samefile(TEMPLATE_PATH)
     ):
         raise ValueError("a cs4 bench build requires its own output workbook")
-    long, correlations_line = None, None
+    long, correlations_line, meanings = None, None, None
     if cs4_full_study or cs4_bench:
         long, wide = bench_tables()
         correlations_line = _bench_rows().CORRELATIONS_README
+        meanings = _bench_rows().README_MEANINGS
         if cs4_full_study:
             wide = cs4_study_tables()
     else:
@@ -1539,6 +1548,7 @@ def build(
                 wide=wide,
                 long=long,
                 correlations_line=correlations_line,
+                meanings=meanings,
             )
             continue
         top = 1
@@ -1580,6 +1590,7 @@ def rewrite_readme(path: Path) -> None:
         wide=cs4_study_tables() if full_study else WIDE,
         long=bench_tables()[0] if full_study else None,
         correlations_line=_bench_rows().CORRELATIONS_README if full_study else None,
+        meanings=_bench_rows().README_MEANINGS if full_study else None,
     )
     wb.save(path)
 

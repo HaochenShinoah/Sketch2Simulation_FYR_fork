@@ -396,6 +396,10 @@ CW_HEAT_CAPACITY_SOURCE = (
 """The original sentence on the cooling-water heat capacity in the source of its row."""
 CW_DENSITY_SOURCE = "Water density in kg/m3 follows Example 20.5."
 """The original sentence on the water density in the same source."""
+README_MEANINGS = {("tbl_capex_items", "scope"): "The equipment scope, e.g. cs4."}
+"""The readme's original column texts (amendment 19, 19.3, D5: the catalogue words them
+without the case; the two bench builds keep these)."""
+
 FIRED_HEAT_SOURCE = (
     "furnace efficiency 0.85 (NCV): plan sections 7.3 and 10.2, flagged "
     "unsourced; the duty is priced as duty / efficiency at the prices sheet's fuel "
