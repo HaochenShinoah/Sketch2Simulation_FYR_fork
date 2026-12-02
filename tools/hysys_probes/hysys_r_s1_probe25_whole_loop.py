@@ -302,6 +302,36 @@ def tear_estimates(d0_record: dict) -> dict:
     return out
 
 
+GOAL_UNITS = (None, "kgmole/h", "C")
+
+
+def column_inputs(d0_record: dict, manifest: dict) -> list[str]:
+    """The column's inputs, checked before the marker: D0's column with its tray section and its two specifications,
+    the bench pressures, every goal with a unit the driver writes, the temperature specification on the condenser."""
+    problems = []
+    col = (d0_record.get("columns") or {}).get(COLUMN) or {}
+    if not col.get("hysys_name") or not col.get("tray_section"):
+        problems.append(f"the D0 record's columns.{COLUMN} lacks hysys_name or tray_section")
+    spec = manifest["units"].get(COLUMN) or {}
+    for which in ("top", "bottom"):
+        try:
+            _number((spec.get("pressures") or {}).get(which), f"{COLUMN}.pressures.{which}")
+        except ValueError as error:
+            problems.append(str(error))
+    made = {s.get("name") for s in col.get("specs") or ()}
+    for s in spec.get("specs") or ():
+        goal = s.get("goal")
+        unit = goal.get("unit") if isinstance(goal, dict) else None
+        value = goal.get("value") if isinstance(goal, dict) else goal
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or unit not in GOAL_UNITS:
+            problems.append(f"{COLUMN} specification {s.get('name')!r}: goal {goal!r} is not a number in {GOAL_UNITS}")
+        if s.get("type") == "clmtempspec" and s.get("stage") != "Condenser":
+            problems.append(f"{COLUMN} specification {s.get('name')!r}: the driver binds a temperature spec to the Condenser only")
+        if s.get("type") in ("clmcompfracspec", "clmcomprecoveryspec") and s.get("name") not in made:
+            problems.append(f"{COLUMN} specification {s.get('name')!r}: D0 created no such specification")
+    return problems
+
+
 # -- the column, by D1's order (specification_exec: activate, goal, add_temperature_spec, column_test) ------------------
 
 
@@ -381,7 +411,8 @@ def column_setup(block, d0_record: dict, manifest: dict) -> dict:
 def _run(block, cf, column: str) -> dict:
     runs, ok = 0, False
     while runs < 2 and not ok:
-        block.call("column_flowsheet.Run.call.2", lambda: cf.Run(), {"name": column})
+        with block.session.deadline(block.deadline_s):  # a run that hangs ends at the release deadline
+            block.call("column_flowsheet.Run.call.2", lambda: cf.Run(), {"name": column})
         runs += 1
         block.wait_idle()
         ok = bool(block.call("column_flowsheet.CfsConverged.get", lambda: cf.CfsConverged, {"name": column}))
@@ -415,6 +446,13 @@ def column_run(block, d0_record: dict, manifest: dict) -> dict:
     final = tuple(s["name"] for s in spec["specs"] if s.get("active"))
     out["active"] = _activate(block, cf, name, final)
     out["final"] = _run(block, cf, name)
+    if not out["final"]["converged"]:  # D1's column test: one retry from the start-up specifications
+        startup = tuple(s["name"] for s in spec["specs"] if str(s.get("role", "")).startswith("startup"))
+        _activate(block, cf, name, startup)
+        retry = {"startup": _run(block, cf, name)}
+        out["active"] = _activate(block, cf, name, final)
+        retry["final"] = _run(block, cf, name)
+        out["retry"], out["final"] = retry, retry["final"]
     goals = {}
     for n in final:
         try:
@@ -469,6 +507,7 @@ def main(argv: list[str] | None = None) -> int:
         writes = downstream_writes(manifest, d0_record)
         tee = tee_write(manifest, d0_record)
         estimates = tear_estimates(d0_record)
+        problems += column_inputs(d0_record, manifest)
         for rcy in CLOSE_ORDER:
             if rcy not in recycle_step.recycles(d0_record):
                 problems.append(f"{rcy!r} is not a Recycle of the D0 record")

@@ -52,7 +52,9 @@ def d0_record() -> dict:
         },
         "completion": {"tears": [{"recycle_unit": "RCY-1", "estimate": est}, {"recycle_unit": "RCY-2", "estimate": est},
                                  {"recycle_unit": "RCY-3"}]},
-        "columns": {"T-101": {"hysys_name": "col", "tray_section": "Main Tower"}},
+        "columns": {"T-101": {"hysys_name": "col", "tray_section": "Main Tower",
+                              "specs": [{"name": "Benzene Purity", "type": "clmcompfracspec"},
+                                        {"name": "Benzene Recovery", "type": "clmcomprecoveryspec"}]}},
     }
 
 
@@ -94,7 +96,7 @@ class FColumnFlowsheet:
         tray = SimpleNamespace(TopStagePressure=Var(), BottomStagePressure=Var())
         self.ops = {"Main Tower": tray, "Condenser": SimpleNamespace(SeparationStage=SimpleNamespace(name="Condenser"))}
         self.Operations = SimpleNamespace(Item=lambda n: self.ops[n])
-        self.CfsConverged, self.runs, self.never = False, 0, never
+        self.CfsConverged, self.runs, self.never, self.final_fails = False, 0, never, 0
 
     @property
     def ActiveSpecifications(self):  # noqa: N802
@@ -102,7 +104,10 @@ class FColumnFlowsheet:
 
     def Run(self) -> None:  # noqa: N802
         self.runs += 1
-        self.CfsConverged = not self.never
+        final = "Condenser Temperature" in self.ActiveSpecifications.Names
+        self.CfsConverged = not self.never and not (final and self.final_fails > 0)
+        if final and self.final_fails > 0:
+            self.final_fails -= 1
 
 
 def block_on(driver, cf, held=False):
@@ -231,3 +236,33 @@ def test_a_p9_try_that_did_not_pass_is_refused_before_the_marker(setup) -> None:
     p9_record(exit_code=1)
     assert driver.main(args) == 2 and calls == []
     assert not (tmp / "notes" / "HYSYS_IN_USE_R-S1.md").exists()
+
+
+def test_a_final_run_that_fails_twice_is_retried_from_the_start_up_set() -> None:
+    driver = load()
+    cf = FColumnFlowsheet()
+    cf.final_fails = 2
+    block, record = block_on(driver, cf)
+    out = driver.column_run(block, record, manifest())
+    assert out["retry"]["startup"]["converged"] and out["final"]["converged"] and out["final"] is out["retry"]["final"]
+    assert set(out["active"]) == {"Benzene Purity", "Benzene Recovery", "Condenser Temperature"}
+
+
+def test_the_column_inputs_are_checked_before_the_marker(setup) -> None:
+    driver, args, tmp, calls, state, p9_record = setup
+    bad = manifest()
+    del bad["units"]["T-101"]["pressures"]["top"]
+    bad["units"]["T-101"]["specs"][0]["goal"] = {"value": 0.995, "unit": "furlong"}
+    path = tmp / "manifest_bad.json"
+    path.write_text(json.dumps(bad), encoding="utf-8")
+    assert driver.main([*args, "--manifest", str(path)]) == 2 and calls == []
+    assert not (tmp / "notes" / "HYSYS_IN_USE_R-S1.md").exists()
+    assert driver.column_inputs(d0_record(), manifest()) == []
+
+
+def test_the_tee_split_is_written_with_the_solver_free(setup) -> None:
+    driver, args, tmp, calls, state, p9_record = setup
+    assert driver.main(args) == 0
+    events = [json.loads(line) for line in (tmp / "runs" / "c_r-s1_p9w_test" / "events.jsonl").read_text(encoding="utf-8").splitlines()]
+    puts = [e for e in events if e.get("event") == "call_begin" and e.get("label") == "tee.SplitsValue.put"]
+    assert len(puts) == 1 and puts[0]["hold"] == 0
