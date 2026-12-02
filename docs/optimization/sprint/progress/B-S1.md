@@ -85,6 +85,7 @@ None (FREEZE.md rule 13: one row per run of the complete command on the crop).
 - **Amendment 6** (the minimum target): received. B-S1's steps do not change; its requests to B-S2 wait until A1 to A3 are pushed, its requests to A-S1 wait behind A-S1's step 7; `case_basis.py` comes from stream C-CB.
 - **Amendment 7** (Wednesday starts at 13:00): received. No stream on machine A starts HYSYS between 13:00 and 15:00 on Wednesday; merge 1b at about 21:30 brings C-CB's `case_basis.py` and B-S1's first pieces.
 - **Amendment 8** (B-S1 and C-CB on machine A tonight): received; see the first item.
+- **Amendment 9** (after a test's first attempt; re-labelling a test as a case study; read 2 Dec, about 02:00, at 0a39ad4 of `sprint/dec7`): received. B-S1 has run no test and read no test's run folder. Should a test's attempt 1 stop in B-S1's code, B-S1 reads only that test's ended run folders, writes no value seen there anywhere, and names the folder and the time here.
 
 ## Requests to other streams
 
