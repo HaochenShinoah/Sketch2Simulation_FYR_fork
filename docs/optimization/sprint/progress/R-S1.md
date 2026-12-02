@@ -18,11 +18,11 @@
 - Run folders (RULES.md section 4): `runs\cs4_r-s1_*` (A), `runs\new_r-s1_*` (B, unused), `runs\c_r-s1_*` (C), each under `C:\work\Sketch2Simulation_FYR_fork`.
 - Test files of R-S1 (named here as RULES.md section 4 asks): `tests\optim\test_reaction_step.py`, `tests\optim\test_recycle_step.py`, `tests\optim\r_s1_helpers.py`; for task 2b the pinning lines of `tests\optim\test_completion_exec.py` and `tests\optim\test_completion_run.py`.
 
-## Files R-S1 owns (Wed 2 Dec, 09:49 UTC)
+## Files R-S1 owns (updated Wed 2 Dec 10:13 UTC; first written 09:49 UTC)
 
 - General code: `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/recycle_step.py`, `sketch2sim/optim/step_defaults.csv`; in `sketch2sim/optim/completion_exec.py` only its three string tables.
-- Tests: `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py`, `tests/optim/r_s1_helpers.py`, one pinning line of `tests/optim/test_completion_exec.py`; the drivers' stand-in tests `tests/optim/test_r_s1_probe22.py`, `test_r_s1_probe22b.py`, `test_r_s1_probe23.py`, `test_r_s1_probe23b.py`, `test_r_s1_probe23c.py`, `test_r_s1_probe24.py`, `test_r_s1_probe25.py`.
-- Bench drivers (each frozen once run on HYSYS): `tools/hysys_probes/hysys_r_s1_probe22_d0.py` (frozen), `hysys_r_s1_probe22b_d0.py` (frozen), `hysys_r_s1_probe23_reaction.py` (frozen), `hysys_r_s1_probe23b_reaction.py` (frozen), `hysys_r_s1_probe23c_reaction.py` (frozen), `hysys_r_s1_probe24_recycle.py` (frozen), `hysys_r_s1_probe25_whole_loop.py` (not yet run).
+- Tests: `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py`, `tests/optim/r_s1_helpers.py`, one pinning line of `tests/optim/test_completion_exec.py`; the drivers' stand-in tests `tests/optim/test_r_s1_probe22.py`, `test_r_s1_probe22b.py`, `test_r_s1_probe23.py`, `test_r_s1_probe23b.py`, `test_r_s1_probe23c.py`, `test_r_s1_probe24.py`, `test_r_s1_probe25.py`, `test_r_s1_probe26.py`, `test_r_s1_probe27.py`.
+- Bench drivers (each frozen once run on HYSYS): `tools/hysys_probes/hysys_r_s1_probe22_d0.py` (frozen), `hysys_r_s1_probe22b_d0.py` (frozen), `hysys_r_s1_probe23_reaction.py` (frozen), `hysys_r_s1_probe23b_reaction.py` (frozen), `hysys_r_s1_probe23c_reaction.py` (frozen), `hysys_r_s1_probe24_recycle.py` (frozen), `hysys_r_s1_probe25_whole_loop.py` (frozen), `hysys_r_s1_probe26_cold_seed.py` (frozen), `hysys_r_s1_probe27_chain_order.py` (frozen).
 - Bench copies the advising session allowed: `tools/hysys_probes/results/probe22_bench_block_three_tears.json`, `tools/hysys_probes/results/probe22_bench_manifest_p1_names.json`.
 - This note, `docs/optimization/sprint/progress/R-S1.md`. Outside the repository: the run folders of the RESUME block and the scratch copy of the custodian's `reactions.json` (its commit and SHA-256 in each P7 record).
 
