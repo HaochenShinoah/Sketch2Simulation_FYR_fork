@@ -1,0 +1,15 @@
+{
+ "format": "b-s2-run-folder-sha256-1",
+ "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_basis_3",
+ "files": {
+  "agents/basis_20261202T204245Z-c26696.json": "03a05a07b147b5037b61bfa5eb1307f38f99a03b34bf393d453d9300a21335e3",
+  "agents/llm_calls.jsonl": "c9f00971e2e389133655bca6ebb973dbc10bfb7312c45f86163b1f2313032602",
+  "agents/model_pin.json": "f2d6458f5a8de4ae0391a417e3c04ae434d792954d6d48750af9c0d27db95753",
+  "basis/20261202T204245Z-6f9c3e/basis_block.json": "a5932c6d8b77e3b1f8b46ed42026a5e044a6f4624cf0540bb10db55e56cf4460",
+  "basis_diff.json": "94626f52516adceac4d63ed91128964bea1f6edea0ed5007337d8a7e1f122dba",
+  "fork/fork_input.json": "61e77e995f8048b16c4deb5f139222ab89676285da4722bcdc996891b6a29517",
+  "fork/logs/step7_unit_view.json": "f077cb07192e1fb8d912ac342d772c488d78af4aae5521af459ee01ef469ec55",
+  "fork/logs/step9_topology.json": "099dfb736ffccfae01646d01d42e0cf78b79d5c8367558f5f16f28048277ab75",
+  "fork/outputs/hysys_combined_latest.py": "83bbb615389dbabafa970dec5ee137946137916e2034641eef3d490f68bb52bc"
+ }
+}
