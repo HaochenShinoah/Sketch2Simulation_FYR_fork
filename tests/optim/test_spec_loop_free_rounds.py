@@ -495,17 +495,118 @@ def test_the_pass_tests_of_the_parts():
             "final_pair_active": True,
         }
     )[0]
-    assert fr.pass_reaction({"beds": [{"outlet_known": True}], "met": True})[0]
-    assert not fr.pass_reaction({"beds": [{"outlet_known": True}], "met": False})[0]
     solved = SimpleNamespace(solved=True)
     assert fr.pass_open_loop(solved, [{"ignored": True}])[0]
     assert not fr.pass_open_loop(solved, [{"ignored": False}])[0]
-    states = {"R1": {"state": "Converged"}, "R2": {"state": "Converged"}}
-    assert fr.pass_recycle("R2", ["R1", "R2"], states, True)[0]
-    assert not fr.pass_recycle(
-        "R2", ["R1", "R2"], {**states, "R1": {"state": "MaxIterations"}}, True
+    # the parts of R-S1's steps (2, 5, 6, 8 and 9): the next two tests
+
+
+def _rs1_reaction(beds=None, *, met=True, sizings_met=None, error=None):
+    """A record of R-S1's step ``reaction`` in its own words, the shape of
+    ``test_spec_loop_step_calls``' records: each bed ``solved``, the result's ``met``."""
+    result = None
+    if error is None:
+        result = {
+            "beds": [{"name": "BED-1", "solved": True, "met": True}]
+            if beds is None
+            else beds,
+            "met": met,
+        }
+        if sizings_met is not None:
+            result["sizings_met"] = sizings_met
+    return {
+        "step": "reaction",
+        "params": {},
+        "result": result,
+        "ok": error is None and bool(met),
+        "seconds": 0.1,
+        "error": error,
+    }
+
+
+def _rs1_close(uid="RCY-2", state="converged", others=None, columns=None):
+    """A record of R-S1's step ``recycle`` in mode ``close``, in its own words: the
+    lowercase states of ``recycle_step.STATES``."""
+    return {
+        "step": "recycle",
+        "mode": "close",
+        "params": {"recycle": uid},
+        "result": {
+            "recycle": uid,
+            "state": state,
+            "others": {"RCY-1": "converged"} if others is None else others,
+            "columns_converged": {"COL-1": True} if columns is None else columns,
+        },
+        "ok": True,
+        "seconds": 0.1,
+        "error": None,
+    }
+
+
+def test_the_reaction_and_recycle_pass_tests_read_r_s1s_words():
+    """Parts 2, 5, 6, 8 and 9 pass on R-S1's own words, through ``step_calls.step_ok``
+    (the advising session's word of 2 Dec, about 21:30; H4, question 1): a bed reads
+    ``solved``, a Recycle ``converged``. The words read before, a bed's
+    ``outlet_known`` and the state ``Converged``, pass nothing."""
+    good = _rs1_reaction()
+    ok, detail = fr.pass_reaction(good)
+    assert ok and detail["unsolved"] == [] and detail["met"] is True
+    unsolved = _rs1_reaction(
+        [{"name": "BED-1", "solved": False, "met": True, "outlet_known": True}]
+    )
+    ok, detail = fr.pass_reaction(unsolved)
+    assert not ok and detail["unsolved"] == ["BED-1"]
+    assert not fr.pass_reaction(_rs1_reaction(met=False))[0]
+    assert not fr.pass_reaction(_rs1_reaction(error={"class": "Stop", "text": "x"}))[0]
+    # the words read before: a flat result whose beds read outlet_known
+    assert not fr.pass_reaction({"beds": [{"outlet_known": True}], "met": True})[0]
+    # part 6 reads each bed's own sizing; part 9 the end snapshot alone
+    assert fr.pass_reaction(_rs1_reaction(sizings_met=True), part="reaction_resize")[0]
+    assert not fr.pass_reaction(
+        _rs1_reaction(sizings_met=False), part="reaction_resize"
     )[0]
-    assert not fr.pass_recycle("R1", ["R1", "R2"], states, False)[0]
+    assert fr.pass_reaction(_rs1_reaction([]), part="reaction_closed")[0]
+    with pytest.raises(ValueError):
+        fr.pass_reaction(good, part="recycle:RCY-2")
+    # a Recycle and every Recycle closed before it converged; every column converged
+    closed = _rs1_close()
+    ok, detail = fr.pass_recycle("RCY-2", closed, closed=["RCY-1"])
+    assert ok and detail["state"] == "converged"
+    assert detail["earlier"] == {"RCY-1": "converged"}
+    assert not fr.pass_recycle("RCY-2", _rs1_close(state="Converged"))[0]
+    earlier_open = _rs1_close(others={"RCY-1": "unconverged"})
+    assert not fr.pass_recycle("RCY-2", earlier_open, closed=["RCY-1"])[0]
+    assert fr.pass_recycle("RCY-2", earlier_open)[0]
+    assert not fr.pass_recycle("RCY-2", _rs1_close(columns={"COL-1": False}))[0]
+    assert not fr.pass_recycle("RCY-1", closed)[0]  # another Recycle's record
+    # a last result that is no step's record: none yet, a write's door results
+    for last in (None, [SimpleNamespace(ok=True)], "converged"):
+        assert fr.pass_reaction(last)[0] is False
+        assert fr.pass_recycle("RCY-2", last)[0] is False
+
+
+def test_the_pass_tests_read_the_record_that_call_step_keeps(tmp_path):
+    """H4, question 2: ``call_step`` keeps R-S1's record whole under ``result`` and
+    merges nothing; the pass tests read R-S1's record there."""
+    world = _make(tmp_path, agent=None)
+    world.engine.steps = {
+        "reaction": lambda params: (_rs1_reaction(), True),
+        "recycle": lambda params: (_rs1_close(), True),
+    }
+    record = world.engine.call_step("reaction", {}, "reaction", by="rule", call_id=None)
+    assert record["result"] == _rs1_reaction()
+    assert fr.pass_reaction(record) == fr.pass_reaction(_rs1_reaction())
+    assert fr.pass_reaction(record)[0]
+    record = world.engine.call_step(
+        "recycle", {"recycle": "RCY-2"}, "recycle:RCY-2", by="rule", call_id=None
+    )
+    assert record["result"] == _rs1_close()
+    assert fr.pass_recycle("RCY-2", record, closed=["RCY-1"])[0]
+    # a step that raised: call_step's own error, no record of R-S1
+    world.engine.steps = {"reaction": lambda params: 1 / 0}
+    record = world.engine.call_step("reaction", {}, "reaction", by="rule", call_id=None)
+    ok, detail = fr.pass_reaction(record)
+    assert not ok and detail["error"] == "ZeroDivisionError"
 
 
 def _strict(schema, path="$"):
