@@ -677,6 +677,7 @@ def chain_for(record, tmp_path, *, keep_fallback=False, before_export=None, unit
         for c, a in (("call-basis", "basis"), ("call-1", "builder"), ("call-2", "builder"))
     ])
     _w(run / AUDIT, {"hits": 0, "code_commit": CHAIN_COMMIT, "token_list_sha256": _text_sha(TOKENS)})
+    _w(run / rc.PROMPT_AUDIT, "prompt audit (SYNTHETIC)\nhits: 0\nresult: PASS (SYNTHETIC: no hit)\n")
     if before_export is not None:
         before_export(chain)
     base = chain.export()
@@ -724,6 +725,18 @@ def _rewrite(attribute, data):
     return lambda r, c: _w(getattr(c, attribute), data)
 
 
+def _base_acceptance_without(key):
+    """Take an input hash key out of base/acceptance.json (R11, R16: a missing key fails)."""
+
+    def damage(r, c):
+        path = c.run / "base" / "acceptance.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        del data["inputs"][key]
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    return damage
+
+
 def _block_input(**values):
     """Change an entry of the basis block's ``inputs`` (B-S2's names) after the export."""
 
@@ -750,6 +763,15 @@ def _block_input(**values):
         (lambda r, c: (c.run / "fork" / "logs" / "step7_unit_view.json").write_text("{}", encoding="utf-8"), 3, "unit_view"),
         (lambda r, c: (c.run / "fork" / "outputs" / "drawing.hsc").write_bytes(b"x"), 3, "inputs.hashes.case"),
         (lambda r, c: (c.run / "fork" / "outputs" / "fold_other").mkdir(), 3, "unrecorded files in fork/outputs"),
+        (lambda r, c: (c.run / "base" / "gate_inputs.json").write_text("{}", encoding="utf-8"), 7,
+         "base/gate_inputs.json is not a byte copy of accept/<run_id>/gate_inputs.json"),
+        (lambda r, c: (c.acceptance.parent / "gate_record.json").write_text("{}", encoding="utf-8"), 7,
+         "base/gate_record.json is not a byte copy of accept/<run_id>/gate_record.json"),
+        (_base_acceptance_without("basis_block_sha256"), 4, "acceptance.json names no basis_block_sha256"),
+        (_base_acceptance_without("d0_record_sha256"), 5, "acceptance.json names no d0_record_sha256"),
+        (lambda r, c: (c.run / rc.PROMPT_AUDIT).unlink(), "prompt audit", "prompt_audit.txt: missing"),
+        (lambda r, c: (c.run / rc.PROMPT_AUDIT).write_text("hits: 0\n", encoding="utf-8"), "prompt audit",
+         "prompt_audit.txt: no result line"),
         (lambda r, c: c.basis.write_text(c.basis.read_text(encoding="utf-8") + " ", encoding="utf-8"), 4, "another basis_block.json"),
         (lambda r, c: (c.d0.parent / "completed.hsc").write_bytes(b"x"), 5, "completed.hsc does not hash"),
         (lambda r, c: c.write_log.write_text(c.write_log.read_text(encoding="utf-8") + "\n", encoding="utf-8"),
@@ -1181,3 +1203,18 @@ def test_link_3_reads_the_build_with_its_own_code_and_refuses_what_it_cannot_bin
     line = fold_link(fold_chain(tmp_path / "b", extra=("connect('Q2', 'W9', 'tee_out', 'one too many')",)))
     assert line["status"] == rc.FAIL
     assert any(d.startswith("fold not reproduced: ValueError") for d in line["details"]), line
+
+
+def test_the_prompt_audits_result_line_is_printed(tmp_path):
+    # amendment 21A, 21A.6, R12 (b): record_check prints the result line of the chain run's
+    # prompt_audit.txt (its last line that begins with "result: ")
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    result = record.check(git=ChainGit(chain))
+    assert links(result)["prompt audit"] == {
+        "link": "prompt audit",
+        "name": "the chain run's prompt audit",
+        "status": "pass",
+        "details": ["result: PASS (SYNTHETIC: no hit)"],
+    }
+    assert "  - result: PASS (SYNTHETIC: no hit)" in rc.render(result)

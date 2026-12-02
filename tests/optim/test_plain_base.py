@@ -669,3 +669,17 @@ class TestExportChain:
         line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
         assert line["folder"] == str(chain.run / "base")
         assert pb.main(argv) == 7  # never rewritten
+
+
+def test_export_copies_the_checkers_gate_files_byte_for_byte(tmp_path):
+    # amendment 21A, 21A.6, R7 (3): base/ holds the accept folder's gate_inputs.json and
+    # gate_record.json as byte copies; the checker writes its own form (indent 2), and the
+    # export does not write it again
+    chain = Chain(tmp_path)
+    accept = chain.acceptance.parent
+    claim = json.dumps(h.GATE_INPUTS.model_dump(mode="json"), indent=2) + "\n"
+    (accept / "gate_inputs.json").write_text(claim, encoding="utf-8")
+    base = chain.export()
+    for name in ("gate_inputs.json", "gate_record.json"):
+        assert (base / name).read_bytes() == (accept / name).read_bytes(), name
+    assert pb.check_folder(base).gate_inputs == h.GATE_INPUTS

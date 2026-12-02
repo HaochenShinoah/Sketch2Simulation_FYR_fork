@@ -932,6 +932,12 @@ FOLDED_ROLE = "distillate"
 BOTTOM_ROLE = "bottoms"
 HEATERS = frozenset({"heaterop"})
 NOT_REPRODUCED = "fold not reproduced"
+PROMPT_AUDIT = "prompt_audit.txt"
+"""The chain run's prompt audit (C-R's ``tools/sprint/run_case.py``); its result line is
+its last line that begins with ``result: `` (amendment 21A, 21A.6, R12 (b))."""
+GATE_FILES = ("gate_inputs.json", "gate_record.json")
+"""The checker's gate files, which ``base/`` holds as byte copies of the accept folder's
+(``ACCEPTANCE.md``, line 59; amendment 21A, 21A.6, R7 (3))."""
 UNRECORDED = "unrecorded files in fork/outputs"
 BUILD_HELPERS: dict[str, tuple[str, ...]] = {
     "add_unit": ("key", "name", "type_names"),
@@ -1206,6 +1212,10 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
         problems.append(f"producer.stage is {(index.get('producer') or {}).get('stage')!r}, not {pb.CHAIN_STAGE!r}")
     if chain.dirs.get("accept") is None:
         problems.append("no accept/<run_id>/acceptance.json of which base/acceptance.json is the copy")
+    for name in GATE_FILES:  # R7 (3): the checker's own files, never the builder's
+        copied, made = _sha(chain.base / name), _sha(chain._file("accept", name))
+        if copied is None or copied != made:
+            problems.append(f"base/{name} is not a byte copy of accept/<run_id>/{name}")
     out.append(_link(7, "the accepted case is the base, made by the chain", problems))
 
     # link 1: the drawing (point 3)
@@ -1278,13 +1288,17 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
         problems.append("d0_record.json was made from another basis block (inputs.hashes.completion_block)")
     if note_chain.get("basis_block_sha256") != _sha(basis_file):
         problems.append("handover.json names another basis_block.json")
-    if "basis_block_sha256" in taken and taken["basis_block_sha256"] != _sha(basis_file):
+    if "basis_block_sha256" not in taken:  # R11, R16: a missing key fails, never skips
+        problems.append("acceptance.json names no basis_block_sha256")
+    elif taken["basis_block_sha256"] != _sha(basis_file):
         problems.append("acceptance.json names another basis_block.json")
     out.append(_link(4, "the basis block", problems))
     problems = []
     if (chain.d0.get("completed_case") or {}).get("sha256") != _sha(chain._file("d0", "completed.hsc")):
         problems.append("d0/<run_id>/completed.hsc does not hash to the D0 record's completed_case.sha256")
-    if "d0_record_sha256" in taken and taken["d0_record_sha256"] != _sha(chain._file("d0", "d0_record.json")):
+    if "d0_record_sha256" not in taken:  # R11, R16
+        problems.append("acceptance.json names no d0_record_sha256")
+    elif taken["d0_record_sha256"] != _sha(chain._file("d0", "d0_record.json")):
         problems.append("acceptance.json names another d0_record.json")
     out.append(_link(5, "D0's completed case", problems))
     write_log = _sha(chain._file("loop", "write_log.jsonl"))
@@ -1323,6 +1337,13 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
                 problems.append(f"{stage}: inputs.{key} {value} is not in status.jsonl")
     out.append(_link("run ids", "the stage results are those of status.jsonl", problems))
 
+    # R12 (b): the result line of the chain run's prompt audit
+    audit = chain.run / PROMPT_AUDIT
+    found = [
+        line for line in audit.read_text(encoding="utf-8").splitlines() if line.startswith("result: ")
+    ] if audit.is_file() else []
+    problems = [] if found else [f"{PROMPT_AUDIT}: " + ("no result line" if audit.is_file() else "missing")]
+    out.append(_link("prompt audit", "the chain run's prompt audit", problems, found[-1:]))
     out.append(_record_line(chain, git, structure))
     out.append(_chain_record_line(f, chain, git))
     out.append(_audit_line(f, chain, git, structure))
