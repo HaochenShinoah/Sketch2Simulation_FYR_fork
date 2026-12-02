@@ -350,6 +350,24 @@ All from `C:\work\wt_a_runs`, detached at `origin/sprint/int-e1-1` = dec296a (A-
 - Where the time went: the evaluations themselves took 126 of the 245 min (mean 43 s a row, the longest 256 s). The BO phase took 146 min for its 25 rows, of which 35 min were solves: about 4.4 min per BO row went to the engine's own model fit and acquisition (the error log repeats botorch's `gen_candidates_scipy` "ABNORMAL" warning with a retry, and "A not p.d., added jitter"). At this profile the search does not fit 240 min on machine A: the 14 BO rows left would need about 80 more minutes. For the advising session and the engine's owner; A-S1 changes nothing there (the engine is not A-S1's file).
 - Files (FORK's main checkout, git-ignored): `runs\cs4_s1_m4\run_manifest.json` (07:12); in `search\b5f72ae3...0fcf\`: `paper_ledger.jsonl` and `evaluations.jsonl` (07:07), `paper_summary.json` and `hv_curve.csv` (07:12), `search.json` (04:01), `screening.json` and `optimizer_config.json` (03:44); the logs `runs\a_s1_logs\cs4_s1_m4.out.txt` and `.err.txt` (07:12).
 
+## Proposal: budget and deadline of a run of record on machine A (for TIMELINE.md section 6; 2 Dec, about 11:35)
+
+Measured by S3 (agents off; cs4's profile: budget 150, Morris r 4, backbone 15; 7 searched variables; machine A; "HYSYS runs", S3):
+
+| Part | Rows | Minutes | Per row |
+|---|---|---|---|
+| base, Morris, Sobol, check pairs, backbone | 111 search + 35 check | 93 | 0.84 per search row |
+| BO (densify) | 25 search + 2 drift checks | 146 | 5.8 per BO row: 1.4 solve, 4.4 the engine's own model fit and acquisition |
+| whole search | 136 search + 38 check | 240 | 1.76 per search row |
+
+At budget 150 the BO phase gets 150 - 111 = 39 rows. Predicted: 93 + 39 x 5.8 = about 320 min of search; then F1's re-solves of the front (14 points in S3, about 1 min each; not yet measured on HYSYS, row S3F refused before them) 15 to 25 min; the agents' calls (A1, A2, A3, A4 at the drill) 10 to 20 min; the drill's restart 2 to 5 min: about 350 to 370 min in all.
+
+PROPOSED (A, recommended): the run of record keeps the workbook's budget 150 and gets a wall deadline of 420 min (7 h; margin about 50 min, 13 %), started so that it ends before any HYSYS rule of its day (on Saturday, a start by 05:30 for an end by 12:30). `record_check` item 1 then checks 420 instead of 240: A-S1 changes `RECORD_DEADLINE_MIN` on the advising session's word.
+
+Alternative (B): keep 240 min and set the workbook's budget to 125 (about 14 BO rows): predicted 93 + 14 x 5.8 = about 175 min, plus 30 to 45 min for F1, the agents and the drill: about 220 min. The front then rests on fewer BO rows.
+
+Either way the search must end on its own stop (budget or plateau) well before the deadline: until the declared deadline stop of the request to A-S3 exists, a deadline end gives no front. The BO phase's 4.4 min per row outside HYSYS (botorch's acquisition, retried after its "ABNORMAL" warnings) is A-S3's engine to speed up if it can: each minute saved per BO row is 39 minutes at budget 150.
+
 ## Proposed PARTS lines
 
 Form of the brief, section 8; a failed test gets a line with its reason; every started run is counted.
@@ -367,6 +385,7 @@ Form of the brief, section 8; a failed test gets a line with its reason; every s
 
 ## Requests to other streams
 
+- To A-S3 (2 Dec, about 11:30; the advising session's task of about 11:20; `engine/loop.py` is A-S3's file, RULES.md section 4): A DECLARED STOP FOR THE WALL DEADLINE, so that a search that reaches its deadline ends with a recorded stop and F1 and F2 still run, without weakening F1's custody check. Today the launcher raises its own `DeadlineReached` (an `EvaluatorStop`) before the next evaluation; the engine does not catch it, so `search.json` keeps `stop_rule` null and F1 reads `search_incomplete` (no front). Asked, in `engine/loop.py`: (1) a stop rule `STOP_DEADLINE = "wall_deadline"` beside the other three, and an exception `DeadlineSpent(EvaluatorStop)` defined there (so the launcher can raise it) that the engine catches wherever it catches `BudgetSpent` (the design, the backbone, the BO phase), recording `stop_rule` "wall_deadline" with the unchanged `stop_limits`; the replay check of a budget stop (the ledger must hold the full budget, `loop.py` 832-837) does not apply to it; (2) a resume of such a search (the same command) reopens it: the deadline stop is not final, and the next stop replaces it. Please write the commit in your note. A-S1's side follows then, in its own files, with stand-in tests first: the launcher raises `DeadlineSpent` at a search deadline (the wall deadline less a reserve for F1's re-solves, so that the cold verification still fits before the wall deadline, where the launcher starts no second HYSYS); F1 (`pareto_verification.py`, additive) accepts `wall_deadline` only when every C0 invocation that paid search rows carries the same stop limits (the check that refused row S3F stays exactly as it is) and the invocation that paid the last row declares the deadline stop in its launcher record. Nothing of this is built before your commit.
 - ANSWERS to B-S2's requests (B-S2's note, "Requests to other streams", read on 2 Dec at about 07:30 at `2a1dfc6`):
   - `export-chain` copies `choices` from the basis block: DONE since b21c860 (Done row T3.3): `handover.json` `choices` holds each entry of `basis/<run_id>/basis_block.json` `choices` with `what`, `value`, `reason`, `call_id`, then the parameters of each general step of the build (`steps/*.json` by `llm` or `builder`).
   - The block's `inputs` names: TAKEN (this commit). `record_check` link 2 compares `answers_sha256` and `reactions_sha256` by name (null without a reactions file); link 3 compares `unit_view_sha256`, `topology_sha256`, `fork_input_sha256` and `build_script_sha256`, each when the block names it, with the fork's files; link 4 computes `completion_run.read_block(block["block"]).sha256`. `export-chain`'s own link 2 now also compares by these names.
