@@ -1,4 +1,4 @@
-State: Reading 1 · commit c75d50c · done: items 1–14 read, 9 hints · 2026-12-02 20:43:04 +00:00
+State: Reading 2 · commit 02ebc53 · on item 1 of 14 (sketch2sim\optim\agents\instructions\basis.md); Reading 1 (c75d50c) done · 2026-12-02 21:35:10 +00:00
 
 # Prompt reading, machine C
 
@@ -315,3 +315,9 @@ Files and names that a prompt refers to or puts in and that this reading did not
 2. The column's stage basis (hint 14.7.2): a stage count that the sheet gives is always taken as trays, as cs4's 42 sieve trays are.
 3. One column (hints 1.3, 3.1, 14.7.3; weak): the texts are written for a flowsheet with a single column, as cs4 has.
 4. Handbook values that land on cs4 (hints 8.1, 10.1): the exchanger pressure drop fixed at 20 kPa, the low end of the handbook range, where cs4's exchangers sit; 0.7 kPa per tray, exactly T-101's 0.3 bar over 42 trays.
+
+## Reading 2
+
+Commit of sprint/int-gen-1 read: 02ebc53 (asked for by the advising session through Haochen, 2 Dec about 21:30; Reading 1 read c75d50c). Every item exists at 02ebc53 at the same path.
+
+How the files were read: as in Reading 1, every item read again at 02ebc53, with the same two stand-alone ast scripts for the Python files. By the last commit of each path, only sketch2sim\optim\agents\basis_agent.py changed after Reading 1 (b2e48e4 then, 64870f1 now); every other item has the same last commit as in Reading 1.
