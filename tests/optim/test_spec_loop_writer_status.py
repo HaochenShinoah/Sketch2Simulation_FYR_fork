@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from sketch2sim.optim.hysys import SessionTimeout
+from sketch2sim.optim.hysys import SessionError, SessionTimeout
 from sketch2sim.optim.spec_loop import status as st
 from sketch2sim.optim.spec_loop.proposals import Proposal
 from sketch2sim.optim.spec_loop.writer import write_held
@@ -1085,3 +1085,56 @@ def test_a_split_that_reads_back_empty_is_a_failed_write(tmp_path):
     assert (
         failed["read_back"] == [-32767.0, -32767.0] and failed["read_back_ok"] is False
     )
+
+
+def test_a_split_is_refused_under_a_held_block_and_in_write_held(tmp_path):
+    """The split path's review, SHOULD 1: F1's silent drop cannot come back through a
+    held block or a direct ``write_held``."""
+    session = _HoldingSession()
+    tee = _DroppingTee(session)
+    door = _door(tmp_path, session, lambda word, name: tee)
+    with door.block("a step", part="column", round_=1, by="step:x", held=True) as block:
+        with pytest.raises(wr.DoorRefused, match="with the solver free"):
+            block.call(
+                "tee.SplitsValue.put",
+                lambda: setattr(tee, "SplitsValue", (0.9, 0.1)),
+                {"name": "TEE-1", "value": [0.9, 0.1]},
+            )
+    split = Proposal(
+        "tee",
+        "TEE-1",
+        "SplitsValue",
+        "put",
+        [0.9, 0.1],
+        "",
+        "llm",
+        "c-1",
+        "TEE-1:splits",
+    )
+    result = wr.write_held(
+        session,
+        lambda w, n: tee,
+        [split],
+        release_deadline_s=60.0,
+        log=lambda e, r: None,
+    )
+    assert result.outcomes[0].ok is False and tee.writes == []
+
+
+def test_a_refused_item_between_others_keeps_the_seqs_and_the_free_writes_need_a_free_solver(
+    tmp_path,
+):
+    session = _HoldingSession()
+    stream = SimpleNamespace(Temperature=_Var(50.0))
+    tee = _DroppingTee(session)
+    door = _door(
+        tmp_path, session, lambda word, name: tee if name == "TEE-1" else stream
+    )
+    split, good = _split_items(stream)
+    bad = wr.DoorItem(replace(good.proposal, source="guess"), good.slot, "no origin")
+    door.write([split, bad, good], part="round0", round_=0, by="builder")
+    proposals = _jsonl(tmp_path / "loop" / "r1" / "proposals.jsonl")
+    assert [p["written_seq"] for p in proposals] == [2, None, 1]
+    session.held_now, session.held = True, True  # a caller inside a held block
+    with pytest.raises(SessionError, match="with the solver free"):
+        door.write([split], part="round0", round_=1, by="builder")

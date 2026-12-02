@@ -148,7 +148,7 @@ def write_held(
     try:
         for proposal in proposals:
             last = proposal.member.split(".")[-1]
-            if last in NOT_UNDER_HOLD:
+            if last in NOT_UNDER_HOLD | SOLVER_FREE:
                 outcome = WriteOutcome(
                     proposal,
                     False,
@@ -483,15 +483,16 @@ class Door:
         checked = [(item, self.problems(item)) for item in items]
         # a member written with the solver free (SOLVER_FREE) goes after the held ones;
         # the write-log lines and their seq keep the order of the writes
-        clean = [item for item, problems in checked if not problems]
-        for item in [i for i in clean if not _solver_free(i.proposal)] + [
-            i for i in clean if _solver_free(i.proposal)
+        clean = [n for n, (_, problems) in enumerate(checked) if not problems]
+        seqs: dict[int, int] = {}
+        for n in [n for n in clean if not _solver_free(checked[n][0].proposal)] + [
+            n for n in clean if _solver_free(checked[n][0].proposal)
         ]:
             self.seq += 1
-            passed.append((item, self.seq))
-        seqs = {id(item): seq for item, seq in passed}
-        for item, problems in checked:
-            seq = seqs.get(id(item))
+            seqs[n] = self.seq
+            passed.append((checked[n][0], self.seq))
+        for n, (item, problems) in enumerate(checked):
+            seq = seqs.get(n)
             if problems:
                 result.refused.append((item, problems))
             self._append(
@@ -513,7 +514,7 @@ class Door:
         held_items = [
             (i, q) for i, q in passed if held and not _solver_free(i.proposal)
         ]
-        free_items = [(i, q) for i, q in passed if (i, q) not in held_items]
+        free_items = [(i, q) for i, q in passed if not held or _solver_free(i.proposal)]
         written, hold, holds = WriteResult(), 0, {}
         if held_items:
             self.holds += 1
@@ -551,6 +552,10 @@ class Door:
                 batch.release_s,
                 batch.settle_reads,
             )
+        if free_items and getattr(self.session, "held", False):
+            raise SessionError(
+                "the door writes these values with the solver free, but it is held"
+            )
         if free_items:
             try:
                 with self.session.deadline(self.release_deadline_s):
@@ -580,7 +585,8 @@ class Door:
                             **timing,
                         },
                     )
-            except BaseException:  # a deadline: a line for every attempt, then raise
+            except BaseException as error:  # a deadline: a line for every attempt
+                self.log("solver_free_timeout", {"error": _error(error)})
                 self._log_lines(
                     result,
                     passed,
@@ -818,7 +824,9 @@ class LoggedBlock:
             problems.append("origin web is refused in a closed-book run")
         if not str(rec.get("ref", self.label)).strip():
             problems.append("a value needs its ref")
-        if self.hold_no and str(rec["member"]).split(".")[-1] in NOT_UNDER_HOLD:
+        if self.hold_no and str(rec["member"]).split(".")[-1] in (
+            NOT_UNDER_HOLD | SOLVER_FREE
+        ):
             problems.append(f"{rec['member']} is written with the solver free")
         return problems
 
