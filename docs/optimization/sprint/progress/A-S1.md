@@ -218,7 +218,8 @@ One row per try of the minimum target (amendment 6, A-S1 item 7), written when t
 | # | folder | commit | command | started | outcome | agents that acted from the model |
 |---|---|---|---|---|---|---|
 | S1 | `runs\cs4_s1_e1` | `int-e1-1` dec296a | `P --run-folder F\runs\cs4_s1_e1 --solve-budget 1 --deadline-min 15` (A-S2's one cs4 evaluation) | 2 Dec, 02:47:37 | exit 0 at 02:48:57 (79 s): CapEx 15.14 MUSD (a number), OpEx 135.0 MUSD/y, CO2e 409.8 kg/t; hashes unchanged, marker removed, own HYSYS ended ("HYSYS runs") | none (agents off) |
-| S2 | `runs\cs4_s1_smoke` | `int-e1-1` dec296a | `P --run-folder F\runs\cs4_s1_smoke --solve-budget 5 --deadline-min 20 --hv-frame F\runs\cs4_inputs\hv_frame.json`, with cs4's two F2 sources placed in the run folder first ("HYSYS runs", S2) | 2 Dec, about 02:58 | (running) | none (agents off) |
+| S2 | `runs\cs4_s1_smoke` | `int-e1-1` dec296a | `P --run-folder F\runs\cs4_s1_smoke --solve-budget 5 --deadline-min 20 --hv-frame F\runs\cs4_inputs\hv_frame.json`, with cs4's two F2 sources placed in the run folder first ("HYSYS runs", S2) | 2 Dec, 02:51:58 | exit 0 at 03:05:19 (13 min): 5 search rows, stop `solve_budget`, F1 `diagnostic_before_phase1`, F2's report written; hashes unchanged, marker removed, own HYSYS ended ("HYSYS runs", S2) | none (agents off) |
+| S3 | `runs\cs4_s1_m4` | `int-e1-1` dec296a | `P --run-folder F\runs\cs4_s1_m4 --deadline-min 240 --verify-front --hv-frame F\runs\cs4_inputs\hv_frame.json` (milestone 4, the agents-off comparison arm; budget 150, Morris r 4, backbone 15 from the workbook), cs4's two F2 sources placed first | 2 Dec, about 03:10 | (running) | none (agents off) |
 
 ## Notes
 
@@ -245,6 +246,14 @@ All from `C:\work\wt_a_runs`, detached at `origin/sprint/int-e1-1` = dec296a (A-
 - Flags: priced at a curve edge (below the curve's smallest size): C-101A/B (57.85 kW priced at 450 kW) and E-103 (6.09 m2 at 10 m2), 7.3 % of the CapEx; parallel units: T-101's reboiler (113.2 m2 priced as two units of 56.6 m2); materials, decided at this point (`screening_basis.json`): stainless steel for E-102, H-101 and R-101 (hottest stream 600 to 655 C), carbon steel for the other nine; R-101's pressure factor 7.72 (Eq. A.2 at 23.99 barg, diameter 3.04 m from the bed volume at L/D 3) makes it 4.32 of the 15.14 MUSD; catalyst not costed; E-102 and E-105: approach 8 K, below the 10 K minimum (a flag); T-101: 42 real trays from 25 stages, diameter by Fair's flooding with DEFAULT K1 and liquid density; OpEx: the fuel price enters as stored (HHV).
 - Files: `runs\cs4_s1_e1\screening_basis.json` (SHA-256 bcbd1b58...); `hv_frame.json` (file SHA-256 03e2d3f8..., frame digest 1588c441...) copied unchanged to `runs\cs4_inputs\hv_frame.json`, which every later cs4 run and arm passes with `--hv-frame`.
 - F1 `diagnostic_before_phase1` (one row; no error). F2 noted that its two sources are missing from the run folder (`design_basis.json`, `modelling_register.json`): expected for a plain-base run. For S2 and S3 the development case's own two files are placed in the run folder before the run: `tests\optim\fixtures\cs4_inputs\design_basis.json` (SHA-256 2b8d5a87..., the design basis run 6's D1 used) and `tests\optim\fixtures\cs4_inputs\modelling_register.json` (67b4ea56..., 13 entries). A newer register exists in `runs\cs4_full_study\` (14dce34f..., 25 entries, 1 Dec, made for the full study with the quench variable); which one cs4's launcher runs carry is a question for the advising session; the search rows do not depend on it, only F2's report.
+
+### S2: the smoke, agents off (2 Dec, 02:51:58 to 03:05:19)
+
+- Dry run first (exit 0), then the run: run_id 20261202T025159Z-9f871a, exit 0, stop rule `solve_budget`, 5 search rows, no check row; launcher PID 13356; wall 799 s of evaluations, 13 min in all; two G1 restarts, both `reopened`.
+- Light gate: marker written and removed; protected hashes before and after equal RULES.md's; own HYSYS ended (only the two dead entries listed after).
+- Rows: the base (gate ok, CapEx 15.141 MUSD, 9.9 s); three Morris points failed `column_unconverged` (213 to 275 s each, in G2's ladder), all at the lower purge bound 0.02; one converged (purge 0.21: CapEx 15.794 MUSD, OpEx 133.18 MUSD/y, CO2e 448.1 kg/t, 35 s). No row counted feasible by the paper: the base point's purity is 0.9949999894 against the minimum 0.995 (short by about 1e-8; recorded, not changed).
+- F1 `diagnostic_before_phase1` (no phase 1 at budget 5), F2 finished: `report.md`, `basis_sheet.md`, `hv_history.csv` written with the two sources placed in the run folder.
+- For S3, an estimate from these rows: a failed point costs about 4 min, a converged one about 0.6 min; if a fourth or more of cs4's points fail, the 150 search rows and the check rows do not fit into the 4-hour deadline, and the launcher stops between evaluations with exit 6 (resumable by the same command; F1/F2 then wait for the resume).
 
 ## Requests to other streams
 
