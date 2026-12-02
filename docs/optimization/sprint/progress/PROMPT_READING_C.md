@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · items 1–14 read; on the closing parts of Reading 2 ("Not read", the 9 hints of Reading 1 at 02ebc53, the result); Reading 1 (c75d50c) done · 2026-12-02 21:49:00 +00:00
+State: Reading 2 · commit 02ebc53 · done: items 1–14 read, 9 hints (the 9 of Reading 1, all still there; none new); Reading 1 (c75d50c) done · 2026-12-02 21:49:50 +00:00
 
 # Prompt reading, machine C
 
@@ -606,3 +606,53 @@ Looked at, not counted: as in Reading 1 (the pass tests check convergence, degre
 Verdict: no hint found
 
 Item 14 in all: 3 hints (all in basis_agent.py), the same 3 as in Reading 1.
+
+### Not read
+
+These are the files and names that a prompt refers to or puts in and that this reading did not open. They are those of Reading 1, except the entry for the basis stage's seam, which is rewritten from load_seam (basis_agent.py 245–282, read in this reading).
+
+- sketch2sim\optim\engine\config.py: KEEP_DEFAULT, E4_OFFER, LOG_RATIO (put into A2's SYSTEM_PROMPT, item 5), and default_e4 (its rule text, put into A2's user message, item 14.2).
+- case_basis (a module; the text gives no path): STAGE_RANGE_MIN, STAGE_RANGE_MAX. They are named in the notes of defaults.csv rows COLUMN-STAGES-MIN and COLUMN-STAGES-MAX (item 8), and the rows say they are the same ends, 10 and 100.
+- The HYSYS registry entries named in defaults.csv (item 8): pump.AdiabaticEfficiencyValue.get, compressor.CompAdiabaticEffValue.get, vessel.VesselPressureDrop.GetValue.call.2, condenser.VesselPressureDropValue.put, reboiler.VesselPressureDropValue.put.
+- The HYSYS registry entries named in step_defaults.csv (item 9): pfr.TubeDiameterValue.put, pfr.PressureDropValue.put, pfr.NumberOfSegments.get, pfr.NumberOfSegments.put, recycle.FlowSensitivityValue.get "and its five siblings". The same file names the code recycle_step.cold_seed and reaction_step (mode closed_loop).
+- sketch2sim\optim\completion.py: CLOSED_LIST, the members of the closed list of substitutions, put into the basis agent's user message (item 14.7). It holds the two-bed cold-shot member of hints 1.2 and 14.7.1.
+- The basis stage's seam, as load_seam builds it at 02ebc53:
+  - package_list: the values of PACKAGE_ALIASES in sketch2sim\optim\spec_loop\d0_driver.py. This is the "Property packages" list of the basis message. It bounds the model's choice of package and is worth a reading.
+  - stage_range: the rows COLUMN-STAGES-MIN and COLUMN-STAGES-MAX of spec_loop\defaults.csv (read, item 8: 10 and 100), loaded by load_defaults in sketch2sim\optim\spec_loop\templates.py (not read). Reading 1 named case_basis here.
+  - default_stages: case_basis.default_stages (not used while nothing is known).
+  - fold: fold_from_spec_loop over d0_driver, the fold of a drawn reflux return (B-S1's reflux_fold.fold_returns, as the Seam's docstring names it). This reading did not check whether the units and streams that the basis message lists come from a folded record: fold_from_spec_loop, folded_from and load_fork_record in basis_agent.py are code, not prompt text.
+- The case's sheet files answers.json and reactions.json (put into the basis message after sheet_for_prompt), and the drawing reader's record (units, streams, cycles).
+- sketch2sim\optim\spec_loop\templates.py: TEMPLATES, Slot, DefaultRow. These give each slot's quantity, unit, range, group and default row, which go into the filler's message and into both web calls (items 14.5 and 14.6). The slots' ranges reach the model and could carry case values, so they are worth a reading.
+- sketch2sim\optim\spec_loop\proposals.py: SOURCES (an enum of the filler's and the builder's schemas).
+- sketch2sim\optim\spec_loop\answers.py: AnswerSheet (the answer entries in the filler's message).
+- web_values.py's callers: the `context` given to plan() and values(), and any `instructions` given to plan() in place of web_search.md (caller not identified).
+- The checker's acceptance.json (blocking lines B1–B5 and benchmark lines M1–M6 with their detail texts), the basis block (the basis stage's choices) and the build stage's last status report. All three go into the reviewer's message (item 14.8) and are written by other modules.
+- free_rounds.py's caller (item 14.10): step_help, the status report's record(), and any `instructions` given in place of builder.md. step_help is the step_params shown to the builder: the names, units and ranges of the parameters of the reaction, column and recycle steps. Those step ranges reach the model and are worth a reading.
+- A1's case files (items 14.1 and 14.9): the skeleton's objectives and constraints (inputs.skeleton, the bench path), and the slots' context and base values from physical.json, base_reads.json, handover.json and d0_record.json.
+
+### The 9 hints of Reading 1 at 02ebc53
+
+The advising session asked whether the text of each hint of Reading 1 is still there at 02ebc53.
+
+| Hint | Where at 02ebc53 | Text at 02ebc53 |
+|---|---|---|
+| 1.1 | basis.md | still there, same words |
+| 1.2 | basis.md | still there, same words |
+| 1.3 (layout, weak) | basis.md | still there, same words |
+| 3.1 (layout, weak) | reviewer.md | still there, same words |
+| 8.1 | defaults.csv, row HX-DP | still there, same row |
+| 10.1 (low weight) | handbook_heuristics.csv, row TW-05 | still there, same row |
+| 14.7.1 | basis_agent.py, user message lines 903–905; STREAM_ROLES, line 125 | still there, same words |
+| 14.7.2 | basis_agent.py, user message lines 916–926; SHEET_BASIS, line 116 | still there, same words; the schema also holds its rule (Asks.bases, lines 792–794) |
+| 14.7.3 (layout, weak) | basis_agent.py, user message lines 921–924 and 929; schema line 977 | still there, same words |
+
+All 9 are still there; none was removed or reworded. Reading 2 found no new hint.
+
+### Result of Reading 2
+
+9 hints in 14 items at 02ebc53, the same 9 as in Reading 1: item 1 (3), item 3 (1), item 8 (1), item 10 (1), item 14 (3, all in basis_agent.py). The other items have none.
+
+- Only basis_agent.py changed after Reading 1 (64870f1). Its prompt parts kept their lengths and every text that Reading 1 quoted. The parts this reading read there for the first time (Asks, asks_for, the seam) add no hint. They do show that the answer schema also holds hint 14.7.2's rule: once the sheet gives a count, "trays" is the only basis the model may give. The stage range in the basis message now comes from defaults.csv (10 to 100), which is not a hint.
+- basis.md is, line for line, the text that Reading 1 read at c75d50c (last commit 20ad3a6 in both readings). The new line that the advising session names is therefore older than c75d50c, and Reading 1 judged it with the rest of the file. Which line it is cannot be told here without a diff.
+- The four groups of Reading 1 stand: the reactor (1.1, 1.2, 14.7.1); the column's stage basis (14.7.2); one column (1.3, 3.1, 14.7.3; weak); handbook values that land on cs4 (8.1, 10.1).
+- Not opened and worth a reading (see "Not read"): PACKAGE_ALIASES in spec_loop\d0_driver.py (the package list that the basis agent chooses from), templates.py (the slots' ranges) and free_rounds' step_help (the step ranges).
