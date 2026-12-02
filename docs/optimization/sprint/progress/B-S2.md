@@ -1,9 +1,6 @@
 # B-S2 progress (agents A1, A2, A3 and their shared harness)
 
-**PAUSED on 2 December on Haochen's word** (relayed by the advising session in the early morning): no new step, no review agent, no model call until a message says resume or gives a new order. Nothing is cancelled.
-
-- Uncommitted: nothing. The working folder is clean at 886cfb3 and equal to `origin/sprint/b-s2-agents`; no background job of this stream is running.
-- Exact next step on resume: the section "Next step" below, unchanged: L0 (the one command under "L0", once the key file is in the working folder), then step 5b, the stand-in end-to-end test, once A-S1's agent hooks are pushed (A-S3's `e4_chooser` hook is on `origin/sprint/a-s3-hook`); then the brief's one review agent over the B-S2 diff.
+**Resumed on 2 December at about 02:25, on Haochen's word, for the cs4 side only** (paused from early morning; see "Decisions received"). On hold until he decides: A1's slot path for new cases, the handbook table's use for new cases, and any test-side work for new flowsheets (both files stay on the branch as pushed; no further work on them).
 
 ## Working folder and branch
 
@@ -119,6 +116,7 @@ None so far (count: 0). L0 waits for the key file (question 1).
 - **Amendment 7** (Wednesday starts at 13:00): received. Gate G1 moves to Wednesday 14:00 (harness pushed; the first live call accepted once the key file is in place). Merge 1 stays at 18:00 for machine A's streams, B-S2 included.
 - **Amendment 8** (1 Dec, about 23:40; read 2 Dec, about 00:10, at 0a39ad4): received. B-S1 and C-CB also start on machine A tonight; machine A runs up to six build sessions on one account; if the weekly usage reaches about 80 %, B-S1 and C-CB pause first and A-S1, A-S3 and B-S2 go on; the cs4 evaluation of Wednesday morning runs through A-S1's launcher from a throwaway integration branch. Nothing changes in B-S2's steps.
 - **Amendment 9** and RULES.md rule 17a (1 Dec, about 23:50; read 2 Dec, about 00:10): received. Attempt 1 of a test stays blind; after it has ended, the owner of the code that stopped may read that test's ended attempts' run folders to find the cause (never its drawing, workbook, source sheet or answer sheet), a fix stays general, and no value seen there is written anywhere; a test re-labelled as a case study in FREEZE.md's log is a development case from then on. B-S2 would name any such run folder it reads, and when, in this note.
+- **Pause and resume** (2 Dec): paused in the early morning on Haochen's word, while he discusses a possible change of how new drawings are built into a base case (nothing cancelled; the pause was written at 9891a38 with nothing uncommitted); resumed at about 02:25 on his word for the cs4 streams, B-S2 among them, with the cs4 side first: the harness, A2, A3 and A1 on cs4's skeleton path, and the end-to-end stand-in test with A-S1's hooks (A-S1's step 7 is on `origin/sprint/a-s1-launcher`). On hold until he decides: A1's slot path, the handbook work that serves only new cases, test-side work for new flowsheets. B-S1 and C-R stay paused. The first live call still waits for the key file (Wednesday 13:00).
 - **The advising session's word** (2 Dec, about 00:05, on Haochen's word that the night is used): go on through A2, A1 on cs4's path and A3 without waiting, each pushed with this note (all three were pushed already: 55f9abe, 5ba756e, bbcce17); the 21 suite failures of a worktree folder are known, so run the stream's own test files and those of the modules it imports; keep the harness interface stable for A-S1's step 7 and write any change into "Requests to other streams" for A-S1 and A-S3; keep L0's one command ready (section "L0").
 
 ## Requests to other streams
