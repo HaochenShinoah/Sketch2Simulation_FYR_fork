@@ -541,7 +541,7 @@ class LightGate:
 
 COSTINGS: tuple[str, ...] = ("screening", "strict")
 """``--costing``: A-S2's screening estimate by equipment class (the default), or the
-strict engine of before the sprint (``MetricsEngine`` with its cs4 cost table)."""
+strict engine of before the sprint (``MetricsEngine`` with its strict cost table)."""
 
 
 def _default_engine(
@@ -632,8 +632,9 @@ def _check_engine(engine: Any) -> None:
     if version in (metrics_engine.SCOPED_VERSION, metrics_engine.FULL_STUDY_VERSION):
         raise _Refused(
             EXIT_SETTINGS,
-            f"the metrics engine is the scoped cs4 version {version!r}, which E1 admits "
-            "only with the authenticated cs4 costing plan",
+            f"the metrics engine is the scoped version {version!r}, which E1 admits only "
+            "with an authenticated costing plan of its own; the launcher takes the "
+            "screening or the strict engine",
         )
     for name in ("read_plan", "missing_by_objective"):
         if not hasattr(engine, name):
@@ -1795,7 +1796,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--crash-drill-after",
         type=int,
         metavar="K",
-        help="end the run's own HYSYS once, after search row K (cs4 only, never a test; "
+        help="end the run's own HYSYS once, after search row K (a development case only, "
+        "never a test; "
         "also with --agents off: the crash-only smoke)",
     )
     args = parser.parse_args(argv)

@@ -26,7 +26,7 @@ from .design_basis import load_json
 from .engine.config import optimizer_settings
 from .engine.record import SEARCH_JSON, SearchRecord
 from .evaluator import LEDGER_NAME, Ledger, search_identity
-from .m2_invocation import single_invocation, stable_reader
+from .stored_files import single_invocation, stable_reader
 from .nominal_report import (
     ReportFiles,
     ReportSourcesUnavailable,
