@@ -150,3 +150,33 @@ def test_neither_or_both_modes_are_refused_before_the_marker(setup) -> None:
     assert driver.main(["--run-name", "none", *common]) == 2
     assert driver.main(["--p9-from", str(tmp / "p9"), "--reference-from", str(tmp / "p9w"), "--run-name", "both", *common]) == 2
     assert calls == [] and not (tmp / "notes" / "HYSYS_IN_USE_R-S1.md").exists()
+
+
+def test_a_known_inlet_downstream_of_an_estimate_is_never_a_seed() -> None:
+    driver = load()
+    record = d0_record()
+    record["structure_operations"]["pump-x"] = {"type": "pumpop", "feeds": ["suction"], "products": ["tol"]}
+    assert "tol" in driver.downstream_of_estimates(record) and "fresh-h" not in driver.downstream_of_estimates(record)
+    session = known_session(record, {"tol": (25.0, 2580.0, 400.0, [1.0, 0.0, 0.0, 0.0])})(lambda *a: None)
+    session.open("stand-in")
+    registry = {m["id"]: m["status"] for m in json.loads(
+        (ROOT / "sketch2sim" / "optim" / "hysys" / "hysys_com_facts.json").read_text(encoding="utf-8"))["members"]}
+    block = driver.MinimalBlock(session, lambda *a: None, registry, 10)
+    assert driver.cold_seed(block, record, "RCY-1")["source"] == "fresh-h"  # tol has the larger flow but is not cold
+    del record["structure_operations"]["mix-x"]
+    with pytest.raises(RuntimeError):
+        driver.cold_seed(block, record, "RCY-1")
+
+
+def test_a_recycle_without_a_cold_seed_is_skipped_and_the_other_closed(setup) -> None:
+    driver, common, tmp, calls = setup
+    record = json.loads((tmp / "d0_record.json").read_text(encoding="utf-8"))
+    del record["structure_operations"]["mix-x"]
+    (tmp / "d0_record.json").write_text(json.dumps(record), encoding="utf-8")
+    p9 = json.loads((tmp / "p9" / "probe24_record.json").read_text(encoding="utf-8"))
+    p9["d0_record"]["sha256"] = sha(tmp / "d0_record.json")
+    (tmp / "p9" / "probe24_record.json").write_text(json.dumps(p9), encoding="utf-8")
+    assert driver.main(["--p9-from", str(tmp / "p9"), "--run-name", "cold", *common]) == 1
+    cold = json.loads((tmp / "runs" / "cold" / "probe26_record.json").read_text(encoding="utf-8"))
+    assert "RCY-1" in cold["cold_seed_errors"] and cold["close"]["RCY-1"]["tried"] is False
+    assert cold["close"]["RCY-2"]["state"] == "converged" and [c[1] for c in calls if c[0] == "close"] == ["RCY-2"]

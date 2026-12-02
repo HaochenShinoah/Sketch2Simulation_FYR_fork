@@ -4,7 +4,8 @@ no value of the case (cold_seed; an operational starting point, not a physical v
 else is probe 25's. A second mode, --reference-from, only reads the tear streams of probe 25's solved case
 (p9w_case.hsc); the cold run compares its converged tear streams with that record (--reference-record).
 
-Probe 25's description, which still holds but for the estimates: the bench step after P9-1, on a copy of the case
+Probe 25's description, which still holds but for the estimates (here the cold seeds, read after the column run) and the saved case
+(here p9c_case.hsc): the bench step after P9-1, on a copy of the case
 P9-1 saved (p9_case.hsc: beds sized, RCY-3 closed): the units downstream of the beds, the column by D1's order, then the
 general recycle step on RCY-1 and RCY-2. Bench driver (bench inputs and cs4 names stand here); it reads the bench
 manifest itself (its record says so), and no value of it goes into recycle_step.py, reaction_step.py, step_defaults.csv
@@ -55,7 +56,7 @@ DOWNSTREAM_UNITS = ("E-102", "V-102", "V-103", "E-103", "E-105")
 OVERHEAD_TEE = "TEE_FROM_V-102_OVERHEAD"
 COLUMN = "T-101"
 CLOSE_ORDER = ("RCY-1", "RCY-2")  # the bench block's tears, in its order; RCY-3 was closed in try P9-1
-NEEDS_NO_COLUMN = ("RCY-1",)
+NEEDS_NO_COLUMN = ("RCY-1",)  # its loop (the reactor, the cooler, the separator's gas, the compressor) has no column
 COLD_FRACTION = 0.01  # the seed's flow: 1 % of the inlet it copies
 COLD_WALK = 5  # units followed downstream from the estimate stream before the rule gives up
 COLD_RULE = ("cold seed: from the unit the Recycle's estimate stream enters, following each single-inlet unit's first "
@@ -63,7 +64,8 @@ COLD_RULE = ("cold seed: from the unit the Recycle's estimate stream enters, fol
              "known gives the seed: that inlet's temperature, pressure and composition (the one with the largest molar "
              "flow when several), and COLD_FRACTION of its molar flow; an operational starting point, not a physical "
              "value: the flow is small so that the first pass barely disturbs the units the estimate feeds, and not zero "
-             "so that every unit on the loop has a flow to solve")  # its loop (the reactor, the cooler, the separator's gas, the compressor) has no column
+             "so that every unit on the loop has a flow to solve; no inlet downstream of any Recycle's estimate counts, "
+             "so that no seed carries a value of an estimate")
 SENSITIVITY = 1.0  # the bench manifest: the base case closes at sensitivity 1 on all six members
 CAP = 50  # the bench manifest says 100; 50 is the step's maximum (step_defaults.csv, RECYCLE-CAP-MAX)
 BENCH = {"by": "bench", "file": "tools/hysys_probes/results/probe22_bench_manifest_p1_names.json"}
@@ -368,17 +370,36 @@ def _state(block, name: str, order: list) -> dict:
             "x": {c: float(v) / total for c, v in zip(order, x)} if known else None}
 
 
+def downstream_of_estimates(d0_record: dict) -> set:
+    """Every stream that a Recycle's estimate stream reaches through the units (the estimates included): their values
+    carry an estimate's, so the cold seed takes none of them."""
+    ht, ops = d0_record["handle_table"], d0_record["structure_operations"]
+    queue = [u["estimate"]["hysys_name"] for u in ht["units"].values()
+             if isinstance(u, dict) and u.get("type") == "recycle" and (u.get("estimate") or {}).get("hysys_name")]
+    seen = set(queue)
+    while queue:
+        stream = queue.pop()
+        for op in ops.values():
+            if stream in (op.get("feeds") or ()):
+                for product in op.get("products") or ():
+                    if product not in seen:
+                        seen.add(product)
+                        queue.append(product)
+    return seen
+
+
 def cold_seed(block, d0_record: dict, rcy: str) -> dict:
     """COLD_RULE, read from the live flowsheet with the solver free."""
     ht, ops = d0_record["handle_table"], d0_record["structure_operations"]
     order = list(d0_record["component_order"])
+    tainted = downstream_of_estimates(d0_record)
     stream, path = ht["units"][rcy]["estimate"]["hysys_name"], []
     for _ in range(COLD_WALK):
         unit = next((n for n, o in ops.items() if stream in (o.get("feeds") or ())), None)
         if unit is None:
             break
         path.append(unit)
-        found = [st for st in (_state(block, f, order) for f in ops[unit]["feeds"] if f != stream)
+        found = [st for st in (_state(block, f, order) for f in ops[unit]["feeds"] if f != stream and f not in tainted)
                  if st["known"] and st["flow"] > 0]
         if found:
             src = max(found, key=lambda st: st["flow"])
@@ -720,8 +741,15 @@ def main(argv: list[str] | None = None) -> int:
             column = column_runner(block, d0_record, manifest)
             record["column"] = column
             column_ok = bool((column.get("final") or {}).get("converged"))
-            seeds = {rcy: cold_seed(block, d0_record, rcy) for rcy in CLOSE_ORDER}
-            record["cold_seeds"] = seeds
+            seeds, seed_errors = {}, {}
+            for rcy in CLOSE_ORDER:
+                try:
+                    seeds[rcy] = cold_seed(block, d0_record, rcy)
+                except RuntimeError as error:
+                    seed_errors[rcy] = str(error)
+            record["cold_seeds"], record["cold_seed_errors"] = seeds, seed_errors
+            if not seeds:
+                raise RuntimeError(f"the cold-seed rule found no seed: {seed_errors}")
             seeded = seed_run(block, d0_record, {"estimates": {rcy: s["values"] for rcy, s in seeds.items()}})
             write_json(run / "steps" / "1_recycle.json", {**seeded, "n": 1, "round": 0, "by": "driver", "call_id": None,
                                                            "block": "probe 23's minimal block"})
@@ -732,6 +760,9 @@ def main(argv: list[str] | None = None) -> int:
             closes: dict = {}
             n = 2
             for rcy in CLOSE_ORDER:
+                if rcy not in seeds:
+                    closes[rcy] = {"tried": False, "reason": f"no cold seed: {seed_errors[rcy]}"}
+                    continue
                 if not column_ok and rcy not in NEEDS_NO_COLUMN:
                     closes[rcy] = {"tried": False, "reason": "the column did not converge on the bench specifications, and "
                                                              "this Recycle's loop passes through it"}
