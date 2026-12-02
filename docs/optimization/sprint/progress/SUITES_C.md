@@ -1,6 +1,6 @@
 # SUITES_C: the suite runner on machine C
 
-STATE (2026-12-02 21:24 UTC): last commit tested: 5da8789 (run 2, with `-rfE --tb=line --basetemp=C:\work\t_c`: 9090 passed, 120 failed, 4 skipped, 135 errors; ended 20:45:27 UTC); suite running: yes (02ebc53, with the same flags, started 21:22:04 UTC; log and clock file `logs\suites_02ebc53.*` in `C:\work\wt_c_suites_run`); next round: about 22:35 UTC.
+STATE (2026-12-02 21:24 UTC): last commit tested: 5da8789 (run 2, with `-rfE --tb=line --basetemp=C:\work\t_c`: 9090 passed, 120 failed, 4 skipped, 135 errors; ended 20:45:27 UTC); suite running: yes (02ebc53, with the same flags, started 21:22:04 UTC; log and clock file `logs\suites_02ebc53.*` in `C:\work\wt_c_suites_run`); then 02ebc53 runs once more, with `-rfE --tb=line` and without `--basetemp` (the advising session's word of about 21:30); next round: about 23:15 UTC.
 
 The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on each new head of `sprint/int-gen-1` and writes only this note. It starts no HYSYS, makes no model call, installs nothing and judges nothing: a failed test is a line here.
 
@@ -326,6 +326,23 @@ ERROR tests/optim/test_m2_run6_first_e1_material.py::test_final_registered_manif
 ERROR tests/optim/test_m2_run6_first_e1_material.py::test_final_registered_manifest_read_counts_against_current_stage[120.0-closeout] | AssertionError [Q1] | new
 ERROR tests/optim/test_m2_run6_first_e1_material.py::test_ordinary_public_material_still_invokes_its_own_audit | AssertionError [Q1] | new
 ```
+
+- Five of the 135 errors, added at 21:35 UTC on the advising session's word through Haochen (about 21:30): one from each of the five `test_m2_*` files that have errors, with the exception class and the first line pytest prints for it. In this pytest's line mode an error at setup prints its header and this one line, with no file and line of its own. The 83 failures with the same text end at `tests\optim\test_m2_driver.py:69`, which holds `raise AssertionError("M2 test reached a protected original")` (`git grep` at 5da8789).
+
+```text
+tests/optim/test_m2_first_e1_attempt2.py::test_original_handoff_refuses_a_replacement_tag
+    error at setup | AssertionError | AssertionError: M2 test reached a protected original
+tests/optim/test_m2_first_e1_attestation.py::test_exclusive_pin_and_each_historical_read_observe_run6
+    error at setup | AssertionError | AssertionError: M2 test reached a protected original
+tests/optim/test_m2_first_e1_driver.py::test_first_e1_public_owner_pays_once_and_separate_terminal_can_only_read
+    error at setup | AssertionError | AssertionError: M2 test reached a protected original
+tests/optim/test_m2_run6_evidence.py::test_each_endpoint_and_closed_owner_exit_must_match[child_exit-False]
+    error at setup | AssertionError | AssertionError: M2 test reached a protected original
+tests/optim/test_m2_run6_first_e1_material.py::test_host_handoff_keeps_whole_native_material_and_never_repeats_audit[qualify]
+    error at setup | AssertionError | AssertionError: M2 test reached a protected original
+```
+
+  All 129 errors in these five files print this same line (1 in `test_m2_first_e1_attempt2.py`, 35 in `test_m2_first_e1_attestation.py`, 12 in `test_m2_first_e1_driver.py`, 48 in `test_m2_run6_evidence.py`, 33 in `test_m2_run6_first_e1_material.py`). The other 6 errors are the 6 of run 1, in `tests/optim/test_capex_gap_reporting.py`. Each is a `FileNotFoundError` whose first line begins `FileNotFoundError: [WinError 3] 系统找不到指定的路径。: 'C:\\work\\t_c\\test_w9_and_first_f2_refuse_c00\\cs4_v12\\search\\` (first of them; its path is 516 characters long).
 
 ### 5da8789 (run 1): 9217 passed, 122 failed, 4 skipped, 6 errors
 
@@ -746,7 +763,8 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_
 - Amendment 19A (on `origin/sprint/dec7` at 14b5602; read at 19:08 UTC): it gives the suite runner no task and does not tell it to stop. Its rule for every stream on `FREEZE.md` (find a section by its exact heading; never list the headings) does not reach this runner, which reads nothing of `FREEZE.md`.
 - The advising session, through Haochen (received on 2 Dec at about 20:06 UTC; amendment 21A is to carry it): from the next round on, run pytest with `-rfE --tb=line` and with `--basetemp` set to a short folder made for it, so the test paths stay short (made: `C:\work\t_c`); quote the first 200 characters of each `AssertionError`; say whether `tools\bench\cs4_settings\optim_settings.xlsx` exists in the run folder; run 5da8789 once more with these flags if its first run still shows the failures on long paths. Its run 1 still shows them, so run 2 started at 20:07 UTC, in place of the rest of the 30-minute wait that followed run 1.
 - Amendments 20, 21, 21A and 21B (on `origin/sprint/dec7` at 987666a; read at 21:21 UTC): none tells the suite runner to stop. 21A.2, point 7, holds the full text of the request above. It adds that the folder must be checked with `Test-Path` before the first run with the flag, and that `--basetemp` never names a folder the runner did not make for this, a folder inside a checkout or worktree, a run folder or anything under `C:\work\test sets`. Both were met (see "Working folder and branch"). `RULES.md`, section 4, the runner's row, now names its temporary test folder; the runner still writes only this note in the repository. 21B.5: the advising session waits for the counts on c75d50c; the head tested next, 02ebc53, holds c75d50c.
+- The advising session, through Haochen (received on 2 Dec shortly before 21:35 UTC; dated by it "about 21:30"): the run with `--basetemp` gave 135 errors, so its request was wrong or incomplete. Write five of those errors here, with exception class, first line and test file (done: the entry of 5da8789, run 2). After the run on 02ebc53 has ended, run 02ebc53 once more with `-rfE --tb=line` but without `--basetemp`, so that the two flags can be told apart. Keep `-rfE --tb=line` from now on. Use `--basetemp` only if that second run shows it is not the cause.
 
 ## Resume
 
-Continue with the prompt of `docs/optimization/sprint/startup/6_PROMPTS_extra_laptop_C.md`, section 1, with the change of amendment 21A, 21A.2, point 7: end the pytest command with `-rfE --tb=line --basetemp=C:\work\t_c` (first check that `C:\work\t_c` holds only the test folders of this runner's last run), quote the first 200 characters of each `AssertionError`, and say whether `tools\bench\cs4_settings\optim_settings.xlsx` exists in the run folder. If the state line says a suite is running, look first at its clock file in `C:\work\wt_c_suites_run\logs\`: an END line means it has ended and its log holds the counts. Without an END line it may still be running: start no second run beside it, and end no process that this account did not start.
+Continue with the prompt of `docs/optimization/sprint/startup/6_PROMPTS_extra_laptop_C.md`, section 1, with the changes of "Decisions received": end the pytest command with `-rfE --tb=line`. Add `--basetemp=C:\work\t_c` only if the run of 02ebc53 without it has shown that `--basetemp` is not the cause of the errors at setup; the result entries say whether it has. Before a run with `--basetemp`, check that `C:\work\t_c` holds only the test folders of this runner's last run. Quote the first 200 characters of each `AssertionError`, and say whether `tools\bench\cs4_settings\optim_settings.xlsx` exists in the run folder. If the state line says a suite is running, look first at its clock file in `C:\work\wt_c_suites_run\logs\`: an END line means it has ended and its log holds the counts. Without an END line it may still be running: start no second run beside it, and end no process that this account did not start.
