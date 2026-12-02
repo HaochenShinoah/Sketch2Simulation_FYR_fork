@@ -85,6 +85,12 @@ STOP_COLUMN_COUNT = "column_count"
 STOP_UNIT_TYPE = "unit_type"
 STOP_AGENT = "agent_fallback"
 
+BASIS_BUDGET_S = 1500.0
+"""The wall budget of the basis call (``run_agent``'s ``budget_s``). The chain command gives
+stage ``basis`` a cap of its own (C-R's, 30 minutes, with no grace), and three tries of the
+pin's 600 s could fill it; with this budget no try starts that could not end inside 25
+minutes, so the named stop and its ``questions.json`` are written before such a cap."""
+
 UNIT_VIEW = Path("fork/logs/step7_unit_view.json")
 TOPOLOGY = Path("fork/logs/step9_topology.json")
 FORK_INPUT = Path("fork/fork_input.json")
@@ -1277,6 +1283,7 @@ def run_basis(
         schema_name=SCHEMA_NAME,
         validate=lambda parsed: check_answer(parsed, plan),
         fallback=lambda reason: None,  # no fallback in code (STRUCTURE.md 4.3 and 5)
+        budget_s=BASIS_BUDGET_S,
     )
     if outcome.source != "llm":
         last = list(outcome.errors[-1]) if outcome.errors else []

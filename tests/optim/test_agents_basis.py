@@ -422,6 +422,33 @@ def test_one_plug_flow_bed_needs_no_streams(tmp_path):
     assert next(c for c in block["choices"] if c["what"] == "reactor_beds.RX1")["value"] == 1
 
 
+def test_the_instructions_give_one_bed_to_a_reactor_with_no_cold_shot_whatever_its_feeds():
+    # the outside review's finding R4: a reactor with several feeds and no cold shot had no line
+    text = ba.INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "Choose one bed when no inlet of the reactor is a cold shot, whatever the number of its feeds" in text
+    assert "every feed of the reactor then enters that one bed" in text
+    assert "Choose one bed when the reactor has one feed." not in text  # the narrower line is replaced
+
+
+def test_a_reactor_with_two_feeds_and_no_cold_shot_takes_one_bed(tmp_path):
+    streams = [s for s in STREAMS if s[0] != "Q1"] + [("F2", "Fresh B", None, "RX1")]
+    answer = with_(GOOD)
+    answer["substitutions"][1] = {
+        "unit_id": "RX1",
+        "from": "conversionreactorop",
+        "to": ["pfreactorop"],
+        "streams": None,
+        "reason": "two feeds and no cold shot: one bed that both feeds enter",
+    }
+    folder, fake, result = run(tmp_path, answer, streams=streams)
+    assert result.exit_code == 0, result
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    pfr = block["block"]["substitute_units"][1]
+    assert pfr == {"unit_id": "RX1", "from": "conversionreactorop", "to": ["pfreactorop"]}
+    assert completion.member_for(pfr).id == "conversion_reactor_as_pfr"
+    assert next(c for c in block["choices"] if c["what"] == "reactor_beds.RX1")["value"] == 1
+
+
 # -- refused once for each check of STRUCTURE.md 4.3, then accepted --------------------------
 
 
@@ -530,6 +557,29 @@ def test_three_refusals_end_in_a_named_stop_with_questions(tmp_path):
     assert call["source"] == "fallback" and call["fallback_reason"] == "rejected_3"
     assert call["value"] is None  # no fallback in code
     assert [line["outcome"] for line in log_lines(folder)] == ["rejected"] * 3
+
+
+def test_the_basis_call_carries_its_wall_budget(tmp_path):
+    folder, fake, result = run(tmp_path, GOOD)
+    (call,) = [r for r in read_records(folder / "agents") if r["agent"] == "basis"]
+    assert call["budget"] == {"budget_s": ba.BASIS_BUDGET_S, "stopped": False}
+    # a try starts only when it can end inside the budget: the call ends inside the stage's
+    # cap of 30 minutes (C-R's request 6), with time left to write questions.json
+    assert 600.0 <= ba.BASIS_BUDGET_S < 30 * 60
+
+
+def test_a_try_that_the_budget_cannot_hold_ends_in_the_named_stop(tmp_path, monkeypatch):
+    from sketch2sim.optim.agents import _harness as h
+
+    clock = iter([0.0, 1000.0, 1000.0, 1000.0])  # the start, then 1000 s when try 2 is weighed
+    monkeypatch.setattr(h, "_clock", lambda: next(clock))
+    bad = with_(GOOD, tears=[GOOD["tears"][0]])
+    folder, fake, result = run(tmp_path, bad, GOOD)
+    assert result.exit_code == 6 and result.stop == "agent_fallback" and len(fake.calls) == 1
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert record["fallback_reason"] == "deadline" and any("hold no tear" in p for p in record["problems"])
+    (call,) = [r for r in read_records(folder / "agents") if r["agent"] == "basis"]
+    assert call["budget"] == {"budget_s": ba.BASIS_BUDGET_S, "stopped": True}
 
 
 def test_a_failed_model_call_is_a_named_stop_too(tmp_path):
