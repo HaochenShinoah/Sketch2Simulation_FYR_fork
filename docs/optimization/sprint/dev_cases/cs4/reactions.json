@@ -42,12 +42,10 @@
               }
             },
             "fitted_range": "unknown",
-            "provenance": "lit:Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed., PDF p. 482",
-            "note": "Problem 13.11; the constants as printed, not converted"
+            "provenance": "lit:Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed., PDF p. 482"
           }
         ],
-        "provenance": "lit:Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed., PDF p. 482",
-        "note": "Problem 13.11: the catalytic reaction, kinetically controlled"
+        "provenance": "lit:Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed., PDF p. 482"
       }
     }
   ],

@@ -1,0 +1,52 @@
+CONTENT AUDIT  case cs4  2026-12-02 06:52 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
+file setting_cs4.xlsx  sha256 620b07de09921bd1829bef180250e8e6966ac227d17a4ba743e9842a9d20c1b8
+file answers.json  sha256 ffc8a58b52e63bd048eaaa1f13634b36a836cb7a8cf870bb6b5685077c1f8b52
+file source.json  sha256 a26b499047209ce5b4bde57157e0b4750ac789d89e6cdcf26a54969b81263cdf
+file reactions.json  sha256 bb2a5eec87a6609d318312533cb1f1213b6b2d673a5e2fc5b609c7b4e48bc1cb
+values checked 37  (workbook rows changed 4, of which run_name is a name, not a value; answers.json entries 13 plus product.stream and product.component; reactions.json values 19)
+loader check: exit 0
+format check: 1 problems
+  answers.json, property_package, [format] property_package: the entry is not an object  (expected: format change pending, USER_SHEET.md section 3)
+reactions[0]: Reaction.model_validate ok
+F1 0
+F2 0
+F3 0
+F4 0
+F5 0
+F6 0
+F7 0
+F8 0
+F9 0
+F10 0
+F11 0
+rows written for a case: 22  (version 1: expected: P12b pending)
+  sizing.tbl_capex_sizing, sheet row 31 (scope cs4)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 32 (scope cs4)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 34 (scope cs4)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 35 (scope cs4)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 36 (scope cs4)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 37 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 101 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 102 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 103 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 104 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 105 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 106 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 107 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 108 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 109 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 110 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 111 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 112 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 113 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 114 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 115 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 116 (scope cs4)  expected: P12b pending
+values outside U1 to U8: 0
+names that are not values of the case (not classed; SOURCES.md, 'Names that are not values of the case'; question Q9): setting_cs4.xlsx run.run_name (given by the brief); reactions.json kinetics.nominal, parameter_sets[0].id, limits[0].id; the entry ids of answers.json and source.json
+free text in reactions.json: 0
+values without page and line: 0
+values from a solved table: 0  (Table 1.5 is used only for its feed lines and the production target, the two uses that USER_SHEET.md section 4, point 2 allows)
+reviewer remarks: 10 (second reading by one reviewer subagent; answers in progress/CUSTODIAN.md); all answered: yes
+pages opened and compared by the custodian (PDF p.): 47, 51 (the drawing), 56, 191, 192, 252, 434, 435, 436, 452, 481, 482, 842, 843
+VERDICT: PASS

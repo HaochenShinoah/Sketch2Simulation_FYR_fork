@@ -1,7 +1,7 @@
 {
   "format": "s2s-source-1",
   "case": "cs4",
-  "citation": "Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed. (R. Turton, R. C. Bailie, W. B. Whiting, J. A. Shaeiwitz, D. Bhattacharyya). Problem statement: Problem 13.11 (PDF p. 482), with Example 13.2 (PDF p. 434) for the purity of the product. Stream table: Table 1.5 (PDF p. 56). Equation of the reaction also printed in Table 6.6 (PDF p. 192) and Figure 1.1 (PDF p. 47). Drawing: Figure 1.3 (PDF p. 51) = images/cs4.png. PDF copy SHA-256 e87d786fa7bfc60498888292b35667c7930039b59312a316ff01abc247c27929; the copy prints no page numbers, so pages are PDF page indices.",
+  "citation": "Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed. (R. Turton, R. C. Bailie, W. B. Whiting, J. A. Shaeiwitz, D. Bhattacharyya). Problem statement: Problem 13.11 (PDF p. 482), with Example 13.2 (PDF p. 434) for the purity of the product. Stream table: Table 1.5 (PDF p. 56). The equation of the reaction, which Problem 13.11 does not print, is taken from Table 6.6 (PDF p. 192); Figure 1.1 (PDF p. 47) prints the same equation. Drawing: Figure 1.3 (PDF p. 51) = images/cs4.png. PDF copy SHA-256 e87d786fa7bfc60498888292b35667c7930039b59312a316ff01abc247c27929; the copy prints no page numbers, so pages are PDF page indices.",
   "values": [
     {
       "id": "p01",
@@ -1682,6 +1682,610 @@
       "class": "comparison only",
       "value": 2610,
       "unit": "kg/h"
+    },
+    {
+      "id": "c-t13.2-s11-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "11",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 150.0,
+      "unit": "C"
+    },
+    {
+      "id": "c-t13.2-s11-P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "11",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 2.8,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "c-t13.2-s11-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "11",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Toluene": 30.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-t13.2-s05-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "5",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 50.0,
+      "unit": "C"
+    },
+    {
+      "id": "c-t13.2-s05-P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "5",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 25.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "c-t13.2-s05-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "5",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 200.0,
+        "Methane": 200.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-t13.2-s07-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "7",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 50.0,
+      "unit": "C"
+    },
+    {
+      "id": "c-t13.2-s07-P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "7",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 25.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "c-t13.2-s07-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "7",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 20.0,
+        "Methane": 20.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-p13.7-tray-efficiency",
+      "quantity": "other",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "comparison only",
+      "value": 0.6,
+      "unit": "tray efficiency"
+    },
+    {
+      "id": "c-e13.2-stage-count",
+      "quantity": "stage_count",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "comparison only",
+      "value": 42,
+      "unit": ""
+    },
+    {
+      "id": "c-e13.2-feed-stage",
+      "quantity": "feed_stage",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "comparison only",
+      "value": 20,
+      "unit": ""
+    },
+    {
+      "id": "c-te13.2-s10-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "10",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 0.02,
+        "Methane": 0.88,
+        "Benzene": 106.3,
+        "Toluene": 35.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-te13.2-s15-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": {
+        "Benzene": 105.2,
+        "Toluene": 0.4
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-te13.2-s19-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "19",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 0.02,
+        "Methane": 0.88
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-te13.2-s11-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "11",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Benzene": 1.1,
+        "Toluene": 34.6
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-e13.2-spec1-recovery",
+      "quantity": "other",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "bottom"
+      },
+      "class": "comparison only",
+      "value": 0.98,
+      "unit": "recovery of toluene in the bottoms (first specification)"
+    },
+    {
+      "id": "c-e13.2-spec2-recovery",
+      "quantity": "other",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "bottom"
+      },
+      "class": "comparison only",
+      "value": 0.01,
+      "unit": "recovery of benzene in the bottoms (second specification)"
+    },
+    {
+      "id": "c-e13.2-spec1-top",
+      "quantity": "composition",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "top"
+      },
+      "class": "comparison only",
+      "value": {
+        "Benzene": 106.3,
+        "Toluene": 0.7
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-e13.2-spec1-top-fraction",
+      "quantity": "purity",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "top"
+      },
+      "class": "comparison only",
+      "value": 0.993,
+      "unit": "mole fraction of benzene",
+      "basis": "mole"
+    },
+    {
+      "id": "c-e13.2-spec2-top-recovery",
+      "quantity": "other",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "top"
+      },
+      "class": "comparison only",
+      "value": 99,
+      "unit": "% of the feed benzene to the top"
+    },
+    {
+      "id": "c-t23.1-k0",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 30000000000.0,
+      "unit": "noncatalytic rate constant, mol/(liter s) basis"
+    },
+    {
+      "id": "c-t23.1-E-over-R",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 25164,
+      "unit": "K (noncatalytic law)"
+    },
+    {
+      "id": "c-t23.1-T-low",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 700,
+      "unit": "C"
+    },
+    {
+      "id": "c-t23.1-T-high",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 950,
+      "unit": "C"
+    },
+    {
+      "id": "c-t23.1-carbon-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 850,
+      "unit": "C"
+    },
+    {
+      "id": "c-t23.1-carbon-ratio",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 1.5,
+      "unit": "hydrogen-to-toluene ratio (carbon finding)"
+    },
+    {
+      "id": "c-t23.1-selectivity",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 19,
+      "unit": "benzene to unwanted products (ratio)"
+    },
+    {
+      "id": "c-t23.1-selectivity-conversion",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 0.75,
+      "unit": "toluene conversion bound of the selectivity finding"
+    },
+    {
+      "id": "c-t23.1-h2-ratio",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 2,
+      "unit": "hydrogen-to-toluene ratio (lower bound)"
+    },
+    {
+      "id": "c-t23.1-byproduct-A",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 100000000.0,
+      "unit": "by-product yield constant"
+    },
+    {
+      "id": "c-t23.1-byproduct-E-over-R",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 25667,
+      "unit": "K (by-product yield)"
+    },
+    {
+      "id": "c-f23.4-s06-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "6",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 600,
+      "unit": "C"
+    },
+    {
+      "id": "c-f23.4-s07-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "7",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 40.8,
+      "unit": "C"
+    },
+    {
+      "id": "c-f23.4-s09-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 652.5,
+      "unit": "C"
+    },
+    {
+      "id": "c-f23.4-s6b-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "6b (Figure 23.4)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 760.6,
+        "Methane": 334.3,
+        "Benzene": 8.0,
+        "Toluene": 144.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-f23.4-s09-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 652.6,
+        "Methane": 442.3,
+        "Benzene": 116.0,
+        "Toluene": 36.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-f23.4-b-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "b (Figure 23.4)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 750,
+      "unit": "C"
+    },
+    {
+      "id": "c-f23.4-d-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "d (Figure 23.4)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 813,
+      "unit": "C"
+    },
+    {
+      "id": "c-s23.5.1-conversion",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 0.749,
+      "unit": "toluene conversion"
+    },
+    {
+      "id": "c-s23.5.1-toluene-out",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 36.1,
+      "unit": "kmol/h (toluene)"
+    },
+    {
+      "id": "c-s23.5.1-toluene-in",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "6b (Figure 23.4)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 144.0,
+      "unit": "kmol/h (toluene)"
+    },
+    {
+      "id": "c-s23.5.1-noncatalytic-volume",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 257,
+      "unit": "m3 (noncatalytic reactor)"
+    },
+    {
+      "id": "c-s23.5.1-noncatalytic-volume-ft3",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 7800,
+      "unit": "ft3 (noncatalytic reactor)"
+    },
+    {
+      "id": "c-s23.5.1-catalytic-volume",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 41.5,
+      "unit": "m3 (catalytic reactor)"
+    },
+    {
+      "id": "c-s23.5.1-heater-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 750,
+      "unit": "C"
+    },
+    {
+      "id": "c-s23.5.1-small-volume",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 5,
+      "unit": "m3 (noncatalytic reactor with heater)"
+    },
+    {
+      "id": "c-s23.5.1-outlet-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "class": "comparison only",
+      "value": 814,
+      "unit": "C"
     }
   ],
   "not_given": [
