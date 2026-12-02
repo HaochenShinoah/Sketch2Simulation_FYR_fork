@@ -1213,3 +1213,133 @@ def test_the_readme_words_the_scope_without_the_case_and_the_bench_keeps_its_tex
 
     assert meaning(general_template) == scope.meaning
     assert meaning(h.BENCH_WORKBOOK) == bench.README_MEANINGS[key] != scope.meaning
+
+
+# -- the first point's interface (the advising session's ruling of 2 Dec 2026) --------
+
+ABSENT = object()
+
+
+def stand_in_point(**members):
+    """A made-up first point with every member of E1's ``FirstPoint`` interface; a
+    member given as ``ABSENT`` is left out, any other given member replaces the
+    default."""
+    from types import SimpleNamespace
+
+    complete = {
+        "x": {"made_up_variable": 1.0},
+        "stages": 12,
+        "quench_name": "Made-up tee",
+        "quench_splits": (0.25, 0.75),
+        "check_catalogue": lambda *args: None,
+        "variables_identity": lambda *args: "0" * 64,
+        "check_evaluator": lambda *args: None,
+        "check_paths": lambda *args: None,
+        "check_invocation": lambda *args: None,
+    }
+    complete.update(members)
+    return SimpleNamespace(**{k: v for k, v in complete.items() if v is not ABSENT})
+
+
+def construct_with_point(tmp_path, point):
+    """Make E1 on the stand-in plant with a first point: the error that E1 raised (None
+    when it was made), and the backend's calls after the session had started."""
+    from sketch2sim.optim import evaluator as ev
+    from sketch2sim.optim.variables import parse_variables
+
+    from . import fake_hysys as fake
+    from . import test_evaluator as plant
+
+    backend = fake.FakeHysys()
+    backend.add_case(plant.BASE)
+    session = backend.session()
+    session.start()
+    started = len(backend.calls)
+    folder = tmp_path / "search"
+    folder.mkdir(parents=True, exist_ok=True)
+    error = None
+    try:
+        ev.Evaluator(
+            session=session, lookup=plant.stand_in(backend), base_case_path=plant.BASE,
+            search_folder=folder, variables=parse_variables(plant.cs4_json()),
+            inputs=plant.INPUTS, settings=plant.settings(), run_id="r-test",
+            base_case_id="bc-test", manifest_sha256=plant.SHA,
+            sleep=backend.clock.sleep, clock=backend.clock,
+            search_settings=plant.SEARCH_SET, reporting_settings=plant.REPORTING_SET,
+            bed_areas_m2=plant.AREAS, reference_flows_kgmole_h=plant.FLOWS,
+            raw_reads=plant.RAW, first_e1_point=point,
+        )  # fmt: skip
+    except Exception as caught:  # noqa: BLE001 - the test reads what E1 raised
+        error = caught
+    return error, backend.calls[started:]
+
+
+def test_a_fresh_interpreter_that_imports_evaluator_loads_no_m2_module():
+    """Amendment 12, 12.3, point 3 (cc26aed): E1 imports no ``m2_*`` module."""
+    import os
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, sketch2sim.optim.evaluator\n"
+        "names = [m.rsplit('.', 1)[-1] for m in sys.modules]\n"
+        "print(sorted(n for n in names if n.startswith('m2_')))"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True,
+        cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )  # fmt: skip
+    assert done.stdout.strip() == "[]", done.stdout
+
+
+@pytest.mark.parametrize(
+    "member",
+    ["x", "stages", "quench_name", "quench_splits", "check_catalogue",
+     "variables_identity", "check_evaluator", "check_paths", "check_invocation"],
+)  # fmt: skip
+def test_a_first_point_that_lacks_a_member_is_refused_before_any_backend_call(
+    tmp_path, member
+):
+    """The ruling's condition (a): the three members that E1 reads at solve belong to
+    the interface, so an object without one of them, or without any other member, is
+    refused when E1 is made, before E1 makes any call of the backend."""
+    from sketch2sim.optim import evaluator as ev
+
+    error, calls = construct_with_point(tmp_path, stand_in_point(**{member: ABSENT}))
+    assert isinstance(error, ev.EvaluatorError), error
+    assert "a verified first-E1 point is required" in str(error)
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [{"stages": True}, {"stages": "12"}, {"quench_name": 3},
+     {"quench_splits": [0.25, 0.75]}],
+)  # fmt: skip
+def test_a_first_point_whose_solve_member_has_another_type_is_refused(tmp_path, wrong):
+    from sketch2sim.optim import evaluator as ev
+
+    error, calls = construct_with_point(tmp_path, stand_in_point(**wrong))
+    assert isinstance(error, ev.EvaluatorError), error
+    assert "a verified first-E1 point is required" in str(error)
+    assert calls == []
+
+
+def test_a_type_error_inside_a_points_check_passes_through(tmp_path):
+    """The ruling's condition (b), third test: only a refusal (a ValueError) of a
+    point's own check becomes an EvaluatorError; a TypeError there is a fault and
+    passes."""
+    from sketch2sim.optim import evaluator as ev
+
+    def broken(*args):
+        raise TypeError("made-up fault inside the point's check")
+
+    def refusing(*args):
+        raise ValueError("made-up refusal: a source is missing")
+
+    point = stand_in_point(check_catalogue=broken)
+    error, calls = construct_with_point(tmp_path, point)
+    assert type(error) is TypeError and "made-up fault" in str(error)
+    assert calls == []
+    error, _ = construct_with_point(tmp_path, stand_in_point(check_catalogue=refusing))
+    assert isinstance(error, ev.EvaluatorError) and "made-up refusal" in str(error)
