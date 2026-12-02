@@ -2,7 +2,7 @@
 
 ## RESUME (a fresh session, under any account, starts here)
 
-Kept current at every commit. State at the last update (2 December, about 04:00): **step 0 done; preparation items 1 to 4 (reading only) in progress; waiting for the advising session's message with the brief `briefs/BRIEF_R-S1_steps.md` (expected on `origin/sprint/dec7` at about 07:00).**
+Kept current at every commit. State at the last update (2 December, about 05:00): **step 0 and preparation item 1 done; items 2 to 4 (reading only) in progress; waiting for the advising session's message with the brief `briefs/BRIEF_R-S1_steps.md` (expected on `origin/sprint/dec7` at about 07:00).**
 
 1. Where: on machine A the working folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16` (a worktree folder the Claude app made; local branch `claude/r-s1-steps-90ab16`), pushed to the remote branch `sprint/r-s1-steps`. Push always with the explicit refspec `git push origin HEAD:sprint/r-s1-steps` (the local and remote names differ, so a bare `git push` is refused). On machine C (from about Wednesday 14:30) a fresh session works in the folder the advising session names; if it names none, `git fetch` then `git worktree add C:\work\wt_r-s1 -b sprint/r-s1-steps origin/sprint/r-s1-steps`, and work only there. Python: `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`, run from the working folder. First: `git fetch`; `git status` (clean); `git log -1` equal to `origin/sprint/r-s1-steps`; `git pull --ff-only` if behind.
 2. Read, in this order: this block; "Next step"; "Decisions received" (newest first); "Requests to other streams"; the preparation sections below (the map of D1's typed steps, the proposed interface, the fork command). Then, at the head of `origin/sprint/dec7` (with `git show`): `docs/optimization/sprint/RULES.md` in full (it wins over everything; its section 3 has no exceptions), `briefs/BRIEF_R-S1_steps.md`, `briefs/AMENDMENTS.md` (every amendment that names R-S1, amendment 10 first), and the new plan's documents `STRUCTURE.md`, `PARTS.md`, `TIMELINE.md`.
@@ -22,15 +22,15 @@ Kept current at every commit. State at the last update (2 December, about 04:00)
 
 | Step | What | Tests | Commit |
 |---|---|---|---|
-| 0 | Branch cut at `0a39ad4`; this note with the RESUME block. | none (no code) | (this commit) |
+| 0 | Branch cut at `0a39ad4`; this note with the RESUME block. | none (no code) | `d2b6219` |
+| P1 | Preparation item 1, reading only: D1, D0, the session, the registry; the record is the section "Preparation 1" below. | none (no code) | (this commit) |
 
 ## Next step
 
-1. Preparation item 1: read step D1 (`specification.py`, `specification_exec.py`, `spec_manifest.py`, `reactor.py`, `register.py`), step D0 (`completion.py`, `completion_exec.py`, `completion_run.py`), `hysys/session.py`, and FACTS.md's verified call list for reaction sets, kinetic reactors and recycles. Reading only.
-2. Preparation item 2: write the map of D1's typed steps (reaction set from the kinetics; attach to the plug-flow reactors; size the beds; activate the recycles) into this note. Commit, push.
-3. Preparation item 3: propose the interface of the two general steps (reaction step, recycle step). Commit, push.
-4. Preparation item 4: the exact command that starts the fork's pipeline on `images/cs4.png` (not run). Commit, push.
-5. Then stop and wait for the advising session's message with the brief. Do not start HYSYS. Do not write code under `sketch2sim`.
+1. Preparation item 2: write the map of D1's typed steps (reaction set from the kinetics; attach to the plug-flow reactors; size the beds; activate the recycles) into this note. Commit, push.
+2. Preparation item 3: propose the interface of the two general steps (reaction step, recycle step). Commit, push.
+3. Preparation item 4: the exact command that starts the fork's pipeline on `images/cs4.png` (not run). Commit, push.
+4. Then stop and wait for the advising session's message with the brief. Do not start HYSYS. Do not write code under `sketch2sim`.
 
 ## HYSYS runs
 
@@ -47,6 +47,22 @@ None.
 ## Questions for Haochen
 
 None.
+
+## Preparation 1: what was read (2 December, about 04:00 to 05:00; at commit `0a39ad4`)
+
+Reading only: no HYSYS, no live model call, no code written. No test value was seen.
+
+- D1: `sketch2sim/optim/specification.py` (the planner `plan_d1` 2529, the member table `MEMBERS` 553, the step classes 1711 to 1931, `_unit_writes` 2237, `_bed_plans` 2879, `_blocks` 2969, `hysys_law` 1071, `reactor_check` 3340, the named defaults 194 to 454); `specification_exec.py` (the steps of `_Run` 533 to 1163, `wait_quiescent` 1166, `build_reaction_set` 1195, `_after_end` 1344, `_first_release_law` 1485, `run_d1` 2163, `_finish` 2452, `_read_oracle` 2601, the run-6 conditioning 1953 to 2161); `spec_manifest.py` (`Bed` 619, `Reactor` 641, `Recycle` 836, `ReactionSet` 930, `closure_order` 1783, `BED_SPEC_KEYS` 295, `ORACLE_RECORD_PATH` 349); `reactor.py` (the law, the bed, `solve_bed` 793, the sizing functions 899 to 1125, `close_recycle` 1136); `register.py` (classes, triggers, `kinetics_entry_id` 138).
+- D0: `completion.py` (the closed list of substitutions 1500: a conversion reactor becomes one PFR, 1450, or two beds with a cold-shot mixer, 1372); `completion_exec.py` (`change_basis` 1171, `build_structure` 1414: the beds and the recycles D0 builds); `completion_run.py` (`run_d0`'s steps, `check_arguments` 537).
+- `sketch2sim/optim/hysys/session.py`: `open` 594, `hold` 614, `release` 620, `save_as` 637, `deadline` 651, `restart` 711.
+- `docs/optimization/sprint/FACTS.md` at `0a39ad4`, its sections `capex_and_objectives`, `base_case_for_tests`, `four_agents`, `native_search` (not `simple_test_cases`). **It holds no call list for reaction sets, kinetic reactors and recycles.** What it says on them: line 74 (the verified writes of streams, heaters, coolers, pumps, compressors, vessels, tees and columns only), line 75 (`RecycleConvergence` 0 to 3 is a usable signal), line 94 (a recycle's closure order and tear estimates have no rule yet; with one recycle, close it last from its open-loop estimate). The verified calls are in the registry `sketch2sim/optim/hysys/hysys_com_facts.json` (678 entries: 449 verified, 107 negative, 122 type library only) and in D1's member table `specification.MEMBERS` (178 rows, each naming its registry entry). If the advising session meant another list, it names the file and R-S1 reads it.
+- For item 3's alignment (reading only): probe 16's trial sizing in `tools/hysys_probes/hysys_cs4_srk_beds_oracle.py` (frozen; `length_at` 3586, `tune_bed` 3619, `tune_both` 3713, `bracket_for` 3793, `close_recycles` 3815, `part6` 3867); `docs/optimization/sprint/ANSWERS_FORMAT.md` (it has no block for kinetics); `design_basis.py` (`Kinetics` 425, `Reaction` 492); B-S1's writer at `origin/sprint/b-s1-spec-loop` (`spec_loop/writer.py`: `write_held`, `Proposal`).
+
+What the registry says about the calls the two general steps need (ids as the registry writes them):
+
+- Reaction set and kinetic reaction: `reaction_package_manager.ReactionSets.Add.call`, `Reactions.Add.call` (type strings that work: `kineticrxn`, `conversionrxn`, `simpleraterxn`, `equilibriumrxn`; `kinetic`, `Kinetic`, `Conversion` raise E_FAIL: `.call.2` negative), `kinetic_reaction.Reactants.Add.call`, the puts and gets of `ReactantStoichCoefValue`, `ComponentForwardOrderValue`, `ComponentReverseOrderValue`, `Basis` (2 partial pressure, 3 concentration; 3 is the default), `BasisUnits`, `RateUnits`, the six Arrhenius members, `ReactionPhase`, `reaction_set.ActiveReactions.Add.call`, `reaction_set.AssociateFluidPackage.call`, `basis_manager.StartBasisChange.call` and `EndBasisChange.call`: all verified, as one sequence, but only on cs4's cases (probes P10, P11, P14, P16; D1's runs R3, R4, R6). P10: with only A, E and A' = 0 written the plug-flow reactor did not solve; it solved once beta' and E' were written too, so the reverse terms are always written.
+- Plug-flow reactor: `pfr.ReactionSet.put` verified on new beds (`.put.3`, P16) and on D0's beds under the hold through the `ReactionSets.Add` handle (`.put.4`, R4); negative on a reactor whose set had been removed and re-created under the same name (`.put.2`, P18/P19): a general step uses a new set name and the `Add` handle. `pfr.TubeLengthValue.put` under the hold verified: V = pi/4 D^2 L N reads back exactly after the release and is monotone in L; a length of 0 or below is accepted silently and leaves the product unknown (`.put.3` negative). `pfr.NumberOfTubes.get` reads 1 by default (no put was ever executed). `pfr.NumberOfSegments.put` verified only with the solver running (P13); under the hold untested. `pfr.TubeDiameterValue.put`, `pfr.PressureDropValue.put` verified.
+- Recycle: `recycle.IsIgnored.put` True and False verified (True: the estimate acts as a fixed feed, `RecycleConvergence` reads 2; False closes the loop at the next release); `recycle.RecycleConvergence.get` 0 Unconverged, 1 Converged, 2 Ignored, 3 MaxIterations; `MaximumIterationsValue.put` and the six sensitivity puts under the hold verified; `IterationNumberValue.get` verified.
 
 ## Resume prompt
 
