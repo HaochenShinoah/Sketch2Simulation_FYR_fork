@@ -1344,11 +1344,11 @@ def test_help_lists_every_stage_flag_file_and_exit_code():
         assert re.search(rf"^  {stage}\b", text, re.MULTILINE), stage
     for flag in ("--kind", "--case", "--image", "--workbook", "--answers", "--source-sheet", "--reactions", "--run-folder",
                  "--marker", "--deadline-min", "--agents", "--live-llm", "--fork-from", "--remark", "--free-rounds",
-                 "--drawing-to-builder", "--web", "--stop-after", "--solve-budget", "--morris-r", "--backbone-evals",
-                 "--seed", "--variables", "--fake"):
+                 "--drawing-to-builder", "--web", "--stop-after", "--search-only", "--solve-budget", "--morris-r",
+                 "--backbone-evals", "--seed", "--variables", "--fake"):
         assert flag in text, flag
     for name in ("run_case_command.json", "freeze_check.txt", "answer_check.txt", "status.jsonl", "run_case_log.jsonl",
-                 "stop_record.json", "stop_record_public.json", "prompt_audit.txt", "level.json"):
+                 "stop_record.json", "stop_record_public.json", "prompt_audit.txt", "level.json", "run_case_command_search.json"):
         assert name in text, name
     for code in ("0 done", "2 refused", "3 a check failed", "4 a stage stopped", "5 a HYSYS stage", "6 an AspenHysys.exe", "7 every stage ran", "8 an error"):
         assert code in text, code
@@ -1364,3 +1364,97 @@ def test_the_chain_holds_no_case_and_imports_only_the_process_table():
     assert text.count("audit_no_cs4.py") + text.count("no_cs4_audit.json") == text.lower().count("cs4")
     for word in ("oracle", "es22", "test2", "crop", "pentan", "toluene", "benzene", "m1_", "run6", "fixtures"):
         assert word not in text.lower(), word
+
+
+# ---------------------------------------------------------------- the search of a test as its own command
+
+
+def _attempt(tmp_path, stages=None, **kwargs) -> Setup:
+    """A finished base-case attempt of a made-up test (--stop-after dry_run)."""
+    setup = Setup(tmp_path, stages, **kwargs)
+    setup.test_kind()
+    assert setup.main("--stop-after", "dry_run", kind="test") == 0
+    return setup
+
+
+def _search_only(setup: Setup, *extra: str) -> int:
+    return setup.main("--search-only", *extra, kind="test")
+
+
+def test_a_search_only_run_goes_on_from_a_finished_base_case_attempt(tmp_path):
+    setup = _attempt(tmp_path)
+    attempt_record = (setup.run / "run_case_command.json").read_bytes()
+    attempt_audit = (setup.run / "audit" / "no_cs4_audit.json").read_bytes()
+    assert _search_only(setup) == 0
+    assert [line["stage"] for line in setup.status()] == [*TEST_KIND[:-2], "audit", "search", "audit"]
+    children = [c["child"] for c in setup.children()]
+    assert children.count("search") == 1 and children.count("checks") == 1 and children.count("fork") == 1
+    assert (setup.run / "run_case_command.json").read_bytes() == attempt_record
+    record = setup.json("run_case_command_search.json")
+    assert record["search_only"] is True and record["stages"] == ["search", "audit"]
+    assert (setup.run / "audit" / "attempt_no_cs4_audit.json").read_bytes() == attempt_audit
+    assert (setup.run / "audit" / "no_cs4_audit.json").is_file()
+    assert (setup.run / "attempt_prompt_audit.txt").is_file() and (setup.run / "prompt_audit.txt").is_file()
+    assert setup.json("attempt_level.json")["level"] == "L2"
+    assert setup.json("level.json")["evidence"]["run_ids"]["search"] is not None
+
+
+def test_a_search_only_run_gets_all_of_its_deadline_but_the_audit(tmp_path):
+    setup = _attempt(tmp_path)
+    argv = setup.argv("--search-only", kind="test")
+    argv[argv.index("--deadline-min") + 1] = "600"
+    assert run_case.main(argv, hooks=setup.hooks) == 0
+    search = setup.argv_of("search")
+    assert float(search[search.index("--deadline-min") + 1]) > 584  # not cut to the stage's 240
+
+
+@pytest.mark.parametrize("flags", [("--stop-after", "dry_run"), ("--stop-after", "search")])
+def test_search_only_takes_no_stop_after(tmp_path, capsys, flags):
+    setup = _attempt(tmp_path)
+    capsys.readouterr()
+    assert _search_only(setup, *flags) == run_case.EXIT["refused"]
+    assert "refused: --search-only takes no --stop-after" in capsys.readouterr().err
+
+
+def test_search_only_refuses_a_folder_without_a_base_case_attempt(tmp_path, capsys):
+    setup = Setup(tmp_path)
+    setup.test_kind()
+    setup.run.mkdir(parents=True)
+    assert _search_only(setup) == run_case.EXIT["refused"]
+    assert "refused: --search-only: the run folder holds no base-case attempt (no run_case_command.json)" in capsys.readouterr().err
+    assert setup.children() == []
+
+
+def test_search_only_refuses_an_input_that_differs_from_the_attempt(tmp_path, capsys):
+    setup = _attempt(tmp_path)
+    setup.case["workbook"].write_bytes(setup.case["workbook"].read_bytes() + b"\0")
+    capsys.readouterr()
+    assert _search_only(setup) == run_case.EXIT["refused"]
+    assert "refused: --search-only: the files that the flags name differ from the attempt's" in capsys.readouterr().err
+    assert [c["child"] for c in setup.children()].count("search") == 0
+
+
+def test_search_only_refuses_an_attempt_that_stopped(tmp_path, capsys):
+    setup = Setup(tmp_path, {"loop": {"exit": 12}})
+    setup.test_kind()
+    assert setup.main("--stop-after", "dry_run", kind="test") != 0
+    capsys.readouterr()
+    assert _search_only(setup) == run_case.EXIT["refused"]
+    assert "refused: --search-only: the attempt did not end stage dry_run with exit 0" in capsys.readouterr().err
+
+
+def test_search_only_refuses_a_folder_that_holds_a_search(tmp_path, capsys):
+    setup = _attempt(tmp_path)
+    assert _search_only(setup) == 0
+    capsys.readouterr()
+    assert _search_only(setup) == run_case.EXIT["refused"]
+    assert "refused: --search-only: the run folder already holds a search command" in capsys.readouterr().err
+
+
+def test_search_only_refuses_another_commit(tmp_path, capsys):
+    setup = _attempt(tmp_path)
+    real = run_case.git
+    setup.hooks.git = lambda args: "0" * 40 if list(args)[:1] == ["rev-parse"] else real(args)
+    capsys.readouterr()
+    assert _search_only(setup) == run_case.EXIT["refused"]
+    assert "refused: --search-only: the attempt ran at another commit" in capsys.readouterr().err
