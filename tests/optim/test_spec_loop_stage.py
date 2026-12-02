@@ -567,6 +567,14 @@ def test_a_partial_condenser_gets_its_temperature_spec_made_and_the_start_pair_o
     ]
     reset = [x for x in lines if x["member"] == "Reset"]
     assert reset and reset[0]["block"] == "reset after the pre-round" and reset[0]["ok"]
+    # amendment 12, 12.2, item 1: the bind (seq 3 of the P4 run, a put inside a block)
+    # carries its read-back; the specification's Add writes no value and reads null
+    (bind,) = [x for x in lines if x["member"] == "SpecifiedStage"]
+    assert bind["value"] == "Condenser" and bind["read_back"] == "Condenser"
+    assert bind["read_back_ok"] is True
+    (add,) = [x for x in lines if x["member"] == "Specifications.Add"]
+    assert add["read_back"] is None and add["read_back_ok"] is None
+    assert [x["seq"] for x in lines] == sorted(x["seq"] for x in lines)
 
 
 def test_a_total_condenser_gets_its_type_written_with_the_solver_free():
@@ -699,8 +707,12 @@ def test_the_beds_come_from_the_last_reaction_step_with_the_d0_outlet(tmp_path):
     assert stg.beds_from_steps(tmp_path / "no steps", record) == []
 
 
-@pytest.mark.parametrize("volume", [None, 0.0, -1.0, float("nan"), float("inf"), True, "4"])
-def test_a_bed_volume_that_is_not_a_finite_number_above_zero_is_left_out(tmp_path, volume):
+@pytest.mark.parametrize(
+    "volume", [None, 0.0, -1.0, float("nan"), float("inf"), True, "4"]
+)
+def test_a_bed_volume_that_is_not_a_finite_number_above_zero_is_left_out(
+    tmp_path, volume
+):
     """A-S2's request of 2 Dec, 15:03: ``volume_m3`` stands in ``physical.json`` only as a
     finite number above 0 (``plain_base``'s folder check refuses any other value of the
     key); a bed whose read-back gave no volume keeps its other keys and loses this one."""

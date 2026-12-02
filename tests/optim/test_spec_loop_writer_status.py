@@ -885,9 +885,14 @@ def test_the_block_serves_the_steps_calls_hold_release_and_wait(tmp_path):
     """Review 4, item 2 (R-S1's request 1): the reaction step's ``_Steps`` form."""
     events = []
     session = _SolvingSession()
-    door = _door(tmp_path, session, lambda w, n: None, events=events)
-    door.sleep = lambda s: None
     bed = SimpleNamespace(TubeLengthValue=None)
+    door = _door(
+        tmp_path,
+        session,
+        lambda w, n: bed if (w, n) == ("operation", "Bed 1") else None,
+        events=events,
+    )
+    door.sleep = lambda s: None
     with door.block("reaction", part="reaction", round_=1, by="step:reaction") as block:
         assert block.case is session.case
         # a read through a registry id: an event, no write-log line
@@ -943,6 +948,8 @@ def test_the_block_serves_the_steps_calls_hold_release_and_wait(tmp_path):
         True,
     )
     assert first["source"] == "rule" and first["ref"] == "reaction"
+    # read back after the block's release (amendment 12, 12.2, item 1)
+    assert first["read_back"] == 2.5 and first["read_back_ok"] is True
     assert [x["ok"] for x in lines] == [True, False, False, False]
     kinds = [e for e, _ in events]
     assert "block_read" in kinds and "block_hold" in kinds and "block_release" in kinds
@@ -1138,3 +1145,534 @@ def test_a_refused_item_between_others_keeps_the_seqs_and_the_free_writes_need_a
     session.held_now, session.held = True, True  # a caller inside a held block
     with pytest.raises(SessionError, match="with the solver free"):
         door.write([split], part="round0", round_=1, by="builder")
+
+
+# -- the read-back of a block's writes (amendment 12, 12.2, item 1) -----------------------
+
+
+class _Bed:
+    """A bed whose length written under a held solver is dropped at the release when
+    ``drop`` is set (it then reads the value it had)."""
+
+    def __init__(self, session, length=1.0, *, drop=False):
+        self.session, self.TubeLengthValue, self.drop = session, length, drop
+        self.kept = length
+        session.on_release.append(self._released)
+
+    def __setattr__(self, name, value):
+        object.__setattr__(self, name, value)
+        if name == "TubeLengthValue" and not getattr(self, "drop", False):
+            object.__setattr__(self, "kept", value)
+
+    def _released(self):
+        object.__setattr__(self, "TubeLengthValue", self.kept)
+
+
+class _ReleasingSession(_HoldingSession):
+    """A holding session that runs hooks at each release and counts solver reads."""
+
+    def __init__(self):
+        super().__init__()
+        self.on_release, self.reads = [], 0
+        outer = self
+
+        class _Solver:
+            @property
+            def IsSolving(self):  # noqa: N802 - the COM name
+                outer.reads += 1
+                return False
+
+        self.case = SimpleNamespace(Solver=_Solver())
+
+    def release(self):
+        super().release()
+        for hook in self.on_release:
+            hook()
+
+
+class _Stream:
+    """A stream whose temperature keeps what ``SetValue`` writes."""
+
+    def __init__(self):
+        outer = self
+        self.value = None
+
+        class _T:
+            def SetValue(self, value, unit):  # noqa: N802 - the COM name
+                outer.value = value
+
+            def GetValue(self, unit):  # noqa: N802 - the COM name
+                return outer.value
+
+        self.Temperature = _T()
+
+
+def _block_door(tmp_path, session, objects, events=None):
+    return _door(
+        tmp_path, session, lambda word, name: objects.get((word, name)), events=events
+    )
+
+
+def test_a_put_in_a_free_block_is_read_back_once_the_solver_is_idle(tmp_path):
+    """Seq 3 of the P4 run (a put inside a block) gets its read-back on the line."""
+    events, session = [], _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
+    log = tmp_path / "loop" / "r1" / "write_log.jsonl"
+    with door.block("geometry", part="reaction", round_=1, by="step:reaction") as block:
+        block.call(
+            "pfr.TubeLengthValue.put",
+            lambda: setattr(bed, "TubeLengthValue", 2.5),
+            {"name": "Bed 1", "value": 2.5, "unit": "m", "ref": "a rule"},
+        )
+        assert not log.exists()  # the line waits for its read-back
+    (line,) = _jsonl(log)
+    assert line["ok"] is True and line["hold"] == 0
+    assert line["read_back"] == 2.5 and line["read_back_ok"] is True
+    names = [e for e, _ in events]
+    assert (
+        names.index("block_idle")
+        < names.index("block_read_back")
+        < names.index("block_end")
+    )
+    assert session.reads >= 1
+
+
+def test_a_held_blocks_values_are_read_back_after_its_release(tmp_path):
+    """A value dropped at the release (as fact F1's split was) reads back false; a kept
+    one reads back true; both lines carry the hold they were written under."""
+    session = _ReleasingSession()
+    dropped, kept = _Bed(session, drop=True), _Bed(session)
+    stream = _Stream()
+    door = _block_door(
+        tmp_path,
+        session,
+        {
+            ("operation", "Bed 1"): dropped,
+            ("operation", "Bed 2"): kept,
+            ("stream", "S1"): stream,
+        },
+    )
+    with door.block(
+        "sizing", part="reaction", round_=1, by="step:reaction", held=True
+    ) as block:
+        for name, bed in (("Bed 1", dropped), ("Bed 2", kept)):
+            block.call(
+                "pfr.TubeLengthValue.put",
+                lambda bed=bed: setattr(bed, "TubeLengthValue", 4.0),
+                {"name": name, "value": 4.0, "unit": "m"},
+            )
+        block.call(
+            "material_stream.Temperature.SetValue.call.3",
+            lambda: stream.Temperature.SetValue(40.0, "C"),
+            {"name": "S1", "value": 40.0, "unit": "C"},
+        )
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert [x["seq"] for x in lines] == [1, 2, 3] and {x["hold"] for x in lines} == {1}
+    assert (lines[0]["read_back"], lines[0]["read_back_ok"]) == (1.0, False)
+    assert (lines[1]["read_back"], lines[1]["read_back_ok"]) == (4.0, True)
+    assert (lines[2]["read_back"], lines[2]["read_back_ok"]) == (40.0, True)
+    assert session.releases == 1
+
+
+def test_a_call_that_writes_no_value_keeps_a_null_read_back_and_goes_in_at_once(
+    tmp_path,
+):
+    """Seq 2 of the P4 run (a call that writes no value) may read null; it goes into the
+    log at once when no earlier line waits."""
+    session = _ReleasingSession()
+    door = _block_door(tmp_path, session, {})
+    log = tmp_path / "loop" / "r1" / "write_log.jsonl"
+    with door.block("reset", part="column", round_=0, by="rule") as block:
+        block.call(
+            "column_flowsheet.Reset.call",
+            lambda: None,
+            {"object_name": "C-1", "ref": "a reset"},
+        )
+        (line,) = _jsonl(log)
+        assert line["read_back"] is None and line["read_back_ok"] is None
+    assert session.reads == 0  # nothing to read back: no wait for the solver
+
+
+def test_an_object_that_no_lookup_reaches_is_named_and_a_record_may_bring_its_read(
+    tmp_path,
+):
+    session = _ReleasingSession()
+    package = SimpleNamespace(PropertyPackageName="Package A")
+    door = _block_door(tmp_path, session, {})
+    record = {"name": "FP-1", "value": "Package B", "ref": "a test"}
+    with door.block("package", part="reaction", round_=1, by="step:reaction") as block:
+        block.call(
+            "fluid_package.PropertyPackageName.put",
+            lambda: setattr(package, "PropertyPackageName", "Package B"),
+            record,
+        )
+        block.call(
+            "fluid_package.PropertyPackageName.put",
+            lambda: None,
+            {**record, "name": "FP-2", "read": lambda: package.PropertyPackageName},
+        )
+    unreached, read = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert "unreached" in unreached["read_back"] and unreached["read_back_ok"] is None
+    assert read["read_back"] == "Package B" and read["read_back_ok"] is True
+
+
+def test_a_kinetic_reactions_value_is_read_back_through_the_reaction_package_manager(
+    tmp_path,
+):
+    session = _ReleasingSession()
+    reaction = SimpleNamespace(ReactionPhase=0)
+    asked = []
+
+    def item(name):
+        asked.append(name)
+        return reaction
+
+    session.case.BasisManager = SimpleNamespace(
+        ReactionPackageManager=SimpleNamespace(Reactions=SimpleNamespace(Item=item))
+    )
+    door = _block_door(tmp_path, session, {})
+    with door.block(
+        "law", part="reaction", round_=1, by="step:reaction", held=True
+    ) as block:
+        block.call(
+            "kinetic_reaction.ReactionPhase.put",
+            lambda: setattr(reaction, "ReactionPhase", 1),
+            {"name": "Rxn-1", "value": 1, "ref": "a rule"},
+        )
+    (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert line["read_back"] == 1 and line["read_back_ok"] is True
+    assert asked == ["Rxn-1"]  # a fresh handle by name, after the release
+
+
+def test_a_member_written_twice_before_its_read_back_names_the_later_line(tmp_path):
+    session = _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed})
+    with door.block(
+        "trials", part="reaction", round_=1, by="step:reaction", held=True
+    ) as block:
+        for length in (2.0, 3.0):
+            block.call(
+                "pfr.TubeLengthValue.put",
+                lambda v=length: setattr(bed, "TubeLengthValue", v),
+                {"name": "Bed 1", "value": length, "unit": "m"},
+            )
+    first, second = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert first["read_back"] == {"overwritten_by": 2} and first["read_back_ok"] is None
+    assert second["read_back"] == 3.0 and second["read_back_ok"] is True
+
+
+def test_free_values_are_read_back_before_a_new_hold_and_lines_keep_their_order(
+    tmp_path,
+):
+    events, session = [], _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
+    with door.block("steps", part="reaction", round_=1, by="step:reaction") as block:
+        block.call(
+            "pfr.TubeLengthValue.put",
+            lambda: setattr(bed, "TubeLengthValue", 2.0),
+            {"name": "Bed 1", "value": 2.0},
+        )
+        with pytest.raises(wr.DoorRefused):
+            block.call(
+                "pfr.TubeLengthValue.put", lambda: None, {"name": "Bed 1", "ref": ""}
+            )
+        block.hold()
+        block.call(
+            "pfr.TubeLengthValue.put",
+            lambda: setattr(bed, "TubeLengthValue", 5.0),
+            {"name": "Bed 1", "value": 5.0},
+        )
+        block.release()
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert [x["seq"] for x in lines] == [1, 2, 3]
+    assert [x["read_back_ok"] for x in lines] == [True, None, True]
+    assert [x["hold"] for x in lines] == [0, 0, 1]
+    names = [e for e, _ in events]
+    assert names.index("block_read_back") < names.index("block_hold")
+
+
+def test_a_block_that_ends_by_an_error_writes_its_lines_without_a_read_back(tmp_path):
+    events, session = [], _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
+    with pytest.raises(RuntimeError, match="the step's own error"):
+        with door.block(
+            "a step", part="reaction", round_=1, by="step:reaction", held=True
+        ):
+            raise RuntimeError("the step's own error")
+    with pytest.raises(RuntimeError, match="the step's own error"):
+        with door.block(
+            "another", part="reaction", round_=1, by="step:reaction", held=True
+        ) as block:
+            block.call(
+                "pfr.TubeLengthValue.put",
+                lambda: setattr(bed, "TubeLengthValue", 2.0),
+                {"name": "Bed 1", "value": 2.0},
+            )
+            raise RuntimeError("the step's own error")
+    (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert line["ok"] is True
+    assert line["read_back"] == {"not_read": "the block ended by an error"}
+    assert line["read_back_ok"] is None
+    assert session.releases == 2 and not session.held_now
+    read = [r for e, r in events if e == "block_read_back"]
+    assert read and read[-1]["read"] is False
+
+
+def test_a_read_back_deadline_in_a_block_still_writes_every_line(tmp_path):
+    session = _ReleasingSession()
+    bed = _Bed(session)
+    fired = []
+
+    @contextmanager
+    def deadline(seconds):
+        if seconds == wr.READ_BACK_S and not fired:  # the read-back's, at its start
+            fired.append(seconds)
+            raise TimeoutError("the stand-in's read-back deadline")
+        yield
+
+    session.deadline = deadline
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed})
+    door.release_deadline_s = wr.READ_BACK_S / 2  # the wait for the solver passes
+    with pytest.raises(TimeoutError):
+        with door.block("geometry", part="reaction", round_=1, by="step:reaction") as b:
+            b.call(
+                "pfr.TubeLengthValue.put",
+                lambda: setattr(bed, "TubeLengthValue", 2.0),
+                {"name": "Bed 1", "value": 2.0},
+            )
+    (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert line["seq"] == 1 and line["ok"] is True and fired
+    assert line["read_back"] == {"not_read": "the read-back ended (TimeoutError)"}
+    assert line["read_back_ok"] is None
+
+
+# -- the review of the read-back (amendment 12, 12.2, item 1) ------------------------------
+
+
+def test_an_object_written_by_its_name_is_read_back_by_its_name(tmp_path):
+    """Finding 1: a reaction set is attached as an object and logged by its name (as
+    R-S1's step does); the read-back compares the object's name."""
+    session = _ReleasingSession()
+    beds = {name: SimpleNamespace(ReactionSet=None) for name in ("Bed 1", "Bed 2")}
+    door = _block_door(
+        tmp_path, session, {("operation", name): bed for name, bed in beds.items()}
+    )
+    with door.block(
+        "attach", part="reaction", round_=1, by="step:reaction", held=True
+    ) as block:
+        for name, attached in (("Bed 1", "Set A"), ("Bed 2", "Set B")):
+            block.call(
+                "pfr.ReactionSet.put",
+                lambda bed=beds[name], s=attached: setattr(
+                    bed, "ReactionSet", SimpleNamespace(name=s)
+                ),
+                {"name": name, "value": "Set A", "ref": "the attach"},
+            )
+    right, wrong = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert (right["read_back"], right["read_back_ok"]) == ("Set A", True)
+    assert (wrong["read_back"], wrong["read_back_ok"]) == ("Set B", False)
+
+
+class _BasisManager:
+    """A basis manager whose ``EndBasisChange`` raises ``fails`` times, and a reaction
+    package manager that counts the reactions it is asked for."""
+
+    def __init__(self, reaction, *, fails=0):
+        self.fails, self.asked = fails, []
+
+        def item(name):
+            self.asked.append(name)
+            return reaction
+
+        self.ReactionPackageManager = SimpleNamespace(
+            Reactions=SimpleNamespace(Item=item)
+        )
+
+    def StartBasisChange(self):  # noqa: N802 - the COM name
+        pass
+
+    def EndBasisChange(self):  # noqa: N802 - the COM name
+        if self.fails:
+            self.fails -= 1
+            raise RuntimeError("EndBasisChange failed")
+
+
+def _law_block(door, bm, reaction):
+    """R-S1's order in one held block: the change, a value of the law, its end (which may
+    raise: then an undo tries the end once more and releases, as R-S1's step does)."""
+    with door.block(
+        "law", part="reaction", round_=1, by="step:reaction", held=True
+    ) as block:
+        block.call("basis_manager.StartBasisChange.call", bm.StartBasisChange, {})
+        block.call(
+            "kinetic_reaction.ReactionPhase.put",
+            lambda: setattr(reaction, "ReactionPhase", 1),
+            {"name": "Rxn-1", "value": 1, "ref": "a rule"},
+        )
+        try:
+            block.call("basis_manager.EndBasisChange.call", bm.EndBasisChange, {})
+        except RuntimeError:
+            with pytest.raises(RuntimeError):
+                block.call("basis_manager.EndBasisChange.call", bm.EndBasisChange, {})
+            block.release()
+
+
+def test_nothing_is_read_while_a_basis_change_of_the_block_is_open(tmp_path):
+    """Finding 2: an undo whose EndBasisChange fails releases the solver with the change
+    still open; the door then reads nothing (no Reactions.Item), and says why."""
+    session = _ReleasingSession()
+    reaction = SimpleNamespace(ReactionPhase=0)
+    bm = _BasisManager(reaction, fails=2)
+    session.case.BasisManager = bm
+    door = _block_door(tmp_path, session, {})
+    _law_block(door, bm, reaction)
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    (law,) = [x for x in lines if x["member"] == "ReactionPhase"]
+    assert law["read_back"] == {"not_read": "a basis change is open"}
+    assert law["read_back_ok"] is None and bm.asked == []
+    assert [x["seq"] for x in lines] == [1, 2, 3, 4] and session.releases == 1
+
+
+def test_after_the_basis_change_ends_the_law_is_read_back(tmp_path):
+    session = _ReleasingSession()
+    reaction = SimpleNamespace(ReactionPhase=0)
+    bm = _BasisManager(reaction)
+    session.case.BasisManager = bm
+    door = _block_door(tmp_path, session, {})
+    _law_block(door, bm, reaction)
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    (law,) = [x for x in lines if x["member"] == "ReactionPhase"]
+    assert law["read_back"] == 1 and law["read_back_ok"] is True
+    assert bm.asked == ["Rxn-1"]
+
+
+def test_a_value_write_whose_record_gives_no_value_keeps_its_read_unjudged(tmp_path):
+    """Finding 3: with no value in the record the read is kept and not judged."""
+    session = _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed})
+    with door.block("geometry", part="reaction", round_=1, by="step:reaction") as block:
+        block.call(
+            "pfr.TubeLengthValue.put",
+            lambda: setattr(bed, "TubeLengthValue", 2.0),
+            {"name": "Bed 1", "unit": "m"},
+        )
+    (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert line["read_back"] == {
+        "read": 2.0,
+        "unjudged": "the call's record gives no value",
+    }
+    assert line["read_back_ok"] is None
+
+
+def test_the_door_takes_no_other_write_or_block_while_a_block_is_open(tmp_path):
+    """Note 4: a write or a second block inside an open block would put its lines before
+    the block's waiting ones; both are refused, and the door is free after the block."""
+    session = _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed})
+    with door.block("first", part="reaction", round_=1, by="step:reaction") as block:
+        block.call(
+            "pfr.TubeLengthValue.put",
+            lambda: setattr(bed, "TubeLengthValue", 2.0),
+            {"name": "Bed 1", "value": 2.0},
+        )
+        with pytest.raises(SessionError, match="is open"):
+            door.write([], part="reaction", round_=1, by="rule")
+        with pytest.raises(SessionError, match="is open"):
+            with door.block("second", part="reaction", round_=1, by="rule"):
+                pass
+    with door.block("third", part="reaction", round_=1, by="rule"):
+        pass
+    (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert line["seq"] == 1 and line["read_back_ok"] is True
+
+
+def test_a_block_takes_no_call_and_no_hold_after_its_end(tmp_path):
+    """Note 6: a call after the block's end is refused and logged at once."""
+    session = _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed})
+    with door.block("ended", part="reaction", round_=1, by="step:reaction") as block:
+        pass
+    with pytest.raises(wr.DoorRefused, match="the block has ended"):
+        block.call(
+            "pfr.TubeLengthValue.put",
+            lambda: setattr(bed, "TubeLengthValue", 2.0),
+            {"name": "Bed 1", "value": 2.0},
+        )
+    with pytest.raises(SessionError, match="has ended"):
+        block.hold()
+    (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert line["ok"] is False and "the block has ended" in line["error"]["text"]
+    assert bed.TubeLengthValue == 1.0 and session.holds == 0
+
+
+def test_a_free_block_whose_case_is_gone_ends_without_a_wait(tmp_path):
+    """Note 7: HYSYS ended inside the block and the step caught its error; the block's
+    end writes the lines without a read and raises nothing."""
+    session = _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed})
+    with door.block("geometry", part="reaction", round_=1, by="step:reaction") as block:
+        block.call(
+            "pfr.TubeLengthValue.put",
+            lambda: setattr(bed, "TubeLengthValue", 2.0),
+            {"name": "Bed 1", "value": 2.0},
+        )
+        session.case = None
+    (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert line["read_back"] == {"not_read": "no case is open"}
+    assert line["read_back_ok"] is None and session.reads == 0
+
+
+class _ComError(Exception):
+    """A COM error with its HRESULT, as pywin32's ``com_error`` carries it."""
+
+    def __init__(self, hresult):
+        super().__init__(hresult, "stand-in", None, None)
+        self.hresult = hresult
+
+
+def test_a_read_that_raises_because_hysys_is_gone_reads_null(tmp_path):
+    """Note 7: after a deadline's kill a read raises RPC_S_CALL_FAILED; that tells nothing
+    of the write."""
+    session = _ReleasingSession()
+    door = _block_door(tmp_path, session, {})
+
+    def gone():
+        raise _ComError(-2147023170)
+
+    with door.block("package", part="reaction", round_=1, by="step:reaction") as block:
+        block.call(
+            "fluid_package.PropertyPackageName.put",
+            lambda: None,
+            {"name": "FP-1", "value": "Package B", "ref": "a test", "read": gone},
+        )
+    (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert line["read_back"]["not_read"] == "HYSYS is gone"
+    assert line["read_back_ok"] is None
+
+
+def test_a_bare_setvalue_is_read_back_through_getvalue(tmp_path):
+    """Note 8: ``real_variable.SetValue`` is read back through ``GetValue``."""
+    session = _ReleasingSession()
+    door = _block_door(tmp_path, session, {})
+    with door.block("a variable", part="column", round_=1, by="rule") as block:
+        block.call(
+            "real_variable.SetValue.call",
+            lambda: None,
+            {
+                "name": "V-1",
+                "value": 2.0,
+                "unit": "kPa",
+                "ref": "a rule",
+                "obj": _Var(2.0),
+            },
+        )
+    (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert line["read_back"] == 2.0 and line["read_back_ok"] is True

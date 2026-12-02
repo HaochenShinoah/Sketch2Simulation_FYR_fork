@@ -445,6 +445,11 @@ def prepare_column(
                     "object_name": spec_name,
                     "member": "SpecifiedStage",
                     "access": "put",
+                    # the stage is written as an object and named by its name; the
+                    # door reads it back through SpecifiedStage (verified) after the
+                    # block (amendment 12, 12.2, item 1)
+                    "value": "Condenser",
+                    "read": lambda: str(spec.SpecifiedStage.name),
                 },
             )
             bound = str(
