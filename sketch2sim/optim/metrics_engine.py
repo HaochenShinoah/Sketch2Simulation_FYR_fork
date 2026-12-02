@@ -60,6 +60,8 @@ __all__ = [
     "FLAG_UTILITIES_FROM_BUILD",
     "METRIC_KEYS",
     "READ_MEMBERS",
+    "SCREENING_SCOPE",
+    "SCREENING_VERSION",
     "VERSION",
     "EnergyStreamPlan",
     "EnginePlan",
@@ -75,6 +77,28 @@ hand when a code change can change a row (schemas 12)."""
 
 SCOPED_VERSION = "e2-4-cs4-capex"
 FULL_STUDY_VERSION = "e2-5-cs4-full-study"
+SCREENING_VERSION = "e2-6-screening"
+"""The engine built with ``costing_scope="screening"`` (sprint A-S2): CapEx is
+the screening estimate by equipment class of ``screening_sizing``."""
+
+SCREENING_SCOPE = "screening"
+_SCREENING_PRICING = "sketch2sim.optim.screening_sizing"
+"""The only module whose rule prices the screening scope (review S2, sprint A-S2)."""
+SCREENING_FLOW_PREFIX = "screening:"
+"""Prefix of the screening scope's component-flow read keys (``screening:<stream>/<component>``)."""
+REFRIGERATION_CO2E_APPROVED = True
+"""Amendment 3: the CO2e rule for a refrigeration load (A-S2's question 3), approved by
+Haochen on 1 Dec 2026 at about 22:45. Were it False, a point with a refrigeration load
+would be a failed evaluation (amendment 1, rule 4): OpEx and CapEx computed, energy and
+CO2e leaving the load out, and the row saying why."""
+
+FLAG_UTILITY_FALLBACK = "utility_fallback"
+FLAG_FEED_EXCLUDED = "feed_cost_excluded_no_price"
+
+FLAG_STRICT_NO_TABLE = (
+    "no strict cost table: the class-based strict path covers the development "
+    "case's unit set only"
+)
 
 
 def full_study_selected(settings: Mapping[str, Any]) -> bool:
@@ -711,6 +735,8 @@ class MetricsEngine:
         cost_table: Mapping[
             str, tuple[sizing.CostSpec, ...] | str
         ] = sizing.CS4_COST_TABLE,
+        costing_scope: str | None = None,
+        material_classes: Mapping[str, str] | None = None,
     ) -> None:
         self._digest = _frozen_digest(settings)
         # A caller can retain its input dictionaries. Size and cost each row
@@ -719,6 +745,35 @@ class MetricsEngine:
         settings = self._settings
         if not isinstance(plan, EnginePlan):
             raise MetricsError(f"plan must be an EnginePlan, got {plan!r}")
+        self._screening_reads: dict[str, tuple[str, ...]] | None = None
+        self._strict_table: dict[str, Any] | None = None
+        self._strict_static_gaps: tuple[str, ...] = ()
+        # Sprint A-S2: the screening scope (CapEx by equipment class). The default
+        # None keeps every strict path exactly as it was.
+        if costing_scope not in (None, SCREENING_SCOPE):
+            raise MetricsError(
+                f"costing_scope must be None or {SCREENING_SCOPE!r}, got {costing_scope!r}"
+            )
+        screening = costing_scope == SCREENING_SCOPE
+        self._costing_scope = costing_scope
+        # Rule 1 (Haochen, 1 Dec 2026): one material class per unit for the whole
+        # run; given by the launcher (from the run folder), or decided at the first
+        # priced point (the base row). Not in the configuration hash, so a resumed
+        # run that passes the stored classes keeps its identity.
+        if material_classes is not None and not screening:
+            raise MetricsError("material_classes belong to the screening scope")
+        self._materials: dict[str, str] | None = (
+            None if material_classes is None else dict(material_classes)
+        )
+        self._materials_evidence: dict[str, Any] | None = None
+        self._materials_basis = "given" if material_classes is not None else None
+        if screening and (
+            plan.costing_binding is not None or full_study_selected(settings)
+        ):
+            raise MetricsError(
+                f"{_REFUSAL_PREFIX}: the screening scope takes no cs4 costing binding "
+                "and no full-study workbook"
+            )
         full_study = full_study_selected(settings)
         if full_study != isinstance(plan.costing_binding, FullStudyCostingBinding):
             raise MetricsError(
@@ -779,7 +834,7 @@ class MetricsEngine:
             except MetricsError as exc:
                 raise MetricsError(f"{_REFUSAL_PREFIX}: {stream.key}: {exc}") from exc
             family = metrics.utility_family(row)
-            if family == "refrigeration":
+            if family == "refrigeration" and not screening:
                 raise MetricsError(
                     f"{_REFUSAL_PREFIX}: {stream.key} uses Refrigeration, whose COP "
                     "needs a hot-side temperature that no row gives (the cold side is "
@@ -821,6 +876,47 @@ class MetricsEngine:
         if absent:
             raise MetricsError(f"{_REFUSAL_PREFIX}: the cost table lacks {absent}")
         self._cost_table = deepcopy({unit: cost_table[unit] for unit in plan.units})
+        # The screening table carries its own sizing and pricing rule (the module
+        # screening_sizing, attribute ``pricing`` of the table build_cost_table
+        # returns), so E2 still imports only K's modules, metrics and economics.
+        self._pricing = getattr(cost_table, "pricing", None) if screening else None
+        if screening:
+            if getattr(self._pricing, "__name__", None) != _SCREENING_PRICING:
+                self._pricing = None
+            if self._pricing is None:
+                raise MetricsError(
+                    f"{_REFUSAL_PREFIX}: the screening scope needs the table of "
+                    "screening_sizing.build_cost_table, which carries its pricing rule"
+                )
+            for unit, specs in self._cost_table.items():
+                if not isinstance(specs, str) and not all(
+                    isinstance(s, self._pricing.ScreeningSpec) for s in specs
+                ):
+                    raise MetricsError(
+                        f"{_REFUSAL_PREFIX}: the screening scope needs the table of "
+                        f"screening_sizing.build_cost_table; {unit} is not from it"
+                    )
+            self.version = SCREENING_VERSION
+            if self._materials is not None:
+                # Delta review, item 5: given classes fit this table exactly, or a unit
+                # would be priced as carbon steel without a word.
+                priced = {u for u, s in self._cost_table.items() if not isinstance(s, str) and s}
+                known = {self._pricing.CARBON_STEEL, self._pricing.STAINLESS_STEEL}
+                problems = []
+                if priced - set(self._materials):
+                    problems.append(f"no class for {sorted(priced - set(self._materials))}")
+                if set(self._materials) - priced:
+                    problems.append(
+                        f"classes for units not in the table {sorted(set(self._materials) - priced)}"
+                    )
+                unknown = sorted({str(m) for m in self._materials.values()} - known)
+                if unknown:
+                    problems.append(f"unknown classes {unknown}")
+                if problems:
+                    raise MetricsError(
+                        f"{_REFUSAL_PREFIX}: the given material classes do not fit the "
+                        f"cost table: {'; '.join(problems)}"
+                    )
         self._scope = "cs4" if plan.costing_binding is not None else None
         if plan.costing_binding:
             actual_duties = {
@@ -839,7 +935,14 @@ class MetricsEngine:
                 self.version = FULL_STUDY_VERSION
                 self._scope = "cs4_full_study"
         try:
-            gaps = sizing.cost_table_gaps(settings, self._cost_table, scope=self._scope)
+            # The screening scope lists its own gaps below (_screening_build).
+            gaps = (
+                ()
+                if screening
+                else sizing.cost_table_gaps(
+                    settings, self._cost_table, scope=self._scope
+                )
+            )
         except MetricsError as exc:
             raise MetricsError(f"{_REFUSAL_PREFIX}: {exc}") from exc
         for name, weight in plan.molecular_weights.items():
@@ -860,6 +963,19 @@ class MetricsEngine:
             configuration["phase_reads"] = {
                 g: asdict(r) for g, r in PHASE_READS.items()
             }
+        if screening:
+            configuration["costing_scope"] = SCREENING_SCOPE
+            configuration["screening_pricing"] = self._pricing.__name__
+            configuration["screening_defaults_sha256"] = (
+                self._pricing.screening_defaults_sha256()
+            )
+            if any(
+                metrics.utility_family(row) == "refrigeration"
+                for row in self._resolved.values()
+            ):
+                # Delta review, item 3: the CO2e rule of a refrigeration load is part
+                # of what a row means; a plant without one keeps its hash.
+                configuration["refrigeration_co2e_approved"] = REFRIGERATION_CO2E_APPROVED
         self._configuration_sha256 = hashlib.sha256(
             json.dumps(
                 configuration,
@@ -870,15 +986,46 @@ class MetricsEngine:
             ).encode("utf-8")
         ).hexdigest()
         self._utilities = {s.key: s.utility for s in plan.energy_streams}
+        # Amendment 3 (a), Haochen 1 Dec 2026: in the screening scope a purchased
+        # feed with no price row is left out of OpEx, flagged at every point.
+        prices = settings.get("prices") if isinstance(settings.get("prices"), Mapping) else {}
+        self._unpriced_feeds: tuple[StreamPlan, ...] = (
+            tuple(
+                f
+                for f in plan.feeds
+                if not isinstance(prices.get(f.material), Mapping)
+                or prices[f.material].get("value") is None
+            )
+            if screening
+            else ()
+        )
         rows_used = sorted(set(self._resolved.values()))
         credit_components = sorted(
             {c for s in (plan.credited_streams or ()) for c in s.components}
         )
-        self._energy_rows = energy_co2e.read_rows(settings, rows_used)
+        self._refrigeration_keys = tuple(
+            sorted(
+                key
+                for key, row in self._resolved.items()
+                if metrics.utility_family(row) == "refrigeration"
+            )
+        )
+        energy_rows_used = rows_used
+        if self._refrigeration_keys:  # only in the screening scope (refused above)
+            energy_rows_used = sorted(
+                {
+                    ("Electricity" if REFRIGERATION_CO2E_APPROVED else None)
+                    if metrics.utility_family(r) == "refrigeration"
+                    else r
+                    for r in rows_used
+                }
+                - {None}
+            )
+        self._energy_rows = energy_co2e.read_rows(settings, energy_rows_used)
         self._opex_rows = opex.read_rows(
             settings,
             rows_used,
-            [f.material for f in plan.feeds],
+            [f.material for f in plan.feeds if f not in self._unpriced_feeds],
             credit_components=credit_components,
         )
         missing = {
@@ -890,11 +1037,19 @@ class MetricsEngine:
         if plan.credited_streams is None:
             missing.add(opex.MISSING_CREDITED_STREAMS)
 
-        capital_gaps = set(gaps) | _fixed_size_gaps(
-            self._plan, self._cost_table, self._resolved, utilities, settings
+        capital_gaps = set(gaps) | (
+            set()
+            if screening
+            else _fixed_size_gaps(
+                self._plan, self._cost_table, self._resolved, utilities, settings
+            )
         )
         temperature_names = set()
-        for specs in self._cost_table.values():
+        if screening:
+            screening_gaps, temperature_names = self._screening_build(settings)
+            capital_gaps |= screening_gaps
+            missing |= screening_gaps
+        for specs in () if screening else self._cost_table.values():
             if isinstance(specs, str):
                 continue
             for spec in specs:
@@ -930,17 +1085,353 @@ class MetricsEngine:
                 )
         drives = set(self._drive_gaps.values())
         operating, operating_conditional = _opex_input_gaps(
-            self._opex_rows, self._plan, families, heating_bases, drives
+            self._opex_rows,
+            replace(
+                self._plan,
+                feeds=tuple(f for f in self._plan.feeds if f not in self._unpriced_feeds),
+            )
+            if self._unpriced_feeds
+            else self._plan,
+            families,
+            heating_bases,
+            drives,
         )
         emissions, emissions_conditional = _co2_input_gaps(
-            self._energy_rows, families, heating_bases, drives
+            self._energy_rows,
+            {
+                name: ("electricity" if family == "refrigeration" else family)
+                for name, family in families.items()
+                if family != "refrigeration" or REFRIGERATION_CO2E_APPROVED
+            },
+            heating_bases,
+            drives,
         )
+        if self._refrigeration_keys and REFRIGERATION_CO2E_APPROVED:
+            emissions = set(emissions) | self._refrigeration_gaps(settings)
         self._missing_by_objective = _objective_map(
             capex_MUSD=capital_gaps, opex_MUSD_y=operating, co2e_kg_t=emissions
         )
         self._conditional_by_objective = _objective_map(
             opex_MUSD_y=operating_conditional, co2e_kg_t=emissions_conditional
         )
+
+    def _screening_build(self, settings: Mapping[str, Any]) -> tuple[set[str], set[str]]:
+        """The screening scope's static gaps and stream temperatures (sprint A-S2).
+
+        Setup errors raise (a class the workbook lacks, an item whose planned
+        utility contradicts its class); a gap every point would share is listed,
+        as the strict scopes list theirs, so the loop refuses at its start.
+        """
+        plan = self._plan
+        groups = {s.key: s.group for s in plan.energy_streams}
+        power_units = {s.unit for s in plan.energy_streams if s.group == "power_kW"}
+        families = {
+            "heater": ("steam",),
+            "cooler": ("cooling_water", "refrigeration"),
+            "fired_heater": ("fired_heat",),
+            "condenser": ("cooling_water", "refrigeration"),
+            "reboiler": ("steam",),
+        }
+        utilities = settings.get("utilities", {})
+        gaps: set[str] = set()
+        for unit, specs in self._cost_table.items():
+            if isinstance(specs, str):
+                continue
+            for spec in specs:
+                try:
+                    metrics.correlation_row(settings, spec.equipment_class)
+                except MetricsError as exc:
+                    raise MetricsError(f"{_REFUSAL_PREFIX}: {exc}") from exc
+                for rows in (self._pricing.CLASS_ROWS, self._pricing.CLASS_ROWS_SS):
+                    row = rows.get(spec.equipment_class)
+                    if row and row.get("pressure_profile"):
+                        try:
+                            self._pricing.a3_branches(
+                                settings, row["pressure_profile"], row["pressure_sides"]
+                            )
+                        except MetricsError:
+                            gaps.add(
+                                "capex_inputs.pressure_branches."
+                                f"{row['pressure_profile']}"
+                            )
+                kind, role = spec.kind, spec.role
+                duty_role = role if role in ("condenser", "reboiler") else kind
+                if duty_role in families:
+                    row = self._resolved.get(spec.key)
+                    if row is None or groups.get(spec.key) != "duties_kW":
+                        gaps.add(f"{spec.key}: no planned duty read for this item")
+                        continue
+                    family = metrics.utility_family(row)
+                    if family not in families[duty_role]:
+                        raise MetricsError(
+                            f"{_REFUSAL_PREFIX}: {spec.key} is priced as "
+                            f"{spec.equipment_class!r} but its utility {row!r} is "
+                            f"{family} (give build_cost_table the units' utilities)"
+                        )
+                    utility_row = utilities.get(row)
+                    if duty_role != "fired_heater" and (
+                        not isinstance(utility_row, Mapping)
+                        or utility_row.get("supply_T_C") is None
+                    ):
+                        gaps.add(f"utilities.{row}.supply_T_C")
+                    service = {
+                        "condenser": self._pricing.SERVICE_CONDENSER,
+                        "reboiler": self._pricing.SERVICE_REBOILER,
+                    }.get(duty_role)
+                    if service is not None and sizing.service_u(settings, service)[0] is None:
+                        gaps.add(f"sizing.u_by_service_W_m2K.{service}")
+                elif kind in ("pump", "compressor") and unit not in power_units:
+                    gaps.add(f"{spec.key}: no planned power read for this item")
+                elif kind == "column" and unit not in plan.columns:
+                    gaps.add(f"{unit}: the stage count is not in the plan")
+                elif kind == "reactor_vessel":
+                    gaps.add(
+                        f"{spec.key}: no qualified volume read or residence-time rule"
+                    )
+        requests = self._pricing.read_requests(self._cost_table)
+        absent = sorted(set(plan.components) - set(plan.molecular_weights))
+        if requests["flows"] and absent:
+            gaps.add(f"plan.molecular_weights lacks {', '.join(absent)}")
+        for path in (
+            ("sizing", "dT_min_C"),
+            ("sizing", "holdup_min_reflux"),
+            ("sizing", "holdup_min_feed"),
+            ("sizing", "vessel_L_over_D"),
+            ("sizing", "flooding_fraction"),
+            ("economics", "contingency_fee_factor"),
+            ("economics", "cepci_target"),
+        ):
+            try:
+                metrics.setting_number(settings, *path)
+            except MetricsError:
+                gaps.add(".".join(path))
+        self._screening_reads = requests
+        # The strict class path beside the screening value (brief A-S2, step 6).
+        if set(plan.units) == set(sizing.CS4_COST_TABLE):
+            self._strict_table = deepcopy(dict(sizing.CS4_COST_TABLE))
+            try:
+                self._strict_static_gaps = sizing.cost_table_gaps(
+                    settings, self._strict_table, scope=None
+                )
+            except MetricsError as exc:
+                self._strict_static_gaps = (str(exc),)
+        else:
+            self._strict_static_gaps = (FLAG_STRICT_NO_TABLE,)
+        return gaps, set()
+
+    def _strict_capex(self, duties, powers, temperatures, beds):
+        """The class-based strict CapEx beside the screening value, or None and why."""
+        if self._strict_table is None or self._strict_static_gaps:
+            return None, tuple(self._strict_static_gaps)
+        items, _, _ = sizing.size_items(
+            self._settings,
+            self._strict_table,
+            duties_kW=duties,
+            powers_kW=powers,
+            utilities=self._resolved,
+            stream_T_C=temperatures,
+            bed_volumes_m3=beds,
+            beds=self._plan.beds,
+            compressor_efficiency=self._plan.compressor_efficiency,
+            columns=self._plan.columns,
+        )
+        capex, _, missing = sizing.capex_or_missing(self._settings, items)
+        return capex, missing
+
+    def _screening_capex(self, results, duties, powers, temperatures, flows, beds):
+        """Size and price every item of the screening table at one point."""
+        settings = self._settings
+        pressures = {
+            key: None if value is None else self._number("costing_stream_P_kPa", key, value)
+            for key, value in (self._group(results, "costing_stream_P_kPa") or {}).items()
+        }
+        # The screening temperatures are costing reads, taken after stage 1.
+        temperatures = {
+            **(temperatures or {}),
+            **{
+                key: None if value is None else self._number("costing_stream_T_C", key, value)
+                for key, value in (self._group(results, "costing_stream_T_C") or {}).items()
+            },
+        }
+        components = set(self._plan.components)
+        stream_flows: dict[str, dict[str, float]] = {}
+        for key, value in flows.items():
+            if key.startswith(SCREENING_FLOW_PREFIX):
+                stream, _, component = key[len(SCREENING_FLOW_PREFIX) :].rpartition("/")
+                stream_flows.setdefault(stream, {})[component] = value
+        # A stream with any component unread is left out: its sizes wait, flagged.
+        stream_flows = {s: c for s, c in stream_flows.items() if set(c) == components}
+        items, sizes, size_flags = self._pricing.size_screening(
+            settings,
+            self._cost_table,
+            duties_kW=duties,
+            powers_kW=powers,
+            utilities=self._resolved,
+            stream_T_C=temperatures,
+            stream_P_kPa=pressures,
+            stream_flows_kmol_h=stream_flows,
+            molecular_weights=self._plan.molecular_weights,
+            bed_volumes_m3=beds,
+            columns=self._plan.columns,
+            compressor_efficiency=self._plan.compressor_efficiency,
+        )
+        basis = self._materials_basis
+        if self._materials is None:
+            self._materials_evidence = self._pricing.material_classes(
+                self._cost_table, temperatures
+            )
+            self._materials = {
+                unit: entry["material"] for unit, entry in self._materials_evidence.items()
+            }
+            basis, self._materials_basis = "decided at this point", "decided at an earlier point"
+        unknown = sorted(
+            {m for m in self._materials.values()}
+            - {self._pricing.CARBON_STEEL, self._pricing.STAINLESS_STEEL}
+        )
+        if unknown:
+            raise MetricsError(f"unknown material classes {unknown}")
+        priced = self._pricing.price_screening(settings, items, materials=self._materials)
+        screening_flags = {
+            unit: sorted(set(size_flags.get(unit, ())) | set(priced.flags_by_unit.get(unit, ())))
+            for unit in sorted(set(size_flags) | set(priced.flags_by_unit))
+        }
+        strict, strict_missing = self._strict_capex(duties, powers, temperatures, beds)
+        return {
+            "capex_MUSD": priced.capex_MUSD,
+            "capex_by_unit": priced.by_unit_MUSD,
+            "missing": priced.missing,
+            "sizes": sizes,
+            "flags": screening_flags,
+            "breakdown": {
+                "capex_basis": self._pricing.CAPEX_BASIS,
+                "capex_screening_by_unit_MUSD": priced.by_unit_MUSD,
+                "capex_screening_items": priced.items,
+                "capex_screening_edge_items": list(priced.edge_items),
+                "capex_screening_parallel_items": list(priced.parallel_items),
+                "capex_screening_edge_share": priced.edge_share,
+                "screening_flags": screening_flags,
+                "screening_defaults_sha256": self._pricing.screening_defaults_sha256(),
+                "screening_material_classes": dict(self._materials),
+                "screening_material_basis": basis,
+                "screening_material_evidence": self._materials_evidence,
+                "capex_strict_MUSD": strict,
+                "capex_strict_missing": [] if strict is not None else list(strict_missing),
+            },
+        }
+
+    def _refrigeration_gaps(self, settings: Mapping[str, Any]) -> set[str]:
+        """Amendment 3 (b)'s inputs, checked at build (delta review, item 4): a gap
+        that every point with a refrigeration load would share is listed, so the loop
+        refuses at its start instead of stopping at the first such row."""
+        gaps: set[str] = set()
+        numbers: dict[str, float] = {}
+        for name in ("refrigeration_cop_fraction", "dT_min_C", "electric_drive_efficiency_compressor"):
+            try:
+                numbers[name] = metrics.setting_number(settings, "sizing", name)
+            except (MetricsError, KeyError):
+                gaps.add(f"sizing.{name} (the COP of a refrigeration load)")
+        if numbers.get("refrigeration_cop_fraction", 1.0) <= 0:
+            gaps.add("sizing.refrigeration_cop_fraction (the COP of a refrigeration load: above 0)")
+        utilities = settings.get("utilities")
+        utilities = utilities if isinstance(utilities, Mapping) else {}
+        water = [n for n in utilities if metrics.UTILITY_FAMILIES.get(n) == "cooling_water"]
+        back = None
+        if not water:
+            gaps.add("utilities.Cooling Water (the hot side of a refrigeration load's COP)")
+        else:
+            try:
+                back = metrics.row_value(
+                    utilities[water[0]], "return_T_C", path=f"utilities.{water[0]}"
+                )
+            except (MetricsError, KeyError, AttributeError):
+                back = None
+            if back is None:
+                gaps.add(f"utilities.{water[0]}.return_T_C (the hot side of a refrigeration load's COP)")
+        for key in self._refrigeration_keys:
+            name = self._resolved[key]
+            try:
+                row = metrics.wide_row(settings, "utilities", name)
+                cold = None if row is None else metrics.row_value(
+                    row, "supply_T_C", path=f"utilities.{name}"
+                )
+            except (MetricsError, KeyError):
+                cold = None
+            if cold is None:
+                gaps.add(f"utilities.{name}.supply_T_C (the cold side of {key}'s COP)")
+            elif back is not None and "dT_min_C" in numbers and back + numbers["dT_min_C"] <= cold:
+                gaps.add(
+                    f"utilities.{name}.supply_T_C ({key}: no temperature lift to the "
+                    "cooling-water return + dT_min)"
+                )
+        return gaps
+
+    def _refrigeration_as_electricity(self, loads, flags):
+        """Amendment 3 (b): a refrigeration duty enters energy and CO2e as the
+        electricity of its machine, |Q| / COP, COP = sizing.refrigeration_cop_fraction
+        x T_cold / (T_hot - T_cold), T_cold the refrigeration row's supply_T_C, T_hot
+        the cooling-water row's return_T_C + sizing.dT_min_C (heat rejected to
+        cooling water), drawn through the compressor drive's efficiency. OpEx keeps
+        the refrigeration row's own price."""
+        settings = self._settings
+        out = []
+        for load in loads:
+            if metrics.utility_family(load.utility) != "refrigeration":
+                out.append(load)
+                continue
+            text = (
+                f"{load.key}: refrigeration counted in energy and CO2e as its machine's "
+                "electricity, |Q| / COP with COP = refrigeration_cop_fraction x Carnot, "
+                "hot side at the cooling-water return + dT_min (amendment 3 (b))"
+            )
+            kW = None
+            try:
+                cold = metrics.row_value(
+                    metrics.wide_row(settings, "utilities", load.utility),
+                    "supply_T_C",
+                    path=f"utilities.{load.utility}",
+                )
+                water = [
+                    n for n, r in settings["utilities"].items()
+                    if metrics.UTILITY_FAMILIES.get(n) == "cooling_water"
+                ]
+                back = metrics.row_value(
+                    settings["utilities"][water[0]], "return_T_C",
+                    path=f"utilities.{water[0]}",
+                ) if water else None
+                fraction = metrics.setting_number(settings, "sizing", "refrigeration_cop_fraction")
+                approach = metrics.setting_number(settings, "sizing", "dT_min_C")
+                drive = metrics.setting_number(
+                    settings, "sizing", "electric_drive_efficiency_compressor"
+                )
+                lift = None
+                if cold is not None and back is not None and load.kW is not None:
+                    t_cold, t_hot = cold + 273.15, back + approach + 273.15
+                    lift = t_hot - t_cold
+                    if lift > 0 and fraction > 0:  # delta review, item 4
+                        cop = fraction * t_cold / lift
+                        kW = abs(load.kW) / cop
+                        text += f"; COP {cop:.3g}"
+            except (MetricsError, KeyError, IndexError):
+                drive = None
+            if kW is None:
+                text += (
+                    "; not computed (no temperature lift or COP fraction above 0)"
+                    if lift is not None
+                    else "; not computed (a row or the duty is missing)"
+                )
+            flags.setdefault(load.key, []).append(text)
+            out.append(Load(load.key, "Electricity", kW, drive_efficiency=drive))
+        return out
+
+    @property
+    def material_classes(self) -> dict[str, str] | None:
+        """The run's material class per unit (rule 1), None until decided."""
+        return None if self._materials is None else dict(self._materials)
+
+    @property
+    def costing_scope(self) -> str | None:
+        """``"screening"`` for the screening engine (sprint A-S2), else None."""
+        return self._costing_scope
 
     @property
     def costing_manifest_sha256(self) -> str | None:
@@ -1030,6 +1521,22 @@ class MetricsEngine:
                     }
                     for name in sorted(names):
                         add(group, name, name, None)
+        if self._costing_scope == SCREENING_SCOPE:
+            # Port pressures (intensive, read after stage 1) and the component flows
+            # of drum outlets and column tops (extensive, scaled with the snapshot).
+            reads = self._screening_reads or {}
+            for name in reads.get("temperature", ()):
+                add("costing_stream_T_C", name, name, None)
+            for name in reads.get("pressure", ()):
+                add("costing_stream_P_kPa", name, name, None)
+            for stream in reads.get("flows", ()):
+                for component in self._plan.components:
+                    add(
+                        "component_flows_kgmole_h",
+                        f"{SCREENING_FLOW_PREFIX}{stream}/{component}",
+                        stream,
+                        [component],
+                    )
         return tuple(entries)
 
     def _full_study_inputs(self, results, scale, point):
@@ -1361,8 +1868,26 @@ class MetricsEngine:
             if beds_raw is None
             else {k: self._number("bed_volumes_m3", k, v) for k, v in beds_raw.items()}
         )
+        energy_loads = loads
+        refrigeration_pending = []
+        for key in self._refrigeration_keys:
+            flags.setdefault(key, []).append(
+                f"{FLAG_UTILITY_FALLBACK}: {key} on {self._resolved[key]} (cooling water "
+                "cannot serve this duty; amendment 3)"
+            )
+        if self._refrigeration_keys and REFRIGERATION_CO2E_APPROVED:
+            energy_loads = self._refrigeration_as_electricity(loads, flags)
+        elif self._refrigeration_keys:
+            energy_loads = [
+                load for load in loads if load.key not in self._refrigeration_keys
+            ]
+            refrigeration_pending = [
+                f"{key}: the CO2e rule of a refrigeration load awaits Haochen's "
+                "approval (amendment 3); energy and CO2e leave this load out"
+                for key in self._refrigeration_keys
+            ]
         energy = energy_co2e.compute(
-            self._energy_rows, loads, product_kg_h=product_kg_h
+            self._energy_rows, energy_loads, product_kg_h=product_kg_h
         )
         feeds = [
             opex.Feed(
@@ -1373,7 +1898,13 @@ class MetricsEngine:
                 ),
             )
             for f in self._plan.feeds
+            if f not in self._unpriced_feeds
         ]
+        for f in self._unpriced_feeds:
+            flags.setdefault("opex_MUSD_y", []).append(
+                f"{FLAG_FEED_EXCLUDED}: {f.stream} ({f.material} has no price row; its "
+                "cost is left out of OpEx at every point, amendment 3)"
+            )
         credited = (
             None
             if self._plan.credited_streams is None
@@ -1394,24 +1925,40 @@ class MetricsEngine:
             credited=credited,
             molecular_weights=self._plan.molecular_weights,
         )
-        items, sizes, size_flags = sizing.size_items(
-            settings,
-            self._cost_table,
-            duties_kW=duties,
-            powers_kW=powers,
-            utilities=self._resolved,
-            stream_T_C=temperatures,
-            bed_volumes_m3=beds,
-            beds=self._plan.beds,
-            compressor_efficiency=self._plan.compressor_efficiency,
-            columns=self._plan.columns,
-            scope=self._scope,
-            physical=self._physical_inputs(results, temperatures, study),
-        )
-        costing_factors = {} if self._scope else None
-        capex_MUSD, capex_by_unit, capex_missing = sizing.capex_or_missing(
-            settings, items, flags_by_unit=size_flags, costing_factors=costing_factors
-        )
+        screening = None
+        if self._costing_scope == SCREENING_SCOPE:
+            screening = self._screening_capex(
+                results, duties, powers, temperatures, flows, beds
+            )
+            sizes, size_flags = screening["sizes"], screening["flags"]
+            capex_MUSD = screening["capex_MUSD"]
+            capex_by_unit = screening["capex_by_unit"]
+            capex_missing = screening["missing"]
+            costing_factors = None
+        else:
+            items, sizes, size_flags = sizing.size_items(
+                settings,
+                self._cost_table,
+                duties_kW=duties,
+                powers_kW=powers,
+                utilities=self._resolved,
+                stream_T_C=temperatures,
+                bed_volumes_m3=beds,
+                beds=self._plan.beds,
+                compressor_efficiency=self._plan.compressor_efficiency,
+                columns=self._plan.columns,
+                scope=self._scope,
+                physical=self._physical_inputs(results, temperatures, study),
+            )
+            costing_factors = {} if self._scope else None
+            capex_MUSD, capex_by_unit, capex_missing = sizing.capex_or_missing(
+                settings,
+                items,
+                flags_by_unit=size_flags,
+                costing_factors=costing_factors,
+            )
+        if screening is not None:
+            flags.setdefault("capex_MUSD", []).append(self._pricing.CAPEX_LABEL)
         for source in (energy.flags, cost.flags, size_flags):
             for subject, texts in source.items():
                 flags.setdefault(subject, []).extend(texts)
@@ -1468,6 +2015,15 @@ class MetricsEngine:
         }
         if costing_factors is not None:
             breakdown["costing_factors"] = costing_factors
+        if screening is not None:
+            breakdown.update(screening["breakdown"])
+            # Rule 4 (amendment 1) also takes a point whose objective an approved
+            # rule cannot yet give (amendment 3: a refrigeration load's CO2e).
+            if refrigeration_pending:
+                breakdown["screening_failed"] = refrigeration_pending
+                out_metrics["co2e_kg_t"] = None
+                out_metrics["co2e_annual_t_y"] = None
+                flags.setdefault("co2e_kg_t", []).extend(refrigeration_pending)
         if study is not None:
             breakdown["costing_point"] = asdict(study.point)
             breakdown["costing_scale_factor"] = study.scale_factor
