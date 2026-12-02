@@ -1,0 +1,11 @@
+id,label,quantity,value,unit,rule,source,note
+HX-DP,DEFAULT,pressure_drop,20,kPa,value,"Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed. (2012), Table 11.11 (Heuristics for Heat Exchangers), rule 5, PDF page 386","the lower end of 0.2 to 0.62 bar for services other than boiling; rule 5 gives 0.1 bar for boiling"
+PUMP-EFF,DEFAULT,other,,%,keep_hysys_default,"HYSYS's own adiabatic efficiency of a new pump, read back as 75.0 percent (registry pump.AdiabaticEfficiencyValue.get)","no value is written; Turton 4th ed. Table 11.9 (Heuristics for Pumps), rule 4, PDF page 384, gives 45 to 80 percent for centrifugal pumps by flow"
+COMP-EFF,DEFAULT,other,,%,keep_hysys_default,"HYSYS's own adiabatic efficiency of a new compressor, read back as 75.0 percent (registry compressor.CompAdiabaticEffValue.get)","no value is written; Turton 4th ed. Table 11.10 (Heuristics for Compressors), rules 6 and 7, PDF page 385, give 65 to 85 percent (reciprocating) and 76 to 78 percent (large centrifugal)"
+VESSEL-DP,DEFAULT,pressure_drop,0,kPa,value,"no pressure drop is modelled in a flash drum: HYSYS's value of a new separator, read back as 0 kPa (registry vessel.VesselPressureDrop.GetValue.call.2)",
+CONDENSER-DP,DEFAULT,pressure_drop,0,kPa,value,"no pressure drop is modelled in the condenser (registry condenser.VesselPressureDropValue.put: 0 accepted, the column then reached 0 degrees of freedom)",
+REBOILER-DP,DEFAULT,pressure_drop,0,kPa,value,"no pressure drop is modelled in the reboiler (registry reboiler.VesselPressureDropValue.put: 0 accepted, the column then reached 0 degrees of freedom)",
+RELEASE-S,DEFAULT,other,120,s,value,"brief B-S1, section 5 (Per release: 120 s deadline)","the base of the release deadline; amendment 4, item 5: replaced by a rule by stage count set from probe 21b's timing"
+RELEASE-PER-STAGE-S,DEFAULT,other,0,s,value,"brief B-S1, section 5 (one deadline for every column until probe 21b)","amendment 4, item 5: set from probe 21b's timing"
+COLUMN-CAP-START,DEFAULT,other,1000,,value,"brief B-S1, section 5 (column cap 1000 until the final specification pair converges); registry column_flowsheet.MaximumIterations.put",
+COLUMN-CAP-FINAL,DEFAULT,other,10000,,value,"HYSYS's default iteration cap of a column (registry column_flowsheet.MaximumIterations.get)","the repair menu's one raise of the cap (brief step 7)"

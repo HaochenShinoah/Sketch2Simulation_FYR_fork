@@ -304,13 +304,25 @@
       "pressure_basis": "absolute",
       "source": "answer",
       "source_ref": "fig_s15_P"
+    },
+    {
+      "id": "a23",
+      "quantity": "temperature",
+      "location": {
+        "kind": "unit",
+        "label": "V-104"
+      },
+      "value": 112,
+      "unit": "C",
+      "source": "answer",
+      "source_ref": "fig_v104_T"
     }
   ],
   "columns": [
     {
       "label": "T-101",
       "stages": {
-        "id": "a23",
+        "id": "a24",
         "quantity": "stage_count",
         "location": {
           "kind": "column",
@@ -322,7 +334,7 @@
         "source_ref": "conv_t101_stages"
       },
       "feed_stage": {
-        "id": "a24",
+        "id": "a25",
         "quantity": "feed_stage",
         "location": {
           "kind": "column",
@@ -334,7 +346,7 @@
         "source_ref": "conv_t101_feed"
       },
       "condenser_type": {
-        "id": "a25",
+        "id": "a26",
         "quantity": "condenser_type",
         "location": {
           "kind": "column",

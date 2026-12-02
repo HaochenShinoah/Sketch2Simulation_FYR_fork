@@ -28,7 +28,7 @@ How the pages were read: the textbook PDF in `docs\optimization` (git-ignored) s
 - The one `production target` line: the figure's mass-flow flag at stream 15, 8.21 (1000 kg/h). Table 1.5's flows of stream 15 are comparison only.
 - Pressures: Turton prints bar without a basis; every pressure line carries `pressure_basis: absolute`, B-S1's reading, to be confirmed.
 
-## The draft answer sheet (25 entries)
+## The draft answer sheet (26 entries)
 
 | Id | Quantity | Location | Value | Source line |
 |---|---|---|---|---|
@@ -47,9 +47,10 @@ How the pages were read: the textbook PDF in `docs\optimization` (git-ignored) s
 | a19 | pressure | V-104 | 2.5 bar | Table 1.7 |
 | a20 | pressure | stream 14 | 3.3 bar | figure flag |
 | a21, a22 | temperature, pressure | stream 15 (product) | 38 °C, 2.3 bar | figure flags |
-| a23 | stage_count | column T-101 | 25 | `conv_t101_stages`: 42 actual trays x 0.6 = 25.2, rounded (decision 15 (3); the user's reading) |
-| a24 | feed_stage | column T-101 | 12 | `conv_t101_feed`: tray 20 x 0.6 = 12 (decision 15 (3); the user's reading) |
-| a25 | condenser_type | column T-101 | partial | `user_t101_condenser`: the user's reading of the drawing (V-104's vent, stream 19, goes to the fuel gas; Table 1.5 gives it vapour fraction 1.0) |
+| a23 | temperature | V-104 (the reflux drum, T-101's partial condenser) | 112 °C | figure flag; the partial condenser's third specification (added 2 December, about 05:30, after probe 20's review found that run 6's T-101, a partial condenser, runs on purity, recovery and the condenser temperature) |
+| a24 | stage_count | column T-101 | 25 | `conv_t101_stages`: 42 actual trays x 0.6 = 25.2, rounded (decision 15 (3); the user's reading) |
+| a25 | feed_stage | column T-101 | 12 | `conv_t101_feed`: tray 20 x 0.6 = 12 (decision 15 (3); the user's reading) |
+| a26 | condenser_type | column T-101 | partial | `user_t101_condenser`: the user's reading of the drawing (V-104's vent, stream 19, goes to the fuel gas; Table 1.5 gives it vapour fraction 1.0) |
 
 Every entry copies the quantity, place, value, unit and bases of its source line (`tests/optim/test_spec_loop_answers.py` checks this with checks 1 to 6 of ANSWERS_FORMAT.md). `source_sheet_sha256` is the SHA-256 of `source.json` as committed. The sheet holds no DEFAULT row: defaults are applied by the spec loop from `defaults.csv` and logged.
 
@@ -57,7 +58,7 @@ Classed specification but left out of the sheet, with the reason:
 
 - Stream 8's flags (38.0 °C, 23.9 bar): the same values as Table 13.1's E-102 outlet, which the sheet takes because the template writes the cooler's outlet.
 - Stream 18's flags (38 °C, 2.9 bar): 2.9 bar is above V-103's 2.8 bar, which the valve between them cannot reach.
-- Stream 13's temperature and V-104's temperature (112 °C), V-103's temperature (38 °C, Table 13.1): no template slot; the column runs on its specifications and V-103 is an adiabatic flash.
+- Stream 13's temperature (112 °C) and V-103's temperature (38 °C, Table 13.1): no template slot; the column's overhead vapour temperature follows from its specifications, and V-103 is an adiabatic flash.
 - Table 1.7's T-101 at 3.0 bar (it conflicts with the top at 2.5 bar plus the column drop of 0.3 bar), V-103 at 3.0 bar (Table 13.1 and decision 15 (6) give 2.8 bar), P-102's 2.2 and 4.4 bar (they conflict with the figure's 3.3 bar at stream 14), V-102 at 24 bar, and the shell and tube temperatures and pressures of the exchangers (the tube sides are the utilities).
 - Table 13.1's pressure drops of the mixers m-5 and m-6 and the splitters s-1 and s-3: blocks of Turton's simulation that the drawing does not show.
 

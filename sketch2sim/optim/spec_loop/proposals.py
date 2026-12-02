@@ -1,0 +1,153 @@
+"""A proposed value for one slot, and its check against the registry and the template.
+
+Brief B-S1, step 5 (section 7 gives :class:`Proposal`). :func:`check_proposal` lists the
+problems of one proposal: the member must be verified in the COM registry for that kind
+of object and access (or the slot names the probe it waits for), the unit must be the
+slot's, the value must lie inside the slot's physical range, the source must be one of
+``drawing``, ``answer``, ``DEFAULT``, ``llm`` and ``repair``, and a DEFAULT must name a
+row of ``defaults.csv`` whose value it carries.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from ..hysys.com_facts import Registry, UnverifiedMember
+from .templates import DefaultRow, Slot
+
+SOURCES = ("drawing", "answer", "DEFAULT", "llm", "repair")
+FRACTION_TOLERANCE = 1e-6
+
+
+@dataclass(frozen=True)
+class Proposal:
+    object_kind: str
+    object_name: str
+    member: str
+    access: str
+    value: float | list[float] | str | bool | None
+    unit: str
+    source: str
+    ref: str
+    slot: str = ""
+
+    def record(self) -> dict[str, Any]:
+        return {
+            "object_kind": self.object_kind,
+            "object_name": self.object_name,
+            "member": self.member,
+            "access": self.access,
+            "value": self.value,
+            "unit": self.unit,
+            "source": self.source,
+            "ref": self.ref,
+            "slot": self.slot,
+        }
+
+
+def _number(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
+def _range_problems(slot: Slot, value: Any) -> list[str]:
+    if slot.quantity == "condenser_type":
+        return (
+            [] if value in (0, 1) else [f"condenser type code {value!r} is not 0 or 1"]
+        )
+    if slot.name in ("composition", "splits"):
+        if (
+            not isinstance(value, (list, tuple))
+            or not value
+            or not all(_number(v) for v in value)
+        ):
+            return [f"{slot.name} must be a list of numbers"]
+        problems = [
+            f"{slot.name} item {v} lies outside [0, 1]"
+            for v in value
+            if not 0.0 <= v <= 1.0
+        ]
+        if abs(sum(value) - 1.0) > FRACTION_TOLERANCE:
+            problems.append(f"{slot.name} sums to {sum(value)}, not 1")
+        return problems
+    if not _number(value):
+        return [f"value {value!r} is not a finite number"]
+    lo, hi = slot.lo, slot.hi
+    if (lo is not None and value < lo) or (hi is not None and value > hi):
+        return [
+            f"value {value} lies outside the physical range [{lo}, {hi}] of {slot.name}"
+        ]
+    return []
+
+
+def check_proposal(
+    proposal: Proposal,
+    registry: Registry,
+    slot: Slot,
+    defaults: Mapping[str, DefaultRow],
+) -> list[str]:
+    """The problems of one proposal for ``slot`` (empty: it may be written)."""
+    problems: list[str] = []
+    if (proposal.object_kind, proposal.member, proposal.access) != (
+        slot.object_kind,
+        slot.member,
+        slot.access,
+    ):
+        problems.append(
+            f"{proposal.object_kind}.{proposal.member} ({proposal.access}) is not the slot's"
+            f" {slot.object_kind}.{slot.member} ({slot.access})"
+        )
+    if slot.pending:
+        problems.append(
+            f"{slot.object_kind}.{slot.member} waits for probe {slot.pending}"
+        )
+    else:
+        try:
+            registry.require_verified(
+                proposal.object_kind, proposal.member, proposal.access
+            )
+        except UnverifiedMember as error:
+            problems.append(str(error))
+    if proposal.unit != slot.unit:
+        problems.append(f"unit {proposal.unit!r} is not the slot's {slot.unit!r}")
+    if proposal.source not in SOURCES:
+        problems.append(f"source {proposal.source!r} is not one of {SOURCES}")
+    if proposal.source == "DEFAULT":
+        row = defaults.get(proposal.ref)
+        if row is None:
+            problems.append(f"DEFAULT {proposal.ref!r} is no row of defaults.csv")
+        elif row.value is None:
+            problems.append(
+                f"DEFAULT {proposal.ref!r} writes no value (rule {row.rule})"
+            )
+        elif (
+            not _number(proposal.value)
+            or abs(float(proposal.value) - row.value) > 1e-12
+        ):
+            problems.append(
+                f"DEFAULT {proposal.ref!r} is {row.value}, not {proposal.value!r}"
+            )
+        elif slot.default != proposal.ref:
+            problems.append(
+                f"slot {slot.name} takes DEFAULT {slot.default!r}, not {proposal.ref!r}"
+            )
+    if not proposal.ref:
+        problems.append(
+            "the proposal names no reference (answer id, defaults row or call id)"
+        )
+    problems += _range_problems(slot, proposal.value)
+    return problems
+
+
+def check_all(
+    proposals: Sequence[tuple[Proposal, Slot]],
+    registry: Registry,
+    defaults: Mapping[str, DefaultRow],
+) -> list[tuple[Proposal, list[str]]]:
+    return [(p, check_proposal(p, registry, s, defaults)) for p, s in proposals]
