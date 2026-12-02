@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.9 (sketch2sim\optim\agents\a1_slots.py); items 1–13 and 14.1–14.8 done; Reading 1 (c75d50c) done · 2026-12-02 21:48:22 +00:00
+State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.10 (sketch2sim\optim\spec_loop\free_rounds.py); items 1–13 and 14.1–14.9 done; Reading 1 (c75d50c) done · 2026-12-02 21:48:22 +00:00
 
 # Prompt reading, machine C
 
@@ -582,5 +582,15 @@ Last commit that changed it: 7898bd9 (the same as in Reading 1)
 Read: user_prompt (430–458); ReviewInputs.shown (145–160); SCHEMA (404–423, no descriptions); the constants 56–92 (KINDS, MAX_REMARKS, MAX_TEXT, CHECK_KEYS, VERDICT_IDS and others); system_prompt (426–427: reviewer.md, item 3). The same text as in Reading 1.
 
 Looked at, not counted: as in Reading 1 (labels around the checker's JSON; "none: this check had no write log (a bench check)" names the bench path but carries no value). The checker's result and the basis stage's choices are data from other files (see "Not read" of this reading).
+
+Verdict: no hint found
+
+#### 14.9 sketch2sim\optim\agents\a1_slots.py
+
+Last commit that changed it: 2a1dfc6 (the same as in Reading 1)
+
+Read: the constants 52–85 (OUTLET_T_KINDS, OUTLET_P_KINDS, SPEC_WORDS, NOTE_MEMBERS, NOTE_UNITS, BED_WRITTEN_AS, TRAY_SECTION_DEFAULT = "Main Tower"); for 90–474 the string and number constants only. The same text as in Reading 1.
+
+Looked at, not counted: as in Reading 1 (the variables it makes are cs4's levers but also the usual levers of most flowsheets, and no value comes with them; the only numbers in 90–474 are 0, 1, 2 and 32767; BED_WRITTEN_AS reaches the model only as a flag, written_as_rule, item 14.1).
 
 Verdict: no hint found
