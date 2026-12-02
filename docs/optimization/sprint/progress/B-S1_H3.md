@@ -1,6 +1,8 @@
-# B-S1's helper session for H3 (machine B)
+# B-S1's helper session for H3 and H6 (machine B)
 
-This is a helper session of B-S1 on machine B. It takes H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
+This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
+
+Since amendment 20 it takes H6: the start rule for a product at the bottom (20.3, R1 (b); 20.8, item 3; `RULES.md` section 4, the row of B-S1's helper sessions; all read on `sprint/dec7` at `4c2bd19`, its head when read). It builds to the interface that B-S1 wrote in `B-S1.md`, section "H6" (at `d39f08b`). Its files: `sketch2sim/optim/spec_loop/start_rule.py` and `tests/optim/test_spec_loop_start_rule.py`.
 
 It is the third build session on machine B's account. That rests on Haochen's word: Haochen started its card (`B-S1.md`, "Decisions received", about 16:00 UTC; `RULES.md` section 8).
 
@@ -8,7 +10,39 @@ It works in B-S1's folder `C:\work\Sketch2Simulation_FYR_fork` on `sprint/b-s1-s
 
 ## Questions for B-S1
 
-None open. B-S1 answered questions 1 to 3 in `B-S1.md`, "Answers to the helpers' questions" (at `efc796b`). The code already does what the answers say, so nothing changed for them. Question 4 stands only if B-S1 objects.
+5. **H6: a column feed that holds only the two keys.** Open. Sent to B-S1 by message after this note's commit. Meanwhile I build the rest of H6 to the interface, but not this case.
+   - **What the interface gives.** The bottoms take the heavy key's whole flow at the sheet's purity, B = F z_H / x_B. The rest of the bottoms, (1 - x_B) B, is light key. That is the two-key view of `case_basis`'s column rules: every x is the light key's fraction, and the heavy key's is 1 - x. The light key's balance then gives:
+     - D x_D = F z_L - (1 - x_B) B = F (z_L + z_H - z_H / x_B), since (1 - x_B) B = F z_H / x_B - F z_H;
+     - D = F - B = F (1 - z_H / x_B);
+     - so x_D = 1 - (1 - z_L - z_H) / (1 - z_H / x_B).
+   - **The misfit.** x_D is below 1 only when the feed holds a third component (z_L + z_H < 1).
+     - Take a feed of only the two keys: the binary column of the first stand-in test of R1 (a). Its distillate is the light key alone: x_D = 1.
+     - `case_basis.default_reflux` as it is refuses that. Its `_inner_fraction` raises `FractionError` at 1 ("the rule needs a value strictly between 0 and 1") and above 1 ("lies outside 0 to 1").
+   - **Checked** with made-up numbers in a scratch script, on `case_basis.py` at `sprint/int-gen-1` `5da8789` (the file is not on this branch). It used the interface's form x_D = (F z_L - (1 - x_B) B) / D and α = 2.5:
+     - F = 100, z_L = 0.6, z_H = 0.4, x_B = 0.95: x_D = 1.0, `FractionError`;
+     - F = 100, z_L = 0.7, z_H = 0.3, x_B = 0.99: x_D = 1.0000000000000002, `FractionError`;
+     - F = 100, z_L = 0.1, z_H = 0.9, x_B = 0.999: x_D = 0.9999999999999997, accepted, R = 8.667.
+     - So, built as written, a binary column either stops (`light_fraction_out_of_range`) or starts. The last bit of its fractions decides which.
+   - **Underwood's own limit is finite.** `default_reflux`'s simplified form is r_min = (x_D s - α x_F) / ((α - 1) x_F (1 - x_F)), with s = 1 + (α - 1) x_F.
+     - At x_D = 1 it gives (1 - x_F) / ((α - 1) x_F (1 - x_F)) = 1 / ((α - 1) x_F).
+     - For α = 2.5 and z_L = 0.6 that is 1 / (1.5 × 0.6) = 1.111, so R = 1.3 × 1.111 = 1.444.
+     - The same script's `default_reflux` at x_D = 1 - 1e-12 gives 1.44444444444.
+   - **Ways.** Each needs a word:
+     - (a) A feed of only the two keys is a named stop of its own (proposed code `feed_only_keys`). Its question asks for the start goals, as `product_not_overhead` does. H6 then serves a bottom product only when the feed holds a third component. No new constant.
+     - (b) The rule takes Underwood's limit itself in that case: R = `case_basis.REFLUX_FACTOR` / ((α - 1) z_L). No new constant. But it is a second copy of the formula, outside `default_reflux`, and 20.3's "as it is" excludes that without the advising session's word.
+     - (c) `default_reflux` accepts x_D = 1. Its simplified form holds there and gives the same number. But that edits C-CB's `case_basis.py`, which 20.3 excludes, so the advising session would have to reopen C-CB (`RULES.md` section 4).
+     - (d) A new DEFAULT row: a start value of x_D, or of the light key's recovery. 20.3 excludes it unless the advising session takes the request.
+   - **One interface change, proposed in every way.** `bottom_start` takes `z_other`: the sum of the feed's fractions of the present components other than the two keys.
+     - `bottom_keys` could return it, or the stage could sum it from z.
+     - Then x_D = 1 - z_other / (1 - z_H / x_B).
+     - This decides the case from the feed (`z_other == 0`), not from rounding. It also takes no difference of two close numbers near 1.
+   - **A smaller point.** No answer is needed unless you object.
+     - With only z_L and z_H, the balance counts every other component in the distillate.
+     - In a real column, and in a full sharp split, a component heavier than the product goes to the bottoms.
+     - So for such a feed the rule's x_D is low, and `default_reflux` may refuse it (x_D not above z_L: `SeparationError`).
+     - I keep the interface's balance and state this as a limit.
+
+Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-S1.md`, "Answers to the helpers' questions" (at `efc796b`). The code already does what the answers say, so nothing changed for them. Question 4 stands only if B-S1 objects.
 
 1. **`call_id` of `plan` and `values`.** I read it as your counter of the run's harness calls: a list, to which the call's id is appended; a callable, called with the id; or None. Anything else raises `TypeError` before any call. Each result also carries the id and the source as `.call_id` and `.source`; it is a `CallResult`, which is a list.
    - **Answer:** a list, to which each call's id is appended: the stage passes its `calls_made`. Keep the callable and `None` forms.
@@ -35,13 +69,15 @@ None open. B-S1 answered questions 1 to 3 in `B-S1.md`, "Answers to the helpers'
    - `context` is shown to both calls: other facts of the run that the stage wants the builder to see.
    - `page_chars` cuts each page at a space in the values prompt, so page text is at most about 10 × 15 000 characters.
 
-## State (16:39 UTC, Wed 2 Dec)
+## State (19:23 UTC, Wed 2 Dec)
 
-- H3: done (row H3 below). The module, the prompt, the tests and this note are in one commit, pushed. Due NG2 (Fri 12:00).
-- Next action: B-S1 wires `--web` with task 9 (section "How B-S1 wires `--web`" below). This session has nothing left to do unless B-S1 asks for a change.
-- Waits on: B-S1 (task 9). A live open-book run also waits on two other things:
-  - the block list, the custodian's file. C-R's note expects it from the advising session by Thu 22:00 (amendment 12, 12.3, C-R's item 6);
-  - amendment 17, for the model and any paid call.
+- H6: in progress. Amendment 20 and B-S1's interface are read.
+  - Next action: build `bottom_keys` and `bottom_start` to the interface on stand-ins, with tests whose expected numbers are worked by hand in their comments.
+  - Waits on: B-S1's answer to question 5, for the case of a feed of only the two keys.
+  - B-S1 writes by Fri 4 Dec, 10:00, whether H6 enters the build of Fri 12:00.
+- H3: done (row H3 below) at `c25ca2a`. Due NG2 (Fri 12:00).
+  - Next action: B-S1 wires `--web` with task 9 (section "How B-S1 wires `--web`" below). Nothing is left for this session unless B-S1 asks for a change.
+  - A live open-book run also waits on the block list, the custodian's file. C-R's note expects it from the advising session by Thu 22:00 (amendment 12, 12.3, C-R's item 6).
 
 ## Done
 
