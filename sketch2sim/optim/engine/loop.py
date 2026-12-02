@@ -105,6 +105,19 @@ STOP_COLLAPSE = "collapse with no new row"
 DRIFT_EVERY = 25
 """A drift check after every 25th newly stored optimization row (plan 7.1, "Warm-start drift")."""
 
+UNRESOLVED_BACKBONE_RUN = "numerical_identity_unresolved"
+"""The one reason of an incomplete backbone run after which phase 3 may still start (the
+advising session's word of 2 December 2026, about 20:54), for a caller that opts in
+(``densify_after_unresolved``). Such a run ends where the solver re-read a point that the
+backbone cannot tie to one measured request, and the runs after it never start. A run
+that ends for any other reason, a cap held for review among them, still ends the search
+before phase 3; without the opt-in every incomplete backbone does, as before."""
+
+DENSIFY_AFTER_UNRESOLVED = "densify_after_unresolved_backbone"
+"""The key of ``search.json`` written when phase 3 starts after such a backbone: the reason,
+each run that ended on it (its subproblem number, name, calls, and the identity's context
+and candidate rows) and the subproblem numbers of the runs that never started."""
+
 _MISSING = object()
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -296,6 +309,7 @@ class Search:
         | None = None,
         e4_chooser: Callable[[ScreeningResult | None, SearchSpec], E4Fields]
         | None = None,
+        densify_after_unresolved: bool = False,
     ) -> None:
         if objective is not None and objective.id not in [
             o.id for o in spec.objectives
@@ -322,6 +336,7 @@ class Search:
         self.acquire = acquire
         self.proposer = proposer
         self.e4_chooser = e4_chooser
+        self.densify_after_unresolved = densify_after_unresolved is True
         self.space = Space(spec)
         self.e4: E4Fields | None = None
         self.reference: ReferencePoint | None = None
@@ -1539,7 +1554,17 @@ class _FourPhaseSearch(Search):
                 ),
             )
             self._report_backbone(backbone_result)
-            if backbone_result.completed:
+            unresolved = (
+                _unresolved_backbone(backbone_result)
+                if self.densify_after_unresolved
+                or DENSIFY_AFTER_UNRESOLVED in self.record.data  # a resume follows it
+                else None
+            )
+            if unresolved is not None:
+                # No {"backbone": "incomplete"} event: its readers take it for a search
+                # that stopped after its backbone (base_store_evidence, search_evidence).
+                self.record.set(DENSIFY_AFTER_UNRESOLVED, unresolved)
+            if backbone_result.completed or unresolved is not None:
                 archive = backbone_result.archive
                 required = backbone.required_slack_ids(archive, self.space)
                 densify_frame = backbone.archive_frame(
@@ -1594,6 +1619,45 @@ class _FourPhaseSearch(Search):
             backbone_result,
             densify_frame,
         )
+
+
+def _unresolved_backbone(result: backbone.BackboneResult) -> dict[str, Any] | None:
+    """The record of an incomplete backbone whose only incomplete runs ended on
+    ``UNRESOLVED_BACKBONE_RUN``, or None (a completed backbone, or one that phase 3 must
+    not follow). The runs after such a run never started: ``run_backbone`` returns there."""
+    if result.completed:
+        return None
+    ended = [
+        (index, run) for index, run in enumerate(result.runs, 1) if not run.completed
+    ]
+    if not ended or any(
+        run.reason != UNRESOLVED_BACKBONE_RUN or run.unsupported_caps
+        for _, run in ended
+    ):
+        return None
+    runs = []
+    for index, run in ended:
+        identity = run.numerical_identity
+        runs.append(
+            {
+                "subproblem": index,
+                "name": run.name,
+                "reason": run.reason,
+                "objective_calls": run.objective_calls,
+                "context": None if identity is None else identity.context,
+                "candidate_eval_ids": (
+                    []
+                    if identity is None
+                    else [int(eval_id) for eval_id in identity.candidate_eval_ids]
+                ),
+            }
+        )
+    return {
+        "reason": UNRESOLVED_BACKBONE_RUN,
+        "runs": runs,
+        # five subproblems, as BackboneResult.completed counts them
+        "not_started": list(range(len(result.runs) + 1, 6)),
+    }
 
 
 @dataclass(frozen=True)
@@ -1675,6 +1739,7 @@ def run_search(
     search_identity: SearchIdentity | None = None,
     _vehicle_constraint_witness: backbone.VehicleConstraintWitness | None = None,
     e4_chooser: Callable[[ScreeningResult | None, SearchSpec], E4Fields] | None = None,
+    densify_after_unresolved: bool = False,
 ) -> SearchResult:
     """Run E3 against E1's sequential ports, or return its previously verified stop.
 
@@ -1684,6 +1749,10 @@ def run_search(
     depend on an individual point and are resolved when E1 returns its result.
     ``e4_chooser`` replaces ``default_e4`` once, after the Morris rows, while the record
     holds no ``e4``; a stored ``e4`` is reused on a resume and never chosen again.
+    ``densify_after_unresolved`` (an opt-in, off by default) lets phase 3 follow a
+    backbone whose only incomplete runs ended on ``UNRESOLVED_BACKBONE_RUN``; the
+    record then holds ``DENSIFY_AFTER_UNRESOLVED``, and a resume of that record goes
+    the same way with or without the opt-in.
     """
     return _FourPhaseSearch(
         evaluate,
@@ -1700,6 +1769,7 @@ def run_search(
         acquire=acquire,
         proposer=proposer,
         e4_chooser=e4_chooser,
+        densify_after_unresolved=densify_after_unresolved,
     ).run(
         missing,
         search_identity,
