@@ -139,7 +139,8 @@ def bench_writes(manifest: dict, d0_record: dict) -> list[dict]:
     def stream_writes(name, T, P, flow, x, origin, flow_label="material_stream.MolarFlow.SetValue.call.2"):
         return [
             {"kind": "stream", "name": name, "member": "Temperature", "how": "set_value", "value": T[0], "unit": T[1],
-             "label": "material_stream.Temperature.SetValue.call", "origin": origin},
+             "label": "material_stream.Temperature.SetValue.call.3", "read": "material_stream.Temperature.GetValue.call",
+             "origin": origin},
             {"kind": "stream", "name": name, "member": "Pressure", "how": "set_value", "value": P[0], "unit": P[1],
              "label": "material_stream.Pressure.SetValue.call", "origin": origin},
             {"kind": "stream", "name": name, "member": "MolarFlow", "how": "set_value", "value": flow[0], "unit": flow[1],
@@ -166,7 +167,8 @@ def bench_writes(manifest: dict, d0_record: dict) -> list[dict]:
                                "unit": u, "label": "heater.PressureDrop.SetValue.call", "origin": origin})
             elif key == "VesselPressureDrop":
                 writes.append({"kind": "operation", "name": name, "member": "VesselPressureDrop", "how": "set_value",
-                               "value": value, "unit": u, "label": "vessel.VesselPressureDrop.SetValue.call", "origin": origin})
+                               "value": value, "unit": u, "label": "vessel.VesselPressureDrop.SetValue.call",
+                               "read": "vessel.VesselPressureDrop.GetValue.call.2", "origin": origin})
             elif key in ("product_temperature", "product_pressure"):
                 member = "Temperature" if key == "product_temperature" else "Pressure"
                 writes.append({"kind": "stream", "name": products[0], "member": member, "how": "set_value", "value": value,
@@ -200,6 +202,7 @@ def bench_writes(manifest: dict, d0_record: dict) -> list[dict]:
     writes += stream_writes(ht["units"]["RCY-3"]["estimate"]["hysys_name"], _number(s1["T"], "S1"), pump_p, (0.0, "kgmole/h"),
                             _fractions(s1["composition"], "S1"),
                             {"by": "allowed", "text": ALLOWED, "pass": "seed",
+                             "ref": "temperature and composition: streams.S1 of the bench manifest; pressure: units.P-101A/B.specs.product_pressure",
                              "reason": "a zero-flow estimate leaves the drum's balance as it is; its state is refined from the solved open loop"})
     return writes
 
@@ -215,17 +218,21 @@ class MinimalBlock:
         self.session, self.log, self.registry, self.deadline_s = session, log, registry, deadline_s
         self.case = session.case
         self.hold_no = 0
+        self.seq = 0
 
     def call(self, label, fn, record):
         if self.registry.get(label) not in ("verified", "recorded"):
             raise RuntimeError(f"{label!r} is not a verified registry id")
-        self.log("call_begin", {"label": label, "hold": self.hold_no if self.session.held else 0, **dict(record)})
+        self.seq += 1
+        seq = self.seq
+        self.log("call_begin", {"seq": seq, "label": label, "hold": self.hold_no if self.session.held else 0,
+                                "object_name": dict(record).get("name"), **dict(record)})
         try:
             result = fn()
         except Exception as error:
-            self.log("call_error", {"label": label, "error": f"{type(error).__name__}: {error}"})
+            self.log("call_end", {"seq": seq, "label": label, "ok": False, "error": f"{type(error).__name__}: {error}"})
             raise
-        self.log("call_end", {"label": label, "result": repr(result)[:300]})
+        self.log("call_end", {"seq": seq, "label": label, "ok": True, "result": repr(result)[:300]})
         return result
 
     def hold(self):
@@ -269,7 +276,7 @@ def apply_write(block, w, tol=1e-6) -> dict:
     where = {"name": w["name"]}
     if w["how"] == "set_value":
         block.call(w["label"], lambda: getattr(obj, w["member"]).SetValue(w["value"], w["unit"]), rec)
-        read = w["label"].replace(".SetValue.call.2", ".GetValue.call").replace(".SetValue.call", ".GetValue.call")
+        read = w.get("read") or w["label"].replace(".SetValue.call.2", ".GetValue.call").replace(".SetValue.call", ".GetValue.call")
         back = block.call(read, lambda: getattr(obj, w["member"]).GetValue(w["unit"]), where)
     elif w["how"] == "set_values":
         block.call(w["label"], lambda: obj.ComponentMolarFraction.SetValues(w["value"], ""), rec)
@@ -279,6 +286,8 @@ def apply_write(block, w, tol=1e-6) -> dict:
         back = block.call(w["label"][: -len(".put")] + ".get", lambda: getattr(obj, w["member"]), where)
     else:  # splits, in the order AttachedProducts lists the products
         names = list(block.call("unit_operation.AttachedProducts.Names.get", lambda: obj.AttachedProducts.Names, where))
+        if sorted(names) != sorted(w["value"]):
+            raise RuntimeError(f"{w['name']}: its products {names} are not the split's names {sorted(w['value'])}")
         vector = [w["value"][n] for n in names]
         block.call(w["label"], lambda: setattr(obj, "SplitsValue", vector), {**rec, "value": vector})
         back = list(block.call("tee.SplitsValue.get", lambda: obj.SplitsValue, where))
@@ -298,6 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--d0-from", type=Path, required=True, help="a passed D0 run folder (holds d0/<run id>/)")
     ap.add_argument("--reactions", type=Path, required=True)
     ap.add_argument("--reactions-ref", default="", help="the git commit the reactions file came from")
+    ap.add_argument("--reactions-sha256", default="", help="refuse a reactions file of another SHA-256")
     ap.add_argument("--runs-root", type=Path, required=True)
     ap.add_argument("--run-name", required=True)
     ap.add_argument("--marker", type=Path, required=True)
@@ -319,6 +329,8 @@ def main(argv: list[str] | None = None) -> int:
         problems.append(f"sketch2sim resolves to {sketch2sim.__file__}, not under {REPO} (set PYTHONPATH)")
     if run.exists():
         problems.append(f"the try folder exists: {run}")
+    if args.reactions_sha256 and args.reactions.is_file() and sha256(args.reactions) != args.reactions_sha256:
+        problems.append(f"the reactions file's SHA-256 is {sha256(args.reactions)}, not {args.reactions_sha256}")
     records = sorted(args.d0_from.glob("d0/*/d0_record.json"))
     if len(records) != 1:
         problems.append(f"the D0 folder holds {len(records)} d0_record.json, not one")
@@ -419,6 +431,10 @@ def main(argv: list[str] | None = None) -> int:
         block = MinimalBlock(session, log, registry_status(), args.release_s)
         block.hold()
         done = [apply_write(block, w) for w in writes]
+        record["bench_writes"] = done
+        bad = [f"{w['name']}.{w['member']}" for w in done if not w["ok"]]
+        if bad:
+            raise RuntimeError(f"bench writes that did not read back: {bad}")
         record["open_loop_first_release"] = block.release()
         # RCY-3's estimate refined from the solved open loop (still zero flow)
         ht, ops = d0_record["handle_table"], d0_record["structure_operations"]
@@ -437,7 +453,8 @@ def main(argv: list[str] | None = None) -> int:
                       "reason": "zero flow at the pump outlet's temperature and pressure and the drum liquid's composition, as HYSYS read them in the open loop"}
             refine = [
                 {"kind": "stream", "name": est, "member": "Temperature", "how": "set_value", "value": float(T), "unit": "C",
-                 "label": "material_stream.Temperature.SetValue.call", "origin": origin},
+                 "label": "material_stream.Temperature.SetValue.call.3", "read": "material_stream.Temperature.GetValue.call",
+                 "origin": origin},
                 {"kind": "stream", "name": est, "member": "Pressure", "how": "set_value", "value": float(P), "unit": "kPa",
                  "label": "material_stream.Pressure.SetValue.call", "origin": origin},
                 {"kind": "stream", "name": est, "member": "ComponentMolarFraction", "how": "set_values", "value": [float(v) for v in x],
@@ -445,6 +462,9 @@ def main(argv: list[str] | None = None) -> int:
             ]
             block.hold()
             done += [apply_write(block, w) for w in refine]
+            bad = [f"{w['name']}.{w['member']}" for w in done if not w["ok"]]
+            if bad:
+                raise RuntimeError(f"bench writes that did not read back: {bad}")
             record["open_loop_second_release"] = block.release()
         else:
             record["rcy3_refine"] = f"not refined: the pump outlet or the drum liquid read unknown ({T}, {P}, {x})"
@@ -456,6 +476,14 @@ def main(argv: list[str] | None = None) -> int:
         record["step"] = {"ok": step_record.get("ok"), "error": step_record.get("error"),
                           "met": (step_record.get("result") or {}).get("met"), "seconds": step_record.get("seconds")}
         code = 0 if step_record.get("ok") and not failed else 1
+        if code == 0 and not session.held:
+            saved = run / "p7_case.hsc"
+            session.save_as(saved)
+            for _ in range(40):
+                if saved.exists():
+                    break
+                time.sleep(0.25)
+            record["saved_case"] = {"path": str(saved), "sha256": sha256(saved) if saved.exists() else None}
     except Exception as error:  # noqa: BLE001
         record["error"] = {"error": f"{type(error).__name__}: {error}", "traceback": traceback.format_exc()[-3000:]}
         code = 1

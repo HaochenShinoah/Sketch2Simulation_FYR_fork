@@ -128,6 +128,9 @@ class FakeSession:
         import contextlib
         return contextlib.nullcontext()
 
+    def save_as(self, path):
+        Path(path).write_bytes(b"stand-in saved case")
+
     def quit(self):
         self.own_pid = None
 
@@ -169,6 +172,7 @@ def test_a_full_try_on_stand_ins_writes_every_value_and_the_step_record(setup) -
     assert any(w["origin"].get("pass") == "refined" for w in record["bench_writes"]) is False  # stand-in reads are unknown
     assert (run / "steps" / "1_reaction.json").exists() and len(calls) == 1
     assert record["reactions"]["sha256"] and not (tmp / "notes" / "HYSYS_IN_USE_R-S1.md").exists()
+    assert record["saved_case"]["sha256"]
 
 
 def test_a_label_outside_the_registry_is_refused_by_the_block(setup) -> None:

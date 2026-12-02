@@ -293,3 +293,17 @@ def test_a_limit_on_the_other_side_ends_the_search_early() -> None:
 def test_units_written_with_double_stars_parse() -> None:
     law = rs.build_law(h.reaction(k0_unit="m**3 kmol**-1 s**-1"))
     assert law.basis == "concentration"
+
+
+def test_a_bed_with_no_diameter_or_pressure_drop_takes_the_default_rows() -> None:
+    hysys = h.fake(ONE_BED)
+    bed = hysys.step_case.Flowsheet.Operations.items["Bed-A"]
+    bed.TubeDiameterValue, bed.PressureDropValue = -32767.0, -32767.0
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),))
+    assert record["error"] is None, record["error"]
+    writes = [e for e in block.log if e.get("event") == "begin" and e.get("label") in ("pfr.TubeDiameterValue.put", "pfr.PressureDropValue.put")]
+    assert {e["label"]: (e["value"], e["source"], e["ref"]) for e in writes} == {
+        "pfr.TubeDiameterValue.put": (1.0, "DEFAULT", "step_defaults.csv:PFR-DIAMETER"),
+        "pfr.PressureDropValue.put": (0.0, "DEFAULT", "step_defaults.csv:PFR-PRESSURE-DROP"),
+    }

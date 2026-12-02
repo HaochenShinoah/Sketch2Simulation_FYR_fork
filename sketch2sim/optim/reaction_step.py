@@ -716,7 +716,7 @@ def _execute(
     for bed in beds:
         op = io.operation(bed.name)
         given = (bed_params.get(bed.name) or {}).get("volume_m3") is not None
-        geometry[bed.name] = _geometry(io, op, bed, bed_params.get(bed.name) or {}, held[bed.name], first[bed.name], given)
+        geometry[bed.name] = _geometry(io, op, bed, bed_params.get(bed.name) or {}, held[bed.name], first[bed.name], given, rows)
         io.writes += 1
         io.call("pfr.ReactionSet.put", lambda op=op: setattr(op, "ReactionSet", rset), object_kind="pfr", member="ReactionSet",
                 access="put", value=set_name, unit="", source="repair", ref="reaction_set_attach", name=bed.name)
@@ -799,11 +799,23 @@ def _first_volumes(io: _Steps, laws, beds, bed_params, order, density) -> dict[s
 
 
 def _geometry(io: _Steps, op: Any, bed: Bed, values: Mapping[str, Any], held: Mapping[str, Any], volume: float,
-              given: bool) -> dict[str, Any]:
-    for key, member, unit in (("pressure_drop_kPa", "PressureDropValue", "kPa"), ("diameter_m", "TubeDiameterValue", "m")):
+              given: bool, rows: Mapping[str, Mapping[str, str]] | None = None) -> dict[str, Any]:
+    """The pressure drop and the diameter: the builder agent's value, else HYSYS's own value when it reads one, else the
+    row of step_defaults.csv (origin DEFAULT); then the length that carries the volume."""
+    chosen: dict[str, float | None] = {}
+    for key, member, unit, row in (("pressure_drop_kPa", "PressureDropValue", "kPa", "PFR-PRESSURE-DROP"),
+                                   ("diameter_m", "TubeDiameterValue", "m", "PFR-DIAMETER")):
         if values.get(key) is not None:
-            io.put(op, "pfr", member, float(values[key]), source="llm", ref=f"params.beds.{bed.name}.{key}", unit=unit, name=bed.name)
-    diameter = float(values["diameter_m"]) if values.get("diameter_m") is not None else _known(held["diameter_m"])
+            chosen[key] = float(values[key])
+            io.put(op, "pfr", member, chosen[key], source="llm", ref=f"params.beds.{bed.name}.{key}", unit=unit, name=bed.name)
+        elif _known(held[key]) is not None:
+            chosen[key] = _known(held[key])
+        elif rows is not None and (rows.get(row) or {}).get("value", "") != "":
+            chosen[key] = float(rows[row]["value"])
+            io.put(op, "pfr", member, chosen[key], source="DEFAULT", ref=f"step_defaults.csv:{row}", unit=unit, name=bed.name)
+        else:
+            chosen[key] = None
+    diameter = chosen["diameter_m"]
     tubes = _known(held["tubes"])
     if diameter is None or not diameter > 0 or tubes is None or tubes < 1 or tubes != int(tubes):
         raise ReactionStepError(f"{bed.name}: diameter {held['diameter_m']!r} or tube count {held['tubes']!r} does not allow a length")
