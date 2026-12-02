@@ -1,4 +1,4 @@
-State: read `sprint/int-gen-1` at 5da8789 (build of Wed 2 Dec 18:12; detached in `C:\work\wt_c_review_code`; areas 1 and 4 were read at 7446ff5, and each finding was checked again at 5da8789); all six areas done; next, each open finding again on a new build or a new head of the pages; 2026-12-02 18:40 UTC (read with `date -u`).
+State: second pass, asked by the advising session through Haochen at about 21:30, on `sprint/int-gen-1` at 02ebc53 (build of Wed 2 Dec 21:09; detached in `C:\work\wt_c_review_code`) and the pages at 987666a (amendments 20 to 21B); the first pass read 5da8789 and 14b5602; 2026-12-02 21:34 UTC (read with `date -u`).
 
 # REVIEW_C: the outside reviewer's note (machine C)
 
@@ -25,7 +25,13 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
   The agent found nothing wrong in these (I did not check each): the 13 stop codes of `d0_driver.py` test types and topology, not names; the basis stops `unit_type`, `column_count` and `agent_fallback` write `questions.json` and exit 6 before any model call; a `LoopStop` is caught with `questions.json`; `acceptance.py` and `plain_base.py` hold no type of a case; `screening_sizing.TYPE_KIND` covers every template type and refuses an unknown one; no cs4 name stands in a stop's condition.
 - Done: area 5 (R31 to R33). I read `PARTS.md` at 14b5602 (sections 2 and 3) and checked, for each row with a passed status (P1, P2, P3, P7, P9, P10, P13, P15), what its column "Evidence" names against its column "Evidence kept". Each named commit exists on a pushed branch. Each named folder is git-ignored, and I did not look for it. The one committed hash list that a row names (R-S1's, for P3's chain half) agrees with the row. I read no file of a stream's branch at an older commit than its head.
 - The list: 33 findings are open. The list holds the 20 most serious; the others wait below it, least serious last.
-- Running: none. Both agents (areas 3 and 6, started 17:58 UTC) have reported.
+- Running: none from the first pass. Both of its agents (areas 3 and 6, started 17:58 UTC) have reported.
+- Second pass (asked at about 21:30, on 02ebc53 and 987666a). Its three parts:
+  - (1) Each open finding again: fixed, partly, or still open.
+  - (2) The code new since 5da8789, each part judged general or written around one case: `spec_loop/reflux_fold.py` and `start_rule.py`; the named stop `product_not_overhead`; the base labelled only `balance` (`plain_base.py`, `acceptance.py`, `evaluator.py`); the new line of `agents/instructions/basis.md`; the cost changes.
+  - (3) Amendments 20 to 21B themselves: a rule written around one case, or a claim that the code does not support.
+
+  Started 21:40 UTC. Three read-only agents are running: amendments 20 to 21B without 20.2, 20.3 and 21A.6; the cost changes and the agents' texts, with R2, R4, R13, R22, R28 and R30; the tests of the new code, with R14 to R22. I read `reflux_fold.py`, `start_rule.py`, the `balance` base, 20.1 to 20.3 and 21A.6, and check the other findings myself. A successor who finds this line unchanged starts the three parts again, as written here.
 - Next: on each new build of `sprint/int-gen-1` (switch the code folder, write its commit in the state line) and each new head of `sprint/dec7`, check each open finding again, and move what is answered to the list "Answered or moved", with the commit that answers it.
 
 ## Findings (the 20 most serious; most serious first)
