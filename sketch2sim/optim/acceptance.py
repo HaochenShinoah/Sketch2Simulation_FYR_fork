@@ -1066,12 +1066,23 @@ class LiveReader:
             reading.operations = {n: op.type for n, op in case_reading.operations.items()}
             reading.components = list(case_reading.components)
             reading.package = case_reading.property_package
-            if places.product_stream and places.product_component in places.component_order:
-                stream = self.lookup("stream", places.product_stream)
-                fractions = stream.ComponentMolarFractionValue
-                index = places.component_order.index(places.product_component)
-                reading.product_fraction = float(fractions[index])
+            reading.product_fraction = self.product_fraction(places, reading)
             return reading
+
+    def product_fraction(self, places: Places, reading: Reading) -> float | None:
+        """The product stream's mole fraction of the product component (M6), or None when the
+        stream's flow is not known (its vector then reads HYSYS's empty value, -32767) or the
+        entry is no fraction between 0 and 1: M6 then reads ``not measured``."""
+        if not places.product_stream or places.product_component not in places.component_order:
+            return None
+        stream = self.lookup("stream", places.product_stream)
+        known = ((reading.streams.get(places.product_stream) or {}).get("MolarFlow") or {}).get("known")
+        if known is None:  # the stream was not among those read for B1 to B5
+            known = bool(stream.MolarFlow.IsKnown)
+        if not known:
+            return None
+        value = float(stream.ComponentMolarFractionValue[places.component_order.index(places.product_component)])
+        return value if math.isfinite(value) and 0.0 <= value <= 1.0 else None
 
     def gate(self, inputs: gate.GateInputs) -> dict[str, Any]:
         return gate.run_gate(

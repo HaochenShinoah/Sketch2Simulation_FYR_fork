@@ -761,6 +761,35 @@ def test_the_weights_are_not_read_once_the_wall_deadline_is_spent(monkeypatch):
     assert session.asked == [] and session.deadlines == []
 
 
+@pytest.mark.parametrize(
+    ("known", "vector", "expected", "status"),
+    [
+        (True, (0.97, 0.03), 0.97, "pass"),
+        (False, (-32767.0, -32767.0), None, "not measured"),  # an unknown stream's empty vector
+        (True, (-32767.0, 0.5), None, "not measured"),  # no fraction between 0 and 1
+        (None, (0.9, 0.1), 0.9, "fail"),  # not among the streams read: its own IsKnown decides
+    ],
+    ids=["known", "unknown", "empty", "not-read-yet"],
+)
+def test_m6_reads_the_product_fraction_only_of_a_known_stream(known, vector, expected, status, monkeypatch):
+    # review of a25bf52, nit 5: on copy (c) the product stream has no flow
+    import types
+
+    p = places()
+    stream = types.SimpleNamespace(
+        MolarFlow=types.SimpleNamespace(IsKnown=True if known is None else known),
+        ComponentMolarFractionValue=vector,
+    )
+    reader = live_reader(FakeWeightSession({}), monkeypatch)
+    reader.lookup = lambda kind, name: stream if (kind, name) == ("stream", p.product_stream) else None
+    streams = {} if known is None else {p.product_stream: {"MolarFlow": {"known": known, "value": None}}}
+    assert p.component_order.index(p.product_component) == 0 and p.purity == 0.95
+    value = reader.product_fraction(p, ac.Reading(streams=streams))
+    assert value == expected
+    m6 = ac.benchmark(ac.Reading(product_fraction=value), p, GATE_OK, BASIS)[5]
+    assert m6["id"] == "M6" and m6["status"] == status
+
+
 def test_a_timeout_in_the_weights_block_ends_the_command_with_no_verdict(tmp_path, capsys, monkeypatch):
     from sketch2sim.optim.hysys import session as hs
 
