@@ -1572,6 +1572,21 @@ def test_the_launcher_never_names_the_run_specific_modules():
         assert not [f for f in forbidden if f in text], name
 
 
+def test_the_launcher_takes_its_lookup_from_base_lookup():
+    """Brief A-S1 (intake), task 3, point 4: no bench module serves the evaluations."""
+    import ast
+
+    tree = ast.parse(Path(rs.__file__).read_text(encoding="utf-8"))
+    imported = {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for alias in node.names
+    }
+    assert "specification_exec" not in imported and "base_lookup" in imported
+    assert rs.base_lookup.case_lookup.__module__ == "sketch2sim.optim.base_lookup"
+
+
 def test_the_default_protected_files_are_found_by_name(tmp_path):
     results = tmp_path / "tools" / "some_probes" / "results"
     results.mkdir(parents=True)

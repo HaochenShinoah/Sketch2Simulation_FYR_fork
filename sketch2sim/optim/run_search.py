@@ -68,7 +68,7 @@ import numpy as np
 from sketch2sim.optim import evaluator as e1
 from sketch2sim.optim import metrics_engine, monitor, paper_log, recovery
 from sketch2sim.optim import plain_base as pb
-from sketch2sim.optim import specification_exec
+from sketch2sim.optim import base_lookup
 from sketch2sim.optim.constraints import Read
 from sketch2sim.optim.engine.config import optimizer_settings
 from sketch2sim.optim.engine.loop import STOP_BUDGET
@@ -618,7 +618,9 @@ def copy_session(
 
 
 def _default_lookup(session: Any, base: pb.PlainBase) -> Any:
-    return specification_exec.case_lookup(session, base.lookup_plan())
+    """The lookup of every evaluation (STRUCTURE.md 3.2): ``base_lookup``, built from the
+    base folder's lookup plan alone."""
+    return base_lookup.case_lookup(session, base.lookup_plan())
 
 
 def _check_engine(engine: Any) -> None:
