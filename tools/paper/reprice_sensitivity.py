@@ -218,6 +218,9 @@ def reprice(
     nominal = repriced(matrix, factors, np.ones((1, len(classes))))
     if not np.allclose(nominal[0], [c.capex for c in cands], rtol=1e-9, atol=0.0):
         raise RepriceError("the stored CapEx is not the factor times the items' sum")
+    on_front_at_stored = {
+        p["eval_id"]: bool(stays(nominal, opex, co2e, index[p["eval_id"]], everyone)[0]) for p in reachable
+    }
     single = []
     for k, name in enumerate(classes):
         for factor in (low, high):
@@ -234,6 +237,7 @@ def reprice(
                         "capex_nominal": cands[i].capex,
                         "capex_repriced": float(capex[0, i]),
                         "change_pct": 100.0 * (float(capex[0, i]) / cands[i].capex - 1.0),
+                        "nominal_nondominated": on_front_at_stored[p["eval_id"]],
                         "stays_among_feasible_rows": bool(stays(capex, opex, co2e, i, everyone)[0]),
                         "stays_among_front": bool(stays(capex, opex, co2e, i, on_front)[0]),
                     }
@@ -252,7 +256,7 @@ def reprice(
                 "capex_MUSD_search": c.capex,
                 "opex_MUSD_y_search": c.opex,
                 "co2e_kg_t_search": c.co2e,
-                "nominal_nondominated": bool(stays(nominal, opex, co2e, i, everyone)[0]),
+                "nominal_nondominated": on_front_at_stored[p["eval_id"]],
                 "share_stays_among_feasible_rows": float(stays(capex, opex, co2e, i, everyone).mean()),
                 "share_stays_among_front": float(stays(capex, opex, co2e, i, on_front).mean()),
                 "capex_p05_MUSD": float(np.quantile(capex[:, i], 0.05)),
@@ -274,11 +278,18 @@ def reprice(
             "equipment_class": name,
             "rows_with_items": int(sum(1 for c in cands if name in c.by_class)),
             "share_of_front_bare_module": front_bare[name] / total_front_bare if total_front_bare > 0 else None,
+            # a point leaves when it was undominated at the stored prices and is not any more
             "front_points_leaving_at_low": sum(
-                1 for r in single if r["equipment_class"] == name and r["factor"] == low and not r["stays_among_feasible_rows"]
+                1
+                for r in single
+                if r["equipment_class"] == name and r["factor"] == low
+                and r["nominal_nondominated"] and not r["stays_among_feasible_rows"]
             ),
             "front_points_leaving_at_high": sum(
-                1 for r in single if r["equipment_class"] == name and r["factor"] == high and not r["stays_among_feasible_rows"]
+                1
+                for r in single
+                if r["equipment_class"] == name and r["factor"] == high
+                and r["nominal_nondominated"] and not r["stays_among_feasible_rows"]
             ),
         }
         for name in classes
@@ -293,6 +304,7 @@ def reprice(
         "compared_rows": len(cands),
         "front_points": len(front),
         "front_points_repriced": len(reachable),
+        "front_points_undominated_at_stored_prices": sum(on_front_at_stored.values()),
     }
     return Result(classes, cands, points, single, class_rows, settings, notes)
 
@@ -331,6 +343,7 @@ SINGLE_COLUMNS = (
     "capex_nominal",
     "capex_repriced",
     "change_pct",
+    "nominal_nondominated",
     "stays_among_feasible_rows",
     "stays_among_front",
 )
@@ -376,7 +389,8 @@ def report_text(result: Result, tables: lr.RunTables) -> str:
         )
     lines += [
         "",
-        f"One class at a time (front points that leave the front, of {s['front_points_repriced']}):",
+        "One class at a time (front points that leave the front, of the "
+        f"{s['front_points_undominated_at_stored_prices']} undominated at the stored prices):",
         "",
         f"| equipment class | share of the front's bare-module cost | leave at x{s['low']} | leave at x{s['high']} |",
         "|---|---|---|---|",

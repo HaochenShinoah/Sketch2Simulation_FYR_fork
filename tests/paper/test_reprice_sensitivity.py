@@ -119,3 +119,37 @@ def test_a_front_point_without_items_is_named_not_repriced(tmp_path):
     result = rp.reprice(t, draws=50)
     assert victim not in {p["eval_id"] for p in result.points}
     assert any(f"front point {victim}" in n for n in result.notes)
+
+
+def test_a_point_dominated_at_the_stored_prices_is_not_counted_as_leaving(tmp_path):
+    # review finding 10: make one front point dominated at the stored prices by moving
+    # a feasible search row below it in every objective, then reprice
+    folder = s.write_run(tmp_path, "cs_engine_1")
+    t = lr.load_run(folder)
+    victim = t.front[0]["eval_id"]
+    v = next(e for e in t.evaluations if e["eval_id"] == victim)
+    other = next(
+        e for e in t.search_evaluations()
+        if e["converged"] and e["feasible"] and e["eval_id"] not in {p["eval_id"] for p in t.front}
+    )
+    factor = v["capex_MUSD"] / sum(i["bare_module_MUSD"] for i in lr.item_lines(t.rows[victim]))
+    other_row = t.rows[other["eval_id"]]
+    other_row["e2_breakdown"]["capex_screening_items"] = {
+        k: {**item, "bare_module_MUSD": item["bare_module_MUSD"] * 0.5}
+        for k, item in t.rows[victim]["e2_breakdown"]["capex_screening_items"].items()
+    }
+    other["capex_MUSD"] = factor * 0.5 * sum(i["bare_module_MUSD"] for i in lr.item_lines(t.rows[victim]))
+    other_row["metrics"]["capex_MUSD"] = other["capex_MUSD"]
+    other["opex_MUSD_y"], other["co2e_kg_t"] = v["opex_MUSD_y"] - 0.01, v["co2e_kg_t"] - 0.01
+    result = rp.reprice(t, draws=50)
+    point = next(p for p in result.points if p["eval_id"] == victim)
+    assert point["nominal_nondominated"] is False
+    assert any(f"front point {victim} is dominated at the stored prices" in n for n in result.notes)
+    leaving = sum(c["front_points_leaving_at_low"] + c["front_points_leaving_at_high"] for c in result.class_rows)
+    victim_rows = [r for r in result.one_at_a_time if r["eval_id"] == victim]
+    assert all(not r["stays_among_feasible_rows"] for r in victim_rows)  # dominated at every factor
+    counted = sum(
+        1 for r in result.one_at_a_time
+        if r["nominal_nondominated"] and not r["stays_among_feasible_rows"]
+    )
+    assert leaving == counted  # the victim is never counted as leaving

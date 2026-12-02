@@ -93,3 +93,78 @@ def test_one_table_per_case_and_the_command_line(tmp_path, capsys):
     assert ri.main([str(a), "--out", str(a / "index.md")]) == 2
     assert not (a / "index.md").exists()
     capsys.readouterr()
+
+
+# -- the review's findings (2 Dec) ----------------------------------------------------------------
+
+
+def test_the_launchers_exit_codes_10_and_11_are_named(tmp_path):
+    a4_stop = ri.index_row(s.write_run(tmp_path, "cs_min_10", agents=True, exit_code=10))
+    assert a4_stop.outcome == "exit 10: stopped by A4 (resumable)"
+    step = ri.index_row(s.write_run(tmp_path, "cs_min_11", agents=True, a2="fallback", exit_code=11))
+    assert step.outcome == "exit 11: a try of record ended on a fallback of A1, A2 or A3 (a step)"
+
+
+def test_a_try_stopped_by_a1s_fallback_before_the_search_is_listed_with_commit_and_agents(tmp_path):
+    row = ri.index_row(s.write_early_stop(tmp_path, "cs_min_12"))
+    assert row.commit == s.COMMIT[:12]
+    assert row.outcome.startswith("stopped before the search: A1 fallback (rejected_3)")
+    assert "A1 fallback (rejected_3)" in row.agents and row.agents_on
+    assert row.llm_calls_sha256
+
+
+def test_level_files_without_a_level_and_disagreements_below_l3_are_noted(tmp_path):
+    chain = tmp_path / "c_oracle_3"
+    chain.mkdir()
+    (chain / "level.json").write_text(json.dumps({"level": None}), encoding="utf-8")
+    row = ri.index_row(chain)
+    assert row.level == "none" and any("names no level" in n for n in row.notes)
+    chain2 = tmp_path / "c_oracle_4"
+    chain2.mkdir()
+    s.write_run(chain2, "search_run", budget=5)  # too small for all four phases: below L3
+    (chain2 / "level.json").write_text(json.dumps({"level": "L3"}), encoding="utf-8")
+    row = ri.index_row(chain2)
+    assert any("level.json says L3; the search evidence read here shows below L3" in n for n in row.notes)
+
+
+def test_an_unexpected_error_in_one_folder_never_drops_it(tmp_path, monkeypatch):
+    good = s.write_run(tmp_path, "cs_min_13")
+    bad = s.write_run(tmp_path, "cs_min_14")
+    real = ri.lr.load_run
+
+    def load(path, **kwargs):
+        if path.name == "cs_min_14":
+            raise RuntimeError("made-up failure")
+        return real(path, **kwargs)
+
+    monkeypatch.setattr(ri.lr, "load_run", load)
+    rows = [ri.index_row(good), ri.index_row(bad)]
+    assert rows[1].outcome == "unreadable: RuntimeError: made-up failure"
+    assert "| cs_min_14 |" in ri.markdown(rows)
+
+
+def test_the_check_commands_record_and_every_commit_are_shown(tmp_path):
+    folder = s.write_run(
+        tmp_path,
+        "cs_min_15",
+        agents=True,
+        record_check={
+            "format": "a-s1-record-check-1",
+            "items": [{"item": 1, "status": "tag pending"}, {"item": 2, "status": "fail"}, {"item": 3, "status": "pass"}],
+            "passed": False,
+        },
+    )
+    assert ri.index_row(folder).record_check == "fail (items 2)"
+    (folder / "record_check.json").write_text(
+        json.dumps({"items": [{"item": 1, "status": "tag pending"}, {"item": 2, "status": "pass"}], "passed": True}),
+        encoding="utf-8",
+    )
+    assert ri.index_row(folder).record_check == "pass (tag pending)"
+    manifest = json.loads((folder / "run_manifest.json").read_text(encoding="utf-8"))
+    first = json.loads(json.dumps(manifest["invocations"][0]))
+    first["launcher"]["code_commit"] = "f" * 40
+    manifest["invocations"].insert(0, first)
+    (folder / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    row = ri.index_row(folder)
+    assert row.commit == f"{'f' * 12} / {s.COMMIT[:12]}"
+    assert any("2 commits" in n for n in row.notes)

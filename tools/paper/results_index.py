@@ -15,7 +15,11 @@ Below each table, for every run with the agents, the SHA-256 of
 
 The case is the name in the run's ``base_case_id`` (``<case>-<16 hex>``), or ``--case``.
 A folder made by the chain command (``tools/sprint/run_case.py``) may hold the launcher's
-run folder one level down; both are looked for.
+run folder one level down; both are looked for. A try that A1's fallback ended before
+its search (the launcher's exit 11 in a try of record) has only the agents' files; it is
+listed from them, with the agents' commit. The outcome names the launcher's exit codes
+0 and 2 to 11 (10: stopped by A4; 11: a try of record ended on a fallback of A1, A2 or
+A3). The commit column shows every commit the folder's invocations ran at.
 
 The level: the chain command writes ``level.json`` (its key ``level``); when the folder
 holds one, that level is shown. Otherwise the level is read here from the launcher's
@@ -72,8 +76,11 @@ EXIT_MEANING: dict[int, str] = {
     7: "plain base refused",
     8: "stopped: too many points without a CapEx (ask Haochen)",
     9: "search stored; F1/F2 failed",
+    10: "stopped by A4 (resumable)",
+    11: "a try of record ended on a fallback of A1, A2 or A3 (a step)",
 }
-"""The launcher's exit codes (``run_search.py``'s docstring)."""
+"""The launcher's exit codes (``run_search.py``'s docstring at A-S1's head of 2 Dec)."""
+LEVELS_SEARCH: tuple[str, ...] = ("L3", "L4", "L5")
 
 
 @dataclass
@@ -105,11 +112,16 @@ def _read_json(path: Path) -> Any | None:
 
 def _launcher_folder(path: Path, notes: list[str]) -> Path | None:
     """The launcher's run folder: ``path`` itself, a search folder's run folder, or a
-    child of ``path`` that holds ``search/<id>/evaluations.jsonl``."""
+    child of ``path`` that holds ``search/<id>/evaluations.jsonl``; failing these, a
+    folder with the launcher's manifest or the agents' folder (a try that stopped before
+    its search)."""
 
     def holds_search(folder: Path) -> bool:
         root = folder / lr.SEARCH_DIR
         return root.is_dir() and any((d / lr.E1_LEDGER).is_file() for d in root.iterdir() if d.is_dir())
+
+    def started(folder: Path) -> bool:
+        return (folder / lr.RUN_MANIFEST).is_file() or (folder / lr.AGENTS_DIR).is_dir()
 
     if (path / lr.E1_LEDGER).is_file() and path.parent.name == lr.SEARCH_DIR:
         return path.parent.parent
@@ -118,7 +130,12 @@ def _launcher_folder(path: Path, notes: list[str]) -> Path | None:
     children = sorted(d for d in path.iterdir() if d.is_dir() and holds_search(d)) if path.is_dir() else []
     if len(children) > 1:
         notes.append(f"{len(children)} launcher folders inside; {children[-1].name} is read")
-    return children[-1] if children else None
+    if children:
+        return children[-1]
+    if started(path):
+        return path
+    begun = sorted(d for d in path.iterdir() if d.is_dir() and started(d)) if path.is_dir() else []
+    return begun[-1] if begun else None
 
 
 def search_level(tables: lr.RunTables) -> tuple[str, list[str]]:
@@ -167,9 +184,19 @@ def _record_check(data: Any) -> str:
         return ""
     if not isinstance(data, Mapping):
         return "present (format not read)"
+    items = data.get("items")  # A-S1's record_check.json: items with a status
+    statuses = (
+        [(i.get("item"), str(i.get("status"))) for i in items if isinstance(i, Mapping)]
+        if isinstance(items, list)
+        else []
+    )
     for key in ("passed", "pass", "ok"):
         if isinstance(data.get(key), bool):
-            return "pass" if data[key] else "fail"
+            if not data[key]:
+                failed = [str(n) for n, status in statuses if status == "fail"]
+                return f"fail (items {', '.join(failed)})" if failed else "fail"
+            pending = any(status == "tag pending" for _, status in statuses)
+            return "pass (tag pending)" if pending else "pass"
     result = data.get("result")
     if isinstance(result, str) and result.lower() in ("pass", "fail"):
         return result.lower()
@@ -189,6 +216,12 @@ def _record_check(data: Any) -> str:
 def _outcome(f: Mapping[str, Any]) -> str:
     code = f.get("exit")
     if code is None:
+        acted = f.get("acted_from_model") or {}
+        if f.get("search_id") is None and str(acted.get("A1", "")).startswith("fallback"):
+            return (
+                f"stopped before the search: A1 {acted['A1']} (a try of record ends here with "
+                "exit 11; a step)"
+            )
         ended = f.get("ended")
         return f"no summary yet ({ended})" if ended else "no summary yet (running, or stopped by hand)"
     meaning = EXIT_MEANING.get(int(code), "unknown exit")
@@ -216,13 +249,23 @@ def _chain_level(path: Path, notes: list[str]) -> str | None:
     data = _read_json(path / LEVEL_FILE)
     if data is None:
         return None
-    if isinstance(data, Mapping) and data.get("level") is not None:
+    if data == "unreadable":
+        notes.append(f"{LEVEL_FILE} cannot be read")
+        return None
+    if isinstance(data, Mapping) and "level" in data:
         level = data["level"]
-        return f"L{level}" if isinstance(level, int) else str(level)
-    if isinstance(data, str) and data != "unreadable":
+        if level is None:
+            notes.append(f"{LEVEL_FILE} names no level (none reached)")
+            return "none"
+        return f"L{level}" if isinstance(level, int) and not isinstance(level, bool) else str(level)
+    if isinstance(data, str):
         return data
     notes.append(f"{LEVEL_FILE} holds no key 'level'")
     return None
+
+
+def _short(commit: str) -> str:
+    return commit[:12] if len(commit) >= 12 else commit
 
 
 def _chain_stop(path: Path) -> str | None:
@@ -238,6 +281,15 @@ def index_row(path: str | Path, *, case: str | None = None) -> IndexRow:
     """One row of the index for one run folder; never raises for a bad folder."""
     path = Path(path)
     row = IndexRow(case=case or "unknown case", folder=path.name)
+    try:
+        return _index_row(path, row, case)
+    except Exception as error:  # noqa: BLE001 - a run is never dropped from the index
+        row.outcome = f"unreadable: {type(error).__name__}: {error}"
+        row.notes.append(row.outcome)
+        return row
+
+
+def _index_row(path: Path, row: IndexRow, case: str | None) -> IndexRow:
     notes = row.notes
     if not path.is_dir():
         row.outcome = "folder missing"
@@ -255,8 +307,10 @@ def index_row(path: str | Path, *, case: str | None = None) -> IndexRow:
     if tables is not None:
         f = tables.facts
         row.case = case or f.get("case") or row.case
-        commit = f.get("code_commit") or ""
-        row.commit = (commit[:12] if len(commit) >= 12 else commit) + ("*" if f.get("code_dirty") else "")
+        commits = [_short(str(c)) for c in (f.get("code_commits") or [f.get("code_commit") or ""]) if c]
+        row.commit = " / ".join(commits) + ("*" if f.get("code_dirty") else "")
+        if len(commits) > 1:
+            notes.append(f"the invocations ran at {len(commits)} commits: {', '.join(commits)}")
         row.arm = str(f.get("arm") or "")
         row.seed = "" if f.get("seed") is None else str(f["seed"])
         row.budget = "" if f.get("budget") is None else str(f["budget"])
@@ -272,7 +326,7 @@ def index_row(path: str | Path, *, case: str | None = None) -> IndexRow:
         notes.extend(tables.notes)
         if chain_level is not None:
             row.level, row.level_source = chain_level, LEVEL_FILE
-            if found not in ("-",) and found.startswith("L") and found != chain_level and chain_level in ("L3", "L4", "L5"):
+            if found != "-" and found != chain_level and (chain_level in LEVELS_SEARCH or found in LEVELS_SEARCH):
                 notes.append(f"{LEVEL_FILE} says {chain_level}; the search evidence read here shows {found}")
         else:
             row.level = found if found in ("-", "below L3") else f"{found}*"
