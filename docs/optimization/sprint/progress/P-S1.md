@@ -1,6 +1,6 @@
 # P-S1 progress (the paper tools, machine A, branch sprint/p-s1-paper-tools)
 
-**PAUSED on 2 December on Haochen's word** (relayed by the advising session, 2 Dec about 01:50 UTC): no new step and no further review agent until a message says resume. Nothing is uncommitted: all five scripts and their tests are pushed (`635eb21`, 38 stand-in tests green). The one review agent over the five scripts was started before the pause (about 01:45 UTC); when it reports, its findings are recorded under "Review" below and nothing is done with them. Exact next step after resume: fix the review's findings once (stand-in test first where a finding is a wrong result), run `tests\paper`, commit and push, update this note, then stop. One line for the advising session: the relayed words exempt "the paper agent"; if that means this stream, say resume.
+**PAUSED on 2 December on Haochen's word** (relayed by the advising session, 2 Dec about 01:50 UTC): no new step and no further review agent until a message says resume. Nothing is uncommitted: all five scripts and their tests are pushed (`635eb21`, 38 stand-in tests green). The one review agent over the five scripts, started before the pause, has reported: its 5 must-fix and 6 should-fix findings are recorded under "Review" below, and nothing is done with them. Exact next step after resume: fix those findings once, in the order listed (a stand-in test first for each wrong result, the stand-in's A3 and crash-drill fields corrected to the producers'), run `tests\paper`, commit and push, update this note, then stop. One line for the advising session: the relayed words exempt "the paper agent"; if that means this stream, say resume.
 
 ## Questions for Haochen (open; work goes on meanwhile)
 
@@ -52,11 +52,32 @@ Rules: never start HYSYS, make no live model call, write no value of a test case
 
 ## Next step
 
-6. PAUSED (see the top). The review agent over the five scripts is running (started before the pause). After a resume: fix its findings once, run `tests\paper`, push; then stop.
+6. PAUSED (see the top). The review has reported (section "Review"). After a resume: fix its findings once, run `tests\paper`, push; then stop.
 
 ## Review
 
-Pending: the one review agent started at about 01:45 UTC on 2 Dec has not reported yet.
+The one review agent (started 2 Dec about 01:45 UTC, reported about 02:00 UTC; read-only, made-up data only, the 38 tests green) read the five scripts against the producers' code at their heads (A-S1 has since moved to `2c4ec6d` and holds `record_check.py`). Its findings are recorded here; NOTHING is done with them while the stream is paused. After a resume they are fixed once, in this order.
+
+Must-fix:
+
+1. `load_run.py` (~845): A3's choice is read from the wrong key; B-S2's `write_tradeoff` stores it under `answer.recommended_eval_id` (A-S1's `record_check.py` reads it there). With a real A3 file no point is marked as A3's choice, and `figures.py` rings F1's recommended point instead. The stand-in (`standin_run.py`) writes the wrong layout, so the tests pass.
+2. `audit_forbidden.py` `--diff` (~451-501) misses hits that the other modes find: a UTF-16 note (git calls it binary), an added `.xlsx` (members not searched), the name of a new binary file, the name of a new empty file (no `+++` line). Fix: read each changed file's new blob through the same scan, and take names from the `diff --git` line or `--name-status`.
+3. `audit_forbidden.py` (~206-209, ~483, ~492): a non-ASCII entry is missed when one invalid UTF-8 byte sends a whole file to cp1252, and `--diff` decodes a cp1252 file's added lines as UTF-8 only. Fix: search both decodings.
+4. `load_run.py` (~779-783): a relative `--hv-frame` path, as the launcher records it, is joined to the run folder and not found; `figures.py` then refuses without `--frame`, and with `--frame` it accepts runs drawn in different frames and skips the check against the run's own `hv_curve.csv`. Fix: resolve against the working folder and the run folder's parents, and compare with the summary's `hv_frame_sha256` whenever it is recorded.
+5. `results_index.py` (~65-75): the launcher's exit codes 10 (A4's stop) and 11 (a try of record ended on an A1, A2 or A3 fallback), added after `c816e48`, show as "unknown exit".
+
+Should-fix:
+
+6. `load_run.py` (~733-751): "A4 at the crash" pools every crash trigger; link it through the `crash_drill` line's `before_eval_id`, as `record_check`'s `crash_decision` does (the stand-in names that field `next_eval_id`; the real one is `before_eval_id`). A natural crash's fallback is then counted at "other triggers".
+7. `load_run.py` (~720-729): "acted from the model" uses `source == "llm"` alone; amendment 6, line 2, also needs the record's `call_id` to have an accepted live try with the pinned model in `llm_calls.jsonl`.
+8. `results_index.py` (~106-121, ~282-287): a try of record that stops on A1's fallback before the search folder and `run_manifest.json` exist shows no commit and no agents; amendment 6, line 10, needs both.
+9. `audit_forbidden.py` masking: with `--case-sensitive` a printed path can show a case variant of an entry; casefold matching and `re.IGNORECASE` masking differ for some letters; two refusal texts print a typed path unmasked.
+10. `reprice_sensitivity.py` (~277-282): "front points leaving" counts points already dominated at the stored prices.
+11. `results_index.py`: a `level.json` with `"level": null` gives "?" with a wrong note; no disagreement note when the evidence shows "below L3"; only `LoadError` is caught, so another error aborts the whole index.
+
+Checked and right (the reviewer's words in short): the recomputed hypervolume equals A-S1's `paper_log` curve through A-S2's `hv_frame` exactly; the seed median; the dominance test (ties, strictness, OpEx and CO2e fixed); the draws; the repricing and the bar sums (CapEx is the contingency factor times the bare-module sum); the edge and parallel shares; every CapEx label; the phases by origin and the baseline arm's rows; feasibility from the paper ledger; the front's link to its verify row; `record_check.json`'s `passed`; both SHA-256s; no folder dropped on a `LoadError`.
+
+Notes (no change planned): the reprice shares use the search rows, not the verify rows (stated in the script); `os.walk` skips unreadable folders silently; an uncaught error exits 1 like a hit; no legend when every unit is flagged; the index shows the last invocation's commit only.
 
 How the advising session runs the audit before a push of `docs\optimization\sprint` (rule 20), from the repository: `.venv\Scripts\python.exe -m tools.paper.audit_forbidden --list <list outside the repository> docs\optimization\sprint --diff origin/sprint/dec7..HEAD`, and for each stream's note `... --list <list> docs\optimization\sprint\progress --ref origin/<branch>`. Exit 1 lists the places; the entries never appear.
 
