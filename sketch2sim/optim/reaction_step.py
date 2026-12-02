@@ -589,9 +589,10 @@ class _Steps:
         self.held = True
 
     def release(self) -> Any:
-        timing = self.block.release()
+        # marked first, as in the recycle step: the door gives up its hold before the solve, so a release that
+        # raises (its deadline, a COM error) is not started a second time by undo
         self.held = False
-        return timing
+        return self.block.release()
 
     def managers(self) -> tuple[Any, Any, Any]:
         """Fresh handles: the basis manager, the reaction package manager, the fluid package."""

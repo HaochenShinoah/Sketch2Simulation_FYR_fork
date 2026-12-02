@@ -514,3 +514,41 @@ def test_fake_block_refuses_a_wait_under_its_hold_as_the_door_does() -> None:
         block.wait_idle()
     assert block.release()["seconds"] == 0.0 and hysys.step_held is False
     assert block.wait_idle()["seconds"] == 0.0 and block.hold() == 2
+
+
+def test_a_step_that_waits_under_its_hold_fails_with_the_doors_error(monkeypatch) -> None:
+    """R18's case at the step's level: a wait under the step's own hold is refused, as the door refuses it."""
+    original = rs._Steps.hold
+
+    def hold_then_wait(self) -> None:
+        original(self)
+        self.block.wait_idle()
+
+    monkeypatch.setattr(rs._Steps, "hold", hold_then_wait)
+    hysys, block, record = _run(ONE_BED, 340.0)
+    error = record["error"]
+    assert record["result"] is None and error["class"] == "SessionError" and "nothing solves" in error["text"]
+    assert error["fatal"] is True and error["undo"] == {}
+
+
+def test_a_release_that_fails_is_not_released_a_second_time_by_the_undo() -> None:
+    """The door gives up its hold before the solve (``LoggedBlock.release``), so a release that then fails
+    (its deadline, a COM error) leaves nothing to release: the step's undo must not release again, as in
+    the recycle step."""
+    hysys = h.fake(ONE_BED)
+    block = h.FakeBlock(hysys)
+    original = block.release
+    calls = {"n": 0}
+
+    def release_then_fail() -> dict:
+        calls["n"] += 1
+        original()
+        if calls["n"] == 1:
+            raise RuntimeError("the release's settle failed")
+        return {"seconds": 0.0, "settle_reads": 0}
+
+    block.release = release_then_fail
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),))
+    error = record["error"]
+    assert error["class"] == "RuntimeError" and calls["n"] == 1
+    assert "released" not in error["undo"] and error["fatal"] is False
