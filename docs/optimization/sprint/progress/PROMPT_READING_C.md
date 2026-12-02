@@ -1,4 +1,4 @@
-State: Reading 1 · commit c75d50c · on item 10 of 14 (sketch2sim\optim\agents\handbook_heuristics.csv); items 1–9 done · 2026-12-02 20:35:13 +00:00
+State: Reading 1 · commit c75d50c · on item 11 of 14 (sketch2sim\optim\spec_loop\instructions\web_search.md); items 1–10 done · 2026-12-02 20:37:33 +00:00
 
 # Prompt reading, machine C
 
@@ -118,6 +118,24 @@ Last commit that changed it: 6fb0890
 Looked at, not counted: PFR-DIAMETER (1.0 m) and PFR-PRESSURE-DROP (0 kPa) are stated modelling conventions and do not land on cs4's reactor (R-101 about 2.3 m across, about 1 bar drop, as I recall). BED-TRIALS, BED-TRIALS-MAX, BED-SIZE-TOL-K and BED-PASSES-MAX describe sizing each bed until its exit lies within 1 K of a temperature limit, repeated on the closed loop "because sizing a later bed moves an earlier bed's outlet". That method fits cs4's adiabatic, temperature-limited bed(s) inside a gas recycle, but the rows carry no cs4 value; whether the method suits other reactors is a question about the code, not judged here. RECYCLE-CAP-MAX's example "as when a column solves in every pass" fits cs4's toluene loop through T-101 but is common to any loop with a column. PFR-SEGMENTS, PFR-SEGMENTS-MAX, STEP-RELEASE-S, RECYCLE-SENSITIVITY, RECYCLE-CAP-MIN and RECYCLE-SEED-FRACTION are run limits or simulator defaults.
 
 Verdict: no hint found
+
+### Item 10. sketch2sim\optim\agents\handbook_heuristics.csv
+
+Last commit that changed it: fd2a1dd
+
+Hint 10.1 (general citation that lands on cs4's value; low weight)
+- Row: `TW-05,column,top_pressure,pressure_drop_per_tray,kPa,,,0.7,Turton et al. (2012) Analysis Synthesis and Design of Chemical Processes 4th ed. (adapted from Walas 1988),Table 11.14 rule 3 (0.007 bar); PDF p. 388,DEFAULT`
+- Why: the row reproduces the handbook's own single number, and that number is exactly cs4's column: T-101 runs from about 2.5 bar at the top to about 2.8 bar at the bottom over 42 trays, 0.3 bar / 42 = 0.0071 bar a tray. As a fixed typical value it fits cs4's moderate-pressure sieve-tray column better than a vacuum column (lower drop a tray) or a packed column, where another drawing would need another value. The weight is low because cs4 was itself designed with this handbook rule.
+- General wording: give the drop a tray as a range by service, for example "0.3 to 1.0 kPa a tray (lower under vacuum or with packing; the handbook's typical 0.7 kPa)", with low 0.3 and high 1.0 instead of the single typical value.
+
+Looked at, not counted:
+- HX-07 (cooling water in at 30 °C) and UT-02 / UT-04 (steam at 10 barg 186 °C, at 41.3 barg 252 °C) land on cs4's utilities (cooling water from 30 °C; mps about 184 °C on E-103 and the reboiler; hps about 254 °C on E-101). They are not counted: 30 °C lies inside the file's own general supply range (UT-05, 27 to 32 °C), and the steam rows are the handbook's list of four standard levels, not a choice among them.
+- UT-10 (fused-salt heating below 600 °C) has cs4's reactor feed temperature (600 °C) as its number, but it is the limit of a heating medium, a different quantity. The same handbook rule also names direct firing for high temperatures, which has no row; a heater outlet above 400 °C thus meets only the 600 °C salt limit, which is cs4's heater outlet. Noted, not counted.
+- TW-02 (reflux 1.2 to 1.5 times the minimum), TW-03 (twice the minimum stages) and TW-04 (10 % more trays) are relative rules: on cs4 they give about 24 theoretical stages, near T-101's 42 trays at an efficiency of about 55 %, but each drawing gets its own value.
+- TW-01 (condensing at 38 to 50 °C with cooling water) does not land on cs4, whose benzene condenses at about 112 °C at 2.5 bar. TW-06 (tray efficiency 0.6 to 0.9) is a general range; cs4's 42 trays suggest about 0.5 to 0.6.
+- VL-01, CP-01, CP-02, HX-01 to HX-05, HX-08, HX-09, UT-01, UT-03, UT-05 to UT-09 are general handbook values or ranges that do not land on a cs4 design value (cs4's compressor ratio is about 1.07, far from CP-02's 4; its coolers approach cooling water by about 8 K, not HX-04's 10 K).
+
+Verdict: 1 hint
 
 ### Not read
 
