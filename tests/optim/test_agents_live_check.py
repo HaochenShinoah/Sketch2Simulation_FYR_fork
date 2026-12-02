@@ -271,3 +271,35 @@ def test_field_names_nest_and_list():
 )
 def test_a_no_slot_reason_shows_names_but_no_standalone_number(text, expected):
     assert live_check.masked_reason(text) == expected
+
+
+# -- the model id that the API answered with (amendment 16, 16.3) -----------------------------
+
+
+def test_answered_model_reads_the_response_and_restores_the_layer(monkeypatch):
+    from types import SimpleNamespace
+
+    from sketch2sim import llm
+
+    def fake_invoke(call, kwargs, model):
+        return SimpleNamespace(model="model-z-2026-01-01", id="r1"), []
+
+    def fake_wait(client, response, model, log_label, started):
+        return SimpleNamespace(model="model-z-2026-01-01", status="completed")
+
+    monkeypatch.setattr(llm, "_invoke_with_param_fallback", fake_invoke)
+    monkeypatch.setattr(llm, "_wait_for_background_response", fake_wait)
+    with live_check.AnsweredModel() as answered:
+        raw, stripped = llm._invoke_with_param_fallback(None, {}, "model-z")
+        llm._wait_for_background_response(None, raw, "model-z", None, 0.0)
+    assert answered.ids == ["model-z-2026-01-01"] and stripped == []
+    assert llm._invoke_with_param_fallback is fake_invoke and llm._wait_for_background_response is fake_wait
+
+
+def test_the_smoke_writes_the_answered_model_record(tmp_path, capsys):
+    log_dir = tmp_path / "l0"
+    code, report = run(capsys, ["smoke", "--live", "--log-dir", str(log_dir)], call=ScriptedModel(GOOD))
+    assert code == 0 and report["answered_models"] == []  # a fake model passes no response object
+    data = json.loads((log_dir / live_check.ANSWERED_FILE).read_text(encoding="utf-8"))
+    assert data["format"] == live_check.ANSWERED_FORMAT and data["call_id"] == report["call_id"]
+    assert data["requested_model"] == report["pin"]["model"] and data["answered_models"] == []
