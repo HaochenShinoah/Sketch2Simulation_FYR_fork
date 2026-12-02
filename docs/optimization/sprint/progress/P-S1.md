@@ -41,11 +41,14 @@ Rules: never start HYSYS, make no live model call, write no value of a test case
 
 | Step | What | Tests | Commit |
 |---|---|---|---|
-| 0 | Branch `sprint/p-s1-paper-tools` made at `0a39ad4`; this note | none yet | (this commit) |
+| 0 | Branch `sprint/p-s1-paper-tools` made at `0a39ad4`; this note | none yet | 210c28b |
+| 1 | `tools\paper\audit_forbidden.py`: `python -m tools.paper.audit_forbidden --list LIST PATH ...`. Prints each hit as `file:line: entry N` (N = the entry's line in the list), never an entry; every printed path has each entry masked as `***`; the list's SHA-256 is printed for the match with FREEZE.md. Three modes: the working tree (default; skips `.git`, `.venv`, the caches, `--exclude` patterns), `--ref REF` (the files of a commit or branch, no checkout: for every progress note at a branch head) and `--diff RANGE` (the added lines with their new line numbers; `--include-removed` also the removed ones). Text: BOM UTF-8/16/32, else no NUL byte (UTF-8, else cp1252); a binary file is skipped and counted, a zip container (`.xlsx`, `.docx`) has its members searched; file and folder names are searched. Case is ignored by default (a superset of a plain search; `--case-sensitive`). Exit 0 none, 1 a hit, 2 refused (a list inside the repository or a searched path, an empty list, a missing path, a git error). Writes no file | `tests\paper\test_audit_forbidden.py`: 11 passed (made-up entries in a temporary folder; throwaway git repositories for `--ref` and `--diff`). Smoke on this worktree with a made-up list: 589 files in 10 s; the only hits are the test file's own made-up entries | (this commit) |
 
 ## Next step
 
-1. `tools\paper\audit_forbidden.py` with `tests\paper\test_audit_forbidden.py` (a made-up list in a temporary folder).
+2. `tools\paper\load_run.py` with its stand-in test.
+
+How the advising session runs the audit before a push of `docs\optimization\sprint` (rule 20), from the repository: `.venv\Scripts\python.exe -m tools.paper.audit_forbidden --list <list outside the repository> docs\optimization\sprint --diff origin/sprint/dec7..HEAD`, and for each stream's note `... --list <list> docs\optimization\sprint\progress --ref origin/<branch>`. Exit 1 lists the places; the entries never appear.
 
 ## HYSYS runs
 
