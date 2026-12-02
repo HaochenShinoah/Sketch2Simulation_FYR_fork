@@ -345,3 +345,50 @@ STUB_CASE_BASIS = SimpleNamespace(
     mass_to_molar_feed=_stub_mass_to_molar_feed,
     calls=_STUB_CALLS,
 )
+
+
+# -- the command's stand-in (``spec_loop.__main__.Hooks``) -----------------------------------
+
+
+def write_crop_build(folder, image, log, **changes) -> None:
+    """The fork stage of the stand-in: the generated script, the built case and the IR."""
+    import json as _json
+
+    folder.fork_output_dir.mkdir(parents=True, exist_ok=True)
+    folder.fork_log_dir.mkdir(parents=True, exist_ok=True)
+    (folder.fork_output_dir / "hysys_combined_latest.py").write_text(
+        crop_script(**changes), encoding="utf-8"
+    )
+    (folder.fork_output_dir / "Crop.hsc").write_bytes(b"the stand-in's built case")
+    (folder.fork_output_dir / "Crop_attempt1.hsc").write_bytes(b"an attempt's copy")
+    view, topology = crop_ir()
+    (folder.fork_log_dir / "step7_unit_view.json").write_text(
+        _json.dumps(view), encoding="utf-8"
+    )
+    (folder.fork_log_dir / "step9_topology.json").write_text(
+        _json.dumps(topology), encoding="utf-8"
+    )
+    log("stand-in fork build", {"image": str(image)})
+
+
+def crop_world(**options):
+    """D0's stand-in HYSYS holding the crop-shaped build, and a session factory on it
+    that hands the command an unstarted session."""
+    from sketch2sim.optim.hysys import HysysSession
+
+    from .standin_fork_build import StandinHysys
+
+    world = StandinHysys(crop_inventory(), columns=crop_columns(), **options)
+
+    def factory(log):
+        return HysysSession(
+            world.table,
+            world.dispatch,
+            sleep=world.clock.sleep,
+            clock=world.clock,
+            timer=world.timers,
+            poll_s=1.0,
+            log=log,
+        )
+
+    return world, factory
