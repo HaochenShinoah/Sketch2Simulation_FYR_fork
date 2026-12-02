@@ -59,7 +59,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from sketch2sim.optim import acceptance as acc
+_ROOT = Path(__file__).resolve().parents[2]
+if str(_ROOT) not in sys.path:  # run by its path: this tree's code, not an installed one
+    sys.path.insert(0, str(_ROOT))
+
+from sketch2sim.optim import acceptance as acc  # noqa: E402
 
 FORMAT = "a-s1-acceptance-bench-1"
 LAYOUT_FORMAT = "a-s1-acceptance-bench-layout-1"
@@ -104,6 +108,9 @@ EXIT_REFUSED = acc.EXIT_REFUSED
 EXIT_PROTECTED = acc.EXIT_PROTECTED
 EXIT_ERROR = acc.EXIT_ERROR
 EXIT_LEFT_BEHIND = acc.EXIT_LEFT_BEHIND
+EXIT_START = acc.EXIT_START
+EXIT_SESSION = acc.EXIT_SESSION
+EXIT_DEADLINE = acc.EXIT_DEADLINE
 
 _sleep: Callable[[float], None] = time.sleep
 _clock: Callable[[], float] = time.monotonic
@@ -158,7 +165,7 @@ def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, 
         str(uid): c for uid, c in (d0_record.get("columns") or {}).items() if isinstance(c, Mapping)
     }
     product = claim.get("product") or {}
-    component, stream = product.get("component"), product.get("stream")
+    component = product.get("component")
     if len(columns) != 1:
         problems.append(f"(b): the D0 record lists {len(columns)} columns, not one")
     else:
@@ -167,9 +174,7 @@ def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, 
         purity = [
             str(s.get("name"))
             for s in specs
-            if s.get("type") == acc.PURITY_SPEC_TYPE
-            and component in (s.get("component") or ())
-            and s.get("draw") in (None, stream)
+            if s.get("type") == acc.PURITY_SPEC_TYPE and component in (s.get("component") or ())
         ]
         if len(purity) != 1 or not column.get("hysys_name"):
             problems.append(
@@ -217,7 +222,7 @@ def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, 
 
 
 def _names(collection: Any) -> list[str]:
-    return [str(n) for n in collection.Names]
+    return [str(n) for n in (collection.Names or ())]
 
 
 def wait_idle(case: Any, seconds: float) -> None:
@@ -255,7 +260,7 @@ def edit_purity_spec(session: Any, choice: Choice, *, idle_s: float, **_: Any) -
     flowsheet = column.ColumnFlowsheet
     specs = flowsheet.Specifications
     names = _names(specs)
-    active_before = [str(n) for n in flowsheet.ActiveSpecifications.Names]
+    active_before = [str(n) for n in (flowsheet.ActiveSpecifications.Names or ())]
     purity = choice.detail["purity_spec"]
     if purity not in active_before:
         raise BenchError(f"(b): the purity specification {purity!r} is not active in the copy")
@@ -274,7 +279,7 @@ def edit_purity_spec(session: Any, choice: Choice, *, idle_s: float, **_: Any) -
         specs.Item(other).IsActive = True
     wait_idle(session.case, idle_s)
     column = session.case.Flowsheet.Operations.Item(choice.hysys_name)
-    active_after = [str(n) for n in column.ColumnFlowsheet.ActiveSpecifications.Names]
+    active_after = [str(n) for n in (column.ColumnFlowsheet.ActiveSpecifications.Names or ())]
     if purity in active_after or other not in active_after:
         raise BenchError(
             f"(b): after the edit the active specifications are {active_after}: {purity!r} "
@@ -339,6 +344,7 @@ def make_copies(
     record: dict[str, Any],
     read_operations: Callable[[Any], dict[str, str]] = operation_types,
     echo: Callable[[str], Any] = print,
+    deadline_at: float | None = None,
 ) -> dict[str, Any]:
     """The copy and the three broken copies, written into ``record`` as they are made, so
     that a failed edit leaves the record of everything before it (the caller writes it)."""
@@ -359,7 +365,7 @@ def make_copies(
         }
         record["broken"].append(entry)
         target = out / name
-        with session.deadline(edit_s):
+        with session.deadline(acc.seconds_left(deadline_at, edit_s)):  # the wall deadline too
             session.open(fresh)
             entry["edit"] = EDITS[key](session, choice, idle_s=edit_s, read_operations=read_operations)
             session.save_as(target)
@@ -386,6 +392,8 @@ def layout(base_folder: Path, copies: Path, fork_files: Path, into: Path) -> dic
     want = {"copy": made["copy"]["sha256"], **{b["key"]: b["saved"]["sha256"] for b in made["broken"]}}
     if into.exists():
         raise BenchError(f"{into} exists: a layout is never rewritten")
+    if acc.sha256_file(base_folder / "base.hsc") != (made.get("base") or {}).get("sha256"):
+        raise BenchError(f"{base_folder / 'base.hsc'} does not hash to {RECORD}'s base")
     sources = {
         "claim": base_folder / "gate_inputs.json",
         "d0_record": base_folder / "d0_record.json",
@@ -487,25 +495,28 @@ def _copies(
     if args.out.exists():
         print(f"refused: {args.out} exists: the copies are never rewritten")
         return EXIT_REFUSED
-    fork = args.fork_root or rs.fork_root()
-    protected = tuple(args.protected) if args.protected else rs.default_protected(fork)
-    light = rs.LightGate(
-        args.marker,
-        protected,
-        stream="A-S1",
-        command="python tools/bench/acceptance_bench.py " + " ".join(argv or sys.argv[1:]),
-        deadline=f"{args.deadline_min} min",
-    )
-    try:
+    deadline_at = time.monotonic() + args.deadline_min * 60.0
+    try:  # every refusal before HYSYS is exit 2 with its reason, never a traceback
+        fork = args.fork_root or rs.fork_root()
+        protected = tuple(args.protected) if args.protected else rs.default_protected(fork)
+        light = rs.LightGate(
+            args.marker,
+            protected,
+            stream="A-S1",
+            command="python tools/bench/acceptance_bench.py " + " ".join(argv or sys.argv[1:]),
+            deadline=f"{args.deadline_min} min",
+        )
         light.check()
         light.write(check="acceptance bench copies", out=str(args.out))
-    except rs._Refused as refusal:
+    except (rs._Refused, OSError) as refusal:
         print(f"refused: {refusal}")
         return EXIT_REFUSED
+    from sketch2sim.optim.hysys.session import SessionError, StartRefused
+
     record: dict[str, Any] = {
         "format": FORMAT,
         "time_utc": _now(),
-        "code": {"commit": commit, "loaded_from": loaded_from},
+        "code": {"commit": commit, "loaded_from": loaded_from, "script": str(Path(__file__).resolve())},
         "command": light.command,
     }
     code, session, changed = EXIT_ERROR, None, []
@@ -519,12 +530,32 @@ def _copies(
             session = HysysSession(visible=False)
         session.start()
         light.add(hysys_pid=getattr(session, "own_pid", None))
-        make_copies(args.base, args.out, session, edit_s=args.edit_s, record=record, read_operations=read_operations)
+        make_copies(
+            args.base,
+            args.out,
+            session,
+            edit_s=args.edit_s,
+            record=record,
+            read_operations=read_operations,
+            deadline_at=deadline_at,
+        )
         code = EXIT_DONE
+    except acc.CheckDeadline as error:
+        print(f"deadline: {error}")
+        record["error"] = str(error)
+        code = EXIT_DEADLINE
     except BenchError as error:
         print(f"refused: {error}")
         record["error"] = str(error)
         code = EXIT_REFUSED
+    except StartRefused as error:
+        print(f"HYSYS start refused: {error}")
+        record["error"] = f"StartRefused: {error}"
+        code = EXIT_START
+    except SessionError as error:
+        print(f"session error: {type(error).__name__}: {error}")
+        record["error"] = f"{type(error).__name__}: {error}"
+        code = EXIT_SESSION
     except Exception as error:  # noqa: BLE001 - no copies: named, exit 8
         print(f"error: {type(error).__name__}: {error}")
         record["error"] = f"{type(error).__name__}: {error}"

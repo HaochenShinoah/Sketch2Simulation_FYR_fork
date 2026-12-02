@@ -199,10 +199,14 @@ def test_a_rule_that_finds_nothing_is_named():
     assert "(c): the D0 record's handle table has no unit" in text
 
 
-def test_a_composition_spec_at_another_draw_is_not_the_purity_spec():
+def test_the_purity_spec_is_the_columns_one_on_the_product_component_at_any_draw():
+    # the sheet's product may lie after a product cooler: the draw is not tested (review, finding 2)
     claim = {"product": {"stream": "Other", "component": "Comp-B"}}
-    with pytest.raises(bench.BenchError, match=r"\(b\): 0 purity specifications"):
-        bench.choose(D0, claim)
+    assert bench.choose(D0, claim)["b"].detail["purity_spec"] == "Purity"
+    two = json.loads(json.dumps(D0))
+    two["columns"]["U-3"]["specs"].append({"name": "Bottom Purity", "type": "clmcompfracspec", "component": ["Comp-B"]})
+    with pytest.raises(bench.BenchError, match=r"\(b\): 2 purity specifications"):
+        bench.choose(two, claim)
 
 
 # -- the copies -----------------------------------------------------------------------------------
@@ -291,7 +295,8 @@ def test_the_command_makes_the_copies_under_the_light_gate(tmp_path, capsys):
     record = json.loads((tmp_path / "out" / bench.RECORD).read_text(encoding="utf-8"))
     assert record["exit"] == 0 and record["light_gate"]["changed"] == []
     assert len(record["light_gate"]["protected_before"]) == 2
-    assert set(record["code"]) == {"commit", "loaded_from"} and record["code"]["loaded_from"]
+    assert set(record["code"]) == {"commit", "loaded_from", "script"} and record["code"]["loaded_from"]
+    assert record["code"]["script"] == str(Path(bench.__file__).resolve())
     assert not marker.exists() and sessions[0].calls[0] == "start" and sessions[0].calls[-1] == "quit"
 
 
@@ -368,3 +373,20 @@ def test_every_com_step_is_a_verified_registry_member():
 def test_the_script_names_no_case():
     text = Path(bench.__file__).read_text(encoding="utf-8").lower()
     assert "cs4" not in text and "run6" not in text and "run 6" not in text
+
+
+def test_the_wall_deadline_bounds_every_edit(tmp_path):
+    import time
+
+    base = base_folder(tmp_path)
+    with pytest.raises(acc.CheckDeadline):
+        bench.make_copies(base, tmp_path / "out", Session(), edit_s=30.0, record={},
+                          read_operations=read_operations, echo=lambda line: None,
+                          deadline_at=time.monotonic() - 1)
+
+
+def test_the_layout_refuses_a_base_that_is_not_the_one_copied(tmp_path):
+    base, fork = copies_done(tmp_path)
+    (base / "base.hsc").write_text("{}", encoding="utf-8")
+    with pytest.raises(bench.BenchError, match="does not hash to"):
+        bench.layout(base, tmp_path / "out", fork, tmp_path / "bench_runs")

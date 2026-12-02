@@ -550,3 +550,110 @@ def test_the_module_holds_no_case_token():
     text = Path(ac.__file__).read_text(encoding="utf-8")
     for token in ("cs4", "HDA", "Benzene", "Toluene", "T-101", "R-101", "H-101", "run 6", "run6"):
         assert token not in text, token
+
+
+# == the review of 2 Dec (task 2, point 6): findings 1 to 5 ====================================
+
+
+def test_a_unit_that_d0_removed_as_a_logged_change_is_not_looked_for():
+    d0 = copy.deepcopy(D0)
+    d0["completion"] = {"substitute_units": [{"unit_id": "H-1", "removed": {"units": ["H-1", "BURNER-1"]}}]}
+    view = {"units_unit_view": VIEW["units_unit_view"] + [{"unit_id": "BURNER-1"}]}
+    found = ac.places_from(d0, view, ANSWERS)
+    assert found.problems["B3"] == () and found.removed_units == ("BURNER-1",)
+    line = ac.line_b3(good_reading(), found)
+    assert line.passed and line.read["removed_by_d0"] == ["BURNER-1"]
+    assert ac.places_from(D0, view, ANSWERS).problems["B3"]  # not logged: B3 fails
+
+
+def test_the_purity_spec_may_draw_upstream_of_the_product_and_the_pin_may_name_its_draw():
+    d0 = copy.deepcopy(D0)
+    d0["handle_table"]["streams"]["S-prod"] = {"hysys_name": "Product"}  # after a product cooler
+    answers = {"product": {"stream": "S-prod", "component": "Comp-A", "purity": {"value": 0.95, "basis": "mole"}}}
+    found = ac.places_from(d0, VIEW, answers)
+    [column] = found.columns
+    assert (column.purity_spec, column.purity_draw) == ("Top Fraction", "Top")
+    product = {"stream": "Product", "component": "Comp-A"}
+    at_draw = claim(product=product, products=["Product"], pin={"stream": "Top", "component": "Comp-A", "value": 0.95})
+    assert [p for p in ac.claim_problems(at_draw, found) if p.startswith("pin")] == []
+    elsewhere = claim(product=product, products=["Product"], pin={"stream": "Bottom", "component": "Comp-A", "value": 0.95})
+    assert [p for p in ac.claim_problems(elsewhere, found) if p.startswith("pin")]
+    two = copy.deepcopy(d0)
+    two["columns"]["C-1"]["specs"].append({"name": "Bottom Fraction", "type": "clmcompfracspec", "component": ["Comp-A"]})
+    assert ac.places_from(two, VIEW, answers).columns[0].purity_spec is None  # not one: B4 fails
+
+
+def test_seconds_left_cuts_each_block_to_the_wall_deadline():
+    import time
+
+    assert ac.seconds_left(None, 120) == 120.0
+    assert ac.seconds_left(time.monotonic() + 1000, 120) == 120.0
+    assert 0 < ac.seconds_left(time.monotonic() + 10, 120) <= 10
+    with pytest.raises(ac.CheckDeadline):
+        ac.seconds_left(time.monotonic() - 1, 120)
+
+
+def test_the_wall_deadline_ends_the_check_without_a_verdict(tmp_path, capsys):
+    run, answers = chain_folder(tmp_path)
+
+    class Late(StandInReader):
+        def read(self, places_):
+            raise ac.CheckDeadline("the wall deadline of the check is reached")
+
+    assert ac.main(gate_args(tmp_path, run, answers), reader_factory=lambda s, p, q: Late()) == ac.EXIT_DEADLINE
+    assert "no verdict" in capsys.readouterr().out
+    [folder] = (run / "accept").iterdir()
+    assert not (folder / "acceptance.json").exists()
+    assert not (tmp_path / "logs" / "notes_A" / "HYSYS_IN_USE_A-S1.md").exists()
+
+
+@pytest.mark.parametrize(("error", "code"), [("StartRefused", 3), ("SessionTimeout", 4), ("SessionError", 4)])
+def test_a_session_failure_has_its_own_exit_code(tmp_path, capsys, error, code):
+    from sketch2sim.optim.hysys import session as hs
+
+    run, answers = chain_folder(tmp_path)
+
+    class Broken(StandInReader):
+        def read(self, places_):
+            raise getattr(hs, error)("stand-in")
+
+    assert (ac.EXIT_START, ac.EXIT_SESSION) == (3, 4)
+    assert ac.main(gate_args(tmp_path, run, answers), reader_factory=lambda s, p, q: Broken()) == code
+
+
+def test_a_refusal_while_the_light_gate_is_set_up_is_exit_2(tmp_path, capsys, monkeypatch):
+    from sketch2sim.optim import run_search as rs
+
+    run, answers = chain_folder(tmp_path)
+
+    def refuse(fork):
+        raise rs._Refused(rs.EXIT_ERROR, "light gate: protected file(s) missing: ['x']")
+
+    monkeypatch.setattr(rs, "default_protected", refuse)
+    argv = [
+        "--run-folder", str(run), "--answers", str(answers),
+        "--marker", str(tmp_path / "logs" / "notes_A" / "HYSYS_IN_USE_A-S1.md"),
+        "--deadline-min", "30", "--fork-root", str(tmp_path),
+    ]
+    assert ac.main(argv, reader_factory=lambda s, p, q: StandInReader()) == ac.EXIT_REFUSED
+    assert "refused: light gate: protected file(s) missing" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("code", [8, 9, 11])
+def test_without_a_verdict_the_record_stays_pending(tmp_path, code):
+    pending = tmp_path / ac.PENDING_FILE
+    pending.write_text(json.dumps({"case": {"path": None, "sha256": None}}), encoding="utf-8")
+    assert ac.finish_record(pending, tmp_path / "acceptance.json", code) == code
+    assert pending.is_file() and not (tmp_path / "acceptance.json").exists()
+
+
+def test_a_verdict_makes_the_record_final_unless_the_case_changed(tmp_path):
+    case = tmp_path / "accepted.hsc"
+    case.write_bytes(b"case")
+    pending = tmp_path / ac.PENDING_FILE
+    pending.write_text(json.dumps({"case": {"path": str(case), "sha256": ac.sha256_file(case)}}), encoding="utf-8")
+    assert ac.finish_record(pending, tmp_path / "acceptance.json", ac.EXIT_ACCEPTED) == ac.EXIT_ACCEPTED
+    assert (tmp_path / "acceptance.json").is_file() and not pending.exists()
+    pending.write_text(json.dumps({"case": {"path": str(case), "sha256": "0" * 64}}), encoding="utf-8")
+    assert ac.finish_record(pending, tmp_path / "again.json", ac.EXIT_NOT_ACCEPTED) == ac.EXIT_ERROR
+    assert pending.is_file() and not (tmp_path / "again.json").exists()

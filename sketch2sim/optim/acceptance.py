@@ -37,6 +37,7 @@ import sys
 import hashlib
 import json
 import math
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -77,6 +78,8 @@ EXIT_LEFT_BEHIND = 9
 EXIT_DEADLINE = 11
 EXIT_NOT_ACCEPTED = 13
 EXIT_NOT_SEARCHABLE = 14
+PENDING_FILE = "acceptance.pending.json"
+"""The record's name until the session has quit and the light gate has closed."""
 
 REREAD_REL_TOL = 1e-6
 """B5: a value read again after the save and the reopen equals the value before within
@@ -111,6 +114,21 @@ TOPOLOGY = Path("logs") / "step9_topology.json"
 
 class AcceptanceError(Exception):
     """A refusal before any verdict (exit 2), with the reason."""
+
+
+class CheckDeadline(AcceptanceError):
+    """The wall deadline of the check (``--deadline-min``) is reached: no verdict (exit 11)."""
+
+
+def seconds_left(deadline_at: float | None, cap: float) -> float:
+    """The seconds of a HYSYS block: ``cap``, cut to what is left of the wall deadline;
+    :class:`CheckDeadline` when nothing is left."""
+    if deadline_at is None:
+        return float(cap)
+    left = deadline_at - time.monotonic()
+    if left <= 0:
+        raise CheckDeadline("the wall deadline of the check is reached")
+    return min(float(cap), left)
 
 
 def _json(path: Path) -> Any:
@@ -233,6 +251,8 @@ class ColumnPlace:
     feeds: tuple[str, ...]
     products: tuple[str, ...]
     purity_spec: str | None
+    purity_draw: str | None = None
+    """the stream at which the D0 record's purity specification draws (a pin may name it)"""
 
 
 @dataclass(frozen=True)
@@ -272,6 +292,9 @@ class Places:
     problems: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     """Places that the inputs do not give, by the id of the line that needs them (B3:
     the units; B4: the product); each fails that line."""
+    removed_units: tuple[str, ...] = ()
+    """units of the fork record that D0 removed as a logged change (a substitution's
+    ``removed.units`` other than its own unit): B3 does not look for them"""
 
 
 def _streams(op: Mapping[str, Any], key: str) -> list[str]:
@@ -296,10 +319,21 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
         problems["B3"].append("the fork record's unit view has no units_unit_view list")
         records = []
     handles = table.get("units") or {}
+    removed = sorted(
+        {
+            str(unit)
+            for entry in (d0_record.get("completion") or {}).get("substitute_units") or ()
+            if isinstance(entry, Mapping)
+            for unit in ((entry.get("removed") or {}).get("units") or ())
+            if str(unit) != str(entry.get("unit_id"))
+        }
+    )
     for record in records:
         uid = record.get("unit_id") if isinstance(record, Mapping) else None
         entry = handles.get(uid) if uid is not None else None
         if not isinstance(entry, Mapping):
+            if str(uid) in removed:  # "apart from logged D0 changes" (B3)
+                continue
             problems["B3"].append(f"the fork record's unit {uid!r} has no handle in the D0 record")
             continue
         if isinstance(entry.get("objects"), list):
@@ -327,12 +361,13 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
     for uid, column in (d0_record.get("columns") or {}).items():
         name = column.get("hysys_name")
         op = operations.get(name) or {}
+        # B4: "the component-fraction specification on the product component, as the D0
+        # record's columns names it"; its draw may be a column product upstream of the
+        # sheet's product stream (a product cooler between), so the draw is not tested
         specs = [
-            s.get("name")
+            s
             for s in column.get("specs") or ()
-            if s.get("type") == PURITY_SPEC_TYPE
-            and component in (s.get("component") or ())
-            and (product_stream is None or s.get("draw") in (None, product_stream))
+            if s.get("type") == PURITY_SPEC_TYPE and component in (s.get("component") or ())
         ]
         columns.append(
             ColumnPlace(
@@ -340,7 +375,8 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
                 str(name),
                 tuple(_streams(op, "feeds")),
                 tuple(_streams(op, "products")),
-                specs[0] if len(specs) == 1 else None,
+                specs[0].get("name") if len(specs) == 1 else None,
+                specs[0].get("draw") if len(specs) == 1 else None,
             )
         )
     recycles = []
@@ -380,6 +416,7 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
         stream_names=tuple(sorted(fed | produced)),
         operation_names=tuple(operations),
         problems={k: tuple(v) for k, v in problems.items()},
+        removed_units=tuple(removed),
     )
 
 
@@ -423,7 +460,10 @@ def claim_problems(claim: gate.GateInputs, places: Places) -> list[str]:
     pin = claim.pin
     if pin is None:
         problems.append("pin: the claim gives none")
-    elif (pin.stream, pin.component) != (places.product_stream, places.product_component) or (
+    elif (
+        pin.stream not in {places.product_stream, *(c.purity_draw for c in places.columns if c.purity_draw)}
+        or pin.component != places.product_component
+    ) or (
         places.purity is None or not math.isclose(pin.value, places.purity, rel_tol=0, abs_tol=1e-12)
     ):
         problems.append(
@@ -580,7 +620,11 @@ def line_b3(reading: Reading, places: Places) -> Line:
     return Line(
         "B3",
         not problems,
-        {"units": len(places.units), "operations": len(reading.operations)},
+        {
+            "units": len(places.units),
+            "operations": len(reading.operations),
+            "removed_by_d0": list(places.removed_units),
+        },
         "; ".join(problems) or "every unit of the fork record is present",
     )
 
@@ -891,10 +935,19 @@ class LiveReader:
     """The checker's reads over a ``HysysSession`` with the working copy open. Every read
     of one state runs under the session's deadline (``read_s`` seconds)."""
 
-    def __init__(self, session: Any, places: Places, plan: Any, *, read_s: float = 120.0) -> None:
+    def __init__(
+        self,
+        session: Any,
+        places: Places,
+        plan: Any,
+        *,
+        read_s: float = 120.0,
+        deadline_at: float | None = None,
+    ) -> None:
         from sketch2sim.optim import base_lookup
 
         self.session, self.places, self.read_s = session, places, float(read_s)
+        self.deadline_at = deadline_at
         self.lookup = base_lookup.case_lookup(session, plan)
 
     def _stream(self, name: str) -> dict[str, Any]:
@@ -912,7 +965,7 @@ class LiveReader:
     def read(self, places: Places) -> Reading:
         from sketch2sim.optim import completion_exec
 
-        with self.session.deadline(self.read_s):
+        with self.session.deadline(seconds_left(self.deadline_at, self.read_s)):
             reading = Reading()
             case = self.session.case
             reading.solver_idle = not bool(case.Solver.IsSolving)
@@ -921,7 +974,7 @@ class LiveReader:
                 reading.columns[column.name] = {
                     "converged": bool(flowsheet.CfsConverged),
                     "degrees_of_freedom": int(flowsheet.DegreesOfFreedom),
-                    "active": [str(n) for n in flowsheet.ActiveSpecifications.Names],
+                    "active": [str(n) for n in (flowsheet.ActiveSpecifications.Names or ())],
                 }
             wanted = set(places.feeds) | set(places.products)
             wanted |= {s for c in places.columns for s in c.products}
@@ -953,7 +1006,7 @@ class LiveReader:
             lookup=self.lookup,
             solver=self.session.case.Solver,
             inputs=inputs,
-            read_guard=lambda: self.session.deadline(self.read_s),
+            read_guard=lambda: self.session.deadline(seconds_left(self.deadline_at, self.read_s)),
         )
 
     def molecular_weights(self, components: Sequence[str]) -> tuple[dict[str, float], str]:
@@ -964,7 +1017,7 @@ class LiveReader:
         )
 
     def save_reopen(self, path: Path) -> None:
-        with self.session.deadline(self.read_s):
+        with self.session.deadline(seconds_left(self.deadline_at, self.read_s)):
             self.session.save_as(path)
             self.session.close()
             self.session.open(path)
@@ -996,6 +1049,7 @@ def run_check(
     bench: bool,
     code_commit: str | None,
     echo: Callable[[str], Any] = print,
+    name: str = "acceptance.json",
 ) -> int:
     """One check with ``reader`` over the open working copy: the claim, the weights, the
     readings before, both gates, the save and reopen (B5), the readings after, the
@@ -1048,7 +1102,7 @@ def run_check(
         inputs_check=inputs_check,
         weights_source=source,
     )
-    _write_json(out_dir / "acceptance.json", record)
+    _write_json(out_dir / name, record)
     for line in render(verdict):
         echo(line)
     return verdict["exit"]
@@ -1110,33 +1164,41 @@ def main(argv: Sequence[str] | None = None, *, reader_factory: Callable[..., Any
     print(f"checker {CHECKER_VERSION}; code {loaded_from} at {commit}; run {run_id}")
     from sketch2sim.optim import run_search as rs
 
-    fork = args.fork_root or rs.fork_root()
-    protected = tuple(args.protected) if args.protected else rs.default_protected(fork)
-    light = rs.LightGate(
-        args.marker,
-        protected,
-        stream="A-S1",
-        command="python -m sketch2sim.optim.acceptance " + " ".join(argv or sys.argv[1:]),
-        deadline=f"{args.deadline_min} min",
-    )
-    try:
+    deadline_at = time.monotonic() + args.deadline_min * 60.0
+    try:  # every refusal before HYSYS is exit 2 with its reason, never a traceback
+        fork = args.fork_root or rs.fork_root()
+        protected = tuple(args.protected) if args.protected else rs.default_protected(fork)
+        light = rs.LightGate(
+            args.marker,
+            protected,
+            stream="A-S1",
+            command="python -m sketch2sim.optim.acceptance " + " ".join(argv or sys.argv[1:]),
+            deadline=f"{args.deadline_min} min",
+        )
         held = light.foreign_markers()
         if held:
-            print(f"refused: light gate: {', '.join(held)}: another run holds HYSYS")
-            return EXIT_REFUSED
+            raise rs._Refused(EXIT_REFUSED, f"light gate: {', '.join(held)}: another run holds HYSYS")
         light.check()
-    except rs._Refused as refusal:
+        work = out_dir / "work"
+        work.mkdir(parents=True, exist_ok=False)
+        copy = work / "built_copy.hsc"
+        shutil.copyfile(inputs.built, copy)
+        if sha256_file(copy) != sha256_file(inputs.built):
+            raise rs._Refused(EXIT_REFUSED, "the copy of the built case differs from it")
+        light.write(run_folder=inputs.run_folder, run_id=run_id, check="acceptance")
+    except (rs._Refused, OSError) as refusal:
         print(f"refused: {refusal}")
         return EXIT_REFUSED
-    work = out_dir / "work"
-    work.mkdir(parents=True, exist_ok=False)
-    copy = work / "built_copy.hsc"
-    shutil.copyfile(inputs.built, copy)
-    if sha256_file(copy) != sha256_file(inputs.built):
-        print("refused: the copy of the built case differs from it")
-        return EXIT_REFUSED
+    start_refused: tuple[type[BaseException], ...] = ()
+    session_errors: tuple[type[BaseException], ...] = ()
+    try:
+        from sketch2sim.optim.hysys.session import SessionError, StartRefused
+
+        start_refused, session_errors = (StartRefused,), (SessionError,)
+    except ImportError:  # pragma: no cover - the session module is part of this tree
+        pass
     code, session = EXIT_ERROR, None
-    light.write(run_folder=inputs.run_folder, run_id=run_id, check="acceptance")
+    pending = out_dir / PENDING_FILE
     try:
         places = places_from(
             _json(inputs.d0_record), _json(inputs.unit_view), _json(inputs.answers)
@@ -1151,8 +1213,9 @@ def main(argv: Sequence[str] | None = None, *, reader_factory: Callable[..., Any
             session = HysysSession(visible=False)
             session.start()
             light.add(hysys_pid=getattr(session, "own_pid", None))
-            session.open(copy)
-            reader = LiveReader(session, places, plan)
+            with session.deadline(seconds_left(deadline_at, session.open_timeout_s)):
+                session.open(copy)
+            reader = LiveReader(session, places, plan, deadline_at=deadline_at)
         code = run_check(
             inputs=inputs,
             reader=reader,
@@ -1160,10 +1223,20 @@ def main(argv: Sequence[str] | None = None, *, reader_factory: Callable[..., Any
             run_id=run_id,
             bench=args.bench,
             code_commit=commit,
+            name=PENDING_FILE,
         )
+    except CheckDeadline as error:
+        print(f"deadline: {error}; no verdict")
+        code = EXIT_DEADLINE
     except AcceptanceError as error:
         print(f"refused: {error}")
         code = EXIT_REFUSED
+    except start_refused as error:
+        print(f"HYSYS start refused: {error}")
+        code = EXIT_START
+    except session_errors as error:
+        print(f"session error: {type(error).__name__}: {error}")
+        code = EXIT_SESSION
     except Exception as error:  # noqa: BLE001 - no verdict: named, exit 8
         print(f"error: {type(error).__name__}: {error}")
         code = EXIT_ERROR
@@ -1178,6 +1251,21 @@ def main(argv: Sequence[str] | None = None, *, reader_factory: Callable[..., Any
     if changed:
         print(f"STOP: protected file hash changed: {changed}")
         return EXIT_PROTECTED
+    return finish_record(pending, out_dir / "acceptance.json", code)
+
+
+def finish_record(pending: Path, final: Path, code: int) -> int:
+    """The check's record becomes ``acceptance.json`` only after HYSYS has quit and the
+    light gate has closed, and only with a verdict (exit 0, 13 or 14), and only while
+    ``accepted.hsc`` still has the hash the record names; else it stays under its pending
+    name, which no stage reads (review of task 2, finding 5)."""
+    if code not in (EXIT_ACCEPTED, EXIT_NOT_ACCEPTED, EXIT_NOT_SEARCHABLE) or not pending.is_file():
+        return code
+    case = _json(pending).get("case") or {}
+    if case.get("path") and case.get("sha256") != sha256_file(case["path"]):
+        print("error: accepted.hsc changed after the check hashed it; the record stays pending")
+        return EXIT_ERROR
+    pending.replace(final)
     return code
 
 
