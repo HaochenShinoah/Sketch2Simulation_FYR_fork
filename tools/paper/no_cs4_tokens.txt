@@ -11,11 +11,11 @@
 #   name       a word or identifier: the case name, a unit tag, a run id, a bench function;
 #   path       a bench path of STRUCTURE.md section 10, relative to the repository root, "/" as
 #              separator, a folder ending in "/". The import audit also reads these: a module of
-#              the chain whose file is, or lies under, a path token is an import hit, and so is an
-#              input path of run_case_command.json that is or lies under one. " except <path>"
+#              the chain whose file is, or lies under, a path token is an import hit, and so is a
+#              path-like string of the run's records that is or lies under one. " except <path>"
 #              takes one path out of a folder token, as section 10 itself does for the crop image;
 #   hash-only  one of the light gate's two protected file names (section 10: "allowed: hash
-#              only"); an occurrence goes into "allowed", never into the hits. The tool refuses a
+#              only"); "allowed" only as a string of code that is exactly the name. Refused: a
 #              list with more than two such tokens, or one that is not an .hsc file;
 #   species    a component name of the case;
 #   number     a distinctive number of the case.
@@ -135,3 +135,10 @@ number 108.7
 number 801.4
 number 17814
 number 28330000.0
+
+# Added on 2 Dec 2026 on the advising session's word (amendment 12, 12.3, P-S1, point 3): the two
+# bench files of STRUCTURE.md section 10 added by amendment 12; written at the end so that no
+# earlier token line moves.
+[class: names]
+path sketch2sim/optim/plain_base_bench.py
+path tools/bench/acceptance_bench.py
