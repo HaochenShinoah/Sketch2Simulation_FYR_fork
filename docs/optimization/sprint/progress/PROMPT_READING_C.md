@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 2 of 14 (sketch2sim\optim\spec_loop\instructions\builder.md); item 1 done; Reading 1 (c75d50c) done · 2026-12-02 21:36:02 +00:00
+State: Reading 2 · commit 02ebc53 · on item 3 of 14 (sketch2sim\optim\agents\instructions\reviewer.md); items 1–2 done; Reading 1 (c75d50c) done · 2026-12-02 21:36:23 +00:00
 
 # Prompt reading, machine C
 
@@ -348,3 +348,13 @@ Hint 1.3 (layout, weak; still there, same words)
 Looked at, not counted: as in Reading 1 (the property-package sentence, the fired-heater rule, the tear preference, "take about twice that minimum").
 
 Verdict: 3 hints
+
+### Item 2. sketch2sim\optim\spec_loop\instructions\builder.md
+
+Last commit that changed it: a10539a (the same as in Reading 1)
+
+The text at 02ebc53 is, line for line, the 49 lines that Reading 1 read.
+
+Looked at, not counted: as in Reading 1 (the offered steps `reaction`, `column`, `recycle`; the example pair `reflux_ratio+distillate_rate`; "Do not chase a solved number of a published design").
+
+Verdict: no hint found
