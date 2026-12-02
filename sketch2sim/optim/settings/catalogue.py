@@ -1176,7 +1176,7 @@ TABLES: tuple[TableSpec, ...] = (
         "wide",
         "Purchased items and cited material and base-condition factors for a named scope.",
         columns=(
-            _col("scope", "text", "The equipment scope, e.g. cs4.", True),
+            _col("scope", "text", "The equipment scope: the name of a study.", True),
             _col("item", "text", "One purchase in that scope.", True),
             _col(
                 "equipment_class",
@@ -1413,7 +1413,7 @@ class ReadmeRow:
     meaning: str
 
 
-def readme_rows(*, cs4_full_study: bool = False) -> list[ReadmeRow]:
+def readme_rows(*, full_study: bool = False) -> list[ReadmeRow]:
     """Every key and column of the workbook with its meaning, unit and range."""
     rows: list[ReadmeRow] = []
     for table in TABLES:
@@ -1434,7 +1434,7 @@ def readme_rows(*, cs4_full_study: bool = False) -> list[ReadmeRow]:
         else:
             for col in table.columns:
                 allowed = col.choices
-                if table.name == "tbl_capex_sizing" and not cs4_full_study:
+                if table.name == "tbl_capex_sizing" and not full_study:
                     if col.name == "quantity":
                         allowed = TEMPLATE_CAPEX_QUANTITIES
                     elif col.name == "unit":

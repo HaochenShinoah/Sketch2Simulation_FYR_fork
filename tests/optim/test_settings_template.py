@@ -364,8 +364,8 @@ def test_the_template_with_a_named_run_routes_its_blank_run_inputs(template_copy
     ]
 
 
-def test_the_filled_template_is_accepted(cs4_workbook):
-    data = load_settings(cs4_workbook).data
+def test_the_filled_template_is_accepted(template_copy):
+    data = load_settings(fill_run(template_copy)).data
     assert data["blank_required"] == []
     assert data["run"]["region"]["value"] == "US"
     assert list(data["utilities"]) == list(UTILITIES)

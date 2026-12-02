@@ -43,46 +43,94 @@ def development_shaped_record() -> dict:
     ops = {
         "Feed Drum": _op(
             "tankop",
-            {"Feeds": ["Fresh Liquid", "Bottoms Return"], "VapourProduct": ["Drum Vent"],
-             "LiquidProduct": ["Drum Out"]},
+            {
+                "Feeds": ["Fresh Liquid", "Bottoms Return"],
+                "VapourProduct": ["Drum Vent"],
+                "LiquidProduct": ["Drum Out"],
+            },
         ),
-        "Feed Pump": _op("pumpop", {"FeedStream": ["Drum Out"], "ProductStream": ["Pumped"]},
-                         ["Q-Pump"]),
-        "Junction 1": _op("mixerop", {"Feeds": ["Gas Feed", "Pumped", "Gas Return"],
-                                      "Product": ["Mixed"]}),
-        "Preheater": _op("heaterop", {"FeedStream": ["Mixed"], "ProductStream": ["Warm"]},
-                         ["Q-Pre"]),
-        "Furnace": _op("heaterop", {"FeedStream": ["Warm"], "ProductStream": ["Hot"]},
-                       ["Q-Furnace"]),
+        "Feed Pump": _op(
+            "pumpop",
+            {"FeedStream": ["Drum Out"], "ProductStream": ["Pumped"]},
+            ["Q-Pump"],
+        ),
+        "Junction 1": _op(
+            "mixerop",
+            {"Feeds": ["Gas Feed", "Pumped", "Gas Return"], "Product": ["Mixed"]},
+        ),
+        "Preheater": _op(
+            "heaterop", {"FeedStream": ["Mixed"], "ProductStream": ["Warm"]}, ["Q-Pre"]
+        ),
+        "Furnace": _op(
+            "heaterop",
+            {"FeedStream": ["Warm"], "ProductStream": ["Hot"]},
+            ["Q-Furnace"],
+        ),
         "Bed 1": _op("pfreactorop", {"Feeds": ["Hot"], "Product": ["Bed 1 Out"]}),
-        "Quench Mix": _op("mixerop", {"Feeds": ["Bed 1 Out", "Quench"],
-                                      "Product": ["Bed 2 In"]}),
+        "Quench Mix": _op(
+            "mixerop", {"Feeds": ["Bed 1 Out", "Quench"], "Product": ["Bed 2 In"]}
+        ),
         "Bed 2": _op("pfreactorop", {"Feeds": ["Bed 2 In"], "Product": ["Effluent"]}),
-        "Gas Compressor": _op("compressor", {"FeedStream": ["Gas Loop In"],
-                                             "ProductStream": ["Compressed"]}, ["Q-Comp"]),
-        "Splitter 1": _op("teeop", {"FeedStream": ["Compressed"],
-                                    "Products": ["Gas Return", "Quench"]}),
-        "Effluent Cooler": _op("coolerop", {"FeedStream": ["Effluent"],
-                                            "ProductStream": ["Cooled"]}, ["Q-Cool"]),
-        "HP Flash": _op("flashtank", {"Feeds": ["Cooled"], "VapourProduct": ["Flash Vapour"],
-                                      "LiquidProduct": ["Flash Liquid"]}),
-        "Splitter 2": _op("teeop", {"FeedStream": ["Flash Vapour"],
-                                    "Products": ["Gas Loop", "Purge"]}),
-        "LP Flash": _op("flashtank", {"Feeds": ["Flash Liquid"], "VapourProduct": ["LP Gas"],
-                                      "LiquidProduct": ["LP Liquid"]}),
-        "Column Preheater": _op("heaterop", {"FeedStream": ["LP Liquid"],
-                                             "ProductStream": ["Column In"]}, ["Q-Col-Pre"]),
+        "Gas Compressor": _op(
+            "compressor",
+            {"FeedStream": ["Gas Loop In"], "ProductStream": ["Compressed"]},
+            ["Q-Comp"],
+        ),
+        "Splitter 1": _op(
+            "teeop",
+            {"FeedStream": ["Compressed"], "Products": ["Gas Return", "Quench"]},
+        ),
+        "Effluent Cooler": _op(
+            "coolerop",
+            {"FeedStream": ["Effluent"], "ProductStream": ["Cooled"]},
+            ["Q-Cool"],
+        ),
+        "HP Flash": _op(
+            "flashtank",
+            {
+                "Feeds": ["Cooled"],
+                "VapourProduct": ["Flash Vapour"],
+                "LiquidProduct": ["Flash Liquid"],
+            },
+        ),
+        "Splitter 2": _op(
+            "teeop", {"FeedStream": ["Flash Vapour"], "Products": ["Gas Loop", "Purge"]}
+        ),
+        "LP Flash": _op(
+            "flashtank",
+            {
+                "Feeds": ["Flash Liquid"],
+                "VapourProduct": ["LP Gas"],
+                "LiquidProduct": ["LP Liquid"],
+            },
+        ),
+        "Column Preheater": _op(
+            "heaterop",
+            {"FeedStream": ["LP Liquid"], "ProductStream": ["Column In"]},
+            ["Q-Col-Pre"],
+        ),
         "Column 1": _op(
             "distillation",
-            {"Feeds": ["Column In"], "TopVapourProduct": ["Top Gas"],
-             "TopLiquidProduct": ["Top Product"], "TopWaterProduct": [],
-             "BtmLiquidProduct": ["Bottoms"], "SideDraws": []},
+            {
+                "Feeds": ["Column In"],
+                "TopVapourProduct": ["Top Gas"],
+                "TopLiquidProduct": ["Top Product"],
+                "TopWaterProduct": [],
+                "BtmLiquidProduct": ["Bottoms"],
+                "SideDraws": [],
+            },
         ),
-        "Product Cooler": _op("coolerop", {"FeedStream": ["Top Product"],
-                                           "ProductStream": ["Product"]}, ["Q-Prod"]),
-        "Loop 1": _op("recycle", {"FeedStream": ["Gas Loop"], "ProductStream": ["Gas Loop In"]}),
-        "Loop 2": _op("recycle", {"FeedStream": ["Bottoms"],
-                                  "ProductStream": ["Bottoms Return"]}),
+        "Product Cooler": _op(
+            "coolerop",
+            {"FeedStream": ["Top Product"], "ProductStream": ["Product"]},
+            ["Q-Prod"],
+        ),
+        "Loop 1": _op(
+            "recycle", {"FeedStream": ["Gas Loop"], "ProductStream": ["Gas Loop In"]}
+        ),
+        "Loop 2": _op(
+            "recycle", {"FeedStream": ["Bottoms"], "ProductStream": ["Bottoms Return"]}
+        ),
     }
     units = {
         "DRUM": {"hysys_name": "Feed Drum", "type": "tankop"},
@@ -91,7 +139,9 @@ def development_shaped_record() -> dict:
         "PREHEAT": {"hysys_name": "Preheater", "type": "heaterop"},
         "FURNACE": {
             "substituted_by": "fired_heater_as_heater",
-            "objects": [{"role": "heater", "hysys_name": "Furnace", "type": "heaterop"}],
+            "objects": [
+                {"role": "heater", "hysys_name": "Furnace", "type": "heaterop"}
+            ],
         },
         "REACTOR": {
             "substituted_by": "conversion_reactor_as_two_beds",
@@ -133,21 +183,43 @@ def small_plant_record() -> dict:
     """A small plant of another shape: feed, pump, heater, valve, flash drum,
     compressor, cooler and one column."""
     ops = {
-        "Feed pump": _op("pumpop", {"FeedStream": ["Feed"], "ProductStream": ["Feed P"]},
-                         ["Q-P"]),
-        "Feed heater": _op("heaterop", {"FeedStream": ["Feed P"], "ProductStream": ["Feed hot"]},
-                           ["Q-H"]),
-        "Letdown": _op("valveop", {"FeedStream": ["Feed hot"], "ProductStream": ["Flash in"]}),
-        "Flash": _op("flashtank", {"Feeds": ["Flash in"], "VapourProduct": ["Flash gas"],
-                                   "LiquidProduct": ["Flash liq"]}),
-        "Gas compressor": _op("compressor", {"FeedStream": ["Flash gas"],
-                                             "ProductStream": ["Gas out"]}, ["Q-K"]),
-        "Gas cooler": _op("coolerop", {"FeedStream": ["Gas out"],
-                                       "ProductStream": ["Gas product"]}, ["Q-C"]),
+        "Feed pump": _op(
+            "pumpop", {"FeedStream": ["Feed"], "ProductStream": ["Feed P"]}, ["Q-P"]
+        ),
+        "Feed heater": _op(
+            "heaterop",
+            {"FeedStream": ["Feed P"], "ProductStream": ["Feed hot"]},
+            ["Q-H"],
+        ),
+        "Letdown": _op(
+            "valveop", {"FeedStream": ["Feed hot"], "ProductStream": ["Flash in"]}
+        ),
+        "Flash": _op(
+            "flashtank",
+            {
+                "Feeds": ["Flash in"],
+                "VapourProduct": ["Flash gas"],
+                "LiquidProduct": ["Flash liq"],
+            },
+        ),
+        "Gas compressor": _op(
+            "compressor",
+            {"FeedStream": ["Flash gas"], "ProductStream": ["Gas out"]},
+            ["Q-K"],
+        ),
+        "Gas cooler": _op(
+            "coolerop",
+            {"FeedStream": ["Gas out"], "ProductStream": ["Gas product"]},
+            ["Q-C"],
+        ),
         "Splitter": _op(
             "distillation",
-            {"Feeds": ["Flash liq"], "TopVapourProduct": [], "TopLiquidProduct": ["Light"],
-             "BtmLiquidProduct": ["Heavy"]},
+            {
+                "Feeds": ["Flash liq"],
+                "TopVapourProduct": [],
+                "TopLiquidProduct": ["Light"],
+                "BtmLiquidProduct": ["Heavy"],
+            },
         ),
     }
     units = {
@@ -162,7 +234,10 @@ def small_plant_record() -> dict:
     return {
         "handle_table": {"units": units},
         "structure_operations": ops,
-        "tags": {"HEATER": {"utility": "LP Steam"}, "COOLER": {"utility": "Cooling Water"}},
+        "tags": {
+            "HEATER": {"utility": "LP Steam"},
+            "COOLER": {"utility": "Cooling Water"},
+        },
     }
 
 
@@ -170,16 +245,32 @@ def small_reactor_record() -> dict:
     """A small plant with one plug-flow reactor bed and no bed variable: feed pump,
     heater, the bed, cooler and flash drum (made-up names)."""
     ops = {
-        "Charge pump": _op("pumpop", {"FeedStream": ["Charge"], "ProductStream": ["Charge P"]},
-                           ["Q-CP"]),
-        "Charge heater": _op("heaterop", {"FeedStream": ["Charge P"],
-                                          "ProductStream": ["Charge hot"]}, ["Q-CH"]),
-        "Converter bed": _op("pfreactorop", {"Feeds": ["Charge hot"],
-                                             "Product": ["Converted"]}),
-        "Product chiller": _op("coolerop", {"FeedStream": ["Converted"],
-                                            "ProductStream": ["Chilled"]}, ["Q-PC"]),
-        "Knockout": _op("flashtank", {"Feeds": ["Chilled"], "VapourProduct": ["Off gas"],
-                                      "LiquidProduct": ["Crude"]}),
+        "Charge pump": _op(
+            "pumpop",
+            {"FeedStream": ["Charge"], "ProductStream": ["Charge P"]},
+            ["Q-CP"],
+        ),
+        "Charge heater": _op(
+            "heaterop",
+            {"FeedStream": ["Charge P"], "ProductStream": ["Charge hot"]},
+            ["Q-CH"],
+        ),
+        "Converter bed": _op(
+            "pfreactorop", {"Feeds": ["Charge hot"], "Product": ["Converted"]}
+        ),
+        "Product chiller": _op(
+            "coolerop",
+            {"FeedStream": ["Converted"], "ProductStream": ["Chilled"]},
+            ["Q-PC"],
+        ),
+        "Knockout": _op(
+            "flashtank",
+            {
+                "Feeds": ["Chilled"],
+                "VapourProduct": ["Off gas"],
+                "LiquidProduct": ["Crude"],
+            },
+        ),
     }
     units = {
         "PUMP": {"hysys_name": "Charge pump", "type": "pumpop"},
@@ -191,7 +282,10 @@ def small_reactor_record() -> dict:
     return {
         "handle_table": {"units": units},
         "structure_operations": ops,
-        "tags": {"HEATER": {"utility": "LP Steam"}, "CHILLER": {"utility": "Cooling Water"}},
+        "tags": {
+            "HEATER": {"utility": "LP Steam"},
+            "CHILLER": {"utility": "Cooling Water"},
+        },
     }
 
 
@@ -200,12 +294,26 @@ REACTOR_BED_VOLUME_M3 = 12.0  # invented: the stand-in base folder's bed volume
 REACTOR_DUTIES = {"HEATER": 900.0, "CHILLER": -700.0}
 REACTOR_UTILITIES = {"HEATER": "LP Steam", "CHILLER": "Cooling Water"}
 REACTOR_POWERS = {"PUMP": 4.0}
-REACTOR_T = {"Charge P": 30.0, "Charge hot": 120.0, "Converted": 150.0, "Chilled": 45.0,
-             "Off gas": 45.0}
-REACTOR_P = {"Charge": 150.0, "Charge P": 900.0, "Charge hot": 860.0, "Converted": 820.0,
-             "Chilled": 800.0, "Off gas": 800.0, "Crude": 800.0}
-REACTOR_FLOWS = {"Off gas": {"Light": 5.0, "Heavy": 0.5}, "Crude": {"Light": 35.0,
-                                                                  "Heavy": 60.0}}
+REACTOR_T = {
+    "Charge P": 30.0,
+    "Charge hot": 120.0,
+    "Converted": 150.0,
+    "Chilled": 45.0,
+    "Off gas": 45.0,
+}
+REACTOR_P = {
+    "Charge": 150.0,
+    "Charge P": 900.0,
+    "Charge hot": 860.0,
+    "Converted": 820.0,
+    "Chilled": 800.0,
+    "Off gas": 800.0,
+    "Crude": 800.0,
+}
+REACTOR_FLOWS = {
+    "Off gas": {"Light": 5.0, "Heavy": 0.5},
+    "Crude": {"Light": 35.0, "Heavy": 60.0},
+}
 
 
 def stand_in_physical(beds: list[dict]) -> dict:
@@ -224,16 +332,40 @@ def stand_in_physical(beds: list[dict]) -> dict:
 
 # Invented round readings for the small plant (two made-up components).
 SMALL_WEIGHTS = {"Light": 50.0, "Heavy": 100.0}
-SMALL_DUTIES = {"HEATER": 800.0, "COOLER": -350.0, "COLUMN/cond": -1500.0,
-                "COLUMN/reb": 1600.0}
-SMALL_UTILITIES = {"HEATER": "LP Steam", "COOLER": "Cooling Water",
-                   "COLUMN/cond": "Cooling Water", "COLUMN/reb": "LP Steam"}
+SMALL_DUTIES = {
+    "HEATER": 800.0,
+    "COOLER": -350.0,
+    "COLUMN/cond": -1500.0,
+    "COLUMN/reb": 1600.0,
+}
+SMALL_UTILITIES = {
+    "HEATER": "LP Steam",
+    "COOLER": "Cooling Water",
+    "COLUMN/cond": "Cooling Water",
+    "COLUMN/reb": "LP Steam",
+}
 SMALL_POWERS = {"PUMP": 5.0, "COMP": 200.0}
-SMALL_T = {"Feed P": 30.0, "Feed hot": 120.0, "Gas out": 150.0, "Gas product": 50.0,
-           "Flash gas": 100.0, "Light": 60.0, "Heavy": 140.0}
-SMALL_P = {"Feed": 150.0, "Feed P": 1100.0, "Feed hot": 1050.0, "Flash in": 400.0,
-           "Flash gas": 400.0, "Flash liq": 400.0, "Gas out": 1200.0,
-           "Gas product": 1150.0, "Light": 320.0, "Heavy": 350.0}
+SMALL_T = {
+    "Feed P": 30.0,
+    "Feed hot": 120.0,
+    "Gas out": 150.0,
+    "Gas product": 50.0,
+    "Flash gas": 100.0,
+    "Light": 60.0,
+    "Heavy": 140.0,
+}
+SMALL_P = {
+    "Feed": 150.0,
+    "Feed P": 1100.0,
+    "Feed hot": 1050.0,
+    "Flash in": 400.0,
+    "Flash gas": 400.0,
+    "Flash liq": 400.0,
+    "Gas out": 1200.0,
+    "Gas product": 1150.0,
+    "Light": 320.0,
+    "Heavy": 350.0,
+}
 SMALL_FLOWS = {
     "Flash liq": {"Light": 50.0, "Heavy": 50.0},
     "Flash gas": {"Light": 40.0, "Heavy": 2.0},

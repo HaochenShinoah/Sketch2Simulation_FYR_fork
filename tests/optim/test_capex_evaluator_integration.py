@@ -427,7 +427,7 @@ def test_e1_refuses_unrelated_manifest_and_forced_scoped_raw_reads(
     energy = energy_plan(plant_plan)
     engine = e2.MetricsEngine(settings=new, plan=energy)
     # The fake harness normally supplies its own distinct historical manifest digest.
-    with pytest.raises(e1.EvaluatorError, match="authenticated cs4"):
+    with pytest.raises(e1.EvaluatorError, match="authenticated study costing plan"):
         plant.build(
             tmp_path,
             settings_data=new,
@@ -435,7 +435,7 @@ def test_e1_refuses_unrelated_manifest_and_forced_scoped_raw_reads(
             raw_reads=engine.read_plan(),
         )
     legacy = e2.MetricsEngine(settings=old, plan=energy)
-    with pytest.raises(e1.EvaluatorError, match="authenticated cs4"):
+    with pytest.raises(e1.EvaluatorError, match="authenticated study costing plan"):
         plant.build(
             tmp_path,
             settings_data=old,

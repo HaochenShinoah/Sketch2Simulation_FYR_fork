@@ -304,16 +304,30 @@ class FirstPoint(Protocol):
     """A fixed first evaluation that a bench driver passes (``first_e1_point``), with the
     checks it carries. E1 imports no module of the bench for it (amendment 12, 12.3,
     stream A-S2, point 3): it asks for this interface, and turns a refusal of one of these
-    checks (a ``ValueError``) into an :class:`EvaluatorError`, as it did before."""
+    checks (a ``ValueError``) into an :class:`EvaluatorError`, as it did before. The
+    members that E1 reads at solve (the column's stage count and the quench split) are
+    part of the interface, so an incomplete object is refused before any session call
+    (the advising session's ruling of 2 December 2026)."""
 
     x: Mapping[str, float]
+    stages: int
+    quench_name: str
+    quench_splits: tuple[float, ...]
 
-    def check_catalogue(self, manifest_sha256: str, catalogue: Any, base_case_id: Any) -> Any: ...
+    def check_catalogue(
+        self, manifest_sha256: str, catalogue: Any, base_case_id: Any
+    ) -> Any: ...
 
     def variables_identity(self, base_case_id: Any) -> str: ...
 
     def check_evaluator(
-        self, inputs: Any, search: Any, reporting: Any, areas: Any, voids: Any, flows: Any
+        self,
+        inputs: Any,
+        search: Any,
+        reporting: Any,
+        areas: Any,
+        voids: Any,
+        flows: Any,
     ) -> Any: ...
 
     def check_paths(
@@ -341,10 +355,24 @@ _FIRST_POINT_CHECKS: tuple[str, ...] = (
 )
 
 
+_FIRST_POINT_MEMBERS: tuple[tuple[str, type], ...] = (
+    ("stages", int),
+    ("quench_name", str),
+    ("quench_splits", tuple),
+)
+"""The members that E1 reads at solve, each with its type."""
+
+
 def _check_first_point(point: Any) -> None:
     """A first-E1 point has the interface of :class:`FirstPoint`, else E1 refuses it."""
-    if not isinstance(getattr(point, "x", None), Mapping) or not all(
-        callable(getattr(point, name, None)) for name in _FIRST_POINT_CHECKS
+    members = [getattr(point, name, None) for name, _ in _FIRST_POINT_MEMBERS]
+    if (
+        not isinstance(getattr(point, "x", None), Mapping)
+        or not all(callable(getattr(point, name, None)) for name in _FIRST_POINT_CHECKS)
+        or not all(
+            isinstance(value, kind) and not isinstance(value, bool)
+            for value, (_, kind) in zip(members, _FIRST_POINT_MEMBERS)
+        )
     ):
         raise EvaluatorError("a verified first-E1 point is required")
 
@@ -1880,7 +1908,7 @@ class Evaluator:
                 or metrics_engine.costing_manifest_sha256 != self.manifest_sha256
             ):
                 raise EvaluatorError(
-                    "scoped physical reads require the authenticated cs4 costing plan"
+                    "scoped physical reads require an authenticated study costing plan"
                 )
             expected = _check_raw_reads(
                 [

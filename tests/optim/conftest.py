@@ -145,7 +145,10 @@ def cs4_workbook(tmp_path: Path) -> Path:
     path = tmp_path / "optim_settings.xlsx"
     shutil.copyfile(
         Path(__file__).resolve().parents[2]
-        / "tools" / "bench" / "cs4_settings" / "optim_settings.xlsx",
+        / "tools"
+        / "bench"
+        / "cs4_settings"
+        / "optim_settings.xlsx",
         path,
     )
     return fill_run(path)

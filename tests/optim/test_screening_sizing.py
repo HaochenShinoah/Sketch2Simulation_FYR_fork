@@ -596,6 +596,28 @@ def test_small_plant_gets_a_screening_capex(settings):
     assert "Heavy" in requests["pressure"]
 
 
+def test_a_mix_of_held_and_unheld_beds_names_each_unsized_bed(settings):
+    """Review nit: each bed that is not sized is named with its own reason; with no bed
+    held at the base folder's value, the text is as before task 2 (every bed named)."""
+    spec = ss.ScreeningSpec("R", ss.VERTICAL_VESSEL, "bed_volume", "test", kind="pfr",
+                            operations=("Bed A", "Bed B"))  # fmt: skip
+    reads = dict(
+        duties_kW={}, powers_kW={}, utilities={}, stream_T_C={}, stream_P_kPa={},
+        stream_flows_kmol_h={}, molecular_weights={}, bed_volumes_m3=None, columns={},
+        compressor_efficiency={}, base_bed_volumes_m3={"Bed A": 2.0},
+    )  # fmt: skip
+    held = ("the bed volume of Bed A is held at the base folder's value, but the "
+            "point's scale factor is not given")  # fmt: skip
+    (item,), _, _ = ss.size_screening(settings, {"R": (spec,)}, **reads, scale_factor=1.5)
+    assert item.size is None
+    assert item.missing == ("the bed volume of Bed B is not in the row",)
+    (item,), _, _ = ss.size_screening(settings, {"R": (spec,)}, **reads)
+    assert item.missing == (held, "the bed volume of Bed B is not in the row")
+    reads["base_bed_volumes_m3"] = None
+    (item,), _, _ = ss.size_screening(settings, {"R": (spec,)}, **reads, scale_factor=1.5)
+    assert item.missing == ("the bed volume of Bed A, Bed B is not in the row",)
+
+
 def test_small_plant_without_flow_reads_waits_with_reasons(settings):
     _, (items, _, flags) = small_plant_items(settings, stream_flows_kmol_h=None)
     priced = ss.price_screening(settings, items)

@@ -964,8 +964,8 @@ def test_the_bench_build_reproduces_the_bench_workbook(tmp_path):
 
 def test_the_general_template_holds_no_row_written_for_cs4(general_template, tmp_path):
     """No scoped purchase or sizing input of a study, no price or heating value of the
-    case's species, and no data cell that names the case, one of its unit tags or one of
-    its species (the readme's column text waits for task 6, decision D5)."""
+    case's species, and no cell that names the case, one of its unit tags or one of its
+    species, the readme included (its last such text went with decision D5 of task 6)."""
     import re
 
     import openpyxl
@@ -990,7 +990,6 @@ def test_the_general_template_holds_no_row_written_for_cs4(general_template, tmp
     found = [
         f"{ws.title}!{cell.coordinate}"
         for ws in book.worksheets
-        if ws.title != "readme"
         for row in ws.iter_rows()
         for cell in row
         if isinstance(cell.value, str) and pattern.search(cell.value)
@@ -1056,3 +1055,291 @@ def test_the_sources_test_skips_only_a_row_whose_every_cell_is_blank(tmp_path):
             book.add_row(table, cell)
         with pytest.raises(AssertionError):
             run(path)
+
+
+# -- the review before task 5 (one agent, 1a8380c..b94b87c, 2 Dec 2026) -------------
+
+
+def _case_copy(tmp_path, edit):
+    """A case workbook: the bench workbook, with one edit."""
+    from contextlib import closing
+
+    import openpyxl
+
+    case = tmp_path / "case.xlsx"
+    case.write_bytes(h.BENCH_WORKBOOK.read_bytes())
+    with closing(openpyxl.load_workbook(case)) as book:
+        edit(book)
+        book.save(case)
+    return case
+
+
+def _first_row(book, table, sheet, where=lambda values: True):
+    """The sheet, row number, header columns and values of a Table's first matching row."""
+    from sketch2sim.optim.settings.catalogue import TABLES
+
+    spec = next(t for t in TABLES if t.name == table)
+    ws, _, _, headers = sheet._frame(book, table)
+    for key, (row, values) in sheet._rows(book, spec).items():
+        if where(values):
+            return ws, row, headers, key, values
+    raise AssertionError(f"no row of {table}")
+
+
+def test_the_price_sheet_refuses_a_shared_row_whose_basis_differs(general_template, tmp_path):
+    """Review finding 1: ``basis`` holds a value (NCV or HHV, the price basis, a sizing
+    basis), so a shared wide row whose basis differs is refused, not taken as a text."""
+    from tools.bench import p12b_price_sheet as sheet
+
+    def other_basis(book):
+        ws, row, headers, _, values = _first_row(book, "tbl_emissions", sheet)
+        ws.cell(row, headers["basis"]).value = "HHV" if values["basis"] != "HHV" else "NCV"
+
+    case = _case_copy(tmp_path, other_basis)
+    with pytest.raises(sheet.Refused, match=r"tbl_emissions .*\['basis'\] differ"):
+        sheet.make(general_template, case, tmp_path / "out.xlsx")
+    assert "basis" not in sheet.TEXT_COLUMNS
+
+
+def test_the_price_sheet_compares_a_long_row_on_its_unit_and_bounds(general_template, tmp_path):
+    """Review finding 1 (its lesser point): a long row is the case's own when its value,
+    unit, min or max differs, and is then copied with all of them; a source text alone
+    is not a difference; a catalogue column that differs is refused."""
+    from tools.bench import p12b_price_sheet as sheet
+
+    def has_unit(values):
+        return isinstance(values.get("unit"), str) and values["unit"].strip()
+
+    found = {}
+
+    def other_unit_and_source(book):
+        ws, row, headers, key, values = _first_row(book, "tbl_sizing", sheet, has_unit)
+        ws.cell(row, headers["unit"]).value = f"{values['unit']} per made-up case"
+        ws.cell(row, headers["max"]).value = 123456
+        found["unit"] = (key[0], f"{values['unit']} per made-up case")
+        ws, row, headers, key, _ = _first_row(
+            book, "tbl_sizing", sheet, lambda v: has_unit(v) and v["key"] != values["key"]
+        )
+        ws.cell(row, headers["source"]).value = "another wording of the same source"
+        found["text"] = key[0]
+
+    case = _case_copy(tmp_path, other_unit_and_source)
+    out = tmp_path / "out.xlsx"
+    log = sheet.make(general_template, case, out)
+    key, unit = found["unit"]
+    assert any(line.startswith(f"copied tbl_sizing {key} = ") for line in log)
+    assert not any(line.startswith(f"copied tbl_sizing {found['text']} = ") for line in log)
+    with closing_book(out) as book:
+        ws, row, headers, _, values = _first_row(
+            book, "tbl_sizing", sheet, lambda v: v.get("key") == key
+        )
+        assert values["unit"] == unit and values["max"] == 123456
+
+    def other_category(book):
+        ws, row, headers, _, values = _first_row(book, "tbl_sizing", sheet, has_unit)
+        ws.cell(row, headers["category"]).value = f"{values['category']} (made up)"
+
+    case = _case_copy(tmp_path, other_category)
+    with pytest.raises(sheet.Refused, match=r"the catalogue columns \['category'\] differ"):
+        sheet.make(general_template, case, tmp_path / "out2.xlsx")
+
+
+def closing_book(path):
+    from contextlib import closing
+
+    import openpyxl
+
+    return closing(openpyxl.load_workbook(path))
+
+
+def test_readme_only_refuses_the_bench_workbook(capsys):
+    """Review nit: ``--readme-only`` would write the general readme into the bench
+    workbook; a bench build rewrites that workbook whole, so the command refuses it."""
+    import runpy
+    import sys
+
+    before = h.BENCH_WORKBOOK.read_bytes()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "path", sys.path.copy())
+        main = runpy.run_path(str(BUILDER))["main"]
+        with pytest.raises(SystemExit) as stop:
+            main(["--readme-only", "--out", str(h.BENCH_WORKBOOK)])
+    assert stop.value.code == 2
+    assert "rebuild it whole with --cs4-bench" in capsys.readouterr().err
+    assert h.BENCH_WORKBOOK.read_bytes() == before
+
+
+def test_the_shipped_template_names_no_part_of_the_project():
+    """Review nit: no cell of the shipped template names a part, a stream or a session of
+    the sprint (a source says where a value comes from, not who proposed what)."""
+    import re
+
+    from sketch2sim.optim.settings import TEMPLATE_PATH
+
+    pattern = re.compile(r"\bP12b?\b|\bA-S2\b|sprint stream|advising session", re.I)
+    with closing_book(TEMPLATE_PATH) as book:
+        found = [
+            f"{ws.title}!{cell.coordinate}"
+            for ws in book.worksheets
+            for row in ws.iter_rows()
+            for cell in row
+            if isinstance(cell.value, str) and pattern.search(cell.value)
+        ]
+    assert found == []
+
+
+def test_the_readme_words_the_scope_without_the_case_and_the_bench_keeps_its_text(
+    general_template,
+):
+    """Amendment 19, 19.3, D5: the catalogue's text of ``tbl_capex_items.scope`` names no
+    case, and ``readme_rows`` takes ``full_study=``; the two bench builds keep the
+    original text, so the bench workbook stays the template's own bytes."""
+    from sketch2sim.optim.settings.catalogue import readme_rows
+    from tools.bench import cs4_settings_rows as bench
+
+    key = ("tbl_capex_items", "scope")
+    (scope,) = [row for row in readme_rows() if (row.table, row.key) == key]
+    assert "cs4" not in scope.meaning.lower()
+    assert len(readme_rows(full_study=True)) == len(readme_rows(full_study=False))
+    with pytest.raises(TypeError):
+        readme_rows(cs4_full_study=True)
+
+    def meaning(path):
+        with closing_book(path) as book:
+            for row in book["readme"].iter_rows(values_only=True):
+                if row[1:3] == key:
+                    return row[7]
+        raise AssertionError(f"no readme row {key} in {path}")
+
+    assert meaning(general_template) == scope.meaning
+    assert meaning(h.BENCH_WORKBOOK) == bench.README_MEANINGS[key] != scope.meaning
+
+
+# -- the first point's interface (the advising session's ruling of 2 Dec 2026) --------
+
+ABSENT = object()
+
+
+def stand_in_point(**members):
+    """A made-up first point with every member of E1's ``FirstPoint`` interface; a
+    member given as ``ABSENT`` is left out, any other given member replaces the
+    default."""
+    from types import SimpleNamespace
+
+    complete = {
+        "x": {"made_up_variable": 1.0},
+        "stages": 12,
+        "quench_name": "Made-up tee",
+        "quench_splits": (0.25, 0.75),
+        "check_catalogue": lambda *args: None,
+        "variables_identity": lambda *args: "0" * 64,
+        "check_evaluator": lambda *args: None,
+        "check_paths": lambda *args: None,
+        "check_invocation": lambda *args: None,
+    }
+    complete.update(members)
+    return SimpleNamespace(**{k: v for k, v in complete.items() if v is not ABSENT})
+
+
+def construct_with_point(tmp_path, point):
+    """Make E1 on the stand-in plant with a first point: the error that E1 raised (None
+    when it was made), and the backend's calls after the session had started."""
+    from sketch2sim.optim import evaluator as ev
+    from sketch2sim.optim.variables import parse_variables
+
+    from . import fake_hysys as fake
+    from . import test_evaluator as plant
+
+    backend = fake.FakeHysys()
+    backend.add_case(plant.BASE)
+    session = backend.session()
+    session.start()
+    started = len(backend.calls)
+    folder = tmp_path / "search"
+    folder.mkdir(parents=True, exist_ok=True)
+    error = None
+    try:
+        ev.Evaluator(
+            session=session, lookup=plant.stand_in(backend), base_case_path=plant.BASE,
+            search_folder=folder, variables=parse_variables(plant.cs4_json()),
+            inputs=plant.INPUTS, settings=plant.settings(), run_id="r-test",
+            base_case_id="bc-test", manifest_sha256=plant.SHA,
+            sleep=backend.clock.sleep, clock=backend.clock,
+            search_settings=plant.SEARCH_SET, reporting_settings=plant.REPORTING_SET,
+            bed_areas_m2=plant.AREAS, reference_flows_kgmole_h=plant.FLOWS,
+            raw_reads=plant.RAW, first_e1_point=point,
+        )  # fmt: skip
+    except Exception as caught:  # noqa: BLE001 - the test reads what E1 raised
+        error = caught
+    return error, backend.calls[started:]
+
+
+def test_a_fresh_interpreter_that_imports_evaluator_loads_no_m2_module():
+    """Amendment 12, 12.3, point 3 (cc26aed): E1 imports no ``m2_*`` module."""
+    import os
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, sketch2sim.optim.evaluator\n"
+        "names = [m.rsplit('.', 1)[-1] for m in sys.modules]\n"
+        "print(sorted(n for n in names if n.startswith('m2_')))"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True,
+        cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )  # fmt: skip
+    assert done.stdout.strip() == "[]", done.stdout
+
+
+@pytest.mark.parametrize(
+    "member",
+    ["x", "stages", "quench_name", "quench_splits", "check_catalogue",
+     "variables_identity", "check_evaluator", "check_paths", "check_invocation"],
+)  # fmt: skip
+def test_a_first_point_that_lacks_a_member_is_refused_before_any_backend_call(
+    tmp_path, member
+):
+    """The ruling's condition (a): the three members that E1 reads at solve belong to
+    the interface, so an object without one of them, or without any other member, is
+    refused when E1 is made, before E1 makes any call of the backend."""
+    from sketch2sim.optim import evaluator as ev
+
+    error, calls = construct_with_point(tmp_path, stand_in_point(**{member: ABSENT}))
+    assert isinstance(error, ev.EvaluatorError), error
+    assert "a verified first-E1 point is required" in str(error)
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [{"stages": True}, {"stages": "12"}, {"quench_name": 3},
+     {"quench_splits": [0.25, 0.75]}],
+)  # fmt: skip
+def test_a_first_point_whose_solve_member_has_another_type_is_refused(tmp_path, wrong):
+    from sketch2sim.optim import evaluator as ev
+
+    error, calls = construct_with_point(tmp_path, stand_in_point(**wrong))
+    assert isinstance(error, ev.EvaluatorError), error
+    assert "a verified first-E1 point is required" in str(error)
+    assert calls == []
+
+
+def test_a_type_error_inside_a_points_check_passes_through(tmp_path):
+    """The ruling's condition (b), third test: only a refusal (a ValueError) of a
+    point's own check becomes an EvaluatorError; a TypeError there is a fault and
+    passes."""
+    from sketch2sim.optim import evaluator as ev
+
+    def broken(*args):
+        raise TypeError("made-up fault inside the point's check")
+
+    def refusing(*args):
+        raise ValueError("made-up refusal: a source is missing")
+
+    point = stand_in_point(check_catalogue=broken)
+    error, calls = construct_with_point(tmp_path, point)
+    assert type(error) is TypeError and "made-up fault" in str(error)
+    assert calls == []
+    error, _ = construct_with_point(tmp_path, stand_in_point(check_catalogue=refusing))
+    assert isinstance(error, ev.EvaluatorError) and "made-up refusal" in str(error)
