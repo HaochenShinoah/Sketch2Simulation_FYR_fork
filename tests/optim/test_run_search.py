@@ -2155,3 +2155,49 @@ def test_the_profile_as_designed_reaches_the_bayesian_phase_and_its_budget(tmp_p
     assert summary[rs.DENSIFY_KEYWORD] is True
     assert summary[rs.DENSIFY_RECORD_KEY]["reason"] == "numerical_identity_unresolved", summary
     assert line[rs.DENSIFY_RECORD_KEY] == summary[rs.DENSIFY_RECORD_KEY]
+
+
+# -- the opt-in in the pin launcher_search.json (the advising session's word of 2 Dec, 22:07) --
+
+
+def _pin(case):
+    return json.loads((case.search_dir() / "launcher_search.json").read_text(encoding="utf-8"))
+
+
+def _older_pin(case):
+    """The pin as a launcher before the opt-in was pinned wrote it (no such key)."""
+    path = case.search_dir() / "launcher_search.json"
+    older = {k: v for k, v in _pin(case).items() if k != rs.DENSIFY_KEYWORD}
+    path.write_text(json.dumps(older), encoding="utf-8")
+
+
+def test_the_pin_holds_the_opt_in_and_a_resume_by_another_way_is_refused(tmp_path, monkeypatch):
+    real = rs.engine_search
+
+    def engine_without_the_opt_in(evaluate, rows, **kwargs):
+        return real(evaluate, rows, **kwargs)
+
+    monkeypatch.setattr(rs, "engine_search", _engine_taking_the_opt_in([]))
+    case = Case(tmp_path)
+    assert case.run() == rs.EXIT_DONE, case.output
+    assert _pin(case)[rs.DENSIFY_KEYWORD] is True
+    monkeypatch.setattr(rs, "engine_search", engine_without_the_opt_in)
+    assert case.run() == rs.EXIT_RUN_FOLDER
+    assert "this search folder was run with" in case.manifest()["invocations"][-1]["ended"]
+    (tmp_path / "lhs").mkdir()
+    other = Case(tmp_path / "lhs", budget=10)
+    assert other.run(arm="lhs") == rs.EXIT_DONE, other.output
+    assert _pin(other)[rs.DENSIFY_KEYWORD] is None
+
+
+def test_an_older_pin_refuses_an_engine_search_only(tmp_path):
+    case = Case(tmp_path)
+    assert case.run() == rs.EXIT_DONE, case.output
+    _older_pin(case)
+    assert case.run() == rs.EXIT_RUN_FOLDER
+    assert "the build that started it" in case.manifest()["invocations"][-1]["ended"]
+    (tmp_path / "random").mkdir()
+    other = Case(tmp_path / "random", budget=10)
+    assert other.run(arm="random") == rs.EXIT_DONE, other.output
+    _older_pin(other)
+    assert other.run(arm="random") == rs.EXIT_DONE, other.output  # read as null

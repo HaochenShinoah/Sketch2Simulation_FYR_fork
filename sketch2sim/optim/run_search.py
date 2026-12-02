@@ -119,6 +119,14 @@ True the Bayesian phase also starts when every incomplete backbone run ended on
 DENSIFY_RECORD_KEY = "densify_after_unresolved_backbone"
 """The key of ``search.json`` that records the opt-in's use, shown in ``paper_summary.json`` and
 in the last line."""
+PIN_BEFORE_OPT_IN = (
+    "holds no {key}: it was written before the launcher pinned the opt-in, so an engine search "
+    "in it is resumed only by the build that started it (run_manifest.json names its commit); "
+    "or use another run folder"
+)
+"""The refusal of an engine search whose ``launcher_search.json`` predates the opt-in in the pin
+(the advising session's word of 2 Dec 2026, 22:07): such a pin cannot say which way the
+search took after an unresolved backbone. The random and LHS arms read it as null."""
 
 ARMS: tuple[str, ...] = ("engine", "random", "lhs")
 
@@ -1119,6 +1127,11 @@ def _outcome_record(outcome: Any) -> dict[str, Any]:
     }
 
 
+def _takes_opt_in() -> bool:
+    """Whether the engine's ``run_search`` on this tree takes A-S3's opt-in (by its signature)."""
+    return DENSIFY_KEYWORD in inspect.signature(engine_search).parameters
+
+
 def _search_record(search_dir: Path) -> Mapping[str, Any]:
     """The engine's ``search.json`` of the search folder, read by the engine's own reader (no
     NaN), or ``{}`` where it is absent or unreadable."""
@@ -1617,17 +1630,27 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     opts = optimizer_settings(settings)
     # The arm, the seed and the base are pinned to the search folder at first use: the
     # search identity does not hold the arm, and a resume under another arm or base
-    # would mix rows (an LHS design also depends on its budget).
+    # would mix rows (an LHS design also depends on its budget). So is the opt-in after
+    # an unresolved backbone: a resume by an engine that takes it or not would take
+    # another way after the backbone unnoticed.
     pin = {
         "arm": arm,
         "seed": seed,
         "base_sha256": base.base_sha256,
         "plain_base_sha256": base.index_sha256,
         "lhs_budget": opts.solve_budget if arm == "lhs" else None,
+        DENSIFY_KEYWORD: True if arm == "engine" and _takes_opt_in() else None,
     }
     pinned = search_dir / "launcher_search.json"
     if pinned.exists():
         earlier = json.loads(pinned.read_text(encoding="utf-8"))
+        if DENSIFY_KEYWORD not in earlier:  # a pin from before the opt-in was pinned
+            if arm == "engine":
+                return stop(
+                    EXIT_RUN_FOLDER,
+                    f"{pinned} " + PIN_BEFORE_OPT_IN.format(key=DENSIFY_KEYWORD),
+                )
+            earlier = {**earlier, DENSIFY_KEYWORD: None}
         if earlier != pin:
             return stop(
                 EXIT_RUN_FOLDER,
@@ -1984,8 +2007,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     chooser_kwargs: dict[str, Any] = {}
                     if hooks is not None:  # A2 through A-S3's e4_chooser
                         chooser_kwargs["e4_chooser"] = a2_chooser(hooks.make_e4_chooser(ctx))
-                    if DENSIFY_KEYWORD in inspect.signature(engine_search).parameters:
-                        chooser_kwargs[DENSIFY_KEYWORD] = True  # always (ruling 21:21)
+                    if pin[DENSIFY_KEYWORD]:  # always where the engine takes it (ruling 21:21)
+                        chooser_kwargs[DENSIFY_KEYWORD] = True
                         state[DENSIFY_KEYWORD] = True
                     result = monitor.guarded_search(
                         guard,

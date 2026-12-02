@@ -929,3 +929,36 @@ def test_without_a_chain_run_the_check_fails(tmp_path):
     assert "the launcher names no base folder" in link_text(result, "chain")
     result = record.check(chain_run=tmp_path / "nowhere")
     assert "is not a folder" in link_text(result, "chain")
+
+
+def test_the_bayesian_phase_after_an_incomplete_backbone_is_named(tmp_path):
+    # the advising session's word of 2 Dec, 22:07: record_check says when a search's Bayesian
+    # phase started after an incomplete backbone (A-S3's record in search.json)
+    record = Record(tmp_path)
+    unresolved = {
+        "reason": "numerical_identity_unresolved",
+        "runs": [
+            {
+                "subproblem": 4,
+                "name": "SYNTHETIC run",
+                "reason": "numerical_identity_unresolved",
+                "objective_calls": 19,
+                "context": "constraint",
+                "candidate_eval_ids": [30, 33],
+            }
+        ],
+        "not_started": [5],
+    }
+    record.edit("search/" + "s" * 64 + "/search.json", lambda d: d.update({rc.DENSIFY_RECORD_KEY: unresolved}))
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        "the Bayesian phase started after an incomplete backbone (densify_after_unresolved_backbone): "
+        "run 4 (SYNTHETIC run) ended on numerical_identity_unresolved after 19 calls; "
+        "not started: [5]; first densify row: eval_id 36"
+    ) in details(result, 7)
+    assert "incomplete backbone" not in details(Record(tmp_path / "plain").check(), 7)
+    record.edit("search/" + "s" * 64 + "/search.json", lambda d: d.update({rc.DENSIFY_RECORD_KEY: "garbled"}))
+    result = record.check()
+    assert statuses(result)[7] == "fail"
+    assert "search.json's densify_after_unresolved_backbone is not a record of runs" in details(result, 7)

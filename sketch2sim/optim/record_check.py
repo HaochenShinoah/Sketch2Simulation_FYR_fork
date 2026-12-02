@@ -74,6 +74,10 @@ __all__ = [
 ]
 
 FORMAT = "a-s1-record-check-1"
+DENSIFY_RECORD_KEY = "densify_after_unresolved_backbone"
+"""The key of ``search.json`` that A-S3's engine writes when its Bayesian phase follows a
+backbone whose only incomplete runs ended on ``numerical_identity_unresolved`` (eb53977's
+``loop.DENSIFY_AFTER_UNRESOLVED``; named here, as an engine without it is not imported)."""
 OUTPUT = "record_check.json"
 FREEZE_TAG = "sprint-freeze"
 
@@ -603,7 +607,8 @@ def _item7(f: Folder, seams: Seams, git: Any) -> Result:
     ]
     if len(converged) < MIN_CONVERGED:
         problems.append(f"{len(converged)} converged rows carry the three objectives, not {MIN_CONVERGED}")
-    stop = _json(f.search / "search.json").get("stop_rule")
+    record = _json(f.search / "search.json")
+    stop = record.get("stop_rule")
     if stop not in STOP_RULES:
         problems.append(f"the search did not end by an engine stop rule (stop_rule {stop!r})")
     for n, entry in enumerate(f.invocations, 1):
@@ -632,7 +637,30 @@ def _item7(f: Folder, seams: Seams, git: Any) -> Result:
     if gate.get("marker_removed") is not True:
         problems.append("the marker was not removed")
     notes = [f"{len(converged)} converged rows with the three objectives; stop rule {stop}"]
+    if DENSIFY_RECORD_KEY in record:
+        line = _after_unresolved(record[DENSIFY_RECORD_KEY], rows)
+        (notes if line else problems).append(
+            line or f"search.json's {DENSIFY_RECORD_KEY} is not a record of runs"
+        )
     return (FAIL, problems) if problems else (PASS, notes)
+
+
+def _after_unresolved(value: Any, rows: Sequence[Mapping[str, Any]]) -> str | None:
+    """The line that says when the Bayesian phase started after an incomplete backbone, from
+    search.json's record and the first ``densify`` row, or None for a record it cannot read."""
+    runs = value.get("runs") if isinstance(value, Mapping) else None
+    if not isinstance(runs, list) or not runs or not all(isinstance(r, Mapping) for r in runs):
+        return None
+    ended = "; ".join(
+        f"run {r.get('subproblem')} ({r.get('name')}) ended on {r.get('reason')} after "
+        f"{r.get('objective_calls')} calls"
+        for r in runs
+    )
+    first = next((r.get("eval_id") for r in rows if r.get("origin") == "densify"), None)
+    return (
+        f"the Bayesian phase started after an incomplete backbone ({DENSIFY_RECORD_KEY}): "
+        f"{ended}; not started: {value.get('not_started')}; first densify row: eval_id {first}"
+    )
 
 
 def _item8(f: Folder, seams: Seams, git: Any) -> Result:
