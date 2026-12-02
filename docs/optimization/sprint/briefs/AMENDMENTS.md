@@ -891,3 +891,38 @@ The custodian of the cs4 sheet reported two things (its question S9; the advisin
 2. Some values are printed both as a fraction and as a percentage.
 
 Request to C-R, who owns the prompt audit: check that your audit finds a value in each of these forms. If it does not, fix it, with a stand-in test that fails first. Write the result in your note.
+
+## 15. Notices of the advising session of 2 December, about 15:30: the build a411009 holds the tank; corrections to amendment 14
+
+Written by the advising session on 2 December 2026. It holds no decision of Haochen. Each stream records it in its progress note under "Decisions received", as its prompt says. `RULES.md` wins over it. The custodian does not read this file.
+
+### 15.1 The build a411009 of `sprint/int-gen-1`
+
+1. `sprint/int-gen-1` stands at a411009 since 15:24. All nine stream heads are merged, with no conflict: A-S1 011767b, B-S2 276e4a6, A-S3 f20cc84, A-S2 126f3bd, P-S1 453f598, R-S1 d407dad, B-S1 7cfddae, C-R 5a84dee, the custodian d50f6b8.
+2. The full suites were NOT run on this build. A search holds HYSYS on machine A until about 16:45, and no full suite runs on machine A in that time (amendment 13, 13.3, point 4). 21 light tests ran on the merged tree (tank, templates, basis agent): all passed. `PARTS.md`, section 5, names the build with this limit. The full suites follow.
+3. A stream that needs this build in its runs folder moves the folder itself, when no run is in it, and writes the switch in its note (`RULES.md`, section 6, "Running another stream's code", point 11, new today).
+
+### 15.2 The tank
+
+1. What happened. B-S2's dry run of the basis stage on whole cs4 stopped before any model call, with the named stop `unit_type`. The fork's record holds a tank (the feed drum V-101, HYSYS type `tankop`), and the builder's list of unit types, `TEMPLATES` in `spec_loop/templates.py`, did not hold that type.
+2. The ruling. There is one list of the unit types that the chain builds: `TEMPLATES`. The basis agent keeps no list of its own. B-S1 added the tank at 7cfddae: `"tankop": ()`, a unit without a value to choose, like the mixer. `STRUCTURE.md`, section 1, names the tank now.
+3. B-S2: move `C:\work\wt_b-s2_runs` to a411009 and run the basis agent live on whole cs4 (amendment 13, 13.4, your step 2). Then write the request line to R-S1.
+4. R-S1: your task 6 needs a411009, or a later build, in `C:\work\wt_r-s1_runs`.
+5. If another unit type stops a stage in the same way: the stream that meets the stop writes one request line to B-S1 and one to the advising session, and it changes no list itself. The advising session rules, and it writes the type into `STRUCTURE.md`, section 1.
+
+### 15.3 Corrections to amendment 14
+
+1. 14.2 (the copy of S3's run folder) is replaced by this point. A-S1 had compared the copy with its source before amendment 14 was pushed. 25 of 27 files are equal by SHA-256. `run_manifest.json` holds one more entry, the dry run of 14:41:52. `settings_resolved.json` differs only in `read_at`. Both differences come from a dry run of S3's own command on the copy. The completion of S3 runs in `runs\cs4_s1_m4_r1\cs4_s1_m4` since 15:00:52, and it goes on. No copy `_r2` is made. A-S1's note records: who made the copy and when; the 25 equal files; the two files that differ, and how; the commit of `C:\work\wt_a_runs` during the run. Whether the run counts for a line of `PARTS.md` is decided from its record, as for every line (`PARTS.md`, section 2).
+2. 14.1, point 4: the sentence on the order of the texts stands in the head paragraph of `RULES.md`, not in its section 3.
+3. 14.1, point 1: "every prompt" means every prompt of a build stream. The custodian's prompt is unchanged.
+4. 14.1, point 5: the table of amendment 13, 13.2, is for lines about R-S1 only. Lines about other streams stay as they are.
+5. 14.3: "a `source` cell of the workbook" means the workbook's column that cites the page or the table of a value. It does not mean the field `source` that the chain gives to every value (the origin of the value; `STRUCTURE.md`). That field stays. B-S1 and B-S2 have answered 14.3 in this sense. Nothing more is asked.
+6. 14.4: the prompt audit must find a value in both directions: the form that the JSON file stores, and the printed form with its final zeros; a fraction, and its percentage. It matches a whole number, never digits inside a longer number.
+
+### 15.4 The prompt files again (commit 9719688)
+
+A review of commit 0982dc2 found lines that a literal reader could not follow. They are corrected in `START_PROMPTS.md`, in the startup folder and in `RULES.md`. A session that already runs takes these three points from here:
+
+1. A stream is started only once. No stream is started that has a running session, or whose note says PARKED at its top.
+2. Who moves a runs folder to another commit: `RULES.md`, section 6, "Running another stream's code", new points 10 and 11. The stream that owns the folder moves it (B-S2: `C:\work\wt_b-s2_runs`; R-S1: `C:\work\wt_r-s1_runs`). `C:\work\wt_a_runs` is moved by the stream whose run is next there, when no run is in it. Each switch is written in the stream's note.
+3. R-S1's place in the HYSYS order of amendment 13, 13.3: the planned order is point 2. Point 1 changes it in one case only: a short run and a long run both wait, and no run is in progress; then the short run goes first.

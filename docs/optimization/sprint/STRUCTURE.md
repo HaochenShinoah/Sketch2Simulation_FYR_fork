@@ -18,7 +18,7 @@ Written 2 December 2026, about 05:00, after Haochen approved the general-structu
 |---|---|---|
 | D0's substitutions: `fired_heater_as_heater`, `conversion_reactor_as_two_beds`, `conversion_reactor_as_pfr`, `added_outlet` | `sketch2sim/optim/completion.py`, `CLOSED_LIST` (exists) | the first two: cs4. The second is cs4's arrangement: two beds with a cold-shot mixer. The other two: not checked here |
 | The property packages that D0 can write: two today | `spec_loop/d0_driver.py`, `PACKAGE_ALIASES` (exists) | cs4; one of the two is cs4's package |
-| Unit types with value slots: feed, heater, cooler, pump, compressor, valve, flash drum, mixer, tee, distillation column | `spec_loop/templates.py`, `TEMPLATES` (exists) | stand-ins, with cs4's separation section as the first case |
+| Unit types with value slots: feed, heater, cooler, pump, compressor, valve, flash drum, mixer, tee, distillation column; and a tank, which has no value to choose (added on 2 Dec, when the basis stage stopped on the feed drum of whole cs4: amendment 15, 15.2) | `spec_loop/templates.py`, `TEMPLATES` (exists) | stand-ins, with cs4's separation section as the first case |
 | The three general steps: reaction, column, recycle | section 8 | cs4 (the call order of the reaction and recycle steps) |
 | After the builder: one column per base case; the unit types that the cost estimate prices; the unit types with a rule for search variables | `plain_base.check_folder`; the class table of `screening_sizing.py`; `agents/a1_slots.py` (all exist) | cs4 |
 
