@@ -26,14 +26,17 @@ A section run (amendment 12, 12.2, item 10; USER_SHEET.md section 7, point 6) is
 ``handover.json`` ``remark`` is exactly ``SECTION_REMARK``. Its values of origin ``answer``
 whose ``ref`` is the ``id`` of an entry of the sheet's ``answers.json`` ``values`` with
 ``location.role`` ``feed`` are printed in their own row, "section feed from the published
-solution", and not in the row "user sheet". The sheet is ``--answers FILE``, else the
-``--answers`` of ``run_case_command.json``'s ``argv`` (a relative path is looked for from the
-working folder and from each folder above the run folder). No other run has this row.
+solution", and not in the row "user sheet". The sheet is ``--answers FILE``, else the path
+that ``run_case_command.json`` records under ``inputs.answers.path``, else the ``--answers``
+of its ``argv`` (a relative path is looked for from the working folder and from each folder
+above the run folder). No other run has this row.
 
 The cold seeds (amendment 11, 11.3; STRUCTURE.md 6.2, point 2): the values of origin
-``rule`` whose last good write-log line has ``by`` ``step:recycle`` (the recycle step, mode
-``seed``, writing a tear's estimate stream without an agent's estimate). Their count, and the
-number of streams they stand on, is always printed, also when it is 0.
+``rule`` on a stream (``object_kind`` names a stream) whose last good write-log line was
+written by the recycle step: its ``by`` is ``step:recycle``, or its ``seq`` lies in the
+``write_seq`` range of a step record ``loop/<run_id>/steps/<n>_recycle.json`` (STRUCTURE.md
+4.6). Their count, and the number of streams they stand on, is always printed, also when it
+is 0.
 
 It prints one table per origin, in the order of that list, with the list's "name in
 tables", the count and each value with its ``ref``; the count of ``user_added`` is always
@@ -174,6 +177,10 @@ def _answers_path(run: Path, given: Path | None) -> Path:
         return given
     command = run / "run_case_command.json"
     data = _json(command) if command.is_file() else None
+    inputs = data.get("inputs") if isinstance(data, Mapping) else None
+    recorded = inputs.get("answers") if isinstance(inputs, Mapping) else None
+    if isinstance(recorded, Mapping) and isinstance(recorded.get("path"), str) and Path(recorded["path"]).is_file():
+        return Path(recorded["path"])  # the path the chain resolved and hashed
     argv = data.get("argv") if isinstance(data, Mapping) else None
     written = None
     if isinstance(argv, list):
@@ -190,6 +197,17 @@ def _answers_path(run: Path, given: Path | None) -> Path:
         if candidate.is_file():
             return candidate
     raise Refused(f"the sheet's answers.json {written} of run_case_command.json is not found; pass --answers")
+
+
+def _recycle_ranges(steps: Path) -> list[tuple[float, float]]:
+    """The ``write_seq`` ranges of the recycle step's records in ``steps/`` (STRUCTURE.md 4.6)."""
+    out: list[tuple[float, float]] = []
+    for path in sorted(steps.glob("*_recycle.json")) if steps.is_dir() else []:
+        record = _json(path)
+        seq = record.get("write_seq") if isinstance(record, Mapping) and record.get("step") == "recycle" else None
+        if isinstance(seq, list) and len(seq) == 2 and all(isinstance(x, (int, float)) for x in seq):
+            out.append((float(seq[0]), float(seq[1])))
+    return out
 
 
 def _feed_ids(answers: Any) -> set[str]:
@@ -265,10 +283,16 @@ def check(run_folder: str | Path, answers: str | Path | None = None) -> Report:
     problems = [f"origin {u!r} is not on the closed list ({counts[u]} value(s))" for u in unknown]
     report.checks.append(("every origin is on the closed list of STRUCTURE.md section 7", not problems, problems))
 
-    # the cold seeds: origin rule, written by the recycle step
+    # the cold seeds: origin rule, on a stream, written by the recycle step
+    ranges = _recycle_ranges(run / "loop" / build / "steps")
     for entry in values:
         line = last.get(_key(entry))
-        if entry.get("source") == "rule" and line is not None and line.get("by") == COLD_SEED_BY:
+        if entry.get("source") != "rule" or line is None or "stream" not in str(entry.get("object_kind")).lower():
+            continue
+        seq = line.get("seq")
+        by_step = line.get("by") == COLD_SEED_BY
+        in_range = isinstance(seq, (int, float)) and any(lo <= seq <= hi for lo, hi in ranges)
+        if by_step or in_range:
             report.cold_seeds.append(_key(entry))
 
     # 5. a section run: the section feed, from the sheet that the run read
@@ -301,7 +325,7 @@ def markdown(report: Report) -> str:
         "",
         f"Build run `{report.build_run_id}`; {len(report.values)} values.",
         "",
-        f"Cold seeds (origin `rule`, written by `{COLD_SEED_BY}`): {len(report.cold_seeds)} value(s) "
+        f"Cold seeds (origin `rule` on a stream, written by the recycle step): {len(report.cold_seeds)} value(s) "
         f"on {len({k[1] for k in report.cold_seeds})} stream(s).",
         "",
         "| check | result | detail |",
@@ -362,7 +386,7 @@ def write_csv(path: Path, report: Report) -> None:
             writer.writerow(
                 [
                     source,
-                    NAME_IN_TABLES.get(source, "not on the closed list"),
+                    SECTION_ROW if report.row(e) == SECTION_ROW else NAME_IN_TABLES.get(source, "not on the closed list"),
                     *(e.get(k) for k in KEY_FIELDS),
                     json.dumps(e.get("value")) if isinstance(e.get("value"), (dict, list)) else e.get("value"),
                     e.get("unit"),

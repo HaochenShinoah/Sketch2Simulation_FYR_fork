@@ -222,10 +222,34 @@ def test_cold_seeds_are_counted_by_origin_rule_and_the_recycle_step(tmp_path, ca
     out = tmp_path / "tables"
     assert vo.main([str(run), "--out", str(out)]) == 0
     text = capsys.readouterr().out
-    assert "Cold seeds (origin `rule`, written by `step:recycle`): 2 value(s) on 1 stream(s)." in text
+    assert "Cold seeds (origin `rule` on a stream, written by the recycle step): 2 value(s) on 1 stream(s)." in text
     assert text.count("(cold seed) |") == 2
     rows = [r for r in csv.DictReader(open(out / "values_by_origin.csv", encoding="utf-8")) if r["row"] == vo.COLD_SEED_ROW]
     assert [r["member"] for r in rows] == ["Pressure", "Temperature"]
     run2 = make_run(tmp_path / "b")
     assert vo.main([str(run2)]) == 0
-    assert "Cold seeds (origin `rule`, written by `step:recycle`): 0 value(s) on 0 stream(s)." in capsys.readouterr().out
+    assert "Cold seeds (origin `rule` on a stream, written by the recycle step): 0 value(s) on 0 stream(s)." in capsys.readouterr().out
+
+
+def test_cold_seeds_by_the_recycle_steps_record_and_the_chains_recorded_sheet(tmp_path, capsys):
+    seed = [
+        {**_line(8, "material_stream", "TEAR-E", "Temperature", 60.0, "C", "rule", "x"), "by": "rule"},
+        {**_line(9, "recycle", "RCY-1", "MaxIterations", 20, "-", "rule", "y"), "by": "step:recycle"},  # no stream
+        {**_line(10, "material_stream", "TEAR-G", "Pressure", 90.0, "kPa", "rule", "z"), "by": "rule"},  # outside
+    ]
+    run = make_run(tmp_path, log=[*LOG, *seed])
+    steps = run / "loop" / BUILD / "steps"
+    steps.mkdir()
+    (steps / "3_recycle.json").write_text(json.dumps({"step": "recycle", "n": 3, "write_seq": [8, 9]}), encoding="utf-8")
+    assert vo.main([str(run)]) == 0
+    assert "written by the recycle step): 1 value(s) on 1 stream(s)." in capsys.readouterr().out
+    # the sheet: the path that the chain recorded under inputs.answers wins over argv
+    run2, answers = make_section_run(tmp_path / "s")
+    command = json.loads((run2 / "run_case_command.json").read_text(encoding="utf-8"))
+    command["argv"] = ["--answers", "no/such/answers.json"]
+    command["inputs"] = {"answers": {"path": str(answers), "sha256": "recorded"}}
+    (run2 / "run_case_command.json").write_text(json.dumps(command), encoding="utf-8")
+    out = tmp_path / "tables"
+    assert vo.main([str(run2), "--out", str(out)]) == 0
+    rows = {r["ref"]: r["name_in_tables"] for r in csv.DictReader(open(out / "values_by_origin.csv", encoding="utf-8"))}
+    assert rows["ans-1"] == vo.SECTION_ROW and rows["ans-9"] == "user sheet"

@@ -79,7 +79,10 @@ def test_the_chain_folders_search_run_two_levels_down_is_found(tmp_path):
     chain2 = tmp_path / "c_oracle_6"
     (chain2 / "search" / "20261204T030000Z-cccccc" / "agents").mkdir(parents=True)
     row = ri.index_row(chain2)
-    assert row.folder == "c_oracle_6"
+    assert row.folder == "c_oracle_6" and "no search folder" not in row.outcome
+    empty = tmp_path / "c_oracle_7"
+    (empty / "search").mkdir(parents=True)
+    assert "no search folder" in ri.index_row(empty).outcome  # the contrast: nothing begun
 
 
 def test_no_folder_is_dropped(tmp_path):

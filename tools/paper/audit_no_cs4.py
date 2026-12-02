@@ -43,9 +43,11 @@ What it does:
    or in an agent's text is a hit. In a new file of STRUCTURE.md section 2 a token in a
    comment or a docstring is a hit too; in an older module it is a ``comment_mention``. A
    string that stands alone as a statement (a docstring, also after an assignment) counts
-   as a docstring. The user prompts of a run are not searched. The registry
-   ``hysys/hysys_com_facts.json`` is searched line by line: a token in its evidence fields
-   ``condition`` and ``result`` is listed (point 4), in any other field a hit.
+   as a docstring; a comment that names a token hides no hit of the code on its line. The
+   user prompts of a run are not searched. The registry ``hysys/hysys_com_facts.json`` is
+   searched leaf by leaf of its parsed JSON (escapes undone), each leaf under its own key: a
+   token in the evidence fields ``condition`` and ``result`` is listed (point 4), in any
+   other field a hit.
 3. Allowed, two classes only (STRUCTURE.md section 10). (a) "Hash only": the light gate's
    two protected file names (the list's ``hash-only`` tokens), and only as a string of code
    that is exactly that name; a token inside such a name counts once, with it. Anywhere else
@@ -56,8 +58,10 @@ What it does:
 4. Listed, not hits (STRUCTURE.md section 10, point 4; amendment 13): ``registry_mentions``,
    the tokens in the registry's evidence fields; ``fork_text_mentions``, the tokens in the
    fork's own instruction and recipe files (``FORK_TEXT_FOLDERS``, ``FORK_TEXT_FILES``; a
-   workbook's members are searched; a module among them that the walk reaches is audited as
-   a module). Both are counted and printed.
+   workbook's text members are searched by their text, XML tags removed; UTF-16 and UTF-32
+   texts by their byte-order mark; a binary file or member is listed; a module among them
+   that the walk reaches, and an agent's text, are left to the string audit). Both are
+   counted and printed.
 
 Output fields (STRUCTURE.md section 10): ``format``, ``code_commit`` (``+dirty`` when the
 tree has changes), ``method``, ``modules``, ``import_hits`` (each: ``file``, ``line``,
@@ -210,12 +214,14 @@ METHOD = (
     "counts once with it; a token inside one of the audit's own names (audit_no_cs4, "
     "no_cs4_tokens, no_cs4_audit, the format id; case-insensitive, no letter or digit beside "
     "it) in a module is allowed as the audit's own name; agents' texts get no such "
-    "exception. listed, not hits: registry_mentions, every token in the evidence fields "
-    "condition and result of sketch2sim/optim/hysys/hysys_com_facts.json (a token in any "
-    "other field of it is a hit); fork_text_mentions, every token in the files under "
-    "sketch2sim/instructions/ and sketch2sim/RAG/ and in sketch2sim/hysys_template_base.py "
-    "(members of a workbook searched; a Python module there that the walk reaches is "
-    "audited as a module)"
+    "exception; a comment naming a token hides no code hit on its line. listed, not hits: "
+    "registry_mentions, every token in the evidence fields condition and result of "
+    "sketch2sim/optim/hysys/hysys_com_facts.json, read leaf by leaf of its parsed JSON under "
+    "each leaf's own key (a token in any other field of it is a hit); fork_text_mentions, "
+    "every token in the files under sketch2sim/instructions/ and sketch2sim/RAG/ and in "
+    "sketch2sim/hysys_template_base.py (a workbook's text members by their text, XML tags "
+    "removed; binary files and members listed; a Python module there that the walk reaches, "
+    "and an agent's text, are audited as such)"
 )
 
 
@@ -607,6 +613,9 @@ def _own_spans(text: str) -> list[tuple[int, int]]:
     return [m.span() for m in _OWN.finditer(text)]
 
 
+_NOTE_PLACES = ("comment", "docstring")
+
+
 def _inside_any(start: int, end: int, spans: list[tuple[int, int]]) -> bool:
     return any(a <= start and end <= b for a, b in spans)
 
@@ -963,19 +972,22 @@ def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | No
                 own_spans = _own_spans(text)
                 for token, start, end in _unshielded(matcher.find(text)):
                     own = _inside_any(start, end, own_spans)
+                    # skipped only when the source line already shows this token as code; a
+                    # comment or docstring that names it on the same line hides no code hit
                     if any(
-                        t.line == token.line and o == own
+                        t.line == token.line and o == own and p not in _NOTE_PLACES
                         for n in range(first, last + 1)
-                        for t, _, o in by_line.get(n, [])
+                        for t, p, o in by_line.get(n, [])
                     ):
                         continue
                     by_line.setdefault(first, []).append((token, place, own))
         for number in sorted(by_line):
-            seen: set[tuple[int, bool]] = set()
+            seen: set[tuple[int, bool, bool]] = set()
             for token, place, own in by_line[number]:
-                if (token.line, own) in seen:
+                key = (token.line, own, place in _NOTE_PLACES)
+                if key in seen:
                     continue
-                seen.add((token.line, own))
+                seen.add(key)
                 entry = {"file": rel, "line": number, "token": token.line, "class": token.cls, "place": place}
                 if own:
                     allowed.append({**entry, "place": "the audit's own name", "at": place})
@@ -985,9 +997,10 @@ def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | No
                     mentions.append(entry)
                 else:
                     string_hits.append(entry)
-    registry_mentions, registry_hits = registry_scan(root, matcher)
+    registry_mentions, registry_hits, registry_listed = registry_scan(root, matcher)
     string_hits.extend(registry_hits)
-    fork_mentions, fork_listed = fork_text_scan(root, matcher, set(walk.reached))
+    listed.extend(registry_listed)
+    fork_mentions, fork_listed = fork_text_scan(root, matcher, set(walk.reached) | set(texts))
     listed.extend(fork_listed)
     return {
         "format": FORMAT,
@@ -1006,37 +1019,82 @@ def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | No
     }
 
 
-def registry_scan(root: Path, matcher: Matcher) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """The registry ``REGISTRY``, line by line: a token in an evidence field (``condition``,
-    ``result``) is a mention; a token in any other field is a string hit. Each line belongs to
-    the last key written at the head of a line (a list's items to the key above them)."""
+def _json_leaves(text: str) -> list[tuple[str, str, int]]:
+    """``(key, text, offset)`` of every leaf of a JSON text: a string by its decoded value, a
+    number, true, false or null by its written text; a list's items under the list's key; the
+    offset is where the leaf is written. The text must be valid JSON."""
+    decoder = json.JSONDecoder()
+    out: list[tuple[str, str, int]] = []
+    ws = re.compile(r"[ \t\n\r]*")
+
+    def skip(i: int) -> int:
+        return ws.match(text, i).end()  # type: ignore[union-attr]
+
+    def value(i: int, key: str) -> int:
+        i = skip(i)
+        ch = text[i]
+        if ch == "{":
+            i = skip(i + 1)
+            if text[i] == "}":
+                return i + 1
+            while True:
+                name, i = json.decoder.scanstring(text, skip(i) + 1)
+                i = skip(i) + 1  # the ":"
+                i = skip(value(i, name))
+                if text[i] == "}":
+                    return i + 1
+                i += 1  # the ","
+        if ch == "[":
+            i = skip(i + 1)
+            if text[i] == "]":
+                return i + 1
+            while True:
+                i = skip(value(i, key))
+                if text[i] == "]":
+                    return i + 1
+                i += 1
+        if ch == '"':
+            string, end = json.decoder.scanstring(text, i + 1)
+            out.append((key, string, i))
+            return end
+        _, end = decoder.raw_decode(text, i)
+        out.append((key, text[i:end], i))
+        return end
+
+    value(0, "")
+    return out
+
+
+def registry_scan(
+    root: Path, matcher: Matcher
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """The registry ``REGISTRY``, by the key of each leaf of its parsed JSON (escapes undone):
+    a token in an evidence field (``condition``, ``result``) is a mention; a token in any other
+    field is a string hit. The line is where the leaf is written. A registry missing from the
+    tree is listed; one that is not UTF-8 or not JSON is refused."""
     path = root / REGISTRY
     if not path.is_file():
-        return [], []
-    text = path.read_text(encoding="utf-8", errors="replace")
+        return [], [], [{"kind": "registry not in the tree", "file": REGISTRY, "line": None, "module": None}]
     try:
+        text = path.read_bytes().decode("utf-8-sig")
         json.loads(text)
-    except ValueError:
-        raise AuditError(f"the registry {REGISTRY} is not valid JSON") from None
+    except ValueError:  # UnicodeDecodeError and JSONDecodeError are both ValueErrors
+        raise AuditError(f"the registry {REGISTRY} is not valid UTF-8 JSON") from None
     mentions: list[dict[str, Any]] = []
     hits: list[dict[str, Any]] = []
-    key_head = re.compile(r'^\s*"((?:[^"\\]|\\.)*)"\s*:')
-    key = ""
-    for number, line in enumerate(text.split("\n"), start=1):
-        head = key_head.match(line)
-        if head:
-            key = head.group(1)
-        seen: set[int] = set()
-        for token, _, _ in _unshielded(matcher.find(line)):
-            if token.line in seen:
+    seen: set[tuple[int, int, str]] = set()
+    for key, leaf, offset in _json_leaves(text):
+        number = text.count("\n", 0, offset) + 1
+        for token, _, _ in _unshielded(matcher.find(leaf)):
+            if (number, token.line, key) in seen:
                 continue
-            seen.add(token.line)
+            seen.add((number, token.line, key))
             entry = {"file": REGISTRY, "line": number, "token": token.line, "class": token.cls}
             if key in REGISTRY_EVIDENCE_KEYS:
                 mentions.append({**entry, "key": key})
             else:
                 hits.append({**entry, "place": f"registry field {key or '(none)'}"})
-    return mentions, hits
+    return mentions, hits, []
 
 
 def _fork_files(root: Path) -> list[str]:
@@ -1053,12 +1111,36 @@ def _fork_files(root: Path) -> list[str]:
     return sorted(found)
 
 
+_XML_BREAK = re.compile(r"</(?:[A-Za-z0-9_]+:)?(?:si|c|row|p|tr|tc)>|<br\s*/?>", re.IGNORECASE)
+_XML_TAG = re.compile(r"<[^>]*>")
+
+
+def _xml_text(xml: str) -> str:
+    """The text of an XML member: one line per shared string, cell, row or paragraph, with the
+    runs of one string joined (a word split into runs is found whole) and entities undone."""
+    import html
+
+    return html.unescape(_XML_TAG.sub("", _XML_BREAK.sub("\n", xml)))
+
+
+def _decode(data: bytes) -> str | None:
+    """A text file's text (UTF-8, or UTF-16/32 by its byte-order mark), or None if binary."""
+    for bom, codec in ((b"\xef\xbb\xbf", "utf-8-sig"), (b"\xff\xfe\x00\x00", "utf-32"), (b"\x00\x00\xfe\xff", "utf-32"),
+                       (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16")):
+        if data.startswith(bom):
+            return data.decode(codec, errors="replace")
+    if b"\x00" in data[:8192]:
+        return None
+    return data.decode("utf-8", errors="replace")
+
+
 def fork_text_scan(
-    root: Path, matcher: Matcher, reached: set[str]
+    root: Path, matcher: Matcher, skipped: set[str]
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Every token in the fork's own instruction and recipe files: ``fork_text_mentions``
-    (never hits). A workbook's members are searched; a binary file is listed, not searched; a
-    module that the walk reaches is left to the module audit."""
+    (never hits). A workbook's text members are searched by their text (XML tags removed); a
+    member or a file that is not text is listed, not searched; a module that the walk reaches
+    and an agent's text are left to the string audit (``skipped``)."""
     mentions: list[dict[str, Any]] = []
     listed: list[dict[str, Any]] = []
 
@@ -1072,24 +1154,34 @@ def fork_text_scan(
                 entry = {"file": rel, "line": number, "token": token.line, "class": token.cls}
                 mentions.append({**entry, "member": member} if member else entry)
 
+    def note(kind: str, rel: str, member: str | None = None) -> None:
+        listed.append({"kind": kind, "file": rel, "line": None, "module": member})
+
     for rel in _fork_files(root):
-        if rel in reached:
+        if rel in skipped:
             continue
         path = root / rel
         if rel.lower().endswith(_ZIP_SUFFIXES):
             try:
                 with zipfile.ZipFile(path) as book:
                     for info in book.infolist():
-                        if info.filename.lower().endswith((".xml", ".rels", ".txt")):
-                            scan(rel, book.read(info).decode("utf-8", errors="replace"), info.filename)
+                        if info.is_dir():
+                            continue
+                        text = _decode(book.read(info))
+                        if text is None:
+                            note("fork workbook member not searched (binary)", rel, info.filename)
+                        elif info.filename.lower().endswith((".xml", ".rels", ".vml")):
+                            scan(rel, _xml_text(text), info.filename)
+                        else:
+                            scan(rel, text, info.filename)
             except (OSError, zipfile.BadZipFile):
-                listed.append({"kind": "fork file not searched (not a readable workbook)", "file": rel, "line": None, "module": None})
+                note("fork file not searched (not a readable workbook)", rel)
             continue
-        data = path.read_bytes()
-        if b"\x00" in data[:8192]:
-            listed.append({"kind": "fork file not searched (binary)", "file": rel, "line": None, "module": None})
+        text = _decode(path.read_bytes())
+        if text is None:
+            note("fork file not searched (binary)", rel)
             continue
-        scan(rel, data.decode("utf-8", errors="replace"), None)
+        scan(rel, text, None)
     return mentions, listed
 
 
