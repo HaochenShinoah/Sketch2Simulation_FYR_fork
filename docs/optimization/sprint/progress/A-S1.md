@@ -195,9 +195,9 @@ NEW GAP found by fix 4 (to close before milestone 4, not tonight): with an unsiz
 **Under the new brief (intake), in this order** (task 1 first whenever S3 ends):
 
 1. Task 1: S3 ends (waiter armed); record it; "HYSYS slot free since HH:MM"; tell A-S3; propose the P14 and P16 lines.
-2. Task 2, part b: DONE (Done row T2b). Next: part c, the checker's HYSYS side and command in `acceptance.py`: the live reader of a case (the members of ACCEPTANCE.md section 1, each verified in the registry), the gate with and without the pin through `gate.run_gate` and `base_lookup`, B5's SaveAs, Close and Open, the command `python -m sketch2sim.optim.acceptance` with `--bench`, the light gate (marker, protected hashes, own HYSYS session, deadline) and exit 2 "molecular weights not verified" while `MOLECULAR_WEIGHT_MEMBER` is None; stand-in tests of the command with an injected reader. Then part c: the bench script `tools\bench\acceptance_bench.py` (proposed name) and the review agent; the HYSYS bench test waits for probe 20 and the custodian's `answers.json`.
-3. Task 3 (the rest): `check_folder` with `acceptance.json` and `handover.json`, `volume_m3` of the beds, `export-chain`, `export_from_d1` to `plain_base_bench.py`, the cs4 strings, the `m2_invocation` import of `pareto_run.py`.
-4. Task 4: `record_check.py` along the hash chain. Task 5: F2 without the two cs4 files.
+2. Task 2: parts a and b DONE (Done rows T2a, T2b). Left: part c, the bench script `tools\bench\acceptance_bench.py` (the three broken copies, on copies, each edit and SHA-256 recorded) and one review agent over the checker and the script; the HYSYS bench test waits for probe 20's verified members (B-S1's note) and the custodian's `dev_cases/cs4/answers.json`.
+3. Task 3: points 2 to 6 DONE (Done rows T3.2 to T3.6; point 1 needs no code: `spec_loop` was already a stage). Left: `FULL_STUDY_NAME` (waits for A-S2's line), point 7 (waits for Haochen's choice on the label `balance`, by Thu 20:00).
+4. NEXT: task 5 (F2 without the two cs4 files: `nominal_report.py`, additive), then task 4 (`record_check.py` along the hash chain, `--chain-run`, the launcher's workbook hash field in `run_manifest.json`), then task 2 part c.
 
 Older order of the old brief (record of the night of 1 to 2 Dec), kept for its commands:
 
