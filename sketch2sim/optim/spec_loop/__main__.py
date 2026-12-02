@@ -918,6 +918,43 @@ def stage_fork(
     return code
 
 
+def _fold_on_hysys(
+    session: Any,
+    plan: d0_driver.FoldPlan,
+    timeouts: D0Timeouts,
+    log: Log,
+    write_records: Callable[[Mapping[str, Any] | None], None],
+) -> int:
+    """The fold's structure step on HYSYS (``d0_driver.make_fold``), then its record in
+    ``fold_record.json`` and in the block ``fold`` of ``d0_driver_<run_id>.json``
+    (``write_records``), whatever the outcome (amendment 20, 20.2.2, point 8). ``ok``: D0
+    runs on the folded copy. A step that failed or read back wrong is the error exit; a
+    deadline or another session error is the session exit."""
+    structure: Mapping[str, Any] | None = None
+    try:
+        structure = d0_driver.make_fold(session, plan, timeouts=timeouts, log=log)
+    except SessionError as error:
+        structure = getattr(error, "fold_structure", None)
+        log("fold_session_error", error_record(error))
+        code = EXIT["session"]
+    except Exception as error:  # noqa: BLE001 - a COM error, logged
+        structure = getattr(error, "fold_structure", None)
+        log("fold_unexpected_error", error_record(error))
+        code = EXIT["error"]
+    else:
+        code = EXIT["ok"] if structure["ok"] else EXIT["error"]
+    finally:
+        write_records(structure)
+        log(
+            "fold_record",
+            {
+                "path": str(plan.folder / d0_driver.FOLD_RECORD),
+                "ok": bool(structure and structure.get("ok")),
+            },
+        )
+    return code
+
+
 def stage_d0(
     folder: RunFolder,
     sheet: answer_sheet.AnswerSheet,
@@ -935,12 +972,15 @@ def stage_d0(
     script = folder.fork_output_dir / SCRIPT_NAME
     try:
         build = d0_driver.read_fork_build(script)
+        ir = load_ir(folder)
         utilities, dT_min = d0_driver.utilities_from_workbook(
             loader.read_workbook(settings)
         )
         basis = d0_driver.load_basis_block(folder.path)
+        # the fold first, then every check on the folded record (amendment 20, 20.10,
+        # point 11): on a named stop no fold folder is written and no HYSYS starts
         arguments = d0_driver.d0_arguments(
-            build, sheet, basis=basis, utilities=utilities, dT_min=dT_min
+            build, sheet, basis=basis, utilities=utilities, dT_min=dT_min, ir=ir
         )
     except d0_driver.D0DriverStop as stop:
         path = d0_driver.write_questions(folder.path, stop, run_id=run_id)
@@ -949,24 +989,35 @@ def stage_d0(
             {"stop": stop.code, "message": str(stop), "questions": str(path)},
         )
         return EXIT["named_stop"]
+    case = find_build_case(folder)
+    # a fold: its folder with the folded step 7 and step 9 and its record now, its case
+    # after the structure step on HYSYS (20.2.2, points 6 to 8); none: nothing is written
+    plan = d0_driver.prepare_fold(folder, run_id, arguments.fold, case=case, ir=ir)
     record_path = folder.path / f"d0_driver_{run_id}.json"
-    record_path.write_text(
-        json.dumps(
-            {**arguments.record(), "inputs": {"basis": basis.record()}}, indent=2
+    driver_record = {**arguments.record(), "inputs": {"basis": basis.record()}}
+
+    def write_records(structure: Mapping[str, Any] | None) -> None:
+        # the driver record and, with a fold, fold_record.json: one block in both
+        if plan is not None:
+            driver_record["fold"] = d0_driver.write_fold_record(plan, structure)
+        record_path.write_text(
+            json.dumps(driver_record, indent=2) + "\n", encoding="utf-8"
         )
-        + "\n",
-        encoding="utf-8",
-    )
+
+    write_records(None)
     log(
         "d0_arguments",
         {
             "record": str(record_path),
             "defaults": arguments.defaults,
             "fork_writes": len(arguments.fork_writes),
+            **(
+                {}
+                if plan is None
+                else {"fold": plan.folder_name, "folds": len(plan.fold.folds)}
+            ),
         },
     )
-    case = find_build_case(folder)
-    ir = load_ir(folder)
     timeouts = D0Timeouts(
         **(hooks.timeouts if hooks and hooks.timeouts else D0_TIMEOUTS)
     )
@@ -987,6 +1038,15 @@ def stage_d0(
             code = EXIT["session"]
         finally:
             watchdog.starting = False
+        if code == EXIT["ok"] and plan is not None:
+            code = _fold_on_hysys(session, plan, timeouts, log, write_records)
+            if code == EXIT["ok"]:
+                # D0 gets the folded copy and the folded files (20.2.2, point 7)
+                try:
+                    case, ir = plan.case, d0_driver.folded_ir(plan)
+                except Exception as error:  # noqa: BLE001 - logged; HYSYS still quits
+                    log("fold_files_error", error_record(error))
+                    code = EXIT["error"]
         if code == EXIT["ok"]:
             try:
                 result = d0_driver.run(

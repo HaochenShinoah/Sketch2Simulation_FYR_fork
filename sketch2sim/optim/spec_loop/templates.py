@@ -54,6 +54,10 @@ class Slot:
     pending: str | None = None
     spec_role: str | None = None
     partial_only: bool = False
+    min_products: int = 0
+    """A unit with fewer products gets no instance of this slot: a tee with one outlet
+    has no split to write, so it gets no open slot and no search variable (amendment 20,
+    20.2.2, point 4; probe 33: such a tee reads the split (1.0,) unwritten and solves)."""
 
     @property
     def id(self) -> str:
@@ -243,7 +247,18 @@ TEMPLATES: Mapping[str, tuple[Slot, ...]] = {
     # outlets follow from its feeds, as a mixer's do, and D0 builds it as the fork has it.
     "tankop": (),
     "teeop": (
-        Slot("splits", UNIT, "tee", "SplitsValue", "put", "", "other", 0.0, 1.0),
+        Slot(
+            "splits",
+            UNIT,
+            "tee",
+            "SplitsValue",
+            "put",
+            "",
+            "other",
+            0.0,
+            1.0,
+            min_products=2,
+        ),
     ),
     "distillation": (
         Slot(

@@ -807,6 +807,13 @@ def _refused(call: Mapping[str, Any], registry: Any) -> list[str]:
     return list(registry.check([*_uses(call), *READS[str(member)]]))
 
 
+def refusals(calls: Sequence[Mapping[str, Any]], registry: Any) -> list[str]:
+    """Why the structure step's ``calls`` may not be made, call by call: what
+    :func:`apply_structure` refuses on, for a caller that checks before it opens the case
+    (stage ``d0``'s ``make_fold``). Empty when every call may be made."""
+    return [problem for call in calls for problem in _refused(call, registry)]
+
+
 def _object(case: Any, lookup: Callable[[str, str], Any], kind: str, name: str) -> Any:
     if kind == "flowsheet":
         return case.Flowsheet
