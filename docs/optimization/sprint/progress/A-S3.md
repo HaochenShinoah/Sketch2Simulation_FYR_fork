@@ -96,6 +96,18 @@ No anchor is added or computed again: the anchors are the rows of runs 1 to 3 as
 
 **For the paper's method text.** Under the profile as designed, a backbone run can end on `numerical_identity_unresolved`: the solver's re-read of a point cannot be tied to one measured row. The frozen engine then stops before the Bayesian phase. The launcher's searches go on to that phase through the keyword `densify_after_unresolved` of `engine/loop.py`, and the search's record (`search.json`, key `densify_after_unresolved_backbone`) names the runs that ended that way and the runs that never started. The rule itself, in `engine/backbone.py`, is unchanged.
 
+**The reviewer's two follow-ups (the advising session's word of 22:08, item 1; local commits `2fb561d` and `e89899a`, 22:10 to 22:30; NOT YET TESTED, because A-S1's marker stands).**
+- The key also stores each run's `identity_reason`.
+- The opt-in applies only when this process's COBYQA is the audited SciPy driver: `loop._audited_solver` asks `backbone._authenticated_native` as `_solve` does. It also does not apply when the identity's reason begins "unauthenticated source for the ...".
+- A resume compares the stored key with the replayed backbone's. When the replay allows no phase 3 the search stops by name with "is not reproduced"; when it differs, with "differs". Both are a `ConfigError`, raised before the key or `stop_rule` is written. A key in the form of `eb53977` (no `identity_reason`; tonight's rehearsal writes it) is compared without that field.
+- The key is written once.
+
+One review agent (read only, 22:17 to 22:29) found these:
+- (1) TRUE, fixed in `e89899a`: a test rewrote `search.json` in another format, so its "no file changes" check would have failed. 2fb561d's message also says "nothing is written"; the accurate claim is no file changes, because the boundary's replay rewrites `search.json` with the same bytes.
+- (2) TRUE, fixed in `e89899a`: a non-audited solver can end first on another identity reason, so the text alone was not enough; hence the direct question to the solver.
+- (4) POSSIBLE, left: a replay that does not reproduce the first run (another BLAS, say) solves its new points before the comparison refuses, as any diverging replay does. If such a replay spends the budget, the comparison never runs.
+- (5) POSSIBLE, left: the reasons are compared word for word. `backbone.py` is frozen, so its texts do not change in this sprint.
+
 **The review's point 5 (the key is written before phase 3 knows that it can propose): left as built.** Moving the write below the first proposal would be a change inside `_densify` after the ruling of way A on `eb53977`, and the advising session's later word is that nothing more is built tonight. The key means "phase 3 was entered after such a backbone". If phase 3 then finds no converged centre, the search ends with no stop rule, and the events say why.
 
 ## Next step
@@ -196,7 +208,7 @@ A-S3's other limits end nothing: `outcome_window` (10 rows; when an outcome line
    - (d) Not proposed: counting restarts per point (a HYSYS that is really broken would then never stop while points keep failing), or resetting the count on anything but a completed solve.
 5. If the advising session wants no change in the frozen file before the tag: points 2 and 3 alone make F1-1's case unlikely, and the limit of 3 stays the safety net.
 
-**The restart proposal as code (the advising session's word of 22:08, item 2; written 2 December, about 22:16). PREPARED ONLY: a local commit, never pushed before Haochen's word, because `hysys/session.py` is frozen and A4's caps are his decision.** It is at `30ac447` on the local branch `a-s3/restart-proposal` (no upstream; based on `2fb561d`). Its tests were written but not yet run, because A-S1's marker stands.
+**The restart proposal as code (the advising session's word of 22:08, item 2; written 2 December, about 22:16). PREPARED ONLY: a local commit, never pushed before Haochen's word, because `hysys/session.py` is frozen and A4's caps are his decision.** It is at `30ac447` and `0ed0736` on the local branch `a-s3/restart-proposal` (no upstream; based on `2fb561d`). Its tests were written but not yet run, because A-S1's marker stands.
 - `hysys/session.py`: `HysysSession` takes three keywords. `max_restarts_without_solve` defaults to 3, today's limit. `restart_wait_step_s` defaults to 0: no wait, today's behaviour. `restart_wait_max_s` defaults to 120 s. The n-th restart in a row waits step times (n - 1) seconds, at most the maximum, after ending the old process and before the start, logged as `restart_wait`. The restart after the limit is refused as today (`RestartLimit`). Only a completed solve starts the count again. No default changes, so every other case and every frozen test keeps today's behaviour.
 - `agents/a4_correction.py` and `monitor.py`: A4's state carries the session's limit. The menu keeps one restart in reserve under it (limit - 2: today 1, for cs4 10). The prompt names the limit and keeps today's words for 3.
 - Tests (6) in `test_a4_correction.py`:
@@ -207,6 +219,22 @@ A-S3's other limits end nothing: `outcome_window` (10 rows; when an outcome line
   - A4's reserve under the limit;
   - the prompt.
 - What the launcher would pass for cs4 (A-S1's file): `copy_session(..., max_restarts_without_solve=12, restart_wait_step_s=30.0)`, from a flag of its own, with the maximum wait left at 120 s. A-S1's watchdog must allow the wait: it falls between the old process's end and the start, outside the start's tight bound.
+
+**The proposal's review** (the same agent, read only):
+- Fixed in `0ed0736` on the local branch:
+  - (3) TRUE: the tests checked the log line, not the wait. Now the same four restarts with and without the wait differ on the session's own clock by exactly 0, 30, 60 and 90 s, and each wait falls between the old process's end and the new start.
+  - (7) An infinite, NaN or non-numeric wait is refused.
+  - `RestartLimit`'s docstring no longer says "three".
+- Checked without a problem:
+  - with the defaults nothing changes: no wait line, no sleep, the same refusal and the same order;
+  - the wait lies outside every session alarm and the start's tight bound;
+  - nothing else times a restart;
+  - no reader of the count assumes 3: E1's count before and after, `record_check`, `check_a4`, `FakeSession`.
+- Left, for the proposal's owners if Haochen says yes:
+  - (6) the launcher's stated overrun, `run_search.py` 1653 to 1656 at 5da8789 (A-S1's), assumes 3 restarts and no wait. It should take the limit and the waits.
+  - A4's model check (`stored_state`, the live check L4) uses the default limit 3 in its prompt.
+  - `monitor.py` falls back silently to 3 if the session has no limit attribute: the menu is then stricter, never looser.
+  - The paper ledger's `wall_s` includes the waits.
 
 **Where A-S3 agrees with the advising session's reader, with the measured numbers.** These were read only from the stored ledgers, at about 22:12: F1-2 (`runs\cs4_s1_fresh_2`, 80 search rows), S3R (`runs\cs4_s1_m4_r1\cs4_s1_m4`, 149) and F1-1 (`runs\cs4_s1_fresh_1`, 23).
 1. **12 restarts in a row, with a wait of 30 (n - 1) s, at most 120 s: AGREE.** This is A-S3's own proposal of 19:35.
