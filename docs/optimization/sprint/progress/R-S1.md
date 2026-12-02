@@ -2,6 +2,8 @@
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**PARKED at 16:22 UTC, Wed 2 Dec** (amendment 13, 13.2, point 1: no step left that needs nothing). Steps (1), (2), (3) and (5) of the prompt of 14:30 are done (rows S1, S2a, S2r, S3r, P31; request 10); step (4), task 6, waits for three things: amendment 17 (the model; amendment 16, 16.5, point 2), B-S2's basis block on that model, and a build of `sprint/int-gen-1` that holds B-S1's fix of `d0_driver.py` (request 13). Also waiting for Haochen: 16A.9, item 9 (the move of `ORACLE_RECORD_PATH`, R-S1 proposed as owner). Wake R-S1 by a message, or start it again, when those are there; then "Next step", item 3. Nothing runs; nothing is uncommitted.
+
 **HYSYS slot free since 16:18 UTC** (probe 31, try P31-1, the bench run of the whole long order of `STRUCTURE.md` 6.1 through the steps' public functions, agents off, 16:16:04 to 16:18:39 UTC: **passed**, every part, exit 0; HYSYS quit, protected hashes equal, marker removed; run folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_p31_20261202T161552Z`, its `files_sha256.json` `30cee83fad0f1e7eaed41585e58675f8e1d4bd830b502c22dda051a3f54c339c`). R-S1 starts no further HYSYS run now: task 6's D0 waits (RESUME item 9).
 
 State at Wed 2 Dec, 16:10 UTC. **Machine A.** R-S1 stays on machine A (amendment 13). R-S1 holds no HYSYS slot: its last run ended at 10:42 UTC and no marker of R-S1 stands; A-S1 holds HYSYS for its bench test of P10 since about 16:05. **No paid model call until amendment 17** (amendment 16, 16.2): the one call of task 6 at 15:36 UTC came after that hold and is recorded as such ("Decisions received", amendments 16 and 16A).
