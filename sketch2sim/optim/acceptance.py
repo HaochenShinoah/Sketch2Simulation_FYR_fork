@@ -20,9 +20,11 @@ record and the user sheet (:func:`places_from`). ``export/gate_inputs.json`` is 
 its columns, Recycles, feed and product streams and component order are compared with the
 D0 record, and its product and pin with the user sheet, before it is used
 (:func:`claim_problems`); a mismatch is "not accepted" with the reason
-``gate_inputs_mismatch``. Molecular weights come only from HYSYS, through a member that a
-probe has verified (:data:`MOLECULAR_WEIGHT_MEMBER`); until one is named the checker
-refuses with exit 2, "molecular weights not verified". There is no table fallback.
+``gate_inputs_mismatch``. Molecular weights come only from HYSYS, through the member that a
+probe has verified (:data:`MOLECULAR_WEIGHT_MEMBER`, reached by :data:`MOLECULAR_WEIGHT_PATH`);
+while the registry of the tree does not hold every member of that path as verified, the
+command refuses with exit 2, "molecular weights not verified", before any HYSYS start. There
+is no table fallback.
 
 This module holds the checker's judgement (pure functions over plain readings) and its
 command. The HYSYS side, which reads a case, is a seam (:class:`CaseReader`): the live
@@ -52,6 +54,8 @@ __all__ = [
     "EXIT_NOT_SEARCHABLE",
     "FORMAT",
     "MOLECULAR_WEIGHT_MEMBER",
+    "MOLECULAR_WEIGHT_PATH",
+    "MOLECULAR_WEIGHTS_SOURCE",
     "CaseReader",
     "ChainInputs",
     "Line",
@@ -85,11 +89,26 @@ REREAD_REL_TOL = 1e-6
 """B5: a value read again after the save and the reopen equals the value before within
 this relative tolerance (the tolerance of the builder's existing save-and-reopen rule)."""
 
-MOLECULAR_WEIGHT_MEMBER: tuple[str, str, str] | None = None
+MOLECULAR_WEIGHT_MEMBER: tuple[str, str, str] = ("component", "MolecularWeightValue", "get")
 """The (object kind, member, access) through which the checker reads each component's
-molecular weight from HYSYS. None until a probe has verified such a member and the
-builder's stream has named it in its note (ACCEPTANCE.md, section 4, point 3; STRUCTURE.md,
-section 12, point 11): the checker then refuses with exit 2."""
+molecular weight from HYSYS: the member that probe 20 verified, as the builder's stream
+named it in its note (ACCEPTANCE.md, section 4, point 3; STRUCTURE.md, section 12,
+point 11). It reads the weight as a plain number (kg/kgmole)."""
+
+MOLECULAR_WEIGHT_PATH: tuple[tuple[str, str, str], ...] = (
+    ("simulation_case", "BasisManager", "get"),
+    ("basis_manager", "FluidPackages.Item", "get"),
+    ("fluid_package", "Components.Item", "get"),
+    MOLECULAR_WEIGHT_MEMBER,
+)
+"""Every member on the way to a weight: the case's basis manager, its first fluid package,
+the package's component by the name HYSYS stores, then the weight. The command refuses
+before any HYSYS start (exit 2, "molecular weights not verified") while the registry of the
+tree it runs from does not hold a verified entry for each of them (:func:`weights_unverified`)."""
+
+MOLECULAR_WEIGHTS_SOURCE = ".".join(MOLECULAR_WEIGHT_MEMBER)
+"""The registry id of the member, written as ``inputs.molecular_weights_source``
+(ACCEPTANCE.md, section 5)."""
 
 MW_NOT_VERIFIED = "molecular weights not verified"
 MISMATCH = "gate_inputs_mismatch"
@@ -471,6 +490,17 @@ def claim_problems(claim: gate.GateInputs, places: Places) -> list[str]:
             f"sheet {places.product_stream!r} / {places.product_component!r} / {places.purity!r}"
         )
     return problems
+
+
+def weights_unverified(registry: Any = None) -> list[str]:
+    """One line for each member of :data:`MOLECULAR_WEIGHT_PATH` that no verified entry of
+    the registry covers (the registry of the tree this module runs from when None). The
+    command reads no weight, and starts no HYSYS, while this list is not empty."""
+    if registry is None:
+        from sketch2sim.optim.hysys.com_facts import load_registry
+
+        registry = load_registry()
+    return list(registry.check(MOLECULAR_WEIGHT_PATH))
 
 
 def weight_problems(claim: gate.GateInputs, weights: Mapping[str, float]) -> list[str]:
@@ -1010,11 +1040,22 @@ class LiveReader:
         )
 
     def molecular_weights(self, components: Sequence[str]) -> tuple[dict[str, float], str]:
-        if MOLECULAR_WEIGHT_MEMBER is None:
-            raise AcceptanceError(MW_NOT_VERIFIED)
-        raise AcceptanceError(  # written once a probe names the member
-            f"the read through {MOLECULAR_WEIGHT_MEMBER} is not built yet"
-        )
+        """Each component's weight, read through :data:`MOLECULAR_WEIGHT_PATH` by the name
+        that the D0 record gives (the name HYSYS stores), under the session's deadline. A
+        weight whose read raises, or that is not a finite number above 0 (HYSYS's empty
+        value, -32767, among them), is left out: the claim's check then names it "not read
+        from HYSYS" (:func:`weight_problems`)."""
+        weights: dict[str, float] = {}
+        with self.session.deadline(seconds_left(self.deadline_at, self.read_s)):
+            package = self.session.case.BasisManager.FluidPackages.Item(0)
+            for name in components:
+                try:
+                    value = float(package.Components.Item(name).MolecularWeightValue)
+                except Exception:  # noqa: BLE001 - a COM error or a value that is no number
+                    continue  # a killed HYSYS ends the block in the session's own timeout
+                if math.isfinite(value) and value > 0:
+                    weights[name] = value
+        return weights, MOLECULAR_WEIGHTS_SOURCE
 
     def save_reopen(self, path: Path) -> None:
         with self.session.deadline(seconds_left(self.deadline_at, self.read_s)):
@@ -1150,9 +1191,11 @@ def main(argv: Sequence[str] | None = None, *, reader_factory: Callable[..., Any
     if not args.deadline_min > 0:
         print("refused: --deadline-min is a number of minutes above 0")
         return EXIT_REFUSED
-    if reader_factory is None and MOLECULAR_WEIGHT_MEMBER is None:
-        print(f"refused: {MW_NOT_VERIFIED}")  # before any HYSYS start (ACCEPTANCE.md 4.3)
-        return EXIT_REFUSED
+    if reader_factory is None:
+        unverified = weights_unverified()
+        if unverified:  # before any HYSYS start (ACCEPTANCE.md 4.3)
+            print(f"refused: {MW_NOT_VERIFIED}: " + "; ".join(unverified))
+            return EXIT_REFUSED
     try:
         inputs = find_inputs(args.run_folder, args.answers, bench=args.bench)
     except AcceptanceError as error:

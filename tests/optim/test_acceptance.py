@@ -510,12 +510,169 @@ def gate_args(tmp_path, run, answers, *extra):
     ]
 
 
-def test_the_command_refuses_before_hysys_while_the_weights_are_not_verified(tmp_path, capsys):
+class StandInRegistry:
+    """A registry that verifies only ``verified`` (the checker calls ``check`` alone)."""
+
+    def __init__(self, verified):
+        self.verified = set(verified)
+
+    def check(self, uses):
+        return [f"{k}.{m} ({a}) is not verified: not recorded" for k, m, a in uses
+                if (k, m, a) not in self.verified]
+
+
+def stand_in_registry(monkeypatch, verified):
+    from sketch2sim.optim.hysys import com_facts
+
+    monkeypatch.setattr(com_facts, "load_registry", lambda *a, **k: StandInRegistry(verified))
+
+
+def test_the_weights_member_is_probe_20s_and_its_path_is_checked_in_this_tree_s_registry():
+    from sketch2sim.optim.hysys.com_facts import load_registry
+
+    assert ac.MOLECULAR_WEIGHT_MEMBER == ("component", "MolecularWeightValue", "get")
+    assert ac.MOLECULAR_WEIGHT_PATH[-1] == ac.MOLECULAR_WEIGHT_MEMBER
+    assert ac.MOLECULAR_WEIGHTS_SOURCE == "component.MolecularWeightValue.get"
+    registry = load_registry()
+    assert registry.is_verified("simulation_case", "BasisManager", "get")
+    assert registry.is_verified("basis_manager", "FluidPackages.Item", "get")
+    problems = ac.weights_unverified(registry)
+    if registry.find("component", "MolecularWeightValue", "get"):
+        assert problems == []  # a tree with probe 20's entries (sprint/int-gen-1)
+    else:  # a tree without them (a stream's branch): the command refuses before HYSYS
+        assert [p.split(" ")[0] for p in problems] == [
+            "fluid_package.Components.Item", "component.MolecularWeightValue"
+        ]
+
+
+def test_weights_unverified_names_each_member_of_the_path_that_the_registry_lacks():
+    path = ac.MOLECULAR_WEIGHT_PATH
+    assert ac.weights_unverified(StandInRegistry(path)) == []
+    assert ac.weights_unverified(StandInRegistry(path[:2])) == [
+        "fluid_package.Components.Item (get) is not verified: not recorded",
+        "component.MolecularWeightValue (get) is not verified: not recorded",
+    ]
+
+
+def test_the_command_refuses_before_hysys_while_the_weights_are_not_verified(
+    tmp_path, capsys, monkeypatch
+):
     run, answers = chain_folder(tmp_path)
-    assert ac.MOLECULAR_WEIGHT_MEMBER is None
+    stand_in_registry(monkeypatch, ac.MOLECULAR_WEIGHT_PATH[:3])
     assert ac.main(gate_args(tmp_path, run, answers)) == ac.EXIT_REFUSED
-    assert "refused: molecular weights not verified" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "refused: molecular weights not verified: component.MolecularWeightValue (get)" in out
     assert not (run / "accept").exists() and not (tmp_path / "logs" / "notes_A").exists()
+
+
+def test_with_the_weights_path_verified_the_command_goes_on_to_its_other_checks(
+    tmp_path, capsys, monkeypatch
+):
+    run, answers = chain_folder(tmp_path)
+    stand_in_registry(monkeypatch, ac.MOLECULAR_WEIGHT_PATH)
+    for built in (run / "loop").rglob("built.hsc"):
+        built.unlink()  # so the command stops at its inputs, before the light gate
+    assert ac.main(gate_args(tmp_path, run, answers)) == ac.EXIT_REFUSED
+    out = capsys.readouterr().out
+    assert "refused:" in out and ac.MW_NOT_VERIFIED not in out
+    assert not (tmp_path / "logs" / "notes_A").exists()
+
+
+class FakeComponent:
+    def __init__(self, value):
+        self.value = value
+
+    @property
+    def MolecularWeightValue(self):
+        if isinstance(self.value, Exception):
+            raise self.value
+        return self.value
+
+
+class FakeFluidPackages:
+    def __init__(self, table):
+        self.table, self.asked = table, []
+
+    def Item(self, index):
+        assert index == 0
+        return self
+
+    @property
+    def Components(self):
+        return self
+
+    def Item_component(self, name):
+        self.asked.append(name)
+        if name not in self.table:
+            raise RuntimeError(f"no component {name!r}")  # what a COM error stands for
+        return FakeComponent(self.table[name])
+
+
+class FakeWeightSession:
+    """The members of the path, and the session's deadline, as the live reader uses them."""
+
+    def __init__(self, table):
+        import types
+
+        packages = FakeFluidPackages(table)
+        components = types.SimpleNamespace(Item=packages.Item_component)
+        package = types.SimpleNamespace(Components=components)
+        self.packages = packages
+        self.case = types.SimpleNamespace(
+            BasisManager=types.SimpleNamespace(
+                FluidPackages=types.SimpleNamespace(Item=lambda i: package if i == 0 else None)
+            )
+        )
+        self.deadlines = []
+
+    def deadline(self, seconds):
+        import contextlib
+
+        self.deadlines.append(seconds)
+        return contextlib.nullcontext()
+
+
+def live_reader(session, **kwargs):
+    plan = ac.lookup_plan_for(places(), [])
+    return ac.LiveReader(session, places(), plan, **kwargs)
+
+
+def test_the_live_reader_reads_each_weight_through_the_verified_path_under_the_deadline():
+    session = FakeWeightSession({"Comp-A": 40.0, "Comp-B": 60.0})
+    weights, source = live_reader(session, read_s=7.0).molecular_weights(["Comp-A", "Comp-B"])
+    assert weights == {"Comp-A": 40.0, "Comp-B": 60.0}
+    assert source == "component.MolecularWeightValue.get"
+    assert session.packages.asked == ["Comp-A", "Comp-B"] and session.deadlines == [7.0]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [RuntimeError("E_FAIL"), -32767.0, 0.0, float("nan"), float("inf"), "not a number", None],
+    ids=["raises", "empty", "zero", "nan", "inf", "text", "none"],
+)
+def test_a_weight_that_is_not_read_is_left_out_and_the_claim_then_mismatches(value):
+    session = FakeWeightSession({"Comp-A": 40.0, "Comp-B": value})
+    weights, _ = live_reader(session).molecular_weights(["Comp-A", "Comp-B"])
+    assert weights == {"Comp-A": 40.0}
+    assert ac.weight_problems(claim(), weights) == [
+        "molecular weight of 'Comp-B': not read from HYSYS"
+    ]
+
+
+def test_a_component_the_package_does_not_hold_is_left_out():
+    session = FakeWeightSession({"Comp-A": 40.0})
+    weights, _ = live_reader(session).molecular_weights(["Comp-A", "Comp-B"])
+    assert weights == {"Comp-A": 40.0} and session.packages.asked == ["Comp-A", "Comp-B"]
+
+
+def test_the_weights_are_not_read_once_the_wall_deadline_is_spent():
+    import time
+
+    session = FakeWeightSession({"Comp-A": 40.0, "Comp-B": 60.0})
+    reader = live_reader(session, deadline_at=time.monotonic() - 1.0)
+    with pytest.raises(ac.CheckDeadline):
+        reader.molecular_weights(["Comp-A", "Comp-B"])
+    assert session.packages.asked == [] and session.deadlines == []
 
 
 def test_the_command_under_the_light_gate_with_a_stand_in_reader(tmp_path, capsys):
