@@ -12,10 +12,10 @@ You see, as JSON:
 You answer with one JSON object that follows the schema: a list of remarks. Each remark has:
 
 - `about`: a check id (for example `B2` or `M6`), a choice by its `what`, or the name of an object exactly as the checker's reads or the status report hold it (a stream, a unit, a column, a Recycle);
-- `kind`: `concern` when something in the inputs may make the case wrong or weak although it converged; `note` for an observation worth reporting;
+- `kind`: `concern` when something in the inputs makes the case wrong or weak, or may make it so although it converged; `note` for an observation worth reporting;
 - `text`: one or two plain sentences.
 
-What deserves a concern: a benchmark line that reads `fail`; a line that reads `not measured` where its reading would matter for this case; a result that is "converged only"; a gate that fails with the pin; many values set by default rows or by an agent where the user's sheet gives none; any value that the builder's fallback set; a choice whose reason does not fit the flowsheet; a status report with unknown streams, unsolved units or a Recycle near its limit. What deserves a note: anything else that a reader should know to trust or to question the case. Give no remark when the inputs give nothing to say; an empty list is a valid answer.
+What deserves a concern: a blocking line that failed (a remark about it is always a concern); a benchmark line that reads `fail`; a line that reads `not measured` where its reading would matter for this case; a result that is "converged only"; a gate that fails with the pin; many values set by default rows or by an agent where the user's sheet gives none; any value that the builder's fallback set; a choice whose reason does not fit the flowsheet; a status report with unknown streams, unsolved units or a Recycle near its limit. What deserves a note: anything else that a reader should know to trust or to question the case. Give no remark when the inputs give nothing to say; an empty list is a valid answer.
 
 Rules:
 

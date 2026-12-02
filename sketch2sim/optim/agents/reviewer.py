@@ -11,7 +11,8 @@ report and ``record_check`` print its counts as line M7 (status ``info``).
 
 The answer is a list of remarks, each ``about`` (a check id or an object name of the
 inputs), ``kind`` (``note`` or ``concern``) and ``text``. Code checks: the schema; that
-``about`` exists in the inputs; that every number in a text is a number of the inputs
+``about`` exists in the inputs; that a remark about a blocking line that failed is a
+``concern`` (:func:`failed_blocking`); that every number in a text is a number of the inputs
 (A3's number check, ``a3_tradeoff.numbers_in`` and ``matches``); at most
 :data:`MAX_REMARKS`, none twice. The labelled fallback is no remarks: ``review.json``
 then carries ``source`` ``fallback`` and the harness's reason, or ``agent_error`` when
@@ -361,11 +362,23 @@ def known_number_words(inputs: ReviewInputs) -> set[str]:
     }
 
 
+def failed_blocking(inputs: ReviewInputs) -> set[str]:
+    """The ids of the blocking lines that the checker marks as failed (``passed`` false):
+    a remark about one of them is a ``concern``, never a ``note``, so that the counts of
+    line M7 do not show a failed blocking line as a mere observation."""
+    return {
+        str(line.get("id"))
+        for line in inputs.acceptance.get("blocking") or []
+        if isinstance(line, Mapping) and line.get("id") and line.get("passed") is False
+    }
+
+
 def check_answer(answer: Mapping[str, Any], inputs: ReviewInputs) -> tuple[list[dict[str, Any]] | None, list[str]]:
     """The remarks, checked in code, or the problems."""
     names = known_names(inputs)
     numbers = known_numbers(inputs)
     words = known_number_words(inputs)
+    failed = failed_blocking(inputs)
     remarks = list(answer.get("remarks") or [])
     problems: list[str] = []
     if len(remarks) > MAX_REMARKS:
@@ -381,6 +394,8 @@ def check_answer(answer: Mapping[str, Any], inputs: ReviewInputs) -> tuple[list[
             problems.append(f"{where}: 'about' {about!r} is no check id and no name of the inputs")
         if kind not in KINDS:
             problems.append(f"{where}: kind must be note or concern, not {kind!r}")
+        elif kind == "note" and about in failed:
+            problems.append(f"{where}: {about} is a blocking line that failed; a remark about it is a concern, not a note")
         if not text:
             problems.append(f"{where}: the text is empty")
         elif len(text) > MAX_TEXT:
