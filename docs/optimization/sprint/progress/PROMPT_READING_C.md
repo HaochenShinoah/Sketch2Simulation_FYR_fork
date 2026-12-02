@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.8 (sketch2sim\optim\agents\reviewer.py); items 1–13 and 14.1–14.7 done; Reading 1 (c75d50c) done · 2026-12-02 21:46:48 +00:00
+State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.9 (sketch2sim\optim\agents\a1_slots.py); items 1–13 and 14.1–14.8 done; Reading 1 (c75d50c) done · 2026-12-02 21:48:22 +00:00
 
 # Prompt reading, machine C
 
@@ -574,3 +574,13 @@ Hint 14.7.3 (layout, weak; still there, same words)
 Looked at, not counted: as in Reading 1, the stage-rule line always reads "Stage rule: no hint is offered; ..." (stage_hint is called with nothing known and returns None, line 811), and sheet_for_prompt removes provenance, citations, notes and the case label. "Number of stages of a column: from {low} to {high}.": at 02ebc53 load_seam takes the range from the rows COLUMN-STAGES-MIN and COLUMN-STAGES-MAX of spec_loop\defaults.csv (STAGE_ROWS, line 242; lines 259–263, through templates.load_defaults), where Reading 1's "Not read" named case_basis for it. The two rows hold 10 and 100 (item 8), a wide general range that does not land on T-101. "Property packages: ..." puts in the values of d0_driver.PACKAGE_ALIASES (another file; see "Not read" of this reading).
 
 Verdict: 3 hints
+
+#### 14.8 sketch2sim\optim\agents\reviewer.py
+
+Last commit that changed it: 7898bd9 (the same as in Reading 1)
+
+Read: user_prompt (430–458); ReviewInputs.shown (145–160); SCHEMA (404–423, no descriptions); the constants 56–92 (KINDS, MAX_REMARKS, MAX_TEXT, CHECK_KEYS, VERDICT_IDS and others); system_prompt (426–427: reviewer.md, item 3). The same text as in Reading 1.
+
+Looked at, not counted: as in Reading 1 (labels around the checker's JSON; "none: this check had no write log (a bench check)" names the bench path but carries no value). The checker's result and the basis stage's choices are data from other files (see "Not read" of this reading).
+
+Verdict: no hint found
