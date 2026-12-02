@@ -1,8 +1,9 @@
-CONTENT AUDIT  case cs4  2026-12-02 15:08 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
+CONTENT AUDIT  case cs4  2026-12-02 15:11 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
 file setting_cs4.xlsx  sha256 f69b4058293dcf9ff94ffe2231f3f9e40d4e43f926e863ec6c2dda6eee9ae38c
 file answers.json  sha256 ffc8a58b52e63bd048eaaa1f13634b36a836cb7a8cf870bb6b5685077c1f8b52
 file source.json  sha256 a26b499047209ce5b4bde57157e0b4750ac789d89e6cdcf26a54969b81263cdf
 file reactions.json  sha256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658
+file drawing.json  sha256 208203e19460869c30d69b17d8e77ea4d6a09b5fb4a3dd42f67a1cb66257e907
 values checked 44  (workbook rows changed 8, value cells 11, of which 1 a name, not a value; answers.json entries 13 plus product.stream and product.component; reactions.json values 19)
 loader check: exit 0
   loader remark: Prices dated outside the cost year: prices.hydrogen, prices.toluene

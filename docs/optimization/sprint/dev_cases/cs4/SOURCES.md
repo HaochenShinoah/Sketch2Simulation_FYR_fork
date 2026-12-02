@@ -191,11 +191,12 @@ For the advising session:
 
 ## SHA-256 of the sheet files
 
-Version 1 with the second issue of the workbook, computed with `Get-FileHash -Algorithm SHA256` (written in lower case) on 2 December 2026, after the second reading of the second issue and its fixes. The JSON files are written with LF line endings, as the repository checks them out (`.gitattributes`: `eol=lf`), so the hashes hold on every checkout. The status of `answers.json` is "draft" until Haochen has checked the values against the pages and confirmed them in writing (the brief, section 5); a confirmed sheet is a new version with a new hash.
+Version 1 with the second issue of the workbook, computed with `Get-FileHash -Algorithm SHA256` (written in lower case) on 2 December 2026, after the second reading of the second issue and its fixes. The JSON files are written with LF line endings, as the repository checks them out (`.gitattributes`: `eol=lf`), so the hashes hold on every checkout. The status of `answers.json` is "draft" until Haochen has checked the values against the pages and confirmed them in writing (the brief, section 5); a confirmed sheet is a new version with a new hash. `drawing.json` (2 December, task C) holds the SHA-256 of this `source.json` and of the drawing `images/cs4.png` (`f57a595a2ccbd01c6acc83fd64823fc641f6a3c193a2c02d220aa558e3cecf14`), in the form that the advising session fixed on 2 December, 13:25; it is written again for every new version of `source.json`.
 
 ```
 f69b4058293dcf9ff94ffe2231f3f9e40d4e43f926e863ec6c2dda6eee9ae38c  setting_cs4.xlsx
 ffc8a58b52e63bd048eaaa1f13634b36a836cb7a8cf870bb6b5685077c1f8b52  answers.json
 a26b499047209ce5b4bde57157e0b4750ac789d89e6cdcf26a54969b81263cdf  source.json
 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658  reactions.json
+208203e19460869c30d69b17d8e77ea4d6a09b5fb4a3dd42f67a1cb66257e907  drawing.json
 ```
