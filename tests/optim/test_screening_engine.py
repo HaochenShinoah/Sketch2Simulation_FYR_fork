@@ -1056,3 +1056,134 @@ def test_the_sources_test_skips_only_a_row_whose_every_cell_is_blank(tmp_path):
             book.add_row(table, cell)
         with pytest.raises(AssertionError):
             run(path)
+
+
+# -- the review before task 5 (one agent, 1a8380c..b94b87c, 2 Dec 2026) -------------
+
+
+def _case_copy(tmp_path, edit):
+    """A case workbook: the bench workbook, with one edit."""
+    from contextlib import closing
+
+    import openpyxl
+
+    case = tmp_path / "case.xlsx"
+    case.write_bytes(h.BENCH_WORKBOOK.read_bytes())
+    with closing(openpyxl.load_workbook(case)) as book:
+        edit(book)
+        book.save(case)
+    return case
+
+
+def _first_row(book, table, sheet, where=lambda values: True):
+    """The sheet, row number, header columns and values of a Table's first matching row."""
+    from sketch2sim.optim.settings.catalogue import TABLES
+
+    spec = next(t for t in TABLES if t.name == table)
+    ws, _, _, headers = sheet._frame(book, table)
+    for key, (row, values) in sheet._rows(book, spec).items():
+        if where(values):
+            return ws, row, headers, key, values
+    raise AssertionError(f"no row of {table}")
+
+
+def test_the_price_sheet_refuses_a_shared_row_whose_basis_differs(general_template, tmp_path):
+    """Review finding 1: ``basis`` holds a value (NCV or HHV, the price basis, a sizing
+    basis), so a shared wide row whose basis differs is refused, not taken as a text."""
+    from tools.bench import p12b_price_sheet as sheet
+
+    def other_basis(book):
+        ws, row, headers, _, values = _first_row(book, "tbl_emissions", sheet)
+        ws.cell(row, headers["basis"]).value = "HHV" if values["basis"] != "HHV" else "NCV"
+
+    case = _case_copy(tmp_path, other_basis)
+    with pytest.raises(sheet.Refused, match=r"tbl_emissions .*\['basis'\] differ"):
+        sheet.make(general_template, case, tmp_path / "out.xlsx")
+    assert "basis" not in sheet.TEXT_COLUMNS
+
+
+def test_the_price_sheet_compares_a_long_row_on_its_unit_and_bounds(general_template, tmp_path):
+    """Review finding 1 (its lesser point): a long row is the case's own when its value,
+    unit, min or max differs, and is then copied with all of them; a source text alone
+    is not a difference; a catalogue column that differs is refused."""
+    from tools.bench import p12b_price_sheet as sheet
+
+    def has_unit(values):
+        return isinstance(values.get("unit"), str) and values["unit"].strip()
+
+    found = {}
+
+    def other_unit_and_source(book):
+        ws, row, headers, key, values = _first_row(book, "tbl_sizing", sheet, has_unit)
+        ws.cell(row, headers["unit"]).value = f"{values['unit']} per made-up case"
+        ws.cell(row, headers["max"]).value = 123456
+        found["unit"] = (key[0], f"{values['unit']} per made-up case")
+        ws, row, headers, key, _ = _first_row(
+            book, "tbl_sizing", sheet, lambda v: has_unit(v) and v["key"] != values["key"]
+        )
+        ws.cell(row, headers["source"]).value = "another wording of the same source"
+        found["text"] = key[0]
+
+    case = _case_copy(tmp_path, other_unit_and_source)
+    out = tmp_path / "out.xlsx"
+    log = sheet.make(general_template, case, out)
+    key, unit = found["unit"]
+    assert any(line.startswith(f"copied tbl_sizing {key} = ") for line in log)
+    assert not any(line.startswith(f"copied tbl_sizing {found['text']} = ") for line in log)
+    with closing_book(out) as book:
+        ws, row, headers, _, values = _first_row(
+            book, "tbl_sizing", sheet, lambda v: v.get("key") == key
+        )
+        assert values["unit"] == unit and values["max"] == 123456
+
+    def other_category(book):
+        ws, row, headers, _, values = _first_row(book, "tbl_sizing", sheet, has_unit)
+        ws.cell(row, headers["category"]).value = f"{values['category']} (made up)"
+
+    case = _case_copy(tmp_path, other_category)
+    with pytest.raises(sheet.Refused, match=r"the catalogue columns \['category'\] differ"):
+        sheet.make(general_template, case, tmp_path / "out2.xlsx")
+
+
+def closing_book(path):
+    from contextlib import closing
+
+    import openpyxl
+
+    return closing(openpyxl.load_workbook(path))
+
+
+def test_readme_only_refuses_the_bench_workbook(capsys):
+    """Review nit: ``--readme-only`` would write the general readme into the bench
+    workbook; a bench build rewrites that workbook whole, so the command refuses it."""
+    import runpy
+    import sys
+
+    before = h.BENCH_WORKBOOK.read_bytes()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "path", sys.path.copy())
+        main = runpy.run_path(str(BUILDER))["main"]
+        with pytest.raises(SystemExit) as stop:
+            main(["--readme-only", "--out", str(h.BENCH_WORKBOOK)])
+    assert stop.value.code == 2
+    assert "rebuild it whole with --cs4-bench" in capsys.readouterr().err
+    assert h.BENCH_WORKBOOK.read_bytes() == before
+
+
+def test_the_shipped_template_names_no_part_of_the_project():
+    """Review nit: no cell of the shipped template names a part, a stream or a session of
+    the sprint (a source says where a value comes from, not who proposed what)."""
+    import re
+
+    from sketch2sim.optim.settings import TEMPLATE_PATH
+
+    pattern = re.compile(r"\bP12b?\b|\bA-S2\b|sprint stream|advising session", re.I)
+    with closing_book(TEMPLATE_PATH) as book:
+        found = [
+            f"{ws.title}!{cell.coordinate}"
+            for ws in book.worksheets
+            for row in ws.iter_rows()
+            for cell in row
+            if isinstance(cell.value, str) and pattern.search(cell.value)
+        ]
+    assert found == []

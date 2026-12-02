@@ -1594,16 +1594,26 @@ def size_screening(
                     found.append(value)
                 unsized = [n for n, v in zip(spec.operations, found) if v is None]
                 if not spec.operations or unsized:
-                    if scale_factor is None and any(n in held for n in unsized):
-                        missing.append(
-                            f"the bed volume of {', '.join(unsized)} is held at the base "
-                            "folder's value, but the point's scale factor is not given"
-                        )
-                    else:
+                    if not any(n in held for n in spec.operations):  # as before task 2
                         missing.append(
                             f"the bed volume of {', '.join(spec.operations)} is not in "
                             "the row"
                         )
+                    else:  # name each unsized bed by why it is unsized
+                        waiting = [n for n in unsized if n in held]  # no scale factor
+                        absent = [n for n in unsized if n not in held]
+                        if waiting:
+                            names = ", ".join(waiting)
+                            missing.append(
+                                f"the bed volume of {names} is held at the base "
+                                "folder's value, but the point's scale factor is not "
+                                "given"
+                            )
+                        if absent:
+                            names = ", ".join(absent)
+                            missing.append(
+                                f"the bed volume of {names} is not in the row"
+                            )
                 else:
                     size = math.fsum(metrics.finite("bed volume", v) for v in found)
                     if size > 0:

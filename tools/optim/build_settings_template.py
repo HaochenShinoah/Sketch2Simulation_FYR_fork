@@ -28,8 +28,11 @@ no price or heating-value row of the case's species), and the texts of its gener
 name no case; every value of a general row is unchanged. The rows written for cs4 moved to
 the bench module tools/bench/cs4_settings_rows.py, which only the two bench builds read:
 ``--cs4-bench`` writes the template as it stood before the split (tools/bench/
-cs4_settings/optim_settings.xlsx, byte for byte; the M2 bench driver takes a D1 workbook
-only under that file name) and ``--cs4-full-study`` the full-study workbook.
+cs4_settings/optim_settings.xlsx: the committed file holds that template's own bytes,
+and a fresh build equals it member for member but for the times in docProps/core.xml;
+the M2 bench driver takes a D1 workbook only under that file name) and
+``--cs4-full-study`` the full-study workbook. ``--readme-only`` refuses the bench
+workbook: a bench build rewrites it whole.
 Since the switch of 2 December (Haochen's word of about 15:53, amendment 16B, H2), the default
 build is the general template, and the shipped template equals it; the tests that read a row
 written for cs4 read the bench workbook (``BENCH_IS_DEFAULT`` False).
@@ -335,8 +338,7 @@ TRAY_NOTE = (
 DRIVE_SOURCE = (
     "Turton et al., 4th ed. (2012), Figure 8.7 (the efficiency of an electric drive against "
     "its shaft power): one DEFAULT value for every drive of the class; the chart's value "
-    "depends on the shaft power, and a rule by shaft power is proposed for a ruling "
-    "(sprint stream A-S2, part P12b)"
+    "depends on the shaft power"
 )
 SIZING = {
     "tray_spacing_m": (
@@ -719,9 +721,8 @@ def _steam(
 
 
 HP_STEAM_LATENT_SOURCE = (
-    "a DEFAULT kept unchanged for part P12b; the NIST Chemistry WebBook steam table gives "
-    "1698.0 kJ/kg at 42.013 bar absolute (enthalpies 2799.8 and 1101.8 kJ/kg, read on "
-    "2026-12-02), which is proposed for a ruling (sprint stream A-S2)"
+    "a DEFAULT; the NIST Chemistry WebBook steam table gives 1698.0 kJ/kg at 42.013 "
+    "bar absolute (enthalpies 2799.8 and 1101.8 kJ/kg, read on 2026-12-02)"
 )
 
 CW_HEAT_CAPACITY_SOURCE = (
@@ -1069,7 +1070,6 @@ WIDE = {
 }
 
 
-
 def _bench_rows():
     """The bench module of the rows written for cs4 (imported only by the bench builds)."""
     from tools.bench import cs4_settings_rows
@@ -1084,7 +1084,9 @@ def bench_tables() -> tuple[dict, dict]:
     items = bench.capex_items(TURTON_4E, CAPEX_BASE)
     classes = {row["equipment_class"] for row in items}
     if classes != set(CHECKED_4E_CLASSES):
-        raise SystemExit("the checked curves differ from the classes of the scoped purchases")
+        raise SystemExit(
+            "the checked curves differ from the classes of the scoped purchases"
+        )
     sizing = sizing_rows(
         (*bench.SIZING_BEFORE_GENERIC, GENERIC_SIZING, *bench.SIZING_AFTER_GENERIC)
     )
@@ -1095,7 +1097,12 @@ def bench_tables() -> tuple[dict, dict]:
         row[index] = text
         long[sheet][key] = tuple(row)
 
-    retext("sizing", "tray_efficiency_distillation", 5, _tray_distillation_source(bench.TRAY_T101))
+    retext(
+        "sizing",
+        "tray_efficiency_distillation",
+        5,
+        _tray_distillation_source(bench.TRAY_T101),
+    )
     for (sheet, key), text in bench.TEXTS.items():
         retext(sheet, key, 5, text)
     retext(
@@ -1106,7 +1113,12 @@ def bench_tables() -> tuple[dict, dict]:
     )
     retext("optimizer", "morris_r", 7, bench.MORRIS_R_NOTE)
     utilities = [
-        {**row, "source": row["source"].replace(HP_STEAM_LATENT_SOURCE, bench.HP_STEAM_LATENT_SOURCE)}
+        {
+            **row,
+            "source": row["source"].replace(
+                HP_STEAM_LATENT_SOURCE, bench.HP_STEAM_LATENT_SOURCE
+            ),
+        }
         if row["utility"] == "HP Steam"
         else {
             **row,
@@ -1390,7 +1402,9 @@ def flagged_values(wide=None, long=None, correlations_line=None) -> list[str]:
     return out
 
 
-def write_readme(ws, *, cs4_full_study=False, wide=None, long=None, correlations_line=None) -> None:
+def write_readme(
+    ws, *, cs4_full_study=False, wide=None, long=None, correlations_line=None
+) -> None:
     ws.column_dimensions["A"].width = 16
     for letter, width in zip("BCDEFGH", (30, 34, 10, 22, 10, 30, 100)):
         ws.column_dimensions[letter].width = width
@@ -1489,9 +1503,13 @@ def write_readme(ws, *, cs4_full_study=False, wide=None, long=None, correlations
 
 BENCH_IS_DEFAULT = False
 """False since the switch: the default build is the general template (A-S2, P12b)."""
+BENCH_WORKBOOK = REPO / "tools" / "bench" / "cs4_settings" / "optim_settings.xlsx"
+"""The bench workbook, which ``--cs4-bench`` writes and ``--readme-only`` refuses."""
 
 
-def build(out: Path, *, cs4_full_study: bool = False, cs4_bench: bool | None = None) -> None:
+def build(
+    out: Path, *, cs4_full_study: bool = False, cs4_bench: bool | None = None
+) -> None:
     if cs4_bench is None:
         cs4_bench = BENCH_IS_DEFAULT and not cs4_full_study
     if cs4_full_study and cs4_bench:
@@ -1588,10 +1606,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     if args.readme_only:
+        if args.out.resolve() == BENCH_WORKBOOK.resolve():
+            parser.error(
+                "the bench workbook keeps its own readme: rebuild it whole with --cs4-bench"
+            )
         rewrite_readme(args.out)
         print(f"Rewrote the readme sheet of {args.out}")
     else:
-        if (args.cs4_full_study or args.cs4_bench) and args.out.resolve() == TEMPLATE_PATH.resolve():
+        if (
+            args.cs4_full_study or args.cs4_bench
+        ) and args.out.resolve() == TEMPLATE_PATH.resolve():
             parser.error("a bench build requires a separate --out path")
         bench = True if args.cs4_bench else False if args.general else None
         build(args.out, cs4_full_study=args.cs4_full_study, cs4_bench=bench)

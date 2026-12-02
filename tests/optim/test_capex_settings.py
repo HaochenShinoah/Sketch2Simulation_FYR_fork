@@ -18,9 +18,9 @@ from openpyxl.utils import range_boundaries
 
 from sketch2sim.optim import settings
 from sketch2sim.optim.settings import TEMPLATE_PATH
+from sketch2sim.optim.settings.__main__ import main as settings_cli
 
 from .a_s2_helpers import BENCH_WORKBOOK  # part P12b: cs4's rows, bench input
-from sketch2sim.optim.settings.__main__ import main as settings_cli
 
 TIME = dt.datetime(2026, 11, 30, 12, 0, tzinfo=dt.timezone.utc)
 GROUP = ("tbl_capex_items", "tbl_capex_pressure", "tbl_capex_sizing")
@@ -124,7 +124,9 @@ def loaded(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def bench_loaded(tmp_path_factory):
-    file = fill(BENCH_WORKBOOK, tmp_path_factory.mktemp("resolved_bench") / TEMPLATE_PATH.name)
+    file = fill(
+        BENCH_WORKBOOK, tmp_path_factory.mktemp("resolved_bench") / TEMPLATE_PATH.name
+    )
     return settings.load_settings(file, now=TIME)
 
 

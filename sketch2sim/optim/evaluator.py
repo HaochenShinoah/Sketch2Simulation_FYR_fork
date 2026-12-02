@@ -308,12 +308,20 @@ class FirstPoint(Protocol):
 
     x: Mapping[str, float]
 
-    def check_catalogue(self, manifest_sha256: str, catalogue: Any, base_case_id: Any) -> Any: ...
+    def check_catalogue(
+        self, manifest_sha256: str, catalogue: Any, base_case_id: Any
+    ) -> Any: ...
 
     def variables_identity(self, base_case_id: Any) -> str: ...
 
     def check_evaluator(
-        self, inputs: Any, search: Any, reporting: Any, areas: Any, voids: Any, flows: Any
+        self,
+        inputs: Any,
+        search: Any,
+        reporting: Any,
+        areas: Any,
+        voids: Any,
+        flows: Any,
     ) -> Any: ...
 
     def check_paths(

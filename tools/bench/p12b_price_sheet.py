@@ -8,14 +8,17 @@ general), task 4, point 3: the case's rows exactly as they stand in A-S1's bench
 
     python tools/bench/p12b_price_sheet.py --general GENERAL.xlsx --case CASE.xlsx --out OUT.xlsx
 
-The case's rows: (1) every row of a long sheet (run, economics, sizing, optimizer) whose
-value differs from the general template, copied with its unit, source, source year and
-note; (2) every row of a wide table that the general template lacks, copied whole, except
-the scoped CapEx rows of a study (``tbl_capex_items`` and the rows of ``tbl_capex_sizing``
-whose scope is not ``generic``), which the screening estimate never reads, so that the
-evaluation shows they are not needed. A wide row that both workbooks hold must have equal
-values (texts may differ: the general template words its texts without the case); else the
-tool stops. It prints what it copied and what it left out. Exit 0 written; 2 refused.
+The case's rows: (1) every row of a long sheet (run, economics, sizing, optimizer)
+whose value, unit, min or max differs from the general template, copied with all of
+these and its source, source year and note (a row whose category or required flag
+differs is refused: those belong to the catalogue); (2) every row of a wide table that
+the general template lacks, copied whole, except the scoped CapEx rows of a study
+(``tbl_capex_items`` and the rows of ``tbl_capex_sizing`` whose scope is not
+``generic``), which the screening estimate never reads, so that the evaluation shows
+they are not needed. A wide row that both workbooks hold must have equal values in
+every column but the texts of ``TEXT_COLUMNS`` (the general template words its texts
+without the case); else the tool stops. It prints what it copied and what it left out.
+Exit 0 written; 2 refused.
 """
 
 from __future__ import annotations
@@ -34,9 +37,16 @@ if str(REPO) not in sys.path:
 
 from sketch2sim.optim.settings.catalogue import TABLES  # noqa: E402
 
-TEXT_COLUMNS = ("source", "note", "base_source", "basis")
-"""Columns whose text may differ between the two workbooks (the general template words its
-texts without the case); a value column may not."""
+TEXT_COLUMNS = ("source", "note", "base_source")
+"""Columns that cite or explain a value: their text may differ between the two
+workbooks (the general template words its texts without the case). Every other column
+holds a value that a reader of the workbook takes (``basis`` among them: NCV or HHV,
+the price basis, a sizing basis), so it may not differ."""
+LONG_VALUE_COLUMNS = ("value", "unit", "min", "max")
+"""The columns of a long row that make it the case's own row when they differ."""
+LONG_CATALOGUE_COLUMNS = ("category", "required")
+"""The columns of a long row that the catalogue fixes: a difference is refused."""
+LONG_COPIED_COLUMNS = (*LONG_VALUE_COLUMNS, "source", "source_year", "note")
 SCOPED = ("tbl_capex_items", "tbl_capex_sizing")
 
 
@@ -59,7 +69,9 @@ def _rows(wb, spec):
     out = {}
     for r in range(r0 + 1, r1 + 1):
         values = {h: ws.cell(r, c).value for h, c in headers.items()}
-        if all(v is None or (isinstance(v, str) and not v.strip()) for v in values.values()):
+        if all(
+            v is None or (isinstance(v, str) and not v.strip()) for v in values.values()
+        ):
             continue
         out[tuple(str(values[k]) for k in spec.key_columns)] = (r, values)
     return out
@@ -99,25 +111,45 @@ def make(general: Path, case: Path, out: Path) -> list[str]:
                 ws, _, _, headers = _frame(wb, spec.name)
                 for key, (_, values) in theirs.items():
                     if key not in mine:
-                        raise Refused(f"{spec.name} {key}: a long row the template lacks")
+                        raise Refused(
+                            f"{spec.name} {key}: a long row the template lacks"
+                        )
                     row, have = mine[key]
-                    if values.get("value") != have.get("value"):
-                        for name in ("value", "unit", "source", "source_year", "note"):
+                    fixed = sorted(
+                        c
+                        for c in LONG_CATALOGUE_COLUMNS
+                        if values.get(c) != have.get(c)
+                    )
+                    if fixed:
+                        raise Refused(
+                            f"{spec.name} {key}: the catalogue columns {fixed} differ"
+                        )
+                    if any(values.get(c) != have.get(c) for c in LONG_VALUE_COLUMNS):
+                        for name in LONG_COPIED_COLUMNS:
                             if name in headers:
                                 ws.cell(row, headers[name]).value = values.get(name)
-                        log.append(f"copied {spec.name} {key[0]} = {values.get('value')!r}")
+                        log.append(
+                            f"copied {spec.name} {key[0]} = {values.get('value')!r}"
+                        )
                 continue
             for key, (_, values) in theirs.items():
                 if key in mine:
                     _, have = mine[key]
                     differ = sorted(
-                        c for c in values if c not in TEXT_COLUMNS and values.get(c) != have.get(c)
+                        c
+                        for c in values
+                        if c not in TEXT_COLUMNS and values.get(c) != have.get(c)
                     )
                     if differ:
                         raise Refused(f"{spec.name} {key}: the values {differ} differ")
                     continue
-                if spec.name in SCOPED and str(values.get("scope", "")).lower() != "generic":
-                    log.append(f"left out {spec.name} {key} (a scoped CapEx row of a study)")
+                if (
+                    spec.name in SCOPED
+                    and str(values.get("scope", "")).lower() != "generic"
+                ):
+                    log.append(
+                        f"left out {spec.name} {key} (a scoped CapEx row of a study)"
+                    )
                     continue
                 _append(wb, spec, values)
                 log.append(f"copied {spec.name} {key}")
