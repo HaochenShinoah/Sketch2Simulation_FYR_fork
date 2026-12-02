@@ -95,6 +95,8 @@ The one evaluation of NG3. B-S1 runs it on machine B right after the section's c
 
 `FREEZE.md` rule 8 names machine B for test 1. Machine B is full with whole cs4 from Fri 20:00. Where test 1's attempt 1 runs is not decided; Haochen decides at the tag (section 7).
 
+Added on 2 Dec, about 18:40 (`briefs/AMENDMENTS.md`, amendment 20, 20.6; Haochen accepted the plan at about 18:14): six candidate tests. A candidate becomes a test only when the custodian of test inputs has completed it and Haochen has confirmed it by Fri 4 Dec 18:00; what is not complete then is dropped. The two frozen tests keep their places and get attempt 1 from the tag. The new tests follow them in the order of the list, as machine time allows, one whole attempt at a time on a machine (B, C, and A after the cs4 run of record).
+
 ### Machine C (C-R)
 
 Machine C runs only C-R, and machine C's HYSYS is C-R's alone (amendment 13, 13.2, point 3). R-S1's cells of the rows Wed 14:30 to Fri 24:00 stood in this table before amendment 13; they are now in the table of machine A.
@@ -128,6 +130,7 @@ Proposed by the advising session. Haochen decides at Wed 15:00 (`setup/MACHINE_S
 4. The builds: Thu 08:00 (the first; streams push their Wednesday tasks by Thu 06:00 for it), Thu 20:00 (the build read for NG1), Fri 12:00 and Fri 18:00 (before NG3), and on a stream's request. A later build merges the newer pushed heads on top. The branch is never rewritten. Each build gets its line in `PARTS.md`, section 5. A-S2's evaluation of Thu 12:00-24:00 uses the Thu 08:00 build; no separate branch is made for it.
 5. "Green" means all three: (a) every head merged with no conflict left; (b) every stand-in test file that each stream's note lists passes on the tree; (c) the full suites `tests\optim` and `tests\paper` run on the tree, and every failure is on the list of known environment failures (the 21 `test_m2_*` failures that A-S1's note gives for a worktree folder; and the 3 tests of `tests/optim/test_m2_run6_evidence.py` that pin the exact source of `hysys/com_facts.py`: decided by Haochen on 2 December, about 14:25; `briefs/AMENDMENTS.md`, amendment 13). P-S1's audit counts the hits on the tree; the count is recorded, and it is not a condition of green.
 6. After green: from Fri 20:00 (after P1's fork folder is copied to machine B), machine B runs whole cs4 from the build's commit, detached in `C:\work\wt_b_runs`. A HYSYS run from `sprint/int-gen-1` is a part test, never a run of record.
+7. Added on 2 Dec, about 18:40 (`briefs/AMENDMENTS.md`, amendment 20, 20.2.3): the builds for the fold of a drawn reflux return. Every piece pushed by Thu 3 Dec 18:00. Target: the build of Thu 20:00, from which C-R runs Oracle 3 into `runs\c_oracle3_3` on Thursday night. Fallback: the build of Fri 12:00. The last build that still helps before the tag: Fri 18:00. A fold that is not in the build of Fri 18:00 does not enter before the tag.
 
 ## 6 The runs of record on machine A, from Sat 12:00
 

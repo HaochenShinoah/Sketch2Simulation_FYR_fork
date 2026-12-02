@@ -10,6 +10,7 @@ This folder holds everything you need to start the afternoon: one checklist, and
 | `4_PROMPTS_laptop_C.md` | The one prompt for laptop C (stream C-R; stream R-S1 stays on computer A) |
 | `5_PROMPTS_later.md` | Prompts for later: the custodian of test inputs today at 16:00; the readers of test attempts on Friday evening |
 | `6_PROMPTS_extra_laptop_C.md` | Two extra prompts for laptop C from Wednesday evening: a suite runner and an outside reviewer (amendment 16C) |
+| `7_PROMPT_more_tests_custodian.md` | One more prompt for the custodian of test inputs from Wednesday evening: the six candidate tests (amendment 20) |
 
 On laptops B and C you can read these files in a browser before the clone exists:
 https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork/tree/sprint/dec7/docs/optimization/sprint/startup
