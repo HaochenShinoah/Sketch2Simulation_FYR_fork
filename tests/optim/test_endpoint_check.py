@@ -341,6 +341,19 @@ def test_under_pytest_without_a_client_is_refused(tmp_path, capsys):
     assert "tests never call the model" in capsys.readouterr().out
 
 
+def test_a_dry_run_shows_the_model_and_makes_no_call(tmp_path, capsys):
+    client = StandInClient()
+    code = ec.main(["--runs-dir", str(tmp_path / "runs"), "--dry-run"], client=client, model="gpt-6.2-made-up",
+                   api="responses", key=MADE_UP_KEY)
+    out = capsys.readouterr().out
+    shown = json.loads(out.strip().splitlines()[-1])
+    assert code == 0 and client.requests == [] and not (tmp_path / "runs").exists()
+    assert shown["dry_run"] is True and shown["calls"] == 0
+    assert shown["model"] == shown["request_model"] == "gpt-6.2-made-up" and shown["api"] == "responses"
+    assert shown["offered"] == ["function", "web_search"] and shown["settings"]["effort"] == ec.EFFORT
+    assert MADE_UP_KEY not in out and MADE_UP_KEY[-12:] not in out
+
+
 def test_unknown_transport_is_refused(tmp_path, capsys):
     code, folders = run(tmp_path, StandInClient(), api="grpc")
     assert code == 2 and folders == []

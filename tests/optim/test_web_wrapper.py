@@ -225,17 +225,311 @@ def test_every_line_has_exactly_the_fields_of_structure_section_9(tmp_path, wrap
         assert line["error"] is None  # a saved page, a search and a refusal by the block list
 
 
-def test_the_module_reaches_no_network_and_names_no_case():
+def test_the_module_names_no_case_and_reaches_the_network_only_through_its_transport():
+    """The network is reached by the standard library's urllib (a page) and the fork's client
+    (a search), and the fork's client is imported only inside the live path, so that an
+    import of the module loads no key."""
+    import ast
+
     text = (ROOT / "sketch2sim" / "optim" / "web_wrapper.py").read_text(encoding="utf-8")
+    top = set()
+    for node in ast.parse(text).body:
+        if isinstance(node, ast.Import):
+            top |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            top.add(node.module)
+    assert top <= {"__future__", "datetime", "hashlib", "json", "os", "re", "sys", "threading", "collections.abc",
+                   "dataclasses", "pathlib", "typing", "urllib.parse", "urllib.request"}, top
     imports = re.findall(r"^\s*(?:from|import) ([\w.]+)", text, flags=re.MULTILINE)
     for name in imports:
         assert name.split(".")[0] not in ("socket", "requests", "http", "httpx", "aiohttp"), name
-        assert name != "urllib.request", name
     for word in ("cs4", "oracle", "toluene", "benzene", "pentan", "es22", "test2"):
         assert word not in text.lower(), word
     assert json.loads(json.dumps(list(ww.LOG_FIELDS))) == [
         "seq", "time_utc", "call_id", "query", "url", "page_file", "sha256", "blocked", "error"
     ]
+
+
+# ---------------------------------------------------------------- the caps of a build run
+
+
+def test_at_most_five_searches_per_run_folder_then_refused_and_logged(tmp_path, web):
+    block = _block(tmp_path, "blocked.example")
+    wrapper = ww.WebWrapper(tmp_path / "run", block_list=block, transport=web, clock=_clock())
+    web.fail.add("q0")
+    with pytest.raises(ww.WebUnavailable):
+        wrapper.search("q0")  # a failed search is a call too
+    for i in range(1, ww.MAX_SEARCHES):
+        wrapper.search(f"q{i}")
+    with pytest.raises(ww.WebCapReached):
+        wrapper.search("one more")
+    assert [r for r in web.requests if r[0] == "search"] == [("search", f"q{i}") for i in range(ww.MAX_SEARCHES)]
+    last = ww.read_log(tmp_path / "run")[-1]
+    assert last["query"] == "one more" and last["error"].startswith("WebCapReached") and last["page_file"] is None
+    again = ww.WebWrapper(tmp_path / "run", block_list=block, transport=web)  # the count is the run folder's
+    with pytest.raises(ww.WebCapReached):
+        again.search("and another")
+    assert len([r for r in web.requests if r[0] == "search"]) == ww.MAX_SEARCHES
+
+
+def test_at_most_ten_pages_per_run_folder_and_a_refusal_by_the_list_is_no_request(tmp_path, web):
+    for i in range(ww.MAX_FETCHES + 1):
+        web.pages[f"https://open.example/p{i}"] = (f"page {i}".encode(), "text/plain")
+    wrapper = ww.WebWrapper(tmp_path / "run", block_list=_block(tmp_path, "blocked.example"), transport=web, clock=_clock())
+    with pytest.raises(ww.PageBlocked):
+        wrapper.fetch("https://blocked.example/x")
+    for i in range(ww.MAX_FETCHES):
+        wrapper.fetch(f"https://open.example/p{i}")
+    with pytest.raises(ww.WebCapReached):
+        wrapper.fetch(f"https://open.example/p{ww.MAX_FETCHES}")
+    assert len([r for r in web.requests if r[0] == "fetch"]) == ww.MAX_FETCHES
+    assert ww.read_log(tmp_path / "run")[-1]["error"].startswith("WebCapReached")
+
+
+def test_a_new_wrapper_counts_a_redirect_to_a_listed_page_but_no_refusal_before_the_request(tmp_path, web):
+    web.redirects["https://open.example/r"] = "https://blocked.example/t"
+    web.pages["https://blocked.example/t"] = (b"made up", "text/plain")
+    web.pages["https://open.example/a"] = (b"made up", "text/plain")
+    block = _block(tmp_path, "blocked.example")
+    first = ww.WebWrapper(tmp_path / "run", block_list=block, transport=web, max_fetches=3)
+    with pytest.raises(ww.PageBlocked):
+        first.fetch("https://blocked.example/x")  # refused before any request: not counted
+    with pytest.raises(ww.PageBlocked):
+        first.fetch("https://open.example/r")  # a request, then refused: counted
+    first.fetch("https://open.example/a")
+    second = ww.WebWrapper(tmp_path / "run", block_list=block, transport=web, max_fetches=3)
+    second.fetch("https://open.example/a")
+    with pytest.raises(ww.WebCapReached):
+        second.fetch("https://open.example/a")
+    assert len([r for r in web.requests if r[0] == "fetch"]) == 3
+
+
+def test_the_caps_can_be_set_lower(tmp_path, web):
+    wrapper = ww.WebWrapper(tmp_path / "run", block_list=_block(tmp_path, "blocked.example"), transport=web,
+                            max_searches=1, max_fetches=0)
+    wrapper.search("q")
+    with pytest.raises(ww.WebCapReached):
+        wrapper.search("q again")
+    with pytest.raises(ww.WebCapReached):
+        wrapper.fetch("https://open.example/a")
+    assert web.requests == [("search", "q")]
+
+
+# ---------------------------------------------------------------- the endpoint transport (point 7)
+
+
+class _Responses:
+    def __init__(self, owner):
+        self.owner = owner
+
+    def create(self, **request):
+        self.owner.requests.append(request)
+        answer = self.owner.answers.pop(0)
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+
+class StandInEndpoint:
+    """A made-up Responses endpoint: it records each request and answers in turn."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.requests: list[dict] = []
+        self.options: list[dict] = []
+        self.responses = _Responses(self)
+
+    def with_options(self, **options):
+        self.options.append(options)
+        return self
+
+
+def _answer(*, sources=(), citations=(), text="", searched=True, rid="resp_madeup_1", model="made-up-model"):
+    output = []
+    if searched:
+        output.append({"type": "web_search_call", "status": "completed",
+                       "action": {"type": "search", "query": "q", "sources": [{"type": "url", "url": u} for u in sources]}})
+    notes = [{"type": "url_citation", "url": u, "title": t, "start_index": s, "end_index": e} for (u, t, s, e) in citations]
+    output.append({"type": "message", "content": [{"type": "output_text", "text": text, "annotations": notes}]})
+    return {"id": rid, "model": model, "status": "completed", "output": output, "usage": {"input_tokens": 100, "output_tokens": 20}}
+
+
+class _BadRequest(Exception):
+    status_code = 400
+
+
+class _Response:
+    def __init__(self, content, kind, final):
+        self._content, self.headers, self._final = content, {"Content-Type": kind}, final
+
+    def read(self, n=-1):
+        return self._content if n is None or n < 0 else self._content[:n]
+
+    def geturl(self):
+        return self._final
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class StandInOpener:
+    """A made-up urllib opener: pages by address, each with its content type and final address."""
+
+    def __init__(self, pages):
+        self.pages, self.requests = pages, []
+
+    def open(self, request, timeout=None):
+        self.requests.append((request.full_url, dict(request.header_items()), timeout))
+        return _Response(*self.pages[request.full_url])
+
+
+def test_a_search_is_one_call_of_the_endpoints_web_search_tool():
+    text = "First page. Second page."
+    endpoint = StandInEndpoint(_answer(
+        sources=["https://one.example/a", "https://two.example/b", "https://one.example/a"],
+        citations=[("https://two.example/b", "Two", 12, 24)], text=text))
+    hits = ww.EndpointTransport(client=endpoint, model="gpt-6-made-up").search("made-up query")
+    assert [h["url"] for h in hits] == ["https://one.example/a", "https://two.example/b"]  # the sources, each once
+    assert (hits[0]["title"], hits[0]["snippet"]) == ("", "")
+    assert (hits[1]["title"], hits[1]["snippet"]) == ("Two", "")  # no word of the model's answer
+    (request,) = endpoint.requests
+    assert request["tools"] == [{"type": "web_search"}]
+    assert request["include"] == ["web_search_call.action.sources"]
+    assert request["store"] is False and request["reasoning"] == {"effort": ww.SEARCH_EFFORT}
+    assert request["model"] == "gpt-6-made-up" and "made-up query" in request["input"]
+    assert endpoint.options == [{"max_retries": 0, "timeout": ww.SEARCH_TIMEOUT_S}]
+    assert hits.meta == {
+        "transport": "endpoint web_search", "model": "made-up-model", "requested_model": "gpt-6-made-up",
+        "response_id": "resp_madeup_1", "status": "completed", "route": "sources", "web_search_calls": 1,
+        "include_refused": False, "usage": {"input_tokens": 100, "output_tokens": 20},
+    }
+
+
+def test_without_sources_the_hits_come_from_the_url_citations():
+    endpoint = StandInEndpoint(_answer(citations=[("https://a.example/1", "A", 0, 6), ("https://b.example/2", "B", 7, 12)],
+                                       text="Alpha. Beta."))
+    hits = ww.EndpointTransport(client=endpoint, model="made-up-chat-model").search("q")
+    assert [(h["url"], h["title"], h["snippet"]) for h in hits] == [
+        ("https://a.example/1", "A", ""), ("https://b.example/2", "B", "")]
+    assert hits.meta["route"] == "citations"
+    assert "reasoning" not in endpoint.requests[0]  # not a reasoning model
+
+
+def test_a_call_that_did_not_search_gives_no_hit():
+    hits = ww.EndpointTransport(client=StandInEndpoint(_answer(searched=False, text="none")), model="m").search("q")
+    assert list(hits) == [] and hits.meta["route"] == "none" and hits.meta["web_search_calls"] == 0
+
+
+def test_the_hits_of_one_search_are_capped():
+    sources = [f"https://s{i}.example/" for i in range(ww.MAX_HITS + 5)]
+    hits = ww.EndpointTransport(client=StandInEndpoint(_answer(sources=sources)), model="m").search("q")
+    assert [h["url"] for h in hits] == sources[: ww.MAX_HITS]
+
+
+def test_an_endpoint_that_refuses_the_sources_is_asked_once_more_without_them():
+    endpoint = StandInEndpoint(_BadRequest("Invalid value for 'include': web_search_call.action.sources"),
+                               _answer(citations=[("https://a.example/", "A", 0, 1)], text="A"))
+    hits = ww.EndpointTransport(client=endpoint, model="m").search("q")
+    assert len(endpoint.requests) == 2 and "include" not in endpoint.requests[1]
+    assert hits.meta["include_refused"] is True and hits.meta["route"] == "citations"
+
+
+def test_any_other_refusal_is_not_asked_again():
+    endpoint = StandInEndpoint(_BadRequest("Invalid value for 'tools'"), _answer())
+    with pytest.raises(_BadRequest):
+        ww.EndpointTransport(client=endpoint, model="m").search("q")
+    assert len(endpoint.requests) == 1
+
+
+def test_the_saved_result_list_names_the_call_but_no_blocked_page_and_no_word_of_the_model(tmp_path):
+    endpoint = StandInEndpoint(_answer(sources=["https://blocked.example/x", "https://open.example/y"],
+                                       citations=[("https://open.example/y", "Y", 0, 25)],
+                                       text="The made-up value is 41.97 units."))
+    wrapper = ww.WebWrapper(tmp_path / "run", block_list=_block(tmp_path, "blocked.example"),
+                            transport=ww.EndpointTransport(client=endpoint, model="m"), clock=_clock())
+    result = wrapper.search("q", call_id="c1")
+    assert [h.url for h in result.hits] == ["https://open.example/y"] and result.dropped == 1
+    saved = (tmp_path / "run" / "web" / result.page_file).read_text(encoding="utf-8")
+    via = json.loads(saved)["via"]
+    assert (via["model"], via["response_id"], via["route"]) == ("made-up-model", "resp_madeup_1", "sources")
+    assert "blocked.example" not in saved and "41.97" not in saved and "made-up value" not in saved
+    assert json.loads(saved)["hits"] == [{"url": "https://open.example/y", "title": "Y", "snippet": ""}]
+    (line,) = ww.read_log(tmp_path / "run")
+    assert line["blocked"] is True and line["error"] is None and line["call_id"] == "c1"
+
+
+def test_a_page_is_fetched_with_the_standard_library_not_by_the_model():
+    opener = StandInOpener({"https://open.example/a": (b"<p>made up</p>", "text/html; charset=utf-8", "https://open.example/b")})
+    endpoint = StandInEndpoint()
+    transport = ww.EndpointTransport(client=endpoint, model="m", opener=opener)
+    assert transport.fetch("https://open.example/a") == (b"<p>made up</p>", "text/html; charset=utf-8", "https://open.example/b")
+    ((url, headers, timeout),) = opener.requests
+    assert url == "https://open.example/a" and headers["User-agent"] == ww.USER_AGENT and timeout == ww.FETCH_TIMEOUT_S
+    assert endpoint.requests == []
+
+
+def test_a_page_larger_than_the_cap_is_refused():
+    opener = StandInOpener({"https://open.example/big": (b"x" * 11, "text/plain", "https://open.example/big")})
+    transport = ww.EndpointTransport(client=StandInEndpoint(), model="m", opener=opener, max_page_bytes=10)
+    with pytest.raises(ww.WebUnavailable, match="larger"):
+        transport.fetch("https://open.example/big")
+
+
+@pytest.mark.parametrize("url", ["file:///C:/made/up.txt", "ftp://open.example/x", "data:text/plain,x"])
+def test_the_transport_fetches_only_http_and_https(url):
+    opener = StandInOpener({})
+    with pytest.raises(ww.WebUnavailable):
+        ww.EndpointTransport(client=StandInEndpoint(), model="m", opener=opener).fetch(url)
+    assert opener.requests == []
+
+
+def test_the_real_opener_has_no_file_ftp_or_data_handler_and_no_redirect_off_http():
+    import urllib.request
+
+    opener = ww.http_opener()
+    kinds = {type(h).__name__ for h in opener.handlers}
+    assert not kinds & {"FileHandler", "FTPHandler", "CacheFTPHandler", "DataHandler"}, kinds
+    handler = next(h for h in opener.handlers if isinstance(h, urllib.request.HTTPRedirectHandler))
+    request = urllib.request.Request("https://open.example/a")
+    with pytest.raises(ww.WebUnavailable):
+        handler.redirect_request(request, None, 302, "Found", {}, "file:///C:/made/up.txt")
+    assert handler.redirect_request(request, None, 302, "Found", {}, "https://open.example/b").full_url == "https://open.example/b"
+
+
+def test_no_live_search_or_fetch_under_pytest(tmp_path):
+    transport = ww.EndpointTransport()
+    with pytest.raises(ww.WebUnavailable, match="pytest"):
+        transport.search("q")
+    with pytest.raises(ww.WebUnavailable, match="pytest"):
+        transport.fetch("https://open.example/a")
+    wrapper = ww.WebWrapper(tmp_path / "run", block_list=_block(tmp_path, "blocked.example"), transport=transport)
+    with pytest.raises(ww.WebUnavailable):
+        wrapper.search("q")
+    assert "pytest" in ww.read_log(tmp_path / "run")[-1]["error"]
+
+
+@pytest.mark.parametrize(("environ", "under_pytest", "refused"), [
+    ({}, False, True),
+    ({"S2S_OPTIM_LIVE_LLM": "0"}, False, True),
+    ({"S2S_OPTIM_LIVE_LLM": "1"}, False, False),
+    ({"S2S_OPTIM_LIVE_LLM": "1"}, True, True),
+])
+def test_a_live_request_needs_the_live_switch(environ, under_pytest, refused):
+    assert (ww.live_refusal("search", environ=environ, under_pytest=under_pytest) is not None) == refused
+
+
+def test_an_injected_client_needs_a_model():
+    with pytest.raises(ww.WebUnavailable, match="model"):
+        ww.EndpointTransport(client=StandInEndpoint(_answer())).search("q")
+
+
+def test_the_default_model_is_the_one_model_of_the_configuration():
+    assert ww.default_model({"descriptor": "a", "basis": "a", "embeddings": "e"}) == "a"
+    with pytest.raises(ww.WebUnavailable):
+        ww.default_model({"descriptor": "a", "basis": "b"})
 
 
 # ---------------------------------------------------------------- the plant (task 5, point 2)
