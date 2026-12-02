@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 14 of 14 (user-message templates and answer-schema descriptions; basis_agent.py changed); items 1–13 done; Reading 1 (c75d50c) done · 2026-12-02 21:39:25 +00:00
+State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.2 (sketch2sim\optim\agents\a2_strategy.py); items 1–13 and 14.1 done; Reading 1 (c75d50c) done · 2026-12-02 21:44:21 +00:00
 
 # Prompt reading, machine C
 
@@ -481,5 +481,19 @@ Last commit that changed it: c25ca2a (the same as in Reading 1)
 Read: VALUES_SYSTEM (lines 94–106); the same text as in Reading 1, a plain string that puts in no name.
 
 Looked at, not counted: as in Reading 1 (a general rule for quoting values from saved pages).
+
+Verdict: no hint found
+
+### Item 14. User-message templates and answer-schema descriptions
+
+Each file is judged on its own and read as in Reading 1 (for a1_slots.py: lines 52–85 by range, and the string and number constants of lines 90–474). By the last commit of each path, only basis_agent.py (14.7) changed after Reading 1. Each of the other nine files has the same last commit as in Reading 1, so the same text, and its line ranges below are those of Reading 1.
+
+#### 14.1 sketch2sim\optim\agents\a1_variables.py
+
+Last commit that changed it: fd2a1dd (the same as in Reading 1)
+
+Read: build_user_prompt (824–840); build_input (745–804), which assembles its data; objectives_of and constraints_of (733–742); DEFAULT_OBJECTIVES (170–174); HandbookRow.as_prompt (213–225); Slot.prompt_handle (553–561); build_schema (843–893, no descriptions); CLASSES (148). The same text as in Reading 1.
+
+Looked at, not counted: as in Reading 1 (the default objectives capex_MUSD, opex_MUSD_y and co2e_kg_t "per tonne of product" are general; handbook rows reach the model without book and page).
 
 Verdict: no hint found
