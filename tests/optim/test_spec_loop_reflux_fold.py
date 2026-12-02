@@ -1,5 +1,5 @@
 """Stand-in tests of ``spec_loop.reflux_fold``: the fold of a drawn reflux return (amendment
-20, 20.2.2; helper tasks H5 and H7).
+20, 20.2.2; helper tasks H5, H7 and H7b).
 
 The fork's build is a small script written here in the form the fork's template gives it,
 with neutral ids (units Q1, Q2, ...; streams W1, W2, ...; HYSYS names U1, ... and N1, ...;
@@ -18,6 +18,7 @@ that code is not in the checkout (the section "point 12's tests of the other pie
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import dataclasses
 import hashlib
@@ -742,6 +743,11 @@ class _FeedStreams:
     def __init__(self, case):
         self._case = case
 
+    @property
+    def Names(self):
+        self._case.calls.append("FeedStreams.Names")
+        return tuple(self._case.feeds)
+
     def Item(self, name):
         self._case.calls.append(f"FeedStreams.Item({name})")
         if name not in self._case.feeds:
@@ -776,10 +782,12 @@ class StandinCase:
     stage 5 and N4 on stage 1) and the tee U2 (its outlets N4 and N5). ``mode``: "both"
     (the tray section's DeleteFeedStream takes the exported main stream too, as the
     registry says), "feed" (it takes the feed only), "keeps" (it returns and changes
-    nothing), "fails" (it raises a COM error), "deadline" (it raises SessionTimeout)."""
+    nothing), "fails" (it raises a COM error), "deadline" (it raises SessionTimeout). Its
+    solver reads idle (``Solver.IsSolving``: the wait after the release in stage d0)."""
 
     def __init__(self, mode: str = "both"):
         self.mode = mode
+        self.Solver = SimpleNamespace(IsSolving=False)
         self.calls: list[str] = []
         self.streams = ["N1", "N2", "N3", "N4", "N5"]
         self.feeds = ["N1", "N4"]
@@ -1005,62 +1013,171 @@ def test_stage_basis_asks_no_tear_for_a_folded_return(tmp_path, way):
     assert basis.asks_for(folded, copied, "Q1").tears is False
 
 
+IR_NAMES = ("step7_unit_view.json", "step9_topology.json")
+CASE = "U1.hsc"
+"""The file name of the fork's built case; the folded copy keeps it."""
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+class StandinSession:
+    """The session's members that stage d0's structure step (``d0_driver.make_fold``) uses,
+    around a :class:`StandinCase`: ``open`` gives the case, ``save_as`` writes the copy's
+    file (and refuses while the solver is held, as the session does), ``close`` drops the
+    case. Its deadlines time nothing."""
+
+    def __init__(self, case: StandinCase):
+        self._standin = case
+        self.case: StandinCase | None = None
+        self.held = False
+
+    def open(self, path):
+        self.case = self._standin
+        return self.case
+
+    def hold(self):
+        self.held = True
+
+    def release(self):
+        self.held = False
+
+    def save_as(self, path):
+        if self.held:
+            raise AssertionError("SaveAs with the solver held")
+        Path(path).write_bytes(b"a stand-in of the folded copy of the fork's case")
+
+    def close(self):
+        self.case = None
+
+    @contextlib.contextmanager
+    def deadline(self, seconds):
+        yield
+
+
+FOLD_TIMEOUTS = SimpleNamespace(
+    open_s=1.0,
+    structure_s=1.0,
+    structure_release_s=1.0,
+    read_s=1.0,
+    save_s=1.0,
+    save_wait_s=1.0,
+    close_s=1.0,
+)
+"""D0's deadlines of the kinds the structure step takes; the stand-in session times
+nothing, and the wait for the saved file ends at its first look."""
+
+
 def chain_run(tmp_path: Path, edit=None) -> Path:
-    """A chain run folder after stage d0 folded a tee directly after the distillate, laid
-    out as B-S1's note gives it (section H5): the fork's files as the fork wrote them;
-    ``fork/outputs/fold_<d0 run id>/`` with the folded step 7 and step 9, the folded copy
-    of the fork's case and ``fold_record.json``; ``d0/<run id>/d0_record.json`` with the
-    folded copies' hashes and ``case_path`` in the subfolder (20.2.2, point 7); and
-    ``d0_driver_<run id>.json`` with the same record as its block ``fold``. ``edit``
-    changes the folded step 7 before it is written; every hash follows it."""
+    """A chain run folder after stage d0 folded a tee directly after the distillate, written
+    as stage d0 writes it (B-S1's ``dd9d194``; ``B-S1.md`` section H5, "The wiring"),
+    through its own functions:
+
+    - ``d0_driver.prepare_fold`` writes ``fork/outputs/fold_<run id>/`` with the folded
+      step 7 and step 9;
+    - ``make_fold`` makes the structure step on a :class:`StandinSession` and saves the
+      folded copy under the fork case's own file name;
+    - ``write_fold_record`` writes ``fold_record.json``, whose ``structure`` is the step's
+      mapping. The same block is the block ``fold`` of ``d0_driver_<run id>.json``.
+
+    ``d0/<run id>/d0_record.json`` holds what D0 records of its inputs
+    (``completion_run.input_hashes``): ``case_path``, the folded copy's path relative to
+    the run folder in POSIX form, and the hashes of the copy and of the folded files
+    (``folded_ir``). The fork's own files stay as the fork wrote them. ``edit`` changes the
+    folded step 7 before it is written; every hash follows it."""
     run = tmp_path / "chain"
     spec, build, view, topology = fork_run(run)
     outputs, logs = run / "fork" / "outputs", run / "fork" / "logs"
-    case = outputs / "U1.hsc"
+    case = outputs / CASE
     case.write_bytes(b"a stand-in of the fork's built case")
     result = rf.fold_returns(view, topology, build)
-    (fold,) = result.folds
-    folded_view = copy.deepcopy(result.unit_view)
     if edit is not None:
+        folded_view = copy.deepcopy(result.unit_view)
         edit(folded_view)
-    folder = outputs / f"fold_{RUN_ID}"
-    folder.mkdir()
-    (folder / "step7_unit_view.json").write_bytes(rf.dump_json(folded_view))
-    (folder / "step9_topology.json").write_bytes(rf.dump_json(result.topology))
-    (folder / case.name).write_bytes(b"a stand-in of the folded copy of that case")
-
-    def sha(path: Path) -> str:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
-
-    files = ("step7_unit_view.json", "step9_topology.json")
-    hashes = {
-        "original": {"case": sha(case), **{f: sha(logs / f) for f in files}},
-        "folded": {
-            "case": sha(folder / case.name),
-            **{f: sha(folder / f) for f in files},
+        result = dataclasses.replace(result, unit_view=folded_view)
+    plan = drv.prepare_fold(
+        SimpleNamespace(path=run, fork_output_dir=outputs),
+        RUN_ID,
+        result,
+        case=case,
+        ir=SimpleNamespace(files={name: _sha(logs / name) for name in IR_NAMES}),
+    )
+    standin = StandinCase()
+    structure = drv.make_fold(
+        StandinSession(standin),
+        plan,
+        timeouts=FOLD_TIMEOUTS,
+        log=lambda event, line: None,
+        lookup=make_lookup(SimpleNamespace(case=standin)),
+    )
+    block = drv.write_fold_record(plan, structure)
+    folded = drv.folded_ir(plan)
+    inputs = {
+        "case_path": plan.case.relative_to(run).as_posix(),
+        "hashes": {
+            "case": _sha(plan.case),
+            "unit_view": folded.files["step7_unit_view.json"],
+            "topology": folded.files["step9_topology.json"],
         },
     }
-    block = {
-        **result.record(),
-        "folder": f"fork/outputs/{folder.name}",
-        "hashes": hashes,
-        "structure": [],
-    }
-    (folder / "fold_record.json").write_bytes(rf.dump_json(block))
     d0 = run / "d0" / RUN_ID
     d0.mkdir(parents=True)
-    folded = hashes["folded"]
-    inputs = {
-        "case_path": f"{folder.name}/{case.name}",
-        "hashes": {
-            "case": folded["case"],
-            "unit_view": folded["step7_unit_view.json"],
-            "topology": folded["step9_topology.json"],
-        },
-    }
     (d0 / "d0_record.json").write_bytes(rf.dump_json({"inputs": inputs}))
     (run / f"d0_driver_{RUN_ID}.json").write_bytes(rf.dump_json({"fold": block}))
     return run
+
+
+STRUCTURE_KEYS = {
+    "source",
+    "case",
+    "opened",
+    "held",
+    "lines",
+    "released",
+    "settle",
+    "read_back",
+    "checks",
+    "saved",
+    "closed",
+    "ok",
+    "error",
+}
+"""The keys of the fold record's ``structure`` once stage d0 has made the structure step
+(``d0_driver.make_fold``; B-S1's message of 2 Dec, 22:46 UTC). Before HYSYS starts, the
+value is null."""
+
+
+def test_the_chain_folder_is_what_stage_d0_writes(tmp_path):
+    # not marked: the folder that record_check is tested on must match stage d0's records
+    run = chain_run(tmp_path)
+    outputs = run / "fork" / "outputs"
+    folder = outputs / f"fold_{RUN_ID}"
+    block = json.loads((folder / "fold_record.json").read_text(encoding="utf-8"))
+    driver = json.loads((run / f"d0_driver_{RUN_ID}.json").read_text(encoding="utf-8"))
+    assert driver["fold"] == block
+    assert block["folder"] == f"fork/outputs/fold_{RUN_ID}"
+    assert [f["returned"] for f in block["folds"]] == ["W4"]
+    structure = block["structure"]
+    assert isinstance(structure, dict) and set(structure) == STRUCTURE_KEYS
+    assert structure["ok"] is True and structure["error"] is None
+    assert structure["saved"] is True and structure["closed"] is True
+    assert structure["source"] == structure["case"] == CASE
+    lines = structure["lines"]
+    assert len(lines) == 2 and all(line["ok"] for line in lines)
+    assert structure["checks"] == [dict.fromkeys(drv.FOLD_CHECKS, True)]
+    # D0's case_path: relative to the run folder, POSIX, the fork case's own file name
+    d0_record = run / "d0" / RUN_ID / "d0_record.json"
+    inputs = json.loads(d0_record.read_text(encoding="utf-8"))["inputs"]
+    assert inputs["case_path"] == f"fork/outputs/fold_{RUN_ID}/{CASE}"
+    folded = block["hashes"]["folded"]
+    assert _sha(run / inputs["case_path"]) == inputs["hashes"]["case"] == folded["case"]
+    for key, name in (("unit_view", IR_NAMES[0]), ("topology", IR_NAMES[1])):
+        assert inputs["hashes"][key] == folded[name] == _sha(folder / name)
+    assert block["hashes"]["original"] == {
+        "case": _sha(outputs / CASE),
+        **{name: _sha(run / "fork" / "logs" / name) for name in IR_NAMES},
+    }
 
 
 def link3(run: Path):
