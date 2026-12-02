@@ -1,0 +1,344 @@
+# Amendments to the briefs
+
+Newest last. An amendment has the force of the brief it names. The advising session writes this file. A stream records each amendment it receives in its progress note, under "Decisions received".
+
+## 1. Cost rules of the screening estimate (1 December 2026, 20:12; streams A-S2 and A-S1)
+
+Approved by Haochen on 1 December:
+
+1. A unit hotter than 400 C is priced as stainless steel.
+2. A unit larger than its cost curve covers is priced as several equal units.
+3. The hypervolume frame keeps the margin 0.5.
+4. A point that the estimate cannot size counts as a failed point, and is reported.
+
+How they are built:
+
+- Rule 1: the material class of a unit is decided once per run, at the base point, from the hottest stream temperature at the unit's ports. Above 400 C: the stainless-steel factors of the same book tables, each marked DEFAULT with table and page. Otherwise carbon steel. The choice is written into the run folder and used for every point of that run, so the price has no step inside a search. It is a general rule: no case tag.
+- Rule 2: above s_max, n = ceil(S / s_max) equal units, each priced at S / n; the flag keeps the true size and n. Below s_min nothing changes (the edge, flagged).
+- Rule 3: `hv_frame.py` with margin 0.5 is the one frame. The "1.1 x base" wording in the A-S1 brief, section 10, is superseded.
+- Rule 4: a converged HYSYS point whose screening size or price cannot be computed does not end the search with `ObjectiveMissing`. It is returned as a failed evaluation with its own failure class, with the reasons kept in the row, and it is counted in the run's report. `engine/loop.py` is not edited for this (it belongs to stream A-S3); A-S1 and A-S2 agree the place through their progress notes. If more than about one point in ten of a run fails this way: stop and ask.
+
+Facts checked the same evening (they correct the A-S2 brief and PLAN.md):
+
+- The strict cs4 CapEx is empty at every cs4 point: the strict costing returns the full sum or nothing, and 15 of the 16 purchases have a gap. So `capex_strict_MUSD` is null with its reasons on cs4, and the brief's stop rule "the strict and screening values differ by more than a factor of 2 where strict computes" cannot fire there. Every row keeps the per-unit sizes and the per-unit cost breakdown; after the search an offline script re-prices the same sizes with cs4's own material rows as a second column.
+- Every sizing basis is fixed once per run (the material class, the column vapour-rate rule, the drum rule) and written into the run folder.
+- Wording: the ledger keeps `capex_basis = "screening_estimate"`; texts and figure labels say "CapEx, study estimate". The textbook gives about +40 % to -25 % on a plant total for an estimate of this kind. The strict costing uses the same curves and is in the same class. "±30-50 %" is not written anywhere.
+- The class rows of the screening estimate stay in the DEFAULT table of `screening_sizing.py` this week; the settings workbook and its loader are unchanged.
+
+Not approved: pricing a compressor below its curve's range on another compressor curve. It stays at the flagged edge.
+
+## 2. Test values stay out of builder-facing documents (1 December 2026, 20:30; all streams)
+
+- The section "simple_test_cases" of `FACTS.md` held values printed on a test drawing. It was replaced by a version without test values. `FREEZE.md` records this under "Disclosures".
+- `RULES.md`, section 3, has a new rule 15: a build session reads nothing under `C:\work\test sets` and nothing in the advising session's folders.
+- A stream that read the earlier text uses nothing of it: no number, no size and no ratio of a test case in code, tests, defaults or bounds. It says in its progress note whether it had read the section.
+
+## 3. A new case through the cost estimate and the launcher (1 December 2026, about 21:00; streams A-S2 and A-S1)
+
+A new flowsheet must give a number for every objective at every converged point, and the launcher must start a search from a plain base folder that has no skeleton files. The two cost rules below (A-S2, items 1 and 2) were approved by Haochen on 1 December at about 21:00. Every item is built and tested on a stand-in first.
+
+### A-S2, as its step 6b
+
+1. **Cooling that cooling water cannot serve (approved).** `utility_for_duty` never refuses a cooling duty. Cooling water when its existing approach rule holds (`sizing.dT_min_C` against the row's supply and return); otherwise the refrigeration row that the settings template already has, priced by that row and flagged `utility_fallback` in the row's flags. No new constant (no fixed temperature floor). At 8d1be05 the refusal sits in three places: `screening_sizing.utility_for_duty` (raises `RefrigerationRefused`), the engine build in `metrics_engine.py` (a refrigeration load is refused), and `energy_co2e.py` (twice: a refrigeration load has no hot-side temperature for its COP). `opex.py` already prices the refrigeration family. For the CO2e of a refrigeration load, A-S2 writes the rule it proposes, built only from rows the template already has, under "Questions for Haochen" in its note by Wednesday 12:00, and builds it after his yes. Until he answers, a point with a refrigeration load is a failed evaluation under amendment 1, rule 4, counted in the report. Stand-in test: two coolers, one on each side of the cooling-water limit; the first takes cooling water, the second the refrigeration row with the flag; CapEx, OpEx and CO2e are numbers at that point; the run's report counts the flag.
+2. **A feed with no price row (approved).** In the screening scope, a feed whose material has no price row is left out of OpEx. The row carries the flag `feed_cost_excluded_no_price` with the stream's id, and the same feed is left out at every point of the run, so the objective has no step inside a search. A price row applies only to a stream that the plain base folder names as a purchased feed (`physical.json`, `feed_materials`); a price row whose material matches another stream (a product, an internal stream) is not applied. Built in `metrics_engine.py`. `opex.py` stays unchanged unless the rule cannot be placed in `metrics_engine.py`; then A-S2 says so in its note before it edits `opex.py`. Stand-in test: two feeds, one with and one without a price row; at two different points OpEx is the priced feed's cost plus the utilities; the flag is on both rows; a price row for a product's material changes nothing.
+3. **A temperature cross is a failed point.** A converged point at which a unit's temperatures cross (for example a heating duty whose outlet is below its inlet) is a sizing failure under amendment 1, rule 4: a failed evaluation with its own failure class, counted in the report. Nothing new is built (commit 04d7967 on A-S2's branch, 27b5e0a on A-S1's). One stand-in test shows it: such a point gives a failed evaluation and the search goes on.
+4. **The product-name join on another shape.** The join between the evaluator's product name and the engine's product (the stream and component the base folder names) is tested on a stand-in that is not shaped like the development case: other stream and unit names, one column, no reactor, no recycle.
+5. **Golden test.** A stand-in test fixes the screening outputs of the development case cs4 at one stored point (CapEx, OpEx, CO2e and the flags) before step 6b and checks that step 6b does not change them. Then the one cs4 E1 on HYSYS runs on the last green commit.
+
+A-S2 closes at merge 1 (Wednesday 18:00), or once step 6b is merged if that is later. Its only HYSYS use is that one cs4 E1.
+
+### A-S1
+
+What the launcher has today, read with `git show origin/sprint/a-s1-launcher:sketch2sim/optim/run_search.py` at a8efb6d:
+
+- It has `--solve-budget N` (a recorded override of `optimizer.solve_budget`) and `--optimizer KEY=VALUE` (commit 3ae5e76): repeatable, once per key, parsed like the workbook's own value, inside the workbook row's range, recorded like `--seed`. The two keys the new-case profile needs exist in the settings template: `morris_r` (range 2 to 100) and `backbone_evals_per_run` (range 5 to 1000). It also has `--seed`, `--deadline-min`, `--dry-run`, `--marker`, `--hv-frame`, `--agents {off,on}` and `--live-llm`.
+- It lacks the named flags `--morris-r` and `--backbone-evals`. `--variables` is required (its `add_argument`, line 1270). Without `--hv-frame` the run draws no hypervolume curve and records "no --hv-frame file".
+- Later the same evening: at a103b74 both short forms exist (`--morris-r` and `--backbone-evals`, lines 1294 to 1301). Item 1 below is done once its stand-in tests are green. `--variables` is still required there.
+
+Items:
+
+1. **Search-size flags.** Add `--morris-r N` and `--backbone-evals N` as short forms of `--optimizer morris_r=N` and `--optimizer backbone_evals_per_run=N`: the same parse, the same range check, the same record. A key given both ways is refused. A frozen workbook is never edited. Stand-in test: the two forms give identical override records; a key given both ways is refused; a value outside the row's range is refused. The chain command and the literal commands in FREEZE.md use the short forms. If A-S1 cannot add them before merge 2, it says so in its note by Thursday 12:00; the chain command then passes the `--optimizer` form, and FREEZE.md's literal commands are written that way.
+2. **`--variables` optional with `--agents on`.** Then A1 proposes the variables from the slots of the base folder (`a1_slots.py`, stream B-S2), and the run folder keeps the `variables.json` that A1 wrote. With `--agents off`, `--variables` stays required. Stand-in test: both cases.
+3. **The frame file.** Without `--hv-frame`, the launcher writes `hv_frame.json` into the run folder from the base row, with A-S2's `hv_frame.py` (margin 0.5, amendment 1 rule 3), records its SHA-256 with the paper fields, and uses it. A given `--hv-frame` is used as today. Stand-in test: the file is written once, its hash is recorded, and the curve is drawn.
+4. **A plain base end to end.** A stand-in test from a plain base folder with no reactor and no recycle (`physical.json` with `beds: []`, no recycle in `lookup.json`) through the search, the front (F1) and the report code (F2), at a small budget.
+5. **Every phase gets evaluations.** On the stand-in, at the new-case profile (budget 80, `morris_r` 4, `backbone_evals_per_run` 15), each of the four phases (Morris screening, the Sobol initial design, the COBYQA backbone, the trust-region BO) gets at least one evaluation for every count of 4 to 8 variables. If one does not, A-S1 proposes one change of the profile in its note. The profile may change once, before the tag; the advising session writes it into FREEZE.md.
+6. **Paper searches** on machine A's nights, on cs4 only: engine seeds 2 and 3, random seeds 1 to 3; Latin hypercube only if time allows.
+
+A-S1's statement on the removed section of `FACTS.md` is in its progress note; nothing more is asked.
+
+## 4. The input side of a new case (1 December 2026, about 21:00; streams B-S1 and B-S2)
+
+These items change the two briefs before the streams start. Where a brief and this amendment differ, the amendment holds. Each item says what is built and how it is tested on a stand-in. Every reason is general.
+
+### B-S1: eleven changes to its brief
+
+1. **The answer-sheet format.** Every `answers.json` (the crop's in step 2, and every later case's) follows `docs/optimization/sprint/ANSWERS_FORMAT.md`. `d0_driver` and the value agent read only that format. Stand-in test: the crop's sheet passes the format check; a sheet with a unit outside the list, or an entry without `source`, is refused with a named error.
+2. **No `components.py`.** The file is not written: it would be a species table chosen by hand (RULES.md rule 19). Molecular weights and normal boiling points are read from HYSYS where a probe has verified the read (probe 20 part (e); probe 21a part (c), on C-R's request); otherwise they come from the one whole published table that `case_basis` may hold. If neither exists for a component: stop and ask. In brief section 7, "molecular weights from components.py, DEFAULT" becomes "molecular weights as read, with their source". Stand-in test: the molecular weights in `gate_inputs.json` carry their source; a component with neither a verified read nor a table row gives a named stop.
+3. **Step order.** Step 9 (`d0_driver.py`, and the stages `fork` and `d0` of the command) comes before steps 5 to 8, so that D0 on the crop can run on Wednesday evening or Thursday morning without waiting for the loop. On the crop every value is answered, so its D0 needs nothing of `case_basis`. Until B-S1 re-cuts after merge 1, the stand-in tests of `d0_driver` use a stub with the signatures of the B-S2 part below; no copy of `case_basis` goes into B-S1's files. B-S1 re-cuts at its first account switch after merge 1, at a step boundary, never in the middle of a HYSYS step. Stand-in test: `--stage d0 --fake` runs end to end before the loop exists.
+4. **Templates.** The column template writes a total condenser when the fork's record shows no overhead vapour product, and a partial condenser otherwise. The pump template's outlet-pressure slot uses the member that probe 20 qualified. The column's start pair comes from code: the distillate rate from the feed and the purity target, the reflux ratio from `case_basis.default_reflux`. Reasons: a drawing may show a column with no overhead vapour product; a column started far from its answer may not converge within three repair rounds. Stand-in test: a column with no vapour overhead gets the total-condenser write; the start pair of a made-up feed equals a hand calculation in the test.
+5. **Release deadline and column cap by stage count.** One general rule gives the release deadline and the column's iteration cap from the stage count. It is set from probe 21b's timing (C-R's request, due Thursday 12:00) and stored in `defaults.csv` as DEFAULT with the probe log as its source. Until then the brief's values hold (120 s per release; cap 1000 while searching for a start). Stand-in test: a taller column gets a deadline at least as long, read from `defaults.csv`.
+6. **`d0_driver` for a new case.**
+   - The property-package spelling that reads back from HYSYS (probe 21a) is kept in a small alias table in `d0_driver.py`; an unknown package is a named stop.
+   - The components of the answer sheet replace the fork's guessed component list in full.
+   - A column with more than one feed after the fork's folding is a named stop that writes `questions.json` (D0 takes one feed per column, `completion_exec.py:848-853`).
+   - A feed given on a mass basis is converted by `case_basis.mass_to_molar_feed`.
+   - A stage count or feed stage answered "not given" takes `case_basis.default_stages`, logged DEFAULT.
+   - `physical.json` carries `credited_stream_ids: []` and a material id for every feed.
+   Reasons: a drawing may name a package in another spelling; a drawing may print no component names; the fork may leave a return stream as a second column feed; a drawing may give a feed in a mass unit; a drawing may print no stage count. Stand-in tests, one per bullet: an alias resolves and an unknown name stops; the component list after D0 equals the sheet's; two column feeds give the stop and `questions.json`; a mass feed gives the molar flow of a hand calculation with made-up molecular weights; "not given" calls the stub and logs DEFAULT; `physical.json` holds both fields.
+7. **The class filter (RULES.md rule 16).** The value agent works in two model calls with a filter between them:
+   - the reader gets the drawing and returns typed values: for each printed value its place, its quantity class, its value and its unit (the classes of `ANSWERS_FORMAT.md`);
+   - the filter, in code, keeps the classes that FREEZE.md rule 5 names and drops every other class (duty, power, reflux, boil-up, any flow that is not a feed's, the target product's flow included); it writes what it drops to `dropped_drawing_values.json` at the top of the run folder (place, class, unit, the reader's call id);
+   - the filler never gets the image; it sees the template slots, the kept values, the answer sheet and `defaults.csv`. In the brief's step 7, "the drawing image (base64)" is read as "the kept values of the reader step";
+   - the fork's record files (`step3_extraction.json` and the later steps) and its generated script are read by code only; no part of them goes into the prompt of the filler, of A1 or of A4 unless it has passed the same filter;
+   - acceptance (brief step 8, rule 4) also refuses a written value whose source is a dropped class;
+   - after the fork build, `d0_driver` lists every specification the fork's build wrote (column specifications, duties, flows). One of a dropped class is replaced by the template's slot or deactivated before the loop, and logged in `dropped_drawing_values.json` with the origin `fork_build`. The unit is then reset before the loop starts (for a column: its Reset), so that the loop does not start from an estimate solved under a printed result; the reset is logged.
+   Reason: a drawing may print results (duties, reflux, product flows) beside its design data. Stand-in tests: a reader output with a duty, a reflux flow and a product flow has all three dropped and logged, and the feed kept; the filler's call carries no image (`images_b64` empty); a proposal that cites a dropped value is refused at acceptance; a fake fork build with an active reflux specification and a fixed duty has both replaced or deactivated, and logged, and the column's reset is logged; a fake fork record that carries a duty and a reflux flow: neither appears in any logged prompt.
+8. **Repair menu.** An item is added to the closed repair menu only if a stand-in test or a development run fired it before the tag. The note names that test or run for each added item.
+9. **Command flags.** `python -m sketch2sim.optim.spec_loop` also takes `--settings <workbook>`, `--run-folder <folder>` and `--marker <file>`, so that the chain command names every input and output. Stand-in test: a `--fake` run writes only into the given folder, and the marker is written and removed.
+10. **Dry run after export.** After `export_base`, the command runs `run_search --dry-run` on the new plain base folder. The objective gaps it names go into the run folder and the progress note. Stand-in test: the dry run is called with the base folder and its output is kept.
+11. **Registry entries P21.** Added on C-R's request (probes 21a and 21b), the same way as the P20 entries.
+
+The pointer in the brief's line 3 to files in a handover folder is replaced by `docs/optimization/sprint/PLAN.md` and `briefs/AMENDMENTS.md`.
+
+### B-S2: the new file `case_basis.py` (pushed by Wednesday 12:00)
+
+`sketch2sim/optim/case_basis.py` with `tests/optim/test_case_basis.py`. Pure functions: no HYSYS, no model call, no file read.
+
+- `mass_to_molar_feed(flow, unit, composition, basis, molecular_weights)`: a feed in kg/h or t/h, with a mass or mole composition, to kmol/h and mole fractions.
+- `to_kpa_abs(value, unit, gauge)`: kPa, bar or MPa, absolute or gauge, to kPa absolute; the atmospheric pressure is a DEFAULT constant with its citation.
+- `default_stages(alpha, x_distillate, x_bottoms, ...)`: the minimum stages by Fenske, times a DEFAULT multiple, the feed stage by Kirkbride, clipped to a declared DEFAULT range.
+- `default_reflux(alpha, x_feed, x_distillate)`: the minimum reflux by Underwood for a saturated-liquid feed, times a DEFAULT factor.
+- `alpha_from_boiling_points(tb_light, tb_heavy, pressure)`: a DEFAULT estimate of the relative volatility when no better value is at hand.
+
+Rules for the file:
+
+- Molecular weights and boiling points are arguments. No species list is chosen by hand; if a table is needed, it is one whole published table with one citation.
+- Every constant is marked DEFAULT with book, table and page, fixed in the file before any function is run on any case (RULES.md rule 19).
+- No purity conversion in code: the workbook holds a mole fraction.
+- No function is run on a test's values before that test's attempt 1 (RULES.md rule 18).
+
+Reasons: a drawing may give flows in a mass unit and pressures as gauge; a drawing may print no stage count; a column needs a start that follows from its own mixture. Stand-in tests with made-up inputs and round numbers: each conversion both ways; Fenske, Kirkbride and Underwood against a hand calculation written in the test; the clip at both ends of the range; a bad input (a relative volatility of 1 or less, a fraction outside 0 to 1, an unknown unit) raises a named error.
+
+The harness passes `images_b64` on only for the reader call of B-S1's value agent. The filler and the agents A1 to A3 send no image (RULES.md rule 16); a harness test asserts it.
+
+Then A2, A1 and A3 as briefed. A1 also runs offline, with the fake model, on the `base_reads.json` of the crop and of Oracle 3 once their base folders exist.
+
+The pointer in the brief's line 3 to files in a handover folder is replaced by `docs/optimization/sprint/PLAN.md` and `briefs/AMENDMENTS.md`.
+
+## 5. Rules for every stream (1 December 2026, about 21:00; all streams)
+
+**New rules in RULES.md, section 3 (one line each; the page has the full text):**
+
+- 15 (extended): a build session also does not read the publication a test is taken from, the run folder of a test attempt, any file of the sprint folder at an older commit than a branch head (`FACTS.md` before cdf6f11 and earlier versions of another stream's progress note included), or the files of Claude's auto-memory for this repository. Of `FREEZE.md` it reads only the Status, the table "Development cases", the section "Search profile, order and commands" and the rules of the freeze.
+- 16: no agent that proposes a specification, a search variable or a bound gets a drawing image; a reader call and a filter in code stand between, and what the filter drops is logged in `dropped_drawing_values.json`. The fork's record and script reach such an agent only through the same filter.
+- 17: after a test attempt stops, a build session gets only the public stop record (stage, error class, code file and line); a fix needs a committed failing stand-in test or development run first.
+- 18: nobody computes the output of a DEFAULT rule for a test before that test's attempt 1.
+- 19: a constant chosen by hand is a handbook value with book, table and page; a species table is one whole published table; features asked for by someone who had seen a test are listed in `KNOWLEDGE_FLOW.md`.
+- 20: no test value goes into a document, brief, amendment, prompt, progress note or request; a test is named by its name and unit types only; the advising session audits every push of the sprint folder.
+
+What a test drawing may give as a specification is FREEZE.md rule 5, as reworded on 1 December at 20:53 and at 21:10 (FREEZE.md, "Amendments to the rules"); printed results never reach a specification (FREEZE.md rule 6, RULES.md rule 16).
+
+**Progress notes.** A progress note names a test by its name and its unit types only (RULES.md rule 20). It holds no mixture, component or value of a test, no quotation of Haochen (write the date and time of his approval instead), and no path outside the repository other than the ones RULES.md itself names. A stream whose note holds more rewrites those lines at its next step and says so in one line. This applies now to the statements of A-S1 and A-S2 on what they read on 1 December: say that the section and the plan files were read once and that nothing of them is used, and name nothing of a test. Every other stream reads a progress note only at its branch head.
+
+**Requests through git.** A request is addressed to one stream by name, in the section "Requests to other streams" of the sender's progress note (C-R also writes its requests in `REHEARSALS.md`). At the start of every step: `git fetch`, then read the requests addressed to your stream with `git show origin/<branch>:docs/optimization/sprint/progress/<stream>.md` for each other stream, and in `REHEARSALS.md` once C-R's branch exists (or with `tools\sprint\status.py` once it exists). Answer each in your own note: done, with its commit, or refused, with the reason. Haochen is not the messenger.
+
+**Working folders.** One stream per folder. The first section of the progress note names the working folder and the branch. On machine A each session works in its own worktree folder; on machine B, B-S1 works in the main checkout and B-S2 in its own worktree folder; on machine C, C-R works in the main checkout (RULES.md section 6, which also names C-R's folders if it moves to machine B). A new account continues in the folder the note names and never switches to a branch that a worktree folder holds. A run of another stream's pushed commit uses the machine's main checkout, detached at that commit; nothing is edited or committed while it is detached.
+
+**Resume prompt.** The six-line prompt of RULES.md section 7, filled in, replaces the resume prompt of each brief (those say `git switch`, which fails when a worktree folder holds the branch).
+
+**Handover pointers.** Where a brief sends a session to files in a handover folder, read `docs/optimization/sprint/PLAN.md` and `briefs/AMENDMENTS.md` instead. A build session does not open the handover folder (RULES.md rule 15).
+
+**Merges, and what a stream does after one.** Three merges into `sprint/dec7`, each on Haochen's word: Wednesday 18:00, Friday 15:00 and Friday 21:00 (then the tag `rc1`); Saturday night only if a fix was made. Before a merge: the stream's own tests are green, its last step is pushed and its note is current. The advising session runs the full suite on machine A on the merged tree before it pushes. After a merge, a stream that needs merged code re-cuts its branch as `<branch>-r2` (then `-r3`) from the merged `sprint/dec7`, at a step boundary, never in the middle of a HYSYS step, and names the new branch in its note. B-S1 re-cuts at its first account switch after merge 1; C-R re-cuts after merge 1 for probe 21b. A stream that needs nothing merged stays on its branch.
+
+**The code freeze.** Where a brief says that test-facing code is frozen on Friday at 22:00, read: frozen by the tag `test-freeze`, set on Saturday by 10:00, at the latest 12:00 (RULES.md section 1). After the tag, general fixes only (FREEZE.md rule 9).
+
+**Checkpoint 1 (Thursday night).** If the cs4 front is missed: cut to cs4 only, and the tests become base-case attempts. If the cs4 front exists but the crop is late: the tests keep their full run if the crop or Oracle 3 reaches level L2 (RULES.md section 2.1) by Friday 15:00; otherwise they become base-case attempts.
+
+**Two permissions, approved by Haochen on 1 December at about 21:00.**
+
+- The chain command `tools\sprint\run_case.py` may end an AspenHysys.exe that it started itself: it takes a process census before and after the stage that starts HYSYS, records the process id that is new in its own second census, may end only that process, never any other, and logs it. This binds C-R, which writes the command, and every launch of it. Every other session keeps the old rule: it never ends a process it did not start through `HysysSession`; a HYSYS left behind is recorded and Haochen is asked.
+- Stream C-R may run the fork's paid model calls for its own development case, Oracle 3, without asking each time. This binds C-R and Oracle 3 only. Every other live model call (B-S2's checks L0 to L3, the agents on cs4, any other case) still needs Haochen's word in chat each time.
+
+**Test 3.** No reactor stream this week; a general reactor path is future work. Test 3 is "not attempted" unless a clean case is frozen in FREEZE.md later.
+
+## 6. The minimum target: the cs4 run driven by all four agents (1 December 2026, about 22:05; all streams)
+
+Set by Haochen on 1 December: the minimum target of the sprint is one cs4 run on HYSYS that all four agents drive (A1 variables, A2 strategy, A3 report, A4 self-correction), with the crash-recovery demonstration. A cs4 front made with the agents switched off is a step on the way, not a result. The two tests stay the stretch goal: when time is short, test work is cut first, never the minimum target. RULES.md section 1 holds the rule, the gates and the order of priority; PLAN.md, "Minimum target: gates and order" and "What is cut first when late", holds what happens when a gate is missed.
+
+This amendment gives the decisions, the definition of done and what changes for each stream. Where a brief or an earlier amendment differs from it, this amendment holds. The last line of amendment 5 (A-S3 from Thursday, without a brief) is removed: stream A-S3 has a brief now, `briefs/BRIEF_A-S3_self_correction.md`, and starts on Wednesday.
+
+### Decisions of 1 December
+
+Decided by Haochen at about 22:05:
+
+1. **What counts.** In the run of record each agent decides from the model. A1, A2 and A3 each give their result from the model, not from the fallback. A4 decides from the model after the crash. A fallback of A1, A2 or A3 makes the run a step. A fallback or an error of A4 at any other trigger does not fail the run; it is counted and reported.
+2. **Live model calls.** A standing permission on machine A, for cs4 only (the list "Live model calls" below). Sessions on machines B and C still ask before each live call.
+3. **Capacity.** (a) A-S3 starts on Wednesday 2 December as soon as A-S2 has run its one cs4 evaluation on HYSYS (target 14:00) and has parked, and takes A-S2's place as the second build session of machine A's account. (b) `case_basis.py` leaves B-S2; a short new stream, C-CB, writes it on machine C on Wednesday morning. B-S2 keeps sharing machine B's account with B-S1. (c) The advising session builds an integration tree of the cs4 path on Thursday at 20:00, and there are two more merge times for fixes of the cs4 path: Sunday 13:00 and Monday 07:00.
+4. **The reserve.** If the minimum target misses gate G4 (Thursday 20:00) or gate G5 (Friday 13:00), C-R parks and machine C's account runs one helper session for the minimum target. Test 2 may then be a base-case attempt.
+
+Decided by the advising session under earlier permissions:
+
+5. The crash drill may end the run's own HYSYS process once, by the identity-checked kill, and logs it. This rests on the permission of 1 December that a command may end the HYSYS process it started itself, and no other.
+6. In Wednesday evening's kill-check run Haochen ends the run's HYSYS once by hand.
+7. Machine A's Friday and Saturday nights go to agent-driven tries first. A paper search runs only in what is left.
+8. `evaluator.py` passes to A-S3 for the crash path, additive only, once A-S2 has run its evaluation and has named the lines of the crash path in its note.
+9. A4's settings: a cluster is 3 failed points among the last 10 search rows; a cooldown of 10 rows; at most 6 calls and 2 restarts by A4 per run; 600 s of A4 time per run; 120 s per try. They are listed in `KNOWLEDGE_FLOW.md` before the tag `test-freeze`.
+10. On the two tests all four agents are on, a labelled fallback is accepted and counted, and no drill is used.
+11. On cs4 the candidate handles and the constraints of A1 come from the skeleton file without bounds. The model decides which variables are searched and every bound. The paper says so.
+12. An A3 fallback makes the run a step. A3 may be added by running the same command again only when the folder holds no A3 record.
+
+Open (Haochen has not answered):
+
+- Whether the last slot on Sunday night may use the smaller search profile.
+- Whether a fix in the frozen `hysys\session.py` is allowed if the kill check shows a fault there.
+
+### The definition of done
+
+A run of record is one run folder on machine A for which every line below holds. The check command (A-S1, item 5) reads the folder and prints pass or fail for each line.
+
+1. **One command, one folder, one commit.** The folder `runs\cs4_min_<n>` was made by one launcher command: `run_search`, arm engine, `--agents on --live-llm --crash-drill-after K`, seed 1, the cs4 workbook's solve budget of 150 and Morris r of 4, a wall deadline of 4 hours, on cs4's run-6 plain base. The same command may be run again on the same folder, at the same commit, to resume after the wall deadline. The working tree was clean. The commit is pushed. Once the tag `sprint-freeze` exists it holds the commit (the commit is an ancestor of the tag: `git merge-base --is-ancestor`); the tag is set on Monday, and until it exists the check prints `tag pending` on this line and does not fail it. Exit code 0.
+2. **The pin and the call log.** `agents\model_pin.json` exists and has one entry per agent. The model is the one that the fork's configuration already uses; its id and settings were fixed at the first live call. Every line of `agents\llm_calls.jsonl` has `live` true and the pinned model, effort and output cap of its agent. No accepted try has a non-empty `stripped_params` (a lowered effort or a schema that was downgraded makes the run a step). Every agent record with source `llm` that this definition names (A1's, A2's, A3's, and A4's decision at the crash trigger) carries a `call_id` whose accepted try is a line of `agents\llm_calls.jsonl` with `live` true and the pinned model of its agent: a record without such a line does not count. `llm_calls.jsonl` holds exactly one `call_id` for each of A1, A2 and A3, and the counts of `agents\summary.json` equal those of `llm_calls.jsonl`.
+3. **A1 drove.** The `variables.json` that the search used is the output of one A1 record with source `llm`; its SHA-256 equals `variables_sha256` in the paper ledger. No variable has the provenance `default:a1_fallback`. The input that A1's prompt was built from (`agents\a1_input.json`) holds ids, handles, units, held flags, base values, constraints and objectives, and no key `lower`, `upper`, `class`, `confidence` or `justification`: so no bound written by hand can be in a prompt. Every variable held in the skeleton is still held. A1 was called once for the folder; a resume reused the stored file.
+4. **A2 drove.** The search record holds `e4.source` equal to `llm` and `e4.rules["kept"]` beginning with "A2:"; the A2 record has source `llm`. If the Morris result had no usable metric, A2 is not called and the run is a step. If A2's choice equals the default's, the run counts and the report says so.
+5. **A3 drove.** `a3_tradeoff.json` in the search folder has source `llm`; its recommended point is a point of `pareto_front.json` with `verified` true; A3's check passes again on the stored answer. The folder holds no A3 record with source `fallback`. A3 may be added by running the same command again on the finished folder only when the folder holds no A3 record yet.
+6. **A4 decided at the crash, from the model.** `a4_events.jsonl` holds one `crash_drill` line (the ended process id, its start time, the next eval id, the UTC time), at a search-row count K that lies after the last Morris row and in the middle third of the budget. The E1 ledger holds exactly one row with the events `crash` and `restart` with outcome `reopened`. The session log shows the old process ended and a new one started. One trigger of kind `crash` includes that row and has a decision with source `llm`, an `applied` line and an `outcome` line. At least 10 converged rows come after the crash row. At any other trigger, none of these fails the run: a fallback of A4 (a decision with source `fallback`), an error of A4 (an `a4_error` line), a trigger that was not asked because one of A4's two caps was reached or because the rest of the caps was kept for the crash trigger (`not_asked`, no A4 record), or a trigger found after the last row (`not_decided: search ended`). Each is counted in `a4_summary.json` and reported.
+7. **The search and the front.** All four phases have rows. At least 10 converged rows carry all three objectives. The search ended by a stop rule of the engine (`engine\loop.py`, lines 98 to 100), not by an error exit and not by a stop of A4. F1's re-solves of the front points pass and the F2 tables exist. At the end no AspenHysys.exe of the run is left, the protected hashes are unchanged and the marker is removed.
+8. **Counts.** `agents\summary.json` holds, for each agent: calls, tries, accepted on try 1, 2 or 3, fallbacks by reason, tokens, median and largest latency. The fallbacks of A1, A2 and A3 are zero. A4 has no fallback at the crash trigger; its fallbacks and errors at other triggers are counted by reason. Rejected tries are allowed; they are reported as the harness correcting the model.
+9. **What does not count.** A run with `--agents off`. A run in which A1, A2 or A3 has a fallback record. A run in which the decision at the crash trigger did not come from the model (a fallback, an error, or the trigger not asked). A run from a commit that `sprint-freeze` does not hold. A run at a smaller budget (open: whether the last slot on Sunday night may use the smaller search profile; if Haochen allows it, the paper states the budget). Each such run is kept and listed as a step, with the agents that did act from the model.
+10. **Honest reporting.** Every agent-driven run that was started is listed in the results index with its commit, its outcome and which agents acted from the model. The run with the agents off is shown as the comparison arm at the same budget. The paper says: on cs4 the search starts from an accepted base case (D1's run 6), not from the spec loop; on cs4 the list of candidate handles, the held flags, the base values and the constraints come from a skeleton file written by hand for cs4, without bounds, and the model decides which variables are searched and every bound; the crash is induced by the launcher's drill at a search row K that the command fixes, it is not a crash that happened by itself; the restart after the crash is code and A4 decides what follows; the crashed point is not solved again and counts as one failed point; every fallback and every error of A4 at another trigger is given with its count; a base case that will not converge and the relaxing of a limit are shown on the stand-in only; a failure cluster is reported when one occurs.
+11. **A check command decides.** `python -m sketch2sim.optim.record_check <run folder>` prints one line per item 1 to 8, checks the `call_id` links of item 2, and writes `record_check.json` into the folder. For the run of record the results index holds the SHA-256 of `agents\llm_calls.jsonl` and of `record_check.json`.
+
+### Record names (fixed now, so that the agents, the launcher and the check agree)
+
+| File | Written by | Owner of the code |
+|---|---|---|
+| `<run folder>\variables.json` | the launcher, from A1's result | A-S1 |
+| `<run folder>\agents\model_pin.json` (one entry per agent: model, effort, output cap, deadline per try) | the harness | B-S2 |
+| `<run folder>\agents\llm_calls.jsonl`, `<run folder>\agents\<agent>_<call_id>.json` (source `llm` or `fallback`, `fallback_reason`) | the harness | B-S2 |
+| `<run folder>\agents\a1_input.json` | A1 | B-S2 |
+| `<run folder>\agents\summary.json` | the launcher, from `summarize` | A-S1 calls, B-S2 owns `summarize` |
+| `<search folder>\a3_tradeoff.json`, `a3_tradeoff.md` | A3 | B-S2 |
+| `<search folder>\a4_events.jsonl`, `a4_summary.json` | the observer | A-S3 |
+| `<run folder>\session_log.jsonl`, the paper ledger, `record_check.json` | the launcher and the check command | A-S1 |
+
+### Live model calls: the standing permission on machine A
+
+Decided by Haochen on 1 December.
+
+1. On machine A, for cs4 only, the agents may call the model without asking each time: in the agent-driven runs (the smoke and the tries) and in the model checks without HYSYS.
+2. Per run: three tries for each call of A1, A2 and A3; A4's calls within its caps (at most 6 calls and 600 s per run, 120 s per try).
+3. The model checks without HYSYS: at most 20 calls in total, A1 to A4 together. A call is one agent call through the harness, with up to three tries; every limit of this list counts calls, and the call log shows every try. A-S3's check of A4 takes at most 3 of them; A-S1's checks of A1, A2 and A3 take the rest. Each of the two streams counts its calls in its progress note.
+4. The model is the one that the fork's configuration already uses (`sketch2sim\config.py`). No stream names another model. Its id and its settings are fixed at the first live call and written into every run folder (`agents\model_pin.json`).
+5. Every call is logged in its run folder.
+6. Sessions on machines B and C still ask Haochen in chat before each live call. The one exception stays C-R's calls for Oracle 3 (amendment 5).
+7. For cs4 on machine A this replaces the sentence of amendment 5 that the agents on cs4 need his word each time.
+
+### A-S3, self-correction (machine A; starts on Wednesday 2 December)
+
+1. Brief: `briefs/BRIEF_A-S3_self_correction.md`. Start prompt: `START_PROMPTS.md`. Start: Wednesday 2 December, as soon as A-S2 has run its one cs4 evaluation on HYSYS (target 14:00) and has parked (its note names the lines of the crash path), and A-S3's brief is pushed. A-S3 takes A-S2's place as the second build session of machine A's account. It is not a third session: A-S2 is resumed only if merge 1 shows a fault in its files, and A-S3 pauses for that time. A-S3 works in the worktree folder `C:\work\wt_a-s3`, on the branch `sprint/a-s3-correction`, on stand-ins first.
+2. First commit, pushed alone and also as the branch `sprint/a-s3-hook`: the keyword `e4_chooser` on the engine's `run_search` and `Search` (`engine\loop.py`, where line 285 calls `default_e4` today). It is pushed by Wednesday 16:00 if the stream started by 14:00, and in any case before merge 1. Merge 1 takes that branch. This is the one case in which a stream pushes a second branch.
+3. By Thursday 19:00, for gate G4: the crash path only. That is the observer with the crash trigger, the A4 agent (menu, check in code, labelled fallback), the actions continue, reset, restart and stop, the events log, and the crash drill. The cluster and base triggers, the integration test and the A4 part of the check follow by Friday 12:00.
+4. The menu is built in tiers: first continue, reset, restart and stop; then the bound shrink, applied at the boundary after the Morris rows; last the limit relax, on the stand-in only. Tiers 2 and 3 wait until a run of record exists.
+5. A stop chosen by A4 is a resumable stop of the launcher, like the wall deadline. The engine gets no new stop rule.
+6. A4's settings are those of decision 9. A trigger that comes after one of A4's two caps is logged as `not_asked` and makes no A4 record. The caps keep a reserve for the crash trigger: while a crash drill is set and its crash trigger has no decision line, a trigger of another kind is asked only if one call is left after it (calls made + 1 is below the cap of 6) and it cannot reach the time cap (A4 time spent + 3 x 120 s is below 600 s). Otherwise it is logged as `not_asked: reserved for the crash trigger` and counted. The caps of decision 9 do not change, and without a drill (on a test) nothing is reserved.
+7. With the launcher's switch for the tries of record, the observer ends the run before the next point when the crash trigger gets no decision from the model. A fallback or an error of A4 at any other trigger never ends a run: the search goes on, and the line is counted and reported.
+8. The crash drill ends only the AspenHysys.exe of the run's own `HysysSession`, once per run folder, through the identity-checked kill of `hysys\processes.py`. It logs the process id, its start time and the UTC time before it acts. It runs on cs4 only and never in a test's command.
+9. `evaluator.py` passes to A-S3 for the crash path once A-S2 has run its evaluation and has named the lines of the crash path in its note: additive only, the crash path only, each change written in A-S3's note. The rest of the file stays A-S2's. Because A-S3 pauses while A-S2 is resumed, the file has one editor at a time.
+10. A-S3 writes A4's prompt alone. The prompt holds fractions of an interval, counts and ids only: no value in natural units, no drawing, no text of any case.
+11. A-S3's own runs are two: the crash-only smoke with the drill (HYSYS, the agents off) and one model check of A4 without HYSYS (at most 3 calls). Both run detached in the worktree folder `C:\work\wt_a_runs` that RULES.md section 6 names, at a pushed commit or on the integration tree, never in A-S3's own worktree folder. One run at a time in that folder: A-S3 agrees the slot with A-S1 through the progress notes.
+
+### B-S2, agents A1 to A3 (machine B; from now)
+
+1. Order of work: the harness, then one live call through it (L0; on machine B, so on Haochen's word), then A2, then A1, then A3, then `summarize`. A2 is pushed by Wednesday 17:00, A1 by Thursday 18:00, A3 by Friday 11:00. The integration step of the brief (step 5) is due on Friday at 12:00, not at 18:00.
+2. `case_basis.py` is not B-S2's work any more (the list "C-CB" below). B-S2's test-side work waits until A1 to A3 are pushed: A1 offline on the crop and on Oracle 3 (amendment 4), and answers to C-R's requests.
+3. The harness, four additions. (a) It catches every exception of a model call, not only `LLMError` (a missing key raises `OSError`, `llm.py` line 91; two errors of the client are passed on as they are, lines 710 and 822), and labels the try `llm_error`. (b) The call runs in a daemon thread, so that a call past its deadline cannot hold the launcher open. (c) `model_pin.json` has one entry per agent (model, effort, output cap, deadline per try), so that A2 and A4 can have a short deadline and a lower effort; HYSYS is held while they think. A4's deadline is 120 s per try (decision 9). (d) A try whose `stripped_params` is not empty (a lowered effort, a schema downgraded to `json_object`) is a failed try with the reason `pin_not_kept`, and is logged.
+4. The pin. The model is the one that the fork's configuration already uses; B-S2 names no other. The entries of the pin are written into B-S2's note before L0 and are fixed at L0, the first live call. L0 also shows that the model takes the strict schema at the pinned effort with nothing stripped. If it does not, B-S2 says so the same hour, and the pin is set to what the model accepts before any other live call.
+5. A1, cs4's path first (a skeleton file is given), then the slot path. A1 itself drops `lower`, `upper`, `class`, `confidence` and `justification` from a skeleton before it builds a prompt, and writes what the prompt was built from to `agents\a1_input.json`. A variable that the skeleton holds stays held; `keep` false means held at its base value, never removed. The registry check accepts the kind of entry that E1's write uses for the handle; the mapping found goes into the progress note.
+6. A3's number check: a number written with fewer digits passes when the table value rounds to it at the digits written. The counts that a text may state (front points, objectives, variables) are added to the tables as cells, so that a count is checked like any other number.
+7. A new small file, `agents\live_check.py`: it runs one agent (A1, A2 or A3) once on a stored run folder, without HYSYS, and prints only the outcome, the error classes and the field names. B-S2 checks on Wednesday whether a stored search folder can be read back into the screening result that A2 needs, and says so in its note.
+8. The model checks without HYSYS run on machine A, not on machine B (A-S1, item 6). B-S2 gets back error classes and field names only. So the session that writes A1 never sees cs4's hand-written bounds.
+9. B-S2 keeps sharing machine B's account with B-S1. When the account is used up, Haochen switches it.
+
+### C-CB, case basis (machine C; Wednesday 2 December, 09:00 to 13:00)
+
+1. `sketch2sim\optim\case_basis.py` and `tests\optim\test_case_basis.py` move from B-S2 to a short stream of their own, C-CB: machine C, beside C-R on machine C's account, branch `sprint/c-cb-case-basis` cut from `sprint/dec7`, worktree folder `C:\work\wt_c-cb`, stand-ins only. It pushes by 13:00, is merged at merge 1 and then stops. Start prompt: `START_PROMPTS.md`. Every constant of the file needs a citation that the session has read itself, so before 09:00 Haochen copies the textbook PDF and the handbook folder to machine C, to the same places as on machine B, with hash checks. This replaces the lines of `setup/MACHINE_SETUP.md` that give machine C neither. If the books are not there, C-CB builds first what needs no constant, pushes no constant without its citation, and its push time moves.
+2. It owns those two files and its progress note `progress\C-CB.md`. It follows amendment 4's text for the file without change: the same functions, the same argument names, the same rules. Where a brief or an earlier amendment names B-S2 as the writer of `case_basis.py`, read C-CB.
+3. It is a build session under every rule. It is a new session and reads the sprint documents only at the head of `sprint/dec7` (RULES.md rule 15). It opens no test file. RULES.md rules 18 and 19 bind it: no function is run on a test's values, and every constant is a handbook value marked DEFAULT with book, table and page.
+4. It starts no HYSYS and makes no model call. For that morning machine C runs two build sessions on one account: C-R in the main checkout, C-CB in its worktree folder.
+5. The file is never written by A-S1 or A-S2: it holds DEFAULT rules that decide inputs of a new flowsheet, and those two streams read the earlier text that amendment 2 names. For the same reason neither of them writes any DEFAULT rule or any prompt.
+6. B-S1 keeps its stub until merge 1, as amendment 4 says.
+7. After C-CB has stopped, a request for a change of the file is addressed to C-CB in the sender's progress note. The advising session then reopens the stream with the resume prompt of its note: on machine C only while C-R is paused at a step boundary, or on another account where it is the second session, never in the session of A-S1 or A-S2 (RULES.md section 8).
+
+### A-S1, launcher (machine A; from now)
+
+Amendment 3's items 1 to 4 are done (70f1118). Item 5's measurements are in A-S1's note (bc307c5), with one proposed change of the new-case profile that waits for Haochen's answer; nothing more of item 5 is done before step 7. That answer is needed by Friday 21:00 (the tag `rc1`); if the profile changes, FREEZE.md, "Search profile, order and commands", is updated before the tag `test-freeze`. Item 6, the paper searches, runs only in HYSYS slots that no agent-driven try needs: random seed 1 first.
+
+1. **Wednesday: base values for A1 without HYSYS.** The launcher reads the variables before HYSYS starts (`run_search.py`, the parse at line 823, the session's start at line 1169), so A1 must run before that and cannot read the base on HYSYS. Either the launcher builds A1's reader from the skeleton's `initial` values, which step 3 of the brief checked against run 6's read-backs, or the export writes `base_reads.json` into a new folder `runs\cs4_base_run6b`. A-S1 chooses and says which in its note.
+2. **Wednesday evening, after the smoke with the agents off: the kill check.** One short run (arm random, budget 12, 20 minutes). Haochen ends the run's own AspenHysys.exe once by hand (decision 6); its process id is in the marker. Recorded: whether the ledger holds one row with a crash and a restart `reopened`, whether the run reached its budget, the time the restart took, any licence message. Then, if the smoke passed, milestone 4 (the full search with the agents off) runs unattended.
+3. **Thursday: step 7 now**, behind a module seam like `frame_module`, with stubs that have the signatures of the B-S2 brief, section 7.
+   - A1 runs before the variables are parsed, once per run folder; a resume reuses `<run folder>\variables.json` and never calls A1 again.
+   - A2's chooser goes to the engine through `e4_chooser`.
+   - A3 runs after F1, and when the same command is run again on a finished folder that holds no A3 record.
+   - The A4 observer goes into `monitor.guarded_search` in both arms.
+   - `--crash-drill-after K` (decision 5); the launcher logs the row count of the base row and the Morris rows, 1 + r x (d + 1).
+   - A stop of A4 gets its own exit code and is resumable.
+   - A switch for the tries of record, so that no HYSYS time is spent on a run that cannot count. With it the run ends at once when A1, A2 or A3 takes its fallback, and when A4 takes its fallback at the crash trigger (the launcher passes the switch to A-S3's observer, which does that part). An A4 fallback at any other trigger does not end the run. On a test the switch is off. In the agents-on smoke it is off too, so that every fallback is seen and listed.
+   - With `--live-llm` the launcher refuses to start when the client's time limit (`sketch2sim.config.LLM_TIMEOUT`) is longer than the longest deadline of the pin; the refusal names the environment variable to set in the shell.
+   - A-S1 wires calls and flags. It writes no prompt and no DEFAULT rule.
+4. **Friday morning.** One review agent over the agent hooks and over A-S3's crash path, before the first HYSYS run with the agents. Then the agents-on smoke, run detached from the integration tree (in the worktree folder that RULES.md section 6 names for A-S1's detached runs): Morris r 2, budget 50, the drill after search row 25, 60 minutes. A-S1 never re-cuts from the integration tree and commits nothing on it.
+5. **By Friday 15:00: the check command.** `sketch2sim\optim\record_check.py` with `tests\optim\test_record_check.py`: it prints lines 1 to 8 of the definition for a run folder, calls A-S3's `check_a4` for the A4 lines and B-S2's `summarize` for the counts, checks the `call_id` links of line 2 (an agent record with source `llm` and no live line in `llm_calls.jsonl` fails), prints `tag pending` on line 1 while the tag `sprint-freeze` does not exist, and writes `record_check.json`. Test: one stand-in folder that passes, and one folder for each line that fails it, among them a folder whose A2 record says `llm` and has no line in the call log. One more stand-in folder holds an A4 fallback at a trigger that is not the crash trigger: it passes, and the count is printed.
+6. **Thursday 14:00 to 19:00: the model checks without HYSYS**, on machine A, under the standing permission (at most 20 calls in total, of which A-S3's check of A4 takes at most 3), run detached at B-S2's and A-S3's pushed commits, into `runs\cs4_agentcheck_*`: A2 on milestone 4's Morris result, A3 on milestone 4's front once it is pushed, A1 on cs4's base values. They also show that the key is found from the folder the tries will start from. A-S1 makes the worktree folder for detached runs once (`C:\work\wt_a_runs`, by `git worktree add --detach`; RULES.md section 6) and says so in its note; Haochen copies `.env` there himself. A-S3 uses the same folder for its two runs, one run at a time. A-S1 writes only the outcome, the error classes, the field names and the number of calls into its note.
+7. **The tries.** From Friday after merge 2 until Sunday 18:00, each from a pushed commit, each listed in the results index with its outcome. Until the results index per case exists, the index is the section "Tries" of A-S1's progress note: a try gets its row when it starts (folder, commit, command) and its outcome when it ends, so that a try stopped by hand is listed too. Folders `runs\cs4_min_<n>`. Friday and Saturday nights go to a try first (decision 7). Before the first full try A-S1 shows on the stand-in that the cs4 settings (budget 150, Morris r 4, backbone 15 per run) give rows in all four phases for 7 and for 8 searched variables (at the new-case profile the last phase got no rows at most counts of variables: A-S1's note at bc307c5). If they do not, it proposes one change of the cs4 workbook's settings in its note, for Haochen's word, before any try.
+
+### A-S2, screening CapEx (machine A)
+
+1. No new work. Its one cs4 E1 on HYSYS runs on the last green commit; the target is Wednesday 14:00.
+2. Then it parks: its note names the lines of `_raise_if_crashed`, `_recover_crash` and `_restart_base` in `evaluator.py` at its branch head and says that it made no edit there; what is still open of amendment 3 is listed in the note; the branch is pushed. `evaluator.py` then passes to A-S3 for the crash path (decision 8), and A-S3 takes A-S2's place on the account.
+3. A-S2 is resumed only if merge 1 shows a fault in its files. One check is known: A-S1 runs its F1 replay test on the merged tree (a point with a failed sizing inside the Morris rows must pass F1's replay; commit 04d7967 is meant to give that). While A-S2 is resumed, A-S3 pauses.
+4. A-S2 writes no DEFAULT rule and no prompt for a new flowsheet after this amendment. One rule of amendment 3 is still open: the CO2e of a refrigeration load. A-S2 has written it and built it behind a switch that is off (`metrics_engine.REFRIGERATION_CO2E_APPROVED`, commit 6f40754; the proposal is question 3 of its note). It writes nothing more for it. Haochen's answer is needed before A-S2 parks, so that A-S2 turns the switch on, or leaves it off, in its last commit; after A-S2 has parked, a change of the switch is asked of Haochen (RULES.md section 4). While the switch is off, a point with a refrigeration load stays a failed evaluation under amendment 1, rule 4, counted in the report.
+
+### B-S1, spec loop (machine B)
+
+1. Its steps do not change. It keeps sharing machine B's account with B-S2; when the account is used up, Haochen switches it.
+2. Its requests to B-S2 wait until A1 to A3 are pushed. Its requests to A-S1 wait behind A-S1's step 7.
+3. `case_basis.py` arrives at merge 1 from the stream C-CB.
+
+### C-R, rehearsal (machine C)
+
+1. Its steps do not change while the gates of the minimum target hold.
+2. Its requests to B-S2 wait until A1 to A3 are pushed. A request about `case_basis.py` goes to C-CB.
+3. On Wednesday morning C-CB works beside C-R on machine C's account, in its own worktree folder. C-R keeps the main checkout and is the only stream that starts HYSYS on machine C.
+4. C-R is the named reserve (decision 4). If the minimum target misses gate G4 (Thursday 20:00) or gate G5 (Friday 13:00), C-R parks at a step boundary and machine C's account runs one helper session for the minimum target, until its piece is pushed. The helper is a new build session under every rule of RULES.md (rules 15 to 20 bind it): it has seen no test value, and it is neither the custodian nor a reader of test attempts. It edits only the files whose row in RULES.md section 4 the advising session has moved to it, in the worktree folder `C:\work\wt_helper`, on a branch of its own that the advising session names. It works on stand-ins only: it starts no HYSYS, makes no live model call and reads no folder `runs\c_test*`. It never works in the session of A-S1 or A-S2. Test 2 may then be a base-case attempt; that is settled before the tag `test-freeze`, and FREEZE.md then holds its command line.
+
+### Advising session
+
+1. Tonight: this amendment, the edits to RULES.md and PLAN.md, the brief of A-S3 and the start prompts of A-S3 and C-CB, pushed after the audit of RULES.md rule 20. Gate G1 needs the brief on origin by Wednesday 12:00.
+2. Thursday 20:00: the integration tree `sprint/int-cs4-1` from the pushed heads of A-S1, A-S3 and B-S2, with `tests\optim` run on it. It is never merged. Nobody commits on it and nobody re-cuts from it. A fix goes on its owner's branch; the advising session then builds a new tree under the next number.
+3. Two more merge times for fixes of the cs4 path: Sunday 13:00 and Monday 07:00, before the tag `sprint-freeze`. Like every merge, each happens on Haochen's word (RULES.md section 6).
+4. The settings of A4 (decision 9) are listed in `KNOWLEDGE_FLOW.md` with the date of the decision, before the tag `test-freeze`.
+5. If merge 1 shows a fault in A-S2's files, the advising session tells Haochen. A-S2 is then resumed with the resume prompt of its note, and A-S3 pauses at a step boundary until A-S2 has pushed its fix.
+6. `KNOWLEDGE_FLOW.md` also lists, before the tag `test-freeze`: the five functions of `case_basis.py` with each of their DEFAULTs (the file was asked for by a planner who had seen the tests; RULES.md rule 19); and every rule or setting that a test run uses and that A-S1 or A-S2 wrote or proposed, each with the date of its approval (for example the screening class defaults, the refrigeration fallback of `utility_for_duty`, the CO2e rule of a refrigeration load if it is switched on, the feed-cost exclusion, the frame margin, any change of the new-case profile).
+7. Before the tag `test-freeze`, a dated entry under FREEZE.md, "Amendments to the rules": the reserve rule and the cut list of PLAN.md may turn a test into a base-case attempt, as checkpoint 1 may, and its command line is then rewritten before the tag; the results index of the minimum target is the log of FREEZE.md rule 13 for machine A's cs4 tries. `setup/MACHINE_SETUP.md` gets the copy of the textbook PDF and the handbook folder to machine C (list "C-CB", item 1).
+
+### Rules for every stream
+
+- On machine A an agent-driven try comes before any paper search and before any fix check for a test.
+- A fix for cs4 made after the tag `test-freeze` in a file that the tests also run is a general fix under FREEZE.md rule 9. It is logged. A test attempt uses it only as a logged fix commit (FREEZE.md rule 8).
+- On a test, all four agents are on, a labelled fallback is accepted and counted (RULES.md section 2.1) and no drill is used. `--crash-drill-after` never appears in a test's command.
+- A live model call needs Haochen's word in chat, as before, with two standing exceptions: the calls on cs4 on machine A that the list "Live model calls" above gives, and C-R's calls for Oracle 3 (amendment 5).
+- No session ends a HYSYS process that it did not start. The crash drill ends only the process of its own run, once (decision 5).
+- Each stream records this amendment in its progress note under "Decisions received".
+
+## 7. Wednesday starts at 13:00; two streams start on machine A on Tuesday night (1 December 2026, about 22:45; all streams)
+
+Decided by Haochen on 1 December, late evening: machines B and C are available from Wednesday 2 December, 13:00, and he is away until then. Work on machine A goes on through the night and the morning without him. Where this amendment differs from `RULES.md`, `PLAN.md`, `START_PROMPTS.md`, `setup/MACHINE_SETUP.md` or an earlier amendment on Wednesday's times, or on where a stream runs, this amendment holds.
+
+1. **B-S2 runs on machine A.** The agents A1 to A3 and their harness are built on machine A from Tuesday night, in the stream's own worktree folder, on the branch `sprint/b-s2-agents`. The stream never starts HYSYS. Its model checks fall under the standing permission for machine A (amendment 6). A live call needs the key file in the folder it runs from, and only Haochen copies that file; so everything before the first live call is done on stand-ins, and the first live call waits for Wednesday 13:00. Machine B runs B-S1 only.
+2. **A-S3 starts on Tuesday night**, on stand-ins. It does not edit `evaluator.py` until A-S2's note says that A-S2 has run its evaluation and has parked.
+3. **A-S2's evaluation.** A-S2 runs its one cs4 evaluation on HYSYS on Wednesday morning with its one-off driver `tools/hysys_probes/screening_e1_cs4.py` (approved by Haochen on 1 December; one review before it runs; frozen after), under the light gate, and then parks. The CO2e rule of a refrigeration load (the electricity of the refrigeration machine: the duty divided by a COP built from rows of the settings template) is approved; its switch is on.
+4. **Four build sessions on machine A.** Until A-S2 has parked, machine A runs four build sessions on one account (A-S1, A-S2, A-S3, B-S2). This is an exception to `RULES.md`, section 8, for this night and morning, when nobody can switch accounts. The advising session looks in at about 02:10, 07:10 and 12:10 and resumes a session that the usage limit stopped. Every session commits and pushes after every step, as always.
+5. **Wednesday from 13:00.** Haochen sets up machines B and C with the setup page. He copies the textbook PDF and the handbook folder to both; the copy is right when the PDF has 66800369 bytes and the SHA-256 `E87D786FA7BFC60498888292B35667C7930039B59312A316FF01ABC247C27929`, and the handbook folder holds 338 files with 537651622 bytes in all. He makes the licence check with HYSYS open by hand on all three machines; no stream on machine A starts HYSYS between 13:00 and 15:00 on Wednesday. He copies the key file himself into the folders on machine A that the streams name in their notes. Then B-S1 starts on machine B (about 14:00), and C-R and C-CB start on machine C (about 14:30). The clock times of Wednesday morning in the other documents no longer apply.
+6. **Merges on Wednesday.** Merge 1 stays at 18:00 for the streams of machine A (A-S1, A-S2, A-S3's hook, B-S2). A second small merge, 1b, at about 21:30, after the kill check, brings C-CB's `case_basis.py` and B-S1's first pieces. Each merge needs Haochen's word and a green suite on machine A.
+7. **Gate G1** moves to Wednesday 14:00: the harness is pushed, and the first live call is accepted once the key file is in place. The other gates keep their times.
+8. **Two points decided by the advising session**, which Haochen left to it on 1 December: the last full slot on Sunday night may use the smaller search profile if no full run has passed by Sunday 18:00, and the paper then says so; a fault that the kill check shows in the frozen `hysys/session.py` may be fixed there by A-S3, as a small reviewed change with a stand-in test, logged, and after the tag `test-freeze` as a general fix under `FREEZE.md`, rule 9.
+9. **A fourth computer without HYSYS** is not a build machine: the run-folder, evaluator and session code use Windows-only modules, and every path and command of these documents is for Windows. It may serve the custodian's chat and the writing of the paper, which need no repository.

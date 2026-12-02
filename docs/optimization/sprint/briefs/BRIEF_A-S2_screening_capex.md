@@ -2,7 +2,7 @@
 
 Written 1 Dec 2026 for a build session (Opus, maximum effort). Follow it literally. Where it says "check", read the code first; line numbers are from commit cfd9cc3 on `sprint/dec7`.
 
-Plan: `C:\work\S2S_handover_2026-11-29\SPRINT_PLAN_2026-12-07.md`. Corrections: `SPRINT_EXECUTION_STATE.md` in the same folder. Read both before step 1.
+Plan: `docs/optimization/sprint/PLAN.md`. Amendments: `briefs/AMENDMENTS.md`. Read both before step 1.
 
 ## 1 Goal
 
@@ -153,7 +153,7 @@ Step 8. HYSYS confirmation (section 5).
 
 - A-S1 (launcher): A-S1 defines the "plain base folder" (A-S1 brief section 7.1, pushed as `docs/optimization/sprint/BASE_FOLDER.md`). A-S2 reads from it, read-only: `plain_base.json`, `d0_record.json` (`structure_operations`: type and ports per operation), `spec_manifest.json` (`units[*].stages.value`, `energy_streams{condenser, reboiler}`, compressor `specs.efficiency`), `gate_record.json`. There is no `d1_record.json` in the folder; `units_from_d0` and the column data must come from these files only. A-S1 builds the engine with `MetricsEngine(settings=..., plan=..., cost_table=screening_sizing.build_cost_table(screening_sizing.units_from_d0(d0_record)), costing_scope="screening")`, and calls `hv_frame.fixed_frame(base_row["metrics"])` once after the base row, then `hv_frame.hypervolume_curve` when writing the front. A-S1 records the frame hash in the ledger header.
 - B-S1 (spec loop, new cases): writes the same plain base folder; its `d0_record.json` holds each unit's TypeName and ports, and its `spec_manifest.json` each column's stage count and condenser/reboiler energy streams.
-- Paper frame: `hv_frame.py` is the only definition of the normalisation and reference; A-S1's `paper_log.py` calls it. The margin 0.5 is proposed; Haochen confirms it before A-S1's milestone 4. A-S2 also gives `screening_sizing.utility_for_duty(settings, process_in_C: float, process_out_C: float, *, heating: bool) -> str`: the cheapest utility row of the workbook whose supply temperature clears the process end by the DEFAULT 10 K approach; refrigeration is refused with a named error.
+- Paper frame: `hv_frame.py` is the only definition of the normalisation and reference; A-S1's `paper_log.py` calls it. The margin 0.5 was approved by Haochen on 1 December (`briefs/AMENDMENTS.md`, amendment 1, rule 3). A-S2 also gives `screening_sizing.utility_for_duty(settings, process_in_C: float, process_out_C: float, *, heating: bool) -> str`: the cheapest utility row of the workbook whose supply temperature clears the process end by the DEFAULT 10 K approach; refrigeration is refused with a named error.
 - B-S2 (agents): A3 may cite only numbers from the F2 tables; the screening flags and `capex_basis` are in those rows.
 - Workbook: A-S2 owns the template code; A-S1 builds its cs4 search workbook from the template after step 2 is pushed. Tell A-S1 in both progress notes when step 2 lands.
 

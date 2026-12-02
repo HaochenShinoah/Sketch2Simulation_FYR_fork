@@ -52,7 +52,7 @@ Keep the strict cs4 path as a second column, reported where it can be computed.
 
 ## base_case_for_tests
 
-Route B is the faster and more robust choice: a light "specify and fix" loop on the existing HysysSession. It takes about 2 to 2.5 days of building and 3 to 5 HYSYS runs, and it is split into parts so two sessions can build it at once.
+Route B is the faster and safer choice: a light "specify and fix" loop on the existing HysysSession. It takes about 2 to 2.5 days of building and 3 to 5 HYSYS runs, and it is split into parts so two sessions can build it at once.
 
 Route A means lifting D1's cs4 caps and having an agent write the 21 KB strict manifest plus three other files. The scope report puts the cap-lifting alone at 4.5 to 8 days. The generic D1 path (m1-d1-2) has never run on HYSYS. D1 is also one-shot: it has no repair (COLUMN_RETRIES=0, no D1.2), so one bad spec is an error exit.
 
@@ -146,48 +146,24 @@ About 30 h in total, across 2-3 parallel sessions, can finish by Saturday on sta
 
 ## simple_test_cases
 
-ES22 is still the best first test. I opened every drawing that looked smaller (ES03, ES13, ES26, ES32, ES41, ES43, ES54), and none is simpler. Each needs absorbers, multistream exchangers, refrigeration loops, three-phase separators or several columns. ES22 has six units, one column, a binary on Peng-Robinson, no reaction and no recycle, and its conditions are printed on the drawing. It has real trade-offs: reflux against stages, and column pressure against compression power.
+Redacted on 1 December 2026. As first committed (075121c), this section held the case-selection reader's notes, with values printed on test drawings. A build session must not see such values, so the notes were taken out of the repository's working files. The earlier text stays visible in the git history; FREEZE.md records this under Disclosures. What a build session may know about a test case is its name and its unit types, as written in RULES.md section 2 and PLAN.md.
 
-The best second test is ES46 (cumene). Apart from a conversion reactor, it has cs4's shape: SRK, aromatics, a benzene recycle and one column. The alternate is ES44 (MEK, no recycle), but it brings NRTL with hydrogen, which would first need a development variant.
+What the selection found, without any test value:
 
-A second oracle from the examined cases is not worth it: ES29 costs 2.5-5 days and has two columns. Use cs4 alone, plus a cropped drawing of cs4's separation section.
+- Test 1 (ES22): two compressors, two coolers, a flash drum, one distillation column with a total condenser; no reaction, no recycle. No smaller drawing of the test set was simpler: the others need absorbers, multistream exchangers, refrigeration loops, three-phase separators or several columns.
+- A test case with a liquid-phase reactor and a recycle was judged too much for the sprint; a case with a new property package would first need a development variant.
+- Worked textbook projects may serve as development cases only, never as tests.
+- Development cases: cs4 and a crop of its separation section. The crop covers the steps from a drawing to a base case for a small flowsheet with one column, at almost no cost, and looking at its answer stays allowed.
 
-An ideal outside case would be a published journal or textbook process diagram (not a HYSYS tutorial file) with 4-10 units, Peng-Robinson hydrocarbons, and one column with a compressor or pump. Its feed and product specification should be printed on it, it should be frozen before building starts, and it should not be another propylene/propane splitter.
+General capabilities that the new-flowsheet path needs for cases of this kind (they are requirements, not test values):
 
+- a column with a total condenser;
+- a stage count and a feed stage taken from the drawing when it prints them, and set by a general rule when it does not;
+- compressors, pumps, heaters and coolers specified only from printed pressures and temperatures;
+- cost rows by equipment class, with a stated rule for a size outside a cost curve's range (otherwise CapEx stays empty and the three-objective search cannot start);
+- deadlines on column solves, because a column with many stages can converge slowly or fail at search points.
 
-**findings**
-
-- 1 ES22 propylene/propane splitter (Established/ES22/ES22.png; human_review/ES22/README.md). Units: K-1, C-1, K-2, C-2, F-1, T-1 (150 stages, feed stage 90). Printed: feed 272.2 kmol/h (0.5999/0.4001, 21.11 C, 101.33 kPa), every T/P, the duties, RD 2,293, RB 2,575, D 0.9899. Risks: reflux ~14, comma decimals, total condenser. Variables: interstage pressure, cooler temperatures, column pressure, reflux, stages.
-- 2 ES46 cumene (out_cases.txt line 365-380): about 20 tags (tanks, pumps, heaters, one liquid-phase reactor, coolers, a flash, one column, valves) and one benzene recycle (about 43 t/h against 8.4 t/h fresh). The drawing has a stream table and T/P tags. Risks: D1 writes only vapour-phase reactions (specification.py:256), so two conversions are needed. Variables: benzene/propylene ratio, reactor T/P, flash pressure, reflux, stages.
-- 3 ES44 MEK (Established/ES44/ES44.png): about 19 tags and no recycle. It has a reactor R-210, flash H-220 and column D-310 with a condenser, drum and reboiler. Printed: T in C, P in atm, and an 11-stream kg/h table (about 99% conversion visible). Risks: NRTL+H2 is new, blower G-212 sits on the heating-medium loop, small print, many control valves. Variables: flash T, column P, reflux, stages.
-- 4 EM24 gamma-valerolactone (out_cases.txt 251-264): no new unit type and one recycle, but two columns and no conditions printed. NRTL for LA/GVL/H2 is unverified, the columns probably run under vacuum, and the plant is about 85 kg/h, below the cost curves. D1 refuses more than one column today: specification.py:2657-2658 'D1 specifies one column at M1'. Not before Monday.
-- 5 ES27 naphthalene (out_cases.txt 36-45): no reaction, but three columns. There are no stream data, and the feed composition must come from the user. 6 cs1 crude desalting (out_cases.txt 140-152): 5 units, but a proxy crude, a three-phase separator and almost nothing to search. Both are worse than ES22 for this sprint.
-- Simpler-looking drawings I opened and rejected: ES26 (multistream E101 and a refrigeration loop), ES32 (three-phase separators, live crude, no conditions), ES54 (TSA, refrigeration, chilled-water and cooling-water loops), ES03 (expander, 4 columns, heat integration), ES43 (absorber, component splitter, recycle), ES13 (2 absorbers), ES41 (2 strippers, sour water). Process test sets.xlsx marks ES22 'Medium'; ES56 is noted 'Used as oracle'.
-- CapEx for ES22 is shaped by cs4. The compressor class is tied to cs4's tags (settings/capex_inputs.py:42-46 'C-101A/B'), and ES22's compressors are about 300 kW (K-1 1,081,584 kJ/h), below the 450 kW floor the reports cite. sizing.py:932 never extrapolates. Without a generic rule for unpriced units, ES22's CapEx stays null and the three-objective search cannot start.
-- ES29 and ES49 are worked Turton projects (CASE_SELECTION_2026-12-01.md, checker paragraph), so they may serve only as development cases. ES29 costs 2.5-5 days and has two columns (out_cases.txt 23-34). A cropped cs4 separation section (C-101, V-102/V-103, T-101) covers the steps from drawing to base case for ES22's shape, at near-zero cost, while looking at the answer stays allowed.
-
-**fastest path**
-
-- Tonight: Haochen freezes ES22 and ES46 (ES44 as the declared fallback) in a dated git commit, with an answer sheet listing which questions may be answered and from what sources. This happens before any test-specific building. 1 h.
-- Draw the cs4 separation-section crop (compressor, flash, T-101) as a development case and run the generic drawing-to-base-case path on it against probe16_cs4_oracle.hsc. 5-7 h plus 2 HYSYS runs.
-- Generalise for ES22's shape: total condenser, stage count and feed stage read from the drawing, PR binary, compressor/cooler specs from printed P/T only, and generic compressor/column CapEx rows with out-of-range values flagged. 8-12 h.
-- ES22 from the drawing and workbook alone: D0, D1 and E1, then Morris plus BO over interstage pressure, column pressure, reflux and stages. Compare with the printed duties and reflux only afterwards. 6-8 h plus runs.
-- Conversion reactor in D1 (user-typed conversion, liquid phase), shown first on a cs4 variant with R-101 as a conversion reactor. Development only. 6-10 h.
-- Run ES46 from its drawing: recycle closure by rule, SRK, one column, two conversion reactions. 6-8 h plus runs. If the reactor path is not working by Friday night, switch to the pre-frozen fallback.
-- Write the comparison sheets: the system's base case and Pareto points against the printed numbers, and the questions asked and answers given. 2-3 h.
-
-**risks**
-
-- ES22's drawing prints the answer (reflux, boil-up, duties). Reading anything beyond the feed and the distillate target as a specification would count as pre-feeding; use it only for comparison afterwards.
-- 150 stages at reflux ~14 may converge slowly or fail at search points. Every evaluation is expensive, so budget the BO points and set column deadlines.
-- Both compressors fall below the Turton range. Without a declared policy for unpriced units, CapEx stays null and the search refuses to start, as it does on cs4 today.
-- ES46 is the schedule risk: a liquid-phase reactor, two reactions and a large benzene recycle are all new on a fresh case. Keep a frozen no-reaction fallback.
-
-**decisions for haochen**
-
-- Freeze ES22 plus ES46 as the two tests tonight, with ES44 declared beforehand as the fallback? Recommended: yes, in a dated commit before any test-specific code.
-- Where may ES46's reactor conversion come from? Recommended: an outside source named in the answer sheet before the run, never the drawing's own stream table.
-- Second oracle: an examined case (ES29) or cs4 plus a cropped cs4 separation-section drawing? Recommended: cs4 plus the crop, because ES29 costs 2.5-5 days and has two columns.
+The rule that follows from the selection: a test drawing prints results (reflux, boil-up, duties). Reading anything of that kind as a specification would be pre-feeding; such values are used only for comparison after the run (FREEZE.md rules 5 and 6).
 
 ## native_search
 

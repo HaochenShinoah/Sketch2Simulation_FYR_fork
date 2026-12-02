@@ -1,0 +1,2264 @@
+"""Stream A-S3: the ``e4_chooser`` hook that agent A2 needs, and (later steps) agent A4.
+
+Stand-ins only: no test starts HYSYS (``fake_hysys.no_real_hysys``) and no test makes a
+live model call. The search here is the analytic stand-in of the four-phase tests, with
+three made-up candidates on [0, 1]; no number of a case is used.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from sketch2sim.optim import monitor
+from sketch2sim.optim.agents import a4_correction as a4
+from sketch2sim.optim.engine import loop
+from sketch2sim.optim.engine.config import ConfigError, E4Fields, default_e4
+from sketch2sim.optim.engine.harness.standin import StandInEvaluator
+from sketch2sim.optim.engine.record import SearchRecord
+from sketch2sim.optim.engine.screening import ScreeningResult
+from sketch2sim.optim.engine.space import Candidate
+from sketch2sim.optim.evaluator import EvaluatorStop
+from sketch2sim.optim.hysys import SessionError
+
+from . import fake_hysys as fake
+from .a_s3_helpers import (
+    VARIABLES,
+    Clock,
+    FakeEvaluator,
+    FakeHarness,
+    FakeSession,
+    RecordingHarness,
+    ScriptedDecider,
+    answer,
+    at_fraction,
+    decision,
+    e1,
+    killing,
+    opens,
+    request,
+    row,
+    spending,
+)
+from .fake_hysys import no_real_hysys  # noqa: F401 (autouse guard: no real HYSYS)
+from .test_engine_backbone import _Problem
+from .test_engine_four_phase import (
+    SETTINGS,
+    bytes_in,
+    dispatch,
+    resolved_for,
+    scripted,
+    untouched,
+)
+from .test_evaluator import StubEngine, cs4_json
+
+# -- the e4_chooser hook (brief step 1) ------------------------------------------------------
+
+HOOK_VARIABLES = ("x", "y", "z")
+HOOK_SETTINGS = replace(SETTINGS, solve_budget=40, hv_window=1, hv_plateau_pct=1e8)
+CHOSEN = E4Fields(("x", "y"), {}, "llm", {"kept": "A2: the fake chooser of this test"})
+LATER = (
+    "init",
+    "backbone",
+    "densify",
+)  # the origins after E4, where a dropped candidate is held
+
+
+def _port() -> StandInEvaluator:
+    """Three candidates on [0, 1], each starting at 0.5; three smooth objectives."""
+    problem = _Problem(
+        candidates=tuple(Candidate(v, 0.0, 1.0, 0.5) for v in HOOK_VARIABLES),
+        values=lambda x: (
+            2 + x[0] + 0.1 * x[1],
+            (x[0] - 0.55) ** 2 + 1 + 0.05 * x[2],
+            3 - x[0],
+        ),
+    )
+    return StandInEvaluator(problem, solve_budget=HOOK_SETTINGS.solve_budget)
+
+
+def _proposals(monkeypatch):
+    """Scripted densify proposals (no acquisition model), the same in every run."""
+    return scripted(
+        monkeypatch,
+        lambda i, search: search.space.x_from_unit(
+            [0.31 + 0.01 * i] * len(search.space.kept)
+        ),
+    )
+
+
+class _Chooser:
+    """A fake A2: it records each call and returns the fields it was given."""
+
+    def __init__(self, fields):
+        self.fields, self.calls = fields, []
+
+    def __call__(self, result, spec):
+        self.calls.append((result, spec))
+        if isinstance(self.fields, BaseException):
+            raise self.fields
+        return self.fields
+
+
+class _PowerCut(RuntimeError):
+    """The process stops after E4 was stored (the launcher's wall deadline, say)."""
+
+
+def _search_json(folder):
+    return json.loads((folder / "search.json").read_text(encoding="utf-8"))
+
+
+def _folder(tmp_path, name):
+    folder = tmp_path / name
+    folder.mkdir()
+    return folder
+
+
+def test_the_chooser_decides_e4_once_with_the_morris_result_and_is_stored(
+    monkeypatch, tmp_path
+):
+    port, chooser = _port(), _Chooser(CHOSEN)
+    _proposals(monkeypatch)
+    result = dispatch(
+        port,
+        SearchRecord(tmp_path),
+        HOOK_SETTINGS,
+        clock=lambda: 0.0,
+        e4_chooser=chooser,
+    )
+    assert result.entered and result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    assert len(chooser.calls) == 1
+    screening, spec = chooser.calls[0]
+    assert isinstance(screening, ScreeningResult) and spec is port.spec
+    assert (
+        screening.variables == HOOK_VARIABLES and screening.r == HOOK_SETTINGS.morris_r
+    )
+    # The chooser's fields, source "llm" included, are written and read back unchanged.
+    assert result.e4 == CHOSEN
+    stored = _search_json(tmp_path)["e4"]
+    assert stored == CHOSEN.as_json() and E4Fields.from_json(stored) == CHOSEN
+    config = json.loads((tmp_path / "optimizer_config.json").read_text("utf-8"))
+    assert config["active_variables"] == ["x", "y"]
+    report = json.loads((tmp_path / "screening.json").read_text("utf-8"))
+    assert report["kept"] == ["x", "y"] and report["rules"] == dict(CHOSEN.rules)
+    later = [row for row in port.rows if row["origin"] in LATER]
+    assert later and {row["x"]["z"] for row in later} == {0.5}  # dropped: held
+    assert len({row["x"]["y"] for row in later}) > 1  # kept: searched
+    # A second run on the same finished record asks nothing and writes nothing.
+    before = bytes_in(tmp_path)
+    again = dispatch(
+        port,
+        SearchRecord(tmp_path),
+        HOOK_SETTINGS,
+        evaluate=untouched,
+        rows=untouched,
+        e4_chooser=chooser,
+    )
+    assert not again.entered and again.stop_rule == result.stop_rule
+    assert len(chooser.calls) == 1 and bytes_in(tmp_path) == before
+
+
+def test_a_resume_after_e4_reuses_the_stored_choice_and_never_asks_again(
+    monkeypatch, tmp_path
+):
+    port, chooser = _port(), _Chooser(CHOSEN)
+
+    def cut_at_the_first_sobol_point(request):
+        if request.origin == "init":
+            raise _PowerCut("stopped at the first Sobol point")
+        return port.evaluate(request)
+
+    with pytest.raises(_PowerCut):
+        dispatch(
+            port,
+            SearchRecord(tmp_path),
+            HOOK_SETTINGS,
+            evaluate=cut_at_the_first_sobol_point,
+            e4_chooser=chooser,
+        )
+    assert len(chooser.calls) == 1
+    assert _search_json(tmp_path)["e4"] == CHOSEN.as_json()
+    assert _search_json(tmp_path)["stop_rule"] is None
+    _proposals(monkeypatch)
+    # The re-entry replays the stored Morris report against the stored choice (the
+    # check that F1's replay also runs) before it goes on; the chooser is not asked.
+    other = _Chooser(E4Fields(("z",), {}, "llm", {"kept": "A2: never asked"}))
+    result = dispatch(
+        port, SearchRecord(tmp_path), HOOK_SETTINGS, clock=lambda: 0.0, e4_chooser=other
+    )
+    assert other.calls == [] and result.entered and result.e4 == CHOSEN
+    assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    assert {row["x"]["z"] for row in port.rows if row["origin"] in LATER} == {0.5}
+
+
+def test_without_a_chooser_the_search_writes_what_default_e4_writes(
+    monkeypatch, tmp_path
+):
+    plain, through = _folder(tmp_path, "plain"), _folder(tmp_path, "through")
+    _proposals(monkeypatch)
+    first = dispatch(_port(), SearchRecord(plain), HOOK_SETTINGS, clock=lambda: 0.0)
+    _proposals(monkeypatch)
+    second = dispatch(
+        _port(),
+        SearchRecord(through),
+        HOOK_SETTINGS,
+        clock=lambda: 0.0,
+        e4_chooser=default_e4,
+    )
+    assert first.e4 == second.e4 and first.e4.source == "default"
+    assert first.stop_rule == second.stop_rule
+    assert bytes_in(plain) == bytes_in(through)
+    assert set(bytes_in(plain)) == {
+        "evaluations.jsonl",
+        "optimizer_config.json",
+        "screening.json",
+        "search.json",
+    }
+
+
+@pytest.mark.parametrize(
+    "fields, refusal",
+    [
+        ({"active_variables": ["x"], "scaling": {}}, "not E4's fields"),
+        (E4Fields((), {}, "llm", {}), "not readable"),
+        (E4Fields(("x",), {"x": "cubic"}, "llm", {}), "not readable"),
+        (E4Fields(("x",), {}, 7, {}), "not readable"),
+        (E4Fields(("w",), {}, "llm", {}), "not searched candidates"),
+        (E4Fields(("x", "x"), {}, "llm", {}), "repeat"),
+    ],
+)
+def test_fields_a_resume_could_not_use_are_refused_before_e4_is_written(
+    tmp_path, fields, refusal
+):
+    chooser = _Chooser(fields)
+    with pytest.raises(ValueError, match=refusal):
+        dispatch(_port(), SearchRecord(tmp_path), HOOK_SETTINGS, e4_chooser=chooser)
+    assert len(chooser.calls) == 1
+    assert "e4" not in _search_json(tmp_path)
+    assert not (tmp_path / "optimizer_config.json").exists()
+    assert not (tmp_path / "screening.json").exists()
+
+
+def test_an_exception_of_the_chooser_passes_through_before_e4_is_written(tmp_path):
+    chooser = _Chooser(RuntimeError("a bug in the chooser"))
+    with pytest.raises(RuntimeError, match="a bug in the chooser"):
+        dispatch(_port(), SearchRecord(tmp_path), HOOK_SETTINGS, e4_chooser=chooser)
+    assert "e4" not in _search_json(tmp_path)
+    assert not (tmp_path / "optimizer_config.json").exists()
+
+
+def test_a_chooser_error_is_a_config_error():
+    with pytest.raises(ConfigError, match="not E4's fields"):
+        loop._chosen_e4(None)
+
+
+# -- the observer: its frame, the crash trigger, A4Stop and the limits (brief step 2a) -----------
+
+
+def _observer(tmp_path, evaluator, *, decide=None, session=None, **kwargs):
+    return monitor.A4Observer(
+        session=session or FakeSession(),
+        evaluator=evaluator,
+        events_path=tmp_path / a4.EVENTS_FILE,
+        decide=decide,
+        variables=VARIABLES,
+        solve_budget=40,
+        **kwargs,
+    )
+
+
+def _events(folder):
+    path = folder / a4.EVENTS_FILE
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+
+
+def _kinds(folder):
+    return [line["event"] for line in _events(folder)]
+
+
+def test_a4_settings_are_the_decided_values_and_refuse_bad_ones():
+    s = monitor.A4Settings()
+    assert (s.cluster_window, s.cluster_threshold, s.cooldown_rows) == (10, 3, 10)
+    assert (s.max_calls, s.max_restarts_by_a4, s.a4_wall_cap_s) == (6, 2, 600.0)
+    assert (s.outcome_window, s.try_deadline_s, s.tries_per_call) == (10, 120.0, 3)
+    for bad in ({"max_calls": 0}, {"cluster_threshold": 11}, {"a4_wall_cap_s": 0}):
+        with pytest.raises(ValueError):
+            monitor.A4Settings(**bad)
+    assert issubclass(monitor.A4Stop, EvaluatorStop)
+    assert str(monitor.A4Stop("why")) == "A4: why"
+
+
+def test_a_crash_row_is_decided_at_the_start_of_the_next_call(tmp_path):
+    evaluator = FakeEvaluator(
+        [row(1, "base")], script=[row(2, crash=True, restart_pid=77), row(3)]
+    )
+    stored_when_asked = []
+
+    def decide(trigger, state):
+        stored_when_asked.append(len(evaluator.ledger.rows))
+        return decision("continue")
+
+    pids = []
+    observer = _observer(
+        tmp_path, evaluator, decide=ScriptedDecider(decide), on_restart=pids.append
+    )
+    evaluate = observer.wrap(evaluator.evaluate)
+    assert evaluate.__self__ is evaluator  # the engine checks its E1 port as before
+    evaluate(request())
+    assert stored_when_asked == [] and pids == [77] and _kinds(tmp_path) == ["trigger"]
+    evaluate(request())
+    assert stored_when_asked == [2]  # decided before row 3 was solved
+    assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
+    trigger, made, applied = _events(tmp_path)
+    assert trigger["kind"] == "crash" and trigger["eval_ids"] == [1, 2]
+    assert trigger["at_eval_id"] == 2
+    assert trigger["failure_labels"] == [None, "com_error"]
+    assert trigger["trigger_id"] == a4.trigger_id("crash", [2, 1])
+    assert (made["source"], made["action"]) == ("llm", "continue")
+    assert made["call_id"] == "c-stand-in" and made["called"] is True
+    assert made["trigger_id"] == trigger["trigger_id"]
+    assert (applied["action"], applied["before_eval_id"]) == ("continue", 3)
+    assert observer.calls == 1
+
+
+def test_the_state_shows_the_window_phase_budget_and_variables(tmp_path):
+    rows = [row(1, "base")] + [row(i, "screening") for i in range(2, 13)]
+    evaluator = FakeEvaluator(
+        rows, script=[row(13, "init", crash=True), row(14, "init")]
+    )
+    decider = ScriptedDecider(decision("continue"))
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request("init"))
+    evaluate(request("init"))
+    trigger, state = decider.asked[0]
+    assert trigger.eval_ids == tuple(range(4, 14))  # the last ten rows, any origin
+    assert [r["eval_id"] for r in state.window] == list(range(4, 14))
+    assert state.phase == "Sobol initial design" and state.budget_used == 13
+    assert state.budget_total == 40 and state.variables == VARIABLES
+    assert state.restarts_without_solve == 0 and state.cold is False
+    assert not state.before_boundary
+    assert set(a4.available_actions(trigger, state)) == {"continue", "reset", "stop"}
+
+
+def test_a_served_row_fires_nothing(tmp_path):
+    evaluator = FakeEvaluator([row(1, "base")])
+    observer = _observer(tmp_path, evaluator, decide=ScriptedDecider())
+    observer._after(SimpleNamespace(row=row(5, crash=True), served=True))
+    assert observer._pending is None and _events(tmp_path) == []
+
+
+def test_the_call_cap_and_the_time_cap_give_not_asked(tmp_path):
+    script = []
+    for i in range(7):
+        script += [row(2 + 2 * i, crash=True), row(3 + 2 * i)]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    decider = ScriptedDecider(*[decision("continue") for _ in range(6)])
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(len(script)):
+        evaluate(request())
+    assert len(evaluator.calls) == 14 and len(decider.asked) == 6
+    not_asked = [e for e in _events(tmp_path) if e["event"] == "not_asked"]
+    assert len(not_asked) == 1 and not_asked[0]["reason"] == monitor.NOT_ASKED_CALLS
+    assert not_asked[0]["detail"] == "6 calls made, the cap is 6"
+
+    clock, folder = Clock(), tmp_path / "time"
+    folder.mkdir()
+    evaluator = FakeEvaluator(
+        [row(1, "base")],
+        script=[row(2, crash=True), row(3), row(4, crash=True), row(5)],
+    )
+    decider = ScriptedDecider(spending(clock, 600.0, decision("continue")))
+    observer = _observer(folder, evaluator, decide=decider, clock=clock)
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(4):
+        evaluate(request())
+    assert len(decider.asked) == 1 and observer.a4_seconds == 600.0
+    reasons = [e["reason"] for e in _events(folder) if e["event"] == "not_asked"]
+    assert reasons == [monitor.NOT_ASKED_TIME]
+
+
+def test_an_exception_in_the_decider_is_logged_and_the_next_trigger_is_asked(tmp_path):
+    evaluator = FakeEvaluator(
+        [row(1, "base")],
+        script=[row(2, crash=True), row(3), row(4, crash=True), row(5)],
+    )
+    decider = ScriptedDecider(
+        RuntimeError("a fault in the prompt"), decision("continue")
+    )
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(4):
+        evaluate(request())
+    assert _kinds(tmp_path) == [
+        "trigger",
+        "a4_error",
+        "trigger",
+        "decision",
+        "applied",
+    ]
+    error = _events(tmp_path)[1]
+    assert error["error_class"] == "RuntimeError" and error["called"] is True
+    assert "a fault in the prompt" in error["traceback"]
+    assert observer.calls == 2 and len(evaluator.calls) == 4  # the search went on
+
+
+def test_an_answer_the_trigger_does_not_offer_is_an_a4_error_and_nothing_is_applied(
+    tmp_path,
+):
+    session = FakeSession()
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    decider = ScriptedDecider(decision("restart"))  # never offered at a crash trigger
+    observer = _observer(tmp_path, evaluator, decide=decider, session=session)
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request())
+    evaluate(request())
+    assert _kinds(tmp_path) == ["trigger", "a4_error"]
+    assert "'restart' is not available" in _events(tmp_path)[1]["error"]
+    assert session.log == [] and len(evaluator.calls) == 2
+
+
+def test_a_session_error_inside_an_applied_action_passes_through(tmp_path):
+    session = FakeSession(fail="close")
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    decider = ScriptedDecider(decision("reset", reset_mode="once"))
+    observer = _observer(tmp_path, evaluator, decide=decider, session=session)
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request())
+    with pytest.raises(SessionError, match="could not be closed"):
+        evaluate(request())
+    assert _kinds(tmp_path) == ["trigger", "decision", "apply_failed"]
+    assert len(evaluator.calls) == 1  # the next point was never solved
+
+
+@pytest.mark.parametrize("switch", [True, False])
+@pytest.mark.parametrize(
+    "how, why",
+    [
+        ("fallback", "fallback: rejected_3"),
+        ("error", "a4_error: RuntimeError"),
+        ("off", "not asked: agents off"),
+    ],
+)
+def test_the_switch_stops_before_the_next_point_when_the_crash_is_not_decided_by_the_model(
+    tmp_path, switch, how, why
+):
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    decide = {
+        "fallback": ScriptedDecider(a4.fallback("rejected_3")),
+        "error": ScriptedDecider(RuntimeError("bug")),
+        "off": None,
+    }[how]
+    observer = _observer(tmp_path, evaluator, decide=decide, stop_on_fallback=switch)
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request())
+    if switch:
+        with pytest.raises(monitor.A4Stop) as stopped:
+            evaluate(request())
+        assert stopped.value.reason == f"crash trigger not decided by the model: {why}"
+        assert len(evaluator.calls) == 1  # no HYSYS time is spent after it
+        assert "applied" not in _kinds(tmp_path)
+    else:
+        evaluate(request())
+        assert len(evaluator.calls) == 2
+        if how == "fallback":
+            assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
+            assert _events(tmp_path)[1]["source"] == "fallback"
+
+
+def test_the_action_stop_raises_a4stop_before_the_next_point(tmp_path):
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    decider = ScriptedDecider(decision("stop", reason="the restarts do not cure it"))
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request())
+    with pytest.raises(monitor.A4Stop) as stopped:
+        evaluate(request())
+    assert stopped.value.reason == (
+        "stop chosen at the crash trigger: the restarts do not cure it"
+    )
+    assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
+    assert _events(tmp_path)[2]["action"] == "stop" and len(evaluator.calls) == 1
+
+
+def test_a_resume_decides_an_open_trigger_once_and_never_asks_a_closed_one(tmp_path):
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True)])
+    first = _observer(tmp_path, evaluator, decide=ScriptedDecider())
+    first.wrap(evaluator.evaluate)(request())
+    first.close(search_returned=False)  # a resumable stop: the trigger stays open
+    assert _kinds(tmp_path) == ["trigger"]
+    assert (tmp_path / a4.SUMMARY_FILE).is_file()
+
+    evaluator.script = [1, 2, row(3)]  # the resumed search: two served rows, one new
+    decider = ScriptedDecider(decision("continue"))
+    second = _observer(tmp_path, evaluator, decide=decider)
+    assert second._pending is not None and second._pending.kind == "crash"
+    evaluate = second.wrap(evaluator.evaluate)
+    evaluate(request())
+    assert len(decider.asked) == 1  # decided at the first call, before anything else
+    evaluate(request())
+    evaluate(request())
+    second.close(search_returned=True)
+    assert _kinds(tmp_path) == ["trigger", "decision", "applied", "outcome"]
+
+    evaluator.script = [1, 2, 3]
+    third_decider = ScriptedDecider()
+    third = _observer(tmp_path, evaluator, decide=third_decider)
+    assert third._pending is None and third.calls == 1
+    evaluate = third.wrap(evaluator.evaluate)
+    for _ in range(3):
+        evaluate(request())
+    assert third_decider.asked == []
+    assert _kinds(tmp_path) == ["trigger", "decision", "applied", "outcome"]
+
+
+def test_a_trigger_open_when_the_search_returns_is_not_decided_and_counted(tmp_path):
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True)])
+    observer = _observer(tmp_path, evaluator, decide=ScriptedDecider())
+    observer.wrap(evaluator.evaluate)(request())
+    observer.close(search_returned=True)
+    assert _kinds(tmp_path) == ["trigger", "not_decided"]
+    assert _events(tmp_path)[1]["reason"] == monitor.NOT_DECIDED_END
+    summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
+    assert summary["triggers"] == {"crash": 1} and summary["calls"] == 0
+    assert summary["not_decided"] == {"crash: search ended": 1}
+    assert summary["restarts_by_g1"] == 1 and summary["settings"]["max_calls"] == 6
+
+
+class _Guard:
+    def __init__(self):
+        self.noted, self.registered = [], []
+
+    def register(self, **kwargs):
+        self.registered.append(kwargs)
+
+
+def test_guarded_search_without_an_observer_hands_the_search_evaluate_itself():
+    evaluator, seen = FakeEvaluator(), {}
+
+    def search(evaluate, rows, **kwargs):
+        seen.update(evaluate=evaluate, rows=rows(), kwargs=kwargs)
+        return "done"
+
+    assert monitor.guarded_search(_Guard(), evaluator, search, budget=3) == "done"
+    assert seen["evaluate"] == evaluator.evaluate and seen["kwargs"] == {"budget": 3}
+    assert evaluator.closed == 1
+
+
+def test_guarded_search_wraps_evaluate_and_closes_the_observer_first(tmp_path):
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    observer = _observer(
+        tmp_path, evaluator, decide=ScriptedDecider(decision("continue"))
+    )
+
+    def search(evaluate, rows, **kwargs):
+        evaluate(request())
+        evaluate(request())
+        return "done"
+
+    guard = _Guard()
+    assert monitor.guarded_search(guard, evaluator, search, observer=observer) == "done"
+    assert _kinds(tmp_path) == ["trigger", "decision", "applied", "outcome"]
+    assert evaluator.closed == 1 and (tmp_path / a4.SUMMARY_FILE).is_file()
+    assert guard.noted == []
+
+    folder = tmp_path / "stopped"
+    folder.mkdir()
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    observer = _observer(
+        folder, evaluator, decide=ScriptedDecider(decision("stop", reason="enough"))
+    )
+    with pytest.raises(monitor.A4Stop):
+        monitor.guarded_search(_Guard(), evaluator, search, observer=observer)
+    assert evaluator.closed == 1 and (folder / a4.SUMMARY_FILE).is_file()
+    assert "not_decided" not in _kinds(folder)
+
+
+class _NoDrill:
+    """A drill that is set but never due (the drill itself is step 5)."""
+
+    def run_if_due(self, observer):
+        return None
+
+
+@pytest.mark.parametrize(
+    "calls, seconds, drill, asked",
+    [
+        (5, 0.0, _NoDrill(), False),  # one call left: kept for the crash trigger
+        (0, 240.0, _NoDrill(), False),  # 240 s + 3 x 120 s reaches the 600 s cap
+        (4, 239.0, _NoDrill(), True),
+        (5, 0.0, None, True),  # without a drill nothing is reserved
+        (0, 240.0, None, True),
+    ],
+)
+def test_the_reserve_keeps_a_call_and_time_for_the_crash_trigger(
+    tmp_path, calls, seconds, drill, asked
+):
+    evaluator = FakeEvaluator(
+        [row(1, "base")],
+        script=[
+            row(2, ok=False),
+            row(3, ok=False),
+            row(4, ok=False),  # the third failure: a cluster trigger
+            row(5, crash=True),  # in the cluster's cooldown: a crash trigger only
+            row(6),
+        ],
+    )
+    decider = ScriptedDecider(decision("continue"), decision("continue"))
+    observer = _observer(tmp_path, evaluator, decide=decider, drill=drill)
+    observer.calls, observer.a4_seconds = calls, seconds
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(5):
+        evaluate(request())
+    triggers = [e for e in _events(tmp_path) if e["event"] == "trigger"]
+    assert [(t["kind"], t["at_eval_id"]) for t in triggers] == [
+        ("cluster", 4),
+        ("crash", 5),
+    ]
+    lines = [e for e in _events(tmp_path) if e["event"] != "trigger"]
+    first = next(e for e in lines if e["kind"] == "cluster")
+    crash = next(e for e in lines if e["kind"] == "crash")
+    if asked:
+        assert first["event"] == "decision"
+    else:
+        assert first["event"] == "not_asked"
+        assert first["reason"] == monitor.NOT_ASKED_RESERVE
+    if drill is not None:  # the reserve kept a call and the time for the crash trigger
+        assert crash["event"] == "decision"
+    elif calls == 5:  # without a drill the cap can be reached before a crash
+        assert (crash["event"], crash["reason"]) == (
+            "not_asked",
+            monitor.NOT_ASKED_CALLS,
+        )
+
+
+# -- the cluster and base triggers with the cooldown (brief step 2, part 2b) -------------------
+
+
+def _fail(eval_id, origin="densify"):
+    return row(eval_id, origin, ok=False, label="column_unconverged")
+
+
+def _triggers(folder):
+    return [
+        (e["kind"], e["at_eval_id"]) for e in _events(folder) if e["event"] == "trigger"
+    ]
+
+
+def _run(observer, evaluator, n):
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(n):
+        evaluate(request())
+
+
+def test_a_cluster_fires_at_its_third_failure_and_check_rows_are_left_out(tmp_path):
+    script = [
+        row(2),
+        _fail(3),
+        _fail(4, "eps_pair"),  # a check row: left out
+        _fail(5, "verify"),  # a check row: left out
+        _fail(6, "init"),
+        row(7, "init"),
+        _fail(8, "init"),  # the third failure among the search rows
+        row(9, "init"),
+        row(10, "init"),
+    ]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    decider = ScriptedDecider(decision("continue"))
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    _run(observer, evaluator, len(script))
+    assert _triggers(tmp_path) == [("cluster", 8)]
+    trigger, state = decider.asked[0]
+    assert len(decider.asked) == 1  # a cluster gives exactly one A4 call
+    assert trigger.eval_ids == (1, 2, 3, 6, 7, 8)  # the search rows only
+    assert len(evaluator.calls) == len(
+        script
+    )  # decided before row 9; the search went on
+    assert list(a4.available_actions(trigger, state)) == [
+        "continue",
+        "reset",
+        "restart",
+        "stop",
+    ]
+
+
+def test_the_cooldown_holds_ten_search_rows(tmp_path):
+    script = [_fail(i) for i in range(2, 16)]  # every search row fails
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    decider = ScriptedDecider(*[decision("continue")] * 3)
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    _run(observer, evaluator, len(script))
+    # the third failure at row 4 (four search rows); the next window ends at row 14
+    assert _triggers(tmp_path) == [("cluster", 4), ("cluster", 14)]
+    assert len(decider.asked) == 2
+
+
+def test_a_crash_wins_over_a_cluster_which_starts_its_cooldown(tmp_path):
+    script = [_fail(2), _fail(3), row(4, crash=True), _fail(5), _fail(6), row(7)]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    decider = ScriptedDecider(decision("continue"))
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    _run(observer, evaluator, len(script))
+    assert _triggers(tmp_path) == [("crash", 4)]  # rows 5 and 6 fall in the cooldown
+    assert [t.kind for t, _ in decider.asked] == ["crash"]
+
+
+def test_a_failed_base_row_is_a_trigger_with_the_base_menu(tmp_path):
+    session = FakeSession()
+    evaluator = FakeEvaluator(
+        [], script=[_fail(1, "base"), row(2, "screening"), row(3, "screening")]
+    )
+    decider = ScriptedDecider(decision("restart"))
+    observer = _observer(tmp_path, evaluator, decide=decider, session=session)
+    _run(observer, evaluator, 3)
+    assert _triggers(tmp_path) == [("base_unconverged", 1)]
+    trigger, state = decider.asked[0]
+    assert trigger.eval_ids == (1,)
+    assert list(a4.available_actions(trigger, state)) == [
+        "continue",
+        "reset",
+        "restart",
+        "stop",
+    ]
+    tier2 = replace(state, tier=2, before_boundary=True)
+    assert "shrink_bound" not in a4.available_actions(trigger, tier2)
+    assert session.log == ["restart"] and observer.restarts_by_a4 == 1
+
+
+@pytest.mark.parametrize("switch", [True, False])
+def test_a_fallback_at_a_cluster_trigger_never_stops_the_run_and_is_counted(
+    tmp_path, switch
+):
+    script = [_fail(2), _fail(3), _fail(4), row(5), row(6)]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    decider = ScriptedDecider(a4.fallback("rejected_3"))
+    observer = _observer(tmp_path, evaluator, decide=decider, stop_on_fallback=switch)
+    _run(observer, evaluator, len(script))
+    observer.close(search_returned=True)
+    assert len(evaluator.calls) == len(script)  # the run went on
+    kinds = _kinds(tmp_path)
+    assert kinds[:3] == ["trigger", "decision", "applied"]
+    summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
+    assert summary["fallbacks_by_kind_and_reason"] == {"cluster: rejected_3": 1}
+    assert summary["triggers"] == {"cluster": 1}
+
+
+def test_a_resume_finds_the_same_cluster_and_base_triggers(tmp_path):
+    script = [_fail(1, "base"), row(2), _fail(3), _fail(4), row(5), row(6)]
+    evaluator = FakeEvaluator([], script=script)
+    first = _observer(
+        tmp_path, evaluator, decide=ScriptedDecider(*[decision("continue")] * 2)
+    )
+    _run(first, evaluator, len(script))
+    first.close(search_returned=True)
+    found = _triggers(tmp_path)
+    assert found == [("base_unconverged", 1), ("cluster", 4)]
+    again = ScriptedDecider()
+    second = _observer(tmp_path, evaluator, decide=again)
+    assert [(t.kind, t.at_eval_id) for t in second._found] == found
+    assert second._pending is None and again.asked == []
+
+
+# -- the agent: the schema, the prompt, the check and the decider (brief step 3) ----------------
+
+CRASH = a4.Trigger("crash", (3, 4, 5), 5)
+CLUSTER = a4.Trigger("cluster", (2, 3, 4, 5), 5)
+BASE = a4.Trigger("base_unconverged", (1,), 1)
+TIER2 = {"tier": 2, "before_boundary": True}
+
+
+def _state(trigger, **changes):
+    values = dict(
+        window=(),
+        variables=VARIABLES,
+        phase="trust-region BO",
+        budget_used=12,
+        budget_total=40,
+        restarts_without_solve=0,
+        restarts_by_a4=0,
+        max_restarts_by_a4=2,
+        cold=False,
+    )
+    values.update(changes)
+    return a4.A4State(trigger=trigger, **values)
+
+
+def test_the_schema_is_strict_and_closed():
+    properties = a4.SCHEMA["properties"]
+    assert a4.SCHEMA["additionalProperties"] is False
+    assert a4.SCHEMA["required"] == list(properties)
+    assert properties["action"]["enum"] == list(a4.MENU)
+    assert properties["reset_mode"]["enum"] == ["once", "cold_rest_of_run", None]
+    for name in a4.A4Decision.ARGUMENTS:
+        assert "null" in properties[name]["type"]
+    harness = pytest.importorskip("sketch2sim.optim.agents._harness")  # from merge 1
+    assert harness.strict_schema_problems(a4.SCHEMA) == []
+
+
+def test_the_actions_open_for_each_trigger_are_worked_out_in_code():
+    def menu(trigger, **changes):
+        return list(a4.available_actions(trigger, _state(trigger, **changes)))
+
+    assert menu(CRASH) == ["continue", "reset", "stop"]  # G1 restarted already
+    assert menu(CLUSTER) == ["continue", "reset", "restart", "stop"]
+    assert menu(BASE) == ["continue", "reset", "restart", "stop"]
+    assert "restart" not in menu(CLUSTER, restarts_without_solve=2)
+    assert "restart" not in menu(CLUSTER, restarts_by_a4=2)
+    assert "shrink_bound" in menu(CLUSTER, **TIER2)
+    assert "shrink_bound" not in menu(CLUSTER, tier=2)  # after the boundary
+    assert menu(BASE, **TIER2) == ["continue", "reset", "restart", "stop"]
+    assert "relax_limit" not in menu(CLUSTER, tier=3)  # no limit of class heuristic
+    cold = a4.available_actions(CLUSTER, _state(CLUSTER, cold=True))
+    assert cold["reset"] == {"reset_mode": ["once"]}
+    assert cold["restart"] == {"restarts_left_for_a4": 2}
+
+
+SHRINK_A = {"variable_id": "a", "new_lower_u": 0.1, "new_upper_u": 0.9}
+
+
+@pytest.mark.parametrize(
+    "trigger, changes, given, problem",
+    [
+        (CLUSTER, {}, answer("jump"), "'jump' is not an action of the menu"),
+        (
+            CLUSTER,
+            {"tier": 1},
+            answer("shrink_bound", **SHRINK_A),
+            "shrink_bound is not built yet",
+        ),
+        (
+            CLUSTER,
+            {},  # tier 2, after the boundary
+            answer("shrink_bound", **SHRINK_A),
+            "offered only before the Morris-to-Sobol boundary",
+        ),
+        (
+            BASE,
+            TIER2,
+            answer("shrink_bound", **SHRINK_A),
+            "not offered when the base case did not converge",
+        ),
+        (
+            CLUSTER,
+            TIER2,
+            answer("shrink_bound", **{**SHRINK_A, "variable_id": "c"}),
+            "c is not searched",
+        ),
+        (
+            CLUSTER,
+            TIER2,
+            answer("shrink_bound", **{**SHRINK_A, "variable_id": "c"}),
+            "c is of class hard",
+        ),
+        (
+            CLUSTER,
+            TIER2,
+            answer("shrink_bound", **{**SHRINK_A, "new_lower_u": -0.1}),
+            "must lie inside the old one",
+        ),
+        (
+            CLUSTER,
+            TIER2,
+            answer(
+                "shrink_bound", **{**SHRINK_A, "new_lower_u": 0.6, "new_upper_u": 1}
+            ),
+            "the base point must lie strictly inside",
+        ),
+        (
+            CLUSTER,
+            TIER2,
+            answer(
+                "shrink_bound", **{**SHRINK_A, "new_lower_u": 0.3, "new_upper_u": 0.7}
+            ),
+            "at least 0.5 must stay",
+        ),
+        (
+            CLUSTER,
+            {**TIER2, "shrunk": ("a",)},
+            answer("shrink_bound", **SHRINK_A),
+            "has been shrunk once",
+        ),
+        (
+            CLUSTER,
+            {"tier": 3},
+            answer("relax_limit", limit_id="L", relax_fraction=0.05),
+            "relax_limit has no target",
+        ),
+        (
+            CLUSTER,
+            {"tier": 3, "heuristic_limits": ("L",)},
+            answer("relax_limit", limit_id="L", relax_fraction=0.2),
+            "at most 0.1",
+        ),
+        (
+            CLUSTER,
+            {"restarts_without_solve": 2},
+            answer("restart"),
+            "no restart is left in reserve",
+        ),
+        (
+            CLUSTER,
+            {"restarts_by_a4": 2},
+            answer("restart"),
+            "you have used your restarts",
+        ),
+        (CRASH, {}, answer("restart"), "restart is not offered at a crash trigger"),
+        (CLUSTER, {}, answer("continue", reason="  "), "the reason is blank"),
+        (CLUSTER, {}, answer("continue", reason="x" * 301), "at most 300"),
+        (
+            CLUSTER,
+            {},
+            answer("continue", reset_mode="once"),
+            "reset_mode must be null for the action continue",
+        ),
+        (CLUSTER, {}, answer("reset"), "reset needs reset_mode"),
+        (
+            CLUSTER,
+            {"cold": True},
+            answer("reset", reset_mode="cold_rest_of_run"),
+            "cold_rest_of_run is not available",
+        ),
+    ],
+)
+def test_each_illegal_answer_is_refused_with_its_problem(
+    trigger, changes, given, problem
+):
+    made, problems = a4.validate(given, trigger, _state(trigger, **changes))
+    assert made is None and any(problem in p for p in problems), problems
+
+
+def test_legal_answers_become_decisions_from_the_model():
+    made, problems = a4.validate(
+        answer("reset", reset_mode="cold_rest_of_run", reason=" r "),
+        CLUSTER,
+        _state(CLUSTER),
+    )
+    assert problems == [] and made == a4.A4Decision(
+        "reset", reset_mode="cold_rest_of_run", reason="r", source="llm"
+    )
+    made, problems = a4.validate(
+        answer("shrink_bound", **SHRINK_A), CLUSTER, _state(CLUSTER, **TIER2)
+    )
+    assert problems == [] and made.args() == SHRINK_A
+    for trigger in (CRASH, CLUSTER, BASE):
+        made, problems = a4.validate(answer("stop"), trigger, _state(trigger))
+        assert problems == [] and made.action == "stop"
+
+
+def _decider(harness):
+    return a4.make_decider(
+        "agents folder",
+        run_agent=harness.run_agent,
+        record_outcome=harness.record_outcome,
+    )
+
+
+def test_a_refused_answer_is_fed_back_once_and_the_next_try_is_accepted():
+    harness = FakeHarness(answer("restart"), answer("reset", reset_mode="once"))
+    made = _decider(harness)(CRASH, _state(CRASH))
+    assert (made.action, made.reset_mode, made.source) == ("reset", "once", "llm")
+    assert (made.tries, made.call_id, made.fallback_reason) == (2, "call-1", None)
+    call = harness.calls[0]
+    assert call["agent"] == "A4" and call["schema"] is a4.SCHEMA
+    assert call["schema_name"] == a4.SCHEMA_NAME and call["images"] == 0
+    assert call["outcomes"] == ["rejected", "accepted"]
+    assert "restart is not offered at a crash trigger" in call["prompts"][1]
+    assert call["system_prompt"] == a4.SYSTEM_PROMPT
+
+
+def test_three_refusals_give_the_labelled_fallback_continue():
+    harness = FakeHarness(
+        answer("restart"), answer("jump"), answer("continue", reason="")
+    )
+    made = _decider(harness)(CRASH, _state(CRASH))
+    assert (made.action, made.source, made.fallback_reason, made.tries) == (
+        "continue",
+        "fallback",
+        "rejected_3",
+        3,
+    )
+    assert made.call_id == "call-1"
+    failed = _decider(FakeHarness(*(RuntimeError("no answer"),) * 3))(
+        CRASH, _state(CRASH)
+    )
+    assert (failed.source, failed.fallback_reason) == ("fallback", "llm_error")
+
+
+def test_an_outcome_goes_to_the_record_of_its_call():
+    harness = FakeHarness()
+    decide = _decider(harness)
+    decide.record_outcome("call-7", {"action_outcome": {"failures_after": 0}})
+    decide.record_outcome(None, {"action_outcome": {}})
+    assert harness.records == {"call-7": [{"action_outcome": {"failures_after": 0}}]}
+
+
+_NUMBER = re.compile(r"(?<![A-Za-z_\d.])-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
+
+
+def test_the_prompt_holds_fractions_counts_and_ids_only():
+    """No value in natural units reaches A4: the made-up bounds, values, process ids and
+    error texts below are all left out; every number is a count, an id or a fraction."""
+    variables = (
+        a4.VariableView("a", "C", "guess", 12.5, 87.25, 41.75, True),
+        a4.VariableView("b", "kPa", "heuristic", 101.3, 287.9, 215.7, True),
+        a4.VariableView("c", "-", "hard", 0.0, 7.5, 3.25, False),
+    )
+    natural = {"a": 61.9, "b": 133.3, "c": 3.25}
+    window = (
+        row(4, "densify", x=natural),
+        row(
+            5,
+            "densify",
+            ok=False,
+            label="column_unconverged",
+            x=natural,
+            rungs=((1, "resolve", "failed"), (2, "halve", "cured")),
+            ended="cured",
+        ),
+        row(6, "densify", crash=True, restart_pid=4711, x=natural),
+    )
+    window[2]["g1_events"][0].update(
+        pid=4711, started=98765, error={"message": "E 77.7"}
+    )
+    trigger = a4.Trigger("crash", (4, 5, 6), 6)
+    state = _state(
+        trigger,
+        window=window,
+        variables=variables,
+        earlier=(
+            {
+                "kind": "cluster",
+                "action": "reset",
+                "args": {"reset_mode": "once"},
+                "source": "llm",
+                "applied": True,
+                "outcome": {
+                    "failures_before": 3,
+                    "failures_after": 1,
+                    "rows_after": 10,
+                },
+            },
+        ),
+    )
+    system, user = a4.build_prompt(trigger, state, a4.available_actions(trigger, state))
+    for text in (system, user):
+        for match in _NUMBER.finditer(text):
+            value = float(match.group())
+            assert value.is_integer() or 0.0 <= value <= 1.0, match.group()
+    for leak in ("12.5", "87.25", "41.75", "101.3", "287.9", "215.7", "7.5", "3.25"):
+        assert leak not in user
+    for leak in ("61.9", "133.3", "4711", "98765", "77.7", "start_x", "pid"):
+        assert leak not in user
+    a_x = round((61.9 - 12.5) / (87.25 - 12.5), 3)
+    b_x = round((133.3 - 101.3) / (287.9 - 101.3), 3)
+    assert f'"x": {{\n   "a": {a_x},\n   "b": {b_x}\n  }}' in user  # fractions of x
+    assert f'"base": {round((41.75 - 12.5) / (87.25 - 12.5), 3)}' in user
+    assert "resolve: failed" in user and "halve: cured" in user
+    assert "restart: reopened" in user and '"c"' in user
+
+
+def test_the_decider_through_the_observer_logs_its_call_and_the_switch_holds(tmp_path):
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    harness = FakeHarness(answer("reset", reset_mode="once"))
+    observer = _observer(tmp_path, evaluator, decide=_decider(harness))
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request())
+    evaluate(request())
+    made = _events(tmp_path)[1]
+    assert (made["event"], made["source"], made["call_id"]) == (
+        "decision",
+        "llm",
+        "call-1",
+    )
+    assert made["args"] == {"reset_mode": "once"} and made["tries"] == 1
+
+    folder = tmp_path / "switch"
+    folder.mkdir()
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    harness = FakeHarness(answer("restart"), answer("restart"), answer("restart"))
+    observer = _observer(
+        folder, evaluator, decide=_decider(harness), stop_on_fallback=True
+    )
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request())
+    with pytest.raises(monitor.A4Stop, match="fallback: rejected_3"):
+        evaluate(request())
+    assert len(evaluator.calls) == 1
+
+
+# -- the tier-1 actions on E1 over the fake backend, and the outcome lines (brief step 4) ------
+
+
+def _on_e1(tmp_path, decide, **kwargs):
+    """E1 on FakeHysys with an observer whose next decision is ``decide``'s; a cluster
+    trigger over the stored rows is set pending by the caller (the cluster rule itself
+    is part 2b)."""
+    backend, evaluator = e1(tmp_path)
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=evaluator.ledger.folder / a4.EVENTS_FILE,
+        decide=decide,
+        **kwargs,
+    )
+    return backend, evaluator, observer
+
+
+def _pending_cluster(observer, evaluator):
+    ids = tuple(r["eval_id"] for r in evaluator.ledger.rows)
+    observer._pending = a4.Trigger("cluster", ids, ids[-1])
+
+
+def test_reset_once_after_a_converged_point_reopens_the_base_before_the_next_point(
+    tmp_path,
+):
+    decider = ScriptedDecider(decision("reset", reset_mode="once"))
+    backend, evaluator, observer = _on_e1(tmp_path, decider)
+    with evaluator:
+        evaluate = observer.wrap(evaluator.evaluate)
+        assert evaluate(evaluator.base_request()).row["gate"]["status"] == "ok"
+        warm = evaluate(at_fraction(evaluator, 0.4)).row
+        assert warm["gate"]["status"] == "ok"
+        before = opens(backend)
+        evaluate(at_fraction(evaluator, 0.45))  # warm: E1 does not reopen by itself
+        assert opens(backend) == before
+        _pending_cluster(observer, evaluator)
+        row = evaluate(at_fraction(evaluator, 0.5)).row
+        assert opens(backend) == before + 1 and row["gate"]["status"] == "ok"
+        assert evaluator.session.case is not None
+        evaluate(at_fraction(evaluator, 0.55))
+        assert opens(backend) == before + 1  # once: warm again afterwards
+    applied = [e for e in _events(evaluator.ledger.folder) if e["event"] == "applied"]
+    assert applied[0]["detail"].startswith("the case was closed")
+
+
+def test_reset_cold_rest_of_run_makes_every_later_point_start_cold(tmp_path):
+    decider = ScriptedDecider(decision("reset", reset_mode="cold_rest_of_run"))
+    backend, evaluator, observer = _on_e1(tmp_path, decider)
+    with evaluator:
+        evaluate = observer.wrap(evaluator.evaluate)
+        evaluate(evaluator.base_request())
+        evaluate(at_fraction(evaluator, 0.4))
+        _pending_cluster(observer, evaluator)
+        before = opens(backend)
+        for i, fraction in enumerate((0.45, 0.5, 0.55), start=1):
+            assert (
+                evaluate(at_fraction(evaluator, fraction)).row["gate"]["status"] == "ok"
+            )
+            assert opens(backend) == before + i  # every point reopens base.hsc
+        assert evaluator.cold
+
+
+def test_restart_gives_a_new_process_and_the_next_point_solves(tmp_path):
+    pids = []
+    decider = ScriptedDecider(decision("restart"))
+    backend, evaluator, observer = _on_e1(tmp_path, decider, on_restart=pids.append)
+    with evaluator:
+        evaluate = observer.wrap(evaluator.evaluate)
+        evaluate(evaluator.base_request())
+        old = evaluator.session.own_pid
+        _pending_cluster(observer, evaluator)
+        row = evaluate(at_fraction(evaluator, 0.4)).row
+        new = evaluator.session.own_pid
+        assert new != old and pids == [new] and backend.pid == new
+        assert row["gate"]["status"] == "ok" and "g1_events" not in row
+        assert evaluator.session.restarts_without_solve == 0  # the solve completed
+    applied = [e for e in _events(evaluator.ledger.folder) if e["event"] == "applied"]
+    assert (applied[0]["detail"]["old_pid"], applied[0]["detail"]["new_pid"]) == (
+        old,
+        new,
+    )
+    assert observer.restarts_by_a4 == 1
+
+
+def test_an_outcome_line_follows_ten_search_rows_and_reaches_the_record(tmp_path):
+    harness = FakeHarness(answer("reset", reset_mode="once"))
+    decider = a4.make_decider(
+        "agents folder",
+        run_agent=harness.run_agent,
+        record_outcome=harness.record_outcome,
+    )
+    backend, evaluator, observer = _on_e1(tmp_path, decider)
+    with evaluator:
+        evaluate = observer.wrap(evaluator.evaluate)
+        evaluate(evaluator.base_request())
+        _pending_cluster(observer, evaluator)
+        for i in range(10):
+            evaluate(at_fraction(evaluator, 0.3 + 0.02 * i))
+            outcomes = [
+                e for e in _events(evaluator.ledger.folder) if e["event"] == "outcome"
+            ]
+            assert len(outcomes) == (1 if i == 9 else 0)
+    outcome = outcomes[0]
+    assert (outcome["rows_before"], outcome["failures_before"]) == (1, 0)
+    assert (outcome["rows_after"], outcome["failures_after"]) == (10, 0)
+    assert outcome["next_converged_eval_id"] == 2 and outcome["at_end"] is False
+    assert outcome["call_id"] == "call-1"
+    record = harness.records["call-1"][0]  # kept under the record's action_outcome
+    assert record["action"] == "reset" and record["rows_after"] == 10
+
+
+def _engine(tmp_path, folder=None):
+    """E1 on FakeHysys with a three-objective stand-in metrics engine, and the engine's
+    arguments, as ``test_engine_four_phase``'s real-E1 test runs them."""
+    from sketch2sim.optim.engine.space import SearchSpec
+    from sketch2sim.optim.evaluator import search_id
+    from sketch2sim.optim.variables import parse_variables
+
+    class Metrics(StubEngine):
+        def __call__(self, **kwargs):
+            out = super().__call__(**kwargs)
+            out["metrics"]["co2e_kg_t"] = 3.0
+            return out
+
+    data = cs4_json()
+    settings = replace(SETTINGS, hv_window=1, hv_plateau_pct=1e8)
+    frozen = resolved_for(settings)
+    backend, evaluator = e1(
+        tmp_path,
+        data=data,
+        settings_data=frozen,
+        metrics_engine=Metrics(),
+        folder=folder,
+    )
+    args = dict(
+        base_case_id=evaluator.base_case_id,
+        spec=SearchSpec.from_variables(parse_variables(data)),
+        settings=settings,
+        record=SearchRecord(evaluator.ledger.folder),
+        search_id=search_id(evaluator.manifest_sha256, data, frozen),
+        search_identity=evaluator.search_identity,
+        settings_sha256=evaluator.settings_sha256,
+    )
+    return backend, evaluator, args
+
+
+def test_stop_ends_the_engine_search_and_a_rerun_resumes_without_asking_again(
+    monkeypatch, tmp_path
+):
+    _proposals(monkeypatch)
+    backend, evaluator, args = _engine(tmp_path)
+    folder = evaluator.ledger.folder
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=folder / a4.EVENTS_FILE,
+        decide=decider,
+    )
+    crash = killing(evaluator.evaluate, evaluator, backend, after=5)
+    with pytest.raises(monitor.A4Stop, match="stand-in stop"):
+        monitor.guarded_search(
+            _Guard(),
+            evaluator,
+            lambda e, r, **k: loop.run_search(observer.wrap(crash), r, **k),
+            **args,
+        )
+    assert crash.killed and len(decider.asked) == 1
+    assert decider.asked[0][0].kind == "crash"
+    assert _search_json(folder)["stop_rule"] is None  # no new stop rule of the engine
+    crash_rows = [r for r in evaluator.ledger.rows if r.get("g1_events")]
+    assert (
+        len(crash_rows) == 1 and crash_rows[0]["gate"]["failure_label"] == "com_error"
+    )
+    stored = len(evaluator.ledger.rows)
+    assert stored == crash_rows[0]["eval_id"]  # nothing was solved after the decision
+
+    _proposals(monkeypatch)
+    backend, evaluator, args = _engine(tmp_path, folder=folder)
+    again = ScriptedDecider()
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=folder / a4.EVENTS_FILE,
+        decide=again,
+    )
+    result = monitor.guarded_search(
+        _Guard(),
+        evaluator,
+        lambda e, r, **k: loop.run_search(observer.wrap(e), r, **k),
+        **args,
+    )
+    assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    assert again.asked == []  # the crash trigger has its decision line
+    kinds = _kinds(folder)
+    assert kinds.count("trigger") == 1 and kinds.count("decision") == 1
+    assert kinds.count("applied") == 1 and kinds[-1] == "outcome"
+    assert len(evaluator.ledger.rows) > stored
+
+
+# -- the crash drill (brief step 5) ----------------------------------------------------------------
+
+
+class _Deadline(EvaluatorStop):
+    """The stand-in of the launcher's wall deadline (a resumable stop)."""
+
+
+def _drilled(tmp_path, monkeypatch, *, decide, after=6, folder=None, stop_at=None):
+    """The engine over E1 on FakeHysys with an observer and the drill; ``stop_at`` stops
+    the search like the wall deadline once that many rows are stored."""
+    _proposals(monkeypatch)
+    backend, evaluator, args = _engine(tmp_path, folder=folder)
+    pids = []
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=evaluator.ledger.folder / a4.EVENTS_FILE,
+        decide=decide,
+        drill=monitor.CrashDrill(after),
+        on_restart=pids.append,
+    )
+
+    def search(evaluate, rows, **kwargs):
+        def deadline(request):
+            if stop_at is not None and len(evaluator.ledger.rows) >= stop_at:
+                raise _Deadline("the stand-in wall deadline")
+            return evaluate(request)
+
+        return loop.run_search(deadline if stop_at else evaluate, rows, **kwargs)
+
+    return (
+        backend,
+        evaluator,
+        observer,
+        pids,
+        lambda: monitor.guarded_search(
+            _Guard(), evaluator, search, observer=observer, **args
+        ),
+    )
+
+
+def _g1_rows(evaluator):
+    return [r for r in evaluator.ledger.rows if r.get("g1_events")]
+
+
+@pytest.mark.parametrize("form", ["unavailable", "cache"])
+def test_the_drill_ends_the_own_hysys_once_and_a4_decides_the_crash(
+    monkeypatch, tmp_path, form
+):
+    decider = ScriptedDecider(decision("reset", reset_mode="once"))
+    backend, evaluator, observer, pids, run = _drilled(
+        tmp_path, monkeypatch, decide=decider
+    )
+    backend.post_kill = form
+    first = evaluator.session.own_pid
+    result = run()
+    assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    assert backend.table.killed == [first]  # once, and only the own process
+    drills = [
+        e for e in _events(evaluator.ledger.folder) if e["event"] == "crash_drill"
+    ]
+    assert len(drills) == 1 and (drills[0]["pid"], drills[0]["search_rows"]) == (
+        first,
+        6,
+    )
+    crashed = _g1_rows(evaluator)
+    assert len(crashed) == 1 and crashed[0]["gate"]["failure_label"] == "com_error"
+    assert crashed[0]["eval_id"] == drills[0]["before_eval_id"]
+    events = crashed[0]["g1_events"]
+    assert [e["event"] for e in events] == ["crash", "restart"]
+    assert events[1]["outcome"] == "reopened" and events[1]["pid"] != first
+    assert pids == [events[1]["pid"]]  # the new PID goes to the marker
+    assert len(decider.asked) == 1
+    trigger, state = decider.asked[0]
+    assert trigger.kind == "crash" and crashed[0]["eval_id"] in trigger.eval_ids
+    kinds = _kinds(evaluator.ledger.folder)
+    assert kinds.count("decision") == 1 and kinds.count("applied") == 1
+    assert "outcome" in kinds and "a4_error" not in kinds
+    converged_after = [
+        r
+        for r in evaluator.ledger.rows
+        if r["eval_id"] > crashed[0]["eval_id"] and r["gate"]["status"] == "ok"
+    ]
+    assert converged_after  # the search went on and solved again
+
+
+def test_a_kill_during_a_pending_gate_read_is_one_crash_that_a4_decides(
+    monkeypatch, tmp_path
+):
+    from sketch2sim.optim import gate
+
+    decider = ScriptedDecider(decision("continue"))
+    _proposals(monkeypatch)
+    backend, evaluator, args = _engine(tmp_path)
+    backend.post_kill = "cache"
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=evaluator.ledger.folder / a4.EVENTS_FILE,
+        decide=decider,
+    )
+    real, reads = gate.run_gate, []
+
+    def run_gate(**kwargs):
+        if kwargs.get("outcome") is None:
+            reads.append(1)
+            if len(reads) == 8:  # the gate's read of a later point (a SYNTHETIC kill)
+                backend.table.kill(
+                    backend.pid, backend.table.processes[backend.pid].started
+                )
+        return real(**kwargs)
+
+    monkeypatch.setattr(gate, "run_gate", run_gate)
+    result = monitor.guarded_search(
+        _Guard(),
+        evaluator,
+        lambda e, r, **k: loop.run_search(e, r, **k),
+        observer=observer,
+        **args,
+    )
+    assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    crashed = _g1_rows(evaluator)
+    assert len(crashed) == 1 and crashed[0]["gate"]["failure_label"] == "com_error"
+    assert [e["event"] for e in crashed[0]["g1_events"]] == ["crash", "restart"]
+    assert len(decider.asked) == 1 and decider.asked[0][0].kind == "crash"
+
+
+def test_a_resume_after_a_deadline_kills_nothing_and_asks_nothing_twice(
+    monkeypatch, tmp_path
+):
+    decider = ScriptedDecider(decision("continue"))
+    backend, evaluator, observer, _, run = _drilled(
+        tmp_path, monkeypatch, decide=decider, stop_at=10
+    )
+    with pytest.raises(_Deadline):
+        run()
+    folder = evaluator.ledger.folder
+    assert len(backend.table.killed) == 1 and len(decider.asked) == 1
+    assert "not_decided" not in _kinds(folder)
+
+    again = ScriptedDecider()
+    backend, evaluator, observer, _, run = _drilled(
+        tmp_path, monkeypatch, decide=again, folder=folder
+    )
+    result = run()
+    assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    assert backend.table.killed == [] and again.asked == []  # nothing twice
+    kinds = _kinds(folder)
+    assert kinds.count("crash_drill") == 1 and kinds.count("decision") == 1
+    assert len(_g1_rows(evaluator)) == 1
+
+
+class _Table:
+    """A process table whose own process does not end, or whose identity check fails."""
+
+    def __init__(self, *, kill_ok=True):
+        from sketch2sim.optim.hysys.processes import Entry
+
+        self.kill_ok, self.entry = kill_ok, Entry(4, 7)
+        self.killed = []
+
+    def listed(self):
+        return frozenset({11})
+
+    def entries(self, pids):
+        return {11: self.entry}
+
+    def kill(self, pid, started):
+        self.killed.append(pid)
+        return self.kill_ok
+
+
+@pytest.mark.parametrize("kill_ok", [True, False])
+def test_the_drill_is_the_error_exit_when_the_own_process_does_not_end(
+    tmp_path, kill_ok
+):
+    session = FakeSession()
+    session.own_pid, session.own_started = 11, 7
+    session.processes, session.kill_wait_s = _Table(kill_ok=kill_ok), 3.0
+    clock = Clock()
+    evaluator = FakeEvaluator(
+        [row(i, "screening") for i in range(1, 7)], script=[row(7)]
+    )
+    observer = _observer(
+        tmp_path,
+        evaluator,
+        session=session,
+        drill=monitor.CrashDrill(
+            6, clock=clock, sleep=lambda s: setattr(clock, "now", clock.now + s)
+        ),
+    )
+    with pytest.raises(SessionError, match="crash drill"):
+        observer.wrap(evaluator.evaluate)(request())
+    assert session.processes.killed == [11] and evaluator.calls == []
+    assert _kinds(tmp_path) == ["crash_drill"]  # logged before it acted
+    if kill_ok:
+        assert clock.now >= 3.0
+
+
+def test_the_drill_waits_for_its_row_count_and_refuses_a_bad_one(tmp_path):
+    with pytest.raises(ValueError):
+        monitor.CrashDrill(0)
+    session = FakeSession()
+    session.processes = _Table()
+    evaluator = FakeEvaluator(
+        [row(i, "screening") for i in range(1, 6)], script=[row(6)]
+    )
+    observer = _observer(
+        tmp_path, evaluator, session=session, drill=monitor.CrashDrill(6)
+    )
+    observer.wrap(evaluator.evaluate)(request())  # five rows stored: not due
+    assert session.processes.killed == [] and _kinds(tmp_path) == []
+
+
+# -- the check of a run folder (brief step 7) ------------------------------------------------------
+
+PINNED = "stand-in-model"
+
+
+def _write_lines(path, items):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(i) + "\n" for i in items), encoding="utf-8")
+
+
+def _record(tmp_path, *, drill_at=60, budget=150, morris=33, after=12, cluster=False):
+    """A stand-in run folder of an agent-driven run as the launcher lays it out:
+    ``<run>/search/<id>`` with the ledger, the A4 events and summary and search.json;
+    ``<run>/work/<run id>/session_log.jsonl``; ``<run>/agents`` with the pin and the
+    call log. Made-up rows: base and Morris rows, then the drill after ``drill_at``
+    search rows, the crash row, and ``after`` converged rows."""
+    run = tmp_path / "run"
+    folder = run / "search" / ("a" * 64)
+    rows = [row(1, "base")] + [row(i, "screening") for i in range(2, morris + 1)]
+    rows += [row(i, "densify") for i in range(morris + 1, drill_at + 1)]
+    crash_id = drill_at + 1
+    rows.append(row(crash_id, crash=True, restart_pid=22))
+    rows += [row(crash_id + i, "densify") for i in range(1, after + 1)]
+    window = list(range(crash_id - 9, crash_id + 1))
+    tid = a4.trigger_id("crash", window)
+    events = [
+        {
+            "event": "crash_drill",
+            "pid": 11,
+            "started": 1,
+            "before_eval_id": crash_id,
+            "search_rows": drill_at,
+            "after_rows": drill_at,
+            "utc": "2026-12-04T10:00:00+00:00",
+        },
+        {"event": "trigger", "trigger_id": tid, "kind": "crash", "eval_ids": window},
+        {
+            "event": "decision",
+            "trigger_id": tid,
+            "kind": "crash",
+            "call_id": "c1",
+            "action": "continue",
+            "source": "llm",
+            "fallback_reason": None,
+        },
+        {"event": "applied", "trigger_id": tid, "kind": "crash", "action": "continue"},
+        {"event": "outcome", "trigger_id": tid, "kind": "crash", "rows_after": 10},
+    ]
+    if cluster:
+        cid = a4.trigger_id("cluster", [2, 3, 4])
+        events += [
+            {"event": "trigger", "trigger_id": cid, "kind": "cluster"},
+            {
+                "event": "decision",
+                "trigger_id": cid,
+                "kind": "cluster",
+                "call_id": "c2",
+                "action": "continue",
+                "source": "fallback",
+                "fallback_reason": "rejected_3",
+            },
+            {"event": "applied", "trigger_id": cid, "kind": "cluster"},
+        ]
+    _write_lines(folder / "evaluations.jsonl", rows)
+    _write_lines(folder / a4.EVENTS_FILE, events)
+    (folder / a4.SUMMARY_FILE).write_text(
+        json.dumps({"format": monitor.SUMMARY_FORMAT, **a4.event_counts(events)}),
+        encoding="utf-8",
+    )
+    (folder / "search.json").write_text(
+        json.dumps(
+            {"stop_rule": "solve_budget", "stop_limits": {"solve_budget": budget}}
+        ),
+        encoding="utf-8",
+    )
+    _write_lines(
+        run / "work" / "r1" / "session_log.jsonl",
+        [
+            {"event": "start", "pid": 11},
+            {"event": "restart", "pid": 11, "killed": False},
+            {"event": "start", "pid": 22},
+        ],
+    )
+    (run / "agents").mkdir(parents=True)
+    (run / "agents" / "model_pin.json").write_text(
+        json.dumps({"agents": {"A4": {"model": PINNED}}}), encoding="utf-8"
+    )
+    _write_lines(
+        run / "agents" / "llm_calls.jsonl",
+        [
+            {"call_id": "c1", "agent": "A4", "try": 1, "outcome": "rejected"},
+            {
+                "call_id": "c1",
+                "agent": "A4",
+                "try": 2,
+                "outcome": "accepted",
+                "live": True,
+                "requested_model": PINNED,
+            },
+        ],
+    )
+    return run, folder
+
+
+def _passed(folder):
+    return [ok for _, ok, _ in a4.check_a4(folder)]
+
+
+def test_a_run_folder_that_holds_every_a4_line_passes(tmp_path):
+    _, folder = _record(tmp_path)
+    lines = a4.check_a4(folder)
+    assert [name for name, _, _ in lines][0].startswith("A4 line 1")
+    assert all(ok for _, ok, _ in lines), lines
+    assert "at search row 60 of a budget of 150" in lines[0][2]
+    assert "12 converged search rows after the crash row" in lines[5][2]
+
+
+def test_a_fallback_at_a_cluster_trigger_passes_and_is_counted(tmp_path):
+    _, folder = _record(tmp_path, cluster=True)
+    lines = a4.check_a4(folder)
+    assert all(ok for _, ok, _ in lines), lines
+    assert "'cluster: rejected_3': 1" in lines[4][2]
+
+
+def _edit_lines(path, change):
+    items = [json.loads(t) for t in path.read_text("utf-8").splitlines()]
+    _write_lines(path, change(items))
+
+
+def _before_morris(folder):
+    """A budget of 60 (middle third: rows 21 to 40) and the drill at search row 30,
+    before the base and Morris rows end at row 33."""
+    (folder / "search.json").write_text(
+        json.dumps({"stop_rule": "solve_budget", "stop_limits": {"solve_budget": 60}}),
+        encoding="utf-8",
+    )
+    _edit_lines(
+        folder / a4.EVENTS_FILE,
+        lambda e: [
+            {**x, "search_rows": 30} if x["event"] == "crash_drill" else x for x in e
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    "line, damage",
+    [
+        (1, lambda run, folder: _record(run.parent / "x", drill_at=45)),  # first third
+        (1, lambda run, folder: _before_morris(folder)),  # middle third, inside Morris
+        (
+            1,
+            lambda run, folder: _edit_lines(
+                folder / a4.EVENTS_FILE,
+                lambda e: [e[0], *e],  # two drill lines
+            ),
+        ),
+        (
+            2,
+            lambda run, folder: _edit_lines(
+                folder / "evaluations.jsonl",
+                lambda rows: [*rows, row(200, crash=True)],
+            ),
+        ),
+        (
+            2,  # the crash row is not the next row after the drill
+            lambda run, folder: _edit_lines(
+                folder / a4.EVENTS_FILE,
+                lambda e: [
+                    {**x, "before_eval_id": x["before_eval_id"] - 5}
+                    if x["event"] == "crash_drill"
+                    else x
+                    for x in e
+                ],
+            ),
+        ),
+        (
+            2,  # the crash is not of the process the drill ended
+            lambda run, folder: _edit_lines(
+                folder / a4.EVENTS_FILE,
+                lambda e: [
+                    {**x, "pid": 99} if x["event"] == "crash_drill" else x for x in e
+                ],
+            ),
+        ),
+        (
+            2,  # G1's restart after the crash failed; an earlier restart is not it
+            lambda run, folder: _edit_lines(
+                folder / "evaluations.jsonl",
+                lambda rows: [
+                    {
+                        **r,
+                        "g1_events": [
+                            {
+                                "event": "restart",
+                                "trigger": "session_unavailable",
+                                "outcome": "reopened",
+                                "pid": 20,
+                            },
+                            r["g1_events"][0],
+                            {**r["g1_events"][1], "outcome": "failed"},
+                        ],
+                    }
+                    if r.get("g1_events")
+                    else r
+                    for r in rows
+                ],
+            ),
+        ),
+        (3, lambda run, folder: (run / "work" / "r1" / "session_log.jsonl").unlink()),
+        (
+            4,
+            lambda run, folder: _edit_lines(
+                folder / a4.EVENTS_FILE,
+                lambda e: [
+                    {**x, "source": "fallback", "fallback_reason": "rejected_3"}
+                    if x["event"] == "decision"
+                    else x
+                    for x in e
+                ],
+            ),
+        ),
+        (
+            4,
+            lambda run, folder: _edit_lines(
+                run / "agents" / "llm_calls.jsonl",
+                lambda t: [{**x, "live": False} for x in t],
+            ),
+        ),
+        (
+            4,
+            lambda run, folder: _edit_lines(
+                folder / a4.EVENTS_FILE,
+                lambda e: [x for x in e if x["event"] != "outcome"],
+            ),
+        ),
+        (
+            5,
+            lambda run, folder: (folder / a4.SUMMARY_FILE).write_text(
+                json.dumps({"errors_by_kind": {"cluster": 1}}), encoding="utf-8"
+            ),
+        ),
+        (6, lambda run, folder: _record(run.parent / "x", after=9)),
+        (
+            6,
+            lambda run, folder: (folder / "search.json").write_text(
+                json.dumps({"stop_rule": None, "stop_limits": {"solve_budget": 150}}),
+                encoding="utf-8",
+            ),
+        ),
+    ],
+)
+def test_a_folder_that_breaks_one_a4_line_fails_that_line(tmp_path, line, damage):
+    run, folder = _record(tmp_path)
+    made = damage(run, folder)
+    if isinstance(made, tuple):  # a folder made anew with one change
+        run, folder = made
+    passed = _passed(folder)
+    assert passed[line - 1] is False, a4.check_a4(folder)
+    assert sum(not ok for ok in passed) >= 1
+
+
+def test_a_fallback_at_the_crash_trigger_fails_line_4_only(tmp_path):
+    _, folder = _record(tmp_path)
+    _edit_lines(
+        folder / a4.EVENTS_FILE,
+        lambda e: [
+            {**x, "source": "fallback", "fallback_reason": "llm_error"}
+            if x["event"] == "decision"
+            else x
+            for x in e
+        ],
+    )
+    events = [json.loads(t) for t in (folder / a4.EVENTS_FILE).read_text().splitlines()]
+    (folder / a4.SUMMARY_FILE).write_text(
+        json.dumps(a4.event_counts(events)), encoding="utf-8"
+    )
+    assert _passed(folder) == [True, True, True, False, True, True]
+
+
+def test_an_unreadable_search_folder_fails_every_line(tmp_path):
+    lines = a4.check_a4(tmp_path / "missing")
+    assert len(lines) == 6 and not any(ok for _, ok, _ in lines)
+
+
+# -- the replay and the model check without HYSYS, on stand-ins (brief step 9) ----------------
+
+
+def _stored(tmp_path, rows):
+    """A stored search folder: its ledger, the stand-in variables file of the
+    evaluator tests, and search.json with a budget."""
+    folder = tmp_path / "search"
+    _write_lines(folder / "evaluations.jsonl", rows)
+    (folder / "variables.json").write_text(json.dumps(cs4_json()), encoding="utf-8")
+    (folder / "search.json").write_text(
+        json.dumps({"stop_rule": "solve_budget", "stop_limits": {"solve_budget": 40}}),
+        encoding="utf-8",
+    )
+    return folder
+
+
+FAILURES = [row(1, "base"), _fail(2), _fail(3), _fail(4), row(5, crash=True), row(6)]
+
+
+def test_the_replay_finds_what_the_observer_finds_and_prints_ids_only(tmp_path, capsys):
+    folder = _stored(tmp_path, FAILURES)
+    assert a4.main(["--replay", str(folder)]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["triggers"] == {"cluster": 1, "crash": 1}
+    assert out["at_eval_ids"] == {"cluster": [4], "crash": [5]}
+    evaluator = FakeEvaluator(FAILURES)
+    observer = _observer(tmp_path, evaluator, decide=None)
+    assert [(t.kind, t.at_eval_id) for t in observer._found] == [
+        ("cluster", 4),
+        ("crash", 5),
+    ]
+
+
+def test_the_check_command_prints_the_a4_lines(tmp_path, capsys):
+    _, folder = _record(tmp_path)
+    assert a4.main(["--check", str(folder)]) == 0
+    out = json.loads(capsys.readouterr().out)["check_a4"]
+    assert len(out) == 6 and all(line["passed"] for line in out)
+    (folder / "search.json").write_text(json.dumps({"stop_rule": None}), "utf-8")
+    assert a4.main(["--check", str(folder)]) == 1
+
+
+def test_the_live_check_without_live_prints_its_plan_and_calls_nothing(
+    tmp_path, capsys
+):
+    folder = _stored(tmp_path, FAILURES)
+    run = tmp_path / "run"
+    harness = FakeHarness()
+    code = a4.main(
+        ["--live-check", str(folder), "--run-folder", str(run)],
+        run_agent=harness.run_agent,
+    )
+    plan = json.loads(capsys.readouterr().out)
+    assert code == 0 and plan["live"] is False and harness.calls == []
+    assert plan["windows"] == [
+        {"kind": "crash", "rows": 5},
+        {"kind": "cluster", "rows": 4},
+    ]
+    assert plan["calls_at_most"] == 2 and not run.exists()
+
+
+def test_the_live_check_asks_one_call_per_window_and_prints_no_value(tmp_path, capsys):
+    folder = _stored(tmp_path, FAILURES)
+    run = tmp_path / "run"
+    harness = FakeHarness(
+        answer("restart"),  # refused at the crash trigger, fed back
+        answer("continue"),
+        answer("reset", reset_mode="once"),
+    )
+    code = a4.main(
+        ["--live-check", str(folder), "--run-folder", str(run), "--live"],
+        run_agent=harness.run_agent,
+    )
+    text = capsys.readouterr().out
+    report = json.loads(text)
+    assert code == 0 and report["calls"] == 2 and len(harness.calls) == 2
+    assert [w["kind"] for w in report["windows"]] == ["crash", "cluster"]
+    assert all(w["source"] == "llm" for w in report["windows"])
+    assert set(report["windows"][0]) == {
+        "kind",
+        "call_id",
+        "source",
+        "fallback_reason",
+        "tries",
+        "answer_fields",
+    }
+    assert report["windows"][0]["tries"] == 2  # the fake writes no call log
+    assert "reset_mode" in report["windows"][1]["answer_fields"]
+    assert '"action": ' not in text and '"x": ' not in text  # names, no values
+    for call in harness.calls:
+        for number in _NUMBER.finditer(call["prompts"][0]):
+            value = float(number.group())
+            assert value.is_integer() or 0.0 <= value <= 1.0, number.group()
+
+
+def test_the_live_check_refuses_without_a_window_a_flag_or_a_fresh_folder(
+    tmp_path, capsys, monkeypatch
+):
+    monkeypatch.delenv(a4.LIVE_ENV, raising=False)
+    quiet = _stored(tmp_path / "quiet", [row(1, "base"), row(2), row(3)])
+    run = tmp_path / "run"
+    args = ["--live-check", str(quiet), "--run-folder", str(run), "--live"]
+    assert a4.main(args) == 2
+    assert "no failure window" in json.loads(capsys.readouterr().out)["refused"]
+    folder = _stored(tmp_path, FAILURES)
+    args = ["--live-check", str(folder), "--run-folder", str(run), "--live"]
+    assert a4.main(args) == 2  # no harness in this tree yet, or the flag is not set
+    assert "refused" in json.loads(capsys.readouterr().out)
+    (run / "agents").mkdir(parents=True)
+    (run / "agents" / "A4_earlier.json").write_text("{}", encoding="utf-8")
+    harness = FakeHarness()
+    assert a4.main(args, run_agent=harness.run_agent) == 2
+    assert "holds an A4 call already" in capsys.readouterr().out
+    assert harness.calls == []
+    with pytest.raises(SystemExit):
+        a4.main([*args, "--windows", "4"])
+
+
+# -- the review's fixes (2 December) -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("action", ["reset once", "restart"])
+def test_a_trigger_found_at_the_drills_row_is_decided_before_the_drill(
+    tmp_path, action
+):
+    made = (
+        decision("reset", reset_mode="once")
+        if action == "reset once"
+        else decision("restart")
+    )
+    decider = ScriptedDecider(made, decision("continue"))
+    backend, evaluator, observer = _on_e1(
+        tmp_path, decider, drill=monitor.CrashDrill(4)
+    )
+    backend.post_kill = "unavailable"
+    folder = evaluator.ledger.folder
+    with evaluator:
+        evaluate = observer.wrap(evaluator.evaluate)
+        evaluate(evaluator.base_request())
+        backend.regions = (fake.Region("column_cap", {}),)
+        for fraction in (0.4, 0.45, 0.5):  # rows 2 to 4 fail: a cluster at row 4
+            assert evaluate(at_fraction(evaluator, fraction)).row["gate"]["status"] == (
+                "failed"
+            )
+        backend.regions = ()
+        evaluate(at_fraction(evaluator, 0.55))  # the cluster, then the drill: row 5
+        evaluate(at_fraction(evaluator, 0.6))  # the crash trigger, then row 6
+    kinds = _kinds(folder)
+    assert "apply_failed" not in kinds and "a4_error" not in kinds
+    first = kinds.index("crash_drill")
+    applied = [i for i, k in enumerate(kinds) if k == "applied"]
+    assert applied[0] < first  # the cluster's action met the living HYSYS
+    drill = _events(folder)[first]
+    crashed = _g1_rows(evaluator)
+    assert len(crashed) == 1 and crashed[0]["eval_id"] == drill["before_eval_id"] == 5
+    assert crashed[0]["g1_events"][0]["pid"] == drill["pid"]
+    assert [t.kind for t, _ in decider.asked] == ["cluster", "crash"]
+    assert backend.table.killed == [drill["pid"]]
+
+
+def test_the_drill_waits_while_hysys_has_gone_already(tmp_path):
+    from sketch2sim.optim.hysys.processes import Entry
+
+    session = FakeSession()
+    session.own_pid, session.own_started = 11, 7
+    session.processes, session.app = _Table(), None
+    evaluator = FakeEvaluator(
+        [row(i, "screening") for i in range(1, 7)], script=[row(7), row(8), row(9)]
+    )
+    clock = Clock()
+    drill = monitor.CrashDrill(
+        6, clock=clock, sleep=lambda s: setattr(clock, "now", clock.now + s)
+    )
+    observer = _observer(tmp_path, evaluator, session=session, drill=drill)
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request())  # no application: G1 restarts at this point; no drill
+    session.app = object()
+    session.processes.entry = Entry(0, 7)  # the own process has ended already
+    evaluate(request())
+    assert session.processes.killed == [] and _kinds(tmp_path) == []
+    session.processes.entry = Entry(4, 7)  # a running own process: the drill acts
+    with pytest.raises(SessionError, match="still runs"):
+        evaluate(request())
+    assert session.processes.killed == [11] and _kinds(tmp_path) == ["crash_drill"]
+
+
+def test_a_row_that_breaks_the_scan_on_a_resume_is_a_fault_not_a_stop(tmp_path):
+    def view(r):
+        if r["eval_id"] == 2:
+            raise KeyError("a row the view cannot read")
+        return r
+
+    evaluator = FakeEvaluator([row(1, "base"), row(2), row(3)], script=[row(4)])
+    observer = _observer(tmp_path, evaluator, decide=ScriptedDecider(), view=view)
+    assert any("scan of row 2" in p for p in observer.problems)
+    observer.wrap(evaluator.evaluate)(request())
+    assert len(evaluator.calls) == 1
+
+
+# -- through A-S1's launcher (brief step 6, on stand-ins) ------------------------------------------
+#
+# These run A-S1's ``run_search.run`` (its step 7 seam, ``origin/sprint/a-s1-launcher`` at
+# e4f8e48) with the agents on: A-S1's stand-ins of A1 to A3 (``StubAgents``), the real
+# observer, drill and A4 of this stream, and a fake model (``RecordingHarness``). They
+# are skipped where the launcher is not in the tree (this branch before merge 1) and run
+# on the integration tree and after the re-cut.
+
+
+def _through_launcher(tmp_path, harness, *, budget, drill_after, failing=()):
+    rs = pytest.importorskip("sketch2sim.optim.run_search")
+    trs = pytest.importorskip("tests.optim.test_run_search")
+    s1 = pytest.importorskip("tests.optim.a_s1_helpers")
+    case = trs.Case(tmp_path, budget=budget)
+    standin = s1.StandIn(fake.FakeHysys(post_kill="unavailable"))
+    backend = standin.backend
+
+    def make_observer(**kwargs):
+        observer = monitor.A4Observer(**kwargs)
+        if failing:  # the stand-in's points of these search rows fail (a cluster)
+            observed = observer.wrap
+
+            def wrap(evaluate):
+                inner = observed(evaluate)
+
+                def call(request):
+                    n = kwargs["evaluator"].ledger.search_row_count() + 1
+                    region = (fake.Region("column_cap", {}),) if n in failing else ()
+                    backend.regions = region
+                    return inner(request)
+
+                return call
+
+            observer.wrap = wrap
+        return observer
+
+    hooks = rs.A4Hooks(
+        make_observer=make_observer,
+        make_drill=monitor.CrashDrill,
+        make_decider=lambda ctx: a4.make_decider(
+            ctx, run_agent=harness.run_agent, record_outcome=harness.record_outcome
+        ),
+        stop_type=monitor.A4Stop,
+    )
+
+    def make_session(copy_path):
+        """A-S1's stand-in session, with the session's own log where ``copy_session``
+        writes it (``<run>/work/<run id>/session_log.jsonl``, beside the copy)."""
+        session = standin.session(copy_path)
+        log = Path(copy_path).parent / "session_log.jsonl"
+
+        def sink(event, fields):
+            line = {"at": "stand-in", "event": event, **fields}
+            with open(log, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(line, default=str) + "\n")
+
+        session._log_sink = sink
+        return session
+
+    on = {**trs.agents_on(trs.StubAgents()), "a4_hooks": hooks}
+    code = case.run(
+        arm="engine",
+        standin=standin,
+        make_session=make_session,
+        crash_drill_after=drill_after,
+        try_of_record=True,
+        **on,
+    )
+    return code, case, case.runs / "cs4_s1_test"
+
+
+def test_the_switch_ends_a_run_whose_crash_the_model_did_not_decide(tmp_path):
+    bad = answer("restart")  # never offered at a crash trigger: refused three times
+    harness = RecordingHarness(bad, bad, bad)
+    code, case, run = _through_launcher(tmp_path, harness, budget=36, drill_after=20)
+    assert code == 10, case.output  # A4's stop: resumable, not a run of record
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended == (
+        "stop: A4: crash trigger not decided by the model: fallback: rejected_3; "
+        "resumable"
+    )
+    rows = case.rows()
+    assert rows[-1].get("g1_events")  # nothing was solved after the crash row
+    lines = a4.check_a4(case.search_dir(), run_folder=run)
+    assert [ok for _, ok, _ in lines] == [True, True, True, False, True, False]
+
+
+def test_a_fallback_at_a_cluster_does_not_end_a_switched_run(tmp_path):
+    bad = answer("restart", reason="")
+    harness = RecordingHarness(bad, bad, bad, answer("continue"))
+    code, case, run = _through_launcher(
+        tmp_path, harness, budget=36, drill_after=20, failing=(15, 16, 17)
+    )
+    assert code == 0, case.output
+    lines = a4.check_a4(case.search_dir(), run_folder=run)
+    assert [ok for _, ok, _ in lines] == [True, True, True, False, True, True], lines
+    assert "'cluster: rejected_3': 1" in lines[4][2]
+
+
+# -- tier 2: the bound shrink before the Morris-to-Sobol boundary (brief step 10) ---------
+
+
+def _edits(folder, *lines):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / loop.SPEC_EDITS).write_text(
+        "".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8"
+    )
+    return SearchRecord(folder)
+
+
+def _shrink(variable_id="x", new_u=(0.25, 0.75)):
+    return {
+        "edit_id": f"t:{variable_id}",
+        "variable_id": variable_id,
+        "old_u": [0.0, 1.0],
+        "new_u": list(new_u),
+        "boundary": "after_screening",
+    }
+
+
+def test_the_engine_reads_the_shrinks_and_keeps_the_exact_ends(tmp_path):
+    assert a4.SPEC_EDITS_FILE == loop.SPEC_EDITS  # one file name on both sides
+    spec = _port().spec  # x, y, z on [0, 1], base 0.5
+    assert loop._spec_edits(SearchRecord(None)) == ()
+    assert loop._shrunk(spec, ()) is spec
+    record = _edits(
+        tmp_path / "a", _shrink("x", (0.25, 0.75)), _shrink("y", (0.0, 0.6))
+    )
+    shrunk = loop._shrunk(spec, loop._spec_edits(record))
+    bounds = {c.id: (c.lower, c.upper) for c in shrunk.candidates}
+    assert bounds == {"x": (0.25, 0.75), "y": (0.0, 0.6), "z": (0.0, 1.0)}
+    assert shrunk.held == spec.held and shrunk.searched == spec.searched
+    for bad in (
+        [_shrink("x", (0.75, 0.25))],
+        [_shrink("x", (-0.1, 0.5))],
+        [{**_shrink(), "boundary": "later"}],
+        [_shrink("x"), _shrink("x")],
+    ):
+        with pytest.raises(ConfigError):
+            loop._spec_edits(_edits(tmp_path / str(len(str(bad))), *bad))
+    with pytest.raises(ConfigError, match="not candidates"):
+        loop._shrunk(spec, loop._spec_edits(_edits(tmp_path / "w", _shrink("w"))))
+
+
+def test_the_shrink_is_offered_and_written_only_before_the_boundary(tmp_path):
+    rows = [row(1, "base")] + [row(i, "screening") for i in range(2, 5)]
+    script = [_fail(5, "screening"), _fail(6, "screening"), _fail(7, "screening")]
+    evaluator = FakeEvaluator(rows, script=[*script, row(8, "screening")])
+    harness = FakeHarness(
+        answer("shrink_bound", variable_id="a", new_lower_u=0.3, new_upper_u=0.8)
+    )
+    decide = a4.make_decider("ctx", run_agent=harness.run_agent)
+    observer = _observer(tmp_path, evaluator, decide=decide, menu_tier=2)
+    _run(observer, evaluator, 4)
+    edits = [
+        json.loads(t)
+        for t in (tmp_path / a4.SPEC_EDITS_FILE).read_text("utf-8").splitlines()
+    ]
+    assert [(e["variable_id"], e["new_u"]) for e in edits] == [("a", [0.3, 0.8])]
+    assert edits[0]["boundary"] == "after_screening" and edits[0]["source"] == "llm"
+    applied = [e for e in _events(tmp_path) if e["event"] == "applied"]
+    assert applied[0]["detail"] == {"variable_id": "a", "new_u": [0.3, 0.8]}
+    assert a4.shrunk_ids(tmp_path) == ("a",)
+    assert "shrink_bound" in harness.calls[0]["prompts"][0]
+    # once E4 is chosen the shrink is no longer offered, and not written if asked for
+    (tmp_path / "search.json").write_text(json.dumps({"e4": {}}), encoding="utf-8")
+    trigger = a4.Trigger("cluster", (5, 6, 7), 7)
+    state = observer.state(trigger)
+    assert not state.before_boundary and state.shrunk == ("a",)
+    assert "shrink_bound" not in a4.available_actions(trigger, state)
+    late = decision("shrink_bound", variable_id="b", new_lower_u=0.2, new_upper_u=0.9)
+    observer._apply_shrink(trigger, late)
+    assert a4.shrunk_ids(tmp_path) == ("a",)
+    assert _events(tmp_path)[-1]["event"] == "a4_error"
+    assert "boundary has passed" in _events(tmp_path)[-1]["error"]
+
+
+def test_a_shrink_during_the_morris_rows_holds_for_every_later_phase(
+    monkeypatch, tmp_path
+):
+    _proposals(monkeypatch)
+    backend, evaluator, args = _engine(tmp_path)
+    folder = evaluator.ledger.folder
+    variable = next(
+        v
+        for v in evaluator._variables.variables
+        if v.opposed_by and v.class_ != "hard" and v.numeric_bounds()
+    )
+    lower, upper = variable.numeric_bounds()
+    base_u = (variable.initial - lower) / (upper - lower)
+    new_u = (0.4 * base_u, base_u + 0.6 * (1 - base_u))  # 0.6 of the width kept
+    harness = FakeHarness(
+        answer(
+            "shrink_bound",
+            variable_id=variable.id,
+            new_lower_u=new_u[0],
+            new_upper_u=new_u[1],
+        )
+    )
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=folder / a4.EVENTS_FILE,
+        decide=a4.make_decider("ctx", run_agent=harness.run_agent),
+        menu_tier=2,
+    )
+
+    def keep_all(result, spec):  # A2's stand-in: every searched candidate kept
+        return E4Fields(tuple(spec.searched), {}, "llm", {"kept": "A2: all (test)"})
+
+    def search(evaluate, rows, **kwargs):
+        def failing(request):  # search rows 3 to 5 fail: a cluster in the Morris rows
+            n = evaluator.ledger.search_row_count() + 1
+            backend.regions = (fake.Region("column_cap", {}),) if 3 <= n <= 5 else ()
+            return evaluate(request)
+
+        return loop.run_search(failing, rows, **kwargs)
+
+    result = monitor.guarded_search(
+        _Guard(), evaluator, search, observer=observer, e4_chooser=keep_all, **args
+    )
+    assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    assert a4.shrunk_ids(folder) == (variable.id,)
+    assert observer._found[0].kind == "cluster"  # the failures of the Morris rows
+    lo = lower + new_u[0] * (upper - lower)
+    hi = lower + new_u[1] * (upper - lower)
+    later = [
+        r
+        for r in evaluator.ledger.rows
+        if r["origin"] in ("init", "backbone", "densify")
+    ]
+    assert later and all(lo <= r["x"][variable.id] <= hi for r in later)
+    assert len({r["x"][variable.id] for r in later}) > 1  # still searched
+    # F1's replay (inspect_search_history) reads the same file, and needs it
+    history = loop.inspect_search_history(
+        SearchRecord(folder),
+        args["spec"],
+        args["settings"],
+        base_case_id=args["base_case_id"],
+        search_identity=args["search_identity"],
+        settings_sha256=args["settings_sha256"],
+    )
+    assert history.stop_rule == result.stop_rule
+    (folder / loop.SPEC_EDITS).rename(folder / "spec_edits.moved")
+    with pytest.raises(ConfigError):
+        loop.inspect_search_history(
+            SearchRecord(folder),
+            args["spec"],
+            args["settings"],
+            base_case_id=args["base_case_id"],
+            search_identity=args["search_identity"],
+            settings_sha256=args["settings_sha256"],
+        )
+
+
+def test_by_default_the_observer_offers_tier_1_only(tmp_path):
+    rows = [row(1, "base")] + [row(i, "screening") for i in range(2, 5)]
+    script = [_fail(5, "screening"), _fail(6, "screening"), _fail(7, "screening")]
+    evaluator = FakeEvaluator(rows, script=[*script, row(8, "screening")])
+    shrink = answer("shrink_bound", variable_id="a", new_lower_u=0.3, new_upper_u=0.8)
+    harness = FakeHarness(shrink, shrink, shrink)
+    observer = _observer(
+        tmp_path, evaluator, decide=a4.make_decider("ctx", run_agent=harness.run_agent)
+    )
+    _run(observer, evaluator, 4)
+    assert "shrink_bound" not in harness.calls[0]["prompts"][0].split("Actions you")[1]
+    assert harness.calls[0]["outcomes"] == ["rejected"] * 3  # not offered: refused
+    assert not (tmp_path / a4.SPEC_EDITS_FILE).exists()
+    with pytest.raises(ValueError, match="menu_tier"):
+        _observer(tmp_path / "x", FakeEvaluator(), menu_tier=3)

@@ -1,6 +1,6 @@
 # Brief A-S1: the reusable search launcher (machine A, cs4)
 
-Written 1 December 2026 for the sprint to Monday 7 December. Read with `SPRINT_PLAN_2026-12-07.md` and `SPRINT_EXECUTION_STATE.md` (both in `C:\work\S2S_handover_2026-11-29`). FORK means `C:\work\Sketch2Simulation_FYR_fork`. Python is always `FORK\.venv\Scripts\python.exe`. Line numbers were checked on branch `sprint/dec7` at cfd9cc3.
+Written 1 December 2026 for the sprint to Monday 7 December. Read with `docs/optimization/sprint/PLAN.md` and `briefs/AMENDMENTS.md`. FORK means `C:\work\Sketch2Simulation_FYR_fork`. Python is always `FORK\.venv\Scripts\python.exe`. Line numbers were checked on branch `sprint/dec7` at cfd9cc3.
 
 ## 1. Goal and done
 
@@ -119,7 +119,7 @@ Milestones 2 and 3 need A-S2's screening CapEx: without it, the engine stops on 
 - `x` (all variables), `capex_MUSD`, `opex_MUSD_y`, `co2e_kg_t`, plus energy and product purity when the row has them, and `capex_basis` and its flags if A-S2 writes them;
 - `code_commit` and `code_dirty` (git, at launch), `settings_sha256`, `settings_identity_sha256`, `variables_sha256`, `base_sha256`, `plain_base_sha256`, `launcher_version`.
 
-The HV frame is fixed before any HYSYS search. One definition only: A-S2's `hv_frame.py` (`fixed_frame`, `normalise`, `hypervolume_curve`, `write_frame`; rule z = (f - f_base) / |f_base|, reference z = +margin, margin 0.5 proposed). `paper_log.py` calls it; it never defines its own rule. Write `runs\cs4_inputs\hv_frame.json` with `hv_frame.write_frame` after milestone 2, from that base row; every arm and seed uses that same file, and its SHA-256 goes into `paper_summary.json`. Until A-S2 pushes `hv_frame.py`, tests use a stub with the same signatures in `tests\optim\test_run_search.py`. Haochen confirms the rule and the margin before milestone 4 (section 10). After every run, `hv_curve.csv` holds `eval_index, hv_feasible_normalised, n_feasible`. The run summary `paper_summary.json` holds the arm, seed, budget, rows, checks, stop rule, wall time, restarts, feasible share, final HV, front size and exit code.
+The HV frame is fixed before any HYSYS search. One definition only: A-S2's `hv_frame.py` (`fixed_frame`, `normalise`, `hypervolume_curve`, `write_frame`; rule z = (f - f_base) / |f_base|, reference z = +margin, margin 0.5, approved by Haochen on 1 December: amendment 1, rule 3). `paper_log.py` calls it; it never defines its own rule. Write `runs\cs4_inputs\hv_frame.json` with `hv_frame.write_frame` after milestone 2, from that base row; every arm and seed uses that same file, and its SHA-256 goes into `paper_summary.json`. Until A-S2 pushes `hv_frame.py`, tests use a stub with the same signatures in `tests\optim\test_run_search.py`. Haochen confirms the rule and the margin before milestone 4 (section 10). After every run, `hv_curve.csv` holds `eval_index, hv_feasible_normalised, n_feasible`. The run summary `paper_summary.json` holds the arm, seed, budget, rows, checks, stop rule, wall time, restarts, feasible share, final HV, front size and exit code.
 
 ## 7. Interface to the other streams (exact)
 
@@ -185,8 +185,6 @@ HYSYS only under the light gate (start check, copy of base, deadline, protected 
 After each step: tests green, update the progress note, commit, push this branch only. Never merge, rebase, reset or force-push.
 Opus, maximum effort. Stop and ask Haochen on any item of the brief's section 10.
 ```
-
-(The orchestrator copies this brief to `docs\optimization\sprint\briefs\BRIEF_A-S1_launcher.md`; until it is there, read it from the scratch path the orchestrator gives.)
 
 ## 9. Review
 

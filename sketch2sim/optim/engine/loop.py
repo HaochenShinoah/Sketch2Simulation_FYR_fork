@@ -8,10 +8,11 @@ single-objective harness keeps its qLogNEI algorithm.
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
@@ -139,6 +140,90 @@ def _named(missing: Any, metric: str) -> list[str]:
     return [str(m) for m in missing if str(m).split(":", 1)[0].strip() == metric]
 
 
+SPEC_EDITS = "spec_edits.jsonl"
+"""A4's bound shrinks of one search (stream A-S3, tier 2): ``<search folder>/
+spec_edits.jsonl``, written before E4 and applied to every phase after it. The variables
+file is never edited (its hash is part of the search identity)."""
+
+
+def _spec_edits(record: SearchRecord) -> tuple[dict[str, Any], ...]:
+    """The bound shrinks stored beside the record, checked; () without a folder or file."""
+    folder = record.folder
+    if folder is None or not (folder / SPEC_EDITS).exists():
+        return ()
+    edits: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    text = (folder / SPEC_EDITS).read_text(encoding="utf-8")
+    for number, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            edit = json.loads(line)
+        except ValueError as error:
+            raise ConfigError(f"{SPEC_EDITS}, line {number}: {error}") from None
+        new = edit.get("new_u") if isinstance(edit, dict) else None
+        if (
+            not isinstance(edit, dict)
+            or edit.get("boundary") != "after_screening"
+            or not isinstance(edit.get("variable_id"), str)
+            or not isinstance(new, list)
+            or len(new) != 2
+            or not all(
+                isinstance(u, (int, float)) and not isinstance(u, bool) for u in new
+            )
+            or not 0.0 <= new[0] < new[1] <= 1.0
+        ):
+            raise ConfigError(f"{SPEC_EDITS}, line {number}: not a bound shrink")
+        if edit["variable_id"] in seen:
+            raise ConfigError(
+                f"{SPEC_EDITS}, line {number}: {edit['variable_id']} is shrunk twice"
+            )
+        seen.add(edit["variable_id"])
+        edits.append(edit)
+    return tuple(edits)
+
+
+def _shrunk(spec: SearchSpec, edits: Sequence[Mapping[str, Any]]) -> SearchSpec:
+    """A copy of ``spec`` whose shrunk candidates have their new bounds, each a fraction
+    of the original interval (0 and 1 keep the original bound exactly); ``spec`` itself
+    when there is no edit."""
+    if not edits:
+        return spec
+    by_id = {edit["variable_id"]: edit["new_u"] for edit in edits}
+    candidates = []
+    for c in spec.candidates:
+        if c.id in by_id:
+            if not c.searched:
+                raise ConfigError(f"{SPEC_EDITS}: {c.id} is not a searched candidate")
+            lo, hi = by_id.pop(c.id)
+            span = c.upper - c.lower
+            c = replace(
+                c,
+                lower=c.lower if lo == 0 else c.lower + lo * span,
+                upper=c.upper if hi == 1 else c.lower + hi * span,
+            )
+        candidates.append(c)
+    if by_id:
+        raise ConfigError(f"{SPEC_EDITS}: {sorted(by_id)} are not candidates")
+    return replace(spec, candidates=tuple(candidates))
+
+
+def _chosen_e4(e4: Any) -> E4Fields:
+    """An ``e4_chooser``'s fields as a resume will read them back from ``search.json``,
+    refused before any write when they are not E4's two fields in readable form."""
+    if not isinstance(e4, E4Fields):
+        raise ConfigError(
+            f"the E4 chooser returned {type(e4).__name__}, not E4's fields"
+        )
+    try:
+        data = e4.as_json()
+    except (TypeError, ValueError) as error:
+        raise ConfigError(
+            f"the E4 chooser's fields are not readable: {error}"
+        ) from error
+    return E4Fields.from_json(data)
+
+
 @dataclass
 class SearchResult:
     """How a search ended, and what it recorded."""
@@ -173,6 +258,8 @@ class Search:
         acquire: Callable[..., tuple[np.ndarray, float]] | None = None,
         proposer: Callable[[Search, int], tuple[dict[str, float], dict[str, Any]]]
         | None = None,
+        e4_chooser: Callable[[ScreeningResult | None, SearchSpec], E4Fields]
+        | None = None,
     ) -> None:
         if objective is not None and objective.id not in [
             o.id for o in spec.objectives
@@ -198,6 +285,7 @@ class Search:
         self.clock = clock
         self.acquire = acquire
         self.proposer = proposer
+        self.e4_chooser = e4_chooser
         self.space = Space(spec)
         self.e4: E4Fields | None = None
         self.reference: ReferencePoint | None = None
@@ -279,16 +367,22 @@ class Search:
         return self._choose_kept(result)
 
     def _choose_kept(self, result: ScreeningResult | None) -> E4Fields:
-        """Persist E4, screening and the config only after the shape and variables validate."""
+        """Persist E4, screening and the config only after the shape and variables validate.
+
+        A stored ``e4`` always wins, so a resume and F1's replay reuse the first choice.
+        Otherwise the ``e4_chooser`` (agent A2 through the launcher) chooses, and without
+        one ``default_e4`` does, as before the keyword existed."""
         stored = self.record.get("e4", _MISSING)
         e4 = (
-            default_e4(result, self.spec)
+            (self.e4_chooser or default_e4)(result, self.spec)
             if stored is _MISSING
             else E4Fields.from_json(stored)
         )
+        if stored is _MISSING and self.e4_chooser is not None:
+            e4 = _chosen_e4(e4)
         config = self._config(e4)
         space = Space(
-            self.spec,
+            self.post_e4_spec(),
             kept=e4.active_variables,
             log=frozenset(k for k, v in e4.scaling.items() if v == "log"),
         )
@@ -296,6 +390,12 @@ class Search:
         self._write_design(e4, screening, config)
         self.space, self.e4 = space, e4
         return e4
+
+    def post_e4_spec(self) -> SearchSpec:
+        """The spec of every phase after E4: the variables file's, with A4's bound
+        shrinks of ``spec_edits.jsonl`` applied (stream A-S3, tier 2). The Morris design
+        and its replay keep the original spec."""
+        return _shrunk(self.spec, _spec_edits(self.record))
 
     def _write_design(self, e4: E4Fields, screening: dict, config: dict) -> None:
         if (
@@ -748,7 +848,7 @@ class _FourPhaseSearch(Search):
             return False, False
         e4 = E4Fields.from_json(stored_e4)
         Space(
-            self.spec,
+            self.post_e4_spec(),
             kept=e4.active_variables,
             log=frozenset(k for k, v in e4.scaling.items() if v == "log"),
         )
@@ -847,7 +947,7 @@ class _FourPhaseSearch(Search):
 
         e4 = E4Fields.from_json(self.record.get("e4"))
         space = Space(
-            self.spec,
+            self.post_e4_spec(),
             kept=e4.active_variables,
             log=frozenset(k for k, v in e4.scaling.items() if v == "log"),
         )
@@ -1520,6 +1620,7 @@ def run_search(
     missing: Any = None,
     search_identity: SearchIdentity | None = None,
     _vehicle_constraint_witness: backbone.VehicleConstraintWitness | None = None,
+    e4_chooser: Callable[[ScreeningResult | None, SearchSpec], E4Fields] | None = None,
 ) -> SearchResult:
     """Run E3 against E1's sequential ports, or return its previously verified stop.
 
@@ -1527,6 +1628,8 @@ def run_search(
     through a bound E1 or ``search_identity``, plus the full frozen settings
     digest. E2's sparse ``missing_by_objective`` map goes in ``missing``. Conditional gaps
     depend on an individual point and are resolved when E1 returns its result.
+    ``e4_chooser`` replaces ``default_e4`` once, after the Morris rows, while the record
+    holds no ``e4``; a stored ``e4`` is reused on a resume and never chosen again.
     """
     return _FourPhaseSearch(
         evaluate,
@@ -1542,6 +1645,7 @@ def run_search(
         clock=clock,
         acquire=acquire,
         proposer=proposer,
+        e4_chooser=e4_chooser,
     ).run(
         missing,
         search_identity,
