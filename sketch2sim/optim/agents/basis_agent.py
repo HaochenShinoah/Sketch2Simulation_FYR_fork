@@ -10,8 +10,10 @@ it as ``STRUCTURE.md`` 4.3 lists, and writes ``basis/<run_id>/basis_block.json``
 
 There is no fallback in code. After the harness's last refused try the stage writes
 ``basis/<run_id>/questions.json`` with the harness's fallback reason, and the call record
-carries ``source`` ``fallback``: a named stop. A fork record with no column, or with
-more than one, is the named stop ``column_count``, before any call.
+carries ``source`` ``fallback``: a named stop. Two named stops come before any call: a
+unit of a type that the chain cannot build (``unit_type``: neither a type of the build
+stage's templates nor a ``from`` type of D0's closed list; ``STRUCTURE.md`` section 1),
+and a fork record with no column, or with more than one (``column_count``).
 
 What the agent sees (``RULES.md`` rule 16; ``STRUCTURE.md`` 4.1, item 4): the units'
 ids, labels and HYSYS types; the streams' ids, labels and ends; the cycles of the graph;
@@ -25,7 +27,8 @@ count into the tray section's count.
 The code of other streams stands behind one seam (:class:`Seam`, :func:`load_seam`):
 B-S1's ``d0_driver`` (``PACKAGE_ALIASES``, ``resolve_package``, ``read_fork_build``,
 ``condenser_type``, ``hysys_stages``) with the rows ``COLUMN-STAGES-MIN`` and
-``COLUMN-STAGES-MAX`` of ``spec_loop/defaults.csv``, and C-CB's
+``COLUMN-STAGES-MAX`` of ``spec_loop/defaults.csv`` and the types of
+``spec_loop/templates.py``'s ``TEMPLATES``, and C-CB's
 ``case_basis.default_stages``. On ``sprint/int-gen-1`` :func:`load_seam` imports them;
 the stand-in tests pass made-up functions. Nothing of that code is copied here.
 
@@ -79,6 +82,7 @@ EXIT = {"ok": 0, "refused": 2, "named_stop": 6, "error": 8}
 """The stage's exit codes, with the numbers of ``spec_loop/__main__.py`` (``EXIT``)."""
 
 STOP_COLUMN_COUNT = "column_count"
+STOP_UNIT_TYPE = "unit_type"
 STOP_AGENT = "agent_fallback"
 
 UNIT_VIEW = Path("fork/logs/step7_unit_view.json")
@@ -119,6 +123,7 @@ QUESTION_FEED_STAGE = "basis.column.{unit}.feed_stage"
 QUESTION_SUBSTITUTION = "basis.substitution.{unit}"
 QUESTION_TEARS = "basis.tears"
 QUESTION_COLUMN_COUNT = "basis.column_count"
+QUESTION_UNIT_TYPE = "basis.unit_type"
 """The ids of the stage's questions. An entry of ``answers_to_questions`` with one of the
 first three ids is copied with origin ``user_added`` (``USER_SHEET.md``, section 6); the
 others have no place in ``s2s-answers-1`` yet (section 6, point 7 (b))."""
@@ -128,15 +133,20 @@ STAGE_HINT_INPUTS = ("alpha", "x_distillate", "x_bottoms", "x_feed")
 all are known before a solve; ``s2s-answers-1`` holds no relative volatility, so a sheet
 of that format never completes them, and the prompt says so."""
 
-DROPPED_KEYS = frozenset({"provenance", "citation"})
+DROPPED_KEYS = frozenset({"provenance", "citation", "note"})
+"""Keys removed at any depth: the sources, and free text (``USER_SHEET.md``, class F11)."""
+META_KEYS = frozenset({"case", "version", "status", "source_sheet_sha256"})
+"""Top-level keys of a sheet file that say which file it is, not what the case is: the
+case's label never enters a prompt."""
 CITATION_TEXT = "[citation removed]"
 _CITATION = re.compile(
-    r"(?i)(\blit:|\bpdf\s+p(?:age)?s?\.?\s*\d|\bpp?\.\s*\d|\bet\s+al\b|\bisbn\b"
-    r"|\b\d+(?:st|nd|rd|th)\s+ed(?:ition|\.)|\bchapter\s+\d|\btable\s+\d"
-    r"|\(\s*(?:1[89]|20)\d\d[a-z]?\s*\))"
+    r"(?i:\blit:|\bpdf\s+p(?:age)?s?\.?\s*\d|\bpp?\.\s*\d|\bpages?\s+\d|\bet\s+al\b|\bisbn\b"
+    r"|\b\d+(?:st|nd|rd|th)\s+ed(?:ition|\.)|\bch(?:apter|ap\.|\.)\s*\d|\btable\s+\d"
+    r"|\bfig(?:ure|s?\.)\s*\d|\(\s*(?:1[89]|20)\d\d[a-z]?\s*\))"
+    r"|\b[A-Z][a-z]+(?:\s+(?:et\s+al\.?|and|&)(?:\s+[A-Z][a-z]+)?)?,?\s+(?:1[89]|20)\d\d[a-z]?\b"
 )
 """What marks a text as a book citation: a ``lit:`` provenance, a page, an author list, an
-edition, a chapter, a table or a year in brackets."""
+edition, a chapter, a table, a figure, a year in brackets, or a name followed by a year."""
 
 
 class BasisInputError(ValueError):
@@ -160,7 +170,9 @@ class Seam:
     ``type``; ``condenser_type(build, column id, answers)`` returns ``"total"`` or
     ``"partial"``; ``hysys_stages(stages, feed stage, partial)`` converts a theoretical
     count into the tray section's (trays, feed tray); ``stage_range`` is (lowest,
-    highest) number of stages; ``default_stages(**inputs)`` is the DEFAULT stage rule."""
+    highest) number of stages; ``unit_types`` are the HYSYS types that the build stage has
+    value slots for (B-S1's ``templates.TEMPLATES``; ``STRUCTURE.md`` section 1, a closed
+    list); ``default_stages(**inputs)`` is the DEFAULT stage rule."""
 
     package_list: tuple[str, ...]
     resolve_package: Callable[[str], str]
@@ -168,6 +180,7 @@ class Seam:
     condenser_type: Callable[[Any, str, Mapping[str, Any]], str]
     hysys_stages: Callable[[int, int, bool], tuple[int, int]]
     stage_range: tuple[int, int]
+    unit_types: frozenset[str]
     default_stages: Callable[..., Any] | None = None
     origin: str = "stand-in"
 
@@ -206,6 +219,7 @@ def load_seam() -> Seam:
         condenser_type=condenser_type,
         hysys_stages=d0_driver.hysys_stages,
         stage_range=(low, high),
+        unit_types=frozenset(t for t in templates.TEMPLATES if t != "feed"),
         default_stages=case_basis.default_stages,
         origin="spec_loop.d0_driver, spec_loop/defaults.csv, case_basis",
     )
@@ -229,15 +243,22 @@ def _norm(label: str) -> str:
 
 def sheet_for_prompt(value: Any) -> tuple[Any, list[str]]:
     """A copy of a sheet file for a prompt (``STRUCTURE.md`` 4.1, item 4): every key in
-    :data:`DROPPED_KEYS` removed, and every text that cites a book replaced by
-    :data:`CITATION_TEXT`. Returns the copy and the JSON paths removed or replaced."""
+    :data:`DROPPED_KEYS` removed at any depth, every key of :data:`META_KEYS` at the top
+    and the ``label`` of every place of kind ``case`` (the case's label), and every text
+    that cites a book replaced by :data:`CITATION_TEXT`. Returns the copy and the JSON
+    paths removed or replaced."""
     removed: list[str] = []
 
     def walk(item: Any, path: str) -> Any:
         if isinstance(item, Mapping):
             out = {}
+            case_place = item.get("kind") == "case"  # its label is the case's label
             for key, sub in item.items():
-                if str(key) in DROPPED_KEYS:
+                if (
+                    str(key) in DROPPED_KEYS
+                    or (path == "$" and str(key) in META_KEYS)
+                    or (case_place and key == "label")
+                ):
                     removed.append(f"{path}.{key}")
                     continue
                 out[key] = walk(sub, f"{path}.{key}")
@@ -528,7 +549,20 @@ def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise BasisInputError(f"the sheet's {key} of the column {column!r} is not a whole number from 1: {value!r}")
         counts[key] = _choice(f"column.{column}.{key}", value, reason, source)
-    return Copied(package, counts["stages"], counts["feed_stage"])
+    # the column's rules on what the sheet gives: no answer of the agent could mend them
+    low, high = seam.stage_range
+    stages, feed = counts["stages"], counts["feed_stage"]
+    if stages is not None and not low <= stages["value"] <= high:
+        raise BasisInputError(
+            f"the sheet's {stages['value']} stages of the column {column!r} lie outside the"
+            f" range {low} to {high}"
+        )
+    if feed is not None and feed["value"] > (stages["value"] if stages is not None else high):
+        raise BasisInputError(
+            f"the sheet's feed stage {feed['value']} of the column {column!r} lies above its"
+            f" {stages['value'] if stages is not None else high} stages"
+        )
+    return Copied(package, stages, feed)
 
 
 @dataclass(frozen=True)
@@ -1169,6 +1203,32 @@ def run_basis(
     sheet = load_sheet(answers_path, reactions_path)
     record = load_fork_record(folder, seam)
     inputs = _inputs(sheet, record)
+
+    buildable = seam.unit_types | SUBSTITUTED_FROM
+    outside = {u: t for u, t in record.types.items() if t not in buildable}
+    if outside:  # STRUCTURE.md section 1: a unit outside a closed list is a named stop
+        record_file = _questions_file(
+            run_id=run_id,
+            stop=STOP_UNIT_TYPE,
+            message=(
+                f"the fork record holds units of types that the chain cannot build: {outside};"
+                " the build stage has value slots for the types of its templates, and D0"
+                " substitutes only the types of its closed list"
+            ),
+            questions=[
+                {
+                    "id": QUESTION_UNIT_TYPE,
+                    "about": sorted(outside),
+                    "quantity": None,
+                    "asked": "a flowsheet whose units are all of the types the chain builds",
+                    "candidates": sorted(buildable),
+                }
+            ],
+            inputs=inputs,
+        )
+        path = out_dir / QUESTIONS_FILE
+        write_json_atomic(path, record_file)
+        return BasisResult(EXIT["named_stop"], run_id, path, STOP_UNIT_TYPE, None)
 
     columns = record.columns
     if len(columns) != 1:

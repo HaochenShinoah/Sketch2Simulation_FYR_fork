@@ -18,7 +18,11 @@ specifies and never over-specifies a unit:
 
 With the hand-over note (``handover.json``), a slot is offered only on a value that the
 base specifies: the note's ``values`` hold the slot's (object kind, object name, member)
-(:data:`NOTE_MEMBERS`), and a column's tray section and specifications are the note's.
+(:data:`NOTE_MEMBERS`), and a column's tray section and specifications are the note's. A
+bed is specified also when ``physical.json`` holds its ``volume_m3``, the volume that the
+reaction step wrote and read back itself (the door logs a step's calls without a
+read-back, so the note may not hold the length). The stage count, held in the search, is
+D0's: ``base_reads.json`` or the D0 record's ``columns``.
 No slot is put on a Recycle's tear or estimate stream (the feeds and products of each
 Recycle that ``lookup.json`` names, by the D0 record's ``structure_operations``).
 Without the note (a bench base), the slots come from ``base_reads.json`` and the D0
@@ -69,7 +73,7 @@ NOTE_UNITS = {
     "split": ("", "-"),
     "top_pressure": ("kPa",),
     "spec_goal": ("", "-"),
-    "bed_length": ("m",),
+    "bed_length": ("m", ""),
 }
 """The units a note's value may carry for each slot (the slot's own unit)."""
 
@@ -158,7 +162,7 @@ def slots_for(
     excluded = recycle_streams(inputs)
     by_hysys = {
         str(c.get("hysys_name")): (cid, c)
-        for cid, c in inputs.bench_columns.items()
+        for cid, c in inputs.d0_columns.items()
         if isinstance(c, Mapping)
     }
     slots: list[a1.Slot] = []
@@ -347,22 +351,24 @@ def slots_for(
 def _bed_base(
     name: str, bed: a1.Bed, note: a1.HandOverNote | None, base_reads: Mapping[str, float]
 ) -> tuple[float | None, str, str | None]:
-    """A bed's base volume in m3: with the note, only when the note holds the bed's tube
-    length; then ``volume_m3`` of ``physical.json``, ``base_reads.json``'s volume key, or
-    the note's length times the flow area. Without the note: ``volume_m3``, then
-    ``base_reads.json``."""
+    """A bed's base volume in m3. The base specifies it when ``physical.json`` holds its
+    ``volume_m3`` (the volume that the reaction step wrote and read back, ``STRUCTURE.md``
+    4.6) or, with the note, when the note holds the bed's tube length (in m). The value:
+    ``volume_m3``, then ``base_reads.json``'s volume key, then the note's length times the
+    flow area."""
     key = f"operation|{name}|TubeLengthValue|m3"
     origin = None
     length = None
     if note is not None:
         kind, member = NOTE_MEMBERS["bed_length"]
         entry = note.value(kind, name, member)
-        if entry is None:
-            return None, "the hand-over note shows no specified value here", None
-        if str(entry.get("unit") or "") not in NOTE_UNITS["bed_length"]:
-            return None, f"the note's tube length is in {entry.get('unit')!r}, not 'm'", None
-        origin = str(entry.get("source"))
-        length = _number(entry.get("value"), None)
+        if entry is None and bed.volume_m3 is None:
+            return None, "neither physical.json's volume_m3 nor the hand-over note specifies it", None
+        if entry is not None:
+            if str(entry.get("unit") or "") not in NOTE_UNITS["bed_length"]:
+                return None, f"the note's tube length is in {entry.get('unit')!r}, not 'm'", None
+            origin = str(entry.get("source"))
+            length = _number(entry.get("value"), None)
     if bed.volume_m3 is not None:
         return bed.volume_m3, "physical.json", origin
     if key in base_reads:
@@ -394,7 +400,7 @@ def _column_slots(name, note, by_hysys, inputs, base_of, add, no_slot) -> None:
             section = sections[0]
         specs, off = _note_specs(note, name)
         no_slot.extend(off)
-        trays = None
+        trays = (by_hysys.get(name, (None, {}))[1] or {}).get("trays")  # D0's count
     else:
         column_id, column = by_hysys.get(name, (None, None))
         if column is None:
@@ -435,12 +441,12 @@ def _column_slots(name, note, by_hysys, inputs, base_of, add, no_slot) -> None:
     if section is None:
         return
     key = f"tray_section|{section}|NumberOfTrays|stages"
-    if a1._finite(trays):  # a bench base: the D0 record's count
-        found = (float(trays), "d0_record.json columns", None)
-    elif key in inputs.base_reads:  # the stage count is D0's, never a write of the door
+    if key in inputs.base_reads:  # read from the gated base
         found = (inputs.base_reads[key], "base_reads.json", None)
+    elif a1._finite(trays):  # the stage count is D0's, never a write of the door
+        found = (float(trays), "d0_record.json columns", None)
     else:
-        found = (None, "no base value in base_reads.json", None)
+        found = (None, "no stage count in base_reads.json or the D0 record's columns", None)
     add(
         {
             "id": slot_id(name, "N"),

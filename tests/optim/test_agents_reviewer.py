@@ -29,7 +29,7 @@ BASIS_ID = "20261202T230000Z-cccccc"
 CASE_PATH = "C:/made/up/run/accept/accepted.hsc"
 
 
-def line(seq, kind, name, member, value, unit, source, ok=True, read_back_ok=True):
+def line(seq, kind, name, member, value, unit, source, ok=True, read_back_ok=True, by="builder"):
     return {
         "seq": seq,
         "time_utc": "2026-12-03T00:00:00Z",
@@ -45,7 +45,7 @@ def line(seq, kind, name, member, value, unit, source, ok=True, read_back_ok=Tru
         "source": source,
         "ref": "r",
         "slot": "",
-        "by": "builder",
+        "by": by,
         "call_id": None,
         "ok": ok,
         "error": None,
@@ -58,8 +58,8 @@ WRITE_LOG = [
     line(1, "material_stream", "S2", "Temperature.SetValue", 400.0, "C", "llm"),
     line(2, "material_stream", "F1", "MolarFlow.SetValue", 100.0, "kgmole/h", "answer"),
     line(3, "tee", "TEE-1", "SplitsValue", [0.9, 0.1], "", "llm", ok=False, read_back_ok=None),
-    line(4, "tray_section", "CO1/Main Tower", "TopStagePressure.SetValue", 200.0, "kPa", "DEFAULT"),
-    line(5, "material_stream", "S2", "Temperature.SetValue", 410.0, "C", "repair"),
+    line(4, "tray_section", "CO1/Main Tower", "TopStagePressure.SetValue", 200.0, "kPa", "DEFAULT", by="fallback"),
+    line(5, "material_stream", "S2", "Temperature.SetValue", 410.0, "C", "repair", by="step:column"),
     line(6, "material_stream", "S6", "Temperature.SetValue", 40.0, "C", "llm", read_back_ok=False),
 ]
 REPORT_1 = {"solved": False, "unknown_streams": ["S7"], "unsolved_units": ["CO1"], "unconverged_columns": ["CO1"]}
@@ -226,6 +226,37 @@ def test_the_prompt_shows_the_check_the_counts_the_choices_and_the_last_report(t
 
 def test_origin_counts_take_the_last_accepted_write_of_each_value():
     assert rv.origin_counts(WRITE_LOG) == {"DEFAULT": 1, "answer": 1, "repair": 1}
+    assert rv.proposer_counts(WRITE_LOG) == {"builder": 1, "fallback": 1, "step:column": 1}
+
+
+def test_the_prompt_shows_who_proposed_the_values(tmp_path):
+    run, fake, result = review(tmp_path, GOOD)
+    assert '{"builder": 1, "fallback": 1, "step:column": 1}' in fake.calls[0]["user_prompt"]
+
+
+@pytest.mark.parametrize("about", ["not measured", "pass", "detail", "relative error", "check", "Converged"])
+def test_about_names_no_status_text_or_field(tmp_path, about):
+    names = rv.known_names(rv.load_review_inputs(make_run(tmp_path)))
+    assert about not in names
+    assert {"B2", "M6", "accepted", "column.CO1.stages", "Package-X", "RCY-1", "CO1", "S7"} <= names
+
+
+def test_a_refused_pin_gives_the_labelled_fallback_and_exit_0(tmp_path):
+    run = make_run(tmp_path)
+    (run / "agents").mkdir()
+    rv.run_review(run, ctx=AgentContext(log_dir=run / "agents", call=ScriptedModel({"remarks": []})))
+    # a second check in the same folder, with a reviewer pin that differs from the first
+    second = run / "accept" / "20261203T020000Z-eeeeee"
+    second.mkdir()
+    (second / "acceptance.json").write_text((run / "accept" / ACCEPT_ID / "acceptance.json").read_text(encoding="utf-8"), encoding="utf-8")
+    fake = ScriptedModel(GOOD)
+    result = rv.run_review(run, ctx=AgentContext(log_dir=run / "agents", call=fake, effort="low"))
+    assert fake.calls == [] and result.exit_code == 0
+    data = json.loads(result.path.read_text(encoding="utf-8"))
+    assert data["run_id"] == second.name
+    assert (data["source"], data["fallback_reason"], data["remarks"]) == ("fallback", "agent_error", [])
+    record = next(r for r in read_records(run / "agents") if r["call_id"] == data["call_id"])
+    assert record["fallback_reason"] == "agent_error" and record["error_class"] == "PinMismatch"
 
 
 def test_a_number_rounded_from_the_inputs_passes_a3s_check(tmp_path):

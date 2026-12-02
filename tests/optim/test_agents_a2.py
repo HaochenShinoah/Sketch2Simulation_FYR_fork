@@ -219,7 +219,7 @@ def _same_as_default(e4, result, spec):
     default = default_e4(result, spec)
     assert e4.active_variables == default.active_variables
     assert dict(e4.scaling) == dict(default.scaling)
-    assert e4.source == default.source == "default"
+    assert e4.source == "fallback" and default.source == "default"  # labelled, not the rule
     assert {k: v for k, v in e4.rules.items() if not k.startswith("a2_")} == dict(default.rules)
 
 
@@ -352,7 +352,7 @@ def test_a_refused_pin_gives_the_labelled_default_not_an_exception(ctx):
         "model": "another", "effort": "medium", "max_output_tokens": 32000, "deadline_s": 300.0,
         "harness_version": h.HARNESS_VERSION, "live": False}}}), encoding="utf-8")
     e4 = a2.choose_e4(result, spec, context)
-    assert e4.rules["a2_fallback"] == "agent_error" and e4.source == "default"
+    assert e4.rules["a2_fallback"] == "agent_error" and e4.source == "fallback"
 
 
 def test_every_output_round_trips_through_the_engine_reader(ctx):

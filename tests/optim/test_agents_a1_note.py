@@ -254,6 +254,41 @@ def test_propose_from_the_note_writes_a_complete_file_with_reactor_variables(tmp
     assert by_id["B-1_V"]["handle"]["written_as_rule"] is True
 
 
+def test_a_bed_is_specified_by_physical_json_s_volume_when_the_note_lacks_its_length(tmp_path):
+    # the door logs a step's calls without a read-back, so the note may hold no bed length
+    values = [v for v in VALUES if v["object_kind"] != "pfr"]
+    _, by_id, no_slot = slots_of(write_base(tmp_path / "base", values=values))
+    assert (by_id["B-1_V"].base_value, by_id["B-1_V"].base_source) == (8.0, "physical.json")
+    assert by_id["B-1_V"].origin is None
+    assert "B-2_V" not in by_id  # no volume_m3 and no length in the note
+    assert "B-2_V: neither physical.json's volume_m3 nor the hand-over note specifies it" in no_slot
+
+
+def test_a_bed_length_without_a_unit_is_taken_in_metres(tmp_path):
+    values = [{**v, "unit": ""} if v["object_kind"] == "pfr" else v for v in VALUES]
+    _, by_id, _ = slots_of(write_base(tmp_path / "base", values=values))
+    assert (by_id["B-2_V"].base_value, by_id["B-2_V"].base_source) == (4.0, "handover.json")
+
+
+def test_the_stage_count_is_d0_s_when_base_reads_holds_none(tmp_path):
+    _, by_id, _ = slots_of(write_base(tmp_path / "base", reads={}))
+    assert by_id["COL-1_N"].structural
+    assert (by_id["COL-1_N"].base_value, by_id["COL-1_N"].base_source) == (99.0, "d0_record.json columns")
+
+
+def test_no_case_label_and_no_book_enter_a1_s_prompt(tmp_path):
+    inputs = a1.load_base_inputs(write_base(tmp_path / "base"))
+    slots, _ = a1_slots.slots_for(inputs, None, load_registry())
+    fake = ScriptedModel(answer_for(slots))
+    a1.propose(inputs, AgentContext(log_dir=tmp_path / "run" / "agents", call=fake), reader=None)
+    prompt = fake.calls[0]["user_prompt"]
+    assert "madeup-note" not in prompt and "Case:" not in prompt
+    stored = json.loads((tmp_path / "run" / "agents" / a1.INPUT_FILE).read_text(encoding="utf-8"))
+    assert "case_name" not in stored
+    assert all("source" not in row for row in stored["handbook_rows"])
+    assert "PDF p." not in prompt and "Turton" not in prompt
+
+
 def test_a_note_value_in_another_unit_gives_no_slot(tmp_path):
     values = [v if v["object_name"] != "S2" else {**v, "unit": "F"} for v in VALUES]
     _, by_id, no_slot = slots_of(write_base(tmp_path / "base", values=values))

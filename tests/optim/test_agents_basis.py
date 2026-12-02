@@ -232,9 +232,12 @@ def write_sheet(tmp_path, sheet=None, reactions=REACTIONS):
 
 
 PACKAGES = ("Package-X", "Package-Y")
+UNIT_TYPES = frozenset(
+    {"heaterop", "coolerop", "pumpop", "compressor", "valveop", "flashtank", "mixerop", "teeop", "distillation"}
+)
 
 
-def standin_seam(units=UNITS, *, partial=False, stage_range=(5, 60), default_stages=None):
+def standin_seam(units=UNITS, *, partial=False, stage_range=(5, 60), default_stages=None, unit_types=UNIT_TYPES):
     """Made-up functions in place of B-S1's and C-CB's code."""
     built = {u: SimpleNamespace(key=u, name=label, type=type_) for u, label, type_ in units}
     seen = {}
@@ -263,6 +266,7 @@ def standin_seam(units=UNITS, *, partial=False, stage_range=(5, 60), default_sta
         condenser_type=condenser,
         hysys_stages=stages,
         stage_range=stage_range,
+        unit_types=unit_types,
         default_stages=default_stages,
     )
     return seam, seen
@@ -377,7 +381,8 @@ def test_the_prompt_holds_the_structure_and_nothing_else(tmp_path):
     assert "from 5 to 60" in prompt
     assert "Comp-E" in prompt  # a species of the reactions is required already
     assert "lit:" not in prompt and "PDF p." not in prompt and "Made-up Book" not in prompt
-    assert ba.CITATION_TEXT in prompt
+    assert "standin" not in prompt and "source_sheet_sha256" not in prompt  # no case label
+    assert "as Made-up Book" not in prompt  # free-text notes are dropped
     assert "4321.5" not in prompt and "MARKER_VALUE" not in prompt  # nothing of the build script
     assert str(OVERRIDE_MARKER) not in prompt  # no value that the fork's build wrote
     assert "total" not in prompt.split("What you answer")[1]  # the condenser type stays in code
@@ -590,12 +595,43 @@ def test_a_column_that_the_sheet_gives_whole_is_not_asked(tmp_path):
     assert {c["source"] for c in block["choices"] if c["what"].startswith("column.")} == {"answer"}
 
 
-def test_a_sheet_count_outside_the_rules_is_a_refused_input(tmp_path):
-    column = {"label": "Still", "stages": entry("a31", "stage_count", 0), "feed_stage": "not given"}
+@pytest.mark.parametrize(
+    "stages, feed, match",
+    [
+        (0, "not given", "not a whole number from 1"),
+        (3, "not given", "3 stages of the column 'CO1' lie outside the range 5 to 60"),
+        (20, 25, "feed stage 25 of the column 'CO1' lies above its 20 stages"),
+        ("not given", 70, "feed stage 70 of the column 'CO1' lies above its 60 stages"),
+    ],
+)
+def test_a_sheet_count_outside_the_rules_is_a_refused_input_before_any_call(tmp_path, stages, feed, match):
+    def given(value, id_):
+        return value if value == "not given" else entry(id_, "stage_count", value, {"kind": "column", "label": "Still"})
+
+    column = {"label": "Still", "stages": given(stages, "a31"), "feed_stage": given(feed, "a32")}
     folder = make_folder(tmp_path)
     a, r = write_sheet(tmp_path, answers(columns=[column]))
-    with pytest.raises(ba.BasisInputError, match="not a whole number from 1"):
-        ba.run_basis(folder, a, r, ctx=AgentContext(log_dir=folder / "agents", call=ScriptedModel()), seam=standin_seam()[0])
+    fake = ScriptedModel()
+    with pytest.raises(ba.BasisInputError, match=match):
+        ba.run_basis(folder, a, r, ctx=AgentContext(log_dir=folder / "agents", call=fake), seam=standin_seam()[0])
+    assert fake.calls == []
+
+
+@pytest.mark.parametrize(
+    "unit, type_",
+    [("CO1", "absorber"), ("RX1", "kineticreactorop"), ("SP1", "tankop")],
+    ids=["an absorber column", "a kinetic reactor", "a tank"],
+)
+def test_a_unit_outside_the_closed_lists_is_a_named_stop_before_any_call(tmp_path, unit, type_):
+    units = [(u, n, type_ if u == unit else t) for u, n, t in UNITS]
+    folder, fake, result = run(tmp_path, units=units, seam=standin_seam(units)[0])
+    assert fake.calls == [] and result.outcome is None
+    assert result.exit_code == 6 and result.stop == "unit_type"
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert record["stop"] == "unit_type" and unit in record["message"] and type_ in record["message"]
+    (question,) = record["questions"]
+    assert question["id"] == "basis.unit_type" and question["about"] == [unit]
+    assert "dynamicfiredheaterop" in question["candidates"] and "distillation" in question["candidates"]
 
 
 # -- column_count -------------------------------------------------------------------------------
@@ -649,14 +685,29 @@ def test_a_malformed_reaction_is_a_refused_input(tmp_path):
         run(tmp_path, GOOD, reactions=reactions)
 
 
-def test_sheet_for_prompt_removes_provenance_and_citations():
+def test_sheet_for_prompt_removes_provenance_citations_notes_and_the_case_label():
     copy, removed = ba.sheet_for_prompt(REACTIONS)
     text = json.dumps(copy)
-    assert "provenance" not in text and "Made-up Book" not in text
+    assert "provenance" not in text and "Made-up Book" not in text and "standin" not in text
     assert "$.reactions[0].kinetics.note" in removed
     assert "$.limits[0].provenance" in removed
+    assert {"$.case", "$.version"} <= set(removed)
     assert copy["reactions"][0]["kinetics"]["form"] == REACTIONS["reactions"][0]["kinetics"]["form"]
-    assert ba.sheet_for_prompt({"label": "Top Cut", "rule": "defaults.csv row X"})[1] == []
+    assert copy["limits"][0]["location"] == {"kind": "unit", "label": "Converter"}  # a unit's label stays
+    sheet, removed = ba.sheet_for_prompt(answers())
+    assert "standin" not in json.dumps(sheet)  # nor in the places of kind case
+    assert sheet["components"][0]["location"] == {"kind": "case"}
+    assert ba.sheet_for_prompt({"label": "Top Cut", "rule": "defaults.csv row X", "value": "Comp-A"})[1] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["see page 384", "Ch. 7 gives it", "Fig. 7.3", "Douglas 1988", "Smith and Jones, 2001", "Smith et al. 1999",
+     "as Turton (2012)", "lit:Book, PDF p. 3", "Table 11.8", "4th ed. of the book"],
+)
+def test_a_book_citation_in_a_text_is_replaced(text):
+    copy, removed = ba.sheet_for_prompt({"x": text})
+    assert copy == {"x": ba.CITATION_TEXT} and removed == ["$.x"]
 
 
 # -- the schema, the hint, the seam ----------------------------------------------------------

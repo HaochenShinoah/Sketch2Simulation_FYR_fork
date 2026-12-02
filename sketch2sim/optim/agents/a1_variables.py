@@ -15,8 +15,9 @@ closed menu (amendment 6, decision 11).
   must be one that E1 writes (``evaluator.write_kind``) and whose write the registry of
   verified COM members holds (``REGISTRY_USE``); otherwise ``A1InputError``.
 - **What A1 reads** of the base folder (``STRUCTURE.md`` 4.8): ``plain_base.json``,
-  ``gate_record.json``, the ``structure_operations`` of ``d0_record.json`` (on a bench
-  base also its ``columns`` and ``handle_table``), ``base_reads.json``, the beds of
+  ``gate_record.json``, the ``structure_operations`` of ``d0_record.json`` and its
+  ``columns`` (D0's stage count of the column, a held structural entry; on a bench base
+  also the tray section and the ``handle_table``), ``base_reads.json``, the beds of
   ``physical.json``, the Recycle names of ``lookup.json`` and the ``values`` of
   ``handover.json``. Never ``base.hsc``, the drawing or the user sheet.
 - **Base values.** In this order: ``base_reads.json`` of the plain base folder, the
@@ -207,6 +208,8 @@ class HandbookRow:
         return self.fits(slot) and self.quantity == slot.quantity
 
     def as_prompt(self) -> dict[str, Any]:
+        """The row as the model sees it: without its book and page, which stay in the
+        table (no book citation enters a prompt; ``STRUCTURE.md`` 4.1, item 4)."""
         return {
             "row_id": self.row_id,
             "unit_kind": self.unit_kind,
@@ -216,7 +219,6 @@ class HandbookRow:
             "low": self.low,
             "high": self.high,
             "typical": self.typical,
-            "source": f"{self.source}, {self.locator}",
         }
 
 
@@ -318,8 +320,9 @@ class A1Inputs:
     """What ``load_base_inputs`` read from a plain base folder (and the skeleton).
 
     ``handover`` is None for a base folder without ``handover.json`` (a bench base); only
-    then do ``bench_columns`` and ``bench_handle_table`` hold the D0 record's ``columns``
-    and ``handle_table``."""
+    then does ``bench_handle_table`` hold the D0 record's ``handle_table``. ``d0_columns``
+    is the D0 record's ``columns`` (each column's stage count, D0's, for the held
+    structural entry; on a bench base also its tray section)."""
 
     base_folder: Path
     case_name: str
@@ -332,7 +335,7 @@ class A1Inputs:
     beds: tuple[Bed, ...] = ()
     recycles: tuple[str, ...] = ()
     handover: HandOverNote | None = None
-    bench_columns: Mapping[str, Any] = field(default_factory=dict)
+    d0_columns: Mapping[str, Any] = field(default_factory=dict)
     bench_handle_table: Mapping[str, Any] = field(default_factory=dict)
 
 
@@ -463,10 +466,9 @@ def load_base_inputs(base_folder: Path | str, skeleton: Path | str | None = None
     recycles: tuple[str, ...] = ()
     if "lookup" in files:
         recycles = _recycles_of(_read_json(folder / files["lookup"], "lookup.json"))
-    bench_columns: Mapping[str, Any] = {}
+    d0_columns = dict(d0_record.get("columns") or {})  # D0's stage counts
     bench_handle_table: Mapping[str, Any] = {}
-    if handover is None:  # a bench base: the D0 record alone gives the columns' parts
-        bench_columns = dict(d0_record.get("columns") or {})
+    if handover is None:  # a bench base: the D0 record alone gives the columns' specs
         bench_handle_table = dict(d0_record.get("handle_table") or {})
     base_reads: dict[str, float] = {}
     if "base_reads" in optional:
@@ -498,7 +500,7 @@ def load_base_inputs(base_folder: Path | str, skeleton: Path | str | None = None
         beds=beds,
         recycles=recycles,
         handover=handover,
-        bench_columns=bench_columns,
+        d0_columns=d0_columns,
         bench_handle_table=bench_handle_table,
     )
 
@@ -775,9 +777,8 @@ def build_input(
             out["context"] = dict(s.context)
         return out
 
-    return {
+    return {  # no case label: it never enters a prompt
         "format": INPUT_FORMAT,
-        "case_name": inputs.case_name,
         "path": "skeleton (bench test only)" if inputs.skeleton is not None else "slots",
         "hand_over_note": "handover.json" if inputs.handover is not None else BENCH_NOTE,
         "variables": [variable(s) for s in slots if not s.structural],
@@ -819,7 +820,6 @@ Use each id exactly once. Answer with one JSON object that follows the schema.""
 
 def build_user_prompt(data: Mapping[str, Any]) -> str:
     lines = [
-        f"Case: {data['case_name']}.",
         "Objectives (all minimized unless stated):",
         json.dumps(data["objectives"], ensure_ascii=False),
         "Constraints (outcome entries are measured at every point):",

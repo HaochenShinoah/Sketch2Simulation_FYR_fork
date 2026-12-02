@@ -13,9 +13,10 @@ the same rules, from the screening's own numbers:
 - a log scale only for an active variable whose lower bound is above 0.
 
 Every rule is checked in code; a breach is fed back and the model tries again (three
-tries, the harness). The fallback is ``default_e4`` itself, labelled
-``rules["a2_fallback"]``. With no screening result, or no usable metric, A2 is not
-called and the default is returned with ``rules["a2_not_called"]``.
+tries, the harness). The fallback is ``default_e4``'s choice, labelled ``source``
+"fallback" and ``rules["a2_fallback"]``. With no screening result, or no usable metric,
+A2 is not called and the default is returned as it is (``source`` "default") with
+``rules["a2_not_called"]``.
 
 The model sees variable ids, bounds, the screening's counts and normalized mu*, the
 default's ranking and its choice; no drawing, no case text and no hand-written bound
@@ -267,7 +268,9 @@ def check_answer(answer: Mapping[str, Any], frame: A2Frame) -> tuple[E4Fields | 
 
 def _fallback(frame: A2Frame) -> Callable[[str], E4Fields]:
     def fallback(reason: str) -> E4Fields:
-        return replace(frame.default, rules={**frame.default.rules, "a2_fallback": reason})
+        return replace(
+            frame.default, source="fallback", rules={**frame.default.rules, "a2_fallback": reason}
+        )
 
     return fallback
 
@@ -307,7 +310,7 @@ def choose_e4(result: ScreeningResult | None, spec: SearchSpec, ctx: AgentContex
         raise
     except Exception as error:  # never end the search here: the labelled default instead
         default = default_e4(result, spec)
-        fields = replace(default, rules={**default.rules, "a2_fallback": AGENT_ERROR})
+        fields = replace(default, source="fallback", rules={**default.rules, "a2_fallback": AGENT_ERROR})
         try:
             call_id = record_agent_error(ctx, AGENT, error, fields)
         except Exception:  # the record itself failed: the label still says what happened

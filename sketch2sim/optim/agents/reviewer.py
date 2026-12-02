@@ -14,7 +14,8 @@ inputs), ``kind`` (``note`` or ``concern``) and ``text``. Code checks: the schem
 ``about`` exists in the inputs; that every number in a text is a number of the inputs
 (A3's number check, ``a3_tradeoff.numbers_in`` and ``matches``); at most
 :data:`MAX_REMARKS`, none twice. The labelled fallback is no remarks: ``review.json``
-then carries ``source`` ``fallback`` and the harness's reason.
+then carries ``source`` ``fallback`` and the harness's reason, or ``agent_error`` when
+the harness refused the call before any try (a pin that differs, for example).
 
 The inputs are the files that the checker named: the write log and the basis block must
 hash to ``acceptance.json``'s ``inputs`` (a mismatch is a refused input). A bench check
@@ -41,7 +42,14 @@ from typing import Any
 
 from sketch2sim.optim.run_folder import write_json_atomic
 
-from ._harness import AgentContext, AgentOutcome, run_agent
+from ._harness import (
+    AGENT_ERROR,
+    AgentContext,
+    AgentOutcome,
+    LiveCallRefused,
+    record_agent_error,
+    run_agent,
+)
 from .a3_tradeoff import matches, numbers_in
 
 AGENT = "reviewer"
@@ -114,6 +122,7 @@ class ReviewInputs:
     choices: Sequence[Mapping[str, Any]] | None
     report: Mapping[str, Any] | None
     record: Mapping[str, Any]  # run ids and SHA-256 of every file read
+    proposer_counts: Mapping[str, int] | None = None
 
     def shown(self) -> dict[str, Any]:
         """Everything the agent sees."""
@@ -123,6 +132,7 @@ class ReviewInputs:
         return {
             "check": check,
             "origin_counts": dict(self.origin_counts) if self.origin_counts is not None else None,
+            "proposer_counts": dict(self.proposer_counts) if self.proposer_counts is not None else None,
             "choices": [
                 {k: c.get(k) for k in ("what", "value", "reason", "source")} for c in self.choices
             ]
@@ -132,16 +142,28 @@ class ReviewInputs:
         }
 
 
-def origin_counts(lines: Sequence[Mapping[str, Any]]) -> dict[str, int]:
-    """The origin of each value in the case: per (object kind, object name, member) the
-    last write-log line with ``ok`` and ``read_back_ok`` true, counted by ``source``
-    (as ``handover.json``'s ``origin_counts``, ``STRUCTURE.md`` 4.8)."""
-    last: dict[tuple[str, str, str], str] = {}
+def _final_lines(lines: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Per (object kind, object name, member) the last write-log line with ``ok`` and
+    ``read_back_ok`` true: the values in the case (``handover.json``'s ``values``,
+    ``STRUCTURE.md`` 4.8)."""
+    last: dict[tuple[str, str, str], Mapping[str, Any]] = {}
     for line in lines:
         if line.get("ok") is True and line.get("read_back_ok") is True:
             key = (str(line.get("object_kind")), str(line.get("object_name")), str(line.get("member")))
-            last[key] = str(line.get("source"))
-    return dict(sorted(Counter(last.values()).items()))
+            last[key] = line
+    return list(last.values())
+
+
+def origin_counts(lines: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """The values in the case, counted by origin (``source``), as ``handover.json``'s
+    ``origin_counts``."""
+    return dict(sorted(Counter(str(x.get("source")) for x in _final_lines(lines)).items()))
+
+
+def proposer_counts(lines: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """The values in the case, counted by who proposed them (``by``: ``builder``,
+    ``step:<name>``, ``rule`` or ``fallback``, the builder's labelled fallback)."""
+    return dict(sorted(Counter(str(x.get("by")) for x in _final_lines(lines)).items()))
 
 
 def _accept_run(run_folder: Path, run_id: str | None) -> Path:
@@ -196,12 +218,14 @@ def load_review_inputs(run_folder: Path, run_id: str | None = None) -> ReviewInp
         "basis_block_sha256": None,
     }
     counts = None
+    proposers = None
     report = None
     if isinstance(build, str) and build:
         loop = run / LOOP_DIR / build
         log = loop / WRITE_LOG
         if _hashed(log, inputs.get("write_log_sha256"), "the write log"):
-            counts = origin_counts(_lines(log, WRITE_LOG))
+            lines = _lines(log, WRITE_LOG)
+            counts, proposers = origin_counts(lines), proposer_counts(lines)
             record["write_log_sha256"] = inputs.get("write_log_sha256")
         rounds = loop / ROUNDS
         if rounds.is_file():
@@ -220,7 +244,7 @@ def load_review_inputs(run_folder: Path, run_id: str | None = None) -> ReviewInp
         choices = [c for c in block.get("choices") or [] if isinstance(c, Mapping)]
         record["basis_run_id"] = found.parent.name
         record["basis_block_sha256"] = expected
-    return ReviewInputs(out_dir.name, out_dir, acceptance, counts, choices, report, record)
+    return ReviewInputs(out_dir.name, out_dir, acceptance, counts, choices, report, record, proposers)
 
 
 # -- what may be written ---------------------------------------------------------------------
@@ -243,14 +267,39 @@ def check_ids(inputs: ReviewInputs) -> list[str]:
     return [*ids, *VERDICT_IDS]
 
 
+def _object_names(value: Any) -> Iterator[str]:
+    """The names of the objects in a structure: each key whose value is an object (the
+    record of that object, or a group of them), and each text in a list (a list of
+    names). A field's name or a text value (a status, a detail) is no object."""
+    if isinstance(value, Mapping):
+        for key, sub in value.items():
+            if isinstance(sub, Mapping):
+                yield str(key)
+            yield from _object_names(sub)
+    elif isinstance(value, list):
+        for item in value:
+            if isinstance(item, str):
+                yield item
+            else:
+                yield from _object_names(item)
+
+
 def known_names(inputs: ReviewInputs) -> set[str]:
-    """What ``about`` may name: a check id, or a string of the inputs (a key or a short
-    value: an object, a stream, a choice)."""
+    """What ``about`` may name: a check id; a choice's ``what``, or its value when that
+    is a name (a package, a member, a stream); an object of the checker's reads or of
+    the last status report."""
     names = set(check_ids(inputs))
-    for item in _walk(inputs.shown()):
-        if isinstance(item, str) and 0 < len(item) <= MAX_NAME:
-            names.add(item)
-    return names
+    for choice in inputs.choices or []:
+        names.add(str(choice.get("what")))
+        if isinstance(choice.get("value"), str):
+            names.add(choice["value"])
+    for key in ("blocking", "benchmark"):
+        for line in inputs.acceptance.get(key) or []:
+            if isinstance(line, Mapping):
+                names |= set(_object_names(line.get("read")))
+                names |= set(_object_names(line.get("value")))
+    names |= set(_object_names(inputs.report))
+    return {n for n in names if 0 < len(n) <= MAX_NAME}
 
 
 def known_numbers(inputs: ReviewInputs) -> list[float]:
@@ -342,6 +391,10 @@ def user_prompt(inputs: ReviewInputs) -> str:
         json.dumps(shown["origin_counts"], ensure_ascii=False)
         if shown["origin_counts"] is not None
         else "none: this check had no write log (a bench check)",
+        "The same values, by who proposed them:",
+        json.dumps(shown["proposer_counts"], ensure_ascii=False)
+        if shown["proposer_counts"] is not None
+        else "none: this check had no write log (a bench check)",
         "",
         "The choices of the basis stage:",
         json.dumps(shown["choices"], ensure_ascii=False, indent=1)
@@ -391,16 +444,23 @@ def run_review(
     """The reviewer on the check of one chain run folder: ``review.json``, with remarks
     or the labelled fallback (no remarks)."""
     inputs = load_review_inputs(run_folder, run_id)
-    outcome = run_agent(
-        agent=AGENT,
-        ctx=ctx,
-        system_prompt=system_prompt(),
-        user_prompt=user_prompt(inputs),
-        schema=SCHEMA,
-        schema_name=SCHEMA_NAME,
-        validate=lambda parsed: check_answer(parsed, inputs),
-        fallback=lambda reason: [],  # the labelled fallback: no remarks
-    )
+    system, user = system_prompt(), user_prompt(inputs)  # an error here is this code's: exit 8
+    try:
+        outcome = run_agent(
+            agent=AGENT,
+            ctx=ctx,
+            system_prompt=system,
+            user_prompt=user,
+            schema=SCHEMA,
+            schema_name=SCHEMA_NAME,
+            validate=lambda parsed: check_answer(parsed, inputs),
+            fallback=lambda reason: [],  # the labelled fallback: no remarks
+        )
+    except LiveCallRefused:
+        raise
+    except Exception as error:  # the harness refused the call (a pin, a schema): no remarks
+        call_id = record_agent_error(ctx, AGENT, error, [])
+        outcome = AgentOutcome(AGENT, call_id, [], "fallback", AGENT_ERROR, 0, ())
     review = review_record(inputs, outcome)
     path = inputs.out_dir / REVIEW_FILE
     write_json_atomic(path, review)
