@@ -750,3 +750,118 @@ def test_e1_turns_a_point_the_engine_marks_into_a_sizing_failure():
         SimpleNamespace(_screening=True), unmarked,
         {"metrics": {"capex_MUSD": 1.0}, "e2_breakdown": {}, "e2_flags": {}})
     assert unmarked.record["status"] == "ok"
+
+
+# -- a plug-flow bed with no bed variable (brief A-S2, cost general, task 1) ------------
+
+# Today E1 puts a bed volume into the row only from a variable of kind bed_length
+# (evaluator.Evaluator._raw), so a bed that no variable moves has no size: the screening
+# estimate cannot price it ("the bed volume of ... is not in the row"), and E1 turns the
+# point into a sizing_failed evaluation. Task 2 prices the bed from the base folder's
+# volume_m3 (STRUCTURE.md, 4.6 and 4.8, change 4).
+NO_BED_SIZE = (
+    "today the bed volume reaches the row only from a bed_length variable, so the "
+    "estimate cannot size the bed: 'the bed volume of ... is not in the row' "
+    "(screening_sizing.size_screening), and E1 marks the point sizing_failed"
+)
+
+
+def chain_engine(settings, plan, d0_record, physical):
+    """The launcher's screening factory (``run_search._default_engine``) over a base
+    folder: the D0 record's cost table and the screening scope. ``physical`` is the
+    base folder's ``physical.json``; the fix of task 2 reads its bed volumes."""
+    table = ss.build_cost_table(ss.units_from_d0(d0_record))
+    return metrics_engine.MetricsEngine(
+        settings=settings, plan=plan, cost_table=table, costing_scope="screening"
+    )
+
+
+def reactor_plan() -> EnginePlan:
+    return EnginePlan(
+        product="Heavy",
+        components=("Light", "Heavy"),
+        molecular_weights=dict(h.SMALL_WEIGHTS),
+        energy_streams=(
+            EnergyStreamPlan("PUMP", "PUMP", "Q-CP", "Electricity", "power_kW", "pumpop"),
+            EnergyStreamPlan("HEATER", "HEATER", "Q-CH", "LP Steam", "duties_kW"),
+            EnergyStreamPlan("CHILLER", "CHILLER", "Q-PC", "Cooling Water", "duties_kW"),
+        ),
+        feeds=(StreamPlan("FEED", "Charge", ("Heavy", "Light"), "made_up_feed"),),
+        credited_streams=(),
+        units=("CHILLER", "CONVERTER", "HEATER", "KNOCKOUT", "PUMP"),
+    )
+
+
+def reactor_raw(engine):
+    """A point of the reactor plant: every read of the engine's plan, and no
+    ``bed_volumes_m3`` group (no variable of kind bed_length)."""
+    return raw_for(
+        engine,
+        temperatures=h.REACTOR_T,
+        pressures=lambda name: h.REACTOR_P.get(name, 800.0),
+        flows={**h.REACTOR_FLOWS, "Charge": {"Light": 40.0, "Heavy": 60.0}},
+        duties=h.REACTOR_DUTIES,
+        powers=h.REACTOR_POWERS,
+        product={"heavy_mass_flow_kg_h": 6000.0, "x_heavy": 0.97},
+    )
+
+
+REACTOR_PHYSICAL = h.stand_in_physical(
+    [{"hysys_name": h.REACTOR_BED, "outlet": "Converted", "area_m2": 0.8,
+      "void_fraction": 0.5, "volume_m3": h.REACTOR_BED_VOLUME_M3}]
+)  # fmt: skip
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=NO_BED_SIZE)
+def test_a_bed_no_variable_moves_is_priced_from_the_base_folder_volume(frozen):
+    engine = chain_engine(frozen, reactor_plan(), h.small_reactor_record(), REACTOR_PHYSICAL)
+    raw = reactor_raw(engine)
+    assert "bed_volumes_m3" not in raw
+    out = engine(results=raw, utilities=None, settings=frozen)
+    capex = out["metrics"]["capex_MUSD"]
+    assert capex is not None and capex > 0, out["flags"].get("capex_MUSD")
+    item = out["e2_breakdown"]["capex_screening_items"]["CONVERTER"]
+    assert item["size"] == pytest.approx(h.REACTOR_BED_VOLUME_M3)
+    assert any("held at the base folder's value" in f for f in out["flags"]["CONVERTER"])
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=NO_BED_SIZE)
+def test_e1_prices_the_beds_without_a_bed_variable_on_the_stand_in(tmp_path, frozen):
+    from . import fake_hysys as fake
+    from . import test_capex_evaluator_integration as integ
+    from . import test_evaluator as plant
+    from .test_specification import make_plan
+
+    (tmp_path / "plan").mkdir()
+    plant_plan = make_plan(tmp_path / "plan", run3_acceptance=True)
+    energy = integ.energy_plan(plant_plan, bind=False)
+    data = plant.cs4_json()
+    bed_ids = set(fake.BED_VOLUMES.values())
+    data["variables"] = [v for v in data["variables"] if v["id"] not in bed_ids]
+    base = {v.id: v.base for v in fake.CS4_VARIABLES}
+    volumes = {name: base[vid] for name, vid in fake.BED_VOLUMES.items()}
+    physical = h.stand_in_physical(
+        [{"hysys_name": name, "outlet": f"{name} outlet", "area_m2": 1.0,
+          "void_fraction": 1.0, "volume_m3": volume} for name, volume in volumes.items()]
+    )  # fmt: skip
+    engine = chain_engine(frozen, energy, plant_plan.d0.record, physical)
+    world, evaluator = plant.build(
+        tmp_path, data=data, metrics_engine=engine, settings_data=frozen,
+        raw_reads=engine.read_plan(), bed_areas_m2={},
+        utilities={row.key: row.utility for row in energy.energy_streams},
+        lookup=lambda world: integ.standin_lookup(
+            world, plant_plan, optional_pressure=integ.Reading(250.0, "kPa"),
+            optional_top=integ.Reading(118.0, "C")),
+    )  # fmt: skip
+    assert "bed_length" not in evaluator._kinds.values()
+    with evaluator:
+        row = evaluator.evaluate(evaluator.base_request()).row
+    assert row["gate"]["status"] == "ok", row["gate"].get("sizing_failure")
+    assert row["metrics"]["capex_MUSD"] is not None
+    table = ss.build_cost_table(ss.units_from_d0(plant_plan.d0.record))
+    (unit,) = [
+        u for u, specs in table.items() if not isinstance(specs, str) and specs[0].kind == "pfr"
+    ]
+    item = row["e2_breakdown"]["capex_screening_items"][unit]
+    assert item["size"] == pytest.approx(sum(volumes.values()) * row["scale_factor"])
+    assert any("held at the base folder's value" in f for f in row["e2_flags"][unit])
