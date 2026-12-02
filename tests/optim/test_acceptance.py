@@ -1472,3 +1472,16 @@ def test_lines_b3_and_b4_hold_on_a_case_folded_in_the_preferred_form():
     gone = copy.deepcopy(d0)
     del gone["handle_table"]["units"]["T-1"]
     assert not ac.line_b3(reading, ac.places_from(gone, folded_view, answers)).passed
+
+
+def test_b5_names_each_value_unknown_before_and_after_the_reopen():
+    # amendment 21A, 21A.6, R11: a value unknown on both sides is not compared, and B5's
+    # detail names it (it passed without a word before)
+    before = good_reading()
+    before.streams["Feed"]["Temperature"].update(known=False)
+    after = copy.deepcopy(before)
+    line = ac.line_b5(before, after, places())
+    assert line.passed, line.detail
+    assert "unknown before and after, so not compared: Feed.Temperature" in line.detail
+    assert line.read["unknown_both"] == ["Feed.Temperature"]
+    assert ac.line_b5(good_reading(), good_reading(), places()).read["unknown_both"] == []

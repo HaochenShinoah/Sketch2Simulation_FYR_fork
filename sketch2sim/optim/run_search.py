@@ -164,6 +164,13 @@ from the ledger cost nothing)."""
 PROTECTED_NAMES: tuple[str, ...] = ("probe11_cs4_oracle.hsc", "probe16_cs4_oracle.hsc")
 """The protected oracle cases (RULES.md rule 7), found by name in the probe results
 folder under FORK's ``tools`` folder."""
+PROTECTED_SHA256: Mapping[str, str] = {
+    PROTECTED_NAMES[0]: "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+    PROTECTED_NAMES[1]: "9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048",
+}
+"""The SHA-256 of each protected file that RULES.md, section 5 expects on every machine;
+the light gate stops on another ("a mismatch: stop and ask"; amendment 21A, 21A.6, R11
+and R17). A protected file of another name (a test's) has no expected value."""
 
 MARKER_PREFIX = "HYSYS_IN_USE_"
 
@@ -628,6 +635,17 @@ class LightGate:
         if missing:
             raise _Refused(EXIT_ERROR, f"light gate: protected file(s) missing: {missing}")
         self.before = {str(p): _sha256(p) for p in self.protected}
+        wrong = [
+            f"{p}: {h}, not {PROTECTED_SHA256[Path(p).name]}"
+            for p, h in self.before.items()
+            if Path(p).name in PROTECTED_SHA256 and h != PROTECTED_SHA256[Path(p).name]
+        ]
+        if wrong:
+            raise _Refused(
+                EXIT_ERROR,
+                "light gate: a protected file is not the one RULES.md section 5 names "
+                "(stop and ask Haochen): " + "; ".join(wrong),
+            )
 
     def write(self, **extra: Any) -> None:
         self.marker.parent.mkdir(parents=True, exist_ok=True)

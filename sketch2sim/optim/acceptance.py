@@ -894,19 +894,24 @@ def line_b5(before: Reading, after: Reading | None, places: Places, error: str |
     for line in (line_b1(after, places), line_b2(after, places), line_b3(after, places), line_b4(after, places)):
         if not line.passed:
             problems.append(f"after the reopen {line.id}: {line.detail}")
-    differ = []
+    differ, unknown = [], []
     for stream in places.feeds + places.products:
         for member, _unit in STREAM_MEMBERS:
             a, b = _value(before, stream, member), _value(after, stream, member)
-            if a[0] != b[0] or not _close(a[1], b[1]):
+            if not a[0] and not b[0]:  # named in the detail (amendment 21A, 21A.6, R11)
+                unknown.append(f"{stream}.{member}")
+            elif a[0] != b[0] or not _close(a[1], b[1]):
                 differ.append(f"{stream}.{member}: {a[1]!r} then {b[1]!r}")
     if differ:
         problems.append("values differ after the reopen: " + "; ".join(differ))
+    detail = "; ".join(problems) or "saved, reopened and read again: equal"
+    if unknown:
+        detail += "; unknown before and after, so not compared: " + ", ".join(unknown)
     return Line(
         "B5",
         not problems,
-        {"compared": len(places.feeds + places.products) * len(STREAM_MEMBERS)},
-        "; ".join(problems) or "saved, reopened and read again: equal",
+        {"compared": len(places.feeds + places.products) * len(STREAM_MEMBERS), "unknown_both": unknown},
+        detail,
     )
 
 

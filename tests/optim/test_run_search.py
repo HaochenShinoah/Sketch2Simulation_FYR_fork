@@ -2201,3 +2201,30 @@ def test_an_older_pin_refuses_an_engine_search_only(tmp_path):
     assert other.run(arm="random") == rs.EXIT_DONE, other.output
     _older_pin(other)
     assert other.run(arm="random") == rs.EXIT_DONE, other.output  # read as null
+
+
+# -- the light gate's protected hashes (amendment 21A, 21A.6, R11 and R17) --------------------
+
+
+def test_the_light_gate_stops_on_a_protected_file_that_is_not_rules_section_5s(tmp_path):
+    results = tmp_path / "results"
+    results.mkdir()
+    named = [results / name for name in rs.PROTECTED_NAMES]
+    for path in named:
+        path.write_bytes(b"SYNTHETIC: not the protected oracle file")
+    gate = rs.LightGate(tmp_path / "notes_A" / "HYSYS_IN_USE_A-S1.md", named, stream="A-S1",
+                        command="test", deadline="never", echo=lambda line: None)
+    with pytest.raises(rs._Refused, match="not the one RULES.md section 5 names"):
+        gate.check()
+    other = results / "oracle_a.hsc"  # a protected file of another name has no expected value
+    other.write_bytes(b"SYNTHETIC")
+    rs.LightGate(tmp_path / "notes_A" / "HYSYS_IN_USE_A-S1.md", [other], stream="A-S1",
+                 command="test", deadline="never", echo=lambda line: None).check()
+
+
+def test_the_expected_protected_hashes_are_those_of_rules_md_section_5():
+    rules = (rs.CODE_TREE / "docs" / "optimization" / "sprint" / "RULES.md").read_text(encoding="utf-8")
+    section = rules[rules.index("## 5 "):]
+    section = section[: section.index("\n## ", 4)]
+    for name, digest in rs.PROTECTED_SHA256.items():
+        assert f"{name.split('_')[0]} {digest}" in section, name
