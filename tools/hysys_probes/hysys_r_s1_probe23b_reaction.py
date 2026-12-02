@@ -57,7 +57,8 @@ SPLIT_TEES = ("TEE_FROM_C-101A/B",)
 FEEDS = ("S1", "S3")
 NEW_TEE, NEW_TEE_FORWARD = "TEE_FROM_P-101A/B", "S2"
 # Probe 23b's one change. In try P7-1 (probe 23, 2 Dec 08:37 UTC) HYSYS took the new tee's split (1.0, 0.0) without an
-# error and both fractions then read back empty (-32767): a fraction of exactly 0 is refused. The advising session allowed
+# error and both fractions then read back empty (-32767): a split of exactly (1, 0) is refused (an
+# exact 0 on two products sits beside an exact 1, so the try cannot tell which). The advising session allowed
 # 1e-6 for the return line (2 Dec, about 08:50 UTC), a bench input of this driver only.
 RETURN_FRACTION = 1e-6
 ALLOWED = "bench input chosen by R-S1, allowed by the advising session (2 Dec, about 08:25 UTC); no bench file holds it"
@@ -197,7 +198,7 @@ def bench_writes(manifest: dict, d0_record: dict) -> list[dict]:
                    "value": {p: (1.0 - RETURN_FRACTION * (len(ops[tee_name]["products"]) - 1) if p == forward else RETURN_FRACTION)
                              for p in ops[tee_name]["products"]}, "unit": "",
                    "label": "tee.SplitsValue.put",
-                   "origin": {"by": "allowed", "text": ALLOWED, "reason": "the drawing prints no flow on the feed-pump return line, so the tee starts with all flow forward but 1e-6 to the return line: a fraction of exactly 0 is refused by HYSYS (try P7-1); the 1e-6 allowed by the advising session (2 Dec, about 08:50 UTC)"}})
+                   "origin": {"by": "allowed", "text": ALLOWED, "reason": "the drawing prints no flow on the feed-pump return line, so the tee starts with all flow forward but 1e-6 to the return line: a split of exactly (1, 0) is refused by HYSYS (try P7-1); the 1e-6 allowed by the advising session (2 Dec, about 08:50 UTC)"}})
     tears = {t["recycle_unit"]: t for t in d0_record["completion"]["tears"]}
     for rcy in ("RCY-1", "RCY-2"):
         est = tears[rcy]["estimate"]

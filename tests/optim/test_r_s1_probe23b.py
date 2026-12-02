@@ -100,8 +100,8 @@ class Obj:
 
 
 class RefusingTee(Obj):
-    """A tee as HYSYS behaved in try P7-1: a split with a fraction of exactly 0 is refused without an error, and the
-    fractions then read back empty."""
+    """A stand-in for HYSYS in try P7-1 (a split of exactly (1, 0) refused without an error, the fractions then read
+    back empty): this tee refuses any split with a fraction of exactly 0."""
 
     def __setattr__(self, name, value):
         if name == "SplitsValue" and any(float(v) == 0.0 for v in value):
