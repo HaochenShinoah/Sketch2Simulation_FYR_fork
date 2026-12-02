@@ -544,6 +544,55 @@ def test_a_weight_hysys_does_not_give_is_a_mismatch_in_every_run_and_the_gates_t
     assert [dict(g.molecular_weights) for g in reader.gate_inputs] == [used, used]
 
 
+def check_with_pin(tmp_path, pin, *, bench):
+    """One check whose claim carries ``pin`` (the sheet's purity is 0.95)."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    run, answers = chain_folder(tmp_path, bench=bench)
+    claim_file = ac.find_inputs(run, answers, bench=bench).claim  # the claim the checker reads
+    claim_file.write_text(json.dumps({**CLAIM, "pin": pin}), encoding="utf-8")
+    reader = StandInReader()
+    out = run / "accept" / "20261202T070000Z-p"
+    code = ac.run_check(
+        inputs=ac.find_inputs(run, answers, bench=bench), reader=reader, out_dir=out,
+        run_id=out.name, bench=bench, code_commit=None, echo=lambda line: None,
+    )
+    record = json.loads((out / "acceptance.json").read_text(encoding="utf-8"))
+    return code, record, reader
+
+
+PIN_OFF = {"stream": "Top", "component": "Comp-A", "value": 0.94}  # the sheet's purity is 0.95
+
+
+def test_on_the_bench_a_pin_purity_that_is_not_the_sheets_is_recorded_and_the_gate_takes_the_claims(tmp_path):
+    # amendment 16B, 16B.7, point 1 (Haochen's "Yes, record it"); ACCEPTANCE.md section 8, entry 4
+    code, record, reader = check_with_pin(tmp_path, PIN_OFF, bench=True)
+    assert code == ac.EXIT_ACCEPTED and record["inputs"]["inputs_check"] == "bench"
+    assert record["inputs"]["pin_purity"]["claim"] == 0.94 and record["inputs"]["pin_purity"]["sheet"] == 0.95
+    assert record["inputs"]["pin_purity"]["difference"] == pytest.approx(-0.01)
+    assert record["inputs"]["pin_purity"]["counted"] is False
+    assert reader.gate_inputs[1].pin.value == 0.94  # the gate with the pin: the claim's pin
+
+
+def test_in_the_chain_a_pin_purity_that_is_not_the_sheets_is_a_mismatch_and_the_gate_takes_the_sheets(tmp_path):
+    code, record, reader = check_with_pin(tmp_path, PIN_OFF, bench=False)
+    assert code == ac.EXIT_NOT_ACCEPTED
+    assert any(p.startswith("pin:") for p in record["inputs"]["inputs_check"])
+    assert record["inputs"]["pin_purity"]["counted"] is True
+    assert reader.gate_inputs[1].pin.value == 0.95  # the gate with the pin: the sheet's purity
+
+
+@pytest.mark.parametrize(
+    "pin",
+    [{"stream": "Top", "component": "Comp-B", "value": 0.95}, {"stream": "Feed", "component": "Comp-A", "value": 0.95}],
+    ids=["component", "stream"],
+)
+def test_the_bench_records_only_the_weights_and_the_pin_purity(tmp_path, pin):
+    # the limit of 16B.7: any other difference between a bench claim and the sheet counts
+    code, record, _ = check_with_pin(tmp_path, pin, bench=True)
+    assert code == ac.EXIT_NOT_ACCEPTED
+    assert any(p.startswith("pin:") for p in record["inputs"]["inputs_check"])
+
+
 def test_a_bench_check_is_marked_bench(tmp_path):
     run, answers = chain_folder(tmp_path, bench=True)
     out = run / "accept" / "20261202T050000Z-y"

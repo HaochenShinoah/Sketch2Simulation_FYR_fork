@@ -483,10 +483,34 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
 # -- the claim ---------------------------------------------------------------------------
 
 
-def claim_problems(claim: gate.GateInputs, places: Places) -> list[str]:
+def pin_purity_differs(claim: gate.GateInputs, places: Places) -> bool:
+    pin = claim.pin
+    return pin is not None and (
+        places.purity is None or not math.isclose(pin.value, places.purity, rel_tol=0, abs_tol=1e-12)
+    )
+
+
+def pin_purity_record(claim: gate.GateInputs | None, places: Places, *, bench: bool) -> dict[str, Any] | None:
+    """``inputs.pin_purity`` of ``acceptance.json``: the claim's pin purity, the sheet's,
+    their difference, and whether it counts as a mismatch (``ACCEPTANCE.md``, section 8,
+    entry 4: with ``--bench`` a difference is recorded and not counted)."""
+    if claim is None or claim.pin is None:
+        return None
+    sheet = places.purity
+    return {
+        "claim": claim.pin.value,
+        "sheet": sheet,
+        "difference": None if sheet is None else claim.pin.value - sheet,
+        "counted": pin_purity_differs(claim, places) and not bench,
+    }
+
+
+def claim_problems(claim: gate.GateInputs, places: Places, *, bench: bool = False) -> list[str]:
     """Where the builder's ``export/gate_inputs.json`` differs from the D0 record and the
     user sheet (ACCEPTANCE.md, section 4, point 3). Molecular weights are compared with the
-    weights read from HYSYS by :func:`weight_problems`."""
+    weights read from HYSYS by :func:`weight_problems`. With ``bench``, a pin purity that
+    is not the sheet's is recorded and not counted (``ACCEPTANCE.md``, section 8, entry 4);
+    every other difference counts, the pin's stream and component among them."""
     problems = []
     want_columns = {c.name: (sorted(c.feeds), sorted(c.products)) for c in places.columns}
     got_columns = {c.name: (sorted(c.feeds), sorted(c.products)) for c in claim.columns}
@@ -523,8 +547,8 @@ def claim_problems(claim: gate.GateInputs, places: Places) -> list[str]:
     elif (
         pin.stream not in {places.product_stream, *(c.purity_draw for c in places.columns if c.purity_draw)}
         or pin.component != places.product_component
-    ) or (
-        places.purity is None or not math.isclose(pin.value, places.purity, rel_tol=0, abs_tol=1e-12)
+        or places.purity is None
+        or (pin_purity_differs(claim, places) and not bench)
     ):
         problems.append(
             f"pin: the claim gives {pin.stream!r} / {pin.component!r} / {pin.value!r}, the "
@@ -617,21 +641,34 @@ def weight_comparison(claim: gate.GateInputs, weights: Mapping[str, float]) -> d
     return out
 
 
-def checked_claim(claim: gate.GateInputs, weights: Mapping[str, float]) -> gate.GateInputs:
+def checked_claim(
+    claim: gate.GateInputs,
+    weights: Mapping[str, float],
+    places: Places | None = None,
+    *,
+    bench: bool = False,
+) -> gate.GateInputs:
     """The claim as both gates take it and as the checked ``gate_inputs.json`` holds it:
     every molecular weight as the checker read it from HYSYS, never the claim's; the claim's
-    own only for a component whose weight HYSYS did not give (a mismatch in any run)."""
+    own only for a component whose weight HYSYS did not give (a mismatch in any run). The
+    pin's purity is the sheet's, except with ``bench``, where the gate with the pin runs with
+    the claim's pin (``ACCEPTANCE.md``, section 8, entry 4)."""
     used = {c: weights.get(c, w) for c, w in claim.molecular_weights.items()}
-    return claim.model_copy(update={"molecular_weights": used})
+    update: dict[str, Any] = {"molecular_weights": used}
+    if not bench and places is not None and places.purity is not None and claim.pin is not None:
+        update["pin"] = claim.pin.model_copy(update={"value": places.purity})
+    return claim.model_copy(update=update)
 
 
-def check_claim(path: Path, places: Places) -> tuple[gate.GateInputs | None, list[str]]:
+def check_claim(
+    path: Path, places: Places, *, bench: bool = False
+) -> tuple[gate.GateInputs | None, list[str]]:
     """The claim parsed as ``GateInputs`` and its problems against the places."""
     try:
         claim = gate.GateInputs.model_validate(_json(path))
     except (OSError, ValueError) as error:
         return None, [f"the claim is not valid gate inputs: {error}"]
-    return claim, claim_problems(claim, places)
+    return claim, claim_problems(claim, places, bench=bench)
 
 
 # -- the readings of one case state ---------------------------------------------------------
@@ -984,6 +1021,7 @@ def acceptance_record(
     weights_source: str | None,
     weights_read: Mapping[str, float | None] | None = None,
     weights_claim: Mapping[str, Any] | None = None,
+    pin_purity: Mapping[str, Any] | None = None,
     now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc),
 ) -> dict[str, Any]:
     """``acceptance.json`` (ACCEPTANCE.md, section 5; ``inputs.molecular_weights`` and
@@ -1008,6 +1046,7 @@ def acceptance_record(
             "molecular_weights_source": weights_source,
             "molecular_weights": None if weights_read is None else dict(weights_read),
             "molecular_weights_claim": None if weights_claim is None else dict(weights_claim),
+            "pin_purity": None if pin_purity is None else dict(pin_purity),
         },
         "blocking": verdict["blocking"],
         "accepted": verdict["accepted"],
@@ -1242,13 +1281,16 @@ def run_check(
     unit_view, answers = _json(inputs.unit_view), _json(inputs.answers)
     basis_block = _json(inputs.basis_block) if inputs.basis_block is not None else None
     places = places_from(d0_record, unit_view, answers)
-    claim, problems = check_claim(inputs.claim, places)
+    claim, problems = check_claim(inputs.claim, places, bench=bench)
     weights, source = reader.molecular_weights(places.component_order)
-    compared = None
+    compared = pin_record = None
     if claim is not None:
         problems += weight_problems(claim, weights, bench=bench)
         compared = weight_comparison(claim, weights)
-        claim = checked_claim(claim, weights)  # the gates take the weights read, never the claim's
+        pin_record = pin_purity_record(claim, places, bench=bench)
+        # the gates take the weights read, never the claim's, and the sheet's purity for
+        # the pin, except on the bench, where they take the claim's pin
+        claim = checked_claim(claim, weights, places, bench=bench)
     out_dir.mkdir(parents=True, exist_ok=True)
     before = reader.read(places)
     gate_nopin = gate_pin = None
@@ -1291,6 +1333,7 @@ def run_check(
         weights_source=source,
         weights_read={c: weights.get(c) for c in places.component_order},
         weights_claim=compared,
+        pin_purity=pin_record,
     )
     _write_json(out_dir / name, record)
     for line in render(verdict):
