@@ -1014,6 +1014,46 @@ def test_the_text_0_or_1_of_a_number_in_another_unit_of_its_family_is_not_search
     assert _hit_lines(_audit_sheet(tmp_path / "b", line, "a duty of 1,000 kW"), "z1") == ["  z1: agents/llm_calls.jsonl: 1"]
 
 
+def test_each_0_or_1_left_out_beside_other_numbers_is_counted_on_a_line_of_its_own(tmp_path):
+    """Amendment 19, 19.4, point 2 (b): a 0 or 1 beside other numbers of a comparison-only
+    line may be left out only when it is counted on a line of its own; a line whose every
+    number is 0 or 1 is counted by its own line, not again here."""
+    lines = _audit_sheet(
+        tmp_path,
+        [
+            _line("z1", "comparison only", {"Comp-A": 1.0, "Comp-B": 0.0}, "fraction"),
+            _line("z2", "comparison only", {"Comp-A": 0.0, "Comp-B": 0.6, "Comp-C": 0.4}, "fraction"),
+            _line("z3", "comparison only", {"Comp-A": 0.0, "Comp-B": 1.0, "Comp-C": 0.5}, "fraction"),
+            _line("t1", "production target", {"Comp-A": 0.0, "Comp-B": 0.7}, "fraction"),
+            _line("z4", "comparison only", 7.5, "kW"),
+        ],
+        "no number",
+    )
+    assert "comparison-only lines not searched because the number is 0 or 1: 1 (z1)" in lines
+    assert "numbers 0 or 1 beside other numbers of a comparison-only line, not searched: 3 (z2, z3)" in lines
+
+
+def test_each_text_0_or_1_of_a_number_in_another_unit_is_counted_on_a_line_of_its_own(tmp_path):
+    """Amendment 19, 19.4, point 2 (b): a thousand kW is also 1 MW, and a thousand kg/h
+    1 t/h; such a text 0 or 1 is left out only when it is counted on a line of its own."""
+    lines = _audit_sheet(
+        tmp_path,
+        [
+            _line("z1", "comparison only", 1000, "kW"),
+            _line("t1", "production target", 1000, "kg/h"),
+            _line("z2", "comparison only", 7.5, "kW"),
+        ],
+        "no number",
+    )
+    assert "texts 0 or 1 that a number takes in another unit of its family, not searched: 2 (z1, t1)" in lines
+
+
+def test_the_two_counts_of_left_out_forms_stand_also_when_they_are_0(tmp_path):
+    lines = _audit_sheet(tmp_path, [_line("z2", "comparison only", 7.5, "kW")], "no number")
+    assert "numbers 0 or 1 beside other numbers of a comparison-only line, not searched: 0" in lines
+    assert "texts 0 or 1 that a number takes in another unit of its family, not searched: 0" in lines
+
+
 # ---------------------------------------------------------------- the census, the markers, the records
 
 

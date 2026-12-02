@@ -1198,6 +1198,24 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
     ]
     left_out = [line for line in audited if _not_searched(line)]
     targets = [line for line in audited if not _not_searched(line)]
+    # the forms searched for each line, and the two kinds of left-out form that amendment 19,
+    # 19.4, point 2 (b) allows only when each is counted on a line of its own
+    searched: list[tuple[Mapping[str, Any], set[str]]] = []
+    beside: dict[str, int] = {}
+    in_family: dict[str, int] = {}
+    for target in targets:
+        unit, name = str(target.get("unit", "")), str(target.get("id"))
+        forms: set[str] = set()
+        for number in _numbers(target.get("value")):
+            if target.get("class") == "comparison only" and _zero_or_one(number, unit):
+                beside[name] = beside.get(name, 0) + 1
+                continue
+            kept = _searched_forms(number, unit)
+            dropped = len(_number_forms(number, unit) - kept)
+            if dropped:
+                in_family[name] = in_family.get(name, 0) + dropped
+            forms |= kept
+        searched.append((target, forms))
     sheet_forms = _sheet_forms(source)
     texts_out = sheet_texts(sheet_files)
     lines = [
@@ -1213,7 +1231,8 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         "the result rests on the hits not so marked. A comparison-only line whose number is 0 or 1 (also 0 or 100",
         "with a percentage unit) is listed and counted, and not searched, since such a number cannot show a leak; for",
         "the same reason a 0 or 1 beside other numbers of a line is not searched, nor the text 0 or 1 that a number",
-        "takes in another unit of its family.",
+        "takes in another unit of its family; each of these two is counted on a line of its own (amendment 19, 19.4,",
+        "point 2).",
         f"written: {utc()}",
         f"files searched: {len(files)}",
     ]
@@ -1222,15 +1241,16 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
     lines.append(f"lines searched: {', '.join(str(t.get('id')) for t in targets) or '(none)'}")
     named = f" ({', '.join(str(t.get('id')) for t in left_out)})" if left_out else ""
     lines.append(f"comparison-only lines not searched because the number is 0 or 1: {len(left_out)}{named}")
+    for label, counts in (
+        ("numbers 0 or 1 beside other numbers of a comparison-only line, not searched", beside),
+        ("texts 0 or 1 that a number takes in another unit of its family, not searched", in_family),
+    ):
+        ids = f" ({', '.join(counts)})" if counts else ""
+        lines.append(f"{label}: {sum(counts.values())}{ids}")
     lines.append(f"texts searched: {', '.join(name for name, _ in texts_out) or '(none)'}")
     content = {path: searched_text(path) for path in files}
     hits: list[tuple[str, bool]] = []
-    for target in targets:
-        unit = str(target.get("unit", ""))
-        forms: set[str] = set()
-        for number in _numbers(target.get("value")):
-            if not (target.get("class") == "comparison only" and _zero_or_one(number, unit)):
-                forms |= _searched_forms(number, unit)
+    for target, forms in searched:
         patterns = [(_pattern(form), form in sheet_forms) for form in sorted(forms)]
         for path, text in content.items():
             where = f"  {target.get('id')}: {path.relative_to(folder).as_posix()}"
