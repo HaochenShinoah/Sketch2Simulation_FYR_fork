@@ -3253,7 +3253,12 @@ class Evaluator:
 
     def _cost_attempt(self, attempt: _Attempt) -> dict[str, Any]:
         if not self._full_study:
-            return self._sizing_outcome(attempt, self._run_engine(attempt.raw))
+            # Brief A-S2 (cost, general), task 2: the screening engine scales a bed
+            # volume held at the base folder's value by the point's own factor.
+            scale = attempt.s if getattr(self, "_screening", False) else None
+            return self._sizing_outcome(
+                attempt, self._run_engine(attempt.raw, scale_factor=scale)
+            )
         # Only the admitting attempt reaches E2; ladder intermediates do not
         # supply their scale or native observations to the final cure.
         return self._run_engine(
@@ -3301,6 +3306,8 @@ class Evaluator:
                 if self._full_study
                 else {}
             )
+            if not self._full_study and scale_factor is not None:
+                kwargs = {"scale_factor": scale_factor}  # the screening engine (A-S2)
             out = self._engine(
                 results=copy.deepcopy(raw),
                 utilities=None if self._utilities is None else dict(self._utilities),

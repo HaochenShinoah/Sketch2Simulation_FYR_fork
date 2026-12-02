@@ -159,6 +159,62 @@ def small_plant_record() -> dict:
     }
 
 
+def small_reactor_record() -> dict:
+    """A small plant with one plug-flow reactor bed and no bed variable: feed pump,
+    heater, the bed, cooler and flash drum (made-up names)."""
+    ops = {
+        "Charge pump": _op("pumpop", {"FeedStream": ["Charge"], "ProductStream": ["Charge P"]},
+                           ["Q-CP"]),
+        "Charge heater": _op("heaterop", {"FeedStream": ["Charge P"],
+                                          "ProductStream": ["Charge hot"]}, ["Q-CH"]),
+        "Converter bed": _op("pfreactorop", {"Feeds": ["Charge hot"],
+                                             "Product": ["Converted"]}),
+        "Product chiller": _op("coolerop", {"FeedStream": ["Converted"],
+                                            "ProductStream": ["Chilled"]}, ["Q-PC"]),
+        "Knockout": _op("flashtank", {"Feeds": ["Chilled"], "VapourProduct": ["Off gas"],
+                                      "LiquidProduct": ["Crude"]}),
+    }
+    units = {
+        "PUMP": {"hysys_name": "Charge pump", "type": "pumpop"},
+        "HEATER": {"hysys_name": "Charge heater", "type": "heaterop"},
+        "CONVERTER": {"hysys_name": "Converter bed", "type": "pfreactorop"},
+        "CHILLER": {"hysys_name": "Product chiller", "type": "coolerop"},
+        "KNOCKOUT": {"hysys_name": "Knockout", "type": "flashtank"},
+    }
+    return {
+        "handle_table": {"units": units},
+        "structure_operations": ops,
+        "tags": {"HEATER": {"utility": "LP Steam"}, "CHILLER": {"utility": "Cooling Water"}},
+    }
+
+
+REACTOR_BED = "Converter bed"
+REACTOR_BED_VOLUME_M3 = 12.0  # invented: the stand-in base folder's bed volume
+REACTOR_DUTIES = {"HEATER": 900.0, "CHILLER": -700.0}
+REACTOR_UTILITIES = {"HEATER": "LP Steam", "CHILLER": "Cooling Water"}
+REACTOR_POWERS = {"PUMP": 4.0}
+REACTOR_T = {"Charge P": 30.0, "Charge hot": 120.0, "Converted": 150.0, "Chilled": 45.0,
+             "Off gas": 45.0}
+REACTOR_P = {"Charge": 150.0, "Charge P": 900.0, "Charge hot": 860.0, "Converted": 820.0,
+             "Chilled": 800.0, "Off gas": 800.0, "Crude": 800.0}
+REACTOR_FLOWS = {"Off gas": {"Light": 5.0, "Heavy": 0.5}, "Crude": {"Light": 35.0,
+                                                                  "Heavy": 60.0}}
+
+
+def stand_in_physical(beds: list[dict]) -> dict:
+    """The ``physical.json`` of a stand-in base folder (``BASE_FOLDER.md``): its beds
+    with ``volume_m3`` (STRUCTURE.md, 4.6 and 4.8, change 4); the other keys empty."""
+    return {
+        "search_settings": [],
+        "reporting_settings": [],
+        "beds": [dict(b) for b in beds],
+        "reference_flows_kgmole_h": {},
+        "feed_materials": {},
+        "credited_stream_ids": [],
+        "sources": {},
+    }
+
+
 # Invented round readings for the small plant (two made-up components).
 SMALL_WEIGHTS = {"Light": 50.0, "Heavy": 100.0}
 SMALL_DUTIES = {"HEATER": 800.0, "COOLER": -350.0, "COLUMN/cond": -1500.0,
