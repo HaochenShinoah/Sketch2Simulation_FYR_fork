@@ -213,11 +213,11 @@ Command for milestone 2 before the merge (from FORK or the worktree; check the l
 
 ## Tries
 
-One row per try of the minimum target (amendment 6, A-S1 item 7), written when the try starts (folder, commit, command) and completed when it ends, so that a try stopped by hand is listed too. Folders `runs\cs4_min_<n>`.
+One row per try of the minimum target (amendment 6, A-S1 item 7), written when the try starts (folder, commit, command) and completed when it ends, so that a try stopped by hand is listed too. Folders `runs\cs4_min_<n>`. Rows S1 to S3 are the agents-off HYSYS steps of the night of 2 Dec (the advising session asked for a row at each start); they are steps, never tries of record. Commands run from `C:\work\wt_a_runs`, detached at the commit named; F = `C:\work\Sketch2Simulation_FYR_fork`; P = `F\.venv\Scripts\python.exe -m sketch2sim.optim.run_search --base F\runs\cs4_base_run6 --variables F\runs\cs4_inputs\cs4_search_variables.json --workbook F\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md`.
 
 | # | folder | commit | command | started | outcome | agents that acted from the model |
 |---|---|---|---|---|---|---|
-| (none yet) | | | | | | |
+| S1 | `runs\cs4_s1_e1` | `int-e1-1` dec296a | `P --run-folder F\runs\cs4_s1_e1 --solve-budget 1 --deadline-min 15` (A-S2's one cs4 evaluation) | 2 Dec, about 02:50 | (running) | none (agents off) |
 
 ## Notes
 
