@@ -339,8 +339,19 @@ def test_full_study_c0_rejects_invalid_sizing(
         cell(book, "tbl_capex_sizing", key, field).value = bad
 
     source = fill(full_study_book, tmp_path / "changed.xlsx", mutate)
+    # Amendment 19, 19.3, D4: these two cases break only an approved sizing basis of the
+    # cs4 study, which the bench check of a bench workbook refuses, not C0.
+    approval = (item, quantity, field, bad) in (
+        ("V-103", "liquid_holdup_time", "basis", "worked"),
+        ("V-103", "liquid_holdup_time", "item_or_service", "V-102"),
+    )
     with pytest.raises(settings.SettingsError, match=r"sizing!|capex_inputs.sizing"):
-        settings.run_c0(image, source, tmp_path / "runs", now=TIME, echo=None)
+        if approval:
+            from tools.bench.cs4_settings_rows import check_built_workbook
+
+            check_built_workbook(source)
+        else:
+            settings.run_c0(image, source, tmp_path / "runs", now=TIME, echo=None)
     assert not (tmp_path / "runs").exists()
 
 
@@ -632,13 +643,17 @@ def test_normal_resolved_validator_rejects_forged_group(bench_loaded):
 
 
 def test_physical_shape_cannot_remove_heater_pressure(bench_loaded):
+    # Amendment 19, 19.3, D4: the selected cs4 class is an approval of the cs4 study,
+    # which the bench check refuses, not C0.
+    from tools.bench.cs4_settings_rows import check_cs4_purchases
+
     data = copy.deepcopy(bench_loaded.data)
     heater = next(i for i in data["capex_inputs"]["items"] if i["item"] == "H-101")
     heater.update(form="direct_module", pressure_profile=None)
     with pytest.raises(
         settings.SettingsError, match="does not match the selected cs4 class"
     ):
-        settings.model.validate_resolved(data, ranges={}, origins={})
+        check_cs4_purchases(data)
 
 
 def test_scope_without_all_three_tables_cannot_keep_new_version(loaded):
@@ -899,7 +914,15 @@ def test_public_scope_rejects_inapplicable_rows_before_freeze(
     root = tmp_path / "runs"
     workbook = fill(BENCH_WORKBOOK, tmp_path / "changed.xlsx", change)
     with pytest.raises(settings.SettingsError, match=reason):
-        settings.run_c0(image, workbook, root, now=TIME, echo=None)
+        # Amendment 19, 19.3, D4: a case whose reason is the text of an approval of the
+        # cs4 study breaks only that approval, which the bench check of a bench workbook
+        # refuses, not C0.
+        if reason in ("selected cs4 purchase", "approved sizing basis"):
+            from tools.bench.cs4_settings_rows import check_built_workbook
+
+            check_built_workbook(workbook)
+        else:
+            settings.run_c0(image, workbook, root, now=TIME, echo=None)
     assert not (root / "cs4_x41" / "run_manifest.json").exists()
 
 

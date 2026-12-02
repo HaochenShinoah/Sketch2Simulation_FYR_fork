@@ -1897,3 +1897,157 @@ def test_a_bench_process_accepts_the_read_groups_its_engine_registers(monkeypatc
     from sketch2sim.optim import cost_engine
 
     assert MADE_UP_READ["group"] not in cost_engine.costing_read_members()
+
+
+# -- D4 (amendment 19, 19.3; 19A, C2; the advising session's ruling (a) of 2 Dec, about
+# 21:53): the approvals of the cs4 study moved from the loader's C0 to the bench check
+# tools/bench/cs4_settings_rows.py::check_cs4_purchases, which every bench build runs on the
+# workbook it wrote; no chain module calls it.
+
+
+def test_the_bench_workbooks_keep_every_approval_of_the_cs4_study(tmp_path):
+    """The bench workbook, loaded through C0 and read as a file, and a fresh full-study
+    build break no approval; every scoped purchase of the bench has an approved class."""
+    from tools.bench import cs4_settings_rows as bench
+
+    assert bench.cs4_purchase_problems(h.loaded_template(tmp_path)) == []
+    rows = bench.workbook_capex_rows(h.BENCH_WORKBOOK)["capex_inputs"]
+    assert (len(rows["items"]), len(rows["sizing"])) == (16, 7)
+    assert {r["item"] for r in rows["items"] if r["scope"] == "cs4"} == set(
+        bench.CS4_PURCHASE_CLASSES
+    )
+    assert bench.check_built_workbook(h.BENCH_WORKBOOK) is None
+    study = build_template(tmp_path / "study.xlsx", cs4_full_study=True)
+    assert bench.cs4_purchase_problems(bench.workbook_capex_rows(study)) == []
+
+
+def test_c0_accepts_a_broken_cs4_approval_that_the_bench_check_refuses(tmp_path):
+    """The stated limit of the bench path (ruling (a)): C0 no longer refuses a hand-edited
+    cs4 row for an approval. The bench check refuses it, in the loaded data and in the
+    file, with the texts that C0 gave before D4 and a header of its own."""
+    from sketch2sim.optim import settings
+    from tools.bench import cs4_settings_rows as bench
+
+    from .test_capex_settings import TIME, cell, fill
+
+    def edit(book):
+        # V-101 bought as a vertical vessel (the same form and pressure profile, so every
+        # general check holds) and a worked fill of V-103 (an approved assumption).
+        cell(book, "tbl_capex_items", {"item": "V-101"}, "equipment_class").value = (
+            "Pressure vessels: Vertical"
+        )
+        fill_row = {"item_or_service": "V-103", "quantity": "working_fill_fraction"}
+        cell(book, "tbl_capex_sizing", fill_row, "basis").value = "worked"
+
+    path = fill(h.BENCH_WORKBOOK, tmp_path / "edited.xlsx", edit)
+    data = settings.load_settings(path, now=TIME).data
+    for check, argument in (
+        (bench.check_cs4_purchases, data),
+        (bench.check_built_workbook, path),
+    ):
+        with pytest.raises(bench.Cs4ApprovalError) as refused:
+            check(argument)
+        assert [problem.message for problem in refused.value.problems] == [
+            "the selected cs4 purchase V-101 uses Pressure vessels: Horizontal",
+            "the approved sizing basis for this service is working_fill_fraction, "
+            "project_assumption",
+        ]
+        assert str(refused.value).startswith(bench.Cs4ApprovalError.header)
+        assert isinstance(refused.value, settings.SettingsError)
+
+
+def test_the_bench_build_refuses_a_broken_cs4_row_and_keeps_the_last_good_workbook(
+    tmp_path,
+):
+    """The bench build checks the workbook it wrote before it moves it into place: with
+    the bench rows as they are it writes the workbook; with two purchases whose classes
+    are swapped (the set of classes stays the checked one) it raises the bench check's
+    error, and the last good workbook stays as it was, with no file left beside it."""
+    import runpy
+    import sys
+
+    from tools.bench import cs4_settings_rows as bench
+
+    original = bench.capex_items
+
+    def swapped_vessels(*args):
+        rows = original(*args)
+        by_item = {row["item"]: row for row in rows}
+        first, second = by_item["V-101"], by_item["V-102"]
+        first["equipment_class"], second["equipment_class"] = (
+            second["equipment_class"],
+            first["equipment_class"],
+        )
+        return rows
+
+    out = tmp_path / "bench.xlsx"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "path", sys.path.copy())
+        main = runpy.run_path(str(BUILDER))["main"]
+        assert main(["--cs4-bench", "--out", str(out)]) == 0
+        good = out.read_bytes()
+        patch.setattr(bench, "capex_items", swapped_vessels)
+        with pytest.raises(
+            bench.Cs4ApprovalError,
+            match="the selected cs4 purchase V-101 uses Pressure vessels: Horizontal",
+        ):
+            main(["--cs4-bench", "--out", str(out)])
+    assert out.read_bytes() == good
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["bench.xlsx"]
+
+
+def test_the_bench_check_reads_a_file_as_c0_reads_it(tmp_path):
+    """Review finding 1: the bench check reads a workbook file through C0's own reader,
+    so a spelling that C0 accepts (a basis in capitals) reads in its canonical form, and
+    the file and the loaded data give the same verdict."""
+    from sketch2sim.optim import settings
+    from tools.bench import cs4_settings_rows as bench
+
+    from .test_capex_settings import TIME, cell, fill
+
+    key = ("V-103", "working_fill_fraction")
+
+    def spelled(book):
+        row = {"item_or_service": key[0], "quantity": key[1]}
+        cell(book, "tbl_capex_sizing", row, "basis").value = "PROJECT_ASSUMPTION"
+
+    path = fill(h.BENCH_WORKBOOK, tmp_path / "spelled.xlsx", spelled)
+    loaded = settings.load_settings(path, now=TIME).data
+    read = bench.workbook_capex_rows(path)
+    (row,) = [
+        r
+        for r in read["capex_inputs"]["sizing"]
+        if (r["item_or_service"], r["quantity"]) == key
+    ]
+    assert row["basis"] == "project_assumption"
+    assert bench.cs4_purchase_problems(read) == bench.cs4_purchase_problems(loaded) == []
+    assert bench.check_built_workbook(path) is None
+
+
+def test_no_chain_module_names_or_loads_the_bench_check():
+    """Ruling (a): the bench check is called by the bench build, A-S2's bench tools and
+    the bench tests, never by a chain module. No module of the package names the bench
+    module or its check, and a fresh interpreter that loads the settings loader (C0), E1
+    and the chain's cost engine loads no bench module; C0's module keeps no cs4 name."""
+    import subprocess
+    import sys
+
+    words = (b"cs4_settings_rows", b"check_cs4_purchases", b"CS4_PURCHASE_CLASSES")
+    named = [
+        str(path.relative_to(ROOT))
+        for path in sorted((ROOT / "sketch2sim").rglob("*.py"))
+        if any(word in path.read_bytes() for word in words)
+    ]
+    assert named == []
+    code = (
+        "import sys\n"
+        "from sketch2sim.optim import cost_engine, evaluator, settings\n"
+        "from sketch2sim.optim.settings import capex_inputs\n"
+        "print(sorted(m for m in sys.modules if m == 'tools' or m.startswith('tools.')))\n"
+        "print(sorted(n for n in vars(capex_inputs) if 'cs4' in n.lower()))"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True,
+        cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )  # fmt: skip
+    assert done.stdout.split("\n")[:2] == ["[]", "[]"], done.stdout

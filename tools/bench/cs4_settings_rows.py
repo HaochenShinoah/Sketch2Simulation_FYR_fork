@@ -19,7 +19,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from sketch2sim.optim.settings.catalogue import CAPEX_U_UNIT
+from sketch2sim.optim.settings.capex_inputs import (
+    _KEY_COLUMNS,
+    HEAT_TRANSFER,
+    WORKING_FILL,
+    _key,
+    capex_row_path,
+)
+from sketch2sim.optim.settings.catalogue import CAPEX_U_UNIT, STUDY_SIZING_UNITS
+from sketch2sim.optim.settings.errors import Problem, SettingsError
 
 
 def capex_items(TURTON_4E: str, CAPEX_BASE: str) -> list[dict[str, Any]]:  # noqa: N803
@@ -411,3 +419,187 @@ CORRELATIONS_README = (
     "Their scoped material and pressure factors are in the two CapEx tables."
 )
 """The original tail of the readme's line on ``tbl_correlations``."""
+
+
+# -- the cs4 approvals of the bench (amendment 19, 19.3, D4) ------------------------------
+# Moved from the loader's C0 (settings/capex_inputs.py) on the advising session's ruling (a)
+# of 2 December 2026: the bench build (build_settings_template.py --cs4-bench and
+# --cs4-full-study, through ``build``), A-S2's bench tools and the bench tests call
+# check_cs4_purchases; no chain module calls it. A limit of the bench path: C0 no longer
+# refuses a hand-edited cs4 row for an approval; a bench workbook is checked where it is
+# built.
+
+# These assignments identify the approved cs4 purchases. Numerical factors
+# and separately sourced rows for other studies remain workbook inputs.
+CS4_CLASSES = {
+    "Pressure vessels: Horizontal": ("equation_a4", "vessel_a2", ("V-101",)),
+    "Pressure vessels: Vertical": (
+        "equation_a4",
+        "vessel_a2",
+        ("V-102", "V-103", "R-101"),
+    ),
+    "Towers: Tray and packed": ("equation_a4", "vessel_a2", ("T-101",)),
+    "Pumps: Centrifugal": ("equation_a4", "centrifugal_pump", ("P-101A/B",)),
+    "Heat exchangers: Floating head": (
+        "equation_a4",
+        "floating_head",
+        ("E-101", "E-102", "T-101/cond", "T-101/reb"),
+    ),
+    "Heat exchangers: Multiple pipe": (
+        "equation_a4",
+        "multiple_pipe",
+        ("E-103", "E-105"),
+    ),
+    "Compressors, fans, & blowers: Compressor, centrifugal / axial / reciprocating": (
+        "direct_module",
+        None,
+        ("C-101A/B",),
+    ),
+    "Motors & generators: Explosion-proof": (
+        "direct_module",
+        None,
+        ("C-101A/B drive",),
+    ),
+    "Boilers, heaters, & furnaces: Nonreactive fired heater": (
+        "fired_heater",
+        "fired_heater",
+        ("H-101",),
+    ),
+    "Trays: Sieve": ("sieve_trays", None, ("T-101 trays",)),
+}
+CS4_PURCHASE_CLASSES = {
+    item: equipment
+    for equipment, (_, _, items) in CS4_CLASSES.items()
+    for item in items
+}
+
+CS4_SIZING_BASIS = {
+    ("cs4", "e-103", HEAT_TRANSFER): ("conditional", 1),
+    ("cs4", "e-105", HEAT_TRANSFER): ("worked", None),
+    ("cs4", "compressed_gas_gas", HEAT_TRANSFER): ("unresolved", None),
+    ("cs4", "v-101", WORKING_FILL): ("project_assumption", None),
+    ("cs4", "v-102", WORKING_FILL): ("worked", None),
+    ("cs4", "v-103", WORKING_FILL): ("project_assumption", None),
+    ("cs4", "v-101", "liquid_holdup_time"): ("project_assumption", None),
+    ("cs4", "v-103", "liquid_holdup_time"): ("project_assumption", None),
+    ("cs4", "r-101", "reference_shell_diameter"): ("project_assumption", None),
+    ("cs4", "r-101", "overall_to_bed_length_ratio"): ("project_assumption", None),
+}
+CS4_SIZING_SERVICES = {key[:2] for key in CS4_SIZING_BASIS}
+
+
+def cs4_purchase_problems(data, where=str):
+    """The cs4 approvals of a loaded workbook's scoped CapEx rows, as C0 checked them
+    before D4: a list of problems, empty when every row of scope ``cs4`` keeps its approved
+    class, form, profile and sizing basis. ``data`` holds ``capex_inputs``."""
+    section = data["capex_inputs"]
+    problems = []
+    for row in section["items"]:
+        if row["scope"] != "cs4":
+            continue
+        label = capex_row_path("items", row)
+        equipment, form, profile = (
+            row["equipment_class"],
+            row["form"],
+            row["pressure_profile"],
+        )
+        assigned_class = CS4_PURCHASE_CLASSES.get(row["item"])
+        if assigned_class is not None and equipment != assigned_class:
+            problems.append(
+                Problem(
+                    where(label + ".equipment_class"),
+                    f"the selected cs4 purchase {row['item']} uses {assigned_class}",
+                )
+            )
+        selected = CS4_CLASSES.get(equipment)
+        if selected is None or (form, profile) != selected[:2]:
+            problems.append(
+                Problem(
+                    where(label),
+                    "module form or pressure profile does not match the selected cs4 class",
+                )
+            )
+    sizing = section["sizing"]
+    has_feed_drum_holdup = any(
+        _key(row, _KEY_COLUMNS["sizing"]) == ("cs4", "v-101", "liquid_holdup_time")
+        for row in sizing
+    )
+    for row in sizing:
+        scope, item = _key(row, ("scope", "item_or_service"))
+        if scope != "cs4":
+            continue
+        label = capex_row_path("sizing", row)
+        basis, quantity, required_f = row["basis"], row["quantity"], row["required_F"]
+        supported = CS4_SIZING_BASIS.get((scope, item, quantity))
+        if (scope, item, quantity) == ("cs4", "v-101", WORKING_FILL) and not (
+            has_feed_drum_holdup
+        ):
+            # The historical storage drum has no working-inventory basis. The
+            # study's half-fill assumption belongs to its heater-feed holdup row.
+            supported = ("unresolved", None)
+        if supported is not None:
+            expected_basis, expected_f = supported
+            if basis != "unresolved" and (basis, required_f) != supported:
+                message = (
+                    "the approved sizing basis for this service is "
+                    f"{quantity}, {expected_basis}"
+                )
+                if expected_f is not None:
+                    message += f", requiring F={expected_f:g}"
+                problems.append(Problem(where(label), message))
+        elif (scope, item) in CS4_SIZING_SERVICES or quantity in STUDY_SIZING_UNITS:
+            problems.append(
+                Problem(
+                    where(label + ".quantity"),
+                    "no approved sizing basis for this equipment and quantity",
+                )
+            )
+    return problems
+
+
+class Cs4ApprovalError(SettingsError):
+    """A workbook breaks an approval of the cs4 study: the bench check refused it (a
+    ``SettingsError``, so that a caller that catches C0's refusals catches it too)."""
+
+    header = "the bench check refused an approval of the cs4 study"
+
+
+def check_cs4_purchases(data, where=str):
+    """Raise :class:`Cs4ApprovalError` with every cs4 approval that a loaded workbook
+    breaks (:func:`cs4_purchase_problems`); return None when it breaks none."""
+    problems = cs4_purchase_problems(data, where)
+    if problems:
+        raise Cs4ApprovalError(problems)
+
+
+def workbook_capex_rows(path):
+    """The scoped CapEx rows of a workbook file as C0 reads them, with no run row filled:
+    C0's reader ``read_workbook`` (tables found by a case-folded name, cells converted as
+    C0 converts them, a cell problem refused) and the loader's ``_wide_dict`` (choice cells
+    in their canonical spelling), so that the bench check sees what C0 sees. A workbook
+    without the scoped CapEx tables is refused. The shape that
+    :func:`cs4_purchase_problems` reads."""
+    from sketch2sim.optim.settings.catalogue import CAPEX_TABLES
+    from sketch2sim.optim.settings.loader import _wide_dict
+    from sketch2sim.optim.settings.workbook import read_workbook
+
+    content = read_workbook(path)
+    missing = sorted(name for name in CAPEX_TABLES if name not in content.wide)
+    if missing:
+        raise Cs4ApprovalError(
+            [Problem(str(path), f"the scoped CapEx tables {missing} are missing")]
+        )
+    section = {}
+    for name, key in CAPEX_TABLES.items():
+        section[key] = [
+            _wide_dict(row, capex_row_path(key, row), {}, provenance="")
+            for row in content.wide[name]
+        ]
+    return {"capex_inputs": section}
+
+
+def check_built_workbook(path):
+    """The bench build's check (amendment 19, 19.3, D4): the cs4 approvals of the rows of
+    a workbook file, as the bench build wrote it (no C0 involved); raises
+    :class:`Cs4ApprovalError` when one is broken."""
+    check_cs4_purchases(workbook_capex_rows(path))
