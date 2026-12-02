@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 12 of 14 (READER_SYSTEM and FILLER_SYSTEM in sketch2sim\optim\spec_loop\values_agent.py); items 1–11 done; Reading 1 (c75d50c) done · 2026-12-02 21:38:58 +00:00
+State: Reading 2 · commit 02ebc53 · on item 13 of 14 (VALUES_SYSTEM in sketch2sim\optim\spec_loop\web_values.py); items 1–12 done; Reading 1 (c75d50c) done · 2026-12-02 21:39:12 +00:00
 
 # Prompt reading, machine C
 
@@ -461,5 +461,15 @@ Last commit that changed it: c25ca2a (the same as in Reading 1)
 The text at 02ebc53 is, line for line, the 33 lines that Reading 1 read.
 
 Looked at, not counted: as in Reading 1 (no process value, range or example; the rules against searching the published design and against putting input values into a query).
+
+Verdict: no hint found
+
+### Item 12. READER_SYSTEM and FILLER_SYSTEM in sketch2sim\optim\spec_loop\values_agent.py
+
+Last commit that changed it: a10539a (the same as in Reading 1)
+
+Read: READER_SYSTEM (lines 151–156) and FILLER_SYSTEM (lines 444–450); the same text as in Reading 1, plain strings that put in no name.
+
+Looked at, not counted: as in Reading 1 (general texts with no process value or example).
 
 Verdict: no hint found
