@@ -799,6 +799,30 @@
       "basis": "mole"
     },
     {
+      "id": "c-t1.5-s09-VF",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "class": "comparison only",
+      "value": 1.0,
+      "unit": "vapor fraction"
+    },
+    {
+      "id": "c-t1.5-s09-mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "class": "comparison only",
+      "value": 20.9,
+      "unit": "t/h"
+    },
+    {
       "id": "c-t1.5-s10-T",
       "quantity": "temperature",
       "place": {
@@ -1585,7 +1609,7 @@
       },
       "class": "comparison only",
       "value": 42,
-      "unit": ""
+      "unit": "tray number in Figure E13.2 (actual trays)"
     },
     {
       "id": "c-e13.2-feed-stage",
@@ -1596,7 +1620,7 @@
       },
       "class": "comparison only",
       "value": 20,
-      "unit": ""
+      "unit": "tray number in Figure E13.2 (actual trays)"
     },
     {
       "id": "c-te13.2-s10-comp",
@@ -1770,7 +1794,7 @@
       "quantity": "composition",
       "place": {
         "kind": "stream",
-        "label": "6b (Figure 23.4)",
+        "label": "6b (Figure 23.4, outside the crop)",
         "role": "internal"
       },
       "class": "comparison only",
@@ -1788,7 +1812,7 @@
       "quantity": "temperature",
       "place": {
         "kind": "stream",
-        "label": "b (Figure 23.4)",
+        "label": "b (Figure 23.4, outside the crop)",
         "role": "internal"
       },
       "class": "comparison only",
@@ -1800,7 +1824,7 @@
       "quantity": "temperature",
       "place": {
         "kind": "stream",
-        "label": "d (Figure 23.4)",
+        "label": "d (Figure 23.4, outside the crop)",
         "role": "internal"
       },
       "class": "comparison only",
@@ -1835,7 +1859,7 @@
       "quantity": "flow",
       "place": {
         "kind": "stream",
-        "label": "6b (Figure 23.4)",
+        "label": "6b (Figure 23.4, outside the crop)",
         "role": "internal"
       },
       "class": "comparison only",
@@ -1879,8 +1903,9 @@
       "id": "c-s23.5.1-heater-T",
       "quantity": "temperature",
       "place": {
-        "kind": "unit",
-        "label": "R-101 (outside the crop)"
+        "kind": "stream",
+        "label": "b (Figure 23.4, outside the crop)",
+        "role": "internal"
       },
       "class": "comparison only",
       "value": 750,
@@ -1909,6 +1934,39 @@
       "unit": "C"
     },
     {
+      "id": "c-p13.11-beds",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101 (outside the crop)"
+      },
+      "class": "comparison only",
+      "value": 2,
+      "unit": "adiabatic packed beds"
+    },
+    {
+      "id": "c-p13.11-quench",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101 (outside the crop)"
+      },
+      "class": "comparison only",
+      "value": "cold shot of stream 7 at the inlet of the second bed",
+      "unit": ""
+    },
+    {
+      "id": "c-p13.11-conversion",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101 (outside the crop)"
+      },
+      "class": "comparison only",
+      "value": 75,
+      "unit": "% per pass (toluene)"
+    },
+    {
       "id": "c-p13.12-package",
       "quantity": "property_package",
       "place": {
@@ -1929,6 +1987,87 @@
       "class": "comparison only",
       "value": 0.6,
       "unit": "tray efficiency"
+    },
+    {
+      "id": "c-t13.2-s01-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "1 (outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 25.0,
+      "unit": "C"
+    },
+    {
+      "id": "c-t13.2-s01-P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "1 (outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 1.9,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "c-t13.2-s01-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "1 (outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Toluene": 108.7
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-t13.2-s03-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "3 (outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 25.0,
+      "unit": "C"
+    },
+    {
+      "id": "c-t13.2-s03-P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "3 (outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 25.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "c-t13.2-s03-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "3 (outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 286.0,
+        "Methane": 15.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
     },
     {
       "id": "c-t13.2-s11-T",
@@ -1969,6 +2108,135 @@
       },
       "unit": "kmol/h",
       "basis": "mole"
+    },
+    {
+      "id": "c-t13.2-s05-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "5 (outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 50.0,
+      "unit": "C"
+    },
+    {
+      "id": "c-t13.2-s05-P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "5 (outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 25.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "c-t13.2-s05-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "5 (outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 200.0,
+        "Methane": 200.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-t13.2-s07-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "7 (outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 50.0,
+      "unit": "C"
+    },
+    {
+      "id": "c-t13.2-s07-P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "7 (outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 25.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "c-t13.2-s07-comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "7 (outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 20.0,
+        "Methane": 20.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "c-f1.1-conversion",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101 (outside the crop)"
+      },
+      "class": "comparison only",
+      "value": 75,
+      "unit": "% (toluene conversion)"
+    },
+    {
+      "id": "c-f1.1-mixed-gas",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "Mixed Gas (Figure 1.1)",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 2610,
+      "unit": "kg/h"
+    },
+    {
+      "id": "c-f1.1-toluene",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "Toluene (Figure 1.1, outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 10000,
+      "unit": "kg/h"
+    },
+    {
+      "id": "c-f1.1-hydrogen",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "Hydrogen (Figure 1.1, outside the crop)",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 820,
+      "unit": "kg/h"
     }
   ],
   "not_given": [
@@ -2002,6 +2270,24 @@
         "kind": "column",
         "label": "T-101",
         "part": "condenser"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "8",
+        "role": "internal"
+      },
+      "answer": "not given (the split of stream 8 between the fuel-gas line and C-101A/B)"
+    },
+    {
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "C-101A/B",
+        "port": "outlet"
       },
       "answer": "not given"
     }
