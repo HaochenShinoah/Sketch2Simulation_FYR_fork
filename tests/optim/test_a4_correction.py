@@ -2102,10 +2102,11 @@ def _h1_shape(tmp_path, monkeypatch, form):
     markers = []
     real_close = rs.LightGate.close
 
-    def close(self):  # the marker's text as the run leaves it
+    def close(self, *args, **kwargs):  # the marker's text as the run leaves it
+        # every argument passes through (A-S1's close(left_behind=...) since bc1d5d7)
         if self.marker.is_file():
             markers.append(self.marker.read_text(encoding="utf-8"))
-        return real_close(self)
+        return real_close(self, *args, **kwargs)
 
     monkeypatch.setattr(rs.LightGate, "close", close)
 
