@@ -250,3 +250,132 @@ def test_an_unreadable_script_is_a_named_stop(tmp_path):
     path.write_text("def broken(:\n", encoding="utf-8")
     with pytest.raises(drv.ForkBuildUnreadable):
         drv.read_fork_build(path)
+
+
+# -- review 2 of the driver (2 December): named stops in place of silent fallbacks ----------
+
+
+def _arguments(build, sheet, utilities):
+    rows, dT_min = utilities
+    return drv.d0_arguments(build, sheet, utilities=rows, dT_min=dT_min)
+
+
+def test_the_product_traced_through_a_cooler_gives_the_draw(tmp_path, sheet, utilities):
+    arguments = _arguments(_build(tmp_path), sheet, utilities)
+    assert {s["draw"] for s in arguments.columns["T-101"]["specs"]} == {"Top Product"}
+
+
+def test_a_product_stream_not_in_the_build_is_a_named_stop(tmp_path, sheet, utilities):
+    def edit(data):
+        data["product"]["stream"] = "99"
+        data["product"]["purity"]["location"]["label"] = "99"
+        for entry in data["values"]:
+            if str((entry.get("location") or {}).get("label")) == "15":
+                entry["location"]["label"] = "99"
+
+    changed = _sheet_with(tmp_path, sheet, edit)
+    with pytest.raises(drv.UntracedProduct) as stop:
+        _arguments(_build(tmp_path), changed, utilities)
+    assert stop.value.questions[0]["about"] == "T-101"
+
+
+def test_a_trace_through_a_unit_with_two_inlets_is_a_named_stop(
+    tmp_path, sheet, utilities
+):
+    build = _build(
+        tmp_path,
+        extra_units=(("M-1", "M-1 Mixer", "mixer"),),
+        extra_lines=(
+            "add_stream('S_MIX', 'Mixed')",
+            "connect('M-1', 'S_DIST', 'multi_in')",
+            "connect('M-1', 'S19', 'multi_in')",
+            "connect('M-1', 'S_MIX', 'single_out')",
+        ),
+    )
+    build.connections = [
+        (u, s, r)
+        for u, s, r in build.connections
+        if not (u == "E-105" and s == "S_DIST")
+    ] + [("E-105", "S_MIX", "single_in")]
+    with pytest.raises(drv.UntracedProduct, match="2 inlets"):
+        _arguments(build, sheet, utilities)
+
+
+def test_a_second_column_is_a_named_stop(tmp_path, sheet, utilities):
+    build = _build(
+        tmp_path,
+        extra_units=(("T-102", "T-102 Second Column", "column_distillation"),),
+        extra_feeds=(("T-102", "S11"),),
+    )
+    with pytest.raises(drv.TooManyColumns) as stop:
+        _arguments(build, sheet, utilities)
+    assert stop.value.questions[0]["columns"] == ["T-101", "T-102"]
+
+
+def test_an_energy_stream_the_build_attached_is_a_named_stop(
+    tmp_path, sheet, utilities
+):
+    build = _build(tmp_path, extra_lines=("connect_energy('E-103')",))
+    with pytest.raises(drv.EnergyStreamPresent) as stop:
+        _arguments(build, sheet, utilities)
+    assert stop.value.questions[0]["about"] == "E-103"
+
+
+@pytest.mark.parametrize(
+    ("line", "why"),
+    [
+        ("connect('E-103', 'S18', role='single_in')", "keyword"),
+        ("add_unit('P-9', 'P-9 Pump', TYPES['pumpx'])", "TYPES"),
+        ("connect(UNIT, 'S18', 'single_in')", "literal"),
+        ("add_stream('S99')", "fewer"),
+    ],
+)
+def test_a_helper_call_not_fully_read_is_a_named_stop(tmp_path, line, why):
+    with pytest.raises(drv.ForkBuildUnreadable) as stop:
+        _build(tmp_path, extra_lines=(line,))
+    assert why in stop.value.questions[0]["why"]
+    assert stop.value.questions[0]["line"] > 0
+
+
+def test_value_writes_include_value_puts_and_setattr_but_not_reads(tmp_path):
+    build = _build(
+        tmp_path,
+        extra_lines=(
+            'flowsheet.MaterialStreams.Item("S9").Temperature.Value = 600.0',
+            'units["E-103"].PressureDropValue = 10.0',
+            'setattr(units["E-103"], "DutyValue", 5.0)',
+            'x = flowsheet.MaterialStreams.Item("S9").Temperature.GetValue("C")',
+        ),
+    )
+    assert sorted(w["member"] for w in build.writes) == [
+        "PressureDropValue",
+        "Value",
+        "setattr",
+    ]
+
+
+def test_a_label_matches_one_unit_or_none():
+    build = drv.ForkBuild(
+        units={
+            "E-101": drv.ForkUnit("E-101", "E-101 Feed Heater", "heaterop"),
+            "E-1011": drv.ForkUnit("E-1011", "E-1011 Trim", "coolerop"),
+            "C-101A/B": drv.ForkUnit(
+                "C-101A/B", "C-101AB Gas Compressor", "compressor"
+            ),
+        }
+    )
+    assert drv.match_unit(build, "E-101") == "E-101"
+    assert drv.match_unit(build, "E-10") is None
+    assert drv.match_unit(build, "C-101AB") == "C-101A/B"
+    assert drv.match_unit(build, "") is None
+
+
+def test_the_drivers_questions_never_overwrite_d0s(tmp_path):
+    (tmp_path / "questions.json").write_text('{"stage": "d0"}', encoding="utf-8")
+    stop = drv.UnknownPackage("x", [{"id": "q", "about": "a", "asked": "b"}])
+    path = drv.write_questions(tmp_path, stop, run_id="r2")
+    assert path.name == "questions_d0_driver_r2.json"
+    assert json.loads((tmp_path / "questions.json").read_text(encoding="utf-8")) == {
+        "stage": "d0"
+    }
+    assert not list(tmp_path.glob("*.tmp"))

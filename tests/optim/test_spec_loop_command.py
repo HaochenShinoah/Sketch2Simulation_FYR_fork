@@ -17,7 +17,11 @@ from sketch2sim.optim.settings import loader
 from sketch2sim.optim.spec_loop import __main__ as command
 
 from . import b_s1_helpers as helpers
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import (
+    STARTED,
+    ManualTimers,
+    no_real_hysys,  # noqa: F401 - the autouse guard
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 ORACLE2 = ROOT / "docs" / "optimization" / "sprint" / "oracle2"
@@ -175,3 +179,273 @@ def test_the_fork_stage_writes_once(setup):
     assert (
         command.main([*argv, "--stage", "fork"], hooks=hooks) == command.EXIT["refused"]
     )
+
+
+# -- review 2 of the command (2 December): the wall deadline, the census, the error exits ----
+
+
+class _Session:
+    """A session for the command's error paths: its own process in the stand-in's table."""
+
+    def __init__(self, table, *, start=None, quit_error=None):
+        self.processes = table
+        self.own_pid = self.own_started = None
+        self._start, self.quit_error, self.quits = start, quit_error, 0
+
+    def own(self, pid=4242):
+        self.own_pid, self.own_started = pid, STARTED
+        self.processes.threads[pid] = 5
+
+    def start(self):
+        if self._start is not None:
+            self._start(self)
+        else:
+            self.own()
+
+    def quit(self):
+        self.quits += 1
+        if self.quit_error is not None:
+            raise self.quit_error
+        if self.own_pid is not None:
+            self.processes.threads.pop(self.own_pid, None)
+
+
+def _built(setup):
+    tmp_path, hooks, world, folder, marker, argv = setup
+    assert command.main([*argv, "--stage", "fork"], hooks=hooks) == command.EXIT["ok"]
+    return tmp_path, hooks, world, folder, marker, argv
+
+
+def _raise(error):
+    def action(*args, **kwargs):
+        raise error
+
+    return action
+
+
+def test_the_wall_deadline_is_armed_over_the_stages_and_disarmed_at_the_end(setup):
+    tmp_path, hooks, world, folder, marker, argv = setup
+    hooks.timer = timers = ManualTimers()
+    assert command.main([*argv, "--stage", "fork"], hooks=hooks) == command.EXIT["ok"]
+    assert [(t.seconds, t.started, t.cancelled) for t in timers.made] == [
+        (1800.0, True, True)
+    ]
+    assert "wall_deadline_armed" in [e["event"] for e in _log(folder)]
+
+
+def test_a_hysys_left_by_the_fork_is_recorded_and_keeps_the_marker(setup):
+    tmp_path, hooks, world, folder, marker, argv = setup
+
+    def build(f, image, log):
+        helpers.write_crop_build(f, image, log)
+        world.table.threads[777] = 3  # the pipeline's HYSYS, not ended
+
+    hooks.fork_build = build
+    code = command.main([*argv, "--stage", "fork"], hooks=hooks)
+    assert code == command.EXIT["hysys_left"]
+    left = json.loads((folder / "hysys_left.json").read_text(encoding="utf-8"))
+    assert left[-1]["by"] == "fork" and left[-1]["pids"] == [777]
+    assert marker.exists() and "Left in place" in marker.read_text(encoding="utf-8")
+    assert 777 in world.table.threads and world.table.kills == []
+
+
+def test_a_census_that_fails_after_the_fork_counts_as_left(setup):
+    from sketch2sim.optim.hysys import ProcessTableError
+
+    tmp_path, hooks, world, folder, marker, argv = setup
+
+    class Failing:
+        def __init__(self, table):
+            self.table, self.fail = table, False
+
+        def listed(self):
+            if self.fail:
+                raise ProcessTableError("tasklist failed")
+            return self.table.listed()
+
+        def entries(self, pids):
+            return self.table.entries(pids)
+
+    table = Failing(world.table)
+    hooks.process_table = table
+
+    def build(f, image, log):
+        helpers.write_crop_build(f, image, log)
+        table.fail = True
+
+    hooks.fork_build = build
+    code = command.main([*argv, "--stage", "fork"], hooks=hooks)
+    assert code == command.EXIT["hysys_left"]
+    left = json.loads((folder / "hysys_left.json").read_text(encoding="utf-8"))
+    assert "tasklist failed" in left[-1]["census_error"]
+
+
+def test_a_start_error_is_a_session_exit_and_the_quit_is_made(setup):
+    from sketch2sim.optim.hysys import SessionTimeout
+
+    tmp_path, hooks, world, folder, marker, argv = _built(setup)
+    made = []
+
+    def factory(log):
+        made.append(
+            _Session(world.table, start=_raise(SessionTimeout("no DispatchEx")))
+        )
+        return made[-1]
+
+    hooks.session_factory = factory
+    code = command.main([*argv, "--stage", "d0"], hooks=hooks)
+    assert code == command.EXIT["session"]
+    events = {e["event"]: e for e in _log(folder)}
+    assert events["start_error"]["class"] == "SessionTimeout"
+    assert made[0].quits == 1 and not marker.exists()
+
+
+def test_a_com_error_in_d0_is_the_error_exit_with_its_traceback(setup, monkeypatch):
+    tmp_path, hooks, world, folder, marker, argv = _built(setup)
+    session = _Session(world.table)
+    hooks.session_factory = lambda log: session
+    monkeypatch.setattr(
+        command.d0_driver,
+        "run",
+        _raise(OSError(-2147023170, "The remote procedure call failed.")),
+    )
+    assert command.main([*argv, "--stage", "d0"], hooks=hooks) == command.EXIT["error"]
+    events = {e["event"]: e for e in _log(folder)}
+    assert "remote procedure call" in events["d0_unexpected_error"]["error"]
+    assert "Traceback" in events["d0_unexpected_error"]["traceback"]
+    assert session.quits == 1 and not world.table.threads
+
+
+def test_a_failed_quit_outranks_the_stage_and_keeps_the_marker(setup, monkeypatch):
+    from sketch2sim.optim.hysys import SessionError
+
+    tmp_path, hooks, world, folder, marker, argv = _built(setup)
+    session = _Session(world.table, quit_error=SessionError("could not be ended"))
+    hooks.session_factory = lambda log: session
+    monkeypatch.setattr(command.d0_driver, "run", _raise(OSError("COM")))
+    code = command.main([*argv, "--stage", "d0"], hooks=hooks)
+    assert code == command.EXIT["hysys_left"]
+    left = json.loads((folder / "hysys_left.json").read_text(encoding="utf-8"))
+    assert left[-1]["by"] == "quit" and left[-1]["pid"] == 4242
+    assert marker.exists()
+    events = [e["event"] for e in _log(folder)]
+    assert "marker_kept" in events
+    assert events.count("marker_removed") == 1  # the fork stage's, before
+
+
+def test_the_watchdog_ends_nothing_while_a_start_is_pending(setup):
+    tmp_path, hooks, world, folder, marker, argv = _built(setup)
+    hooks.timer = timers = ManualTimers()
+    world.table.threads[999] = 4  # a HYSYS that may be the pending start's: never ended
+    hooks.session_factory = lambda log: _Session(
+        world.table, start=lambda s: timers.fire_running()
+    )
+    with pytest.raises(command.WallExit) as ended:
+        command.main([*argv, "--stage", "d0"], hooks=hooks)
+    assert ended.value.code == command.EXIT["wall"]
+    events = {e["event"]: e for e in _log(folder)}
+    assert events["wall_deadline"]["start_pending"] is True
+    assert events["end"]["exit"] == command.EXIT["wall"]
+    assert world.table.kills == [] and 999 in world.table.threads
+    left = json.loads((folder / "hysys_left.json").read_text(encoding="utf-8"))
+    assert left[-1]["by"] == "wall_deadline"
+    assert marker.exists() and "wall deadline" in marker.read_text(encoding="utf-8")
+
+
+def test_the_watchdog_kills_only_the_own_process_and_removes_the_marker(
+    setup, monkeypatch
+):
+    tmp_path, hooks, world, folder, marker, argv = _built(setup)
+    hooks.timer = timers = ManualTimers()
+    world.table.threads[555] = 4  # another HYSYS, not the session's
+    hooks.session_factory = lambda log: _Session(world.table)
+    monkeypatch.setattr(
+        command.d0_driver, "run", lambda session, **kwargs: timers.fire_running()
+    )
+    with pytest.raises(command.WallExit) as ended:
+        command.main([*argv, "--stage", "d0"], hooks=hooks)
+    assert ended.value.code == command.EXIT["wall"]
+    assert world.table.kills == [(4242, STARTED)]
+    assert 555 in world.table.threads and 4242 not in world.table.threads
+    assert not (folder / "hysys_left.json").exists() and not marker.exists()
+    events = {e["event"]: e for e in _log(folder)}
+    assert events["wall_kill"]["gone"] is True
+
+
+def test_the_pipeline_runs_with_its_environment_pinned_and_ends_its_tree_on_timeout(
+    tmp_path,
+):
+    import subprocess
+
+    calls = {}
+
+    class Child:
+        pid, returncode = 31337, None
+
+        def __init__(self, command_, **kwargs):
+            calls["command"], calls["kwargs"], self.waits = command_, kwargs, 0
+
+        def communicate(self, timeout=None):
+            self.waits += 1
+            if self.waits == 1:
+                raise subprocess.TimeoutExpired(calls["command"], timeout)
+            return "", ""
+
+    folder = command.RunFolder(tmp_path / "runs", "r1")
+    folder.fork_output_dir.mkdir(parents=True)
+    folder.fork_log_dir.mkdir(parents=True)
+    log = command.Log(folder.path / "spec_loop_log.jsonl")
+    ended = []
+    gate = command.Gate(tmp_path / "HYSYS_IN_USE_T.md", tmp_path, {}, log, "")
+    watchdog = command.Watchdog(
+        60.0,
+        folder=folder,
+        log=log,
+        gate=gate,
+        timer=ManualTimers(),
+        exit_fn=lambda code: None,
+        kill_tree=lambda pid: ended.append(pid) or {"returncode": 0},
+    )
+    code = command.run_pipeline(
+        folder,
+        Path("relative.png"),
+        log,
+        deadline_s=5.0,
+        root=tmp_path,
+        watchdog=watchdog,
+        popen=Child,
+    )
+    assert code == command.EXIT["session"] and ended == [31337]
+    env = calls["kwargs"]["env"]
+    assert env["S2S_HYSYS_KEEP_OPEN"] == "0" and env["S2S_STRICT_CONNECTIONS"] == "1"
+    assert env["S2S_HSC_DIR"] == str(folder.fork_output_dir.resolve())
+    assert Path(calls["command"][3]).is_absolute()
+    assert watchdog.child_pid is None
+
+
+def test_a_bad_marker_name_or_deadline_is_refused(setup):
+    tmp_path, hooks, world, folder, marker, argv = setup
+    i = argv.index("--marker")
+    bad_marker = [*argv[: i + 1], str(marker.with_name("busy.md")), *argv[i + 2 :]]
+    code = command.main([*bad_marker, "--stage", "fork"], hooks=hooks)
+    assert code == command.EXIT["refused"]
+    j = argv.index("--deadline-min")
+    for value in ("0", "-5", "nan", "inf"):
+        bad = [*argv[: j + 1], value, *argv[j + 2 :]]
+        code = command.main([*bad, "--stage", "fork"], hooks=hooks)
+        assert code == command.EXIT["refused"]
+    assert not folder.exists()
+
+
+def test_a_run_folder_holds_one_case_and_one_drawing(setup):
+    tmp_path, hooks, world, folder, marker, argv = _built(setup)
+    other = tmp_path / "other.png"
+    other.write_bytes(b"another drawing")
+    i = argv.index("--image")
+    changed = [*argv[: i + 1], str(other), *argv[i + 2 :]]
+    code = command.main([*changed, "--stage", "d0"], hooks=hooks)
+    assert code == command.EXIT["refused"]
+    entry = json.loads(
+        (folder / "command.jsonl").read_text(encoding="utf-8").splitlines()[-1]
+    )
+    assert "image_sha256" in entry["refused"]

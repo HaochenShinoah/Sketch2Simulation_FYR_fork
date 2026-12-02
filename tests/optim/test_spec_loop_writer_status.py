@@ -8,6 +8,9 @@ deadline raises ``SessionTimeout`` with a logged event. Numbers are made up.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from types import SimpleNamespace
+
 import pytest
 
 from sketch2sim.optim.hysys import SessionTimeout
@@ -438,3 +441,121 @@ def test_the_lookup_refuses_what_it_does_not_serve(tmp_path):
     session.close()
     with pytest.raises(LookupError):
         st.make_lookup(session)("stream", "S1")
+
+
+# -- review 2 of the writer and the status (2 December) -------------------------------------
+
+
+class _Clock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+class _HeldSession:
+    """A session whose solve never settles and whose deadline never fires (its kill
+    failed): only the poll's own time check can end the wait."""
+
+    def __init__(self):
+        self.case = SimpleNamespace(Solver=SimpleNamespace(IsSolving=True))
+        self.holds = self.releases = 0
+
+    def hold(self):
+        self.holds += 1
+
+    def release(self):
+        self.releases += 1
+
+    @contextmanager
+    def deadline(self, seconds):
+        yield
+
+
+def _tray_count():
+    return Proposal(
+        "tray_section",
+        f"{COLUMN}/Main Tower",
+        "NumberOfTrays",
+        "put",
+        30,
+        "",
+        "answer",
+        "a",
+        "stages",
+    )
+
+
+def test_the_settle_poll_ends_at_its_deadline_and_keeps_the_writes():
+    session, clock, log, looked = _HeldSession(), _Clock(), [], []
+
+    def lookup(word, name):
+        looked.append((word, name))
+        return SimpleNamespace(Temperature=SimpleNamespace(SetValue=lambda v, u: None))
+
+    proposals = [_tray_count(), *_feed("S1")[:1]]
+    with pytest.raises(SessionTimeout) as raised:
+        write_held(
+            session,
+            lookup,
+            proposals,
+            release_deadline_s=30.0,
+            log=lambda e, r: log.append((e, r)),
+            sleep=clock.sleep,
+            clock=clock,
+        )
+    result = raised.value.write_result
+    assert result.timed_out and clock.now <= 31.0
+    first, second = result.outcomes
+    assert not first.ok and first.error["class"] == "NotUnderHold"
+    assert second.ok and looked == [
+        ("stream", "S1")
+    ]  # the tray count was never written
+    events = [e for e, _ in log]
+    assert events.index("write_begin") < events.index("write", 2)
+    assert events[-1] == "release_timeout"
+
+
+def test_a_release_error_carries_the_writes():
+    from sketch2sim.optim.hysys import SessionError
+
+    session = _HeldSession()
+
+    def release():
+        raise SessionError("HYSYS is not started")
+
+    session.release = release
+    with pytest.raises(SessionError) as raised:
+        write_held(
+            session,
+            lambda word, name: None,
+            [_tray_count()],
+            release_deadline_s=30.0,
+            log=lambda e, r: None,
+        )
+    assert len(raised.value.write_result.outcomes) == 1
+
+
+def test_a_column_name_with_a_slash_is_split_at_its_last_slash():
+    seen = []
+
+    def item(name):
+        seen.append(name)
+        return SimpleNamespace(
+            ColumnFlowsheet=SimpleNamespace(
+                Operations=SimpleNamespace(Item=lambda part: ("part", part))
+            )
+        )
+
+    session = SimpleNamespace(
+        case=SimpleNamespace(
+            Flowsheet=SimpleNamespace(Operations=SimpleNamespace(Item=item))
+        )
+    )
+    lookup = st.make_lookup(session)
+    assert lookup("condenser", "T-101/A/Condenser") == ("part", "Condenser")
+    assert seen == ["T-101/A"]

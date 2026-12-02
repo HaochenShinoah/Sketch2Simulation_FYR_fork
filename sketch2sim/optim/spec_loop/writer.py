@@ -13,6 +13,15 @@ to the lookup's word (a unit's kind goes to ``operation``). Its member is a dott
 for ``put`` the last name is set, for ``call`` the last name is called with the value and
 the unit (``Temperature.SetValue(value, "C")``, ``ComponentMolarFraction.SetValues(list,
 "")``, ``Goal.SetValue(value, "kgmole/h")``).
+
+Each write is logged before it is made (``write_begin``), so a write that blocks leaves
+its proposal in the log. A member that HYSYS may drop under the hold
+(:data:`NOT_UNDER_HOLD`: ``NumberOfTrays`` is negative there, ``CondenserType`` untested)
+is never written here; it is recorded as a failed write, for the caller to write with
+the solver free. The settle poll checks its own time and leaves once the deadline has
+passed, so the session's deadline raises; when it does not, :class:`SessionTimeout` is
+raised here. A release that raises carries the :class:`WriteResult` as the error's
+``write_result``.
 """
 
 from __future__ import annotations
@@ -22,7 +31,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..hysys import SessionTimeout
+from ..hysys import SessionError, SessionTimeout
 from .proposals import Proposal
 from .status import Lookup
 
@@ -36,6 +45,10 @@ TARGET_WORDS = {
     "reboiler": "reboiler",
 }
 SETTLE_POLL_S = 0.25
+NOT_UNDER_HOLD = frozenset({"NumberOfTrays", "CondenserType"})
+"""Members not written under the hold: ``tray_section.NumberOfTrays.put.4`` is negative
+under it (registry) and ``condenser.CondenserType.put`` was verified only with the
+solver running (P2)."""
 
 
 @dataclass
@@ -118,6 +131,20 @@ def write_held(
     session.hold()
     try:
         for proposal in proposals:
+            last = proposal.member.split(".")[-1]
+            if last in NOT_UNDER_HOLD:
+                outcome = WriteOutcome(
+                    proposal,
+                    False,
+                    {
+                        "class": "NotUnderHold",
+                        "text": f"{last} is written with the solver free, not under the hold",
+                    },
+                )
+                result.outcomes.append(outcome)
+                log("write", outcome.record())
+                continue
+            log("write_begin", proposal.record())
             try:
                 apply(target(lookup, proposal), proposal)
             except Exception as error:  # noqa: BLE001 - one failed write does not stop the others
@@ -129,13 +156,22 @@ def write_held(
     finally:
         started = clock()
         try:
+            still_solving = False
             with session.deadline(release_deadline_s):
                 session.release()
                 while True:
                     result.settle_reads += 1
                     if not bool(session.case.Solver.IsSolving):
                         break
+                    if clock() - started > release_deadline_s:
+                        still_solving = True  # the session's deadline raises on leaving
+                        break
                     sleep(SETTLE_POLL_S)
+            if still_solving:
+                raise SessionTimeout(
+                    f"the solve had not settled {release_deadline_s} s after the release"
+                    " (IsSolving still true)"
+                )
         except SessionTimeout as error:
             result.timed_out = True
             result.release_s = round(clock() - started, 3)
@@ -143,6 +179,12 @@ def write_held(
                 "release_timeout",
                 {"seconds": release_deadline_s, "error": _error(error)},
             )
+            error.write_result = result  # type: ignore[attr-defined]
+            raise
+        except SessionError as error:
+            result.release_s = round(clock() - started, 3)
+            log("release_error", {"error": _error(error)})
+            error.write_result = result  # type: ignore[attr-defined]
             raise
         result.release_s = round(clock() - started, 3)
         log(

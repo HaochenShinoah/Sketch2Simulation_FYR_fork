@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -94,7 +95,32 @@ VALUE_MEMBERS = frozenset(
         "ProductPressureValue",
     }
 )
-"""Members through which a build script would write a value (amendment 4, item 7)."""
+"""Members through which a build script would write a value (amendment 4, item 7);
+besides these, a put of ``Value`` or of any member whose name ends in ``Value``, and a
+``setattr`` call, count as writes (:func:`is_value_member`)."""
+
+HELPERS = frozenset(
+    {
+        "add_unit",
+        "add_stream",
+        "connect",
+        "connect_energy",
+        "connect_column_feed",
+        "connect_column_product",
+        "skip",
+    }
+)
+"""The fork's build helpers whose module-level calls the driver reads. A call of one of
+them that is not fully read (a keyword, a value that is not a literal, too few
+arguments, a type that is not a ``TYPES`` key) stops the driver:
+:class:`ForkBuildUnreadable`."""
+
+
+def is_value_member(name: str) -> bool:
+    """A member through which a build script writes a value (a ``Get...`` member reads)."""
+    return name in VALUE_MEMBERS or (
+        name.endswith("Value") and not name.startswith(("Get", "get"))
+    )
 
 
 class D0DriverStop(RuntimeError):
@@ -131,6 +157,27 @@ class StageInputsMissing(D0DriverStop):
     code = "stage_inputs_missing"
 
 
+class UntracedProduct(D0DriverStop):
+    """The answer sheet's product stream cannot be followed back to one of the
+    column's products through single-inlet units, so the purity and recovery
+    specifications would have no known draw."""
+
+    code = "untraced_product"
+
+
+class TooManyColumns(D0DriverStop):
+    """A new case of this sprint has one distillation column (brief, step 9)."""
+
+    code = "too_many_columns"
+
+
+class EnergyStreamPresent(D0DriverStop):
+    """The fork's build attached an energy stream (``connect_energy``) to a unit that D0
+    gives one; D0 refuses a unit that holds one already."""
+
+    code = "energy_stream_present"
+
+
 # -- the fork's build, read by code ------------------------------------------------------------
 
 
@@ -153,6 +200,7 @@ class ForkBuild:
     column_products: dict[str, dict[str, str]] = field(default_factory=dict)
     skips: list[tuple[str, str, str]] = field(default_factory=list)
     writes: list[dict[str, Any]] = field(default_factory=list)
+    unread: list[dict[str, Any]] = field(default_factory=list)
 
     def inlets(self, unit: str) -> list[str]:
         return [s for u, s, role in self.connections if u == unit and _is_inlet(role)]
@@ -189,7 +237,8 @@ def _call_name(node: ast.Call) -> str | None:
 
 def read_fork_build(script: Path) -> ForkBuild:
     """Parse the fork's generated script (never run it). Its helper functions are
-    skipped; its module-level calls are read in order."""
+    skipped; its module-level calls are read in order. A helper call that is not fully
+    read is the named stop :class:`ForkBuildUnreadable`."""
     try:
         tree = ast.parse(Path(script).read_text(encoding="utf-8"))
     except (OSError, SyntaxError, UnicodeDecodeError) as error:
@@ -216,7 +265,7 @@ def read_fork_build(script: Path) -> ForkBuild:
                 target = next(
                     (t for t in sub.targets if isinstance(t, ast.Attribute)), None
                 )
-            if isinstance(target, ast.Attribute) and target.attr in VALUE_MEMBERS:
+            if isinstance(target, ast.Attribute) and is_value_member(target.attr):
                 build.writes.append(
                     {
                         "member": target.attr,
@@ -224,7 +273,44 @@ def read_fork_build(script: Path) -> ForkBuild:
                         "code": ast.unparse(sub)[:200],
                     }
                 )
+    if build.unread:
+        raise ForkBuildUnreadable(
+            f"{script}: {len(build.unread)} call(s) of the fork's build helpers are not fully read",
+            [
+                {
+                    "id": f"q_unread_line_{item['line']}",
+                    "about": item["helper"],
+                    "asked": "a build script whose helper calls take literal positional arguments",
+                    "line": item["line"],
+                    "code": item["code"],
+                    "why": item["why"],
+                }
+                for item in build.unread
+            ],
+        )
     return build
+
+
+def _unread(call: ast.Call, build: ForkBuild, why: str) -> None:
+    build.unread.append(
+        {
+            "helper": _call_name(call),
+            "line": call.lineno,
+            "code": ast.unparse(call)[:200],
+            "why": why,
+        }
+    )
+
+
+_ARITY = {
+    "add_unit": 3,
+    "add_stream": 2,
+    "connect": 3,
+    "connect_energy": 1,
+    "connect_column_feed": 2,
+    "connect_column_product": 3,
+    "skip": 3,
+}
 
 
 def _read_call(
@@ -232,16 +318,34 @@ def _read_call(
 ) -> None:
     name = _call_name(call)
     args = [_literal(a) for a in call.args]
-    if isinstance(call.func, ast.Attribute) and call.func.attr in VALUE_MEMBERS:
+    if (
+        isinstance(call.func, ast.Attribute) and is_value_member(call.func.attr)
+    ) or name == "setattr":
         build.writes.append(
             {
-                "member": call.func.attr,
+                "member": call.func.attr if name is None else name,
                 "line": call.lineno,
                 "code": ast.unparse(call)[:200],
             }
         )
         return
-    if name == "add_unit" and len(call.args) >= 3:
+    if name not in HELPERS:
+        return
+    if call.keywords:
+        _unread(call, build, "keyword arguments")
+        return
+    if len(call.args) < _ARITY[name]:
+        _unread(call, build, f"fewer than {_ARITY[name]} arguments")
+        return
+    checked = [
+        a
+        for i, a in enumerate(args[: _ARITY[name]])
+        if not (name == "add_unit" and i == 2)  # the type: a TYPES subscript, below
+    ]
+    if not all(isinstance(a, str) for a in checked):
+        _unread(call, build, "an argument that is not a literal string")
+        return
+    if name == "add_unit":
         key, label = args[0], args[1]
         type_ = None
         node = call.args[2]
@@ -254,8 +358,10 @@ def _read_call(
             type_ = (types.get(kind) or [None])[0]
         elif isinstance(args[2], (list, tuple)) and args[2]:
             type_ = args[2][0]
-        if isinstance(key, str) and isinstance(label, str) and isinstance(type_, str):
-            build.units[key] = ForkUnit(key, label, type_)
+        if not isinstance(type_, str):
+            _unread(call, build, "a unit type that is not a key of TYPES")
+            return
+        build.units[key] = ForkUnit(key, label, type_)
     elif (
         name == "add_stream"
         and len(args) >= 2
@@ -305,13 +411,21 @@ def _norm(label: str) -> str:
 
 
 def match_unit(build: ForkBuild, label: str) -> str | None:
-    """The fork's unit key for a label of the answer sheet (equal after normalizing, or
-    the label at the start of the unit's name)."""
+    """The fork's unit key for a label of the answer sheet: the key equal after
+    normalizing, else the one unit whose name's first word is the label; None when no
+    unit or more than one matches."""
     want = _norm(label)
-    for key, unit in build.units.items():
-        if _norm(key) == want or _norm(unit.name).startswith(want):
-            return key
-    return None
+    if not want:
+        return None
+    exact = [k for k in build.units if _norm(k) == want]
+    if len(exact) == 1:
+        return exact[0]
+    first = [
+        k
+        for k, u in build.units.items()
+        if str(u.name).split() and _norm(str(u.name).split()[0]) == want
+    ]
+    return first[0] if len(first) == 1 else None
 
 
 def match_stream(build: ForkBuild, label: str) -> str | None:
@@ -466,25 +580,51 @@ class D0Arguments:
         }
 
 
-def _column_draw(build: ForkBuild, column: str, product_stream: str | None) -> str:
-    """The column product (its stream's name) that the answer sheet's product comes from:
-    followed upstream through single-inlet units; the distillate when it cannot be told."""
+def _column_draw(
+    build: ForkBuild, column: str, product_stream: str | None, label: str
+) -> str:
+    """The column product (its stream's name) that the answer sheet's product comes from,
+    followed upstream through single-inlet units that are not columns. Anything else is
+    the named stop :class:`UntracedProduct`: the product's stream is not in the build, the
+    trace meets a unit with no or several inlets, another column or a loop, or it ends
+    without reaching one of the column's products."""
     products = build.column_products.get(column, {})
     by_stream = {s: role for role, s in products.items()}
+
+    def stop(why: str) -> UntracedProduct:
+        return UntracedProduct(
+            f"the product stream {label!r} cannot be traced to a product of {column!r}: {why}",
+            [
+                {
+                    "id": f"q_draw_{column}",
+                    "about": column,
+                    "asked": "which product of the column the answer sheet's product comes from",
+                    "why": why,
+                    "products": sorted(build.streams.get(s, s) for s in by_stream),
+                }
+            ],
+        )
+
+    if product_stream is None:
+        raise stop("no stream of the fork's build has this label")
     stream, seen = product_stream, set()
-    while stream is not None and stream not in seen:
-        seen.add(stream)
+    while True:
         if stream in by_stream:
             return build.streams.get(stream, stream)
+        if stream in seen:
+            raise stop(f"the trace runs in a loop at {stream!r}")
+        seen.add(stream)
         unit = build.producer(stream)
-        inlets = build.inlets(unit) if unit else []
-        stream = inlets[0] if len(inlets) == 1 else None
-    distillate = products.get("distillate") or next(iter(products.values()), None)
-    if distillate is None:
-        raise UnsupportedUnit(
-            f"the column {column!r} has no product in the fork's build", []
-        )
-    return build.streams.get(distillate, distillate)
+        if unit is None:
+            raise stop(f"{stream!r} has no producer in the fork's build")
+        if unit in build.column_products or (
+            unit in build.units and build.units[unit].type in COLUMN_TYPES
+        ):
+            raise stop(f"{stream!r} comes from another column, {unit!r}")
+        inlets = build.inlets(unit)
+        if len(inlets) != 1:
+            raise stop(f"{unit!r} on the way has {len(inlets)} inlets, not one")
+        stream = inlets[0]
 
 
 def d0_arguments(
@@ -515,6 +655,39 @@ def d0_arguments(
                     "asked": "a unit type this sprint handles",
                 }
                 for u in odd
+            ],
+        )
+    columns_in_build = sorted(
+        k for k, u in build.units.items() if u.type in COLUMN_TYPES
+    )
+    if len(columns_in_build) > 1:
+        raise TooManyColumns(
+            f"the build holds {len(columns_in_build)} columns {columns_in_build}; a new case of this sprint has one",
+            [
+                {
+                    "id": "q_columns",
+                    "about": "columns",
+                    "asked": "which one column the spec loop completes",
+                    "columns": columns_in_build,
+                }
+            ],
+        )
+    attached = sorted(
+        k
+        for k in build.energy
+        if k in build.units and build.units[k].type in ENERGY_TYPES
+    )
+    if attached:
+        raise EnergyStreamPresent(
+            f"the fork's build attached an energy stream to {attached}; D0 attaches them itself and refuses a unit that holds one",
+            [
+                {
+                    "id": f"q_energy_{u}",
+                    "about": u,
+                    "asked": "a build without connect_energy on this unit",
+                    "energy_stream": build.energy[u],
+                }
+                for u in attached
             ],
         )
     package = resolve_package(sheet.package)
@@ -581,7 +754,7 @@ def d0_arguments(
             )
         else:
             stages_value, feed_value = int(stages["value"]), int(feed_stage["value"])
-        draw = _column_draw(build, key, product_stream)
+        draw = _column_draw(build, key, product_stream, str(product["stream"]))
         columns[key] = {
             "specs": [
                 {
@@ -669,8 +842,13 @@ def condenser_type(build: ForkBuild, column: str, sheet: AnswerSheet) -> str:
 
 
 def write_questions(folder: Path, stop: D0DriverStop, *, run_id: str) -> Path:
-    """``questions.json`` at the run folder's root for a named stop of the driver."""
+    """``questions.json`` at the run folder's root for a named stop of the driver, written
+    whole (a temporary file, then a rename); when the folder holds a ``questions.json``
+    already (D0's, from an earlier stage), the driver's goes to
+    ``questions_d0_driver_<run_id>.json`` instead."""
     path = Path(folder) / "questions.json"
+    if path.exists():
+        path = Path(folder) / f"questions_d0_driver_{run_id}.json"
     record = {
         "format": "b-s1-questions-1",
         "run_id": run_id,
@@ -679,7 +857,11 @@ def write_questions(folder: Path, stop: D0DriverStop, *, run_id: str) -> Path:
         "message": str(stop),
         "questions": stop.questions,
     }
-    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(
+        json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    os.replace(temporary, path)
     return path
 
 

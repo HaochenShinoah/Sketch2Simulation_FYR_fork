@@ -62,7 +62,7 @@ def make_lookup(
             return fs.Operations.Item(name)
         if word == "column_flowsheet":
             return fs.Operations.Item(name).ColumnFlowsheet
-        column, sep, part = name.partition("/")
+        column, sep, part = name.rpartition("/")  # a column's name may hold "/"
         if not sep or not part:
             raise LookupError(f"a {word} is named <column>/<part>, not {name!r}")
         cf = fs.Operations.Item(column).ColumnFlowsheet
