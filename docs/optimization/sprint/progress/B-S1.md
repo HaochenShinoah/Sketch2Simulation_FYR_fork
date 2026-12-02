@@ -2,14 +2,14 @@
 
 HYSYS slot free since 07:24 (UTC, 2 Dec): probe 20 ended at 07:24:05, exit 0, its HYSYS quit, the protected hashes unchanged, the marker removed.
 
-## RESUME (updated 08:39 UTC, 2 Dec)
+## RESUME (updated 08:58 UTC, 2 Dec)
 
 ```
 Machine, folder, branch, last pushed commit: A, C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s1-spec-loop-4de3e3, sprint/b-s1-spec-loop, see git log (this note's commit)
-Task of BRIEF_B-S1_builder.md in progress, and its next action: tasks 1 to 6 done (task 6 on machine A by the advising session's leave; its finding fixed, row T6); next: the advising session's word; stop at about 12:45 to 13:00
+Task of BRIEF_B-S1_builder.md in progress, and its next action: tasks 1 to 6 done; now task 8's stand-in half (spec_loop/column_step.py) by the advising session's word of about 08:55; then stage loop with the agents off from the first build of sprint/int-gen-1 (with case_basis.py) in C:\work\wt_b_runs, up to three tries before 12:45 (P8, bench input)
 HYSYS: none running (machine A's slot free since 08:36 UTC)
 Live calls used in the current builder run: none (no builder run yet; no live call before the key file is in this folder)
-Waiting for: the advising session's word on what follows task 6 this morning
+Waiting for: the advising session's commit of sprint/int-gen-1's first build (about 09:15 UTC)
 Proposed PARTS lines not yet in PARTS.md: P4 (section \"Proposed PARTS lines\"); run folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_b-s1_p4_20261202T0830Z, its files' SHA-256 in docs/optimization/sprint/progress/B-S1_task6_files_sha256.json (SHA-256 241d5872...bc970fce)
 ```
 
@@ -140,6 +140,16 @@ Task 6 (P4), planned on machine A this morning (the advising session's message o
 3. D0 for the section: `... <A> --deadline-min 20 --stage d0`.
 4. Stage `loop` with the agents off: `... <A> --deadline-min 40 --stage loop --agents off`. Round 0 (the fallback's values from the hand sheet and `defaults.csv`) goes through the door under one hold and is read back; without `case_basis` (merge 1) the stage then stops by name at the start pair (`case_basis_missing`, exit 6).
 5. The forced deadline: a second `loop` run, `... <A> --deadline-min <m> --stage loop --agents off`, with `<m>` chosen from run 4's log so that the wall deadline falls after the session's start, in the pre-round's release or the work around it; it must end with exit 11 and only its own HYSYS ended.
+
+The four write-log lines of task 6's loop run with no read-back (the advising session's item 4, 2 Dec about 08:55; no probe for them this morning):
+
+| seq | Member written | Why no read-back | What a verified read would need |
+|---|---|---|---|
+| 2 | `column_flowsheet.Specifications.Add` (call; the condenser-temperature specification made, in the door's block) | a call returns an object, no value; the stage reads its effect afterwards (`Specifications.Names`, verified: the name appears in `column_specs` of the log), but that read is not put on the call's line | nothing new: the block could put the names read after the call on the call's line as its read-back |
+| 3 | `column_specification.SpecifiedStage` (put; the specification bound to the condenser's stage) | the stage reads the binding back (`SpecifiedStage.get`, verified) and stops by name when it is not the condenser; since review 4 a read in a block is an event, not a line, so the put's line shows none | nothing new: the block could put that read on the put's line |
+| 25 | `condenser.VesselPressureDropValue` (put, the condenser's drop from `CONDENSER-DP`) | the registry records no read of the member (`condenser.VesselPressureDropValue.get` or `VesselPressureDrop.GetValue`), so the door does not read it | a probe that writes the member and reads it back (value and unit) on a solved and on an unsolved column, and its registry entry |
+| 26 | `reboiler.VesselPressureDropValue` (put, the reboiler's drop from `REBOILER-DP`) | the same, for the reboiler | the same probe, on the reboiler |
+
 
 Probe 20, as planned before its run (task 2 of `BRIEF_B-S1_builder.md`; amendment 10, item 11.4): on machine A on Wednesday 2 December in B-S1's HYSYS turn, after A-S1's search with F1 and F2 and A-S3's H1, once A-S3 or the advising session says that H1 has ended and the slot is free; no `logs\notes_A\HYSYS_IN_USE_*.md` present; started before 12:00 and finished by 12:30. R-S1 goes first when both wait. Otherwise on machine B from 15:00. The script checks the protected hashes before and after, run 6's base hash before the copy, writes and removes the marker, and keeps a 30-minute wall deadline. It puts its own folder first on `sys.path` and records its commit (written and reviewed before `RULES.md` section 6's `PYTHONPATH` rule; not changed for it). Command on machine A, in PowerShell, from this worktree folder (the run folder `runs\new_probe20\<run_id>`, the base and the protected cases are found in the main checkout):
 
