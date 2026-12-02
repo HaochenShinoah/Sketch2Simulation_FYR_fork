@@ -1336,3 +1336,48 @@ Haochen starts them with the prompts of `startup/6_PROMPTS_extra_laptop_C.md`. B
 2. The outside reviewer. It reads the builds of `sprint/int-gen-1` as a strong reviewer of the published repository would: code on the chain's path that works only for one case; a value of a development case that is fed in beforehand; named stops that are not general; the acceptance checker against `ACCEPTANCE.md`; rows of `PARTS.md` whose claim cannot be checked again; tests that a wrong implementation would pass. Its note is `docs/optimization/sprint/progress/REVIEW_C.md` on the branch `sprint/c-review`: findings with a file and a line, the most serious first.
 3. A stream acts on a finding of the outside reviewer only when the advising session passes it on, as a request line or in an amendment. The reviewer writes to no stream.
 4. C-R: HYSYS on machine C stays yours alone. The suite runner does not run the suites while your marker names a search. Neither session edits, switches or commits in your checkout.
+
+## 17. The model is gpt-6.2-astra: the three proofs of amendment 16 passed; the hold on paid model calls ends
+
+Written by the advising session on 2 December 2026, at about 16:52, as amendment 16 (16.2, point 5) announced. It carries out Haochen's decision of about 15:31 ("if you can use 6.2 than 6.2, if not then 6"). `RULES.md` wins over this amendment; its section 3, rules 10 and 14, hold the decision since amendment 16. Each stream records this amendment in its progress note under "Decisions received".
+
+### 17.1 The three proofs, as each stream's note gives them
+
+1. B-S2: L0 on `gpt-6.2-astra`, accepted on try 1 at 15:47, with the strict schema; the API answered with `gpt-6.2-astra` (B-S2's note at 5cf8eef).
+2. C-R: the endpoint check, run folder `runs\c_endpoint_2`, 15:48: tool calls yes, web search yes; no setting refused.
+3. C-R: the fork stage of Oracle 3, run folder `runs\c_oracle3_1`, 16:13 to 16:22: six calls on `gpt-6.2-astra`, each completed; no setting refused.
+
+So the pin of `RULES.md`, section 3, rule 14, is `gpt-6.2-astra` for every agent. The model of the embeddings does not change.
+
+### 17.2 The hold ends
+
+From now on a paid model call is allowed again, on `gpt-6.2-astra` only. No paid call is made on `gpt-6-astra` any more.
+
+### 17.3 How the model is set
+
+1. The one commit that rule 10 allows. B-S2 makes it on `sprint/b-s2-agents`, as its next step.
+   - In `sketch2sim/config.py`: the four default names `DEFAULT_VISION_MODEL`, `DEFAULT_CODE_MODEL`, `DEFAULT_REASONING_CODE_MODEL` and `DEFAULT_LIGHT_MODEL` become `"gpt-6.2-astra"`, and the comment above them is brought up to date. `DEFAULT_EMBEDDING_MODEL` stays.
+   - In `tests/test_config_env.py` and `tests/test_llm_layer.py`: only the lines that pin the default name change.
+   - One test shows that `sketch2sim/llm.py` treats `gpt-6.2-astra` as it treated `gpt-6-astra`. If `llm.py` needs a change for that, B-S2 writes it in its note and changes nothing in `llm.py` before the advising session's word.
+   - A test that fails first; one review agent; nothing else in the commit.
+   - B-S2 names the commit in its note. The advising session then builds `sprint/int-gen-1` with it and names the build in `PARTS.md`, section 5.
+2. Until a stream runs code that holds this commit, every paid call sets the six model variables in its own command line, as in the proofs of 16.3:
+
+```
+$env:S2S_DESCRIPTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_DESCRIPTION_VALIDATOR_MODEL = 'gpt-6.2-astra'; $env:S2S_EXTRACTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_BASIS_MODEL = 'gpt-6.2-astra'; $env:S2S_INSTANTIATION_MODEL = 'gpt-6.2-astra'; $env:S2S_CONFIGURATION_MODEL = 'gpt-6.2-astra'; <command>
+```
+
+   Before the call, a dry run or the plan of the call must show `gpt-6.2-astra`. A call whose plan shows another model is not made.
+3. A stream may take the one commit onto its own branch with `git cherry-pick <that commit>`. This is allowed for this one commit only. After it, that stream needs no variables. A run from a build that holds the commit needs no variables either.
+4. No stream sets a model variable to another value. Nobody changes `.env` for this.
+
+### 17.4 What is repeated on gpt-6.2-astra, and what is not
+
+1. B-S2: `live_check a2`, `live_check a1`, the basis agent on cs4's separation section and on whole cs4. L0 is done by proof 1. Then your request line to R-S1 names the whole-cs4 block that was made on `gpt-6.2-astra`. `live_check a3` follows when A-S1 names a verified front.
+2. R-S1: your task 6 for gate NG1 (b) takes that block.
+3. C-R: Oracle 3 goes on from its fork folder of proof 3. The endpoint check is done.
+4. B-S1: your task 7 (the values agent live on the section) and the live runs of P6 may start.
+5. A-S3: the crash smoke with A4's live call, and the model check L4, in your HYSYS turn.
+6. A-S1: the agents-on smoke, in its turn.
+7. Not repeated: the fork run of cs4 of this morning (P1, made on `gpt-6-astra`) stays the bench input of the bench parts. Whether the first whole run of the chain on cs4 makes a new fork run on `gpt-6.2-astra` is put to Haochen: amendment 11, decision 3, asks his word for a second fork run on `images/cs4.png`.
+8. A record that was made on `gpt-6-astra` keeps its worth as a part test. Each record names its model.
