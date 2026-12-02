@@ -1,0 +1,69 @@
+# P-S1 progress (the paper tools, machine A, branch sprint/p-s1-paper-tools)
+
+## Questions for Haochen (open; work goes on meanwhile)
+
+1. **Owner of `tools\paper\`.** RULES.md section 4 names Codex (branch `sprint/codex-paper`) as the owner of `tools\paper\`. Codex was never started; the advising session gave the folder to this stream on 2 Dec, about 01:00 (its start message). Please confirm, and let the advising session move the row of section 4 to P-S1 (`sprint/p-s1-paper-tools`), so that merge 2 takes this branch.
+
+## Working folder and branch
+
+Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\p-s1-paper-tools-9472cf` (a worktree of FORK on machine A). Branch: `sprint/p-s1-paper-tools`, made at `0a39ad4` (the head of `sprint/dec7` on 2 Dec, 01:00); this worktree holds it, so never switch to it in another folder. Python: FORK's `.venv\Scripts\python.exe`, run from the working folder (`import sketch2sim` resolves inside it).
+
+Files this stream owns (start message of the advising session): everything under `tools\paper\`, the tests under `tests\paper\`, and this note. It edits no other file.
+
+## Brief (the advising session's start message, 2 Dec 2026, about 01:00; in short)
+
+Write five scripts, in this order, each with a stand-in test under `tests\paper\` that needs no HYSYS and no model call. The scripts import nothing from another stream's unmerged branch: they read files.
+
+1. `tools\paper\audit_forbidden.py`: the audit of RULES.md rule 20. It takes the path of a list file (one forbidden string per line; the file lies outside the repository and is never committed, printed or copied) and a set of repository paths; it searches every text file for each entry and prints each hit as file, line number and the entry's line number in the list file, never the entry itself; exit code 1 on any hit. Test: a made-up list in a temporary folder.
+2. `tools\paper\load_run.py`: reads one run folder of the launcher into plain tables (evaluations with phase, arm, seed, converged flag, failure class, objectives; the front; the flags; the agents' call counts and fallbacks when present). Stand-in: the launcher's own stand-in end-to-end logic in a temporary checkout of A-S1's branch, or a small fixture that follows `BASE_FOLDER.md` and the ledger's documented fields; the note says which.
+3. `tools\paper\figures.py`: from one or several run folders: hypervolume against evaluation count for the engine arm and the random arm (through the fixed frame file of the run folder; several seeds as thin lines with a median); the three pairwise views of the verified front; a bar chart of the capital cost by unit for a chosen point; a table of agent calls, tries and fallbacks. Every label that shows capital cost says "CapEx, study estimate".
+4. `tools\paper\reprice_sensitivity.py`: an offline check of the cost estimate on stored rows: the capital cost of one equipment class at a time scaled by 0.75 and by 1.4, then about 1000 random draws with every class scaled independently between those factors (fixed seed); for each point of the verified front, the share of draws in which it stays non-dominated; also the share of capital cost that comes from items priced at the edge of a cost curve or as parallel units.
+5. `tools\paper\results_index.py`: one Markdown table per case from a list of run folders: the folder, the commit, the arm and seed, the level reached (RULES.md section 2.1), the size of the front, and for an agent-driven run which agents acted from the model.
+
+Rules: never start HYSYS, make no live model call, write no value of a test case anywhere. Work unattended: questions go to the top of this note. One review agent reads all five scripts before the last push. When all five are pushed and reviewed, stop.
+
+## What this session read (RULES.md rule 15)
+
+- At the head of `origin/sprint/dec7` (`0a39ad4`): RULES.md, briefs/AMENDMENTS.md (amendments 1 to 9), PLAN.md in full; of FREEZE.md only the Status, the section "Search profile, order and commands", the rules of the freeze and the amendments to those rules. A search for the section headings of FREEZE.md showed their titles, which name each test's source; no section of a test, no table of answer or source sheets and no Disclosures were opened, and nothing of a title is used.
+- At the heads of the other streams' branches (`git show`, 2 Dec, about 01:05): A-S1 (`c816e48`): `run_search.py`, `paper_log.py`, `BASE_FOLDER.md`, its progress note, its test file, and the output names in `pareto_run.py`, `pareto_verification.py`, `pareto_delivery.py`, `nominal_report.py`; A-S2 (`1a8380c`): `hv_frame.py`, `screening_sizing.py` (the pricing and the item fields), `metrics_engine.py` (the screening breakdown and the flags), `evaluator.py` (the row), its progress note; B-S2 (`efc52d1`): `agents\_harness.py` (the call log, the records, `summarize`), the agent names of A1 to A3 and the output fields of `a3_tradeoff.py`; A-S3 (`66fd67d`): the events log and its counts in `agents\a4_correction.py`.
+- In the shared notes folder of the session group (outside the repository) only three notes written by build streams (A-S1, A-S2, A-S3 status notes of 1 Dec); no other file there was opened.
+- Nothing under `C:\work\test sets`, nothing under `C:\work\S2S_handover_*`, no run folder, no file of Claude's auto-memory for this repository. This session has seen no value of a test case.
+
+## Decisions received
+
+- **Amendment 1** (cost rules, 1 Dec 20:12): the frame is A-S2's `hv_frame.py` with margin 0.5; an unsized point is a failed point (`sizing_failed`); texts and figure labels say "CapEx, study estimate"; the textbook's accuracy of an estimate of this kind is about +40 % to -25 % on a plant total, and "±30-50 %" is written nowhere. The reprice check (script 4) uses these two factors, 1.4 and 0.75.
+- **Amendment 5** (rules for every stream): RULES.md rules 15 to 20; a progress note names a test by its name and unit types only, quotes nobody and gives no path outside the repository other than those RULES.md names; requests travel through git, each addressed to one stream; the resume prompt of RULES.md section 7.
+- **Amendment 6** (the minimum target): the record names of the run folder (`agents\model_pin.json`, `agents\llm_calls.jsonl`, `agents\<agent>_<call_id>.json`, `agents\summary.json`, `a3_tradeoff.json`, `a4_events.jsonl`, `a4_summary.json`, `record_check.json`); the results index lists every agent-driven run with its commit, its outcome, which agents acted from the model and the count of A4's fallbacks at other triggers; for the run of record it holds the SHA-256 of `agents\llm_calls.jsonl` and of `record_check.json`; the run with the agents off is the comparison arm. Scripts 3 and 5 follow these names.
+- **Amendment 9** (after a test's first attempt): attempt 1 stays blind; this stream reads no run folder of a test attempt.
+- Amendments 2, 3, 4, 7 and 8: read; nothing in them is addressed to this stream.
+
+## Done
+
+| Step | What | Tests | Commit |
+|---|---|---|---|
+| 0 | Branch `sprint/p-s1-paper-tools` made at `0a39ad4`; this note | none yet | (this commit) |
+
+## Next step
+
+1. `tools\paper\audit_forbidden.py` with `tests\paper\test_audit_forbidden.py` (a made-up list in a temporary folder).
+
+## HYSYS runs
+
+None. This stream never starts HYSYS.
+
+## Requests to other streams
+
+None yet.
+
+## Resume prompt
+
+RULES.md section 7's prompt, filled in (this stream has no brief file; its brief is the section "Brief" above):
+
+```
+You continue sprint work stream P-S1 on machine A, in the working folder that progress/P-S1.md names.
+Read docs/optimization/sprint/RULES.md, briefs/AMENDMENTS.md and progress/P-S1.md (its section "Brief" is the brief) in full.
+git fetch; stay on sprint/p-s1-paper-tools in that folder (never switch to a branch that a worktree folder holds); git pull --ff-only.
+Read the requests addressed to P-S1 in the other branches' progress notes and in REHEARSALS.md.
+Do the next step named in the progress note, editing only files your stream owns.
+Commit and push after each step and update the progress note. This stream never starts HYSYS.
+```
