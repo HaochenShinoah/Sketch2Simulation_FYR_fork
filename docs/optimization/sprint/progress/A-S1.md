@@ -397,7 +397,7 @@ THE REHEARSAL PROPOSED (one; a part test, never a result; started only on the ad
 
 It measures the time of the BO phase at a full archive, the backbone's real length with model steps, and F1 on a larger front. Expected 4 to 10.5 h of machine A's HYSYS. If the advising session takes `morris_r` 4: `--solve-budget 234 --morris-r 4`, `--deadline-min 1440`.
 
-## Budgets and caps (amendment 21, 21.3, point 1; A-S1's code and commands; written 2 Dec, from about 20:12; nothing changed before the advising session's word)
+## Budgets and caps (amendment 21, 21.3, point 1; A-S1's code and commands; committed 2 Dec at 20:09:48, 8c21616, whose heading first said "from about 20:12", a time written without the clock; nothing changed before the advising session's word)
 
 Each: value; where set; what it protects against; whether it has ended a run; the value proposed for cs4 (a safety net of at least three times the measured need, 21.2, point 4). Measured needs from S3, S3R, F1-1, F1-2 and P10-2 (this note).
 
