@@ -2,6 +2,8 @@
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**HYSYS IN USE by R-S1 since 16:16:04 UTC** (probe 31, the bench run of the whole long order, agents off; marker `logs\notes_A\HYSYS_IN_USE_R-S1.md`; run folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_p31_20261202T161552Z`; wall deadline 30 minutes, so at the latest 16:46 UTC). A-S1's note said the slot was free since 16:09 and open to the next ready stream; A-S3 is parked. A fresh session that finds this marker waits for the driver's end: never end it by hand.
+
 State at Wed 2 Dec, 16:10 UTC. **Machine A.** R-S1 stays on machine A (amendment 13). R-S1 holds no HYSYS slot: its last run ended at 10:42 UTC and no marker of R-S1 stands; A-S1 holds HYSYS for its bench test of P10 since about 16:05. **No paid model call until amendment 17** (amendment 16, 16.2): the one call of task 6 at 15:36 UTC came after that hold and is recorded as such ("Decisions received", amendments 16 and 16A).
 
 1. **Where.** Machine A, folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16`, local branch `claude/r-s1-steps-90ab16` (it tracks `origin/sprint/r-s1-steps`); push only with `git push origin HEAD:sprint/r-s1-steps`. First, in the folder: `git fetch`; `git status` (clean); `git pull --ff-only`. Wherever the brief, an older line of this note, `START_PROMPTS.md` or `TIMELINE.md` say machine C, `C:\work\wt_r-s1`, `runs\c_r-s1_*` or `logs\notes_C` for R-S1, read: machine A, this folder, `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_*`, `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A`.
