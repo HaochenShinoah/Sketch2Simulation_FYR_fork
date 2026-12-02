@@ -1,0 +1,2356 @@
+{
+  "format": "s2s-source-1",
+  "case": "oracle2",
+  "citation": "Turton, Bailie, Whiting, Shaeiwitz and Bhattacharyya, Analysis, Synthesis, and Design of Chemical Processes, 4th edition, Prentice Hall, 2012: Figure 1.5 (PDF page 60), Table 1.5 (PDF page 56), Table 1.7 (PDF pages 59 and 60), Example 13.2 (PDF page 434), Table 13.1 (PDF pages 451 and 452) and section 13.5 (PDF page 453). The case's drawing is the script crop of the fork's images/cs4.png (docs/optimization/sprint/oracle2/crop.json), which prints stream numbers and unit tags only. Only the values of the crop's streams (8 to 19) and units are listed. Page numbers are physical PDF pages; the e-book prints none. Notes: docs/optimization/sprint/oracle2/SOURCE_NOTES.md.",
+  "values": [
+    {
+      "id": "fig_s9_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "class": "specification",
+      "value": 654,
+      "unit": "C"
+    },
+    {
+      "id": "fig_s9_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "class": "specification",
+      "value": 24,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "fig_c101_Pout",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "C-101A/B",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 25.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "fig_s8_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "8",
+        "role": "internal"
+      },
+      "class": "specification",
+      "value": 38.0,
+      "unit": "C"
+    },
+    {
+      "id": "fig_s8_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "8",
+        "role": "internal"
+      },
+      "class": "specification",
+      "value": 23.9,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "fig_s18_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "18",
+        "role": "internal"
+      },
+      "class": "specification",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "fig_s18_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "18",
+        "role": "internal"
+      },
+      "class": "specification",
+      "value": 2.9,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "fig_s10_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "10",
+        "role": "internal"
+      },
+      "class": "specification",
+      "value": 90,
+      "unit": "C"
+    },
+    {
+      "id": "fig_s10_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "10",
+        "role": "internal"
+      },
+      "class": "specification",
+      "value": 2.6,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "fig_s13_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "13",
+        "role": "internal"
+      },
+      "class": "specification",
+      "value": 112,
+      "unit": "C"
+    },
+    {
+      "id": "fig_s13_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "13",
+        "role": "internal"
+      },
+      "class": "specification",
+      "value": 2.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "fig_v104_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "V-104"
+      },
+      "class": "specification",
+      "value": 112,
+      "unit": "C"
+    },
+    {
+      "id": "fig_s14_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "14",
+        "role": "internal"
+      },
+      "class": "specification",
+      "value": 3.3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "fig_s15_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "production target",
+      "value": 8.21,
+      "unit": "1000 kg/h"
+    },
+    {
+      "id": "fig_s15_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "specification",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "fig_s15_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "specification",
+      "value": 2.3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "fig_t101_trays",
+      "quantity": "stage_count",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "specification",
+      "value": 42,
+      "unit": ""
+    },
+    {
+      "id": "fig_t101_feedtray",
+      "quantity": "feed_stage",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "specification",
+      "value": 20,
+      "unit": ""
+    },
+    {
+      "id": "t131_e102_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-102",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "t131_e102_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "E-102",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 23.9,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t131_v103_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "V-103"
+      },
+      "class": "specification",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "t131_v103_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "V-103"
+      },
+      "class": "specification",
+      "value": 2.8,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t131_e103_Tout",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-103",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 90,
+      "unit": "C"
+    },
+    {
+      "id": "t131_t101_rec_benzene",
+      "quantity": "other",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "top"
+      },
+      "class": "comparison only",
+      "value": 0.99,
+      "unit": ""
+    },
+    {
+      "id": "t131_t101_rec_toluene",
+      "quantity": "other",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "top"
+      },
+      "class": "comparison only",
+      "value": 0.01,
+      "unit": ""
+    },
+    {
+      "id": "t131_t101_RRmin",
+      "quantity": "reflux",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "comparison only",
+      "value": 1.5,
+      "unit": ""
+    },
+    {
+      "id": "t131_t101_dP",
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "specification",
+      "value": 0.3,
+      "unit": "bar"
+    },
+    {
+      "id": "t131_e105_Tout",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-105",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "t131_c101_Pout",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "C-101A/B",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 25.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t131_m5_dP",
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "m-5"
+      },
+      "class": "specification",
+      "value": 0,
+      "unit": "bar"
+    },
+    {
+      "id": "t131_m6_dP",
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "m-6"
+      },
+      "class": "specification",
+      "value": 0,
+      "unit": "bar"
+    },
+    {
+      "id": "t131_s1_dP",
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "s-1"
+      },
+      "class": "specification",
+      "value": 0,
+      "unit": "bar"
+    },
+    {
+      "id": "t131_s3_dP",
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "s-3"
+      },
+      "class": "specification",
+      "value": 0,
+      "unit": "bar"
+    },
+    {
+      "id": "t15_s8_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "8",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "t15_s8_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "8",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 23.9,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t15_s8_vf",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "8",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 1.0,
+      "unit": ""
+    },
+    {
+      "id": "t15_s8_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "8",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 9.2,
+      "unit": "tonne/h"
+    },
+    {
+      "id": "t15_s8_mole",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "8",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 1100.8,
+      "unit": "kmol/h"
+    },
+    {
+      "id": "t15_s8_comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "8",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 651.9,
+        "Methane": 438.3,
+        "Benzene": 9.55,
+        "Toluene": 1.05
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "t15_s9_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "class": "specification",
+      "value": 654,
+      "unit": "C"
+    },
+    {
+      "id": "t15_s9_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "class": "specification",
+      "value": 24.0,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t15_s9_vf",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "class": "comparison only",
+      "value": 1.0,
+      "unit": ""
+    },
+    {
+      "id": "t15_s9_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "class": "specification",
+      "value": 20.9,
+      "unit": "tonne/h"
+    },
+    {
+      "id": "t15_s9_mole",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "class": "specification",
+      "value": 1247.0,
+      "unit": "kmol/h"
+    },
+    {
+      "id": "t15_s9_comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "class": "specification",
+      "value": {
+        "Hydrogen": 652.6,
+        "Methane": 442.3,
+        "Benzene": 116.0,
+        "Toluene": 36.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "t15_s10_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "10",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 90,
+      "unit": "C"
+    },
+    {
+      "id": "t15_s10_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "10",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 2.6,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t15_s10_vf",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "10",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 0.0,
+      "unit": ""
+    },
+    {
+      "id": "t15_s10_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "10",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 11.6,
+      "unit": "tonne/h"
+    },
+    {
+      "id": "t15_s10_mole",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "10",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 142.2,
+      "unit": "kmol/h"
+    },
+    {
+      "id": "t15_s10_comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "10",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 0.02,
+        "Methane": 0.88,
+        "Benzene": 106.3,
+        "Toluene": 35.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "t15_s11_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "11",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 147,
+      "unit": "C"
+    },
+    {
+      "id": "t15_s11_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "11",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 2.8,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t15_s11_vf",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "11",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 0.0,
+      "unit": ""
+    },
+    {
+      "id": "t15_s11_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "11",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 3.27,
+      "unit": "tonne/h"
+    },
+    {
+      "id": "t15_s11_mole",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "11",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 35.7,
+      "unit": "kmol/h"
+    },
+    {
+      "id": "t15_s11_comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "11",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 0.0,
+        "Methane": 0.0,
+        "Benzene": 1.1,
+        "Toluene": 34.6
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "t15_s12_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "12",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 112,
+      "unit": "C"
+    },
+    {
+      "id": "t15_s12_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "12",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 3.3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t15_s12_vf",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "12",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 0.0,
+      "unit": ""
+    },
+    {
+      "id": "t15_s12_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "12",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 14.0,
+      "unit": "tonne/h"
+    },
+    {
+      "id": "t15_s12_mole",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "12",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 185.2,
+      "unit": "kmol/h"
+    },
+    {
+      "id": "t15_s12_comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "12",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 0.0,
+        "Methane": 0.0,
+        "Benzene": 184.3,
+        "Toluene": 0.88
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "t15_s13_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "13",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 112,
+      "unit": "C"
+    },
+    {
+      "id": "t15_s13_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "13",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 2.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t15_s13_vf",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "13",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 1.0,
+      "unit": ""
+    },
+    {
+      "id": "t15_s13_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "13",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 22.7,
+      "unit": "tonne/h"
+    },
+    {
+      "id": "t15_s13_mole",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "13",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 291.6,
+      "unit": "kmol/h"
+    },
+    {
+      "id": "t15_s13_comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "13",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 0.02,
+        "Methane": 0.88,
+        "Benzene": 289.46,
+        "Toluene": 1.22
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "t15_s14_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "14",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 112,
+      "unit": "C"
+    },
+    {
+      "id": "t15_s14_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "14",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 3.3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t15_s14_vf",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "14",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 0.0,
+      "unit": ""
+    },
+    {
+      "id": "t15_s14_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "14",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 22.7,
+      "unit": "tonne/h"
+    },
+    {
+      "id": "t15_s14_mole",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "14",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 290.7,
+      "unit": "kmol/h"
+    },
+    {
+      "id": "t15_s14_comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "14",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 0.0,
+        "Methane": 0.0,
+        "Benzene": 289.46,
+        "Toluene": 1.22
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "t15_s15_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "t15_s15_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 2.3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t15_s15_vf",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 0.0,
+      "unit": ""
+    },
+    {
+      "id": "t15_s15_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 8.21,
+      "unit": "tonne/h"
+    },
+    {
+      "id": "t15_s15_mole",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 105.6,
+      "unit": "kmol/h"
+    },
+    {
+      "id": "t15_s15_comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 0.0,
+        "Methane": 0.0,
+        "Benzene": 105.2,
+        "Toluene": 0.4
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "t15_s16_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "16",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "t15_s16_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "16",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 2.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t15_s16_vf",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "16",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 1.0,
+      "unit": ""
+    },
+    {
+      "id": "t15_s16_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "16",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 2.61,
+      "unit": "tonne/h"
+    },
+    {
+      "id": "t15_s16_mole",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "16",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 304.2,
+      "unit": "kmol/h"
+    },
+    {
+      "id": "t15_s16_comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "16",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 178.0,
+        "Methane": 123.05,
+        "Benzene": 2.85,
+        "Toluene": 0.31
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "t15_s17_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "17",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "t15_s17_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "17",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 2.8,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t15_s17_vf",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "17",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 1.0,
+      "unit": ""
+    },
+    {
+      "id": "t15_s17_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "17",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 0.07,
+      "unit": "tonne/h"
+    },
+    {
+      "id": "t15_s17_mole",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "17",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 4.06,
+      "unit": "kmol/h"
+    },
+    {
+      "id": "t15_s17_comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "17",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 0.67,
+        "Methane": 3.1,
+        "Benzene": 0.26,
+        "Toluene": 0.03
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "t15_s18_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "18",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "t15_s18_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "18",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 2.9,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t15_s18_vf",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "18",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 0.0,
+      "unit": ""
+    },
+    {
+      "id": "t15_s18_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "18",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 11.5,
+      "unit": "tonne/h"
+    },
+    {
+      "id": "t15_s18_mole",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "18",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 142.2,
+      "unit": "kmol/h"
+    },
+    {
+      "id": "t15_s18_comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "18",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 0.02,
+        "Methane": 0.88,
+        "Benzene": 106.3,
+        "Toluene": 35.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "t15_s19_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "19",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 112,
+      "unit": "C"
+    },
+    {
+      "id": "t15_s19_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "19",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 2.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t15_s19_vf",
+      "quantity": "other",
+      "place": {
+        "kind": "stream",
+        "label": "19",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 1.0,
+      "unit": ""
+    },
+    {
+      "id": "t15_s19_mass",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "19",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 0.01,
+      "unit": "tonne/h"
+    },
+    {
+      "id": "t15_s19_mole",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "19",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 0.9,
+      "unit": "kmol/h"
+    },
+    {
+      "id": "t15_s19_comp",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "19",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": {
+        "Hydrogen": 0.02,
+        "Methane": 0.88,
+        "Benzene": 0.0,
+        "Toluene": 0.0
+      },
+      "unit": "kmol/h",
+      "basis": "mole"
+    },
+    {
+      "id": "t15_name_hydrogen",
+      "quantity": "component_name",
+      "place": {
+        "kind": "case",
+        "label": "oracle2"
+      },
+      "class": "specification",
+      "value": "Hydrogen",
+      "unit": ""
+    },
+    {
+      "id": "t15_name_methane",
+      "quantity": "component_name",
+      "place": {
+        "kind": "case",
+        "label": "oracle2"
+      },
+      "class": "specification",
+      "value": "Methane",
+      "unit": ""
+    },
+    {
+      "id": "t15_name_benzene",
+      "quantity": "component_name",
+      "place": {
+        "kind": "case",
+        "label": "oracle2"
+      },
+      "class": "specification",
+      "value": "Benzene",
+      "unit": ""
+    },
+    {
+      "id": "t15_name_toluene",
+      "quantity": "component_name",
+      "place": {
+        "kind": "case",
+        "label": "oracle2"
+      },
+      "class": "specification",
+      "value": "Toluene",
+      "unit": ""
+    },
+    {
+      "id": "t17_e102_area",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "E-102"
+      },
+      "class": "comparison only",
+      "value": 763,
+      "unit": "m2"
+    },
+    {
+      "id": "t17_e102_duty",
+      "quantity": "duty",
+      "place": {
+        "kind": "unit",
+        "label": "E-102"
+      },
+      "class": "comparison only",
+      "value": 46660,
+      "unit": "MJ/h"
+    },
+    {
+      "id": "t17_e102_shell_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-102"
+      },
+      "class": "specification",
+      "value": 654,
+      "unit": "C"
+    },
+    {
+      "id": "t17_e102_shell_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "E-102"
+      },
+      "class": "specification",
+      "value": 24,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_e102_tube_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-102"
+      },
+      "class": "specification",
+      "value": 40,
+      "unit": "C"
+    },
+    {
+      "id": "t17_e102_tube_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "E-102"
+      },
+      "class": "specification",
+      "value": 3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_e103_area",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "E-103"
+      },
+      "class": "comparison only",
+      "value": 11,
+      "unit": "m2"
+    },
+    {
+      "id": "t17_e103_duty",
+      "quantity": "duty",
+      "place": {
+        "kind": "unit",
+        "label": "E-103"
+      },
+      "class": "comparison only",
+      "value": 1055,
+      "unit": "MJ/h"
+    },
+    {
+      "id": "t17_e103_shell_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-103"
+      },
+      "class": "specification",
+      "value": 160,
+      "unit": "C"
+    },
+    {
+      "id": "t17_e103_shell_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "E-103"
+      },
+      "class": "specification",
+      "value": 6,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_e103_tube_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-103"
+      },
+      "class": "specification",
+      "value": 90,
+      "unit": "C"
+    },
+    {
+      "id": "t17_e103_tube_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "E-103"
+      },
+      "class": "specification",
+      "value": 3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_e104_area",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "E-104"
+      },
+      "class": "comparison only",
+      "value": 35,
+      "unit": "m2"
+    },
+    {
+      "id": "t17_e104_duty",
+      "quantity": "duty",
+      "place": {
+        "kind": "unit",
+        "label": "E-104"
+      },
+      "class": "comparison only",
+      "value": 8335,
+      "unit": "MJ/h"
+    },
+    {
+      "id": "t17_e104_shell_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-104"
+      },
+      "class": "specification",
+      "value": 112,
+      "unit": "C"
+    },
+    {
+      "id": "t17_e104_shell_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "E-104"
+      },
+      "class": "specification",
+      "value": 3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_e104_tube_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-104"
+      },
+      "class": "specification",
+      "value": 40,
+      "unit": "C"
+    },
+    {
+      "id": "t17_e104_tube_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "E-104"
+      },
+      "class": "specification",
+      "value": 3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_e105_area",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "E-105"
+      },
+      "class": "comparison only",
+      "value": 12,
+      "unit": "m2"
+    },
+    {
+      "id": "t17_e105_duty",
+      "quantity": "duty",
+      "place": {
+        "kind": "unit",
+        "label": "E-105"
+      },
+      "class": "comparison only",
+      "value": 1085,
+      "unit": "MJ/h"
+    },
+    {
+      "id": "t17_e105_shell_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-105"
+      },
+      "class": "specification",
+      "value": 112,
+      "unit": "C"
+    },
+    {
+      "id": "t17_e105_shell_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "E-105"
+      },
+      "class": "specification",
+      "value": 3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_e105_tube_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-105"
+      },
+      "class": "specification",
+      "value": 40,
+      "unit": "C"
+    },
+    {
+      "id": "t17_e105_tube_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "E-105"
+      },
+      "class": "specification",
+      "value": 3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_e106_area",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "E-106"
+      },
+      "class": "comparison only",
+      "value": 80,
+      "unit": "m2"
+    },
+    {
+      "id": "t17_e106_duty",
+      "quantity": "duty",
+      "place": {
+        "kind": "unit",
+        "label": "E-106"
+      },
+      "class": "comparison only",
+      "value": 9045,
+      "unit": "MJ/h"
+    },
+    {
+      "id": "t17_e106_shell_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-106"
+      },
+      "class": "specification",
+      "value": 185,
+      "unit": "C"
+    },
+    {
+      "id": "t17_e106_shell_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "E-106"
+      },
+      "class": "specification",
+      "value": 11,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_e106_tube_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-106"
+      },
+      "class": "specification",
+      "value": 147,
+      "unit": "C"
+    },
+    {
+      "id": "t17_e106_tube_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "E-106"
+      },
+      "class": "specification",
+      "value": 3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_v102_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "V-102"
+      },
+      "class": "specification",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "t17_v102_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "V-102"
+      },
+      "class": "specification",
+      "value": 24,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_v102_height",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "V-102"
+      },
+      "class": "comparison only",
+      "value": 3.5,
+      "unit": "m"
+    },
+    {
+      "id": "t17_v102_diameter",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "V-102"
+      },
+      "class": "comparison only",
+      "value": 1.1,
+      "unit": "m"
+    },
+    {
+      "id": "t17_v103_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "V-103"
+      },
+      "class": "specification",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "t17_v103_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "V-103"
+      },
+      "class": "specification",
+      "value": 3.0,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_v103_height",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "V-103"
+      },
+      "class": "comparison only",
+      "value": 3.5,
+      "unit": "m"
+    },
+    {
+      "id": "t17_v103_diameter",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "V-103"
+      },
+      "class": "comparison only",
+      "value": 1.1,
+      "unit": "m"
+    },
+    {
+      "id": "t17_v104_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "V-104"
+      },
+      "class": "specification",
+      "value": 112,
+      "unit": "C"
+    },
+    {
+      "id": "t17_v104_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "V-104"
+      },
+      "class": "specification",
+      "value": 2.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_v104_height",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "V-104"
+      },
+      "class": "comparison only",
+      "value": 3.9,
+      "unit": "m"
+    },
+    {
+      "id": "t17_v104_diameter",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "V-104"
+      },
+      "class": "comparison only",
+      "value": 1.3,
+      "unit": "m"
+    },
+    {
+      "id": "t17_t101_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "specification",
+      "value": 147,
+      "unit": "C"
+    },
+    {
+      "id": "t17_t101_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "specification",
+      "value": 3.0,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_t101_height",
+      "quantity": "other",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "comparison only",
+      "value": 29,
+      "unit": "m"
+    },
+    {
+      "id": "t17_t101_diameter",
+      "quantity": "other",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "comparison only",
+      "value": 1.5,
+      "unit": "m"
+    },
+    {
+      "id": "t17_t101_trays",
+      "quantity": "stage_count",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "specification",
+      "value": 42,
+      "unit": ""
+    },
+    {
+      "id": "t17_p102_flow",
+      "quantity": "flow",
+      "place": {
+        "kind": "unit",
+        "label": "P-102A/B"
+      },
+      "class": "comparison only",
+      "value": 22700,
+      "unit": "kg/h"
+    },
+    {
+      "id": "t17_p102_density",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "P-102A/B"
+      },
+      "class": "comparison only",
+      "value": 880,
+      "unit": "kg/m3"
+    },
+    {
+      "id": "t17_p102_power",
+      "quantity": "power",
+      "place": {
+        "kind": "unit",
+        "label": "P-102A/B"
+      },
+      "class": "comparison only",
+      "value": 3.2,
+      "unit": "kW"
+    },
+    {
+      "id": "t17_p102_efficiency",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "P-102A/B"
+      },
+      "class": "comparison only",
+      "value": 0.5,
+      "unit": ""
+    },
+    {
+      "id": "t17_p102_T_in",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "P-102A/B",
+        "port": "inlet"
+      },
+      "class": "specification",
+      "value": 112,
+      "unit": "C"
+    },
+    {
+      "id": "t17_p102_P_in",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "P-102A/B",
+        "port": "inlet"
+      },
+      "class": "specification",
+      "value": 2.2,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_p102_P_out",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "P-102A/B",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 4.4,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_c101_flow",
+      "quantity": "flow",
+      "place": {
+        "kind": "unit",
+        "label": "C-101A/B"
+      },
+      "class": "comparison only",
+      "value": 6770,
+      "unit": "kg/h"
+    },
+    {
+      "id": "t17_c101_density",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "C-101A/B"
+      },
+      "class": "comparison only",
+      "value": 8.02,
+      "unit": "kg/m3"
+    },
+    {
+      "id": "t17_c101_power",
+      "quantity": "power",
+      "place": {
+        "kind": "unit",
+        "label": "C-101A/B"
+      },
+      "class": "comparison only",
+      "value": 49.1,
+      "unit": "kW"
+    },
+    {
+      "id": "t17_c101_efficiency",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "C-101A/B"
+      },
+      "class": "comparison only",
+      "value": 0.75,
+      "unit": ""
+    },
+    {
+      "id": "t17_c101_T_in",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "C-101A/B",
+        "port": "inlet"
+      },
+      "class": "specification",
+      "value": 38,
+      "unit": "C"
+    },
+    {
+      "id": "t17_c101_P_in",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "C-101A/B",
+        "port": "inlet"
+      },
+      "class": "specification",
+      "value": 23.9,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "t17_c101_P_out",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "C-101A/B",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 25.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "ex132_purity",
+      "quantity": "purity",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "specification",
+      "value": 99.6,
+      "unit": "mol%",
+      "basis": "mole"
+    },
+    {
+      "id": "s135_package",
+      "quantity": "property_package",
+      "place": {
+        "kind": "case",
+        "label": "oracle2"
+      },
+      "class": "specification",
+      "value": "SRK",
+      "unit": "",
+      "reading": "user"
+    },
+    {
+      "id": "conv_purity",
+      "quantity": "purity",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "specification",
+      "value": 0.996,
+      "unit": "fraction",
+      "basis": "mole",
+      "converted_from": "ex132_purity",
+      "arithmetic": "99.6 mol% / 100 = 0.996 mole fraction"
+    },
+    {
+      "id": "conv_s9_composition",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "class": "specification",
+      "value": {
+        "Hydrogen": 0.523377,
+        "Methane": 0.35472,
+        "Benzene": 0.093031,
+        "Toluene": 0.028872
+      },
+      "unit": "fraction",
+      "basis": "mole",
+      "converted_from": "t15_s9_comp",
+      "arithmetic": "each component flow divided by their sum 652.6 + 442.3 + 116.0 + 36.0 = 1246.9 kmol/h, rounded to 6 decimals: Methane 442.3 / 1246.9 = 0.35472, Benzene 116.0 / 1246.9 = 0.093031, Toluene 36.0 / 1246.9 = 0.028872; Hydrogen 1 minus the other three = 0.523377 (652.6 / 1246.9 = 0.5233780), so that the fractions sum to 1"
+    },
+    {
+      "id": "conv_t101_stages",
+      "quantity": "stage_count",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "specification",
+      "value": 25,
+      "unit": "",
+      "converted_from": "t17_t101_trays",
+      "reading": "user",
+      "arithmetic": "42 actual trays (Table 1.7) x tray efficiency 0.6 (Problem 13.7, PDF page 481) = 25.2, rounded to 25 theoretical stages (decision 15 (3), approved by Haochen on 26 November 2026)"
+    },
+    {
+      "id": "conv_t101_feed",
+      "quantity": "feed_stage",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "class": "specification",
+      "value": 12,
+      "unit": "",
+      "converted_from": "fig_t101_feedtray",
+      "reading": "user",
+      "arithmetic": "feed at tray 20 of 42 (Figure 1.5) x tray efficiency 0.6 = 12 (decision 15 (3))"
+    },
+    {
+      "id": "user_t101_condenser",
+      "quantity": "condenser_type",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "condenser"
+      },
+      "class": "specification",
+      "value": "partial",
+      "unit": "",
+      "reading": "user"
+    }
+  ],
+  "not_given": [
+    {
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "E-102"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "E-103"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "E-105"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "V-102"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "V-103"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "V-104"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "condenser"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "reboiler"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "valve on the branch of stream 8 to the fuel gas",
+        "port": "outlet"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "valve on stream 17",
+        "port": "outlet"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "valve on stream 19",
+        "port": "outlet"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "valve on stream 11",
+        "port": "outlet"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "valve on stream 12",
+        "port": "outlet"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "valve between P-102A/B and E-105",
+        "port": "outlet"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "valve on the discharge of C-101A/B",
+        "port": "outlet"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "valve on stream 18",
+        "port": "outlet"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "C-101A/B"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "P-102A/B"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "other",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "top"
+      },
+      "answer": "not given"
+    }
+  ]
+}
