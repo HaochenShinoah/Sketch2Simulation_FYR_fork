@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 3 of 14 (sketch2sim\optim\agents\instructions\reviewer.md); items 1–2 done; Reading 1 (c75d50c) done · 2026-12-02 21:36:23 +00:00
+State: Reading 2 · commit 02ebc53 · on item 4 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a1_variables.py); items 1–3 done; Reading 1 (c75d50c) done · 2026-12-02 21:36:38 +00:00
 
 # Prompt reading, machine C
 
@@ -358,3 +358,18 @@ The text at 02ebc53 is, line for line, the 49 lines that Reading 1 read.
 Looked at, not counted: as in Reading 1 (the offered steps `reaction`, `column`, `recycle`; the example pair `reflux_ratio+distillate_rate`; "Do not chase a solved number of a published design").
 
 Verdict: no hint found
+
+### Item 3. sketch2sim\optim\agents\instructions\reviewer.md
+
+Last commit that changed it: 7898bd9 (the same as in Reading 1)
+
+The text at 02ebc53 is, line for line, the 25 lines that Reading 1 read.
+
+Hint 3.1 (layout, weak; still there, same words)
+- Quote: "- the choices that the basis stage made: the property package, the substitutions, the number of reactor beds, the tears, the column's stages and feed stage, with their reasons and origins;"
+- Why: "the column's stages and feed stage" is written for one column, as cs4 has (T-101).
+- General wording: "... the tears, the stages and feed stage of each column, with their reasons and origins;"
+
+Looked at, not counted: as in Reading 1 (B1 to B5 and M1 to M6 named without values; the concern rules).
+
+Verdict: 1 hint
