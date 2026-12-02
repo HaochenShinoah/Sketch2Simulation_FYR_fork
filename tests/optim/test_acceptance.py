@@ -1442,3 +1442,33 @@ def test_a_verdict_makes_the_record_final_unless_the_case_changed(tmp_path):
     pending.write_text(json.dumps({"case": {"path": str(case), "sha256": "0" * 64}}), encoding="utf-8")
     assert ac.finish_record(pending, tmp_path / "again.json", ac.EXIT_NOT_ACCEPTED) == ac.EXIT_ERROR
     assert pending.is_file() and not (tmp_path / "again.json").exists()
+
+
+# == amendment 20, 20.2.2, point 10: lines B3 and B4 on a case folded in the preferred form ==
+
+
+def test_lines_b3_and_b4_hold_on_a_case_folded_in_the_preferred_form():
+    # After the fold of a drawn reflux return in the preferred form (point 4) only the returned
+    # stream is gone: the tee T-1 keeps its handle, so B3 finds every unit of the folded step
+    # 7; the sheet's product is the tee's onward stream, a stream of the D0 record, so B4
+    # holds. SYNTHETIC ids, a stand-in of a folded record: the tee left with one outlet.
+    d0 = copy.deepcopy(D0)
+    d0["handle_table"]["units"]["T-1"] = {"hysys_name": "Tee", "type": "teeop"}
+    d0["handle_table"]["streams"]["S-on"] = {"hysys_name": "Onward"}
+    d0["structure_operations"] = {
+        **OPERATIONS,
+        "Tee": {"type": "teeop", "feeds": ["Top"], "products": ["Onward"], "energy": []},
+    }
+    folded_view = {"units_unit_view": VIEW["units_unit_view"] + [{"unit_id": "T-1"}]}
+    answers = {"product": {**ANSWERS["product"], "stream": "S-on"}}
+    found = ac.places_from(d0, folded_view, answers)
+    assert found.problems == {"B3": (), "B4": ()} and found.product_stream == "Onward"
+    reading = good_reading()
+    reading.operations["Tee"] = "teeop"
+    reading.streams["Onward"] = stream(60.0, 120.0, 4.0)
+    assert ac.line_b3(reading, found).passed and ac.line_b4(reading, found).passed
+    # the control: a tee without its handle (as the fallback form, which removes the tee,
+    # would leave it) fails B3
+    gone = copy.deepcopy(d0)
+    del gone["handle_table"]["units"]["T-1"]
+    assert not ac.line_b3(reading, ac.places_from(gone, folded_view, answers)).passed

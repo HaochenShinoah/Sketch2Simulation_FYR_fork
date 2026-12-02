@@ -28,7 +28,9 @@ of 4 hours; and, for item 7's re-solves of the front, ``--verify-front``.
 Then it follows the hash chain (STRUCTURE.md, 3.3; brief A-S1, intake, task 4) from the
 search back to the drawing, one line per link: links 10, 8 and 7 (the base folder the
 search ran on, its files, the accepted case, made by the chain and not a bench base),
-links 1 to 6, 12 and 13 (the drawing, the user sheet, the fork record, the basis block,
+links 1 to 6, 12 and 13 (the drawing, the user sheet, the fork record (where stage d0
+folded a drawn reflux return, the fold worked out again by this module's own code:
+amendment 20, 20.2.2, point 10), the basis block,
 D0's case, the write log, the chain run's call log and pin, the search's workbook), the run
 ids of the stage results against ``status.jsonl``, link 2 against the record (the table of
 the custodian's inputs in ``FREEZE.md`` at the run's commit, the only part of that file it
@@ -44,6 +46,7 @@ callable, which the tests replace.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import math
@@ -54,7 +57,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from sketch2sim.optim import paper_log
@@ -913,6 +916,254 @@ def _git_text(git: Callable[[Sequence[str]], tuple[int, str]], commit: str, path
     return text if code == 0 else None
 
 
+# -- the fold of a drawn reflux return, worked out again (amendment 20, 20.2.2, point 10) ----
+
+FOLD_FILE = "fold_record.json"
+D0_DRIVER = "d0_driver_{run_id}.json"
+FOLD_COLUMNS = frozenset({"distillation"})
+"""The fork template's column type (``TYPES[...][0]`` of the build script)."""
+FOLD_TEES = frozenset({"teeop"})
+FOLD_WAY = frozenset({"pumpop", "valveop"})
+"""The only units that may lie between a column's distillate and the tee of a folded return
+(20.2.2, point 2 (c))."""
+FOLD_STAGE = 1
+TOP_ROLES = ("distillate", "overhead_vapour")
+FOLDED_ROLE = "distillate"
+BOTTOM_ROLE = "bottoms"
+HEATERS = frozenset({"heaterop"})
+NOT_REPRODUCED = "fold not reproduced"
+UNRECORDED = "unrecorded files in fork/outputs"
+BUILD_HELPERS: dict[str, tuple[str, ...]] = {
+    "add_unit": ("key", "name", "type_names"),
+    "add_stream": ("key", "name"),
+    "connect": ("unit_key", "stream_key", "role"),
+    "connect_column_feed": ("unit_key", "stream_key", "stage", "position"),
+    "connect_column_product": ("unit_key", "stream_key", "role", "stage", "phase"),
+}
+"""The fork template's build helpers that the fold reads, with their parameters in order
+(``sketch2sim/instructions/hysys_template_base.py``): a call's arguments are bound to these
+names by position and by keyword."""
+
+
+@dataclass
+class FoldBuild:
+    """What record_check reads of the fork's build script for the fold: each unit's type,
+    each stream's name, the connections, each column's feeds with their place (stage,
+    position) and each column's products with their roles."""
+
+    types: dict[str, str]
+    names: dict[str, str]
+    connections: list[tuple[str, str, str]]
+    feeds: dict[str, list[tuple[str, dict[str, Any]]]]
+    products: dict[str, dict[str, str]]
+
+    def inlets(self, unit: str) -> list[str]:
+        return [s for u, s, role in self.connections if u == unit and role.endswith("_in")]
+
+    def outlets(self, unit: str) -> list[str]:
+        return [s for u, s, role in self.connections if u == unit and not role.endswith("_in")]
+
+    def producer(self, stream: str) -> str | None:
+        for unit, s, role in self.connections:
+            if s == stream and not role.endswith("_in"):
+                return unit
+        return next((c for c, made in self.products.items() if stream in made), None)
+
+    def column(self, unit: str) -> bool:
+        return self.types.get(unit) in FOLD_COLUMNS or unit in self.products
+
+
+def read_fold_build(script: Path) -> FoldBuild:
+    """The fork's generated script, read by record_check's own code (it is never run, and
+    nothing of ``spec_loop`` is imported for it): the module-level calls of the template's
+    build helpers, as :data:`BUILD_HELPERS` binds them. A call that it cannot read raises
+    ``ValueError``."""
+    tree = ast.parse(Path(script).read_text(encoding="utf-8"))
+    kinds: dict[str, list[Any]] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "TYPES" for t in node.targets):
+            kinds = {str(k): list(v) for k, v in ast.literal_eval(node.value).items()}
+    build = FoldBuild({}, {}, [], {}, {})
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        for call in (n for n in ast.walk(node) if isinstance(n, ast.Call)):
+            helper = call.func.id if isinstance(call.func, ast.Name) else None
+            if helper not in BUILD_HELPERS:
+                continue
+            names = BUILD_HELPERS[helper]
+            if len(call.args) > len(names) or any(k.arg not in names for k in call.keywords):
+                raise ValueError(f"line {call.lineno}: {helper} with arguments record_check cannot bind")
+            bound = {**dict(zip(names, call.args)), **{str(k.arg): k.value for k in call.keywords}}
+            if helper == "add_unit":
+                given = bound["type_names"]
+                if isinstance(given, ast.Subscript) and isinstance(given.value, ast.Name) and given.value.id == "TYPES":
+                    listed = kinds.get(ast.literal_eval(given.slice)) or [None]
+                else:
+                    listed = list(ast.literal_eval(given)) or [None]
+                build.types[ast.literal_eval(bound["key"])] = str(listed[0])
+                continue
+            value = {k: ast.literal_eval(v) for k, v in bound.items()}
+            if helper == "add_stream":
+                build.names[value["key"]] = value["name"]
+            elif helper == "connect":
+                build.connections.append((value["unit_key"], value["stream_key"], value["role"]))
+            elif helper == "connect_column_feed":
+                place = {"stage": value.get("stage"), "position": value.get("position")}
+                build.feeds.setdefault(value["unit_key"], []).append((value["stream_key"], place))
+            else:
+                build.products.setdefault(value["unit_key"], {})[value["stream_key"]] = value["role"]
+    return build
+
+
+def _return_of(build: FoldBuild, column: str, feed: str, place: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The way from a column's feed back to a product of the same column, when the feed is a
+    drawn return; else None. Upstream through units that are not columns and have one inlet:
+    the first tee met is the way's tee (any number of outlets); every other unit has one
+    outlet. A way to the top needs a tee; a way to the bottoms a tee or a heater."""
+    products = build.products.get(column, {})
+    stream, tee, tee_outlet = feed, None, None
+    near: list[str] = []
+    far: list[str] = []
+    seen = {feed}
+    while stream not in products:
+        unit = build.producer(stream)
+        if unit is None or unit not in build.types or build.column(unit):
+            return None
+        inlets = build.inlets(unit)
+        if len(inlets) != 1:
+            return None
+        if build.types[unit] in FOLD_TEES and tee is None:
+            tee, tee_outlet = unit, stream
+        elif len(build.outlets(unit)) != 1:
+            return None
+        else:
+            (near if tee is None else far).append(unit)
+        stream = inlets[0]
+        if stream in seen:
+            return None
+        seen.add(stream)
+    role = products[stream]
+    heater = any(build.types[u] in HEATERS for u in near)
+    if not ((role in TOP_ROLES and tee) or (role == BOTTOM_ROLE and (tee or heater))):
+        return None
+    return {
+        "column": column, "returned": feed, "role": role, "tee": tee, "tee_outlet": tee_outlet,
+        "after": near if tee else [], "via": far if tee else near, "place": dict(place),
+    }
+
+
+def refold(build: FoldBuild, unit_view: Any, topology: Any) -> tuple[Any, Any, list[tuple[str, str]], list[str]]:
+    """The fold of the rule of amendment 20, 20.2.2, point 2, worked out by record_check's own
+    code: copies of step 7 and step 9 without each returned stream that the rule folds, the
+    folds (column, returned stream) and every return found that the rule does not fold, with
+    its reason. A folded return enters its column on tray stage 1 (no position); a tee with
+    one inlet makes it directly; the tee's inlet comes from the same column's distillate,
+    directly or through pumps and valves with one inlet and one outlet; the tee has another
+    outlet and makes no other return. Not worked out again: the stop on an answer with origin
+    ``user_added`` (a stage d0 that met it wrote no fold)."""
+    ways = [
+        way
+        for column, feeds in build.feeds.items()
+        for feed, place in feeds
+        if (way := _return_of(build, column, feed, place)) is not None
+    ]
+    tees = Counter(w["tee"] for w in ways if w["tee"])
+    view, topo = json.loads(json.dumps(unit_view)), json.loads(json.dumps(topology))
+    folds: list[tuple[str, str]] = []
+    unfolded: list[str] = []
+    for way in ways:
+        reason = None
+        if way["role"] == BOTTOM_ROLE:
+            reason = "a boil-up return"
+        elif way["role"] != FOLDED_ROLE:
+            reason = "the overhead vapour"
+        elif way["after"]:
+            reason = "a unit between the tee and the column"
+        elif any(build.types[u] not in FOLD_WAY for u in way["via"]):
+            reason = "a unit that is not a pump or a valve on the way"
+        elif way["place"].get("position") is not None:
+            reason = "it enters by a position"
+        elif way["place"].get("stage") != FOLD_STAGE:
+            reason = "it enters on another stage than 1"
+        elif not [s for s in build.outlets(way["tee"]) if s != way["tee_outlet"]]:
+            reason = "the tee has no other outlet"
+        elif tees[way["tee"]] > 1:
+            reason = "one tee makes two returns"
+        if reason:
+            unfolded.append(f"{way['column']} <- {way['returned']} ({reason})")
+            continue
+        key, tee, column = way["returned"], way["tee"], way["column"]
+        units = {str(u.get("unit_id")): u for u in view["units_unit_view"]}
+        for unit, side in ((tee, "streams_out"), (column, "streams_in")):
+            units[unit][side] = [e for e in units[unit][side] if str(e.get("id")) != key]
+        for unit, side in ((tee, "products"), (column, "feeds")):
+            topo["units"][unit][side].remove(build.names[key])
+        folds.append((column, key))
+    return view, topo, folds, unfolded
+
+
+def fold_problems(chain: ChainRun, fold: Mapping[str, Any], run_id: str) -> list[str]:
+    """Link 3 where ``d0_driver_<run_id>.json`` names a fold (20.2.2, point 10): (i) the
+    fork's case, step 7 and step 9 hash to the record's ``original`` entries; (ii) the three
+    folded copies hash to ``d0_record.json``'s ``inputs.hashes`` and to the record's
+    ``folded`` entries, and ``case_path`` names the copy; (iii) the fold, worked out again
+    from the fork's files by :func:`refold`, gives the folded copies (as parsed JSON)."""
+    problems: list[str] = []
+    folder = FORK_CASES / f"fold_{run_id}"
+    if str(fold.get("folder") or "").replace("\\", "/") != folder.as_posix():
+        problems.append(f"the fold record's folder is {fold.get('folder')!r}, not {folder.as_posix()}")
+    hashes = fold.get("hashes") or {}
+    original, folded = hashes.get("original") or {}, hashes.get("folded") or {}
+    cases = sorted((chain.run / FORK_CASES).glob("*.hsc"))
+    if len(cases) != 1:
+        problems.append(f"{len(cases)} built cases in {FORK_CASES.as_posix()}/, not one")
+    case = cases[0] if cases else None
+    fork_files = (("case", case), (UNIT_VIEW.name, chain.run / UNIT_VIEW), (TOPOLOGY.name, chain.run / TOPOLOGY))
+    for key, path in fork_files:
+        if path is None or original.get(key) != _sha(path):
+            problems.append(f"the fold record's hashes.original.{key} is not the fork's file")
+    inputs = chain.d0.get("inputs") or {}
+    d0_hashes = inputs.get("hashes") or {}
+    copies = (
+        ("case", "case", None if case is None else chain.run / folder / case.name),
+        ("unit_view", UNIT_VIEW.name, chain.run / folder / UNIT_VIEW.name),
+        ("topology", TOPOLOGY.name, chain.run / folder / TOPOLOGY.name),
+    )
+    for d0_key, record_key, path in copies:
+        digest = _sha(path)
+        if digest is None:
+            problems.append(f"no folded copy {record_key} in {folder.as_posix()}/")
+        elif d0_hashes.get(d0_key) != digest:
+            problems.append(f"d0_record.json: inputs.hashes.{d0_key} is not the folded copy's")
+        elif folded.get(record_key) != digest:
+            problems.append(f"the fold record's hashes.folded.{record_key} is not the folded copy's")
+    named = PureWindowsPath(str(inputs.get("case_path") or "")).parts[-2:]
+    if case is not None and named != (folder.name, case.name):
+        problems.append(f"d0_record.json: inputs.case_path does not name {folder.name}/{case.name}")
+    if _json_or(chain.run / folder / FOLD_FILE) != json.loads(json.dumps(fold)):
+        problems.append(f"{FOLD_FILE} is not the block fold of {D0_DRIVER.format(run_id=run_id)}")
+    if fold.get("not_folded"):
+        problems.append("the fold record lists returns not folded, and stage d0 went on")
+    try:
+        view, topo, folds, unfolded = refold(
+            read_fold_build(chain.run / BUILD_SCRIPT), _json(chain.run / UNIT_VIEW), _json(chain.run / TOPOLOGY)
+        )
+    except (OSError, ValueError, KeyError, TypeError, SyntaxError) as error:
+        return problems + [f"{NOT_REPRODUCED}: {type(error).__name__}: {error}"]
+    recorded = sorted((str(f.get("column")), str(f.get("returned"))) for f in fold.get("folds") or () if isinstance(f, Mapping))
+    if unfolded:
+        problems.append(f"{NOT_REPRODUCED}: returns that the rule does not fold: {'; '.join(unfolded)}")
+    if recorded != sorted(folds):
+        problems.append(f"{NOT_REPRODUCED}: the record folds {recorded}, the rule {sorted(folds)}")
+    if view != _json_or(chain.run / folder / UNIT_VIEW.name) or topo != _json_or(chain.run / folder / TOPOLOGY.name):
+        problems.append(
+            f"{NOT_REPRODUCED}: the folded step 7 and step 9 are not the fork's without the returned "
+            "stream(s) that the rule folds"
+        )
+    return problems
+
+
 def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tuple[int, str]]) -> list[dict[str, Any]]:
     """The lines of STRUCTURE.md 3.3, points 2 to 5: one per link, then the run ids, the
     record of the inputs, the chain run as a run of record and the two audits."""
@@ -984,20 +1235,38 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
 
     # links 3 to 6 and 12, in the chain run folder
     hashes = (chain.d0.get("inputs") or {}).get("hashes") or {}
-    problems = []
+    problems, notes = [], []
+    d0_run = chain.dirs.get("d0")
+    driver = _json_or(chain.run / D0_DRIVER.format(run_id=d0_run.name), {}) if d0_run is not None else {}
+    fold = (driver or {}).get("fold") if isinstance(driver, Mapping) else None
+    outputs = chain.run / FORK_CASES
+    subfolders = sorted(p.name for p in outputs.iterdir() if p.is_dir()) if outputs.is_dir() else []
+    folded_copy: dict[str, Path] = {}
+    if isinstance(fold, Mapping) and fold.get("folds") and d0_run is not None:
+        # the fold of a drawn reflux return (amendment 20, 20.2.2, point 10)
+        problems += fold_problems(chain, fold, d0_run.name)
+        notes.append(f"fold: {len(fold['folds'])} return(s) folded")
+        subfolders = [n for n in subfolders if n != f"fold_{d0_run.name}"]
+        folded_copy = {"unit_view": outputs / f"fold_{d0_run.name}" / UNIT_VIEW.name,
+                       "topology": outputs / f"fold_{d0_run.name}" / TOPOLOGY.name}
+    else:
+        for key, rel in (("unit_view", UNIT_VIEW), ("topology", TOPOLOGY)):
+            if hashes.get(key) != _sha(chain.run / rel):
+                problems.append(f"d0_record.json: inputs.hashes.{key} is not the fork record's {rel.as_posix()}")
+        built = {_sha(p) for p in outputs.glob("*.hsc")}
+        if not hashes.get("case") or hashes.get("case") not in built:
+            problems.append(f"d0_record.json: inputs.hashes.case is not a built case in {FORK_CASES.as_posix()}/")
+    if subfolders:
+        problems.append(f"{UNRECORDED}: {', '.join(subfolders)}")
     for key, rel in (("unit_view", UNIT_VIEW), ("topology", TOPOLOGY)):
-        if hashes.get(key) != _sha(chain.run / rel):
-            problems.append(f"d0_record.json: inputs.hashes.{key} is not the fork record's {rel.as_posix()}")
-    built = {_sha(p) for p in (chain.run / FORK_CASES).glob("*.hsc")}
-    if not hashes.get("case") or hashes.get("case") not in built:
-        problems.append(f"d0_record.json: inputs.hashes.case is not a built case in {FORK_CASES.as_posix()}/")
-    for key, rel in (("unit_view", UNIT_VIEW), ("topology", TOPOLOGY)):
-        if f"{key}_sha256" in taken and taken[f"{key}_sha256"] != _sha(chain.run / rel):
+        allowed = {_sha(chain.run / rel), _sha(folded_copy.get(key))} - {None}
+        if f"{key}_sha256" in taken and taken[f"{key}_sha256"] not in (allowed or {None}):
             problems.append(f"acceptance.json: {key}_sha256 is not the fork record's {rel.as_posix()}")
     for key, rel in BLOCK_FORK_FILES:  # the basis block names them too (B-S2's names)
-        if key in block_inputs and block_inputs[key] != _sha(chain.run / rel):
+        allowed = {_sha(chain.run / rel), _sha(folded_copy.get(key.removesuffix("_sha256")))} - {None}
+        if key in block_inputs and block_inputs[key] not in (allowed or {None}):
             problems.append(f"basis_block.json: inputs.{key} is not the fork record's {rel.as_posix()}")
-    out.append(_link(3, "the fork record", problems))
+    out.append(_link(3, "the fork record", problems, notes))
     problems = []
     basis_file = chain._file("basis", "basis_block.json")
     try:

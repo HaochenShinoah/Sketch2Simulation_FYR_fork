@@ -749,6 +749,7 @@ def _block_input(**values):
         (_block_input(unit_view_sha256="0" * 64), 3, "basis_block.json: inputs.unit_view_sha256 is not the fork record's"),
         (lambda r, c: (c.run / "fork" / "logs" / "step7_unit_view.json").write_text("{}", encoding="utf-8"), 3, "unit_view"),
         (lambda r, c: (c.run / "fork" / "outputs" / "drawing.hsc").write_bytes(b"x"), 3, "inputs.hashes.case"),
+        (lambda r, c: (c.run / "fork" / "outputs" / "fold_other").mkdir(), 3, "unrecorded files in fork/outputs"),
         (lambda r, c: c.basis.write_text(c.basis.read_text(encoding="utf-8") + " ", encoding="utf-8"), 4, "another basis_block.json"),
         (lambda r, c: (c.d0.parent / "completed.hsc").write_bytes(b"x"), 5, "completed.hsc does not hash"),
         (lambda r, c: c.write_log.write_text(c.write_log.read_text(encoding="utf-8") + "\n", encoding="utf-8"),
@@ -962,3 +963,221 @@ def test_the_bayesian_phase_after_an_incomplete_backbone_is_named(tmp_path):
     result = record.check()
     assert statuses(result)[7] == "fail"
     assert "search.json's densify_after_unresolved_backbone is not a record of runs" in details(result, 7)
+
+
+# -- link 3 and the fold of a drawn reflux return (amendment 20, 20.2.2, point 10) ----------
+#
+# A chain run after stage d0 folded a return, laid out as B-S1's note gives it (section H5):
+# the fork's build script, case, step 7 and step 9; fork/outputs/fold_<d0 run id>/ with the
+# folded step 7 and step 9, the folded copy of the case and fold_record.json; d0/<run
+# id>/d0_record.json with the folded copies' hashes; d0_driver_<run id>.json with the block
+# fold. Neutral ids (units Q1, Q2, ...; streams W1, W2, ...; HYSYS names U1, ... and N1, ...);
+# step 7 and step 9 are worked out from the build here, and the fold by hand. Nothing of
+# spec_loop is imported: record_check works the fold out with code of its own.
+
+FOLD_RUN = "20261202T000000Z-f0f0f0"
+FOLD_HEAD = """TYPES = {
+    "distillation": ["distillation"],
+    "teeop": ["teeop"],
+    "pumpop": ["pumpop"],
+    "valveop": ["valveop"],
+    "coolerop": ["coolerop"],
+}
+
+
+def connect(unit_key, stream_key, role):
+    connect("not", "read", "inside a helper")
+"""
+
+
+def fold_shape(way=(), stage=1):
+    """A column Q1 (its feed W1 on stage 5, its products W2, the distillate, and W3, the
+    bottoms) and a tee Q2 whose inlet comes from W2 through units of the types ``way``; the
+    tee's first outlet goes back to Q1 on ``stage``, its second goes on."""
+    units = [("Q1", "distillation"), ("Q2", "teeop")]
+    streams = ["W1", "W2", "W3"]
+    connections = []
+    stream = "W2"
+    for n, type_ in enumerate(way, 3):
+        units.append((f"Q{n}", type_))
+        connections.append((f"Q{n}", stream, "single_in"))
+        stream = f"W{len(streams) + 1}"
+        streams.append(stream)
+        connections.append((f"Q{n}", stream, "single_out"))
+    connections.append(("Q2", stream, "tee_in"))
+    returned, onward = f"W{len(streams) + 1}", f"W{len(streams) + 2}"
+    streams += [returned, onward]
+    connections += [("Q2", returned, "tee_out"), ("Q2", onward, "tee_out")]
+    feeds = [("Q1", "W1", 5), ("Q1", returned, stage)]
+    products = [("Q1", "W2", "distillate"), ("Q1", "W3", "bottoms")]
+    return {"units": units, "streams": streams, "connections": connections, "feeds": feeds,
+            "products": products, "returned": returned}
+
+
+def fold_script(shape, extra=()):
+    lines = [FOLD_HEAD]
+    lines += [f"add_unit({k!r}, {'U' + k[1:]!r}, TYPES[{t!r}])" for k, t in shape["units"]]
+    lines += [f"add_stream({s!r}, {'N' + s[1:]!r})" for s in shape["streams"]]
+    lines += [f"connect({u!r}, {s!r}, {r!r})" for u, s, r in shape["connections"]]
+    lines += [f"connect_column_feed({c!r}, {s!r}, stage={g!r})" for c, s, g in shape["feeds"]]
+    lines += [f"connect_column_product({c!r}, {s!r}, {r!r})" for c, s, r in shape["products"]]
+    return "\n".join([*lines, *extra]) + "\n"
+
+
+def fold_ir(shape):
+    """Step 7 and step 9 of the shape's build, in its order."""
+    ends = {s: {"from": None, "to": None} for s in shape["streams"]}
+    for unit, stream, role in shape["connections"]:
+        ends[stream]["to" if role.endswith("_in") else "from"] = unit
+    for column, stream, _ in shape["feeds"]:
+        ends[stream]["to"] = column
+    for column, stream, _ in shape["products"]:
+        ends[stream]["from"] = column
+    view, rows = [], {}
+    for key, _ in shape["units"]:
+        ins = [s for s in shape["streams"] if ends[s]["to"] == key]
+        outs = [s for s in shape["streams"] if ends[s]["from"] == key]
+        view.append({
+            "unit_id": key,
+            "unit_name": "U" + key[1:],
+            "streams_in": [{"id": s, "name": "N" + s[1:], "from_unit": ends[s]["from"]} for s in ins],
+            "streams_out": [{"id": s, "name": "N" + s[1:], "to_unit": ends[s]["to"]} for s in outs],
+        })
+        rows[key] = {"name": "U" + key[1:], "feeds": ["N" + s[1:] for s in ins], "products": ["N" + s[1:] for s in outs]}
+    return {"units_unit_view": view}, {"units": rows, "failed": [], "notes": []}
+
+
+def without_stream(view, topology, key):
+    """Step 7 and step 9 with the stream ``key`` taken out by hand."""
+    view, topology = json.loads(json.dumps(view)), json.loads(json.dumps(topology))
+    for unit in view["units_unit_view"]:
+        for side in ("streams_in", "streams_out"):
+            unit[side] = [e for e in unit[side] if e["id"] != key]
+    for row in topology["units"].values():
+        for side in ("feeds", "products"):
+            row[side] = [n for n in row[side] if n != "N" + key[1:]]
+    return view, topology
+
+
+def fold_chain(tmp_path, *, way=(), stage=1, edit=None, extra=()):
+    shape = fold_shape(way, stage)
+    run = tmp_path / "chain"
+    outputs, logs = run / "fork" / "outputs", run / "fork" / "logs"
+    outputs.mkdir(parents=True)
+    (outputs / "hysys_combined_latest.py").write_text(fold_script(shape, extra), encoding="utf-8")
+    case = outputs / "U1.hsc"
+    case.write_bytes(b"SYNTHETIC built case")
+    view, topology = fold_ir(shape)
+    write_json(logs / "step7_unit_view.json", view)
+    write_json(logs / "step9_topology.json", topology)
+    folded_view, folded_topology = without_stream(view, topology, shape["returned"])
+    if edit is not None:
+        edit(folded_view, folded_topology)
+    folder = outputs / f"fold_{FOLD_RUN}"
+    write_json(folder / "step7_unit_view.json", folded_view)
+    write_json(folder / "step9_topology.json", folded_topology)
+    (folder / case.name).write_bytes(b"SYNTHETIC folded copy of the built case")
+    names = ("step7_unit_view.json", "step9_topology.json")
+    hashes = {
+        "original": {"case": _sha(case), **{n: _sha(logs / n) for n in names}},
+        "folded": {"case": _sha(folder / case.name), **{n: _sha(folder / n) for n in names}},
+    }
+    block = {
+        "rule": {"id": "reflux_fold", "version": 1},
+        "folds": [{"column": "Q1", "returned": shape["returned"], "tee": "Q2", "stage": stage}],
+        "not_folded": [],
+        "folder": f"fork/outputs/{folder.name}",
+        "hashes": hashes,
+        "structure": [],
+    }
+    write_json(folder / rc.FOLD_FILE, block)
+    folded = hashes["folded"]
+    inputs = {
+        "case_path": f"{folder.name}/{case.name}",
+        "hashes": {"case": folded["case"], "unit_view": folded[names[0]], "topology": folded[names[1]]},
+    }
+    write_json(run / "d0" / FOLD_RUN / "d0_record.json", {"inputs": inputs})
+    write_json(run / rc.D0_DRIVER.format(run_id=FOLD_RUN), {"fold": block})
+    return run
+
+
+def fold_link(run):
+    from types import SimpleNamespace
+
+    found = rc.chain_links(SimpleNamespace(launchers=[]), rc.ChainRun(run), lambda args: (1, ""))
+    (line,) = [entry for entry in found if entry["link"] == 3]
+    return line
+
+
+def edit_block(run, change):
+    """Change the fold block in d0_driver_<run id>.json and in fold_record.json alike."""
+    driver = run / rc.D0_DRIVER.format(run_id=FOLD_RUN)
+    data = json.loads(driver.read_text(encoding="utf-8"))
+    change(data["fold"])
+    write_json(driver, data)
+    write_json(run / "fork" / "outputs" / f"fold_{FOLD_RUN}" / rc.FOLD_FILE, data["fold"])
+
+
+def _drop_the_onward_stream(view, topology):
+    (tee,) = [u for u in view["units_unit_view"] if u["unit_id"] == "Q2"]
+    tee["streams_out"] = []
+
+
+@pytest.mark.parametrize("way", [(), ("pumpop",), ("valveop", "pumpop")])
+def test_link_3_reproduces_a_fold_of_the_rule(tmp_path, way):
+    line = fold_link(fold_chain(tmp_path, way=way))
+    assert line["status"] == rc.PASS, line["details"]
+    assert line["details"] == ["fold: 1 return(s) folded"]
+
+
+def test_link_3_refuses_a_fold_that_removes_anything_else(tmp_path):
+    line = fold_link(fold_chain(tmp_path, edit=_drop_the_onward_stream))
+    assert line["status"] == rc.FAIL
+    assert any(d.startswith("fold not reproduced: the folded step 7 and step 9") for d in line["details"]), line
+
+
+@pytest.mark.parametrize(
+    ("way", "stage", "why"),
+    [((), 5, "another stage than 1"), (("coolerop",), 1, "not a pump or a valve")],
+)
+def test_link_3_refuses_a_fold_that_the_rule_does_not_make(tmp_path, way, stage, why):
+    line = fold_link(fold_chain(tmp_path, way=way, stage=stage))
+    assert line["status"] == rc.FAIL
+    assert any(d.startswith("fold not reproduced: returns that the rule does not fold") and why in d
+               for d in line["details"]), line
+
+
+@pytest.mark.parametrize(
+    ("damage", "words"),
+    [
+        (lambda run: edit_block(run, lambda b: b["hashes"]["original"].update(case="0" * 64)),
+         "hashes.original.case is not the fork's file"),
+        (lambda run: edit_block(run, lambda b: b["hashes"]["folded"].update({"step9_topology.json": "0" * 64})),
+         "hashes.folded.step9_topology.json is not the folded copy's"),
+        (lambda run: edit_block(run, lambda b: b.update(folder="fork/outputs/fold_other")),
+         "the fold record's folder is"),
+        (lambda run: edit_block(run, lambda b: b.update(not_folded=[{"code": "drawn_reflux_return"}])),
+         "lists returns not folded"),
+        (lambda run: edit_block(run, lambda b: b["folds"].append({"column": "Q1", "returned": "W1"})),
+         "fold not reproduced: the record folds"),
+        (lambda run: write_json(run / "fork" / "outputs" / f"fold_{FOLD_RUN}" / rc.FOLD_FILE, {"another": "record"}),
+         "fold_record.json is not the block fold of"),
+        (lambda run: write_json(run / "d0" / FOLD_RUN / "d0_record.json", {"inputs": {"hashes": {}}}),
+         "d0_record.json: inputs.hashes.case is not the folded copy's"),
+        (lambda run: (run / "fork" / "outputs" / "fold_other").mkdir(), "unrecorded files in fork/outputs: fold_other"),
+    ],
+)
+def test_link_3_checks_the_fold_record_and_its_copies(tmp_path, damage, words):
+    run = fold_chain(tmp_path)
+    damage(run)
+    line = fold_link(run)
+    assert line["status"] == rc.FAIL and any(words in d for d in line["details"]), line
+
+
+def test_link_3_reads_the_build_with_its_own_code_and_refuses_what_it_cannot_bind(tmp_path):
+    build = rc.read_fold_build(fold_chain(tmp_path / "a") / "fork" / "outputs" / "hysys_combined_latest.py")
+    assert build.types["Q2"] == "teeop" and build.feeds["Q1"][1][1] == {"stage": 1, "position": None}
+    assert ("not", "read", "inside a helper") not in build.connections  # helpers are skipped
+    line = fold_link(fold_chain(tmp_path / "b", extra=("connect('Q2', 'W9', 'tee_out', 'one too many')",)))
+    assert line["status"] == rc.FAIL
+    assert any(d.startswith("fold not reproduced: ValueError") for d in line["details"]), line
