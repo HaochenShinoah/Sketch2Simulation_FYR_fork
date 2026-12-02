@@ -41,6 +41,8 @@ import argparse
 import copy
 import dataclasses
 import datetime as dt
+import inspect
+from dataclasses import dataclass
 import json
 import math
 import os
@@ -107,6 +109,14 @@ EXIT_DEADLINE = 6
 EXIT_BASE = 7
 EXIT_ASK = 8
 EXIT_F1 = 9
+EXIT_A4_STOP = 10
+EXIT_NOT_OF_RECORD = 11
+
+AGENTS_DIR = "agents"
+SUMMARY_FILE = "summary.json"
+LLM_TIMEOUT_ENV = "S2S_LLM_TIMEOUT"
+"""The environment variable behind ``sketch2sim.config.LLM_TIMEOUT``: with ``--live-llm``
+it must not be longer than the pin's longest deadline (amendment 6, A-S1 item 3)."""
 
 SIZING_FAILED = "sizing_failed"
 """The failure class of a converged point whose CapEx estimate cannot be computed."""
@@ -637,6 +647,72 @@ def science_reads(engine: Any, base: pb.PlainBase) -> dict[str, dict[str, Read]]
     return plan
 
 
+# -- the agents behind one seam (brief step 7; amendment 6, A-S1 item 3) ------------------
+
+
+class NotOfRecord(e1.EvaluatorStop):
+    """With the switch for the tries of record: A1, A2 or A3 took its fallback, so the
+    run cannot count; it ends at once (exit 11) and is kept as a step."""
+
+
+@dataclass(frozen=True)
+class AgentHooks:
+    """The agents behind one seam, so the launcher's wiring is tested with stand-ins and
+    the real modules (B-S2's A1 to A3 and ``summarize``; A-S3's A4 observer) come with
+    the merge. A1's, A2's and A3's outcomes carry ``source``, ``call_id`` and
+    ``fallback_reason``; the launcher writes no prompt and no DEFAULT rule."""
+
+    context: Callable[[Path, bool], Any]
+    propose_variables: Callable[[Path, Path | None, Any], tuple[Mapping[str, Any], Any]]
+    make_e4_chooser: Callable[[Any], Callable[..., Any]]
+    write_tradeoff: Callable[[Path, Sequence[Mapping[str, Any]], str, Any], Any]
+    summarize: Callable[[Path], Mapping[str, Any]]
+    llm_timeout_s: float
+    pin_deadlines_s: Mapping[str, float]
+    make_observer: Callable[..., Any] | None = None
+
+
+def default_agent_hooks() -> AgentHooks:
+    """B-S2's agents and harness (A-S3's observer is added in the A4 part): refused
+    while they are not on this tree."""
+    try:
+        from sketch2sim.optim.agents import _harness, a1_variables, a2_strategy, a3_tradeoff
+    except ImportError as error:
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"--agents on: B-S2's agents are not on this tree ({error}); they arrive "
+            "with merge 1",
+        ) from None
+    from sketch2sim import config
+
+    def propose(base_folder: Path, skeleton: Path | None, ctx: Any) -> tuple[Mapping, Any]:
+        inputs = a1_variables.load_base_inputs(base_folder, skeleton)
+        result = a1_variables.propose(inputs, ctx, reader=None)  # base values: see A1
+        return result.variables_json, result.outcome
+
+    def tradeoff(folder: Path, rows: Sequence[Mapping], base_case_id: str, ctx: Any) -> Any:
+        return a3_tradeoff.write_tradeoff(folder, rows, base_case_id, ctx).outcome
+
+    return AgentHooks(
+        context=lambda log_dir, live: _harness.AgentContext(log_dir=log_dir, live=live),
+        propose_variables=propose,
+        make_e4_chooser=a2_strategy.make_e4_chooser,
+        write_tradeoff=tradeoff,
+        summarize=_harness.summarize,
+        llm_timeout_s=float(config.LLM_TIMEOUT),
+        pin_deadlines_s={k: float(v.deadline_s) for k, v in _harness.AGENT_PIN.items()},
+    )
+
+
+def _outcome_record(outcome: Any) -> dict[str, Any]:
+    return {
+        "source": getattr(outcome, "source", None),
+        "call_id": getattr(outcome, "call_id", None),
+        "fallback_reason": getattr(outcome, "fallback_reason", None),
+        "tries": getattr(outcome, "tries", None),
+    }
+
+
 def _summary_line(**fields: Any) -> str:
     return json.dumps(fields, ensure_ascii=True, default=str)
 
@@ -669,6 +745,8 @@ def run(
     progress_note: str | os.PathLike[str] | None = None,
     agents: bool = False,
     live_llm: bool = False,
+    try_of_record: bool = False,
+    agent_hooks: AgentHooks | None = None,
     stream: str = "A-S1",
     command: str = "run_search.run",
     echo: Callable[[str], Any] = print,
@@ -733,6 +811,8 @@ def run(
             progress_note=Path(progress_note) if progress_note is not None else None,
             agents=agents,
             live_llm=live_llm,
+            try_of_record=try_of_record,
+            agent_hooks=agent_hooks,
             stream=stream,
             command=command,
             echo=echo,
@@ -791,13 +871,31 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         raise _Refused(EXIT_SETTINGS, "--deadline-min is a number of minutes above 0")
     if a["costing"] not in (*COSTINGS, "injected"):
         raise _Refused(EXIT_SETTINGS, f"--costing is one of {', '.join(COSTINGS)}")
-    if a["agents"] or a["live_llm"]:
-        raise _Refused(
-            EXIT_SETTINGS,
-            "--agents on and --live-llm wait for step 7 (B-S2's agents and A-S3's chooser)",
-        )
-    if a["variables"] is None:  # A1 proposes them only with --agents on (amendment 3)
+    agents = bool(a["agents"])
+    if a["live_llm"] and not agents:
+        raise _Refused(EXIT_SETTINGS, "--live-llm needs --agents on")
+    if a["try_of_record"] and not agents:
+        raise _Refused(EXIT_SETTINGS, "--try-of-record needs --agents on")
+    if a["variables"] is None and not agents:  # A1 proposes them (amendment 3, item 2)
         raise _Refused(EXIT_SETTINGS, "--variables is required with --agents off")
+    hooks: AgentHooks | None = None
+    if agents:
+        hooks = a["agent_hooks"] or default_agent_hooks()
+        if a["live_llm"]:
+            longest = max(hooks.pin_deadlines_s.values())
+            if hooks.llm_timeout_s > longest:
+                raise _Refused(
+                    EXIT_SETTINGS,
+                    f"--live-llm: the client's time limit ({hooks.llm_timeout_s:g} s) is "
+                    f"longer than the pin's longest deadline ({longest:g} s): set "
+                    f"{LLM_TIMEOUT_ENV}={longest:g} in the shell and start again",
+                )
+        if a["arm"] == "engine" and "e4_chooser" not in inspect.signature(engine_search).parameters:
+            raise _Refused(
+                EXIT_SETTINGS,
+                "--agents on: the engine on this tree takes no e4_chooser (A-S3's hook "
+                "arrives with merge 1)",
+            )
     fork = a["fork"] or fork_root()
     marker = a["marker"] or default_marker(fork)
     held = LightGate(marker, (), stream="", command="", deadline="").foreign_markers()
@@ -815,6 +913,28 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         pb.check_run_name(run_folder.name, "the run folder's name")
     except pb.PlainBaseError as error:
         raise _Refused(EXIT_RUN_FOLDER, str(error)) from None
+
+    # A1, once per run folder, before the variables are parsed: the --variables file is
+    # its skeleton; the written <run folder>/variables.json is what the search uses, and
+    # a resume reuses it without calling A1 again
+    ctx = None
+    if hooks is not None:
+        ctx = hooks.context(run_folder / AGENTS_DIR, bool(a["live_llm"]))
+        written = run_folder / "variables.json"
+        if written.exists():
+            state["agents"] = {"A1": {"source": "reused", "file": str(written)}}
+        else:
+            (run_folder / AGENTS_DIR).mkdir(parents=True, exist_ok=True)
+            data, outcome = hooks.propose_variables(base.folder, a["variables"], ctx)
+            write_json_atomic(written, data)
+            state["agents"] = {"A1": _outcome_record(outcome)}
+            if a["try_of_record"] and getattr(outcome, "source", None) != "llm":
+                raise _Refused(
+                    EXIT_NOT_OF_RECORD,
+                    "try of record: A1 took its fallback "
+                    f"({getattr(outcome, 'fallback_reason', None)}); the run is a step",
+                )
+        a["variables"] = written
 
     # the variables (the file the search uses)
     try:
@@ -922,6 +1042,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "verify_front": a["verify_front"],
             "costing": a["costing"],
             "dry_run": a["dry_run"],
+            "agents": agents,
+            "live_llm": bool(a["live_llm"]),
+            "try_of_record": bool(a["try_of_record"]),
+            "agent_outcomes": state.get("agents"),
         }
     )
 
@@ -1109,6 +1233,25 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     f"no hypervolume frame from the base row ({error}): ask Haochen"
                 ) from None
 
+    def a2_chooser(inner: Callable[..., Any]) -> Callable[..., Any]:
+        """A2's chooser, its source kept for the record; with the switch for tries of
+        record a fallback ends the run at once (amendment 6, A-S1 item 3)."""
+
+        def chooser(result: Any, chosen_spec: Any) -> Any:
+            e4 = inner(result, chosen_spec)
+            source = getattr(e4, "source", None)
+            state.setdefault("agents", {})["A2"] = {
+                "source": source,
+                "rules": dict(getattr(e4, "rules", None) or {}),
+            }
+            if a["try_of_record"] and source != "llm":
+                raise NotOfRecord(
+                    f"try of record: A2 took its fallback (source {source!r}); the run is a step"
+                )
+            return e4
+
+        return chooser
+
     def with_paper(search: Callable[..., Any]) -> Callable[..., Any]:
         def call(evaluate: Callable[[e1.Request], Any], rows: Callable[[], Any], **kwargs: Any) -> Any:
             def seen() -> list[Mapping[str, Any]]:
@@ -1183,6 +1326,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 if evaluator.search_identity != identity:
                     raise e1.EvaluatorError("E1 verified a different search identity")
                 if arm == "engine":
+                    chooser_kwargs: dict[str, Any] = {}
+                    if hooks is not None:  # A2 through A-S3's e4_chooser
+                        chooser_kwargs["e4_chooser"] = a2_chooser(hooks.make_e4_chooser(ctx))
                     result = monitor.guarded_search(
                         guard,
                         evaluator,
@@ -1195,6 +1341,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         search_identity=identity,
                         settings_sha256=settings["sha256"],
                         missing=engine.missing_by_objective,
+                        **chooser_kwargs,
                     )
                     state["stop_rule"] = result.stop_rule
                 else:
@@ -1213,6 +1360,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             folder.update_invocation(ended=f"stop: wall deadline reached ({deadline_min} min); resumable")
         except AskHaochen as stopped:
             code, message = EXIT_ASK, f"stop: {stopped}"
+            folder.update_invocation(ended=f"stop: {stopped}")
+        except NotOfRecord as stopped:
+            code, message = EXIT_NOT_OF_RECORD, f"stop: {stopped}"
             folder.update_invocation(ended=f"stop: {stopped}")
         except monitor.ErrorExit as error:
             code, message = EXIT_ERROR, f"error exit: {error.kind}: {error.message}"
@@ -1261,6 +1411,26 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 code = EXIT_F1
                 message = f"the search is stored; F1/F2 did not finish: {f1_error}"
                 folder.update_invocation(ended=f"stop: F1/F2 failed: {f1_error}")
+            # A3 after F1, once per search folder (also when the same command runs again
+            # on a finished folder that holds no A3 record)
+            if hooks is not None and outcome is not None and code == EXIT_DONE:
+                if (search_dir / "a3_tradeoff.json").exists():
+                    state.setdefault("agents", {})["A3"] = {"source": "stored"}
+                else:
+                    try:
+                        a3 = hooks.write_tradeoff(
+                            search_dir, e1.Ledger(search_dir).rows, base_case_id, ctx
+                        )
+                    except ValueError as error:  # A3's own refusal (no verified point)
+                        state.setdefault("agents", {})["A3"] = {"not_run": str(error)}
+                    else:
+                        state.setdefault("agents", {})["A3"] = _outcome_record(a3)
+                        if a["try_of_record"] and getattr(a3, "source", None) != "llm":
+                            code, message = (
+                                EXIT_NOT_OF_RECORD,
+                                "stop: try of record: A3 took its fallback; the run is a step",
+                            )
+                            folder.update_invocation(ended=message)
     finally:
         changed = light.close()
     if changed:
@@ -1321,6 +1491,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "code_commit": commit,
         "code_dirty": dirty,
     }
+    if hooks is not None:  # the counts of every agent call (B-S2's summarize)
+        counts = hooks.summarize(run_folder / AGENTS_DIR)
+        write_json_atomic(run_folder / AGENTS_DIR / SUMMARY_FILE, counts)
+        summary["agents"] = {"outcomes": state.get("agents"), "summary": counts}
     paper_log.write_summary(search_dir, summary)
     if code == EXIT_DONE:
         folder.update_invocation(ended=f"done: {arm} search, stop {state['stop_rule']}")
@@ -1380,6 +1554,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--agents", choices=("off", "on"), default="off")
     parser.add_argument("--live-llm", action="store_true")
+    parser.add_argument(
+        "--try-of-record",
+        action="store_true",
+        help="end the run at once when A1, A2 or A3 takes its fallback (or A4 at the "
+        "crash trigger): no HYSYS time on a run that cannot count",
+    )
     args = parser.parse_args(argv)
     optimizer: dict[str, str] = {}
     for item in args.optimizer or ():
@@ -1418,6 +1598,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         stream=args.stream,
         agents=args.agents == "on",
         live_llm=args.live_llm,
+        try_of_record=args.try_of_record,
         command=" ".join(["python -m sketch2sim.optim.run_search", *(argv or sys.argv[1:])]),
     )
 

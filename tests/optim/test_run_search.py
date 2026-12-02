@@ -12,6 +12,7 @@ version set and three SYNTHETIC objectives from the fake's duties) and ``FrameSt
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import itertools
 import json
@@ -576,6 +577,170 @@ def test_a_flat_plain_base_end_to_end_through_f1_and_f2(tmp_path, with_report_so
         assert front["finished"] is False
         assert "F2 requires design_basis.json" in notes
         assert "F2 requires modelling_register.json" in notes
+
+
+# -- step 7: the agents behind the seam (stand-ins; no model call) -------------------------
+
+
+class StubAgents:
+    """Stand-ins with the shapes of B-S2's agents: A1's variables (the fixture's handles
+    and the fake's boxes), A2's chooser (default_e4's fields under the given source),
+    A3's record, and summarize."""
+
+    def __init__(self, a1="llm", a2="llm", a3="llm"):
+        self.sources = {"A1": a1, "A2": a2, "A3": a3}
+        self.calls = {"A1": 0, "A2": 0, "A3": 0}
+
+    def hooks(self, timeout=600.0):
+        return rs.AgentHooks(
+            context=lambda log_dir, live: types_ns(log_dir=log_dir, live=live),
+            propose_variables=self.propose,
+            make_e4_chooser=self.make_chooser,
+            write_tradeoff=self.tradeoff,
+            summarize=lambda log_dir: {k: {"calls": v} for k, v in self.calls.items()},
+            llm_timeout_s=timeout,
+            pin_deadlines_s={"A1": 600.0, "A2": 300.0, "A3": 600.0, "A4": 120.0},
+        )
+
+    def outcome(self, agent):
+        source = self.sources[agent]
+        return types_ns(
+            source=source, call_id=f"{agent}-1", tries=1,
+            fallback_reason=None if source == "llm" else "rejected_3",
+        )
+
+    def propose(self, base_folder, skeleton, ctx):
+        self.calls["A1"] += 1
+        data = h.variables_json(held=HELD)
+        for v in data["variables"]:
+            v["provenance"] = "derived:A1 stand-in (the fake's test box)"
+        return data, self.outcome("A1")
+
+    def make_chooser(self, ctx):
+        from sketch2sim.optim.engine.config import default_e4
+
+        def chooser(result, spec):
+            self.calls["A2"] += 1
+            e4 = default_e4(result, spec)
+            rules = {**e4.rules, "kept": "A2: stand-in"}
+            return dataclasses.replace(e4, source=self.sources["A2"], rules=rules)
+
+        return chooser
+
+    def tradeoff(self, folder, rows, base_case_id, ctx):
+        self.calls["A3"] += 1
+        (Path(folder) / "a3_tradeoff.json").write_text(
+            json.dumps({"source": self.sources["A3"]}), encoding="utf-8"
+        )
+        return self.outcome("A3")
+
+
+def types_ns(**kwargs):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(**kwargs)
+
+
+@pytest.fixture
+def chooser_hook(monkeypatch):
+    """A-S3's e4_chooser keyword (sprint/a-s3-hook) is not on this branch before merge 1:
+    a test-only shim routes the engine's default_e4 to the chooser, as the hook does."""
+    from sketch2sim.optim.engine import loop
+
+    real = loop.run_search
+
+    def run_search(evaluate, rows, *, e4_chooser=None, **kwargs):
+        if e4_chooser is not None:
+            monkeypatch.setattr(loop, "default_e4", e4_chooser)
+        return real(evaluate, rows, **kwargs)
+
+    monkeypatch.setattr(rs, "engine_search", run_search)
+
+
+def test_agents_on_through_the_seam(tmp_path, chooser_hook):
+    case = Case(tmp_path, budget=12)
+    agents = StubAgents()
+    code = case.run(arm="engine", agents=True, variables=None, agent_hooks=agents.hooks())
+    assert code == 0, case.output
+    run = case.runs / "cs4_s1_test"
+    written = run / "variables.json"
+    assert written.is_file() and agents.calls["A1"] == 1
+    assert agents.calls["A2"] == 1 and agents.calls["A3"] == 1  # A2 after Morris, A3 after F1
+    assert case.paper()[0]["variables_sha256"] == pb.sha256_file(written)
+    record = json.loads((case.search_dir() / "search.json").read_text(encoding="utf-8"))
+    assert record["e4"]["source"] == "llm" and record["e4"]["rules"]["kept"].startswith("A2:")
+    summary = case.summary()
+    assert summary["agents"]["outcomes"]["A1"]["source"] == "llm"
+    assert summary["agents"]["outcomes"]["A3"]["source"] == "llm"
+    assert json.loads((run / "agents" / "summary.json").read_text(encoding="utf-8"))["A1"] == {"calls": 1}
+    launcher = case.manifest()["invocations"][-1]["launcher"]
+    assert launcher["agents"] is True and launcher["try_of_record"] is False
+
+
+def test_a1_runs_once_per_run_folder_and_a_resume_reuses_its_file(tmp_path, chooser_hook):
+    case = Case(tmp_path, budget=10)
+    agents = StubAgents()
+    assert case.run(arm="random", agents=True, variables=None, agent_hooks=agents.hooks()) == 0
+    first = (case.runs / "cs4_s1_test" / "variables.json").read_bytes()
+    assert case.run(arm="random", seed=2, agents=True, variables=None, agent_hooks=agents.hooks()) == 0
+    assert agents.calls["A1"] == 1
+    assert (case.runs / "cs4_s1_test" / "variables.json").read_bytes() == first
+
+
+@pytest.mark.parametrize("agent", ["A1", "A2", "A3"])
+def test_a_try_of_record_ends_on_a_fallback(tmp_path, chooser_hook, agent):
+    case = Case(tmp_path, budget=12)
+    agents = StubAgents(**{agent.lower(): "fallback" if agent != "A2" else "default"})
+    standin = h.StandIn()
+    code = case.run(
+        arm="engine", agents=True, variables=None, agent_hooks=agents.hooks(),
+        try_of_record=True, standin=standin,
+    )
+    assert code == 11
+    assert any(f"{agent} took its fallback" in o for o in case.output)
+    if agent == "A1":
+        assert standin.sessions == []  # no HYSYS time on a run that cannot count
+    else:
+        assert "try of record" in case.manifest()["invocations"][-1]["ended"]
+
+
+def test_without_the_switch_a_fallback_is_listed_and_the_run_goes_on(tmp_path, chooser_hook):
+    case = Case(tmp_path, budget=12)
+    agents = StubAgents(a1="fallback", a2="default")
+    code = case.run(arm="engine", agents=True, variables=None, agent_hooks=agents.hooks())
+    assert code == 0
+    outcomes = case.summary()["agents"]["outcomes"]
+    assert outcomes["A1"]["source"] == "fallback" and outcomes["A2"]["source"] == "default"
+
+
+def test_live_calls_need_the_agents_and_a_short_client_time_limit(tmp_path, chooser_hook):
+    case = Case(tmp_path)
+    assert case.run(live_llm=True) == 2
+    assert any("--live-llm needs --agents on" in o for o in case.output)
+    agents = StubAgents()
+    case.output.clear()
+    assert case.run(agents=True, live_llm=True, agent_hooks=agents.hooks(timeout=3600.0)) == 2
+    assert any("S2S_LLM_TIMEOUT=600" in o for o in case.output)
+    assert agents.calls["A1"] == 0  # refused before A1
+    assert case.run(
+        "ok", agents=True, live_llm=True, agent_hooks=agents.hooks(timeout=600.0), dry_run=True
+    ) == 0
+
+
+def test_the_agents_need_the_engine_hook_and_b_s2s_modules(tmp_path, monkeypatch):
+    import sys
+
+    def no_hook(evaluate, rows, **kwargs):
+        raise AssertionError("not reached")
+
+    monkeypatch.setattr(rs, "engine_search", no_hook)
+    case = Case(tmp_path)
+    assert case.run(agents=True, variables=None, agent_hooks=StubAgents().hooks()) == 2
+    assert any("takes no e4_chooser" in o for o in case.output)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", None)
+    case.output.clear()
+    assert case.run(arm="random", agents=True, variables=None) == 2
+    assert any("B-S2's agents are not on this tree" in o for o in case.output)
 
 
 # -- the deadline and the resume -------------------------------------------------------------
