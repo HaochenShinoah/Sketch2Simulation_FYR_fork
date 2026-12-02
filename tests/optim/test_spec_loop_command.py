@@ -590,3 +590,38 @@ def test_the_account_stands_in_the_marker_and_the_code_path_in_the_record(setup)
     assert entry["sketch2sim_file"].endswith("__init__.py")
     written = [e for e in _log(folder) if e["event"] == "marker_written"]
     assert written and not marker.exists()
+
+
+def test_after_its_kill_the_watchdog_waits_for_its_own_hysys_to_end(setup, monkeypatch):
+    """Task 6 on HYSYS: one look 1.5 s after the kill still saw the process, which ended
+    a few seconds later. The watchdog now looks until it has ended (or its wait ends)."""
+    tmp_path, hooks, world, folder, marker, argv = _built(setup)
+    hooks.timer = timers = ManualTimers()
+    hooks.session_factory = lambda log: _Session(world.table)
+    monkeypatch.setattr(command.Watchdog, "KILL_POLL_S", 0.0)
+    table, looks = world.table, []
+    real_entries = table.entries
+
+    def slow_kill(pid, started):
+        table.kills.append((pid, started))
+        return False  # the process is still listed after the kill ...
+
+    def entries(pids):
+        looks.append(1)
+        if len(looks) == 3:  # ... and has ended at the third look
+            table.threads.pop(4242, None)
+        return real_entries(pids)
+
+    monkeypatch.setattr(table, "kill", slow_kill)
+    monkeypatch.setattr(table, "entries", entries)
+    monkeypatch.setattr(
+        command.d0_driver, "run", lambda session, **kwargs: timers.fire_running()
+    )
+    with pytest.raises(command.WallExit) as ended:
+        command.main([*argv, "--stage", "d0"], hooks=hooks)
+    assert ended.value.code == command.EXIT["wall"]
+    events = {e["event"]: e for e in _log(folder)}
+    assert (
+        events["wall_kill"]["gone"] is True and events["wall_kill_looks"]["looks"] >= 2
+    )
+    assert not (folder / "hysys_left.json").exists() and not marker.exists()

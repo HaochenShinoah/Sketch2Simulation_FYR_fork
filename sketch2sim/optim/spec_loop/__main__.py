@@ -436,6 +436,7 @@ class Watchdog:
         self.seconds = float(seconds)
         self.folder, self.log, self.gate = folder, log, gate
         self._timer_factory, self.exit_fn, self.clock = timer, exit_fn, clock
+        self.sleep: Callable[[float], None] = time.sleep
         self.kill_tree = kill_tree or kill_process_tree
         self.lock = threading.Lock()
         self.ended = threading.Event()
@@ -485,18 +486,39 @@ class Watchdog:
             self.ended.set()
             self.exit_fn(code)
 
+    KILL_WAIT_S = 30.0
+    """How long the watchdog looks for its own HYSYS to end after its kill: the session's
+    own ``kill_wait_s`` (task 6 on HYSYS: one look 1.5 s after the kill still saw the
+    process, which had ended a few seconds later)."""
+    KILL_POLL_S = 2.0
+
     def _own_gone(self, session: Any, pid: int, started: int) -> bool:
         try:
             session.processes.kill(pid, started)
-            now = census(session.processes)
         except Exception as error:  # noqa: BLE001 - counted as still running
             self.log("wall_kill_failed", error_record(error))
             return False
-        if now.error is not None:
-            return False
-        if pid in now.started and now.started[pid] != started:
-            return True  # another process has the PID now
-        return pid not in now.running and pid not in now.unreadable
+        deadline = self.clock() + self.KILL_WAIT_S
+        looks = 0
+        while True:
+            looks += 1
+            try:
+                now = census(session.processes)
+            except Exception as error:  # noqa: BLE001 - counted as still running
+                self.log("wall_kill_failed", error_record(error))
+                return False
+            if now.error is None:
+                if pid in now.started and now.started[pid] != started:
+                    gone = True  # another process has the PID now
+                else:
+                    gone = pid not in now.running and pid not in now.unreadable
+                if gone:
+                    self.log("wall_kill_looks", {"pid": pid, "looks": looks})
+                    return True
+            if self.clock() >= deadline:
+                self.log("wall_kill_looks", {"pid": pid, "looks": looks, "gone": False})
+                return False
+            self.sleep(self.KILL_POLL_S)
 
     def _end(self) -> int:
         session = self.session
