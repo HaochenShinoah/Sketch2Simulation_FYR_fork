@@ -1160,3 +1160,67 @@ def test_a_final_pair_out_of_reach_at_a_held_reflux_ratio_ends_unsolved(chain):
     final = [r for r in rounds if r.get("action") == "final_pair"]
     assert final and final[0]["report"]["unconverged_columns"]
     assert [r["kind"] for r in result["repairs"]][-1] == "stop"
+
+
+# -- R-S1's request 13 (a), 2 December: the utility of a heater or cooler after the solve ---
+
+
+def _workbook_utilities():
+    from sketch2sim.optim.spec_loop import d0_driver
+
+    return d0_driver.utilities_from_workbook(loader.read_workbook(loader.TEMPLATE_PATH))
+
+
+PROVISIONAL = {
+    "rule": "utility_without_outlet",
+    "unit": "E-103",
+    "kind": "heating",
+    "utility": "Fired Heat",
+    "reason": "DEFAULT utility_without_outlet: provisional",
+    "provisional": True,
+}
+FIRED = {
+    "utility": "Fired Heat",
+    "hysys_utility_tag": "Fired Heat (1000)",
+    "needs_tag": True,
+    "hysys_name": "Q-E-103",
+}
+
+
+def test_a_provisional_utility_is_chosen_again_from_the_solved_outlet():
+    """D0 tagged the heater by the provisional rule (no outlet was answered before round
+    0); the export, which the cost reads, takes the rule on the solved outlet."""
+    rows, dT_min = _workbook_utilities()
+    entry = stg.energy_stream_entry(
+        "Q-E-103", FIRED, PROVISIONAL, [90.0], utilities=rows, dT_min=dT_min
+    )
+    assert entry["hysys_name"] == "Q-E-103" and entry["utility"] == "LP Steam"
+    assert "utility_by_temperature" in entry["rule"] and "Fired Heat" in entry["rule"]
+    cooler = {**PROVISIONAL, "unit": "E-105", "kind": "cooling"}
+    cold = stg.energy_stream_entry(
+        "Q-E-105", FIRED, cooler, [38.0], utilities=rows, dT_min=dT_min
+    )
+    assert cold["utility"] == "Refrigeration"
+    assert (
+        stg.energy_stream_entry(
+            "Q-E-105", FIRED, cooler, [60.0], utilities=rows, dT_min=dT_min
+        )["utility"]
+        == "Cooling Water"
+    )
+
+
+def test_an_answered_utility_passes_and_an_unread_outlet_keeps_the_provisional_one():
+    rows, dT_min = _workbook_utilities()
+    answered = {
+        "rule": "utility_by_temperature",
+        "unit": "E-103",
+        "utility": "LP Steam",
+    }
+    steam = {**FIRED, "utility": "LP Steam", "hysys_utility_tag": "LP Steam"}
+    assert stg.energy_stream_entry(
+        "Q-E-103", steam, answered, [90.0], utilities=rows, dT_min=dT_min
+    ) == {"hysys_name": "Q-E-103", "utility": "LP Steam"}
+    kept = stg.energy_stream_entry(
+        "Q-E-103", FIRED, PROVISIONAL, [None], utilities=rows, dT_min=dT_min
+    )
+    assert kept["utility"] == "Fired Heat" and "could not be read" in kept["rule"]

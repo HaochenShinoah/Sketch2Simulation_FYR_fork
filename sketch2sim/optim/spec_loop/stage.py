@@ -1606,6 +1606,47 @@ def base_reads_for(
     return out, left
 
 
+def energy_stream_entry(
+    hysys_name: str,
+    given: Mapping[str, Any],
+    rule: Mapping[str, Any] | None,
+    outlet_temperatures: Sequence[float | None],
+    *,
+    utilities: Mapping[str, Any],
+    dT_min: float,
+) -> dict[str, Any]:
+    """A unit's ``energy_stream`` in ``spec_manifest.json``: the utility that D0 tagged
+    (``given``, from the command's ``d0_driver_<run_id>.json``). For a heater or cooler
+    whose utility D0 took by the provisional rule ``utility_without_outlet`` (no outlet
+    temperature was answered before round 0), the rule ``utility_for`` on its solved
+    outlet temperature, the highest for heating and the lowest for cooling: the cost reads
+    this entry (``metrics_engine.plan_from_manifest``), never the tag in the case. When
+    the outlet cannot be read, or no utility of the workbook reaches it, the provisional
+    utility stays and ``rule`` says so (R-S1's request 13 (a))."""
+    entry: dict[str, Any] = {"hysys_name": hysys_name, "utility": given["utility"]}
+    if not (rule and rule.get("provisional")):
+        return entry
+    kind = str(rule["kind"])
+    temperatures = [t for t in outlet_temperatures if t is not None]
+    kept = f"{rule.get('reason')}; kept"
+    if not temperatures:
+        entry["rule"] = f"{kept}: the solved outlet temperature could not be read"
+        return entry
+    outlet = max(temperatures) if kind == d0_driver.HEATING else min(temperatures)
+    try:
+        utility, why = d0_driver.utility_for(
+            kind, outlet, utilities, dT_min, unit=rule.get("unit")
+        )
+    except d0_driver.NoUtility as error:
+        entry["rule"] = f"{kept}: {error}"
+        return entry
+    entry.update(
+        utility=utility,
+        rule=f"{why}; on the solved outlet (D0 tagged {given['utility']}, provisional)",
+    )
+    return entry
+
+
 def export_parts(
     dest: Path,
     *,
@@ -1679,16 +1720,32 @@ def export_parts(
         if driver_path is not None
         else {}
     )
-    reads = read_streams(lookup, sorted({*column_unit.products, *case.feeds}))
+    rules = {
+        str(d.get("unit")): d
+        for d in driver.get("defaults") or []
+        if isinstance(d, Mapping) and d.get("unit") is not None
+    }
+    # the outlets of the units whose utility D0 took provisionally (request 13 (a))
+    outlets = {
+        s
+        for u in case.units
+        if u.energy and (rules.get(u.label) or {}).get("provisional")
+        for s in u.products
+    }
+    reads = read_streams(lookup, sorted({*column_unit.products, *case.feeds, *outlets}))
     units: dict[str, dict[str, Any]] = {}
     for unit in case.units:
         entry: dict[str, Any] = {"type": unit.hysys_type}
         given = (driver.get("energy_streams") or {}).get(unit.label)
         if unit.energy and given:
-            entry["energy_stream"] = {
-                "hysys_name": unit.energy,
-                "utility": given["utility"],
-            }
+            entry["energy_stream"] = energy_stream_entry(
+                unit.energy,
+                given,
+                rules.get(unit.label),
+                [reads.get(s, {}).get("Temperature") for s in unit.products],
+                utilities=utilities,
+                dT_min=dT_min,
+            )
         if unit.name == case.column:
             temps = [
                 reads[s]["Temperature"]

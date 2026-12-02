@@ -323,6 +323,37 @@ def protected_hashes(
     }
 
 
+def marker_stream(marker: Path) -> str:
+    """The stream that a marker ``HYSYS_IN_USE_<stream>.md`` names."""
+    return marker.name.removeprefix("HYSYS_IN_USE_").removesuffix(".md")
+
+
+def marker_text(
+    stream: str,
+    *,
+    account: str | None,
+    argv: Sequence[str],
+    utc: str,
+    deadline_min: Any,
+    folder: Path,
+) -> str:
+    """The marker's text (``RULES.md`` section 5), naming the stream of the marker's own
+    name, whichever stream runs the command (R-S1's request 13 (c))."""
+    return "\n".join(
+        [
+            f"# HYSYS in use: {stream}, the spec loop",
+            "",
+            f"- stream: {stream}",
+            f"- account: {account or 'not given'}",
+            f"- command: python -m sketch2sim.optim.spec_loop {' '.join(argv)}",
+            f"- start (UTC): {utc}",
+            f"- deadline: {deadline_min} min",
+            f"- run folder: {folder}",
+            "",
+        ]
+    )
+
+
 class Gate:
     """The marker and the protected hashes around the stages. The marker stays, with a
     note, while a HYSYS of the run may be left (:meth:`keep_marker`)."""
@@ -348,25 +379,52 @@ class Gate:
         self.keep: list[str] = []
         self.watchdog: Watchdog | None = None
 
-    def __enter__(self) -> Gate:
-        others = (
-            sorted(p.name for p in self.marker.parent.glob("HYSYS_IN_USE_*.md"))
-            if self.marker.parent.is_dir()
-            else []
-        )
-        if others:
-            raise Refused(
-                f"another HYSYS marker is present in {self.marker.parent}: {others}"
-            )
-        self.before = protected_hashes(self.protected_dir, self.protected)
-        self.log("protected_before", {"sha256": self.before})
-        wrong = [n for n, h in self.before.items() if h != self.protected[n]]
-        if wrong:
-            raise Refused(f"a protected case's hash differs or it is missing: {wrong}")
+    def _create_marker(self) -> None:
+        """Create the marker exclusively: a marker of the same name, kept by an earlier
+        run with its note, is never overwritten (R-S1's request 13 (c))."""
         self.marker.parent.mkdir(parents=True, exist_ok=True)
-        self.marker.write_text(self.text, encoding="utf-8")
+        try:
+            with open(self.marker, "x", encoding="utf-8", newline="\n") as handle:
+                handle.write(self.text)
+        except FileExistsError:
+            raise Refused(
+                f"the marker {self.marker} stands already (an earlier run may have left"
+                " a HYSYS: read its note)"
+            ) from None
+
+    def __enter__(self) -> Gate:
+        # made first and searched for after: of two commands that start together, at
+        # least one sees the other's marker and refuses (R-S1's request 13 (c))
+        self._create_marker()
+        try:
+            others = sorted(
+                p.name
+                for p in self.marker.parent.glob("HYSYS_IN_USE_*.md")
+                if p.name != self.marker.name
+            )
+            if others:
+                raise Refused(
+                    f"another HYSYS marker is present in {self.marker.parent}: {others}"
+                )
+            self.before = protected_hashes(self.protected_dir, self.protected)
+            self.log("protected_before", {"sha256": self.before})
+            wrong = [n for n, h in self.before.items() if h != self.protected[n]]
+            if wrong:
+                raise Refused(
+                    f"a protected case's hash differs or it is missing: {wrong}"
+                )
+        except BaseException as error:
+            self.marker.unlink(missing_ok=True)
+            self.log(
+                "marker_withdrawn",
+                {"path": str(self.marker), "why": str(error) or type(error).__name__},
+            )
+            raise
         self.written = True
-        self.log("marker_written", {"path": str(self.marker)})
+        self.log(
+            "marker_written",
+            {"path": str(self.marker), "stream": marker_stream(self.marker)},
+        )
         return self
 
     def keep_marker(self, reason: str) -> None:
@@ -1227,22 +1285,17 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         else main_checkout(root) / "tools" / "hysys_probes" / "results"
     )
     protected = hooks.protected if hooks else PROTECTED
-    marker_text = "\n".join(
-        [
-            "# HYSYS in use: B-S1, the spec loop",
-            "",
-            "- stream: B-S1",
-            f"- account: {args.account or 'not given'}",
-            f"- command: python -m sketch2sim.optim.spec_loop {' '.join(entry['argv'])}",
-            f"- start (UTC): {entry['utc']}",
-            f"- deadline: {args.deadline_min} min",
-            f"- run folder: {folder.path}",
-            "",
-        ]
+    text = marker_text(
+        marker_stream(args.marker),
+        account=args.account,
+        argv=entry["argv"],
+        utc=entry["utc"],
+        deadline_min=args.deadline_min,
+        folder=folder.path,
     )
     code = EXIT["ok"]
     try:
-        with Gate(args.marker, protected_dir, protected, log, marker_text) as gate:
+        with Gate(args.marker, protected_dir, protected, log, text) as gate:
             watchdog = Watchdog(
                 deadline_s,
                 folder=folder,

@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from sketch2sim.optim.completion_run import read_block
 from sketch2sim.optim.settings import loader
 from sketch2sim.optim.spec_loop import __main__ as command
 
@@ -108,6 +109,10 @@ def test_stage_d0_runs_end_to_end_on_the_stand_in(setup):
     assert (
         arguments["package"] == "SRK" and arguments["columns"]["T-101"]["stages"] == 25
     )
+    # P3's pass rule: D0 executed the basis block's own block (R-S1's request 13 (b))
+    basis = next((folder / "basis").glob("*/basis_block.json"))
+    block = json.loads(basis.read_text(encoding="utf-8"))["block"]
+    assert record["inputs"]["hashes"]["completion_block"] == read_block(block).sha256
     events = [e["event"] for e in _log(folder)]
     assert events.count("marker_written") == 2 and events.count("marker_removed") == 2
     assert not marker.exists()
@@ -644,3 +649,61 @@ def test_after_its_kill_the_watchdog_waits_for_its_own_hysys_to_end(setup, monke
         events["wall_kill"]["gone"] is True and events["wall_kill_looks"]["looks"] >= 2
     )
     assert not (folder / "hysys_left.json").exists() and not marker.exists()
+
+
+# -- R-S1's request 13 (c), 2 December: the marker's stream; the marker made exclusively ----
+
+
+def test_the_marker_names_the_stream_of_its_file_name(setup):
+    tmp_path, hooks, world, folder, marker, argv = setup
+    i = argv.index("--marker")
+    theirs = marker.with_name("HYSYS_IN_USE_R-S1.md")
+    argv = [*argv[: i + 1], str(theirs), *argv[i + 2 :]]
+    assert command.main([*argv, "--stage", "fork"], hooks=hooks) == command.EXIT["ok"]
+    written = [e for e in _log(folder) if e["event"] == "marker_written"]
+    assert written[-1]["stream"] == "R-S1" and not theirs.exists()
+    text = command.marker_text(
+        "R-S1",
+        account=None,
+        argv=["--stage", "fork"],
+        utc="2026-12-02T16:00:00Z",
+        deadline_min=20,
+        folder=folder,
+    )
+    assert text.startswith("# HYSYS in use: R-S1, the spec loop\n")
+    assert "- stream: R-S1\n" in text and "B-S1" not in text
+
+
+def test_a_marker_standing_after_this_one_is_made_refuses_and_withdraws_it(tmp_path):
+    """The marker is created exclusively and only then is its folder searched: of two
+    commands that start together, at least one sees the other's marker and refuses."""
+    notes = tmp_path / "logs" / "notes_B"
+
+    class Racing(command.Gate):
+        def _create_marker(self):
+            super()._create_marker()
+            (notes / "HYSYS_IN_USE_C-R.md").write_text("busy", encoding="utf-8")
+
+    events = []
+    gate = Racing(
+        notes / "HYSYS_IN_USE_B-S1.md",
+        tmp_path,
+        {},
+        lambda event, record: events.append(event),
+        "text\n",
+    )
+    with pytest.raises(command.Refused, match="HYSYS_IN_USE_C-R.md"):
+        gate.__enter__()
+    assert not gate.marker.exists() and (notes / "HYSYS_IN_USE_C-R.md").exists()
+    assert "marker_written" not in events and "marker_withdrawn" in events
+
+
+def test_a_marker_of_the_same_name_is_never_overwritten(tmp_path):
+    notes = tmp_path / "notes"
+    notes.mkdir()
+    own = notes / "HYSYS_IN_USE_B-S1.md"
+    own.write_text("left by an earlier run\n", encoding="utf-8")
+    gate = command.Gate(own, tmp_path, {}, lambda event, record: None, "new text\n")
+    with pytest.raises(command.Refused):
+        gate.__enter__()
+    assert own.read_text(encoding="utf-8") == "left by an earlier run\n"

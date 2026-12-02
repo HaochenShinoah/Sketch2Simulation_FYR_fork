@@ -458,6 +458,7 @@ def crop_basis_block(sheet_path=None) -> dict:
     for stage ``basis`` (B-S2) in the stand-in chain; the chain never reads it."""
     from pathlib import Path as _Path
 
+    from sketch2sim.optim.completion_exec import ENERGY_PORT_TYPES
     from sketch2sim.optim.spec_loop import answers as _fmt
 
     root = _Path(__file__).resolve().parents[2]
@@ -483,7 +484,13 @@ def crop_basis_block(sheet_path=None) -> dict:
         "block": {
             "property_package": {"fluid_package": "Basis-1", "to": sheet.package},
             "substitute_units": [],
-            "energy_streams": [],
+            # code's part (STRUCTURE.md 4.3), as B-S2's basis agent makes it: each unit
+            # whose type after substitution takes an energy stream, in the build's order
+            "energy_streams": [
+                {"unit_id": key}
+                for key, _, kind in UNITS
+                if HYSYS_TYPES.get(kind) in ENERGY_PORT_TYPES
+            ],
             "tears": [],
             "preflight": [
                 "no column with external condenser or reboiler units",
