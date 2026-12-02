@@ -1760,6 +1760,21 @@
    ]
   },
   {
+   "id": "column_flowsheet.Specifications.Names.get.2",
+   "object": "column_flowsheet",
+   "member": "Specifications.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the converged T-101 of run 6's base (a partial-condenser template with D0's purity and recovery specifications)",
+   "result": "Lists eight: the template's Reflux Ratio, Ovhd Vap Rate, Distillate Rate, Reflux Rate, Btms Prod Rate and Condenser Temperature, and D0's Benzene Purity and Benzene Recovery; ActiveSpecifications.Names read D0's two and the condenser temperature.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
    "id": "column_specification.CurrentValue.get",
    "object": "column_specification",
    "member": "CurrentValue",
@@ -2204,6 +2219,111 @@
    ]
   },
   {
+   "id": "column_specification.TypeName.get.2",
+   "object": "column_specification",
+   "member": "TypeName",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the converged T-101 of run 6's base (a partial-condenser template with D0's purity and recovery specifications)",
+   "result": "Read on all eight: clmrefluxspec (Reflux Ratio); clmdrawspec (Ovhd Vap Rate, Distillate Rate, Btms Prod Rate); clmliquidflowspec (Reflux Rate); clmcompfracspec and clmcomprecoveryspec (D0's two); clmtempspec (Condenser Temperature).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "column_specification.IsActive.put.2",
+   "object": "column_specification",
+   "member": "IsActive",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on the converged T-101 of run 6's base (a partial-condenser template with D0's purity and recovery specifications), cap 1000",
+   "result": "The start pair in place of D0's two: Reflux Ratio's GoalValue and Distillate Rate's Goal.SetValue from the live reads (1.5354; 105.597 kgmole/h), the two switched on, D0's two off, the condenser temperature left on. After the release ActiveSpecifications.Names read the three and DegreesOfFreedom 0; Run() converged in 2 iterations (CfsConverged True, RefluxRatio 1.5354). Switched back the same way, it converged in 2 iterations.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "component.MolecularWeightValue.get",
+   "object": "component",
+   "member": "MolecularWeightValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a component of the case's fluid package (BasisManager.FluidPackages.Item(0).Components.Item(name or index))",
+   "result": "Read 92.1408 for toluene, by name and by index; MolecularWeight.GetValue(\"\") and MolecularWeight.Value read the same.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "component.MolecularWeight.GetValue.call",
+   "object": "component",
+   "member": "MolecularWeight.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on a component of the case's fluid package (BasisManager.FluidPackages.Item(0).Components.Item(name or index))",
+   "result": "GetValue(\"\") read 92.1408 for toluene.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "component.NormalBoilingPointValue.get",
+   "object": "component",
+   "member": "NormalBoilingPointValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a component of the case's fluid package (BasisManager.FluidPackages.Item(0).Components.Item(name or index))",
+   "result": "Read 110.649 for toluene: degrees C, HYSYS's internal unit, equal to NormalBoilingPoint.GetValue(\"C\").",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "component.NormalBoilingPoint.GetValue.call",
+   "object": "component",
+   "member": "NormalBoilingPoint.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on a component of the case's fluid package (BasisManager.FluidPackages.Item(0).Components.Item(name or index))",
+   "result": "GetValue(\"C\") read 110.649 for toluene.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "component.BoilingPoint.get",
+   "object": "component",
+   "member": "BoilingPoint",
+   "access": "get",
+   "status": "negative",
+   "condition": "on a component of the case's fluid package (BasisManager.FluidPackages.Item(0).Components.Item(name or index))",
+   "result": "Raises AttributeError (\"Item.BoilingPoint\"): the member is NormalBoilingPoint.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
    "id": "compressor.AdiabaticEfficiency.get",
    "object": "compressor",
    "member": "AdiabaticEfficiency",
@@ -2394,15 +2514,17 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "C-101's feed becomes a new estimate stream, the product of RCY-1, tearing the gas loop at Separator Gas. (2026-11-28: R2, under D0's structural hold after the switch to SRK: C-101AB's feed became the estimate stream Separator Gas RCY)",
+   "result": "C-101's feed becomes a new estimate stream, the product of RCY-1, tearing the gas loop at Separator Gas. (2026-11-28: R2, under D0's structural hold after the switch to SRK: C-101AB's feed became the estimate stream Separator Gas RCY) (2026-12-02: P20 (c): on a new unit under the hold; its product solved after the release.)",
    "probes": [
     "P8",
     "P11",
-    "R2"
+    "R2",
+    "P20"
    ],
    "sections": [
     13,
-    23
+    23,
+    31
    ]
   },
   {
@@ -2426,15 +2548,32 @@
    "object": "compressor",
    "member": "ProductPressureValue",
    "access": "put",
-   "status": "tlb",
-   "condition": "",
-   "result": "Listed as writable in the compressor's live type information; not executed per the text.",
+   "status": "verified",
+   "condition": "under the hold, on a compressor added with its feed (2000 kPa, 40 C) and its energy stream, CompAdiabaticEffValue = 75",
+   "result": "Listed as writable in the compressor's live type information (P4). P20 (c): = 2600.0; after the release the product read 2600 kPa and 68.80 C, known, and the energy stream 26.30 kW.",
    "probes": [
     "TLB",
-    "P4"
+    "P4",
+    "P20"
    ],
    "sections": [
-    10
+    10,
+    31
+   ]
+  },
+  {
+   "id": "compressor.ProductStream.put",
+   "object": "compressor",
+   "member": "ProductStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on a compressor added by Operations.Add with a new feed",
+   "result": "Attached the new product stream; the product solved after the release on both compressors of P20 (c).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
    ]
   },
   {
@@ -3176,12 +3315,14 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "(1000, \"kW\") on a heater's attached energy stream specifies the duty: the outlet solved to 161.5 °C, stream enthalpies 974 → 1974 kW.",
+   "result": "(1000, \"kW\") on a heater's attached energy stream specifies the duty: the outlet solved to 161.5 °C, stream enthalpies 974 → 1974 kW. (2026-12-02: P20 (b): (500, \"kW\") under the hold on a new heater's energy stream: after the release the outlet read 157.56 C, known, and DutyValue 500.0.)",
    "probes": [
-    "P5"
+    "P5",
+    "P20"
    ],
    "sections": [
-    10
+    10,
+    31
    ]
   },
   {
@@ -3778,6 +3919,21 @@
    ]
   },
   {
+   "id": "fluid_package.Components.Item.get",
+   "object": "fluid_package",
+   "member": "Components.Item",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the case's fluid package (BasisManager.FluidPackages.Item(0))",
+   "result": "Item(\"Toluene\") and Item(0) each returned a component of the package (its first component is toluene).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
    "id": "heat_exchanger.Area.get",
    "object": "heat_exchanger",
    "member": "Area",
@@ -3955,12 +4111,14 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads in kW: 1000.0 after the attached energy stream's HeatFlow.SetValue(1000, \"kW\").",
+   "result": "Reads in kW: 1000.0 after the attached energy stream's HeatFlow.SetValue(1000, \"kW\"). (2026-12-02: P20 (b): 500.0 after the energy stream's HeatFlow.SetValue(500, \"kW\"), 300.0 after DutyValue = 300.)",
    "probes": [
-    "P5"
+    "P5",
+    "P20"
    ],
    "sections": [
-    10
+    10,
+    31
    ]
   },
   {
@@ -3968,14 +4126,16 @@
    "object": "heater",
    "member": "DutyValue",
    "access": "put",
-   "status": "tlb",
-   "condition": "",
-   "result": "Type-library alternative to setting the product stream temperature as the outlet specification; not executed.",
+   "status": "verified",
+   "condition": "under the hold, on a heater added with its feed, its energy stream attached and PressureDrop.SetValue(0, \"kPa\")",
+   "result": "Type-library alternative to the outlet temperature as the specification (TLB). P20 (b): = 300; after the release the outlet read 118.47 C, known, DutyValue 300.0 and the energy stream's HeatFlow.GetValue(\"kW\") 300.0.",
    "probes": [
-    "TLB"
+    "TLB",
+    "P20"
    ],
    "sections": [
-    4
+    4,
+    31
    ]
   },
   {
@@ -6705,6 +6865,51 @@
    ]
   },
   {
+   "id": "material_stream.Pressure.SetValue.call.2",
+   "object": "material_stream",
+   "member": "Pressure.SetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "under the hold, on the product stream of a valve, a pump or a compressor added with its feed",
+   "result": "The outlet pressure as the unit's specification, each read after the release: (300, \"kPa\") on a valve's product (500 kPa feed): 300 kPa and 50.10 C, known, the valve's drop 200 kPa; (800, \"kPa\") on a pump's (200 kPa feed): 800 kPa and 50.25 C; (2500, \"kPa\") on a compressor's (2000 kPa feed): 2500 kPa and 64.41 C.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "material_stream.MolecularWeight.GetValue.call",
+   "object": "material_stream",
+   "member": "MolecularWeight.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on a solved stream",
+   "result": "GetValue(\"\") read 85.1254 on a stream of 0.5 toluene and 0.5 benzene (the mole-fraction mean of the components' weights); MolecularWeight.Value read the same.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "material_stream.MolecularWeightValue.get",
+   "object": "material_stream",
+   "member": "MolecularWeightValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a solved stream",
+   "result": "Read 85.1254, as MolecularWeight.GetValue(\"\").",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
    "id": "mixer.Feeds.Add.call",
    "object": "mixer",
    "member": "Feeds.Add",
@@ -7547,15 +7752,17 @@
    "object": "pump",
    "member": "ProductPressureValue",
    "access": "put",
-   "status": "tlb",
-   "condition": "",
-   "result": "Listed as writable in the pump's live type information; not executed per the text.",
+   "status": "verified",
+   "condition": "under the hold, on a pump added with its feed (200 kPa) and its energy stream, AdiabaticEfficiencyValue = 75",
+   "result": "Listed as writable in the pump's live type information (P4). P20 (c): = 900.0; after the release the product read 900 kPa and 50.30 C, known, and the energy stream 2.61 kW.",
    "probes": [
     "TLB",
-    "P4"
+    "P4",
+    "P20"
    ],
    "sections": [
-    10
+    10,
+    31
    ]
   },
   {
@@ -7572,6 +7779,36 @@
    ],
    "sections": [
     10
+   ]
+  },
+  {
+   "id": "pump.FeedStream.put",
+   "object": "pump",
+   "member": "FeedStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on a pump added by Operations.Add with a new feed",
+   "result": "Attached the new feed stream; the product solved after the release on both pumps of P20 (c).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "pump.ProductStream.put",
+   "object": "pump",
+   "member": "ProductStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on a pump added by Operations.Add with a new feed",
+   "result": "Attached the new product stream; the product solved after the release on both pumps of P20 (c).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
    ]
   },
   {
@@ -8284,6 +8521,21 @@
    ],
    "sections": [
     3
+   ]
+  },
+  {
+   "id": "real_variable.IsKnown.get.2",
+   "object": "real_variable",
+   "member": "IsKnown",
+   "access": "get",
+   "status": "verified",
+   "condition": "after the release, on the product of a valve whose outlet is not specified",
+   "result": "Temperature and Pressure read IsKnown False and GetValue -32767 (Pressure.Value -32767 too); MolarFlow read IsKnown True, 100 kgmole/h; the valve's PressureDrop.IsKnown False: the unsolved signal of a unit that lacks its specification.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
    ]
   },
   {
@@ -10766,6 +11018,96 @@
    ],
    "sections": [
     8
+   ]
+  },
+  {
+   "id": "valve.TypeName.get",
+   "object": "valve",
+   "member": "TypeName",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "Reads \"valveop\" on each valve added by Operations.Add(name, \"valveop\").",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "valve.FeedStream.put",
+   "object": "valve",
+   "member": "FeedStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on a valve added by Operations.Add(name, \"valveop\") with a new feed of known T, P, flow and composition",
+   "result": "Attached the new feed stream; after the release the product carried its flow, known (100 kgmole/h), on each of the four valves of P20 (a) and (f).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "valve.ProductStream.put",
+   "object": "valve",
+   "member": "ProductStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on a valve added by Operations.Add(name, \"valveop\") with a new feed of known T, P, flow and composition",
+   "result": "Attached the new product stream; its T and P solved after the release once the outlet was specified (P20 (a)) and read unknown without (P20 (f)).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "valve.PressureDrop.SetValue.call",
+   "object": "valve",
+   "member": "PressureDrop.SetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "under the hold, on a valve added by Operations.Add(name, \"valveop\") with a new feed of known T, P, flow and composition at 500 kPa",
+   "result": "(150, \"kPa\"): after the release the product read 350 kPa and 50.08 C, known, and PressureDrop.GetValue(\"kPa\") read 150: the valve's own drop as its specification.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "valve.PressureDrop.GetValue.call",
+   "object": "valve",
+   "member": "PressureDrop.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "after the release",
+   "result": "GetValue(\"kPa\") reads the valve's drop: 200 after its product stream's Pressure.SetValue(300, \"kPa\") on a 500 kPa feed (the drop follows the outlet pressure); 150 after its own SetValue; -32767 when the outlet is not specified (P20 (a), (f)).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "valve.PressureDropValue.put",
+   "object": "valve",
+   "member": "PressureDropValue",
+   "access": "put",
+   "status": "negative",
+   "condition": "under the hold, on a valve added by Operations.Add(name, \"valveop\") with a new feed of known T, P, flow and composition",
+   "result": "= 100 raises AttributeError: \"Property '<unknown>.PressureDropValue' can not be set.\" After the release the product's T and P read unknown (-32767): the drop is written through PressureDrop.SetValue.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
    ]
   },
   {

@@ -221,11 +221,11 @@ def test_the_access_is_part_of_what_is_verified(tmp_path):
             "probes is a non-empty list",
         ),
         (
-            lambda d: d["members"][0].update(probes=["P20"]),
+            lambda d: d["members"][0].update(probes=["P100"]),
             "probes is a non-empty list",
         ),
         (
-            lambda d: d["members"][0].update(probes=["P99"]),
+            lambda d: d["members"][0].update(probes=["P999"]),
             "probes is a non-empty list",
         ),
         (  # a trailing line end would split the rendered row
@@ -249,7 +249,7 @@ def test_the_access_is_part_of_what_is_verified(tmp_path):
             "sections is a non-empty list",
         ),
         (
-            lambda d: d["members"][0].update(sections=[31]),
+            lambda d: d["members"][0].update(sections=[61]),
             "sections is a non-empty list",
         ),
         # the ids
@@ -441,7 +441,7 @@ def test_only_the_approved_run_tokens_are_accepted(tmp_path):
         path = tmp_path / "bad.json"
         path.write_text(json.dumps(data), encoding="utf-8")
         with pytest.raises(
-            cf.RegistryError, match="P1 ... P19, R2, R3, R4, R5, R6, E1 or TLB"
+            cf.RegistryError, match="P1 ... P99, R2, R3, R4, R5, R6, E1 or TLB"
         ):
             cf.load_registry(path)
 
@@ -456,8 +456,9 @@ def test_the_shipped_registry_loads_and_names_its_version(shipped):
     assert shipped.hysys == "Aspen HYSYS V11 (build 110395)"
     statuses = {m.status for m in shipped.members}
     assert statuses == {"verified", "negative", "tlb"}
-    # Section 29 records the first paid E1 evaluation of the accepted Run 6 base.
-    assert all(1 <= s <= 29 for m in shipped.members for s in m.sections)
+    # Section 29 records the first paid E1 evaluation of the accepted Run 6 base;
+    # section 31 records probe 20 (section 30 cites no registry entry).
+    assert all(1 <= s <= 31 for m in shipped.members for s in m.sections)
 
 
 def test_first_e1_cites_only_the_three_measured_members(shipped):

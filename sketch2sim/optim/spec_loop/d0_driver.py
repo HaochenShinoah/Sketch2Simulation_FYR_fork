@@ -1,0 +1,1047 @@
+"""D0 on the fork's build of a new case: its arguments, then ``completion_run.run_d0``.
+
+Brief B-S1, step 9, with amendment 4, items 3, 6 and 7. The fork's build is read by code
+only (RULES.md rule 16): its generated script ``fork/outputs/hysys_combined_latest.py``
+is parsed with :mod:`ast` (never run, never shown to a model) for the units and their
+HYSYS types, the streams, the connections, the energy streams, the columns' feeds and
+products, and any value the build wrote. The answer sheet is read through
+:mod:`.answers` only (amendment 4, item 1).
+
+D0's arguments for a new case:
+
+- ``package``: the answer sheet's package through :data:`PACKAGE_ALIASES` (the spelling
+  that reads back from HYSYS); an unknown name is the named stop :class:`UnknownPackage`;
+- ``required``: the answer sheet's components, which replace the fork's guessed list in
+  full;
+- ``columns``: per column, D0's two specifications (``clmcompfracspec`` and
+  ``clmcomprecoveryspec``, on the answer sheet's product component, drawn on the column
+  product that the product stream comes from), and the stage count and feed stage of the
+  answer sheet; a count answered "not given" takes ``case_basis.default_stages``, logged
+  DEFAULT; a column with more than one feed is the named stop :class:`TwoColumnFeeds`;
+- ``energy_streams``: per unit with an energy port, its utility by the DEFAULT rule
+  :func:`utility_for` (``utility_by_temperature``), from the settings workbook's own
+  utility rows and ``sizing.dT_min_C``;
+- ``block``: the completion block of a case with no reaction and no recycle (no
+  substitution, no tear). A unit D0 would have to substitute (a fired heater, a reactor)
+  is the named stop :class:`UnsupportedUnit`.
+
+A named stop writes ``questions.json`` at the run folder's root (:func:`write_questions`)
+and raises :class:`D0DriverStop`; nothing is written into HYSYS.
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+import os
+import re
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from .answers import AnswerSheet
+
+SCRIPT_NAME = "hysys_combined_latest.py"
+ENERGY_TYPES = frozenset({"pumpop", "compressor", "heaterop", "coolerop"})
+"""The types whose ``EnergyStream`` takes a put (registry ``unit_operation.EnergyStream.put``;
+``completion_exec.ENERGY_PORT_TYPES``)."""
+COLUMN_TYPES = frozenset({"distillation"})
+"""The column type this sprint handles: one distillation column with one feed, a
+condenser and a reboiler (FREEZE.md rule 19)."""
+SUBSTITUTED_TYPES = frozenset(
+    {
+        "dynamicfiredheaterop",
+        "conversionreactorop",
+        "equilibriumreactorop",
+        "gibbsreactorop",
+        "kineticreactorop",
+        "pfreactorop",
+    }
+)
+"""Types that a new case of this sprint cannot hold (no reaction; a fired heater needs
+D0's substitution, which a new case does not plan)."""
+HEATING, COOLING, POWER = "heating", "cooling", "power"
+KIND_OF_TYPE = {
+    "heaterop": HEATING,
+    "coolerop": COOLING,
+    "pumpop": POWER,
+    "compressor": POWER,
+}
+
+PACKAGE_ALIASES: Mapping[str, str] = {
+    "srk": "SRK",
+    "soave-redlich-kwong": "SRK",
+    "soave redlich kwong": "SRK",
+    "peng-robinson": "Peng-Robinson",
+    "peng robinson": "Peng-Robinson",
+    "pr": "Peng-Robinson",
+}
+"""The package name a basis block may give, keyed without case, to the name D0
+writes. "SRK" reads back "SRK" (registry ``fluid_package.PropertyPackageName.put.2``).
+The Peng-Robinson name is the HYSYS list's; its read-back is not in the registry yet."""
+
+SPEC_NAMES = ("{component} Purity", "{component} Recovery")
+SPEC_TYPES = ("clmcompfracspec", "clmcomprecoveryspec")
+VALUE_MEMBERS = frozenset(
+    {
+        "SetValue",
+        "SetValues",
+        "GoalValue",
+        "IsActive",
+        "DutyValue",
+        "PressureDropValue",
+        "ProductPressureValue",
+    }
+)
+"""Members through which a build script would write a value (amendment 4, item 7);
+besides these, a put of ``Value`` or of any member whose name ends in ``Value``, and a
+``setattr`` call, count as writes (:func:`is_value_member`)."""
+
+HELPERS = frozenset(
+    {
+        "add_unit",
+        "add_stream",
+        "connect",
+        "connect_energy",
+        "connect_column_feed",
+        "connect_column_product",
+        "skip",
+    }
+)
+"""The fork's build helpers whose module-level calls the driver reads. A call of one of
+them that is not fully read (a keyword, a value that is not a literal, too few
+arguments, a type that is not a ``TYPES`` key) stops the driver:
+:class:`ForkBuildUnreadable`."""
+
+
+def is_value_member(name: str) -> bool:
+    """A member through which a build script writes a value (a ``Get...`` member reads)."""
+    return name in VALUE_MEMBERS or (
+        name.endswith("Value") and not name.startswith(("Get", "get"))
+    )
+
+
+class D0DriverStop(RuntimeError):
+    """A named stop before D0: ``questions`` go to ``questions.json``."""
+
+    code = "stop"
+
+    def __init__(self, message: str, questions: Sequence[Mapping[str, Any]] = ()):
+        super().__init__(message)
+        self.questions = [dict(q) for q in questions]
+
+
+class UnknownPackage(D0DriverStop):
+    code = "unknown_package"
+
+
+class TwoColumnFeeds(D0DriverStop):
+    code = "two_column_feeds"
+
+
+class UnsupportedUnit(D0DriverStop):
+    code = "unsupported_unit"
+
+
+class NoUtility(D0DriverStop):
+    code = "no_utility"
+
+
+class ForkBuildUnreadable(D0DriverStop):
+    code = "fork_build_unreadable"
+
+
+class StageInputsMissing(D0DriverStop):
+    code = "stage_inputs_missing"
+
+
+class NoBasisBlock(D0DriverStop):
+    """The run folder holds no basis block: stage ``basis`` has not run."""
+
+    code = "no_basis_block"
+
+
+class BadBasisBlock(D0DriverStop):
+    """The basis block is not of its format (``STRUCTURE.md`` 4.3)."""
+
+    code = "bad_basis_block"
+
+
+class UntracedProduct(D0DriverStop):
+    """The answer sheet's product stream cannot be followed back to one of the
+    column's products through single-inlet units, so the purity and recovery
+    specifications would have no known draw."""
+
+    code = "untraced_product"
+
+
+class TooManyColumns(D0DriverStop):
+    """A new case of this sprint has one distillation column (brief, step 9)."""
+
+    code = "too_many_columns"
+
+
+class EnergyStreamPresent(D0DriverStop):
+    """The fork's build attached an energy stream (``connect_energy``) to a unit that D0
+    gives one; D0 refuses a unit that holds one already."""
+
+    code = "energy_stream_present"
+
+
+# -- the fork's build, read by code ------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ForkUnit:
+    key: str
+    name: str
+    type: str
+
+
+@dataclass
+class ForkBuild:
+    """What the fork's generated script builds (its own calls, after its helpers)."""
+
+    units: dict[str, ForkUnit] = field(default_factory=dict)
+    streams: dict[str, str] = field(default_factory=dict)
+    connections: list[tuple[str, str, str]] = field(default_factory=list)
+    energy: dict[str, str | None] = field(default_factory=dict)
+    column_feeds: dict[str, list[str]] = field(default_factory=dict)
+    column_products: dict[str, dict[str, str]] = field(default_factory=dict)
+    skips: list[tuple[str, str, str]] = field(default_factory=list)
+    writes: list[dict[str, Any]] = field(default_factory=list)
+    unread: list[dict[str, Any]] = field(default_factory=list)
+
+    def inlets(self, unit: str) -> list[str]:
+        return [s for u, s, role in self.connections if u == unit and _is_inlet(role)]
+
+    def outlets(self, unit: str) -> list[str]:
+        return [
+            s for u, s, role in self.connections if u == unit and not _is_inlet(role)
+        ]
+
+    def producer(self, stream: str) -> str | None:
+        for unit, s, role in self.connections:
+            if s == stream and not _is_inlet(role):
+                return unit
+        for column, products in self.column_products.items():
+            if stream in products.values():
+                return column
+        return None
+
+
+def _is_inlet(role: str) -> bool:
+    return role.endswith("_in")
+
+
+def _literal(node: ast.AST) -> Any:
+    try:
+        return ast.literal_eval(node)
+    except (ValueError, SyntaxError, TypeError):
+        return None
+
+
+def _call_name(node: ast.Call) -> str | None:
+    return node.func.id if isinstance(node.func, ast.Name) else None
+
+
+def read_fork_build(script: Path) -> ForkBuild:
+    """Parse the fork's generated script (never run it). Its helper functions are
+    skipped; its module-level calls are read in order. A helper call that is not fully
+    read is the named stop :class:`ForkBuildUnreadable`."""
+    try:
+        tree = ast.parse(Path(script).read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeDecodeError) as error:
+        raise ForkBuildUnreadable(
+            f"{script}: the fork's script cannot be read ({error})"
+        ) from error
+    types: dict[str, list[str]] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == "TYPES" for t in node.targets
+        ):
+            value = _literal(node.value)
+            if isinstance(value, dict):
+                types = {str(k): list(v) for k, v in value.items()}
+    build = ForkBuild()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        for call in [n for n in ast.walk(node) if isinstance(n, ast.Call)]:
+            _read_call(call, types, build)
+        for sub in ast.walk(node):
+            target = None
+            if isinstance(sub, ast.Assign):
+                target = next(
+                    (t for t in sub.targets if isinstance(t, ast.Attribute)), None
+                )
+            if isinstance(target, ast.Attribute) and is_value_member(target.attr):
+                build.writes.append(
+                    {
+                        "member": target.attr,
+                        "line": sub.lineno,
+                        "code": ast.unparse(sub)[:200],
+                    }
+                )
+    if build.unread:
+        raise ForkBuildUnreadable(
+            f"{script}: {len(build.unread)} call(s) of the fork's build helpers are not fully read",
+            [
+                {
+                    "id": f"q_unread_line_{item['line']}",
+                    "about": item["helper"],
+                    "asked": "a build script whose helper calls take literal positional arguments",
+                    "line": item["line"],
+                    "code": item["code"],
+                    "why": item["why"],
+                }
+                for item in build.unread
+            ],
+        )
+    return build
+
+
+def _unread(call: ast.Call, build: ForkBuild, why: str) -> None:
+    build.unread.append(
+        {
+            "helper": _call_name(call),
+            "line": call.lineno,
+            "code": ast.unparse(call)[:200],
+            "why": why,
+        }
+    )
+
+
+_ARITY = {
+    "add_unit": 3,
+    "add_stream": 2,
+    "connect": 3,
+    "connect_energy": 1,
+    "connect_column_feed": 2,
+    "connect_column_product": 3,
+    "skip": 3,
+}
+
+
+def _read_call(
+    call: ast.Call, types: Mapping[str, list[str]], build: ForkBuild
+) -> None:
+    name = _call_name(call)
+    args = [_literal(a) for a in call.args]
+    if (
+        isinstance(call.func, ast.Attribute) and is_value_member(call.func.attr)
+    ) or name == "setattr":
+        build.writes.append(
+            {
+                "member": call.func.attr if name is None else name,
+                "line": call.lineno,
+                "code": ast.unparse(call)[:200],
+            }
+        )
+        return
+    if name not in HELPERS:
+        return
+    if call.keywords:
+        _unread(call, build, "keyword arguments")
+        return
+    if len(call.args) < _ARITY[name]:
+        _unread(call, build, f"fewer than {_ARITY[name]} arguments")
+        return
+    checked = [
+        a
+        for i, a in enumerate(args[: _ARITY[name]])
+        if not (name == "add_unit" and i == 2)  # the type: a TYPES subscript, below
+    ]
+    if not all(isinstance(a, str) for a in checked):
+        _unread(call, build, "an argument that is not a literal string")
+        return
+    if name == "add_unit":
+        key, label = args[0], args[1]
+        type_ = None
+        node = call.args[2]
+        if (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "TYPES"
+        ):
+            kind = _literal(node.slice)
+            type_ = (types.get(kind) or [None])[0]
+        elif isinstance(args[2], (list, tuple)) and args[2]:
+            type_ = args[2][0]
+        if not isinstance(type_, str):
+            _unread(call, build, "a unit type that is not a key of TYPES")
+            return
+        build.units[key] = ForkUnit(key, label, type_)
+    elif (
+        name == "add_stream"
+        and len(args) >= 2
+        and all(isinstance(a, str) for a in args[:2])
+    ):
+        build.streams[args[0]] = args[1]
+    elif (
+        name == "connect"
+        and len(args) >= 3
+        and all(isinstance(a, str) for a in args[:3])
+    ):
+        build.connections.append((args[0], args[1], args[2]))
+    elif name == "connect_energy" and args and isinstance(args[0], str):
+        build.energy[args[0]] = (
+            args[1] if len(args) > 1 and isinstance(args[1], str) else None
+        )
+    elif name == "connect_column_feed" and len(args) >= 2:
+        build.column_feeds.setdefault(str(args[0]), []).append(str(args[1]))
+    elif name == "connect_column_product" and len(args) >= 3:
+        build.column_products.setdefault(str(args[0]), {})[str(args[2])] = str(args[1])
+    elif name == "skip" and len(args) >= 3:
+        build.skips.append((str(args[0]), str(args[1]), str(args[2])))
+
+
+# -- the basis block (STRUCTURE.md 4.3; BRIEF_B-S1_builder.md, task 5 (c)) -----------------
+
+BASIS_FORMAT = "s2s-basis-block-1"
+BASIS_FILE = "basis_block.json"
+STAGE_BASES = ("theoretical", "trays")
+
+
+@dataclass(frozen=True)
+class BasisBlock:
+    """The basis block of a run (``basis/<run_id>/basis_block.json``), as written by stage
+    ``basis``: the package, the completion block, the required components, the columns'
+    stage counts (``hysys_stages`` and ``hysys_feed_stage`` as the tray section takes
+    them: the basis stage converts a theoretical count with :func:`hysys_stages`), the
+    choices and the inputs."""
+
+    path: Path
+    run_id: str
+    sha256: str
+    data: dict
+
+    @property
+    def package(self) -> str:
+        return str(self.data["package"])
+
+    @property
+    def block(self) -> dict:
+        return dict(self.data["block"])
+
+    @property
+    def required(self) -> list[str]:
+        return [str(c) for c in self.data["required"]]
+
+    @property
+    def columns(self) -> dict[str, dict]:
+        return {str(k): dict(v) for k, v in self.data["columns"].items()}
+
+    def record(self) -> dict[str, Any]:
+        return {"path": str(self.path), "run_id": self.run_id, "sha256": self.sha256}
+
+
+def basis_problems(data: Any) -> list[str]:
+    """What keeps a file from being a basis block of ``STRUCTURE.md`` 4.3."""
+    if not isinstance(data, Mapping):
+        return ["the basis block is not a JSON object"]
+    problems = []
+    if data.get("format") != BASIS_FORMAT:
+        problems.append(f"format is not {BASIS_FORMAT!r}")
+    if not isinstance(data.get("package"), str) or not data.get("package"):
+        problems.append("package is not a name")
+    block = data.get("block")
+    if not isinstance(block, Mapping):
+        problems.append("block is not an object")
+    else:
+        to = (block.get("property_package") or {}).get("to")
+        if to != data.get("package"):
+            problems.append(f"block.property_package.to {to!r} is not the package")
+    required = data.get("required")
+    if not (
+        isinstance(required, list)
+        and required
+        and all(isinstance(c, str) and c for c in required)
+    ):
+        problems.append("required is not a list of component names")
+    columns = data.get("columns")
+    if not isinstance(columns, Mapping):
+        problems.append("columns is not an object")
+    else:
+        for key, column in columns.items():
+            if not isinstance(column, Mapping):
+                problems.append(f"columns.{key} is not an object")
+                continue
+            whole = [
+                k
+                for k in ("stages", "feed_stage", "hysys_stages", "hysys_feed_stage")
+                if not (
+                    isinstance(column.get(k), int)
+                    and not isinstance(column.get(k), bool)
+                )
+            ]
+            if whole:
+                problems.append(f"columns.{key}: {whole} are not whole numbers")
+            elif not 1 <= column["hysys_feed_stage"] <= column["hysys_stages"]:
+                problems.append(f"columns.{key}: the feed tray lies outside the trays")
+            if column.get("stages_basis") not in STAGE_BASES:
+                problems.append(
+                    f"columns.{key}: stages_basis is not one of {STAGE_BASES}"
+                )
+    return problems
+
+
+def load_basis_block(folder: Path) -> BasisBlock:
+    """The complete basis block with the greatest run id in ``basis/`` (``STRUCTURE.md``
+    3.1: a stage reads the complete result with the greatest run id; never by folder
+    time), or a named stop."""
+    found = sorted(
+        Path(folder, "basis").glob(f"*/{BASIS_FILE}"), key=lambda p: p.parent.name
+    )
+    if not found:
+        raise NoBasisBlock(
+            f"{Path(folder) / 'basis'} holds no {BASIS_FILE}: run stage basis first",
+            [
+                {
+                    "id": "q_basis",
+                    "about": "basis",
+                    "asked": "a basis block of this run folder",
+                }
+            ],
+        )
+    path = found[-1]
+    raw = path.read_bytes()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as error:
+        raise BadBasisBlock(f"{path}: not JSON ({error})") from error
+    problems = basis_problems(data)
+    if problems:
+        raise BadBasisBlock(
+            f"{path}: " + "; ".join(problems),
+            [
+                {
+                    "id": "q_basis_format",
+                    "about": "basis",
+                    "asked": "a basis block of its format",
+                    "problems": problems,
+                }
+            ],
+        )
+    return BasisBlock(
+        path, path.parent.name, hashlib.sha256(raw).hexdigest(), dict(data)
+    )
+
+
+# -- the arguments -----------------------------------------------------------------------------
+
+
+def resolve_package(name: str) -> str:
+    """The name D0 writes for an answer sheet's package; :class:`UnknownPackage` else."""
+    key = " ".join(str(name).strip().lower().split())
+    if key in PACKAGE_ALIASES:
+        return PACKAGE_ALIASES[key]
+    raise UnknownPackage(
+        f"the package {name!r} is not in the alias table",
+        [
+            {
+                "id": "q_package",
+                "about": "property_package",
+                "asked": "the package's HYSYS name",
+            }
+        ],
+    )
+
+
+def _norm(label: str) -> str:
+    return re.sub(r"[^0-9a-z]+", "", str(label).lower())
+
+
+def match_unit(build: ForkBuild, label: str) -> str | None:
+    """The fork's unit key for a label of the answer sheet: the key equal after
+    normalizing, else the one unit whose name's first word is the label; None when no
+    unit or more than one matches."""
+    want = _norm(label)
+    if not want:
+        return None
+    exact = [k for k in build.units if _norm(k) == want]
+    if len(exact) == 1:
+        return exact[0]
+    first = [
+        k
+        for k, u in build.units.items()
+        if str(u.name).split() and _norm(str(u.name).split()[0]) == want
+    ]
+    return first[0] if len(first) == 1 else None
+
+
+def match_stream(build: ForkBuild, label: str) -> str | None:
+    """The fork's stream key for a stream label of the answer sheet: the key itself, the
+    key ``S<label>``, or the stream's name."""
+    for candidate in (str(label), f"S{label}"):
+        if candidate in build.streams:
+            return candidate
+    want = _norm(label)
+    for key, name in build.streams.items():
+        if _norm(name) == want:
+            return key
+    return None
+
+
+def answered_outlet_temperature(
+    sheet: AnswerSheet, build: ForkBuild, unit: str
+) -> float | None:
+    """A unit's outlet temperature in C from the answer sheet: an entry at the unit's
+    outlet, or at the stream the unit produces."""
+    outlets = set(build.outlets(unit))
+    for _, entry in sheet.entries():
+        if entry.get("quantity") != "temperature" or entry.get("value") is None:
+            continue
+        loc = entry["location"]
+        if (
+            loc["kind"] == "unit"
+            and match_unit(build, loc["label"]) == unit
+            and loc.get("port") in (None, "outlet")
+        ):
+            return float(entry["value"])
+        if loc["kind"] == "stream" and match_stream(build, loc["label"]) in outlets:
+            return float(entry["value"])
+    return None
+
+
+@dataclass(frozen=True)
+class Utility:
+    name: str
+    tag: str | None
+    needs_tag: bool
+    supply_C: float | None
+    return_C: float | None
+
+
+def utility_for(
+    kind: str, outlet_C: float | None, utilities: Mapping[str, Utility], dT_min: float
+) -> tuple[str, str]:
+    """The DEFAULT rule ``utility_by_temperature`` (a rule, no constant of its own; the
+    rows and ``dT_min`` are the settings workbook's): power takes Electricity; heating
+    takes the steam row of the lowest supply temperature at least ``dT_min`` above the
+    outlet, else Fired Heat; cooling takes Cooling Water when the outlet lies at least
+    ``dT_min`` above its supply temperature, and Refrigeration otherwise. It follows the
+    outlet end of A-S2's ``screening_sizing.utility_for_duty`` (the costing checks the
+    inlet end too, at each solved point). Returns the utility and the reason."""
+    if kind == POWER:
+        return (
+            "Electricity",
+            "DEFAULT utility_by_temperature: a pump or compressor runs on electricity",
+        )
+    if outlet_C is None:
+        raise NoUtility(
+            "no outlet temperature is answered, so no utility can be chosen",
+            [
+                {
+                    "id": "q_outlet_temperature",
+                    "about": kind,
+                    "asked": "the unit's outlet temperature",
+                }
+            ],
+        )
+    if kind == HEATING:
+        steams = sorted(
+            (
+                u
+                for u in utilities.values()
+                if u.name.endswith("Steam") and u.supply_C is not None
+            ),
+            key=lambda u: u.supply_C,
+        )
+        for steam in steams:
+            if steam.supply_C >= outlet_C + dT_min:
+                return steam.name, (
+                    f"DEFAULT utility_by_temperature: the lowest steam supply ({steam.supply_C} C)"
+                    f" at least dT_min {dT_min} K above the outlet {outlet_C} C"
+                )
+        if "Fired Heat" in utilities:
+            return (
+                "Fired Heat",
+                f"DEFAULT utility_by_temperature: no steam reaches {outlet_C} C + dT_min",
+            )
+        raise NoUtility(f"no heating utility reaches {outlet_C} C", [])
+    cw = utilities.get("Cooling Water")
+    if cw is not None and cw.supply_C is not None and outlet_C - cw.supply_C >= dT_min:
+        return "Cooling Water", (
+            f"DEFAULT utility_by_temperature: the outlet {outlet_C} C lies at least dT_min {dT_min} K"
+            f" above the cooling water's supply {cw.supply_C} C"
+        )
+    if "Refrigeration" in utilities:
+        return (
+            "Refrigeration",
+            "DEFAULT utility_by_temperature: cooling water cannot reach the outlet",
+        )
+    raise NoUtility(f"no cooling utility reaches {outlet_C} C", [])
+
+
+def utilities_from_workbook(content: Any) -> tuple[dict[str, Utility], float]:
+    """The utility rows and ``sizing.dT_min_C`` of a loaded workbook (``loader.read_workbook``)."""
+    from ..settings.catalogue import UTILITY_RULES
+
+    rows = {}
+    for row in content.wide["tbl_utilities"]:
+        name = row.get("utility")
+        rule = UTILITY_RULES.get(name)
+        rows[name] = Utility(
+            name,
+            row.get("hysys_utility_tag") or None,
+            bool(rule.needs_tag) if rule is not None else True,
+            row.get("supply_T_C"),
+            row.get("return_T_C"),
+        )
+    row = content.long.get("sizing.dT_min_C")
+    dT_min = row.get("value") if row is not None else None
+    if not isinstance(dT_min, (int, float)) or dT_min <= 0:
+        raise NoUtility("the settings workbook gives no sizing.dT_min_C", [])
+    return rows, float(dT_min)
+
+
+def energy_name(unit: str) -> str:
+    return "Q-" + re.sub(r"[^0-9A-Za-z-]+", "", unit)
+
+
+@dataclass
+class D0Arguments:
+    block: dict[str, Any]
+    required: list[str]
+    package: str
+    columns: dict[str, dict[str, Any]]
+    energy_streams: dict[str, dict[str, Any]]
+    defaults: list[dict[str, Any]] = field(default_factory=list)
+    fork_writes: list[dict[str, Any]] = field(default_factory=list)
+
+    def record(self) -> dict[str, Any]:
+        return {
+            "block": self.block,
+            "required": self.required,
+            "package": self.package,
+            "columns": self.columns,
+            "energy_streams": self.energy_streams,
+            "defaults": self.defaults,
+            # the line and the member only: the code text carries the build's values
+            # (RULES.md rule 16; review 3, should-fix 8 (a))
+            "fork_writes": [
+                {"line": w.get("line"), "member": w.get("member")}
+                for w in self.fork_writes
+            ],
+        }
+
+
+def _column_draw(
+    build: ForkBuild, column: str, product_stream: str | None, label: str
+) -> str:
+    """The column product (its stream's name) that the answer sheet's product comes from,
+    followed upstream through single-inlet units that are not columns. Anything else is
+    the named stop :class:`UntracedProduct`: the product's stream is not in the build, the
+    trace meets a unit with no or several inlets, another column or a loop, or it ends
+    without reaching one of the column's products."""
+    products = build.column_products.get(column, {})
+    by_stream = {s: role for role, s in products.items()}
+
+    def stop(why: str) -> UntracedProduct:
+        return UntracedProduct(
+            f"the product stream {label!r} cannot be traced to a product of {column!r}: {why}",
+            [
+                {
+                    "id": f"q_draw_{column}",
+                    "about": column,
+                    "asked": "which product of the column the answer sheet's product comes from",
+                    "why": why,
+                    "products": sorted(build.streams.get(s, s) for s in by_stream),
+                }
+            ],
+        )
+
+    if product_stream is None:
+        raise stop("no stream of the fork's build has this label")
+    stream, seen = product_stream, set()
+    while True:
+        if stream in by_stream:
+            return build.streams.get(stream, stream)
+        if stream in seen:
+            raise stop(f"the trace runs in a loop at {stream!r}")
+        seen.add(stream)
+        unit = build.producer(stream)
+        if unit is None:
+            raise stop(f"{stream!r} has no producer in the fork's build")
+        if unit in build.column_products or (
+            unit in build.units and build.units[unit].type in COLUMN_TYPES
+        ):
+            raise stop(f"{stream!r} comes from another column, {unit!r}")
+        inlets = build.inlets(unit)
+        if len(inlets) != 1:
+            raise stop(f"{unit!r} on the way has {len(inlets)} inlets, not one")
+        stream = inlets[0]
+
+
+def d0_arguments(
+    build: ForkBuild,
+    sheet: AnswerSheet,
+    *,
+    basis: BasisBlock,
+    utilities: Mapping[str, Utility],
+    dT_min: float,
+) -> D0Arguments:
+    """D0's arguments for a case, or a named stop. The package, the components, each
+    column's stage count and feed stage, the substitutions and the tears come from the
+    basis block, never from the sheet (``STRUCTURE.md`` 4.3); the sheet gives the product,
+    its component, and the outlet temperatures that the utility rule reads. A unit of a
+    type that D0 builds only by a substitution (a reactor, a fired heater) needs its
+    entry in the block's ``substitute_units``; else it is a named stop by type."""
+    block = json.loads(json.dumps(basis.block))
+    substituted = {
+        str(e.get("unit_id"))
+        for e in block.get("substitute_units") or []
+        if isinstance(e, Mapping)
+    }
+    odd = sorted(
+        u.key
+        for u in build.units.values()
+        if u.type in SUBSTITUTED_TYPES and u.key not in substituted
+    )
+    if odd:
+        raise UnsupportedUnit(
+            f"the build holds {odd}, of a type that D0 builds only by a substitution of the basis block, and the block substitutes none of them",
+            [
+                {
+                    "id": f"q_unit_{u}",
+                    "about": u,
+                    "asked": "a substitution of this unit in the basis block",
+                    "type": build.units[u].type,
+                }
+                for u in odd
+            ],
+        )
+    columns_in_build = sorted(
+        k for k, u in build.units.items() if u.type in COLUMN_TYPES
+    )
+    if len(columns_in_build) > 1:
+        raise TooManyColumns(
+            f"the build holds {len(columns_in_build)} columns {columns_in_build}; a case of this chain has one",
+            [
+                {
+                    "id": "q_columns",
+                    "about": "columns",
+                    "asked": "which one column the build stage completes",
+                    "columns": columns_in_build,
+                }
+            ],
+        )
+    attached = sorted(
+        k
+        for k in build.energy
+        if k in build.units and build.units[k].type in ENERGY_TYPES
+    )
+    if attached:
+        raise EnergyStreamPresent(
+            f"the fork's build attached an energy stream to {attached}; D0 attaches them itself and refuses a unit that holds one",
+            [
+                {
+                    "id": f"q_energy_{u}",
+                    "about": u,
+                    "asked": "a build without connect_energy on this unit",
+                    "energy_stream": build.energy[u],
+                }
+                for u in attached
+            ],
+        )
+    package = resolve_package(basis.package)
+    required = basis.required
+    defaults: list[dict[str, Any]] = []
+    columns: dict[str, dict[str, Any]] = {}
+    product = sheet.product
+    product_stream = match_stream(build, product["stream"])
+    for key, unit in build.units.items():
+        if unit.type not in COLUMN_TYPES:
+            continue
+        feeds = build.column_feeds.get(key, [])
+        if len(feeds) != 1:
+            raise TwoColumnFeeds(
+                f"the column {key!r} has {len(feeds)} feeds in the fork's build; D0 takes one",
+                [
+                    {
+                        "id": f"q_column_feeds_{key}",
+                        "about": key,
+                        "asked": "which single stream feeds the column",
+                        "feeds": [build.streams.get(f, f) for f in feeds],
+                    }
+                ],
+            )
+        given = basis.columns.get(key)
+        if given is None:
+            raise StageInputsMissing(
+                f"the basis block gives no stage count for the column {key!r}",
+                [
+                    {
+                        "id": f"q_stages_{key}",
+                        "about": key,
+                        "asked": "the column's stage count in the basis block",
+                    }
+                ],
+            )
+        draw = _column_draw(build, key, product_stream, str(product["stream"]))
+        columns[key] = {
+            "specs": [
+                {
+                    "name": name.format(component=product["component"]),
+                    "type": type_,
+                    "component": product["component"],
+                    "draw": draw,
+                }
+                for name, type_ in zip(SPEC_NAMES, SPEC_TYPES)
+            ],
+            "stages": int(given["hysys_stages"]),
+            "feed_stage": int(given["hysys_feed_stage"]),
+        }
+    energy_streams: dict[str, dict[str, Any]] = {}
+    for key, unit in build.units.items():
+        if unit.type not in ENERGY_TYPES:
+            continue
+        kind = KIND_OF_TYPE[unit.type]
+        outlet = (
+            answered_outlet_temperature(sheet, build, key) if kind != POWER else None
+        )
+        name, reason = utility_for(kind, outlet, utilities, dT_min)
+        row = utilities.get(name)
+        energy_streams[key] = {
+            "utility": name,
+            "hysys_utility_tag": row.tag if row is not None and row.needs_tag else None,
+            "needs_tag": bool(row.needs_tag)
+            if row is not None
+            else name != "Electricity",
+            "hysys_name": energy_name(key),
+        }
+        defaults.append(
+            {
+                "rule": "utility_by_temperature",
+                "unit": key,
+                "utility": name,
+                "reason": reason,
+            }
+        )
+    block["energy_streams"] = [{"unit_id": key} for key in energy_streams]
+    block.setdefault("substitute_units", [])
+    block.setdefault("tears", [])
+    block.setdefault(
+        "preflight",
+        [
+            "no column with external condenser or reboiler units",
+            "no unattached streams",
+            "every product and reaction species in the package",
+            "every tear cuts a cycle of the IR graph",
+        ],
+    )
+    return D0Arguments(
+        block, required, package, columns, energy_streams, defaults, list(build.writes)
+    )
+
+
+def _column_answer(sheet: AnswerSheet, key: str, build: ForkBuild) -> Mapping[str, Any]:
+    for col in sheet.data["columns"]:
+        if match_unit(build, col["label"]) == key:
+            return col
+    return {}
+
+
+def hysys_stages(n_stages: int, feed_stage: int, partial: bool) -> tuple[int, int]:
+    """Fenske's equilibrium stages (the reboiler one, a partial condenser one, counted
+    from the top: ``case_basis.StageEstimate``) as the tray section's trays and feed tray
+    (HYSYS counts neither the condenser nor the reboiler)."""
+    top = 1 if partial else 0
+    trays = max(1, int(n_stages) - 1 - top)
+    feed = min(max(1, int(feed_stage) - top), trays)
+    return trays, feed
+
+
+def condenser_type(build: ForkBuild, column: str, sheet: AnswerSheet) -> str:
+    """Total when the fork's record shows no overhead vapour product, partial otherwise
+    (amendment 4, item 4); an answered condenser type wins."""
+    answer = _column_answer(sheet, column, build).get("condenser_type")
+    if isinstance(answer, Mapping):
+        return str(answer["value"])
+    return (
+        "partial"
+        if "overhead_vapour" in build.column_products.get(column, {})
+        else "total"
+    )
+
+
+def write_questions(
+    folder: Path, stop: D0DriverStop, *, run_id: str, stage: str = "d0_driver"
+) -> Path:
+    """``questions.json`` at the run folder's root for a named stop of the driver, written
+    whole (a temporary file, then a rename); when the folder holds a ``questions.json``
+    already (D0's, from an earlier stage), the driver's goes to
+    ``questions_d0_driver_<run_id>.json`` instead."""
+    path = Path(folder) / "questions.json"
+    if path.exists():
+        path = Path(folder) / f"questions_{stage}_{run_id}.json"
+    record = {
+        "format": "b-s1-questions-1",
+        "run_id": run_id,
+        "stage": stage,
+        "stop": stop.code,
+        "message": str(stop),
+        "questions": stop.questions,
+    }
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(
+        json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    os.replace(temporary, path)
+    return path
+
+
+def molar_feed(
+    entry_flow: Mapping[str, Any],
+    entry_composition: Mapping[str, Any] | None,
+    *,
+    molecular_weights: Mapping[str, float],
+    case_basis: Any = None,
+) -> tuple[float, dict[str, float] | None]:
+    """A feed's flow in kmol/h and its mole fractions: kmol/h passes through; kg/h or
+    t/h, or a composition on a mass basis, goes through ``case_basis.mass_to_molar_feed``
+    (amendment 4, item 6)."""
+    unit = entry_flow["unit"]
+    composition = dict(entry_composition["value"]) if entry_composition else None
+    basis = entry_composition.get("basis") if entry_composition else "mole"
+    if unit == "kmol/h" and basis == "mole":
+        return float(entry_flow["value"]), composition
+    if case_basis is None:
+        from .. import case_basis as case_basis  # noqa: PLC0415 - arrives at merge 1
+    feed = case_basis.mass_to_molar_feed(
+        entry_flow["value"], unit, composition, basis, molecular_weights
+    )
+    return float(feed.flow_kmol_h), dict(feed.mole_fractions)
+
+
+def run(
+    session: Any,
+    *,
+    folder: Any,
+    run_id: str,
+    case_path: Path,
+    ir: Any,
+    arguments: D0Arguments,
+    timeouts: Any,
+    log: Callable[[str, dict], None],
+) -> Any:
+    """Run D0 with the arguments (``completion_run.run_d0``)."""
+    from ..completion_run import run_d0
+
+    return run_d0(
+        session,
+        folder=folder,
+        run_id=run_id,
+        case_path=case_path,
+        ir=ir,
+        block=arguments.block,
+        required=arguments.required,
+        package=arguments.package,
+        columns=arguments.columns,
+        energy_streams=arguments.energy_streams,
+        timeouts=timeouts,
+        log=log,
+    )

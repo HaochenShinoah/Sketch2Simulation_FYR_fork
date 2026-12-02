@@ -40,7 +40,7 @@ ACCESSES = ("get", "put", "call")
 BEGIN = "<!-- BEGIN generated from sketch2sim/optim/hysys/hysys_com_facts.json; do not edit by hand -->"
 END = "<!-- END generated from sketch2sim/optim/hysys/hysys_com_facts.json -->"
 # matched with fullmatch: a "$" would also accept a probe with a trailing line end
-_PROBE = re.compile(r"P(?:[1-9]|1[0-9])|R[23456]|E1|TLB")
+_PROBE = re.compile(r"P(?:[1-9]|[1-9][0-9])|R[23456]|E1|TLB")
 # a line end as CommonMark and universal newlines read it: CRLF, CR or LF
 _LINE_END = re.compile(r"\r\n?|\n")
 _ENTRY_KEYS = {
@@ -163,7 +163,7 @@ def _validate(data: object) -> list[str]:
             and all(isinstance(p, str) and _PROBE.fullmatch(p) for p in probes)
         ):
             problems.append(
-                f"{where}: probes is a non-empty list of P1 ... P19, R2, R3, R4, R5, R6, E1 or TLB"
+                f"{where}: probes is a non-empty list of P1 ... P99, R2, R3, R4, R5, R6, E1 or TLB"
             )
         elif entry["status"] == "tlb" and probes != ["TLB"] and "TLB" not in probes:
             problems.append(f"{where}: a tlb entry cites the type library (TLB)")
@@ -172,7 +172,7 @@ def _validate(data: object) -> list[str]:
             isinstance(sections, list)
             and sections
             and all(
-                isinstance(s, int) and not isinstance(s, bool) and 1 <= s <= 30
+                isinstance(s, int) and not isinstance(s, bool) and 1 <= s <= 60
                 for s in sections
             )
         ):

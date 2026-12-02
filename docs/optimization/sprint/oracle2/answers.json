@@ -1,0 +1,363 @@
+{
+  "format": "s2s-answers-1",
+  "case": "oracle2",
+  "version": 1,
+  "status": "draft",
+  "source_sheet_sha256": "d8a65e47acf3807212d96ab32dcad84ceef78cf64289460d7b2d583b0bf9fe06",
+  "property_package": {
+    "id": "a01",
+    "quantity": "property_package",
+    "location": {
+      "kind": "case",
+      "label": "oracle2"
+    },
+    "value": "SRK",
+    "unit": "",
+    "source": "answer",
+    "source_ref": "s135_package"
+  },
+  "components": [
+    {
+      "id": "a02",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "oracle2"
+      },
+      "value": "Hydrogen",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "t15_name_hydrogen"
+    },
+    {
+      "id": "a03",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "oracle2"
+      },
+      "value": "Methane",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "t15_name_methane"
+    },
+    {
+      "id": "a04",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "oracle2"
+      },
+      "value": "Benzene",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "t15_name_benzene"
+    },
+    {
+      "id": "a05",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "oracle2"
+      },
+      "value": "Toluene",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "t15_name_toluene"
+    }
+  ],
+  "product": {
+    "stream": "15",
+    "component": "Benzene",
+    "purity": {
+      "id": "a06",
+      "quantity": "purity",
+      "location": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "value": 0.996,
+      "unit": "fraction",
+      "basis": "mole",
+      "source": "answer",
+      "source_ref": "conv_purity"
+    }
+  },
+  "values": [
+    {
+      "id": "a07",
+      "quantity": "flow",
+      "location": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "value": 1247.0,
+      "unit": "kmol/h",
+      "source": "answer",
+      "source_ref": "t15_s9_mole"
+    },
+    {
+      "id": "a08",
+      "quantity": "composition",
+      "location": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "value": {
+        "Hydrogen": 0.523377,
+        "Methane": 0.35472,
+        "Benzene": 0.093031,
+        "Toluene": 0.028872
+      },
+      "unit": "fraction",
+      "basis": "mole",
+      "source": "answer",
+      "source_ref": "conv_s9_composition"
+    },
+    {
+      "id": "a09",
+      "quantity": "temperature",
+      "location": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "value": 654,
+      "unit": "C",
+      "source": "answer",
+      "source_ref": "fig_s9_T"
+    },
+    {
+      "id": "a10",
+      "quantity": "pressure",
+      "location": {
+        "kind": "stream",
+        "label": "9",
+        "role": "feed"
+      },
+      "value": 24,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "answer",
+      "source_ref": "fig_s9_P"
+    },
+    {
+      "id": "a11",
+      "quantity": "temperature",
+      "location": {
+        "kind": "unit",
+        "label": "E-102",
+        "port": "outlet"
+      },
+      "value": 38,
+      "unit": "C",
+      "source": "answer",
+      "source_ref": "t131_e102_T"
+    },
+    {
+      "id": "a12",
+      "quantity": "pressure",
+      "location": {
+        "kind": "unit",
+        "label": "E-102",
+        "port": "outlet"
+      },
+      "value": 23.9,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "answer",
+      "source_ref": "t131_e102_P"
+    },
+    {
+      "id": "a13",
+      "quantity": "pressure",
+      "location": {
+        "kind": "unit",
+        "label": "C-101A/B",
+        "port": "outlet"
+      },
+      "value": 25.5,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "answer",
+      "source_ref": "fig_c101_Pout"
+    },
+    {
+      "id": "a14",
+      "quantity": "pressure",
+      "location": {
+        "kind": "unit",
+        "label": "V-103"
+      },
+      "value": 2.8,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "answer",
+      "source_ref": "t131_v103_P"
+    },
+    {
+      "id": "a15",
+      "quantity": "temperature",
+      "location": {
+        "kind": "stream",
+        "label": "10",
+        "role": "internal"
+      },
+      "value": 90,
+      "unit": "C",
+      "source": "answer",
+      "source_ref": "fig_s10_T"
+    },
+    {
+      "id": "a16",
+      "quantity": "pressure",
+      "location": {
+        "kind": "stream",
+        "label": "10",
+        "role": "internal"
+      },
+      "value": 2.6,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "answer",
+      "source_ref": "fig_s10_P"
+    },
+    {
+      "id": "a17",
+      "quantity": "pressure",
+      "location": {
+        "kind": "stream",
+        "label": "13",
+        "role": "internal"
+      },
+      "value": 2.5,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "answer",
+      "source_ref": "fig_s13_P"
+    },
+    {
+      "id": "a18",
+      "quantity": "pressure_drop",
+      "location": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "value": 0.3,
+      "unit": "bar",
+      "source": "answer",
+      "source_ref": "t131_t101_dP"
+    },
+    {
+      "id": "a19",
+      "quantity": "pressure",
+      "location": {
+        "kind": "unit",
+        "label": "V-104"
+      },
+      "value": 2.5,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "answer",
+      "source_ref": "t17_v104_P"
+    },
+    {
+      "id": "a20",
+      "quantity": "pressure",
+      "location": {
+        "kind": "stream",
+        "label": "14",
+        "role": "internal"
+      },
+      "value": 3.3,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "answer",
+      "source_ref": "fig_s14_P"
+    },
+    {
+      "id": "a21",
+      "quantity": "temperature",
+      "location": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "value": 38,
+      "unit": "C",
+      "source": "answer",
+      "source_ref": "fig_s15_T"
+    },
+    {
+      "id": "a22",
+      "quantity": "pressure",
+      "location": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "value": 2.3,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "answer",
+      "source_ref": "fig_s15_P"
+    },
+    {
+      "id": "a23",
+      "quantity": "temperature",
+      "location": {
+        "kind": "unit",
+        "label": "V-104"
+      },
+      "value": 112,
+      "unit": "C",
+      "source": "answer",
+      "source_ref": "fig_v104_T"
+    }
+  ],
+  "columns": [
+    {
+      "label": "T-101",
+      "stages": {
+        "id": "a24",
+        "quantity": "stage_count",
+        "location": {
+          "kind": "column",
+          "label": "T-101"
+        },
+        "value": 25,
+        "unit": "",
+        "source": "answer",
+        "source_ref": "conv_t101_stages"
+      },
+      "feed_stage": {
+        "id": "a25",
+        "quantity": "feed_stage",
+        "location": {
+          "kind": "column",
+          "label": "T-101"
+        },
+        "value": 12,
+        "unit": "",
+        "source": "answer",
+        "source_ref": "conv_t101_feed"
+      },
+      "condenser_type": {
+        "id": "a26",
+        "quantity": "condenser_type",
+        "location": {
+          "kind": "column",
+          "label": "T-101",
+          "part": "condenser"
+        },
+        "value": "partial",
+        "unit": "",
+        "source": "answer",
+        "source_ref": "user_t101_condenser"
+      }
+    }
+  ]
+}

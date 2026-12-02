@@ -1,0 +1,1102 @@
+"""Stand-in tests of the command's stage ``loop`` (``spec_loop.stage``; stream B-S1).
+
+``--stage fork`` and ``--stage d0`` run on the crop-shaped stand-in (``b_s1_helpers``);
+the loop stage then runs on :class:`fake_spec_flowsheet.FakeSpecFlowsheet`, seeded from
+D0's record (the crop's units by D0's names, the column wired to its feed and products),
+with a fake harness for the reader and A1 (A1 gives the tee's split, which the sheet does
+not answer), the ``case_basis`` stub and the stand-in's own component reads. The stage
+ends at ``built.hsc``, ``export/`` and ``loop_result.json`` (``STRUCTURE.md`` 4.6).
+Every number but the sheet's answers is made up. No HYSYS, no model call.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from sketch2sim.optim.gate import GateInputs
+from sketch2sim.optim.settings import loader
+from sketch2sim.optim.spec_loop import __main__ as command
+from sketch2sim.optim.spec_loop import stage as stg
+from sketch2sim.optim.spec_loop.case import CaseObjects
+from sketch2sim.optim.spec_loop.status import CasePlan
+
+from . import b_s1_helpers as helpers
+from .fake_spec_flowsheet import BOILING_POINTS_C, MOLECULAR_WEIGHTS, FakeSpecFlowsheet
+from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+
+ROOT = Path(__file__).resolve().parents[2]
+ORACLE2 = ROOT / "docs" / "optimization" / "sprint" / "oracle2"
+TEE = "TEE_FROM_V-102_OVERHEAD"
+CROP_SPECS = (
+    # name, type, goal, active, unit: the template's start-up set on (with its
+    # overhead vapour rate, as the partial-condenser template has it: review 3,
+    # blocker 1), D0's two and the condenser temperature off, no goal written yet
+    ("Reflux Ratio", "clmrefluxspec", None, True, ""),
+    ("Distillate Rate", "clmdrawspec", None, True, "kgmole/h"),
+    ("Ovhd Vap Rate", "clmdrawspec", None, True, "kgmole/h"),
+    ("Reflux Rate", "clmrefluxratespec", None, False, "kgmole/h"),
+    ("Btms Prod Rate", "clmdrawspec", None, False, "kgmole/h"),
+    ("Benzene Purity", "clmcompfracspec", None, False, ""),
+    ("Benzene Recovery", "clmcomprecoveryspec", None, False, ""),
+    ("Condenser Temperature", "clmtempspec", None, False, "C"),
+)
+WIRING = {
+    "feed": "Column Feed",
+    "distillate": "Top Product",
+    "bottoms": "Column Bottoms",
+    "vapour": "Drum Gas",
+}
+
+
+@dataclass
+class Outcome:
+    agent: str
+    call_id: str
+    value: Any
+    source: str
+    fallback_reason: str | None
+    tries: int
+
+
+class Harness:
+    """B-S2's ``run_agent`` of the stand-in: the reader reads nothing; A1 gives the
+    fallback's values with the tee's split as its own (source ``llm``, with a reason)."""
+
+    def __init__(self, split=(0.9, 0.1)):
+        self.split, self.calls = list(split), []
+
+    def __call__(
+        self,
+        *,
+        agent,
+        ctx,
+        system_prompt,
+        user_prompt,
+        schema,
+        schema_name,
+        validate,
+        fallback,
+        images_b64=(),
+    ):
+        self.calls.append({"agent": agent, "images": len(images_b64)})
+        if agent == "reader":
+            value, problems = validate({"values": []})
+            assert not problems
+            return Outcome(agent, "reader-1", value, "llm", None, 1)
+        items = [
+            {
+                "slot_id": p.slot,
+                "value": p.value,
+                "unit": p.unit,
+                "source": p.source,
+                "ref": p.ref,
+                "reason": "from the answer sheet or defaults.csv",
+            }
+            for p in fallback("scripted")
+        ]
+        items.append(
+            {
+                "slot_id": f"{TEE}:splits",
+                "value": self.split,
+                "unit": "",
+                "source": "llm",
+                "ref": "A1-2",
+                "reason": "a made-up split of the stand-in",
+            }
+        )
+        value, problems = validate({"proposals": items})
+        assert not problems, problems
+        return Outcome(agent, "A1-2", value, "llm", None, 1)
+
+
+def seed_from(record: dict[str, Any]):
+    """Build D0's operations in the stand-in (the column is the stand-in's own)."""
+
+    def seed(fake: FakeSpecFlowsheet) -> None:
+        for name, op in record["structure_operations"].items():
+            for streams in op["ports"].values():
+                for stream in streams:
+                    fake.streams.setdefault(stream, {})
+            if op["type"] == "distillation":
+                continue
+            puts: dict[str, Any] = {}
+            ports: dict[str, list[str]] = {}
+            for port, streams in op["ports"].items():
+                if port in ("Feeds", "Products"):
+                    ports[port] = list(streams)
+                elif streams:
+                    puts[port] = streams[0]
+            for energy in op.get("energy") or []:
+                fake.energy.setdefault(energy, {})
+                puts["EnergyStream"] = energy
+            fake.units[name] = {"type": op["type"], "puts": puts, "ports": ports}
+
+    return seed
+
+
+@pytest.fixture
+def chain(tmp_path):
+    protected_dir = tmp_path / "protected"
+    protected_dir.mkdir()
+    protected = {}
+    for name in command.PROTECTED:
+        data = f"made-up {name}".encode()
+        (protected_dir / name).write_bytes(data)
+        protected[name] = hashlib.sha256(data).hexdigest()
+    world, factory = helpers.crop_world()
+    hooks = command.Hooks(
+        fork_build=helpers.write_crop_build,
+        session_factory=factory,
+        process_table=world.table,
+        protected_dir=protected_dir,
+        protected=protected,
+        timeouts={k: 60.0 for k in command.D0_TIMEOUTS},
+    )
+    folder = tmp_path / "runs" / "new_oracle2" / "r1"
+    marker = tmp_path / "logs" / "notes_B" / "HYSYS_IN_USE_B-S1.md"
+    argv = [
+        "--case",
+        "oracle2",
+        "--image",
+        str(ORACLE2 / "cs4_separation.png"),
+        "--answers",
+        str(ORACLE2 / "answers.json"),
+        "--settings",
+        str(loader.TEMPLATE_PATH),
+        "--run-folder",
+        str(folder),
+        "--marker",
+        str(marker),
+        "--deadline-min",
+        "40",
+        "--fake",
+    ]
+    for stage in ("fork", "d0"):
+        assert command.main([*argv, "--stage", stage], hooks=hooks) == 0
+    record = json.loads(
+        next((folder / "d0").glob("*/d0_record.json")).read_text(encoding="utf-8")
+    )
+    fake = FakeSpecFlowsheet(
+        components=record["component_order"],
+        column=record["columns"]["T-101"]["hysys_name"],
+        specs=CROP_SPECS,
+        column_streams=WIRING,
+        seed=seed_from(record),
+    )
+    hooks.loop = {
+        "session_factory": lambda log: fake.session(log=log),
+        "run_agent": Harness(),
+        "case_basis": helpers.STUB_CASE_BASIS,
+        "properties": lambda session, components: {
+            c: {
+                "tb_C": BOILING_POINTS_C[c],
+                "mw": MOLECULAR_WEIGHTS[c],
+                "source": "the stand-in's fixture",
+            }
+            for c in components
+        },
+    }
+    return SimpleNamespace(
+        hooks=hooks,
+        argv=argv,
+        folder=folder,
+        marker=marker,
+        fake=fake,
+        record=record,
+    )
+
+
+def _log(folder: Path) -> list[dict]:
+    return [
+        json.loads(x)
+        for x in (folder / "spec_loop_log.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+
+
+def _jsonl(path: Path) -> list[dict]:
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(chain):
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert result["solved"] and result["active_pair"] == ["purity", "reflux_ratio"]
+    assert "accepted" not in result
+    assert result["free_rounds"] == "off" and result["book"] == "closed"
+    # the reader's call and the builder's (review 4, item 7)
+    assert result["call_ids"] == ["reader-1", "A1-2"] and result["calls_used"] == 2
+    assert result["seconds"] >= 0
+    d0_record = next((chain.folder / "d0").glob("*/d0_record.json"))
+    run_id = chain.record.get("run_id") or d0_record.parent.name
+    driver = chain.folder / f"d0_driver_{run_id}.json"
+    assert result["inputs"]["d0"] == {
+        "run_id": run_id,
+        "sha256": hashlib.sha256(d0_record.read_bytes()).hexdigest(),
+        "driver_sha256": hashlib.sha256(driver.read_bytes()).hexdigest(),
+    }
+    assert (
+        result["inputs"]["answers_sha256"]
+        == hashlib.sha256((ORACLE2 / "answers.json").read_bytes()).hexdigest()
+    )
+    rounds = _jsonl(out / "rounds.jsonl")
+    assert [r.get("action") for r in rounds] == ["fill", "final_pair"]
+    start = json.loads((out / "start_pair.json").read_text(encoding="utf-8"))
+    assert start["keys"] == ["Benzene", "Toluene"] and start["feed"] == "Column Feed"
+    assert start["distillate_kgmole_h"] == pytest.approx(
+        start["flow_kgmole_h"] * start["z_light"] / start["x_distillate"]
+    )
+    built = out / "built.hsc"
+    assert built.is_file()
+    logged = [e for e in _log(chain.folder) if e["event"] == "built"]
+    assert logged[-1]["sha256"] == hashlib.sha256(built.read_bytes()).hexdigest()
+    saves = [e for e in _log(chain.folder) if e["event"] == "save_as"]
+    assert saves and Path(saves[-1]["path"]) == built.resolve()
+    export = out / "export"
+    files = {f.name for f in export.iterdir()}
+    assert files == {
+        "gate_inputs.json",
+        "lookup.json",
+        "physical.json",
+        "spec_manifest.json",
+        "base_reads.json",
+    }
+    gate_inputs = GateInputs.model_validate(
+        json.loads((export / "gate_inputs.json").read_text(encoding="utf-8"))
+    )
+    assert gate_inputs.recycles == () and gate_inputs.pin.value == pytest.approx(0.996)
+    assert gate_inputs.product.stream == "Product"
+    lookup = json.loads((export / "lookup.json").read_text(encoding="utf-8"))
+    assert lookup["names"]["recycle"] == []
+    physical = json.loads((export / "physical.json").read_text(encoding="utf-8"))
+    assert physical["beds"] == []
+    manifest = json.loads((export / "spec_manifest.json").read_text(encoding="utf-8"))
+    column = manifest["units"]["T-101"]
+    assert set(column["energy_streams"]) == {"condenser", "reboiler"}
+    base_reads = json.loads((export / "base_reads.json").read_text(encoding="utf-8"))
+    column_name = chain.record["columns"]["T-101"]["hysys_name"]
+    assert base_reads[
+        f"column_spec|{column_name}/Benzene Purity|GoalValue|-"
+    ] == pytest.approx(0.996)
+    assert base_reads["operation|Tee from V-102 (overhead)|SplitsValue[0]|-"] == 0.9
+    # the stage count in B-S2's key (review 4, item 6)
+    assert (
+        base_reads[f"tray_section|{column_name}/Main Tower|NumberOfTrays|stages"] == 23
+    )
+    # built.hsc is saved before the export is read (review 4, item 4)
+    names = [e["event"] for e in _log(chain.folder)]
+    assert names.index("save_as") < names.index("export_parts") < names.index("built")
+    assert all(key.count("|") == 3 for key in base_reads)
+    # acceptance, the base folder and the dry run are later stages of the chain
+    assert not list(chain.folder.rglob("accept.json"))
+    assert not list(chain.folder.rglob("base_snapshot.json"))
+    assert not (chain.folder / "base").exists()
+    assert not chain.marker.exists()
+    written = _jsonl(out / "proposals.jsonl")
+    sources = {w["source"] for w in written}
+    assert {"answer", "DEFAULT", "rule", "llm", "repair"} <= sources
+    split = [w for w in written if w["object_name"] == "Tee from V-102 (overhead)"]
+    assert split and split[0]["source"] == "llm"
+    agents = [c["agent"] for c in chain.hooks.loop["run_agent"].calls]
+    assert agents == ["reader", "builder"]
+    assert [c["images"] for c in chain.hooks.loop["run_agent"].calls] == [1, 0]
+
+
+def test_the_pre_round_solves_the_column_feed_before_the_start_pair(chain):
+    command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    events = [e["event"] for e in _log(chain.folder)]
+    first_release = events.index("release", events.index("work_copy"))
+    assert events.index("column_feed") > first_release
+    assert events.index("column_feed") < events.index("round")
+
+
+def test_without_a_property_read_the_stage_stops_and_asks(chain):
+    del chain.hooks.loop["properties"]
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stage"] == "loop" and stop["stop"] == "properties_unverified"
+    assert not list((chain.folder / "loop").glob("*/work.hsc"))  # nothing opened
+
+
+def test_with_the_agents_off_the_tee_stays_open_and_the_loop_ends_unsolved(chain):
+    del chain.hooks.loop["run_agent"]
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert not result["solved"] and result["calls_used"] == 0
+    assert not (out / "built.hsc").exists() and not (out / "export").exists()
+    assert [r["kind"] for r in result["repairs"]] == [
+        "reset_and_run",
+        "raise_cap_once",
+        "stop",
+    ]
+    fill = [e for e in _log(chain.folder) if e["event"] == "fill"][0]
+    assert [q["slot"] for q in fill["questions"]] == [f"{TEE}:splits"]
+    # the repairs go through the door (review 4): the reset by the block, the cap raised
+    # to COLUMN-CAP-FINAL
+    lines = _jsonl(out / "write_log.jsonl")
+    resets = [x for x in lines if x["member"] == "Reset" and x["round"] >= 1]
+    assert [x["block"] for x in resets] == ["reset and run"] and resets[0]["ok"]
+    caps = [x for x in lines if x["member"] == "MaximumIterations"]
+    assert [x["value"] for x in caps][-1] == 10000
+
+
+def test_the_fork_builds_dropped_writes_are_logged_and_switched_off():
+    dropped, kept = stg.fork_build_writes(
+        [
+            {
+                "member": "GoalValue",
+                "line": 40,
+                "code": 'cf.Specifications.Item("Reflux Ratio").GoalValue = 2.0',
+            },
+            {
+                "member": "SetValue",
+                "line": 41,
+                "code": 'flowsheet.EnergyStreams.Item("Q-1").HeatFlow.SetValue(100.0, "kW")',
+            },
+            {
+                "member": "SetValue",
+                "line": 42,
+                "code": 'flowsheet.MaterialStreams.Item("S9").Temperature.SetValue(40.0, "C")',
+            },
+        ]
+    )
+    assert [(d["class"], d["spec"]) for d in dropped] == [
+        ("reflux", "Reflux Ratio"),
+        ("duty", None),
+    ]
+    assert [k["class"] for k in kept] == ["temperature"]
+    assert all("2.0" not in str(d) and "100.0" not in str(d) for d in dropped)
+
+
+# -- the column's preparation, on a recording stand-in ------------------------------------
+
+
+class _Spec:
+    def __init__(self, name, active=False):
+        self.name, self.IsActive, self.SpecifiedStage = name, active, None
+
+
+class _StuckSpec(_Spec):
+    """A specification whose switch HYSYS does not take: it stays on."""
+
+    @property
+    def IsActive(self):  # noqa: N802
+        return True
+
+    @IsActive.setter
+    def IsActive(self, value):  # noqa: N802
+        pass
+
+
+class _Names:
+    def __init__(self, column, active_only):
+        self.column, self.active_only = column, active_only
+
+    @property
+    def Names(self):  # noqa: N802
+        return tuple(
+            n
+            for n, s in self.column.specs.items()
+            if s.IsActive or not self.active_only
+        )
+
+    def Add(self, name, kind):  # noqa: N802
+        return self.column._add(name, kind)
+
+
+class _Column:
+    """A column flowsheet that records what is made and written."""
+
+    def __init__(self, names, stuck=()):
+        self.specs = {
+            n: (_StuckSpec(n) if n in stuck else _Spec(n, active=True)) for n in names
+        }
+        self.added, self.MaximumIterations, self.resets = [], None, 0
+        stage = SimpleNamespace(name="Condenser")
+        self.condenser = SimpleNamespace(SeparationStage=stage, CondenserType=0)
+        self.Operations = SimpleNamespace(
+            Item=lambda n: self.condenser if n == "Condenser" else None
+        )
+        self.Specifications = _Names(self, active_only=False)
+        self.ActiveSpecifications = _Names(self, active_only=True)
+
+    def _add(self, name, kind):
+        self.added.append((name, kind))
+        self.specs[name] = _Spec(name)
+        return self.specs[name]
+
+    def Reset(self):  # noqa: N802
+        self.resets += 1
+
+
+class _Session:
+    def __init__(self):
+        self.case = SimpleNamespace(Solver=SimpleNamespace(IsSolving=False))
+        self.holds = 0
+
+    def hold(self):
+        self.holds += 1
+
+    def release(self):
+        pass
+
+    @contextmanager
+    def deadline(self, seconds):
+        yield
+
+
+def _prepared(partial, names, stuck=(), start=False, **kwargs):
+    column = _Column(names, stuck)
+
+    def lookup(word, name):
+        if word == "column_flowsheet":
+            return column
+        if word == "condenser":
+            return column.condenser
+        if word == "column_specification":
+            spec = name.rsplit("/", 1)[1]
+            if spec not in column.specs:
+                raise LookupError(spec)
+            return column.specs[spec]
+        raise LookupError(word)
+
+    case = CaseObjects(
+        CasePlan(()),
+        [],
+        {},
+        column="T-1 Column",
+        column_label="T-1",
+        spec_names={
+            "reflux_ratio": "Reflux Ratio",
+            "distillate_rate": "Distillate Rate",
+            "purity": "A Purity",
+            "recovery": "A Recovery",
+            **({"condenser_temperature": "Condenser Temperature"} if partial else {}),
+        },
+        partial=partial,
+    )
+    import tempfile
+
+    from sketch2sim.optim.hysys.com_facts import load_registry
+    from sketch2sim.optim.spec_loop.templates import load_defaults
+    from sketch2sim.optim.spec_loop.writer import Door
+
+    events = []
+    session = _Session()
+    log = lambda e, r: events.append((e, r))  # noqa: E731
+    door = Door(
+        session,
+        lookup,
+        Path(tempfile.mkdtemp()),
+        registry=load_registry(),
+        defaults=load_defaults(),
+        log=log,
+        release_deadline_s=60.0,
+    )
+    _, every = stg.prepare_column(
+        session,
+        lookup,
+        case,
+        cap=1000,
+        release_s=60.0,
+        log=log,
+        door=door,
+        **kwargs,
+    )
+    column.off_after_prepare = {n for n, s in column.specs.items() if s.IsActive}
+    if start:
+        stg.start_column(
+            session, lookup, case, starts=[], every=every, door=door, log=log
+        )
+    column.door_dir = door.out_dir
+    return column, events
+
+
+def test_a_partial_condenser_gets_its_temperature_spec_made_and_the_start_pair_on():
+    column, events = _prepared(
+        True,
+        ["Reflux Ratio", "Distillate Rate", "A Purity", "A Recovery", "Ovhd Vap Rate"],
+        switch_off=["Ovhd Vap Rate"],
+        start=True,
+    )
+    assert column.off_after_prepare == set()  # review 3, should-fix 8 (c)
+    assert column.added == [("Condenser Temperature", "clmtempspec")]
+    assert column.specs["Condenser Temperature"].SpecifiedStage.name == "Condenser"
+    active = {n: s.IsActive for n, s in column.specs.items()}
+    assert active == {
+        "Reflux Ratio": True,
+        "Distillate Rate": True,
+        "A Purity": False,
+        "A Recovery": False,
+        "Ovhd Vap Rate": False,
+        "Condenser Temperature": True,
+    }
+    assert column.MaximumIterations == 1000 and column.condenser.CondenserType == 0
+    assert (
+        column.resets == 1
+        and (
+            "column_reset",
+            {"column": "T-1 Column", "reason": "after the pre-round"},
+        )
+        in events
+    )
+    lines = [
+        json.loads(x)
+        for x in (column.door_dir / "write_log.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    reset = [x for x in lines if x["member"] == "Reset"]
+    assert reset and reset[0]["block"] == "reset after the pre-round" and reset[0]["ok"]
+
+
+def test_a_total_condenser_gets_its_type_written_with_the_solver_free():
+    column, events = _prepared(
+        False,
+        ["Reflux Ratio", "Distillate Rate", "A Purity", "A Recovery"],
+        switch_off=[],
+    )
+    assert column.condenser.CondenserType == stg.CONDENSER_TOTAL
+    assert column.added == [] and column.resets == 0
+    assert [e for e, _ in events].index("condenser_type") < [
+        e for e, _ in events
+    ].index("hold")
+
+
+def test_every_specification_of_the_column_is_switched_and_read_back():
+    """Review 3, blocker 1: the template's other specifications, on at the start, end
+    off; the active list read back equals the wanted set."""
+    names = [
+        "Reflux Ratio",
+        "Distillate Rate",
+        "Ovhd Vap Rate",
+        "Reflux Rate",
+        "Btms Prod Rate",
+        "A Purity",
+        "A Recovery",
+        "Condenser Temperature",
+    ]
+    column, events = _prepared(True, names, switch_off=[], start=True)
+    assert column.off_after_prepare == set()
+    assert {n for n, s in column.specs.items() if s.IsActive} == {
+        "Reflux Ratio",
+        "Distillate Rate",
+        "Condenser Temperature",
+    }
+    read = [r for e, r in events if e == "active_specs"]
+    assert read and read[-1]["read"] == read[-1]["wanted"]
+
+
+def test_a_switch_that_hysys_does_not_take_is_a_named_stop():
+    names = [
+        "Reflux Ratio",
+        "Distillate Rate",
+        "Ovhd Vap Rate",
+        "A Purity",
+        "A Recovery",
+    ]
+    with pytest.raises(stg.LoopStop) as stop:
+        _prepared(False, names, stuck=("Ovhd Vap Rate",), switch_off=[])
+    # the door's read-back catches it first: a failed write of the switch
+    assert stop.value.code == "spec_off_switch"
+    assert "Ovhd Vap Rate" in str(stop.value) and "read back differs" in str(stop.value)
+
+
+def test_the_stage_writes_only_through_the_door(chain):
+    """Task 4: one write-log line per write attempt, numbered in order; each proposal
+    that passed its checks names its line; every read-back that was made agrees."""
+    assert command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks) == 0
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    lines = _jsonl(out / "write_log.jsonl")
+    proposals = _jsonl(out / "proposals.jsonl")
+    assert [x["seq"] for x in lines] == list(range(1, len(lines) + 1))
+    assert all(x["ok"] for x in lines)
+    assert all(x["read_back_ok"] in (True, None) for x in lines)
+    assert any(x["read_back_ok"] is True for x in lines)
+    written = sorted(
+        p["written_seq"] for p in proposals if p["written_seq"] is not None
+    )
+    block_seqs = {x["seq"] for x in lines if "block" in x}
+    assert written == sorted(x["seq"] for x in lines if x["seq"] not in block_seqs)
+    assert {x["part"] for x in lines} >= {"round0", "column"}
+    assert {x["by"] for x in lines} >= {"builder", "rule"}
+    holds = {x["hold"] for x in lines}
+    assert 0 in holds and max(holds) >= 3  # free writes, then held passes
+
+
+# -- the export parts (task 5 (b)) ------------------------------------------------------
+
+
+def test_the_recycles_come_from_the_d0_record_with_their_two_streams():
+    record = {
+        "recycles": {
+            "RCY-1": {
+                "hysys_name": "RCY-1",
+                "recycle_convergence": 2,
+                "is_ignored": True,
+            }
+        },
+        "structure_operations": {
+            "RCY-1": {"type": "recycle", "feeds": ["S7"], "products": ["S7 est"]}
+        },
+    }
+    assert stg.recycles_of(record) == [
+        {"name": "RCY-1", "inlet": "S7", "outlet": "S7 est"}
+    ]
+    assert stg.recycles_of({"structure_operations": {}}) == []
+    record["structure_operations"]["RCY-1"]["feeds"].append("S8")
+    with pytest.raises(stg.LoopStop) as stop:
+        stg.recycles_of(record)
+    assert stop.value.code == "recycle_ports"
+
+
+def test_the_beds_come_from_the_last_reaction_step_with_the_d0_outlet(tmp_path):
+    steps = tmp_path / "steps"
+    steps.mkdir()
+    for n, volume in ((1, 2.0), (2, 3.5), (10, 4.25)):
+        bed = {
+            "name": "Bed A",
+            "outlet": "the step's outlet",
+            "volume_m3": volume,
+            "diameter_m": 0.05,
+            "tubes": 400,
+            "void_fraction": 1.0,
+        }
+        (steps / f"{n}_reaction.json").write_text(
+            json.dumps({"step": "reaction", "n": n, "result": {"beds": [bed]}}),
+            encoding="utf-8",
+        )
+    (steps / "11_column.json").write_text("{}", encoding="utf-8")
+    record = {"structure_operations": {"Bed A": {"feeds": ["In"], "products": ["Out"]}}}
+    assert stg.beds_from_steps(tmp_path, record) == [
+        {
+            "hysys_name": "Bed A",
+            "outlet": "Out",
+            "area_m2": pytest.approx(math.pi * 0.05**2 / 4.0 * 400),
+            "void_fraction": 1.0,
+            "volume_m3": 4.25,  # step 10, not step 2: the numbers sort as numbers
+        }
+    ]
+    assert stg.beds_from_steps(tmp_path / "no steps", record) == []
+
+
+class _Variable:
+    def __init__(self, value):
+        self.value = value
+
+    def GetValue(self, unit):  # noqa: N802 - the COM name
+        if isinstance(self.value, Exception):
+            raise self.value
+        return self.value
+
+
+class _EmptySpec:
+    @property
+    def GoalValue(self):  # noqa: N802 - the COM name
+        raise RuntimeError("E_FAIL")
+
+
+def test_base_reads_take_each_written_slot_through_a_verified_read():
+    from sketch2sim.optim.spec_loop.proposals import Proposal
+
+    def proposal(kind, name, member, access="call"):
+        return Proposal(kind, name, member, access, 1.0, "", "answer", "x")
+
+    objects = {
+        ("stream", "S1"): SimpleNamespace(
+            Temperature=_Variable(40.0), Pressure=_Variable(-32767.0)
+        ),
+        ("operation", "TEE-1"): SimpleNamespace(SplitsValue=(0.25, 0.75)),
+        ("operation", "E-1"): SimpleNamespace(PressureDrop=_Variable(5.0)),
+        ("column_specification", "C-1/Spec A"): _EmptySpec(),
+        ("tray_section", "C-1/Main Tower"): SimpleNamespace(
+            TopStagePressure=_Variable(150.0)
+        ),
+    }
+    unverified = {("heater", "PressureDrop.GetValue")}
+    registry = SimpleNamespace(
+        is_verified=lambda kind, member, access: (kind, member) not in unverified
+    )
+    reads, left = stg.base_reads_for(
+        lambda word, name: objects[(word, name)],
+        [
+            proposal("material_stream", "S1", "Temperature.SetValue"),
+            proposal("material_stream", "S1", "Temperature.SetValue"),  # once
+            proposal("material_stream", "S1", "Pressure.SetValue"),
+            proposal("tee", "TEE-1", "SplitsValue", "put"),
+            proposal("heater", "E-1", "PressureDrop.SetValue"),
+            proposal("column_specification", "C-1/Spec A", "GoalValue", "put"),
+            proposal("column_specification", "C-1/Spec A", "IsActive", "put"),
+            proposal("tray_section", "C-1/Main Tower", "TopStagePressure.SetValue"),
+        ],
+        registry,
+    )
+    assert reads == {
+        "stream|S1|Temperature|C": 40.0,
+        "operation|TEE-1|SplitsValue[0]|-": 0.25,
+        "operation|TEE-1|SplitsValue[1]|-": 0.75,
+        "tray_section|C-1/Main Tower|TopStagePressure|kPa": 150.0,
+    }
+    assert {x["key"]: x["why"] for x in left} == {
+        "stream|S1|Pressure|kPa": "unknown",
+        "operation|E-1|PressureDrop|kPa": "no verified read",
+        "column_spec|C-1/Spec A|GoalValue|-": "RuntimeError: E_FAIL",
+    }
+
+
+# -- task 5 (i): review 3's should-fix items 6, 8 and 9 ------------------------------------
+
+
+def test_a_dropped_stream_write_is_named_for_its_erase_and_others_are_not():
+    erasable = stg.classify_fork_write(
+        {
+            "member": "SetValue",
+            "line": 7,
+            "code": 'fs.MaterialStreams.Item("S9").MolarFlow.SetValue(10.0, "kgmole/h")',
+        }
+    )
+    assert erasable["target"] == {
+        "word": "stream",
+        "name": "S9",
+        "variable": "MolarFlow",
+    }
+    assert "10.0" not in json.dumps(erasable)
+    energy = stg.classify_fork_write(
+        {
+            "member": "Value",
+            "line": 8,
+            "code": 'fs.EnergyStreams.Item("Q-1").HeatFlow.Value = 5.0',
+        }
+    )
+    assert energy["target"] == {
+        "word": "energy_stream",
+        "name": "Q-1",
+        "variable": "HeatFlow",
+    }
+    other = stg.classify_fork_write(
+        {"member": "DutyValue", "line": 9, "code": 'units["E-1"].DutyValue = 5.0'}
+    )
+    assert other["target"] is None and other["class"] == "duty"
+
+
+class _Erasable:
+    def __init__(self):
+        self.erased = 0
+
+    def Erase(self):  # noqa: N802 - the COM name
+        self.erased += 1
+
+
+def test_the_dropped_stream_writes_are_erased_through_the_door_under_one_hold(tmp_path):
+    from sketch2sim.optim.hysys.com_facts import load_registry
+    from sketch2sim.optim.spec_loop.templates import load_defaults
+    from sketch2sim.optim.spec_loop.writer import Door
+
+    flow, duty = _Erasable(), _Erasable()
+    objects = {
+        ("stream", "S9"): SimpleNamespace(MolarFlow=flow),
+        ("energy_stream", "Q-1"): SimpleNamespace(HeatFlow=duty),
+    }
+    session, events = _Session(), []
+    door = Door(
+        session,
+        lambda word, name: objects[(word, name)],
+        tmp_path,
+        registry=load_registry(),
+        defaults=load_defaults(),
+        log=lambda e, r: events.append((e, r)),
+        release_deadline_s=60.0,
+    )
+    dropped = [
+        {
+            "spec": None,
+            "line": 7,
+            "target": {"word": "stream", "name": "S9", "variable": "MolarFlow"},
+        },
+        {
+            "spec": None,
+            "line": 8,
+            "target": {"word": "energy_stream", "name": "Q-1", "variable": "HeatFlow"},
+        },
+        {"spec": "Reflux Ratio", "line": 9, "target": None},  # switched off, not erased
+    ]
+    assert stg.erase_dropped(door, door.lookup, dropped, door.log) == 2
+    assert flow.erased == 1 and duty.erased == 1 and session.holds == 1
+    lines = [
+        json.loads(x)
+        for x in (tmp_path / "write_log.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert [(x["object_kind"], x["member"], x["ref"]) for x in lines] == [
+        ("real_variable", "Erase", "fork_build line 7"),
+        ("real_variable", "Erase", "fork_build line 8"),
+    ]
+    assert ("fork_build_erased", {"count": 2, "lines": [7, 8]}) in events
+
+
+def test_a_dropped_write_the_stage_cannot_free_stops_before_hysys(chain, monkeypatch):
+    real = stg.d0_driver.read_fork_build
+
+    def with_a_duty(path):
+        build = real(path)
+        build.writes.append(
+            {"member": "DutyValue", "line": 99, "code": 'units["E-1"].DutyValue = 5.0'}
+        )
+        return build
+
+    monkeypatch.setattr(stg.d0_driver, "read_fork_build", with_a_duty)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stop"] == "dropped_fork_write"
+    assert [q["id"] for q in stop["questions"]] == ["q_fork_write_line_99"]
+    assert "5.0" not in json.dumps(stop)
+    assert not list((chain.folder / "loop").glob("*/work.hsc"))  # nothing opened
+
+
+def test_a_missing_molecular_weight_is_a_named_stop_before_any_write(chain):
+    chain.hooks.loop["properties"] = lambda session, components: {
+        c: {"tb_C": BOILING_POINTS_C[c], "mw": None, "source": "the stand-in"}
+        for c in components
+    }
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stop"] == "molecular_weights"
+    out = next((chain.folder / "loop").glob("*/work.hsc")).parent
+    assert not (out / "write_log.jsonl").exists()
+
+
+def test_a_case_basis_error_in_the_start_pair_is_a_named_stop(chain):
+    class CaseBasisError(ValueError):
+        pass
+
+    def refuse(*args, **kwargs):
+        raise CaseBasisError("boiling points that would give a volatility of 1")
+
+    chain.hooks.loop["case_basis"] = SimpleNamespace(
+        **{**vars(helpers.STUB_CASE_BASIS), "alpha_from_boiling_points": refuse},
+        CaseBasisError=CaseBasisError,
+    )
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stop"] == "start_pair_basis" and "volatility" in stop["message"]
+
+
+def test_the_column_runs_no_specification_during_the_pre_round(chain):
+    """Review 3, should-fix 8 (c): every specification off before the pre-round's
+    release, the reset after it, then the start pair with its goals under one hold."""
+    assert command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks) == 0
+    events = _log(chain.folder)
+    names = [e["event"] for e in events]
+    reads = [e for e in events if e["event"] == "active_specs"]
+    assert reads[0]["read"] == [] and reads[0]["wanted"] == []
+    assert names.index("column_feed") < names.index("column_reset")
+    assert reads[1]["read"] == reads[1]["wanted"] and reads[1]["wanted"]
+    assert names.index("column_reset") < events.index(reads[1])
+
+
+def test_the_fork_writes_are_recorded_by_line_and_member_only(tmp_path):
+    arguments = stg.d0_driver.D0Arguments(
+        {},
+        [],
+        "SRK",
+        {},
+        {},
+        [],
+        [
+            {
+                "member": "SetValue",
+                "line": 3,
+                "code": 'x.Temperature.SetValue(612.5, "C")',
+            }
+        ],
+    )
+    assert arguments.record()["fork_writes"] == [{"line": 3, "member": "SetValue"}]
+
+
+def test_a_mass_feed_is_converted_with_the_weights_read():
+    """Review 3, should-fix 9: through case_basis.mass_to_molar_feed (here the stub)."""
+    case = SimpleNamespace(feeds={"Feed Stream": "F-1"})
+    by_slot = {
+        "F-1:molar_flow": {
+            "id": "f1",
+            "quantity": "flow",
+            "value": 100.0,
+            "unit": "kg/h",
+        },
+        "F-1:composition": {
+            "id": "c1",
+            "quantity": "composition",
+            "value": {"A": 0.5, "B": 0.5},
+            "unit": "fraction",
+            "basis": "mass",
+        },
+    }
+    events = []
+    done = stg.molar_feeds(
+        case,
+        by_slot,
+        {"A": 10.0, "B": 40.0},
+        helpers.STUB_CASE_BASIS,
+        lambda e, r: events.append((e, r)),
+    )
+    assert done == ["F-1"]
+    flow, comp = by_slot["F-1:molar_flow"], by_slot["F-1:composition"]
+    assert (flow["id"], flow["unit"]) == ("f1", "kmol/h")
+    assert flow["value"] == pytest.approx(100.0 * 0.5 / 10.0 + 100.0 * 0.5 / 40.0)
+    assert (comp["id"], comp["basis"]) == ("c1", "mole")
+    assert comp["value"] == pytest.approx({"A": 0.8, "B": 0.2})
+    assert events == [
+        (
+            "feeds_converted",
+            {
+                "feeds": ["F-1"],
+                "entries": {
+                    "F-1:molar_flow": {"value": flow["value"], "unit": "kmol/h"},
+                    "F-1:composition": {"value": comp["value"], "unit": "fraction"},
+                },
+            },
+        )
+    ]
+    molar = {"F-1:molar_flow": {"id": "f1", "value": 5.0, "unit": "kmol/h"}}
+    assert stg.molar_feeds(case, molar, {}, helpers.STUB_CASE_BASIS, print) == []
+
+
+# -- review 4 ----------------------------------------------------------------------------
+
+
+def test_a_pre_round_value_that_does_not_land_is_a_named_stop(chain, monkeypatch):
+    """Review 4, item 3: a failed write of the pre-round stops the stage by name."""
+    from sketch2sim.optim.spec_loop import writer
+
+    real = writer.Door.read_back
+
+    def differs(self, proposal):
+        record, ok = real(self, proposal)
+        if proposal.slot.endswith(":splits"):
+            return record, False  # the tee's split reads back different
+        return record, ok
+
+    monkeypatch.setattr(writer.Door, "read_back", differs)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stop"] == "pre_round_write"
+    assert [q["about"] for q in stop["questions"]] == [
+        "Tee from V-102 (overhead) SplitsValue"
+    ]
+    assert not list((chain.folder / "loop").glob("*/built.hsc"))
+
+
+def test_the_converted_answers_are_recorded_and_citable():
+    from sketch2sim.optim.spec_loop.case import SlotAnswers
+
+    mapped = SlotAnswers(
+        by_slot={
+            "F-1:molar_flow": {
+                "id": "f1",
+                "value": 6.25,
+                "unit": "kmol/h",
+                "converted": "case_basis.mass_to_molar_feed",
+            },
+            "F-1:temperature": {"id": "t1", "value": 50.0, "unit": "C"},
+        },
+        converted={
+            "p1": {
+                "id": "p1",
+                "value": 1101.3,
+                "unit": "kPa",
+                "converted": "case_basis.to_kpa_abs",
+            }
+        },
+    )
+    assert sorted(mapped.converted_entries()) == ["f1", "p1"]
+    assert mapped.record()["converted"] == {
+        "f1": {
+            "value": 6.25,
+            "unit": "kmol/h",
+            "converted": "case_basis.mass_to_molar_feed",
+        },
+        "p1": {"value": 1101.3, "unit": "kPa", "converted": "case_basis.to_kpa_abs"},
+    }
+
+
+def test_a_round_0_value_that_does_not_land_ends_the_loop_unsolved(chain, monkeypatch):
+    """Review 4, item 3: the loop's round 0 fails its pass test when a write fails."""
+    from sketch2sim.optim.spec_loop import writer
+
+    real, calls = writer.Door.write, []
+
+    def write(self, items, **kw):
+        result = real(self, items, **kw)
+        if kw.get("part") == "round0":
+            calls.append(kw)
+            if len(calls) == 2:  # the loop's round 0, after the stage's pre-round
+                line = dict(result.lines[0], ok=False, error={"class": "Injected"})
+                result.lines[0] = line
+        return result
+
+    monkeypatch.setattr(writer.Door, "write", write)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert not result["solved"] and result["rounds"] == 0
+    assert result["stop_reason"] == "round 0: 1 write(s) failed and 0 were refused"
+    assert not (out / "built.hsc").exists()
+
+
+@pytest.mark.parametrize(
+    ("where", "calls"),
+    [("prepare_column", []), ("start_column", ["reader-1", "A1-2"])],
+)
+def test_a_deadline_before_the_loop_ends_the_stage_unsolved(
+    chain, monkeypatch, where, calls
+):
+    """Review 4 (STRUCTURE.md 6.4): a release past its deadline before the loop ends
+    the stage unsolved, with the reason and the calls made in loop_result.json."""
+    from sketch2sim.optim.hysys import SessionTimeout
+
+    def times_out(*args, **kwargs):
+        raise SessionTimeout("the release had not settled in 120 s")
+
+    monkeypatch.setattr(stg, where, times_out)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert not result["solved"] and result["rounds"] == 0
+    assert result["stop_reason"].startswith("deadline before the loop")
+    assert result["call_ids"] == calls and result["calls_used"] == len(calls)
+    assert result["inputs"]["d0"]["sha256"]
+
+
+def test_without_case_basis_round_0_is_written_and_read_back_then_it_stops(chain):
+    """Task 6 (P4) before merge 1: the pre-round goes through the door; the start pair,
+    which needs case_basis, is a named stop."""
+    del chain.hooks.loop["case_basis"]
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stop"] == "case_basis_missing"
+    out = next((chain.folder / "loop").glob("*/write_log.jsonl")).parent
+    lines = _jsonl(out / "write_log.jsonl")
+    round0 = [x for x in lines if x["part"] == "round0"]
+    assert round0 and all(x["ok"] for x in round0)
+    assert any(x["read_back_ok"] is True for x in round0)
