@@ -1,0 +1,476 @@
+"""Stand-in tests of ``spec_loop.values_agent`` (stream B-S1, step 7; amendment 4, item 7).
+
+A fake harness with the signature of B-S2's ``run_agent`` (``_harness.py`` at its branch
+head): up to three tries, each checked by the caller's ``validate``, then the labelled
+fallback; only the agent ``reader`` may send an image. Every name and number is made up.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+from sketch2sim.optim.hysys.com_facts import load_registry
+from sketch2sim.optim.spec_loop import answers as fmt
+from sketch2sim.optim.spec_loop import templates as tpl
+from sketch2sim.optim.spec_loop import values_agent as va
+
+
+@dataclass
+class Outcome:
+    agent: str
+    call_id: str
+    value: object
+    source: str
+    fallback_reason: str | None
+    tries: int
+
+
+class FakeHarness:
+    """``run_agent`` of the stand-in: scripted answers per agent, the caller's check."""
+
+    def __init__(self, scripted):
+        self.scripted = {k: list(v) for k, v in scripted.items()}
+        self.calls = []
+
+    def __call__(
+        self,
+        *,
+        agent,
+        ctx,
+        system_prompt,
+        user_prompt,
+        schema,
+        schema_name,
+        validate,
+        fallback,
+        images_b64=(),
+    ):
+        if images_b64 and agent != "reader":
+            raise ValueError("only the reader may send an image (RULES.md rule 16)")
+        self.calls.append(
+            {
+                "agent": agent,
+                "system": system_prompt,
+                "user": user_prompt,
+                "images": tuple(images_b64),
+            }
+        )
+        call_id = f"{agent}-{len(self.calls)}"
+        for n, parsed in enumerate(self.scripted.get(agent, [])[:3], start=1):
+            value, problems = validate(parsed)
+            if not problems:
+                return Outcome(agent, call_id, value, "llm", None, n)
+        return Outcome(
+            agent, call_id, fallback("rejected_3"), "fallback", "rejected_3", 3
+        )
+
+
+@pytest.fixture(scope="module")
+def registry():
+    return load_registry()
+
+
+@pytest.fixture(scope="module")
+def defaults():
+    return tpl.load_defaults()
+
+
+UNITS = [
+    va.UnitObjects("H-1 Heater", "heaterop", "H-1", ("Feed A",), ("Hot A",), "Q-H-1"),
+    va.UnitObjects(
+        "K-1 Compressor", "compressor", "K-1", ("Gas B",), ("Gas C",), "Q-K-1"
+    ),
+]
+FEEDS = {"Feed A": "F-1"}
+
+
+def _instances():
+    return va.instances_for(UNITS, FEEDS, partial_condenser=False, spec_names={})
+
+
+ANSWERS = {
+    "a1": {
+        "id": "a1",
+        "quantity": "temperature",
+        "location": {"kind": "stream", "label": "F-1", "role": "feed"},
+        "value": 40,
+        "unit": "C",
+        "source": "answer",
+    },
+    "a2": {
+        "id": "a2",
+        "quantity": "pressure",
+        "location": {"kind": "stream", "label": "F-1", "role": "feed"},
+        "value": 5,
+        "unit": "bar",
+        "pressure_basis": "absolute",
+        "source": "answer",
+    },
+    "a3": {
+        "id": "a3",
+        "quantity": "flow",
+        "location": {"kind": "stream", "label": "F-1", "role": "feed"},
+        "value": 100,
+        "unit": "kmol/h",
+        "source": "answer",
+    },
+    "a4": {
+        "id": "a4",
+        "quantity": "composition",
+        "location": {"kind": "stream", "label": "F-1", "role": "feed"},
+        "value": {"Comp-A": 0.25, "Comp-B": 0.75},
+        "unit": "fraction",
+        "basis": "mole",
+        "source": "answer",
+    },
+    "a5": {
+        "id": "a5",
+        "quantity": "temperature",
+        "location": {"kind": "unit", "label": "H-1", "port": "outlet"},
+        "value": 150,
+        "unit": "C",
+        "source": "answer",
+    },
+    "a6": {
+        "id": "a6",
+        "quantity": "pressure",
+        "location": {"kind": "unit", "label": "K-1", "port": "outlet"},
+        "value": 8,
+        "unit": "bar",
+        "pressure_basis": "absolute",
+        "source": "answer",
+    },
+}
+BY_SLOT = {
+    "F-1:temperature": ANSWERS["a1"],
+    "F-1:pressure": ANSWERS["a2"],
+    "F-1:molar_flow": ANSWERS["a3"],
+    "F-1:composition": ANSWERS["a4"],
+    "H-1:outlet_temperature": ANSWERS["a5"],
+    "K-1:outlet_pressure": ANSWERS["a6"],
+}
+ORDER = ("Comp-A", "Comp-B")
+
+
+def _good_answer():
+    return {
+        "proposals": [
+            {
+                "slot_id": "F-1:temperature",
+                "value": 40,
+                "values": None,
+                "unit": "C",
+                "source": "answer",
+                "ref": "a1",
+                "reason": "printed",
+            },
+            {
+                "slot_id": "F-1:pressure",
+                "value": 500.0,
+                "values": None,
+                "unit": "kPa",
+                "source": "answer",
+                "ref": "a2",
+                "reason": "5 bar",
+            },
+            {
+                "slot_id": "F-1:molar_flow",
+                "value": 100.0,
+                "values": None,
+                "unit": "kgmole/h",
+                "source": "answer",
+                "ref": "a3",
+                "reason": "",
+            },
+            {
+                "slot_id": "F-1:composition",
+                "value": None,
+                "values": [0.25, 0.75],
+                "unit": "",
+                "source": "answer",
+                "ref": "a4",
+                "reason": "",
+            },
+            {
+                "slot_id": "H-1:pressure_drop",
+                "value": 20.0,
+                "values": None,
+                "unit": "kPa",
+                "source": "DEFAULT",
+                "ref": "HX-DP",
+                "reason": "",
+            },
+            {
+                "slot_id": "H-1:outlet_temperature",
+                "value": 150,
+                "values": None,
+                "unit": "C",
+                "source": "answer",
+                "ref": "a5",
+                "reason": "",
+            },
+            {
+                "slot_id": "K-1:outlet_pressure",
+                "value": 800.0,
+                "values": None,
+                "unit": "kPa",
+                "source": "answer",
+                "ref": "a6",
+                "reason": "",
+            },
+        ],
+        "repair": None,
+    }
+
+
+class Sheet:
+    """The two members of ``AnswerSheet`` that ``fill`` uses."""
+
+    def entries(self):
+        return [(k, v) for k, v in ANSWERS.items()]
+
+
+def _fill(tmp_path, harness, registry, defaults, *, image="aW1hZ2U="):
+    return va.fill(
+        run_agent=harness,
+        ctx=None,
+        run_folder=tmp_path,
+        image_b64=image,
+        instances=_instances(),
+        sheet=Sheet(),
+        answers_by_slot=BY_SLOT,
+        registry=registry,
+        defaults=defaults,
+        composition_order=ORDER,
+    )
+
+
+READER_OUTPUT = {
+    "values": [
+        {
+            "place_kind": "stream",
+            "label": "F-1",
+            "role": "feed",
+            "port": None,
+            "quantity": "flow",
+            "value": 100,
+            "text": None,
+            "unit": "kmol/h",
+        },
+        {
+            "place_kind": "unit",
+            "label": "H-1",
+            "role": None,
+            "port": None,
+            "quantity": "duty",
+            "value": 4321.5,
+            "text": None,
+            "unit": "kW",
+        },
+        {
+            "place_kind": "column",
+            "label": "C-1",
+            "role": None,
+            "port": None,
+            "quantity": "reflux",
+            "value": 987.25,
+            "text": None,
+            "unit": "kmol/h",
+        },
+        {
+            "place_kind": "stream",
+            "label": "P-1",
+            "role": "product",
+            "port": None,
+            "quantity": "flow",
+            "value": 55.5,
+            "text": None,
+            "unit": "kmol/h",
+        },
+    ]
+}
+
+
+def test_the_filter_drops_results_and_logs_them_without_their_values(
+    tmp_path, registry, defaults
+):
+    harness = FakeHarness({"reader": [READER_OUTPUT], "A1": [_good_answer()]})
+    _fill(tmp_path, harness, registry, defaults)
+    dropped = json.loads((tmp_path / va.DROPPED_FILE).read_text(encoding="utf-8"))[
+        "entries"
+    ]
+    assert sorted(d["class"] for d in dropped) == ["duty", "flow", "reflux"]
+    assert all(d["origin"] == "reader" and d["call_id"] == "reader-1" for d in dropped)
+    text = json.dumps(dropped)
+    assert "4321.5" not in text and "987.25" not in text and "55.5" not in text
+    filler = harness.calls[-1]
+    assert '"quantity": "flow"' in filler["user"] and "4321.5" not in filler["user"]
+
+
+def test_the_filler_call_carries_no_image(tmp_path, registry, defaults):
+    harness = FakeHarness({"reader": [READER_OUTPUT], "A1": [_good_answer()]})
+    _fill(tmp_path, harness, registry, defaults)
+    assert [c["agent"] for c in harness.calls] == ["reader", "A1"]
+    assert harness.calls[0]["images"] and harness.calls[1]["images"] == ()
+
+
+def test_a_good_answer_is_accepted(tmp_path, registry, defaults):
+    harness = FakeHarness({"A1": [_good_answer()]})
+    result = _fill(tmp_path, harness, registry, defaults, image=None)
+    assert (
+        result.source == "llm" and len(result.proposals) == 7 and result.questions == []
+    )
+    pressure = next(p for p in result.proposals if p.slot == "K-1:outlet_pressure")
+    assert pressure.value == 800.0 and pressure.unit == "kPa"
+
+
+def test_a_bad_answer_is_fed_back_and_corrected_on_try_2(tmp_path, registry, defaults):
+    bad = _good_answer()
+    bad["proposals"][1]["value"] = 5.0  # bar left unconverted: not the answer in kPa
+    harness = FakeHarness({"A1": [bad, _good_answer()]})
+    result = _fill(tmp_path, harness, registry, defaults, image=None)
+    assert result.source == "llm"
+    problems = va.validate_filler(
+        bad, _instances(), registry, defaults, ANSWERS, {}, composition_order=ORDER
+    )[1]
+    assert any("does not equal answer 'a2'" in p for p in problems)
+
+
+def test_three_bad_answers_give_the_fallback_with_open_questions(
+    tmp_path, registry, defaults
+):
+    bad = {"proposals": [], "repair": None}
+    harness = FakeHarness({"A1": [bad, bad, bad]})
+    result = _fill(tmp_path, harness, registry, defaults, image=None)
+    assert result.source == "fallback"
+    slots = {p.slot: p for p in result.proposals}
+    assert (
+        slots["F-1:pressure"].value == 500.0
+        and slots["F-1:pressure"].source == "answer"
+    )
+    assert (
+        slots["H-1:pressure_drop"].source == "DEFAULT"
+        and slots["H-1:pressure_drop"].ref == "HX-DP"
+    )
+    assert slots["F-1:composition"].value == [0.25, 0.75]
+    assert "K-1:efficiency" not in slots  # HYSYS keeps its own efficiency
+    assert result.questions == []
+
+
+def test_the_fallback_never_invents_a_value(defaults):
+    result = va.fallback_fill(_instances(), {}, defaults, composition_order=ORDER)
+    assert all(p.source == "DEFAULT" for p in result.proposals)
+    asked = {q["slot"] for q in result.questions}
+    assert {"F-1:temperature", "F-1:pressure", "K-1:outlet_pressure"} <= asked
+    assert "H-1:outlet_temperature" in asked or "H-1:duty" in asked
+
+
+def test_every_slot_once_and_one_of_each_group(registry, defaults):
+    answer = _good_answer()
+    answer["proposals"].append(
+        {
+            "slot_id": "H-1:duty",
+            "value": 100.0,
+            "values": None,
+            "unit": "kW",
+            "source": "llm",
+            "ref": "c9",
+            "reason": "both",
+        }
+    )
+    problems = va.validate_filler(
+        answer, _instances(), registry, defaults, ANSWERS, {}, composition_order=ORDER
+    )[1]
+    assert any("group 'outlet'" in p for p in problems)
+    missing = _good_answer()
+    missing["proposals"] = missing["proposals"][1:]
+    problems = va.validate_filler(
+        missing, _instances(), registry, defaults, ANSWERS, {}, composition_order=ORDER
+    )[1]
+    assert any("F-1:temperature: not filled" in p for p in problems)
+
+
+def _numbers(text: str) -> set[float]:
+    return {float(m) for m in re.findall(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?", text)}
+
+
+def test_the_filler_prompt_holds_only_numbers_of_its_inputs(
+    tmp_path, registry, defaults
+):
+    fork_record = {
+        "duty_kW": 1234.567,
+        "reflux_kmol_h": 89.0123,
+    }  # a fake fork record: never an input
+    harness = FakeHarness({"reader": [READER_OUTPUT], "A1": [_good_answer()]})
+    _fill(tmp_path, harness, registry, defaults)
+    prompt = harness.calls[-1]["user"]
+    allowed = set()
+    for inst in _instances():
+        allowed |= {v for v in (inst.slot.lo, inst.slot.hi) if v is not None}
+        allowed |= _numbers(inst.id) | _numbers(inst.object_name)
+    for entry in ANSWERS.values():
+        allowed |= _numbers(json.dumps(entry))
+    for row in defaults.values():
+        allowed |= {v for v in (row.value,) if v is not None} | _numbers(row.id)
+    kept, _ = va.filter_values(READER_OUTPUT["values"], "reader-1")
+    allowed |= _numbers(json.dumps(kept))
+    assert _numbers(prompt) <= allowed
+    for value in fork_record.values():
+        assert all(str(value) not in c["user"] for c in harness.calls)
+
+
+def test_the_slots_of_a_column(registry):
+    column = va.UnitObjects(
+        "C-1 Column", "distillation", "C-1", ("Mid Feed",), ("Top", "Bottom")
+    )
+    names = {
+        "reflux_ratio": "Reflux Ratio",
+        "distillate_rate": "Distillate Rate",
+        "purity": "A Purity",
+        "recovery": "A Recovery",
+        "condenser_temperature": "Condenser Temperature",
+    }
+    partial = {
+        i.slot.name: i
+        for i in va.instances_for(
+            [column], {}, partial_condenser=True, spec_names=names
+        )
+    }
+    total = {
+        i.slot.name
+        for i in va.instances_for(
+            [column], {}, partial_condenser=False, spec_names=names
+        )
+    }
+    assert (
+        partial["condenser_temperature"].object_name
+        == "C-1 Column/Condenser Temperature"
+    )
+    assert "condenser_temperature" not in total
+    assert partial["top_pressure"].object_name == "C-1 Column/Main Tower"
+    assert partial["condenser_pressure_drop"].object_name == "C-1 Column/Condenser"
+
+
+def test_the_crop_sheets_pressures_convert_by_arithmetic_only():
+    sheet = fmt.load_answers(
+        Path(__file__).resolve().parents[2]
+        / "docs"
+        / "optimization"
+        / "sprint"
+        / "oracle2"
+        / "answers.json"
+    )
+    slot = tpl.slot("compressor", "outlet_pressure")
+    entry = next(
+        e for _, e in sheet.entries() if e["location"].get("label") == "C-101A/B"
+    )
+    assert va.to_slot_unit(entry, slot) == pytest.approx(entry["value"] * 100.0)
+    gauge = dict(entry, pressure_basis="gauge")
+    assert (
+        va.to_slot_unit(gauge, slot) is None
+    )  # a gauge reading needs case_basis.to_kpa_abs
