@@ -5,6 +5,20 @@
 2. **Q4, the structural tier (the column's stage count).** Do its bounds stay as built? From the model they are whole numbers checked by code. In a fallback the count is held at its base value, with the neighbouring whole numbers as bounds (base minus 1, at least 1, and base plus 1, which the file's rule lower < initial < upper needs). **Recommendation: yes.** K8 kept the model's bounds; the fallback's plus or minus 1 replaced plus or minus round(base × `FALLBACK_SPAN`) at fd2a1dd, because that span is gone.
 3. **Q5, a temperature in A1's fallback.** Is a temperature no longer given a half-width of 10 K in a fallback? Row HX-06 is removed; HX-04 keeps the same handbook value and is shown to the model for an outlet temperature. **Recommendation: yes.**
 
+**Wed 2 Dec 23:16 UTC, amendment 22 (ea83504) and the advising session's message of about 23:15** (section "Amendment 22: what it asks of B-S2"):
+- **P2's diff (22.2, item 5; due Thu 3 Dec, 12:00): done.**
+  - The log tool `tests/optim/b_s2_basis_diff.py` ran at 23:16:39 on a byte copy of the block of record, 86983cb0 (R-S1's NG1b-B1).
+  - `basis_diff.json` sha256 **1bb534745adb59c53bdef27e57a45435a1094c59d6381e3e5331384b42f85ae0**, not opened.
+  - The folder's list is `progress/B-S2_b-s2_basis-diff_4_sha256.json`. The PARTS line is under "Proposed PARTS lines".
+- **Held while a marker stands** (22.7, item 1: no pytest on machine A while any `HYSYS_IN_USE_*` stands):
+  - the reviewer change (eee0bb8);
+  - `_MAX_ECHO` 20000 and R36, both due Thu 3 Dec, 18:00.
+
+  Each is committed locally only. It is tested, then pushed, once no marker stands. If a marker still holds one back at its date, this note says so and the push moves to the next build.
+- **Later:**
+  - the cold-shot stop test (22.9, item 2; Fri 4 Dec, 10:00);
+  - row TW-05's range, which is optional (22.9, item 6; before Fri 4 Dec, 12:00).
+
 **Wed 2 Dec 22:12 UTC, the advising session's message of 22:08** (section "The advising session's message of 22:08"):
 - **(1) Case b's B4 came out as a note.** The cause is that `reviewer.md` does not name a failed blocking line as a concern. A change is proposed and prepared: a held local commit eee0bb8 on the local ref `b-s2-held-reviewer-kind`, not pushed. Its tests run when A-S1's marker is gone.
 - **(2) The outside reviewer's findings for B-S2:** all done and pushed before the marker.
@@ -41,7 +55,7 @@
 
 ## RESUME
 
-**State at Wed 2 Dec, 22:13 UTC (for a restart under the next account).** Nothing runs. **One change is held, not pushed:** the reviewer's rule that a remark about a failed blocking line is a concern (`instructions/reviewer.md`, `reviewer.py`, `tests/optim/test_agents_reviewer.py`; section "The advising session's message of 22:08", (1)). It is the held commit eee0bb8 on the local ref `b-s2-held-reviewer-kind`, and the same three files are changed but uncommitted in this folder. Its tests wait until A-S1's marker is gone (the long search since 21:58). Everything else is pushed. The last tests ran at 20:24: `test_agents_*.py` with the two config and model test files, 320 passed, 1 skipped. `C:\work\wt_b-s2_runs` is detached at c75d50c since 22:10:36, clean.
+**State at Wed 2 Dec, 23:20 UTC (for a restart under the next account).** Amendment 22 (ea83504) is read. Its P2 request is done: the diff of block 86983cb0 at 23:16, with its SHA-256 and the PARTS line in this note. Its other requests to B-S2 are listed in section "Amendment 22: what it asks of B-S2", (b): `_MAX_ECHO` 20000 and R36 by Thu 3 Dec, 18:00; the cold-shot stop test by Fri 4 Dec, 10:00; TW-05, optional. Each test waits until no marker stands (22.7, item 1). Below, the state of 22:13, unchanged except where marked. Nothing runs. **One change is held, not pushed:** the reviewer's rule that a remark about a failed blocking line is a concern (`instructions/reviewer.md`, `reviewer.py`, `tests/optim/test_agents_reviewer.py`; section "The advising session's message of 22:08", (1)). It is the held commit eee0bb8 on the local ref `b-s2-held-reviewer-kind`, and the same three files are changed but uncommitted in this folder. Its tests wait until A-S1's marker is gone (the long search since 21:58). Everything else is pushed. The last tests ran at 20:24: `test_agents_*.py` with the two config and model test files, 320 passed, 1 skipped. `C:\work\wt_b-s2_runs` is detached at c75d50c since 22:10:36, clean.
 - **Done since 14:49:**
   - L0, with proof 1 on `gpt-6.2-astra`;
   - A2, A1 and A3 live (A3 on F1-2's verified front at 20:06);
@@ -269,6 +283,45 @@ The agent did not run B-S1's real seam against this code, nor open any case file
 - **The fold and the tears** (amendment 20): B-S1's `fold_returns` on the record folds nothing and reports nothing; the record has no drawn return (R-S1's note: the column's overhead is integrated into the column, as this morning). It has 4 elementary cycles (3, 12, 9 and 6 streams), before and after the fold. `completion.check_tears`: `V-101 to P-101A/B` cuts cycles 0 and 1, `S8` cuts cycles 2 and 3; no cycle is uncut, and no tear is off a cycle or unknown. So amendment 20's rule for a folded return has nothing to apply to on this record.
 - **The diff** (`tests/optim/b_s2_basis_diff.py` from this folder at 0f2d8b0, 20:44:01, against the default bench block): `basis_diff.json` sha256 **94626f52516adceac4d63ed91128964bea1f6edea0ed5007337d8a7e1f122dba**. Not opened.
 - **Files:** the block `basis\20261202T204245Z-6f9c3e\basis_block.json` sha256 **a5932c6d8b77e3b1f8b46ed42026a5e044a6f4624cf0540bb10db55e56cf4460**; `agents\basis_20261202T204245Z-c26696.json` 03a05a07b147b5037b61bfa5eb1307f38f99a03b34bf393d453d9300a21335e3; `agents\llm_calls.jsonl` c9f00971e2e389133655bca6ebb973dbc10bfb7312c45f86163b1f2313032602; `agents\model_pin.json` f2d6458f5a8de4ae0391a417e3c04ae434d792954d6d48750af9c0d27db95753. The folder's list in R31's form: `progress/B-S2_b-s2_basis_3_sha256.json`, 9 files, sha256 3066983ea5168085d9d2b900a149f0e6c36f2717cae82855aa839f31ac0a60b3.
+
+## Amendment 22: what it asks of B-S2 (read at ea83504, Wed 2 Dec 23:14 UTC)
+
+The requests are in 22.12, item 6. A test run on machine A waits while any marker stands (22.7, item 1).
+
+### (a) P2: the diff of block 86983cb0 (22.2, item 5): done at 23:16
+
+- **The block of record:** R-S1's NG1b-B1, `runs\cs4_r-s1_chain_20261202T204220Z\basis\20261202T204352Z-957a52\basis_block.json`, sha256 86983cb0692348b4a58b5825d6251549976162e640cd52af4030077ad712ec33. R-S1's committed list `progress/R-S1_chain_20261202T204220Z_sha256.json` (f76b6740..., at ad65450 on `sprint/r-s1-steps`) gives the same hash for that path.
+- **The copy:** a byte copy went into the new check folder `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\b-s2_basis-diff_4`. It keeps the same run id (`basis\20261202T204352Z-957a52\basis_block.json`), and its SHA-256 is equal. Nothing was written into R-S1's folder.
+- **The command:**
+  - Run from this folder at 7e88f56: `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe tests\optim\b_s2_basis_diff.py --check-folder C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\b-s2_basis-diff_4`.
+  - Wed 2 Dec 23:16:39 to 23:16:40 UTC, exit 0, against the default bench block.
+  - Only the three held reviewer files were changed in the folder. The tool and the bench block have the same blob ids at c75d50c and at 7e88f56 (`b_s2_basis_diff.py` 6e766bb2..., `cs4_completion.json` 169ba648...), so this is the diff that the build c75d50c writes.
+- **`basis_diff.json`:** sha256 **1bb534745adb59c53bdef27e57a45435a1094c59d6381e3e5331384b42f85ae0**. Not opened; it stays unread until after Mon 02:00.
+- **The folder's list** in R31's form: `progress/B-S2_b-s2_basis-diff_4_sha256.json`, 2 files, sha256 262bd3cf867313bdd04ebeb073c875748cb6b544caf6357a2d4f2ea0c4412176.
+- **What ran:** a log tool only. No pytest, no HYSYS, no model call (22.12, item 6).
+
+### (b) The other requests to B-S2
+
+1. **`_MAX_ECHO` 20000 (22.4, item 15):** due Thu 3 Dec, 18:00, with a stand-in test that fails first. Today it is 6000 characters (`_harness.py:154`).
+2. **R36 (22.8, item 9):** due Thu 3 Dec, 18:00.
+   - Make `test_until_the_fold_is_built_each_return_found_stops_by_d0s_name` force the fallback (`monkeypatch.setitem(sys.modules, ba.FOLD_MODULE, None)`).
+   - Add two stage tests through `load_seam()` on neutral records: a foldable return (folded, no tear asked), and an added answer that names the return (the stop).
+3. **The held reviewer change (22.8, item 6):** push after its failing-first check and its tests have run with no marker. The prompt reading gives the changed sentences of `reviewer.md` a second pass before the first run of record (21A.9); that reading is not B-S2's.
+4. **The cold-shot stop test of hint 1.2 (22.9, item 2):** Fri 4 Dec, 10:00. A reactor with two or more cold-shot inlets, or with an interstage cooler, must end at a named stop with a question, never in a silent one-bed form. If no such stop exists, B-S2 adds it before the paid call.
+5. **Row TW-05's range (22.9, item 6):** optional; before Fri 4 Dec, 12:00.
+
+### (c) Kept, with no change by B-S2
+
+- **Stated limits (22.9, items 1 and 3):**
+  - hint 1.1: every conversion reactor is built as adiabatic beds;
+  - hints 1.3, 3.1 and 14.7.3: one column.
+- **Hint 14.7.2 (a sheet's stage count is read as trays):** waits for Haochen's word (22.11, item 3). Nothing changes before it.
+- **The budgets of 22.4:**
+  - item 2: the basis stage's cap of 30 min and `BASIS_BUDGET_S` 1500 s: keep;
+  - item 7: `MAX_TRIES` 3: keep;
+  - item 12: the reviewer's cap of 15 min and `REVIEW_BUDGET_S` 780 s: keep;
+  - item 20: the pin entries: unchanged.
+- **Item 16, for C-R:** C-R sets `S2S_LLM_TIMEOUT` in the environment of the `basis` and reviewer children from the harness's pin. The value is `sketch2sim.optim.agents._harness.pin_entry_for(<agent>).deadline_s`: today 600.0 for `basis` and 300.0 for `reviewer` (`AGENT_PIN`, `_harness.py:193` to 206).
 
 ## The advising session's message of 22:08
 
@@ -524,6 +577,11 @@ Count: **16**. Each line: time (UTC), agent, check folder, call id, tries, outco
 
 ## Proposed PARTS lines
 
+**Amendment 22, 22.2, item 5: P2 on the block of record 86983cb0** (Wed 2 Dec 23:16 UTC; section "Amendment 22: what it asks of B-S2", (a)). In the form of `PARTS.md`, section 2, rule 2:
+
+- `PARTS P2: passes on sprint/int-gen-1, whole; run folder runs\cs4_r-s1_chain_20261202T204220Z (the block of record basis/20261202T204352Z-957a52/basis_block.json sha256 86983cb0692348b4a58b5825d6251549976162e640cd52af4030077ad712ec33, try NG1b-B1; R-S1's list progress/R-S1_chain_20261202T204220Z_sha256.json f76b6740... at ad65450); commit c75d50c of sprint/int-gen-1 (a merge only, its suites pending at the call; stage fork's commit 5da8789 is an ancestor of c75d50c, not the same commit; amendment 20's fold clause not exercised, no foldable return); the diff against the hand block is logged: B-S2's basis_diff.json of block 86983cb0, sha256 1bb534745adb59c53bdef27e57a45435a1094c59d6381e3e5331384b42f85ae0 (unread until after Mon 02:00), written at 23:16:39 by tests/optim/b_s2_basis_diff.py (blob 6e766bb2..., the same at c75d50c and at B-S2's 7e88f56) against tests/optim/fixtures/cs4/cs4_completion.json (blob 169ba648..., the same at both) on a byte copy of the block in C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\b-s2_basis-diff_4, whose list progress/B-S2_b-s2_basis-diff_4_sha256.json has sha256 262bd3cf867313bdd04ebeb073c875748cb6b544caf6357a2d4f2ea0c4412176 (2 files: the block copy and basis_diff.json).`
+- This line holds the one piece that the row's pass rule still lacked (amendment 22, 22.2, item 5). The other pieces are those that amendment 22 already wrote into row P2.
+
 **R31 (amendment 21A, 21A.6, item 27): the committed SHA-256 lists of the folders that B-S2's rows name.** Each list lies beside this note as `progress/B-S2_<folder>_sha256.json`, in the form of `R-S1_chain_20261202T153613Z_sha256.json` (`format` "b-s2-run-folder-sha256-1", `run_folder`, `files` {path in the folder: full SHA-256}). Every file of each folder was hashed on Wed 2 Dec at 20:29 UTC. Each file's hash equals the one that this note gave at its run, so no folder has changed since. The bench base's nine hashes equal A-S1's list of 07:37 (A-S1's note, "Task 3a"). The SHA-256 given for each list is that of the committed file (`.gitattributes` keeps it LF on every checkout).
 
 - `P2 (whole cs4, the row's passed line) | evidence list progress/B-S2_b-s2_basis_1_sha256.json sha256 971d441b84532f14acda0499f0a3e2aea109b27aeb9849ab29575dcda983c1ff | the 9 files of C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\b-s2_basis_1: the four fork copies, the block, the call record, llm_calls.jsonl, model_pin.json, basis_diff.json | 2026-12-02T20:29Z`
@@ -557,6 +615,15 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 ## Decisions received
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
+
+- **Amendment 22** (ea83504; Haochen's fourteen points of about 22:39, the answers to the lists "Budgets and caps" and the rulings of the evening): received. Read at 23:14, with the advising session's message of about 23:15. For B-S2:
+  - **22.1, point 13:** the paid model checks without HYSYS (A1 to A4) total 24 instead of 20 (`RULES.md`, section 9).
+  - **22.2, item 5:** P2's block of record is R-S1's 86983cb0; B-S2's a5932c6d is listed as a repeat. P2 moves to `passes on sprint/int-gen-1`, whole, when the SHA-256 of B-S2's `basis_diff.json` of 86983cb0 stands in a committed PARTS line. Done at 23:16; section "Amendment 22: what it asks of B-S2".
+  - **22.4:** item 15 (`_MAX_ECHO` 20000) is B-S2's; B-S2's other limits stay (items 2, 7, 12 and 20).
+  - **22.7, item 1:** no pytest on machine A while any marker `HYSYS_IN_USE_*` stands. A stream commits locally, tests when none stands, then pushes. If a marker holds a test back past its date, the note says so and the push moves to the next build.
+  - **22.8:** item 6, the held reviewer change: push after its tests. Item 9, R36: Thu 3 Dec, 18:00.
+  - **22.9:** items 1 and 3 keep B-S2's hints as stated limits. Item 2: the cold-shot stop test, Fri 4 Dec, 10:00. Item 4: hint 14.7.2 waits for Haochen. Item 6: TW-05's range, optional.
+  - **22.11, item 6:** B-S2's Q3 to Q5 are seen; the advising session puts them to Haochen next.
 
 - **The advising session's message of 22:08** (read at 22:08): received. Its agent read gate NG1 (c) from B-S2's folders and found every piece shown, A3 included. A long search runs on machine A's HYSYS since 21:58 (marker `HYSYS_IN_USE_A-S1.md`, 4 to 10 hours): no pytest on machine A while it stands; model calls without HYSYS are allowed. Its four items are answered in section "The advising session's message of 22:08" and at the top of this note (Q3 to Q5).
 - **The advising session's message of about 21:11** (read at about 21:11): received. Thanks for the basis call (ddd3db9, in the build 02ebc53 of `sprint/int-gen-1`, merge only). Haochen says there is spare usage tonight, so B-S2 goes on with what needs no HYSYS:
