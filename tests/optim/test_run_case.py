@@ -208,26 +208,19 @@ def test_a_test_runs_on_to_search_then_audit(tmp_path):
     assert "FREEZE.md read: a stand-in page" in text
 
 
-@pytest.mark.parametrize("stop_after", ["checks", "fork", "basis", "d0", "accept", "export", "dry_run", "search"])
+@pytest.mark.parametrize("stop_after", ["checks", "fork", "basis", "d0", "loop", "accept", "export", "search"])
 def test_a_test_takes_only_the_stop_after_of_test_stop_after(tmp_path, stop_after):
     setup = Setup(tmp_path)
-    assert run_case.TEST_STOP_AFTER == ("loop",)
+    assert run_case.TEST_STOP_AFTER == ("dry_run",)
     assert setup.main("--stop-after", stop_after, kind="test") == run_case.EXIT["refused"]
     assert not setup.run.exists()
 
 
-def test_a_base_case_attempt_of_a_test_ends_after_loop(tmp_path):
+def test_a_base_case_attempt_of_a_test_ends_after_dry_run(tmp_path):
+    """Haochen's answer to C-R's question 3 (2 December, about 16:50 UTC): a base-case
+    attempt ends with an accepted, exported and checked base, and audit; no search."""
     setup = Setup(tmp_path)
     setup.test_kind()
-    assert setup.main("--stop-after", "loop", kind="test") == 0
-    assert [line["stage"] for line in setup.status()] == ["checks", "fork", "basis", "d0", "loop", "audit"]
-
-
-def test_the_prepared_change_to_dry_run_is_one_constant(tmp_path, monkeypatch):
-    monkeypatch.setattr(run_case, "TEST_STOP_AFTER", ("dry_run",))
-    setup = Setup(tmp_path)
-    setup.test_kind()
-    assert setup.main("--stop-after", "loop", kind="test") == run_case.EXIT["refused"]
     assert setup.main("--stop-after", "dry_run", kind="test") == 0
     assert [line["stage"] for line in setup.status()] == DEVELOPMENT
 

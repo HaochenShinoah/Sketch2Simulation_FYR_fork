@@ -43,7 +43,8 @@ this order:
            when the book is open; then the chain's own prompt_audit.txt and level.json
 
 A development run ends after dry_run (then audit). A test runs on to search, unless
---stop-after names the one value TEST_STOP_AFTER allows. The source sheet is never passed
+--stop-after dry_run makes it a base-case attempt (TEST_STOP_AFTER), which ends with an
+accepted, exported and checked base (then audit). The source sheet is never passed
 to a child and never copied into the run folder: only the checks and the prompt audit
 read it.
 
@@ -79,8 +80,8 @@ Flags:
                        development only: the open-book switches, passed to loop; either
                        one makes the book "open" (run_case_command.json, key "book")
   --stop-after         the last stage before audit: for a development case any stage from
-                       checks to search (default dry_run); for a test only the values of
-                       TEST_STOP_AFTER
+                       checks to search (default dry_run); for a test only dry_run (a
+                       base-case attempt; TEST_STOP_AFTER)
   --solve-budget, --morris-r, --backbone-evals, --seed (default 1), --variables
                        passed to search (--variables: development only)
   --fake               stand-in children; accepted only when a test hands the chain its
@@ -227,10 +228,11 @@ def runs_live(args: argparse.Namespace, child: str) -> bool:
 REFUSED_BEFORE_HYSYS = (2, 3)
 """The exit codes with which a HYSYS stage refuses before it starts HYSYS: a process new
 after such a stage is not its own."""
-TEST_STOP_AFTER: tuple[str, ...] = ("loop",)
-"""The --stop-after values a test may take (a base-case attempt). Today "loop"; it becomes
-("dry_run",) only on Haochen's word and with the new line in FREEZE.md (amendment 10.12,
-point 1)."""
+TEST_STOP_AFTER: tuple[str, ...] = ("dry_run",)
+"""The --stop-after values a test may take (a base-case attempt): "dry_run", by Haochen's
+answer to C-R's question 3 (2 December, about 16:50 UTC; amendment 10, 10.12, point 1;
+FREEZE.md, "Search profile, order and commands", which leaves the value to Haochen). A
+base-case attempt ends with an accepted, exported and checked base; no search."""
 DEVELOPMENT_END = "dry_run"
 STOP_AFTER = STAGES[:-1]
 STAGE_CAP_MIN = {
