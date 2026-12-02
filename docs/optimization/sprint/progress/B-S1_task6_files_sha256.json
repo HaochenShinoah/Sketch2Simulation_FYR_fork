@@ -1,15 +1,15 @@
 {
  "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\cs4_b-s1_p4_20261202T0830Z",
  "machine": "A",
- "listed_utc": "2026-12-02T08:37Z",
+ "listed_utc": "2026-12-02T09:20Z",
  "files": {
   "basis/20261202T000000Z-bench0/basis_block.json": {
    "bytes": 808,
    "sha256": "f732f6338efa8b0cd18a4709332ebafadfc253c08b11715210bd925bff215acb"
   },
   "command.jsonl": {
-   "bytes": 5885,
-   "sha256": "269494a0d4722163416980a0a06cd5176e852f6146d7c8f2ffc173981995f761"
+   "bytes": 8639,
+   "sha256": "d6820fbc64b378cf7646337e75cf7bd7e86eef3cdc8d6f45454d7cf75a10bc0f"
   },
   "d0/20261202T083307Z-37e3b7/completed.hsc": {
    "bytes": 424989,
@@ -171,13 +171,77 @@
    "bytes": 424989,
    "sha256": "0cb10dfdba9cf6908e6ec5184340b801e9b2ecb812b682878b267ea31548c359"
   },
+  "loop/20261202T085414Z-7a45e4/fill.jsonl": {
+   "bytes": 5129,
+   "sha256": "3c52a8334c0b3f89af248f85f0de1b5c565f5229106327589ebf9c810ab9526f"
+  },
+  "loop/20261202T085414Z-7a45e4/loop_result.json": {
+   "bytes": 4298,
+   "sha256": "f69088d5aef166bf952efbd4fcd67bfed4c5a5216002b75bcac4a1d156949009"
+  },
+  "loop/20261202T085414Z-7a45e4/proposals.jsonl": {
+   "bytes": 20141,
+   "sha256": "028c81f713b0dee1a6efc646f0d8213d5745102c2d7dd9f36cc06095a9e3030f"
+  },
+  "loop/20261202T085414Z-7a45e4/rounds.jsonl": {
+   "bytes": 6252,
+   "sha256": "ba2a4120333783076ac6ac688523e1662a4a869bbb5284825abc451c7a96461b"
+  },
+  "loop/20261202T085414Z-7a45e4/slots.json": {
+   "bytes": 2382,
+   "sha256": "e47b59d2fa6a4299d55247961772d7a76a46038b65f0f7ca3e6b6fd97398fabd"
+  },
+  "loop/20261202T085414Z-7a45e4/start_pair.json": {
+   "bytes": 514,
+   "sha256": "931320998c35a63e1b32cdca729a2cf6a280fc79e320ca4cca63b7155a2e8f20"
+  },
+  "loop/20261202T085414Z-7a45e4/work.hsc": {
+   "bytes": 424989,
+   "sha256": "0cb10dfdba9cf6908e6ec5184340b801e9b2ecb812b682878b267ea31548c359"
+  },
+  "loop/20261202T085414Z-7a45e4/write_log.jsonl": {
+   "bytes": 27164,
+   "sha256": "8463690cb7baa1648eb2516c5621afe8eca20cbb4dc9040b0ef1a4879dba5a30"
+  },
+  "loop/20261202T085756Z-cc17fa/fill.jsonl": {
+   "bytes": 5129,
+   "sha256": "3c52a8334c0b3f89af248f85f0de1b5c565f5229106327589ebf9c810ab9526f"
+  },
+  "loop/20261202T085756Z-cc17fa/loop_result.json": {
+   "bytes": 4555,
+   "sha256": "12ac88bbceda7b9de3c6b58530cd539d43efc1cf496b0d5272b9b4025b6c38c7"
+  },
+  "loop/20261202T085756Z-cc17fa/proposals.jsonl": {
+   "bytes": 22886,
+   "sha256": "6f6ab1de6d9761b3a2299cadf68c1484a9465e0211796fb14cf85c179684a439"
+  },
+  "loop/20261202T085756Z-cc17fa/rounds.jsonl": {
+   "bytes": 9011,
+   "sha256": "dc215ebd5363776a50e85df8145eea5545c41c6d7bd517447ba26795213fec55"
+  },
+  "loop/20261202T085756Z-cc17fa/slots.json": {
+   "bytes": 2382,
+   "sha256": "e47b59d2fa6a4299d55247961772d7a76a46038b65f0f7ca3e6b6fd97398fabd"
+  },
+  "loop/20261202T085756Z-cc17fa/start_pair.json": {
+   "bytes": 514,
+   "sha256": "931320998c35a63e1b32cdca729a2cf6a280fc79e320ca4cca63b7155a2e8f20"
+  },
+  "loop/20261202T085756Z-cc17fa/work.hsc": {
+   "bytes": 424989,
+   "sha256": "0cb10dfdba9cf6908e6ec5184340b801e9b2ecb812b682878b267ea31548c359"
+  },
+  "loop/20261202T085756Z-cc17fa/write_log.jsonl": {
+   "bytes": 30586,
+   "sha256": "ad7d1169cef7901ca62da44bea6cce61b724eb323f0215a6bb2beb2fbf08d2f9"
+  },
   "questions.json": {
    "bytes": 218,
    "sha256": "e9ad98dcd35cbaa13f3b4d0d5a4693d1a5c585cfcc4d2e6f081b68f29f83af00"
   },
   "spec_loop_log.jsonl": {
-   "bytes": 82074,
-   "sha256": "970bb300082866f73c782e109e67d8e244c492d0aa86df12f32f3857eb7c2950"
+   "bytes": 182085,
+   "sha256": "c9ea2c6bafba16ac9a42ab61fff51793df82b67c1eed39e655049af2b00a628c"
   }
  }
 }
