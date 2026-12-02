@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.2 (sketch2sim\optim\agents\a2_strategy.py); items 1–13 and 14.1 done; Reading 1 (c75d50c) done · 2026-12-02 21:44:21 +00:00
+State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.3 (sketch2sim\optim\agents\a3_tradeoff.py); items 1–13 and 14.1–14.2 done; Reading 1 (c75d50c) done · 2026-12-02 21:44:50 +00:00
 
 # Prompt reading, machine C
 
@@ -495,5 +495,15 @@ Last commit that changed it: fd2a1dd (the same as in Reading 1)
 Read: build_user_prompt (824–840); build_input (745–804), which assembles its data; objectives_of and constraints_of (733–742); DEFAULT_OBJECTIVES (170–174); HandbookRow.as_prompt (213–225); Slot.prompt_handle (553–561); build_schema (843–893, no descriptions); CLASSES (148). The same text as in Reading 1.
 
 Looked at, not counted: as in Reading 1 (the default objectives capex_MUSD, opex_MUSD_y and co2e_kg_t "per tonne of product" are general; handbook rows reach the model without book and page).
+
+Verdict: no hint found
+
+#### 14.2 sketch2sim\optim\agents\a2_strategy.py
+
+Last commit that changed it: 2a1dfc6 (the same as in Reading 1)
+
+Read: build_user_prompt (153–203); SCHEMA (57–66, no descriptions). The same text as in Reading 1.
+
+Looked at, not counted: as in Reading 1 (screening statistics only). The message still puts in KEEP_DEFAULT, LOG_RATIO and the rule text of default_e4 from another file (see "Not read" of this reading).
 
 Verdict: no hint found
