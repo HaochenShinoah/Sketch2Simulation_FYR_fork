@@ -336,6 +336,7 @@ def prepare_column(
     release_s: float,
     log: Callable[[str, dict], None],
     door: Door,
+    pair: tuple[str, str] = START_PAIR,
 ) -> tuple[list[Proposal], tuple[str, ...]]:
     """The column before the pre-round (see the module's text, item 4); returns the
     switch proposals written and every specification of the column. Every name of
@@ -468,7 +469,7 @@ def prepare_column(
     elif case.partial:
         log("condenser_temperature_spec", {"column": column, "made": False})
     every = every_spec(lookup, column)  # read again: the block may have made one
-    wanted = wanted_specs(START_PAIR, case.spec_names, keep)
+    wanted = wanted_specs(pair, case.spec_names, keep)
     missing = sorted(wanted - set(every))
     if missing:
         raise LoopStop(
@@ -581,6 +582,8 @@ def start_column(
     every: Sequence[str],
     door: Door,
     log: Callable[[str, dict], None],
+    pair: tuple[str, str] = START_PAIR,
+    reset: bool = True,
 ) -> list[Proposal]:
     """The column after the pre-round (review 3, should-fix 8 (c)): reset through the
     door's block (``column_flowsheet.Reset``), then, under one hold, the start pair (and a
@@ -590,24 +593,25 @@ def start_column(
     column = case.column
     keep = [CONDENSER_TEMPERATURE] if case.partial else []
     cf = lookup("column_flowsheet", column)
-    with session.deadline(COLUMN_S):
-        with door.block(
-            "reset after the pre-round", part="column", round_=0, by="rule"
-        ) as block:
-            block.call(
-                "reset",
-                cf.Reset,
-                {
-                    "object_kind": "column_flowsheet",
-                    "object_name": column,
-                    "member": "Reset",
-                    "access": "call",
-                    "source": "rule",
-                    "ref": "after the pre-round",
-                },
-            )
-    log("column_reset", {"column": column, "reason": "after the pre-round"})
-    switches = switch_pair(column, START_PAIR, case.spec_names, keep, every)
+    if reset:
+        with session.deadline(COLUMN_S):
+            with door.block(
+                "reset after the pre-round", part="column", round_=0, by="rule"
+            ) as block:
+                block.call(
+                    "reset",
+                    cf.Reset,
+                    {
+                        "object_kind": "column_flowsheet",
+                        "object_name": column,
+                        "member": "Reset",
+                        "access": "call",
+                        "source": "rule",
+                        "ref": "after the pre-round",
+                    },
+                )
+        log("column_reset", {"column": column, "reason": "after the pre-round"})
+    switches = switch_pair(column, pair, case.spec_names, keep, every)
     result = door.write(
         [DoorItem(p) for p in switches]
         + [
@@ -630,7 +634,7 @@ def start_column(
                 + [f"{i.proposal.object_name}: {p}" for i, p in result.refused]
             ),
         )
-    wanted = wanted_specs(START_PAIR, case.spec_names, keep)
+    wanted = wanted_specs(pair, case.spec_names, keep)
     back = set(active_specs(lookup, column))
     log(
         "active_specs",

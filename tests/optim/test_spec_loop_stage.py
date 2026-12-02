@@ -339,6 +339,10 @@ def test_with_the_agents_off_the_tee_stays_open_and_the_loop_ends_unsolved(chain
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert not result["solved"] and result["calls_used"] == 0
     assert not (out / "built.hsc").exists() and not (out / "export").exists()
+    # the column converged with the tee still open: the final pair was switched all the
+    # same (P8's first HYSYS run; STRUCTURE.md section 8, "when it has solved")
+    assert result["active_pair"] == ["purity", "reflux_ratio"]
+    assert "final_pair" in [r.get("action") for r in _jsonl(out / "rounds.jsonl")]
     assert [r["kind"] for r in result["repairs"]] == [
         "reset_and_run",
         "raise_cap_once",
@@ -1087,10 +1091,19 @@ def test_a_deadline_before_the_loop_ends_the_stage_unsolved(
     assert result["inputs"]["d0"]["sha256"]
 
 
-def test_without_case_basis_round_0_is_written_and_read_back_then_it_stops(chain):
+def test_without_case_basis_round_0_is_written_and_read_back_then_it_stops(
+    chain, monkeypatch
+):
     """Task 6 (P4) before merge 1: the pre-round goes through the door; the start pair,
-    which needs case_basis, is a named stop."""
+    which needs case_basis, is a named stop. The absence is made here, so that the test
+    holds on a tree that has case_basis.py too (sprint/int-gen-1)."""
+    import sys
+
+    import sketch2sim.optim
+
     del chain.hooks.loop["case_basis"]
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.case_basis", None)
+    monkeypatch.delattr(sketch2sim.optim, "case_basis", raising=False)
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
     assert code == command.EXIT["named_stop"]
     stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
