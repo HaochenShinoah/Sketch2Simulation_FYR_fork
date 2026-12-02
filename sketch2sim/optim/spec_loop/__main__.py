@@ -213,6 +213,12 @@ def error_record(error: BaseException) -> dict[str, Any]:
     }
 
 
+def _sketch2sim_file() -> str:
+    import sketch2sim
+
+    return str(Path(sketch2sim.__file__).resolve())
+
+
 def git_commit(root: Path) -> str | None:
     try:
         return subprocess.run(
@@ -748,6 +754,7 @@ def stage_fork(
     code = EXIT["error"]
     info: dict[str, Any] = {"command": None, "exit_code": None}
     start_utc = utc()
+    code_commit = git_commit(fork_root)  # before the pipeline runs (review of task 6)
     try:
         if hooks is not None:
             hooks.fork_build(folder, image, log)
@@ -773,7 +780,7 @@ def stage_fork(
                 folder,
                 image=image,
                 command=info["command"] or "",
-                code_commit=git_commit(fork_root),
+                code_commit=code_commit,
                 start_utc=start_utc,
                 end_utc=utc(),
                 exit_code=info["exit_code"],
@@ -999,6 +1006,11 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
         help="the user sheet's reactions.json (a case with a reactor); hashed and passed on",
     )
     parser.add_argument(
+        "--account",
+        default=None,
+        help="the account the session runs under; written into the marker (RULES.md 5)",
+    )
+    parser.add_argument(
         "--fork-root",
         type=Path,
         default=None,
@@ -1136,6 +1148,10 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         "stage": args.stage,
         "fake": bool(args.fake),
         "commit": git_commit(root),
+        # the code that runs (RULES.md section 6: a run whose path is not under its
+        # folder does not count)
+        "sketch2sim_file": _sketch2sim_file(),
+        "account": args.account,
         "deadline_min": args.deadline_min,
     }
     deadline_s = args.deadline_min * 60.0
@@ -1194,6 +1210,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             "# HYSYS in use: B-S1, the spec loop",
             "",
             "- stream: B-S1",
+            f"- account: {args.account or 'not given'}",
             f"- command: python -m sketch2sim.optim.spec_loop {' '.join(entry['argv'])}",
             f"- start (UTC): {entry['utc']}",
             f"- deadline: {args.deadline_min} min",

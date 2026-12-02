@@ -574,3 +574,19 @@ def test_the_fork_root_flag_reaches_the_stage(setup, monkeypatch):
         [*argv, "--stage", "fork", "--fork-root", str(tmp_path)], hooks=hooks
     )
     assert code == command.EXIT["ok"] and seen["fork_root"] == tmp_path
+
+
+def test_the_account_stands_in_the_marker_and_the_code_path_in_the_record(setup):
+    """Task 6's review (RULES.md sections 5 and 6)."""
+    tmp_path, hooks, world, folder, marker, argv = setup
+    code = command.main(
+        [*argv, "--stage", "fork", "--account", "machine-A-first-account"], hooks=hooks
+    )
+    assert code == command.EXIT["ok"]
+    entry = json.loads(
+        (folder / "command.jsonl").read_text(encoding="utf-8").splitlines()[-1]
+    )
+    assert entry["account"] == "machine-A-first-account"
+    assert entry["sketch2sim_file"].endswith("__init__.py")
+    written = [e for e in _log(folder) if e["event"] == "marker_written"]
+    assert written and not marker.exists()
