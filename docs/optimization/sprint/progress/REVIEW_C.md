@@ -1,4 +1,4 @@
-State: second pass done, asked by the advising session through Haochen at about 21:30, on `sprint/int-gen-1` at 02ebc53 (build of Wed 2 Dec 21:09) and the pages at 987666a (amendments 20 to 21B); the first pass read 5da8789 and 14b5602. `sprint/int-gen-1` moved to 458b060 (build of 22:07) while this pass was written: every line below is at 02ebc53 unless it names 458b060. The code folder stands at 458b060 since about 22:15; the findings that its code changes touch are read there (below the table of the second pass). 2026-12-02 22:24 UTC (read with `date -u`).
+State: second pass done, asked by the advising session through Haochen at about 21:30, on `sprint/int-gen-1` at 02ebc53 (build of Wed 2 Dec 21:09) and the pages at 987666a (amendments 20 to 21B); the first pass read 5da8789 and 14b5602. `sprint/int-gen-1` moved to 458b060 (build of 22:07) while this pass was written: every line below is at 02ebc53 unless it names 458b060. The code folder stands at 458b060 since about 22:15; the findings that its code changes touch are read there, the two agents' parts included (below the table of the second pass; new: R51 to R55). 2026-12-02 22:46 UTC (read with `date -u`).
 
 # REVIEW_C: the outside reviewer's note (machine C)
 
@@ -24,15 +24,25 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 
   The agent found nothing wrong in these (I did not check each): the 13 stop codes of `d0_driver.py` test types and topology, not names; the basis stops `unit_type`, `column_count` and `agent_fallback` write `questions.json` and exit 6 before any model call; a `LoopStop` is caught with `questions.json`; `acceptance.py` and `plain_base.py` hold no type of a case; `screening_sizing.TYPE_KIND` covers every template type and refuses an unknown one; no cs4 name stands in a stop's condition.
 - Done: area 5 (R31 to R33). I read `PARTS.md` at 14b5602 (sections 2 and 3) and checked, for each row with a passed status (P1, P2, P3, P7, P9, P10, P13, P15), what its column "Evidence" names against its column "Evidence kept". Each named commit exists on a pushed branch. Each named folder is git-ignored, and I did not look for it. The one committed hash list that a row names (R-S1's, for P3's chain half) agrees with the row. I read no file of a stream's branch at an older commit than its head.
-- The list: 44 findings are open after the second pass (R3, R4, R5, R13, R22 and R27 are answered). The list holds the 20 most serious; the others wait below it, least serious last.
-- Running: two read-only agents on build 458b060, started about 22:21 UTC: the cost side and the search phase (their scope is in the paragraph "At 458b060" under the table of the second pass). The agents of the first pass and the three of the second pass have reported. A successor who finds this line unchanged starts the two again.
+- The list: 49 findings are open: 44 after the second pass (R3, R4, R5, R13, R22 and R27 are answered) and R51 to R55 from build 458b060. The list holds the 20 most serious; the others wait below it, least serious last.
+- Running: none. Every agent has reported: those of the first pass, the three of the second pass, and the two on build 458b060 (the cost side and the search phase, 22:21 to about 22:37 UTC).
 - Second pass (asked at about 21:30, on 02ebc53 and 987666a). Its three parts:
   - (1) Each open finding again: fixed, partly, or still open.
   - (2) The code new since 5da8789, each part judged general or written around one case: `spec_loop/reflux_fold.py` and `start_rule.py`; the named stop `product_not_overhead`; the base labelled only `balance` (`plain_base.py`, `acceptance.py`, `evaluator.py`); the new line of `agents/instructions/basis.md`; the cost changes.
   - (3) Amendments 20 to 21B themselves: a rule written around one case, or a claim that the code does not support.
 
   Started 21:40 UTC; done at 22:15 UTC. Three read-only agents read: amendments 20 to 21B without 20.2, 20.3 and 21A.6 (its ten points became R40 to R47 and additions to R37, R29 and R30); the cost changes and the agents' texts, with R2, R4, R13, R22, R28 and R30 (R48 to R50, K7's branch in R2's row, the correction of R13's evidence, an addition to R37); the tests of the new code, with R14 to R22 (R36 to R39; it found R34 too). I read `reflux_fold.py`, `start_rule.py`, the `balance` base, 20.1 to 20.3 and 21A.6, and checked every point of the three agents in the code or the pages myself before writing it; nothing was run. Read for this as well: Oracle 3's `setting_oracle3.xlsx` at the head of `origin/sprint/c-r-rehearsal` (f65bb7e), cs4's `source.json` at the head of `origin/sprint/custodian-cs4-sheet` (d800aba; equal to the copy read before), and the shipped template at 02ebc53, each from the file's XML. Two slips, each reported by its agent: the amendments agent wrote one temporary file outside its scratch folder (the output of `git show` of `basis_agent.py` at c75d50c) and deleted it at once; the cost agent ran one `git grep` at 02ebc53 with no path, which printed lines of pages at that build (`RULES.md`, `STRUCTURE.md`, `briefs/AMENDMENTS.md`, `progress/A-S2.md`); it used none of them and read every page fact again at 987666a.
-- Next: on each new build of `sprint/int-gen-1` (switch the code folder, write its commit in the state line) and each new head of `sprint/dec7`, check each open finding again, and move what is answered to the list "Answered or moved", with the commit that answers it. First: the two agents' parts of 458b060 (being read); then the build of Thu 3 Dec 20:00 (R23's fold at `d0`, R24, R26) and the due dates of 21A.6.
+- Build 458b060 (asked at about 22:20). I read the findings that its code touches (R2, R12, R18, R19, R23, R34, R37) and what is general in it. Two read-only agents read the rest:
+  - the cost side: `cost_engine.py`, `evaluator.py`, `metrics.py`, `metrics_engine.py`, `screening_sizing.py` and their tests, with R2, R44 and K7;
+  - the search phase: `engine/loop.py`, `run_search.py`, `test_a4_correction.py` and `test_run_search.py`, with R17, R20 and R45.
+
+  I checked every point of theirs in the code, the pages or the notes before writing it; nothing was run. Also read for this: A-S3's brief at 987666a, and two notes at their branch heads for the rulings that the code cites, A-S3's (ea1a980) and A-S2's (e06da04). Near the line, each reported by its agent:
+  - the search agent ran one `git show --name-only` on two commits with no path limit (file names only, no line of a page);
+  - the cost agent's grep of `tests/` printed `tests/optim/c_r_helpers.py:407`, a copy of `STRUCTURE.md` line 347 at dec7, which it found equal by hash;
+  - every shell starts in the fork's folder, where nothing was read, edited or switched.
+
+  I took the search agent's report again from this session's own transcript (not the auto-memory).
+- Next: on each new build of `sprint/int-gen-1` (switch the code folder, write its commit in the state line) and each new head of `sprint/dec7`, check each open finding again, and move what is answered to the list "Answered or moved", with the commit that answers it. First: the next build of `sprint/int-gen-1` (A-S1's D3, which takes the bench engine out of the search, R2) and the next head of `sprint/dec7` (the rulings of R53); then the build of Thu 3 Dec 20:00 (R23's fold at `d0`, R24, R26) and the due dates of 21A.6.
 
 ## Second pass: the state of each open finding at 02ebc53 and 987666a
 
@@ -53,7 +63,7 @@ How read: the code with `git -C C:\work\wt_c_review_code diff 5da8789 02ebc53 --
 | R8 | open | `acceptance.py:1347` and 1360 are unchanged in substance. | Fri 4 Dec 10:00 |
 | R9 | open | `record_check.py` is unchanged. | Fri 4 Dec 10:00 |
 | R32 | partly | `PROMPT_READING.md` now exists on `origin/sprint/c-prompt-reading` (89aa3c5). It is not on `sprint/dec7`, and rows P2, P13 and P15 still name it as missing. The SHA-256 of P1's `step9_topology.json` now stands in R-S1's committed list (c3da5c95...); the row does not cite it yet. The corrections 21A.7, items 3 and 4, come in a later push. | the first reading by NG3, Fri 20:00 |
-| R17 | partly | Probe 33's test changes a protected file during its run and asserts exit 5 through spec_loop's own `Gate` (`test_hysys_b_s1_probe33.py:1315` to 1324; the probe makes `command.Gate`, `hysys_b_s1_probe33.py:1169`; 2405f46). Still untested: `spec_loop/__main__.py:1422` and 1423, and `acceptance.py:1824` to 1826 (`main` now takes `make_session`, 7c009ba, so the test is easy). `run_search.py` is unchanged, so `LightGate.check` still compares its hashes with nothing. | Fri 4 Dec 10:00 (code), 18:00 (tests) |
+| R17 | partly | Probe 33's test changes a protected file during its run and asserts exit 5 through spec_loop's own `Gate` (`test_hysys_b_s1_probe33.py:1315` to 1324; the probe makes `command.Gate`, `hysys_b_s1_probe33.py:1169`; 2405f46). Still untested: `spec_loop/__main__.py:1422` and 1423, and `acceptance.py:1824` to 1826 (`main` now takes `make_session`, 7c009ba, so the test is easy). `run_search.py` is unchanged there: `LightGate.check` takes the hashes before the stage and compares them with no expected value (`close()` compares after with before). | Fri 4 Dec 10:00 (code), 18:00 (tests) |
 | R27 | fixed | daf3f82, which 02ebc53 holds through ec0495a: the class is `named_stop:<code>`, read from the stage's record (`run_case.py:1059` to 1081 and 1850 to 1878). A fold's stop keeps one class for its nine reasons (`reflux_fold.py:69` to 79). | |
 | R30 | partly, and wider | 7 (b) is still undecided (`USER_SHEET.md`, line 144). Read back now: the question of the new stop `stage_range` (64870f1; R28). Still unread: `basis.substitution`, `basis.tears`, `basis.column_count` and `basis.unit_type`, which "have no place in `s2s-answers-1` yet" (`basis_agent.py:138` to 144), and three new stops: `product_not_overhead` (`q_product_side_<column>`, `stage.py:886`; `grep -rn q_product_side` finds only that line), and the fold's `drawn_reflux_return` and `drawn_boilup_return` (`reflux_fold.py:491`). 21A.7, item 8 cites `basis_agent.py` lines 127 to 129 as at 5da8789 (135 to 144 at 02ebc53). | Haochen, before Sat 20:00 |
 | R29 | partly | 64870f1 adds a guard test that the fork's step 7 keeps no type, so it carries no mark of a unit typed by its ports, and stage `basis` has nothing to stop on. The stated limit (21A.7, item 7) is not in the pages yet, and its text cites `basis_agent.py` lines 1207 and 1208 as they were at 5da8789 (1426 and 1427 at 02ebc53). | the page: a later push |
@@ -77,7 +87,7 @@ How read: the code with `git -C C:\work\wt_c_review_code diff 5da8789 02ebc53 --
 New in this pass: R34 to R50. On the new code and its tests: R34 (mine; the tests agent found it too) and R36 to R39 (the tests agent's). On amendments 20 to 21B: R35 (mine) and R40 to R47 (the amendments agent's). On the cost files and the settings sheets: R48 to R50 (the cost and agents' texts agent's). I checked each in the code, the pages or the files before writing it.
 
 At 458b060 (build of Wed 2 Dec 22:07, merge only, no test run), read after the pass for the findings that its code changes touch:
-- R2: partly. A-S2's `cost_engine.py` (D1; no "cs4" in it) is in; E1 imports it (`evaluator.py:54`) and takes the full-study flag from a registered costing, naming no bench module (1912 to 1918; D2). But `run_search.py` still builds the bench `metrics_engine.MetricsEngine` (lines 72, 782, 801 and 1589), and the registered `full_study_selected` is still the bench's, keyed on `cs4_full_study`.
+- R2: partly. A-S2's `cost_engine.py` (D1; no "cs4" in it) is in; E1 imports it (`evaluator.py:54`) and takes the full-study flag from a registered costing, naming no bench module (1912 to 1918; D2). But `run_search.py` still builds the bench `metrics_engine.MetricsEngine` (lines 72, 782, 801 and 1589), and the registered `full_study_selected` is still the bench's, keyed on `cs4_full_study`. What that does in every search is below, in the cost agent's part.
 - R12: (a) is in the build (8b50990 is an ancestor of 458b060). Hits in the drawing reader's answer and in the fork's script are reported apart and marked "printed on the drawing" from the source sheet's `drawing.printed`, and the result rests on the hits marked neither way (`run_case.py:1449` to 1497), with tests (`test_run_case.py:1300` to 1377). cs4's two source sheets have no `drawing` key (Oracle 3's has 20 printed texts; read at the custodians' heads d800aba and f65bb7e), so on cs4 no hit is marked and the result stays HITS until the custodian's lists come: (c). (b) is open: `record_check.py` is unchanged.
 - R18: partly. R-S1's stand-in door now keeps the door's three checks of the hold (`r_s1_helpers.py:273` and after, citing this note), with three tests and one of a step that waits under its hold (`test_reaction_step.py:496`, 503, 509 and 519). No test passes through `LoggedBlock` itself.
 - R34: the stop stands. The module's text now states it as a limit, "on the advising session's word through B-S1" (`start_rule.py:51` to 54); `STRUCTURE.md` section 11 at 987666a does not state it.
@@ -87,7 +97,35 @@ At 458b060 (build of Wed 2 Dec 22:07, merge only, no test run), read after the p
 - R23: probe 33 is in the build (B-S1, 718a66f; `tools/hysys_probes/results/probe33_20261202T210633Z.jsonl`, 107 lines). On the case named in its record (column "Distillation column", next unit "Benzene product cooler"), `built`, `structure_ok`, `delete_removes_stream`, `folded` and `solves_as_left` are true, `one_outlet_form` is "as_left", and the exit is 0; the three lookups of the returned stream after its removal fail, as they should (its lines n 68, 76 and 94). So the preferred form holds there (amendment 20, 20.10, point 12 (b)). Stage d0 still does not fold: `d0_driver.py`, `stage.py` and `spec_loop/__main__.py` name no `reflux_fold`. R38's tests are still missing.
 - Read and found general, with no finding: C-R's `--account` (39d34cd: a label checked before any stage, passed to fork, d0 and loop, kept in `run_case_command.json`; `run_case.py:1651`, 1671 to 1673 and 1815); R-S1's reaction step, which marks its hold given up before the block's release (a6fdd26); the six new verified calls of probe 33 (`spec_loop/verified_calls.csv`: a unit type, a member and an access, no name); B-S1's start rule, whose change is its module text and its tests' comments (abf1dc8).
 
-Being read at 458b060 by two read-only agents: the cost side (`cost_engine.py`, `evaluator.py`, `metrics.py`, `metrics_engine.py`, `screening_sizing.py` and their tests) and the search phase (`engine/loop.py`, `run_search.py`, `test_a4_correction.py`, `test_run_search.py`). Not read: the 191 changed lines of `hysys/hysys_com_facts.json` (probe 33's facts; the chain reads only their kind, member, access and status, `KNOWLEDGE_FLOW.md` item 13 (a)).
+Read at 458b060 by two read-only agents, the cost side and the search phase (22:21 to about 22:37 UTC). I checked each point in the code, the pages or the notes before writing it:
+- R2: still open in effect.
+  - The registry ships empty (`metrics.py:1234` to 1253). Only `metrics_engine.py:2545` to 2557 fills it, when that module is imported.
+  - `run_search.py` imports that module when it loads (line 72), so in every search the registry is the bench's.
+  - A workbook made from the shipped template holds the three scoped CapEx tables (`settings/catalogue.py:26` to 30; read at 458b060). That is the loader's condition for `capex_inputs` (`settings/loader.py:584` to 593). So E1 labels the search `e2-4-cs4-capex` (`evaluator.py:804` to 810; `metrics_engine.py:78` and 2533 to 2540).
+  - E1's full-study flag still comes from the run name `cs4_full_study` (`evaluator.py:1915` to 1918; `metrics_engine.py:104` to 108).
+  - The search's costing is still `metrics_engine.MetricsEngine` (`run_search.py:782` and 801, on `metrics_engine.plan_from_manifest` at 1589), whose cs4 lines lie on the path: `sizing.CS4_COST_TABLE` at `metrics_engine.py:1241`, the purge stream "S16" at 1803, the tee `TEE_FROM_V-102_OVERHEAD` at 2499.
+  - The chain starts its search as `python -m sketch2sim.optim.run_search` (`run_case.py:1854`).
+
+  The rest is A-S1's D3. The cost agent adds an inference that I did not test: D3 must also remove the imports inside `nominal_report.py:433` and 1201, or a report fills the registry again during a run.
+- R17: unchanged. `LightGate.check` is now `run_search.py:610` to 623. It takes the hashes before the stage and compares them with no expected value; `close()` compares after with before (line 680). My row in the table said that `check()` "compares its hashes with nothing": reworded.
+- R20: unchanged. Two new tests extend it by running D1-1's profile on the bench workbook (R52).
+- R44: unchanged. No hunk of the build touches `FirstPoint` (`evaluator.py:299`), `_FIRST_POINT_MEMBERS` (354) or the solve-time reads (3035 to 3053).
+- R45: unchanged. `backbone.py` is the same at 02ebc53 and 458b060. The new path starts phase 3 after a run that ended on `numerical_identity_unresolved`. It gives the backbone no model-based step (R51).
+- K7: the same key. `_balance_alone_read_applies` (`evaluator.py:3393` to 3404) is unchanged. Only the source of `_full_study` moved, to the registry (R2).
+- New:
+  - R51: a search whose backbone stopped early passes item 7.
+  - R52: A-S3's test of D1-1's profile.
+  - R53: three rulings of the evening are not in the pages.
+  - R54: no test runs E1 with an empty registry.
+  - R55: the two engines are compared only on cs4's shape.
+- Read and found general:
+  - A-S3's opt-in in `engine/loop.py` and A-S1's launcher line. They hold no case or run name, no bench import and no number of a cs4 search. The opt-in is off by default in the engine, so the frozen callers keep the old stop.
+  - `cost_engine.py`. It imports only `energy_co2e`, `metrics` and `opex`, and holds no case name, tag or species and no branch on a run name. The cost agent compared each of its functions by AST with `metrics_engine.py` at 2252847. It found only formatting and the removed strict, binding, study and purge branches. I did not repeat that comparison.
+  - `metrics.py`: two functions; the registry is empty as shipped.
+  - `screening_sizing.py`: its imports switched to `cost_engine`.
+  - `evaluator.py`: its imports name no bench module, and no hunk touches its crash path (`_raise_if_crashed` at 2727, `_recover_crash` at 2779, `_restart_base` at 2843).
+
+Not read: the 191 changed lines of `hysys/hysys_com_facts.json` (probe 33's facts; the chain reads only their kind, member, access and status, `KNOWLEDGE_FLOW.md` item 13 (a)).
 
 ## Second pass: the new code since 5da8789, general or written around one case
 
@@ -172,6 +210,31 @@ Read at 987666a against the code at 02ebc53: 20.1 to 20.3 and 21A.6 by me, the r
 - Evidence: `if row["scope"] == "cs4":`; `problems.extend(check_capex_inputs(data, where))`; `return [python, "-m", "sketch2sim.optim.settings", "check", str(args.workbook)]`; `git log 5da8789..02ebc53 -- sketch2sim/optim/settings/capex_inputs.py` is empty. Found by the cost and agents' texts agent; checked by me.
 - Owner: A-S2; the advising session (the words of section 10).
 - Request: A-S2, build D4 before the freeze. Advising session, say in section 10 that these checks run at stage checks on every workbook.
+
+### R51. should fix: a search whose backbone stopped early now passes item 7 of the definition of done, and neither the check nor the texts say that it stopped
+- Where: `sketch2sim/optim/record_check.py:589` to 612 (`_item7`); `sketch2sim/optim/engine/loop.py:108` to 114 and 1557 to 1567; `sketch2sim/optim/run_search.py:1987` to 1989; `tests/optim/test_a4_correction.py:2900` to 2907; `AMENDMENTS.md` at 987666a, lines 205 (item 7) and 2234 (21B.3, point 1); `PARTS.md` at 987666a, line 55 (P14). At 458b060.
+- Objection: the launcher now always passes the opt-in. Take a search in which one backbone run ended on `numerical_identity_unresolved` and the runs after it never started. It now goes on to phase 3 and ends on its solve budget. It then passes item 7 ("All four phases have rows", "ended by a stop rule of the engine") and P14's line ("rows in all four phases"). Before this build, the same search failed item 7: it had no Bayesian row and no stop rule.
+
+  The engine records the runs that ended early and those never started in `search.json` (`densify_after_unresolved_backbone`). But `record_check.py` and `acceptance.py` never read that key, and the engine writes no `{"backbone": "incomplete"}` event, on purpose.
+
+  21B.3, point 1, gives the profile as designed: 30 calls a run give "25 to 9 model-based steps per run", and the search takes 40 Bayesian rows. The build's own stand-in run of that profile differs:
+  - run 4 ends after 19 of its 30 calls. At 7 kept variables, whose starting set is 15 calls (R45), it takes at most 4 model-based steps;
+  - run 5 never starts;
+  - phase 3 takes 92 rows (A-S3's note at ea1a980, line 89).
+
+  That run is the stand-in's, not HYSYS's.
+- Evidence:
+  - Item 7 checks four things: the rows of each phase, the count of converged rows, `stop_rule`, and how each invocation ended. It checks nothing else.
+  - In the engine: `# No {"backbone": "incomplete"} event: its readers take it for a search that stopped after its backbone`.
+  - In the launcher: `chooser_kwargs[DENSIFY_KEYWORD] = True  # always (ruling 21:21)`.
+  - `grep -rln densify_after_unresolved` over `sketch2sim`, `tools` and `tests` finds only `loop.py`, `run_search.py` and the two test files.
+  - The test asserts `origins["backbone"] == 95`, `unresolved["not_started"] == [5]` and the run `(4, "min OpEx under CapEx cap", 19, [261, 288])`.
+
+  Found by the search agent; checked by me.
+- Owner: A-S1 (`record_check.py`); the advising session (item 7, P14, 21B.3).
+- Request:
+  - A-S1: when the key is present, make line 7 name the runs that ended early and those never started, with a test that fails first.
+  - Advising session: rule whether such a search meets item 7 and P14, and make every text give the backbone as it ran (each run's calls, the runs never started).
 
 ### R37. should fix: the bench list that the chain and the audit read leaves out the bench files of amendments 12 and 19 and the new cs4 fork records
 - Where: `tools/sprint/run_case.py:638` to 682 (`bench_list` reads `tables[0]` only) and 1559 to 1571 (the input check); `sketch2sim/optim/record_check.py:778` to 811 (`bench_paths`, "the paths of the first table"), used at 1067 and 1076 to 1079; `STRUCTURE.md` at 987666a, section 10: lines 328 to 334 (the first table), 345 and 347 (the paragraphs of amendments 12 and 19), 355 (the audit counts "the first table above"); `tools/paper/no_cs4_tokens.txt:85` to 144 (its bench paths end with amendment 12's two files); `tests/optim/fixtures/fork_records/cs4_p1/` and `cs4_section/` (new at 02ebc53).
@@ -272,6 +335,8 @@ Read at 987666a against the code at 02ebc53: 20.1 to 20.3 and 21A.6 by me, the r
 - Owner: B-S1.
 - Request: B-S1, when `build.skips` is not empty, stop D0 by name before HYSYS opens, with a question that gives the unit, the stream and the fork's reason. Add a stand-in test.
 
+## Below the twenty (least serious; each moves up when a place frees)
+
 ### R28. should fix: a sheet that gives a column fewer than 10 stages is refused at `basis` with exit 2
 - Where: `sketch2sim/optim/agents/basis_agent.py:101` (`SHEET_BASIS = "trays"`), 553 to 558; `sketch2sim/optim/spec_loop/defaults.csv:12` and 13 (`COLUMN-STAGES-MIN` 10, `COLUMN-STAGES-MAX` 100).
 - Objection: a stage count that the sheet gives is the user's input. Outside 10 to 100 it is refused, with exit 2 and no `questions.json`. The floor's own source says "easy separations, fewer than 10 equilibrium stages", so a short column is a real column. The row's note calls the use of the book's bound as a range end "this table's choice". The sheet's count is also taken as trays (`SHEET_BASIS`), while the bound counts equilibrium stages.
@@ -279,7 +344,17 @@ Read at 987666a against the code at 02ebc53: 20.1 to 20.3 and 21A.6 by me, the r
 - Owner: B-S2 (`basis_agent.py`); B-S1 (`defaults.csv`).
 - Request: B-S2, take a count that the sheet gives as it stands, or make a count outside the range a named stop with a question until the advising session rules on the floor.
 
-## Below the twenty (least serious; each moves up when a place frees)
+### R54. should fix: no test builds E1 on an empty registry with the chain's own engine, which is how the chain will run once the bench engine leaves the search
+- Where: `sketch2sim/optim/evaluator.py:1915` to 1932; `tests/optim/test_screening_engine.py:17` (imports `metrics_engine`, which registers itself at import, `metrics_engine.py:2545` to 2557), 1790 to 1833 (the admission test), 1699, 1751 and 1852 (the three fresh interpreters), 1625 and 1664 (the only uses of `cost_engine.MetricsEngine`). At 458b060.
+- Objection: D2 says that E1 admits a screening engine by its declared scope and version, not by its class. The chain needs exactly that once D3 takes the bench engine out of the search, because the registry then stays empty. But:
+  - every test that builds E1 runs where `metrics_engine` is loaded, so the registry is full;
+  - the admission test even wraps a bench `metrics_engine.MetricsEngine`;
+  - the three fresh interpreters check loaded modules, labels and one refused read group, and build no E1.
+
+  So an E1 that admits a screening engine only when a costing is registered passes every test, and it would refuse `cost_engine.MetricsEngine` in the chain. No test gives E1 the chain's engine.
+- Evidence: `screening_engine = (engine_version == SCREENING_VERSION and getattr(metrics_engine, "costing_scope", None) == SCREENING_SCOPE and not self._full_study)`; `inner = metrics_engine.MetricsEngine(settings=frozen, plan=energy, cost_table=table, costing_scope="screening")`; `from sketch2sim.optim import metrics, metrics_engine` (line 17). Found by the cost agent; checked by me.
+- Owner: A-S2.
+- Request: A-S2, add one test in a fresh interpreter, or with the registry set to None. It builds E1 with `cost_engine.MetricsEngine` on the small plant, costs the base row, and shows that a workbook named as the study is not treated as one there.
 
 ### R14. should fix: the spec_loop tests run on cs4's separation section from the bench hand sheet, so a stage written for cs4 passes them
 - Where: `tests/optim/b_s1_helpers.py:42` to 92 (`UNITS`, `STREAMS`, `CONNECTIONS`) and `:455` to 467 (`crop_basis_block` reads `oracle2/answers.json`); `tests/optim/fake_spec_flowsheet.py:44` to 58; `tests/optim/test_spec_loop_stage.py:37`, 168 to 172, 257, 279, 290 to 296; `tests/optim/test_spec_loop_d0_driver.py:27`, 116 to 131, 432 to 434. Code: `sketch2sim/optim/spec_loop/stage.py:815` (`keys_of`); `spec_loop/d0_driver.py:962` (`_column_draw`).
@@ -294,6 +369,30 @@ Read at 987666a against the code at 02ebc53: 20.1 to 20.3 and 21A.6 by me, the r
 - Evidence: the lines above. `grep -n to_unit tests/optim/test_spec_loop_reflux_fold.py` finds only the stand-in record's own builder (lines 158 and 168). Read only. Found by the tests agent; checked by me.
 - Owner: B-S1 (the helper session of task H5).
 - Request: B-S1, add three cases, each failing first: a mode whose `Remove` keeps the stream, one whose tee reads other outlets, and a step 7 record with a wrong `to_unit`.
+
+### R55. should fix: the chain's cost engine is shown equal to the bench engine only on cs4's shape, under cs4's tags and on the cs4 bench workbook
+- Where: `tests/optim/test_screening_engine.py:1618` to 1634 (the always-on test of D1); in the same file, 26 to 42 (`MANIFEST`, `COMPONENTS`, `RENAME`), 45 to 49 (`frozen`), 55 to 81 (the small plant), 251 to 262 (`development_engine`), 265 to 296 (`DEV_T`, `DEV_DUTIES`, the product) and 1640 to 1645 (the stored-point test, skipped off machine A); `tests/optim/a_s2_helpers.py:1` to 9 and 22 to 34. At 458b060.
+- Objection: D1 says that the chain's engine gives the bench engine's outputs, apart from D6. Only one test of that runs on every machine, and it compares the two engines on one plant:
+  - built from `tests/optim/fixtures/cs4_inputs/spec_manifest.json`, a bench file (`STRUCTURE.md` at 987666a, line 331);
+  - with cs4's four species and its unit tags;
+  - priced from the cs4 bench workbook;
+  - called with `utilities=None`, no credited stream, no scale factor, no held bed and no given material class.
+
+  The small plant of another shape never runs on the chain's engine. So an error in the copied branches for any of these passes every test: given utilities, credited streams, a scale factor with held beds, given material classes. The second test reads git-ignored run folders, so it cannot be checked again from the repository.
+
+  The stand-in's helper says "round, invented readings", but three of its values equal cs4's comparison-only lines, perhaps as round numbers by chance:
+  - "Effluent" 600.0 C equals `c-t1.5-s06-T` (600 C);
+  - "Bottoms" 150.0 C equals `c-t13.2-s11-T` (150.0 C);
+  - `x_benzene` 0.995 equals `c-r30-purity` (99.5 wt%).
+
+  These lines are in `dev_cases/cs4/source.json` at d800aba, lines 482, 1687 and 4188.
+- Evidence:
+  - `MANIFEST = ROOT / "tests" / "optim" / "fixtures" / "cs4_inputs" / "spec_manifest.json"`; `COMPONENTS = ("Toluene", "Hydrogen", "Methane", "Benzene")`; `"COLUMN": "T-101"`; `def loaded_template(folder: Path, source: Path = BENCH_WORKBOOK)`; `b_out = bench(results=raw, utilities=None, settings=frozen)`.
+  - The cost agent compared each function of `cost_engine.py` by AST with `metrics_engine.py` at 2252847. It found only formatting and the removed strict, binding, study and purge branches, so no output differs today. I did not repeat that comparison.
+
+  Found by the cost agent; checked by me.
+- Owner: A-S2.
+- Request: A-S2, run the comparison on the small plant too, on the shipped template, with given utilities, credited streams, a scale factor with held beds and given material classes; or run the screening tests on both engines.
 
 ### R7. should fix: a claim that names a stream the D0 record lacks ends the check with exit 8, not 13
 - Where: `sketch2sim/optim/acceptance.py:1553` to 1555; `base_lookup.py:76`; `gate.py:1490` to 1492.
@@ -425,6 +524,39 @@ Read at 987666a against the code at 02ebc53: 20.1 to 20.3 and 21A.6 by me, the r
 - Evidence: "the cs4 bench workbook, because the stand-in bases here are cs4-shaped and the stand-in engine reports the price of toluene" (lines 391 and 392). `test_record_check.py:902` uses the workbook as 16B.7 allows: there the cs4 rows must fail. Found by the area 6 agent; checked by me.
 - Owner: A-S1.
 - Request: A-S1, name the tests that need a cs4 row, and give the others the template and made-up names.
+
+### R52. note: A-S3's test file now runs D1-1's profile on the bench workbook, while its text says that no number of a case is used
+- Where: `tests/optim/test_a4_correction.py:1` to 5 (the module's text) and 2866 to 2907 (`test_the_rehearsals_profile_goes_on_to_phase_3_on_the_stand_in`); its twin `tests/optim/test_run_search.py:2146` to 2149; `tests/optim/a_s1_helpers.py:390` to 398 and 401 to 420 (`workbook` copies the cs4 bench workbook); `BRIEF_A-S3_self_correction.md` at 987666a, line 314. At 458b060.
+- Objection: the module's text says "three made-up candidates on [0, 1]; no number of a case is used". The new test does the opposite:
+  - it copies the cs4 bench workbook through A-S1's helpers;
+  - it holds `purge`, which is cs4's variable;
+  - it takes D1-1's profile: budget 282, Morris r 10, and 30 calls per backbone run, which 21B.3 calls "the plan's and the cs4 workbook's value" (point 1), set "on F1-2's bench base and bench workbook" (point 2);
+  - it pins the counts of the stand-in run.
+
+  A-S3's brief says to stop and ask before anything "would put a cs4 number, a test value or a drawing into code, a prompt, a test or a fixture". The neutral tests just above it (2746 to 2864) already cover the engine's path. `cs4_json` was imported at line 60 before this build.
+- Evidence: `case = trs.Case(tmp_path, budget=282, held=("purge",))`; `s1.workbook(tmp_path, budget=282, morris_r=10, sobol_factor=2, backbone=30, name="design.xlsx")`; `CS4_BENCH_WORKBOOK if CS4_BENCH_WORKBOOK.is_file() else Path(TEMPLATE_PATH)`. Found by the search agent; checked by me.
+- Owner: A-S3 (its test and its text); A-S1 (the twin and the helpers, R20).
+- Request: A-S3, either give the test a neutral base and a made-up profile, or name it a bench part test (rule 21) and correct the module's text. A-S1, the same for the twin.
+
+### R53. note: three rulings of the evening change code, and the code cites them, but no page records them
+- Where: `sketch2sim/optim/engine/loop.py:108` to 114 ("the advising session's word of 2 December 2026, about 20:54"); `sketch2sim/optim/run_search.py:115` to 118 ("the ruling of 2 Dec 2026, 21:21"); `sketch2sim/optim/metrics_engine.py:2554` (one line added at 0dea97d, 21:49:50) and `tests/optim/test_screening_engine.py:1836` ("the advising session's ruling of 2 Dec 2026, after 21:41"); `RULES.md` at 987666a, line 102 (A-S2's row); `BRIEF_A-S3_self_correction.md` at 987666a, line 52. At 458b060.
+- Objection: the pages at dec7 (987666a, committed at 20:35:29) do not hold these rulings. So a reader cannot check from the pages:
+  - why the search now goes on to phase 3 after an unresolved backbone run;
+  - why the launcher always opts in;
+  - why a bench module changed.
+
+  A-S2's row says that `metrics_engine.py`, `sizing.py`, `capex_costing.py` and `column_hydraulics.py` "are bench modules and stay unchanged from A-S2's commit of cost_engine.py on" (ffea21e, 21:29:29). 0dea97d added a line to `metrics_engine.py` after that commit. A-S3's brief lets it change `loop.py` for "the `e4_chooser` keyword; tier 2's space edit" only.
+
+  Only the streams' notes record the rulings:
+  - A-S3's at ea1a980: lines 3, 64 and 75, and 261 to 265 (the task of 20:54, and "RULED: way A" at about 21:21);
+  - A-S2's at e06da04: line 56 ("RULED way 1", its time not read).
+- Evidence:
+  - None of these files at 987666a holds "20:54", "21:21", "densify_after" or "numerical_identity_unresolved": `AMENDMENTS.md`, `STRUCTURE.md`, `RULES.md`, `KNOWLEDGE_FLOW.md`, `USER_SHEET.md`, `PARTS.md`, `ACCEPTANCE.md` and A-S3's brief.
+  - Over the four bench modules, `git diff ffea21e 458b060` shows only `+            "costing_read_members": costing_read_members,`.
+
+  Found by the two agents; checked by me.
+- Owner: the advising session.
+- Request: the advising session, record the three rulings in an amendment, each with its scope (every case's search, or the rehearsal's; R51), and add the one line of `metrics_engine.py` to A-S2's row.
 
 ### R47. note: the test that the settings' row order does not matter now runs on cs4's rows alone
 - Where: `tests/optim/test_capex_settings.py:22` (`BENCH_WORKBOOK`, "cs4's rows, bench input") and 493 to 508 (`test_table_row_order_is_irrelevant`); `briefs/AMENDMENTS.md` at 987666a, lines 1809 (20.1, point 4) and 1920 (b).
