@@ -727,6 +727,7 @@ Form of the brief, section 8; a failed test gets a line with its reason; every s
 
 ## Proposed PARTS lines (2 Dec, about 20:45; P10-3)
 
+- `P10 | hash list (amendment 21A, 21A.6, R31) | runs\cs4_s1_accept_1 | - | 2 Dec 22:41` : every file of the folder that P10's passed rows name (P10-2 and P10-3, and P10-1 beside them), with its full SHA-256, in `A-S1_P10_cs4_s1_accept_1_sha256.json` beside this note (the form of R-S1's lists: format `r-s1-run-folder-sha256-1`; 121 files, hashed at 22:41 by `hashlib`, the folder unchanged since P10-3 ended at 20:42:25). The list's SHA-256: fa5876b4811208145518c4fa370bef51b1762c3fb8a6c61100d64c992c4857c9.
 - `P10 | passed alone on cs4 (bench input) (the checker's half) | runs\cs4_s1_accept_1 | 5da8789 (sprint/int-gen-1; the checker of d87a0fb with the three rules of ACCEPTANCE.md section 8, entry 6) | 2 Dec 20:39 to 20:42` : step (3) run again: the copy ACCEPTED yes (B1 to B5 pass; CONVERGED ONLY yes, its only benchmark fail M6, 0.99500 against the sheet's 0.996); a no on B2, b no on B4, c no on B3; the benchmark list printed for all four; M4's duties read on HYSYS for the first time, all five above zero as probe P1 gives the sign; M1's numbers per component are the reaction's stoichiometry (unjudged, a case with a reaction). K7 (8378467) and C-R's request 5 (7c009ba) are not in this build.
 
 ## Proposed PARTS lines (2 Dec, about 20:16; K7)
