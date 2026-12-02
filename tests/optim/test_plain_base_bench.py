@@ -232,3 +232,139 @@ class TestExportFromD1:
         assert line["plain_base_sha256"] == pb.check_folder(tmp_path / "cli").index_sha256
         assert bench.main(argv) == 7  # the folder exists: never rewritten
         assert "never rewritten" in capsys.readouterr().err
+
+
+# == the base reads of a bench base (brief A-S1, intake, task 3a; B-S2's request) ==============
+
+MADE_UP_D0 = {
+    "structure_operations": {
+        "HX-1": {"type": "heaterop", "feeds": ["a"], "products": ["hot"]},
+        "CL-1": {"type": "coolerop", "feeds": ["b"], "products": ["cold"]},
+        "P-1": {"type": "pumpop", "feeds": ["c"], "products": ["pumped"]},
+        "K-1": {"type": "compressor", "feeds": ["d"], "products": ["squeezed"]},
+        "TEE-1": {"type": "teeop", "feeds": ["e"], "products": ["e1", "e2"]},
+        "TEE-3": {"type": "teeop", "feeds": ["f"], "products": ["f1", "f2", "f3"]},
+        "HX-R": {"type": "heaterop", "feeds": ["g"], "products": ["to loop"]},
+        "RCY-X": {"type": "recycle", "feeds": ["to loop"], "products": ["from loop"]},
+        "HX-2": {"type": "heaterop", "feeds": ["h"], "products": ["i1", "i2"]},
+    },
+    "columns": {"C-1": {"hysys_name": "COL-1", "tray_section": "Section"}},
+    "handle_table": {
+        "units": {
+            "C-1": {
+                "hysys_name": "COL-1",
+                "specs": [
+                    {"name": "Top Purity", "type": "clmcompfracspec"},
+                    {"name": "Top Recovery", "type": "clmcomprecoveryspec"},
+                    {"name": "Reflux", "type": "clmrefluxspec"},
+                ],
+            }
+        }
+    },
+}
+MADE_UP_KEYS = [
+    "stream|cold|Temperature|C",
+    "stream|hot|Temperature|C",
+    "stream|squeezed|Pressure|kPa",
+    "stream|pumped|Pressure|kPa",
+    "operation|TEE-1|SplitsValue[0]|-",
+    "tray_section|COL-1/Section|TopStagePressure|kPa",
+    "column_spec|COL-1/Top Recovery|GoalValue|-",
+    "column_spec|COL-1/Reflux|GoalValue|-",
+]
+
+
+def read_back(member, value, unit=None, **extra):
+    return {"member": member, "value": value, "unit": unit, "read_back": value, "ok": True, **extra}
+
+
+def made_up_d1(**changes):
+    objects = {
+        "hot": {"writes": [read_back("Temperature", 90.0, "C"), read_back("Temperature", 95.0, "C")]},
+        "cold": {"writes": [read_back("Temperature", 30.0, "C")]},
+        "pumped": {"writes": [read_back("Pressure", 500.0, "kPa")]},
+        "squeezed": {"writes": [read_back("Pressure", 800.0, "kPa")]},
+        "TEE-1": {"writes": [read_back("SplitsValue", [0.25, 0.75], products=["e1", "e2"])]},
+        "COL-1": {
+            "writes": [
+                read_back("TopStagePressure", 140.0, "kPa"),
+                {"member": "Top Recovery.goal", "value": 0.9, "read_back": "after the column's first run"},
+                read_back("Top Recovery.goal (read back)", 0.9),
+                read_back("Reflux.goal (read back)", 1.5),
+            ]
+        },
+        "BED-1": {"writes": [read_back("TubeLengthValue", 2.0, volume=8.0, tubes=1.0)]},
+    }
+    objects.update(changes)
+    return {"objects": objects}
+
+
+class TestBaseReads:
+    def test_the_keys_follow_b_s2s_rules(self):
+        # one product each; a tee of two; not a Recycle's stream; specs by "recovery" or "reflux"
+        assert sorted(bench.base_read_keys(MADE_UP_D0)) == sorted(MADE_UP_KEYS)
+
+    def test_each_value_is_d1s_last_read_back_in_the_keys_unit(self):
+        values, volumes, sources, missing = bench.base_reads_from_d1(MADE_UP_KEYS, made_up_d1(), ["BED-1"])
+        assert missing == []
+        assert values["stream|hot|Temperature|C"] == 95.0  # the last write
+        assert values["operation|TEE-1|SplitsValue[0]|-"] == 0.25
+        assert values["tray_section|COL-1/Section|TopStagePressure|kPa"] == 140.0
+        assert values["column_spec|COL-1/Top Recovery|GoalValue|-"] == 0.9
+        assert volumes == {"BED-1": 8.0}
+        assert sources["stream|hot|Temperature|C"] == "d1_record.json objects['hot'].writes[1] (Temperature): read_back"
+        assert "beds.BED-1.volume_m3" in sources
+
+    @pytest.mark.parametrize(
+        ("change", "lost"),
+        [
+            ({"hot": {"writes": [read_back("Temperature", 95.0, "K")]}}, "stream|hot|Temperature|C"),
+            ({"cold": {"writes": [{**read_back("Temperature", 30.0, "C"), "ok": False}]}}, "stream|cold|Temperature|C"),
+            ({"COL-1": {"writes": [read_back("TopStagePressure", 140.0, "kPa")]}}, "column_spec|COL-1/Top Recovery|GoalValue|-"),
+            ({"BED-1": {"writes": [read_back("TubeLengthValue", 2.0)]}}, "bed BED-1"),
+        ],
+    )
+    def test_a_value_the_record_does_not_hold_is_missing(self, change, lost):
+        _, _, _, missing = bench.base_reads_from_d1(MADE_UP_KEYS, made_up_d1(**change), ["BED-1"])
+        assert lost in missing
+
+    def _with_reads(self, d1):
+        """The synthetic D1 record with a read-back for every key of the stand-in's D0 record."""
+        record = json.loads((d1 / "d1_record.json").read_text(encoding="utf-8"))
+        add = {
+            "C-101A/B outlet to tee": [read_back("Pressure", 1000.0, "kPa")],
+            "Preheated Feed": [read_back("Temperature", 100.0, "C")],
+            "Cooled Reactor Effluent": [read_back("Temperature", 40.0, "C")],
+            "Column Feed": [read_back("Temperature", 80.0, "C")],
+            "Benzene": [read_back("Temperature", 35.0, "C")],
+            "Heated Feed": [read_back("Temperature", 123.0, "C")],
+            "Toluene Feed": [read_back("Pressure", 900.0, "kPa")],
+            "Tee from C-101AB": [read_back("SplitsValue", [0.9, 0.1])],
+            "Tee from V-102 (overhead)": [read_back("SplitsValue", [0.7, 0.3])],
+            fake.COLUMN: [read_back("TopStagePressure", 111.0, "kPa"), read_back("Benzene Recovery.goal (read back)", 0.98)],
+            "R-101 Bed 1": [read_back("TubeLengthValue", 1.5, volume=6.0, tubes=1.0)],
+            "R-101 Bed 2": [read_back("TubeLengthValue", 2.5, volume=10.0, tubes=1.0)],
+        }
+        for name, writes in add.items():
+            record["objects"].setdefault(name, {"reads": {}, "writes": []}).setdefault("writes", []).extend(writes)
+        (d1 / "d1_record.json").write_text(json.dumps(record), encoding="utf-8")
+
+    def test_the_export_writes_base_reads_and_the_beds_volumes(self, tmp_path):
+        d1, d0, image = d1_folder(tmp_path)
+        self._with_reads(d1)
+        base = pb.check_folder(export(tmp_path, d1, d0, image, with_base_reads=True))
+        reads = base.base_reads
+        assert len(reads) == 11 and reads["operation|Tee from V-102 (overhead)|SplitsValue[0]|-"] == 0.7
+        assert reads[f"column_spec|{fake.COLUMN}/Benzene Recovery|GoalValue|-"] == 0.98
+        assert {b.hysys_name: b.volume_m3 for b in base.beds} == {"R-101 Bed 1": 6.0, "R-101 Bed 2": 10.0}
+        physical = json.loads((base.folder / "physical.json").read_text(encoding="utf-8"))
+        assert physical["sources"]["base_reads.stream|Heated Feed|Temperature|C"].startswith("d1_record.json")
+        assert any(n.startswith("base_reads.json: 11 keys") for n in base.notes)
+
+    def test_the_export_refuses_a_key_without_a_read_back(self, tmp_path):
+        d1, d0, image = d1_folder(tmp_path)  # its Heated Feed write has no unit
+        with pytest.raises(pb.PlainBaseError) as caught:
+            export(tmp_path, d1, d0, image, with_base_reads=True)
+        text = "; ".join(caught.value.problems)
+        assert "no read-back for stream|Heated Feed|Temperature|C" in text and "a HYSYS read" in text
+        assert not (tmp_path / "exported").exists()

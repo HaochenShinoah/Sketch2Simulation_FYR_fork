@@ -304,6 +304,120 @@ def _reference_flows(
     return flows, sources
 
 
+# -- the base reads of a bench base (brief A-S1, intake, task 3a; B-S2's request) -------------
+
+BASE_READ_STREAMS: dict[str, tuple[str, str]] = {
+    "heaterop": ("Temperature", "C"),
+    "coolerop": ("Temperature", "C"),
+    "pumpop": ("Pressure", "kPa"),
+    "compressor": ("Pressure", "kPa"),
+}
+"""The member and unit of the one product stream that A1's slot on each operation type
+reads (B-S2's request line of 2 Dec: what ``a1_variables.load_base_inputs`` reads)."""
+SPLIT_TYPE = "teeop"
+SPEC_WORDS = ("recovery", "reflux")
+RECYCLE_TYPE = "recycle"
+
+
+def base_read_keys(d0_record: Mapping[str, Any]) -> list[str]:
+    """The keys of ``base_reads.json`` that B-S2's request names, from the base's D0 record:
+    the product stream's temperature of each heater and cooler, and its pressure of each
+    pump and compressor, with one product; the first split of each tee with two products;
+    the top stage pressure of the column's tray section; the goal of each specification of
+    the column (handle table) whose name or type holds "recovery" or "reflux". The streams
+    of each Recycle (its feeds and products) are left out. The beds' volumes go into
+    ``physical.json`` (``volume_m3``), not here."""
+    operations = {
+        str(name): op for name, op in (d0_record.get("structure_operations") or {}).items() if isinstance(op, Mapping)
+    }
+    recycle_streams: set[str] = set()
+    for op in operations.values():
+        if str(op.get("type") or "").lower() == RECYCLE_TYPE:
+            recycle_streams |= {str(s) for s in (*(op.get("feeds") or ()), *(op.get("products") or ()))}
+    keys: list[str] = []
+    for name, op in sorted(operations.items()):
+        kind = str(op.get("type") or "").lower()
+        products = [str(p) for p in op.get("products") or ()]
+        if kind in BASE_READ_STREAMS and len(products) == 1 and products[0] not in recycle_streams:
+            member, unit = BASE_READ_STREAMS[kind]
+            keys.append(f"stream|{products[0]}|{member}|{unit}")
+        elif kind == SPLIT_TYPE and len(products) == 2:
+            keys.append(f"operation|{name}|SplitsValue[0]|-")
+    units = (d0_record.get("handle_table") or {}).get("units") or {}
+    for uid, column in sorted((d0_record.get("columns") or {}).items()):
+        name, section = column.get("hysys_name"), column.get("tray_section")
+        if name and section:
+            keys.append(f"tray_section|{name}/{section}|TopStagePressure|kPa")
+        for spec in (units.get(uid) or {}).get("specs") or ():
+            text = f"{spec.get('name')} {spec.get('type')}".lower() if isinstance(spec, Mapping) else ""
+            if name and any(word in text for word in SPEC_WORDS):
+                keys.append(f"column_spec|{name}/{spec.get('name')}|GoalValue|-")
+    return keys
+
+
+def _last_write(objects: Mapping[str, Any], name: str, member: str) -> tuple[int, Mapping[str, Any]] | None:
+    """The last write of ``member`` on object ``name`` that D1 read back with ok true."""
+    writes = (objects.get(name) or {}).get("writes") or ()
+    found = [(i, w) for i, w in enumerate(writes) if isinstance(w, Mapping) and w.get("member") == member and w.get("ok") is True]
+    return found[-1] if found else None
+
+
+def base_reads_from_d1(
+    keys: Sequence[str], d1_record: Mapping[str, Any], beds: Sequence[str]
+) -> tuple[dict[str, Any], dict[str, float], dict[str, str], list[str]]:
+    """Each key's value from the D1 record's read-backs, and each bed's volume from D1's
+    ``TubeLengthValue`` write (its ``volume``, in m3). A stream's temperature or pressure:
+    the last write of that member on the stream, read back in the key's unit; a tee's
+    first split: the first entry of its ``SplitsValue`` read-back; the top stage pressure
+    of a tray section: D1's write of ``TopStagePressure`` on the column, read back in kPa;
+    a specification's goal: D1's ``<spec>.goal (read back)``. Returns the values, the bed
+    volumes, the source of each and the keys (or ``bed <name>``) that the record does not
+    hold: those would need a HYSYS read."""
+    objects = d1_record.get("objects") or {}
+    values: dict[str, Any] = {}
+    volumes: dict[str, float] = {}
+    sources: dict[str, str] = {}
+    missing: list[str] = []
+    for key in keys:
+        kind, name, member, unit = key.split("|")
+        value, where = None, None
+        if kind == "stream":
+            hit = _last_write(objects, name, member)
+            if hit and hit[1].get("unit") == unit and _number(hit[1].get("read_back")):
+                value, where = float(hit[1]["read_back"]), (name, hit[0], member)
+        elif kind == "operation" and member == "SplitsValue[0]":
+            hit = _last_write(objects, name, "SplitsValue")
+            back = hit[1].get("read_back") if hit else None
+            if isinstance(back, list) and back and _number(back[0]):
+                value, where = float(back[0]), (name, hit[0], "SplitsValue")
+        elif kind == "tray_section" and member == "TopStagePressure":
+            column = name.split("/", 1)[0]
+            hit = _last_write(objects, column, member)
+            if hit and hit[1].get("unit") == unit and _number(hit[1].get("read_back")):
+                value, where = float(hit[1]["read_back"]), (column, hit[0], member)
+        elif kind == "column_spec" and member == "GoalValue":
+            column, spec = name.split("/", 1)
+            hit = _last_write(objects, column, f"{spec}.goal (read back)")
+            if hit and _number(hit[1].get("read_back")):
+                value, where = float(hit[1]["read_back"]), (column, hit[0], f"{spec}.goal (read back)")
+        if value is None:
+            missing.append(key)
+            continue
+        values[key] = value
+        sources[key] = f"d1_record.json objects[{where[0]!r}].writes[{where[1]}] ({where[2]}): read_back"
+    for bed in beds:
+        hit = _last_write(objects, bed, "TubeLengthValue")
+        volume = hit[1].get("volume") if hit else None
+        if _number(volume) and volume > 0:
+            volumes[bed] = float(volume)
+            sources[f"beds.{bed}.volume_m3"] = (
+                f"d1_record.json objects[{bed!r}].writes[{hit[0]}] (TubeLengthValue): volume, the length read back"
+            )
+        else:
+            missing.append(f"bed {bed}")
+    return values, volumes, sources, missing
+
+
 def export_from_d1(
     d1_dir: str | os.PathLike[str],
     d0_dir: str | os.PathLike[str],
@@ -320,6 +434,7 @@ def export_from_d1(
     case_name: str | None = None,
     fork_root: str | os.PathLike[str] | None = None,
     planner: Any = None,
+    with_base_reads: bool = False,
 ) -> Path:
     """Write a plain base folder at ``dest`` from an accepted D1 folder (``base.hsc``,
     ``d1_record.json``, ``gate_record.json``, ``match_report.json``,
@@ -329,7 +444,12 @@ def export_from_d1(
     ``specification.plan_d1`` with run 6's flags (``planner`` replaces it in tests);
     if it refuses, from the plan-free functions, with ``"plan_source": "fallback"`` and
     the refusal in ``notes``. Either way the export's names must agree with the D1
-    record's objects and gate, or nothing is written. The D1 folder is only read."""
+    record's objects and gate, or nothing is written. The D1 folder is only read.
+
+    ``with_base_reads`` (brief A-S1, intake, task 3a) also writes ``base_reads.json`` with
+    the keys of :func:`base_read_keys` and each bed's ``volume_m3``, every value from the
+    D1 record's read-backs (:func:`base_reads_from_d1`); a key the record does not hold
+    refuses the export (a HYSYS read is not built)."""
     from sketch2sim.optim import specification as spec_module
     from sketch2sim.optim.design_basis import parse_design_basis
     from sketch2sim.optim.hysys.com_facts import load_registry
@@ -445,6 +565,27 @@ def export_from_d1(
             f"area_m2 = pi/4 x D^2 x tubes with D from spec_manifest.json (bed "
             f"{name}, specs.diameter); void_fraction from match_report.json"
         )
+    base_reads: dict[str, Any] | None = None
+    if with_base_reads:
+        keys = base_read_keys(d0_record)
+        values, volumes, read_sources, missing = base_reads_from_d1(
+            keys, d1_record, [bed["hysys_name"] for bed in beds]
+        )
+        if missing:
+            raise PlainBaseError(
+                [f"the D1 record holds no read-back for {m}" for m in missing]
+                + ["a HYSYS read of these is not built (brief A-S1, intake, task 3a, point 2)"]
+            )
+        for bed in beds:
+            bed["volume_m3"] = volumes[bed["hysys_name"]]
+        sources.update(
+            {k if k.startswith("beds.") else f"base_reads.{k}": v for k, v in read_sources.items()}
+        )
+        base_reads = values
+        notes.append(
+            f"base_reads.json: {len(values)} keys by B-S2's rules (brief A-S1, intake, task 3a), "
+            "each from the D1 record's read-backs; beds' volume_m3 from D1's TubeLengthValue writes"
+        )
     flows, flow_sources = _reference_flows(manifest)
     sources.update(flow_sources)
     external = {
@@ -515,6 +656,7 @@ def export_from_d1(
         },
         notes=notes,
         fork_root=fork_root,
+        base_reads=base_reads,
     )
 
 
@@ -556,6 +698,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     export.add_argument("--credited", action="append")
     export.add_argument("--case-name")
     export.add_argument("--fork-root", type=Path)
+    export.add_argument(
+        "--with-base-reads",
+        action="store_true",
+        help="also write base_reads.json and the beds' volume_m3 from the D1 record (task 3a)",
+    )
     args = parser.parse_args(argv)
     try:
         folder = export_from_d1(
@@ -572,6 +719,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             workbook=args.workbook,
             case_name=args.case_name,
             fork_root=args.fork_root,
+            with_base_reads=args.with_base_reads,
         )
         base = check_folder(folder)
     except PlainBaseError as error:
