@@ -577,7 +577,8 @@ def test_the_default_engine_rebuilds_with_the_stored_material_classes(tmp_path, 
             calls["engine"] = kwargs
 
     fake_module = types.SimpleNamespace(
-        units_from_d0=lambda record: "units", build_cost_table=lambda units: "table"
+        units_from_d0=lambda record: "units", build_cost_table=lambda units, **kwargs: "table",
+        utilities_from_manifest=lambda manifest: ({}, {}),
     )
     monkeypatch.setattr(cost_engine, "MetricsEngine", Recorder)
     monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
@@ -1518,18 +1519,19 @@ def test_the_default_engine_passes_the_base_folders_bed_volumes(monkeypatch):
         return {b["hysys_name"]: b["volume_m3"] for b in physical["beds"] if "volume_m3" in b}
 
     fake_module = types.SimpleNamespace(
-        units_from_d0=lambda record: "units", build_cost_table=lambda units: "table",
+        units_from_d0=lambda record: "units", build_cost_table=lambda units, **kwargs: "table",
+        utilities_from_manifest=lambda manifest: ({}, {}),
         base_bed_volumes=base_bed_volumes,
     )
     monkeypatch.setattr(cost_engine, "MetricsEngine", Recorder)
     monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
     chain = types.SimpleNamespace(
-        d0_record={}, physical={"beds": [{"hysys_name": "Bed 1", "volume_m3": 31.0}, {"hysys_name": "Bed 2"}]}
+        d0_record={}, manifest={}, physical={"beds": [{"hysys_name": "Bed 1", "volume_m3": 31.0}, {"hysys_name": "Bed 2"}]}
     )
     rs._default_engine({"sha256": "s"}, "plan", chain)
     assert calls["engine"] == {"base_bed_volumes_m3": {"Bed 1": 31.0}, "costing_scope": "screening"}
-    bench = types.SimpleNamespace(d0_record={}, physical={"beds": [{"hysys_name": "Bed 1"}]})
+    bench = types.SimpleNamespace(d0_record={}, manifest={}, physical={"beds": [{"hysys_name": "Bed 1"}]})
     rs._default_engine({"sha256": "s"}, "plan", bench)  # no volume in the folder: no keyword
     assert calls["engine"]["base_bed_volumes_m3"] is None
 
@@ -1548,6 +1550,10 @@ def test_the_default_engine_passes_the_base_folders_bed_volumes(monkeypatch):
         rs._default_engine({"sha256": "s"}, "plan", chain)
 
 
+CHOSEN = ({"SYNTHETIC-H": "LP Steam"}, {"SYNTHETIC-H": "Fired Heat"})
+"""A stand-in of A-S2's utilities_from_manifest: the manifest's utilities and provisional tags."""
+
+
 def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
     import sys
     import types
@@ -1559,7 +1565,8 @@ def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
     calls = {}
     fake_module = types.SimpleNamespace(
         units_from_d0=lambda record: calls.setdefault("units", record) and "units",
-        build_cost_table=lambda units: calls.setdefault("table", units) and "table",
+        build_cost_table=lambda units, **kwargs: calls.setdefault("table", (units, kwargs)) and "table",
+        utilities_from_manifest=lambda manifest: calls.setdefault("manifest", manifest) and CHOSEN,
     )
 
     class Recorder:
@@ -1570,7 +1577,8 @@ def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
     monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
     rs._default_engine({"sha256": "s"}, "the plan", base)
-    assert calls["units"] == base.d0_record and calls["table"] == "units"
+    assert calls["units"] == base.d0_record and calls["manifest"] == base.manifest
+    assert calls["table"] == ("units", {"utilities": CHOSEN[0], "provisional": CHOSEN[1]})
     assert calls["engine"] == {
         "settings": {"sha256": "s"},
         "plan": "the plan",
@@ -2364,3 +2372,47 @@ def test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_en
     result = _fresh(tmp_path, "chain")
     assert result["exit"] == 0 and result["front_report"] == "chain", result
     assert result["end"] == {"strict_loaded": [], "registered": False}, result
+
+
+# -- amendment 19, 19.2, point 4: the screening table takes the manifest's utility -----------
+
+
+def test_the_screening_table_takes_the_manifests_utility_over_a_provisional_d0_tag(monkeypatch):
+    # a heater that D0 tagged Fired Heat provisionally while the manifest names LP Steam is
+    # priced as an exchanger (A-S2's small plant record and screening_sizing, real); failing
+    # first: the table was built from D0's tags alone, so the heater was a fired heater
+    import types
+
+    from sketch2sim.optim import cost_engine
+    from sketch2sim.optim import screening_sizing as ss
+
+    from . import a_s2_helpers as s2
+
+    record = s2.small_plant_record()
+    record["tags"]["HEATER"] = {"utility": "Fired Heat"}
+    provisional = {"utility": "Fired Heat", "rule": "utility_without_outlet", "provisional": True}
+    entry = {"hysys_name": "Q-H", "utility": "LP Steam", "d0_tag": provisional}
+    manifest = {"units": {"HEATER": {"energy_stream": entry}}, "streams": {}}
+    tables = []
+    monkeypatch.setattr(cost_engine, "MetricsEngine", lambda **kwargs: tables.append(kwargs["cost_table"]))
+    base = types.SimpleNamespace(d0_record=record, manifest=manifest, physical={})
+    rs._default_engine({"sha256": "s"}, "plan", base)
+    assert [(s.equipment_class, s.kind) for s in tables[-1]["HEATER"]] == [(ss.EXCHANGER, "heater")]
+    # a base in run 6's form (the manifest's utility is D0's tag, no d0_tag): today's table
+    manifest["units"]["HEATER"]["energy_stream"] = {"hysys_name": "Q-H", "utility": "Fired Heat"}
+    rs._default_engine({"sha256": "s"}, "plan", base)
+    assert tables[-1] == ss.build_cost_table(ss.units_from_d0(record))
+
+
+def test_a_screening_estimate_that_reads_no_manifest_utility_is_refused(monkeypatch):
+    import sys
+    import types
+
+    import sketch2sim.optim as optim_package
+
+    fake_module = types.SimpleNamespace(units_from_d0=lambda record: "units", build_cost_table=lambda units: "table")
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
+    base = types.SimpleNamespace(d0_record={}, manifest={}, physical={})
+    with pytest.raises(rs._Refused, match="utilities_from_manifest"):
+        rs._default_engine({"sha256": "s"}, "plan", base)

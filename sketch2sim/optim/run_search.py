@@ -815,8 +815,9 @@ def _default_engine(
 ) -> Any:
     """E2's engine from the frozen settings and the energy plan (brief section 7.4):
     A-S2's screening factory (``screening_sizing.build_cost_table`` over the plain
-    base's D0 record, then the chain's ``cost_engine.MetricsEngine(...,
-    costing_scope="screening")``). Never a silent fallback: a screening estimate that is
+    base's D0 record, each energy unit's utility the manifest's, then the chain's
+    ``cost_engine.MetricsEngine(..., costing_scope="screening")``). Never a silent
+    fallback: a screening estimate that is
     not on this tree is refused. A run resumed in a new process rebuilds the screening
     engine with the material classes its base row fixed (``basis_path``, A-S2's request
     under amendment 1, rule 1)."""
@@ -830,8 +831,20 @@ def _default_engine(
             "the screening CapEx estimate (A-S2's screening_sizing) is not on this "
             "tree: merge it",
         ) from None
+    reader = getattr(screening_sizing, "utilities_from_manifest", None)
+    if reader is None:
+        raise _Refused(
+            EXIT_SETTINGS,
+            "the screening estimate on this tree reads no utility from the manifest "
+            "(A-S2's utilities_from_manifest, amendment 19, 19.2, point 3): merge it",
+        )
+    # each energy unit's utility is the manifest's (amendment 19, 19.2, point 4): a D0 tag
+    # that differs from it yields only where the manifest names that tag provisional
+    utilities, provisional = reader(base.manifest)
     table = screening_sizing.build_cost_table(
-        screening_sizing.units_from_d0(base.d0_record)
+        screening_sizing.units_from_d0(base.d0_record),
+        utilities=utilities,
+        provisional=provisional,
     )
     resumed: dict[str, Any] = {}
     if basis_path is not None and Path(basis_path).is_file():
