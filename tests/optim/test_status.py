@@ -1,0 +1,204 @@
+"""The status page ``tools/sprint/status.py`` (stream C-R, step 7).
+
+On a throwaway repository with a local bare ``origin`` and made-up progress notes: the
+last commit of each stream branch, the "Next step" line of the note that the branch owns,
+every request addressed to a named stream, ``--run`` and its ``status.jsonl``, and nothing
+written in the working tree.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "tools" / "sprint" / "status.py"
+
+
+@pytest.fixture(scope="module")
+def status():
+    spec = importlib.util.spec_from_file_location("c_r_status", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["c_r_status"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _git(repo: Path, *args: str) -> str:
+    done = subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *args],
+        cwd=repo,
+        capture_output=True,
+        check=True,
+        timeout=60,
+    )
+    return done.stdout.decode("utf-8", "replace")
+
+
+def _note(stream: str, next_step: str, requests: list[str]) -> str:
+    lines = [f"# Progress note: {stream}", "", "## Next step", "", next_step, "", "## Requests to other streams", ""]
+    lines += requests or ["None."]
+    lines += ["", "## Resume prompt", "", "text"]
+    return "\n".join(lines) + "\n"
+
+
+def _commit_note(repo: Path, branch: str, stream: str, text: str, base: str = "main") -> None:
+    _git(repo, "switch", "-q", "-c", branch, base)
+    path = repo / "docs" / "optimization" / "sprint" / "progress" / f"{stream}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    _git(repo, "add", str(path.relative_to(repo)))
+    _git(repo, "commit", "-q", "-m", f"{stream} note")
+    _git(repo, "push", "-q", "origin", branch)
+
+
+@pytest.fixture()
+def repo(tmp_path):
+    bare = tmp_path / "origin.git"
+    _git(tmp_path, "init", "-q", "--bare", str(bare))
+    work = tmp_path / "work"
+    _git(tmp_path, "init", "-q", "-b", "main", str(work))
+    (work / "README.md").write_text("made-up repository\n", encoding="utf-8")
+    _git(work, "add", "README.md")
+    _git(work, "commit", "-q", "-m", "start")
+    _git(work, "remote", "add", "origin", str(bare))
+    _git(work, "push", "-q", "origin", "main")
+    _commit_note(work, "sprint/x-s1-maker", "X-S1", _note("X-S1", "Build the made-up part.", []))
+    _commit_note(
+        work,
+        "sprint/b-s1-loop",
+        "B-S1",
+        _note("B-S1", "Step 4: the made-up loop.", ["- C-R: please keep the made-up file name.", "- A-S1, information only."]),
+    )
+    _commit_note(work, "sprint/c-r-rehearsal", "C-R", _note("C-R", "Old next step.", []))
+    _commit_note(work, "sprint/c-r-rehearsal-r2", "C-R", _note("C-R", "New next step.", ["- B-S1: the made-up request."]))
+    rehearsals = work / "docs" / "optimization" / "sprint" / "REHEARSALS.md"
+    rehearsals.write_text("# Rehearsals\n\n## Requests\n\n- A-S2: a made-up flag is missing.\n", encoding="utf-8", newline="\n")
+    _git(work, "add", str(rehearsals.relative_to(work)))
+    _git(work, "commit", "-q", "-m", "rehearsals")
+    _git(work, "push", "-q", "origin", "sprint/c-r-rehearsal-r2")
+    _git(work, "switch", "-q", "main")
+    return work
+
+
+def _tree(repo: Path) -> dict[str, bytes]:
+    return {
+        str(p.relative_to(repo)): p.read_bytes()
+        for p in repo.rglob("*")
+        if p.is_file() and ".git" not in p.relative_to(repo).parts
+    }
+
+
+def test_each_branch_its_next_step_and_its_requests(status, repo, capsys):
+    assert status.main(["--remote", "origin"], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "after git fetch" in out
+    for branch in ("sprint/b-s1-loop", "sprint/c-r-rehearsal", "sprint/c-r-rehearsal-r2", "sprint/x-s1-maker"):
+        assert f"origin/{branch}  " in out
+    assert "B-S1 next step: Step 4: the made-up loop." in out
+    assert "B-S1 -> C-R: - C-R: please keep the made-up file name." in out
+    assert "B-S1 -> A-S1: - A-S1, information only." in out
+    assert "REHEARSALS.md -> A-S2: - A-S2: a made-up flag is missing." in out
+    tail = out.split("requests by the stream they are addressed to:")[1]
+    assert "  C-R:\n    from B-S1: - C-R: please keep the made-up file name." in tail
+    assert "  B-S1:\n    from C-R: - B-S1: the made-up request." in tail
+
+
+def test_a_note_is_read_at_the_head_of_its_newest_branch(status, repo, capsys):
+    assert status.main(["--no-fetch"], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "C-R next step: New next step." in out
+    assert "Old next step." not in out
+    section = out.split("origin/sprint/c-r-rehearsal-r2")[1]
+    assert "C-R next step: New next step." in section
+
+
+def test_requests_to_streams_of_any_letter_are_listed(status, repo, capsys):
+    _commit_note(
+        repo,
+        "sprint/p-s1-made-up",
+        "P-S1",
+        _note("P-S1", "Made-up tools.", ["- C-R: a made-up key name.", "- R-S1: a made-up step name."]),
+    )
+    _git(repo, "switch", "-q", "main")
+    assert status.main(["--no-fetch"], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "P-S1 next step: Made-up tools." in out
+    assert "P-S1 -> C-R: - C-R: a made-up key name." in out
+    assert "P-S1 -> R-S1: - R-S1: a made-up step name." in out
+    tail = out.split("requests by the stream they are addressed to:")[1]
+    assert "  R-S1:\n    from P-S1: - R-S1: a made-up step name." in tail
+
+
+def test_the_owner_is_the_newest_branch_that_holds_the_note(status, repo, capsys):
+    # a newer branch with the stream's name, but without its note
+    _git(repo, "switch", "-q", "-c", "sprint/c-r-rehearsal-r3", "main")
+    (repo / "made_up.txt").write_text("no note here\n", encoding="utf-8")
+    _git(repo, "add", "made_up.txt")
+    later = {**os.environ, "GIT_AUTHOR_DATE": "2099-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2099-01-01T00:00:00Z"}
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "no note"],
+        cwd=repo, env=later, capture_output=True, check=True, timeout=60,
+    )
+    _git(repo, "push", "-q", "origin", "sprint/c-r-rehearsal-r3")
+    _git(repo, "switch", "-q", "main")
+    assert status.main(["--no-fetch"], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "origin/sprint/c-r-rehearsal-r3  " in out
+    assert "C-R next step: New next step." in out.split("origin/sprint/c-r-rehearsal-r2")[1].split("origin/sprint/c-r-rehearsal-r3")[0]
+
+
+def test_requests_to_the_custodian_are_listed(status, repo, capsys):
+    _commit_note(repo, "sprint/q-s1-made-up", "Q-S1", _note("Q-S1", "Made-up step.", ["- To the custodian: a made-up question."]))
+    _git(repo, "switch", "-q", "main")
+    assert status.main(["--no-fetch"], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "Q-S1 -> custodian: - To the custodian: a made-up question." in out
+    tail = out.split("requests by the stream they are addressed to:")[1]
+    assert "  custodian:\n    from Q-S1: - To the custodian: a made-up question." in tail
+
+
+def test_run_prints_the_stage_lines(status, repo, tmp_path, capsys):
+    run = tmp_path / "runs" / "c_made_up"
+    run.mkdir(parents=True)
+    lines = [
+        {"stage": "checks", "start": "t0", "end": "t1", "exit_code": 0, "deadline_s": 300.0, "timed_out": False},
+        {"stage": "fork", "start": "t1", "end": "t2", "exit_code": None, "deadline_s": 2700.0, "timed_out": True},
+    ]
+    (run / "status.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "checks   t0 -> t1  exit 0  deadline 300.0 s" in out
+    assert "fork     t1 -> t2  exit None  deadline 2700.0 s  TIMED OUT" in out
+
+
+def test_it_writes_nothing(status, repo, tmp_path, capsys):
+    before = _tree(repo)
+    run = tmp_path / "runs" / "c_made_up"
+    run.mkdir(parents=True)
+    (run / "status.jsonl").write_text("", encoding="utf-8")
+    run_before = _tree(run)
+    assert status.main(["--run", str(run)], repo=repo) == 0
+    assert _tree(repo) == before
+    assert _tree(run) == run_before
+    assert _git(repo, "status", "--porcelain") == ""
+
+
+def test_refusals(status, repo, tmp_path, capsys):
+    assert status.main(["--no-fetch", "--run", str(tmp_path / "nowhere")], repo=repo) == 2
+    plain = tmp_path / "not_a_repo"
+    plain.mkdir()
+    assert status.main(["--no-fetch"], repo=plain) == 2
+
+
+def test_help_names_its_flags_and_exit_codes():
+    done = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, check=True, timeout=60, cwd=ROOT)
+    text = done.stdout.decode("utf-8", "replace")
+    for item in ("--no-fetch", "--remote", "--run", "status.jsonl", "Next step", "Exit codes: 0 done; 2"):
+        assert item in text, item
