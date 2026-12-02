@@ -479,11 +479,23 @@ def test_the_sheets_product_label_is_resolved_as_the_chain_resolves_it(label, fo
     assert (found is None) == any("has no handle in the D0 record" in x for x in p.problems.get("B4", ()))
 
 
-def test_a_label_that_two_stream_names_match_is_not_resolved():
+def test_a_label_that_two_stream_names_match_takes_the_first_as_the_builder_does():
     d0 = copy.deepcopy(D0)
     d0["handle_table"]["streams"]["S-other"] = {"hysys_name": "top"}  # "Top" and "top" both match
     p = ac.places_from(d0, VIEW, {"product": {**ANSWERS["product"], "stream": "TOP"}})
-    assert p.product_stream is None
+    assert p.product_stream == "Top"  # the first in the record's order
+
+
+def test_the_checker_resolves_a_sheet_label_exactly_as_the_builder_does():
+    # the advising session (2 Dec): the two must not drift apart; this runs where the
+    # builder's module is on the tree (sprint/int-gen-1) and is skipped on this branch
+    d0_driver = pytest.importorskip("sketch2sim.optim.spec_loop.d0_driver")
+    names = {"S15": "Benzene", "S1": "Toluene", "Benzene product": "Benzene Product",
+             "S-x": "Off gas", "S-y": "off-gas", "7": "Seven"}
+    build = d0_driver.ForkBuild(streams=dict(names))
+    table = {key: {"hysys_name": name} for key, name in names.items()}
+    for label in ("15", "S15", "1", "benzene product", "BENZENE", "Off Gas", "7", "S7", "nowhere", ""):
+        assert ac.sheet_stream_key(table, label) == d0_driver.match_stream(build, label), label
 
 
 READ_CLOSE = {"Comp-A": 40.000004, "Comp-B": 60.0}  # Comp-A 1e-7 from the claim: within 1e-6

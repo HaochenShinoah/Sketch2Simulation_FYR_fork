@@ -343,22 +343,22 @@ def _normalized(text: Any) -> str:
 
 def sheet_stream_key(streams: Mapping[str, Any], label: Any) -> str | None:
     """The D0 record's stream key for a stream label of the user sheet, by the chain's
-    rule (the builder's ``match_stream``): the key itself; else the key ``S<label>`` (the
-    fork keys a stream that the drawing numbers as ``S`` and its number); else the one key
-    whose HYSYS name equals the label once both are lower-cased and kept to letters and
-    digits. None when nothing, or more than one name, matches."""
+    rule, exactly as the builder resolves it (``spec_loop.d0_driver.match_stream``): the
+    key itself; else the key ``S<label>`` (the fork keys a stream that the drawing numbers
+    as ``S`` and its number); else the first key, in the record's order, whose stream name
+    equals the label once both are lower-cased and kept to letters and digits; None when
+    nothing matches. A test compares the two functions wherever both are on the tree, so
+    that they cannot drift apart (the checker imports no line of the builder)."""
     if label is None:
         return None
     for candidate in (str(label), f"S{label}"):
         if candidate in streams:
             return candidate
     want = _normalized(label)
-    named = [
-        key
-        for key, entry in streams.items()
-        if isinstance(entry, Mapping) and _normalized(entry.get("hysys_name", "")) == want
-    ]
-    return named[0] if len(named) == 1 else None
+    for key, entry in streams.items():
+        if isinstance(entry, Mapping) and _normalized(entry.get("hysys_name", "")) == want:
+            return key
+    return None
 
 
 def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answers: Mapping[str, Any]) -> Places:
