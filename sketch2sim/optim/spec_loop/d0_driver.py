@@ -119,10 +119,13 @@ HELPERS = frozenset(
         "skip",
     }
 )
-"""The fork's build helpers whose module-level calls the driver reads. A call of one of
-them that is not fully read (a keyword, a value that is not a literal, too few
-arguments, a type that is not a ``TYPES`` key) stops the driver:
-:class:`ForkBuildUnreadable`."""
+"""The fork's build helpers whose module-level calls the driver reads. Each argument is
+bound by position or by keyword to the helper's parameter names (:data:`_PARAMS`). A call
+of one of them that is not fully read (an unknown keyword, an argument given twice or
+unpacked with ``*`` or ``**``, a value that is not a literal, too few or too many
+arguments, a type that is not a ``TYPES`` key, a stage, position or phase that the
+helper would refuse) stops the driver: :class:`ForkBuildUnreadable`; so does every call
+of a helper that the script defines with other parameters than the fork's template."""
 
 
 def is_value_member(name: str) -> bool:
@@ -148,6 +151,15 @@ class UnknownPackage(D0DriverStop):
 
 class TwoColumnFeeds(D0DriverStop):
     code = "two_column_feeds"
+
+
+class DrawnRefluxReturn(D0DriverStop):
+    """The fork's build feeds a column's top product back to the column's top through a
+    tee (:func:`reflux_returns`; REHEARSALS.md, C-R's request 4). D0 builds one feed per
+    column, and the column's own condenser makes its reflux; how such a return is handled
+    waits for the advising session's ruling."""
+
+    code = "drawn_reflux_return"
 
 
 class UnsupportedUnit(D0DriverStop):
@@ -228,6 +240,12 @@ class ForkBuild:
     energy: dict[str, str | None] = field(default_factory=dict)
     column_feeds: dict[str, list[str]] = field(default_factory=dict)
     column_products: dict[str, dict[str, str]] = field(default_factory=dict)
+    feed_places: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
+    """Column, then feed stream: the ``stage`` and ``position`` that the script gave its
+    ``connect_column_feed`` call (``None`` where it gave none)."""
+    product_places: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
+    """Column, then product stream: the ``role``, ``stage`` and ``phase`` of its
+    ``connect_column_product`` call (``None`` where it gave none)."""
     skips: list[tuple[str, str, str]] = field(default_factory=list)
     writes: list[dict[str, Any]] = field(default_factory=list)
     unread: list[dict[str, Any]] = field(default_factory=list)
@@ -284,11 +302,12 @@ def read_fork_build(script: Path) -> ForkBuild:
             if isinstance(value, dict):
                 types = {str(k): list(v) for k, v in value.items()}
     build = ForkBuild()
+    other = _helpers_defined_otherwise(tree)
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             continue
         for call in [n for n in ast.walk(node) if isinstance(n, ast.Call)]:
-            _read_call(call, types, build)
+            _read_call(call, types, build, other)
         for sub in ast.walk(node):
             target = None
             if isinstance(sub, ast.Assign):
@@ -310,7 +329,8 @@ def read_fork_build(script: Path) -> ForkBuild:
                 {
                     "id": f"q_unread_line_{item['line']}",
                     "about": item["helper"],
-                    "asked": "a build script whose helper calls take literal positional arguments",
+                    "asked": "a build script whose helper calls take literal arguments, "
+                    "by position or by the helper's parameter names",
                     "line": item["line"],
                     "code": item["code"],
                     "why": item["why"],
@@ -332,22 +352,140 @@ def _unread(call: ast.Call, build: ForkBuild, why: str) -> None:
     )
 
 
-_ARITY = {
-    "add_unit": 3,
-    "add_stream": 2,
-    "connect": 3,
-    "connect_energy": 1,
-    "connect_column_feed": 2,
-    "connect_column_product": 3,
-    "skip": 3,
+_PARAMS: dict[str, tuple[tuple[str, ...], int]] = {
+    "add_unit": (("key", "name", "type_names"), 3),
+    "add_stream": (("key", "name"), 2),
+    "connect": (("unit_key", "stream_key", "role"), 3),
+    "connect_energy": (("unit_key", "name"), 1),
+    "connect_column_feed": (("unit_key", "stream_key", "stage", "position"), 2),
+    "connect_column_product": (
+        ("unit_key", "stream_key", "role", "stage", "phase"),
+        3,
+    ),
+    "skip": (("unit_key", "stream_key", "reason"), 3),
 }
+"""Each build helper's parameters in order, and how many of them have no default, as the
+fork's template defines them (``sketch2sim/instructions/hysys_template_base.py``, which
+rule 10 keeps unchanged; the generated script holds the same definitions). A call's
+arguments are bound to these names by position and by keyword."""
+
+POSITIONS = ("top", "bottom")
+"""The ``position`` values of ``connect_column_feed`` (the template fails any other)."""
+
+DRAW_PHASES = ("vapour", "vapor", "gas", "liquid", "water")
+"""The phase names of ``connect_column_product`` (the template's ``_DRAW_PHASES``, any
+case; it also takes a whole number)."""
+
+_NOT_LITERAL = object()
+
+
+def _literal_option(node: ast.AST) -> Any:
+    """A literal value (``None`` included), else :data:`_NOT_LITERAL`."""
+    try:
+        return ast.literal_eval(node)
+    except (ValueError, SyntaxError, TypeError):
+        return _NOT_LITERAL
+
+
+def _helpers_defined_otherwise(tree: ast.Module) -> dict[str, str]:
+    """The helpers that the script defines at module level with other parameters than
+    :data:`_PARAMS` (other names or order, another count of defaults, ``*args``,
+    ``**kwargs`` or keyword-only parameters), each with its parameters as written."""
+    other: dict[str, str] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef) or node.name not in _PARAMS:
+            continue
+        a = node.args
+        names = tuple(p.arg for p in (*a.posonlyargs, *a.args))
+        expected, required = _PARAMS[node.name]
+        if (
+            names != expected
+            or len(names) - len(a.defaults) != required
+            or a.vararg
+            or a.kwarg
+            or a.kwonlyargs
+        ):
+            other[node.name] = ast.unparse(a)
+    return other
+
+
+def _bind(call: ast.Call, name: str, build: ForkBuild) -> dict[str, ast.AST] | None:
+    """The call's arguments by the helper's parameter names; ``None`` (and the call
+    listed as unread) when they cannot all be bound."""
+    names, required = _PARAMS[name]
+    if any(isinstance(a, ast.Starred) for a in call.args) or any(
+        k.arg is None for k in call.keywords
+    ):
+        _unread(call, build, "arguments unpacked with * or **")
+        return None
+    if len(call.args) > len(names):
+        _unread(call, build, f"more than {len(names)} arguments")
+        return None
+    bound: dict[str, ast.AST] = dict(zip(names, call.args))
+    for keyword in call.keywords:
+        if keyword.arg not in names:
+            _unread(call, build, f"an unknown keyword argument {keyword.arg!r}")
+            return None
+        if keyword.arg in bound:
+            _unread(call, build, f"the argument {keyword.arg!r} given twice")
+            return None
+        bound[keyword.arg] = keyword.value
+    missing = [n for n in names[:required] if n not in bound]
+    if missing:
+        _unread(
+            call, build, f"fewer than {required} arguments (no {', '.join(missing)})"
+        )
+        return None
+    return bound
+
+
+def _options(
+    call: ast.Call, name: str, bound: Mapping[str, ast.AST], build: ForkBuild
+) -> dict[str, Any] | None:
+    """The values of the parameters that have a default (``None`` where not given);
+    ``None`` (and the call listed as unread) when one is not a literal or is a value
+    that the helper would refuse."""
+    names, required = _PARAMS[name]
+    values: dict[str, Any] = {}
+    for key in names[required:]:
+        value = _literal_option(bound[key]) if key in bound else None
+        if value is _NOT_LITERAL:
+            _unread(call, build, f"an argument {key!r} that is not a literal")
+            return None
+        values[key] = value
+    stage = values.get("stage")
+    if stage is not None and (
+        isinstance(stage, bool) or not isinstance(stage, int) or stage < 1
+    ):
+        _unread(
+            call, build, f"a stage {stage!r} that is not a whole number of 1 or more"
+        )
+        return None
+    position = values.get("position")
+    if position is not None and position not in POSITIONS:
+        _unread(call, build, f"a position {position!r} that is not 'top' or 'bottom'")
+        return None
+    phase = values.get("phase")
+    if phase is not None and not (
+        (isinstance(phase, str) and phase.lower() in DRAW_PHASES)
+        or (isinstance(phase, int) and not isinstance(phase, bool))
+    ):
+        _unread(call, build, f"a phase {phase!r} that the helper does not take")
+        return None
+    label = values.get("name")
+    if name == "connect_energy" and label is not None and not isinstance(label, str):
+        _unread(call, build, "an energy stream name that is not a literal string")
+        return None
+    return values
 
 
 def _read_call(
-    call: ast.Call, types: Mapping[str, list[str]], build: ForkBuild
+    call: ast.Call,
+    types: Mapping[str, list[str]],
+    build: ForkBuild,
+    other: Mapping[str, str] | None = None,
 ) -> None:
     name = _call_name(call)
-    args = [_literal(a) for a in call.args]
     if (
         isinstance(call.func, ast.Attribute) and is_value_member(call.func.attr)
     ) or name == "setattr":
@@ -361,24 +499,33 @@ def _read_call(
         return
     if name not in HELPERS:
         return
-    if call.keywords:
-        _unread(call, build, "keyword arguments")
+    if other and name in other:
+        _unread(
+            call,
+            build,
+            f"the script defines {name}({other[name]}), not the fork template's "
+            f"{name}({', '.join(_PARAMS[name][0])})",
+        )
         return
-    if len(call.args) < _ARITY[name]:
-        _unread(call, build, f"fewer than {_ARITY[name]} arguments")
+    bound = _bind(call, name, build)
+    if bound is None:
         return
+    names, required = _PARAMS[name]
+    args = {key: _literal(bound[key]) for key in names[:required]}
     checked = [
-        a
-        for i, a in enumerate(args[: _ARITY[name]])
-        if not (name == "add_unit" and i == 2)  # the type: a TYPES subscript, below
+        value
+        for key, value in args.items()
+        if not (name == "add_unit" and key == "type_names")  # a TYPES subscript, below
     ]
     if not all(isinstance(a, str) for a in checked):
         _unread(call, build, "an argument that is not a literal string")
         return
+    options = _options(call, name, bound, build)
+    if options is None:
+        return
     if name == "add_unit":
-        key, label = args[0], args[1]
         type_ = None
-        node = call.args[2]
+        node = bound["type_names"]
         if (
             isinstance(node, ast.Subscript)
             and isinstance(node.value, ast.Name)
@@ -386,34 +533,28 @@ def _read_call(
         ):
             kind = _literal(node.slice)
             type_ = (types.get(kind) or [None])[0]
-        elif isinstance(args[2], (list, tuple)) and args[2]:
-            type_ = args[2][0]
+        elif isinstance(args["type_names"], (list, tuple)) and args["type_names"]:
+            type_ = args["type_names"][0]
         if not isinstance(type_, str):
             _unread(call, build, "a unit type that is not a key of TYPES")
             return
-        build.units[key] = ForkUnit(key, label, type_)
-    elif (
-        name == "add_stream"
-        and len(args) >= 2
-        and all(isinstance(a, str) for a in args[:2])
-    ):
-        build.streams[args[0]] = args[1]
-    elif (
-        name == "connect"
-        and len(args) >= 3
-        and all(isinstance(a, str) for a in args[:3])
-    ):
-        build.connections.append((args[0], args[1], args[2]))
-    elif name == "connect_energy" and args and isinstance(args[0], str):
-        build.energy[args[0]] = (
-            args[1] if len(args) > 1 and isinstance(args[1], str) else None
-        )
-    elif name == "connect_column_feed" and len(args) >= 2:
-        build.column_feeds.setdefault(str(args[0]), []).append(str(args[1]))
-    elif name == "connect_column_product" and len(args) >= 3:
-        build.column_products.setdefault(str(args[0]), {})[str(args[2])] = str(args[1])
-    elif name == "skip" and len(args) >= 3:
-        build.skips.append((str(args[0]), str(args[1]), str(args[2])))
+        build.units[args["key"]] = ForkUnit(args["key"], args["name"], type_)
+    elif name == "add_stream":
+        build.streams[args["key"]] = args["name"]
+    elif name == "connect":
+        build.connections.append((args["unit_key"], args["stream_key"], args["role"]))
+    elif name == "connect_energy":
+        build.energy[args["unit_key"]] = options["name"]
+    elif name == "connect_column_feed":
+        column, stream = args["unit_key"], args["stream_key"]
+        build.column_feeds.setdefault(column, []).append(stream)
+        build.feed_places.setdefault(column, {})[stream] = options
+    elif name == "connect_column_product":
+        column, stream, role = args["unit_key"], args["stream_key"], args["role"]
+        build.column_products.setdefault(column, {})[role] = stream
+        build.product_places.setdefault(column, {})[stream] = {"role": role, **options}
+    elif name == "skip":
+        build.skips.append((args["unit_key"], args["stream_key"], args["reason"]))
 
 
 # -- the basis block (STRUCTURE.md 4.3; BRIEF_B-S1_builder.md, task 5 (c)) -----------------
@@ -865,6 +1006,119 @@ def _column_draw(
         stream = inlets[0]
 
 
+TEE_TYPES = frozenset({"teeop"})
+TOP_PRODUCT_ROLES = ("distillate", "overhead_vapour")
+
+
+@dataclass(frozen=True)
+class RefluxReturn:
+    """A drawn reflux return: the column's top product (``product``, of ``role``) runs,
+    through the units ``via`` (each with one inlet and one outlet, in flow order), into
+    the tee ``tee``, whose outlet ``returned`` feeds the same column at its top (``place``:
+    the ``stage`` and ``position`` of that feed call) while its other outlets ``onward``
+    go on."""
+
+    column: str
+    product: str
+    role: str
+    via: tuple[str, ...]
+    tee: str
+    returned: str
+    onward: tuple[str, ...]
+    place: dict[str, Any]
+
+    def question(self, build: ForkBuild) -> dict[str, Any]:
+        streams = (self.product, self.returned, *self.onward)
+        units = (*self.via, self.tee)
+        return {
+            "id": f"q_reflux_return_{self.column}_{self.returned}",
+            "about": self.column,
+            "asked": "how a drawn reflux return of a column is handled "
+            "(REHEARSALS.md, C-R's request 4)",
+            "why": f"{self.returned!r} leaves the tee {self.tee!r}, whose inlet comes from "
+            f"the column's {self.role} {self.product!r}, and feeds the column at its "
+            "top: a second feed and a loop beside the reflux of the column's condenser",
+            "product": self.product,
+            "role": self.role,
+            "via": list(self.via),
+            "tee": self.tee,
+            "returned": self.returned,
+            "onward": list(self.onward),
+            "place": dict(self.place),
+            "names": {
+                **{s: build.streams.get(s, s) for s in streams},
+                **{u: build.units[u].name for u in units if u in build.units},
+            },
+        }
+
+
+def reflux_returns(build: ForkBuild) -> list[RefluxReturn]:
+    """Each feed of a column that is a drawn reflux return, read by code: the feed enters
+    at the column's top (``stage`` 1 or ``position`` "top"), a tee makes it, and the tee's
+    one inlet comes from the same column's distillate or overhead vapour, directly or
+    through units with one inlet and one outlet that are not columns."""
+    found: list[RefluxReturn] = []
+    for column, feeds in build.column_feeds.items():
+        top = {
+            stream: role
+            for role, stream in build.column_products.get(column, {}).items()
+            if role in TOP_PRODUCT_ROLES
+        }
+        for feed in feeds:
+            place = build.feed_places.get(column, {}).get(feed, {})
+            if place.get("stage") != 1 and place.get("position") != "top":
+                continue
+            tee = build.producer(feed)
+            unit = build.units.get(tee) if tee is not None else None
+            if unit is None or unit.type not in TEE_TYPES:
+                continue
+            inlets = build.inlets(tee)
+            if len(inlets) != 1:
+                continue
+            traced = _trace_to(build, inlets[0], top)
+            if traced is None:
+                continue
+            product, via = traced
+            found.append(
+                RefluxReturn(
+                    column=column,
+                    product=product,
+                    role=top[product],
+                    via=via,
+                    tee=tee,
+                    returned=feed,
+                    onward=tuple(s for s in build.outlets(tee) if s != feed),
+                    place=dict(place),
+                )
+            )
+    return found
+
+
+def _trace_to(
+    build: ForkBuild, stream: str, targets: Mapping[str, str]
+) -> tuple[str, tuple[str, ...]] | None:
+    """Follow ``stream`` upstream through units with one inlet and one outlet that are not
+    columns until a stream of ``targets``: that stream and the units passed (in flow
+    order), else ``None``."""
+    via: list[str] = []
+    seen: set[str] = set()
+    while stream not in targets:
+        if stream in seen:
+            return None
+        seen.add(stream)
+        unit = build.producer(stream)
+        if unit is None or unit not in build.units:
+            return None
+        if build.units[unit].type in COLUMN_TYPES or unit in build.column_products:
+            return None
+        inlets, outlets = build.inlets(unit), build.outlets(unit)
+        if len(inlets) != 1 or len(outlets) != 1:
+            return None
+        via.append(unit)
+        stream = inlets[0]
+    return stream, tuple(reversed(via))
+
+
 def d0_arguments(
     build: ForkBuild,
     sheet: AnswerSheet,
@@ -880,7 +1134,17 @@ def d0_arguments(
     product, its component, and any outlet temperature that the utility rule reads (a
     heater or cooler without one takes :func:`utility_without_outlet`). A unit of a type
     that D0 builds only by a substitution (a reactor, a fired heater) needs its entry in
-    the block's ``substitute_units``; else it is a named stop by type."""
+    the block's ``substitute_units``; else it is a named stop by type. A drawn reflux
+    return (:func:`reflux_returns`) is the named stop :class:`DrawnRefluxReturn`, before
+    any other check."""
+    returns = reflux_returns(build)
+    if returns:
+        raise DrawnRefluxReturn(
+            f"the fork's build returns a column's top product to its top through a tee "
+            f"({', '.join(f'{r.column} <- {r.returned}' for r in returns)}): a second "
+            "column feed and a loop that the column's own condenser already makes",
+            [r.question(build) for r in returns],
+        )
     block = json.loads(json.dumps(basis.block))
     substituted = {
         str(e.get("unit_id"))
