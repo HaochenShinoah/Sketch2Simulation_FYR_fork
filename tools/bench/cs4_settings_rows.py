@@ -394,6 +394,12 @@ CW_HEAT_CAPACITY_SOURCE = (
 """The original sentence on the cooling-water heat capacity in the source of its row."""
 CW_DENSITY_SOURCE = "Water density in kg/m3 follows Example 20.5."
 """The original sentence on the water density in the same source."""
+FIRED_HEAT_SOURCE = (
+    "furnace efficiency 0.85 (NCV): plan sections 7.3 and 10.2, flagged "
+    "unsourced; the duty is priced as duty / efficiency at the prices sheet's fuel "
+    "price; HYSYS utility name read by probe 2"
+)
+"""The original source of the row Fired Heat (the general template takes amendment 18, K2)."""
 CORRELATIONS_README = (
     "OpenPyTEA attribution. Selected cs4 curves cite their fourth-edition check. "
     "Their scoped material and pressure factors are in the two CapEx tables."

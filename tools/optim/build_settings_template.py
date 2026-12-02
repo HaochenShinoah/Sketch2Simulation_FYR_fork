@@ -30,10 +30,9 @@ the bench module tools/bench/cs4_settings_rows.py, which only the two bench buil
 ``--cs4-bench`` writes the template as it stood before the split (tools/bench/
 cs4_settings/optim_settings.xlsx, byte for byte; the M2 bench driver takes a D1 workbook
 only under that file name) and ``--cs4-full-study`` the full-study workbook.
-Until the shipped template is switched to the general one (on the advising session's word,
-with the tests that read cs4 rows redirected to the bench workbook), the default build is
-still the template before the split, so that the shipped template equals a fresh build:
-``BENCH_IS_DEFAULT`` names this state.
+Since the switch of 2 December (Haochen's word of about 15:53, amendment 16B, H2), the default
+build is the general template, and the shipped template equals it; the tests that read a row
+written for cs4 read the bench workbook (``BENCH_IS_DEFAULT`` False).
 
 Once shipped, the template is the master: edit it in Excel (LibreOffice round trips of
 Excel Tables are untested). Running this script regenerates the template from scratch
@@ -736,6 +735,12 @@ CW_DENSITY_SOURCE = (
     "to 995.65 kg/m3 for liquid water from 30 to 40 C at 1.0132 bar, read on 2026-12-02)."
 )
 
+FIRED_HEAT_SOURCE = (
+    "0.85 on NCV, inside the range of Table 11.11, item 13 (70-90 % on the lower heating "
+    "value), Turton et al., 4th ed., a general heuristics table; no case value"
+)
+"""The source cell of the row Fired Heat (amendment 18, K2, Haochen's word of 2 Dec 2026)."""
+
 UTILITIES = [
     _steam(
         "LP Steam",
@@ -827,9 +832,7 @@ UTILITIES = [
         "hysys_utility_tag": "Fired Heat (1000)",
         "efficiency": 0.85,
         "heating_value": "NCV",
-        "source": f"furnace efficiency 0.85 (NCV): {PLAN} sections 7.3 and 10.2, flagged "
-        "unsourced; the duty is priced as duty / efficiency at the prices sheet's fuel "
-        "price; HYSYS utility name read by probe 2",
+        "source": FIRED_HEAT_SOURCE,
         "source_year": 2026,
     },
 ]
@@ -1112,6 +1115,8 @@ def bench_tables() -> tuple[dict, dict]:
             .replace(CW_DENSITY_SOURCE, bench.CW_DENSITY_SOURCE),
         }
         if row["utility"] == "Cooling Water"
+        else {**row, "source": bench.FIRED_HEAT_SOURCE}
+        if row["utility"] == "Fired Heat"
         else row
         for row in UTILITIES
     ]
@@ -1482,8 +1487,8 @@ def write_readme(ws, *, cs4_full_study=False, wide=None, long=None, correlations
     ws.freeze_panes = "A2"
 
 
-BENCH_IS_DEFAULT = True
-"""The default build is the template before the split until the switch (A-S2, P12b)."""
+BENCH_IS_DEFAULT = False
+"""False since the switch: the default build is the general template (A-S2, P12b)."""
 
 
 def build(out: Path, *, cs4_full_study: bool = False, cs4_bench: bool | None = None) -> None:

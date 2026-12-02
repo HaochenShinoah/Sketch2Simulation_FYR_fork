@@ -1019,3 +1019,40 @@ def test_the_development_outputs_are_the_same_with_the_general_template_and_the_
     data["sha256"] = settings_sha256(data)
     assert data["capex_inputs"]["items"] == []
     assert development_digest(data) == development_digest(frozen) == DEVELOPMENT_GOLDEN
+
+
+def test_the_sources_test_skips_only_a_row_whose_every_cell_is_blank(tmp_path):
+    """Haochen's word of 2 Dec 2026 (relayed by the advising session): the frozen test
+    test_settings_template.py::test_every_default_carries_a_source_and_a_year skips a row
+    whose every cell is blank (the one blank row that an empty Table keeps in the general
+    template, which C0 skips too), and only that: a row with one filled cell and no source
+    still fails it."""
+    import shutil
+
+    import openpyxl
+
+    from sketch2sim.optim.settings import TEMPLATE_PATH
+
+    from . import test_settings_template as sources
+    from .conftest import WorkbookEditor
+
+    def run(path):
+        book = openpyxl.load_workbook(path)
+        try:
+            sources.test_every_default_carries_a_source_and_a_year(book)
+        finally:
+            book.close()
+
+    general = tmp_path / "general.xlsx"
+    shutil.copyfile(TEMPLATE_PATH, general)
+    run(general)  # the shipped template passes it with its blank rows
+    for table, cell in (
+        ("tbl_heating_values", {"component": "Made-up gas"}),
+        ("tbl_capex_items", {"scope": "made_up_study"}),
+    ):
+        path = tmp_path / f"{table}.xlsx"
+        shutil.copyfile(TEMPLATE_PATH, path)
+        with WorkbookEditor(path) as book:
+            book.add_row(table, cell)
+        with pytest.raises(AssertionError):
+            run(path)
