@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.7 (sketch2sim\optim\agents\basis_agent.py, changed); items 1–13 and 14.1–14.6 done; Reading 1 (c75d50c) done · 2026-12-02 21:46:23 +00:00
+State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.8 (sketch2sim\optim\agents\reviewer.py); items 1–13 and 14.1–14.7 done; Reading 1 (c75d50c) done · 2026-12-02 21:46:48 +00:00
 
 # Prompt reading, machine C
 
@@ -547,3 +547,30 @@ Read: plan_prompt (293–306); values_prompt (742–758); slot_view (154–178);
 Looked at, not counted: as in Reading 1 (JSON payloads of open slots, pages and the caller's context; no fixed process text).
 
 Verdict: no hint found
+
+#### 14.7 sketch2sim\optim\agents\basis_agent.py
+
+Last commit that changed it: 64870f1 (changed; b2e48e4 in Reading 1)
+
+The parts that reach the model have moved, and each has the same length as in Reading 1: user_prompt 800–890 then, 846–936 now; answer_schema and _object 893–940 then, 939–986 now; system_prompt 791–792 then, 837–838 now; stage_hint 762–771 then, 808–817 now; sheet_for_prompt 383–412 then, 399–428 now; the constants 107–160 then, 111–164 now. Every text of these parts that Reading 1 quoted or named is there with the same words. Whether any other word changed cannot be told without a diff, which the brief forbids, so all of the text was judged again on its own.
+
+Read: user_prompt (846–936) with _stream (841–843); answer_schema and _object (939–986, no descriptions); system_prompt (837–838) with SCHEMA_NAME and INSTRUCTIONS (86–87: "basis_answer"; basis.md, item 1); the constants 111–164 (STAGE_BASES, SHEET_BASIS, STREAM_ROLES, PLUG_FLOW_TYPE, SUBSTITUTED_FROM, STAGE_HINT_INPUTS, DROPPED_KEYS, META_KEYS, CITATION_TEXT and others); sheet_for_prompt (399–428); stage_hint (808–817); the call (1502–1512). Read in this reading, not in Reading 1: Asks with column_asked and bases (775–794) and asks_for (797–805), which decide what the message asks and the schema's enums; the Seam's fields (214–239), STAGE_ROWS (242) and load_seam (245–282), which give the package list and the stage range that the message puts in.
+
+Hint 14.7.1 (still there, same words)
+- Quote (user message, lines 903–905): "'streams' names the feed, cold shot and product stream ids for a member of several objects, and is null for any other member." With the schema's stream roles, STREAM_ROLES = ("feed", "cold_shot", "product") (line 125).
+- Why: the only member with several objects is described by the roles of cs4's reactor as I recall it (one feed, one cold shot, one product); a reactor with two or more cold shots or with interstage coolers has no roles to name. The uncertainty of hint 1.2 stands.
+- General wording: "'streams' names the streams of a member of several objects by the roles that member lists (for a cold-shot reactor: its feed, each cold shot in order, and its product)", with the schema's roles taken from the member.
+
+Hint 14.7.2 (still there, same words)
+- Quote (user message, as lines 916–926 assemble it, SHEET_BASIS = "trays", line 116): "The sheet gives {name} = {value} (the tray section's count); your stages_basis is then 'trays'."
+- Why: every stage count or feed stage that a sheet gives is declared a count of trays, as cs4's 42 sieve trays are; a sheet that gives theoretical stages is told the wrong basis. Seen in this reading: the schema holds the same rule, since Asks.bases (792–794) offers only "trays" as stages_basis once the sheet gives one of the two counts ("theoretical" or "trays" only when it gives neither). Same hint, not counted again.
+- General wording: "The sheet gives {name} = {value} on the basis the sheet states ({basis}); give your counts on that basis." The sheet would then carry its own basis, and the schema's enum would follow it.
+
+Hint 14.7.3 (layout, weak; still there, same words)
+- Quote (user message, lines 921–924 and 929): "- column {column} ({type}): stages, feed_stage, stages_basis, with a reason." and "- column {column}: not asked; the sheet gives its stages and feed stage."
+- Why: one column, as cs4 has (T-101); the schema's column object takes a single unit id (line 977), and Asks holds one column (line 783).
+- General wording: "- columns: for each column whose stages the sheet does not give, its stages, feed_stage and stages_basis, with a reason."
+
+Looked at, not counted: as in Reading 1, the stage-rule line always reads "Stage rule: no hint is offered; ..." (stage_hint is called with nothing known and returns None, line 811), and sheet_for_prompt removes provenance, citations, notes and the case label. "Number of stages of a column: from {low} to {high}.": at 02ebc53 load_seam takes the range from the rows COLUMN-STAGES-MIN and COLUMN-STAGES-MAX of spec_loop\defaults.csv (STAGE_ROWS, line 242; lines 259–263, through templates.load_defaults), where Reading 1's "Not read" named case_basis for it. The two rows hold 10 and 100 (item 8), a wide general range that does not land on T-101. "Property packages: ..." puts in the values of d0_driver.PACKAGE_ALIASES (another file; see "Not read" of this reading).
+
+Verdict: 3 hints
