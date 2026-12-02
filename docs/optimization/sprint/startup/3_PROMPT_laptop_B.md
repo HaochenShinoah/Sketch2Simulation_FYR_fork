@@ -22,7 +22,7 @@ Live model calls: allowed for part tests on cs4 and on its separation section, o
 Code of other streams from sprint/int-gen-1 runs in the detached folder C:\work\wt_b_runs (your brief, task 7). Nothing is edited or committed there.
 Work: first the checks of your note's list "Only on machine A". Then the next task of your brief that the RESUME block names; on machine B that is probe 20 if it did not run on machine A, then task 6.
 At the start of every step: git fetch; read any new amendment at the end of briefs/AMENDMENTS.md on origin/sprint/dec7 (with git show) and record it in your note under "Decisions received"; read the requests addressed to B-S1 in the other branches' progress notes and in REHEARSALS.md, and answer each in your note.
-Note: keep the RESUME block of your brief, section 10, at the top of progress/B-S1.md and rewrite it at every step; proposed PARTS lines go into your note. Commit and push after every step of 30 to 60 minutes. Add files by path, never git add -A. Never merge, rebase, reset, stash or force-push.
+Note: keep the RESUME block of your brief, section 10, at the top of progress/B-S1.md and rewrite it at every step; proposed PARTS lines go into your note. Commit and push after every step of 30 to 60 minutes. Add files by path, never git add -A. Never merge, rebase, reset, stash or force-push (git pull --ff-only on your own branch is allowed).
 Your account can stop you at any moment: another account must be able to continue from your note and this same prompt. When the advising session says PAUSE, stop at a step boundary with the RESUME block written.
 A question for Haochen goes at the top of your note under "Questions for Haochen"; go on with what does not depend on the answer.
 ```
