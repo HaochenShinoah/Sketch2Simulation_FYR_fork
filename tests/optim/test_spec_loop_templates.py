@@ -211,3 +211,40 @@ def test_the_partial_condensers_third_specification():
     third = slots["condenser_temperature"]
     assert third.partial_only and third.unit == "C" and third.member == "Goal.SetValue"
     assert tpl.CONDENSER_TYPE_CODES == {"total": 1}
+
+
+def test_the_operational_limits_and_the_new_rows_name_their_source():
+    """Task 5 (g): COLUMN-STAGES-MIN/MAX and COLUMN-CAP-MIN/MAX exist, each with its
+    source; the operational limits name no brief section, probe, run folder or case."""
+    import csv
+    import re
+    from pathlib import Path
+
+    path = Path(tpl.__file__).with_name("defaults.csv")
+    rows = {r["id"]: r for r in csv.DictReader(path.open(encoding="utf-8"))}
+    for key in (
+        "COLUMN-STAGES-MIN",
+        "COLUMN-STAGES-MAX",
+        "COLUMN-CAP-MIN",
+        "COLUMN-CAP-MAX",
+    ):
+        assert rows[key]["source"].strip() and rows[key]["value"].strip()
+    assert float(rows["COLUMN-STAGES-MIN"]["value"]) < float(
+        rows["COLUMN-STAGES-MAX"]["value"]
+    )
+    assert float(rows["COLUMN-CAP-MIN"]["value"]) <= float(
+        rows["COLUMN-CAP-MAX"]["value"]
+    )
+    forbidden = re.compile(
+        r"brief|probe|run 6|runs[\/]|amendment|registry|cs4|oracle", re.I
+    )
+    for key in (
+        "RELEASE-S",
+        "RELEASE-PER-STAGE-S",
+        "COLUMN-CAP-START",
+        "COLUMN-CAP-FINAL",
+        "COLUMN-CAP-MIN",
+        "COLUMN-CAP-MAX",
+    ):
+        assert rows[key]["source"] == "operational limit", key
+        assert not forbidden.search(rows[key]["source"] + " " + rows[key]["note"]), key

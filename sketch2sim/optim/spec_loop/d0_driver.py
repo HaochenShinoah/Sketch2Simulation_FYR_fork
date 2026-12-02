@@ -78,10 +78,9 @@ PACKAGE_ALIASES: Mapping[str, str] = {
     "peng robinson": "Peng-Robinson",
     "pr": "Peng-Robinson",
 }
-"""The package name an answer sheet may give, keyed without case, to the name D0
-writes. "SRK" reads back "SRK" (registry ``fluid_package.PropertyPackageName.put.2``,
-probe 14). The Peng-Robinson read-back is probe 21a's (stream C-R's request); until it
-is in the registry the name is the HYSYS list's, unverified."""
+"""The package name a basis block may give, keyed without case, to the name D0
+writes. "SRK" reads back "SRK" (registry ``fluid_package.PropertyPackageName.put.2``).
+The Peng-Robinson name is the HYSYS list's; its read-back is not in the registry yet."""
 
 SPEC_NAMES = ("{component} Purity", "{component} Recovery")
 SPEC_TYPES = ("clmcompfracspec", "clmcomprecoveryspec")

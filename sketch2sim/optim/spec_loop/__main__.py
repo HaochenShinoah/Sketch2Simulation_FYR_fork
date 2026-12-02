@@ -26,7 +26,7 @@ drawing is refused (another answer sheet is recorded as such). Stages built so f
   the dry run (:mod:`.stage`); ``all`` runs the three stages in order.
 
 The light gate around the stages: a marker named ``HYSYS_IN_USE_<stream>.md``, no other
-such marker in its folder, the protected oracle cases' SHA-256 before and after (hashed,
+such marker in its folder, the two protected cases' SHA-256 before and after (hashed,
 never opened), the marker written and removed (it stays, with a note, while a HYSYS of
 the run may be left). ``--fake`` runs the stages on a stand-in and is accepted only when
 a test hands the command its stand-in (``main(argv, hooks=...)``).
@@ -38,7 +38,7 @@ fires it ends the fork pipeline's process tree, kills only the session's own HYS
 PID and start time; never a process whose start is pending, which has no identity yet),
 records what may be left in ``hysys_left.json`` and keeps the marker then, and ends the
 command (exit 11). D0's step deadlines stay the inner bounds. Their sum with the
-session's start and end (run 2's watchdog floor) is logged; when the wall deadline is
+session's start and end (the floor of a watchdog over D0) is logged; when the wall deadline is
 below it, the watchdog may end a slow run before a step's own deadline does.
 
 Exit codes: 0 done; 2 refused before any stage; 3 HYSYS start refused; 4 a session
@@ -87,7 +87,7 @@ PROTECTED = {
     "probe11_cs4_oracle.hsc": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
     "probe16_cs4_oracle.hsc": "9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048",
 }
-"""RULES.md section 5: the protected oracle cases, hashed before and after every HYSYS stage."""
+"""RULES.md section 5: the two protected cases, hashed before and after every HYSYS stage."""
 
 D0_TIMEOUTS = {
     "open_s": 120.0,
@@ -103,12 +103,12 @@ D0_TIMEOUTS = {
     "save_wait_s": 30.0,
     "close_s": 120.0,
 }
-"""D0's step bounds, those of run 2 on cs4 (``tools/hysys_probes/hysys_cs4_run2_d0.py``,
-``TIMEOUTS``), which D0 met on HYSYS; operational limits, not handbook values."""
+"""D0's step bounds, which D0 has met on HYSYS: operational limits, not handbook
+values."""
 
 SESSION_START_AND_END_S = 300.0 + 10.0 + 210.0
-"""Besides D0's step bounds, run 2's watchdog floor (``hysys_cs4_run2_d0.py``,
-``watchdog_floor``): the session's start timeout (300 s), its wait for the new PID
+"""Besides D0's step bounds, the floor of a watchdog over D0: the session's start
+timeout (300 s), its wait for the new PID
 (10 s), and the worse end, a quit (Quit up to 90 s, the wait for the process to leave up
 to 90 s, then a kill and 30 s)."""
 

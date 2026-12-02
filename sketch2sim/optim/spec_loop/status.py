@@ -5,7 +5,7 @@ Brief B-S1, step 6. :func:`make_lookup` is a generic form of the gate's lookup
 ``energy_stream``, ``column_flowsheet``, ``recycle`` and ``operation``, and the spec
 loop's own words for the parts of a column: ``column_specification``,
 ``tray_section``, ``condenser`` and ``reboiler``, named ``<column>/<part>``. It does
-not import the cs4 plan (``specification_exec.case_lookup``).
+not import the bench planner (``specification_exec.case_lookup``).
 
 :func:`read_status` reads, per unit of the :class:`CasePlan`, whether its product
 streams' temperature, pressure and molar flow are known, and per column whether it

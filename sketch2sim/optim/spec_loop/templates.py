@@ -382,8 +382,7 @@ SPEC_PAIRS = (
 """The column's specification pairs in the order the repair menu switches them (brief
 step 7): the start pair, then purity with the reflux ratio, then purity with recovery.
 A partial condenser has one degree of freedom more: its condenser-temperature
-specification stays active beside every pair (probe 20's review: run 6's T-101, a
-partial condenser, runs on purity, recovery and the condenser temperature)."""
+specification stays active beside every pair."""
 
 CONDENSER_TYPE_CODES = {"total": 1}
 """``condenser.CondenserType.put``: 1 turned the template's partial condenser into a total

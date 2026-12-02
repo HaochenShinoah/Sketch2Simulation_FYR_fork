@@ -27,8 +27,8 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
 6. The loop (:func:`.loop.run_spec_loop`): the fill with the start pair (source
    ``rule``), the final pair (purity with the reflux ratio) once the start pair has
    solved, then repairs by the chooser (A-S3's when given, else :class:`PlainChooser`).
-7. Acceptance (:func:`.accept.accept`), ``loop/base_snapshot.json`` for
-   ``tools/sprint/compare_oracle2.py``, the export (:func:`.accept.export_base` through
+7. Acceptance (:func:`.accept.accept`), ``loop/base_snapshot.json`` for the bench
+   comparison, the export (:func:`.accept.export_base` through
    A-S1's ``plain_base``) and ``run_search --dry-run`` on the new base folder with its
    output kept (amendment 4, item 10).
 
@@ -108,8 +108,8 @@ LOOP_OWNED = frozenset(
 the start pair (a rule), and the final pair's reflux ratio, which is the start pair's
 (one specification) and its recovery (not in the final pair)."""
 COLUMN_ENERGY_NAMES = ("Q-Condenser", "Q-Reboiler")
-"""The energy streams of the fork's distillation template (the cs4 build's base folder
-names its condenser's and reboiler's so)."""
+"""The energy streams of the condenser and the reboiler of the fork's distillation
+template."""
 OPEN_S = 120.0
 COLUMN_S = 120.0
 END_RESERVE_S = 420.0
