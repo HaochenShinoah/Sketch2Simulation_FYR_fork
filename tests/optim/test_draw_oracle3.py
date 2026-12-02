@@ -12,6 +12,7 @@ No HYSYS and no model call: the checks read files only.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -307,3 +308,136 @@ def test_the_workbook_loads_with_its_run_rows():
     assert run["product_name"]["value"] == answers["product"]["component"]
     # only the sheet run is filled: no price row for the feed's material
     assert not any("pentan" in name.lower() for name in loaded.data["prices"])
+
+
+# ---------------------------------------------------------------- step 2: the drawing
+
+
+SCRIPT = ROOT / "tools" / "sprint" / "draw_oracle3.py"
+
+
+@pytest.fixture(scope="module")
+def draw():
+    spec = importlib.util.spec_from_file_location("c_r_draw_oracle3", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _synthetic_source() -> dict:
+    """A made-up case of two units and two streams: no label of Oracle 3."""
+    return {
+        "format": "s2s-source-1",
+        "case": "tiny",
+        "citation": "made up for the test",
+        "values": [
+            {"id": "x1", "quantity": "temperature", "place": {"kind": "unit", "label": "H-9", "port": "outlet"},
+             "class": "specification", "value": 50, "unit": "C"},
+            {"id": "x2", "quantity": "duty", "place": {"kind": "unit", "label": "H-9"},
+             "class": "comparison only", "value": 7, "unit": "kW"},
+        ],
+        "not_given": [],
+        "drawing": {
+            "canvas": {"width": 320, "height": 200},
+            "legend": {"columns_x": [10, 160], "rows_y": [14], "rule_y": 30},
+            "units": [
+                {"tag": "Q-9", "generic_tag": "Z1", "name": "Mover", "symbol": "pump", "at": [80, 110], "tag_at": [80, 150]},
+                {"tag": "H-9", "generic_tag": "Z2", "name": "Warmer", "symbol": "exchanger", "at": [220, 110], "tag_at": [220, 150]},
+            ],
+            "junctions": [],
+            "streams": [
+                {"label": "1", "from": None, "to": "Q-9", "points": [[10, 110], [56, 110]], "label_at": [30, 110],
+                 "end_text": {"text": "In", "at": [10, 90]}},
+                {"label": "2", "from": "Q-9", "to": "H-9", "points": [[104, 110], [194, 110]], "label_at": [150, 110]},
+            ],
+            "printed": {"x1": {"text": "50 \u00b0C", "at": [250, 80]}, "x2": {"text": "7 kW", "at": [200, 180]}},
+        },
+    }
+
+
+def _write_source(folder: Path, source: dict) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "source.json"
+    path.write_text(json.dumps(source, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    return path
+
+
+def test_two_runs_give_the_same_bytes_and_hashes(draw, tmp_path):
+    path = _write_source(tmp_path / "src", _synthetic_source())
+    first = draw.draw_case(path, tmp_path / "run1")
+    second = draw.draw_case(path, tmp_path / "run2")
+    assert first == second
+    for kind in ("clean", "degraded"):
+        name = first["images"][kind]["file"]
+        assert (tmp_path / "run1" / name).read_bytes() == (tmp_path / "run2" / name).read_bytes()
+    assert first["images"]["clean"]["file"] == "tiny_clean.png"
+    assert first["images"]["clean"]["sha256"] != first["images"]["degraded"]["sha256"]
+
+
+def test_drawing_json_matches_the_files(draw, tmp_path):
+    path = _write_source(tmp_path / "src", _synthetic_source())
+    draw.draw_case(path, tmp_path / "out")
+    record = json.loads((tmp_path / "out" / "drawing.json").read_text(encoding="utf-8"))
+    assert record["source_sheet"]["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
+    assert record["script"]["sha256"] == hashlib.sha256(SCRIPT.read_bytes()).hexdigest()
+    from PIL import Image
+
+    for kind, expect_scale in (("clean", 1.0), ("degraded", draw.DEGRADE_SCALE)):
+        image = record["images"][kind]
+        data = (tmp_path / "out" / image["file"]).read_bytes()
+        assert image["sha256"] == hashlib.sha256(data).hexdigest()
+        with Image.open(tmp_path / "out" / image["file"]) as img:
+            assert [img.width, img.height] == image["size"]
+    assert record["images"]["clean"]["size"] == [320, 200]
+    # the degraded one is smaller, turned (so a little larger than the plain scale) and tagged generically
+    width, height = record["images"]["degraded"]["size"]
+    assert round(320 * draw.DEGRADE_SCALE) <= width < 320 and round(200 * draw.DEGRADE_SCALE) <= height < 200
+    assert record["degradation"]["jpeg_quality"] == draw.DEGRADE_JPEG_QUALITY
+    assert record["images"]["degraded"]["tags"] == "generic_tag" and not record["images"]["degraded"]["legend"]
+
+
+def test_the_generic_rendering_differs_from_the_clean_one(draw):
+    source = _synthetic_source()
+    clean = draw.render(source, generic=False)
+    generic = draw.render(source, generic=True)
+    assert clean.size == generic.size
+    assert draw.png_bytes(clean) != draw.png_bytes(generic)
+
+
+def test_a_source_without_its_drawing_block_is_refused(draw, tmp_path):
+    source = _synthetic_source()
+    del source["drawing"]
+    path = _write_source(tmp_path / "bad", source)
+    with pytest.raises(draw.SourceRefused):
+        draw.draw_case(path, tmp_path / "out")
+    assert draw.main(["--source", str(path), "--out-dir", str(tmp_path / "out")]) == 2
+    assert not (tmp_path / "out" / "drawing.json").exists()
+
+
+def test_a_printed_text_for_an_unknown_line_is_refused(draw):
+    source = _synthetic_source()
+    source["drawing"]["printed"]["nope"] = {"text": "1 kW", "at": [1, 1]}
+    with pytest.raises(draw.SourceRefused, match="nope"):
+        draw.check_drawing(source)
+
+
+def test_the_committed_record_matches_the_committed_files(draw):
+    record = json.loads((ORACLE3 / "drawing.json").read_text(encoding="utf-8"))
+    assert record["format"] == draw.DRAWING_FORMAT and record["case"] == "oracle3"
+    assert record["source_sheet"]["sha256"] == hashlib.sha256((ORACLE3 / "source.json").read_bytes()).hexdigest()
+    assert record["script"]["sha256"] == hashlib.sha256(SCRIPT.read_bytes()).hexdigest()
+    for kind in ("clean", "degraded"):
+        image = record["images"][kind]
+        assert image["file"] == f"oracle3_{kind}.png"
+        assert image["sha256"] == hashlib.sha256((ORACLE3 / image["file"]).read_bytes()).hexdigest()
+
+
+def test_the_script_holds_no_label_or_value_of_the_case(source):
+    text = SCRIPT.read_text(encoding="utf-8")
+    drawing = source["drawing"]
+    words = [u["tag"] for u in drawing["units"]] + [u["generic_tag"] for u in drawing["units"]]
+    words += [u["name"] for u in drawing["units"]]
+    words += [s["end_text"]["text"] for s in drawing["streams"] if "end_text" in s]
+    words += [item["text"] for item in drawing["printed"].values()]
+    for word in words:
+        assert word not in text, word

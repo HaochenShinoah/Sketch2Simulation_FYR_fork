@@ -8,7 +8,9 @@ Brief: `docs/optimization/sprint/briefs/BRIEF_C-R_rehearsal.md`, read with `RULE
    - `source.md`: the source sheet, every value CHOSEN with its reason, and the hand check (sections 2 and 6);
    - `answers.json`: the answer sheet, version 1, status draft; its four component names (`n-Pentane`, `2-Mpentane`, `n-Hexane`, `n-Heptane`) are still to be checked by hand in the HYSYS component list before it is confirmed;
    - `setting_oracle3.xlsx`: only the sheet `run` filled;
-   - `oracle3_clean.png` and `oracle3_degraded.png`: the two renderings (step 2; not yet drawn at this commit).
+   - `oracle3_clean.png` and `oracle3_degraded.png`: the two renderings; `drawing.json` holds their hashes.
+
+   For the row of Oracle 3 in FREEZE.md's table "Development cases" (the advising session adds it): `source.json` SHA-256 `cc8c3c499acb93559075c873f27881f2235254de627405b5975e06be6c5512c6`; `oracle3_clean.png` `3e13eff878bedbb4c84b0d7c2a8968225274a1108e5fe8b6db62fd6c6f2476fe` (1600 x 1000); `oracle3_degraded.png` `65f890ffa3d6907cb5b9bc0af4b2a2ba4138de225151ae8ec97e64a82c13bc12` (1006 x 644); components n-pentane, 2-methylpentane, n-hexane, n-heptane; Peng-Robinson. A change asked at the approval changes these hashes; this line is then rewritten.
 2. **Live agent calls on Oracle 3** (brief, section 12, question 2). The approval of the fork's paid calls covers the fork. May the agents' live model calls (`--live-llm`) in steps 10 and 11 also run without asking each time? Without it those runs use the agents' fallbacks, and the rehearsal of record differs from the test command in that flag. Needed by Friday 4 December, 19:00.
 
 ## Working folder and branch
@@ -21,11 +23,12 @@ Brief: `docs/optimization/sprint/briefs/BRIEF_C-R_rehearsal.md`, read with `RULE
 | Step | What | Tests | Commit |
 |---|---|---|---|
 | 0 | Branch `sprint/c-r-rehearsal` cut at 0a39ad4 and pushed; this note | none | 9074efc |
-| 1 | Oracle 3 designed: `source.md` (choices and hand check), `source.json` (with the block `drawing` that the drawing script reads), `answers.json` (version 1, draft), `setting_oracle3.xlsx` (sheet `run` only; `settings check` exit 0). Paraffins n-pentane, 2-methylpentane (branched, the heavy key), n-hexane, n-heptane; Peng-Robinson; product n-pentane at 99.0 mol % in the distillate; feed 10 t/h on a mass basis; the DEFAULT stage rule of `case_basis` gives 25 to 27 stages on these development values. Both sheets also pass B-S1's own format checks and `check_against_source` (run from a scratch copy of its `answers.py`, not imported) | `test_draw_oracle3.py`: 12 passed | (this commit) |
+| 1 | Oracle 3 designed: `source.md` (choices and hand check), `source.json` (with the block `drawing` that the drawing script reads), `answers.json` (version 1, draft), `setting_oracle3.xlsx` (sheet `run` only; `settings check` exit 0). Paraffins n-pentane, 2-methylpentane (branched, the heavy key), n-hexane, n-heptane; Peng-Robinson; product n-pentane at 99.0 mol % in the distillate; feed 10 t/h on a mass basis; the DEFAULT stage rule of `case_basis` gives 25 to 27 stages on these development values. Both sheets also pass B-S1's own format checks and `check_against_source` (run from a scratch copy of its `answers.py`, not imported) | `test_draw_oracle3.py`: 12 passed | f1b7267 |
+| 2 | `tools/sprint/draw_oracle3.py`: reads every tag, name, stream label and printed text, and the layout, from the block `drawing` of `source.json` and holds none; Pillow's own font, so the same bytes on every machine with this venv. `oracle3_clean.png` (tags, legend), `oracle3_degraded.png` (generic tags U-1 to U-10, no legend, scale 0.62, rotation 1.3 degrees, JPEG quality 35), `drawing.json`. Two runs gave the same hashes; both images looked at with the Read tool. Pressure drops are printed "dP" (the bundled font has no Greek capital delta) | `test_draw_oracle3.py`: 19 passed | (this commit) |
 
 ## Next step
 
-Step 2: `tools/sprint/draw_oracle3.py` (Pillow, deterministic, no model call), `oracle3_clean.png`, `oracle3_degraded.png` and `drawing.json`, with the drawing tests in `tests/optim/test_draw_oracle3.py`.
+Step 7: `tools/sprint/run_case.py` (the chain command) and `tools/sprint/status.py` (the status page) on the stand-in, with `tests/optim/test_run_case.py`, `tests/optim/test_status.py` and `tests/optim/c_r_helpers.py`; then one review agent. After it: probes 21a and 21b written and green on the stand-in, one review agent, not run. Steps 3 and 5 wait for question 1; every HYSYS step waits for machine C.
 
 Tonight and Wednesday morning on machine A only the steps that need no HYSYS and no live model call: 0, 1, 2, 7, and probes 21a and 21b written, green on the stand-in and reviewed by one review agent, but not run.
 
