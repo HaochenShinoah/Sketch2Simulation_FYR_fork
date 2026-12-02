@@ -1,6 +1,6 @@
 # SUITES_C: the suite runner on machine C
 
-STATE (2026-12-02 18:39 UTC): last commit tested: 7446ff5 (9133 passed, 180 failed, 5 skipped, 6 errors; ended 18:34:12 UTC); suite running: no; next round: about 19:10 UTC.
+STATE (2026-12-02 19:10 UTC): last commit tested: 7446ff5 (9133 passed, 180 failed, 5 skipped, 6 errors; ended 18:34:12 UTC); suite running: yes (5da8789, started 19:08:45 UTC; log and clock file in `C:\work\wt_c_suites_run\logs\`); next round: about 20:20 UTC.
 
 The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on each new head of `sprint/int-gen-1` and writes only this note. It starts no HYSYS, makes no model call, installs nothing and judges nothing: a failed test is a line here.
 
@@ -13,6 +13,12 @@ The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on ea
 - This session was opened on `C:\work\Sketch2Simulation_FYR_fork` (C-R's checkout), not on `C:\work\wt_c_suites` as the startup file says. It works there only by absolute paths into the two folders above, edits, switches and commits nothing in C-R's checkout, and reads and writes no auto-memory.
 
 ## Results (newest first)
+
+### 5da8789: running
+
+- Commit: 5da8789c48f13ebcdade599a9760a40d7a324ba3, the head of `sprint/int-gen-1` at 19:08 UTC (the build of Wed 2 Dec, 18:12). `git status` of the run folder before the run: detached at that commit, working tree clean.
+- C-R's marker `logs\notes_C\HYSYS_IN_USE_C-R.md`: absent at 19:08 UTC. When the run started, C-R's own test files (`tests/optim/test_run_case.py` and others) were running from C-R's checkout on this machine.
+- Start: 2026-12-02 19:08:45 UTC. End: running.
 
 ### 7446ff5: 9133 passed, 180 failed, 5 skipped, 6 errors (the baseline of machine C)
 
@@ -237,6 +243,7 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_
 
 - Amendment 13, 13.3, point 4: while a search holds HYSYS on machine A, the other sessions there run no full suite. This is why the suites run here.
 - Amendment 16C: the suite runner and its note; the first result on machine C is its baseline; the advising session copies the counts into `PARTS.md`, section 5; the suites do not run while C-R's marker names a search; no edit, switch or commit in C-R's checkout.
+- Amendment 19A (on `origin/sprint/dec7` at 14b5602; read at 19:08 UTC): it gives the suite runner no task and does not tell it to stop. Its rule for every stream on `FREEZE.md` (find a section by its exact heading; never list the headings) does not reach this runner, which reads nothing of `FREEZE.md`.
 
 ## Resume
 
