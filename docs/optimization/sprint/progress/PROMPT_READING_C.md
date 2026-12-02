@@ -1,4 +1,4 @@
-State: Reading 1 · commit c75d50c · on item 13 of 14 (VALUES_SYSTEM in sketch2sim\optim\spec_loop\web_values.py); items 1–12 done · 2026-12-02 20:38:27 +00:00
+State: Reading 1 · commit c75d50c · on item 14 of 14 (user-message templates and answer-schema descriptions; first file a1_variables.py); items 1–13 done · 2026-12-02 20:38:40 +00:00
 
 # Prompt reading, machine C
 
@@ -152,6 +152,16 @@ Last commit that changed it: a10539a
 Read: READER_SYSTEM (lines 151–156) and FILLER_SYSTEM (lines 444–450), both plain strings that put in no name.
 
 Looked at, not counted: both texts are general (list what is printed; fill each slot from answer, drawing, default row or own estimate) and hold no process value or example.
+
+Verdict: no hint found
+
+### Item 13. VALUES_SYSTEM in sketch2sim\optim\spec_loop\web_values.py
+
+Last commit that changed it: c25ca2a
+
+Read: VALUES_SYSTEM (lines 94–106), a plain string that puts in no name.
+
+Looked at, not counted: the text is a general rule for quoting values from saved pages, with no process value or example.
 
 Verdict: no hint found
 
