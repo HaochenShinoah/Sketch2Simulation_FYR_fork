@@ -1,17 +1,24 @@
 """The general recycle step of the chain (STRUCTURE.md section 8).
 
-Mode ``seed`` writes the tear estimates the builder agent gives, each estimate stream's temperature, pressure, molar
-flow and composition, under one hold, with no release: the caller's writes and its open-loop release follow, so the
-step returns with the solver held when it wrote. Mode ``close`` activates one Recycle: its settings under a hold
-(``max_iterations`` and the six sensitivities, each only when given; a value left out keeps HYSYS's own, read and
-logged), ``IsIgnored`` false, one release under the block's deadline, the wait until the solver is idle, a test of
-every column (one more run of a column that is not converged), then the readings. A closure that ends unconverged
-or at its cap is a result, not an error: the chain decides.
+Mode ``seed`` writes the tear estimates under one hold, with no release: the caller's writes and its open-loop release
+follow, so the step returns with the solver held when it wrote. For each tear the builder agent either gives the
+estimate (temperature, pressure, molar flow, composition) or answers ``cold_seed``; for the answer ``cold_seed`` the
+step derives the estimate by the rule :func:`cold_seed` from the inlets that the flowsheet itself holds ("seed without
+an estimate"). Mode ``close`` activates one Recycle: its settings under a hold (``max_iterations`` and the six
+sensitivities, each only when given; a value left out keeps HYSYS's own, read and logged), ``IsIgnored`` false, one
+release under the block's deadline, the wait until the solver is idle, a test of every column (one more run of a
+column that is not converged), then the readings. A closure that ends unconverged or at its cap is a result, not an
+error: the chain decides.
 
-The places (each Recycle with its estimate stream, every column, the component order) come from the D0 record. Every
-COM use is named by its registry id and goes through the door's block (``block.call(label, fn, record)``,
-``hold``, ``release``, ``wait_idle``). The call order is that of step D1's blocks ``recycle_settings`` and
-``close``, copied out. No case name, unit tag, component name or number of a case stands here."""
+The loop test (:func:`loop_through_column`, :func:`closing_order`) tells from the D0 record's connections whether a
+Recycle's loop passes through a column, so that the builder closes the loops without a column before the column's
+switch to its final pair and the loops through a column after it.
+
+The places (each Recycle with its estimate stream, every column, the units and their streams, the component order)
+come from the D0 record. Every COM use is named by its registry id and goes through the door's block
+(``block.call(label, fn, record)``, ``hold``, ``release``, ``wait_idle``). The call order is that of step D1's blocks
+``recycle_settings`` and ``close``, copied out. No case name, unit tag, component name or number of a case stands
+here."""
 
 from __future__ import annotations
 
@@ -56,6 +63,13 @@ STREAM_WRITES = (
      "material_stream.MolarFlow.GetValue.call"),
 )
 
+COLD_SEED = "cold_seed"
+"""The builder agent's answer for a tear that it gives no estimate for: the step derives one by :func:`cold_seed`."""
+COLD_SEED_RULE = "recycle_step.cold_seed"
+"""The ``ref`` of a cold seed's writes (origin ``rule``): the rule's module and function."""
+SEED_FRACTION_ROW = "RECYCLE-SEED-FRACTION"
+"""The row of step_defaults.csv that gives the cold seed's share of its source inlet's molar flow."""
+
 
 class RecycleStepError(ValueError):
     """A named stop of the recycle step; ``problems`` lists what stopped it."""
@@ -84,6 +98,92 @@ def columns(d0_record: Mapping[str, Any]) -> list[str]:
     return [str(c["hysys_name"]) for c in (d0_record.get("columns") or {}).values() if isinstance(c, Mapping) and c.get("hysys_name")]
 
 
+def _operations(d0_record: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """Every unit of the D0 record by its HYSYS name, with its feed and product streams: the units of
+    ``structure_operations``, and each Recycle of ``handle_table``, which takes its inlet and gives its estimate
+    stream."""
+    out: dict[str, dict[str, Any]] = {}
+    for name, op in (d0_record.get("structure_operations") or {}).items():
+        if isinstance(op, Mapping):
+            out[str(name)] = {"type": str(op.get("type") or ""), "feeds": [str(s) for s in op.get("feeds") or ()],
+                              "products": [str(s) for s in op.get("products") or ()]}
+    for place in recycles(d0_record).values():
+        if place["inlet"]:
+            out[place["hysys_name"]] = {"type": "recycle", "feeds": [place["inlet"]], "products": [place["estimate"]]}
+    return out
+
+
+def _reach(start: str, edges: Mapping[str, set[str]]) -> set[str]:
+    seen, queue = {start}, [start]
+    while queue:
+        for nxt in edges.get(queue.pop(), ()):
+            if nxt not in seen:
+                seen.add(nxt)
+                queue.append(nxt)
+    return seen
+
+
+def loop_units(d0_record: Mapping[str, Any], recycle: str, *, closed: Sequence[str] = ()) -> list[str]:
+    """The units of a Recycle's loop, by their HYSYS names, in the D0 record's order: the units that lie both
+    downstream of the unit its estimate stream enters and upstream of the unit that makes its inlet, in the graph of
+    the D0 record's connections (an edge from A to B when a product stream of A is a feed stream of B). This Recycle,
+    and each Recycle in ``closed`` (those closed before it), passes its inlet to its estimate stream. Every other
+    Recycle is still ignored when this one closes: its estimate acts as a fixed feed, so it has no edge and the loop
+    does not run through it. A unit on a side branch that leaves the loop and never returns is not in both sets."""
+    places = recycles(d0_record)
+    problems = [f"{u!r} is not a Recycle of the D0 record" for u in (recycle, *closed) if u not in places]
+    if problems:
+        raise RecycleStepError(*problems)
+    live = {places[recycle]["hysys_name"], *(places[u]["hysys_name"] for u in closed)}
+    cut = {p["hysys_name"] for p in places.values()} - live
+    graph = {name: op for name, op in _operations(d0_record).items() if name not in cut}
+    taker = {s: name for name, op in graph.items() for s in op["feeds"]}
+    maker = {s: name for name, op in graph.items() for s in op["products"]}
+    place = places[recycle]
+    start, end = taker.get(place["estimate"]), maker.get(place["inlet"])
+    if start is None or end is None:
+        raise RecycleStepError(f"{recycle}: the D0 record's connections hold no unit that takes its estimate stream "
+                               f"{place['estimate']!r} or no unit that makes its inlet {place['inlet']!r}")
+    down = _reach(start, {n: {taker[s] for s in op["products"] if s in taker} for n, op in graph.items()})
+    up = _reach(end, {n: {maker[s] for s in op["feeds"] if s in maker} for n, op in graph.items()})
+    return [name for name in graph if name in down and name in up]
+
+
+def loop_through_column(d0_record: Mapping[str, Any], recycle: str, *, closed: Sequence[str] = ()) -> bool:
+    """The loop test: whether the Recycle's loop (:func:`loop_units`, with the Recycles in ``closed`` closed before
+    it) holds a unit listed under the D0 record's ``columns``. It needs no name and no value of a case."""
+    found = set(columns(d0_record))
+    return any(unit in found for unit in loop_units(d0_record, recycle, closed=closed))
+
+
+def closing_order(d0_record: Mapping[str, Any], order: Sequence[str] | None = None) -> dict[str, Any]:
+    """The Recycles split for the long order of the build: ``without_column`` (closed before the column's switch to
+    its final pair, in this order) and ``through_column`` (closed after it, in this order). ``order`` is the order of
+    the tears (default: the D0 record's ``completion.tears``, then any other Recycle of its ``handle_table``). Each
+    Recycle is tested with the loops without a column before it closed, as they are when it closes; a loop that
+    passes through a column with fewer Recycles closed still does with more, so a Recycle found through a column
+    stays there. ``loops`` gives each Recycle's units and columns."""
+    places = recycles(d0_record)
+    if order is None:
+        tears = [str(t.get("recycle_unit")) for t in (d0_record.get("completion") or {}).get("tears") or ()
+                 if isinstance(t, Mapping)]
+        order = [u for u in tears if u in places] + [u for u in places if u not in tears]
+    problems = [f"{u!r} is not a Recycle of the D0 record" for u in order if u not in places]
+    problems += [f"{u!r} stands more than once in the order" for u in sorted(set(order)) if list(order).count(u) > 1]
+    if problems:
+        raise RecycleStepError(*problems)
+    found = columns(d0_record)
+    without: list[str] = []
+    through: list[str] = []
+    loops: dict[str, Any] = {}
+    for uid in order:
+        units = loop_units(d0_record, uid, closed=without)
+        hit = [c for c in found if c in units]
+        loops[uid] = {"units": units, "columns": hit, "closed_before": list(without)}
+        (through if hit else without).append(uid)
+    return {"order": list(order), "without_column": without, "through_column": through, "loops": loops}
+
+
 def _unpack(value: Any) -> Any:
     """A one-element tuple or list as its element: HYSYS V11 answered the get of a Recycle's iteration count with
     one (R-S1's try P9-1)."""
@@ -97,7 +197,7 @@ def _finite(value: Any) -> bool:
 def _estimate_problems(name: str, estimate: Any, order: Sequence[str]) -> list[str]:
     where = f"params.estimates.{name}"
     if not isinstance(estimate, Mapping) or not estimate:
-        return [f"{where}: not an object with at least one of {ESTIMATE_KEYS}"]
+        return [f"{where}: neither the answer {COLD_SEED!r} nor an object with at least one of {ESTIMATE_KEYS}"]
     problems = [f"{where}: unknown key {k!r}" for k in estimate if k not in ESTIMATE_KEYS]
     for key, check, text in (("T_C", lambda v: v > -273.15, "above absolute zero"), ("P_kPa", lambda v: v > 0, "above 0"),
                              ("molar_flow_kgmole_h", lambda v: v >= 0, "not below 0")):
@@ -120,9 +220,9 @@ def check_params(mode: str, params: Mapping[str, Any], d0_record: Mapping[str, A
                  defaults: Mapping[str, Mapping[str, str]] | None = None) -> list[str]:
     """The problems of a parameter set (empty: valid). Mode ``seed``: ``estimates``, a Recycle id of the D0 record to
     its estimate (``T_C``, ``P_kPa``, ``molar_flow_kgmole_h``, ``composition`` as component to fraction; each
-    optional). Mode ``close``: ``recycle`` (one Recycle id), ``max_iterations`` (a whole number inside the rows
-    RECYCLE-CAP-MIN and RECYCLE-CAP-MAX) and ``sensitivity`` (one number for all six, or a mapping by name), both
-    optional."""
+    optional) or to the answer ``cold_seed`` (the step derives the estimate: :func:`cold_seed`). Mode ``close``:
+    ``recycle`` (one Recycle id), ``max_iterations`` (a whole number inside the rows RECYCLE-CAP-MIN and
+    RECYCLE-CAP-MAX) and ``sensitivity`` (one number for all six, or a mapping by name), both optional."""
     if mode not in MODES:
         return [f"mode {mode!r} is not one of {MODES}"]
     if not isinstance(params, Mapping):
@@ -137,11 +237,19 @@ def check_params(mode: str, params: Mapping[str, Any], d0_record: Mapping[str, A
         if not isinstance(estimates, Mapping):
             return problems + ["params.estimates: not an object"]
         order = [str(c) for c in d0_record.get("component_order") or ()]
+        cold = False
         for name, estimate in estimates.items():
             if name not in known:
                 problems.append(f"params.estimates: {name!r} is not a Recycle of the D0 record")
+            elif estimate == COLD_SEED:
+                cold = True
             else:
                 problems += _estimate_problems(name, estimate, order)
+        if cold:
+            try:
+                _seed_fraction(load_defaults() if defaults is None else defaults)
+            except RecycleStepError as error:
+                problems += error.problems
         return problems
     rows = load_defaults() if defaults is None else defaults
     problems += [f"params: unknown key {k!r}" for k in params if k not in CLOSE_KEYS]
@@ -245,6 +353,98 @@ class _Calls:
         return {key: _known(self.call(read, lambda m=member, u=unit: getattr(stream, m).GetValue(u), name=name))
                 for key, member, unit, _, read in STREAM_WRITES}
 
+    def state(self, name: str, order: Sequence[str]) -> dict[str, Any]:
+        """A stream's temperature (C), pressure (kPa), molar flow (kgmole/h) and composition as HYSYS holds them;
+        ``known`` when all four read as values and the fractions are not all zero."""
+        stream = self.stream(name)
+        out: dict[str, Any] = {"name": name, **self.stream_reads(stream, name)}
+        raw = self.call("material_stream.ComponentMolarFractionValue.get", lambda: stream.ComponentMolarFractionValue,
+                        name=name)
+        values = [_known(v) for v in (raw or ())]
+        whole = len(values) == len(order) and None not in values and all(v >= 0.0 for v in values)
+        total = math.fsum(values) if whole else 0.0
+        out["known"] = None not in (out["T_C"], out["P_kPa"], out["molar_flow_kgmole_h"]) and total > 0.0
+        out["composition"] = {c: v / total for c, v in zip(order, values)} if out["known"] else None
+        return out
+
+
+def _seed_fraction(rows: Mapping[str, Mapping[str, str]]) -> float:
+    try:
+        fraction = float(rows[SEED_FRACTION_ROW]["value"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise RecycleStepError(f"step_defaults.csv row {SEED_FRACTION_ROW}: no number ({type(error).__name__})") from error
+    if not (math.isfinite(fraction) and 0.0 < fraction <= 1.0):
+        raise RecycleStepError(f"step_defaults.csv row {SEED_FRACTION_ROW}: {fraction!r} is not a fraction above 0")
+    return fraction
+
+
+def _downstream_of_estimates(ops: Mapping[str, Mapping[str, Any]], places: Mapping[str, Mapping[str, str]]) -> set[str]:
+    """Every stream that a Recycle's estimate stream reaches through the units, the estimate streams included: their
+    values carry an estimate's, so the cold seed copies none of them."""
+    takers: dict[str, list[str]] = {}
+    for name, op in ops.items():
+        for stream in op["feeds"]:
+            takers.setdefault(stream, []).append(name)
+    queue = [p["estimate"] for p in places.values()]
+    seen = set(queue)
+    while queue:
+        for unit in takers.get(queue.pop(), ()):
+            for product in ops[unit]["products"]:
+                if product not in seen:
+                    seen.add(product)
+                    queue.append(product)
+    return seen
+
+
+def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: float) -> dict[str, Any]:
+    places = recycles(d0_record)
+    ops = _operations(d0_record)
+    order = [str(c) for c in d0_record.get("component_order") or ()]
+    reached = _downstream_of_estimates(ops, places)
+    taker = {s: name for name, op in ops.items() for s in op["feeds"]}
+    stream, path, read = places[uid]["estimate"], [], []
+    out: dict[str, Any] = {"rule": COLD_SEED_RULE, "fraction": fraction, "fraction_row": SEED_FRACTION_ROW, "path": path}
+    while (unit := taker.get(stream)) is not None and unit not in path:
+        path.append(unit)
+        found = []
+        for inlet in ops[unit]["feeds"]:
+            if inlet == stream or inlet in reached:
+                continue
+            state = io.state(inlet, order)
+            read.append(state)
+            if state["known"] and state["molar_flow_kgmole_h"] > 0.0:
+                found.append(state)
+        if found:
+            source = max(found, key=lambda s: s["molar_flow_kgmole_h"])
+            return {**out, "found": True, "source_stream": source["name"], "unit": unit, "source": source,
+                    "values": {"T_C": source["T_C"], "P_kPa": source["P_kPa"],
+                               "molar_flow_kgmole_h": fraction * source["molar_flow_kgmole_h"],
+                               "composition": dict(source["composition"])}}
+        products = ops[unit]["products"]
+        if not products:
+            break
+        stream = products[0]
+    return {**out, "found": False, "read": read,
+            "reason": "no unit on the walk has another inlet that HYSYS reads as known, with a flow, that no Recycle's "
+                      "estimate reaches: the Recycle keeps HYSYS's own estimate"}
+
+
+def cold_seed(block: Any, d0_record: Mapping[str, Any], recycle: str, *,
+              defaults: Mapping[str, Mapping[str, str]] | None = None) -> dict[str, Any]:
+    """The rule "seed without an estimate" (origin ``rule``, ``ref`` ``recycle_step.cold_seed``), reads only. From the
+    unit that the Recycle's estimate stream enters, the walk follows the units downstream (each unit's first product
+    to the unit that takes it; each unit at most once, so at most the number of units of the D0 record) to the first
+    unit with another inlet that HYSYS reads as known, with a flow above zero, that no Recycle's estimate stream
+    reaches; when several qualify, the one with the largest molar flow. The seed is that inlet's temperature,
+    pressure and composition, and the share ``RECYCLE-SEED-FRACTION`` of step_defaults.csv of its molar flow: an
+    operational starting point, not a physical value. ``found`` false: no such inlet; the Recycle keeps HYSYS's own
+    estimate. Mode ``seed`` uses this rule for each tear whose estimate is the answer ``cold_seed``, under its hold, so
+    that the inlets it reads hold the values the caller wrote."""
+    if recycle not in recycles(d0_record):
+        raise RecycleStepError(f"{recycle!r} is not a Recycle of the D0 record")
+    fraction = _seed_fraction(load_defaults() if defaults is None else defaults)
+    return _cold_seed(_Calls(block), d0_record, recycle, fraction)
+
 
 def _record(mode: str, params: Mapping[str, Any]) -> dict[str, Any]:
     return {"step": STEP, "mode": mode, "params": dict(params), "result": None, "ok": False, "seconds": 0.0,
@@ -264,15 +464,20 @@ def _fail(record: dict[str, Any], io: _Calls, error: Exception) -> None:
 
 
 def seed(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
-         defaults: Mapping[str, Mapping[str, str]] | None = None,
+         defaults: Mapping[str, Mapping[str, str]] | None = None, held_by_caller: bool = False,
          clock: Callable[[], float] = time.monotonic) -> dict[str, Any]:
-    """Mode ``seed``. Reads every Recycle's state; writes each given estimate under one hold and reads it back; reads
-    and logs the estimate stream of a Recycle with no estimate (HYSYS's own values are kept). No release: when it
-    wrote, the step returns with the solver held (``result.held``), and the caller's writes and release follow. After
-    an error a held solver is released."""
+    """Mode ``seed``. Reads every Recycle's state; for each tear whose estimate is the answer ``cold_seed``, derives
+    the seed by :func:`cold_seed` (all of them before any write); writes each estimate, given (origin ``llm``) or
+    derived (origin ``rule``), under one hold and reads it back; reads and logs the estimate stream of a Recycle with no
+    estimate, or with a cold seed that found no inlet (HYSYS's own values are kept). No release: when it wrote, the step
+    returns with the solver held (``result.held``), and the caller's writes and release follow. ``held_by_caller``:
+    the caller holds the solver already (round 0 of the long order writes the seeds under its own hold); the step then
+    takes no hold of its own and leaves the release to the caller. After an error the step releases only a hold it
+    took itself."""
     begun = clock()
     record = _record("seed", params)
-    problems = check_params("seed", params, d0_record, defaults=defaults)
+    rows = load_defaults() if defaults is None else defaults
+    problems = check_params("seed", params, d0_record, defaults=rows)
     if problems:
         record["error"] = {"class": "refused", "problems": problems, "fatal": False, "case_changed": False}
         record["seconds"] = round(clock() - begun, 6)
@@ -282,28 +487,38 @@ def seed(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
     estimates = params.get("estimates") or {}
     try:
         result: dict[str, Any] = {"recycles": {}, "held": False}
-        for uid, place in recycles(d0_record).items():
+        places = recycles(d0_record)
+        derived = {uid: _cold_seed(io, d0_record, uid, _seed_fraction(rows))
+                   for uid in places if estimates.get(uid) == COLD_SEED}
+        for uid, place in places.items():
             op = io.operation(place["hysys_name"])
             entry = {"estimate_stream": place["estimate"], **io.recycle_state(op, place["hysys_name"])}
             stream = io.stream(place["estimate"])
-            given = estimates.get(uid)
+            given, source = estimates.get(uid), "llm"
+            if given == COLD_SEED:
+                entry["cold_seed"] = derived[uid]
+                given, source = (derived[uid]["values"] if derived[uid]["found"] else None), "rule"
             if given:
-                if not io.held:
+                if not (io.held or held_by_caller):
                     io.hold()
                 written: dict[str, Any] = {}
                 for key, member, unit, label, read in STREAM_WRITES:
                     if key in given:
-                        written[key] = io.set_stream(stream, member, float(given[key]), unit, label, read, source="llm",
-                                                     ref=f"params.estimates.{uid}.{key}", name=place["estimate"])
+                        ref = COLD_SEED_RULE if source == "rule" else f"params.estimates.{uid}.{key}"
+                        written[key] = io.set_stream(stream, member, float(given[key]), unit, label, read, source=source,
+                                                     ref=ref, name=place["estimate"])
                 if "composition" in given:
                     x = [float(given["composition"].get(c, 0.0)) for c in order]
+                    ref = COLD_SEED_RULE if source == "rule" else f"params.estimates.{uid}.composition"
                     written["composition"] = dict(zip(order, io.set_fractions(
-                        stream, x, source="llm", ref=f"params.estimates.{uid}.composition", name=place["estimate"])))
+                        stream, x, source=source, ref=ref, name=place["estimate"])))
                 entry["written"] = written
+                entry["source"] = source
             else:
                 entry["kept"] = io.stream_reads(stream, place["estimate"])
             result["recycles"][uid] = entry
-        result["held"] = io.held
+        result["held"] = io.held or held_by_caller
+        result["held_by_caller"] = held_by_caller
         record["result"] = result
         record["ok"] = True
     except Exception as error:  # noqa: BLE001 - recorded; the caller decides
