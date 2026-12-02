@@ -2,7 +2,7 @@
   "case": "cs4_separation",
   "source_sheet": {
     "file": "source.json",
-    "sha256": "6149394e9429b1f341eb200d84be0240ad159d7f059a376b6c59cef82ac5e887"
+    "sha256": "8ab2ee5fb9b3d575db5c6d43879bececdce9a47a701fcd7fdee611579ae64eee"
   },
   "images": {
     "file": "docs/optimization/sprint/oracle2/cs4_separation.png",
