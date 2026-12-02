@@ -110,6 +110,7 @@ __all__ = [
     "size_screening",
     "unit_kind",
     "units_from_d0",
+    "utilities_from_manifest",
     "utility_for_duty",
     "write_screening_basis",
 ]
@@ -727,24 +728,92 @@ class ScreeningCostTable(dict):
     pricing: Any = None
 
 
+def utilities_from_manifest(
+    manifest: Mapping[str, Any],
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Each energy unit's utility as the export chose it, and D0's provisional tags.
+
+    Reads ``spec_manifest.json`` as plain JSON. ``utilities`` maps a unit id to
+    ``units[id].energy_stream.utility``, the utility that the OpEx reads too
+    (``plan_from_manifest``). ``provisional`` maps a unit id to
+    ``energy_stream.d0_tag.utility`` where the export marks D0's tag provisional
+    (``d0_tag.provisional`` true): the tag that D0 wrote before the outlet was
+    solved, which :func:`build_cost_table` lets the manifest's utility replace.
+    A column's ``energy_streams`` (its condenser and reboiler) carry no tag of the
+    unit and are not read here. A unit, an ``energy_stream`` or a ``d0_tag`` of
+    another shape is refused by name.
+    """
+    units = manifest.get("units") if isinstance(manifest, Mapping) else None
+    if not isinstance(units, Mapping):
+        raise ScreeningInputError("the manifest must hold a units mapping")
+    utilities: dict[str, str] = {}
+    provisional: dict[str, str] = {}
+    for uid, unit in sorted(units.items()):
+        if not isinstance(unit, Mapping):
+            raise ScreeningInputError(f"units.{uid} is not a mapping")
+        entry = unit.get("energy_stream")
+        if entry is None:
+            continue
+        where = f"units.{uid}.energy_stream"
+        if not isinstance(entry, Mapping):
+            raise ScreeningInputError(f"{where} is not a mapping")
+        utility = entry.get("utility")
+        if not isinstance(utility, str) or not utility.strip():
+            raise ScreeningInputError(
+                f"{where}.utility: a utility name, got {utility!r}"
+            )
+        utilities[str(uid)] = utility
+        tag = entry.get("d0_tag")
+        if tag is None:
+            continue
+        if not isinstance(tag, Mapping):
+            raise ScreeningInputError(f"{where}.d0_tag is not a mapping")
+        if tag.get("provisional") is True:
+            held = tag.get("utility")
+            if not isinstance(held, str) or not held.strip():
+                raise ScreeningInputError(
+                    f"{where}.d0_tag.utility: a utility name, got {held!r}"
+                )
+            provisional[str(uid)] = held
+    return utilities, provisional
+
+
 def build_cost_table(
     units: Mapping[str, ScreenUnit],
     *,
     utilities: Mapping[str, str] | None = None,
+    provisional: Mapping[str, str] | None = None,
 ) -> ScreeningCostTable:
     """The screening cost table: unit id -> its cost items, or no cost item and why.
 
     ``utilities`` (unit id -> workbook utility row, as the manifest writes it)
-    fills a unit whose D0 record has no tag; a tag and a given utility that
-    differ are refused.
+    gives each named unit its utility, and so its class: it fills a unit whose
+    D0 record has no tag. ``provisional`` (unit id -> the D0 tag that the
+    manifest marks provisional; both from :func:`utilities_from_manifest`) names
+    the D0 tags that yield: a D0 tag that differs from the given utility is
+    taken over only when ``provisional`` names that very tag for the unit, and
+    every other difference is refused. A provisional tag that is not D0's tag,
+    or that has no given utility to yield to, is refused by name.
     """
     table: dict[str, tuple[ScreeningSpec, ...] | str] = {}
     for uid, unit in sorted(units.items()):
         if not isinstance(unit, ScreenUnit):
             raise ScreeningInputError(f"{uid}: a ScreenUnit, got {unit!r}")
         given = (utilities or {}).get(uid)
+        held = (provisional or {}).get(uid)
+        if held is not None:
+            if held != unit.utility:
+                raise ScreeningInputError(
+                    f"{uid}: the manifest names D0's provisional tag {held!r}, "
+                    f"D0 tags {unit.utility!r}"
+                )
+            if given is None:
+                raise ScreeningInputError(
+                    f"{uid}: D0's tag {held!r} is named provisional, but no utility "
+                    "is given for it"
+                )
         if given is not None:
-            if unit.utility is not None and unit.utility != given:
+            if unit.utility is not None and unit.utility != given and held is None:
                 raise ScreeningInputError(
                     f"{uid}: D0 tags {unit.utility!r}, the given utility is {given!r}"
                 )

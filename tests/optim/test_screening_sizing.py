@@ -8,6 +8,7 @@ with their Turton tables and pages; the code must agree within 0.5 %.
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -215,6 +216,161 @@ def test_a_record_that_disagrees_with_itself_is_refused():
         ss.units_from_d0(record)
     with pytest.raises(ss.ScreeningInputError):
         ss.units_from_d0({"structure_operations": {}})
+
+
+# -- the utility the cost reads: the manifest's (amendment 19, 19.2) ------------------
+
+PROVISIONAL_FIRED = {
+    "utility": "Fired Heat",
+    "rule": "utility_without_outlet",
+    "provisional": True,
+}
+AS_EXCHANGER = [(ss.EXCHANGER, "area", "heater")]
+AS_FIRED_HEATER = [(ss.FIRED_HEATER, "fired_duty", "fired_heater")]
+
+
+def _heater_tagged(utility):
+    """The small plant's units, its heater tagged ``utility`` by D0."""
+    record = h.small_plant_record()
+    record["tags"]["HEATER"] = {"utility": utility}
+    return ss.units_from_d0(record)
+
+
+def _manifest(**entries):
+    """A stand-in spec_manifest.json: unit id -> its energy_stream entry."""
+    units = {uid: {"energy_stream": entry} for uid, entry in entries.items()}
+    return {"units": units, "streams": {}}
+
+
+def _chosen(utility, d0_tag=None):
+    """The heater's energy_stream entry, as the export writes it."""
+    entry = {"hysys_name": "Q-H", "utility": utility}
+    if d0_tag is not None:
+        entry["d0_tag"] = d0_tag
+    return entry
+
+
+def _classes(table, unit):
+    return [(s.equipment_class, s.size, s.kind) for s in table[unit]]
+
+
+def test_a_provisional_fired_heat_tag_yields_to_the_manifests_lp_steam():
+    units = _heater_tagged("Fired Heat")
+    manifest = _manifest(HEATER=_chosen("LP Steam", PROVISIONAL_FIRED))
+    utilities, provisional = ss.utilities_from_manifest(manifest)
+    assert utilities == {"HEATER": "LP Steam"}
+    assert provisional == {"HEATER": "Fired Heat"}
+    table = ss.build_cost_table(units, utilities=utilities, provisional=provisional)
+    assert _classes(table, "HEATER") == AS_EXCHANGER
+    # D0's provisional tag alone would make it a fired heater
+    assert _classes(ss.build_cost_table(units), "HEATER") == AS_FIRED_HEATER
+
+
+def test_a_provisional_hp_steam_tag_yields_to_the_manifests_fired_heat():
+    units = _heater_tagged("HP Steam")
+    hp_tag = {**PROVISIONAL_FIRED, "utility": "HP Steam"}
+    manifest = _manifest(HEATER=_chosen("Fired Heat", hp_tag))
+    utilities, provisional = ss.utilities_from_manifest(manifest)
+    table = ss.build_cost_table(units, utilities=utilities, provisional=provisional)
+    assert _classes(table, "HEATER") == AS_FIRED_HEATER
+    assert _classes(ss.build_cost_table(units), "HEATER") == AS_EXCHANGER
+
+
+def test_a_differing_tag_without_a_provisional_d0_tag_is_refused():
+    units = _heater_tagged("Fired Heat")
+    not_provisional = {**PROVISIONAL_FIRED, "provisional": False}
+    differs = "HEATER: D0 tags 'Fired Heat', the given utility is 'LP Steam'"
+    for manifest in (
+        _manifest(HEATER=_chosen("LP Steam")),  # no d0_tag
+        _manifest(HEATER=_chosen("LP Steam", not_provisional)),
+    ):
+        utilities, provisional = ss.utilities_from_manifest(manifest)
+        assert utilities == {"HEATER": "LP Steam"} and provisional == {}
+        with pytest.raises(ss.ScreeningInputError, match=re.escape(differs)):
+            ss.build_cost_table(units, utilities=utilities, provisional=provisional)
+
+
+def test_a_provisional_tag_that_is_not_d0s_tag_is_refused():
+    units = _heater_tagged("Fired Heat")
+    named = re.escape(
+        "HEATER: the manifest names D0's provisional tag 'HP Steam', "
+        "D0 tags 'Fired Heat'"
+    )
+    hp_tag = {**PROVISIONAL_FIRED, "utility": "HP Steam"}
+    for chosen in ("LP Steam", "Fired Heat"):  # the utilities differ, or they agree
+        manifest = _manifest(HEATER=_chosen(chosen, hp_tag))
+        utilities, provisional = ss.utilities_from_manifest(manifest)
+        with pytest.raises(ss.ScreeningInputError, match=named):
+            ss.build_cost_table(units, utilities=utilities, provisional=provisional)
+    # a unit that D0 did not tag has no provisional tag to yield
+    record = h.small_plant_record()
+    del record["tags"]["HEATER"]
+    with pytest.raises(ss.ScreeningInputError, match="D0 tags None"):
+        ss.build_cost_table(
+            ss.units_from_d0(record),
+            utilities={"HEATER": "LP Steam"},
+            provisional={"HEATER": "Fired Heat"},
+        )
+    # a provisional tag needs the utility that the export chose instead
+    with pytest.raises(ss.ScreeningInputError, match="HEATER: .*no utility is given"):
+        ss.build_cost_table(units, provisional={"HEATER": "Fired Heat"})
+
+
+def test_a_manifest_that_repeats_d0s_tags_leaves_the_table_unchanged():
+    record = h.development_shaped_record()
+    units = ss.units_from_d0(record)
+    manifest = _manifest(
+        **{
+            uid: {"hysys_name": f"Q-{uid}", "utility": tag["utility"]}
+            for uid, tag in record["tags"].items()
+        }
+    )
+    utilities, provisional = ss.utilities_from_manifest(manifest)
+    assert utilities and provisional == {}
+    table = ss.build_cost_table(units, utilities=utilities, provisional=provisional)
+    assert table == ss.build_cost_table(units)
+    # a provisional tag that the export chose again changes nothing
+    kept = _manifest(HEATER=_chosen("Fired Heat", PROVISIONAL_FIRED))
+    utilities, provisional = ss.utilities_from_manifest(kept)
+    fired = _heater_tagged("Fired Heat")
+    table = ss.build_cost_table(fired, utilities=utilities, provisional=provisional)
+    assert table == ss.build_cost_table(fired)
+
+
+def _heater_entry(entry):
+    return {"units": {"HEATER": {"energy_stream": entry}}}
+
+
+def test_utilities_from_manifest_reads_energy_streams_and_refuses_bad_shapes():
+    manifest = {
+        "units": {
+            "COLUMN": {
+                "energy_streams": {
+                    "condenser": {"hysys_name": "Q-Cond", "utility": "Cooling Water"}
+                }
+            },
+            "VALVE": {},
+            "HEATER": {"energy_stream": _chosen("LP Steam", PROVISIONAL_FIRED)},
+        }
+    }
+    assert ss.utilities_from_manifest(manifest) == (
+        {"HEATER": "LP Steam"},
+        {"HEATER": "Fired Heat"},
+    )
+    where = "units.HEATER.energy_stream"
+    for bad, named in (
+        ({}, "units"),
+        ({"units": {"HEATER": "Q-H"}}, "units.HEATER is not a mapping"),
+        (_heater_entry("Q-H"), f"{where} is not a mapping"),
+        (_heater_entry({"hysys_name": "Q-H"}), f"{where}.utility"),
+        (_heater_entry(_chosen("LP Steam", "Fired Heat")), f"{where}.d0_tag is not"),
+        (
+            _heater_entry(_chosen("LP Steam", {"provisional": True})),
+            f"{where}.d0_tag.utility",
+        ),
+    ):
+        with pytest.raises(ss.ScreeningInputError, match=re.escape(named)):
+            ss.utilities_from_manifest(bad)
 
 
 # -- step 4: the kernels, with hand values ---------------------------------------------
