@@ -129,7 +129,7 @@ class Record:
             "costing": "screening",
             "verify_front": True,
             "plain_base_sha256": "p" * 64,
-            "base_sha256": rc.RECORD_BASE_SHA256,
+            "base_sha256": "b" * 64,
             "code_commit": COMMIT,
             "code_dirty": False,
             "overrides": [
@@ -165,7 +165,14 @@ class Record:
         )
         write_json(
             self.run / "settings_resolved.json",
-            {"optimizer": {"solve_budget": {"value": 150}, "morris_r": {"value": 4}}},
+            {
+                "run": {"run_name": {"value": "standin_run", "provenance": "launcher:--run-folder"}},
+                "optimizer": {
+                    "solve_budget": {"value": 150, "provenance": "workbook:optimizer.solve_budget"},
+                    "morris_r": {"value": 4, "provenance": "workbook:optimizer.morris_r"},
+                    "seed": {"value": 1, "provenance": "launcher:--seed"},
+                },
+            },
         )
         # the agents' files
         calls = {agent: f"{agent.lower()}-call" for agent in rc.AGENTS}
@@ -315,7 +322,8 @@ def test_a_run_of_record_passes_every_item_with_the_tag_pending(tmp_path):
     record = Record(tmp_path)
     result = record.check()
     assert statuses(result) == {1: "tag pending", **{n: "pass" for n in range(2, 9)}}, result
-    assert result["passed"] is True
+    # the launcher names no base folder here, so the hash chain fails (its own tests below)
+    assert [link["link"] for link in result["links"]] == ["chain"] and result["passed"] is False
     assert result["llm_calls_sha256"] == hashlib.sha256(
         (record.agents / rc.CALLS_FILE).read_bytes()
     ).hexdigest()
@@ -348,14 +356,13 @@ ITEM_DAMAGES = {
         *manifest_change(lambda e: e["launcher"]["overrides"].append({"provenance": "launcher:--solve-budget"})),
         "overrides beyond",
     ),
-    "another base": (1, *manifest_change(lambda e: e["launcher"].update(base_sha256="0" * 64)), "base_sha256"),
     "a short deadline": (1, *manifest_change(lambda e: e["launcher"].update(deadline_min=60.0)), "deadline_min"),
     "not done": (1, *manifest_change(lambda e: e.update(ended="stop: wall deadline reached")), "not done"),
-    "a smaller budget": (
+    "a budget set by the launcher": (
         1,
         "settings_resolved.json",
-        lambda d: d["optimizer"]["solve_budget"].update(value=80),
-        "solve_budget is 80",
+        lambda d: d["optimizer"]["solve_budget"].update(value=80, provenance="launcher:--solve-budget"),
+        "optimizer.solve_budget was set by the launcher (launcher:--solve-budget), not by the run's workbook",
     ),
     "a stale summary": (
         2,
@@ -539,19 +546,22 @@ def test_a_resume_must_be_the_same_command(tmp_path):
 
 def test_the_command_line_writes_record_check_json(tmp_path, monkeypatch, capsys):
     record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
     monkeypatch.setattr(rc, "default_seams", seams)
-    monkeypatch.setattr(rc, "git_runner", lambda root: Git(tag="holds"))
-    assert rc.main([str(record.run), "--fork-root", str(tmp_path)]) == 0
+    monkeypatch.setattr(rc, "git_runner", lambda root: ChainGit(chain, tag="holds"))
+    assert rc.main([str(record.run), "--chain-run", str(chain.run), "--fork-root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "item 1 (one command, one folder, one commit): PASS" in out
-    assert "run of record: YES" in out
+    assert "link 13 (the search's workbook): PASS" in out and "fork_written_by: stage" in out
+    assert f"audit of the chain run: SHA-256 {_sha(chain.run / AUDIT)}" in out
+    assert "PASS: run of record: YES" in out
     stored = json.loads((record.run / rc.OUTPUT).read_text(encoding="utf-8"))
     assert stored["format"] == rc.FORMAT and stored["passed"] is True
     assert [i["status"] for i in stored["items"]] == ["pass"] * 8
 
     record.edit("search/" + "s" * 64 + "/search.json", lambda d: d.update(stop_rule=None))
     assert rc.main([str(record.run), "--fork-root", str(tmp_path)]) == 1
-    assert "run of record: NO (a step)" in capsys.readouterr().out
+    assert "FAIL: run of record: NO (a step)" in capsys.readouterr().out
 
 
 def test_a_folder_that_is_not_a_run_folder_is_exit_2(tmp_path, monkeypatch, capsys):
@@ -566,3 +576,341 @@ def test_without_the_other_streams_modules_the_check_is_refused(tmp_path, monkey
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", None)
     with pytest.raises(rc.RecordCheckError, match="not on this tree"):
         rc.default_seams()
+
+
+# == along the hash chain (STRUCTURE.md 3.3; brief A-S1, intake, task 4) ========================
+
+TOKENS = "names: stand-in tokens\n"
+CHAIN_COMMIT = "a" * 40  # test_plain_base.Chain's command commit
+AUDIT = Path("audit") / "standin_audit.json"
+TOKEN_PATH = "tools/paper/standin_tokens.txt"
+STRUCTURE_TEXT = (
+    "### 3.3 The hash chain\n\n"
+    "3. Every input path lies outside every path of the first table of section 10 and outside "
+    "`docs/made_up/oracle_x/` (the crop image `oracle_x/crop.png` for `--image` excepted). Else FAIL.\n\n"
+    "## 10 The bench list\n\n"
+    "| Bench files and folders | What it is |\n|---|---|\n"
+    "| `runs/bench_case/`, `tests/optim/fixtures/bench_case/` | made-up bench folders |\n"
+    "| `docs/made_up/hand_sheet/answers.json`, `source.json` (on `sprint/some-branch`) | a made-up hand sheet |\n\n"
+    "| Bench modules | Why |\n|---|---|\n| `x.py` | y |\n\n"
+    f"The stage `audit` writes `{AUDIT.as_posix()}` into every chain run folder.\n"
+    f"2. The string audit. `{TOKEN_PATH}` (new) holds two classes of tokens.\n\n"
+    "## 11 Stated limits\n"
+)
+
+
+def _sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _text_sha(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def freeze_text(*paths):
+    rows = "".join(f"| standin | {Path(p).name} | 1 | {_sha(p)} | 2 Dec |\n" for p in paths)
+    return (
+        "## Development cases\n\nInputs of development cases written by the custodian (rows):\n\n"
+        "| Case | File | Size (bytes) | SHA-256 | Hashed on |\n|---|---|---|---|---|\n" + rows + "\nNext paragraph.\n"
+    )
+
+
+class ChainGit(Git):
+    """git's answers for the hash chain as well: the first-parent history of
+    ``origin/sprint/dec7`` and three files at a commit."""
+
+    def __init__(self, chain, *, dec7=None, freeze=None, structure=STRUCTURE_TEXT, **kwargs):
+        super().__init__(**kwargs)
+        self.dec7 = dec7 if dec7 is not None else {COMMIT, CHAIN_COMMIT}
+        self.files = {
+            rc.FREEZE_FILE: freeze if freeze is not None else freeze_text(chain.answers, chain.source, chain.workbook),
+            rc.STRUCTURE_FILE: structure,
+            TOKEN_PATH: TOKENS,
+        }
+
+    def __call__(self, args):
+        args = list(args)
+        if args[:2] == ["rev-list", "--first-parent"]:
+            self.asked.append(args)
+            return 0, "\n".join(sorted(self.dec7))
+        if args[0] == "show":
+            self.asked.append(args)
+            commit, path = args[1].split(":", 1)
+            return (0, self.files[path]) if path in self.files and commit else (128, "")
+        return super().__call__(args)
+
+
+def chain_for(record, tmp_path, *, keep_fallback=False, before_export=None, unit_name="Q-7"):
+    """A chain run folder made with test_plain_base's stand-in, every link of which holds,
+    exported with export-chain; the search record points at its base folder."""
+    from .test_plain_base import Chain, _lines as chain_lines, _w
+
+    chain = Chain(tmp_path / "chainfx")
+    run = chain.run
+    if not keep_fallback:
+        (run / "agents" / "builder_call-9.json").unlink()
+    view = _w(run / "fork" / "logs" / "step7_unit_view.json", {"units_unit_view": [{"unit_id": "U-1", "unit_name": unit_name}]})
+    topology = _w(run / "fork" / "logs" / "step9_topology.json", {"units": {"U-1": {"name": unit_name}}})
+    built = _w(run / "fork" / "outputs" / "drawing.hsc", b"SYNTHETIC built case")
+    completed = _w(chain.d0.parent / "completed.hsc", b"SYNTHETIC completed case")
+    d0 = json.loads(chain.d0.read_text(encoding="utf-8"))
+    d0["inputs"]["hashes"].update(unit_view=_sha(view), topology=_sha(topology), case=_sha(built))
+    d0["completed_case"] = {"path": str(completed), "size": completed.stat().st_size, "sha256": _sha(completed)}
+    _w(chain.d0, d0)
+    acceptance = json.loads(chain.acceptance.read_text(encoding="utf-8"))
+    acceptance["inputs"]["d0_record_sha256"] = _sha(chain.d0)
+    _w(chain.acceptance, acceptance)
+    chain.source = _w(tmp_path / "chainfx" / "sheet" / "source.json", {"format": "standin-source"})
+    command = json.loads((run / "run_case_command.json").read_text(encoding="utf-8"))
+    command.update(agents="on", live_llm=True, kind="development", case="standin", free_rounds="on")
+    command["inputs"]["source sheet"] = {"path": str(chain.source), "sha256": _sha(chain.source)}
+    _w(run / "run_case_command.json", command)
+    chain_lines(run / "status.jsonl", [
+        {"stage": "fork", "run_id": None, "exit_code": 0},
+        {"stage": "basis", "run_id": Chain.BASIS, "exit_code": 0},
+        {"stage": "d0", "run_id": Chain.D0, "exit_code": 0},
+        {"stage": "loop", "run_id": Chain.LOOP, "exit_code": 0},
+        {"stage": "accept", "run_id": Chain.ACCEPT, "exit_code": 0},
+    ])
+    chain_lines(run / "agents" / "llm_calls.jsonl", [
+        {"call_id": c, "agent": a, "try": 1, "outcome": "accepted", "live": True}
+        for c, a in (("call-basis", "basis"), ("call-1", "builder"), ("call-2", "builder"))
+    ])
+    _w(run / AUDIT, {"hits": 0, "code_commit": CHAIN_COMMIT, "token_list_sha256": _text_sha(TOKENS)})
+    if before_export is not None:
+        before_export(chain)
+    base = chain.export()
+    record.edit("run_manifest.json", lambda d: d["invocations"][0]["launcher"].update(
+        plain_base=str(base), plain_base_sha256=_sha(base / "plain_base.json"),
+        base_sha256=_sha(base / "base.hsc"), workbook_sha256=_sha(chain.workbook),
+    ))
+    write_json(record.run / AUDIT, {"hits": 0, "code_commit": COMMIT, "token_list_sha256": _text_sha(TOKENS)})
+    return chain
+
+
+def links(result):
+    return {link["link"]: link for link in result["links"]}
+
+
+def link_text(result, link_id):
+    return " | ".join(links(result)[link_id]["details"])
+
+
+def test_a_run_of_record_passes_along_the_hash_chain(tmp_path):
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    result = record.check(git=ChainGit(chain))
+    assert result["chain_run"] == str(chain.run)  # by default the base folder's parent
+    failed = {k: v["details"] for k, v in links(result).items() if v["status"] != "pass"}
+    assert failed == {}, failed
+    assert result["passed"] is True
+    assert set(links(result)) == {1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13, "run ids", "record", "chain record", "audit"}
+    assert result["audit_sha256"] == {"the chain run": _sha(chain.run / AUDIT), "the search": _sha(record.run / AUDIT)}
+    info = result["chain_info"]
+    assert "fork_written_by: stage" in info and "values with origin user_added: 0" in info
+    assert "book: closed" in info and "M7 (review.json): not available" in info
+    assert any(line.startswith("label: case study developed with access") for line in info)
+    lines = rc.render(result)
+    assert lines[-1] == "PASS: run of record: YES" and "link 13 (the search's workbook): PASS" in lines
+
+
+def _set_launcher(**values):
+    return lambda r, c: r.edit("run_manifest.json", lambda d: d["invocations"][0]["launcher"].update(**values))
+
+
+def _rewrite(attribute, data):
+    from .test_plain_base import _w
+
+    return lambda r, c: _w(getattr(c, attribute), data)
+
+
+@pytest.mark.parametrize(
+    ("damage", "link_id", "words"),
+    [
+        (_set_launcher(workbook_sha256="0" * 64), 13, "the search's workbook is not the chain's"),
+        (_set_launcher(plain_base_sha256="0" * 64), 10, "plain_base.json is not the folder the search ran on"),
+        (_set_launcher(base_sha256="0" * 64), 10, "base.hsc is not the case the search ran on"),
+        (lambda r, c: (c.run / "base" / "handover.json").write_text("{}", encoding="utf-8"), 8, "plain_base check"),
+        (lambda r, c: (c.run / "fork" / "fork_input.json").write_text("{}", encoding="utf-8"), 1, "fork_input.json"),
+        (_rewrite("image", b"another drawing"), 1, "does not hash to plain_base.json's image.sha256"),
+        (_rewrite("answers", {"another": "sheet"}), 2, "answers: the file does not hash"),
+        (lambda r, c: (c.run / "fork" / "logs" / "step7_unit_view.json").write_text("{}", encoding="utf-8"), 3, "unit_view"),
+        (lambda r, c: (c.run / "fork" / "outputs" / "drawing.hsc").write_bytes(b"x"), 3, "inputs.hashes.case"),
+        (lambda r, c: c.basis.write_text(c.basis.read_text(encoding="utf-8") + " ", encoding="utf-8"), 4, "another basis_block.json"),
+        (lambda r, c: (c.d0.parent / "completed.hsc").write_bytes(b"x"), 5, "completed.hsc does not hash"),
+        (lambda r, c: c.write_log.write_text(c.write_log.read_text(encoding="utf-8") + "\n", encoding="utf-8"),
+         6, "not the one the checker judged"),
+        (lambda r, c: (c.run / "agents" / "model_pin.json").write_text("{}", encoding="utf-8"), 12, "model_pin.json"),
+        (lambda r, c: (c.run / "status.jsonl").write_text("", encoding="utf-8"), "run ids", "is not in status.jsonl"),
+        (lambda r, c: r.edit(AUDIT.as_posix(), lambda d: d.update(hits=3)), "audit", "reads 3 hits"),
+        (lambda r, c: r.edit(AUDIT.as_posix(), lambda d: d.update(token_list_sha256="0" * 64)), "audit", "token_list_sha256"),
+        (lambda r, c: (c.run / AUDIT).unlink(), "audit", "missing or unreadable"),
+    ],
+)
+def test_each_broken_link_fails(tmp_path, damage, link_id, words):
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    damage(record, chain)
+    result = record.check(git=ChainGit(chain))
+    assert links(result)[link_id]["status"] == "fail" and words in link_text(result, link_id), result["links"]
+    assert result["passed"] is False and rc.render(result)[-1] == "FAIL: run of record: NO (a step)"
+
+
+def test_a_run_not_on_dec7s_first_parent_history_fails_and_names_the_commit(tmp_path):
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    result = record.check(git=ChainGit(chain, dec7={COMMIT}))
+    assert f"not a commit of sprint/dec7: the chain run ran at {CHAIN_COMMIT}" in link_text(result, "chain record")
+    result = record.check(git=ChainGit(chain, dec7={CHAIN_COMMIT}))
+    assert f"not a commit of sprint/dec7: the search ran at {COMMIT}" in link_text(result, "chain record")
+
+
+@pytest.mark.parametrize(
+    ("change", "words"),
+    [
+        (lambda c: c.update(agents="off"), "does not hold --agents on and --live-llm"),
+        (lambda c: c.update(git_status=" M x.py"), "git_status is not empty"),
+    ],
+)
+def test_the_chain_run_must_be_a_run_of_record(tmp_path, change, words):
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+
+    def edit(chain):
+        command = json.loads((chain.run / "run_case_command.json").read_text(encoding="utf-8"))
+        change(command)
+        _w(chain.run / "run_case_command.json", command)
+
+    chain = chain_for(record, tmp_path, before_export=edit)
+    result = record.check(git=ChainGit(chain))
+    assert words in link_text(result, "chain record") and result["passed"] is False
+
+
+def test_a_call_without_an_accepted_live_try_fails(tmp_path):
+    from .test_plain_base import _lines as chain_lines
+
+    record = Record(tmp_path)
+
+    def not_live(chain):
+        chain_lines(chain.run / "agents" / "llm_calls.jsonl", [
+            {"call_id": "call-basis", "agent": "basis", "try": 1, "outcome": "accepted", "live": True},
+            {"call_id": "call-1", "agent": "builder", "try": 1, "outcome": "accepted", "live": False},
+            {"call_id": "call-2", "agent": "builder", "try": 1, "outcome": "rejected", "live": True},
+        ])
+
+    chain = chain_for(record, tmp_path, before_export=not_live)
+    result = record.check(git=ChainGit(chain))
+    assert "calls without an accepted live try in agents/llm_calls.jsonl: call-1, call-2" in link_text(result, "chain record")
+
+
+def test_a_fallback_of_the_builder_fails_and_one_of_the_reviewer_is_printed(tmp_path):
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path, keep_fallback=True)
+    result = record.check(git=ChainGit(chain))
+    assert "a fallback of the builder agent (rejected_3)" in link_text(result, "chain record")
+
+    record = Record(tmp_path / "second")
+
+    def reviewer(chain):
+        (chain.run / "agents" / "builder_call-9.json").unlink()
+        _w(chain.run / "agents" / "reviewer_call-8.json", {"agent": "reviewer", "call_id": "call-8",
+                                                           "source": "fallback", "fallback_reason": "timeout"})
+
+    chain = chain_for(record, tmp_path / "second", keep_fallback=True, before_export=reviewer)
+    result = record.check(git=ChainGit(chain))
+    assert links(result)["chain record"]["status"] == "pass", result["links"]
+    assert "a fallback of the reviewer agent (timeout)" in link_text(result, "chain record")
+
+
+def test_a_bench_check_or_a_bench_base_fails_link_7(tmp_path):
+    from . import a_s1_helpers as h
+
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    acceptance = chain.run / "base" / "acceptance.json"
+    data = json.loads(acceptance.read_text(encoding="utf-8"))
+    data["inputs"]["inputs_check"] = "bench"
+    acceptance.write_text(json.dumps(data), encoding="utf-8")
+    assert 'a "bench" check of the checker' in link_text(record.check(git=ChainGit(chain)), 7)
+
+    other = Record(tmp_path / "second")
+    bench = h.write_base(tmp_path / "second" / "runs" / "bench_1", "bench_base")  # producer.stage d1
+    other.edit("run_manifest.json", lambda d: d["invocations"][0]["launcher"].update(
+        plain_base=str(bench), plain_base_sha256=_sha(bench / "plain_base.json"), base_sha256=_sha(bench / "base.hsc")))
+    result = other.check(git=ChainGit(chain))
+    assert result["chain_run"] == str(bench.parent)
+    assert "producer.stage is 'd1': a bench base" in link_text(result, 7) and result["passed"] is False
+
+
+def test_the_users_sheet_is_checked_against_freeze_md_at_the_runs_commit(tmp_path):
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    git = ChainGit(chain, freeze=freeze_text(chain.answers, chain.source))
+    result = record.check(git=git)
+    assert link_text(result, "record") == (
+        f"workbook: {chain.workbook.name} is in no row of FREEZE.md's table of the custodian's inputs at {CHAIN_COMMIT[:12]}"
+    )
+    assert ["show", f"{CHAIN_COMMIT}:{rc.FREEZE_FILE}"] in git.asked
+
+
+def test_an_input_on_the_bench_list_or_in_the_hand_sheet_folder_fails(tmp_path):
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+
+    def bench_input(chain):
+        moved = _w(chain.root / "runs" / "bench_case" / "answers.json", chain.answers.read_bytes())
+        hand = _w(chain.root / "docs" / "made_up" / "oracle_x" / "source.json", chain.source.read_bytes())
+        crop = _w(chain.root / "docs" / "made_up" / "oracle_x" / "crop.png", chain.image.read_bytes())
+        command = json.loads((chain.run / "run_case_command.json").read_text(encoding="utf-8"))
+        command["inputs"]["answers"]["path"] = str(moved)
+        command["inputs"]["source sheet"]["path"] = str(hand)
+        command["inputs"]["image"]["path"] = str(crop)  # the one image the rule excepts
+        _w(chain.run / "run_case_command.json", command)
+
+    chain = chain_for(record, tmp_path, before_export=bench_input)
+    text = link_text(record.check(git=ChainGit(chain)), "record")
+    assert "answers: " in text and "lies under the bench path runs/bench_case/" in text
+    assert "source sheet: " in text and "lies under docs/made_up/oracle_x/" in text
+    assert "image:" not in text and "sprint/some-branch" not in text
+
+
+def test_a_workbook_row_keyed_by_the_case_or_a_unit_tag_fails(tmp_path):
+    """USER_SHEET.md, section 1, rule 3, on the shipped template (which still holds rows
+    written for one case until P12b): the values are taken from the template itself."""
+    from . import a_s1_helpers as h
+
+    (tmp_path / "wb").mkdir()
+    workbook = h.workbook(tmp_path / "wb")
+    keys = rc._workbook_keys(workbook)
+    scope = next((v for where, v in keys if where.endswith(".scope") and v.strip()), None)
+    tag = next((v for where, v in keys if not where.endswith(".scope") and rc._tag_like(v)), None)
+    if scope is None or tag is None:
+        pytest.skip("the template holds no row written for a case (P12b)")
+    for n, (case, unit_name, keyed) in enumerate(((scope, "Q-7", scope), ("standin", tag, tag))):
+        record = Record(tmp_path / str(n))
+
+        def real_workbook(chain, case=case):
+            chain.workbook.write_bytes(workbook.read_bytes())
+            command = json.loads((chain.run / "run_case_command.json").read_text(encoding="utf-8"))
+            command["case"] = case
+            command["inputs"]["workbook"]["sha256"] = _sha(chain.workbook)
+            (chain.run / "run_case_command.json").write_text(json.dumps(command), encoding="utf-8")
+
+        chain = chain_for(record, tmp_path / str(n), before_export=real_workbook, unit_name=unit_name)
+        result = record.check(git=ChainGit(chain))
+        text = link_text(result, "record")
+        assert f"is keyed by {keyed!r} (the case or a unit tag of the drawing)" in text, (case, unit_name)
+        assert links(result)[3]["status"] == "pass"  # the fork record is intact: only the workbook fails
+
+
+def test_without_a_chain_run_the_check_fails(tmp_path):
+    record = Record(tmp_path)
+    result = record.check()
+    assert [link["link"] for link in result["links"]] == ["chain"] and result["passed"] is False
+    assert "the launcher names no base folder" in link_text(result, "chain")
+    result = record.check(chain_run=tmp_path / "nowhere")
+    assert "is not a folder" in link_text(result, "chain")

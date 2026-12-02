@@ -316,6 +316,9 @@ def test_the_launcher_end_to_end(tmp_path, arm, seed):
     assert gate_record["protected_before"] == before
     assert invocation["launcher"]["marker"] == str(case.marker)
     assert invocation["launcher"]["command"] == "run_search.run"
+    # link 13 of the hash chain: the file that --workbook names (STRUCTURE.md 3.3)
+    assert invocation["launcher"]["workbook"] == str(case.workbook)
+    assert invocation["launcher"]["workbook_sha256"] == hashlib.sha256(case.workbook.read_bytes()).hexdigest()
     assert any("unchanged" in o for o in case.output)
 
 

@@ -1232,6 +1232,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "plain_base": str(base.folder),
             "plain_base_sha256": base.index_sha256,
             "base_sha256": base.base_sha256,
+            "workbook": str(a["workbook"]),
+            "workbook_sha256": loaded.workbook_sha256,  # link 13 of the hash chain
             "variables": str(a["variables"]),
             "variables_sha256": variables_sha256,
             "deadline_min": deadline_min,
