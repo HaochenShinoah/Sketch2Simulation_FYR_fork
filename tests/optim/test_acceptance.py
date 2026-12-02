@@ -14,8 +14,11 @@ import pytest
 from sketch2sim.optim import acceptance as ac
 from sketch2sim.optim import gate
 
+from . import a_s1_helpers as h
 from . import fake_hysys as fake
 from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+
+h.require_cost_engine()  # the checker's command imports the launcher (D3)
 
 # -- one made-up flowsheet: pump, heater, mixer, a substituted reactor, a column, a Recycle --
 

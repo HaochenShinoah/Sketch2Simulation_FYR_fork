@@ -18,7 +18,10 @@ from sketch2sim.optim import acceptance as acc
 from sketch2sim.optim.hysys.com_facts import load_registry
 from tools.bench import acceptance_bench as bench
 
+from . import a_s1_helpers as h
 from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+
+h.require_cost_engine()  # the bench script's command imports the launcher (D3)
 
 STATE = {
     "operations": {"MIX-1": "mixerop", "HX-2": "heaterop", "COL-1": "distillation", "RCY-A": "recycle", "RCY-B": "recycle"},

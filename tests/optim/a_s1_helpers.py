@@ -21,6 +21,35 @@ from sketch2sim.optim.variables import parse_variables
 
 from . import fake_hysys as fake
 
+COST_ENGINE = "sketch2sim.optim.cost_engine"
+WITHOUT_COST_ENGINE = (
+    "A-S2's sketch2sim/optim/cost_engine.py is not on this tree, and the launcher imports it "
+    "(amendment 19, 19.3, D3): this file skips here as a whole and runs in the build"
+)
+"""The reason of the skip of :func:`require_cost_engine`."""
+
+
+def require_cost_engine() -> None:
+    """Skip the calling test module as a whole where the tree has no A-S2's
+    ``sketch2sim/optim/cost_engine.py``, which the launcher imports (amendment 19, 19.3,
+    D3; the advising session's ruling of 2 Dec 2026): on ``sprint/a-s1-launcher`` alone the
+    files that need the launcher skip, with :data:`WITHOUT_COST_ENGINE`, and the build runs
+    them."""
+    import importlib.util
+
+    import pytest
+
+    if importlib.util.find_spec(COST_ENGINE) is None:
+        pytest.skip(WITHOUT_COST_ENGINE, allow_module_level=True)
+
+
+def launcher() -> Any:
+    """The launcher module ``run_search``, after :func:`require_cost_engine`."""
+    require_cost_engine()
+    from sketch2sim.optim import run_search
+
+    return run_search
+
 CS4_FILE = Path(__file__).parent / "fixtures" / "cs4_inputs" / "variables.json"
 TEE = "Tee from V-102 (overhead)"
 BEDS = {"R-101 Bed 1": "R-101 Bed 1 Outlet", "R-101 Bed 2": "Reactor Effluent"}

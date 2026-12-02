@@ -24,13 +24,14 @@ import pytest
 
 from sketch2sim.optim import gate, monitor, paper_log
 from sketch2sim.optim import plain_base as pb
-from sketch2sim.optim import run_search as rs
 from sketch2sim.optim.engine.hypervolume import hypervolume
 from sketch2sim.optim.evaluator import SEARCH_ORIGINS, EvaluatorStop, Ledger
 
 from . import a_s1_helpers as h
 from . import fake_hysys as fake
 from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+
+rs = h.launcher()  # the whole file skips where the tree has no A-S2's cost_engine.py (D3)
 
 OBJECTIVES = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 HELD = ("purge", "H2_to_tol_fresh", "T101_rec", "T101_P", "R101_V1", "R101_V2")
