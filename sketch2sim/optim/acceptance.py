@@ -1151,7 +1151,12 @@ def judge(
     reasons = [] if not inputs_problems else [MISMATCH]
     accepted = lines_pass and not inputs_problems
     bench = benchmark(before, places, gate_nopin, basis_block)
-    searchable = bool(gate_pin) and gate_pin.get("status") == "ok"
+    from sketch2sim.optim.plain_base import balance_only
+
+    # ACCEPTANCE.md, section 3, point 4 (option (a), section 8, entry 5): a gate with the pin
+    # that fails on the label "balance" alone is searchable; SEARCHABLE then prints the
+    # label beside the gate's status, and the label stays in "gate" to be counted
+    searchable = bool(gate_pin) and (gate_pin.get("status") == "ok" or balance_only(gate_pin))
     if not accepted:
         code = EXIT_NOT_ACCEPTED
     else:

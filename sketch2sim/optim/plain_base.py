@@ -873,9 +873,32 @@ class PlainBase:
             raise PlainBaseError(f"{self.folder / INDEX} changed since it was checked")
 
 
+def balance_only(record: Any) -> bool:
+    """Whether a gate record fails on the label ``balance`` alone (``ACCEPTANCE.md``,
+    section 3, point 4, and section 8, entry 5: Haochen's word of 2 Dec, about 16:50, option
+    (a); amendment 18, K7). Its status is ``failed`` and its label ``balance``, so by the
+    gate's precedence (``gate.LABEL_PRECEDENCE``) no label before ``balance`` applies; and
+    neither label after it does: the pin's purity is not read as unmet
+    (``hidden.purity_spec_met`` is not False: ``spec_not_met``) and the product flow is not
+    ``gate.no_product`` (``no_product``). Such a base is taken by :func:`check_folder`, by
+    ``export`` and by the search; the label stays in its records, to be counted."""
+    if not isinstance(record, Mapping):
+        return False
+    if record.get("status") != "failed" or record.get("failure_label") != "balance":
+        return False
+    hidden = record.get("hidden") if isinstance(record.get("hidden"), Mapping) else {}
+    if hidden.get("purity_spec_met") is False:
+        return False
+    flow = hidden.get("product_flow_kgmole_h")
+    if isinstance(flow, (int, float)) and not isinstance(flow, bool) and gate.no_product(flow):
+        return False
+    return True
+
+
 def check_folder(path: str | os.PathLike[str]) -> PlainBase:
     """Read a plain base folder and check all of it; raise :class:`PlainBaseError` with
-    every problem found."""
+    every problem found. Its gate record reads ``ok``, or fails on the label ``balance``
+    alone (:func:`balance_only`), and the index's ``gate_status`` is that record's status."""
     folder = Path(path)
     if not folder.is_dir():
         raise PlainBaseError(f"{folder} is not a folder")
@@ -919,8 +942,10 @@ def check_folder(path: str | os.PathLike[str]) -> PlainBase:
         and _HEX64.fullmatch(index["manifest_sha256"])
     ):
         problems.append(f"{INDEX}: manifest_sha256 is 64 lowercase hex digits")
-    if index["gate_status"] != "ok":
+    if index["gate_status"] not in ("ok", "failed"):
         problems.append(f"{INDEX}: gate_status is {index['gate_status']!r}, not 'ok'")
+    # "failed" is decided with the gate record below: only a gate that fails on the label
+    # "balance" alone is taken (balance_only; ACCEPTANCE.md, section 3, point 4)
     _exact_keys(index["product"], PRODUCT_KEYS, f"{INDEX} product", problems)
     if index["files"] != dict(FILES):
         problems.append(f"{INDEX}: files is exactly {dict(FILES)}")
@@ -993,9 +1018,21 @@ def check_folder(path: str | os.PathLike[str]) -> PlainBase:
             problems.append(
                 f"{INDEX} product: stream and component are gate_inputs.json's product"
             )
-    if files["gate_record"].get("status") != "ok":
+    record = files["gate_record"]
+    if record.get("status") != "ok" and not balance_only(record):
         problems.append(
-            f"gate_record.json: status is {files['gate_record'].get('status')!r}, not 'ok'"
+            f"gate_record.json: status is {record.get('status')!r}, not 'ok'"
+            + (
+                f" (its label {record.get('failure_label')!r}: a failed gate is taken only on "
+                "the label 'balance' alone)"
+                if record.get("status") == "failed"
+                else ""
+            )
+        )
+    if index["gate_status"] != record.get("status"):
+        problems.append(
+            f"{INDEX}: gate_status is {index['gate_status']!r}, but gate_record.json's "
+            f"status is {record.get('status')!r}"
         )
     if files["d0_record"].get("run_name") == FULL_STUDY_NAME:
         problems.append(f"d0_record.json: run_name is {FULL_STUDY_NAME!r}")

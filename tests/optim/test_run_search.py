@@ -1983,6 +1983,28 @@ def test_the_dry_run_checks_everything_and_starts_no_hysys(tmp_path):
     assert case.manifest()["invocations"][-1]["ended"].startswith("dry run")
 
 
+def test_the_search_takes_a_base_whose_gate_fails_on_balance_alone(tmp_path):
+    # ACCEPTANCE.md, section 3, point 4, option (a) (amendment 18, K7): the search's own check
+    # of its base (plain_base.check_folder) takes it; any other failed label is refused (exit 7)
+    balance_only = {
+        "status": "failed",
+        "failure_label": "balance",
+        "hidden": {"balance_rel_error": 3e-4, "purity_spec_met": True, "product_flow_kgmole_h": 4.0},
+    }
+    case = Case(tmp_path)
+    case.base = h.write_base(case.tmp, "balance_base", gate_record=balance_only)
+    assert case.run(dry_run=True) == 0, case.output
+    (tmp_path / "other").mkdir()
+    other = Case(tmp_path / "other")
+    other.base = h.write_base(other.tmp, "plain_base_ok")  # a good base, then a bad record
+    h.rewrite(other.base, "gate_record.json", {"status": "failed", "failure_label": "sentinel", "hidden": {}})
+    index = h.read(other.base, pb.INDEX)
+    index["gate_status"] = "failed"
+    h.rewrite(other.base, pb.INDEX, index)
+    assert other.run(dry_run=True) == rs.EXIT_BASE
+    assert any("taken only on the label 'balance' alone" in o for o in other.output), other.output
+
+
 def test_the_dry_run_reports_a_changed_protected_file(tmp_path, monkeypatch):
     case = Case(tmp_path)
     real = rs.LightGate.write

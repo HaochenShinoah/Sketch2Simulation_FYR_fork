@@ -274,11 +274,37 @@ def test_a_claim_that_is_not_gate_inputs_is_a_problem(tmp_path):
 # -- the benchmark list, converged only, searchable -----------------------------------------------
 
 
-def test_searchable_follows_the_gate_with_the_pin():
-    result = verdict(gate_pin={"status": "failed", "failure_label": "balance", "hidden": {}})
+@pytest.mark.parametrize("label", ["sentinel", "spec_not_met", "over_specified", "column_unconverged"])
+def test_searchable_follows_the_gate_with_the_pin(label):
+    result = verdict(gate_pin={"status": "failed", "failure_label": label, "hidden": {}})
     assert result["accepted"] is True and result["searchable"] is False
     assert result["exit"] == ac.EXIT_NOT_SEARCHABLE
-    assert ac.render(result)[3].endswith("gate with the pin: failed balance")
+    assert ac.render(result)[3].endswith(f"gate with the pin: failed {label}")
+
+
+BALANCE_ONLY = {
+    "status": "failed",
+    "failure_label": "balance",
+    "hidden": {"balance_rel_error": 3e-4, "purity_spec_met": True, "product_flow_kgmole_h": 4.0},
+}
+
+
+@pytest.mark.parametrize(
+    ("hidden_change", "searchable"),
+    [({}, True), ({"purity_spec_met": None}, True), ({"purity_spec_met": False}, False), ({"product_flow_kgmole_h": 0.0}, False)],
+    ids=["balance-alone", "no-pin-read", "and-spec-not-met", "and-no-product"],
+)
+def test_a_gate_with_the_pin_that_fails_on_balance_alone_is_searchable(hidden_change, searchable):
+    # ACCEPTANCE.md, section 3, point 4, option (a) (section 8, entry 5; amendment 18, K7)
+    pin = copy.deepcopy(BALANCE_ONLY)
+    pin["hidden"].update(hidden_change)
+    result = verdict(gate_pin=pin)
+    assert result["accepted"] is True and result["searchable"] is searchable
+    assert result["exit"] == (ac.EXIT_ACCEPTED if searchable else ac.EXIT_NOT_SEARCHABLE)
+    assert result["gate"]["with_pin"] == {"status": "failed", "failure_label": "balance"}  # counted
+    line = ac.render(result)[3]
+    assert line.startswith(f"SEARCHABLE: {'yes' if searchable else 'no'}")
+    assert line.endswith("gate with the pin: failed balance")  # the label beside the status
 
 
 @pytest.mark.parametrize(
