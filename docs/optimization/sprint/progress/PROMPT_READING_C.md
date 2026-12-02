@@ -1,4 +1,4 @@
-State: Reading 1 · commit c75d50c · on item 4 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a1_variables.py); items 1–3 done · 2026-12-02 20:30:48 +00:00
+State: Reading 1 · commit c75d50c · on item 5 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a2_strategy.py); items 1–4 done · 2026-12-02 20:31:45 +00:00
 
 # Prompt reading, machine C
 
@@ -10,7 +10,7 @@ cs4 values the readings are judged against, from recall (rounding may be off): r
 
 Commit of sprint/int-gen-1 read: c75d50c (the brief gave paths at the build 5da8789; every item exists at c75d50c at the same path).
 
-How the files were read: the Markdown and CSV files were read whole, by full path. In the Python files only the text that reaches the model was read (prompt text, user-message template, answer-schema descriptions), the names those texts put in from the same file, and the lines that assemble them.
+How the files were read: the Markdown and CSV files were read whole, by full path. In the Python files only the text that reaches the model was read (prompt text, user-message template, answer-schema descriptions), the names those texts put in from the same file, and the lines that assemble them. To find those lines without reading the rest, each Python file was first outlined by a stand-alone script in the session's scratch folder (Python's ast parser, run with py -3 -I on the one file by full path; it imports nothing from the project and prints only names and line ranges, no text or comments); then the prompt lines were read by line range.
 
 A rule that computes its value from the drawing's own data (for example "about twice the minimum number of stages") is not counted as a hint even when it would reproduce cs4's number on cs4: it gives each drawing its own value. A fixed number, range, choice or shape that lands on cs4's is counted.
 
@@ -57,3 +57,13 @@ Hint 3.1 (layout, weak)
 Looked at, not counted: the checker lines "B1 to B5" and "M1 to M6" are named without values. "a Recycle near its limit" and the other concern rules are general.
 
 Verdict: 1 hint
+
+### Item 4. SYSTEM_PROMPT in sketch2sim\optim\agents\a1_variables.py
+
+Last commit that changed it: fd2a1dd
+
+Read: SYSTEM_PROMPT (lines 807–821, an f-string) and the one name it puts in from the same file, ABSOLUTE_ZERO_C (line 147, -273.15).
+
+Looked at, not counted: the example "a cooling-water temperature beside a cooler outlet temperature" fits cs4's water-cooled coolers but fits nearly every flowsheet. "A reactor bed's variable is its volume in m3, written as the tube length ..." applies only when a bed exists and carries no value.
+
+Verdict: no hint found
