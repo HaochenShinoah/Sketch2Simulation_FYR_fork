@@ -1,6 +1,6 @@
 # SUITES_C: the suite runner on machine C
 
-STATE (2026-12-02 20:09 UTC): last commit tested: 5da8789 (run 1: 9217 passed, 122 failed, 4 skipped, 6 errors; ended 19:46:08 UTC); suite running: yes (5da8789 run 2, with `-rfE --tb=line --basetemp=C:\work\t_c`, started 20:07:14 UTC; log and clock file `logs\suites_5da8789_run2.*` in `C:\work\wt_c_suites_run`); next round: about 21:20 UTC.
+STATE (2026-12-02 20:52 UTC): last commit tested: 5da8789 (run 2, with `-rfE --tb=line --basetemp=C:\work\t_c`: 9090 passed, 120 failed, 4 skipped, 135 errors; ended 20:45:27 UTC); suite running: no; next round: about 21:25 UTC.
 
 The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on each new head of `sprint/int-gen-1` and writes only this note. It starts no HYSYS, makes no model call, installs nothing and judges nothing: a failed test is a line here.
 
@@ -15,12 +15,310 @@ The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on ea
 
 ## Results (newest first)
 
-### 5da8789, run 2 (with `-rfE --tb=line --basetemp=C:\work\t_c`): running
+### 5da8789, run 2 (with `-rfE --tb=line --basetemp=C:\work\t_c`): 9090 passed, 120 failed, 4 skipped, 135 errors
 
-- Commit: 5da8789c48f13ebcdade599a9760a40d7a324ba3, the same commit as run 1 below. Run again because run 1 still shows the failures on long paths (the advising session's word through Haochen). `git status` of the run folder before the run: detached at that commit, working tree clean.
+- Commit: 5da8789c48f13ebcdade599a9760a40d7a324ba3, the same commit as run 1 below. Run again because run 1 still shows the failures on long paths (the advising session's word through Haochen). `git status` of the run folder: detached at that commit and clean, before and after the run.
 - C-R's marker `logs\notes_C\HYSYS_IN_USE_C-R.md`: absent at 20:06 UTC. No other Python process was running on machine C when the run started.
 - `tools\bench\cs4_settings\optim_settings.xlsx`: it exists in the run folder at 5da8789, and git tracks it at that commit. It is also in the tree of 7446ff5. Checked at 20:07 UTC with `Test-Path`, `git ls-files` and `git cat-file -e`.
-- Start: 2026-12-02 20:07:14 UTC. End: running.
+- Start: 2026-12-02 20:07:14 UTC. End: 2026-12-02 20:45:27 UTC. Both read from the clock by the command line.
+- pytest's last line: `120 failed, 9090 passed, 4 skipped, 256 warnings, 135 errors in 2287.89s (0:38:07)`. Exit code 1.
+- Against run 1 (the last result: the same commit, with pytest's default temp folder):
+  - 192 tests fail or err in run 2 that passed in run 1; the list below marks them "new". 185 are in seven `test_m2_*` files (73 in `test_m2_driver.py`, 42 in `test_m2_run6_evidence.py`, 33 in `test_m2_run6_first_e1_material.py`, 30 in `test_m2_first_e1_attestation.py`, 5 in `test_m2_first_e1_driver.py`, 1 in `test_m2_first_e1_attempt2.py`, 1 in `test_m2_run4_evidence.py`), 4 in `test_full_study_store_regression_receipt.py` and 3 in `test_capex_evaluator_integration.py`.
+  - 65 tests that failed or erred in run 1 do not in run 2: 33 in `test_nominal_report.py`, 15 in `test_pareto_run.py`, 12 in `test_scenario_run.py`, 3 in `test_capex_gap_reporting.py`, 1 in `test_scenario_evidence.py` and 1 in `test_run_search.py` (`test_a_flat_plain_base_end_to_end_through_f1_and_f2[True]`).
+  - 20 fail or err in both runs, with another status or exception: 18 failed in run 1 (7 with `AssertionError`, 11 with `MissingSource`) and err at setup in run 2 with `AssertionError`; of the other 2, both failed in both runs, one went from `MissingSource` to `AssertionError` and one from `AssertionError` to `FileNotFoundError`.
+- Where they are. All 255 (120 failed, 135 errors, all at setup) are in `tests\optim`. None is in `tests\paper`.
+
+| File | Failed | Errors (at setup) |
+|---|---|---|
+| tests/optim/test_capex_evaluator_integration.py | 3 | |
+| tests/optim/test_capex_gap_reporting.py | 2 | 6 |
+| tests/optim/test_full_study_store_regression_receipt.py | 4 | |
+| tests/optim/test_m2_deferred_run3.py | 3 | |
+| tests/optim/test_m2_driver.py | 73 | |
+| tests/optim/test_m2_first_e1_attempt2.py | | 1 |
+| tests/optim/test_m2_first_e1_attempt3.py | 1 | |
+| tests/optim/test_m2_first_e1_attestation.py | | 35 |
+| tests/optim/test_m2_first_e1_driver.py | | 12 |
+| tests/optim/test_m2_run4_evidence.py | 1 | |
+| tests/optim/test_m2_run6_evidence.py | 2 | 48 |
+| tests/optim/test_m2_run6_first_e1_material.py | | 33 |
+| tests/optim/test_nominal_report.py | 4 | |
+| tests/optim/test_pareto_run.py | 2 | |
+| tests/optim/test_scenario_evidence.py | 7 | |
+| tests/optim/test_scenario_run.py | 18 | |
+| Total | 120 | 135 |
+
+- The exception at the end: `AssertionError` 218 (89 failed, 129 errors), `FileNotFoundError` 37 (31 failed, 6 errors). No `MissingSource`.
+- The `FileNotFoundError` codes: all 37 are WinError 3 (path not found). 36 of the messages name a path under `C:\work\t_c\`, 272 to 554 characters long; one names no path.
+- The `AssertionError` texts: the first 200 characters of each, taken from the E lines of the final exception as `--tb=line` prints them (`\n` stands for a line break in the message). 212 of the 218 carry the same text, Q1. No test of run 1 ended with that text. The list below names the quote of each test.
+
+```text
+Q1 (212: 129 errors at setup, 83 failed at tests\optim\test_m2_driver.py:69): AssertionError: M2 test reached a protected original
+Q2 (3: 3 failed at tests\optim\test_m2_deferred_run3.py:231): AssertionError: Traceback (most recent call last):\n  File "C:\work\wt_c_suites_run\tests\optim\test_m2_deferred_run3.py", line 15, in <module>\n    import pytest\nModuleNotFoundError: No module named
+Q3 (1: 1 failed at tests\optim\test_scenario_run.py:402): AssertionError: Regex pattern did not match.\nExpected regex: 'fixture interruption'\nActual message: "[WinError 3] 系统找不到指定的路径。: 'C:\\\\work\\\\t_c\\\\test_recover_interrupted_impor0\\\\cs4_v12\\\\sea
+Q4 (1: 1 failed at tests\optim\test_scenario_run.py:724): AssertionError: Regex pattern did not match.\nExpected regex: 'did not return'\nActual message: "[WinError 3] 系统找不到指定的路径。: 'C:\\\\work\\\\t_c\\\\test_interrupted_e2_has_item_t0\\\\cs4_v12\\\\search\\\
+Q5 (1: 1 failed at tests\optim\test_scenario_run.py:829): AssertionError: Regex pattern did not match.\nExpected regex: 'completion time'\nActual message: "[WinError 3] 系统找不到指定的路径。: 'C:\\\\work\\\\t_c\\\\test_sealed_e2_with_interrupte0\\\\cs4_v12\\\\search\\
+```
+
+- Every failed test and every error, by its full name, with its exception, the quote of an `AssertionError`, and "new" where it passed in run 1:
+
+```text
+FAILED tests/optim/test_capex_evaluator_integration.py::test_public_first_e1_compares_only_the_shared_physical_measurements[historical] | AssertionError [Q1] | new
+FAILED tests/optim/test_capex_evaluator_integration.py::test_public_first_e1_compares_only_the_shared_physical_measurements[purchase-specific] | AssertionError [Q1] | new
+FAILED tests/optim/test_capex_evaluator_integration.py::test_public_m2_dispatches_full_study_and_classifies_only_shared_quantities | AssertionError [Q1] | new
+FAILED tests/optim/test_capex_gap_reporting.py::test_legacy_w9_replays_a_sealed_assessment_after_a_later_gap | FileNotFoundError (WinError 3; path length 516)
+FAILED tests/optim/test_capex_gap_reporting.py::test_a_gap_present_at_the_original_search_survives_w9_only_recovery | FileNotFoundError (WinError 3; path length 516)
+FAILED tests/optim/test_full_study_store_regression_receipt.py::test_first_e1_interruption_at_atomic_publication[before] | AssertionError [Q1] | new
+FAILED tests/optim/test_full_study_store_regression_receipt.py::test_first_e1_interruption_at_atomic_publication[after] | AssertionError [Q1] | new
+FAILED tests/optim/test_full_study_store_regression_receipt.py::test_incomplete_first_e1_closes_its_failed_regression_in_the_same_write | AssertionError [Q1] | new
+FAILED tests/optim/test_full_study_store_regression_receipt.py::test_search_reads_the_first_receipt_and_keeps_its_own_account_separate | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_deferred_run3.py::test_fresh_process_import_boundary[first-e1] | AssertionError [Q2]
+FAILED tests/optim/test_m2_deferred_run3.py::test_fresh_process_import_boundary[verify-first] | AssertionError [Q2]
+FAILED tests/optim/test_m2_deferred_run3.py::test_fresh_process_import_boundary[producer-first] | AssertionError [Q2]
+FAILED tests/optim/test_m2_driver.py::test_admission_and_real_source_separation | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_substitute_each_artifact_after_host_pinned_it[base.hsc] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_substitute_each_artifact_after_host_pinned_it[d1_record.json] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_substitute_each_artifact_after_host_pinned_it[match_report.json] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_substitute_each_artifact_after_host_pinned_it[validator_report.json] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_substitute_each_artifact_after_host_pinned_it[spec_manifest.json] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_substitute_each_artifact_after_host_pinned_it[gate_record.json] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_substitute_each_artifact_after_host_pinned_it[summary.json] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_substitute_each_artifact_after_host_pinned_it[run3.jsonl] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_host_exit_and_custody_are_independent[changes0] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_host_exit_and_custody_are_independent[changes1] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_host_exit_and_custody_are_independent[changes2] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_host_exit_and_custody_are_independent[changes3] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_host_exit_and_custody_are_independent[changes4] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_host_exit_and_custody_are_independent[changes5] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_host_exit_and_custody_are_independent[changes6] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_host_exit_and_custody_are_independent[changes7] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[summary.json-route0-9] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[summary.json-route1-False] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[summary.json-route2-11] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[summary.json-route3-value3] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[summary.json-route4-3] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[summary.json-route5-planned law] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[summary.json-route6-value6] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[summary.json-route7-value7] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[d1_record.json-route8-held] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[d1_record.json-route9--32767] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[d1_record.json-route10-a different set] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[match_report.json-route11-False] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[validator_report.json-route12-unknown] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[summary.json-route13-value13] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[summary.json-route14-0] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[validator_report.json-route15-value15] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_semantic_conflict_refused_even_when_pinned[match_report.json-route16--1] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_standin_source_substitution_is_rejected_at_admission_and_reuse[D1_planner_source] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_standin_source_substitution_is_rejected_at_admission_and_reuse[D1_executor_source] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_synthetic_release_cannot_authorize_a_native_receipt | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_late_alarm_and_exclusive_copy | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_reconstruct_plan_through_original_inputs_without_oracle | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_source_change_after_admission_and_alias_refused | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[profile] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[sources] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[oracle] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[oracle-path] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[208] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[bed] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[snapshot] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[gate-name] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[validator-stop] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[validator-entry] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[not-checked] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[rate-basis] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_producer_checks_resist_self_consistent_report_edits[observed-void] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_interrupted_working_copy_never_becomes_final_and_a_retry_preserves_it | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_workbook_parser_gets_original_checked_bytes | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_run_specific_oracle_copy_chain[registration] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_run_specific_oracle_copy_chain[d1] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_run_specific_oracle_copy_chain[preflight-as-registration] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_pinned_source_inputs_reassemble_the_emitted_manifest[source_manifest] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_pinned_source_inputs_reassemble_the_emitted_manifest[completion] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_standin_registry_binding_uses_the_published_file | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_retired_disabled_source_is_refused_even_if_both_hash_claims_match[False] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_retired_disabled_source_is_refused_even_if_both_hash_claims_match[True] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_registered_run3_custody_and_per_block_bounds_remain_independent[missing-host-uuid] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_registered_run3_custody_and_per_block_bounds_remain_independent[wrong-host-uuid] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_registered_run3_custody_and_per_block_bounds_remain_independent[wrong-version-uuid] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_registered_run3_custody_and_per_block_bounds_remain_independent[missing-registered-copy] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_registered_run3_custody_and_per_block_bounds_remain_independent[internal-as-registered] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_registered_run3_custody_and_per_block_bounds_remain_independent[inclusive-as-main] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_registered_run3_custody_and_per_block_bounds_remain_independent[disabled-profile] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_registered_run3_custody_and_per_block_bounds_remain_independent[changed-deadline] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_registered_run3_custody_and_per_block_bounds_remain_independent[canonical-registry] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_driver.py::test_registered_run3_custody_and_per_block_bounds_remain_independent[changed-registry-pin] | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_first_e1_attempt3.py::test_third_science_and_m2_spend_the_same_c0_point_only_once | AssertionError [Q1]
+FAILED tests/optim/test_m2_run4_evidence.py::test_run3_reader_retains_its_historical_reconstruction | AssertionError [Q1] | new
+FAILED tests/optim/test_m2_run6_evidence.py::test_two_public_standin_purposes_preserve_d15_and_paid_accounting | AssertionError [Q1]
+FAILED tests/optim/test_m2_run6_evidence.py::test_verified_host_declarations_do_not_import_historical_science_into_m2 | FileNotFoundError (WinError 3)
+FAILED tests/optim/test_nominal_report.py::test_external_candidate_attempt_and_selection_retrievable_from_published_receipt | FileNotFoundError (WinError 3; path length 272)
+FAILED tests/optim/test_nominal_report.py::test_rendered_native_conventions_from_a_real_f1_front_and_stored_w9_attempts[-2.5-True] | FileNotFoundError (WinError 3; path length 272)
+FAILED tests/optim/test_nominal_report.py::test_rendered_native_conventions_from_a_real_f1_front_and_stored_w9_attempts[200.0-False] | FileNotFoundError (WinError 3; path length 272)
+FAILED tests/optim/test_nominal_report.py::test_report_and_basis_show_the_estimate_bound_to_the_stored_study | FileNotFoundError (WinError 3; path length 544)
+FAILED tests/optim/test_pareto_run.py::test_cli_reports_the_estimate_used_by_f2[verified] | FileNotFoundError (WinError 3; path length 554)
+FAILED tests/optim/test_pareto_run.py::test_cli_reports_the_estimate_used_by_f2[research] | FileNotFoundError (WinError 3; path length 554)
+FAILED tests/optim/test_scenario_evidence.py::test_distinct_source_and_target_receipt_survives_replacement | FileNotFoundError (WinError 3; path length 476)
+FAILED tests/optim/test_scenario_evidence.py::test_all_three_tolerances_change_observed_feasibility_and_report_choices | FileNotFoundError (WinError 3; path length 474)
+FAILED tests/optim/test_scenario_evidence.py::test_previous_native_receipt_is_retrievable_without_inheriting_old_acceptance | FileNotFoundError (WinError 3; path length 476)
+FAILED tests/optim/test_scenario_evidence.py::test_qualified_study_keeps_its_original_bytes_through_portable_w9_receipt | FileNotFoundError (WinError 3; path length 480)
+FAILED tests/optim/test_scenario_evidence.py::test_genuine_lost_cold_save_reports_only_its_ledger_subtotal_through_f2 | FileNotFoundError (WinError 3; path length 282)
+FAILED tests/optim/test_scenario_evidence.py::test_received_legacy_time_binds_original_pre_run_code_and_ledger[567b0d5feb8dc8adca0cbb40ed920888e5f6ad1a663f281afb2d5a375b7ae637-0.4-e1_candidate-True] | FileNotFoundError (WinError 3; path length 498)
+FAILED tests/optim/test_scenario_evidence.py::test_received_legacy_time_binds_original_pre_run_code_and_ledger[d9b81af864a84f755e9ea381429b651daef2faf0b21241f0310b3c1b2eb75cf9-0.4-e1_candidate-True] | FileNotFoundError (WinError 3; path length 498)
+FAILED tests/optim/test_scenario_run.py::test_recost_from_reported_case_then_reuse_without_another_calculation | FileNotFoundError (WinError 3; path length 516)
+FAILED tests/optim/test_scenario_run.py::test_normal_native_import_and_persistent_consumer_without_a_native_allowance | FileNotFoundError (WinError 3; path length 272)
+FAILED tests/optim/test_scenario_run.py::test_conflicting_attempt_and_foreign_or_unknown_request_preserve_history | FileNotFoundError (WinError 3; path length 272)
+FAILED tests/optim/test_scenario_run.py::test_old_front_refuses_a_newly_installed_presentation | FileNotFoundError (WinError 3; path length 272)
+FAILED tests/optim/test_scenario_run.py::test_recover_interrupted_import_and_keep_first_observation | AssertionError [Q3]
+FAILED tests/optim/test_scenario_run.py::test_subject_from_other_case_and_substituted_economics_are_not_reused | FileNotFoundError (WinError 3; path length 516)
+FAILED tests/optim/test_scenario_run.py::test_time_release_covers_all_unassessed_tied_candidates | FileNotFoundError (WinError 3; path length 516)
+FAILED tests/optim/test_scenario_run.py::test_matching_numerics_cannot_admit_a_substituted_first_economic_plan | FileNotFoundError (WinError 3; path length 516)
+FAILED tests/optim/test_scenario_run.py::test_scoped_e2_reuse_needs_no_design_basis_or_second_assessment | FileNotFoundError (WinError 3; path length 516)
+FAILED tests/optim/test_scenario_run.py::test_native_packet_cannot_become_two_measurements_and_distinct_run_is_retained | FileNotFoundError (WinError 3; path length 272)
+FAILED tests/optim/test_scenario_run.py::test_interrupted_e2_has_item_time_and_only_unfinished_cost_on_retry | AssertionError [Q4]
+FAILED tests/optim/test_scenario_run.py::test_pinned_packet_restoration_and_private_snapshot_survive_external_disappearance | FileNotFoundError (WinError 3; path length 272)
+FAILED tests/optim/test_scenario_run.py::test_last_physical_recheck_preserves_sealed_attempt_after_replacement | FileNotFoundError (WinError 3; path length 516)
+FAILED tests/optim/test_scenario_run.py::test_sealed_e2_with_interrupted_timing_keeps_its_charge_and_unknown_duration | AssertionError [Q5]
+FAILED tests/optim/test_scenario_run.py::test_overlapping_native_import_retries_one_measured_source | FileNotFoundError (WinError 3; path length 272)
+FAILED tests/optim/test_scenario_run.py::test_f2_and_offline_reuse_keep_an_unproven_old_e2_attempt_unassessed | FileNotFoundError (WinError 3; path length 272)
+FAILED tests/optim/test_scenario_run.py::test_real_observer_through_phase_one_f1_native_inventory_w9_and_f2 | FileNotFoundError (WinError 3; path length 282)
+FAILED tests/optim/test_scenario_run.py::test_dispatcher_reconstructs_full_study_binding_from_signed_tray_control | FileNotFoundError (WinError 3; path length 536)
+ERROR tests/optim/test_capex_gap_reporting.py::test_w9_and_first_f2_refuse_c0_reassignment_after_a_proven_scope[same-bytes-another-path] | FileNotFoundError (WinError 3; path length 516)
+ERROR tests/optim/test_capex_gap_reporting.py::test_w9_and_first_f2_refuse_c0_reassignment_after_a_proven_scope[different-bytes-and-path] | FileNotFoundError (WinError 3; path length 516)
+ERROR tests/optim/test_capex_gap_reporting.py::test_first_f2_and_w9_read_relocated_w9_register_under_its_original_identity[all] | FileNotFoundError (WinError 3; path length 516)
+ERROR tests/optim/test_capex_gap_reporting.py::test_first_f2_and_w9_read_relocated_w9_register_under_its_original_identity[digest] | FileNotFoundError (WinError 3; path length 516)
+ERROR tests/optim/test_capex_gap_reporting.py::test_first_f2_and_w9_read_relocated_w9_register_under_its_original_identity[neither] | FileNotFoundError (WinError 3; path length 516)
+ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_supply_register_evidence | FileNotFoundError (WinError 3; path length 516)
+ERROR tests/optim/test_m2_first_e1_attempt2.py::test_original_handoff_refuses_a_replacement_tag | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_exclusive_pin_and_each_historical_read_observe_run6 | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_cannot_issue_from_unrelated_case_or_source[uuid] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_cannot_issue_from_unrelated_case_or_source[producer] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_cannot_issue_from_unrelated_case_or_source[byte_manifest] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_cannot_issue_from_unrelated_case_or_source[semantic_manifest] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_cannot_issue_from_unrelated_case_or_source[copy] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_pin_rejects_changed_artifact_or_directory[pin_path] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_pin_rejects_changed_artifact_or_directory[pin_digest] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_pin_rejects_changed_artifact_or_directory[alias] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_pin_rejects_changed_artifact_or_directory[copy] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_pin_rejects_changed_artifact_or_directory[content] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_pin_rejects_changed_artifact_or_directory[study] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_pin_rejects_changed_artifact_or_directory[inputs] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_pin_does_not_turn_malformed_or_foreign_content_into_authority[version] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_pin_does_not_turn_malformed_or_foreign_content_into_authority[purpose] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_pin_does_not_turn_malformed_or_foreign_content_into_authority[run6_registration_uuid] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_pin_does_not_turn_malformed_or_foreign_content_into_authority[base_case_id] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_pin_does_not_turn_malformed_or_foreign_content_into_authority[manifest_sha256] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_two_writers_and_interruption_never_overwrite_the_winner | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_racing_final_even_after_staging_is_never_replaced | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_refuses_existing_c0_history_before_issuance[ended] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_refuses_existing_c0_history_before_issuance[second] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_refuses_existing_c0_history_before_issuance[ledger] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_refuses_existing_c0_history_before_issuance[working] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_public_one_paid_first_only_and_cross_study_import_and_repeat_refused | AssertionError [Q1]
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_prior_ledger_after_issuance_blocks_precontact | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_missing_published_file_cannot_mint_a_second_id | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_crash_after_publication_never_admits_an_unclaimed_file | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_ledger_inserted_after_preflight_is_rejected_under_its_lease | AssertionError [Q1]
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_issuance_requires_an_independent_original_c0_registration | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_replacing_entire_study_cannot_mint_even_with_same_run_id[False] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_replacing_entire_study_cannot_mint_even_with_same_run_id[True] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_unrelated_input_name_preserves_ordinary_run6_public_evaluation | AssertionError [Q1]
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_paid_comparison_uses_freshly_audited_readings | AssertionError [Q1]
+ERROR tests/optim/test_m2_first_e1_attestation.py::test_ordinary_c0_writer_cannot_enter_during_paid_evaluation_or_terminal_accounting | AssertionError [Q1]
+ERROR tests/optim/test_m2_first_e1_driver.py::test_first_e1_public_owner_pays_once_and_separate_terminal_can_only_read | AssertionError [Q1]
+ERROR tests/optim/test_m2_first_e1_driver.py::test_stale_or_foreign_context_and_tampered_producer_do_not_reach_a_session | AssertionError [Q1]
+ERROR tests/optim/test_m2_first_e1_driver.py::test_raw_receipt_wrong_pin_and_closed_native_command_do_not_qualify | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_driver.py::test_fixed_structure_refusal_keeps_no_paid_call | AssertionError [Q1]
+ERROR tests/optim/test_m2_first_e1_driver.py::test_recovery_cap_evidence_identifies_the_observed_reset_event | AssertionError [Q1]
+ERROR tests/optim/test_m2_first_e1_driver.py::test_session_must_be_the_registered_object_before_open_or_spend | AssertionError [Q1]
+ERROR tests/optim/test_m2_first_e1_driver.py::test_changed_study_settings_cannot_qualify_or_spend[c0_fields] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_driver.py::test_changed_study_settings_cannot_qualify_or_spend[current_settings] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_driver.py::test_changed_study_settings_cannot_qualify_or_spend[settings_snapshot] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_driver.py::test_changed_study_settings_cannot_qualify_or_spend[workbook] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_first_e1_driver.py::test_similar_material_objects_cannot_replace_the_single_authorized_grant | AssertionError [Q1]
+ERROR tests/optim/test_m2_first_e1_driver.py::test_measured_heater_duty_difference_preserves_the_negative_paid_row | AssertionError [Q1]
+ERROR tests/optim/test_m2_run6_evidence.py::test_each_endpoint_and_closed_owner_exit_must_match[child_exit-False] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_each_endpoint_and_closed_owner_exit_must_match[child_exit-11] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_each_endpoint_and_closed_owner_exit_must_match[child_exit-10] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_each_endpoint_and_closed_owner_exit_must_match[accepted_base-1] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_each_endpoint_and_closed_owner_exit_must_match[verified-1] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_each_endpoint_and_closed_owner_exit_must_match[registration_uuid-other] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_each_endpoint_and_closed_owner_exit_must_match[log_dir-unrelated] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_each_endpoint_and_closed_owner_exit_must_match[run-True] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_each_endpoint_and_closed_owner_exit_must_match[endpoints-value8] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_each_endpoint_and_closed_owner_exit_must_match[endpoints-value9] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_each_endpoint_and_closed_owner_exit_must_match[endpoints-value10] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_refuses_changed_absent_or_substituted_material[producer_report.json] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_refuses_changed_absent_or_substituted_material[reopened_report.json] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_refuses_changed_absent_or_substituted_material[d1_record.json] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_refuses_changed_absent_or_substituted_material[base.hsc] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_refuses_changed_absent_or_substituted_material[reopen_check.hsc] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_refuses_changed_absent_or_substituted_material[specification_exec.py] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_refuses_changed_absent_or_substituted_material[host_finish.json] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_refuses_changed_absent_or_substituted_material[hysys_com_facts.json] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_refuses_changed_absent_or_substituted_material[registration] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_only_producer_base_and_registered_inputs_can_supply_the_study | AssertionError [Q1]
+ERROR tests/optim/test_m2_run6_evidence.py::test_audit_runs_while_consumed_files_are_held | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_public_standin_folder_cannot_overlap_run6_archive | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_producer_measurement_survives_distinct_passing_reopen | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_returned_input_identity_cannot_be_reassigned_to_an_equal_workbook | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_raw_batch_declaration_is_refused_before_access[other-parent] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_raw_batch_declaration_is_refused_before_access[unc] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_raw_batch_declaration_is_refused_before_access[foreign-name] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_historical_verdict_is_independent_of_downstream_plan_compatibility | AssertionError [Q1]
+ERROR tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[old-catalogue-old-capex-archived] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[old-catalogue-old-capex-published] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[old-catalogue-old-capex-first_e1] | AssertionError [Q1]
+ERROR tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[old-catalogue-study-capex-archived] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[old-catalogue-study-capex-published] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[old-catalogue-study-capex-first_e1] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[study-catalogue-old-capex-archived] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[study-catalogue-old-capex-published] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[study-catalogue-old-capex-first_e1] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[study-catalogue-study-capex-archived] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[study-catalogue-study-capex-published] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[study-catalogue-study-capex-first_e1] | AssertionError [Q1]
+ERROR tests/optim/test_m2_run6_evidence.py::test_changed_run6_planner_source_prevents_reconstruction[altered] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_changed_run6_planner_source_prevents_reconstruction[unknown] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_changed_run6_planner_source_prevents_reconstruction[r6_wrong_source] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_changed_run6_planner_source_prevents_reconstruction[e1_wrong_source] | AssertionError [Q1]
+ERROR tests/optim/test_m2_run6_evidence.py::test_changed_run6_planner_source_prevents_reconstruction[missing] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_evidence.py::test_a_later_unqualified_source_keeps_its_historical_verdict | AssertionError [Q1]
+ERROR tests/optim/test_m2_run6_evidence.py::test_qualified_plan_digest_covers_types_fields_sequences_and_unordered_keys | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_host_handoff_keeps_whole_native_material_and_never_repeats_audit[qualify] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_host_handoff_keeps_whole_native_material_and_never_repeats_audit[closeout] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_serialized_receipt_or_lookalike_has_no_host_authority | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_only_registered_host_source_scope_and_loader[alias] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_only_registered_host_source_scope_and_loader[program] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_only_registered_host_source_scope_and_loader[loader] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_only_registered_host_source_scope_and_loader[phase] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_historical_exit_bytes_and_order_belong_to_this_audit[actual_exit-9] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_historical_exit_bytes_and_order_belong_to_this_audit[actual_exit-False] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_historical_exit_bytes_and_order_belong_to_this_audit[auditor_pid-0] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_historical_exit_bytes_and_order_belong_to_this_audit[r6_host_sha256-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_historical_exit_bytes_and_order_belong_to_this_audit[stdout_sha256-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_historical_exit_bytes_and_order_belong_to_this_audit[observed_monotonic-49.99] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_historical_exit_bytes_and_order_belong_to_this_audit[observed_monotonic-170.0] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_historical_exit_bytes_and_order_belong_to_this_audit[registration_uuid-another] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_different_complete_or_relabelled_witness_is_refused[observed] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_different_complete_or_relabelled_witness_is_refused[stdout] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_different_complete_or_relabelled_witness_is_refused[stdout_and_hash] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_different_complete_or_relabelled_witness_is_refused[argument] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_different_complete_or_relabelled_witness_is_refused[reservation] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_different_complete_or_relabelled_witness_is_refused[permanent] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_different_complete_or_relabelled_witness_is_refused[released_file] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_different_complete_or_relabelled_witness_is_refused[log] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_run6_inputs_still_match_the_pre_audit_custody[preparation] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_run6_inputs_still_match_the_pre_audit_custody[worker] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_run6_inputs_still_match_the_pre_audit_custody[actual] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_run6_inputs_still_match_the_pre_audit_custody[same_bytes_new_file] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_registered_context_must_survive_full_material_read | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_final_registered_manifest_read_counts_against_current_stage[119.999-qualify] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_final_registered_manifest_read_counts_against_current_stage[119.999-closeout] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_final_registered_manifest_read_counts_against_current_stage[120.0-qualify] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_final_registered_manifest_read_counts_against_current_stage[120.0-closeout] | AssertionError [Q1] | new
+ERROR tests/optim/test_m2_run6_first_e1_material.py::test_ordinary_public_material_still_invokes_its_own_audit | AssertionError [Q1] | new
+```
 
 ### 5da8789 (run 1): 9217 passed, 122 failed, 4 skipped, 6 errors
 
@@ -179,6 +477,40 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_first_f2_and_w9_read_relocat
 ERROR tests/optim/test_capex_gap_reporting.py::test_first_f2_and_w9_read_relocated_w9_register_under_its_original_identity[digest] | FileNotFoundError (WinError 3)
 ERROR tests/optim/test_capex_gap_reporting.py::test_first_f2_and_w9_read_relocated_w9_register_under_its_original_identity[neither] | FileNotFoundError (WinError 3)
 ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_supply_register_evidence | FileNotFoundError (WinError 3)
+```
+
+- The `AssertionError` texts of run 1, added at 20:52 UTC on the advising session's word: the first 200 characters of the final exception's E lines in run 1's long log, grouped by text, with the tests named (`\n` stands for a line break in the message).
+
+```text
+R1 (3): AssertionError: Traceback (most recent call last):\n    File "C:\work\wt_c_suites_run\tests\optim\test_m2_deferred_run3.py", line 15, in <module>\n      import pytest\n  ModuleNotFoundError: No module
+    FAILED tests/optim/test_m2_deferred_run3.py::test_fresh_process_import_boundary[first-e1]
+    FAILED tests/optim/test_m2_deferred_run3.py::test_fresh_process_import_boundary[verify-first]
+    FAILED tests/optim/test_m2_deferred_run3.py::test_fresh_process_import_boundary[producer-first]
+R2 (2): AssertionError: first-e1: Run 6 historical acceptance is retained; unqualified M2 planning source: sketch2sim/optim/completion_exec.py\n  \nassert 1 == 0\n +  where 1 = <function main at 0x0000025F3B7
+    FAILED tests/optim/test_m2_first_e1_attestation.py::test_unrelated_input_name_preserves_ordinary_run6_public_evaluation
+    FAILED tests/optim/test_m2_first_e1_attestation.py::test_paid_comparison_uses_freshly_audited_readings
+R3 (1): AssertionError: first-e1: Run 6 historical acceptance is retained; unqualified M2 planning source: sketch2sim/optim/completion_exec.py\n  \nassert 1 == 0
+    FAILED tests/optim/test_m2_first_e1_attestation.py::test_public_one_paid_first_only_and_cross_study_import_and_repeat_refused
+R4 (1): AssertionError: assert 'fresh paid evaluation on an empty ledger' in 'first-e1: Run 6 historical acceptance is retained; unqualified M2 planning source: sketch2sim/optim/completion_exec.py\n'\n +  whe
+    FAILED tests/optim/test_m2_first_e1_attestation.py::test_ledger_inserted_after_preflight_is_rejected_under_its_lease
+R5 (1): AssertionError: first-e1: Run 6 historical acceptance is retained; unqualified M2 planning source: sketch2sim/optim/completion_exec.py\n      \n    assert 1 == 0\n     +  where 1 = <function main at 0
+    FAILED tests/optim/test_m2_first_e1_attestation.py::test_ordinary_c0_writer_cannot_enter_during_paid_evaluation_or_terminal_accounting
+R6 (1): AssertionError: assert 'D15 accepted-base identity' in 'first-e1: Run 6 historical acceptance is retained; unqualified M2 planning source: sketch2sim/optim/completion_exec.py\n'\n +  where 'first-e1: 
+    FAILED tests/optim/test_m2_run6_evidence.py::test_two_public_standin_purposes_preserve_d15_and_paid_accounting
+R7 (1): AssertionError: Regex pattern did not match.\n      Expected regex: 'unqualified M2 planning source: sketch2sim/optim/spec_manifest.py'\n      Actual message: 'Run 6 historical acceptance is retained;
+    FAILED tests/optim/test_m2_run6_evidence.py::test_changed_run6_planner_source_prevents_reconstruction[e1_wrong_source]
+R8 (1): AssertionError: Regex pattern did not match.\n  Expected regex: 'unqualified M2 planning source: sketch2sim/optim/spec_manifest.py'\n  Actual message: 'Run 6 historical acceptance is retained; unquali
+    FAILED tests/optim/test_m2_run6_evidence.py::test_a_later_unqualified_source_keeps_its_historical_verdict
+R9 (1): AssertionError: ['protected C:\\Users\\JSP\\AppData\\Local\\Temp\\pytest-of-JSP\\pytest-42\\test_a_flat_plain_base_end_to_1\\protected...\\\\\\\w9\\\\\\\\reports\\\\\\\\346ab70aff86db63187f0cb48134283
+    FAILED tests/optim/test_run_search.py::test_a_flat_plain_base_end_to_end_through_f1_and_f2[True]
+R10 (1): AssertionError: Regex pattern did not match.\n  Expected regex: 'fixture interruption'\n  Actual message: "[WinError 3] 系统找不到指定的路径。: 'C:\\\\Users\\\\JSP\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-JSP\\\
+    FAILED tests/optim/test_scenario_run.py::test_recover_interrupted_import_and_keep_first_observation
+R11 (1): AssertionError: Regex pattern did not match.\n  Expected regex: 'did not return'\n  Actual message: "[WinError 3] 系统找不到指定的路径。: 'C:\\\\Users\\\\JSP\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-JSP\\\\pytes
+    FAILED tests/optim/test_scenario_run.py::test_interrupted_e2_has_item_time_and_only_unfinished_cost_on_retry
+R12 (1): AssertionError: Regex pattern did not match.\n  Expected regex: 'completion time'\n  Actual message: "[WinError 3] 系统找不到指定的路径。: 'C:\\\\Users\\\\JSP\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-JSP\\\\pyte
+    FAILED tests/optim/test_scenario_run.py::test_sealed_e2_with_interrupted_timing_keeps_its_charge_and_unknown_duration
+R13 (1): assert False\n         +  where False = wait(timeout=15)\n         +    where wait = <threading.Event at 0x25f45406930: unset>.wait
+    FAILED tests/optim/test_scenario_run.py::test_overlapping_native_import_retries_one_measured_source
 ```
 
 ### 7446ff5: 9133 passed, 180 failed, 5 skipped, 6 errors (the baseline of machine C)
