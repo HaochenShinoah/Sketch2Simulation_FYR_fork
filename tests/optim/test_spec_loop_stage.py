@@ -339,6 +339,10 @@ def test_with_the_agents_off_the_tee_stays_open_and_the_loop_ends_unsolved(chain
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert not result["solved"] and result["calls_used"] == 0
     assert not (out / "built.hsc").exists() and not (out / "export").exists()
+    # the column converged with the tee still open: the final pair was switched all the
+    # same (P8's first HYSYS run; STRUCTURE.md section 8, "when it has solved")
+    assert result["active_pair"] == ["purity", "reflux_ratio"]
+    assert "final_pair" in [r.get("action") for r in _jsonl(out / "rounds.jsonl")]
     assert [r["kind"] for r in result["repairs"]] == [
         "reset_and_run",
         "raise_cap_once",

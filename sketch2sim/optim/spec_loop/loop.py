@@ -156,6 +156,16 @@ def switch_pair(
     ]
 
 
+def columns_converged(report: Any) -> bool:
+    """Every column of the report has converged with no degree of freedom left (and the
+    report has at least one column)."""
+    columns = dict(getattr(report, "columns", {}) or {})
+    return bool(columns) and all(
+        c.get("converged") is True and c.get("degrees_of_freedom") == 0
+        for c in columns.values()
+    )
+
+
 def run_spec_loop(
     session: Any,
     *,
@@ -326,7 +336,11 @@ def run_spec_loop(
         report = status(0, {"action": "fill", "source": fill.source})
         round_ = 0
         while True:
-            if report.solved and final_pending:
+            if final_pending and columns_converged(report):
+                # the final pair when every column has solved (STRUCTURE.md section 8,
+                # the column step: "when it has solved"), not only when the whole
+                # flowsheet has (P8's first HYSYS run: a tee left open by the agents
+                # being off kept a converged column from its final pair)
                 final_pending = False
                 problem = switch(final_pair, round_)
                 if problem:
