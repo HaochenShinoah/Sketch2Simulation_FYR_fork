@@ -1,5 +1,10 @@
 # Progress note: stream C-R, the rehearsal runner
 
+**PAUSED on 2 December on Haochen's word** (early morning, relayed by the advising session: a new plan that may affect the whole design is being discussed). Start nothing until a message says resume or gives a new order.
+
+- Stopped at: step 7, after its part 2 (c358dcf). Everything of the stream is committed and pushed; nothing is uncommitted in the worktree folder on machine A. One small edit was about to be made when the pause came and was not made: widen `STREAM` in `tools/sprint/status.py` to `[A-Z]-(?:S\d|R|CB)`, so that requests addressed to P-S1 (and other letters) are listed too.
+- Exact next step on resume: that edit with a stand-in test in `tests/optim/test_status.py`; then the last part of step 7, one review agent over `tools/sprint/run_case.py`, `tools/sprint/status.py`, `tests/optim/c_r_helpers.py`, `tests/optim/test_run_case.py` and `tests/optim/test_status.py` (fix its findings once, record them here); then probes 21a and 21b written and green on the stand-in, one review agent, not run. Steps 3 and 5 still wait for question 1; every HYSYS step waits for machine C.
+
 Brief: `docs/optimization/sprint/briefs/BRIEF_C-R_rehearsal.md`, read with `RULES.md`, every amendment in `briefs/AMENDMENTS.md` and `ANSWERS_FORMAT.md`.
 
 ## Questions for Haochen
@@ -24,11 +29,13 @@ Brief: `docs/optimization/sprint/briefs/BRIEF_C-R_rehearsal.md`, read with `RULE
 |---|---|---|---|
 | 0 | Branch `sprint/c-r-rehearsal` cut at 0a39ad4 and pushed; this note | none | 9074efc |
 | 1 | Oracle 3 designed: `source.md` (choices and hand check), `source.json` (with the block `drawing` that the drawing script reads), `answers.json` (version 1, draft), `setting_oracle3.xlsx` (sheet `run` only; `settings check` exit 0). Paraffins n-pentane, 2-methylpentane (branched, the heavy key), n-hexane, n-heptane; Peng-Robinson; product n-pentane at 99.0 mol % in the distillate; feed 10 t/h on a mass basis; the DEFAULT stage rule of `case_basis` gives 25 to 27 stages on these development values. Both sheets also pass B-S1's own format checks and `check_against_source` (run from a scratch copy of its `answers.py`, not imported) | `test_draw_oracle3.py`: 12 passed | f1b7267 |
-| 2 | `tools/sprint/draw_oracle3.py`: reads every tag, name, stream label and printed text, and the layout, from the block `drawing` of `source.json` and holds none; Pillow's own font, so the same bytes on every machine with this venv. `oracle3_clean.png` (tags, legend), `oracle3_degraded.png` (generic tags U-1 to U-10, no legend, scale 0.62, rotation 1.3 degrees, JPEG quality 35), `drawing.json`. Two runs gave the same hashes; both images looked at with the Read tool. Pressure drops are printed "dP" (the bundled font has no Greek capital delta) | `test_draw_oracle3.py`: 19 passed | (this commit) |
+| 2 | `tools/sprint/draw_oracle3.py`: reads every tag, name, stream label and printed text, and the layout, from the block `drawing` of `source.json` and holds none; Pillow's own font, so the same bytes on every machine with this venv. `oracle3_clean.png` (tags, legend), `oracle3_degraded.png` (generic tags U-1 to U-10, no legend, scale 0.62, rotation 1.3 degrees, JPEG quality 35), `drawing.json`. Two runs gave the same hashes; both images looked at with the Read tool. Pressure drops are printed "dP" (the bundled font has no Greek capital delta) | `test_draw_oracle3.py`: 19 passed | 03854dd |
+| 7, part 1 | `tools/sprint/run_case.py`, the chain command: the checks (`freeze_check.txt`: a test's given files by SHA-256 in FREEZE.md above its table "Development cases", and equal to FREEZE.md at the tag `test-freeze` once it exists; a development case's drawing in a JSON record beside its source sheet and `drawing.json`'s source-sheet hash; `answer_check.txt`: checks 1 to 8 of `ANSWERS_FORMAT.md`, check 7 through `settings check`), then `fork`, `d0`, `loop` (B-S1's command, one run folder for the chain), `dry_run` and `search` (`run_search --arm engine`, the search with `--verify-front` so that F1 re-solves the front), each a child process with its deadline; the census around each HYSYS stage ends only a process new in its own second census, by id and start time; stop records; `prompt_audit.txt`; `level.json`. `tests/optim/c_r_helpers.py` (stand-in children, a made-up case, a process table that starts HYSYS on request) | `test_run_case.py`: 29 passed | 0c19c21 |
+| 7, part 2 | `tools/sprint/status.py`, the status page (per stream branch: last commit, the owned note's "Next step", requests by addressee; `--run`); `stop_record_public.json` keys `stage`, `error_class`, `code_file`, `line` (P-S1's request). Not yet reviewed | `test_status.py`: 6 passed; with the files above, 54 passed | c358dcf |
 
 ## Next step
 
-Step 7: `tools/sprint/run_case.py` (the chain command) and `tools/sprint/status.py` (the status page) on the stand-in, with `tests/optim/test_run_case.py`, `tests/optim/test_status.py` and `tests/optim/c_r_helpers.py`; then one review agent. After it: probes 21a and 21b written and green on the stand-in, one review agent, not run. Steps 3 and 5 wait for question 1; every HYSYS step waits for machine C.
+See the PAUSED block at the top. On resume: the `STREAM` edit of `status.py` with its test; the review agent of step 7; then probes 21a and 21b (written, green on the stand-in, reviewed, not run).
 
 Tonight and Wednesday morning on machine A only the steps that need no HYSYS and no live model call: 0, 1, 2, 7, and probes 21a and 21b written, green on the stand-in and reviewed by one review agent, but not run.
 
@@ -42,6 +49,7 @@ None. No HYSYS is started on machine A by this stream.
 
 ## Decisions received
 
+- 2 December 2026, early morning (after about 02:40): PAUSED on Haochen's word, relayed by the advising session; no new step, no review agent, no HYSYS, no model call until resume. Only complete and green work was committed (c358dcf).
 - 2 December 2026, early morning (about 01:00): the stream started on machine A, in the worktree folder the app made, on Haochen's word of 1 December, late evening, that the night is used to push the work forward (relayed by the advising session). On machine A it does only the steps that need no HYSYS and no live model call. It moves to machine C on Wednesday at about 14:30.
 - Amendment 1 (cost rules of the screening estimate): received. Read for what Oracle 3 exercises in the estimate.
 - Amendment 2 (test values stay out of builder-facing documents): received. This stream read `FACTS.md` only at the head of `sprint/dec7` (0a39ad4), and only its section `base_case_for_tests`.
@@ -60,6 +68,10 @@ None yet.
 ## Requests received
 
 Read on 2 December at about 01:10, at the branch heads of A-S1 c816e48, A-S2 1a8380c, A-S3 66fd67d, B-S1 abc7720, B-S2 c53e727 and C-CB d8b9a7b: no request addressed to C-R.
+
+Read again on 2 December at about 02:20 (status page), at the heads of A-S1 484f7d3, A-S2 1a8380c, A-S3 d6ecc9d, B-S1 6a43f95, B-S2 886cfb3, C-CB d8b9a7b and P-S1 635eb21:
+
+- P-S1 (the paper tools): `results_index.py` reads `level.json` by its key `level` and `stop_record_public.json` by the keys `stage`, `error_class`, `code_file` and `line`; the chain folder holds the launcher's run folder itself or one level down. Done at c358dcf: `level.json` has `level` (a string `L0` to `L4`, or null before L0); `stop_record_public.json` has exactly `stage`, `error_class`, `code_file` and `line`, where `line` is a string of digits or null, so that the record holds no JSON number (brief, step 7); the launcher's run folder is the chain's run folder itself (`run_search --run-folder <run folder>`, its searches under `search/<id>/`).
 
 ## What this stream read
 
