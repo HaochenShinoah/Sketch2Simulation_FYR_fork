@@ -2,7 +2,7 @@
 
 ## RESUME (a fresh session, under any account, starts here)
 
-Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (2 December, about 06:35): **amendment 10 recorded. H1 not started: it waits for A-S1's note to free HYSYS (about 07:45). H1's deadline is 30 minutes (the advising session's decision of 06:17); H1 starts by 08:05 or not this morning.**
+Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (2 December, 07:20): **H1 RUNNING since 07:16:42**, detached (deadline 07:46:42; the marker `HYSYS_IN_USE_A-S3.md` stands until it ends). A fresh session starts nothing on HYSYS: it waits until `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_a4_console_20261202T0716Z\exit_code.txt` exists and the marker is gone (past 07:56:42 with neither: write it at the top of this note and ask the advising session; never end a process), then continues with H1's procedure, step 6, using "HYSYS runs", H1.
 
 1. Where: the working folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s3-correction-67bbe6`, branch `sprint/a-s3-correction` (pushed). Never edit, switch branches or commit in the main checkout, in `C:\work\wt_a_runs` or in another session's folder. First: `git fetch`; `git status` (clean); `git log -1` equal to `origin/sprint/a-s3-correction`.
 2. Read, in this order: this block; "Next step"; "H1, the crash-only smoke: procedure"; "HYSYS runs"; "Decisions received" (newest first); "Requests to other streams"; "Questions for Haochen". Then, at the head of `origin/sprint/dec7` (with `git show`): RULES.md; `briefs/AMENDMENTS.md` (amendment 10 and every amendment that names A-S3); `briefs/BRIEF_A-S3_self_correction.md` (amendment 10, item 6, point 1 withdraws some of its lines); PARTS.md (row P15); TIMELINE.md (sections 2 to 4); STRUCTURE.md (section 3.2). Never read: `.env`; the test sets; the handover folders; the auto-memory of this repository; a sprint file at an older commit; of FREEZE.md anything but Status, "Development cases", "Search profile, order and commands", the rules of the freeze and "Amendments to the rules"; the files of the shared notes folder (rule 15).
@@ -71,7 +71,15 @@ C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m sketch2sim.optim.
 
 ## HYSYS runs
 
-None. No HYSYS tonight or on Wednesday morning (the advising session's instruction of 1 December, about 22:50; amendment 7).
+### H1, the crash-only smoke (part P15, half (a)): RUNNING
+
+- Slot: A-S1's note says "HYSYS slot free since 07:12" (its S3 ended at 07:12:06); A-S1 told A-S3 at about 07:15.
+- Code: `C:\work\wt_a_runs` detached at `origin/sprint/int-cs4-0` = `ab345fcc66ff976af1828a87f429ba700858ebe5`, `git status` clean before and after the tests and the dry run; `sketch2sim.__file__` = `C:\work\wt_a_runs\sketch2sim\__init__.py` (with PYTHONPATH set to `C:\work\wt_a_runs`).
+- Stand-in tests: on an export of `ab345fc`, `test_a4_correction.py` and `test_run_search.py` in full: 193 passed (06:35); in `C:\work\wt_a_runs` at 07:15, the drill and launcher subset: 22 passed.
+- Light gate at 07:16: no `HYSYS_IN_USE_*.md`; SHA-256 before: probe11 `e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60`, probe16 `9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048` (both equal RULES.md's); census: only machine A's two dead AspenHysys entries (PIDs 16716 and 24848, no start time).
+- Dry run: run_id `20261202T071622Z-c7a097`, exit 0 (the drill planned after search row 5 of 12, "A4's check wants the drill ... in rows 5 to 8"; marker written and removed; hashes unchanged; no HYSYS started).
+- Run: started 07:16:42, run_id `20261202T071642Z-a0ad35`, run folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_a4_drill_20261202T0716Z`, console folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_a4_console_20261202T0716Z` (the starter's stdout, stderr, the launcher's process id and exit code); launcher PID 22924 (under the venv's stub 41052); the marker names the deadline 07:46:42 (30 minutes, the advising session's decision of 06:17) and an overrun bound of about 29 minutes (E1's own limits).
+- Result: pending.
 
 ## Live model calls
 
