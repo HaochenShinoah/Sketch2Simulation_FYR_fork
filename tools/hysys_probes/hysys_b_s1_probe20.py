@@ -5,39 +5,49 @@ a copy of run 6's base.hsc in ``runs/new_probe20/<run_id>/work.hsc`` and never o
 copies to or saves on a protected oracle case. Each part has its own deadline, is
 logged before and after, and records every COM call (its value, or its error with the
 HRESULT and the inner scode) as one JSON line in
-``tools/hysys_probes/results/probe20_<stamp>.jsonl``:
+``tools/hysys_probes/results/probe20_<stamp>.jsonl``. Each alternative member is tried
+on a unit of its own, written in one hold with the unit's feed, so that no record of a
+member depends on an Erase or on a value calculated before it (review of 2 December):
 
-(a) valve: ``Operations.Add(name, "valveop")``, a new feed with known T, P, flow and
-    composition and a new product stream; the outlet pressure on the product stream,
-    then ``PressureDrop.SetValue`` on the valve, then the ``PressureDropValue`` put; the
-    product's IsKnown, T and P after each release;
-(b) heater duty: a heater with an energy stream; ``energy_stream.HeatFlow.SetValue``,
-    then ``heater.DutyValue`` put; the outlet temperature after each release;
-(c) pump and compressor outlet: the product stream's ``Pressure.SetValue``, then
-    ``ProductPressureValue`` put, on a new pump and a new compressor;
+(a) valve: ``Operations.Add(name, "valveop")`` three times, each with a new feed of known
+    T, P, flow and composition and a new product stream: the outlet pressure on the
+    product stream; the valve's ``PressureDrop.SetValue``; its ``PressureDropValue`` put;
+    each product's IsKnown, T and P after the release;
+(b) heater duty: two heaters with energy streams: ``energy_stream.HeatFlow.SetValue``;
+    ``heater.DutyValue`` put; the outlet temperature after the release;
+(c) pump and compressor outlet: two pumps and two compressors: the product stream's
+    ``Pressure.SetValue``; the unit's ``ProductPressureValue`` put;
 (d) T-101's starting specifications on the copy: the reflux ratio and the distillate
-    rate (goals read live from the converged copy) made the active pair, cap 1000,
-    ``Run``; ``CfsConverged``, ``DegreesOfFreedom``, ``RefluxRatio``; then the active
-    set it found switched back and run again;
+    rate (goals read live from the converged copy, used only when above zero) made
+    active in place of the two specifications D0 binds (types ``clmcompfracspec`` and
+    ``clmcomprecoveryspec``), every other active specification (run 6's partial
+    condenser keeps its condenser temperature) left on; cap 1000; ``DegreesOfFreedom``
+    after the release, ``Run``, ``CfsConverged``, ``RefluxRatio``; then switched back
+    and run again;
 (e) molecular weight and normal boiling point: reads on a stream and on the fluid
-    package's components, recording each name that works;
+    package's components; a name works only when it reads a finite number that is not
+    -32767;
 (f) an unsolved signal: a valve whose outlet is left unspecified; the product's IsKnown
     and the -32767 value after the release;
 (g) the conversion-reactor reads of the plan are optional and not made: run 6 has no
     conversion reactor, and adding one is not a read.
 
 The light gate (RULES.md section 5; brief section 5) is checked by the script: the
-protected oracle cases' SHA-256 before and after (they are hashed, never opened), no
-other ``HYSYS_IN_USE_*.md`` in the marker's folder, the marker written and removed, the
-base's SHA-256 before the copy, a wall deadline (30 minutes by default) that bounds
-every part, and a deadline on every release. HYSYS starts only through
-``HysysSession``, whose start check of decision 16 must pass; the session kills only its
-own process. The probe writes nothing into the run-6 folder and saves no case.
+protected oracle cases' SHA-256 before and after (hashed, never opened), no other
+``HYSYS_IN_USE_*.md`` in the marker's folder, the marker written and removed, the base's
+SHA-256 before the copy, a deadline on every part and every release, and a hard wall
+deadline (30 minutes by default): a watchdog that, when it fires, kills only the
+session's own HYSYS (its PID and start time, never a process whose start is still
+pending), hashes the protected cases, writes ``probe20_gate.json``, removes the marker
+when no own HYSYS remains, and ends the probe. The parts end a reserve before it, for
+the Close and the Quit. HYSYS starts only through ``HysysSession``, whose start check of
+decision 16 must pass. Every kill is logged. The probe writes nothing into the run-6
+folder and saves no case; it closes the case unsaved before it quits.
 
 Run (from the checkout that holds this script; the run folder, the base and the
-protected cases are found in the main checkout):
+protected cases are found in the main checkout; the marker's path is absolute):
 
-    .venv\\Scripts\\python.exe tools\\hysys_probes\\hysys_b_s1_probe20.py --marker <main checkout>\\logs\\notes_B\\HYSYS_IN_USE_B-S1.md
+    .venv\\Scripts\\python.exe tools\\hysys_probes\\hysys_b_s1_probe20.py --marker C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_B\\HYSYS_IN_USE_B-S1.md --account <account>
 
 The values the probe writes are its own round test numbers; it reads T-101's start
 pair from the copy itself. Frozen once it has run: a fix is a new probe file.
@@ -50,10 +60,12 @@ import datetime as dt
 import hashlib
 import json
 import math
+import os
 import secrets
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -64,6 +76,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:  # run as a script from any folder
     sys.path.insert(0, str(ROOT))
 
+from sketch2sim.optim.hysys.processes import census  # noqa: E402
 from sketch2sim.optim.hysys.session import (  # noqa: E402
     HysysSession,
     SessionError,
@@ -80,14 +93,23 @@ PROTECTED = {
     "probe16_cs4_oracle.hsc": "9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048",
 }
 COLUMN = "T-101 Benzene Column"
+D0_SPEC_TYPES = ("clmcompfracspec", "clmcomprecoveryspec")
 WALL_DEADLINE_MIN = 30.0
+QUIT_RESERVE_S = (
+    240.0  # the Close (60 s) and the Quit (90 s and its kill wait) before the wall
+)
+RESTART_NEEDS_S = (
+    300.0 + 120.0 + 60.0
+)  # start, reopen and the component read of a restart
 RELEASE_S = 120.0
+SETTLE_POLL_S = 0.25
 COLUMN_RUN_S = 120.0
 COLUMN_CAP = 1000
+UNKNOWN = -32767.0
 PART_DEADLINE_S = {
-    "a": 240.0,
-    "b": 180.0,
-    "c": 300.0,
+    "a": 300.0,
+    "b": 200.0,
+    "c": 400.0,
     "d": 420.0,
     "e": 90.0,
     "f": 120.0,
@@ -101,7 +123,14 @@ LIQUID = {"Benzene": 0.5, "Toluene": 0.5}
 GAS = {"Hydrogen": 0.5, "Methane": 0.5}
 FEED_FLOW_KGMOLE_H = 100.0
 
-EXIT_OK, EXIT_GATE, EXIT_START, EXIT_SESSION, EXIT_HASH_AFTER = 0, 2, 3, 4, 5
+EXIT_OK, EXIT_GATE, EXIT_START, EXIT_SESSION, EXIT_HASH_AFTER, EXIT_WALL = (
+    0,
+    2,
+    3,
+    4,
+    5,
+    6,
+)
 
 
 class GateRefused(RuntimeError):
@@ -219,18 +248,31 @@ def error_record(error: BaseException) -> dict[str, Any]:
     return record
 
 
+def is_number(value: Any) -> bool:
+    """A finite number that is not HYSYS's unknown value."""
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value != UNKNOWN
+    )
+
+
 @dataclass
 class Recorder:
-    """Writes one JSON line per event to the probe's log, with the time since the start."""
+    """Writes one JSON line per event to the probe's log, with the time since the start.
+    Thread-safe: the session's timers and the wall watchdog write from their threads."""
 
     path: Path
     clock: Callable[[], float] = time.monotonic
     t0: float = field(default=0.0)
     lines: int = 0
+    after_kill: bool = False
 
     def __post_init__(self) -> None:
         self.t0 = self.clock()
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
 
     def event(self, event: str, **record: Any) -> None:
         line = {
@@ -240,16 +282,19 @@ class Recorder:
             "event": event,
         }
         line.update({k: jsonable(v) for k, v in record.items()})
-        with open(self.path, "a", encoding="utf-8", newline="\n") as handle:
-            handle.write(json.dumps(line, ensure_ascii=False) + "\n")
-        self.lines += 1
+        with self._lock:
+            with open(self.path, "a", encoding="utf-8", newline="\n") as handle:
+                handle.write(json.dumps(line, ensure_ascii=False) + "\n")
+            self.lines += 1
 
     def session_log(self, event: str, record: dict) -> None:
         self.event(f"session.{event}", **record)
 
     def call(self, part: str, label: str, fn: Callable[[], Any]) -> tuple[bool, Any]:
-        """Run one COM step; log its value or its error; never raise an Exception."""
+        """Run one COM step; log its value or its error; never raise an Exception. A call
+        made after a kill of the session's process is marked ``after_kill``."""
         started = self.clock()
+        extra = {"after_kill": True} if self.after_kill else {}
         try:
             value = fn()
         except Exception as error:  # noqa: BLE001 - a failed member is a finding
@@ -260,6 +305,7 @@ class Recorder:
                 ok=False,
                 seconds=round(self.clock() - started, 3),
                 error=error_record(error),
+                **extra,
             )
             return False, None
         self.event(
@@ -269,8 +315,30 @@ class Recorder:
             ok=True,
             seconds=round(self.clock() - started, 3),
             value=value,
+            **extra,
         )
         return True, value
+
+
+class LoggingTable:
+    """The session's process table, with every kill logged (the kill runs on a timer's
+    thread); listing and reading are passed through unchanged."""
+
+    def __init__(self, table: Any, rec: Recorder) -> None:
+        self.table, self.rec = table, rec
+
+    def listed(self):
+        return self.table.listed()
+
+    def entries(self, pids):
+        return self.table.entries(pids)
+
+    def kill(self, pid: int, started: int) -> bool:
+        self.rec.event("kill", pid=pid, started=started)
+        self.rec.after_kill = True
+        done = self.table.kill(pid, started)
+        self.rec.event("kill_done", pid=pid, reported=bool(done))
+        return done
 
 
 # -- the parts ------------------------------------------------------------------------------
@@ -282,6 +350,7 @@ class Context:
     rec: Recorder
     release_s: float
     column: str
+    sleep: Callable[[float], None] = time.sleep
     components: list[str] = field(default_factory=list)
 
     @property
@@ -312,7 +381,8 @@ def held(
     ctx: Context, part: str, steps: Sequence[tuple[str, Callable[[], Any]]]
 ) -> list[bool]:
     """Hold the solver, make each step (logged; a failed step does not stop the others),
-    release under the release deadline."""
+    release under the release deadline and wait for the solve to settle (``IsSolving``
+    read until False, inside the same deadline)."""
     session, rec = ctx.session, ctx.rec
     rec.event("hold", part=part, steps=[label for label, _ in steps])
     session.hold()
@@ -325,7 +395,23 @@ def held(
         started = rec.clock()
         with session.deadline(ctx.release_s):
             session.release()
-        rec.event("release", part=part, seconds=round(rec.clock() - started, 3))
+            reads = 0
+            while True:
+                reads += 1
+                try:
+                    solving = bool(session.case.Solver.IsSolving)
+                except Exception as error:  # noqa: BLE001 - recorded; the reads go on
+                    rec.event("is_solving_failed", part=part, error=error_record(error))
+                    break
+                if not solving:
+                    break
+                ctx.sleep(SETTLE_POLL_S)
+        rec.event(
+            "release",
+            part=part,
+            seconds=round(rec.clock() - started, 3),
+            is_solving_reads=reads,
+        )
     return results
 
 
@@ -428,109 +514,164 @@ def new_unit(
     return unit, product, energy, steps
 
 
-def part_a_valve(ctx: Context) -> dict[str, Any]:
-    p = "a"
-    feed, feed_steps = new_feed(ctx, p, "P20a Valve Feed", 50.0, 500.0, LIQUID)
-    valve, out, _, attach = new_unit(
-        ctx, p, "P20a VLV", "valveop", feed, "P20a Valve Out", None
-    )
-    result: dict[str, Any] = {}
-    held(
+def one_unit(
+    ctx: Context,
+    part: str,
+    tag: str,
+    type_: str,
+    t_c: float,
+    p_kpa: float,
+    comp: Mapping[str, float],
+    spec: Callable[[Any, Any, Any], list[tuple[str, Callable[[], Any]]]],
+    *,
+    energy: bool,
+    reads: Callable[[Any, Any, Any], None] | None = None,
+) -> dict[str, Any]:
+    """A new unit with its own feed, product (and energy) stream, specified by ``spec`` in
+    the same hold as its feed and its attachments; the product read after the release."""
+    feed, feed_steps = new_feed(ctx, part, f"P20{part} {tag} Feed", t_c, p_kpa, comp)
+    unit, out, q, attach = new_unit(
         ctx,
-        p,
-        feed_steps
-        + attach
-        + [
-            (
-                "P20a Valve Out.Pressure.SetValue(300, 'kPa')",
-                lambda: out.Pressure.SetValue(300.0, "kPa"),
-            )
-        ],
+        part,
+        f"P20{part} {tag}",
+        type_,
+        feed,
+        f"P20{part} {tag} Out",
+        f"P20{part} Q-{tag}" if energy else None,
     )
-    result["outlet_pressure"] = read_stream(ctx, p, out, "P20a Valve Out")
-    ctx.rec.call(
-        p,
-        "P20a VLV.PressureDrop.GetValue('kPa')",
-        lambda: valve.PressureDrop.GetValue("kPa"),
-    )
-    held(
-        ctx,
-        p,
-        [
-            ("P20a Valve Out.Pressure.Erase()", lambda: out.Pressure.Erase()),
-            (
-                "P20a VLV.PressureDrop.SetValue(150, 'kPa')",
-                lambda: valve.PressureDrop.SetValue(150.0, "kPa"),
-            ),
-        ],
-    )
-    result["pressure_drop"] = read_stream(ctx, p, out, "P20a Valve Out")
-    held(
-        ctx,
-        p,
-        [
-            ("P20a VLV.PressureDrop.Erase()", lambda: valve.PressureDrop.Erase()),
-            (
-                "P20a VLV.PressureDropValue = 100",
-                lambda: setattr(valve, "PressureDropValue", 100.0),
-            ),
-        ],
-    )
-    result["pressure_drop_value"] = read_stream(ctx, p, out, "P20a Valve Out")
-    ctx.rec.call(
-        p,
-        "P20a VLV.PressureDrop.GetValue('kPa') after the put",
-        lambda: valve.PressureDrop.GetValue("kPa"),
-    )
+    if energy and q is None:
+        raise SessionError(f"{tag}: the energy stream could not be added")
+    held(ctx, part, feed_steps + attach + spec(unit, out, q))
+    result = read_stream(ctx, part, out, f"P20{part} {tag} Out")
+    if reads is not None:
+        reads(unit, out, q)
     return result
+
+
+def part_a_valve(ctx: Context) -> dict[str, Any]:
+    p, rec = "a", ctx.rec
+
+    def drop_read(tag):
+        return lambda unit, out, q: rec.call(
+            p,
+            f"P20a {tag}.PressureDrop.GetValue('kPa')",
+            lambda: unit.PressureDrop.GetValue("kPa"),
+        )
+
+    return {
+        "outlet_pressure": one_unit(
+            ctx,
+            p,
+            "VLV-1",
+            "valveop",
+            50.0,
+            500.0,
+            LIQUID,
+            lambda unit, out, q: [
+                (
+                    "P20a VLV-1 Out.Pressure.SetValue(300, 'kPa')",
+                    lambda: out.Pressure.SetValue(300.0, "kPa"),
+                )
+            ],
+            energy=False,
+            reads=drop_read("VLV-1"),
+        ),
+        "pressure_drop": one_unit(
+            ctx,
+            p,
+            "VLV-2",
+            "valveop",
+            50.0,
+            500.0,
+            LIQUID,
+            lambda unit, out, q: [
+                (
+                    "P20a VLV-2.PressureDrop.SetValue(150, 'kPa')",
+                    lambda: unit.PressureDrop.SetValue(150.0, "kPa"),
+                )
+            ],
+            energy=False,
+            reads=drop_read("VLV-2"),
+        ),
+        "pressure_drop_value": one_unit(
+            ctx,
+            p,
+            "VLV-3",
+            "valveop",
+            50.0,
+            500.0,
+            LIQUID,
+            lambda unit, out, q: [
+                (
+                    "P20a VLV-3.PressureDropValue = 100",
+                    lambda: setattr(unit, "PressureDropValue", 100.0),
+                )
+            ],
+            energy=False,
+            reads=drop_read("VLV-3"),
+        ),
+    }
 
 
 def part_b_heater(ctx: Context) -> dict[str, Any]:
-    p = "b"
-    feed, feed_steps = new_feed(ctx, p, "P20b Heater Feed", 50.0, 500.0, LIQUID)
-    heater, out, q, attach = new_unit(
-        ctx, p, "P20b E-1", "heaterop", feed, "P20b Heater Out", "P20b Q-E-1"
-    )
-    if q is None:
-        raise SessionError("the heater's energy stream could not be added")
-    result: dict[str, Any] = {}
-    held(
-        ctx,
-        p,
-        feed_steps
-        + attach
-        + [
-            (
-                "P20b E-1.PressureDrop.SetValue(0, 'kPa')",
-                lambda: heater.PressureDrop.SetValue(0.0, "kPa"),
-            ),
-            (
-                "P20b Q-E-1.HeatFlow.SetValue(500, 'kW')",
-                lambda: q.HeatFlow.SetValue(500.0, "kW"),
-            ),
-        ],
-    )
-    result["heat_flow"] = read_stream(ctx, p, out, "P20b Heater Out")
-    ctx.rec.call(p, "P20b E-1.DutyValue (get)", lambda: heater.DutyValue)
-    held(
-        ctx,
-        p,
-        [
-            ("P20b Q-E-1.HeatFlow.Erase()", lambda: q.HeatFlow.Erase()),
-            ("P20b E-1.DutyValue = 300", lambda: setattr(heater, "DutyValue", 300.0)),
-        ],
-    )
-    result["duty_value"] = read_stream(ctx, p, out, "P20b Heater Out")
-    ctx.rec.call(
-        p, "P20b Q-E-1.HeatFlow.GetValue('kW')", lambda: q.HeatFlow.GetValue("kW")
-    )
-    ctx.rec.call(p, "P20b E-1.DutyValue (get) after the put", lambda: heater.DutyValue)
-    return result
+    p, rec = "b", ctx.rec
+
+    def duty_reads(tag):
+        def reads(unit, out, q):
+            rec.call(p, f"P20b {tag}.DutyValue (get)", lambda: unit.DutyValue)
+            rec.call(
+                p,
+                f"P20b Q-{tag}.HeatFlow.GetValue('kW')",
+                lambda: q.HeatFlow.GetValue("kW"),
+            )
+
+        return reads
+
+    return {
+        "heat_flow": one_unit(
+            ctx,
+            p,
+            "E-1",
+            "heaterop",
+            50.0,
+            500.0,
+            LIQUID,
+            lambda unit, out, q: [
+                (
+                    "P20b E-1.PressureDrop.SetValue(0, 'kPa')",
+                    lambda: unit.PressureDrop.SetValue(0.0, "kPa"),
+                ),
+                (
+                    "P20b Q-E-1.HeatFlow.SetValue(500, 'kW')",
+                    lambda: q.HeatFlow.SetValue(500.0, "kW"),
+                ),
+            ],
+            energy=True,
+            reads=duty_reads("E-1"),
+        ),
+        "duty_value": one_unit(
+            ctx,
+            p,
+            "E-2",
+            "heaterop",
+            50.0,
+            500.0,
+            LIQUID,
+            lambda unit, out, q: [
+                (
+                    "P20b E-2.PressureDrop.SetValue(0, 'kPa')",
+                    lambda: unit.PressureDrop.SetValue(0.0, "kPa"),
+                ),
+                ("P20b E-2.DutyValue = 300", lambda: setattr(unit, "DutyValue", 300.0)),
+            ],
+            energy=True,
+            reads=duty_reads("E-2"),
+        ),
+    }
 
 
-def _mover(
+def _mover_pair(
     ctx: Context,
-    p: str,
     tag: str,
     type_: str,
     t_c: float,
@@ -540,52 +681,67 @@ def _mover(
     comp,
     eff_member: str,
 ):
-    feed, feed_steps = new_feed(ctx, p, f"P20c {tag} Feed", t_c, p_in, comp)
-    unit, out, q, attach = new_unit(
-        ctx, p, f"P20c {tag}", type_, feed, f"P20c {tag} Out", f"P20c Q-{tag}"
-    )
-    result: dict[str, Any] = {}
-    held(
-        ctx,
-        p,
-        feed_steps
-        + attach
-        + [
-            (f"P20c {tag}.{eff_member} = 75", lambda: setattr(unit, eff_member, 75.0)),
-            (
-                f"P20c {tag} Out.Pressure.SetValue({p_out}, 'kPa')",
-                lambda: out.Pressure.SetValue(p_out, "kPa"),
-            ),
-        ],
-    )
-    result["outlet_pressure"] = read_stream(ctx, p, out, f"P20c {tag} Out")
-    if q is not None:
-        ctx.rec.call(
+    p, rec = "c", ctx.rec
+
+    def duty_read(name):
+        return lambda unit, out, q: rec.call(
             p,
-            f"P20c Q-{tag}.HeatFlow.GetValue('kW')",
+            f"P20c Q-{name}.HeatFlow.GetValue('kW')",
             lambda: q.HeatFlow.GetValue("kW"),
         )
-    held(
-        ctx,
-        p,
-        [
-            (f"P20c {tag} Out.Pressure.Erase()", lambda: out.Pressure.Erase()),
-            (
-                f"P20c {tag}.ProductPressureValue = {p_out2}",
-                lambda: setattr(unit, "ProductPressureValue", p_out2),
-            ),
-        ],
-    )
-    result["product_pressure_value"] = read_stream(ctx, p, out, f"P20c {tag} Out")
-    return result
+
+    first, second = f"{tag}-1", f"{tag}-2"
+    return {
+        "outlet_pressure": one_unit(
+            ctx,
+            p,
+            first,
+            type_,
+            t_c,
+            p_in,
+            comp,
+            lambda unit, out, q: [
+                (
+                    f"P20c {first}.{eff_member} = 75",
+                    lambda: setattr(unit, eff_member, 75.0),
+                ),
+                (
+                    f"P20c {first} Out.Pressure.SetValue({p_out}, 'kPa')",
+                    lambda: out.Pressure.SetValue(p_out, "kPa"),
+                ),
+            ],
+            energy=True,
+            reads=duty_read(first),
+        ),
+        "product_pressure_value": one_unit(
+            ctx,
+            p,
+            second,
+            type_,
+            t_c,
+            p_in,
+            comp,
+            lambda unit, out, q: [
+                (
+                    f"P20c {second}.{eff_member} = 75",
+                    lambda: setattr(unit, eff_member, 75.0),
+                ),
+                (
+                    f"P20c {second}.ProductPressureValue = {p_out2}",
+                    lambda: setattr(unit, "ProductPressureValue", p_out2),
+                ),
+            ],
+            energy=True,
+            reads=duty_read(second),
+        ),
+    }
 
 
 def part_c_pump_compressor(ctx: Context) -> dict[str, Any]:
     return {
-        "pump": _mover(
+        "pump": _mover_pair(
             ctx,
-            "c",
-            "P-1",
+            "P",
             "pumpop",
             50.0,
             200.0,
@@ -594,10 +750,9 @@ def part_c_pump_compressor(ctx: Context) -> dict[str, Any]:
             LIQUID,
             "AdiabaticEfficiencyValue",
         ),
-        "compressor": _mover(
+        "compressor": _mover_pair(
             ctx,
-            "c",
-            "K-1",
+            "K",
             "compressor",
             40.0,
             2000.0,
@@ -636,8 +791,9 @@ def part_d_column(ctx: Context) -> dict[str, Any]:
         p, "ActiveSpecifications.Names", lambda: list(cf.ActiveSpecifications.Names)
     )
     names, active0 = list(names or []), list(active0 or [])
+    types = {}
     for name in names:
-        rec.call(
+        ok_t, types[name] = rec.call(
             p,
             f"Specifications.Item({name!r}).TypeName",
             lambda n=name: specs.Item(n).TypeName,
@@ -660,9 +816,14 @@ def part_d_column(ctx: Context) -> dict[str, Any]:
     )
     rr_name = _find_spec(names, "Reflux Ratio", ("reflux",))
     d_name = _find_spec(names, "Distillate Rate", ("dist",))
+    replaced = [n for n in active0 if types.get(n) in D0_SPEC_TYPES]
+    kept = [n for n in active0 if n not in replaced]
     result: dict[str, Any] = {
         "names": names,
+        "types": types,
         "active0": active0,
+        "replaced": replaced,
+        "kept": kept,
         "initial": state,
         "reflux_spec": rr_name,
         "distillate_spec": d_name,
@@ -675,11 +836,11 @@ def part_d_column(ctx: Context) -> dict[str, Any]:
     if (
         rr_name is None
         or d_name is None
-        or not isinstance(reflux, (int, float))
-        or not isinstance(distillate, (int, float))
+        or not (is_number(reflux) and reflux > 0)
+        or not (is_number(distillate) and distillate > 0)
     ):
         result["skipped"] = (
-            "no reflux-ratio or distillate-rate spec, or no start value read"
+            "no reflux-ratio or distillate-rate spec, or no start value above zero"
         )
         return result
     steps = [
@@ -694,7 +855,7 @@ def part_d_column(ctx: Context) -> dict[str, Any]:
     ]
     steps += [
         (f"{n}.IsActive = False", lambda n=n: setattr(specs.Item(n), "IsActive", False))
-        for n in active0
+        for n in replaced
     ]
     steps += [
         (f"{n}.IsActive = True", lambda n=n: setattr(specs.Item(n), "IsActive", True))
@@ -709,7 +870,7 @@ def part_d_column(ctx: Context) -> dict[str, Any]:
     ]
     back += [
         (f"{n}.IsActive = True", lambda n=n: setattr(specs.Item(n), "IsActive", True))
-        for n in active0
+        for n in replaced
     ]
     held(ctx, p, back)
     result["switched_back"] = _run_column(ctx, p, cf, specs)
@@ -720,6 +881,9 @@ def _run_column(ctx: Context, p: str, cf: Any, specs: Any) -> dict[str, Any]:
     rec, out = ctx.rec, {}
     _, out["active"] = rec.call(
         p, "ActiveSpecifications.Names", lambda: list(cf.ActiveSpecifications.Names)
+    )
+    _, out["dof_after_release"] = rec.call(
+        p, "cf.DegreesOfFreedom (after the release)", lambda: cf.DegreesOfFreedom
     )
     started = rec.clock()
     with ctx.session.deadline(COLUMN_RUN_S):
@@ -755,13 +919,14 @@ MW_COMPONENT = (
 
 
 def part_e_molecular_weight(ctx: Context) -> dict[str, Any]:
+    """A name works only when it reads a finite number that is not -32767."""
     p, rec = "e", ctx.rec
     works: dict[str, list[str]] = {"stream": [], "component": []}
     feed, feed_steps = new_feed(ctx, p, "P20e MW Feed", 50.0, 500.0, LIQUID)
     held(ctx, p, feed_steps)
     for label, fn in MW_STREAM:
-        ok, _ = rec.call(p, f"stream.{label}", lambda f=fn: f(feed))
-        if ok:
+        ok, value = rec.call(p, f"stream.{label}", lambda f=fn: f(feed))
+        if ok and is_number(value):
             works["stream"].append(label)
     ok, components = rec.call(
         p,
@@ -776,10 +941,10 @@ def part_e_molecular_weight(ctx: Context) -> dict[str, Any]:
             if not ok_c:
                 continue
             for label, fn in MW_COMPONENT:
-                ok_m, _ = rec.call(
+                ok_m, value = rec.call(
                     p, f"component[{key!r}].{label}", lambda f=fn, c=comp: f(c)
                 )
-                if ok_m and label not in works["component"]:
+                if ok_m and is_number(value) and label not in works["component"]:
                     works["component"].append(label)
     return works
 
@@ -827,8 +992,8 @@ def run_parts(
     wall_end: float,
     part_deadlines: Mapping[str, float] = PART_DEADLINE_S,
 ) -> dict[str, str]:
-    """Each part under min(its deadline, the time left of the wall deadline); one
-    restart after a part that timed out, then the remaining parts are not run."""
+    """Each part under min(its deadline, the time left before ``wall_end``); one restart
+    after a part that timed out, only when a start, a reopen and one part still fit."""
     rec, session = ctx.rec, ctx.session
     outcomes: dict[str, str] = {}
     restarts = 0
@@ -868,14 +1033,25 @@ def run_parts(
                 seconds=round(rec.clock() - started, 3),
                 error=error_record(error),
             )
-            if restarts >= MAX_RESTARTS or wall_end - rec.clock() < MIN_PART_S:
-                rec.event("stop", reason="a part timed out and no restart is left")
+            if (
+                restarts >= MAX_RESTARTS
+                or wall_end - rec.clock() < RESTART_NEEDS_S + MIN_PART_S
+            ):
+                rec.event(
+                    "stop",
+                    reason="a part timed out and no restart is left or fits before the wall deadline",
+                )
                 break
             restarts += 1
-            session.restart()
-            rec.event("restarted", count=restarts)
-            with session.deadline(60.0):
-                read_components(ctx)
+            try:
+                session.restart()
+                rec.after_kill = False
+                rec.event("restarted", count=restarts)
+                with session.deadline(60.0):
+                    read_components(ctx)
+            except Exception as restart_error:  # noqa: BLE001 - recorded; the probe ends
+                rec.event("restart_failed", error=error_record(restart_error))
+                raise
         except SessionError as error:
             outcomes[key] = "session_error"
             rec.event(
@@ -918,7 +1094,13 @@ class Paths:
 
 
 def write_marker(
-    marker: Path, *, command: str, start: str, deadline_min: float, work: Path
+    marker: Path,
+    *,
+    command: str,
+    account: str,
+    start: str,
+    deadline_min: float,
+    work: Path,
 ) -> None:
     others = (
         sorted(p.name for p in marker.parent.glob("HYSYS_IN_USE_*.md"))
@@ -936,6 +1118,7 @@ def write_marker(
                 f"# HYSYS in use: {STREAM}, probe 20",
                 "",
                 f"- stream: {STREAM}",
+                f"- account: {account}",
                 f"- command: {command}",
                 f"- start (UTC): {start}",
                 f"- wall deadline: {deadline_min} min",
@@ -947,6 +1130,97 @@ def write_marker(
     )
 
 
+class Finish:
+    """The end of the probe, made once: by the main thread, or by the wall watchdog."""
+
+    def __init__(
+        self,
+        rec: Recorder,
+        paths: Paths,
+        folder: Path,
+        protected: Mapping[str, str],
+        before: Mapping[str, Any],
+        base_sha256: str,
+        log_path: Path,
+    ):
+        self.rec, self.paths, self.folder = rec, paths, folder
+        self.protected, self.before, self.base_sha256, self.log_path = (
+            protected,
+            before,
+            base_sha256,
+            log_path,
+        )
+        self.lock = threading.Lock()
+        self.done = False
+
+    def write(self, code: int, *, remove_marker: bool) -> int:
+        after = protected_hashes(self.paths.protected_dir, self.protected)
+        self.rec.event("protected_after", sha256=after, equal=after == self.before)
+        if after != self.before:
+            code = EXIT_HASH_AFTER
+        if remove_marker:
+            self.paths.marker.unlink(missing_ok=True)
+            self.rec.event("marker_removed", path=str(self.paths.marker))
+        else:
+            self.rec.event(
+                "marker_kept",
+                path=str(self.paths.marker),
+                reason="the session's own HYSYS may still run",
+            )
+        (self.folder / "probe20_gate.json").write_text(
+            json.dumps(
+                {
+                    "protected_before": self.before,
+                    "protected_after": after,
+                    "base_sha256": self.base_sha256,
+                    "log": str(self.log_path),
+                    "exit": code,
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        self.rec.event("probe_end", exit=code, run_folder=str(self.folder))
+        self.done = True
+        return code
+
+
+def wall_watchdog_action(
+    session: HysysSession,
+    finish: Finish,
+    exit_fn: Callable[[int], Any],
+    phase: Mapping[str, Any],
+) -> Callable[[], None]:
+    """What the wall deadline does: kill only the session's own process (never one whose
+    start is pending), then finish and end the probe. The marker stays when a start is
+    pending or the own process cannot be told to have ended."""
+
+    def action() -> None:
+        with finish.lock:
+            if finish.done:
+                return
+            rec = finish.rec
+            pid, started = session.own_pid, session.own_started
+            rec.event("wall_deadline", pid=pid, started=started)
+            own_gone = pid is None and not phase.get("starting")
+            if pid is not None and started is not None:
+                try:
+                    session.processes.kill(pid, started)
+                except Exception as error:  # noqa: BLE001 - recorded
+                    rec.event("wall_kill_failed", error=error_record(error))
+                try:
+                    now = census(session.processes)
+                    own_gone = pid not in now.running or now.started.get(pid) != started
+                except Exception as error:  # noqa: BLE001 - counted as still running
+                    rec.event("wall_census_failed", error=error_record(error))
+                    own_gone = False
+            finish.write(EXIT_WALL, remove_marker=own_gone)
+        exit_fn(EXIT_WALL)
+
+    return action
+
+
 def run_probe(
     paths: Paths,
     *,
@@ -954,11 +1228,15 @@ def run_probe(
     deadline_min: float = WALL_DEADLINE_MIN,
     release_s: float = RELEASE_S,
     column: str = COLUMN,
+    account: str = "not given",
     base_sha256: str = RUN6_SHA256,
     protected: Mapping[str, str] = PROTECTED,
     session_factory: Callable[[Callable[[str, dict], None]], HysysSession]
     | None = None,
     clock: Callable[[], float] = time.monotonic,
+    timer: Callable[[float, Callable[[], None]], Any] = threading.Timer,
+    sleep: Callable[[float], None] = time.sleep,
+    exit_fn: Callable[[int], Any] = os._exit,
     command: str = "",
     stamp: str | None = None,
 ) -> tuple[int, Path]:
@@ -970,6 +1248,7 @@ def run_probe(
     rec.event(
         "probe_start",
         stream=STREAM,
+        account=account,
         command=command,
         parts=list(parts),
         deadline_min=deadline_min,
@@ -979,6 +1258,7 @@ def run_probe(
     folder = paths.runs_root / "new_probe20" / run_id
     work = folder / "work.hsc"
     marker_written = False
+    before: dict[str, Any] = {}
     try:
         refuse_protected(paths.base, "the base")
         refuse_protected(work, "the work copy")
@@ -996,6 +1276,7 @@ def run_probe(
         write_marker(
             paths.marker,
             command=command,
+            account=account,
             start=utc(),
             deadline_min=deadline_min,
             work=work,
@@ -1008,7 +1289,7 @@ def run_probe(
         rec.event("copy", path=str(work), sha256=copy_hash)
         if copy_hash != base_sha256:
             raise GateRefused("the copy's SHA-256 differs from the base's")
-    except GateRefused as error:
+    except (GateRefused, OSError) as error:
         rec.event("gate_refused", error=error_record(error))
         if marker_written:
             paths.marker.unlink(missing_ok=True)
@@ -1017,52 +1298,62 @@ def run_probe(
 
     code = EXIT_OK
     session = (session_factory or (lambda log: HysysSession(log=log)))(rec.session_log)
-    wall_end = rec.clock() + deadline_min * 60.0
+    session.processes = LoggingTable(session.processes, rec)
+    finish = Finish(rec, paths, folder, protected, before, base_sha256, log_path)
+    started_at = rec.clock()
+    phase: dict[str, Any] = {"starting": False}
+    watchdog = timer(
+        deadline_min * 60.0, wall_watchdog_action(session, finish, exit_fn, phase)
+    )
+    watchdog.daemon = True
+    watchdog.start()
+    wall_end = started_at + deadline_min * 60.0 - QUIT_RESERVE_S
     try:
         try:
+            phase["starting"] = True
             session.start()
         except StartRefused as error:
+            phase["starting"] = False
             rec.event("start_refused", error=error_record(error))
             code = EXIT_START
+        except Exception as error:  # noqa: BLE001 - SessionTimeout, a clean-up SessionError, a COM error
+            rec.event("start_failed", error=error_record(error))
+            code = EXIT_SESSION
         else:
+            phase["starting"] = False
             try:
                 with session.deadline(120.0):
                     session.open(refuse_protected(work, "the case to open"))
                 ctx = Context(
-                    session=session, rec=rec, release_s=release_s, column=column
+                    session=session,
+                    rec=rec,
+                    release_s=release_s,
+                    column=column,
+                    sleep=sleep,
                 )
                 outcomes = run_parts(ctx, parts, wall_end=wall_end)
                 rec.event("outcomes", outcomes=outcomes)
-            except SessionError as error:
+            except Exception as error:  # noqa: BLE001 - a session error, a failed restart
                 rec.event("session_error", error=error_record(error))
                 code = EXIT_SESSION
     finally:
         try:
+            if session.case is not None:
+                with session.deadline(60.0):
+                    session.close()
+                rec.event("closed_unsaved")
+        except Exception as error:  # noqa: BLE001 - recorded; the quit follows
+            rec.event("close_failed", error=error_record(error))
+        try:
             session.quit()
-        except SessionError as error:
+        except Exception as error:  # noqa: BLE001 - recorded
             rec.event("quit_failed", error=error_record(error))
             code = EXIT_SESSION
-        after = protected_hashes(paths.protected_dir, protected)
-        rec.event("protected_after", sha256=after, equal=after == before)
-        if after != before:
-            code = EXIT_HASH_AFTER
-        paths.marker.unlink(missing_ok=True)
-        rec.event("marker_removed", path=str(paths.marker))
-        (folder / "probe20_gate.json").write_text(
-            json.dumps(
-                {
-                    "protected_before": before,
-                    "protected_after": after,
-                    "base_sha256": base_sha256,
-                    "log": str(log_path),
-                    "exit": code,
-                },
-                indent=2,
-            )
-            + "\n",
-            encoding="utf-8",
-        )
-        rec.event("probe_end", exit=code, run_folder=str(folder))
+        with finish.lock:
+            if not finish.done:
+                own_left = session.own_pid is not None
+                code = finish.write(code, remove_marker=not own_left)
+        watchdog.cancel()
     return code, log_path
 
 
@@ -1075,7 +1366,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--marker",
         type=Path,
         required=True,
-        help="logs\\notes_<machine>\\HYSYS_IN_USE_B-S1.md in the main checkout",
+        help="the absolute path of logs\\notes_<machine>\\HYSYS_IN_USE_B-S1.md in the main checkout",
+    )
+    parser.add_argument(
+        "--account",
+        default="not given",
+        help="the account the run is made under, for the marker",
     )
     parser.add_argument("--base", type=Path, default=main_root / RUN6)
     parser.add_argument("--runs-root", type=Path, default=main_root / "runs")
@@ -1096,8 +1392,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     unknown = [p for p in parts if p not in PART_FUNCS]
     if unknown:
         parser.error(f"unknown parts {unknown}; choose from {list(PART_FUNCS)}")
-    if not 0 < args.deadline_min <= 60 or not 0 < args.release_s <= 600:
-        parser.error("--deadline-min must lie in (0, 60] and --release-s in (0, 600]")
+    if not args.marker.is_absolute():
+        parser.error(
+            "--marker must be an absolute path (the main checkout's logs folder)"
+        )
+    if not 5 < args.deadline_min <= 60 or not 0 < args.release_s <= 600:
+        parser.error("--deadline-min must lie in (5, 60] and --release-s in (0, 600]")
     paths = Paths(
         args.base, args.runs_root, args.marker, args.results_dir, args.protected_dir
     )
@@ -1107,6 +1407,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         deadline_min=args.deadline_min,
         release_s=args.release_s,
         column=args.column,
+        account=args.account,
         command=" ".join([Path(sys.executable).name, *sys.argv]),
     )
     print(json.dumps({"probe": PROBE, "exit": code, "log": str(log_path)}))

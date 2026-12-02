@@ -67,7 +67,11 @@ SPECS = (
     ("Distillate Rate", "clmdrawspec", 50.0, False, "kgmole/h"),
     ("Comp Fraction", "clmcompfracspec", 0.99, True, ""),
     ("Comp Recovery", "clmcomprecoveryspec", 0.95, True, ""),
+    ("Condenser Temperature", "clmtempspec", 80.0, True, "C"),
 )
+COLUMN_DOF = 3
+"""The stand-in column has a partial condenser: three specifications fix it (run 6's T-101
+runs on purity, recovery and the condenser temperature: probe 20's review)."""
 TIMES = {"start": 5.0, "open": 2.0, "solve": 0.05, "iteration": 4e-3}
 CONVERGED_ITERATIONS = 5
 
@@ -430,6 +434,11 @@ class Flowsheet(_Com):
 class Solver(_Com):
     _kind = "solver"
 
+    @property
+    def IsSolving(self) -> bool:  # noqa: N802
+        self._enter("IsSolving")
+        return self._got("IsSolving", False)
+
     def _put_CanSolve(self, value: Any) -> None:  # noqa: N802
         self._backend.can_solve(bool(value))
 
@@ -550,6 +559,7 @@ class FakeSpecFlowsheet:
         self.pid, self.alive = self.next_pid, True
         started = 133_000_000_000_000_000 + int(self.clock.now * 1e7)
         self.table.processes[self.pid] = Entry(40, started)
+        self.stall_point("application.DispatchEx")
         self._spend(TIMES["start"])
         self.record(prog_id, "start")
         return Application(self, "HYSYS.Application", username="HYSYS.Application")
@@ -716,6 +726,10 @@ class FakeSpecFlowsheet:
             self.solve()
 
     def can_solve(self, flag: bool) -> None:
+        if flag:
+            self.stall_point(
+                "solver.release"
+            )  # a release that hangs (stall="solver.release")
         self.held = not flag
         if flag:
             self.solve()
@@ -752,7 +766,7 @@ class FakeSpecFlowsheet:
         if member == "CfsConverged":
             return c["converged"]
         if member == "DegreesOfFreedom":
-            return 2 - sum(1 for s in self.specs.values() if s["active"])
+            return COLUMN_DOF - sum(1 for s in self.specs.values() if s["active"])
         if member == "RefluxRatio":
             return c["reflux"] if c["converged"] else UNKNOWN
         if member == "CurrentIteration":
@@ -852,7 +866,9 @@ class FakeSpecFlowsheet:
     def run_column(self) -> None:
         c = self.column
         active = {n: s for n, s in self.specs.items() if s["active"]}
-        feasible = len(active) == 2 and all(self._feasible(s) for s in active.values())
+        feasible = len(active) == COLUMN_DOF and all(
+            self._feasible(s) for s in active.values()
+        )
         iterations = CONVERGED_ITERATIONS if feasible else c["cap"]
         c["dirty"] = False
         self._spend(iterations * TIMES["iteration"])
@@ -874,6 +890,8 @@ class FakeSpecFlowsheet:
             return 0.0 < goal < COLUMN_FEED_KGMOLE_H
         if spec["type"] == "clmrefluxspec":
             return goal > 0.0
+        if spec["type"] == "clmtempspec":
+            return -200.0 < goal < 1200.0
         return 0.0 < goal < 0.9999
 
 
