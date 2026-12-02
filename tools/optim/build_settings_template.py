@@ -735,6 +735,12 @@ CW_DENSITY_SOURCE = (
     "to 995.65 kg/m3 for liquid water from 30 to 40 C at 1.0132 bar, read on 2026-12-02)."
 )
 
+FIRED_HEAT_SOURCE = (
+    "0.85 on NCV, inside the range of Table 11.11, item 13 (70-90 % on the lower heating "
+    "value), Turton et al., 4th ed., a general heuristics table; no case value"
+)
+"""The source cell of the row Fired Heat (amendment 18, K2, Haochen's word of 2 Dec 2026)."""
+
 UTILITIES = [
     _steam(
         "LP Steam",
@@ -826,9 +832,7 @@ UTILITIES = [
         "hysys_utility_tag": "Fired Heat (1000)",
         "efficiency": 0.85,
         "heating_value": "NCV",
-        "source": f"furnace efficiency 0.85 (NCV): {PLAN} sections 7.3 and 10.2, flagged "
-        "unsourced; the duty is priced as duty / efficiency at the prices sheet's fuel "
-        "price; HYSYS utility name read by probe 2",
+        "source": FIRED_HEAT_SOURCE,
         "source_year": 2026,
     },
 ]
@@ -1111,6 +1115,8 @@ def bench_tables() -> tuple[dict, dict]:
             .replace(CW_DENSITY_SOURCE, bench.CW_DENSITY_SOURCE),
         }
         if row["utility"] == "Cooling Water"
+        else {**row, "source": bench.FIRED_HEAT_SOURCE}
+        if row["utility"] == "Fired Heat"
         else row
         for row in UTILITIES
     ]
