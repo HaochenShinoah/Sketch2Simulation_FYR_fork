@@ -208,8 +208,65 @@ def write_base(
         notes=["a test folder over the fake's synthetic flowsheet"],
         fork_root=tmp_path if kind == "development" else None,
     )
+    if stage == pb.CHAIN_STAGE:  # a chain base carries the checker's record and the note
+        arguments["acceptance"] = acceptance_json(pb.sha256_file(base_hsc))
+        arguments["handover"] = handover_json(kind=kind)
     arguments.update(changes)
     return pb.write_plain_base(tmp_path / name, **arguments)
+
+
+def acceptance_json(base_sha256: str, **changes: Any) -> dict[str, Any]:
+    """A stand-in ``acceptance.json`` of an accepted case (ACCEPTANCE.md, section 5)."""
+    data = {
+        "format": pb.ACCEPTANCE_FORMAT,
+        "run_id": "20261202T060000Z-acc001",
+        "time_utc": "2026-12-02T06:00:00+00:00",
+        "code_commit": "0" * 40,
+        "checker_version": "stand-in",
+        "case": {"built_sha256": "1" * 64, "path": "accepted.hsc", "sha256": base_sha256},
+        "inputs": {"inputs_check": "ok"},
+        "blocking": [],
+        "accepted": True,
+        "converged_only": False,
+        "benchmark": [],
+        "gate": {"with_pin": {"status": "ok", "failure_label": None}},
+        "searchable": True,
+    }
+    data.update(changes)
+    return data
+
+
+def handover_json(*, kind: str = "development", **changes: Any) -> dict[str, Any]:
+    """A stand-in ``handover.json`` (STRUCTURE.md, 4.8) with made-up hashes and values."""
+    data = {
+        "format": pb.HANDOVER_FORMAT,
+        "book": "closed",
+        "label": pb.LABEL_DEVELOPMENT if kind == "development" else None,
+        "remark": "a stand-in remark",
+        "chain": {
+            "chain_run_id": "20261202T050000Z-run001",
+            "code_commit": "0" * 40,
+            "user_sheet": {"answers_sha256": "2" * 64, "reactions_sha256": None, "workbook_sha256": "3" * 64},
+            "fork_input_sha256": "4" * 64,
+            "basis_block_sha256": "5" * 64,
+            "write_log_sha256": "6" * 64,
+            "llm_calls_sha256": "7" * 64,
+            "model_pin_sha256": "8" * 64,
+            "fork_written_by": "stage",
+            "fork_code_commit": "9" * 40,
+            "fork_source_folder": None,
+        },
+        "attempts": {"loop": [{"run_id": "20261202T040000Z-loop01", "exit": 0}]},
+        "choices": [{"what": "package", "value": "Pkg", "reason": "stand-in", "call_id": "c-1"}],
+        "values": [
+            {"object_kind": "stream", "object_name": "Feed", "member": "Temperature", "value": 25.0,
+             "unit": "C", "source": "answer", "ref": "a01"}
+        ],
+        "origin_counts": {"answer": 1},
+        "fallbacks": [],
+    }
+    data.update(changes)
+    return data
 
 
 def rewrite(folder: Path, name: str, data: Any, *, rehash: bool = True) -> None:

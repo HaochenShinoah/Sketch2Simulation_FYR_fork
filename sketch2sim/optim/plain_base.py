@@ -83,7 +83,63 @@ FILES: Mapping[str, str] = MappingProxyType(
 )
 """The six files every plain base folder holds, by index key."""
 
-OPTIONAL_FILES: Mapping[str, str] = MappingProxyType({"base_reads": "base_reads.json"})
+OPTIONAL_FILES: Mapping[str, str] = MappingProxyType(
+    {
+        "base_reads": "base_reads.json",
+        "acceptance": "acceptance.json",
+        "handover": "handover.json",
+    }
+)
+"""The optional entries of ``plain_base.json`` and their fixed file names. A base made
+by the chain (``producer.stage`` ``"spec_loop"``) needs ``acceptance`` and ``handover``
+(STRUCTURE.md, 4.8, change 2)."""
+
+CHAIN_STAGE = "spec_loop"
+CHAIN_FILES: tuple[str, ...] = ("acceptance", "handover")
+ACCEPTANCE_FORMAT = "s2s-acceptance-1"
+HANDOVER_FORMAT = "s2s-handover-1"
+HANDOVER_KEYS: tuple[str, ...] = (
+    "format",
+    "book",
+    "label",
+    "remark",
+    "chain",
+    "attempts",
+    "choices",
+    "values",
+    "origin_counts",
+    "fallbacks",
+)
+HANDOVER_CHAIN_KEYS: tuple[str, ...] = (
+    "chain_run_id",
+    "code_commit",
+    "user_sheet",
+    "fork_input_sha256",
+    "basis_block_sha256",
+    "write_log_sha256",
+    "llm_calls_sha256",
+    "model_pin_sha256",
+    "fork_written_by",
+    "fork_code_commit",
+    "fork_source_folder",
+)
+HANDOVER_SHEET_KEYS: tuple[str, ...] = ("answers_sha256", "reactions_sha256", "workbook_sha256")
+CHOICE_KEYS: tuple[str, ...] = ("what", "value", "reason", "call_id")
+VALUE_KEYS: tuple[str, ...] = (
+    "object_kind",
+    "object_name",
+    "member",
+    "value",
+    "unit",
+    "source",
+    "ref",
+)
+FALLBACK_KEYS: tuple[str, ...] = ("agent", "call_id", "reason")
+BOOKS: tuple[str, ...] = ("closed", "open")
+LABEL_OPEN = "open-book run"
+LABEL_DEVELOPMENT = "case study developed with access"
+"""The labels that code gives a chain base (STRUCTURE.md, 4.8): "open-book run" when the
+book is open; else this one for a development case; none for a test case."""
 
 INDEX_KEYS: tuple[str, ...] = (
     "format",
@@ -129,6 +185,9 @@ PHYSICAL_KEYS: tuple[str, ...] = (
     "sources",
 )
 BED_KEYS: tuple[str, ...] = ("hysys_name", "outlet", "area_m2", "void_fraction")
+BED_OPTIONAL_KEYS: tuple[str, ...] = ("volume_m3",)
+"""``volume_m3``: the bed volume as the chain's reaction step wrote and read it back
+(STRUCTURE.md, 4.6 and 4.8, change 4); the cost estimate reads it."""
 
 FULL_STUDY_NAME = "cs4_full_study"
 """The run name that switches the metrics engine to the full-study engine
@@ -281,6 +340,7 @@ class Bed:
     outlet: str
     area_m2: float
     void_fraction: float
+    volume_m3: float | None = None
 
 
 @dataclass(frozen=True)
@@ -427,7 +487,11 @@ def _check_physical(
         given = []
     for index, bed in enumerate(given):
         at = f"{where} beds[{index}]"
-        if not _exact_keys(bed, BED_KEYS, at, problems):
+        if not isinstance(bed, Mapping):
+            problems.append(f"{at}: not a JSON object")
+            continue
+        listed = {k: bed[k] for k in bed if k not in BED_OPTIONAL_KEYS}
+        if not _exact_keys(listed, BED_KEYS, at, problems):
             continue
         ok = True
         if not (_text(bed["hysys_name"]) and _text(bed["outlet"])):
@@ -438,6 +502,10 @@ def _check_physical(
             ok = False
         if not (_number(bed["void_fraction"]) and 0 < bed["void_fraction"] <= 1):
             problems.append(f"{at}: void_fraction lies in (0, 1]")
+            ok = False
+        volume = bed.get("volume_m3")
+        if "volume_m3" in bed and not (_number(volume) and volume > 0):
+            problems.append(f"{at}: volume_m3 is a finite number above 0")
             ok = False
         if ok and plan is not None:
             if bed["hysys_name"] not in plan.lookup_names["operation"]:
@@ -451,6 +519,7 @@ def _check_physical(
                     bed["outlet"],
                     float(bed["area_m2"]),
                     float(bed["void_fraction"]),
+                    float(volume) if volume is not None else None,
                 )
             )
     seen = [b.hysys_name for b in beds]
@@ -494,6 +563,96 @@ def _check_base_reads(data: Any, problems: list[str]) -> None:
             or (isinstance(value, list) and value and all(map(_number, value)))
         ):
             problems.append(f"{where}: {key!r} is a finite number or a list of them")
+
+
+def _check_acceptance(data: Any, base_sha256: str, problems: list[str]) -> None:
+    """``acceptance.json``, the checker's byte copy: accepted, and of this ``base.hsc``."""
+    where = OPTIONAL_FILES["acceptance"]
+    if not isinstance(data, Mapping):
+        problems.append(f"{where}: a JSON object")
+        return
+    if data.get("format") != ACCEPTANCE_FORMAT:
+        problems.append(f"{where}: format is {ACCEPTANCE_FORMAT!r}")
+    if data.get("accepted") is not True:
+        problems.append(f"{where}: accepted is not true")
+    case = data.get("case")
+    if not isinstance(case, Mapping) or case.get("sha256") != base_sha256:
+        problems.append(f"{where}: case.sha256 is not the SHA-256 of {BASE_FILE}")
+
+
+def _hex64(value: Any) -> bool:
+    return isinstance(value, str) and _HEX64.fullmatch(value) is not None
+
+
+def _check_handover(data: Any, kind: Any, problems: list[str]) -> None:
+    """``handover.json`` against STRUCTURE.md, 4.8: every field, its type, and the label
+    that code gives from ``book`` and the case's kind."""
+    where = OPTIONAL_FILES["handover"]
+    if not _exact_keys(data, HANDOVER_KEYS, where, problems):
+        return
+    if data["format"] != HANDOVER_FORMAT:
+        problems.append(f"{where}: format is {HANDOVER_FORMAT!r}")
+    if data["book"] not in BOOKS:
+        problems.append(f"{where}: book is one of {', '.join(BOOKS)}")
+    if data["book"] == "open":
+        want = LABEL_OPEN
+    elif kind == "development":
+        want = LABEL_DEVELOPMENT
+    else:
+        want = None
+    if data["label"] != want:
+        problems.append(
+            f"{where}: label is {want!r} for book {data['book']!r} and kind {kind!r}"
+        )
+    if data["remark"] is not None and not _text(data["remark"]):
+        problems.append(f"{where}: remark is a text or null")
+    chain = data["chain"]
+    if _exact_keys(chain, HANDOVER_CHAIN_KEYS, f"{where} chain", problems):
+        for key in ("chain_run_id", "code_commit", "fork_written_by"):
+            if not _text(chain[key]):
+                problems.append(f"{where} chain: {key} is not blank")
+        for key in (
+            "fork_input_sha256",
+            "basis_block_sha256",
+            "write_log_sha256",
+            "llm_calls_sha256",
+            "model_pin_sha256",
+        ):
+            if not _hex64(chain[key]):
+                problems.append(f"{where} chain: {key} is 64 lowercase hex digits")
+        for key in ("fork_code_commit", "fork_source_folder"):
+            if chain[key] is not None and not _text(chain[key]):
+                problems.append(f"{where} chain: {key} is a text or null")
+        sheet = chain["user_sheet"]
+        if _exact_keys(sheet, HANDOVER_SHEET_KEYS, f"{where} chain.user_sheet", problems):
+            for key in ("answers_sha256", "workbook_sha256"):
+                if not _hex64(sheet[key]):
+                    problems.append(
+                        f"{where} chain.user_sheet: {key} is 64 lowercase hex digits"
+                    )
+            if sheet["reactions_sha256"] is not None and not _hex64(sheet["reactions_sha256"]):
+                problems.append(
+                    f"{where} chain.user_sheet: reactions_sha256 is a SHA-256 or null"
+                )
+    if not isinstance(data["attempts"], Mapping):
+        problems.append(f"{where}: attempts is an object")
+    for key, keys in (
+        ("choices", CHOICE_KEYS),
+        ("values", VALUE_KEYS),
+        ("fallbacks", FALLBACK_KEYS),
+    ):
+        entries = data[key]
+        if not isinstance(entries, list):
+            problems.append(f"{where}: {key} is a list")
+            continue
+        for index, entry in enumerate(entries):
+            _exact_keys(entry, keys, f"{where} {key}[{index}]", problems)
+    counts = data["origin_counts"]
+    if not isinstance(counts, Mapping) or not all(
+        _text(k) and isinstance(v, int) and not isinstance(v, bool) and v >= 0
+        for k, v in counts.items()
+    ):
+        problems.append(f"{where}: origin_counts maps an origin to a whole number")
 
 
 def _check_image_record(image: Any, kind: Any, problems: list[str]) -> None:
@@ -600,6 +759,18 @@ class PlainBase:
     def base_reads(self) -> dict[str, Any] | None:
         reads = self._files.get("base_reads")
         return None if reads is None else copy.deepcopy(reads)
+
+    @property
+    def acceptance(self) -> dict[str, Any] | None:
+        """The checker's ``acceptance.json`` (a chain base), or None (a bench base)."""
+        data = self._files.get("acceptance")
+        return None if data is None else copy.deepcopy(data)
+
+    @property
+    def handover(self) -> dict[str, Any] | None:
+        """The hand-over note ``handover.json`` (a chain base), or None (a bench base)."""
+        data = self._files.get("handover")
+        return None if data is None else copy.deepcopy(data)
 
     @property
     def feed_materials(self) -> dict[str, str]:
@@ -753,9 +924,21 @@ def check_folder(path: str | os.PathLike[str]) -> PlainBase:
     if index["files"] != dict(FILES):
         problems.append(f"{INDEX}: files is exactly {dict(FILES)}")
     optional = index["optional"]
-    if optional not in ({}, dict(OPTIONAL_FILES)):
-        problems.append(f"{INDEX}: optional is {{}} or {dict(OPTIONAL_FILES)}")
+    if not isinstance(optional, Mapping) or any(
+        OPTIONAL_FILES.get(key) != name for key, name in optional.items()
+    ):
+        problems.append(
+            f"{INDEX}: optional maps some of {', '.join(OPTIONAL_FILES)} to their names "
+            f"{dict(OPTIONAL_FILES)}"
+        )
         optional = {}
+    elif isinstance(producer, Mapping) and producer.get("stage") == CHAIN_STAGE:
+        lacking = [key for key in CHAIN_FILES if key not in optional]
+        if lacking:
+            problems.append(
+                f"{INDEX}: a base made by the chain (stage {CHAIN_STAGE}) needs "
+                + " and ".join(OPTIONAL_FILES[k] for k in lacking)
+            )
     if not (isinstance(index["notes"], list) and all(isinstance(n, str) for n in index["notes"])):
         problems.append(f"{INDEX}: notes is a list of texts")
     expected = {*FILES.values(), *(optional or {}).values()}
@@ -837,6 +1020,10 @@ def check_folder(path: str | os.PathLike[str]) -> PlainBase:
         )
     if "base_reads" in files:
         _check_base_reads(files["base_reads"], problems)
+    if "acceptance" in files:
+        _check_acceptance(files["acceptance"], base["sha256"], problems)
+    if "handover" in files:
+        _check_handover(files["handover"], index["kind"], problems)
     if problems:
         raise PlainBaseError(problems)
     assert inputs is not None and plan is not None
@@ -895,6 +1082,8 @@ def write_plain_base(
     base_reads: Mapping[str, Any] | None = None,
     base_sha256: str | None = None,
     fork_root: str | os.PathLike[str] | None = None,
+    acceptance: Mapping[str, Any] | str | os.PathLike[str] | None = None,
+    handover: Mapping[str, Any] | str | os.PathLike[str] | None = None,
 ) -> Path:
     """Write a plain base folder at ``dest`` (which must not exist) and return it.
 
@@ -949,9 +1138,14 @@ def write_plain_base(
         FILES["gate_record"]: _json_source(gate_record, "gate_record")[0],
     }
     optional: dict[str, str] = {}
-    if base_reads is not None:
-        sources[OPTIONAL_FILES["base_reads"]] = _json_source(base_reads, "base_reads")[0]
-        optional = dict(OPTIONAL_FILES)
+    for key, value in (
+        ("base_reads", base_reads),
+        ("acceptance", acceptance),
+        ("handover", handover),
+    ):
+        if value is not None:
+            sources[OPTIONAL_FILES[key]] = _json_source(value, key)[0]
+            optional[key] = OPTIONAL_FILES[key]
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     temporary = dest.parent / f".{dest.name}.partial-{uuid.uuid4().hex[:12]}"

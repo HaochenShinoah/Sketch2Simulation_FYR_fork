@@ -349,3 +349,94 @@ class TestProducers:
         assert base.index["optional"] == {"base_reads": "base_reads.json"}
         with pytest.raises(pb.PlainBaseError, match="base_reads.json"):
             h.write_base(tmp_path, "second", base_reads={"no bars": 1.0})
+
+
+# == a base made by the chain (brief A-S1, intake, task 3, point 2; STRUCTURE.md 4.8) ==========
+
+
+def chain_refused(tmp_path, words, **changes):
+    with pytest.raises(pb.PlainBaseError) as caught:
+        h.write_base(tmp_path, stage="spec_loop", **changes)
+    assert words in str(caught.value), str(caught.value)
+
+
+class TestChainBase:
+    def test_a_chain_base_passes_with_its_two_files(self, tmp_path):
+        base = pb.check_folder(h.write_base(tmp_path, stage="spec_loop"))
+        assert base.acceptance["accepted"] is True and base.handover["format"] == "s2s-handover-1"
+        assert base.index["optional"] == {"acceptance": "acceptance.json", "handover": "handover.json"}
+        assert set(base.index["sha256"]) >= {"acceptance.json", "handover.json"}
+
+    @pytest.mark.parametrize("missing", ["acceptance", "handover"])
+    def test_a_chain_base_needs_both(self, tmp_path, missing):
+        chain_refused(tmp_path, "a base made by the chain (stage spec_loop) needs", **{missing: None})
+
+    def test_a_bench_base_needs_neither(self, tmp_path):
+        base = pb.check_folder(h.write_base(tmp_path))  # producer.stage d1
+        assert base.acceptance is None and base.handover is None
+
+    def test_the_acceptance_is_of_this_case_and_accepted(self, tmp_path):
+        chain_refused(tmp_path, "case.sha256 is not", acceptance=h.acceptance_json("0" * 64))
+        base_bytes = b"SYNTHETIC stand-in case bytes standin_base"
+        import hashlib as _hashlib
+
+        own = _hashlib.sha256(base_bytes).hexdigest()
+        chain_refused(tmp_path / "b", "accepted is not true", acceptance=h.acceptance_json(own, accepted=False))
+        chain_refused(tmp_path / "c", "format is", acceptance=h.acceptance_json(own, format="other"))
+
+    @pytest.mark.parametrize(
+        ("changes", "words"),
+        [
+            ({"format": "s2s-handover-0"}, "format is"),
+            ({"book": "ajar"}, "book is one of"),
+            ({"label": "held-out test"}, "label is 'case study developed with access'"),
+            ({"remark": ""}, "remark is a text or null"),
+            ({"attempts": []}, "attempts is an object"),
+            ({"values": [{"object_kind": "stream"}]}, "values[0]: missing key"),
+            ({"choices": "none"}, "choices is a list"),
+            ({"origin_counts": {"answer": -1}}, "origin_counts maps"),
+            ({"extra": 1}, "unknown key(s) extra"),
+        ],
+    )
+    def test_each_broken_field_of_the_note_is_refused(self, tmp_path, changes, words):
+        chain_refused(tmp_path, words, handover=h.handover_json(**changes))
+
+    @pytest.mark.parametrize(
+        ("key", "value", "words"),
+        [
+            ("write_log_sha256", "not a hash", "write_log_sha256 is 64 lowercase hex digits"),
+            ("fork_written_by", "", "fork_written_by is not blank"),
+            ("fork_source_folder", 3, "fork_source_folder is a text or null"),
+            ("user_sheet", {"answers_sha256": "2" * 64, "reactions_sha256": "x", "workbook_sha256": "3" * 64},
+             "reactions_sha256 is a SHA-256 or null"),
+        ],
+    )
+    def test_the_chain_block_is_checked(self, tmp_path, key, value, words):
+        note = h.handover_json()
+        note["chain"][key] = value
+        chain_refused(tmp_path, words, handover=note)
+
+    def test_the_label_follows_the_book_and_the_kind(self, tmp_path):
+        open_note = h.handover_json(book="open", label=pb.LABEL_OPEN)
+        assert pb.check_folder(h.write_base(tmp_path, "open", stage="spec_loop", handover=open_note))
+        image = tmp_path / "frozen" / "drawing.png"
+        image.parent.mkdir()
+        image.write_bytes(b"SYNTHETIC frozen drawing")
+        test_note = h.handover_json(kind="test")
+        assert test_note["label"] is None
+        assert pb.check_folder(
+            h.write_base(tmp_path, "test", stage="spec_loop", kind="test", image=image, handover=test_note)
+        )
+
+    def test_a_bed_may_carry_its_volume(self, tmp_path):
+        physical = h.physical_json()
+        physical["beds"][0]["volume_m3"] = 12.5
+        base = pb.check_folder(h.write_base(tmp_path, physical=physical))
+        assert base.beds[0].volume_m3 == 12.5 and base.beds[1].volume_m3 is None
+        physical["beds"][0]["volume_m3"] = 0
+        with pytest.raises(pb.PlainBaseError, match="volume_m3 is a finite number above 0"):
+            h.write_base(tmp_path, "zero", physical=physical)
+        physical["beds"][0].pop("volume_m3")
+        physical["beds"][0]["volume"] = 1.0
+        with pytest.raises(pb.PlainBaseError, match="unknown key"):
+            h.write_base(tmp_path, "other", physical=physical)
