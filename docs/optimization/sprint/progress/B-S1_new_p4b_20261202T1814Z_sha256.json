@@ -1,0 +1,179 @@
+{
+ "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_p4b_20261202T1814Z",
+ "machine": "B",
+ "listed_utc": "2026-12-02T20:12Z",
+ "files": {
+  "basis/20261202T000000Z-bench0/basis_block.json": {
+   "bytes": 991,
+   "sha256": "8837a32398d7f16246aaf25bae7496034b570a620908987145ea08029770a8fe"
+  },
+  "command.jsonl": {
+   "bytes": 3892,
+   "sha256": "73a7e035550fea981873b22e27eee65b61c892236a8b90886de5ab36e9687b55"
+  },
+  "d0/20261202T181510Z-1acfd0/completed.hsc": {
+   "bytes": 425065,
+   "sha256": "e1551523a37cb67de8cc7442b7ba4549aa679c8e11373fa1502e83119eaa6873"
+  },
+  "d0/20261202T181510Z-1acfd0/d0_record.json": {
+   "bytes": 15716,
+   "sha256": "c29bf098410cf89ecfde5afed3c2ec3f5c8c0ed84c9c79df3009a71605a84364"
+  },
+  "d0_driver_20261202T181510Z-1acfd0.json": {
+   "bytes": 3113,
+   "sha256": "3dcf0831600481e008bbf93fd0a83f3e883c28e02758c0b016b7af68b18d2d9b"
+  },
+  "fork/fork_input.json": {
+   "bytes": 958,
+   "sha256": "671df240308e7ef71cd7f57245a5a83e6c758852fc4a5c225a8f8f48092cd5df"
+  },
+  "fork/logs/basis_prompt_debug.txt": {
+   "bytes": 8928,
+   "sha256": "3464fd7e8e3c341fc31f62aff6638d5876299ace1474986d303e76f427bd3bec"
+  },
+  "fork/logs/executor_run_20261202_083203.log": {
+   "bytes": 4188,
+   "sha256": "33aed4dbf426f5f3acff742303fb9330a1b5a89c035c7a92f17a176c08eb7485"
+  },
+  "fork/logs/llm_calls.jsonl": {
+   "bytes": 2954,
+   "sha256": "800605ee63eadd1037b895fd84fe03ac2c4363c3fa67a890842b9aef10e7d6aa"
+  },
+  "fork/logs/step0_run_config.json": {
+   "bytes": 1459,
+   "sha256": "de51cc3b56d7fdcb2d29935ee919f31cea32f3570caf5938b48c0aa21074fa37"
+  },
+  "fork/logs/step1_descriptor_result.txt": {
+   "bytes": 3618,
+   "sha256": "d6a146bf9657f1fbda24acd01e31feb0c25d22dfed7e23a8107cc0f949df4562"
+  },
+  "fork/logs/step2_description_validation.json": {
+   "bytes": 1675,
+   "sha256": "3ce0a1e4ebbc6199a96716524c644ed2633a22444840a772d13bdf510f3955e7"
+  },
+  "fork/logs/step3_extraction.json": {
+   "bytes": 5263,
+   "sha256": "9ebf2ae88aa0917372414c4afc7b73ab880e0dc819e0c9f39ef584a4ac8e4bf7"
+  },
+  "fork/logs/step4A_mixing_points_normalized.json": {
+   "bytes": 5263,
+   "sha256": "9ebf2ae88aa0917372414c4afc7b73ab880e0dc819e0c9f39ef584a4ac8e4bf7"
+  },
+  "fork/logs/step4B_coupled_structure.json": {
+   "bytes": 4223,
+   "sha256": "aa164fface48f7f434fd0416bd225db9293327d95b3586b04033ae3f6054d7b5"
+  },
+  "fork/logs/step4C_splitting_points_normalized.json": {
+   "bytes": 4606,
+   "sha256": "abb208894e51b485fbe9a7d3cf95c33d16ce2dd0905f443ff980f87791b8b645"
+  },
+  "fork/logs/step5_basis_latest_code.py": {
+   "bytes": 30763,
+   "sha256": "c12d4933739a0c8e5f5afd27b6f967a0ff015459b993f667019c362398e26913"
+  },
+  "fork/logs/step5_basis_prompt_debug.txt": {
+   "bytes": 8881,
+   "sha256": "a0a86a41fe43f433f1f28720c426fba80ccbe8dfb94d083743c3ddf8a0cbc4ef"
+  },
+  "fork/logs/step5_basis_raw_output.txt": {
+   "bytes": 3591,
+   "sha256": "14649ade8fb682aeeaf120ff3d4b194bb4c20672b7fda5fc3fd631be78667db2"
+  },
+  "fork/logs/step6_instantiation_latest_code.py": {
+   "bytes": 31800,
+   "sha256": "b97a0fed537d8139e839d12fe3b4027b048527ad4892ee064d6f592e0a21c2fb"
+  },
+  "fork/logs/step6_instantiation_prompt_debug.txt": {
+   "bytes": 57555,
+   "sha256": "b095b974a0f7ad1e458d9a5322dd05e919a2b8030f9bf8c178ea2848fe14c4c6"
+  },
+  "fork/logs/step6_instantiation_raw_output.txt": {
+   "bytes": 1545,
+   "sha256": "7b3c2c31291813c4d28688530d4a844639beb50363be57cf89c5914e9fa869a1"
+  },
+  "fork/logs/step7_unit_view.json": {
+   "bytes": 6919,
+   "sha256": "7eca3c57bc46b089662bea2ae4a5da31bd4ec6fa81cb27d0d59998ad2bd1df83"
+  },
+  "fork/logs/step8_configuration_latest_code.py": {
+   "bytes": 33000,
+   "sha256": "5004afe3239d0488b6c904d9acac7c255a5ecb0db2fad39b5a55eb640d90819d"
+  },
+  "fork/logs/step8_configuration_prompt_debug.txt": {
+   "bytes": 66347,
+   "sha256": "94e111cdaea33c17321a386999df7c736cee877f6f4ec5bb2f7cee84050c8424"
+  },
+  "fork/logs/step8_configuration_raw_output.txt": {
+   "bytes": 1378,
+   "sha256": "b41c5d6bcef4ce62bf89ff3baa724ca79618d86c34d5a9c81cb2ff5f34c390b7"
+  },
+  "fork/logs/step9_executor_summary.txt": {
+   "bytes": 298,
+   "sha256": "c1795b46b74ad4540f8ce821e8d7b95063e8e29f6c0c7131e67f2fb0db3ef9d9"
+  },
+  "fork/logs/step9_topology.json": {
+   "bytes": 1812,
+   "sha256": "6f6379dd033ab3bccf726cb8b700f0f4166ad27e2837d49583c98c1e6ef2edf5"
+  },
+  "fork/outputs/Benzene_Recovery.hsc": {
+   "bytes": 323547,
+   "sha256": "6621183a9d59043c48bdd371596ab7c901efb9e6aa82f235c6b13b2604430c32"
+  },
+  "fork/outputs/Benzene_Recovery_attempt1.hsc": {
+   "bytes": 323547,
+   "sha256": "6621183a9d59043c48bdd371596ab7c901efb9e6aa82f235c6b13b2604430c32"
+  },
+  "fork/outputs/Benzene_Recovery_attempt1_topology.json": {
+   "bytes": 1812,
+   "sha256": "6f6379dd033ab3bccf726cb8b700f0f4166ad27e2837d49583c98c1e6ef2edf5"
+  },
+  "fork/outputs/hysys_basis_20261202_083115.py": {
+   "bytes": 30763,
+   "sha256": "c12d4933739a0c8e5f5afd27b6f967a0ff015459b993f667019c362398e26913"
+  },
+  "fork/outputs/hysys_combined_latest.py": {
+   "bytes": 33000,
+   "sha256": "5004afe3239d0488b6c904d9acac7c255a5ecb0db2fad39b5a55eb640d90819d"
+  },
+  "fork/outputs/hysys_configuration_20261202_083203.py": {
+   "bytes": 33000,
+   "sha256": "5004afe3239d0488b6c904d9acac7c255a5ecb0db2fad39b5a55eb640d90819d"
+  },
+  "fork/outputs/hysys_instantiation_20261202_083139.py": {
+   "bytes": 31800,
+   "sha256": "b97a0fed537d8139e839d12fe3b4027b048527ad4892ee064d6f592e0a21c2fb"
+  },
+  "loop/20261202T181556Z-eca561/proposals.jsonl": {
+   "bytes": 8973,
+   "sha256": "fa7d035b2b65ef84762db346988b041ec7354fee4f0d9596c47708bae161f5b6"
+  },
+  "loop/20261202T181556Z-eca561/slots.json": {
+   "bytes": 2378,
+   "sha256": "cf7141b8e5f577ca2ab70dd4448298ac10d24833803be0712ace2c2a9de9028d"
+  },
+  "loop/20261202T181556Z-eca561/work.hsc": {
+   "bytes": 425065,
+   "sha256": "e1551523a37cb67de8cc7442b7ba4549aa679c8e11373fa1502e83119eaa6873"
+  },
+  "loop/20261202T181556Z-eca561/write_log.jsonl": {
+   "bytes": 12272,
+   "sha256": "f764bad6d699fc96e1d9db7178570067c526079fe946203ef0f764247c203fc6"
+  },
+  "loop/20261202T182017Z-a8f1b2/slots.json": {
+   "bytes": 2378,
+   "sha256": "cf7141b8e5f577ca2ab70dd4448298ac10d24833803be0712ace2c2a9de9028d"
+  },
+  "loop/20261202T182017Z-a8f1b2/work.hsc": {
+   "bytes": 425065,
+   "sha256": "e1551523a37cb67de8cc7442b7ba4549aa679c8e11373fa1502e83119eaa6873"
+  },
+  "questions.json": {
+   "bytes": 218,
+   "sha256": "51265175d517219911022579a284dc4bc17fd4a08ddfbb0ad9b0918e8f87d047"
+  },
+  "spec_loop_log.jsonl": {
+   "bytes": 75408,
+   "sha256": "f3d2ea68e4728b8cb9a81625af4cbaa689bc98ec06b1c0036aab35609855486d"
+  }
+ }
+}

@@ -26,8 +26,10 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
 5. The fill (the reader and A1 when a ``run_agent`` is given; else the fallback from the
    answers and ``defaults.csv``). A D0 record with a Recycle (the long order) or a
    plug-flow bed (the reaction part) is a named stop before HYSYS: neither is wired
-   into the stage yet (:func:`stop_on_other_order`). The working case as opened is the
-   checkpoint ``d0``.
+   into the stage yet (:func:`stop_on_other_order`). So is a product that does not
+   leave the column at the top (:func:`overhead_draw`, ``product_not_overhead``): the
+   start rule below holds for a product at the top only. The working case as opened is
+   the checkpoint ``d0``.
 6. The parts of ``STRUCTURE.md`` 6.1, short order, on :class:`.free_rounds.FreeRounds`:
    ``round0`` writes every filled value but the column's specifications under one hold
    and one release, so that the column feed is solved (its pass test: each of its
@@ -851,6 +853,51 @@ def read_feed(
     return (flow if good(flow) else None), (z if good(z) else None)
 
 
+def overhead_draw(
+    build: d0_driver.ForkBuild, column: str, product: Mapping[str, Any]
+) -> str:
+    """The role of the column product that the sheet's product is drawn from, when that
+    product leaves at the top. The draw is traced as D0 traces it
+    (``d0_driver._column_draw``: upstream through single-inlet units that are not
+    columns; an untraced product is D0's stop ``UntracedProduct``). The column's start
+    rule, ``templates.start_pair`` (D = F z / x_D, the product as the light key), holds
+    for a product at the top only, so any other role (``bottoms``, ``side_draw``,
+    ``water_draw``) is the named stop ``product_not_overhead``, before HYSYS opens, with
+    one question for the start goals (amendment 20, 20.3, R1 (a); amendment 21A, 21A.1,
+    point 2). The rule for a product at the bottom (``start_rule``, H6) is not wired."""
+    label = str(product["stream"])
+    key = d0_driver.match_stream(build, label)
+    draw = d0_driver._column_draw(build, column, key, label)
+    roles = {
+        build.streams.get(stream, stream): role
+        for role, stream in build.column_products.get(column, {}).items()
+    }
+    role = roles[draw]
+    if role in d0_driver.TOP_PRODUCT_ROLES:
+        return role
+    component = str(product["component"])
+    raise LoopStop(
+        "product_not_overhead",
+        f"the product {component!r} in {label!r} is drawn from the {role} of {column!r}"
+        f" ({draw!r}); the column's start rule takes a product that leaves at the top"
+        " (D = F z / x_D), and this build has no rule for a product drawn elsewhere",
+        [
+            {
+                "id": f"q_product_side_{column}",
+                "about": column,
+                "asked": "the column's start goals: the distillate rate and the reflux"
+                " ratio to start from",
+                "why": f"the product leaves the column as its {role}",
+                "product_stream": label,
+                "draw": draw,
+                "role": role,
+                "component": component,
+                "start_goals": ["distillate_rate", "reflux_ratio"],
+            }
+        ],
+    )
+
+
 def keys_of(component: str, boiling: Mapping[str, float]) -> tuple[str, str]:
     """The light key (the product component) and the heavy key: the component that boils
     next above it."""
@@ -1080,6 +1127,8 @@ def run_loop_stage(
                 "product_stream",
                 f"the product stream {product['stream']!r} is not a stream of the build",
             )
+        # the start rule takes a product at the top: else a named stop before HYSYS
+        overhead_draw(build, str(case.column_label), product)
     except d0_driver.D0DriverStop as stop:  # LoopStop, and D0's own (NoUtility)
         path = d0_driver.write_questions(
             Path(folder.path), stop, run_id=run_id, stage="loop"

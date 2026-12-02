@@ -1781,3 +1781,116 @@ def test_a_d0_record_with_a_recycle_stops_before_hysys(chain):
     stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
     assert stop["stage"] == "loop" and stop["stop"] == "long_order"
     assert not list((chain.folder / "loop").glob("*/work.hsc"))  # nothing opened
+
+
+# -- the stop product_not_overhead (amendment 20, 20.3, R1 (a); amendment 21A, 21A.1,
+# point 2): neutral ids (the column Q1 and units Q2 and on, streams W1 and on with their
+# names N1 and on, components Alpha, Beta and Gamma), no name of a development case
+
+
+def _neutral_build(tmp_path, products, *, units=(), connections=()):
+    """A fork build of one column Q1 fed by W1, in the template's form, read by
+    ``d0_driver.read_fork_build``. ``products`` are Q1's (stream, role) pairs; ``units``
+    are (key, type) pairs and ``connections`` (unit, stream, role) triples after Q1."""
+    streams = {"W1"} | {s for s, _ in products} | {s for _, s, _ in connections}
+    lines = [helpers.SCRIPT_HEAD, "units = {}"]
+    lines.append("add_unit('Q1', 'N-Q1', TYPES['column_distillation'])")
+    lines += [f"add_unit({k!r}, {'N-' + k!r}, TYPES[{t!r}])" for k, t in units]
+    lines.append("streams = {}")
+    lines += [f"add_stream({s!r}, {'N' + s[1:]!r})" for s in sorted(streams)]
+    lines += [f"connect({u!r}, {s!r}, {r!r})" for u, s, r in connections]
+    lines.append("connect_column_feed('Q1', 'W1')")
+    lines += [f"connect_column_product('Q1', {s!r}, {r!r})" for s, r in products]
+    path = tmp_path / stg.d0_driver.SCRIPT_NAME
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return stg.d0_driver.read_fork_build(path)
+
+
+def _product(stream: str, component: str = "Beta") -> dict:
+    return {"stream": stream, "component": component, "purity": {"value": 0.99}}
+
+
+def test_a_binary_columns_heavier_component_drawn_at_the_bottom_stops_by_name(tmp_path):
+    """The start rule (D = F z / x_D) holds for a product at the top only. A binary column
+    of Alpha and Beta, Beta the heavier, drawn from the bottoms: the named stop
+    ``product_not_overhead``, with one question for the start goals."""
+    build = _neutral_build(tmp_path, [("W2", "distillate"), ("W3", "bottoms")])
+    with pytest.raises(stg.LoopStop) as stop:
+        stg.overhead_draw(build, "Q1", _product("N3"))
+    assert stop.value.code == "product_not_overhead"
+    [question] = stop.value.questions
+    assert question["id"] == "q_product_side_Q1" and question["about"] == "Q1"
+    assert (question["product_stream"], question["draw"]) == ("N3", "N3")
+    assert (question["role"], question["component"]) == ("bottoms", "Beta")
+    assert question["start_goals"] == ["distillate_rate", "reflux_ratio"]
+
+
+def test_a_product_that_leaves_at_the_bottom_through_a_pump_and_a_cooler_stops(
+    tmp_path,
+):
+    """A column of Alpha, Beta and Gamma whose product Beta leaves at the bottom: the draw
+    is traced up through the pump and the cooler to the bottoms."""
+    build = _neutral_build(
+        tmp_path,
+        [("W2", "distillate"), ("W3", "bottoms")],
+        units=[("Q2", "pump"), ("Q3", "cooler")],
+        connections=[
+            ("Q2", "W3", "single_in"),
+            ("Q2", "W4", "single_out"),
+            ("Q3", "W4", "single_in"),
+            ("Q3", "W5", "single_out"),
+        ],
+    )
+    with pytest.raises(stg.LoopStop) as stop:
+        stg.overhead_draw(build, "Q1", _product("N5"))
+    assert stop.value.code == "product_not_overhead"
+    [question] = stop.value.questions
+    assert (question["product_stream"], question["draw"]) == ("N5", "N3")
+    assert question["role"] == "bottoms"
+
+
+@pytest.mark.parametrize("role", ["side_draw", "water_draw"])
+def test_a_product_drawn_from_the_side_stops_by_name(tmp_path, role):
+    build = _neutral_build(
+        tmp_path, [("W2", "distillate"), ("W3", "bottoms"), ("W4", role)]
+    )
+    with pytest.raises(stg.LoopStop) as stop:
+        stg.overhead_draw(build, "Q1", _product("N4"))
+    assert stop.value.code == "product_not_overhead"
+    assert stop.value.questions[0]["role"] == role
+
+
+@pytest.mark.parametrize("role", ["distillate", "overhead_vapour"])
+def test_a_product_at_the_top_passes_also_through_a_cooler(tmp_path, role):
+    build = _neutral_build(
+        tmp_path,
+        [("W2", role), ("W3", "bottoms")],
+        units=[("Q2", "cooler")],
+        connections=[("Q2", "W2", "single_in"), ("Q2", "W4", "single_out")],
+    )
+    assert stg.overhead_draw(build, "Q1", _product("N4", "Alpha")) == role
+    assert stg.overhead_draw(build, "Q1", _product("N2", "Alpha")) == role
+
+
+def test_a_product_at_the_bottom_stops_the_loop_stage_before_hysys(chain, tmp_path):
+    """Amendment 21A, 21A.1, point 2: the stop sits in the path that the chain runs. The
+    sheet's product moves to the column's bottoms, as its heavier key: stage ``loop``
+    stops by name before HYSYS opens (before, the case was opened and the column part
+    stopped later on its keys)."""
+    sheet = json.loads((ORACLE2 / "answers.json").read_text(encoding="utf-8"))
+    bottoms = "11"  # the crop's column bottoms, S11
+    sheet["product"]["stream"] = bottoms
+    sheet["product"]["component"] = "Toluene"
+    sheet["product"]["purity"]["location"]["label"] = bottoms
+    path = tmp_path / "answers_bottom.json"
+    path.write_text(json.dumps(sheet, indent=1), encoding="utf-8")
+    argv = list(chain.argv)
+    argv[argv.index("--answers") + 1] = str(path)
+    code = command.main([*argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stage"] == "loop" and stop["stop"] == "product_not_overhead"
+    [question] = stop["questions"]
+    assert (question["about"], question["role"]) == ("T-101", "bottoms")
+    assert question["component"] == "Toluene"
+    assert not list((chain.folder / "loop").glob("*/work.hsc"))  # nothing opened
