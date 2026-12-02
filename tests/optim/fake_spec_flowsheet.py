@@ -273,8 +273,58 @@ class Named(_Com):
         return self._got("Names", tuple(self._names()))
 
 
+class TraySection(_Com):
+    _kind = "tray_section"
+
+    @property
+    def TopStagePressure(self) -> SpecVariable:  # noqa: N802
+        return _var(self, "TopStagePressure", "kPa")
+
+    @property
+    def BottomStagePressure(self) -> SpecVariable:  # noqa: N802
+        return _var(self, "BottomStagePressure", "kPa")
+
+
+class Condenser(_Com):
+    _kind = "condenser"
+
+    def _put_CondenserType(self, value: Any) -> None:  # noqa: N802
+        self._backend.column["condenser_type"] = int(value)
+
+    def _put_VesselPressureDropValue(self, value: Any) -> None:  # noqa: N802
+        self._backend.column["condenser_dp"] = float(value)
+
+
+class Reboiler(_Com):
+    _kind = "reboiler"
+
+    def _put_VesselPressureDropValue(self, value: Any) -> None:  # noqa: N802
+        self._backend.column["reboiler_dp"] = float(value)
+
+
+COLUMN_PARTS = {"Main Tower": TraySection, "Condenser": Condenser, "Reboiler": Reboiler}
+
+
 class ColumnFlowsheet(_Com):
     _kind = "column_flowsheet"
+
+    @property
+    def Operations(self) -> Named:  # noqa: N802
+        self._enter("Operations")
+        column = self._name
+
+        def item(c, name):
+            if name not in COLUMN_PARTS:
+                raise hysys_error(E_FAIL)
+            return c._child(COLUMN_PARTS[name], f"{column}/{name}")
+
+        return self._child(
+            Named, "Operations", item=item, names=lambda: list(COLUMN_PARTS)
+        )
+
+    @property
+    def IsValid(self) -> bool:  # noqa: N802
+        return self._column("IsValid")
 
     @property
     def Specifications(self) -> Named:  # noqa: N802
@@ -773,6 +823,8 @@ class FakeSpecFlowsheet:
             return c["iteration"]
         if member == "MaximumIterations":
             return c["cap"]
+        if member == "IsValid":
+            return True
         raise KeyError(member)
 
     # -- the solve ---------------------------------------------------------------------------
