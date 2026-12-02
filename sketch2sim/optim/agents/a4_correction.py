@@ -75,12 +75,62 @@ RESET_MODES: tuple[str, ...] = ("once", "cold_rest_of_run")
 
 TRIGGER_KINDS: tuple[str, ...] = ("crash", "cluster", "base_unconverged")
 
-TIER = 1
-"""The highest tier of the menu that is built: 1 (``shrink_bound`` waits for tier 2,
-``relax_limit`` for tier 3 and Haochen's answer to question 2)."""
+TIER = 2
+"""The highest tier of the menu that is built: 2, the bound shrink before the
+Morris-to-Sobol boundary (``relax_limit``, tier 3, waits for Haochen's answer to
+question 2 and is never offered)."""
 
 EVENTS_FILE = "a4_events.jsonl"
 SUMMARY_FILE = "a4_summary.json"
+SPEC_EDITS_FILE = "spec_edits.jsonl"
+"""A4's bound shrinks of a search (tier 2), in its search folder; the engine reads the
+same file (``engine/loop.py``, ``SPEC_EDITS``) for every phase after E4."""
+
+
+def shrunk_ids(search_folder: str | os.PathLike[str]) -> tuple[str, ...]:
+    """The variables shrunk in this search folder (``spec_edits.jsonl``)."""
+    path = Path(search_folder) / SPEC_EDITS_FILE
+    if not path.exists():
+        return ()
+    ids = []
+    for text in path.read_text(encoding="utf-8").splitlines():
+        if text.strip():
+            ids.append(str(json.loads(text).get("variable_id")))
+    return tuple(ids)
+
+
+def e4_chosen(search_folder: str | os.PathLike[str]) -> bool:
+    """Whether the search folder's ``search.json`` holds E4's fields: the Morris-to-Sobol
+    boundary has passed, so a shrink would come too late."""
+    path = Path(search_folder) / "search.json"
+    if not path.exists():
+        return False
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return isinstance(data, dict) and "e4" in data
+
+
+def write_shrink(
+    search_folder: str | os.PathLike[str], trigger: Trigger, decision: A4Decision
+) -> dict[str, Any]:
+    """Append one bound shrink to ``spec_edits.jsonl`` (flushed and synced); the line."""
+    edit = {
+        "edit_id": f"{trigger.trigger_id[:12]}:{decision.variable_id}",
+        "trigger_id": trigger.trigger_id,
+        "variable_id": decision.variable_id,
+        "old_u": [0.0, 1.0],
+        "new_u": [float(decision.new_lower_u), float(decision.new_upper_u)],
+        "boundary": "after_screening",
+        "source": decision.source,
+        "call_id": decision.call_id,
+        "utc": utc_now(),
+    }
+    path = Path(search_folder) / SPEC_EDITS_FILE
+    with open(path, "ab") as handle:
+        handle.write((json.dumps(edit, ensure_ascii=True) + "\n").encode("ascii"))
+        handle.flush()
+        os.fsync(handle.fileno())
+    return edit
+
 
 CLOSING_EVENTS: tuple[str, ...] = ("decision", "not_asked", "not_decided", "a4_error")
 """The lines that close a trigger: it is never asked again (brief step 2)."""
@@ -336,7 +386,11 @@ What the actions do:
   only while a restart is in reserve.
 - stop: stop the search now; it can be resumed later by the same command. Choose it only
   when the run cannot make progress.
-- shrink_bound and relax_limit: only when they are listed for this trigger.
+- shrink_bound: narrow one searched variable's interval for the rest of the search, from
+  the next phase on: new_lower_u and new_upper_u are the new ends as fractions of the
+  current interval; the base point stays strictly inside, at least half of the width
+  stays, each variable at most once. Offered only before the screening phase ends.
+- relax_limit: only when it is listed for this trigger.
 
 Rules:
 - Choose only an action listed under "Actions you may choose now", within its limits.
@@ -526,7 +580,7 @@ def validate(
                 "starts from the base case already"
             )
     if action == "shrink_bound":
-        problems.extend(_shrink_problems(answer, state))
+        problems.extend(shrink_problems(answer, state))
     if action == "relax_limit":
         problems.extend(_relax_problems(answer, state))
     reason = answer.get("reason")
@@ -556,7 +610,10 @@ def _number(value: Any) -> float | None:
     return value if value == value and abs(value) != float("inf") else None
 
 
-def _shrink_problems(answer: Mapping[str, Any], state: A4State) -> list[str]:
+def shrink_problems(answer: Mapping[str, Any], state: A4State) -> list[str]:
+    """The rules of a bound shrink (brief step 3): a searched variable that is not of
+    class hard, shrunk once; ``0 <= new_lower_u < base < new_upper_u <= 1`` in fractions
+    of its interval; at least one side moved; at least half of the width kept."""
     problems: list[str] = []
     name = answer.get("variable_id")
     view = next((v for v in state.variables if v.id == name), None)

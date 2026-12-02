@@ -830,9 +830,15 @@ SHRINK_A = {"variable_id": "a", "new_lower_u": 0.1, "new_upper_u": 0.9}
         (CLUSTER, {}, answer("jump"), "'jump' is not an action of the menu"),
         (
             CLUSTER,
-            {},
+            {"tier": 1},
             answer("shrink_bound", **SHRINK_A),
             "shrink_bound is not built yet",
+        ),
+        (
+            CLUSTER,
+            {},  # tier 2, after the boundary
+            answer("shrink_bound", **SHRINK_A),
+            "offered only before the Morris-to-Sobol boundary",
         ),
         (
             BASE,
@@ -2083,3 +2089,176 @@ def test_a_fallback_at_a_cluster_does_not_end_a_switched_run(tmp_path):
     lines = a4.check_a4(case.search_dir(), run_folder=run)
     assert [ok for _, ok, _ in lines] == [True, True, True, False, True, True], lines
     assert "'cluster: rejected_3': 1" in lines[4][2]
+
+
+# -- tier 2: the bound shrink before the Morris-to-Sobol boundary (brief step 10) ---------
+
+
+def _edits(folder, *lines):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / loop.SPEC_EDITS).write_text(
+        "".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8"
+    )
+    return SearchRecord(folder)
+
+
+def _shrink(variable_id="x", new_u=(0.25, 0.75)):
+    return {
+        "edit_id": f"t:{variable_id}",
+        "variable_id": variable_id,
+        "old_u": [0.0, 1.0],
+        "new_u": list(new_u),
+        "boundary": "after_screening",
+    }
+
+
+def test_the_engine_reads_the_shrinks_and_keeps_the_exact_ends(tmp_path):
+    assert a4.SPEC_EDITS_FILE == loop.SPEC_EDITS  # one file name on both sides
+    spec = _port().spec  # x, y, z on [0, 1], base 0.5
+    assert loop._spec_edits(SearchRecord(None)) == ()
+    assert loop._shrunk(spec, ()) is spec
+    record = _edits(
+        tmp_path / "a", _shrink("x", (0.25, 0.75)), _shrink("y", (0.0, 0.6))
+    )
+    shrunk = loop._shrunk(spec, loop._spec_edits(record))
+    bounds = {c.id: (c.lower, c.upper) for c in shrunk.candidates}
+    assert bounds == {"x": (0.25, 0.75), "y": (0.0, 0.6), "z": (0.0, 1.0)}
+    assert shrunk.held == spec.held and shrunk.searched == spec.searched
+    for bad in (
+        [_shrink("x", (0.75, 0.25))],
+        [_shrink("x", (-0.1, 0.5))],
+        [{**_shrink(), "boundary": "later"}],
+        [_shrink("x"), _shrink("x")],
+    ):
+        with pytest.raises(ConfigError):
+            loop._spec_edits(_edits(tmp_path / str(len(str(bad))), *bad))
+    with pytest.raises(ConfigError, match="not candidates"):
+        loop._shrunk(spec, loop._spec_edits(_edits(tmp_path / "w", _shrink("w"))))
+
+
+def test_the_shrink_is_offered_and_written_only_before_the_boundary(tmp_path):
+    rows = [row(1, "base")] + [row(i, "screening") for i in range(2, 5)]
+    script = [_fail(5, "screening"), _fail(6, "screening"), _fail(7, "screening")]
+    evaluator = FakeEvaluator(rows, script=[*script, row(8, "screening")])
+    harness = FakeHarness(
+        answer("shrink_bound", variable_id="a", new_lower_u=0.3, new_upper_u=0.8)
+    )
+    decide = a4.make_decider("ctx", run_agent=harness.run_agent)
+    observer = _observer(tmp_path, evaluator, decide=decide, menu_tier=2)
+    _run(observer, evaluator, 4)
+    edits = [
+        json.loads(t)
+        for t in (tmp_path / a4.SPEC_EDITS_FILE).read_text("utf-8").splitlines()
+    ]
+    assert [(e["variable_id"], e["new_u"]) for e in edits] == [("a", [0.3, 0.8])]
+    assert edits[0]["boundary"] == "after_screening" and edits[0]["source"] == "llm"
+    applied = [e for e in _events(tmp_path) if e["event"] == "applied"]
+    assert applied[0]["detail"] == {"variable_id": "a", "new_u": [0.3, 0.8]}
+    assert a4.shrunk_ids(tmp_path) == ("a",)
+    assert "shrink_bound" in harness.calls[0]["prompts"][0]
+    # once E4 is chosen the shrink is no longer offered, and not written if asked for
+    (tmp_path / "search.json").write_text(json.dumps({"e4": {}}), encoding="utf-8")
+    trigger = a4.Trigger("cluster", (5, 6, 7), 7)
+    state = observer.state(trigger)
+    assert not state.before_boundary and state.shrunk == ("a",)
+    assert "shrink_bound" not in a4.available_actions(trigger, state)
+    late = decision("shrink_bound", variable_id="b", new_lower_u=0.2, new_upper_u=0.9)
+    observer._apply_shrink(trigger, late)
+    assert a4.shrunk_ids(tmp_path) == ("a",)
+    assert _events(tmp_path)[-1]["event"] == "a4_error"
+    assert "boundary has passed" in _events(tmp_path)[-1]["error"]
+
+
+def test_a_shrink_during_the_morris_rows_holds_for_every_later_phase(
+    monkeypatch, tmp_path
+):
+    _proposals(monkeypatch)
+    backend, evaluator, args = _engine(tmp_path)
+    folder = evaluator.ledger.folder
+    variable = next(
+        v
+        for v in evaluator._variables.variables
+        if v.opposed_by and v.class_ != "hard" and v.numeric_bounds()
+    )
+    lower, upper = variable.numeric_bounds()
+    base_u = (variable.initial - lower) / (upper - lower)
+    new_u = (0.4 * base_u, base_u + 0.6 * (1 - base_u))  # 0.6 of the width kept
+    harness = FakeHarness(
+        answer(
+            "shrink_bound",
+            variable_id=variable.id,
+            new_lower_u=new_u[0],
+            new_upper_u=new_u[1],
+        )
+    )
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=folder / a4.EVENTS_FILE,
+        decide=a4.make_decider("ctx", run_agent=harness.run_agent),
+        menu_tier=2,
+    )
+
+    def keep_all(result, spec):  # A2's stand-in: every searched candidate kept
+        return E4Fields(tuple(spec.searched), {}, "llm", {"kept": "A2: all (test)"})
+
+    def search(evaluate, rows, **kwargs):
+        def failing(request):  # search rows 3 to 5 fail: a cluster in the Morris rows
+            n = evaluator.ledger.search_row_count() + 1
+            backend.regions = (fake.Region("column_cap", {}),) if 3 <= n <= 5 else ()
+            return evaluate(request)
+
+        return loop.run_search(failing, rows, **kwargs)
+
+    result = monitor.guarded_search(
+        _Guard(), evaluator, search, observer=observer, e4_chooser=keep_all, **args
+    )
+    assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    assert a4.shrunk_ids(folder) == (variable.id,)
+    assert observer._found[0].kind == "cluster"  # the failures of the Morris rows
+    lo = lower + new_u[0] * (upper - lower)
+    hi = lower + new_u[1] * (upper - lower)
+    later = [
+        r
+        for r in evaluator.ledger.rows
+        if r["origin"] in ("init", "backbone", "densify")
+    ]
+    assert later and all(lo <= r["x"][variable.id] <= hi for r in later)
+    assert len({r["x"][variable.id] for r in later}) > 1  # still searched
+    # F1's replay (inspect_search_history) reads the same file, and needs it
+    history = loop.inspect_search_history(
+        SearchRecord(folder),
+        args["spec"],
+        args["settings"],
+        base_case_id=args["base_case_id"],
+        search_identity=args["search_identity"],
+        settings_sha256=args["settings_sha256"],
+    )
+    assert history.stop_rule == result.stop_rule
+    (folder / loop.SPEC_EDITS).rename(folder / "spec_edits.moved")
+    with pytest.raises(ConfigError):
+        loop.inspect_search_history(
+            SearchRecord(folder),
+            args["spec"],
+            args["settings"],
+            base_case_id=args["base_case_id"],
+            search_identity=args["search_identity"],
+            settings_sha256=args["settings_sha256"],
+        )
+
+
+def test_by_default_the_observer_offers_tier_1_only(tmp_path):
+    rows = [row(1, "base")] + [row(i, "screening") for i in range(2, 5)]
+    script = [_fail(5, "screening"), _fail(6, "screening"), _fail(7, "screening")]
+    evaluator = FakeEvaluator(rows, script=[*script, row(8, "screening")])
+    shrink = answer("shrink_bound", variable_id="a", new_lower_u=0.3, new_upper_u=0.8)
+    harness = FakeHarness(shrink, shrink, shrink)
+    observer = _observer(
+        tmp_path, evaluator, decide=a4.make_decider("ctx", run_agent=harness.run_agent)
+    )
+    _run(observer, evaluator, 4)
+    assert "shrink_bound" not in harness.calls[0]["prompts"][0].split("Actions you")[1]
+    assert harness.calls[0]["outcomes"] == ["rejected"] * 3  # not offered: refused
+    assert not (tmp_path / a4.SPEC_EDITS_FILE).exists()
+    with pytest.raises(ValueError, match="menu_tier"):
+        _observer(tmp_path / "x", FakeEvaluator(), menu_tier=3)

@@ -679,7 +679,12 @@ class A4Observer:
 
     ``variables`` (a parsed ``variables.json``, a ``SearchSpec`` or ``VariableView`` s)
     and ``solve_budget`` are what A4 is shown of the run; when they are not given they are
-    read from the Evaluator."""
+    read from the Evaluator.
+
+    ``menu_tier`` is the highest tier of the menu offered: 1 by default (``continue``,
+    ``reset``, ``restart``, ``stop``); 2 adds the bound shrink before the Morris-to-Sobol
+    boundary. The brief shows tier 2 on HYSYS only after a run of record exists, so a run
+    offers it only when its launcher asks for it."""
 
     def __init__(
         self,
@@ -696,9 +701,19 @@ class A4Observer:
         clock: Callable[[], float] = time.monotonic,
         variables: Any = None,
         solve_budget: int | None = None,
+        menu_tier: int = 1,
     ) -> None:
         if not isinstance(settings, A4Settings):
             raise TypeError("A4Observer: settings is an A4Settings")
+        if (
+            isinstance(menu_tier, bool)
+            or not isinstance(menu_tier, int)
+            or not 1 <= menu_tier <= a4.TIER
+        ):
+            raise ValueError(
+                f"A4Observer: menu_tier is 1 to {a4.TIER}, not {menu_tier!r}"
+            )
+        self.menu_tier = menu_tier
         self.session = session
         self.evaluator = evaluator
         self.events_path = Path(events_path)
@@ -964,7 +979,7 @@ class A4Observer:
                 spent = max(0.0, self.clock() - started)
                 self.calls += 1
                 self.a4_seconds += spent
-            problems = _decision_problems(decision, available)
+            problems = _decision_problems(decision, available, state)
             if problems:
                 raise ValueError(
                     "the decider's answer is not applicable: " + "; ".join(problems)
@@ -1063,11 +1078,20 @@ class A4Observer:
             max_restarts_by_a4=self.settings.max_restarts_by_a4,
             cold=bool(getattr(self.evaluator, "cold", False)),
             earlier=self._earlier(),
-            before_boundary=not any(
-                r.get("origin") in ("init", "backbone", "densify")
-                for r in rows.values()
-            ),
+            shrunk=a4.shrunk_ids(self.events_path.parent),
+            tier=self.menu_tier,
+            before_boundary=self._before_boundary(rows.values()),
         )
+
+    def _before_boundary(self, rows: Any = None) -> bool:
+        """Before the Morris-to-Sobol boundary: no Sobol, backbone or densify row is
+        stored and the search folder's record holds no E4 (``_choose_kept`` has not run),
+        so a bound shrink still reaches every phase after E4 (tier 2)."""
+        if rows is None:
+            rows = self.evaluator.ledger.rows
+        return not any(
+            r.get("origin") in ("init", "backbone", "densify") for r in rows
+        ) and not a4.e4_chosen(self.events_path.parent)
 
     def _earlier(self) -> tuple[dict[str, Any], ...]:
         """The earlier decisions, each with what was applied and its outcome."""
@@ -1103,7 +1127,10 @@ class A4Observer:
         """Apply a checked decision. An error of HYSYS or E1 inside the action is not
         caught (G1 and the guard handle it as today); it is logged first when it can be."""
         action = decision.action
-        if action not in ("continue", "reset", "restart", "stop"):  # tiers 2 and 3
+        if action == "shrink_bound":
+            self._apply_shrink(trigger, decision)
+            return
+        if action not in ("continue", "reset", "restart", "stop"):  # tier 3
             self._quiet_log(
                 "a4_error",
                 trigger,
@@ -1170,6 +1197,47 @@ class A4Observer:
                     ": "
                 )
             )
+
+    def _apply_shrink(self, trigger: a4.Trigger, decision: a4.A4Decision) -> None:
+        """Tier 2: write the bound shrink to ``spec_edits.jsonl`` for the engine, which
+        applies it to every phase after E4 (``engine/loop.py``, ``post_e4_spec``). It
+        touches neither HYSYS nor E1, so a fault here is A4's own (``a4_error``) and the
+        search goes on; a shrink that comes after the boundary is refused the same way."""
+        before = self.evaluator.ledger.next_eval_id()
+        try:
+            if not self._before_boundary():
+                raise ValueError(
+                    "the Morris-to-Sobol boundary has passed: E4 is chosen already"
+                )
+            edit = a4.write_shrink(self.events_path.parent, trigger, decision)
+        except Exception as error:  # noqa: BLE001 - A4's own code: logged, never raised
+            self._quiet_log(
+                "a4_error",
+                trigger,
+                error_class=type(error).__name__,
+                error=str(error)[:500],
+                called=False,
+                a4_s=0.0,
+            )
+            return
+        self._quiet_log(
+            "applied",
+            trigger,
+            action="shrink_bound",
+            before_eval_id=before,
+            detail={"variable_id": edit["variable_id"], "new_u": edit["new_u"]},
+        )
+        try:
+            self._watch(
+                trigger_id=trigger.trigger_id,
+                kind=trigger.kind,
+                action="shrink_bound",
+                call_id=decision.call_id,
+                before=before,
+                window=trigger.eval_ids,
+            )
+        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+            self._fault("watch an outcome", error)
 
     # -- the log ----------------------------------------------------------------------------------
 
@@ -1263,7 +1331,7 @@ class A4Observer:
 
 
 def _decision_problems(
-    decision: Any, available: Mapping[str, Mapping[str, Any]]
+    decision: Any, available: Mapping[str, Mapping[str, Any]], state: a4.A4State
 ) -> list[str]:
     """The observer's own check of what a decider returned, before anything is applied."""
     if not isinstance(decision, a4.A4Decision):
@@ -1277,6 +1345,17 @@ def _decision_problems(
         "reset"
     ].get("reset_mode", ()):
         problems.append(f"reset mode {decision.reset_mode!r} is not available")
-    if decision.action in ("shrink_bound", "relax_limit"):
-        problems.append(f"{decision.action} is not built")
+    if decision.action == "shrink_bound":  # the same rules, whatever the decider
+        problems.extend(
+            a4.shrink_problems(
+                {
+                    "variable_id": decision.variable_id,
+                    "new_lower_u": decision.new_lower_u,
+                    "new_upper_u": decision.new_upper_u,
+                },
+                state,
+            )
+        )
+    if decision.action == "relax_limit":
+        problems.append("relax_limit is not built")
     return problems
