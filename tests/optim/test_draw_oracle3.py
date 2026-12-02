@@ -69,8 +69,9 @@ def answers() -> dict:
 
 
 def _entries(sheet: dict):
-    """Every answer entry of a sheet, with where it is."""
-    yield "property_package", sheet["property_package"]
+    """Every answer entry of a sheet, with where it is (the package only when it is given)."""
+    if sheet["property_package"] != NOT_GIVEN:
+        yield "property_package", sheet["property_package"]
     for i, entry in enumerate(sheet["components"]):
         yield f"components[{i}]", entry
     yield "product.purity", sheet["product"]["purity"]
@@ -195,6 +196,27 @@ def test_the_case_rehearses_the_options_of_the_brief(source, answers):
     assert column["stages"] == NOT_GIVEN and column["feed_stage"] == NOT_GIVEN
     quantities = {line["quantity"] for line in source["values"]}
     assert "stage_count" not in quantities and "feed_stage" not in quantities
+
+
+def test_version_2_leaves_the_package_and_the_stage_counts_not_given(source, answers):
+    """Version 2 (briefs/AMENDMENTS.md, amendment 12, 12.2, item 5; USER_SHEET.md, section 7,
+    point 5): the package and each column's stage count and feed stage are "not given"; the
+    source sheet holds no line for any of them and lists each under not_given."""
+    assert answers["version"] == 2
+    assert answers["property_package"] == NOT_GIVEN
+    for col in answers["columns"]:
+        assert col["stages"] == NOT_GIVEN and col["feed_stage"] == NOT_GIVEN, col["label"]
+    quantities = {line["quantity"] for line in source["values"]}
+    assert not quantities & {"property_package", "stage_count", "feed_stage"}
+    assert all(item["answer"] == NOT_GIVEN for item in source["not_given"])
+    missing = {
+        (item["quantity"], item["place"]["kind"], item["place"]["label"])
+        for item in source["not_given"]
+    }
+    assert ("property_package", "case", answers["case"]) in missing
+    for col in answers["columns"]:
+        assert ("stage_count", "column", col["label"]) in missing
+        assert ("feed_stage", "column", col["label"]) in missing
 
 
 # ---------------------------------------------------------------- step 1: what is printed

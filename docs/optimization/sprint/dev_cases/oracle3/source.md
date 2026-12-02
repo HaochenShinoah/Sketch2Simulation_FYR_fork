@@ -2,7 +2,9 @@
 
 Development case of the sprint to 7 December 2026 (`RULES.md`, section 2; `PLAN.md`, "Three machines", "Development cases"). Designed by stream C-R on 2 December 2026, early morning, on machine A, from the list of general options in section 4 of `briefs/BRIEF_C-R_rehearsal.md`. Stream C-R opens no test file and knows the tests only by the names and unit types of `RULES.md`, section 2. Every value below is CHOSEN by the designer, with its reason; none is taken from a publication. Handbook property data serve only the hand check (section 6) and are cited by book, table and page.
 
-Status: **draft, waiting for Haochen's approval** (question 1 of `progress/C-R.md`). The answer sheet `answers.json` is version 1, status `draft`.
+Status: **draft, version 2, waiting for Haochen's approval** (question 1 of `progress/C-R.md`). The answer sheet `answers.json` is version 2, status `draft`.
+
+Version 2 (2 December 2026; `briefs/AMENDMENTS.md`, amendment 12, 12.2, item 5; `USER_SHEET.md`, section 7, point 5) changes only the package and the column's stage count and feed stage: each is "not given". The stage count and the feed stage already were in version 1. The package was the user's reading in version 1 (Peng-Robinson, line `user_package`); version 2 drops that line and lists the package under `not_given`, so the basis agent chooses it (`USER_SHEET.md`, section 3, class F1). Every other entry and every printed value stay as they were; the two renderings are byte for byte those of version 1, since the package was never printed. Only the hashes of `source.json`, `answers.json` and `drawing.json` change.
 
 Files of this folder:
 
@@ -10,7 +12,7 @@ Files of this folder:
 |---|---|
 | `source.md` | this sheet: the choices, their reasons and the hand check |
 | `source.json` | its machine-readable copy (`ANSWERS_FORMAT.md`, format `s2s-source-1`), with one extra block `drawing` (section 9) |
-| `answers.json` | the answer sheet (format `s2s-answers-1`), version 1, draft |
+| `answers.json` | the answer sheet (format `s2s-answers-1`), version 2, draft |
 | `setting_oracle3.xlsx` | the settings workbook: the template, with only the sheet `run` filled (section 8) |
 | `oracle3_clean.png`, `oracle3_degraded.png`, `drawing.json` | the two renderings and their hashes (step 2 of the brief) |
 
@@ -60,7 +62,7 @@ Each value is CHOSEN; the reason follows it.
 ### Mixture and package
 
 - **Components (the user's reading, not printed):** n-pentane, 2-methylpentane, n-hexane, n-heptane; HYSYS library names `n-Pentane`, `2-Mpentane`, `n-Hexane`, `n-Heptane`. CHOSEN: four paraffins with five to seven carbon atoms, one of them a branched isomer (2-methylpentane), as the option list asks; a light-naphtha cut of this kind is an ordinary feed of a C5/C6 splitter. The HYSYS names are those of the fork's own component list (`sketch2sim/RAG/components_list.xlsx` for `2-Mpentane`; the fork's mixture recipes for the three normal paraffins). They are still to be checked by hand in the HYSYS component list before the sheet is confirmed; probe 21a part (b) also swaps them into a case.
-- **Property package (the user's reading, not printed):** Peng-Robinson. CHOSEN as the option list asks: a second package beside the SRK of cs4 and the cs4 crop; a cubic equation of state suits light paraffins.
+- **Property package: not given** (version 2; not printed). The basis agent chooses it (class F1). Version 1 gave Peng-Robinson as the user's reading, CHOSEN then as the option list asks (a second package beside the SRK of cs4 and the cs4 crop); version 2 drops it. A remark of this page, not a value of the case: a cubic equation of state suits light paraffins.
 - **Key components:** light key n-pentane, heavy key 2-methylpentane; n-hexane and n-heptane are heavy non-keys. CHOSEN so that the DEFAULT stage rule of `case_basis` gives a count well inside its declared range of 10 to 100 equilibrium stages: 25 to 27 stages (section 6.6). The branched isomer is the heavy key, so the column's hardest split is the one around it.
 - **Product:** the distillate, stream 10, with n-pentane as the product component. CHOSEN: the spec loop's start pair takes the distillate rate as D = F z / x_D (B-S1, `templates.start_pair`), which is written for a distillate product; the case should reach level L2 on the path as built.
 - **Purity:** 99.0 mol % n-pentane in stream 10, printed as "purity 99.0 mol%" and converted once to 0.990 mole fraction (line `conv_s10_purity`). CHOSEN: a common commercial grade of a pentane product, and high enough that the DEFAULT stage count lies well inside its range (at 98 mol % it would be about 21 to 23).
@@ -143,17 +145,18 @@ In `source.json` a temperature carries the unit `C` and a pressure the unit `bar
 
 | Id | Quantity | Value |
 |---|---|---|
-| `user_package` | property_package | Peng-Robinson |
 | `user_comp_1` to `user_comp_4` | component_name | n-Pentane, 2-Mpentane, n-Hexane, n-Heptane |
 | `user_s1_composition` | composition, stream 1, mass basis | n-Pentane 0.35, 2-Mpentane 0.25, n-Hexane 0.25, n-Heptane 0.15 |
 
+Version 1 also had the line `user_package` (property_package, Peng-Robinson). Version 2 has no such line: the package is not given (section 5).
+
 ## 5. Not given (`source.json`, `not_given`)
 
-Answered "not given": the stage count and the feed stage of T-101 (filled at run time by the DEFAULT rule `case_basis.default_stages`), its condenser type (the drawing shows a reflux drum with no vapour outlet; the spec loop's template decides a total condenser from the fork's record), the pressure drops of its condenser and reboiler (the two printed pressures at the top and at V-101 imply 10 kPa for the condenser), and P-102's outlet pressure.
+Answered "not given": the property package (version 2; the basis agent chooses it, class F1), the stage count and the feed stage of T-101 (classes F3 and F4; filled at run time by the DEFAULT rule `case_basis.default_stages`, or by the agent), its condenser type (the drawing shows a reflux drum with no vapour outlet; the spec loop's template decides a total condenser from the fork's record), the pressure drops of its condenser and reboiler (the two printed pressures at the top and at V-101 imply 10 kPa for the condenser), and P-102's outlet pressure.
 
 ## 6. Hand check
 
-Ideal liquid (Raoult's law) with handbook vapour pressures; enough for a check before any HYSYS run. HYSYS will solve with Peng-Robinson.
+Ideal liquid (Raoult's law) with handbook vapour pressures; enough for a check before any HYSYS run. HYSYS will solve with the package that the basis agent chooses (version 2; section 2).
 
 ### 6.1 Handbook data
 
@@ -220,7 +223,7 @@ The purity is reachable inside the range. Underwood for the four-component feed 
 
 ### 6.7 What the check does not cover
 
-Peng-Robinson's bubble points differ a little from Raoult's law; the margins above (21 K at the condenser's outlet, 13 K at its inlet, 59 K at the reboiler, 1.4 K of subcooling at the feed stage) leave room for that, except the feed's subcooling, which may turn into a small vapour fraction at the feed stage: harmless for the column.
+The bubble points of the package that HYSYS solves with (a cubic equation of state, for example) differ a little from Raoult's law; the margins above (21 K at the condenser's outlet, 13 K at its inlet, 59 K at the reboiler, 1.4 K of subcooling at the feed stage) leave room for that, except the feed's subcooling, which may turn into a small vapour fraction at the feed stage: harmless for the column.
 
 ### 6.8 Sizes against the ranges of the template's rows
 
@@ -239,7 +242,7 @@ These are comparison values only. None of them is a specification, a start value
 
 ## 8. The answer sheet and the workbook
 
-`answers.json` (version 1, draft; `source_sheet_sha256` is the SHA-256 of `source.json`) holds: the package and the four components (source `answer`, each pointing to its `user_*` line); the product (stream 10, component `n-Pentane`, purity 0.99 mole fraction from `conv_s10_purity`, source `drawing`); the feed's flow, temperature and pressure (source `drawing`) and its mass composition (source `answer`); every printed temperature, pressure and pressure drop at units (source `drawing`); and the column T-101 with its stage count, feed stage and condenser type "not given". It holds no comparison-only line and not the production target. It has no DEFAULT row.
+`answers.json` (version 2, draft; `source_sheet_sha256` is the SHA-256 of `source.json`) holds: the package as "not given" (version 2); the four components (source `answer`, each pointing to its `user_*` line); the product (stream 10, component `n-Pentane`, purity 0.99 mole fraction from `conv_s10_purity`, source `drawing`); the feed's flow, temperature and pressure (source `drawing`) and its mass composition (source `answer`); every printed temperature, pressure and pressure drop at units (source `drawing`); and the column T-101 with its stage count, feed stage and condenser type "not given". It holds no comparison-only line and not the production target. It has no DEFAULT row.
 
 `setting_oracle3.xlsx`: made with `python -m sketch2sim.optim.settings new`, then only the sheet `run` filled: `run_name` oracle3, `production_target` 3500 kg/h (the production-target line), `product_name` n-Pentane, `purity_min` 0.99 mol fraction; every other row as the template ships it. `python -m sketch2sim.optim.settings check` accepts it (exit 0).
 
@@ -252,7 +255,7 @@ These are comparison values only. None of them is a specification, a start value
 
 ## 10. For FREEZE.md's table "Development cases"
 
-- Components: n-pentane, 2-methylpentane, n-hexane, n-heptane. Package: Peng-Robinson.
+- Components: n-pentane, 2-methylpentane, n-hexane, n-heptane. Package: not given (version 2; the basis agent chooses it; version 1 gave Peng-Robinson).
 - Unit types and options: pumps (one on a saturated liquid), a steam feed heater, two product coolers (one on each side of the cooling-water limit), one distillation column with one feed, a total condenser, a reflux drum, a reflux pump and a split into reflux and distillate, a reboiler.
 - Designed by stream C-R, a session that opens no test file and knows the tests only by the names and unit types of `RULES.md`, section 2, from the list of general options in its brief (that list was written by a planner who had seen both tests; FREEZE.md states it). Nothing of this case is taken from a publication.
 - Drawing SHA-256: in `drawing.json` (two renderings).

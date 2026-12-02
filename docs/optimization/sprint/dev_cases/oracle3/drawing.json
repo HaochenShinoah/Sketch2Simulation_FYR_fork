@@ -3,7 +3,7 @@
   "case": "oracle3",
   "source_sheet": {
     "file": "source.json",
-    "sha256": "cc8c3c499acb93559075c873f27881f2235254de627405b5975e06be6c5512c6"
+    "sha256": "54b3ea4eedb16546b8f66023292ef9cd370e34356ad32f5dd57181ef53757667"
   },
   "script": {
     "file": "tools/sprint/draw_oracle3.py",
