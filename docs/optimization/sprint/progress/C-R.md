@@ -7,20 +7,17 @@
 
 ## RESUME
 
-**Machine C, main checkout `C:\work\Sketch2Simulation_FYR_fork`, branch `sprint/c-r-rehearsal`**, from 2 December 14:48 UTC (a fresh session; the session on machine A stopped at its pause of about 07:45 UTC and pushes nothing more). Last commits: 1b09b6a (the prompt audit's two items of 16A.8, point 4, and the line "HYSYS build"), 7beee25 (`TEST_STOP_AFTER` is `("dry_run",)`), 9e3e90d (this note), then this note (the run `runs\c_oracle3_2`, amendment 18, requests 3 to 6). Nothing of this stream is uncommitted. The untracked file `tools/hysys_probes/results/probe16_cs4_oracle.hsc` in this checkout is not this stream's: it is never opened, moved or added (the light gate only hashes it). Since amendment 16C, two more sessions work on machine C, each in its own folder: a suite runner and an outside reviewer. Neither touches this checkout, and HYSYS on machine C stays C-R's alone.
+**Machine C, main checkout `C:\work\Sketch2Simulation_FYR_fork`, branch `sprint/c-r-rehearsal`**, from 2 December 14:48 UTC (a fresh session; the session on machine A stopped at its pause of about 07:45 UTC and pushes nothing more). Last commits: 1b09b6a (the prompt audit's two items of 16A.8, point 4, and the line "HYSYS build"), 7beee25 (`TEST_STOP_AFTER` is `("dry_run",)`), 1a0e663 and a4df47d (this note: the run `runs\c_oracle3_2`, amendment 18, requests 3 to 6), 51176bf (the marker after a deadline end), then this note. Nothing of this stream is uncommitted. The untracked file `tools/hysys_probes/results/probe16_cs4_oracle.hsc` in this checkout is not this stream's: it is never opened, moved or added (the light gate only hashes it). Since amendment 16C, two more sessions work on machine C, each in its own folder: a suite runner and an outside reviewer. Neither touches this checkout, and HYSYS on machine C stays C-R's alone.
 
 - State:
   - **Task 4, Oracle 3's later stages: run at bc1d5d7 into `runs\c_oracle3_2` (17:18 UTC); stopped at `basis` (refused input), as the review of the command had said.** B-S1's reader of the fork's build script refuses the keyword argument `stage=1` of the column's second feed. Behind that stop is a second one: the fork read the drawn reflux as an outside loop, so T-101 has two feeds, and D0 would stop on `TwoColumnFeeds`. No paid call, no HYSYS, no marker. Requests 3 to 6 are in `REHEARSALS.md` (record under "HYSYS runs").
   - Amendment 18 (pushed 17:15): K6 confirms `dry_run`, and 7beee25 agrees with it ("Decisions received"). Due by Thu 3 Dec 20:00: the literal command lines of each test, the chain command with `--stop-after dry_run` and the search command.
-  - All of C-R's tests: 225 passed at 7beee25. Paid model calls: 8, and the fork's embedding calls; none since proof 3.
-- Exact next step: the chain's marker after a child that it ended at its deadline (the review of the command, check 5; my own code).
-  - Today the chain ends a child of a HYSYS stage at its deadline plus the grace, and its second census ends the HYSYS that the child started. The child's marker stays behind, so the next HYSYS stage on machine C refuses.
-  - The change: after such an end, when the second census ended every new HYSYS, the chain removes the marker that it passed (that one file, only when no other stream's marker lies beside it) and logs it. When a HYSYS is left, the marker stays (RULES.md section 5).
-  - A stand-in test that fails first.
+  - The chain removes the marker of a child that it ended at its deadline when its census left no HYSYS (51176bf; the review's check 5).
+  - All of C-R's tests: 229 passed at 51176bf. Paid model calls: 8, and the fork's embedding calls; none since proof 3.
+- Exact next step: the search of a test as its own command (amendment 18, K6; 18.2, C-R, point 2), as proposed in the section "The search of a test as its own command". A mode `--search-only` of `run_case.py`, built on stand-ins with tests that fail first. Then the literal command lines of both tests, from `--help`, in this note by Thu 3 Dec 20:00, with the search's deadline written `<deadline>`. If the advising session chooses the launcher's own command instead, only the lines are written.
 - Then, in this order:
-  1. The search of a test as its own command (amendment 18, K6; 18.2, C-R, point 2). A mode of `run_case.py` that runs stage `search` and then `audit` from the run folder of a finished base-case attempt, with the chain's light gate, census and audit. Stand-in tests first. Then the literal command lines of both tests, from `--help`, in this note by Thu 3 Dec 20:00, with the search's deadline written `<deadline>`.
-  2. The block list's rule and file (by Thu 3 Dec 22:00; `web_wrapper.py` reads that file; tests first).
-  3. Oracle 3 goes on when B-S1 reads the helpers' keyword arguments and the reflux return has an answer (requests 3 and 4), from a build that holds both. The run: the same command into `runs\c_oracle3_3`, with a new review agent and the light gate.
+  1. The block list's rule and file (by Thu 3 Dec 22:00; `web_wrapper.py` reads that file; tests first).
+  2. Oracle 3 goes on when B-S1 reads the helpers' keyword arguments and the reflux return has an answer (requests 3 and 4), from a build that holds both. The run: the same command into `runs\c_oracle3_3`, with a new review agent and the light gate.
 - Task 6 (the weekend command), before the tag:
   - the search's flag `--optimizer stopping.hv_window=1000`, if the profile that Haochen confirms carries it (18.2, C-R, point 3; N1);
   - the test's deadline in `FREEZE.md`'s command lines, confirmed at the tag (my proposal in "Proposed caps of the stages");
@@ -102,6 +99,7 @@
 | C1 | The chain's child commands against the code of the builds 0172814 and bc1d5d7 (16:42) of `sprint/int-gen-1`, read with `git show` (no run). Every flag that the chain passes exists there: for `spec_loop` (`fork`, `d0`, `loop`), `basis_agent`, `acceptance`, `reviewer`, `plain_base export-chain` and `check`, and `run_search`, with `--kind` in (`development`, `test`) and `--arm engine`. `--costing` is not passed, so its default `screening` holds. `--free-rounds`, `--drawing-to-builder` and `--web` are not on `spec_loop` there; the chain passes them only when asked, and only from B-S1's commit that names them | none (read only) | none |
 | Q3 | Haochen's answer to question 3: `TEST_STOP_AFTER` is `("dry_run",)`. A test may take only `--stop-after dry_run`, a base-case attempt: the stages `checks` to `dry_run`, then `audit`. The help and the docstring say so. The test of the change prepared behind the constant is removed, since the change is made | 9 stand-in tests changed, each failed first; C-R's tests: 225 passed | 7beee25 |
 | 4.2 | Task 4, Oracle 3's later stages (`basis` to `dry_run`) from the fork folder of proof 3, at bc1d5d7, after one review agent and under the light gate (section "HYSYS runs"). Stopped at `basis` (refused input), as the review had said; no model call, no HYSYS. Requests 3 to 6 in `REHEARSALS.md` | none (one run, no HYSYS) | run at bc1d5d7 |
+| R5c | The review of the command of `runs\c_oracle3_2`, check 5: the chain left the marker of a HYSYS stage whose child it ended at its deadline, so the next HYSYS stage could not start. Now the chain removes the marker that it passed when the child has exited, its second census left no HYSYS and no other stream's marker lies beside it, and otherwise keeps it; the log has `marker_removed` or `marker_kept` with the reason. A child that ends by itself still removes its own marker (unchanged) | 4 new stand-in tests, each failed first; C-R's tests: 229 passed; ruff clean | 51176bf |
 
 ## Review of task 2
 
@@ -167,6 +165,19 @@ Ruled by the advising session from the custodian's question N12. Built in `tools
    - (a) The mark goes by a match's text, not by the line's number. A match is marked when its text is also a form of a specification number. Read by the number, as the ruling's words could also be read: a comparison-only 40 kW with a specification 40 C would have its match "40,000" (the W form) marked; a comparison-only 0.85 with a specification 85 C would have its match "85" not marked. By the text, the first stays counted and the second is marked.
    - (b) For the reason that the ruling gives (such a number cannot show a leak), the audit also leaves out two texts. One is a 0 or 1 beside other numbers of a line (a composition with a 0). The other is the text 0 or 1 that a number takes in another unit of its family (a thousand kW is 1 MW): nearly every prompt holds such a text. A line's other forms are still searched. This goes beyond the ruling's letter.
 4. The header of `prompt_audit.txt` says this. The audit of `runs\c_oracle3_1` was written before the change; it is not written again.
+
+## The search of a test as its own command (amendment 18, K6; proposal of 2 December, about 17:35 UTC, to be built next)
+
+K6 says that a base-case attempt of a test ends after `dry_run`, and that the search then runs as its own command, with its own deadline. `FREEZE.md` gets two literal lines per test. My proposal, for the advising session (please say in your next amendment or message if you want the other way):
+
+1. The chain command of the base-case attempt: `FREEZE.md`'s line with `--stop-after dry_run` and `--deadline-min 270` (the caps before `search`, 255, and the audit's 15).
+2. The search command: the same line, with `--search-only` in place of `--stop-after dry_run`, the same `--run-folder`, and `--deadline-min <deadline>`. In that mode the chain:
+   - refuses (exit 2, before any stage) unless the run folder holds a finished base-case attempt of the same command. That means `run_case_command.json` with `kind` `test`, the same `case`, the same `commit` and the same SHA-256 of every input file, and `stop_after` `dry_run`; `status.jsonl` with `dry_run` exit 0 and no line of `search`; and no stop record;
+   - runs `search` with all of `--deadline-min` but the audit's 15 minutes (the stage's cap does not cut it), with the light gate and the census as today, in `<run folder>/search/<run_id>/`;
+   - runs `audit` again over the whole folder, after keeping the attempt's audit record under another name;
+   - writes its own command record and appends to `status.jsonl`, then writes `level.json` again (L3 and L4 from the search's records).
+3. So both lines are lines of `run_case.py`, written from its `--help`. The search line carries the profile's flags, as today. `--optimizer stopping.hv_window=1000` follows the profile that Haochen confirms (N1; A-S3's line of 16:38).
+4. The other way, with no new code: the launcher's own command (`python -m sketch2sim.optim.run_search --base <run folder>\base ...`) with its own light gate. Then there is no census of the chain, no audit after the search, and no level L3 or L4 in `level.json`.
 
 ## Next step
 
@@ -275,7 +286,7 @@ No HYSYS is started on machine A by this stream. On machine C, two chain runs un
     2. Every paid call of these stages (basis, reader, builder, reviewer) takes its model from `configured_model()`, so from the six variables. d0, accept, export, dry_run and audit make none.
     3. `--fork-from` is accepted: the drawing's hash, `fork_input.json`, a folder outside the run folder.
     4. Every child command matches its parser at bc1d5d7. `spec_loop` there has no `--free-rounds`, `--drawing-to-builder` or `--web`, and the chain passes none of them.
-    5. Markers: the checker of stage `accept` writes "stream: A-S1" into the chain's marker, and removes the marker even when HYSYS is left behind (request 5 to A-S1). The chain leaves the marker of a child that it ended at its deadline: my next step.
+    5. Markers: the checker of stage `accept` writes "stream: A-S1" into the chain's marker, and removes the marker even when HYSYS is left behind (request 5 to A-S1). The chain left the marker of a child that it ended at its deadline: fixed at 51176bf (Done row R5c).
     6. Writes: only the run folder and `__pycache__`, both git-ignored.
     7. The 40-call cap: enforced only by `free_rounds.CALL_LIMIT`, which the chain's path does not import at bc1d5d7. The loop makes one reader and one builder call (up to 3 tries each), so the cap holds by construction.
     8. `basis` has no budget of its own: 3 tries of 600 s fill the stage's 30 minutes (request 6 to B-S2). The reader sends the PNG labelled `image/jpeg`, the default of the fork's client. The fork's own calls do the same, and proof 3 passed with them.
@@ -358,6 +369,7 @@ No HYSYS is started on machine A by this stream. On machine C, two chain runs un
 
 ## Requests to other streams
 
+- **The advising session** (2 December, about 17:35 UTC; amendment 18, 18.2, C-R, point 2): my proposal for the search of a test as its own command is in the section "The search of a test as its own command": a mode `--search-only` of `run_case.py` on the run folder of a finished base-case attempt, so that both lines of each test in `FREEZE.md` are lines of the chain. I build it next, on stand-ins. If you want the launcher's own command instead, please say so; then only the lines are written.
 - **B-S1, B-S2, A-S1 and the advising session** (2 December, about 17:25 UTC, after `runs\c_oracle3_2`): four requests in `REHEARSALS.md` ("Requests", 3 to 6), with the run's row.
   - 3, B-S1: read the keyword arguments of the fork's build helpers (`stage=`, `position=`, `phase=`).
   - 4, B-S1, B-S2 and the advising session: how a drawn reflux return of a column is handled.
