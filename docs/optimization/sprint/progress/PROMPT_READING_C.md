@@ -1,4 +1,4 @@
-State: Reading 1 · commit c75d50c · on item 6 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a3_tradeoff.py); items 1–5 done · 2026-12-02 20:32:15 +00:00
+State: Reading 1 · commit c75d50c · on item 7 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a4_correction.py); items 1–6 done · 2026-12-02 20:32:51 +00:00
 
 # Prompt reading, machine C
 
@@ -75,6 +75,16 @@ Last commit that changed it: 2a1dfc6
 Read: SYSTEM_PROMPT (lines 68–83, an f-string) and the one name it puts in from the same file, REASON_MAX (line 54, 300). It also puts in KEEP_DEFAULT, E4_OFFER and LOG_RATIO, imported from another file (see "Not read"); the counts of active variables they set could be tuned to cs4's number of key variables, which this reading cannot judge.
 
 Looked at, not counted: the Morris-screening rules and the log-scale rule are general method, with no process value.
+
+Verdict: no hint found
+
+### Item 6. SYSTEM_PROMPT in sketch2sim\optim\agents\a3_tradeoff.py
+
+Last commit that changed it: b1aba99
+
+Read: SYSTEM_PROMPT (lines 112–121, a plain string; it puts in no name).
+
+Looked at, not counted: "All metrics are minimized except purity, which is maximized." fixes the metric directions for a set whose only maximized metric is one product purity. That matches cs4's single benzene product, but it is the general chain's one-product sheet and carries no value. "TAC-minimal" and "knee" points are general.
 
 Verdict: no hint found
 
