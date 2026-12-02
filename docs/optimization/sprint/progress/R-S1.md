@@ -2,7 +2,7 @@
 
 ## RESUME (a fresh session, under any account, starts here)
 
-Kept current at every commit. State at the last update (2 December, about 05:15): **step 0 and preparation items 1 and 2 done; items 3 and 4 (reading only) in progress; waiting for the advising session's message with the brief `briefs/BRIEF_R-S1_steps.md` (expected on `origin/sprint/dec7` at about 07:00).**
+Kept current at every commit. State at the last update (2 December, about 04:10): **step 0 and preparation items 1 to 3 done; item 4 (reading only) in progress; waiting for the advising session's message with the brief `briefs/BRIEF_R-S1_steps.md` (expected on `origin/sprint/dec7` at about 07:00).**
 
 1. Where: on machine A the working folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16` (a worktree folder the Claude app made; local branch `claude/r-s1-steps-90ab16`), pushed to the remote branch `sprint/r-s1-steps`. Push always with the explicit refspec `git push origin HEAD:sprint/r-s1-steps` (the local and remote names differ, so a bare `git push` is refused). On machine C (from about Wednesday 14:30) a fresh session works in the folder the advising session names; if it names none, `git fetch` then `git worktree add C:\work\wt_r-s1 -b sprint/r-s1-steps origin/sprint/r-s1-steps`, and work only there. Python: `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`, run from the working folder. First: `git fetch`; `git status` (clean); `git log -1` equal to `origin/sprint/r-s1-steps`; `git pull --ff-only` if behind.
 2. Read, in this order: this block; "Next step"; "Decisions received" (newest first); "Requests to other streams"; the preparation sections below (the map of D1's typed steps, the proposed interface, the fork command). Then, at the head of `origin/sprint/dec7` (with `git show`): `docs/optimization/sprint/RULES.md` in full (it wins over everything; its section 3 has no exceptions), `briefs/BRIEF_R-S1_steps.md`, `briefs/AMENDMENTS.md` (every amendment that names R-S1, amendment 10 first), and the new plan's documents `STRUCTURE.md`, `PARTS.md`, `TIMELINE.md`.
@@ -24,13 +24,13 @@ Kept current at every commit. State at the last update (2 December, about 05:15)
 |---|---|---|---|
 | 0 | Branch cut at `0a39ad4`; this note with the RESUME block. | none (no code) | `d2b6219` |
 | P1 | Preparation item 1, reading only: D1, D0, the session, the registry; the record is the section "Preparation 1" below. | none (no code) | `537470c` |
-| P2 | Preparation item 2: the map of D1's typed steps (a) to (d), section "Preparation 2" below. | none (no code) | (this commit) |
+| P2 | Preparation item 2: the map of D1's typed steps (a) to (d), section "Preparation 2" below. | none (no code) | `79cb599` |
+| P3 | Preparation item 3: the proposed interface of the reaction step and the recycle step, with six open points for the brief, section "Preparation 3" below. | none (no code) | (this commit) |
 
 ## Next step
 
-1. Preparation item 3: propose the interface of the two general steps (reaction step, recycle step). Commit, push.
-2. Preparation item 4: the exact command that starts the fork's pipeline on `images/cs4.png` (not run). Commit, push.
-3. Then stop and wait for the advising session's message with the brief. Do not start HYSYS. Do not write code under `sketch2sim`.
+1. Preparation item 4: the exact command that starts the fork's pipeline on `images/cs4.png` (not run). Commit, push.
+2. Then stop and wait for the advising session's message with the brief. Do not start HYSYS. Do not write code under `sketch2sim`.
 
 ## HYSYS runs
 
@@ -48,7 +48,7 @@ None.
 
 None.
 
-## Preparation 1: what was read (2 December, about 04:00 to 05:00; at commit `0a39ad4`)
+## Preparation 1: what was read (2 December, about 03:55 to 04:00; at commit `0a39ad4`)
 
 Reading only: no HYSYS, no live model call, no code written. No test value was seen.
 
@@ -105,6 +105,62 @@ How D1 runs, in one line: `plan_d1` (spec 2529) turns the manifest, D0's record 
 ### Outside (a) to (d), D1 is cs4-only in these places too
 
 One column (spec 2657); the type names of `KIND_OF_TYPE` (spec 344: no valve); the four species of `FORMULAS` (spec 305); `COLUMN_RETRIES` 0 (spec 259); the oracle's record read at every call (exec 2601); the match report against the oracle (exec 2302); the D1 versions of runs 3 to 6 (spec 199 to 206).
+
+## Preparation 3: the two general steps, proposed (nothing built; names follow STRUCTURE.md once it arrives)
+
+Both steps carry no case name, no unit tag and no number of a case. They take their places (bed names, streams, recycle names) from D0's record. Every COM call goes through the chain's one logged door (STRUCTURE.md will name it; B-S1's `write_held` is the nearest thing today), each write read back, each block under a session deadline. Each step has a pure planner that refuses before HYSYS starts, and a COM part, as D1 has.
+
+### The reaction step
+
+Where it sits: after D0 has built the beds (the number of beds selects D0's substitution entry, so it is fixed before D0 runs) and after the open loop has solved once (recycles ignored, their estimates seeded by the recycle step), so the reactor's inlet is known.
+
+Inputs:
+- The kinetics, per reaction, from the user sheet: a label; the stoichiometry by HYSYS component name (reactants negative); the base component; the forward orders; the basis the law is written on (concentration or partial pressure); k0 with its unit; the activation energy (E, or E/R) with its unit; the temperature exponent (0 unless given); the phase; the volume the rate is per (bed or reactor); the sheet's line. Irreversible unless reverse terms are given; the reverse terms are written anyway (A' = 0, E' = E, beta' = 0: P10 needs them).
+- The reactor's place, from D0's record: the beds in flow order with their inlet and outlet; the cold-shot stream when D0 built a mixer.
+- The agent's choice, checked by code: the number of beds (one D0's closed list can build for this reactor: 1, or 2 with a cold shot) and a first volume per bed (m3, finite, above 0). Labelled fallback: 1 bed, first volume = the base component's molar flow into the reactor divided by the law's rate at the inlet as HYSYS reads it (the volume in which the inlet rate would use up the base component fed; computed from the user's law, no constant).
+- The sizing target, one per reactor, from the user sheet: a maximum exit temperature of each bed (adiabatic exothermic beds) or a conversion of the base component over all beds; its tolerance.
+- Parameters, each a DEFAULT with its source or HYSYS's own value read and kept: the tube diameter, the pressure drop per bed, the segment count, the trial budget per bed.
+
+What the code does:
+1. Plan, pure: the species are in D0's component order; the law converts (k0's unit must be the one its basis and order sum give, for any order sum; no change of basis unless asked); a new set name and new reaction names made from the reactor's unit id and the sheet's labels; every use found in the registry.
+2. Read: the package, the components, the case's sets and reactions (the new names absent), each bed's tube count, void fraction and segment count.
+3. Build the set in one basis change under the hold, in D1's verified order (map (a)), every write read back; after `EndBasisChange` the law read again through the `Add` handle and a fresh `Reactions.Item`.
+4. Attach the set to every bed through the `Add` handle, under the same hold; read back by name.
+5. Geometry under the hold: the pressure drop, the diameter, the length L0 = V0 / (pi/4 D^2 N); the segment count only where it differs, with the solver free.
+6. Release; wait until every column and recycle of the case is quiet; read each bed's exit temperature and the base component's flows; read the law and each bed's set again by fresh handles.
+7. Size by trial in the open loop: bed by bed in flow order for a temperature target, or one scale on all lengths for a conversion target; f(L) = reading(L) - target; a bracket from L0 by halving or doubling, then Illinois regula falsi to the tolerance; one trial = hold, write L, release, wait, read. A trial whose exit reads unknown is a failed point, recorded. The best point is written last.
+8. Optional, once, after every recycle is closed: the same trial bed by bed in the closed loop, a point counted only when every recycle reads 1 (P16's rule).
+
+Outputs: `reaction_step.json` in the run folder (the law as given, as written and as read back; every write with its read-back; every trial with L, V, exit temperature, conversion, known flags and seconds; the final geometry; met or not); each bed's volume as a base-case value with source "sized by trial" and the record's path.
+
+How it fails: a refusal before HYSYS, every problem listed (a species outside the case, a unit that does not fit, a missing constant, an order on a product, a bed count D0 cannot build, a first volume of 0 or below, no target); the error exit, as D1's (a read-back that differs, a name the case already holds, the law reading otherwise after `EndBasisChange`, a COM error inside the basis change; the caller ends HYSYS); a timeout (the session kills its own HYSYS; the block is named); "not met", which is no error exit (no bracket within the budget, a target past full conversion, every exit unknown): the best point stays and the chain's acceptance by code decides (one more agent choice, or the stop record).
+
+### The recycle step
+
+Two calls: `seed`, before the first open-loop release, for all recycles; `close`, for one recycle.
+
+Inputs:
+- The recycle's place, from D0's record: its HYSYS name, its tear stream, its estimate stream.
+- For `seed`: an estimate per tear (T, P, molar flow, composition) with its source: the builder agent's, checked by code (finite numbers, flow not below 0, fractions over the case's components summing to 1), or a labelled fallback rule (to be named with its book and page).
+- For `close`: the iteration cap and the six sensitivities, each a DEFAULT with its source or HYSYS's own values read and kept; the retry rule (on MaxIterations, one more release with the cap doubled, once).
+- What the wait watches, from D0's record: every column (`SolvingStatus`, `CfsConverged`), every recycle (`RecycleConvergence`), the loop's streams (`IsKnown`). No assumption of one column.
+
+What the code does:
+- `seed`: under one hold, each estimate stream's T, P, flow and composition written and read back; no release (the caller's open-loop release follows).
+- `close`: `IsIgnored` reads True and the code reads 2 → hold → the settings written and read back → `IsIgnored = False`, read back → release under its deadline → wait (`IsSolving` false, then two equal snapshots of the watch) → read `RecycleConvergence`, `IterationNumberValue`, each column (one `cf.Run()` for a column not converged, as D1 does) and the loop's streams; on code 3 with the retry left: hold, the cap doubled, release, wait, read again.
+
+Outputs: `recycle_<name>.json` (the estimate and its source, the settings, each write with its read-back, the release times, the codes, the iterations, the columns, the unknown streams); the status `converged`, `max_iterations`, `unconverged`, `timeout` or `error`.
+
+How it fails: a refusal before HYSYS (a recycle D0's record does not hold, an estimate that fails its checks); the error exit on a read-back that differs or on `IsIgnored` False at the start; a timeout (the caller ends HYSYS); `max_iterations` and `unconverged` are results, not errors: the chain decides. The order of the closures is the caller's (checked as an order of D0's recycles); the step closes the one it is given.
+
+### Open points for the brief (R-S1 cannot decide them)
+
+1. The user sheet has no place for kinetics or a sizing target: ANSWERS_FORMAT.md's quantity classes have none, and that format freezes with the tag. Where do they live: a sheet of their own, or the design basis's `Kinetics` record (`design_basis.py` 425)?
+2. Which agent makes the bed choice and the tear estimates, and when: the bed count has to be fixed before D0 runs.
+3. The door: the reaction step needs method calls that return handles (`ReactionSets.Add`, `Reactions.Add`, `Reactants.Add`, `ActiveReactions.Add`, `AssociateFluidPackage`) inside one basis change, beside plain writes. Who owns the door, and may it take a basis-change block?
+4. Each fallback rule (tube diameter, pressure drop per bed, iteration cap, sensitivities, tear estimate) needs a handbook source (rule 19), chosen without seeing a test (rule 18).
+5. The files R-S1 would own: proposed `sketch2sim/optim/reaction_step.py`, `recycle_step.py`, `tests/optim/test_reaction_step.py`, `test_recycle_step.py` and `tests/optim/r_s1_helpers.py` (a subclass of `FakeHysys` modelling the basis manager, the reaction package manager, kinetic reactions, the PFR's members and recycles, with an exit temperature that rises with the length, so the trial search is tested without HYSYS).
+6. On cs4, the bench: its run of the two steps is set beside D1's base and the oracle only in the bench report, never as an input (rule 4).
 
 ## Resume prompt
 
