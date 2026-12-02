@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 4 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a1_variables.py); items 1–3 done; Reading 1 (c75d50c) done · 2026-12-02 21:36:38 +00:00
+State: Reading 2 · commit 02ebc53 · on item 5 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a2_strategy.py); items 1–4 done; Reading 1 (c75d50c) done · 2026-12-02 21:37:05 +00:00
 
 # Prompt reading, machine C
 
@@ -373,3 +373,13 @@ Hint 3.1 (layout, weak; still there, same words)
 Looked at, not counted: as in Reading 1 (B1 to B5 and M1 to M6 named without values; the concern rules).
 
 Verdict: 1 hint
+
+### Item 4. SYSTEM_PROMPT in sketch2sim\optim\agents\a1_variables.py
+
+Last commit that changed it: fd2a1dd (the same as in Reading 1)
+
+Read: SYSTEM_PROMPT (lines 807–821) and ABSOLUTE_ZERO_C (line 147, -273.15); the same text as in Reading 1.
+
+Looked at, not counted: as in Reading 1 (the cooling-water example; the reactor bed's variable).
+
+Verdict: no hint found
