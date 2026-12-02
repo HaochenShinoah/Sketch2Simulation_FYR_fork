@@ -887,6 +887,7 @@ def main(argv: list[str] | None = None) -> int:
                                             "cold seeds give; no closure is tried")
             closes: dict = {}
             snapshots: dict = {"after_startup": snapshot(block, d0_record, limits)} if column_ok else {}
+            record["snapshots"] = snapshots  # the same dict: kept in the record when a later step raises
             n = 2
             order = [r for r in CLOSE_ORDER if r in NEEDS_NO_COLUMN] + [r for r in CLOSE_ORDER if r not in NEEDS_NO_COLUMN]
             for rcy in order:
