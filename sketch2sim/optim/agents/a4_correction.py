@@ -1242,7 +1242,16 @@ def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
 
         rows = _read_lines(folder / "evaluations.jsonl")
         variables = load_variables(folder / "variables.json")
-        budget = _budget(folder, _read_json(folder / "search.json"))
+        # a random arm writes no engine record: the budget from the drill's plan, as
+        # in check_a4 (the crash-only smoke H1's folder holds the one crash window)
+        search = (
+            _read_json(folder / "search.json")
+            if (folder / "search.json").exists()
+            else {}
+        )
+        if not isinstance(search, Mapping):
+            raise ValueError("search.json does not hold one JSON object")
+        budget = _budget(folder, search)
     except (OSError, ValueError) as error:
         _print(
             {"check": AGENT, "refused": f"the search folder cannot be read: {error}"}
