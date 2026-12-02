@@ -111,11 +111,16 @@ Quantities printed in more than one place, in short: the two feeds (L1 to L5; th
 ## Done (step, commit)
 
 - Step 0: this note created and pushed (`8fc5bb7`).
-- Preparation steps 1 to 4: locations and classes written (this commit; see `git log`). No value written yet.
+- Preparation steps 1 to 4: locations and classes written (`f16e603`).
+- Brief received; message recorded, RESUME block brought up to the brief (`2a49055`).
+- Brief section 5, steps 1 to 5: folder `docs/optimization/sprint/dev_cases/cs4/` with `source.json`, `answers.json` (version 1, draft), `reactions.json` (`18fbbbb`; rewritten with LF line endings in `c9bce53`, because `.gitattributes` checks text out with `eol=lf` and a CRLF file would change its hash on checkout).
+- Step 6: `setting_cs4.xlsx` version 1 from `settings new` (template SHA-256 `7d6eb140...` at the copy), sheet `run` filled in rows `run_name`, `production_target`, `product_name`, `purity_min`; loader check exit 0 (`dd6a486`).
+- Steps 7 and 8: `SOURCES.md` with the page and line of every value and the hashes of version 1 (`ddebeb1`).
+- Step 9: content audit run once before the review: every check clean except "reviewer remarks: pending" (format check: only the expected `property_package` problem; F1 to F11 all 0; 22 template rows with scope `cs4`, expected in version 1). `content_audit.txt` is committed after the review (step 10).
 
 ## Next step
 
-The brief's section 5, from step 1: make `docs/optimization/sprint/dev_cases/cs4/`, then `source.json`, `answers.json`, `reactions.json`, the workbook (version 1), `SOURCES.md`, the hashes, the content audit, one reviewer subagent, this note; commit after each step that leaves a file complete; push; tell the advising session the commit and the verdict. Do not start the later tasks of the brief's section 7 until a message of the advising session names one.
+Steps 1 to 9 of the brief's section 5 are done (see "Done"). Now step 10: one reviewer subagent (it reads only `USER_SHEET.md`, the sheet's files, `SOURCES.md` and the PDF) comments; fix what it finds, then repeat steps 8 and 9 (hashes, content audit with its remark count), commit `content_audit.txt`, finish this note (step 11: hashes of every file of the folder, the verdict, a proposed status line for P0), push, and tell the advising session the commit and the verdict (step 13). If a fresh session takes over during step 10, it starts a new reviewer with the same limits. Do not start the later tasks of the brief's section 7 until a message of the advising session names one.
 
 ## HYSYS runs
 
@@ -125,18 +130,49 @@ None. The custodian starts no HYSYS.
 
 - 2 Dec 2026, message of the advising session (session `local_32b3db0d-3163-4422-8584-e6563abb5390`): the brief is pushed on `origin/sprint/dec7` (`briefs/BRIEF_CUSTODIAN_cs4_sheet.md`). Read with `git show origin/sprint/dec7:...`, in this order: `RULES.md` (sections 3, 4, 6, 7, 9), the brief, `USER_SHEET.md`, `ANSWERS_FORMAT.md`; read nothing that the brief's section 3 does not name. First task: the brief's section 5, steps in order from step 1 (the cs4 sheet, a page reference for every value). Do not start the later tasks of section 7 (`drawing.json`, `dev_cases/cs4_separation/`, the web block list, assisted answers), each only when a message names it; no pick of unseen drawings without an order citing Haochen's word; no HYSYS, no paid model call. Keep the RESUME block current; commit and push after every step. Machine A changes account at about Wed 13:00. Two points of `USER_SHEET.md` are not decided until Haochen comes at 13:00: section 2.1 (a temperature or pressure that the problem text itself sets for a unit) and section 4 point 9 (where prices and utility data may come from). Write the rest of the sheet now; for these two classes write the locations and the candidates into this note and put nothing of them into the sheet's files until his answer is sent. This folder is kept until about 13:00; a later session works in the clone the brief names.
 
+## Undecided classes: locations and candidates (nothing of them is in the sheet's files)
+
+Until Haochen's answer comes through the advising session (Wed 2 Dec, 13:00), these stay out of `dev_cases/cs4/`. Each candidate is a value with its page; none was entered anywhere.
+
+### A. A temperature or pressure that the problem text itself sets for a unit (`USER_SHEET.md` section 2.1, last line)
+
+- Problem 13.11, PDF p. 482, lines 10-11: both beds are to be designed so that each reaches the highest temperature at its exit. Candidate: the outlet temperature of each bed of R-101 = 655 °C. It presumes two beds, which is F2 and stays out; read for one bed it would be "R-101 outlet at 655 °C", which is an interpretation, not the printed text.
+- No other text of the problem statement (Problem 13.11, Example 13.2) sets a temperature or pressure for a unit. Table 13.1 (the book's simulation settings) and the flags of Figure 1.5 are tables and drawings of the published design (F10), not this class.
+- The highest temperature itself (655 °C, PDF p. 482, lines 9-10) is read as U6, a bound (`USER_SHEET.md` names "the reactor's highest temperature" as the example of U6), and is in `reactions.json` as `lim01`. If Haochen reads it as class A instead, it comes out of `reactions.json`.
+
+### B. Prices and utility data, U7 and U8 (`USER_SHEET.md` section 4, point 9)
+
+All candidates come from general tables or worked examples of the same book, outside the case's problem statement. The workbook rows stay as the template ships them (origin "default table").
+
+- Table 8.3 (PDF pp. 252-253), utilities delivered to the battery limit (no date printed in the table): low-pressure steam 5 barg, 160 °C: 13.28 $/GJ (27.70 $/1000 kg) with credit for power, 14.05 $/GJ (29.29 $/1000 kg) without; medium-pressure steam 10 barg, 184 °C: 14.19 $/GJ (28.31 $/1000 kg) with, 14.83 $/GJ (29.59 $/1000 kg) without; high-pressure steam 41 barg, 254 °C: 17.70 $/GJ (29.97 $/1000 kg); steam made in the process: credit 12.33 $/GJ; cooling water 30 °C to 40 °C or 45 °C: 0.354 $/GJ (14.8 $/1000 m3, for a rise of 10 °C; return at most 45 °C); refrigerated water 5 °C to 15 °C: 4.43 $/GJ (0.185 $/1000 kg); refrigerant at -20 °C: 7.89 $/GJ; at -50 °C: 13.11 $/GJ; electricity: 16.8 $/GJ (0.06 $/kWh); fired heat on natural gas: 12.33 $/GJ at 90 % and 13.88 $/GJ at 80 % efficiency; natural gas 11.1 $/GJ (lower heating value) or 0.42 $/std m3; fuel oil no. 2: 14.2 $/GJ; coal: 1.72 $/GJ. Note: the template's steam, cooling-water and refrigeration rows are priced by the Ulrich-Vasudevan method; Table 8.3's prices would enter as dated market prices, so their rows need a price-method decision as well.
+- The utility of each unit, as the drawing prints it (Figure 1.3 = `images/cs4.png`, PDF p. 51): E-101 high-pressure steam; H-101 fuel gas with air; E-102, E-104, E-105 cooling water; E-103 low-pressure steam; E-106 medium-pressure steam. (The drawing is an input of the chain anyway; this is listed so that the decision on utilities covers it.)
+- Table 8.4 (PDF p. 265), August 2008 averages: benzene 0.919 $/kg, toluene 1.033 $/kg (both by barge, Gulf Coast). Hydrogen and methane are not in it.
+- Example 2.1 (PDF pp. 104-105): benzene 0.919 $/kg and toluene 1.033 $/kg (as Table 8.4); natural gas 11.10 $/GJ = 0.302 $/kg, used for the methane; hydrogen 1.000 $/kg, set at the energy-equivalent cost of natural gas.
+- Example 8.10 (PDF p. 270): hydrogen at 0.118 $/std m3. With the book's standard conditions (Table 8.3 footnote: 1.013 bar, 15 °C), 1 std m3 of hydrogen is 0.0852 kg, so 0.118 $/std m3 = 1.38 $/kg, which disagrees with Example 2.1's 1.000 $/kg.
+- Examples 8.8 to 8.10 (PDF pp. 266-271): a stream factor of 0.95, which gives 0.95 x 8760 = 8322 operating hours per year. Example 8.9 also assumes a fired-heater efficiency of 0.90, a natural-gas heating value of 0.0377 GJ/m3 and electric-drive efficiencies of 0.90 (compressor) and 0.86 (pump) read from Figure 8.7; these are handbook constants, DEFAULT if used.
+- Not candidates: Example 8.10's yearly utility and raw-material costs, its fixed capital (from Problem 7.21) and its cost of manufacture are solved results of the published design (F10).
+- No price or credit is printed for the fuel-gas stream 16 in the problem text; Example 2.1 values methane at the natural-gas price (question Q7).
+
 ## Requests to other streams
 
 None.
 
 ## Questions for Haochen (through the advising session)
 
-- Q1. This PDF copy carries no printed page numbers. Is the PDF page index with the book's own table, figure, example and problem numbers enough for the sheet?
-- Q2. Three things printed inside problem statements are agent choices or solved numbers: the two-bed arrangement with the cold shot (Problem 13.11), the tray efficiency (Problem 13.7) and the per-pass conversion (recalled in Problem 13.11). Proposed: all three stay out of the sheet. Confirm.
-- Q3. The hydrogen price is printed twice (Example 2.1, per kg; Example 8.10, per standard m3) and the two disagree after conversion. Which one goes into the sheet?
-- Q4. The product flow (Table 1.5 column 15; Figure 1.1): may it go into the sheet only as the production target of the settings workbook, never as a specification, as FREEZE.md rule 6a says for the tests?
-- Q5. The utility tag of each unit is printed on the drawing (L20). Is it an input of the sheet, or the agents' choice?
-- Q6. No price or credit is printed for the HDA's fuel-gas stream 16 (Example 8.10 gives it none; Example 2.1 values methane at the natural-gas price). Should the sheet carry a value for it, and from which place?
+Questions about the sheet (also in `dev_cases/cs4/SOURCES.md`):
+
+- Q1. The product purity comes from Example 13.2 (PDF p. 434, line 38), an example rather than a numbered problem; it is the one text found that states the purity wanted for the case's product. Accepted as part of the problem statement?
+- Q2. Problem 13.11 names the reaction but prints no equation; the stoichiometry is taken from Table 6.6 (PDF p. 192), with Figure 1.1 (PDF p. 47) agreeing. Accepted?
+- Q3. Table 1.5 prints pressures in "bar" without saying absolute or gauge; the book writes gauge as "barg" (Table 8.3). The sheet reads them as absolute. Accepted?
+- Q4. The component names Hydrogen, Methane, Benzene, Toluene are written as HYSYS library names from memory of the HYSYS list; this stream starts no HYSYS, so they are not checked in its component list. Please check them before the sheet is confirmed.
+- Q5. Undecided class B (prices and utilities): which of the places listed above may be the source, and for hydrogen, Example 2.1 or Example 8.10?
+- Q6. Undecided class A: the bed-outlet instruction of Problem 13.11; and is the highest temperature (`lim01`) rightly read as U6?
+- Q7. Fuel-gas stream 16: should the sheet carry a value for it once Q5 is decided, and from which place?
+
+Questions kept from the preparation (answered in part by the brief):
+
+- Q8. This PDF copy carries no printed page numbers; the sheet gives the PDF page index with the book's own table, figure, example and problem numbers. Enough?
+- Q9. Printed inside problem statements but kept out of the sheet as the brief's section 4 says: the two-bed arrangement with the cold shot (Problem 13.11), the tray efficiency (Problem 13.7), the per-pass conversion (recalled in Problem 13.11). They are comparison-only lines of `source.json` where they stand on a cited page (the tray efficiency's page, PDF p. 481, is not cited).
 
 ## Resume prompt
 
