@@ -793,6 +793,41 @@ def test_the_drawing_to_the_builder_is_refused_without_the_agents_before_any_sta
     assert "--drawing-to-builder" in setup.argv_of("loop")
 
 
+def test_the_account_reaches_the_three_children_of_spec_loop_and_the_command_record(tmp_path):
+    """B-S1's answer to request 2: the chain passes --account to the children of spec_loop,
+    which write it into the marker and into command.jsonl (RULES.md section 5); the other
+    children take no such flag."""
+    setup = Setup(tmp_path)
+    assert setup.main("--account", "machine-Z-account-of-a-stream") == 0
+    given = []
+    for child in setup.children():
+        argv = child["argv"]
+        if child["child"] in ("fork", "d0", "loop"):
+            assert argv[argv.index("--account") + 1] == "machine-Z-account-of-a-stream", child["child"]
+            given.append(child["child"])
+        else:
+            assert "--account" not in argv, child["child"]
+    assert given == ["fork", "d0", "loop"]
+    assert setup.json("run_case_command.json")["account"] == "machine-Z-account-of-a-stream"
+
+
+def test_without_the_account_no_child_gets_one_and_the_record_holds_null(tmp_path):
+    setup = Setup(tmp_path)
+    assert setup.main() == 0
+    assert all("--account" not in child["argv"] for child in setup.children())
+    assert setup.json("run_case_command.json")["account"] is None
+
+
+@pytest.mark.parametrize("account", ["two words", "someone@example.org", "", "_made_up", "a" * 65, "line\nbreak"])
+def test_an_account_that_is_not_a_label_is_refused_before_any_stage(tmp_path, capsys, account):
+    """The marker holds the account on a line of its own: a label of letters, digits, '.',
+    '_' and '-', never an address."""
+    setup = Setup(tmp_path)
+    assert setup.main("--account", account) == run_case.EXIT["refused"]
+    assert "refused: --account is not a label (letters, digits, '.', '_', '-')" in capsys.readouterr().err
+    assert not setup.run.exists()
+
+
 # ---------------------------------------------------------------- task 1, point 7: status and the hash chain
 
 
@@ -1220,6 +1255,177 @@ def test_the_two_counts_of_left_out_forms_stand_also_when_they_are_0(tmp_path):
     assert "texts 0 or 1 that a number takes in another unit of its family, not searched: 0" in lines
 
 
+
+# ---------------------------------------------------------------- R12 (a): the drawing reader's answer and the fork's script
+
+
+PRINTED = {"x_flow": {"text": "3500 kg/h", "at": [10, 20]}, "x_duty": {"text": "Q 1.2 MW", "at": [30, 40]}, "x_P": {"text": "2.5 bar g", "at": [50, 60]}}
+"""Made-up printed texts of a drawing, by line id, as a source sheet's drawing.printed holds them."""
+
+
+def _drawn_sheet(*extra: dict, printed: dict | None = PRINTED) -> dict:
+    """A made-up source sheet whose drawing prints a production target and a comparison-only
+    value; ``printed=None`` gives a sheet without drawing.printed (cs4's sheets today)."""
+    sheet = {"values": [_line("x_flow", "production target", 3500, "kg/h"), _line("x_duty", "comparison only", 1.2, "MW"), *extra]}
+    if printed is not None:
+        sheet["drawing"] = {"note": "made up", "printed": printed}
+    return sheet
+
+
+def _audit_files(tmp_path: Path, sheet: dict, files: dict[str, str], sheet_files: dict | None = None) -> list[str]:
+    folder = tmp_path / "run"
+    for rel, text in files.items():
+        path = folder / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return run_case.prompt_audit(sheet, folder, sheet_files or {})
+
+
+def _reader(answer: str, prompt: str = "list every value printed on the made-up drawing") -> str:
+    return json.dumps(helpers.harness_record("reader", "r1", prompt, answer))
+
+
+def _block(lines: list[str], heading: str) -> list[str]:
+    """The hit lines under a heading of the audit (up to the next line that is not a hit)."""
+    start = next(i for i, line in enumerate(lines) if line.startswith(heading))
+    found = []
+    for line in lines[start + 1:]:
+        if not line.startswith("  "):
+            break
+        found.append(line)
+    return sorted(found)
+
+
+PROMPTS = "hits in a prompt: "
+APART = "hits in the drawing reader's answer or the fork's script, reported apart: "
+
+
+def test_hits_in_the_readers_answer_and_the_forks_script_are_reported_apart_and_marked_when_the_drawing_prints_them(tmp_path):
+    lines = _audit_files(tmp_path, _drawn_sheet(), {
+        "agents/reader_r1.json": _reader('{"values": [{"place": "S9", "value": 3500, "unit": "kg/h"}, {"place": "E9", "text": "Q 1.2 MW"}]}'),
+        "fork/outputs/build.py": "s9.MassFlow.SetValue(3.5, 't/h')\ne9.Duty.SetValue(1200, 'kW')\n",
+    })
+    assert f"{PROMPTS}0" in lines and f"{APART}4" in lines
+    assert _block(lines, APART) == [
+        "  x_duty: agents/reader_r1.json, answer: 1 (printed on the drawing)",
+        "  x_duty: fork/outputs/build.py: 1 (printed on the drawing)",
+        "  x_flow: agents/reader_r1.json, answer: 1 (printed on the drawing)",
+        "  x_flow: fork/outputs/build.py: 1 (printed on the drawing)",
+    ]
+    assert "hits not also a value of the sheet and not printed on the drawing: 0" in lines
+    assert _result(lines) == "result: no hit that is not printed on the drawing"
+
+
+def test_a_value_that_the_drawing_prints_counts_in_a_prompt_also_in_the_readers_own_prompt(tmp_path):
+    lines = _audit_files(tmp_path, _drawn_sheet(), {
+        "agents/builder_b1.json": json.dumps(helpers.harness_record("builder", "b1", "the product leaves at 3500 kg/h", "{}")),
+        "agents/reader_r1.json": _reader("{}", prompt="list every value printed on it; the duty is 1.2 MW"),
+    })
+    assert _block(lines, PROMPTS) == ["  x_duty: agents/reader_r1.json, prompts: 1", "  x_flow: agents/builder_b1.json: 1"]
+    assert f"{APART}0" in lines
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_a_value_in_the_readers_answer_or_the_forks_script_that_the_drawing_does_not_print_counts(tmp_path):
+    lines = _audit_files(tmp_path, _drawn_sheet(_line("z9", "comparison only", 41, "kW"), _line("x_reflux", "comparison only", 8.43, "t/h"), printed={**PRINTED, "x_reflux": {"text": "8.4 t/h"}}), {
+        "agents/reader_r1.json": _reader('{"values": [{"place": "H9", "value": 41, "unit": "kW"}]}'),
+        "fork/outputs/build.py": "reflux.SetValue(8.43, 't/h')  # more digits than the drawing prints\n",
+    })
+    assert _block(lines, APART) == ["  x_reflux: fork/outputs/build.py: 1", "  z9: agents/reader_r1.json, answer: 1"]
+    assert "hits not also a value of the sheet and not printed on the drawing: 2" in lines
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_the_readers_answer_quoted_back_in_a_later_try_is_part_of_its_answer(tmp_path):
+    base = "list every value printed on the made-up drawing"
+    first = "values: 3500 kg/h and Q 1.2 MW"
+    feedback = ("\n\n--- Your previous answer (try 1 of 3) was not accepted. ---\nThe checks in code found these problems:\n- not JSON\n"
+                f"Your previous answer was:\n{first}\nAnswer again with one JSON object that follows the schema and fixes every problem above.")
+    record = helpers.harness_record("reader", "r1", base, first)
+    record["transcript"]["tries"][0].update({"outcome": "rejected", "problems": ["not JSON: values: 3500 kg/h"]})
+    record["transcript"]["tries"].append({"try": 2, "user_prompt": base + feedback, "answer_text": '{"values": []}', "outcome": "accepted", "problems": []})
+    lines = _audit_files(tmp_path, _drawn_sheet(), {"agents/reader_r1.json": json.dumps(record)})
+    assert f"{PROMPTS}0" in lines
+    assert _block(lines, APART) == ["  x_duty: agents/reader_r1.json, answer: 2 (printed on the drawing)", "  x_flow: agents/reader_r1.json, answer: 3 (printed on the drawing)"]
+    assert _result(lines) == "result: no hit that is not printed on the drawing"
+
+
+def test_a_later_prompt_of_the_reader_that_does_not_begin_with_the_first_is_a_prompt(tmp_path):
+    record = helpers.harness_record("reader", "r1", "list every value printed on the made-up drawing", "{}")
+    record["transcript"]["tries"].append({"try": 2, "user_prompt": "another made-up prompt: the product leaves at 3500 kg/h", "answer_text": "{}", "outcome": "accepted", "problems": []})
+    lines = _audit_files(tmp_path, _drawn_sheet(), {"agents/reader_r1.json": json.dumps(record)})
+    assert _block(lines, PROMPTS) == ["  x_flow: agents/reader_r1.json, prompts: 1"]
+    assert f"{APART}0" in lines
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_the_problems_of_the_readers_tries_in_llm_calls_jsonl_are_part_of_its_answer(tmp_path):
+    """The harness logs each try's problems also in agents/llm_calls.jsonl; those of the
+    reader's tries are about its answer, those of another agent's tries count."""
+    tries = [
+        {"call_id": "r1", "agent": "reader", "try": 1, "outcome": "rejected", "validation_errors": ["$.values[0].quantity: '3500 kg/h' is not one of ['flow']"]},
+        {"call_id": "b1", "agent": "builder", "try": 1, "outcome": "rejected", "validation_errors": ["p9: the value 3500 does not equal answer 'a1'"]},
+    ]
+    lines = _audit_files(tmp_path, _drawn_sheet(), {"agents/llm_calls.jsonl": "".join(json.dumps(one) + "\n" for one in tries)})
+    assert _block(lines, PROMPTS) == ["  x_flow: agents/llm_calls.jsonl: 1"]
+    assert _block(lines, APART) == ["  x_flow: agents/llm_calls.jsonl, the reader's problems: 1 (printed on the drawing)"]
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_a_number_that_the_drawing_prints_for_another_line_marks_the_hit_too(tmp_path):
+    lines = _audit_files(tmp_path, _drawn_sheet(_line("z5", "comparison only", 2.5, "kW")), {"agents/reader_r1.json": _reader('{"values": [{"place": "V9", "text": "2.5 bar g"}]}')})
+    assert _block(lines, APART) == ["  z5: agents/reader_r1.json, answer: 1 (printed on the drawing)"]
+    assert _result(lines) == "result: no hit that is not printed on the drawing"
+
+
+def test_a_sheet_without_drawing_printed_marks_no_hit_and_still_reports_them_apart(tmp_path):
+    lines = _audit_files(tmp_path, _drawn_sheet(printed=None), {
+        "agents/reader_r1.json": _reader('{"values": [{"place": "S9", "value": 3500, "unit": "kg/h"}]}'),
+        "fork/outputs/build.py": "s9.MassFlow.SetValue(3500, 'kg/h')\n",
+    })
+    assert _block(lines, APART) == ["  x_flow: agents/reader_r1.json, answer: 1", "  x_flow: fork/outputs/build.py: 1"]
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_both_marks_name_the_result_when_no_hit_counts(tmp_path):
+    lines = _audit_files(tmp_path, _drawn_sheet(_line("s1", "specification", 47, "C"), _line("z1", "comparison only", 47, "kW")), {
+        "agents/builder_b1.json": json.dumps(helpers.harness_record("builder", "b1", "the feed enters at 47 C", "{}")),
+        "fork/outputs/build.py": "s9.MassFlow.SetValue(3500, 'kg/h')\n",
+    })
+    assert _block(lines, PROMPTS) == ["  z1: agents/builder_b1.json: 1 (also a value of the sheet)"]
+    assert _result(lines) == "result: no hit that is not also a value of the sheet or printed on the drawing"
+
+
+def test_a_provenance_text_that_the_drawing_prints_is_marked_in_the_readers_answer_and_counts_in_a_prompt(tmp_path):
+    notes = tmp_path / "made_up_reactions.json"
+    notes.write_text(json.dumps({"reactions": [{"provenance": "made-up tray note"}]}), encoding="utf-8")
+    lines = _audit_files(tmp_path, _drawn_sheet(printed={**PRINTED, "x_note": {"text": "see made-up tray note"}}), {
+        "agents/reader_r1.json": _reader('{"values": [{"place": "T9", "text": "see made-up tray note"}]}'),
+        "agents/builder_b1.json": json.dumps(helpers.harness_record("builder", "b1", "as the made-up tray note says", "{}")),
+    }, {"reactions.json": notes})
+    assert _block(lines, PROMPTS) == ["  reactions.json:reactions[0].provenance: agents/builder_b1.json: 1"]
+    assert _block(lines, APART) == ["  reactions.json:reactions[0].provenance: agents/reader_r1.json, answer: 1 (printed on the drawing)"]
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_level_json_holds_the_result_line_of_prompt_audit_txt(tmp_path, monkeypatch):
+    planted = Setup(tmp_path / "planted", {"fork": {"write": {"fork/outputs/hysys_combined_latest.py": "stream.MassFlow.SetValue(2718, 'kg/h')\n"}}})
+    assert planted.main() == 0
+    assert planted.json("level.json")["prompt_audit_result"] == _result(planted.text("prompt_audit.txt").splitlines()) == "result: HITS, listed above"
+    clean = Setup(tmp_path / "clean")
+    assert clean.main() == 0
+    assert clean.json("level.json")["prompt_audit_result"] == "result: no hit"
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("a made-up failure of the prompt audit")
+
+    monkeypatch.setattr(run_case, "prompt_audit", broken)
+    failed = Setup(tmp_path / "failed")
+    assert failed.main() == 0
+    assert not (failed.run / "prompt_audit.txt").exists()
+    assert failed.json("level.json")["prompt_audit_result"] is None
+
+
 # ---------------------------------------------------------------- the census, the markers, the records
 
 
@@ -1498,7 +1704,7 @@ def test_help_lists_every_stage_flag_file_and_exit_code():
     for stage in run_case.STAGES:
         assert re.search(rf"^  {stage}\b", text, re.MULTILINE), stage
     for flag in ("--kind", "--case", "--image", "--workbook", "--answers", "--source-sheet", "--reactions", "--run-folder",
-                 "--marker", "--deadline-min", "--agents", "--live-llm", "--fork-from", "--remark", "--free-rounds",
+                 "--marker", "--deadline-min", "--agents", "--live-llm", "--fork-from", "--remark", "--account", "--free-rounds",
                  "--drawing-to-builder", "--web", "--stop-after", "--search-only", "--solve-budget", "--morris-r",
                  "--backbone-evals", "--seed", "--variables", "--fake"):
         assert flag in text, flag
@@ -1506,6 +1712,7 @@ def test_help_lists_every_stage_flag_file_and_exit_code():
                  "stop_record.json", "stop_record_public.json", "prompt_audit.txt", "level.json", "run_case_command_search.json"):
         assert name in text, name
     assert "named_stop:<code>" in text  # R27
+    assert "printed on the drawing" in text and "prompt_audit_result" in text  # R12 (a)
     for code in ("0 done", "2 refused", "3 a check failed", "4 a stage stopped", "5 a HYSYS stage", "6 an AspenHysys.exe", "7 every stage ran", "8 an error"):
         assert code in text, code
 
