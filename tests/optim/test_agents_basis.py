@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -464,7 +465,7 @@ def fold_away(returned):
     """A made-up fold in place of B-S1's one fold function: it removes one returned stream
     from the unit view, the topology and nothing else, and says that it did."""
 
-    def fold(unit_view, topology, build):
+    def fold(unit_view, topology, build, answers=None):
         view = json.loads(json.dumps(unit_view))
         for unit in view["units_unit_view"]:
             unit["streams_in"] = [s for s in unit["streams_in"] if s["id"] != returned]
@@ -508,7 +509,7 @@ def test_a_tear_names_only_a_stream_of_the_folded_record(tmp_path):
 def test_a_return_that_the_fold_does_not_fold_is_a_named_stop_before_any_call(tmp_path):
     question = {"id": "q-made-up", "about": ["CO1", "S55"], "asked": "made up"}
 
-    def reports(unit_view, topology, build):
+    def reports(unit_view, topology, build, answers=None):
         stop = ba.FoldStop("drawn_boilup_return", "a made-up return the fold does not fold", (question,))
         return ba.Folded(unit_view=unit_view, topology=topology, build=build, stops=(stop,))
 
@@ -534,19 +535,40 @@ def test_until_the_fold_is_built_each_return_found_stops_by_d0s_name():
 
 
 def test_the_fold_functions_result_is_read_by_its_fields():
+    # B-S1's FoldResult (its note, section H5): folds with `returned`; not_folded with `code`,
+    # `reason`, `column`, `returned` and one `question`
     view, topo, build = {"units_unit_view": []}, {"units": {}}, object()
     as_dict = ba.folded_from(
-        {"unit_view": view, "topology": topo, "build": build, "folds": [{"returned": "S55"}], "stops": []}
+        {"unit_view": view, "topology": topo, "build": build, "folds": [{"returned": "S55"}], "not_folded": []}
     )
     assert (as_dict.unit_view, as_dict.topology, as_dict.build) == (view, topo, build)
     assert as_dict.folded == ("S55",) and as_dict.stops == ()
-    stop = SimpleNamespace(name="drawn_reflux_return", reason="a made-up reason", questions=[{"id": "q"}])
-    as_object = ba.folded_from(SimpleNamespace(unit_view=view, topology=topo, build=build, folds=[], stops=[stop]))
-    assert as_object.stops == (ba.FoldStop("drawn_reflux_return", "a made-up reason", ({"id": "q"},)),)
+    entry = SimpleNamespace(code="drawn_reflux_return", reason="unit_on_the_way", column="CO1", returned="S55",
+                            question={"id": "q-made-up"})
+    as_object = ba.folded_from(SimpleNamespace(unit_view=view, topology=topo, build=build, folds=(), not_folded=(entry,)))
+    (stop,) = as_object.stops
+    assert stop.name == "drawn_reflux_return" and stop.questions == ({"id": "q-made-up"},)
+    assert "unit_on_the_way" in stop.message and "S55" in stop.message and "CO1" in stop.message
+
+
+def test_the_seam_calls_b_s1s_fold_returns_with_the_user_sheet(monkeypatch):
+    seen = {}
+    view, topo, build = {"units_unit_view": []}, {"units": {}}, object()
+
+    def fold_returns(unit_view, topology, b, *, sheet=None):
+        seen["args"] = (unit_view, topology, b, sheet)
+        return SimpleNamespace(unit_view=unit_view, topology=topology, build=b, folds=(), not_folded=())
+
+    monkeypatch.setitem(sys.modules, ba.FOLD_MODULE, SimpleNamespace(fold_returns=fold_returns))
+    fold = ba.fold_from_spec_loop(SimpleNamespace(), lambda answers: ("sheet of", answers["format"]))
+    folded = fold(view, topo, build, {"format": "s2s-answers-1"})
+    assert seen["args"] == (view, topo, build, ("sheet of", "s2s-answers-1"))
+    assert folded.stops == () and folded.unit_view is view
+    assert ba.FOLD_FUNCTION == "fold_returns"
 
 
 def test_a_fold_that_finds_no_return_changes_nothing(tmp_path):
-    def nothing(unit_view, topology, build):
+    def nothing(unit_view, topology, build, answers=None):
         return ba.Folded(unit_view=unit_view, topology=topology, build=build)
 
     seam = dataclasses.replace(standin_seam()[0], fold=nothing)
