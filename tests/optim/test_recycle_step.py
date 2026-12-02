@@ -223,7 +223,8 @@ def test_every_column_is_tested_and_one_that_lost_convergence_is_run_once() -> N
     block = h.FakeBlock(hysys)
     record = rc.close(block, d0_record(columns=("Column one", "Column two")), {"recycle": "LOOP-2"})
     assert record["ok"] and record["result"]["columns_converged"] == {"Column one": True, "Column two": True}
-    assert [cf.runs for cf in hysys.cfs.values()] == [1, 1] and record["result"]["settings_written"] == {}
+    assert [cf.runs for cf in hysys.cfs.values()] == [1, 1]
+    assert record["result"]["settings_written"] == {"max_iterations": 30.0}  # no cap given: RECYCLE-CAP-DEFAULT
     assert labels(block).count("wait_idle") == 3  # after the release, and after each column's run
 
 
@@ -520,3 +521,63 @@ def test_the_public_rule_reads_only() -> None:
     assert seed["found"] and seed["source_stream"] == "Fresh liquid"
     assert seed["values"]["composition"] == {"Comp-A": 1.0, "Comp-B": 0.0, "Comp-C": 0.0}
     assert not [e for e in block.log if "source" in e] and "hold" not in labels(block)
+
+
+# -- amendment 22, 22.4, item 11: the cap written when a call gives none (RECYCLE-CAP-DEFAULT, every case) ----------
+
+
+class CappedRecycleFake(RecycleFake):
+    """A release closes each active Recycle in ``iterations`` passes when its cap allows them, else leaves it at its
+    cap (state max_iterations)."""
+
+    def step_solve(self) -> None:
+        self.step_releases += 1
+        for op in self.recycles.values():
+            if op.IsIgnored:
+                op.RecycleConvergence = 2
+            elif self.iterations > op.MaximumIterationsValue:
+                op.RecycleConvergence, op.IterationNumberValue = 3, op.MaximumIterationsValue
+            else:
+                op.RecycleConvergence, op.IterationNumberValue = 1, float(self.iterations)
+
+
+def _cap_writes(block) -> list[dict]:
+    return [e for e in block.log if e.get("label") == "recycle.MaximumIterationsValue.put" and e.get("event") == "begin"]
+
+
+def test_a_close_with_no_cap_writes_the_default_row_and_converges_past_the_recycles_own_cap() -> None:
+    """With no max_iterations the step writes the row RECYCLE-CAP-DEFAULT (origin DEFAULT): a closure that needs 25
+    iterations converges, where the Recycle's own cap of 10 would stop it."""
+    hysys = CappedRecycleFake(iterations=25)
+    block = h.FakeBlock(hysys)
+    record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
+    assert record["ok"] and record["error"] is None, record["error"]
+    r = record["result"]
+    assert (r["state"], r["iterations"], r["max_iterations"]) == ("converged", 25, 30)
+    assert r["settings_before"]["max_iterations"] == 10.0 and r["settings_written"] == {"max_iterations": 30.0}
+    [write] = _cap_writes(block)
+    assert (write["value"], write["source"], write["ref"]) == (30.0, "DEFAULT", "step_defaults.csv:RECYCLE-CAP-DEFAULT")
+    assert hysys.recycles["Loop two"].MaximumIterationsValue == 10.0  # the other Recycle keeps its own
+
+
+def test_a_given_cap_is_written_in_place_of_the_default_row() -> None:
+    hysys = CappedRecycleFake(iterations=25)
+    block = h.FakeBlock(hysys)
+    record = rc.close(block, d0_record(), {"recycle": "LOOP-1", "max_iterations": 20})
+    r = record["result"]
+    assert record["ok"] and (r["state"], r["iterations"], r["max_iterations"]) == ("max_iterations", 20, 20)
+    [write] = _cap_writes(block)
+    assert (write["value"], write["source"], write["ref"]) == (20.0, "repair", "params.max_iterations")
+
+
+def test_the_default_cap_row_is_checked_before_any_com_call() -> None:
+    rows = rc.load_defaults()
+    for value in ("", "9", "51", "12.5", "nan"):
+        bad = {**rows, "RECYCLE-CAP-DEFAULT": {**rows["RECYCLE-CAP-DEFAULT"], "value": value}}
+        block = h.FakeBlock(RecycleFake())
+        record = rc.close(block, d0_record(), {"recycle": "LOOP-1"}, defaults=bad)
+        assert record["error"]["class"] == "refused", value
+        assert "RECYCLE-CAP-DEFAULT" in " ".join(record["error"]["problems"]) and block.log == []
+    missing = {k: v for k, v in rows.items() if k != "RECYCLE-CAP-DEFAULT"}
+    assert rc.check_params("close", {"recycle": "LOOP-1"}, d0_record(), defaults=missing)
+    assert rc.check_params("close", {"recycle": "LOOP-1", "max_iterations": 20}, d0_record(), defaults=missing) == []

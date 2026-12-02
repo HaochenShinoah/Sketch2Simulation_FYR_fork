@@ -4,10 +4,10 @@ Mode ``seed`` writes the tear estimates under one hold, with no release: the cal
 follow, so the step returns with the solver held when it wrote. For each tear the builder agent either gives the
 estimate (temperature, pressure, molar flow, composition) or answers ``cold_seed``; for the answer ``cold_seed`` the
 step derives the estimate by the rule :func:`cold_seed` from the inlets that the flowsheet itself holds ("seed without
-an estimate"). Mode ``close`` activates one Recycle: its settings under a hold (``max_iterations`` and the six
-sensitivities, each only when given; a value left out keeps HYSYS's own, read and logged), ``IsIgnored`` false, one
-release under the block's deadline, the wait until the solver is idle, a test of every column (one more run of a
-column that is not converged), then the readings. A closure that ends unconverged or at its cap is a result, not an
+an estimate"). Mode ``close`` activates one Recycle: its settings under a hold (the cap ``max_iterations``, the
+call's or else the row RECYCLE-CAP-DEFAULT of step_defaults.csv; the six sensitivities only when given, else HYSYS's
+own, read and logged), ``IsIgnored`` false, one release under the block's deadline, the wait until the solver is
+idle, a test of every column (one more run of a column that is not converged), then the readings. A closure that ends unconverged or at its cap is a result, not an
 error: the chain decides.
 
 The loop test (:func:`loop_through_column`, :func:`closing_order`) tells from the D0 record's connections whether a
@@ -69,6 +69,9 @@ COLD_SEED_RULE = "recycle_step.cold_seed"
 """The ``ref`` of a cold seed's writes (origin ``rule``): the rule's module and function."""
 SEED_FRACTION_ROW = "RECYCLE-SEED-FRACTION"
 """The row of step_defaults.csv that gives the cold seed's share of its source inlet's molar flow."""
+CAP_DEFAULT_ROW = "RECYCLE-CAP-DEFAULT"
+"""The row of step_defaults.csv that gives the cap written by mode ``close`` when the call gives no ``max_iterations``
+(origin DEFAULT): a safety net under rule 24, not HYSYS's own cap of a new Recycle (amendment 22, 22.4, item 11)."""
 
 
 class RecycleStepError(ValueError):
@@ -225,7 +228,8 @@ def check_params(mode: str, params: Mapping[str, Any], d0_record: Mapping[str, A
     its estimate (``T_C``, ``P_kPa``, ``molar_flow_kgmole_h``, ``composition`` as component to fraction; each
     optional) or to the answer ``cold_seed`` (the step derives the estimate: :func:`cold_seed`). Mode ``close``:
     ``recycle`` (one Recycle id), ``max_iterations`` (a whole number inside the rows RECYCLE-CAP-MIN and
-    RECYCLE-CAP-MAX) and ``sensitivity`` (one number for all six, or a mapping by name), both optional."""
+    RECYCLE-CAP-MAX) and ``sensitivity`` (one number for all six, or a mapping by name), both optional; with no
+    ``max_iterations`` the row RECYCLE-CAP-DEFAULT must be a whole number inside the same rows."""
     if mode not in MODES:
         return [f"mode {mode!r} is not one of {MODES}"]
     if not isinstance(params, Mapping):
@@ -262,6 +266,11 @@ def check_params(mode: str, params: Mapping[str, Any], d0_record: Mapping[str, A
         cap, low, high = params["max_iterations"], _number(rows, "RECYCLE-CAP-MIN"), _number(rows, "RECYCLE-CAP-MAX")
         if not (_finite(cap) and float(cap) == int(cap) and low <= cap <= high):
             problems.append(f"params.max_iterations: {cap!r} is not a whole number from {low:g} to {high:g}")
+    else:
+        try:
+            _default_cap(rows)
+        except RecycleStepError as error:
+            problems += error.problems
     sensitivity = params.get("sensitivity")
     if sensitivity is not None:
         values = sensitivity if isinstance(sensitivity, Mapping) else {key: sensitivity for key, _, _ in SENSITIVITIES}
@@ -382,6 +391,19 @@ def _seed_fraction(rows: Mapping[str, Mapping[str, str]]) -> float:
     if not (math.isfinite(fraction) and 0.0 < fraction <= 1.0):
         raise RecycleStepError(f"step_defaults.csv row {SEED_FRACTION_ROW}: {fraction!r} is not a fraction above 0")
     return fraction
+
+
+def _default_cap(rows: Mapping[str, Mapping[str, str]]) -> int:
+    """The row RECYCLE-CAP-DEFAULT: a whole number inside the rows RECYCLE-CAP-MIN and RECYCLE-CAP-MAX."""
+    try:
+        cap, low, high = (float(rows[row]["value"]) for row in (CAP_DEFAULT_ROW, "RECYCLE-CAP-MIN", "RECYCLE-CAP-MAX"))
+    except (KeyError, TypeError, ValueError) as error:
+        raise RecycleStepError(f"step_defaults.csv row {CAP_DEFAULT_ROW}: no number, or no row RECYCLE-CAP-MIN or "
+                               f"RECYCLE-CAP-MAX ({type(error).__name__})") from error
+    if not (math.isfinite(cap) and cap == int(cap) and low <= cap <= high):
+        raise RecycleStepError(f"step_defaults.csv row {CAP_DEFAULT_ROW}: {cap!r} is not a whole number from {low:g} "
+                               f"to {high:g}")
+    return int(cap)
 
 
 def _downstream_of_estimates(ops: Mapping[str, Mapping[str, Any]], places: Mapping[str, Mapping[str, str]]) -> set[str]:
@@ -542,9 +564,10 @@ def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *
           defaults: Mapping[str, Mapping[str, str]] | None = None,
           clock: Callable[[], float] = time.monotonic) -> dict[str, Any]:
     """Mode ``close`` for one Recycle (D1's blocks ``recycle_settings`` and ``close``). The Recycle must read
-    ``IsIgnored`` true at the start. Under one hold: the given cap and sensitivities written and read back (the rest
-    read and logged), ``IsIgnored`` false and read back; one release under the block's deadline; the wait until the
-    solver is idle; every column tested (one more run of a column that is not converged); then the Recycle's
+    ``IsIgnored`` true at the start. Under one hold: the given sensitivities written and read back (the rest read and
+    logged), the cap written and read back (the given one, origin ``repair``; else the row RECYCLE-CAP-DEFAULT, origin
+    ``DEFAULT``; the cap read before is logged), ``IsIgnored`` false and read back; one release under the block's
+    deadline; the wait until the solver is idle; every column tested (one more run of a column that is not converged); then the Recycle's
     ``RecycleConvergence``, ``IterationNumberValue`` and ``MaximumIterationsValue`` read, and every other Recycle's
     state. ``ok`` says the step ran; ``result.state`` says how the Recycle closed."""
     begun = clock()
@@ -582,6 +605,10 @@ def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *
             settings["max_iterations"] = io.put(op, "MaximumIterationsValue", float(params["max_iterations"]),
                                                 label="recycle.MaximumIterationsValue.put", source="repair",
                                                 ref="params.max_iterations", name=name)
+        else:  # no cap given: the row, not the cap the case holds (HYSYS's own for a new Recycle)
+            settings["max_iterations"] = io.put(op, "MaximumIterationsValue", float(_default_cap(rows)),
+                                                label="recycle.MaximumIterationsValue.put", source="DEFAULT",
+                                                ref=f"step_defaults.csv:{CAP_DEFAULT_ROW}", name=name)
         io.activated = True  # from here an error leaves the Recycle possibly active: the record says so
         io.put(op, "IsIgnored", False, label="recycle.IsIgnored.put", source="repair", ref=f"recycle:{uid}", name=name)
         release = io.release()

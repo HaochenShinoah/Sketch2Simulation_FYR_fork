@@ -552,3 +552,54 @@ def test_a_release_that_fails_is_not_released_a_second_time_by_the_undo() -> Non
     error = record["error"]
     assert error["class"] == "RuntimeError" and calls["n"] == 1
     assert "released" not in error["undo"] and error["fatal"] is False
+
+
+# -- amendment 22, 22.4, items 10 and 11: the general rows, for every case (Haochen's word of 2 Dec, point 6) -------
+
+AMENDMENT_22 = {"BED-TRIALS": 30, "BED-TRIALS-MAX": 60, "BED-PASSES-MAX": 12, "RECYCLE-CAP-DEFAULT": 30}
+"""The rows that amendment 22 sets for every case (22.4, items 10 and 11): each a safety net of at least three times
+the measured need (rule 24)."""
+
+
+def test_the_general_rows_hold_the_numbers_of_amendment_22() -> None:
+    rows = rs.load_defaults()
+    assert {name: float(rows[name]["value"]) for name in AMENDMENT_22} == AMENDMENT_22
+
+
+def test_a_start_far_below_the_beds_volume_meets_its_limit_within_the_default_budget() -> None:
+    """BED-TRIALS: a start 2**15.5 times below the volume that puts the exit inside its band takes sixteen doublings
+    to bracket it and two steps of the Illinois rule, more than the old ten trials; the agent gives no trial_budget."""
+    hysys = h.fake(ONE_BED)
+    needed = -hysys.V_SCALE * math.log(1 - (339.0 - 300.0) / hysys.DT_AD)
+    record = rs.run(h.FakeBlock(hysys), h.d0_record(ONE_BED), [h.reaction()],
+                    {"beds": {"Bed-A": {"volume_m3": needed / 2**15.5}}}, limits=(limit(340.0),))
+    assert record["error"] is None, record["error"]
+    bed = record["result"]["beds"][0]
+    assert bed["solved"] and bed["met"] and record["ok"]
+    assert 12 < len(bed["trials"]) <= AMENDMENT_22["BED-TRIALS"] + 2  # the first reading, the budget, the best point again
+
+
+def test_the_agents_trial_budget_reaches_sixty_and_its_row_cites_no_stage_deadline() -> None:
+    """BED-TRIALS-MAX: twice the default; its source no longer cites the build stage's 90-minute deadline."""
+    d0, rxn = h.d0_record(ONE_BED), [h.reaction()]
+    assert rs.check_params({"trial_budget": 60}, d0, rxn) == []
+    assert rs.check_params({"trial_budget": 61}, d0, rxn)
+    assert rs.check_params({"trial_budget": 60}, d0, rxn, mode="closed_loop") == []
+    source = rs.load_defaults()["BED-TRIALS-MAX"]["source"]
+    assert "90-minute" not in source and "build stage" not in source
+
+
+def test_a_closed_loop_that_cannot_settle_takes_twelve_passes_and_ends_as_a_result() -> None:
+    """BED-PASSES-MAX: the part sets no max_passes; the feed now lies above the limit, so no bed comes back inside its
+    band, and the step makes every pass the row allows and ends with ``settled`` false, not with an error."""
+    hysys, block = _built_loop()
+    hysys.T0 = LOOP_LIMIT + 40.0
+    block.hold()
+    block.release()  # the hotter feed reaches both beds
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {"trial_budget": 2}, limits=(limit(LOOP_LIMIT),),
+                    mode="closed_loop")
+    assert record["error"] is None, record["error"]
+    result = record["result"]
+    assert result["max_passes"] == AMENDMENT_22["BED-PASSES-MAX"] and len(result["passes"]) == AMENDMENT_22["BED-PASSES-MAX"]
+    assert all(p["off"] == ["Bed-A", "Bed-B"] for p in result["passes"])
+    assert not result["settled"] and not record["ok"]
