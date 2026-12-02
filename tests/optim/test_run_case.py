@@ -372,6 +372,7 @@ def test_only_the_live_children_get_the_live_switch(tmp_path, monkeypatch):
     assert {c["child"] for c in live.children() if c["live_env"] is None} == {"checks", "fork", "d0", "accept", "export", "dry_run", "audit"}
 
 
+
 def test_accept_13_and_14_stop_the_chain_before_export_after_the_reviewer(tmp_path):
     trace = 'Traceback (most recent call last):\n  File "made_up.py", line 3, in f\nMadeUpError: made up\n'
     for code, klass, verdict in ((13, "not_accepted", {"accepted": False, "searchable": False}), (14, "not_searchable", {"accepted": True, "searchable": False})):
@@ -771,6 +772,68 @@ def test_the_prompt_audit_finds_nothing_in_clean_records(tmp_path):
     text = setup.text("prompt_audit.txt")
     assert "  agents/basis_c1.json sha256 " in text and "  agents/llm_calls.jsonl sha256 " in text
     assert "result: no hit" in text
+
+
+def _audit_one(tmp_path: Path, value, unit: str, prompt: str) -> str:
+    """The audit's text for one made-up line classed comparison only and one logged prompt."""
+    folder = tmp_path / "run"
+    (folder / "agents").mkdir(parents=True, exist_ok=True)
+    (folder / "agents" / "llm_calls.jsonl").write_text(json.dumps({"prompt": prompt}) + "\n", encoding="utf-8")
+    source = {"values": [{"id": "z1", "quantity": "other", "class": "comparison only", "value": value, "unit": unit}]}
+    return "\n".join(run_case.prompt_audit(source, folder, {}))
+
+
+def _hit(text: str) -> bool:
+    return re.search(r"^  z1: agents/llm_calls\.jsonl: \d+$", text, flags=re.MULTILINE) is not None
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "prompt"),
+    [
+        (2.5, "kW", "the cooler takes 2.50 kW"),
+        (40, "kW", "about 40.0 kW"),
+        (0.8, "fraction", "a split of 0.80 to the purge"),
+        (1500, "kg/h", "a flow of 1,500.0 kg/h"),
+    ],
+)
+def test_the_prompt_audit_finds_a_number_with_a_final_zero_that_its_json_form_drops(tmp_path, value, unit, prompt):
+    """Amendment 14, 14.4, point 1: the printed sheet shows a final zero that the JSON
+    number of the source sheet drops; a prompt may carry either form."""
+    assert _hit(_audit_one(tmp_path, value, unit, prompt))
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "prompt"),
+    [
+        (0.85, "fraction", "a conversion of 85 % per pass"),
+        (0.85, "fraction", "a conversion of 85.0% per pass"),
+        (85, "%", "a conversion of 0.85 per pass"),
+        (99.5, "mol%", "a purity of 0.995"),
+        (0.995, "fraction", "a purity of 99.5 mol%"),
+        (12, "wt%", "a share of 0.120"),
+        (0.4, "mass fraction", "40 per cent of the feed"),
+    ],
+)
+def test_the_prompt_audit_finds_a_fraction_as_a_percentage_and_back(tmp_path, value, unit, prompt):
+    """Amendment 14, 14.4, point 2: a sheet prints some values both as a fraction and as a
+    percentage; a prompt may carry the other form."""
+    assert _hit(_audit_one(tmp_path, value, unit, prompt))
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "prompt"),
+    [
+        (0.85, "kW", "85 kW"),
+        (85, "kW", "0.85 kW"),
+        (2.5, "kW", "2.55 kW"),
+        (0.85, "fraction", "0.855 and 850"),
+    ],
+)
+def test_the_prompt_audit_turns_only_fractions_and_percentages(tmp_path, value, unit, prompt):
+    """A number in another unit is not searched as a hundredth or a hundredfold of itself,
+    and a longer number is no hit."""
+    text = _audit_one(tmp_path, value, unit, prompt)
+    assert not _hit(text) and "result: no hit" in text
 
 
 # ---------------------------------------------------------------- the census, the markers, the records

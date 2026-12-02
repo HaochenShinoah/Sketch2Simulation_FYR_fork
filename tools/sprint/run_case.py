@@ -954,8 +954,23 @@ def public_record(stage: str, klass: str, location: str) -> dict[str, Any]:
 # --------------------------------------------------------------------------- the audit
 
 
+def _percent_unit(unit: str) -> bool:
+    """A unit that prints a percentage: "%", "mol%", "wt %", "percent", "per cent"."""
+    low = unit.lower()
+    return "%" in low or "percent" in low or "per cent" in low
+
+
+def _fraction_unit(unit: str) -> bool:
+    """A unit that prints a fraction: "fraction", "mole fraction", ..., or none at all."""
+    low = unit.strip().lower()
+    return low in ("", "-") or "fraction" in low
+
+
 def _number_forms(value: float, unit: str) -> set[str]:
-    """Text forms of a printed number, and of the same quantity in a unit of its family."""
+    """Text forms of a printed number: the number, the same quantity in a unit of its
+    family, and a percentage as a fraction or a fraction (of at most 1) as a percentage,
+    since a sheet may print a value both ways (amendment 14, 14.4, point 2). A final zero
+    that the JSON number drops is the pattern's (``_pattern``; 14.4, point 1)."""
     values = {float(value)}
     families = {
         "t/h": [1000.0],
@@ -966,6 +981,10 @@ def _number_forms(value: float, unit: str) -> set[str]:
     }
     for factor in families.get(unit, []):
         values.add(float(value) * factor)
+    if _percent_unit(unit):
+        values.add(float(value) / 100.0)
+    elif _fraction_unit(unit) and 0.0 < float(value) <= 1.0:
+        values.add(float(value) * 100.0)
     forms: set[str] = set()
     for number in values:
         if not math.isfinite(number):
@@ -1063,7 +1082,9 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         "llm_calls.jsonl, and the transcript of each agents/*.json record) and the fork's script, searched for each",
         "value of the source sheet classed comparison only or production target, and for each provenance text and",
         "citation of the sheet files. A hit is named by the line's id, or by the file and key, never by its value. A",
-        "number hit is a match of the number's text; it may be another quantity with the same number.",
+        "number hit is a match of the number's text; it may be another quantity with the same number. A number is",
+        "searched with or without final zeros, in the other units of its family, and a fraction also as a percentage",
+        "and a percentage as a fraction.",
         f"written: {utc()}",
         f"files searched: {len(files)}",
     ]
