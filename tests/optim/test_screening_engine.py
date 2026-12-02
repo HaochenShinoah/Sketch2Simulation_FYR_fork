@@ -1343,3 +1343,222 @@ def test_a_type_error_inside_a_points_check_passes_through(tmp_path):
     assert calls == []
     error, _ = construct_with_point(tmp_path, stand_in_point(check_catalogue=refusing))
     assert isinstance(error, ev.EvaluatorError) and "made-up refusal" in str(error)
+
+
+# -- K7: a base row that fails on balance alone is costed by a second read --------------
+# Amendment 18, K7, and the advising session's ruling of 2 Dec 2026, way (a): the gate
+# measures no stage 2 after a failed stage 1, so E1 reads the solved case once more for
+# the base row of a search whose gate fails on the label balance alone, and costs it; the
+# gate's record stays as the gate wrote it.
+
+BALANCE_ALONE_RECORDS = [
+    ({"status": "ok", "failure_label": None, "hidden": {}}, False),
+    (
+        {
+            "status": "failed",
+            "failure_label": "balance",
+            "hidden": {"purity_spec_met": True, "product_flow_kgmole_h": 4.0},
+        },
+        True,
+    ),
+    (
+        {
+            "status": "failed",
+            "failure_label": "balance",
+            "hidden": {"purity_spec_met": None, "product_flow_kgmole_h": -2.0},
+        },
+        True,
+    ),
+    ({"status": "failed", "failure_label": "balance", "hidden": {}}, True),
+    ({"status": "failed", "failure_label": "balance"}, True),
+    ({"status": "failed", "failure_label": "balance", "hidden": "no mapping"}, True),
+    (
+        {
+            "status": "failed",
+            "failure_label": "balance",
+            "hidden": {"purity_spec_met": False, "product_flow_kgmole_h": 4.0},
+        },
+        False,
+    ),
+    (
+        {
+            "status": "failed",
+            "failure_label": "balance",
+            "hidden": {"purity_spec_met": True, "product_flow_kgmole_h": 0.0},
+        },
+        False,
+    ),
+    (
+        {
+            "status": "failed",
+            "failure_label": "balance",
+            "hidden": {"product_flow_kgmole_h": True},
+        },
+        True,
+    ),
+    ({"status": "failed", "failure_label": "sentinel", "hidden": {}}, False),
+    ({"status": "failed", "failure_label": "spec_not_met", "hidden": {}}, False),
+    ({"status": "ok", "failure_label": "balance", "hidden": {}}, False),
+    ("not a record", False),
+    (None, False),
+]
+
+
+@pytest.mark.parametrize(("record", "expected"), BALANCE_ALONE_RECORDS)
+def test_e1s_rule_of_a_gate_that_fails_on_balance_alone(record, expected):
+    """The ruling's condition 1: A-S1's four conditions (`plain_base.balance_only`)."""
+    from sketch2sim.optim import evaluator as ev
+
+    assert ev._fails_on_balance_alone(record) is expected
+
+
+def test_e1s_rule_is_plain_bases_rule_where_the_tree_holds_both():
+    """The ruling's condition 1: the same answer as A-S1's rule, in a tree that holds it."""
+    from sketch2sim.optim import evaluator as ev
+
+    plain_base = pytest.importorskip("sketch2sim.optim.plain_base")
+    balance_only = getattr(plain_base, "balance_only", None)
+    if balance_only is None:
+        pytest.skip("this tree's plain_base holds no balance_only")
+    for record, _ in BALANCE_ALONE_RECORDS:
+        assert ev._fails_on_balance_alone(record) == balance_only(record), record
+
+
+def three_objective_engine():
+    """The stand-in cost engine of `test_evaluator`, with the third objective of the
+    fixed frame added (made-up numbers)."""
+    from . import test_evaluator as plant
+
+    class Engine(plant.StubEngine):
+        def __call__(self, **kwargs):
+            out = super().__call__(**kwargs)
+            out["metrics"]["co2e_kg_t"] = 409.0
+            return out
+
+    return Engine()
+
+
+def evaluate_on_the_plant(folder, kind, *, request=None, before=None, engine=True):
+    """One row of E1 on the stand-in plant, in the fake's region ``kind`` (None: no
+    region): the base request unless ``request(backend, e)`` names another;
+    ``before(backend, e)`` runs after E1 is made and before the evaluation."""
+    from . import test_evaluator as plant
+
+    regions = () if kind is None else (plant.region(kind),)
+    extra = {"metrics_engine": three_objective_engine()} if engine else {}
+    backend, e = plant.build(folder, regions=regions, **extra)
+    try:
+        if before is not None:
+            before(backend, e)
+        wanted = e.base_request() if request is None else request(backend, e)
+        return e.evaluate(wanted).row
+    finally:
+        e.close()
+
+
+def test_a_base_row_that_fails_on_balance_alone_is_costed_by_a_second_read(
+    tmp_path, monkeypatch
+):
+    """The ruling's conditions 2 and 4: the row is costed, its record says so, and the
+    gate's record is exactly the one the gate wrote; the launcher's frame takes it."""
+    from sketch2sim.optim import evaluator as ev
+    from sketch2sim.optim import hv_frame
+
+    row = evaluate_on_the_plant(tmp_path / "k7", "balance_off")
+    assert row["origin"] == "base"
+    assert row["gate"]["status"] == "failed"
+    assert row["gate"]["failure_label"] == "balance"
+    assert row["balance_alone_second_read"] is True
+    assert row["scale_factor"] > 0 and isinstance(row["raw"], dict)
+    assert row["metrics"]["co2e_kg_t"] == 409.0
+    hv_frame.fixed_frame(row["metrics"])  # the launcher's frame: no FrameError
+    assert not ev.is_feasible(row) and not ev.converged(row)
+    # the same row with the second read left out: the same gate record, and no costs
+    monkeypatch.setattr(ev, "_fails_on_balance_alone", lambda record: False)
+    plain = evaluate_on_the_plant(tmp_path / "plain", "balance_off")
+    assert plain["gate"] == row["gate"]
+    assert plain["scale_factor"] is None and plain["raw"] is None
+    assert plain["metrics"] is None and "balance_alone_second_read" not in plain
+
+
+@pytest.mark.parametrize(
+    ("kind", "label"),
+    [
+        ("recycle_max_iterations", "recycle_unconverged"),
+        ("column_cap", "column_unconverged"),
+        ("no_product", "no_product"),
+    ],
+)
+def test_a_base_row_that_fails_on_another_label_stays_uncosted(tmp_path, kind, label):
+    row = evaluate_on_the_plant(tmp_path, kind)
+    assert row["origin"] == "base" and row["gate"]["failure_label"] == label
+    assert row["scale_factor"] is None and row["raw"] is None and row["metrics"] is None
+    assert "balance_alone_second_read" not in row
+
+
+def test_a_search_row_that_fails_on_balance_alone_stays_uncosted(tmp_path):
+    """The ruling's condition 3, first choice: only the base row of a search."""
+    from . import test_evaluator as plant
+
+    def healthy_base(backend, e):
+        assert e.evaluate(e.base_request()).row["gate"]["status"] == "ok"
+        backend.regions = (plant.region("balance_off"),)
+
+    row = evaluate_on_the_plant(
+        tmp_path,
+        None,
+        before=healthy_base,
+        request=lambda backend, e: plant.moved(e, origin="screening", H101_Tout=630.0),
+    )
+    assert row["origin"] == "screening" and row["gate"]["failure_label"] == "balance"
+    assert row["scale_factor"] is None and row["raw"] is None and row["metrics"] is None
+    assert "balance_alone_second_read" not in row
+
+
+def test_a_base_row_without_a_cost_engine_gets_no_second_read(tmp_path):
+    """With no cost engine there is nothing to cost, so E1 reads nothing more."""
+    row = evaluate_on_the_plant(tmp_path, "balance_off", engine=False)
+    assert row["gate"]["failure_label"] == "balance"
+    assert row["scale_factor"] is None and row["raw"] is None
+    assert "balance_alone_second_read" not in row
+
+
+def test_a_com_error_of_the_second_read_gives_the_row_of_a_first_read_error(
+    tmp_path, monkeypatch
+):
+    """The ruling's condition 5: the second read's COM error is the row's error, as the
+    same error of the gate's own read is. A read is told by its caller: the gate's own
+    read is made by ``run_gate``, the second by E1's ``_read_for_balance_alone`` (the
+    solve's quiescence check reads snapshots too, and is left alone)."""
+    import sys
+
+    from sketch2sim.optim import gate
+
+    from . import fake_hysys as fake
+
+    real = gate.read_snapshot
+
+    def failing_in(caller):
+        def arm(backend, e):
+            def read_snapshot(*args, **kwargs):
+                if sys._getframe(1).f_code.co_name == caller:
+                    raise fake.hysys_error(fake.E_FAIL)
+                return real(*args, **kwargs)
+
+            monkeypatch.setattr(gate, "read_snapshot", read_snapshot)
+
+        return arm
+
+    second = evaluate_on_the_plant(
+        tmp_path / "second", "balance_off", before=failing_in("_read_for_balance_alone")
+    )
+    monkeypatch.setattr(gate, "read_snapshot", real)
+    first = evaluate_on_the_plant(
+        tmp_path / "first", "balance_off", before=failing_in("run_gate")
+    )
+    assert first["gate"]["failure_label"] == "com_error"
+    assert first["gate"]["hidden"]["com_error"]["step"] == "read"
+    assert second["gate"] == first["gate"]
+    for row in (first, second):
+        assert row["scale_factor"] is None and row["raw"] is None
+        assert row["metrics"] is None and "balance_alone_second_read" not in row

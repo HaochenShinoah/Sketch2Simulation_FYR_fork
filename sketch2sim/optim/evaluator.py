@@ -964,6 +964,28 @@ def converged(row: Mapping[str, Any]) -> bool:
     return isinstance(record, Mapping) and record.get("status") == "ok"
 
 
+def _fails_on_balance_alone(record: Any) -> bool:
+    """Whether a gate record fails on the label ``balance`` alone (amendment 18, K7): the
+    rule of the base check, ``plain_base.balance_only``, mirrored here, and compared with
+    it by a test where the tree holds both. Its status is ``failed`` and its label
+    ``balance``, so by the gate's precedence no label before ``balance`` applies; the
+    pin's purity is not read as unmet (``spec_not_met``); and the product flow is not
+    ``gate.no_product``."""
+    if not isinstance(record, Mapping):
+        return False
+    if record.get("status") != "failed" or record.get("failure_label") != "balance":
+        return False
+    hidden = record.get("hidden") if isinstance(record.get("hidden"), Mapping) else {}
+    if hidden.get("purity_spec_met") is False:
+        return False
+    flow = hidden.get("product_flow_kgmole_h")
+    return not (
+        isinstance(flow, (int, float))
+        and not isinstance(flow, bool)
+        and gate.no_product(flow)
+    )
+
+
 def reference_cutoff(rows: Sequence[Mapping[str, Any]]) -> int | float:
     """The first stored backbone or densification evaluation ends the reference set."""
     return min(
@@ -1577,6 +1599,8 @@ class _Attempt:
     x: dict[str, float] | None = None
     caps: dict[str, Any] = field(default_factory=dict)
     cost_point: capex_costing.CostPoint | None = None
+    # K7: s, raw and the costs come from a second read after a gate failure on balance alone
+    balance_alone_read: bool = False
 
 
 class LadderStep:
@@ -2568,7 +2592,12 @@ class Evaluator:
             if self._started_fresh or self._warm_x is None
             else self._warm_x
         )
-        attempt = self._run_point(request.x, TOLERANCES[request.origin], times)
+        attempt = self._run_point(
+            request.x,
+            TOLERANCES[request.origin],
+            times,
+            second_read=self._balance_alone_read_applies(request),
+        )
         if attempt.timed_out or attempt.s is None:
             return attempt
         attempt.e2 = self._cost_attempt(attempt)
@@ -2587,10 +2616,14 @@ class Evaluator:
         tolerances: str,
         times: list[float],
         reset_columns: tuple[str, ...] = (),
+        *,
+        second_read: bool = False,
     ) -> _Attempt:
         """One solve at x on the open case, and its gate: an attempt's core and a ladder
-        step's whole. Scaled results that overflow leave no usable scale factor: the
-        point is ``no_product`` (R5.6, the ported R5 tests)."""
+        step's whole. ``second_read`` lets the gate step read the case once more after a
+        failure on balance alone (K7; :meth:`_balance_alone_read_applies`). Scaled results
+        that overflow leave no usable scale factor: the point is ``no_product`` (R5.6,
+        the ported R5 tests)."""
         if self._first_e1_point is not None:
             self._check_bounds(x)
             x = dict(self._first_e1_point.x)
@@ -2609,7 +2642,7 @@ class Evaluator:
             if _is_rpc_gone(outcome.error):
                 raise _SessionCrash(record, outcome.step, "rpc_disconnect")
             return _Attempt(record, False, x=x, caps=dict(self._reset_caps))
-        record, snapshot, s, costing = self._gate()
+        record, snapshot, s, costing = self._gate(second_read=second_read)
         if record["failure_label"] == "timeout":
             return self._timed_out(record, self._reset_caps)
         read_error = record["hidden"]["com_error"]
@@ -2618,7 +2651,16 @@ class Evaluator:
                 raise _SessionCrash(record, "gate read", "rpc_disconnect")
         else:
             self.session.completed_solve()  # I1: only after a read that returned
-        attempt = _Attempt(record, False, s=s, x=x, caps=dict(self._reset_caps))
+        # K7: a failed record comes with a snapshot only from the second read
+        alone = snapshot is not None and record["status"] != "ok"
+        attempt = _Attempt(
+            record,
+            False,
+            s=s,
+            x=x,
+            caps=dict(self._reset_caps),
+            balance_alone_read=alone,
+        )
         if snapshot is not None and s is not None:
             try:
                 attempt.raw = self._raw(x, snapshot, s)
@@ -2633,6 +2675,8 @@ class Evaluator:
                     attempt.raw["costing_point"] = asdict(attempt.cost_point)
                 _finite_tree(attempt.raw)
             except (ConstraintError, OverflowError):
+                if alone:  # K7: the gate's record stays as the gate wrote it, uncosted
+                    return _Attempt(record, False, x=x, caps=dict(self._reset_caps))
                 stage1 = gate.classify(None, snapshot, self._inputs)
                 failed = gate.Stage1(
                     status="failed", failure_label="no_product", hidden=stage1.hidden
@@ -3238,9 +3282,13 @@ class Evaluator:
             observations["costing_read_issues"] = issues
         return observations, member_error
 
-    def _gate(self) -> tuple[dict[str, Any], gate.Snapshot | None, float | None, dict]:
+    def _gate(
+        self, *, second_read: bool = False
+    ) -> tuple[dict[str, Any], gate.Snapshot | None, float | None, dict]:
         """The gate with the scaling between its stages (points 1 and 8); the solver
-        object was taken under the solve's deadline (R6.8)."""
+        object was taken under the solve's deadline (R6.8). With ``second_read``, a gate
+        that fails on balance alone is followed by :meth:`_read_for_balance_alone` (K7);
+        its record is returned as the gate wrote it."""
         captured: dict[str, Any] = {}
         component = self._inputs.product.component
 
@@ -3279,7 +3327,19 @@ class Evaluator:
                     read_guard=read_guard,
                     stage2_reader=stage2_reader,
                 )
-                if self._costing_reads and record["status"] == "ok":
+                if second_read and not captured and _fails_on_balance_alone(record):
+                    try:
+                        self._read_for_balance_alone(captured)
+                    except Exception as error:
+                        if not (gate.is_timeout(error) or gate.is_com_error(error)):
+                            raise
+                        # K7, the ruling's condition 5: as for the gate's own read, the
+                        # read's COM error or timeout is the row's outcome
+                        outcome = gate.SolveOutcome(error=error, step="read")
+                        return self._failed_record(outcome), None, None, {}
+                if self._costing_reads and (
+                    record["status"] == "ok" or "snapshot" in captured
+                ):
                     observations, member_error = self._costing_observations()
             if member_error is not None:
                 # PID evidence is obtained after the COM read timer has settled.
@@ -3307,6 +3367,41 @@ class Evaluator:
                 {},
             )
         return record, captured.get("snapshot"), captured.get("s"), observations
+
+    def _balance_alone_read_applies(self, request: Request) -> bool:
+        """K7 (amendment 18; the advising session's ruling of 2 December 2026, way (a),
+        condition 3, first choice): the second read is taken only for the base row of a
+        search, the row from which the launcher makes its frame, and only where there is
+        a cost to take: a cost engine, outside the full study and outside a fixed
+        first-E1 point."""
+        return (
+            request.origin == "base"
+            and self._engine is not None
+            and not self._full_study
+            and self._first_e1_point is None
+        )
+
+    def _read_for_balance_alone(self, captured: dict[str, Any]) -> None:
+        """K7: the gate measures no stage 2 after a failed stage 1, so a row whose gate
+        fails on balance alone has no snapshot and no scale factor. Read the solved case
+        once more, as the gate's own read does (under the read's deadline, or under the
+        timer that the costing reads keep open), and take the scale factor as the stage-2
+        reader does. The gate's record is not touched; a product flow that gives no
+        scale factor leaves the row uncosted."""
+        reads = [h for c in (self._constraints or {}).values() for h in c.reads()]
+        timer = (
+            nullcontext()
+            if self._costing_reads
+            else self.session.deadline(self._deadline_s("read"))
+        )
+        with timer, self._com_access(*_LOOKUP_MEMBERS, *self._snapshot_members):
+            snapshot = gate.read_snapshot(
+                self._lookup, self._solver, self._inputs, reads
+            )
+        flow = snapshot.find(self._product_read).value[self._inputs.product.component]
+        s = scale_factor(self._target_kg_h, flow, self._product_mw)
+        if s is not None:
+            captured.update(snapshot=snapshot, s=s)
 
     def _merge_costing(self, raw, costing, scale):
         """Use the same checked conversion for E1 and independently observed W9 reads."""
@@ -3471,9 +3566,12 @@ class Evaluator:
     ) -> dict[str, Any]:
         record = attempt.record
         ok = record["status"] == "ok" and attempt.s is not None
-        # A sizing failure keeps its solved reads (rule 4, sprint A-S2).
+        # A sizing failure keeps its solved reads (rule 4, sprint A-S2), and so does a row
+        # read again after a gate failure on balance alone (K7).
         kept = attempt.s is not None and (
-            ok or record.get("failure_label") == SIZING_FAILED
+            ok
+            or record.get("failure_label") == SIZING_FAILED
+            or attempt.balance_alone_read
         )
         row: dict[str, Any] = {
             "eval_id": self.ledger.next_eval_id(),
@@ -3502,6 +3600,10 @@ class Evaluator:
             row["warm_start_noise"] = self._drift(row, request) if ok else True
         row["e2_flags"] = attempt.e2.get("e2_flags")
         row["recovery"] = None if recovery is None else recovery[1]
+        if attempt.balance_alone_read:
+            # K7, the ruling's condition 4: the scale factor, the raw reads and the metrics
+            # come from a second read after a gate failure on balance alone
+            row["balance_alone_second_read"] = True
         return row
 
     def _drift(self, row: dict[str, Any], request: Request) -> bool | None:
