@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 import traceback
 from collections import Counter
@@ -72,6 +73,23 @@ MAX_NAME = 80
 CHECK_KEYS = ("blocking", "accepted", "converged_only", "benchmark", "gate", "searchable")
 """The parts of ``acceptance.json`` that the agent sees (no hashes, paths or times)."""
 VERDICT_IDS = ("accepted", "converged_only", "searchable", "gate")
+
+REVIEW_BUDGET_S = 780.0
+"""The wall budget of the reviewer's call (``run_agent``'s ``budget_s``). Stage ``accept``
+gives the reviewer's command a cap of its own (the chain command's), and three tries of the
+pin's deadline could fill it; with this budget no try starts that could not end inside
+13 minutes, so the labelled fallback and the call record are written before such a cap."""
+
+NUMBER_WORDS = re.compile(
+    r"(?i)\b(zero|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen"
+    r"|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy"
+    r"|eighty|ninety|hundreds?|thousands?|millions?|dozens?|twice|thrice)\b"
+)
+"""A number written in words, which the check of the digits cannot test: refused, so that
+the next try writes it in digits. The word "one" is allowed: it is also a pronoun."""
+
+RUN_ID = re.compile(r"^[0-9A-Za-z][0-9A-Za-z_.-]{0,79}$")
+"""A run id: one folder name under ``accept/``, never a path."""
 
 
 class ReviewInputError(ValueError):
@@ -169,6 +187,8 @@ def proposer_counts(lines: Sequence[Mapping[str, Any]]) -> dict[str, int]:
 def _accept_run(run_folder: Path, run_id: str | None) -> Path:
     accept = run_folder / ACCEPT_DIR
     if run_id is not None:
+        if not RUN_ID.match(run_id) or ".." in run_id:
+            raise ReviewInputError(f"--run-id {run_id!r}: a run id is one folder name under {ACCEPT_DIR}/, not a path")
         folder = accept / run_id
         if not (folder / ACCEPTANCE_FILE).is_file():
             raise ReviewInputError(f"no {ACCEPTANCE_FILE} in {folder}")
@@ -263,7 +283,12 @@ def _walk(value: Any) -> Iterator[Any]:
 
 def check_ids(inputs: ReviewInputs) -> list[str]:
     """The ids of the checker's lines and verdicts."""
-    ids = [str(b.get("id")) for key in ("blocking", "benchmark") for b in inputs.acceptance.get(key) or [] if isinstance(b, Mapping)]
+    ids = [
+        str(b.get("id"))
+        for key in ("blocking", "benchmark")
+        for b in inputs.acceptance.get(key) or []
+        if isinstance(b, Mapping) and b.get("id") is not None
+    ]
     return [*ids, *VERDICT_IDS]
 
 
@@ -290,7 +315,8 @@ def known_names(inputs: ReviewInputs) -> set[str]:
     the last status report."""
     names = set(check_ids(inputs))
     for choice in inputs.choices or []:
-        names.add(str(choice.get("what")))
+        if choice.get("what") is not None:
+            names.add(str(choice.get("what")))
         if isinstance(choice.get("value"), str):
             names.add(choice["value"])
     for key in ("blocking", "benchmark"):
@@ -303,10 +329,14 @@ def known_names(inputs: ReviewInputs) -> set[str]:
 
 
 def known_numbers(inputs: ReviewInputs) -> list[float]:
-    """Every number of the inputs: the numbers of the JSON, and the numbers written in its
-    texts."""
+    """Every number of the inputs: the numbers of the JSON, the numbers written in its
+    texts, and the number of entries of each list and each group (so that a count such as
+    the number of blocking lines may be written in digits)."""
     out: list[float] = []
     for item in _walk(inputs.shown()):
+        if isinstance(item, (list, Mapping)):
+            out.append(float(len(item)))
+            continue
         if isinstance(item, bool):
             continue
         if isinstance(item, (int, float)):
@@ -320,10 +350,22 @@ def known_numbers(inputs: ReviewInputs) -> list[float]:
     return out
 
 
+def known_number_words(inputs: ReviewInputs) -> set[str]:
+    """The numbers written in words in the inputs' own texts (a reason, a detail): a
+    remark may repeat them; every other number in words is refused."""
+    return {
+        m.group(1).lower()
+        for item in _walk(inputs.shown())
+        if isinstance(item, str)
+        for m in NUMBER_WORDS.finditer(item)
+    }
+
+
 def check_answer(answer: Mapping[str, Any], inputs: ReviewInputs) -> tuple[list[dict[str, Any]] | None, list[str]]:
     """The remarks, checked in code, or the problems."""
     names = known_names(inputs)
     numbers = known_numbers(inputs)
+    words = known_number_words(inputs)
     remarks = list(answer.get("remarks") or [])
     problems: list[str] = []
     if len(remarks) > MAX_REMARKS:
@@ -346,6 +388,10 @@ def check_answer(answer: Mapping[str, Any], inputs: ReviewInputs) -> tuple[list[
         for written in numbers_in(text):
             if not any(matches(written, value) for value in numbers):
                 problems.append(f"{where}: the number {written} is not a number of the inputs")
+        for word in sorted({m.group(1).lower() for m in NUMBER_WORDS.finditer(text)} - words):
+            problems.append(
+                f"{where}: write the number {word!r} in digits; every number must be a number of the inputs"
+            )
         if (about, text) in seen:
             problems.append(f"{where}: the same remark twice")
         seen.add((about, text))
@@ -424,7 +470,7 @@ class ReviewResult:
 
 
 def review_record(inputs: ReviewInputs, outcome: AgentOutcome) -> dict[str, Any]:
-    """``review.json`` (proposed fields; ``STRUCTURE.md`` section 12, point 14)."""
+    """``review.json``, with the fields of ``STRUCTURE.md`` 4.7."""
     remarks = list(outcome.value or []) if outcome.source == "llm" else []
     return {
         "format": REVIEW_FORMAT,
@@ -455,6 +501,7 @@ def run_review(
             schema_name=SCHEMA_NAME,
             validate=lambda parsed: check_answer(parsed, inputs),
             fallback=lambda reason: [],  # the labelled fallback: no remarks
+            budget_s=REVIEW_BUDGET_S,
         )
     except LiveCallRefused:
         raise

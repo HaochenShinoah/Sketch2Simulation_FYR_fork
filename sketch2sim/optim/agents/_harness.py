@@ -161,6 +161,9 @@ _SECRET_SHAPES = (
 
 _write_lock = threading.Lock()
 
+_clock = time.monotonic
+"""The clock of a call's wall budget (``run_agent``'s ``budget_s``); tests replace it."""
+
 
 class LiveCallRefused(RuntimeError):
     """A model call was asked for under pytest without an injected fake."""
@@ -606,12 +609,24 @@ def run_agent(
     validate: Callable[[Any], tuple[Any | None, list[str]]],
     fallback: Callable[[str], Any],
     images_b64: tuple[str, ...] = (),
+    budget_s: float | None = None,
 ) -> AgentOutcome:
     """One agent call: up to ``MAX_TRIES`` tries, then the labelled fallback.
 
     ``validate(parsed)`` gets the parsed JSON object (already checked against the
     schema's structure) and returns ``(value, problems)``; no problems means accepted.
-    ``fallback(reason)`` returns the labelled default."""
+    ``fallback(reason)`` returns the labelled default.
+
+    ``budget_s`` (optional) is the call's wall budget for its tries: a try after the first
+    starts only when the time used so far plus the try's deadline fits inside it. When it
+    does not, the call ends at once in its labelled fallback with the reason ``deadline``,
+    and its record is written (with ``budget``). A command whose process has a cap of its
+    own passes a budget below that cap, so that the fallback is recorded before the cap
+    ends the process. Without it, the tries run as before."""
+    if budget_s is not None and (
+        isinstance(budget_s, bool) or not isinstance(budget_s, (int, float)) or not budget_s > 0
+    ):
+        raise HarnessError(f"budget_s must be a positive number of seconds or None, not {budget_s!r}")
     if not isinstance(agent, str) or not _AGENT_NAME.match(agent):
         raise HarnessError(f"agent name {agent!r}: letters, digits, '_' and '-', at most 32")
     schema_issues = strict_schema_problems(schema)
@@ -668,7 +683,16 @@ def run_agent(
     accepted_value: Any = None
     accepted_answer: Any = None
     prompt = user_prompt
+    budget_start = _clock()
+    budget_stop = False
     for attempt in range(1, MAX_TRIES + 1):
+        if (
+            attempt > 1
+            and budget_s is not None
+            and _clock() - budget_start + settings["deadline_s"] > budget_s
+        ):
+            budget_stop = True  # this try could not end inside the call's budget
+            break
         stamp = _utc_now()
         clock = time.monotonic()
 
@@ -752,7 +776,8 @@ def run_agent(
     if last == ACCEPTED:
         source, reason, value = "llm", None, accepted_value
     else:
-        source, reason = "fallback", _REASON_OF_LAST_TRY[last]
+        source = "fallback"
+        reason = DEADLINE if budget_stop else _REASON_OF_LAST_TRY[last]
         value = fallback(reason)
     record = _record(
         agent=agent, call_id=call_id, started=started, commit=commit, mode=mode,
@@ -760,6 +785,11 @@ def run_agent(
         inputs_sha=inputs_sha, system_prompt=system_prompt, user_prompt=user_prompt,
         n_images=len(images), source=source, reason=reason, tries=tries, value=value,
         answer=accepted_answer, book=ctx.book,
+        budget=(
+            {"budget_s": float(budget_s), "stopped": budget_stop}
+            if budget_s is not None
+            else None
+        ),
     )
     _write_json(log_dir / f"{agent}_{call_id}.json", record)
     errors = tuple(tuple(t["validation_errors"]) for t in tries)
@@ -790,6 +820,41 @@ def _check(
 
 
 def _record(
+    *,
+    agent: str,
+    call_id: str,
+    started: str,
+    commit: str,
+    mode: str,
+    settings: Mapping[str, Any] | None,
+    schema: Mapping[str, Any],
+    schema_name: str,
+    schema_sha: str,
+    inputs_sha: str,
+    system_prompt: str,
+    user_prompt: str,
+    n_images: int,
+    source: str,
+    reason: str | None,
+    tries: Sequence[Mapping[str, Any]],
+    value: Any,
+    answer: Any,
+    book: str | None = None,
+    budget: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    record = _record_fields(
+        agent=agent, call_id=call_id, started=started, commit=commit, mode=mode,
+        settings=settings, schema=schema, schema_name=schema_name, schema_sha=schema_sha,
+        inputs_sha=inputs_sha, system_prompt=system_prompt, user_prompt=user_prompt,
+        n_images=n_images, source=source, reason=reason, tries=tries, value=value,
+        answer=answer, book=book,
+    )
+    if budget is not None:
+        record["budget"] = dict(budget)  # only a call with a wall budget has the field
+    return record
+
+
+def _record_fields(
     *,
     agent: str,
     call_id: str,
@@ -886,6 +951,8 @@ def record_agent_error(ctx: AgentContext, agent: str, error: BaseException, valu
         "mode": "error",
         "live": False,
         "pin": None,
+        "n_images": 0,
+        "book": ctx.book,
         "source": "fallback",
         "fallback_reason": AGENT_ERROR,
         "tries": 0,

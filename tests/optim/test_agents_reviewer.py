@@ -375,3 +375,62 @@ def test_the_schema_is_strict_and_the_pin_entry_exists():
 
     assert strict_schema_problems(rv.SCHEMA) == []
     assert "reviewer" in AGENT_PIN
+
+
+# -- the review of 2 Dec, about 15:30 (brief task 8, before NG2) ------------------------------
+
+
+def test_a_number_in_words_is_refused_and_counts_in_digits_pass(tmp_path):
+    words = {"remarks": [{"about": "B3", "kind": "note",
+                          "text": "Three of the five blocking lines have no reading, and twelve values came from defaults."}]}
+    digits = {"remarks": [{"about": "B3", "kind": "note", "text": "Of the 5 blocking lines, B3 and B5 read nothing."}]}
+    run, fake, result = review(tmp_path, words, digits)
+    assert result.outcome.source == "llm" and result.outcome.tries == 2
+    problems = " ".join(result.outcome.errors[0])
+    for word in ("'three'", "'five'", "'twelve'"):
+        assert word in problems
+    assert "digits" in fake.calls[1]["user_prompt"]  # the problems reach the next try
+    assert json.loads(result.path.read_text(encoding="utf-8"))["remarks"] == digits["remarks"]
+
+
+def test_a_number_word_of_the_inputs_and_the_word_one_may_stand(tmp_path):
+    remark = {"about": "column.CO1.stages", "kind": "note",
+              "text": "One reason given is twice the minimum, a rule of thumb."}
+    run, fake, result = review(tmp_path, {"remarks": [remark]})
+    assert result.outcome.source == "llm" and result.outcome.tries == 1
+
+
+def test_the_instructions_ask_for_digits_never_for_words():
+    text = rv.INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "in words when" not in text and "in digits" in text and "Write no number in words" in text
+
+
+def test_the_count_of_a_list_or_a_group_is_a_number_of_the_inputs(tmp_path):
+    numbers = rv.known_numbers(rv.load_review_inputs(make_run(tmp_path)))
+    assert 5.0 in numbers and 6.0 in numbers  # five blocking lines, six benchmark lines
+
+
+@pytest.mark.parametrize("run_id", ["..", "../x", r"..\..\x", r"C:\elsewhere", "a/b", ".hidden"])
+def test_a_run_id_that_is_a_path_is_refused(tmp_path, run_id, capsys):
+    run = make_run(tmp_path)
+    assert rv.main(["--run-folder", str(run), "--run-id", run_id], call=ScriptedModel(GOOD)) == 2
+    assert "one folder name" in capsys.readouterr().err
+    assert [p.name for p in tmp_path.rglob("review.json")] == []
+
+
+def test_a_line_without_an_id_adds_no_name(tmp_path):
+    run = make_run(tmp_path)
+    path = run / "accept" / ACCEPT_ID / "acceptance.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["benchmark"].append({"status": "pass", "value": None, "detail": ""})
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert "None" not in rv.known_names(rv.load_review_inputs(run))
+
+
+def test_the_reviewer_call_carries_its_wall_budget(tmp_path):
+    run, fake, result = review(tmp_path, GOOD)
+    rec = next(r for r in read_records(run / "agents") if r["call_id"] == result.outcome.call_id)
+    assert rec["budget"] == {"budget_s": rv.REVIEW_BUDGET_S, "stopped": False}
+    # a try starts only when it can end inside the budget, so the call ends by the budget,
+    # before a 15-minute cap, with time left to write review.json
+    assert rv.REVIEW_BUDGET_S < 15 * 60 and rv.REVIEW_BUDGET_S >= 300.0

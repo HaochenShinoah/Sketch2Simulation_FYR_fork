@@ -46,6 +46,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -106,6 +107,56 @@ def smoke_fallback(reason: str) -> dict[str, Any]:
 def _refuse(message: str) -> int:
     print(json.dumps({"check": SMOKE_AGENT, "refused": message}, indent=2))
     return 2
+
+
+ANSWERED_FILE = "answered_model.json"
+ANSWERED_FORMAT = "b-s2-answered-model-1"
+
+
+class AnsweredModel:
+    """The model ids that the API answered with while the block runs, read from the
+    response objects that the fork's model layer receives (its ``LLMResult`` names only
+    the requested model). For L0 as the proof of a model (amendment 16, 16.3). No file of
+    the fork changes: two functions of ``sketch2sim.llm`` are wrapped for this process
+    only, and restored on exit; the request itself is unchanged."""
+
+    NAMES = ("_invoke_with_param_fallback", "_wait_for_background_response")
+
+    def __init__(self) -> None:
+        self.ids: list[str] = []
+        self._saved: dict[str, Any] = {}
+        self._llm: Any = None
+
+    def _note(self, response: Any) -> None:
+        model = getattr(response, "model", None)
+        if isinstance(model, str) and model and model not in self.ids:
+            self.ids.append(model)
+
+    def __enter__(self) -> AnsweredModel:
+        from sketch2sim import llm
+
+        self._llm = llm
+        invoke = llm._invoke_with_param_fallback
+        wait = llm._wait_for_background_response
+        self._saved = {"_invoke_with_param_fallback": invoke, "_wait_for_background_response": wait}
+
+        def invoke_and_note(call: Any, kwargs: dict[str, Any], model: str) -> Any:
+            raw, stripped = invoke(call, kwargs, model)
+            self._note(raw)
+            return raw, stripped
+
+        def wait_and_note(client: Any, response: Any, model: str, log_label: Any, started: Any) -> Any:
+            raw = wait(client, response, model, log_label, started)
+            self._note(raw)
+            return raw
+
+        llm._invoke_with_param_fallback = invoke_and_note
+        llm._wait_for_background_response = wait_and_note
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        for name, function in self._saved.items():
+            setattr(self._llm, name, function)
 
 
 def _live_problems(entry: h.PinEntry) -> list[str]:
@@ -183,28 +234,43 @@ def run_smoke(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
         return _refuse(f"{log_dir} already holds a live L0 call; give --again to make another")
     ctx = h.AgentContext(log_dir=log_dir, live=True, call=call)
     try:
-        outcome = h.run_agent(
-            agent=SMOKE_AGENT,
-            ctx=ctx,
-            system_prompt=SMOKE_SYSTEM,
-            user_prompt=SMOKE_USER,
-            schema=SMOKE_SCHEMA,
-            schema_name="l0_smoke",
-            validate=check_smoke,
-            fallback=smoke_fallback,
-        )
+        with AnsweredModel() as answered:
+            outcome = h.run_agent(
+                agent=SMOKE_AGENT,
+                ctx=ctx,
+                system_prompt=SMOKE_SYSTEM,
+                user_prompt=SMOKE_USER,
+                schema=SMOKE_SCHEMA,
+                schema_name="l0_smoke",
+                validate=check_smoke,
+                fallback=smoke_fallback,
+            )
     except (h.PinMismatch, h.HarnessError, h.LiveCallRefused) as error:
         return _refuse(f"{type(error).__name__}: {error}")
     lines, _ = h.read_tries(log_dir)
     mine = [line for line in lines if line.get("call_id") == outcome.call_id]
     pin = h.read_pin(log_dir)["agents"].get(SMOKE_AGENT, {})
     accepted = outcome.source == "llm"
+    (log_dir / ANSWERED_FILE).write_text(
+        json.dumps(
+            {
+                "format": ANSWERED_FORMAT,
+                "call_id": outcome.call_id,
+                "requested_model": pin.get("model"),
+                "answered_models": answered.ids,
+            },
+            indent=1,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     report = {
         "check": SMOKE_AGENT,
         "log_dir": str(log_dir),
         "call_id": outcome.call_id,
         "source": outcome.source,
         "fallback_reason": outcome.fallback_reason,
+        "answered_models": answered.ids,
         "tries": [_try_summary(line) for line in mine],
         "pin": {key: pin.get(key) for key in (*h.PIN_KEYS, "api", "background", "client_timeout_s", "fixed_at_utc")},
         "verdict": (
@@ -343,9 +409,21 @@ def _a1_slots(args: argparse.Namespace):
     return inputs, list(slots), tuple(no_slot), registry
 
 
+_STANDALONE_NUMBER = re.compile(r"(?<![A-Za-z0-9_.\-])-?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?(?![A-Za-z0-9_])")
+"""A number that stands alone in a text (not a digit of a name such as ``S12`` or ``RCY-1``)."""
+
+
+def masked_reason(text: str) -> str:
+    """A slot's no-slot text with every standalone number of its reason replaced by ``#``:
+    the name before the first ``": "`` stays, and no value can reach the printed plan."""
+    label, sep, reason = str(text).partition(": ")
+    return label + sep + _STANDALONE_NUMBER.sub("#", reason) if sep else _STANDALONE_NUMBER.sub("#", label)
+
+
 def _a1_shape(inputs: Any, slots: Sequence[Any], no_slot: Sequence[str]) -> dict[str, Any]:
     """Counts and names only: the path, the note, the slots, the reactor slots and the
-    texts of the slots that got none (names and reasons, never a value)."""
+    texts of the slots that got none (names and reasons, each standalone number of a
+    reason masked; never a value)."""
     from sketch2sim.optim.agents import a1_variables as a1
 
     return {
@@ -354,7 +432,7 @@ def _a1_shape(inputs: Any, slots: Sequence[Any], no_slot: Sequence[str]) -> dict
         "slots": sum(1 for s in slots if not s.structural),
         "structural_slots": sum(1 for s in slots if s.structural),
         "reactor_slots": sum(1 for s in slots if _is_bed(s.handle)),
-        "no_slot": list(no_slot),
+        "no_slot": [masked_reason(t) for t in no_slot],
     }
 
 

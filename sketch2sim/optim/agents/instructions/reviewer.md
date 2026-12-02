@@ -19,6 +19,6 @@ What deserves a concern: a benchmark line that reads `fail`; a line that reads `
 
 Rules:
 
-- Every number that you write must be a number that the inputs hold, written as they hold it or rounded. Write counts in words when the inputs do not hold them as numbers.
+- Every number that you write must be a number that the inputs hold, written in digits, as they hold it or rounded. The number of entries of a list or of a group in the inputs counts as a number that they hold. Write no number in words: write 3, not three.
 - Write no name of an object that the inputs do not hold, and no value from your own knowledge of a process.
 - At most twelve remarks. No remark twice.
