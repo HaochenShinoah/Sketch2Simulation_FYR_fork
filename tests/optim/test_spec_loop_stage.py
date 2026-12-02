@@ -699,6 +699,24 @@ def test_the_beds_come_from_the_last_reaction_step_with_the_d0_outlet(tmp_path):
     assert stg.beds_from_steps(tmp_path / "no steps", record) == []
 
 
+@pytest.mark.parametrize("volume", [None, 0.0, -1.0, float("nan"), float("inf"), True, "4"])
+def test_a_bed_volume_that_is_not_a_finite_number_above_zero_is_left_out(tmp_path, volume):
+    """A-S2's request of 2 Dec, 15:03: ``volume_m3`` stands in ``physical.json`` only as a
+    finite number above 0 (``plain_base``'s folder check refuses any other value of the
+    key); a bed whose read-back gave no volume keeps its other keys and loses this one."""
+    steps = tmp_path / "steps"
+    steps.mkdir()
+    bed = {"name": "Bed A", "volume_m3": volume, "diameter_m": 0.05, "tubes": 400}
+    (steps / "3_reaction.json").write_text(
+        json.dumps({"step": "reaction", "n": 3, "result": {"beds": [bed]}}),
+        encoding="utf-8",
+    )
+    record = {"structure_operations": {"Bed A": {"feeds": ["In"], "products": ["Out"]}}}
+    (entry,) = stg.beds_from_steps(tmp_path, record)
+    assert "volume_m3" not in entry
+    assert entry["hysys_name"] == "Bed A" and entry["outlet"] == "Out"
+
+
 class _Variable:
     def __init__(self, value):
         self.value = value

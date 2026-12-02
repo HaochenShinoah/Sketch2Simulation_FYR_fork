@@ -12,6 +12,7 @@ import pytest
 from sketch2sim.optim.hysys.com_facts import load_registry
 from sketch2sim.optim.spec_loop import templates as tpl
 from sketch2sim.optim.spec_loop.proposals import Proposal, check_proposal
+from sketch2sim.optim.spec_loop.values_agent import UnitObjects, instances_for
 
 
 @pytest.fixture(scope="module")
@@ -45,6 +46,16 @@ def test_each_group_offers_one_of_several_slots():
             if slot.group:
                 groups.setdefault(slot.group, []).append(slot.name)
         assert all(len(names) >= 2 for names in groups.values()), hysys_type
+
+
+def test_a_tank_is_a_unit_type_with_no_slot():
+    """B-S2's request of 2 Dec, 14:58: stage ``basis`` takes the chain's unit types from the
+    keys of ``TEMPLATES`` but ``feed``; a tank is one of them and, like a mixer, takes no
+    value from the builder, so no slot is bound to it."""
+    assert tpl.TEMPLATES["tankop"] == () and tpl.TEMPLATES["mixerop"] == ()
+    assert "tankop" in set(tpl.TEMPLATES) - {"feed"}
+    tank = UnitObjects("T-9 Tank", "tankop", "T-9", ("Feed A",), ("Liquid A", "Vent A"))
+    assert instances_for([tank], {}, partial_condenser=False, spec_names={}) == []
 
 
 def test_every_default_row_is_labelled_and_sourced(defaults):

@@ -239,6 +239,9 @@ TEMPLATES: Mapping[str, tuple[Slot, ...]] = {
         ),
     ),
     "mixerop": (),
+    # A tank takes no value either (B-S2's request of 2 Dec, 14:58): in steady state its
+    # outlets follow from its feeds, as a mixer's do, and D0 builds it as the fork has it.
+    "tankop": (),
     "teeop": (
         Slot("splits", UNIT, "tee", "SplitsValue", "put", "", "other", 0.0, 1.0),
     ),
@@ -371,8 +374,10 @@ TEMPLATES: Mapping[str, tuple[Slot, ...]] = {
     ),
 }
 """The slots per HYSYS type (the fork's ``TYPES``: ``heaterop``, ``coolerop``, ``pumpop``,
-``compressor``, ``valveop``, ``flashtank``, ``mixerop``, ``teeop``, ``distillation``) and of a
-feed stream. A column's stage count and feed stage are D0's (``d0_driver``)."""
+``compressor``, ``valveop``, ``flashtank``, ``mixerop``, ``teeop``, ``distillation``; and
+``tankop``, a tank) and of a feed stream. Its keys but ``feed`` are the unit types that the
+chain builds (``STRUCTURE.md`` section 1); a mixer and a tank have no slot. A column's stage
+count and feed stage are D0's (``d0_driver``)."""
 
 SPEC_PAIRS = (
     ("reflux_ratio", "distillate_rate"),

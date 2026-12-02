@@ -1448,7 +1448,11 @@ def beds_from_steps(out: Path, record: Mapping[str, Any]) -> list[dict[str, Any]
     """The beds of the last reaction step's record (``steps/<n>_reaction.json``), in the
     form of ``physical.json``: ``hysys_name``, ``outlet`` (the bed's product in the D0
     record, else the step record's), ``area_m2`` (the flow area from the tube diameter and
-    the tube count as read back), ``void_fraction``, ``volume_m3``."""
+    the tube count as read back), ``void_fraction``, and ``volume_m3`` (the volume of the
+    read-back geometry, as the step records it) only when it is a finite number above 0:
+    ``plain_base``'s folder check refuses any other value of that optional key, and a bed
+    without it is unsized in the cost estimate unless a search variable moves it (A-S2's
+    request of 2 Dec, 15:03)."""
     operations = record.get("structure_operations") or {}
     records = sorted(
         Path(out, "steps").glob("*_reaction.json"),
@@ -1467,15 +1471,21 @@ def beds_from_steps(out: Path, record: Mapping[str, Any]) -> list[dict[str, Any]
             if isinstance(d, (int, float)) and isinstance(tubes, (int, float))
             else None
         )
-        beds.append(
-            {
-                "hysys_name": name,
-                "outlet": products[0] if len(products) == 1 else bed.get("outlet"),
-                "area_m2": area,
-                "void_fraction": bed.get("void_fraction"),
-                "volume_m3": bed.get("volume_m3"),
-            }
-        )
+        entry = {
+            "hysys_name": name,
+            "outlet": products[0] if len(products) == 1 else bed.get("outlet"),
+            "area_m2": area,
+            "void_fraction": bed.get("void_fraction"),
+        }
+        volume = bed.get("volume_m3")
+        if (
+            isinstance(volume, (int, float))
+            and not isinstance(volume, bool)
+            and math.isfinite(volume)
+            and volume > 0
+        ):
+            entry["volume_m3"] = float(volume)
+        beds.append(entry)
     return beds
 
 
@@ -1730,6 +1740,13 @@ def export_parts(
         _dump(path, data)
     log(
         "export_parts",
-        {"folder": str(dest), "base_reads": len(base_reads), "left_out": left},
+        {
+            "folder": str(dest),
+            "base_reads": len(base_reads),
+            "left_out": left,
+            "beds_without_volume": [
+                b["hysys_name"] for b in physical["beds"] if "volume_m3" not in b
+            ],
+        },
     )
     return {k: v[0] for k, v in files.items()}
