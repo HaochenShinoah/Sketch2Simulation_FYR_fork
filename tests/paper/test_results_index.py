@@ -63,6 +63,25 @@ def test_a_chain_folder_is_read_by_its_level_file_and_stop_record(tmp_path):
     assert any("level.json says L4; the search evidence read here shows L3" in n for n in row.notes)
 
 
+def test_the_chain_folders_search_run_two_levels_down_is_found(tmp_path):
+    chain = tmp_path / "c_oracle_5"
+    (chain / "search").mkdir(parents=True)
+    s.write_run(chain / "search", "20261204T010000Z-aaaaaa", agents=True, record_check={"passed": True})
+    (chain / "level.json").write_text(json.dumps({"level": "L4"}), encoding="utf-8")
+    row = ri.index_row(chain)
+    assert row.arm == "engine" and row.commit == s.COMMIT[:12] and row.record_check == "pass"
+    assert row.level == "L4" and not any("disagree" in n or "says L4" in n for n in row.notes)
+    # two tries of the stage: the newest run id is read, and a note says so
+    s.write_run(chain / "search", "20261204T020000Z-bbbbbb", seed=2)
+    row = ri.index_row(chain)
+    assert row.seed == "2" and any("2 launcher folders inside; search/20261204T020000Z-bbbbbb is read" in n for n in row.notes)
+    # a try that stopped before its search: only the agents' folder, two levels down
+    chain2 = tmp_path / "c_oracle_6"
+    (chain2 / "search" / "20261204T030000Z-cccccc" / "agents").mkdir(parents=True)
+    row = ri.index_row(chain2)
+    assert row.folder == "c_oracle_6"
+
+
 def test_no_folder_is_dropped(tmp_path):
     broken = s.write_run(tmp_path, "cs_min_5")
     [search] = (broken / "search").iterdir()
