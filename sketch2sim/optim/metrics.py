@@ -1239,8 +1239,9 @@ def register_costing(costing: Mapping[str, Any]) -> None:
     evaluator: its search label of a workbook (``search_label``: settings to a label, or
     None), its rule that selects a study's workbook (``full_study_selected``), its engine
     class (``engine_class``), the versions of its scoped engines (``scoped_versions``,
-    ``full_study_version``) and its cost point (``cost_point``). The registry ships empty;
-    a later registration replaces an earlier one."""
+    ``full_study_version``), its cost point (``cost_point``) and its costing read members
+    (``costing_read_members``: a function of no argument). The registry ships empty; a
+    later registration replaces an earlier one."""
     global _REGISTERED_COSTING
     if not isinstance(costing, Mapping):
         raise MetricsError(f"a registered costing is a mapping, got {costing!r}")

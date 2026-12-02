@@ -789,6 +789,18 @@ class SearchIdentity:
         return _sha256(self.as_dict())
 
 
+def _costing_read_members() -> dict[str, tuple[str, str, str, str]]:
+    """The costing read members that E1 knows (amendment 19, 19.3, D2): the chain
+    engine's, and those of a registered costing, which win, so that a bench process keeps
+    the members it had before D2."""
+    members = dict(costing_read_members())
+    registered = metrics_module.registered_costing()
+    extra = None if registered is None else registered.get("costing_read_members")
+    if extra is not None:
+        members.update(extra())
+    return members
+
+
 def _evaluation_code_version(settings: Mapping[str, Any]) -> str:
     """The search's code label (amendment 19, 19.3, D2): the label that a registered
     costing gives the workbook (the bench engine registers the labels that E1 gave its
@@ -1491,7 +1503,7 @@ def _metrics_read_plan(
             )
         group = _text(entry["group"], f"metrics read {index} group")
         key = _text(entry["key"], f"metrics read {index} key")
-        members = {**READ_MEMBERS, **costing_read_members()}
+        members = {**READ_MEMBERS, **_costing_read_members()}
         if group not in members:
             raise EvaluatorError(f"unknown metrics read group {group!r}")
         physical = (entry["object"], entry["member"], entry["unit"], entry["class"])
@@ -1554,7 +1566,7 @@ def _check_raw_reads(raw_reads: Any) -> dict[str, dict[str, Read]]:
         )
     out: dict[str, dict[str, Read]] = {}
     stream_names: dict[str, str] = {}
-    supplemental = costing_read_members()
+    supplemental = _costing_read_members()
     for group, reads in raw_reads.items():
         if group not in RAW_GROUPS and group not in supplemental:
             raise EvaluatorError(
@@ -1894,7 +1906,7 @@ class Evaluator:
         )
         self._costing_reads = {
             group: self._raw_reads.pop(group)
-            for group in costing_read_members()
+            for group in _costing_read_members()
             if group in self._raw_reads
         }
         # Amendment 19, 19.3, D2: the scoped and the study engines are those of a
@@ -1924,7 +1936,7 @@ class Evaluator:
                 [
                     r
                     for r in metrics_engine.read_plan()
-                    if r["group"] in costing_read_members()
+                    if r["group"] in _costing_read_members()
                 ]
             )
             if self._costing_reads != expected:
@@ -1946,7 +1958,7 @@ class Evaluator:
                 [
                     r
                     for r in metrics_engine.read_plan()
-                    if r["group"] in costing_read_members()
+                    if r["group"] in _costing_read_members()
                 ]
             )
             if self._costing_reads != expected:
@@ -3417,7 +3429,9 @@ class Evaluator:
         """Use the same checked conversion for E1 and independently observed W9 reads."""
         if self._full_study:
             reference = {g: v for g, v in costing.items() if g != "costing_read_issues"}
-            target = scaled_costing(reference, self._costing_reads, scale)
+            target = scaled_costing(
+                reference, self._costing_reads, scale, members=_costing_read_members()
+            )
             raw.update(
                 target,
                 costing_reference=copy.deepcopy(reference),

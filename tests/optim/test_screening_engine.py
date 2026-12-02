@@ -1831,3 +1831,69 @@ def test_e1_admits_a_screening_engine_by_its_declared_scope_and_version(tmp_path
     assert row["gate"]["status"] == "ok"
     assert row["e2_breakdown"]["capex_basis"] == "screening_estimate"
     assert row["metrics"]["capex_MUSD"] is not None
+
+
+# -- D2, way 1 (the advising session's ruling of 2 Dec 2026, after 21:41): E1 knows the read
+# groups of the chain's engine and those of a registered costing ------------------------
+
+MADE_UP_READ = {
+    "group": "made_up_liquid_volume_m3_h",
+    "key": "made-up outlet",
+    "object": "stream",
+    "name": "Made-up outlet",
+    "member": "MadeUpLiquidVolume",
+    "unit": "m3/h",
+    "components": None,
+    "class": "extensive",
+}
+"""A read of a group that no engine knows (made-up names)."""
+
+
+def test_a_chain_process_refuses_a_read_group_the_chain_engine_does_not_know():
+    """The ruling's condition 2, first test: in a fresh interpreter that has loaded
+    ``evaluator`` and ``cost_engine`` and no strict module, a read group that the chain's
+    engine does not know is refused, as before D2."""
+    import os
+    import subprocess
+    import sys
+
+    code = (
+        "import json, sys\n"
+        "from sketch2sim.optim import cost_engine, evaluator\n"
+        "strict = ('metrics_engine', 'sizing', 'capex_costing', 'column_hydraulics')\n"
+        "print(sorted(m for m in strict if 'sketch2sim.optim.' + m in sys.modules))\n"
+        "try:\n"
+        "    evaluator._metrics_read_plan([json.loads(sys.argv[1])])\n"
+        "    print('accepted')\n"
+        "except evaluator.EvaluatorError as error:\n"
+        "    print('refused' if 'unknown metrics read group' in str(error) else error)\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code, json.dumps(MADE_UP_READ)],
+        capture_output=True, text=True, check=True,
+        cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )  # fmt: skip
+    assert done.stdout.split("\n")[:2] == ["[]", "refused"], done.stdout
+
+
+def test_a_bench_process_accepts_the_read_groups_its_engine_registers(monkeypatch):
+    """The ruling's condition 2, second test: with the bench engine loaded, a group of its
+    registered read members is accepted (here a made-up phase read added to its table, as
+    the frozen study test adds one); without that group the same read is refused."""
+    from sketch2sim.optim import evaluator as ev
+
+    with pytest.raises(ev.EvaluatorError, match="unknown metrics read group"):
+        ev._metrics_read_plan([MADE_UP_READ])
+    monkeypatch.setitem(
+        metrics_engine.PHASE_READS,
+        MADE_UP_READ["group"],
+        metrics_engine.PhaseRead(
+            "liquid", "volume_m3_h", "MadeUpLiquidVolume", "m3/h", "extensive",
+            "made-up test read", None,
+        ),
+    )  # fmt: skip
+    plan = ev._metrics_read_plan([MADE_UP_READ])
+    assert set(plan) == {MADE_UP_READ["group"]}
+    from sketch2sim.optim import cost_engine
+
+    assert MADE_UP_READ["group"] not in cost_engine.costing_read_members()

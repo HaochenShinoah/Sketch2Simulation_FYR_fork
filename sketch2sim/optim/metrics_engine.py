@@ -2551,6 +2551,7 @@ metrics.register_costing(
             "scoped_versions": (SCOPED_VERSION, FULL_STUDY_VERSION),
             "full_study_version": FULL_STUDY_VERSION,
             "cost_point": capex_costing.CostPoint,
+            "costing_read_members": costing_read_members,
         }
     )
 )

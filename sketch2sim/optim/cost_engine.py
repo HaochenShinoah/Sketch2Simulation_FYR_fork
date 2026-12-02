@@ -207,13 +207,15 @@ def costing_read_members() -> dict[str, tuple[str, str, str, str]]:
     }
 
 
-def scaled_costing(reference, expected, scale):
-    """Convert a complete snapshot of qualified reads to the target basis once."""
+def scaled_costing(reference, expected, scale, members=None):
+    """Convert a complete snapshot of qualified reads to the target basis once.
+    ``members``: the read members to scale by (the evaluator passes those it knows,
+    a registered costing's among them); by default this engine's own."""
     if type(scale) not in (int, float) or not math.isfinite(scale) or scale <= 0:
         raise MetricsError("full-study costing requires a finite positive scale")
     if not isinstance(reference, Mapping) or set(reference) != set(expected):
         raise MetricsError("full-study costing groups differ from the bound read plan")
-    members = costing_read_members()
+    members = costing_read_members() if members is None else members
     converted = {}
     for group, names in expected.items():
         values = reference[group]
