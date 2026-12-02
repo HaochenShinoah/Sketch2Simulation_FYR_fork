@@ -1279,6 +1279,55 @@ def test_the_engine_view_reads_the_metrics_engines_flag_form():
     ]
 
 
+def test_the_default_engine_passes_the_base_folders_bed_volumes(monkeypatch):
+    # A-S2's request of 2 Dec, 15:01: base_bed_volumes_m3 from the base folder's physical.json
+    import sys
+    import types
+
+    import sketch2sim.optim as optim_package
+    from sketch2sim.optim import metrics_engine
+
+    calls = {}
+
+    class Recorder:
+        def __init__(self, *, settings, plan, cost_table=None, costing_scope=None,
+                     material_classes=None, base_bed_volumes_m3=None):
+            calls["engine"] = {"base_bed_volumes_m3": base_bed_volumes_m3, "costing_scope": costing_scope}
+
+    def base_bed_volumes(physical):
+        return {b["hysys_name"]: b["volume_m3"] for b in physical["beds"] if "volume_m3" in b}
+
+    fake_module = types.SimpleNamespace(
+        units_from_d0=lambda record: "units", build_cost_table=lambda units: "table",
+        base_bed_volumes=base_bed_volumes,
+    )
+    monkeypatch.setattr(metrics_engine, "MetricsEngine", Recorder)
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
+    chain = types.SimpleNamespace(
+        d0_record={}, physical={"beds": [{"hysys_name": "Bed 1", "volume_m3": 31.0}, {"hysys_name": "Bed 2"}]}
+    )
+    rs._default_engine({"sha256": "s"}, "plan", chain)
+    assert calls["engine"] == {"base_bed_volumes_m3": {"Bed 1": 31.0}, "costing_scope": "screening"}
+    bench = types.SimpleNamespace(d0_record={}, physical={"beds": [{"hysys_name": "Bed 1"}]})
+    rs._default_engine({"sha256": "s"}, "plan", bench)  # no volume in the folder: no keyword
+    assert calls["engine"]["base_bed_volumes_m3"] is None
+
+    class Older:  # an engine of a tree before A-S2's change
+        def __init__(self, *, settings, plan, cost_table=None, costing_scope=None, material_classes=None):
+            calls["engine"] = "older"
+
+    monkeypatch.setattr(metrics_engine, "MetricsEngine", Older)
+    with pytest.raises(rs._Refused, match="cannot take them"):
+        rs._default_engine({"sha256": "s"}, "plan", chain)
+    rs._default_engine({"sha256": "s"}, "plan", bench)  # the bench base still runs there
+    assert calls["engine"] == "older"
+    monkeypatch.setattr(metrics_engine, "MetricsEngine", Recorder)
+    del fake_module.base_bed_volumes  # a tree without A-S2's reader
+    with pytest.raises(rs._Refused, match="cannot take them"):
+        rs._default_engine({"sha256": "s"}, "plan", chain)
+
+
 def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
     import sys
     import types

@@ -632,6 +632,9 @@ def _default_engine(
     if basis_path is not None and Path(basis_path).is_file():
         stored = json.loads(Path(basis_path).read_text(encoding="utf-8"))
         resumed["material_classes"] = stored["material_classes"]
+    held = _held_bed_volumes(screening_sizing, base)
+    if held:  # a base made by the chain holds each bed's volume (A-S2's request, 15:01)
+        resumed["base_bed_volumes_m3"] = held
     return metrics_engine.MetricsEngine(
         settings=settings,
         plan=energy_plan,
@@ -639,6 +642,39 @@ def _default_engine(
         costing_scope="screening",
         **resumed,
     )
+
+
+def _accepts_keyword(target: Any, name: str) -> bool:
+    try:
+        parameters = inspect.signature(target).parameters
+    except (TypeError, ValueError):
+        return False
+    return name in parameters or any(
+        p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values()
+    )
+
+
+def _held_bed_volumes(screening_sizing: Any, base: pb.PlainBase) -> dict[str, float]:
+    """The base folder's bed volumes (``physical.json``, ``volume_m3``), read by A-S2's one
+    reader ``screening_sizing.base_bed_volumes``, for ``MetricsEngine(base_bed_volumes_m3=)``.
+    A base without them (the bench base) gives ``{}``: the engine and its configuration stay
+    as they were. A base with them on a tree whose estimate cannot take them is refused,
+    never priced without its beds."""
+    beds = (base.physical or {}).get("beds") or ()
+    if not any(isinstance(b, Mapping) and pb.BED_OPTIONAL_KEYS[0] in b for b in beds):
+        return {}
+    reader = getattr(screening_sizing, "base_bed_volumes", None)
+    if reader is None or not _accepts_keyword(metrics_engine.MetricsEngine, "base_bed_volumes_m3"):
+        raise _Refused(
+            EXIT_SETTINGS,
+            "the base folder holds bed volumes (physical.json volume_m3), and this tree's "
+            "screening estimate cannot take them (A-S2's base_bed_volumes and "
+            "MetricsEngine(base_bed_volumes_m3=...))",
+        )
+    try:
+        return dict(reader(base.physical))
+    except Exception as error:  # noqa: BLE001 - A-S2's reader names a bad volume
+        raise _Refused(EXIT_SETTINGS, f"the base folder's bed volumes: {error}") from None
 
 
 def copy_session(
