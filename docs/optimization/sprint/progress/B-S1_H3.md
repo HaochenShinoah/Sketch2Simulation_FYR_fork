@@ -87,6 +87,10 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 21** (`sprint/dec7` at `cbbfdaa`; 21.1 to 21.4 read, for B-S1's request). Haochen's word of about 19:12: on cs4 no hard budget is set, for the algorithms or for the agents (`RULES.md`, rule 24).
+  - For this session it means the list "Budgets and caps" of 21.3, point 1 ("B-S1 and its helpers"), due Thu 3 Dec, 12:00.
+  - B-S1 asked for it by message, received between 20:10:48 and 20:22:38 UTC (two clock reads of this session). B-S1 takes it into its own list.
+  - The list is the section "Budgets and caps" below. No limit changes in code before the advising session's word (21.3, point 2).
 - **Amendment 21A** (`sprint/dec7` at `cbbfdaa`, its head when read). It was read after 20:01:39 UTC, its commit time, and before 20:08:02 UTC, this session's next clock read. Read: 21A.5, 21A.6 and 21A.10, as Haochen's message asked; also its opening paragraphs, 21A.1, 21A.2, 21A.9, 21A.11 and 21A.12, for what they say of H3, H6 and the build.
   - No request of 21A.5, 21A.6 (the reviewer's findings R5 to R33) or 21A.10 names H3, H6 or this session's files. Nothing changes in them.
   - The findings that name B-S1 are B-S1's, in the order of 21A.5, item 3: R24 and R26, then R25, then R14 with R21, and R17. The fold and the gates come first.
@@ -96,12 +100,14 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (20:08 UTC, Wed 2 Dec)
+## State (20:24 UTC, Wed 2 Dec)
 
 - Amendment 21A: received (section "Decisions received"). It asks nothing of this session.
+- Amendment 21: received. The list "Budgets and caps" for B-S1's list is written (section below). B-S1 takes it in by Thu 3 Dec, 12:00.
 - H6: done (row H6 below) at `101319b`.
   - Next action: B-S1 wires the three calls in `stage.py` (section "How B-S1 wires H6"). B-S1 writes by Fri 4 Dec, 10:00, whether H6 enters the build of Fri 12:00.
   - Waits on: B-S1, for the wiring. A column with a pure distillate also waits on the advising session, through B-S1's request (question 5, ways (b) and (c)).
+  - Until H6 is wired, a product at the bottom stops before HYSYS with `product_not_overhead`, in stage `loop` since B-S1's `d70963e` (row PNO; B-S1's message).
   - Nothing is left for this session unless B-S1 asks for a change.
 - H3: done (row H3 below) at `c25ca2a`, and in the build 5da8789. Due NG2 (Fri 12:00).
   - Next action: B-S1 wires `--web` with task 9 (section "How B-S1 wires `--web`" below). Nothing is left for this session unless B-S1 asks for a change.
@@ -211,6 +217,28 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 7. **The final pair** stays `FINAL_PAIR`: the purity with the reflux ratio. The purity is on the traced draw, here the bottoms (`d0_driver`; B-S1's).
 8. **Stand-ins for the stage's tests.** `StandInBasis` in `tests/optim/test_spec_loop_start_rule.py` records `default_reflux`'s calls and answers a fixed ratio. The worked examples there give feeds with their expected B, D and x_D.
 
+## Budgets and caps
+
+This is the list of amendment 21, 21.3, point 1, for B-S1's list. Every row is a limit of H3's web path, `sketch2sim/optim/spec_loop/web_values.py`. It was read at `c25ca2a`, whose file is byte for byte the one in the build 5da8789, and the line numbers are of that file. Nothing here changes before the advising session's word (21.3, point 2).
+
+- **They act only on an open-book run.** The web path runs only with `--web`, and the stage refuses `--web` until it calls this path (B-S1's task 9). So none of them has been reached outside stand-in tests, and none has ended a run.
+- **None of them can end a run.** Each one only shortens the web step. The build run goes on with the values it has, and an open slot stays open for the stage's next try.
+- **No value has been measured**, since no open-book run has been made. So each one's proposal for cs4 is its present value (21.2, point 4), until an open-book run on cs4 has been measured or the advising session names a number. Such a run's web log (`<run>/web/web_log.jsonl`) gives the searches, the fetches and the pages to measure.
+
+| Name | Value | Where it is set | What it protects against | When it is reached | Proposed for cs4 |
+|---|---|---|---|---|---|
+| `MAX_SEARCHES` | 5 searches per build run | Line 78. It is the default of `plan` (line 316) and of `gather` (line 550). `validate_plan` checks it (lines 263-264) and `gather` cuts to it (line 569). No flag sets it. | Requests without end. It equals C-R's `web_wrapper.MAX_SEARCHES` (5 at 5da8789), so that a plan never asks more than the wrapper serves. | A plan with more searches is refused whole. On the harness's fallback, `plan` gives no search (line 343). | 5, until measured. It changes only together with C-R's cap, which is in C-R's list. |
+| `MAX_PAGES` | 10 fetches per build run | Line 80. It is the default of `gather` (line 551), checked at line 617. No flag. | Fetches without end, and a values prompt too long. It equals C-R's `web_wrapper.MAX_FETCHES` (10 at 5da8789). | `gather` makes no further fetch (a failed fetch counts). The values call sees the pages saved so far. | 10, until measured, together with C-R's cap. |
+| `QUERY_CHARS` | 200 characters per query | Line 82, checked at lines 275-276. | A query that carries more than a few plain words to the search service. It is a check of the plan, not a budget. | The plan is refused whole, as for `MAX_SEARCHES`. | 200. |
+| `PAGE_CHARS` | 15 000 characters of each page's text | Line 84. It is the default of `values` (line 832), applied by `_cut` (lines 710-716). No flag. | A values prompt longer than one call reads well: at most about 10 × 15 000 characters. | The page's text is cut at a space before that point. A value printed further down is not seen (section "Known limits"). | 15 000, until measured. |
+| `QUOTE_CHARS` | 300 characters per quote | Line 86, checked at lines 803-804. | A quote so long that it no longer ties the value to one place on the page. It is a check of each answer, not a budget. | That answer is refused, and the stage counts it as a refused try. | 300. |
+| `deadline_at` | None of its own | A keyword of `gather` (line 554), checked before each search and each fetch (lines 587-589 and 621-623). | A web step that runs past the stage's deadline. | No further request is made (event `web_deadline`), and `gather` returns the pages it has. | The stage's deadline, which is in B-S1's list (the wall deadline of stage `loop`). |
+
+- **The calls.** `plan` and `values` make one `builder` call each per build run. Both count in the stage's cap of 40 calls of `reader` and `builder` per builder run (amendment 10), which is in B-S1's list. The tries and the budget of each call belong to B-S2's harness and are in B-S2's list.
+- **The wrapper's own limits** are C-R's to list. At 5da8789, `sketch2sim/optim/web_wrapper.py` also sets `MAX_HITS` 10, `SEARCH_TIMEOUT_S` 300, `SEARCH_MAX_OUTPUT_TOKENS` 8000, `FETCH_TIMEOUT_S` 30 and `MAX_PAGE_BYTES` 10 000 000 (lines 123 to 134, read only).
+- **Not a limit in this sense:** the cut of a logged error text at 300 characters (line 492). It cuts no step.
+- **H6** (`start_rule.py`) has no budget, cap, count limit or deadline. Its stops are the rule's own (the codes of `StartRuleError`), not limits. `case_basis.default_reflux` is C-CB's.
+
 ## Known limits
 
 H6:
@@ -236,12 +264,13 @@ H3:
   - for H6: `templates.py` (`start_pair`), `stage.py` (`keys_of`, `start_proposals`, the column part's action), `column_step.py` (`fallback_params`, `goal_refs`), `case.py` (`TEMPLATE_SPEC_NAMES`) and `d0_driver.py` (`D0DriverStop`), all read only.
 - **Read on `origin/sprint/dec7` at its head when read**, by `git show`:
   - `RULES.md` (for H6 at `4c2bd19`: section 3 and section 4, the row of B-S1's helper sessions);
-  - `briefs/AMENDMENTS.md`: amendments 13, 14 and 16; for H6, amendment 20 at `4c2bd19`; amendment 21A at `cbbfdaa` (its opening paragraphs, 21A.1, 21A.2, 21A.5, 21A.6, 21A.9, 21A.10, 21A.11 and 21A.12; not 21A.3, 21A.4, 21A.7 or 21A.8);
+  - `briefs/AMENDMENTS.md`: amendments 13, 14 and 16; for H6, amendment 20 at `4c2bd19`; amendment 21 at `cbbfdaa` (21.1 to 21.4); amendment 21A at `cbbfdaa` (its opening paragraphs, 21A.1, 21A.2, 21A.5, 21A.6, 21A.9, 21A.10, 21A.11 and 21A.12; not 21A.3, 21A.4, 21A.7 or 21A.8);
   - `STRUCTURE.md`: sections 7 and 9.
 - **Read on `sprint/int-gen-1` at `5da8789`** (its head when read), by `git show` and a scratch export, for H6:
   - C-CB's `case_basis.py`: `default_reflux`, `alpha_from_boiling_points` and `REFLUX_FACTOR`. It is the same file as on `origin/sprint/c-cb-case-basis`.
   - P-S1's `tools/paper/audit_no_cs4.py` and its list `no_cs4_tokens.txt`, through the audit's own functions. The list's tokens were not printed.
   - For amendment 21A, a second clean export, used only to run H3's and H6's test files (section "Decisions received"). Nothing else in it was opened.
+  - For amendment 21, C-R's `sketch2sim/optim/web_wrapper.py`: only its module constants, by `git show` and a search (section "Budgets and caps").
 - **Read on `sprint/int-gen-1` at `0172814`** (its head, the build of 15:57), by `git show` and a scratch export:
   - C-R's `web_wrapper.py`;
   - B-S2's `agents/_harness.py`;
