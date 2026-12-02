@@ -2,36 +2,36 @@
 
 ## RESUME (a fresh session, under any account, starts here)
 
-Kept current at every commit. State at the last update (2 December, about 04:15): **step 0 and preparation items 1 to 4 done (reading only; nothing run). Waiting for the advising session's message with the brief `briefs/BRIEF_R-S1_steps.md` (expected on `origin/sprint/dec7` at about 07:00).**
+State at the last update (Wed 2 December, about 06:30 UTC): **machine A. Brief received (`BRIEF_R-S1_steps.md` and amendment 10 at `d29c419` of `origin/sprint/dec7`). Step 0 complete. Now: task 1 (the map table and the first-volume rule), then the preparation of task 3 (P1, the fork re-run: command, census, 45-minute deadline, one review agent); P1 starts in R-S1's HYSYS turn on machine A, after B-S1's probe 20 (B-S1 tells R-S1), at the latest by 12:15; task 2 on stand-ins around it; task 4 if a turn is left. No HYSYS run is open. No run folder yet.**
 
-1. Where: on machine A the working folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16` (a worktree folder the Claude app made; local branch `claude/r-s1-steps-90ab16`), pushed to the remote branch `sprint/r-s1-steps`. Push always with the explicit refspec `git push origin HEAD:sprint/r-s1-steps` (the local and remote names differ, so a bare `git push` is refused). On machine C (from about Wednesday 14:30) a fresh session works in the folder the advising session names; if it names none, `git fetch` then `git worktree add C:\work\wt_r-s1 -b sprint/r-s1-steps origin/sprint/r-s1-steps`, and work only there. Python: `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`, run from the working folder. First: `git fetch`; `git status` (clean); `git log -1` equal to `origin/sprint/r-s1-steps`; `git pull --ff-only` if behind.
-2. Read, in this order: this block; "Next step"; "Decisions received" (newest first); "Requests to other streams"; the preparation sections below (the map of D1's typed steps, the proposed interface, the fork command). Then, at the head of `origin/sprint/dec7` (with `git show`): `docs/optimization/sprint/RULES.md` in full (it wins over everything; its section 3 has no exceptions), `briefs/BRIEF_R-S1_steps.md`, `briefs/AMENDMENTS.md` (every amendment that names R-S1, amendment 10 first), and the new plan's documents `STRUCTURE.md`, `PARTS.md`, `TIMELINE.md`.
-3. Never read: `.env`; anything under `C:\work\test sets`; any folder `C:\work\S2S_handover_*`; the files of the shared notes folder of this group of sessions (the advising session's folders, rule 15); Claude's auto-memory for this repository; a file of `docs/optimization/sprint` at an older commit; of FREEZE.md anything but Status, "Development cases", "Search profile, order and commands" and the rules of the freeze; FACTS.md's section `simple_test_cases`.
-4. Orders come from the advising session (the session that started this stream). Record each under "Decisions received" in your own words: no quotation of Haochen, no test value, no cs4 number (name a cs4 number by its file, line and constant instead).
-5. No HYSYS, no live model call and no code under `sketch2sim` until the brief has arrived and says so; HYSYS only under the light gate (RULES.md section 5). Commit after every step (add files by path; never `git add -A`), push, update this block. Never merge, rebase, reset, stash or force-push.
-6. Then do the first item of "Next step" whose condition holds.
+1. Where: machine A, worktree folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16`, local branch `claude/r-s1-steps-90ab16`, remote branch `sprint/r-s1-steps`; push only with `git push origin HEAD:sprint/r-s1-steps`. On machine C (from Wed 14:30) the folder is `C:\work\wt_r-s1`; the first session there makes it from machine C's main checkout: `git fetch`, then `git worktree add C:\work\wt_r-s1 -b sprint/r-s1-steps origin/sprint/r-s1-steps`. First, in the folder: `git fetch`; `git status` (clean); `git pull --ff-only`.
+2. Python: always `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`; outside the main checkout every python command runs as `$env:PYTHONPATH = '<your folder>'; <command>` in one command line (RULES.md section 6). Drivers write `sketch2sim.__file__` and their folder's commit into their record at their start.
+3. Read, at the head of `origin/sprint/dec7` (`git show origin/sprint/dec7:docs/optimization/sprint/<path>`): `RULES.md` in full, `briefs/BRIEF_R-S1_steps.md`, amendment 10 of `briefs/AMENDMENTS.md`, then the brief's section 2 list (`STRUCTURE.md` sections 2, 3.1, 4.2, 4.4, 4.6, 6.1, 7, 8, 10; `ACCEPTANCE.md` B2 and section 4; `PARTS.md` rows P1, P3, P7, P9; `TIMELINE.md`; `USER_SHEET.md` 2.2 and 3). Then this note: "Next step", "Decisions received" (newest first), "Tries", "Knowledge used", "Requests to other streams", the map ("Task 1").
+4. Never read: `.env`; anything under `C:\work\test sets`; a folder `C:\work\S2S_handover_*`; the files of the shared notes folder of this group of sessions (rule 15); Claude's auto-memory; a sprint file at an older commit; of FREEZE.md anything but what rule 15 allows; a test's run folder.
+5. HYSYS only under the light gate (RULES.md section 5), marker `logs\notes_A\HYSYS_IN_USE_R-S1.md` on machine A (`logs\notes_C\...` on C). After R-S1's own HYSYS use on machine A: write "HYSYS slot free since HH:MM" at the top of this note and tell the advising session in one line. No stream starts HYSYS on machine A from Wed 13:00 to 15:00.
+6. Stop on machine A at about Wed 13:00: no HYSYS running, everything pushed, this block with the run folders and the SHA-256 of their files (for Haochen's copies to machine C).
 
 ## Working folder and branch
 
-- Machine A, until about Wednesday 2 December 14:30. Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16`. Local branch `claude/r-s1-steps-90ab16`, cut at `0a39ad4` (the head of `origin/sprint/dec7` at 03:50 on 2 December); remote branch `sprint/r-s1-steps` (pushed with `git push -u origin HEAD:sprint/r-s1-steps`).
-- Machine C, from about Wednesday 14:30: a fresh session continues from this note (see RESUME, item 1).
-- Git-ignored folders (`runs\`, `logs\`) are named by their full path under `C:\work\Sketch2Simulation_FYR_fork`.
-- Stream R-S1 is not yet in RULES.md section 4 (it is new with the plan of 2 December). Until the brief or an amendment gives its rows, R-S1 owns only this note and edits no other file.
+- Machine A until about Wed 2 December 13:00 (the account changes at about 13:10): `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16`, local branch `claude/r-s1-steps-90ab16`, cut at `0a39ad4`; remote branch `sprint/r-s1-steps`.
+- Machine C from Wed 14:30: `C:\work\wt_r-s1` (new; RULES.md section 6). Machine B from Fri 20:00: R-S1's steps run inside the whole-cs4 runs that B-S1 starts; R-S1 starts no HYSYS there.
+- Run folders (RULES.md section 4): `runs\cs4_r-s1_*` (A), `runs\new_r-s1_*` (B, unused), `runs\c_r-s1_*` (C), each under `C:\work\Sketch2Simulation_FYR_fork`.
+- Test files of R-S1 (named here as RULES.md section 4 asks): `tests\optim\test_reaction_step.py`, `tests\optim\test_recycle_step.py`, `tests\optim\r_s1_helpers.py`; for task 2b the pinning lines of `tests\optim\test_completion_exec.py` and `tests\optim\test_completion_run.py`.
 
 ## Done
 
 | Step | What | Tests | Commit |
 |---|---|---|---|
 | 0 | Branch cut at `0a39ad4`; this note with the RESUME block. | none (no code) | `d2b6219` |
-| P1 | Preparation item 1, reading only: D1, D0, the session, the registry; the record is the section "Preparation 1" below. | none (no code) | `537470c` |
-| P2 | Preparation item 2: the map of D1's typed steps (a) to (d), section "Preparation 2" below. | none (no code) | `79cb599` |
-| P3 | Preparation item 3: the proposed interface of the reaction step and the recycle step, with six open points for the brief, section "Preparation 3" below. | none (no code) | `8c8c5fb` |
-| P4 | Preparation item 4: the command that starts the fork's pipeline on `images/cs4.png` (not run), section "Preparation 4" below. | none (no code) | (this commit) |
+| P1 to P4 | Preparation before the brief, reading only: what was read; the map of D1's steps (a) to (d); a proposed interface (superseded where the brief and STRUCTURE.md name things); the fork command (not run). Sections "Preparation 1" to "Preparation 4" below. | none (no code) | `537470c`, `79cb599`, `8c8c5fb`, `73e8791` |
+| 0b | The brief recorded under "Decisions received"; the sections "Tries", "Knowledge used" and "Proposed PARTS lines" added. | none (no code) | (this commit) |
 
 ## Next step
 
-1. Wait for the advising session's message with the brief (`briefs/BRIEF_R-S1_steps.md` and the new plan's documents on `origin/sprint/dec7`, expected at about 07:00). Do not start HYSYS. Do not write code under `sketch2sim`. Do not run the fork's command.
-2. When the brief arrives: `git fetch`; read RULES.md, the brief, `briefs/AMENDMENTS.md` (amendment 10 and every one naming R-S1), `STRUCTURE.md`, `PARTS.md` and `TIMELINE.md` at the head of `origin/sprint/dec7`; record the orders under "Decisions received"; align "Preparation 3" with the structure's names (what the brief settles of its six open points); then the brief's first step.
+1. Task 1: the map as one table row per typed step of D1, with the registry ids in call order; which way of `BED_SET_HANDLES` run 6 used; how D1 treated the law's read-back after `EndBasisChange`, `rate_basis` and the void fraction; the first-volume rule (STRUCTURE.md section 8, open point 10). Commit, push; the advising session confirms the rule.
+2. Task 3, preparation: the exact command sequence (environment, census before and after, 45-minute deadline that ends only the pipeline's process tree, the protected hashes, the marker), reviewed by one review agent. Then wait for B-S1's word that probe 20 has ended (or no marker and both waiting: R-S1 first); start at the latest by 12:15; a run that cannot end by 13:00 does not start.
+3. Task 2 on stand-ins around the run (`reaction_step.py`, `step_defaults.csv`, tests); the function signatures in this note by 13:00 for B-S1.
+4. Task 4 (probe 22, D0 on the P1 build with the hand block) only if a HYSYS turn is left before 13:00.
 
 ## HYSYS runs
 
@@ -39,11 +39,35 @@ None.
 
 ## Decisions received
 
-- 2 December, about 03:50 (the advising session's start message): R-S1 is a new build stream on machine A until about Wednesday 14:30, then a fresh session on machine C continues from this note. Its work: take the typed steps out of D1 (written only for cs4) and make them general steps with no case name: a reaction step and a recycle step. The plan of 2 December (approved by Haochen): one general chain from the drawing is the only structure presented; cs4 is its test bench; D1 is a bench and never on the path of a presented run. Until the brief arrives: step 0 and four preparation items, reading only (no HYSYS, no live model call, no code under `sketch2sim`). Push only to `sprint/r-s1-steps`.
+- **Wed 2 Dec, about 06:10, the advising session's message (the brief).** The brief and amendment 10 are on `origin/sprint/dec7` (`d29c419`). Read RULES.md, the brief, amendment 10 and the brief's section 2 list, and record them here. The folder stays this worktree. Step 0 lacked the sections "Tries" and "Knowledge used": added. Run folders `runs\cs4_r-s1_*` (A), `runs\c_r-s1_*` (C). Order: task 1 first; then prepare task 3 at once (the exact command with its environment, the process census, the 45-minute deadline, one review agent); start P1 in R-S1's HYSYS turn on machine A (after B-S1's probe 20, or first when both wait), at the latest by 12:15, from the main checkout; task 2 on stand-ins around it; task 4 if a turn is left; a run that cannot end by 13:00 does not start. Not to start: any model call other than task 3's; a second fork run on cs4; task 5 or later on machine A. Python outside the main checkout with `PYTHONPATH` set in the same command line; drivers record `sketch2sim.__file__` and their folder's commit. Stop at about 13:00 with no HYSYS running, everything pushed and the RESUME block holding the run folders and their SHA-256. HYSYS order on machine A this morning: A-S1 (search, until about 07:45), A-S3 (test H1), B-S1 (probe 20), then R-S1. B-S1 (session `local_8ebf9448-2854-4315-8d3c-5b2ef44a2c23`) says when probe 20 has ended; if nothing comes and no marker stands in `logs\notes_A`, ask the advising session in one line before starting HYSYS. After R-S1's HYSYS use: "HYSYS slot free since HH:MM" at the top of this note, and one line to the advising session. The plan of 2 December was approved by Haochen at about 03:37, with leave to start building (amendment 10.1).
+- **What the documents at `d29c419` settle for R-S1** (RULES.md section 4 and rules 21 and 22; the brief; STRUCTURE.md sections 4.6, 6.1, 7, 8, 10; USER_SHEET.md 2.2): R-S1 owns `reaction_step.py`, `recycle_step.py`, `step_defaults.csv`, the drivers of probes 22 to 24 (each frozen once run) with their results, the three test files above, and in `completion_exec.py` only the three string tables. Parts: P1 (fork re-run), P3 (D0 on whole cs4: bench half with the hand block, chain half from the basis agent's block), P7 (reaction step), P9 (recycle step). Every write of a step goes through B-S1's door: values through `write_held`, a step's verified call sequence through `logged_block`, in which the step calls `block.call(label, fn, record)`; the steps hold no write of their own. The steps import neither `specification.py`, `specification_exec.py` nor `reactor.py`, hold no cs4 token (comments and docstrings included) and read only what the caller passes (the D0 record, `reactions.json`, the parameters). `reactions.json` (`s2s-reactions-1`) holds `design_basis.Reaction` objects with the printed units and a list of `limits` (temperature or pressure, max or min, at a unit); its reader `read_reactions` is R-S1's. The basis agent fixes the number of beds through D0's closed list; the builder agent chooses per bed the first `volume_m3`, `diameter_m`, `pressure_drop_kPa`, `segments` and `trial_budget`; a parameter it leaves out keeps HYSYS's own value, read and logged (`keep_hysys_default`). The step records are `steps/<n>_reaction.json` and `steps/<n>_recycle.json` with the fields of STRUCTURE.md 4.6. This settles open points 1 to 5 of "Preparation 3"; point 6 is rule 21.
+- 2 December, about 03:50 (the start message): R-S1 is a new build stream; until the brief, step 0 and four preparation items, reading only.
+
+## Tries
+
+Every started HYSYS run, and every model call R-S1 makes, gets a row. After a failed try: one cause from the record, one change, one run (brief, section 5, "The pace").
+
+| Try | Date (UTC) | Part | Commit | Case copy SHA-256 | Cause | Change | Outcome |
+|---|---|---|---|---|---|---|---|
+
+Model calls made by R-S1 so far: 0.
+
+## Knowledge used
+
+What R-S1 has had in context that bears on cs4, so that a reviewer can judge the general code (KNOWLEDGE_FLOW.md, item 10; RULES.md rules 19 and 22):
+
+1. At this session's start (Wed 2 Dec, about 03:50) the Claude app placed the index of Claude's auto-memory for this repository in the context, as KNOWLEDGE_FLOW.md item 10 describes. R-S1 did not open the memory files. The index named cs4 choices and results of November (the package, the bed arrangement, the textbook problem of the rate law, a range of column stage counts, a drum pressure, a tray efficiency). The index placed again at about 06:10 no longer named them.
+2. For the map (preparation items 1 and 2, and task 1) R-S1 read bench code and records that hold cs4 values: `specification.py`, `specification_exec.py`, `reactor.py`, `spec_manifest.py`, probe 16's sizing functions in `tools/hysys_probes/hysys_cs4_srk_beds_oracle.py`, and registry entries that record cs4 results. So R-S1 knows cs4's bed arrangement, its package, the form and order sum of its rate law, its bed-exit limit and the probe's bed geometry.
+3. Use: none of these values goes into `reaction_step.py`, `recycle_step.py`, `step_defaults.csv` or a text an agent reads (rule 22). Each row of `step_defaults.csv` names a handbook (book, table, page) or "operational limit" with its reason; the first-volume rule uses only the user's kinetics, the D0 record and values read from HYSYS. Test (b) of the brief checks the tokens.
+4. No value of a test case has been seen.
+
+## Proposed PARTS lines
+
+None yet.
 
 ## Requests to other streams
 
-None.
+None yet. Expected (brief section 6): to B-S1, the `logged_block` interface, the door's hold and release, and who writes `steps/<n>_*.json` (B-S1's `writer.py` at `fdef7da` has no `logged_block` yet); to B-S2, the use of `read_reactions` and the bed names in the basis block; to P-S1, the token file `tools/paper/no_cs4_tokens.txt`.
 
 ## Questions for Haochen
 
@@ -179,10 +203,10 @@ What it does and needs: seven agents call the model through the OpenAI API (paid
 ## Resume prompt
 
 ```
-You continue sprint work stream R-S1 on machine <A|C>, in the working folder that progress/R-S1.md names.
-Read docs/optimization/sprint/RULES.md, briefs/BRIEF_R-S1_steps.md, briefs/AMENDMENTS.md and progress/R-S1.md in full.
-git fetch; stay on sprint/r-s1-steps in that folder (never switch to a branch that a worktree folder holds); git pull --ff-only.
-Read the requests addressed to R-S1 in the other branches' progress notes and in REHEARSALS.md.
-Do the next step named in the progress note, editing only files your stream owns.
-Commit and push (git push origin HEAD:sprint/r-s1-steps) after each step and update the progress note. HYSYS only under the light gate.
+You continue sprint work stream R-S1 on machine <A|B|C>, in the working folder that progress/R-S1.md names.
+Read docs/optimization/sprint/RULES.md, briefs/BRIEF_R-S1_steps.md, briefs/AMENDMENTS.md and progress/R-S1.md in full (git show origin/sprint/dec7:<path> for the first three).
+git fetch; stay on the branch that progress/R-S1.md names, in that folder (on machine A the local branch claude/r-s1-steps-90ab16); git pull --ff-only. Push only with git push origin HEAD:sprint/r-s1-steps.
+Read the requests addressed to R-S1 in the other branches' progress notes.
+Do the next step named in the RESUME block, editing only files R-S1 owns.
+Commit and push after each step and update the note. HYSYS only under the light gate.
 ```
