@@ -4,8 +4,8 @@
 
 - Machine: A until Wed 2 Dec about 13:00, in the worktree folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\c-r-rehearsal-9bb307`, branch `sprint/c-r-rehearsal`. From Wed 14:30: machine C, a fresh session in the main checkout `C:\work\Sketch2Simulation_FYR_fork` (resume prompt at the end of this note); the folder on machine A then stops pushing.
 - Brief: `briefs/BRIEF_C-R_chain.md` (amendment 10), with the sections of `briefs/BRIEF_C-R_rehearsal.md` that its section 3 keeps. Read the plan documents with `git show origin/sprint/dec7:<path>`; this branch stays cut at 0a39ad4 (no re-cut needed: no merged code is used).
-- Last commit: see `git log -1`; done in the new brief: task 0 (this commit).
-- Exact next step: task 1, `tools/sprint/run_case.py` with the ten stages of `STRUCTURE.md` section 2 on stand-ins; then task 2 (one stand-in run through all ten stages, then one review agent); then task 5, parts 1 and 2 (`sketch2sim/optim/web_wrapper.py`; the plant, offline). All on stand-ins.
+- Last commit: see `git log -1`. Done in the new brief: task 0 (dec72ad); task 1 (4ca51cd), with task 2's whole-chain stand-in runs in its tests.
+- Exact next step: task 2's second half, one review agent over `tools/sprint/run_case.py`, `tools/sprint/status.py`, `tests/optim/c_r_helpers.py`, `tests/optim/test_run_case.py` and `tests/optim/test_status.py`; fix once; record the findings and fixes here. Then task 5, parts 1 and 2 (`sketch2sim/optim/web_wrapper.py` with `tests/optim/test_web_wrapper.py`; the plant, offline, its form agreed with P-S1). All on stand-ins.
 - Waits on whom: task 3 (the endpoint check) needs the key file on machine C (Haochen, Wed 13:30 to 15:00). Task 4 and Oracle 3's fork stage need Haochen's approval of Oracle 3 (question 1) and its row in FREEZE.md. `TEST_STOP_AFTER` changes only on Haochen's word (amendment 10.12, point 1). Task 5, points 3 and 4: Fri 12:00 on machine C; point 4 also waits for Haochen's decision on the section's feed (USER_SHEET.md section 7, point 6). Probes 21a and 21b are withdrawn.
 - Not to start: HYSYS on machine A; task 3 before machine C; Oracle 3's fork stage before the approval.
 
@@ -39,14 +39,26 @@ For the advising session (task 4 of the new brief): is Oracle 3's sheet re-writt
 | 2 | `tools/sprint/draw_oracle3.py`: reads every tag, name, stream label and printed text, and the layout, from the block `drawing` of `source.json` and holds none; Pillow's own font, so the same bytes on every machine with this venv. `oracle3_clean.png` (tags, legend), `oracle3_degraded.png` (generic tags U-1 to U-10, no legend, scale 0.62, rotation 1.3 degrees, JPEG quality 35), `drawing.json`. Two runs gave the same hashes; both images looked at with the Read tool. Pressure drops are printed "dP" (the bundled font has no Greek capital delta) | `test_draw_oracle3.py`: 19 passed | 03854dd |
 | 7, part 1 | `tools/sprint/run_case.py`, the chain command: the checks (`freeze_check.txt`: a test's given files by SHA-256 in FREEZE.md above its table "Development cases", and equal to FREEZE.md at the tag `test-freeze` once it exists; a development case's drawing in a JSON record beside its source sheet and `drawing.json`'s source-sheet hash; `answer_check.txt`: checks 1 to 8 of `ANSWERS_FORMAT.md`, check 7 through `settings check`), then `fork`, `d0`, `loop` (B-S1's command, one run folder for the chain), `dry_run` and `search` (`run_search --arm engine`, the search with `--verify-front` so that F1 re-solves the front), each a child process with its deadline; the census around each HYSYS stage ends only a process new in its own second census, by id and start time; stop records; `prompt_audit.txt`; `level.json`. `tests/optim/c_r_helpers.py` (stand-in children, a made-up case, a process table that starts HYSYS on request) | `test_run_case.py`: 29 passed | 0c19c21 |
 | 7, part 2 | `tools/sprint/status.py`, the status page (per stream branch: last commit, the owned note's "Next step", requests by addressee; `--run`); `stop_record_public.json` keys `stage`, `error_class`, `code_file`, `line` (P-S1's request). Not yet reviewed | `test_status.py`: 6 passed; with the files above, 54 passed | c358dcf |
-
-| new 0 | Task 0 of `BRIEF_C-R_chain.md`: the RESUME block; `STREAM` of `status.py` widened to `[A-Z]-(?:S\d|R|CB)`, so that requests to P-S1 and R-S1 are listed | `test_status.py`: 7 passed | (this commit) |
+| new 0 | Task 0 of `BRIEF_C-R_chain.md`: the RESUME block; `STREAM` of `status.py` widened to `[A-Z]-(?:S\d|R|CB)`, so that requests to P-S1 and R-S1 are listed | `test_status.py`: 7 passed | dec72ad |
+| new 1 | Task 1: `run_case.py` with the ten stages of `STRUCTURE.md` section 2 (`checks`, `fork` or `--fork-from` copied, `basis`, `d0`, `loop`, `accept` with the reviewer after it, `export`, `dry_run` as the folder check, `search` for a test or a development rehearsal, `audit` always and last); the child commands of 3.1 point 7; the new flags, each passed only to the children STRUCTURE.md names; `--source-sheet` required; `book` and `remark`; run ids in `status.jsonl`; the hash chain's inputs in `run_case_command.json` and `freeze_check.txt`; L1 from the basis block and D0's read-back, L2 from `acceptance.json` and the folder check; the package may be "not given"; the prompt audit also looks for provenance texts and citations; `TEST_STOP_AFTER` kept `("loop",)` with the change to `("dry_run",)` tested behind the constant. Task 2's first half is in the same tests: one stand-in run through every stage writes the layout of 3.1, each stage reads the newest complete result of the stage before, and a stop in every stage still runs `audit` and writes both stop records | `test_run_case.py`: 60 passed; all of C-R's tests: 86 passed | 4ca51cd |
 
 ## Next step
 
-See the RESUME block at the top: task 1 of the new brief.
+See the RESUME block at the top.
 
-Tonight and Wednesday morning on machine A only the steps that need no HYSYS and no live model call: 0, 1, 2, 7, and probes 21a and 21b written, green on the stand-in and reviewed by one review agent, but not run.
+## Proposed PARTS lines
+
+- `P17 | built on stand-ins | run folder none (stand-in tests in tests/optim/test_run_case.py) | commit 4ca51cd | 2026-12-02 06:35 UTC | run_case.py runs the ten stages of STRUCTURE.md on stand-in children; not yet reviewed (task 2)`
+
+## Proposed caps of the stages (STRUCTURE.md section 12, point 5; for the advising session, by Thu 20:00)
+
+In `run_case.py` today (`STAGE_CAP_MIN`), each a proposal until confirmed:
+
+- `basis` 30 min: one harness call of at most three tries; with a pin deadline of up to 600 s per try (the deadline of A1 and A3 in B-S2's pin today), three tries take at most 30 min. The stage starts no HYSYS.
+- `accept` 30 min for the checker, then up to 15 min for the reviewer: the checker opens the built case, runs the gate twice (without and with the pin), saves, reopens and re-reads; D0 on cs4 took well under its 20 min. The reviewer is one harness call.
+- `export` 10 min: file copies and hashes, no HYSYS, no model.
+- `dry_run` 10 min: `plain_base check` reads the folder; no HYSYS.
+- `audit` 15 min: P-S1's tools read the run folder and the code; the chain's own prompt audit and level follow. It is also the reserve that every earlier stage leaves (`RESERVE_MIN`).
 
 ## HYSYS runs
 
@@ -73,7 +85,14 @@ None. No HYSYS is started on machine A by this stream.
 
 ## Requests to other streams
 
-None yet.
+Written on 2 December at about 06:40, after task 1 (4ca51cd). `run_case.py` calls each command below as `STRUCTURE.md` 3.1, point 7 gives it; please keep these flags, or say in your note what you use instead.
+
+- **B-S1**: the `spec_loop` flags `--reactions JSON`, `--agents {on,off}`, `--live-llm`, `--free-rounds {on,off}`, `--drawing-to-builder`, `--web`. The chain passes all six to `--stage loop` only; `--stage fork` and `--stage d0` get the flags of today (`--case --image --answers --settings --run-folder --marker --deadline-min --stage`). Please accept the six on `--stage loop` (and say if `d0` needs `--reactions`). The stop records name `spec_loop`'s exit codes 2 to 11 as your `EXIT` names them, and 12 as `limit_reached` (`STRUCTURE.md` 6.4): please confirm 12. The function names of `web_wrapper.py` follow by Thu 20:00 (task 5).
+- **B-S2**: the commands `python -m sketch2sim.optim.agents.basis_agent --run-folder DIR --answers JSON [--reactions JSON] [--live-llm]` and `python -m sketch2sim.optim.agents.reviewer --run-folder DIR [--live-llm]`, from the repository root. Please name their exit codes in your note (above all the named stop of `basis` with `questions.json`), so that the public stop record names them; until then a code other than 0 is printed as `exit_unknown`. The reviewer runs whenever `accept/<run_id>/acceptance.json` exists; its exit code never changes the stage's. The image for `builder` when `book` is `open` (`STRUCTURE.md` section 9).
+- **A-S1**: (1) `python -m sketch2sim.optim.acceptance --run-folder DIR --answers JSON --marker MD --deadline-min N` (never `--bench` from the chain); exit 0, 13, 14 as `ACCEPTANCE.md` section 3; `run_case.py` reads `accept/<run_id>/acceptance.json` keys `accepted` and `searchable`. (2) `python -m sketch2sim.optim.plain_base export-chain --run-folder DIR --case LABEL --kind KIND --image PNG --answers JSON --workbook XLSX [--reactions JSON]`; the chain passes its own `--kind` (`development` or `test`). (3) Export reads from `run_case_command.json`: `book` (`"open"` or `"closed"`), `remark` (text or null), `fork_from` (the source folder or null), `commit`, `git_status`, and under `inputs` one entry per file a flag names, `{"path", "sha256"}`, keyed `image`, `workbook`, `answers`, `source sheet`, `reactions` (when given) and `fork_from` (the SHA-256 of the folder's `fork_input.json`). (4) `freeze_check.txt` holds one line per file, `<name>: sha256 <64 hex>: <where found>`. (5) `status.jsonl`: one line per stage with `stage`, `exit_code`, `run_id` (null where the stage makes no run-id folder), `mode` (`run` or `copied`). (6) The search of a test (and of a development rehearsal) runs with `--run-folder <chain run folder>/search/<run_id>/`; `record_check --chain-run` finds the chain folder two levels up from that search folder, not one.
+- **P-S1**: (1) The commands `python tools/paper/audit_no_cs4.py --run-folder DIR` (always) and `python tools/paper/audit_open_book.py --run-folder DIR` (when `book` is `open`), from the repository root; the chain reads only their exit codes: 0 means no hit; any other code makes the chain end with its exit 7 when nothing stopped before. Please name your exit codes. (2) `run_case.py` holds the letters "cs4" only inside the two file names that `STRUCTURE.md` fixes, `audit_no_cs4.py` and `no_cs4_audit.json`; please list these two as allowed names in the string audit, or say how you want them written. (3) A correction of my answer of c358dcf: the launcher's run folder is now `<chain run folder>/search/<run_id>/` (`STRUCTURE.md` 3.1), two levels down, not the chain folder itself. (4) The plant of task 5, point 2: I propose that a function of `tests/optim/c_r_helpers.py` makes the two stand-in run folders in a folder your test gives (no committed fixture files): each with `web/web_log.jsonl` and `web/pages/<sha256>.html` written by `web_wrapper.py` from a stand-in web, and a `loop/<run_id>/write_log.jsonl` line that writes the planted number with `source` `web` and `ref` the page's SHA-256 (run (a)), or with `source` `llm` and a call id (run (b)). Say in your note whether this suits your audit's tests, or which form you need.
+- **R-S1**: the path of P1's fork folder for `--fork-from`: the chain takes a folder that holds `fork_input.json` at its top (the `fork/` folder of the run that built it), and refuses it under any path of the first table of `STRUCTURE.md` section 10. Please name it in your note when P1 has run.
+- **The custodian (through the advising session)**: `dev_cases/cs4/drawing.json`: stage `checks` finds the drawing's SHA-256 among the string values of the JSON files beside the source sheet, and checks `drawing.json`'s `source_sheet.sha256` against the source sheet; Oracle 3's file is the precedent. The web block list: its file name and place, for task 5.
 
 ## Requests received
 
@@ -81,7 +100,9 @@ Read on 2 December at about 01:10, at the branch heads of A-S1 c816e48, A-S2 1a8
 
 Read again on 2 December at about 02:20 (status page), at the heads of A-S1 484f7d3, A-S2 1a8380c, A-S3 d6ecc9d, B-S1 6a43f95, B-S2 886cfb3, C-CB d8b9a7b and P-S1 635eb21:
 
-- P-S1 (the paper tools): `results_index.py` reads `level.json` by its key `level` and `stop_record_public.json` by the keys `stage`, `error_class`, `code_file` and `line`; the chain folder holds the launcher's run folder itself or one level down. Done at c358dcf: `level.json` has `level` (a string `L0` to `L4`, or null before L0); `stop_record_public.json` has exactly `stage`, `error_class`, `code_file` and `line`, where `line` is a string of digits or null, so that the record holds no JSON number (brief, step 7); the launcher's run folder is the chain's run folder itself (`run_search --run-folder <run folder>`, its searches under `search/<id>/`).
+- P-S1 (the paper tools): `results_index.py` reads `level.json` by its key `level` and `stop_record_public.json` by the keys `stage`, `error_class`, `code_file` and `line`; the chain folder holds the launcher's run folder itself or one level down. Done at c358dcf: `level.json` has `level` (a string `L0` to `L4`, or null before L0); `stop_record_public.json` has exactly `stage`, `error_class`, `code_file` and `line`, where `line` is a string of digits or null, so that the record holds no JSON number (brief, step 7); the launcher's run folder is the chain's run folder itself (`run_search --run-folder <run folder>`, its searches under `search/<id>/`). Corrected on 2 December at about 06:40 (task 1, 4ca51cd, after `STRUCTURE.md` 3.1): the launcher's run folder is `<chain run folder>/search/<run_id>/`; see "Requests to other streams", P-S1, point 3.
+
+Read again on 2 December at about 06:20 (new plan): the heads of B-S1 dce8c2b, A-S1 e9723ea, B-S2 24acf58, P-S1 d842193, R-S1 c79daa5 for the commands the chain calls; no new request addressed to C-R was looked for beyond P-S1's (done above); the next look is at the start of the next task.
 
 ## What this stream read
 
@@ -90,19 +111,22 @@ Read again on 2 December at about 02:20 (status page), at the heads of A-S1 484f
 - `FACTS.md`: only the section `base_case_for_tests`.
 - `case_basis.py` and the note `progress/C-CB.md` at the head of `origin/sprint/c-cb-case-basis` (d8b9a7b); in the other streams' notes, only the lines that name C-R.
 - At the start of the session the desktop app placed the index of Claude's auto-memory for this repository in the session's context. No memory file was opened, and nothing of it is used.
+- On 2 December at about 06:15, with `git show origin/sprint/dec7:<path>` at d29c419: `RULES.md`, `briefs/BRIEF_C-R_chain.md`, `briefs/AMENDMENTS.md` amendment 10, `STRUCTURE.md` in full, `ACCEPTANCE.md` section 3 (and the field list of `acceptance.json`), `PARTS.md` section 2 and rows P17 and P18, `TIMELINE.md` (machine C and the gates), `USER_SHEET.md`, and of `FREEZE.md` only the Status, the table "Development cases", the section "Search profile, order and commands", the changed rules 9, 11, 13, 19, 20 and the amendment of 2 December. A listing of `FREEZE.md`'s headings was filtered so that the test sections' heading lines were not printed.
 - The shared notes folder of the session group (outside the repository) was listed by file name only. No note in it was opened: RULES.md rule 15 keeps build sessions out of the advising session's folders, and requests travel through git.
 
 ## What exists only on machine A
 
 Nothing that the stream needs: every file of the stream is committed and pushed after each step. Kept on machine A and not needed on machine C: the worktree folder itself and its local branch `claude/c-r-rehearsal-9bb307` (the app's, unused, at 0a39ad4). This list is checked again before the move.
 
-## Resume prompt (machine C, from Wednesday 2 December about 14:30)
+## Resume prompt (brief `BRIEF_C-R_chain.md`, section 10)
+
+On machine C, from Wednesday 2 December about 14:30, the working folder is the main checkout `C:\work\Sketch2Simulation_FYR_fork`; its first resume runs `git fetch; git switch sprint/c-r-rehearsal; git pull --ff-only` there (no worktree folder on machine C holds the branch).
 
 ```
-You continue sprint work stream C-R on machine C, in the main checkout C:\work\Sketch2Simulation_FYR_fork.
-There: git fetch; git switch sprint/c-r-rehearsal (no worktree folder on machine C holds it); git pull --ff-only.
-Read docs/optimization/sprint/RULES.md, briefs/BRIEF_C-R_rehearsal.md, briefs/AMENDMENTS.md and progress/C-R.md in full.
-Read the requests addressed to C-R in the other branches' progress notes and in REHEARSALS.md.
-Do the next step named in the progress note, editing only files your stream owns.
-Commit and push after each step and update the progress note. HYSYS only under the light gate.
+You continue sprint work stream C-R on machine <A|C>, in the working folder that progress/C-R.md names.
+Read docs/optimization/sprint/RULES.md, briefs/BRIEF_C-R_chain.md, briefs/AMENDMENTS.md and progress/C-R.md in full (git show origin/sprint/dec7:<path> for the first three).
+git fetch; stay on sprint/c-r-rehearsal in that folder (never switch to a branch that a worktree folder holds; after the tag test-freeze never switch the main checkout to a branch); git pull --ff-only.
+Read the requests addressed to C-R in the other branches' progress notes.
+Do the next step named in the RESUME block, editing only files your stream owns.
+Commit and push after each step and update the note. HYSYS only under the light gate.
 ```
