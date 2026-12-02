@@ -1360,6 +1360,10 @@ def test_the_drill_ends_the_own_hysys_once_and_a4_decides_the_crash(
         first,
         6,
     )
+    kinds = _kinds(evaluator.ledger.folder)
+    assert kinds.index("crash_drill_ended") == kinds.index("crash_drill") + 1
+    ended = _events(evaluator.ledger.folder)[kinds.index("crash_drill_ended")]
+    assert ended["pid"] == first and ended["wait_s"] >= 0  # the census saw it gone
     crashed = _g1_rows(evaluator)
     assert len(crashed) == 1 and crashed[0]["gate"]["failure_label"] == "com_error"
     assert crashed[0]["eval_id"] == drills[0]["before_eval_id"]
@@ -1788,6 +1792,20 @@ def test_a_fallback_at_the_crash_trigger_fails_line_4_only(tmp_path):
     assert _passed(folder) == [True, True, True, False, True, True]
 
 
+def test_a_baseline_arms_folder_is_read_without_the_engines_record(tmp_path):
+    """The random arm (H1) writes no ``search.json``: the budget comes from the drill's
+    plan in ``paper_summary.json``, and only line 6 needs the engine's stop rule."""
+    _, folder = _record(tmp_path)
+    (folder / "search.json").unlink()
+    assert [ok for _, ok, _ in a4.check_a4(folder)][0] is False  # no budget known
+    (folder / "paper_summary.json").write_text(
+        json.dumps({"crash_drill": {"after_rows": 60, "budget": 150}}), encoding="utf-8"
+    )
+    lines = a4.check_a4(folder)
+    assert [ok for _, ok, _ in lines] == [True, True, True, True, True, False], lines
+    assert "a budget of 150" in lines[0][2] and "stop rule None" in lines[5][2]
+
+
 def test_an_unreadable_search_folder_fails_every_line(tmp_path):
     lines = a4.check_a4(tmp_path / "missing")
     assert len(lines) == 6 and not any(ok for _, ok, _ in lines)
@@ -2061,6 +2079,89 @@ def _through_launcher(tmp_path, harness, *, budget, drill_after, failing=()):
         **on,
     )
     return code, case, case.runs / "cs4_s1_test"
+
+
+def _h1_shape(tmp_path, monkeypatch, form):
+    """H1's shape (arm random, budget 12, the drill after search row 5, the agents
+    off) through A-S1's launcher with its own ``copy_session`` (the ``CopySession`` that
+    checks the copy's hash before each open, with the session's own log) over the fake
+    backend; from the scratch test of the review of H1's path (2 December)."""
+    rs = pytest.importorskip("sketch2sim.optim.run_search")
+    pb = pytest.importorskip("sketch2sim.optim.plain_base")
+    trs = pytest.importorskip("tests.optim.test_run_search")
+    s1 = pytest.importorskip("tests.optim.a_s1_helpers")
+    case = trs.Case(tmp_path, budget=12)
+    backend = fake.FakeHysys(post_kill=form)
+    standin = s1.StandIn(backend)
+    base = pb.check_folder(case.base)
+    markers = []
+    real_close = rs.LightGate.close
+
+    def close(self):  # the marker's text as the run leaves it
+        if self.marker.is_file():
+            markers.append(self.marker.read_text(encoding="utf-8"))
+        return real_close(self)
+
+    monkeypatch.setattr(rs.LightGate, "close", close)
+
+    def make_session(copy_path):
+        backend.add_case(str(copy_path))
+        return rs.copy_session(
+            copy_path,
+            base.base_sha256,
+            Path(copy_path).parent / "session_log.jsonl",
+            processes=backend.table,
+            dispatch=backend.dispatch,
+            sleep=backend.clock.sleep,
+            clock=backend.clock,
+            timer=backend.clock.timer,
+            poll_s=1.0,
+        )
+
+    def run(**kwargs):
+        return case.run(
+            arm="random",
+            crash_drill_after=5,
+            standin=standin,
+            make_session=make_session,
+            hv_frame=case.frame,
+            **kwargs,
+        )
+
+    return case, backend, markers, run
+
+
+@pytest.mark.parametrize("form", ["cache", "unavailable", "lookup"])
+def test_h1s_shape_through_the_launchers_own_session(tmp_path, monkeypatch, form):
+    case, backend, markers, run = _h1_shape(tmp_path, monkeypatch, form)
+    assert run() == 0, case.output
+    lines = a4.check_a4(case.search_dir(), run_folder=case.runs / "cs4_s1_test")
+    assert [ok for _, ok, _ in lines][:3] == [True, True, True], lines
+    assert "the drill saw it end after" in lines[2][2]
+    events = _events(case.search_dir())
+    [drill] = [e for e in events if e["event"] == "crash_drill"]
+    [ended] = [e for e in events if e["event"] == "crash_drill_ended"]
+    assert ended["pid"] == drill["pid"] and backend.table.killed == [drill["pid"]]
+    assert markers and markers[0].count("- hysys_pid: ") == 2  # the first, G1's restart
+    assert [p for p, e in backend.table.processes.items() if e.threads >= 1] == []
+
+
+@pytest.mark.parametrize("minutes", [3.0, 4.0])
+def test_h1_resumed_after_its_deadline_kills_nothing_more(
+    tmp_path, monkeypatch, minutes
+):
+    import itertools
+
+    case, backend, markers, run = _h1_shape(tmp_path, monkeypatch, "cache")
+    ticks = itertools.count(0.0, 10.0)  # every reading of the wall clock 10 s later
+    assert run(wall=lambda: next(ticks), deadline_min=minutes) == 6, case.output
+    assert run() == 0, case.output  # the same command again
+    kinds = _kinds(case.search_dir())
+    assert kinds.count("crash_drill") == 1 and len(backend.table.killed) == 1
+    crashed = [r for r in case.rows() if r.get("g1_events")]
+    assert len(crashed) == 1
+    assert crashed[0]["g1_events"][-1]["outcome"] == "reopened"
+    assert [p for p, e in backend.table.processes.items() if e.threads >= 1] == []
 
 
 def test_the_switch_ends_a_run_whose_crash_the_model_did_not_decide(tmp_path):

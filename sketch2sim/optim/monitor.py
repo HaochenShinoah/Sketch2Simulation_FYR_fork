@@ -512,7 +512,8 @@ class CrashDrill:
         clock = self._clock or getattr(session, "_clock", None) or time.monotonic
         sleep = self._sleep or getattr(session, "_sleep", None) or time.sleep
         wait_s = float(getattr(session, "kill_wait_s", 30.0))
-        give_up = clock() + wait_s
+        begun = clock()
+        give_up = begun + wait_s
         while not _own_gone(census(session.processes), pid, started):
             if clock() >= give_up:
                 raise SessionError(
@@ -520,6 +521,17 @@ class CrashDrill:
                     "after the kill; end it in the Task Manager"
                 )
             sleep(self.poll_s)
+        try:  # the census saw it gone: the evidence that the drill ended it (review H1)
+            events.append(
+                {
+                    "event": "crash_drill_ended",
+                    "pid": pid,
+                    "started": started,
+                    "wait_s": round(max(0.0, clock() - begun), 3),
+                }
+            )
+        except Exception as error:  # noqa: BLE001 - a log line never stops the drill
+            observer._fault("crash_drill_ended line", error)
         return True
 
 

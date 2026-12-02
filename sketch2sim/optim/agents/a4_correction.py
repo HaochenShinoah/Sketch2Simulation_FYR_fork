@@ -855,13 +855,22 @@ def _converged(row: Mapping[str, Any]) -> bool:
 
 
 def _budget(folder: Path, search: Mapping[str, Any]) -> int | None:
+    """The solve budget: the engine's stop limits, its configuration, or, for an arm
+    without the engine's record (a baseline arm, the crash-only smoke H1), the plan of
+    the drill that the launcher writes into ``paper_summary.json``."""
     limits = search.get("stop_limits")
     if isinstance(limits, Mapping) and isinstance(limits.get("solve_budget"), int):
         return int(limits["solve_budget"])
-    config = folder / "optimizer_config.json"
-    if config.exists():
-        value = _read_json(config).get("solve_budget")
-        if isinstance(value, int):
+    for name, path in (
+        ("optimizer_config.json", ("solve_budget",)),
+        ("paper_summary.json", ("crash_drill", "budget")),
+    ):
+        if not (folder / name).exists():
+            continue
+        value: Any = _read_json(folder / name)
+        for key in path:
+            value = value.get(key) if isinstance(value, Mapping) else None
+        if isinstance(value, int) and not isinstance(value, bool):
             return value
     return None
 
@@ -912,7 +921,12 @@ def check_a4(
             key=lambda r: r.get("eval_id", 0),
         )
         events = _read_lines(folder / EVENTS_FILE)
-        search = _read_json(folder / "search.json")
+        # a baseline arm writes no engine record: its lines then read what there is
+        search = (
+            _read_json(folder / "search.json")
+            if (folder / "search.json").exists()
+            else {}
+        )
     except (OSError, ValueError) as error:
         why = f"the search folder cannot be read: {type(error).__name__}: {error}"
         return [(f"A4 line {n}", False, why) for n in range(1, 7)]
@@ -1014,12 +1028,25 @@ def check_a4(
     begun = any(
         e.get("event") == "start" and e.get("pid") == new for e in session_events
     )
+    seen_gone = next(  # the drill's own confirmation (since the review of H1's path)
+        (
+            e
+            for e in events
+            if e.get("event") == "crash_drill_ended" and e.get("pid") == old
+        ),
+        None,
+    )
     results.append(
         (
             "A4 line 3: session log",
             old is not None and new is not None and old != new and ended and begun,
             f"{len(session_events)} session events; the old PID ended: {ended}; the "
-            f"new PID started: {begun}",
+            f"new PID started: {begun}"
+            + (
+                f"; the drill saw it end after {seen_gone.get('wait_s')} s"
+                if seen_gone
+                else ""
+            ),
         )
     )
 
