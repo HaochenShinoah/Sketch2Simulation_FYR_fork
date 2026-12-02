@@ -1,4 +1,4 @@
-State: read `sprint/int-gen-1` at 5da8789 (build of Wed 2 Dec 18:12; detached in `C:\work\wt_c_review_code`; areas 1 and 4 were read at 7446ff5, and each finding was checked again at 5da8789); areas 1, 2, 4 and 6 done, area 3 next (its agent has reported), then area 5; 2026-12-02 18:29 UTC (read with `date -u`).
+State: read `sprint/int-gen-1` at 5da8789 (build of Wed 2 Dec 18:12; detached in `C:\work\wt_c_review_code`; areas 1 and 4 were read at 7446ff5, and each finding was checked again at 5da8789); areas 1, 2, 3, 4 and 6 done, area 5 next; 2026-12-02 18:35 UTC (read with `date -u`).
 
 # REVIEW_C: the outside reviewer's note (machine C)
 
@@ -13,17 +13,42 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Done: area 4 (R5 to R11). A read-only review agent of this session read `acceptance.py`, `gate.py`, `plain_base.py` and `record_check.py` against `ACCEPTANCE.md` line by line at 7446ff5; I checked each of its findings in the code myself, and again at 5da8789 (none of these four files changed). Its table: B1 to B4, M1 to M6, section 3 points 1, 2 and 6, section 4 point 3 (apart from R6), section 5 (apart from R5) and section 8 entries 1 to 4 and 6 are built as written; the reviewer agent cannot change `accepted` or the exit code; `run_case.py` never passes `--bench`; `acceptance.py` holds no case name and no case number.
 - Done: area 2 (at 5da8789; R12, R13). The search list: every number of every line of the three source sheets that is not a specification (cs4 467 lines, its separation section 462, Oracle 3 26 lines; compositions taken number by number; 0 and 1 left out), in four forms: as printed, rounded to 3 and to 4 significant digits, and in the other units of its family (t/h and kg/h; MW, kW and W; bar, kPa and MPa; C and K). Searched as whole numbers, with forms of at least 3 digits, in every `.py`, `.md`, `.csv`, `.json` and `.txt` file under `sketch2sim`, `tools/sprint`, `tools/paper` and `tests/optim` (351 files; not the bench folders of `STRUCTURE.md` section 10, not `sketch2sim/instructions` and `sketch2sim/RAG`), and in every cell of the shipped settings template `sketch2sim/optim/settings/optim_settings.xlsx`. I read each hit on the chain's path and in the agents' texts (`defaults.csv`, `step_defaults.csv`, `handbook_heuristics.csv`, `basis.md`, `reviewer.md`, `builder.md`, `web_search.md`, the system prompts of the reader, the filler, A1 to A4): each is a deadline, a cap, a table or equation number, or a cited handbook value that differs in quantity from the line it matched (for example `UT-10`, fused salt up to 600 C, beside cs4's reactor feed at 600 C; the template's spiral-tube K3 0.243 beside cs4's steam cost 0.243). No comparison-only value of a development case reaches a prompt, a default, a bound or a start value of the chain's code. On the chain's path A1 gets no constraint and the three default objectives (`a1_variables.py:737`); its constraints come only from a skeleton, which is bench only. What the search cannot see: the prompts of a run, which only `prompt_audit.txt` searches (R12). Tests: the hits in tests of general modules are book examples or stand-in fixtures; they go to area 6.
 - Done: area 6 (at 5da8789; R14 to R22). A read-only review agent read the tests of the chain's modules for cases that a wrong implementation would pass (no test was run, by rule); I checked each of its nine findings in the code and the tests myself. Checked with no finding: the no-cs4 audit's test plants a bench import and string tokens and finds each; `check_proposal`'s other refusals; B1 to B5 and the claim's mismatch in `test_acceptance.py`; the basis agent's and the reviewer's refusals; the harness's live flag; `record_check`'s links 1, 2, 3, 5, 6, 10, 12 and 13 and its audit link; the recycle step's cap, drops and order. Not read for time: the tests of `a1_slots`, `a1_variables`, `web_wrapper`, `status`, `free_rounds`, `column_step`, `values_agent` and `case_basis`. The list holds the 20 most serious; R21 and R22 wait below it.
-- Running: none. The area 3 agent (started 17:58 UTC; told at about 18:12 to read the pages only at 14b5602 and to check its findings at 5da8789) reported at about 18:28; its findings enter this note only after I check each in the code.
-- Next: area 3 (check the agent's nine findings at 5da8789); then area 5 (records of `PARTS.md` section 3, read at the head of `origin/sprint/dec7`).
+- Done: area 3 (at 5da8789; R23 to R30). A read-only review agent followed each unit type that the fork's reader can give through the stages. I checked each of its findings in the code myself, by reading; nothing was run. Its table, also by reading only:
+  - These reach every stage: a pump, a steam heater, a cooler, a valve, a tee, a mixer, a tank, a column with a partial condenser, and a reflux drum that the fork folds into its column.
+  - A column with a total condenser stops at `no_top_pressure` with the agents off when the sheet gives its top pressure by part (R25).
+  - A reflux drawn as a line stops at `d0`, and no answer lifts the stop (R23).
+  - A product at the bottom gives a wrong start or `no_heavy_key` (R1).
+  - A stream that the fork skips at one unit ends `d0` with exit 8 (R24).
+  - A bed or a Recycle that D0 adds gets no slot and no stop in the loop (R26).
+  - These are named stops at `basis`: a heat exchanger with two sides, no column or two or more, and every other type without a template.
+
+  The agent found nothing wrong in these (I did not check each): the 13 stop codes of `d0_driver.py` test types and topology, not names; the basis stops `unit_type`, `column_count` and `agent_fallback` write `questions.json` and exit 6 before any model call; a `LoopStop` is caught with `questions.json`; `acceptance.py` and `plain_base.py` hold no type of a case; `screening_sizing.TYPE_KIND` covers every template type and refuses an unknown one; no cs4 name stands in a stop's condition.
+- The list: with area 3, 30 findings are open. The list holds the 20 most serious; the others wait below it, least serious last.
+- Running: none. Both agents (areas 3 and 6, started 17:58 UTC) have reported.
+- Next: area 5 (the records of `PARTS.md` section 3, read at the head of `origin/sprint/dec7`).
 
 ## Findings (the 20 most serious; most serious first)
+
+### R23. blocker: a reflux drawn as a line back to the column is a named stop that nothing can answer, and Oracle 3 meets it at `d0`
+- Where: `sketch2sim/optim/spec_loop/d0_driver.py:156` to 162 (`DrawnRefluxReturn`), 1055 to 1094 (`reflux_returns`), 1140 to 1147 (the stop, before any other check of D0's arguments), 1034 (the question id `q_reflux_return_<column>_<stream>`).
+- Objection: a drawing may show a column's reflux as a line from its top product back to its top through a tee, as most process flow diagrams do. Then `d0` stops with `drawn_reflux_return`. The condition is general (topology only), and the stop is named. But no stage reads the answer to its question, and the class's own text says the handling "waits for the advising session's ruling". The pages at 14b5602 hold no ruling, so such a drawing cannot reach an accepted base case. Oracle 3, the one development case that is not cs4, is such a drawing. Its fork build reads the reflux as T-101 → S7 → "Reflux split" → S8 → T-101 (C-R's request 4, `REHEARSALS.md` at 82ce4b1, line 22), so its later stages cannot pass `d0` from that fork folder. I may not know whether a test's drawing draws its reflux this way.
+- Evidence: `returns = reflux_returns(build)`, then `if returns: raise DrawnRefluxReturn(...)`; `grep -rn q_reflux_return sketch2sim tools` finds only the question's own line; `git grep -i "reflux return" origin/sprint/dec7 -- docs/optimization/sprint/` finds nothing. Found by the area 3 agent; checked by me (read only; nothing run).
+- Owner: the advising session (the ruling); then B-S1 (`d0_driver.py`).
+- Request: advising session, answer C-R's request 4 before the tests. Then B-S1 folds such a return into the column's own reflux in the reader of the fork's build, as C-R's option (a) says: the returned stream is no feed, and the tee's onward stream carries the top product. Find the return by topology, as `reflux_returns` does, and test it on a stand-in whose names are not Oracle 3's.
 
 ### R1. should fix: the column's start assumes the product leaves at the top
 - Where: `sketch2sim/optim/spec_loop/stage.py:815` (`keys_of`), with `spec_loop/templates.py:470` (`start_pair`) and `spec_loop/column_step.py:192` (`fallback_params`); `case_basis.py:17` (the column rules take every `x` as the light key's fraction).
 - Objection: the start pair takes the product component as the light key that goes overhead: the heavy key is "the component that boils next above it", and the distillate rate is D = F z / x_D. A product drawn at the bottom gets either the named stop `no_heavy_key` (whenever the product is the heaviest component, as in any binary column whose heavier component is the product) or a start that sends the product's whole flow overhead. D0 traces the right draw (`d0_driver.py:962`, `_column_draw`), and since 5da8789 the fork build's reader also keeps each column product's role (`d0_driver.py:552` to 555), but the start never reads either. The heavy key is also chosen among all components of the case, not among those in the column's feed. Severity: a blocker for any test whose product leaves at the bottom; I may not read the tests to tell.
-- Evidence: read `stage.py` 815 to 861 and 1145 to 1199 (`keys_of(component, boiling)`, then `start_proposals(..., x_distillate=purity, ...)`); `templates.py` 470 to 491; `column_step.py` 192 to 220; `d0_driver.py` 962 and 1225 to 1250 at 5da8789 (each D0 specification carries its `draw`). A grep of `stage.py` for `draw`, `bottom` and `role` finds nothing on the start's path. All three development cases take the product overhead (cs4 and its separation section: benzene; Oracle 3: n-Pentane, stream `10`, its lightest component), so no run has met a bottoms product.
+- Evidence: read `stage.py` 815 to 861 and 1145 to 1199 (`keys_of(component, boiling)`, then `start_proposals(..., x_distillate=purity, ...)`); `templates.py` 470 to 491; `column_step.py` 192 to 220; `d0_driver.py` 962 and 1225 to 1250 at 5da8789 (each D0 specification carries its `draw`). A grep of `stage.py` for `draw`, `bottom` and `role` finds nothing on the start's path. All three development cases take the product overhead (cs4 and its separation section: benzene; Oracle 3: n-Pentane, stream `10`, its lightest component), so no run has met a bottoms product. The area 3 agent found the same on its own (its finding 2).
 - Owner: B-S1 (`stage.py`, `templates.py`, `column_step.py`); C-CB if `case_basis.py`'s rules are to take a bottoms key.
 - Request: B-S1, read the side of the product's draw (the column product role that `_column_draw` reaches) into the start pair. For a product at the bottom, take the product as the heavy key, the next lighter component of the column's feed as the light key, and the distillate from the light key's balance; or, until that rule exists, make "product at the bottom" its own named stop with a question. Add a stand-in test: a binary column whose heavier component is the product, which today's start fails.
+
+### R26. should fix: the loop has no stop for a unit that has no template, and R-S1's steps have no caller in the chain
+- Where: `sketch2sim/optim/spec_loop/values_agent.py:278` and 279 (`for slot in TEMPLATES.get(unit.hysys_type, ())`); `spec_loop/status.py:134` (`solved`); `spec_loop/step_calls.py` (no module of the chain imports it); `spec_loop/stage.py:1462` to 1470 (the export reads the beds only from `steps/*_reaction.json`).
+- Objection: D0 may add a bed by substitution (`pfreactorop`) or a Recycle for a tear. Neither gets a value slot or a stop: `instances_for` skips any type without a template, and the loop's pass test reads only unknown streams and unconverged columns. At 5da8789 no module of the chain imports `step_calls`, `reaction_step` or `recycle_step`; only the probes under `tools/hysys_probes` do. So nothing stops a case with a reactor or a Recycle. Its beds are never sized, and `physical.json` lists none. It runs on to the loop's limit (exit 12, `limit_reached`) or to the checker's B2 (exit 13), with no named stop. `PARTS.md` P7 and P9 plan the steps on whole cs4 from Friday.
+- Evidence: the lines above. `grep -rn "step_calls\|reaction_step\|recycle_step" --include=*.py sketch2sim tools` finds, outside the three modules, only `tools/hysys_probes`. The path to exit 12 or 13 is reasoned from the code, not run. Found by the area 3 agent; checked by me.
+- Owner: B-S1, with R-S1.
+- Request: B-S1, wire `step_calls` into `run_loop_stage`. Until then, make any unit of the case that has neither a template nor a step a named `LoopStop` before round 0.
 
 ### R5. should fix: a base whose only gate label is `balance` is not searchable, against `ACCEPTANCE.md` section 3, point 4
 - Where: `sketch2sim/optim/acceptance.py:1154`; `plain_base.py:922` and `:996`.
@@ -52,6 +77,27 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Evidence: read `run_search.py` 758 to 799; `metrics_engine.py` 1239 to 1250, 1799 to 1830, 2024 to 2057, 2500 to 2521. `sketch2sim/optim/cost_engine.py` does not exist at 5da8789; A-S2's step (0) (3ae71ef, the manifest's utilities in `screening_sizing.py`) is in.
 - Owner: A-S2 (19.3 D1 and D2); A-S1 (19.3 D3).
 - Request: tracked by amendment 19, 19.3, steps (2) to (4). A-S2, land `cost_engine.py` and E1's admission by scope; A-S1, point `_default_engine` at it. Until then, every `PARTS.md` row that runs the search says that its engine is a bench module.
+
+### R25. should fix: the code's own mapping ignores a column's pressure that the sheet gives by part, so with the agents off such a sheet stops at `no_top_pressure`
+- Where: `sketch2sim/optim/spec_loop/case.py:382` to 385 (the top pressure only from the overhead stream), 390 (a drum located as a unit), 401 to 411 (a value located on a column maps only as `pressure_drop`); `spec_loop/stage.py:1123` to 1128 (`fallback_fill` from `mapped.by_slot`) and 1180 and 1181 (`no_top_pressure`).
+- Objection: `ANSWERS_FORMAT.md` (at 14b5602, line 26) lets a value sit on a column's `part`: top, bottom, condenser or reboiler. The mapping never reads `part`, so a pressure given at the column's top, bottom or condenser has no slot. The top pressure is filled only from an overhead-vapour stream (cs4's partial-condenser layout) or from a drum drawn as a unit. Oracle 3 gives T-101's three pressures by part (a14 top, a15 bottom, a16 condenser). With the agents off, or after a fallback of the filler, its loop stops at `no_top_pressure`. With the agents on, the slot is filled only if the filler, which gets the whole sheet (`stage.py:1108` to 1116), maps a14 itself.
+- Evidence: `if key and key == overhead_key and quantity == "pressure":`; `if case.drum and label == case.drum and loc.get("kind") == "unit":`; `and loc.get("kind") == "unit"`; Oracle 3's `answers.json` at 82ce4b1, entries a14 to a16. Found by the area 3 agent; checked by me.
+- Owner: B-S1.
+- Request: B-S1, map `kind: column` with part `top` or `bottom` to `<column>:top_pressure` and `bottom_pressure`, and part `condenser` to the top pressure through the condenser's pressure drop. Add a stand-in test.
+
+### R24. should fix: a stream that the fork leaves unattached at one unit ends `d0` with exit 8, not with a named stop
+- Where: `sketch2sim/optim/spec_loop/d0_driver.py:557` (the fork's `skip()` goes into `build.skips`, which nothing reads); `sketch2sim/optim/completion.py:692` to 700 (`name_map`); `spec_loop/__main__.py:982` to 984.
+- Objection: the fork's `skip(unit, stream, reason)` leaves a stream of the unit view unattached at one unit. Each of its three reasons is a port shortage at that unit (`sketch2sim/instructions/hysys_template_base.py:217` to 221). The IR still lists the stream at both ends. So `name_map` finds the stream by its other end, then raises `NameResolutionError` ("which one of its units does not list"). D0 logs this as `d0_error` and ends with exit 8, with no `questions.json`. Only a stream that no unit lists is taken as unattached. D0 has read the skip before HYSYS opens, and drops it.
+- Evidence: `build.skips.append(...)` is the only use of `skips`; the sides of `name_map` come from the IR's `to_unit` and `from_unit` (`completion.py:621` to 627); `except CompletionError as error: log("d0_error", ...)`, then `code = EXIT["error"]`. Read only; not run. Found by the area 3 agent; checked by me.
+- Owner: B-S1.
+- Request: B-S1, when `build.skips` is not empty, stop D0 by name before HYSYS opens, with a question that gives the unit, the stream and the fork's reason. Add a stand-in test.
+
+### R28. should fix: a sheet that gives a column fewer than 10 stages is refused at `basis` with exit 2
+- Where: `sketch2sim/optim/agents/basis_agent.py:101` (`SHEET_BASIS = "trays"`), 553 to 558; `sketch2sim/optim/spec_loop/defaults.csv:12` and 13 (`COLUMN-STAGES-MIN` 10, `COLUMN-STAGES-MAX` 100).
+- Objection: a stage count that the sheet gives is the user's input. Outside 10 to 100 it is refused, with exit 2 and no `questions.json`. The floor's own source says "easy separations, fewer than 10 equilibrium stages", so a short column is a real column. The row's note calls the use of the book's bound as a range end "this table's choice". The sheet's count is also taken as trays (`SHEET_BASIS`), while the bound counts equilibrium stages.
+- Evidence: `if stages is not None and not low <= stages["value"] <= high: raise BasisInputError(...)`; `except BasisInputError ...: return EXIT["refused"]` (lines 1334 to 1336). Found by the area 3 agent; checked by me.
+- Owner: B-S2 (`basis_agent.py`); B-S1 (`defaults.csv`).
+- Request: B-S2, take a count that the sheet gives as it stands, or make a count outside the range a named stop with a question until the advising session rules on the floor.
 
 ### R14. should fix: the spec_loop tests run on cs4's separation section from the bench hand sheet, so a stage written for cs4 passes them
 - Where: `tests/optim/b_s1_helpers.py:42` to 92 (`UNITS`, `STREAMS`, `CONNECTIONS`) and `:455` to 467 (`crop_basis_block` reads `oracle2/answers.json`); `tests/optim/fake_spec_flowsheet.py:44` to 58; `tests/optim/test_spec_loop_stage.py:37`, 168 to 172, 257, 279, 290 to 296; `tests/optim/test_spec_loop_d0_driver.py:27`, 116 to 131, 432 to 434. Code: `sketch2sim/optim/spec_loop/stage.py:815` (`keys_of`); `spec_loop/d0_driver.py:962` (`_column_draw`).
@@ -123,12 +169,21 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Owner: R-S1 (`reaction_step.py` and its tests); B-S1 owns the door.
 - Request: R-S1, run one reaction-step test and one recycle-step test through `writer.LoggedBlock` on the fake, or give `FakeBlock` the door's checks of the hold and of the record.
 
-### R3. note: a liquid-phase or reversible reaction is a named stop that `STRUCTURE.md` section 11 does not state
-- Where: `sketch2sim/optim/reaction_step.py:302` (`GAS_REGIMES`), `:304` (rate per bed or reactor volume only), `:318` (one frequency factor and one activation term per set), `:353` (`phase=VAPOUR_PHASE`); `design_basis.py:430` (`regime` is `homogeneous_gas`, `heterogeneous_catalytic` or `unknown`).
-- Objection: the reaction step builds only forward power laws in the gas phase: a liquid-phase reaction, a reaction rate given per catalyst mass or void volume, or a law with a reverse term stops with a question. That is a named stop, not a silent skip, but section 11, item 3 says only "kinetics that the user gives, in plug-flow beds", so a reader of the paper would not know that cs4's kind of reaction (gas phase, catalytic, irreversible) is the only kind the step builds.
-- Evidence: read `reaction_step.py` 40 to 70 and 296 to 354; `design_basis.py` 424 to 470.
-- Owner: R-S1 (`reaction_step.py`); the advising session for `STRUCTURE.md` section 11.
-- Request: advising session, add to `STRUCTURE.md` section 11, item 3: "gas phase only; forward power laws only; rate per bed or reactor volume only (`reaction_step.build_law`)".
+### R27. should fix: the public stop record gives every stop of `d0` and of the loop the same class
+- Where: `tools/sprint/run_case.py:984` to 1013 (`error_class_and_code`), 1016 to 1021 (`public_record`), 287 to 300 (`SPEC_LOOP_EXITS`, `BASIS_EXITS`).
+- Objection: a named stop leaves no traceback, so its class is its exit's name ("named_stop", "stop_b" or "refused"), and its place is the stage's module with no line. `d0` and `loop` share one module, so one class covers every stop of D0 and of the loop. Rule 17 (`RULES.md` at 14b5602, line 85) lets a build session write a fix after a test stops only when a stand-in test or a development run "shows the same error class". With a class this coarse, almost any stop meets that condition. The record also does not say which stop the test met.
+- Evidence: `klass = EXIT_NAMES.get(stage, {}).get(result.exit_code, "exit_unknown")`; `code = CHILD_MODULE.get(result.child, RUN_CASE)`. `run_case.py` never opens a `questions.json`: its only `answers_to_questions` is the sheet's (line 798). Each stage writes the stop's code into its record (`"stop": stop.code`, `stage.py:1021`, `d0_driver.py:1406`). Found by the area 3 agent; checked by me.
+- Owner: C-R.
+- Request: C-R, add the stop's code to the class, for example `named_stop:drawn_reflux_return`. It is a word of the code, not a number of the case.
+
+### R30. note: most named stops ask questions that no stage reads back
+- Where: `sketch2sim/optim/agents/basis_agent.py:120` to 129 (the question ids and their text); `spec_loop/d0_driver.py:1034` and D0's other `q_*` ids (1164, 1180, 1218, 978); `spec_loop/answers.py:352` to 354.
+- Objection: an answer under `answers_to_questions` is read back by its id only for the package and for a column's stages and feed stage, at `basis`. Other questions have no reader: the basis questions on tears, a substitution, the column count and a unit's type, and D0's `q_unit_*`, `q_columns`, `q_column_feeds_*`, `q_draw_*` and `q_reflux_return_*`. `answers.py` takes those entries only as located values. So these stops end a case for good, though their `questions.json` asks for an answer. An answer added after a test's failure (`USER_SHEET.md` section 6) cannot lift them. Point 7 (b) of that section (where such an answer goes) is still not decided at 14b5602; Haochen decides it before Sat 20:00.
+- Evidence: the basis text reads "the others have no place in `s2s-answers-1` yet (section 6, point 7 (b))"; `answers.py` reads `yield f"answers_to_questions[{i}]", item["answer"]`; `USER_SHEET.md` at 14b5602, line 144. Found by the area 3 agent; checked by me.
+- Owner: the advising session (7 (b)); B-S2 and B-S1.
+- Request: advising session, decide 7 (b), or let `questions.json` mark these stops as ones that no answer can lift.
+
+## Below the twenty (least serious; each moves up when a place frees)
 
 ### R4. note: the basis instruction picks cs4's bed arrangement from the reactor's inlet pattern
 - Where: `sketch2sim/optim/agents/instructions/basis.md:26`.
@@ -136,6 +191,20 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Evidence: read `basis.md` lines 21 to 31; `completion.py` 1372 to 1480. `KNOWLEDGE_FLOW.md` item 8 says the menu was made for cs4, not that the instruction picks from it by pattern.
 - Owner: B-S2 (`basis.md`); the advising session (`KNOWLEDGE_FLOW.md`, `PROMPT_READING.md`).
 - Request: B-S2, give `basis.md` a line for a reactor with several feeds and no cold shot. Advising session, say in `KNOWLEDGE_FLOW.md` item 8, and in `PROMPT_READING.md` when it is written, that `basis.md` line 26 fixes the bed count from the inlet pattern.
+
+### R29. note: a unit outside the closed lists can reach the chain typed by its ports, and pass every stage
+- Where: `sketch2sim/optim/agents/basis_agent.py:1207` and 1208 (the `unit_type` stop reads only the type that the fork chose); `sketch2sim/instructions/instantiation_instructions_simple_v5.txt:116` to 121.
+- Objection: the fork's instructions type an unknown unit by its ports. One in and two out is a separator; N in and one out is a mixer; one in and one out is a heater, a valve or a separator. So a unit that no closed list holds can arrive as a flash drum or a mixer, and the stop of `STRUCTURE.md` section 1 never sees it. The fork is frozen (rule 10).
+- Evidence: `outside = {u: t for u, t in record.types.items() if t not in buildable}`; the instructions read "Unknown equipment: do NOT invent a type. Decide by topology:". I did not check whether the fork's record marks a unit typed this way. Found by the area 3 agent; checked by me.
+- Owner: the advising session; B-S2.
+- Request: advising session, rule whether a unit typed by its ports counts as outside the closed lists. B-S2, if the fork's record marks such a unit, stop on it by name.
+
+### R3. note: a liquid-phase or reversible reaction is a named stop that `STRUCTURE.md` section 11 does not state
+- Where: `sketch2sim/optim/reaction_step.py:302` (`GAS_REGIMES`), `:304` (rate per bed or reactor volume only), `:318` (one frequency factor and one activation term per set), `:353` (`phase=VAPOUR_PHASE`); `design_basis.py:430` (`regime` is `homogeneous_gas`, `heterogeneous_catalytic` or `unknown`).
+- Objection: the reaction step builds only forward power laws in the gas phase: a liquid-phase reaction, a reaction rate given per catalyst mass or void volume, or a law with a reverse term stops with a question. That is a named stop, not a silent skip, but section 11, item 3 says only "kinetics that the user gives, in plug-flow beds", so a reader of the paper would not know that cs4's kind of reaction (gas phase, catalytic, irreversible) is the only kind the step builds.
+- Evidence: read `reaction_step.py` 40 to 70 and 296 to 354; `design_basis.py` 424 to 470.
+- Owner: R-S1 (`reaction_step.py`); the advising session for `STRUCTURE.md` section 11.
+- Request: advising session, add to `STRUCTURE.md` section 11, item 3: "gas phase only; forward power laws only; rate per bed or reactor volume only (`reaction_step.build_law`)".
 
 ### R13. note: the settings catalogue names cs4, and every workbook made from the template carries the word
 - Where: `sketch2sim/optim/settings/catalogue.py:1179` (`_col("scope", "text", "The equipment scope, e.g. cs4.", True)`); the shipped template `sketch2sim/optim/settings/optim_settings.xlsx`, sheet `readme`, cell H163.
@@ -177,8 +246,6 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Owner: A-S1.
 - Request: A-S1, name the tests that need a cs4 row, and give the others the template and made-up names.
 
-## Below the twenty (least serious; each moves up when a place frees)
-
 ### R21. note: `check_proposal`'s refusal of a proposal with no reference has no failing test
 - Where: `sketch2sim/optim/spec_loop/proposals.py:155` to 158; `tests/optim/test_spec_loop_templates.py:107` to 170 (`test_each_fault_is_reported`).
 - Objection: a `check_proposal` without the check passes every test. Only the door's own refusal of an empty ref is tested (`test_spec_loop_writer_status.py:1378` to 1381).
@@ -195,5 +262,6 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 
 ## Answered or moved
 
+- From the area 3 agent: its finding 2 (a product at the bottom) is R1; its note on `metrics_engine.py` (cs4 names on the search's path) is R2.
 - From the area 4 agent: the three benchmark rules in `acceptance.py` (M4 the worse of its two parts; M1 the worse of its two parts for a case with no reaction; CONVERGED ONLY yes on a sign `fail` of M4, lines 1037, 1076 to 1078 and 1120 to 1124) ran ahead of `ACCEPTANCE.md` at c75f8ad. Answered: `ACCEPTANCE.md` at 14b5602 holds them (section 2, M1 and M4; section 3, point 2; section 8, entry 6; amendment 19A, C7), and 7446ff5 holds d87a0fb. Left: the code's comments cite "ACCEPTANCE.md, section 8; amendment 19"; they could cite entry 6 and 19A.
 - From the area 4 agent, too small for the list (A-S1): the module text of `acceptance.py` (lines 29 to 31) still says the weight rule waits for Haochen's word, which section 8, entry 3 records at 15:53; a wall deadline inside a read block ends with exit 4 (`SessionTimeout`), not 11.
