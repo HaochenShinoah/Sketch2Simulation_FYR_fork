@@ -499,7 +499,7 @@ class Chain:
             "format": "s2s-basis-block-1", "package": "Pkg", "block": block, "required": ["Benzene"],
             "columns": {}, "call_id": "call-basis",
             "choices": [{"what": "package", "value": "Pkg", "reason": "stand-in", "source": "llm", "call_id": "call-basis"}],
-            "inputs": {"answers": ans, "reactions": None},
+            "inputs": {"answers_sha256": ans, "reactions_sha256": None},
         })
         d0 = dict(h.D0_RECORD)
         d0["inputs"] = {"hashes": {"completion_block": read_block(block).sha256}}

@@ -1389,9 +1389,9 @@ def export_chain(
         recorded = (command_inputs.get(name) or {}).get("sha256")
         if digest is not None and recorded != digest:
             problems.append(f"link 2: run_case_command.json records another {name}")
-    basis_hashes = set(map(str, (basis_block.get("inputs") or {}).values()))
-    for name in ("answers", "reactions"):
-        if sheet[name] is not None and sheet[name] not in basis_hashes:
+    basis_inputs = basis_block.get("inputs") or {}
+    for name in ("answers", "reactions"):  # the block's names (B-S2): <name>_sha256, null when absent
+        if basis_inputs.get(f"{name}_sha256") != sheet[name]:
             problems.append(f"link 2: the basis block was made from another {name}")
     if acc_inputs.get("answers_sha256") != sheet["answers"]:
         problems.append("link 2: the checker judged with another answers file")

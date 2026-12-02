@@ -724,6 +724,17 @@ def _rewrite(attribute, data):
     return lambda r, c: _w(getattr(c, attribute), data)
 
 
+def _block_input(**values):
+    """Change an entry of the basis block's ``inputs`` (B-S2's names) after the export."""
+
+    def damage(r, c):
+        data = json.loads(c.basis.read_text(encoding="utf-8"))
+        data["inputs"].update(values)
+        c.basis.write_text(json.dumps(data), encoding="utf-8")
+
+    return damage
+
+
 @pytest.mark.parametrize(
     ("damage", "link_id", "words"),
     [
@@ -734,6 +745,8 @@ def _rewrite(attribute, data):
         (lambda r, c: (c.run / "fork" / "fork_input.json").write_text("{}", encoding="utf-8"), 1, "fork_input.json"),
         (_rewrite("image", b"another drawing"), 1, "does not hash to plain_base.json's image.sha256"),
         (_rewrite("answers", {"another": "sheet"}), 2, "answers: the file does not hash"),
+        (_block_input(answers_sha256="0" * 64), 2, "basis_block.json's inputs.answers_sha256 names another file"),
+        (_block_input(unit_view_sha256="0" * 64), 3, "basis_block.json: inputs.unit_view_sha256 is not the fork record's"),
         (lambda r, c: (c.run / "fork" / "logs" / "step7_unit_view.json").write_text("{}", encoding="utf-8"), 3, "unit_view"),
         (lambda r, c: (c.run / "fork" / "outputs" / "drawing.hsc").write_bytes(b"x"), 3, "inputs.hashes.case"),
         (lambda r, c: c.basis.write_text(c.basis.read_text(encoding="utf-8") + " ", encoding="utf-8"), 4, "another basis_block.json"),

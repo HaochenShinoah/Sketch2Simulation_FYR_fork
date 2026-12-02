@@ -717,6 +717,15 @@ STAGE_RESULTS = (
 FORK_CASES = Path("fork") / "outputs"
 UNIT_VIEW = Path("fork") / "logs" / "step7_unit_view.json"
 TOPOLOGY = Path("fork") / "logs" / "step9_topology.json"
+BUILD_SCRIPT = FORK_CASES / "hysys_combined_latest.py"
+BLOCK_FORK_FILES = (
+    ("unit_view_sha256", UNIT_VIEW),
+    ("topology_sha256", TOPOLOGY),
+    ("fork_input_sha256", Path("fork") / "fork_input.json"),
+    ("build_script_sha256", BUILD_SCRIPT),
+)
+"""The fork's files that the basis block's ``inputs`` names (STRUCTURE.md 4.3; the names
+as B-S2 writes them): each, when named, must hash to the file (null: no such file)."""
 _HEX = re.compile(r"\b[0-9a-f]{64}\b")
 
 
@@ -933,14 +942,14 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
 
     # link 2: the user sheet, in each record that names a file of it
     problems = []
-    named = {str(v) for v in (chain.basis.get("inputs") or {}).values() if v}
+    block_inputs = chain.basis.get("inputs") or {}
     for name in SHEET_FILES:
         digest = _sha(chain.input_path(name))
         recorded = sheet.get(f"{name}_sha256")
         if digest != recorded:
             problems.append(f"{name}: the file does not hash to handover.json's chain.user_sheet entry")
-        if name != "workbook" and recorded and recorded not in named:
-            problems.append(f"{name}: basis_block.json names another file")
+        if name != "workbook" and block_inputs.get(f"{name}_sha256") != recorded:
+            problems.append(f"{name}: basis_block.json's inputs.{name}_sha256 names another file")
         if f"{name}_sha256" in taken and taken.get(f"{name}_sha256") != recorded:
             problems.append(f"{name}: acceptance.json names another file")
     out.append(_link(2, "the user sheet", problems))
@@ -957,6 +966,9 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
     for key, rel in (("unit_view", UNIT_VIEW), ("topology", TOPOLOGY)):
         if f"{key}_sha256" in taken and taken[f"{key}_sha256"] != _sha(chain.run / rel):
             problems.append(f"acceptance.json: {key}_sha256 is not the fork record's {rel.as_posix()}")
+    for key, rel in BLOCK_FORK_FILES:  # the basis block names them too (B-S2's names)
+        if key in block_inputs and block_inputs[key] != _sha(chain.run / rel):
+            problems.append(f"basis_block.json: inputs.{key} is not the fork record's {rel.as_posix()}")
     out.append(_link(3, "the fork record", problems))
     problems = []
     basis_file = chain._file("basis", "basis_block.json")
