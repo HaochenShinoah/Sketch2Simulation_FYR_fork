@@ -61,6 +61,7 @@ column_flowsheet,EquilibriumError,get,verified
 column_flowsheet,FeedColumnStages.Names,get,verified
 column_flowsheet,FeedStreams.Item,get,negative
 column_flowsheet,FeedStreams.Item,get,verified
+column_flowsheet,FeedStreams.Names,get,verified
 column_flowsheet,HeatSpecError,get,verified
 column_flowsheet,IsValid,get,verified
 column_flowsheet,LiquidMoleFractions,get,tlb
@@ -172,6 +173,7 @@ conversion_reactor,RxnPercentConversionValue,get,verified
 conversion_reactor,VapourProduct,get,verified
 conversion_reactor,VesselType,get,tlb
 conversion_reactor,VolumeValue,put,tlb
+cooler,FeedStream,put,verified
 cooler,PressureDrop.GetValue,call,verified
 cooler,PressureDrop.SetValue,call,verified
 cstr,Volume.SetValue,call,negative
@@ -295,6 +297,8 @@ material_stream,Temperature.GetValue,call,verified
 material_stream,Temperature.SetValue,call,negative
 material_stream,Temperature.SetValue,call,verified
 material_stream,VapourFraction.Value,get,verified
+material_stream,name,get,verified
+material_stream,name,put,verified
 mixer,Feeds.Add,call,verified
 mixer,Feeds.Remove,call,verified
 mixer,Product,put,verified
@@ -438,6 +442,8 @@ spreadsheet,Cell,get,tlb
 spreadsheet,Exports,get,tlb
 spreadsheet,Imports,get,tlb
 spreadsheet,MoveCell,call,tlb
+tee,FeedStream,put,verified
+tee,Products.Add,call,verified
 tee,SplitsValue,get,verified
 tee,SplitsValue,put,negative
 tee,SplitsValue,put,verified
