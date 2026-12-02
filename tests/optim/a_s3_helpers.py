@@ -269,6 +269,64 @@ class FakeHarness:
         self.records.setdefault(call_id, []).append(dict(outcome))
 
 
+class RecordingHarness(FakeHarness):
+    """The fake harness, writing in ``ctx.log_dir`` the files that B-S2's harness writes
+    there (``model_pin.json``, ``llm_calls.jsonl``, ``A4_<call_id>.json``), with ``live``
+    false: no model is called, so ``check_a4``'s line 4 finds no live try."""
+
+    MODEL = "stand-in-model"
+
+    def run_agent(self, *, ctx: Any, **kwargs: Any) -> Any:
+        import json
+        from pathlib import Path
+
+        outcome = super().run_agent(ctx=ctx, **kwargs)
+        log = Path(ctx.log_dir)
+        log.mkdir(parents=True, exist_ok=True)
+        pin = log / "model_pin.json"
+        if not pin.exists():
+            entry = {"model": self.MODEL, "effort": "low", "max_output_tokens": 16000}
+            pin.write_text(
+                json.dumps(
+                    {"agents": {"A4": {**entry, "deadline_s": 120.0, "live": False}}}
+                ),
+                encoding="utf-8",
+            )
+        with open(log / "llm_calls.jsonl", "a", encoding="utf-8") as handle:
+            for n, result in enumerate(self.calls[-1]["outcomes"], start=1):
+                line = {
+                    "call_id": outcome.call_id,
+                    "agent": "A4",
+                    "try": n,
+                    "outcome": result,
+                    "live": False,
+                    "requested_model": self.MODEL,
+                }
+                handle.write(json.dumps(line) + "\n")
+        record = {
+            "agent": "A4",
+            "call_id": outcome.call_id,
+            "source": outcome.source,
+            "fallback_reason": outcome.fallback_reason,
+            "tries": outcome.tries,
+            "live": False,
+        }
+        (log / f"A4_{outcome.call_id}.json").write_text(json.dumps(record), "utf-8")
+        return outcome
+
+    def record_outcome(
+        self, ctx: Any, call_id: str, outcome: Mapping[str, Any]
+    ) -> None:
+        import json
+        from pathlib import Path
+
+        super().record_outcome(ctx, call_id, outcome)
+        path = Path(ctx.log_dir) / f"A4_{call_id}.json"
+        record = json.loads(path.read_text("utf-8"))
+        record["action_outcome"] = dict(outcome)
+        path.write_text(json.dumps(record), "utf-8")
+
+
 def answer(action: str = "continue", **kwargs: Any) -> dict[str, Any]:
     """A well-formed answer of A4's schema (every key present)."""
     out = {

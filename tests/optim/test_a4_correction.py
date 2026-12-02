@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -32,6 +33,7 @@ from .a_s3_helpers import (
     FakeEvaluator,
     FakeHarness,
     FakeSession,
+    RecordingHarness,
     ScriptedDecider,
     answer,
     at_fraction,
@@ -1982,3 +1984,102 @@ def test_a_row_that_breaks_the_scan_on_a_resume_is_a_fault_not_a_stop(tmp_path):
     assert any("scan of row 2" in p for p in observer.problems)
     observer.wrap(evaluator.evaluate)(request())
     assert len(evaluator.calls) == 1
+
+
+# -- through A-S1's launcher (brief step 6, on stand-ins) ------------------------------------------
+#
+# These run A-S1's ``run_search.run`` (its step 7 seam, ``origin/sprint/a-s1-launcher`` at
+# e4f8e48) with the agents on: A-S1's stand-ins of A1 to A3 (``StubAgents``), the real
+# observer, drill and A4 of this stream, and a fake model (``RecordingHarness``). They
+# are skipped where the launcher is not in the tree (this branch before merge 1) and run
+# on the integration tree and after the re-cut.
+
+
+def _through_launcher(tmp_path, harness, *, budget, drill_after, failing=()):
+    rs = pytest.importorskip("sketch2sim.optim.run_search")
+    trs = pytest.importorskip("tests.optim.test_run_search")
+    s1 = pytest.importorskip("tests.optim.a_s1_helpers")
+    case = trs.Case(tmp_path, budget=budget)
+    standin = s1.StandIn(fake.FakeHysys(post_kill="unavailable"))
+    backend = standin.backend
+
+    def make_observer(**kwargs):
+        observer = monitor.A4Observer(**kwargs)
+        if failing:  # the stand-in's points of these search rows fail (a cluster)
+            observed = observer.wrap
+
+            def wrap(evaluate):
+                inner = observed(evaluate)
+
+                def call(request):
+                    n = kwargs["evaluator"].ledger.search_row_count() + 1
+                    region = (fake.Region("column_cap", {}),) if n in failing else ()
+                    backend.regions = region
+                    return inner(request)
+
+                return call
+
+            observer.wrap = wrap
+        return observer
+
+    hooks = rs.A4Hooks(
+        make_observer=make_observer,
+        make_drill=monitor.CrashDrill,
+        make_decider=lambda ctx: a4.make_decider(
+            ctx, run_agent=harness.run_agent, record_outcome=harness.record_outcome
+        ),
+        stop_type=monitor.A4Stop,
+    )
+
+    def make_session(copy_path):
+        """A-S1's stand-in session, with the session's own log where ``copy_session``
+        writes it (``<run>/work/<run id>/session_log.jsonl``, beside the copy)."""
+        session = standin.session(copy_path)
+        log = Path(copy_path).parent / "session_log.jsonl"
+
+        def sink(event, fields):
+            line = {"at": "stand-in", "event": event, **fields}
+            with open(log, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(line, default=str) + "\n")
+
+        session._log_sink = sink
+        return session
+
+    on = {**trs.agents_on(trs.StubAgents()), "a4_hooks": hooks}
+    code = case.run(
+        arm="engine",
+        standin=standin,
+        make_session=make_session,
+        crash_drill_after=drill_after,
+        try_of_record=True,
+        **on,
+    )
+    return code, case, case.runs / "cs4_s1_test"
+
+
+def test_the_switch_ends_a_run_whose_crash_the_model_did_not_decide(tmp_path):
+    bad = answer("restart")  # never offered at a crash trigger: refused three times
+    harness = RecordingHarness(bad, bad, bad)
+    code, case, run = _through_launcher(tmp_path, harness, budget=36, drill_after=20)
+    assert code == 10, case.output  # A4's stop: resumable, not a run of record
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended == (
+        "stop: A4: crash trigger not decided by the model: fallback: rejected_3; "
+        "resumable"
+    )
+    rows = case.rows()
+    assert rows[-1].get("g1_events")  # nothing was solved after the crash row
+    lines = a4.check_a4(case.search_dir(), run_folder=run)
+    assert [ok for _, ok, _ in lines] == [True, True, True, False, True, False]
+
+
+def test_a_fallback_at_a_cluster_does_not_end_a_switched_run(tmp_path):
+    bad = answer("restart", reason="")
+    harness = RecordingHarness(bad, bad, bad, answer("continue"))
+    code, case, run = _through_launcher(
+        tmp_path, harness, budget=36, drill_after=20, failing=(15, 16, 17)
+    )
+    assert code == 0, case.output
+    lines = a4.check_a4(case.search_dir(), run_folder=run)
+    assert [ok for _, ok, _ in lines] == [True, True, True, False, True, True], lines
+    assert "'cluster: rejected_3': 1" in lines[4][2]
