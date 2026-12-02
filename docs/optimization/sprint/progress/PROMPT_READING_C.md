@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 7 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a4_correction.py); items 1–6 done; Reading 1 (c75d50c) done · 2026-12-02 21:37:33 +00:00
+State: Reading 2 · commit 02ebc53 · on item 8 of 14 (sketch2sim\optim\spec_loop\defaults.csv); items 1–7 done; Reading 1 (c75d50c) done · 2026-12-02 21:37:47 +00:00
 
 # Prompt reading, machine C
 
@@ -401,5 +401,15 @@ Last commit that changed it: b1aba99 (the same as in Reading 1)
 Read: SYSTEM_PROMPT (lines 112–121), a plain string; the same text as in Reading 1.
 
 Looked at, not counted: as in Reading 1 ("All metrics are minimized except purity, which is maximized."; knee and TAC-minimal points).
+
+Verdict: no hint found
+
+### Item 7. SYSTEM_PROMPT in sketch2sim\optim\agents\a4_correction.py
+
+Last commit that changed it: ddae775 (the same as in Reading 1)
+
+Read: SYSTEM_PROMPT (lines 387–420) and MAX_REASON (line 341, 300); the same text as in Reading 1.
+
+Looked at, not counted: as in Reading 1 (run control only).
 
 Verdict: no hint found
