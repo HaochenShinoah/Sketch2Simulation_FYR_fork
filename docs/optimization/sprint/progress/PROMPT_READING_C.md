@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.10 (sketch2sim\optim\spec_loop\free_rounds.py); items 1–13 and 14.1–14.9 done; Reading 1 (c75d50c) done · 2026-12-02 21:48:22 +00:00
+State: Reading 2 · commit 02ebc53 · items 1–14 read; on the closing parts of Reading 2 ("Not read", the 9 hints of Reading 1 at 02ebc53, the result); Reading 1 (c75d50c) done · 2026-12-02 21:49:00 +00:00
 
 # Prompt reading, machine C
 
@@ -594,3 +594,15 @@ Read: the constants 52–85 (OUTLET_T_KINDS, OUTLET_P_KINDS, SPEC_WORDS, NOTE_ME
 Looked at, not counted: as in Reading 1 (the variables it makes are cs4's levers but also the usual levers of most flowsheets, and no value comes with them; the only numbers in 90–474 are 0, 1, 2 and 32767; BED_WRITTEN_AS reaches the model only as a flag, written_as_rule, item 14.1).
 
 Verdict: no hint found
+
+#### 14.10 sketch2sim\optim\spec_loop\free_rounds.py
+
+Last commit that changed it: a10539a (the same as in Reading 1)
+
+Read: FreeRounds.ask (510–577: the user message, a JSON of part, pass test, status, checkpoints, steps, step_params, slots, minutes and calls left, menu); ANSWER_SCHEMA (56–116, no descriptions); MENU, STEPS, CALL_LIMIT, FIXED_ORDER, INSTRUCTIONS (44–53: builder.md, item 2); the pass tests whose detail the message carries (867–940). The same text as in Reading 1.
+
+Looked at, not counted: as in Reading 1 (the pass tests check convergence, degrees of freedom, known outlets, "met" and Recycle states, with no threshold; the steps reaction, column and recycle are general names). step_params still comes from the caller (see "Not read" of this reading).
+
+Verdict: no hint found
+
+Item 14 in all: 3 hints (all in basis_agent.py), the same 3 as in Reading 1.
