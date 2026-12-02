@@ -2,7 +2,7 @@
 
 ## RESUME (a fresh session, under any account, starts here)
 
-Kept current at every commit. State at the last update (2 December, about 04:10): **step 0 and preparation items 1 to 3 done; item 4 (reading only) in progress; waiting for the advising session's message with the brief `briefs/BRIEF_R-S1_steps.md` (expected on `origin/sprint/dec7` at about 07:00).**
+Kept current at every commit. State at the last update (2 December, about 04:15): **step 0 and preparation items 1 to 4 done (reading only; nothing run). Waiting for the advising session's message with the brief `briefs/BRIEF_R-S1_steps.md` (expected on `origin/sprint/dec7` at about 07:00).**
 
 1. Where: on machine A the working folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16` (a worktree folder the Claude app made; local branch `claude/r-s1-steps-90ab16`), pushed to the remote branch `sprint/r-s1-steps`. Push always with the explicit refspec `git push origin HEAD:sprint/r-s1-steps` (the local and remote names differ, so a bare `git push` is refused). On machine C (from about Wednesday 14:30) a fresh session works in the folder the advising session names; if it names none, `git fetch` then `git worktree add C:\work\wt_r-s1 -b sprint/r-s1-steps origin/sprint/r-s1-steps`, and work only there. Python: `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`, run from the working folder. First: `git fetch`; `git status` (clean); `git log -1` equal to `origin/sprint/r-s1-steps`; `git pull --ff-only` if behind.
 2. Read, in this order: this block; "Next step"; "Decisions received" (newest first); "Requests to other streams"; the preparation sections below (the map of D1's typed steps, the proposed interface, the fork command). Then, at the head of `origin/sprint/dec7` (with `git show`): `docs/optimization/sprint/RULES.md` in full (it wins over everything; its section 3 has no exceptions), `briefs/BRIEF_R-S1_steps.md`, `briefs/AMENDMENTS.md` (every amendment that names R-S1, amendment 10 first), and the new plan's documents `STRUCTURE.md`, `PARTS.md`, `TIMELINE.md`.
@@ -25,12 +25,13 @@ Kept current at every commit. State at the last update (2 December, about 04:10)
 | 0 | Branch cut at `0a39ad4`; this note with the RESUME block. | none (no code) | `d2b6219` |
 | P1 | Preparation item 1, reading only: D1, D0, the session, the registry; the record is the section "Preparation 1" below. | none (no code) | `537470c` |
 | P2 | Preparation item 2: the map of D1's typed steps (a) to (d), section "Preparation 2" below. | none (no code) | `79cb599` |
-| P3 | Preparation item 3: the proposed interface of the reaction step and the recycle step, with six open points for the brief, section "Preparation 3" below. | none (no code) | (this commit) |
+| P3 | Preparation item 3: the proposed interface of the reaction step and the recycle step, with six open points for the brief, section "Preparation 3" below. | none (no code) | `8c8c5fb` |
+| P4 | Preparation item 4: the command that starts the fork's pipeline on `images/cs4.png` (not run), section "Preparation 4" below. | none (no code) | (this commit) |
 
 ## Next step
 
-1. Preparation item 4: the exact command that starts the fork's pipeline on `images/cs4.png` (not run). Commit, push.
-2. Then stop and wait for the advising session's message with the brief. Do not start HYSYS. Do not write code under `sketch2sim`.
+1. Wait for the advising session's message with the brief (`briefs/BRIEF_R-S1_steps.md` and the new plan's documents on `origin/sprint/dec7`, expected at about 07:00). Do not start HYSYS. Do not write code under `sketch2sim`. Do not run the fork's command.
+2. When the brief arrives: `git fetch`; read RULES.md, the brief, `briefs/AMENDMENTS.md` (amendment 10 and every one naming R-S1), `STRUCTURE.md`, `PARTS.md` and `TIMELINE.md` at the head of `origin/sprint/dec7`; record the orders under "Decisions received"; align "Preparation 3" with the structure's names (what the brief settles of its six open points); then the brief's first step.
 
 ## HYSYS runs
 
@@ -161,6 +162,19 @@ How it fails: a refusal before HYSYS (a recycle D0's record does not hold, an es
 4. Each fallback rule (tube diameter, pressure drop per bed, iteration cap, sensitivities, tear estimate) needs a handbook source (rule 19), chosen without seeing a test (rule 18).
 5. The files R-S1 would own: proposed `sketch2sim/optim/reaction_step.py`, `recycle_step.py`, `tests/optim/test_reaction_step.py`, `test_recycle_step.py` and `tests/optim/r_s1_helpers.py` (a subclass of `FakeHysys` modelling the basis manager, the reaction package manager, kinetic reactions, the PFR's members and recycles, with an exit temperature that rises with the length, so the trial search is tested without HYSYS).
 6. On cs4, the bench: its run of the two steps is set beside D1's base and the oracle only in the bench report, never as an input (rule 4).
+
+## Preparation 4: the fork's pipeline on `images/cs4.png` (found, not run)
+
+Where it is: the package's entry point is `sketch2sim/pipeline.py` (`cli` 359, `main` 396; the console script `sketch2sim = "sketch2sim.pipeline:main"` in `pyproject.toml`); the README's section "How to run" gives `python -m sketch2sim.pipeline images/cs1.png`. Its options: the image (positional), `--log-dir` (default `logs`), `--output-dir` (default `outputs`), `--no-execute` (stop after the merged script, no HYSYS), `--text-only-extractor`, `--max-retries` (default 3). The optimization layer's run folder holds the fork's build under `fork/` (`run_folder.py` 52 to 55: `--log-dir` is `fork/logs`, `--output-dir` is `fork/outputs`), and D0 reads `fork/logs/step7_unit_view.json` and `fork/logs/step9_topology.json` (`completion_run.py` 432) and the built `.hsc` in `fork/outputs`.
+
+The exact command, in the form in which B-S1's spec loop starts it as a child process (`origin/sprint/b-s1-spec-loop`, `spec_loop/__main__.py` 599 to 640: the two variables of its `PINNED_ENV`, line 119, set against the shell and `.env`; both are also the fork's defaults, `sketch2sim/config.py` 69 and 77). PowerShell, from the main checkout `C:\work\Sketch2Simulation_FYR_fork` (the fork's `config.py` loads `.env` from the working folder and from the checkout root: Haochen copies it; no session reads it), with no HYSYS running; `<run_name>` is a run folder of machine A, so it starts with `cs4_` (RULES.md section 4), and the brief names it:
+
+```powershell
+$env:S2S_HYSYS_KEEP_OPEN = "0"; $env:S2S_STRICT_CONNECTIONS = "1"
+C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m sketch2sim.pipeline C:\work\Sketch2Simulation_FYR_fork\images\cs4.png --output-dir C:\work\Sketch2Simulation_FYR_fork\runs\<run_name>\fork\outputs --log-dir C:\work\Sketch2Simulation_FYR_fork\runs\<run_name>\fork\logs
+```
+
+What it does and needs: seven agents call the model through the OpenAI API (paid; the key file is needed), so it runs only on Haochen's word; with execution on, the generated script starts its own HYSYS (step 9 of the fork), so the light gate applies (no other HYSYS on the machine, the marker, a deadline). `--no-execute` stops before HYSYS (the merged script only, no `.hsc`). It writes `fork/outputs/<case name>_attemptN.hsc` with `_attemptN_topology.json`, the successful attempt copied to `fork/outputs/<case name>.hsc`, the scripts `hysys_*_*.py` and `hysys_combined_latest.py`, and `fork/logs/step*` with `llm_calls.jsonl`. The chain's own wrapper is B-S1's stage `fork` (`python -m sketch2sim.optim.spec_loop ... --stage fork`, with `--case`, `--image`, `--answers`, `--settings`, `--run-folder`, `--marker`, `--deadline-min`), which adds the process census, the deadline and the run folder's records; it is on B-S1's branch and reaches `sprint/dec7` at merge 1. The bare form of the README, `python -m sketch2sim.pipeline images/cs4.png`, writes to `logs\` and `outputs\` of the working folder instead.
 
 ## Resume prompt
 
