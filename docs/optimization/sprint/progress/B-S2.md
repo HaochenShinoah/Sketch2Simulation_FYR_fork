@@ -29,9 +29,9 @@ For all three, `test_agents_*.py` with `tests/test_config_env.py` and `tests/tes
   - R36: 7c8f1b7.
 
   Until 23:38 each was held on a local ref (eee0bb8, 820964d, 172cbe8). The refs are deleted after the push. Their tests are owed as that block lists.
-- **The cold-shot stop (22.9, item 2; Fri 4 Dec, 10:00)**, section "Amendment 22: what it asks of B-S2", (d):
-  - Part 1 is built: a reactor with an interstage-cooler loop stops by name (`reactor_form`) before any call. Commit e27086b, pushed without a test run on machine A.
-  - Part 2 waits for the advising session's word: the agent names each reactor's cold shots in its answer, and two or more is the same named stop with a question. Only the model can tell a cold shot from a feed.
+- **The cold-shot stop (22.9, item 2; Fri 4 Dec, 10:00)**, section "Amendment 22: what it asks of B-S2", (d). Both parts are built.
+  - **Part 1:** a reactor with an interstage-cooler loop stops by name (`reactor_form`) before any call. Commit e27086b, pushed without a test run on machine A.
+  - **Part 2:** the agent names each reactor's cold shots in its answer, and cold shots that fit no member stop the stage at the same name after the call. Only the model can tell a cold shot from a feed. Haochen answered "Build as proposed" in this session at about 23:45. Built at 903f59d, a local commit: it is pushed with the next push, after machine C's counts (the ruling of 23:37, item 5).
 - **Row TW-05's range:** optional (22.9, item 6; before Fri 4 Dec, 12:00); not started.
 
 **Wed 2 Dec 22:12 UTC, the advising session's message of 22:08** (section "The advising session's message of 22:08"):
@@ -70,16 +70,17 @@ For all three, `test_agents_*.py` with `tests/test_config_env.py` and `tests/tes
 
 ## RESUME
 
-**State at Wed 2 Dec, 23:45 UTC (for a restart under the next account).** Amendment 22 (ea83504) and the advising session's ruling of 23:37 are read.
+**State at Wed 2 Dec, 23:52 UTC (for a restart under the next account).** Amendment 22 (ea83504), the advising session's ruling of 23:37 and its message of 23:45 are read.
+- **One local commit, not pushed:** 903f59d, part 2 of the cold-shot stop, on Haochen's word "Build as proposed" (about 23:45). Push it with the next push, after machine C's counts or with fixes (the ruling of 23:37, item 5). Then add it to the block "Pushed without a test run on machine A": its owed tests are `tests/optim/test_agents_basis.py` and the failing-first check against 00b6110's code.
 - **P2's request is done:** the diff of block 86983cb0 at 23:16, with its SHA-256 and the PARTS line in this note (c0c4b15). The advising session checks that line from the files; the row moves in the next amendment if they prove it.
 - **Pushed without a test run on machine A** (the ruling of 23:37): f420529 (the reviewer kind), d7907ed (`_MAX_ECHO` 20000) and 7c8f1b7 (R36) at 23:39; e27086b (the stop `reactor_form`, part 1 of the cold-shot proposal) at about 23:45. Their owed tests are listed in the block "Pushed without a test run on machine A". The local refs `b-s2-held-*` are deleted.
-- **Machine C's counts:** at about 00:15 the advising session merges every stream's head into `sprint/int-gen-1` as a night build. The suite runner's round starts at about 00:35, and its note gives counts and failing tests at about 01:20. Read them with `git fetch` and `git show origin/sprint/c-suites:docs/optimization/sprint/progress/SUITES_C.md`. Fix B-S2's failures locally, push again, and name in the block every test that machine C skipped.
+- **Machine C's counts:** the night build is 0f76395 on `sprint/int-gen-1` (pushed 23:43:58; it holds B-S2's head 00b6110, so f420529, d7907ed, 7c8f1b7 and e27086b). The suite runner's round on it starts at about 00:30; its counts and failing tests are in its note at about 01:20. Read them with `git fetch` and `git show origin/sprint/c-suites:docs/optimization/sprint/progress/SUITES_C.md`. Fix B-S2's failures locally, push again (with 903f59d), and name in the block every test that machine C skipped. Another night build follows about every 90 minutes while the marker stands.
 - **Next, with no test run, no HYSYS and no paid call:**
-  - part 2 of the cold-shot proposal (section "Amendment 22: what it asks of B-S2", (d)), once the advising session gives its word; part 1 is e27086b.
+  - push 903f59d (part 2 of the cold-shot stop) with the next push.
   - Then the outside reviewer's new findings for B-S2 (REVIEW_C at 182f17f) and the prompt reading's hints for B-S2's files, which the advising session sends within about 45 minutes of 23:37.
 - **When no marker stands:** run the checks the block lists as owed on machine A.
 
-Nothing runs. Everything is pushed. The last tests ran at 20:24 (`test_agents_*.py` with the two config and model test files: 320 passed, 1 skipped). `C:\work\wt_b-s2_runs` is detached at c75d50c since 22:10:36, clean.
+Nothing runs. Everything but 903f59d is pushed. The last tests ran at 20:24 (`test_agents_*.py` with the two config and model test files: 320 passed, 1 skipped). `C:\work\wt_b-s2_runs` is detached at c75d50c since 22:10:36, clean.
 - **Done since 14:49:**
   - L0, with proof 1 on `gpt-6.2-astra`;
   - A2, A1 and A3 live (A3 on F1-2's verified front at 20:06);
@@ -87,8 +88,8 @@ Nothing runs. Everything is pushed. The last tests ran at 20:24 (`test_agents_*.
   - the reviewer's first live call at 21:12, and the reviewer on P10-3's three refused cases at 21:16 to 21:17;
   - code: R4 with the call's budget (20ad3a6), K8 (fd2a1dd), the fold's seam (a6b4820, b2e48e4), R22, R28 and R29 (64870f1);
   - notes: R31's lists (50efec0) and the list "Budgets and caps" (61d686a).
-- **Open for B-S2:** the owed tests (above); part 2 of the cold-shot stop after the advising session's word; TW-05's range (optional).
-- **Waiting on others:** the advising session's word on the cold-shot proposal; the status of each proposed PARTS line (set by the advising session; P2's line of 23:16 moves the row, 22.2, item 5). The list "Budgets and caps" is answered (amendment 22, 22.4).
+- **Open for B-S2:** the owed tests (above); the push of 903f59d; TW-05's range (optional).
+- **Waiting on others:** machine C's counts on 0f76395 (about 01:20); the status of each proposed PARTS line (set by the advising session; P2's line of 23:16 moves the row, 22.2, item 5). The list "Budgets and caps" is answered (amendment 22, 22.4).
 - **Rules now:** no pytest on machine A while any marker `HYSYS_IN_USE_*` stands (amendment 22, 22.7, item 1; A-S1's D1-2 since 21:58, `HYSYS_IN_USE_A-S1.md`, 4 to 10 hours, deadline Fri 4 Dec 05:58:27). Model calls without HYSYS and the log tool are allowed.
 - **At the next start:** `git fetch`; read every amendment after 22 and this block; read the clock with a command before writing a time.
   - `git status` shows a clean folder, or only the files of the change in hand.
@@ -380,6 +381,28 @@ Every change below is committed on a local ref only. None is pushed, because no 
 3. **Stand-in tests for each case**, failing first: two cold shots; an interstage-cooler loop; one cold shot; several plain feeds (one bed, no stop).
 
 `basis.md` changes in general words, and the prompt reading reads it again. If the advising session meant a stop before the call for (2) as well, the alternative is: a reactor with three or more inlets stops before the call until the user's answer under `answers_to_questions` says which inlets are cold shots.
+
+**Part 2 is built at 903f59d** (local; on Haochen's word "Build as proposed", given in this session at about 23:45).
+- **The answer.** Each entry under `substitutions` gives `cold_shots`: the ids of a conversion reactor's inlets that are cold shots. It is empty when none is, and for every other unit. The schema asks for it, as an enum of the record's stream ids; the user prompt names it.
+- **What code checks:**
+  - Each cold shot is a distinct inlet of the unit. For a unit that does not become beds, the list is empty.
+  - No cold shot gives the one-bed member.
+  - One cold shot gives the two-bed member, with that stream as `streams.cold_shot`.
+  - Any other answer is refused, and the agent tries again.
+- **The stop.** `cold_shot_misfit` decides it. Two or more cold shots, or one beside more than one other inlet or with more than one product, fit no member of the closed list. The answer then stands (one call, accepted), and the stage writes `questions.json` with the stop `reactor_form`:
+  - the message names the cold shots the agent read and the stated limit (`FORM_LIMIT`);
+  - there is one question per reactor (`basis.reactor_form.<unit>`), whose candidates are that reactor's members;
+  - the call's id is recorded, and so are the answer's other problems, which end nothing because no block is built.
+- **`basis.md`, in general words.** First list `cold_shots`. One bed with no cold shot, whatever the number of feeds. Two beds when the reactor has exactly two inlets, one of which is its one cold shot, and one product. A reactor with two or more cold shots, or with one cold shot beside two or more other inlets, has no form in the closed list: list its cold shots all the same and give the one-bed member, and code stops the stage by name and asks the user. The prompt reading reads the changed sentences again before the first run of record (21A.9).
+- **Stand-in tests, written to fail first** (`test_agents_basis.py`):
+  - two cold shots, and one cold shot beside two other inlets: each the named stop after one call;
+  - five refusals: two beds with no cold shot; one bed with a cold shot; another stream as `streams.cold_shot`; an outlet named; the same stream twice;
+  - `cold_shots` on the fired heater;
+  - the schema and the prompt;
+  - `basis.md`'s sentences.
+
+  `GOOD` and the two one-bed answers now give `cold_shots`. Every new test is written to fail against the code of 00b6110, where the schema refuses the key. That failing-first check has not run yet: it is owed on machine A when no marker stands.
+- **What does not change.** The block that D0 reads is unchanged: `cold_shots` does not enter `substitute_units`, and no new choice is added. The cs4 blocks of record were made before this change, under the old schema.
 
 ### (c) Kept, with no change by B-S2
 
@@ -687,6 +710,10 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's message of 23:45** (read at 23:45): received.
+  - Item 1: the night build is 0f76395 on `sprint/int-gen-1`, pushed at 23:43:58. It is 458b060 plus every head, B-S2's at 00b6110, so it holds f420529, d7907ed, 7c8f1b7 and e27086b. The suite runner's round on it starts at about 00:30.
+  - Item 2, from A-S1: after D3, every bench search starts from `tools.bench.run_search_strict` (A-S1.md, "After D3: every bench search starts from tools.bench.run_search_strict"). B-S2 writes no bench search command, and this note keeps none. Its lines on `run_search` describe how A-S1's launcher calls A1, A2 and A3, not a command to start a search. So nothing here changes.
+- **Haochen's word in this session, about 23:45:** "Build as proposed", the answer to B-S2's question on the cold-shot stop of section "Amendment 22: what it asks of B-S2", (d). Part 2 is built at 903f59d, a local commit.
 - **The advising session's ruling of 23:37** (for the hours while D1-2's marker stands; it goes into the next amendment and adds to 22.7, item 1, which still holds): received. B-S2 acts on it as follows:
   - Push local commits without a test run on machine A, on `sprint/b-s2-agents`, by 00:10, with the block "Pushed without a test run on machine A" in this note. Done at about 23:40. Only code that is complete as written is pushed; the held code of amendment 22 may go in, item 6.
   - At about 00:15 a night build of `sprint/int-gen-1` (merge only). Machine C's suite runner takes each new head; its round starts at about 00:35, and its counts are in `SUITES_C.md` at about 01:20.
