@@ -394,6 +394,7 @@ def test_a_pfr_that_physical_json_does_not_list_gets_no_slot(tmp_path):
 
 ALLOWED_MODULES = {
     "sketch2sim.optim.agents._harness",
+    "sketch2sim.optim.agents.a3_tradeoff",  # the reviewer's number check is A3's
     "sketch2sim.optim.completion",
     "sketch2sim.optim.completion_exec",
     "sketch2sim.optim.completion_run",
@@ -417,7 +418,7 @@ ALLOWED_MEMBERS = {
     "sketch2sim.optim.agents": {"a1_variables", "a1_slots"},
     "sketch2sim.optim.spec_loop": {"d0_driver", "templates"},
 }
-CHAIN_MODULES = ("_harness", "a1_slots", "a1_variables", "a2_strategy", "a3_tradeoff", "basis_agent")
+CHAIN_MODULES = ("_harness", "a1_slots", "a1_variables", "a2_strategy", "a3_tradeoff", "basis_agent", "reviewer")
 
 
 @pytest.mark.parametrize("module", CHAIN_MODULES)

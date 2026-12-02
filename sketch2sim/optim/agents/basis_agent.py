@@ -10,12 +10,15 @@ it as ``STRUCTURE.md`` 4.3 lists, and writes ``basis/<run_id>/basis_block.json``
 
 There is no fallback in code. After the harness's last refused try the stage writes
 ``basis/<run_id>/questions.json`` with the harness's fallback reason, and the call record
-carries ``source`` ``fallback``: a named stop. Three named stops come before any call: a
+carries ``source`` ``fallback``: a named stop. Four named stops come before any call: a
 drawn return of a column that the chain's fold function reports and does not fold (by
 that function's own name, as stage d0 stops; amendment 20, 20.2.2, point 11); a unit of a
 type that the chain cannot build (``unit_type``: neither a type of the build stage's
-templates nor a ``from`` type of D0's closed list; ``STRUCTURE.md`` section 1); and a
-fork record with no column, or with more than one (``column_count``). The stage reads the
+templates nor a ``from`` type of D0's closed list; ``STRUCTURE.md`` section 1); a fork
+record with no column, or with more than one (``column_count``); and a stage count that
+the sheet gives outside the range of stage counts (``stage_range``; the outside review's
+R28): its question is the column's stage count, and the user's answer to it under
+``answers_to_questions`` replaces the sheet's count outside the range. The stage reads the
 fork record through the fold: the cycles, the units, the streams and the tears are those
 of the folded record, so a folded loop asks no tear.
 
@@ -89,6 +92,7 @@ EXIT = {"ok": 0, "refused": 2, "named_stop": 6, "error": 8}
 STOP_COLUMN_COUNT = "column_count"
 STOP_UNIT_TYPE = "unit_type"
 STOP_AGENT = "agent_fallback"
+STOP_STAGE_RANGE = "stage_range"
 
 BASIS_BUDGET_S = 1500.0
 """The wall budget of the basis call (``run_agent``'s ``budget_s``). The chain command gives
@@ -162,6 +166,18 @@ edition, a chapter, a table, a figure, a year in brackets, or a name followed by
 
 class BasisInputError(ValueError):
     """An input of the stage is missing or malformed: exit 2."""
+
+
+class SheetStop(Exception):
+    """A value of the sheet that the stage cannot take but the user can change: a named
+    stop with its questions (exit 6), not a refused input. Today only a stage count
+    outside the range of stage counts (``stage_range``; the outside review's R28)."""
+
+    def __init__(self, name: str, message: str, questions: Sequence[Mapping[str, Any]]):
+        super().__init__(message)
+        self.name = name
+        self.message = message
+        self.questions = [dict(q) for q in questions]
 
 
 class SeamMissing(RuntimeError):
@@ -664,13 +680,23 @@ class Copied:
     feed_stage: dict[str, Any] | None
 
 
+def _outside(value: Any, low: int, high: int) -> bool:
+    """A whole count from 1 that lies outside ``low`` to ``high``."""
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 1 and not low <= value <= high
+
+
 def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -> Copied:
     """The package and the column's two counts where the sheet gives them: the sheet's own
     entry (origin ``answer``), else an entry under ``answers_to_questions`` with the
     stage's question id (origin ``user_added``). A given value that cannot stand is a
-    refused input: no answer of the agent could mend it."""
+    refused input: no answer of the agent could mend it. A stage count outside the range of
+    stage counts is the named stop ``stage_range`` instead (:class:`SheetStop`; the outside
+    review's R28): the user can answer its question, and an entry under
+    ``answers_to_questions`` with that question's id then replaces the sheet's own count
+    outside the range (a count of the sheet's own inside the range is kept, as before)."""
     answers = sheet.answers
     asked = _answered_questions(answers)
+    low, high = seam.stage_range
 
     def given(entry: Any, question: str) -> tuple[Any, str, str] | None:
         if isinstance(entry, Mapping) and entry.get("value") is not None:
@@ -706,17 +732,37 @@ def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -
             counts[key] = None
             continue
         value, source, reason = found
+        if key == "stages" and source == "answer" and question in asked and _outside(value, low, high):
+            # the user's answer to the stop's question replaces the sheet's count (R28)
+            value, source = asked[question]["value"], "user_added"
+            reason = (
+                f"added by the user after the stop {STOP_STAGE_RANGE} (answers_to_questions,"
+                f" {question}), in place of the sheet's count outside the range {low} to {high}"
+            )
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise BasisInputError(f"the sheet's {key} of the column {column!r} is not a whole number from 1: {value!r}")
         counts[key] = _choice(f"column.{column}.{key}", value, reason, source)
-    # the column's rules on what the sheet gives: no answer of the agent could mend them
-    low, high = seam.stage_range
     stages, feed = counts["stages"], counts["feed_stage"]
-    if stages is not None and not low <= stages["value"] <= high:
-        raise BasisInputError(
-            f"the sheet's {stages['value']} stages of the column {column!r} lie outside the"
-            f" range {low} to {high}"
+    if stages is not None and _outside(stages["value"], low, high):
+        who = "the sheet's" if stages["source"] == "answer" else "the added answer's"
+        raise SheetStop(
+            STOP_STAGE_RANGE,
+            f"{who} {stages['value']} stages of the column {column!r} lie outside the range"
+            f" {low} to {high} of stage counts that the chain takes",
+            [
+                {
+                    "id": QUESTION_STAGES.format(unit=column),
+                    "about": column,
+                    "quantity": "stage_count",
+                    "asked": (
+                        f"the column's stage count, as the tray section counts it, from {low} to"
+                        f" {high}: {who} {stages['value']} lies outside this range"
+                    ),
+                    "candidates": [],
+                }
+            ],
         )
+    # the column's rules on what the sheet gives: no answer of the agent could mend them
     if feed is not None and feed["value"] > (stages["value"] if stages is not None else high):
         raise BasisInputError(
             f"the sheet's feed stage {feed['value']} of the column {column!r} lies above its"
@@ -1428,7 +1474,19 @@ def run_basis(
         return BasisResult(EXIT["named_stop"], run_id, path, STOP_COLUMN_COUNT, None)
 
     column = columns[0]
-    copied = copy_from_sheet(sheet, record, column, seam)
+    try:
+        copied = copy_from_sheet(sheet, record, column, seam)
+    except SheetStop as stop:  # R28: a value of the sheet that the user can change
+        record_file = _questions_file(
+            run_id=run_id,
+            stop=stop.name,
+            message=stop.message,
+            questions=stop.questions,
+            inputs=inputs,
+        )
+        path = out_dir / QUESTIONS_FILE
+        write_json_atomic(path, record_file)
+        return BasisResult(EXIT["named_stop"], run_id, path, stop.name, None)
     required_base = sheet_species(sheet)
     partial = str(seam.condenser_type(record.build, column, sheet.answers)) == "partial"
     plan = Plan(
