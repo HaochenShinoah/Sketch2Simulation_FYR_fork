@@ -40,7 +40,7 @@ How read: the code with `git -C C:\work\wt_c_review_code diff 5da8789 02ebc53 --
 
 | Finding | State | At 02ebc53 (pages at 987666a) | Due |
 |---|---|---|---|
-| R23 | partly | The fold is built (`spec_loop/reflux_fold.py`, the helper's task H5), and stage `basis` folds through it (`agents/basis_agent.py:292` to 323 and 602 to 611). Stage `d0` still stops before anything is folded (`d0_driver.py:1140` to 1147, unchanged). Stage `loop` reads the fork's own build and step 7 (`stage.py:1011` to 1020). `record_check`'s link 3 does not know the fold (the file is unchanged). Ruled by amendment 20, 20.2; the limit is stated in `STRUCTURE.md` section 11, item 16. | every piece Thu 3 Dec 18:00; the build of Thu 20:00 |
+| R23 | partly | The fold is built (`spec_loop/reflux_fold.py`, the helper's task H5), and stage `basis` folds through it (`agents/basis_agent.py:293` to 319 and 602 to 611). Stage `d0` still stops before anything is folded (`d0_driver.py:1140` to 1147, unchanged). Stage `loop` reads the fork's own build and step 7 (`stage.py:1011` to 1020). `record_check`'s link 3 does not know the fold (the file is unchanged). Ruled by amendment 20, 20.2; the limit is stated in `STRUCTURE.md` section 11, item 16. | every piece Thu 3 Dec 18:00; the build of Thu 20:00 |
 | R1 | partly | (a) is built. A product drawn anywhere but at the top is the named stop `product_not_overhead` before HYSYS (`stage.py:856` to 898, called at 1131). (b) is built but not wired (`stage.py:867`): `spec_loop/start_rule.py`. It stops every binary column (R34). The top rule stays as it is, as 20.3, R1 rules. | (b): B-S1's word, Fri 4 Dec 10:00 |
 | R26 | partly | A Recycle or a plug-flow bed in the D0 record is a named stop before HYSYS (`stage.stop_on_other_order`, `stage.py:958` to 980, called at 1023). Not built: a stop for any other type that has neither a template nor a step (`values_agent.py:283` still skips it). `step_calls` still has no caller in the chain. | the build of Thu 20:00 |
 | R5 | fixed | `plain_base.balance_only` (`plain_base.py:876` to 896) decides "only `balance`" from the label and the gate's hidden reads of the two later labels. `judge` (`acceptance.py:1160`), `check_folder` (`plain_base.py:945` and 1022 to 1036) and E1 (`evaluator.py:967`, a copy of the same rule, and 3372 to 3410) take such a base. Commits: A-S1 8378467; A-S2 6c4f48e, 6a73e23. Tests that a wrong rule fails: `test_acceptance.py:297` (balance alone gives 0; with `spec_not_met` or `no_product`, 14). Moved to "Answered or moved". | |
@@ -53,16 +53,24 @@ How read: the code with `git -C C:\work\wt_c_review_code diff 5da8789 02ebc53 --
 | R8 | open | `acceptance.py:1347` and 1360 are unchanged in substance. | Fri 4 Dec 10:00 |
 | R9 | open | `record_check.py` is unchanged. | Fri 4 Dec 10:00 |
 | R32 | partly | `PROMPT_READING.md` now exists on `origin/sprint/c-prompt-reading` (89aa3c5). It is not on `sprint/dec7`, and rows P2, P13 and P15 still name it as missing. The SHA-256 of P1's `step9_topology.json` now stands in R-S1's committed list (c3da5c95...); the row does not cite it yet. The corrections 21A.7, items 3 and 4, come in a later push. | the first reading by NG3, Fri 20:00 |
-| R17 | open (code part) | `run_search.py` is unchanged, so `LightGate.check` still compares its hashes with nothing. The tests are in the agent's part (pending). | Fri 4 Dec 10:00 (code), 18:00 (tests) |
+| R17 | partly | Probe 33's test changes a protected file during its run and asserts exit 5 through spec_loop's own `Gate` (`test_hysys_b_s1_probe33.py:1315` to 1324; the probe makes `command.Gate`, `hysys_b_s1_probe33.py:1169`; 2405f46). Still untested: `spec_loop/__main__.py:1422` and 1423, and `acceptance.py:1824` to 1826 (`main` now takes `make_session`, 7c009ba, so the test is easy). `run_search.py` is unchanged, so `LightGate.check` still compares its hashes with nothing. | Fri 4 Dec 10:00 (code), 18:00 (tests) |
 | R27 | fixed | daf3f82, which 02ebc53 holds through ec0495a: the class is `named_stop:<code>`, read from the stage's record (`run_case.py:1059` to 1081 and 1850 to 1878). A fold's stop keeps one class for its nine reasons (`reflux_fold.py:69` to 79). | |
 | R30 | open, and wider | 7 (b) is still undecided (`USER_SHEET.md`, line 144). Three new stops ask questions that no stage reads: `product_not_overhead` (`q_product_side_<column>`, `stage.py:886`; `grep -rn q_product_side` finds only that line), and the fold's `drawn_reflux_return` and `drawn_boilup_return` (`reflux_fold.py:491`). | Haochen, before Sat 20:00 |
-| R29 | open | `basis_agent.py` has no check of a unit typed by its ports. | Fri 4 Dec 10:00 |
+| R29 | partly | 64870f1 adds a guard test that the fork's step 7 keeps no type, so it carries no mark of a unit typed by its ports, and stage `basis` has nothing to stop on. The stated limit (21A.7, item 7) is not in the pages yet. | the page: a later push |
 | R33 | open | `p1_fork_run.py` is on no branch, and `RULES.md` section 4 gives it no path yet (21A.7, item 5). Its run folder's hash list is now committed (`R-S1_fork_20261202T072600Z_sha256.json` on `sprint/r-s1-steps`): the hash, not the text. | Fri 4 Dec 12:00 |
 | R3 | answered | `STRUCTURE.md` section 11, item 3 at 987666a states the limit. | |
 | R10 | open | `plain_base.py:569` to 581 are unchanged. | Fri 4 Dec 10:00 |
 | R11 | open | `acceptance.py:884` to 886 are unchanged. | Fri 4 Dec 10:00 (code) |
+| R14 | open, one point answered | `b_s1_helpers.py` is unchanged: its line 8 still says "Names are the stand-in's own", and the stage tests still read `oracle2/answers.json`. `keys_of` and `no_heavy_key` are still untested. Answered: the stop `product_not_overhead` is tested on neutral builds (`test_spec_loop_stage.py:1813` and 1828; d70963e). But its chain test (1875 to 1896) uses the bench sheet again, with "Toluene" and "T-101". | Fri 4 Dec 18:00 |
+| R15 | open | `record_check.py` and its test are unchanged (the stand-in `ChainGit`, `test_record_check.py:618` to 634). | Fri 4 Dec 18:00 |
+| R16 | open | `export_chain` is unchanged in substance (now `plain_base.py:1339`); the damage test is now `test_plain_base.py:616` to 633, the same. | Fri 4 Dec 10:00 (code), 18:00 (tests) |
+| R18 | open | `r_s1_helpers.py:265` to 298 and `test_reaction_step.py:102` to 104 are unchanged; no test uses `LoggedBlock`. | Fri 4 Dec 12:00 |
+| R19 | partly | daf3f82: the reader is tested on the real table (`test_run_case.py:660` to 683) and the refusals by their texts (703 to 746). `test_fork_from_refusals` (591 to 606) still asserts only exit codes. The table that it reads leaves bench files out (R37). | Fri 4 Dec 18:00 |
+| R20 | open | `a_s1_helpers.py:380` to 398 are unchanged, and the new K7 test (`test_run_search.py:1986` to 2006) copies the bench workbook too. | Fri 4 Dec 18:00 |
+| R21 | open | `proposals.py` is unchanged; no test gives an empty `ref`. | Fri 4 Dec 18:00 |
+| R22 | fixed | 64870f1: `CHAIN_MODULES` lists `reviewer` (`test_agents_a1_note.py:421`). | |
 
-Pending, from the agents' parts: R2, R4, R13, R14 to R16, R18 to R22, R28, and the tests of R17. New in this pass so far: R34 (the start rule stops every binary column).
+Pending: the cost and agents' texts agent's part (R2, R4, R13, R28 and R30's basis half), and my check of the amendments agent's ten points (amendments 20 to 21B). New in this pass so far: R34 (the start rule stops every binary column; the tests agent found it too), R35, and R36 to R39 (the tests agent's, each checked by me).
 
 ## Findings (the 20 most serious; most serious first)
 
@@ -334,6 +342,45 @@ Pending, from the agents' parts: R2, R4, R13, R14 to R16, R18 to R22, R28, and t
 - Evidence: the ruling's text; `boiling = {c: float(props[c]["tb_C"]) for c in case.component_order}`; `start_rule.py:14` to 17 (the bottom rule takes its keys among the components present in the column's feed).
 - Owner: the advising session; B-S1 (`stage.py`).
 - Request: advising session, decide the top rule's candidates by the definition of the keys, and report the starts of the development cases as a result, not as a condition. B-S1, then take the heavy key among the components of the column's feed, as `start_rule.bottom_keys` does.
+
+### R36. should fix: a test of stage basis fails in the build, and no test runs stage basis through the real fold
+- Where: `tests/optim/test_agents_basis.py:523` to 535 (`test_until_the_fold_is_built_each_return_found_stops_by_d0s_name`), 555 to 568, 1005 to 1014; code `sketch2sim/optim/agents/basis_agent.py:278` to 280 (`fold=` in `load_seam`), 285 (`FOLD_MODULE`), 293 to 319 (`fold_from_spec_loop`), 1410 (`load_fork_record(folder, seam, sheet.answers)`); `spec_loop/reflux_fold.py:648` and 335 (`_ways(build)` reads `build.column_feeds`). At 02ebc53.
+- Objection: the test assumes that the fold's module is absent ("the module of the fold is not in this checkout"). In the build it is there, and it imports: every name that it takes from `completion`, `completion_exec`, `hysys` and `d0_driver` exists. So `fold_from_spec_loop(d0)` returns the real fold, which reads `object().column_feeds` and raises `AttributeError`, and line 535 expects None where it gets the fold. The build was merged with no test run (02ebc53's message: "merge only: no test ran on machine A"). The other side is open too: no test reaches the real fold through `load_seam`. Each of these wrong versions passes every test:
+  - `fold=None` in `load_seam`;
+  - a misspelled `FOLD_MODULE`, which falls back to detection without a word (the seam test puts its stand-in under `ba.FOLD_MODULE` itself, line 563);
+  - line 1410 without `sheet.answers`, so that stage `basis` never stops on an added answer that names the return, as stage `d0` will.
+- Evidence: `fold = ba.fold_from_spec_loop(d0)  # the module of the fold is not in this checkout`; `view, topo, build = {"units_unit_view": []}, {"units": {}}, object()`; `assert ba.fold_from_spec_loop(SimpleNamespace()) is None`; `except ImportError: module = None`. The `load_seam` test asserts only `package_list` and `stage_range`. Read only; not run. Found by the tests agent; checked by me.
+- Owner: B-S2.
+- Request: B-S2, make that test force the fallback (`monkeypatch.setitem(sys.modules, ba.FOLD_MODULE, None)`). Add two stage tests through `load_seam()` on neutral records: a foldable return (folded, no tear asked), and an added answer that names the return (the stop). The suite runner of machine C (21A.2): run `test_agents_basis.py` on 02ebc53 and record the result.
+
+### R37. should fix: the bench list that the chain and the audit read leaves out the bench files of amendments 12 and 19 and the new cs4 fork records
+- Where: `tools/sprint/run_case.py:638` to 682 (`bench_list` reads `tables[0]` only) and 1559 to 1571 (the input check); `STRUCTURE.md` at 987666a, section 10: lines 328 to 334 (the first table), 345 and 347 (the paragraphs of amendments 12 and 19), 355 (the audit counts "the first table above"); `tools/paper/no_cs4_tokens.txt:85` to 144 (its bench paths end with amendment 12's two files); `tests/optim/fixtures/fork_records/cs4_p1/` and `cs4_section/` (new at 02ebc53).
+- Objection: section 10 names five bench files only in paragraphs, not in its table:
+  - three of amendment 19: `tools/bench/cs4_settings_rows.py`, `tools/bench/cs4_settings/optim_settings.xlsx` and `tools/bench/p12b_price_sheet.py`;
+  - two of amendment 12.
+
+  The chain's input check and the audit's read only the table. So `--workbook tools/bench/cs4_settings/optim_settings.xlsx`, the cs4 bench workbook, passes both. The page says "P-S1 adds bench path tokens for them to its token list", but the list holds none of the three. The new fork records of cs4 are bench input too: they hold cs4's unit tags and names, such as `T-101` and "Benzene Column", six lines in each script. Tests of chain modules read them (`test_spec_loop_reflux_fold.py` and `test_spec_loop_d0_driver.py`), and no page or token names their folder. Their guard asserts only that nothing is found, as amendment 20, 20.2.2, point 12 asks, so it cannot let cs4-shaped code pass.
+- Evidence: `for row in tables[0] if tables else []:`; `if under(path, bench): raise Refused(...)`; `path tools/bench/acceptance_bench.py` is the token list's last bench path. Read only; not run. Found by the tests agent; checked by me.
+- Owner: the advising session (`STRUCTURE.md` section 10); C-R (`run_case.py`); P-S1 (the token list); B-S1 (the guard tests).
+- Request:
+  - Advising session: put every bench file and folder into the first table of section 10, the fork records included.
+  - P-S1: add their tokens.
+  - C-R: add a test that `--workbook` under the bench workbook is refused.
+  - B-S1: name the two guard tests on the cs4 records as bench part tests (rule 21).
+
+### R38. should fix: the read-back after the fold removes the stream, and step 7's ends check, have no failing test
+- Where: `sketch2sim/optim/spec_loop/reflux_fold.py:916` to 920 (`line["ok"] = gone and onward`) and 407 to 414 (step 7's `to_unit` and `from_unit`); tests `tests/optim/test_spec_loop_reflux_fold.py:701` to 704 (the stand-in `Remove` always drops the stream), 726 to 735 and 741 to 749 (each mode acts only on `DeleteFeedStream`), 856 to 862; `tests/optim/test_hysys_b_s1_probe33.py` (its stand-in removal raises).
+- Objection: the structure step's read-back shows that the case was changed as the fold record says (amendment 20, 20.2.2, point 8). No stand-in `Remove` keeps the stream or leaves the tee with other outlets. So `line["ok"] = True` at line 920 passes every test, and probe 33's verdict rests on that `ok`. No test changes step 7's `to_unit` or `from_unit` either, so the ends check can be deleted unseen.
+- Evidence: the lines above. `grep -n to_unit tests/optim/test_spec_loop_reflux_fold.py` finds only the stand-in record's own builder (lines 158 and 168). Read only. Found by the tests agent; checked by me.
+- Owner: B-S1 (the helper session of task H5).
+- Request: B-S1, add three cases, each failing first: a mode whose `Remove` keeps the stream, one whose tee reads other outlets, and a step 7 record with a wrong `to_unit`.
+
+### R39. note: the free rounds' time guard falls to 0 s, with no message, when the harness's pin cannot be imported, and no test pins it
+- Where: `sketch2sim/optim/spec_loop/stage.py:338` to 347 (`builder_try_s`) and 1495.
+- Objection: `builder_try_s` keeps a free round from starting inside the end reserve (review T9-r, finding 6). On an `ImportError` it returns 0.0, and no test calls it. So a renamed `pin_entry_for`, or `return 0.0`, passes every test and turns the guard off. The free-rounds test sets the try's length by hand (`test_spec_loop_free_rounds.py:934`).
+- Evidence: `except ImportError: return 0.0`; `grep -n builder_try_s tests/optim/*.py` finds nothing. Found by the tests agent; checked by me.
+- Owner: B-S1.
+- Request: B-S1, add a stage test that `try_s` equals `pin_entry_for("builder").deadline_s` with the agents on, and on the int-gen builds treat a missing harness as an error, not as 0 s.
 
 ## Answered or moved
 
