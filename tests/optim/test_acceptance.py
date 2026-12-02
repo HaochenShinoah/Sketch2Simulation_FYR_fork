@@ -370,6 +370,182 @@ def test_the_record_has_the_fields_of_acceptance_md(tmp_path):
     assert set(record["gate"]) == {"with_pin", "no_pin"}
 
 
+# -- part b: the HYSYS side and the command, with a stand-in reader ----------------------------
+
+
+def gate_record(status="ok", label=None, balance=1e-7):
+    return {
+        "status": status,
+        "failure_label": label,
+        "hidden": {"balance_rel_error": balance},
+        "slacks": None,
+        "scaled_slacks": None,
+        "slack_errors": None,
+        "plausibility_flags": [],
+    }
+
+
+class StandInReader:
+    """The checker's HYSYS side, given: two readings (before, after the reopen), the gate
+    records by pin, and the weights."""
+
+    def __init__(self, *, before=None, after=None, weights=WEIGHTS, pin_gate=None, reopen_error=None):
+        self.before = before or good_reading()
+        self.after = after if after is not None else copy.deepcopy(self.before)
+        self.weights, self.pin_gate, self.reopen_error = weights, pin_gate, reopen_error
+        self.reads, self.gates, self.saved = 0, [], []
+
+    def read(self, places):
+        self.reads += 1
+        return self.before if self.reads == 1 else self.after
+
+    def gate(self, inputs):
+        self.gates.append(inputs.pin)
+        if inputs.pin is not None and self.pin_gate is not None:
+            return self.pin_gate
+        return gate_record()
+
+    def molecular_weights(self, components):
+        if self.weights is None:
+            raise ac.AcceptanceError(ac.MW_NOT_VERIFIED)
+        return dict(self.weights), "stand-in member"
+
+    def save_reopen(self, path):
+        if self.reopen_error:
+            raise RuntimeError(self.reopen_error)
+        Path(path).write_bytes(b"saved case")
+        self.saved.append(Path(path))
+
+
+def test_every_live_read_is_a_verified_registry_entry():
+    from sketch2sim.optim.hysys.com_facts import load_registry
+
+    registry = load_registry()
+    assert [m for m in ac.READ_MEMBERS if not registry.is_verified(*m)] == []
+
+
+def test_the_lookup_reaches_a_claimed_column_duty_through_the_column():
+    plan = ac.lookup_plan_for(places(), ["Q-pump", "Q-heat", "Q-cond", "Q-reb"])
+    names = plan.lookup_names
+    assert names["column_energy_stream"] == {"Q-cond", "Q-reb"} and plan.column == "Column"
+    assert {"Q-pump", "Q-heat", "Q-cond", "Q-reb"} <= names["energy_stream"]
+    assert "RCY" in names["recycle"] and "RCY" in names["operation"] and "Feed" in names["stream"]
+
+
+def test_one_check_writes_the_files_of_accept(tmp_path):
+    run, answers = chain_folder(tmp_path)
+    out = run / "accept" / "20261202T050000Z-x"
+    reader, printed = StandInReader(), []
+    code = ac.run_check(
+        inputs=ac.find_inputs(run, answers), reader=reader, out_dir=out,
+        run_id=out.name, bench=False, code_commit="c" * 40, echo=printed.append,
+    )
+    assert code == ac.EXIT_ACCEPTED and printed[0].startswith("ACCEPTED: yes")
+    assert sorted(p.name for p in out.iterdir()) == [
+        "acceptance.json", "accepted.hsc", "gate_inputs.json", "gate_record.json", "gate_record_nopin.json"
+    ]
+    record = json.loads((out / "acceptance.json").read_text(encoding="utf-8"))
+    assert record["accepted"] is True and record["inputs"]["inputs_check"] == "ok"
+    assert record["case"]["sha256"] == ac.sha256_file(out / "accepted.hsc")
+    assert record["inputs"]["molecular_weights_source"] == "stand-in member"
+    assert reader.gates[0] is None and reader.gates[1] is not None  # no pin, then the pin
+    checked = json.loads((out / "gate_inputs.json").read_text(encoding="utf-8"))
+    assert checked["pin"]["value"] == 0.95
+
+
+def test_a_bench_check_is_marked_bench(tmp_path):
+    run, answers = chain_folder(tmp_path, bench=True)
+    out = run / "accept" / "20261202T050000Z-y"
+    code = ac.run_check(
+        inputs=ac.find_inputs(run, answers, bench=True), reader=StandInReader(), out_dir=out,
+        run_id=out.name, bench=True, code_commit=None, echo=lambda line: None,
+    )
+    record = json.loads((out / "acceptance.json").read_text(encoding="utf-8"))
+    assert code == ac.EXIT_ACCEPTED and record["inputs"]["inputs_check"] == "bench"
+    assert record["inputs"]["write_log_sha256"] is None and record["inputs"]["basis_block_sha256"] is None
+
+
+@pytest.mark.parametrize(
+    ("reader", "code", "words"),
+    [
+        (lambda: StandInReader(weights={"Comp-A": 45.0, "Comp-B": 60.0}), ac.EXIT_NOT_ACCEPTED, "molecular weight"),
+        (lambda: StandInReader(reopen_error="no file written"), ac.EXIT_NOT_ACCEPTED, None),
+        (lambda: StandInReader(pin_gate=gate_record("failed", "spec_not_met")), ac.EXIT_NOT_SEARCHABLE, None),
+    ],
+)
+def test_the_check_ends_with_its_verdict(tmp_path, reader, code, words):
+    run, answers = chain_folder(tmp_path)
+    out = run / "accept" / "20261202T050000Z-z"
+    assert ac.run_check(
+        inputs=ac.find_inputs(run, answers), reader=reader(), out_dir=out,
+        run_id=out.name, bench=False, code_commit=None, echo=lambda line: None,
+    ) == code
+    record = json.loads((out / "acceptance.json").read_text(encoding="utf-8"))
+    if words:
+        assert any(words in p for p in record["inputs"]["inputs_check"])
+    if code == ac.EXIT_NOT_SEARCHABLE:
+        assert record["searchable"] is False and record["gate"]["with_pin"]["failure_label"] == "spec_not_met"
+
+
+def test_without_verified_weights_the_check_is_refused(tmp_path):
+    run, answers = chain_folder(tmp_path)
+    with pytest.raises(ac.AcceptanceError, match="molecular weights not verified"):
+        ac.run_check(
+            inputs=ac.find_inputs(run, answers), reader=StandInReader(weights=None),
+            out_dir=run / "accept" / "x", run_id="x", bench=False, code_commit=None,
+        )
+
+
+def gate_args(tmp_path, run, answers, *extra):
+    protected = []
+    for name in ("one.hsc", "two.hsc"):
+        path = tmp_path / "protected" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"SYNTHETIC " + name.encode())
+        protected += ["--protected", str(path)]
+    return [
+        "--run-folder", str(run), "--answers", str(answers),
+        "--marker", str(tmp_path / "logs" / "notes_A" / "HYSYS_IN_USE_A-S1.md"),
+        "--deadline-min", "30", "--fork-root", str(tmp_path), *protected, *extra,
+    ]
+
+
+def test_the_command_refuses_before_hysys_while_the_weights_are_not_verified(tmp_path, capsys):
+    run, answers = chain_folder(tmp_path)
+    assert ac.MOLECULAR_WEIGHT_MEMBER is None
+    assert ac.main(gate_args(tmp_path, run, answers)) == ac.EXIT_REFUSED
+    assert "refused: molecular weights not verified" in capsys.readouterr().out
+    assert not (run / "accept").exists() and not (tmp_path / "logs" / "notes_A").exists()
+
+
+def test_the_command_under_the_light_gate_with_a_stand_in_reader(tmp_path, capsys):
+    run, answers = chain_folder(tmp_path)
+    readers = []
+
+    def factory(session, places_, plan):
+        readers.append(StandInReader())
+        return readers[-1]
+
+    assert ac.main(gate_args(tmp_path, run, answers), reader_factory=factory) == ac.EXIT_ACCEPTED
+    out = capsys.readouterr().out
+    assert "ACCEPTED: yes" in out and "SEARCHABLE: yes" in out and "unchanged" in out
+    [folder] = (run / "accept").iterdir()
+    assert (folder / "acceptance.json").is_file() and (folder / "work" / "built_copy.hsc").is_file()
+    assert not (tmp_path / "logs" / "notes_A" / "HYSYS_IN_USE_A-S1.md").exists()
+
+
+def test_the_command_refuses_missing_inputs_and_a_foreign_marker(tmp_path, capsys):
+    run, answers = chain_folder(tmp_path, bench=True)
+    factory = lambda session, places_, plan: StandInReader()  # noqa: E731
+    assert ac.main(gate_args(tmp_path, run, answers), reader_factory=factory) == ac.EXIT_REFUSED
+    assert "write log is missing" in capsys.readouterr().out
+    foreign = tmp_path / "logs" / "notes_B" / "HYSYS_IN_USE_B-S1.md"
+    foreign.parent.mkdir(parents=True)
+    foreign.write_text("busy", encoding="utf-8")
+    assert ac.main(gate_args(tmp_path, run, answers, "--bench"), reader_factory=factory) == ac.EXIT_REFUSED
+    assert "another run holds HYSYS" in capsys.readouterr().out
+
+
 def test_the_module_holds_no_case_token():
     text = Path(ac.__file__).read_text(encoding="utf-8")
     for token in ("cs4", "HDA", "Benzene", "Toluene", "T-101", "R-101", "H-101", "run 6", "run6"):

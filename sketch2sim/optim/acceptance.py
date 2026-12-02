@@ -33,6 +33,7 @@ holds no name of any case.
 from __future__ import annotations
 
 import datetime as dt
+import sys
 import hashlib
 import json
 import math
@@ -265,6 +266,9 @@ class Places:
     """(name, type, inlet stream, outlet stream) of each heater and cooler."""
     movers: tuple[tuple[str, str, str, str], ...]
     """(name, type, inlet stream, outlet stream) of each pump and compressor."""
+    stream_names: tuple[str, ...] = ()
+    """every material stream of the D0 record's operations (the lookup's names)"""
+    operation_names: tuple[str, ...] = ()
     problems: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     """Places that the inputs do not give, by the id of the line that needs them (B3:
     the units; B4: the product); each fails that line."""
@@ -373,6 +377,8 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
         purity=purity,
         heaters=tuple(heaters),
         movers=tuple(movers),
+        stream_names=tuple(sorted(fed | produced)),
+        operation_names=tuple(operations),
         problems={k: tuple(v) for k, v in problems.items()},
     )
 
@@ -821,3 +827,359 @@ def acceptance_record(
         "gate": verdict["gate"],
         "searchable": verdict["searchable"],
     }
+
+
+# -- the HYSYS side: the lookup and the live reader -------------------------------------------
+
+
+def lookup_plan_for(places: Places, claimed_energy: Sequence[str] = ()) -> Any:
+    """The names the checker's lookup serves (``base_lookup``), from the D0 record's
+    operations. A claimed energy stream that no operation of the main flowsheet holds is
+    reached through the one column's own flowsheet (the column's condenser and reboiler
+    duties): the gate reads every energy stream that its inputs name."""
+    from sketch2sim.optim.plain_base import LookupPlan
+
+    main_energy = set(places.energy_streams)
+    columns = [c.name for c in places.columns]
+    column_energy = (
+        frozenset(e for e in claimed_energy if e not in main_energy)
+        if len(columns) == 1
+        else frozenset()
+    )
+    recycles = {r.name for r in places.recycles}
+    return LookupPlan(
+        lookup_names={
+            "stream": frozenset(places.stream_names),
+            "energy_stream": frozenset(main_energy) | column_energy,
+            "column_energy_stream": column_energy,
+            "column_flowsheet": frozenset(columns),
+            "recycle": frozenset(recycles),
+            "operation": frozenset(places.operation_names)
+            | frozenset(recycles)
+            | frozenset(columns),
+        },
+        column=columns[0] if len(columns) == 1 else None,
+    )
+
+
+READ_MEMBERS: tuple[tuple[str, str, str], ...] = (
+    ("solver", "IsSolving", "get"),
+    ("column_flowsheet", "CfsConverged", "get"),
+    ("column_flowsheet", "DegreesOfFreedom", "get"),
+    ("column_flowsheet", "ActiveSpecifications.Names", "get"),
+    ("material_stream", "Temperature", "get"),
+    ("material_stream", "Pressure", "get"),
+    ("material_stream", "MolarFlow", "get"),
+    ("material_stream", "ComponentMolarFractionValue", "get"),
+    ("real_variable", "IsKnown", "get"),
+    ("real_variable", "GetValue", "call"),
+    ("recycle", "RecycleConvergence", "get"),
+    ("recycle", "IsIgnored", "get"),
+    ("recycle", "IterationNumberValue", "get"),
+    ("recycle", "MaximumIterationsValue", "get"),
+    ("simulation_case", "SaveAs", "call"),
+    ("simulation_case", "Close", "call"),
+    ("application", "SimulationCases.Open", "call"),
+)
+"""The (object kind, member, access) of each read of the live reader, as the registry
+lists them; each must be verified there (``test_acceptance.py`` checks it). The operations
+with their types, the components and the package are read by D0's own reader,
+``completion_exec.read_case``."""
+
+
+class LiveReader:
+    """The checker's reads over a ``HysysSession`` with the working copy open. Every read
+    of one state runs under the session's deadline (``read_s`` seconds)."""
+
+    def __init__(self, session: Any, places: Places, plan: Any, *, read_s: float = 120.0) -> None:
+        from sketch2sim.optim import base_lookup
+
+        self.session, self.places, self.read_s = session, places, float(read_s)
+        self.lookup = base_lookup.case_lookup(session, plan)
+
+    def _stream(self, name: str) -> dict[str, Any]:
+        obj = self.lookup("stream", name)
+        out = {}
+        for member, unit in STREAM_MEMBERS:
+            variable = getattr(obj, member)
+            known = bool(variable.IsKnown)
+            out[member] = {
+                "known": known,
+                "value": float(variable.GetValue(unit)) if known else None,
+            }
+        return out
+
+    def read(self, places: Places) -> Reading:
+        from sketch2sim.optim import completion_exec
+
+        with self.session.deadline(self.read_s):
+            reading = Reading()
+            case = self.session.case
+            reading.solver_idle = not bool(case.Solver.IsSolving)
+            for column in places.columns:
+                flowsheet = self.lookup("column_flowsheet", column.name)
+                reading.columns[column.name] = {
+                    "converged": bool(flowsheet.CfsConverged),
+                    "degrees_of_freedom": int(flowsheet.DegreesOfFreedom),
+                    "active": [str(n) for n in flowsheet.ActiveSpecifications.Names],
+                }
+            wanted = set(places.feeds) | set(places.products)
+            wanted |= {s for c in places.columns for s in c.products}
+            wanted |= {s for h in places.heaters for s in h[2:4] if s}
+            wanted |= {s for m in places.movers for s in m[2:4]}
+            for name in sorted(wanted):
+                reading.streams[name] = self._stream(name)
+            for recycle in places.recycles:
+                op = self.lookup("recycle", recycle.name)
+                reading.recycles[recycle.name] = {
+                    "state": gate.recycle_state(op.RecycleConvergence),
+                    "ignored": bool(op.IsIgnored),
+                    "iterations": op.IterationNumberValue,
+                    "max_iterations": op.MaximumIterationsValue,
+                }
+            case_reading = completion_exec.read_case(self.session)
+            reading.operations = {n: op.type for n, op in case_reading.operations.items()}
+            reading.components = list(case_reading.components)
+            reading.package = case_reading.property_package
+            if places.product_stream and places.product_component in places.component_order:
+                stream = self.lookup("stream", places.product_stream)
+                fractions = stream.ComponentMolarFractionValue
+                index = places.component_order.index(places.product_component)
+                reading.product_fraction = float(fractions[index])
+            return reading
+
+    def gate(self, inputs: gate.GateInputs) -> dict[str, Any]:
+        return gate.run_gate(
+            lookup=self.lookup,
+            solver=self.session.case.Solver,
+            inputs=inputs,
+            read_guard=lambda: self.session.deadline(self.read_s),
+        )
+
+    def molecular_weights(self, components: Sequence[str]) -> tuple[dict[str, float], str]:
+        if MOLECULAR_WEIGHT_MEMBER is None:
+            raise AcceptanceError(MW_NOT_VERIFIED)
+        raise AcceptanceError(  # written once a probe names the member
+            f"the read through {MOLECULAR_WEIGHT_MEMBER} is not built yet"
+        )
+
+    def save_reopen(self, path: Path) -> None:
+        with self.session.deadline(self.read_s):
+            self.session.save_as(path)
+            self.session.close()
+            self.session.open(path)
+
+
+# -- one check ---------------------------------------------------------------------------------
+
+
+def new_run_id(
+    now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc),
+) -> str:
+    import secrets
+
+    return f"{now().strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}"
+
+
+def _write_json(path: Path, data: Any) -> None:
+    from sketch2sim.optim.run_folder import write_json_atomic
+
+    write_json_atomic(path, data)
+
+
+def run_check(
+    *,
+    inputs: ChainInputs,
+    reader: CaseReader,
+    out_dir: Path,
+    run_id: str,
+    bench: bool,
+    code_commit: str | None,
+    echo: Callable[[str], Any] = print,
+) -> int:
+    """One check with ``reader`` over the open working copy: the claim, the weights, the
+    readings before, both gates, the save and reopen (B5), the readings after, the
+    verdict; writes the files of ``accept/<run_id>/`` into ``out_dir`` and prints the four
+    lines. Returns 0, 13 or 14; a refusal raises :class:`AcceptanceError`."""
+    d0_record = _json(inputs.d0_record)
+    unit_view, answers = _json(inputs.unit_view), _json(inputs.answers)
+    basis_block = _json(inputs.basis_block) if inputs.basis_block is not None else None
+    places = places_from(d0_record, unit_view, answers)
+    claim, problems = check_claim(inputs.claim, places)
+    weights, source = reader.molecular_weights(places.component_order)
+    if claim is not None:
+        problems += weight_problems(claim, weights)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    before = reader.read(places)
+    gate_nopin = gate_pin = None
+    if claim is not None:
+        gate_nopin = reader.gate(claim.model_copy(update={"pin": None}))
+        gate_pin = reader.gate(claim)
+        gate.write_gate_record(gate_nopin, out_dir / "gate_record_nopin.json")
+        gate.write_gate_record(gate_pin, out_dir / "gate_record.json")
+        _write_json(out_dir / "gate_inputs.json", claim.model_dump(mode="json"))
+    accepted_path = out_dir / "accepted.hsc"
+    after, reopen_error = None, None
+    try:
+        reader.save_reopen(accepted_path)
+        after = reader.read(places)
+    except AcceptanceError:
+        raise
+    except Exception as error:  # noqa: BLE001 - B5's failure is a verdict, with its reason
+        reopen_error = f"save, close and reopen failed: {type(error).__name__}: {error}"
+    verdict = judge(
+        places=places,
+        before=before,
+        after=after,
+        gate_nopin=gate_nopin,
+        gate_pin=gate_pin,
+        basis_block=basis_block,
+        inputs_problems=problems,
+        reopen_error=reopen_error,
+    )
+    inputs_check: Any = problems if problems else ("bench" if bench else "ok")
+    record = acceptance_record(
+        run_id=run_id,
+        code_commit=code_commit,
+        inputs=inputs,
+        built_sha256=sha256_file(inputs.built),
+        accepted_path=accepted_path if accepted_path.is_file() else None,
+        verdict=verdict,
+        inputs_check=inputs_check,
+        weights_source=source,
+    )
+    _write_json(out_dir / "acceptance.json", record)
+    for line in render(verdict):
+        echo(line)
+    return verdict["exit"]
+
+
+def code_identity() -> tuple[str | None, str]:
+    """The commit of the code that runs and where it was loaded from (RULES.md, section
+    6: a new driver records ``sketch2sim.__file__`` and its folder's commit)."""
+    import subprocess
+
+    import sketch2sim
+
+    folder = Path(sketch2sim.__file__).resolve().parent.parent
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(folder), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        commit = done.stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        commit = None
+    return commit, str(Path(sketch2sim.__file__).resolve())
+
+
+def main(argv: Sequence[str] | None = None, *, reader_factory: Callable[..., Any] | None = None) -> int:
+    """The command of stage ``accept``. ``reader_factory(session, places, plan)`` replaces
+    the live reader in tests; the live run starts HYSYS under the light gate."""
+    import argparse
+    import shutil
+
+    parser = argparse.ArgumentParser(
+        prog="python -m sketch2sim.optim.acceptance",
+        description="Judge the built case of a chain run folder (ACCEPTANCE.md).",
+    )
+    parser.add_argument("--run-folder", type=Path, required=True)
+    parser.add_argument("--answers", type=Path, required=True)
+    parser.add_argument("--marker", type=Path, required=True)
+    parser.add_argument("--deadline-min", type=float, required=True)
+    parser.add_argument("--bench", action="store_true")
+    parser.add_argument("--fork-root", type=Path)
+    parser.add_argument("--protected", type=Path, action="append")
+    args = parser.parse_args(argv)
+    if not args.deadline_min > 0:
+        print("refused: --deadline-min is a number of minutes above 0")
+        return EXIT_REFUSED
+    if reader_factory is None and MOLECULAR_WEIGHT_MEMBER is None:
+        print(f"refused: {MW_NOT_VERIFIED}")  # before any HYSYS start (ACCEPTANCE.md 4.3)
+        return EXIT_REFUSED
+    try:
+        inputs = find_inputs(args.run_folder, args.answers, bench=args.bench)
+    except AcceptanceError as error:
+        print(f"refused: {error}")
+        return EXIT_REFUSED
+    commit, loaded_from = code_identity()
+    run_id = new_run_id()
+    out_dir = inputs.run_folder / ACCEPT_DIR / run_id
+    print(f"checker {CHECKER_VERSION}; code {loaded_from} at {commit}; run {run_id}")
+    from sketch2sim.optim import run_search as rs
+
+    fork = args.fork_root or rs.fork_root()
+    protected = tuple(args.protected) if args.protected else rs.default_protected(fork)
+    light = rs.LightGate(
+        args.marker,
+        protected,
+        stream="A-S1",
+        command="python -m sketch2sim.optim.acceptance " + " ".join(argv or sys.argv[1:]),
+        deadline=f"{args.deadline_min} min",
+    )
+    try:
+        held = light.foreign_markers()
+        if held:
+            print(f"refused: light gate: {', '.join(held)}: another run holds HYSYS")
+            return EXIT_REFUSED
+        light.check()
+    except rs._Refused as refusal:
+        print(f"refused: {refusal}")
+        return EXIT_REFUSED
+    work = out_dir / "work"
+    work.mkdir(parents=True, exist_ok=False)
+    copy = work / "built_copy.hsc"
+    shutil.copyfile(inputs.built, copy)
+    if sha256_file(copy) != sha256_file(inputs.built):
+        print("refused: the copy of the built case differs from it")
+        return EXIT_REFUSED
+    code, session = EXIT_ERROR, None
+    light.write(run_folder=inputs.run_folder, run_id=run_id, check="acceptance")
+    try:
+        places = places_from(
+            _json(inputs.d0_record), _json(inputs.unit_view), _json(inputs.answers)
+        )
+        claimed = _json(inputs.claim).get("energy_streams") or ()
+        plan = lookup_plan_for(places, claimed)
+        if reader_factory is not None:
+            reader = reader_factory(None, places, plan)
+        else:  # the live path runs on HYSYS only
+            from sketch2sim.optim.hysys import HysysSession
+
+            session = HysysSession(visible=False)
+            session.start()
+            light.add(hysys_pid=getattr(session, "own_pid", None))
+            session.open(copy)
+            reader = LiveReader(session, places, plan)
+        code = run_check(
+            inputs=inputs,
+            reader=reader,
+            out_dir=out_dir,
+            run_id=run_id,
+            bench=args.bench,
+            code_commit=commit,
+        )
+    except AcceptanceError as error:
+        print(f"refused: {error}")
+        code = EXIT_REFUSED
+    except Exception as error:  # noqa: BLE001 - no verdict: named, exit 8
+        print(f"error: {type(error).__name__}: {error}")
+        code = EXIT_ERROR
+    finally:
+        if session is not None:
+            try:
+                session.quit()
+            except Exception as error:  # noqa: BLE001 - its own exit code
+                print(f"HYSYS left behind: {error}")
+                code = EXIT_LEFT_BEHIND
+        changed = light.close()
+    if changed:
+        print(f"STOP: protected file hash changed: {changed}")
+        return EXIT_PROTECTED
+    return code
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
