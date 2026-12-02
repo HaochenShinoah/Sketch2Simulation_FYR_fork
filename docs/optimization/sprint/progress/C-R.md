@@ -7,43 +7,55 @@
 
 ## RESUME
 
-**Machine C, main checkout `C:\work\Sketch2Simulation_FYR_fork`, branch `sprint/c-r-rehearsal`**, from 2 December 14:48 UTC (a fresh session; the session on machine A stopped at its pause of about 07:45 UTC and pushes nothing more). Last commits: eb0cd0d (this note: proof 3), 1b09b6a (the prompt audit's two items of 16A.8, point 4, and the line "HYSYS build"), then this note. Nothing of this stream is uncommitted. The untracked file `tools/hysys_probes/results/probe16_cs4_oracle.hsc` in this checkout is not this stream's: it is never opened, moved or added (the light gate only hashes it). Since amendment 16C, two more sessions work on machine C, each in its own folder: a suite runner and an outside reviewer. Neither touches this checkout, and HYSYS on machine C stays C-R's alone.
+**Machine C, main checkout `C:\work\Sketch2Simulation_FYR_fork`, branch `sprint/c-r-rehearsal`**, from 2 December 14:48 UTC (a fresh session; the session on machine A stopped at its pause of about 07:45 UTC and pushes nothing more). Last commits: eb0cd0d (this note: proof 3), 1b09b6a (the prompt audit's two items of 16A.8, point 4, and the line "HYSYS build"), d5112fc (this note), 7beee25 (`TEST_STOP_AFTER` is `("dry_run",)`), then this note. Nothing of this stream is uncommitted. The untracked file `tools/hysys_probes/results/probe16_cs4_oracle.hsc` in this checkout is not this stream's: it is never opened, moved or added (the light gate only hashes it). Since amendment 16C, two more sessions work on machine C, each in its own folder: a suite runner and an outside reviewer. Neither touches this checkout, and HYSYS on machine C stays C-R's alone.
 
 - State:
-  - **Both of C-R's proofs of amendment 16 have passed** (top of this note). Proof 3 is also task 4's first stage (`runs\c_oracle3_1`; section "HYSYS runs"; the row in `REHEARSALS.md`).
-  - Amendment 16A, 16A.8, point 4 is built (its section below). The chain's line "HYSYS build" now finds HYSYS on `D:` (the review's finding 9).
-  - The hold on paid model calls stands (amendment 16, 16.2): every later stage of Oracle 3 that needs a model call waits for amendment 17.
-  - All of C-R's tests: 226 passed at 1b09b6a. Paid model calls: 8, and the fork's embedding calls (section "Paid model calls").
-- Exact next step: none that is not waiting. Every 30 to 60 minutes: `git fetch`; read any new amendment (17 first) and the lines that name C-R; act on what has come, in this order:
-  1. amendment 17;
-  2. the advising session's word on A-S3's line (the one fixed pair in `child_command` for stage `search`, with its stand-in test that fails first);
-  3. the block list's rule and file (`web_wrapper.py` reads that file; tests first);
-  4. Haochen's answer to question 3 (`TEST_STOP_AFTER`; task 6).
-
-  The child commands of stages `basis` to `search` were checked against the builds 0172814 and bc1d5d7 at about 16:50 (Done row C1). Check them again on the build that a run will use.
-- When amendment 17 comes:
-  - If it names `gpt-6.2-astra`: Oracle 3's later stages (`basis`, `d0`, `loop`, `accept`, `export`, `dry_run`), with the model set as amendment 17 says, under the light gate after one review agent over the exact command. Run from the main checkout detached at the newest build of `sprint/int-gen-1`, into `runs\c_oracle3_2`, with `--fork-from runs\c_oracle3_1\fork` (it holds `fork_input.json`) and `--agents on --live-llm --stop-after dry_run`, and `--deadline-min` at least the sum of the caps of those stages and the audit's 15 (255 min). The basis stage needs a model call: without one it gives no block, so nothing of this runs before amendment 17.
-  - If it keeps `gpt-6-astra`: the fork stage once more on `gpt-6-astra` (16.4, point 3); `runs\c_oracle3_1` stays as the proof's record.
-  - Task 6 (the weekend command) after Haochen's answer to question 3 (16B.5, item 12).
+  - **Amendment 17 (16:52): the model is `gpt-6.2-astra`, and the hold on paid model calls has ended.** For C-R, Oracle 3 goes on from the fork folder of proof 3 (17.4, point 3).
+  - Question 3 is answered: Haochen chose `dry_run` as the stop point of a base-case attempt of a test (in this session, 2 December, about 16:50 UTC). `TEST_STOP_AFTER` is `("dry_run",)` since 7beee25.
+  - Amendment 16A, 16A.8, point 4 is built, and the line "HYSYS build" finds HYSYS on `D:` (1b09b6a).
+  - All of C-R's tests: 225 passed at 7beee25. Paid model calls: 8, and the fork's embedding calls (section "Paid model calls").
+- Exact next step: task 4, Oracle 3's later stages (`basis` to `dry_run`), a run into `runs\c_oracle3_2`:
+  1. The command, from the main checkout detached at the newest build of `sprint/int-gen-1`: bc1d5d7 (16:42), or a newer one that holds B-S1's and B-S2's next commits. The flags are those of proof 3 with `--run-folder runs\c_oracle3_2 --fork-from runs\c_oracle3_1\fork --agents on --live-llm --stop-after dry_run --deadline-min 270`. `runs\c_oracle3_1\fork` holds `fork_input.json`. 270 is the caps of `checks` to `dry_run` (255, the reviewer's 15 included) and the audit's 15.
+  2. The model: until the build holds B-S2's commit of `config.py` (17.3, point 1), the six model variables go in the same command line. A dry run prints `config.model_table()` and the harness's `configured_model()` first, and the run starts only if both show `gpt-6.2-astra` (17.3, point 2). Each agent of these stages takes the one model id of `config.model_table()` (`_harness.configured_model`).
+  3. One review agent over the exact command and its environment, at that build.
+  4. The light gate:
+     - no marker in `logs\notes_C`;
+     - no HYSYS in the process table, in any letter case;
+     - the protected hashes by hand;
+     - my own census every 10 s;
+     - the run in the background, with its deadline.
+  5. Before detaching: commit and push, with this RESUME naming the run. While detached, nothing is edited or committed. After the run: the hashes again; `git switch sprint/c-r-rehearsal`; the record under "HYSYS runs", the row in `REHEARSALS.md`, and a request for each stop.
+  6. If a session finds the checkout detached: look at `runs\c_oracle3_2\status.jsonl` and the process table. Only when the run has ended (no process of `run_case.py`, the marker gone) switch back with `git switch sprint/c-r-rehearsal`, then record the run. Never switch while it runs.
+- Then, in this order, as each comes:
+  1. the advising session's word on A-S3's line (the one fixed pair in `child_command` for stage `search`, with its stand-in test that fails first);
+  2. the block list's rule and file (`web_wrapper.py` reads that file; tests first).
+- Task 6 (the weekend command): its stop point is decided (`dry_run`, above). Before the tag, what remains:
+  - the search's flag, if the advising session rules it;
+  - the test's deadline in `FREEZE.md`'s command lines, which Haochen confirms at the tag (my proposal in "Proposed caps of the stages");
+  - `--help` final;
+  - the SHA-256 of `run_case.py` at the candidate commit, in this note.
 - Waits on whom:
   - The advising session:
-    - amendment 17 (the model);
     - the rule and the file of the web block list (by Thu 3 Dec 22:00; 16A.8, point 3);
-    - its word on A-S3's line of 16:38: whether a test's search carries `--optimizer stopping.hv_window=1000` ("Requests received", 16:41);
-    - its word on my two readings of 16A.8, point 4 (its section, point 3).
-  - Haochen: question 3 (`TEST_STOP_AFTER` and the test's deadline; 16B.5, item 12).
+    - its word on A-S3's line of 16:38 ("Requests received", 16:41);
+    - its word on my two readings of 16A.8, point 4 (its section, point 3);
+    - Haochen's answer to question 3, to be written into `FREEZE.md` and an amendment ("Requests to other streams").
+  - Haochen, at the tag: the test's deadline, with `FREEZE.md`'s command lines (16B.7, point 2).
   - P-S1 and the owners of the hits: the no-cs4 audit's hits in the build's code (`REHEARSALS.md`, request 1).
   - B-S1:
     - the account for the marker (`REHEARSALS.md`, request 2; the stream part is answered at efc796b);
     - the `spec_loop` switches `--web` and `--drawing-to-builder` (task 5, points 3 and 4).
   - A-S1: the measured time of a search of record and the deadline that it proposes, at least twice that time (16B.7, point 2). The chain's cap of stage `search` is 240 min today (`STAGE_CAP_MIN`); it follows the number that is confirmed with `FREEZE.md`'s profile at the tag.
 - Not to start:
-  - before amendment 17, any paid model call (C-R's two proofs are done; 16.2);
-  - a model variable set outside the proofs (16.5, point 3);
-  - a change of `sketch2sim/config.py` (rule 10);
+  - a paid call on any model but `gpt-6.2-astra`, or a model variable set to another value (17.2; 17.3, point 4);
+  - a change of `sketch2sim/config.py` or of `.env` (rule 10; 17.3, point 4);
   - an open-book run before Fri 12:00, or before the B-S1 commit whose note says its switches exist;
   - anything on HYSYS without the light gate.
-- Brief: `briefs/BRIEF_C-R_chain.md`, with the sections of `briefs/BRIEF_C-R_rehearsal.md` that its section 3 keeps; amendments 10 to 16C, and any later one. Read the plan's pages only at the head, with `git show origin/sprint/dec7:<path>` (amendment 16C at 16940a5). Never use a `git diff` of a sprint file against an older commit (RULES.md section 3, rule 15; "What this stream read", 16:28). Read another stream's note only at its head. This branch stays cut at 0a39ad4 (no merged code is used). After the tag `test-freeze`: edit only in `C:\work\wt_c-r` (brief, section 10); Haochen copies the key file there.
+- Brief: `briefs/BRIEF_C-R_chain.md`, with the sections of `briefs/BRIEF_C-R_rehearsal.md` that its section 3 keeps; amendments 10 to 17, and any later one.
+  - Read the plan's pages only at the head, with `git show origin/sprint/dec7:<path>` (amendment 17 at da873b5). Never use a `git diff` of a sprint file against an older commit (RULES.md section 3, rule 15; "What this stream read", 16:28).
+  - Read another stream's note only at its head.
+  - Of `FREEZE.md`, find an allowed section by its exact heading, never by a list of all headings ("What this stream read", 16:58).
+  - This branch stays cut at 0a39ad4 (no merged code is used). After the tag `test-freeze`: edit only in `C:\work\wt_c-r` (brief, section 10); Haochen copies the key file there.
 
 Brief of 1 December (kept where the new brief says so): `docs/optimization/sprint/briefs/BRIEF_C-R_rehearsal.md`, read with `RULES.md`, every amendment in `briefs/AMENDMENTS.md` and `ANSWERS_FORMAT.md`.
 
@@ -51,7 +63,7 @@ Brief of 1 December (kept where the new brief says so): `docs/optimization/sprin
 
 1. ~~Oracle 3, version 2: approve the source sheet and both images~~: **approved** by Haochen in this session on 2 December at about 15:29 UTC, for the files with the SHA-256 below ("Decisions received"). The question as it was put: (brief, section 12, question 1; amendment 11, decision 7: you approve it after a look; amendment 12, 12.2, item 5: asked again after version 2). Version 2 is made (c21f0a5): the package is `"not given"`, so the basis agent chooses it (`USER_SHEET.md`, class F1); the column's stage count and feed stage were `"not given"` already; every other entry is unchanged; the images are byte for byte those of version 1 (the package was never printed). Put to you in this session on 2 December at about 15:30 UTC. The fork stage waits for your approval and for Oracle 3's row in FREEZE.md's table "Development cases". Files to look at, all in `docs/optimization/sprint/dev_cases/oracle3/`, with their SHA-256 at c21f0a5: `source.md` 5369a48925c16855244d03bff64a41fdb6e518cf312e4343f3f588acb4bb9e28 (every value CHOSEN with its reason, and the hand check); `source.json` 54b3ea4eedb16546b8f66023292ef9cd370e34356ad32f5dd57181ef53757667; `answers.json` 115a651575adf32562782821570166dae21d98843678d54affba0857574d99aa (version 2, draft); `setting_oracle3.xlsx` 7b630dec8497c9ea4d81543be26c193812c5e1d58b60aafc1603aefd1ea0b17e (only the sheet `run` filled; unchanged); `oracle3_clean.png` 3e13eff878bedbb4c84b0d7c2a8968225274a1108e5fe8b6db62fd6c6f2476fe and `oracle3_degraded.png` 65f890ffa3d6907cb5b9bc0af4b2a2ba4138de225151ae8ec97e64a82c13bc12 (unchanged); `drawing.json` ca07a117e1c52ec1c737e5607199fcd71796dedc58dfde0bf8bff4abb58d9d43. The four component names (`n-Pentane`, `2-Mpentane`, `n-Hexane`, `n-Heptane`) are still to be checked in the HYSYS component list (the first D0 run shows them).
 2. ~~Live agent calls on Oracle 3~~: answered by amendment 10, item 9.
-3. **`TEST_STOP_AFTER`** (amendment 10.12, point 1; amendment 12, 12.5, item 7, still open): the `--stop-after` value of a base-case attempt of a test. Today `("loop",)`; `STRUCTURE.md` proposes `("dry_run",)`. The change is prepared behind the one constant, with its test, and is switched only after your word is recorded here under "Decisions received" and FREEZE.md holds the new line. The same item asks for the test's deadline: with `--deadline-min 300` the search keeps 240 minutes only when the stages before it took 45 minutes or less in all (see "Proposed caps"). Put to Haochen by the advising session on 2 December (amendment 16A, 16A.9, item 12; its recommendation `("dry_run",)`); still open in amendment 16B (16B.5). Haochen's word of about 16:17 on a search of record bears on its second half, the test's deadline (16B.7, point 2: cs4 needs no particular budget, only a search that ends and gives the front; a search's deadline is at least twice its measured time).
+3. ~~`TEST_STOP_AFTER`~~: **answered** by Haochen in this session on 2 December at about 16:50 UTC: `dry_run`. This is the advising session's recommendation (16A.9, item 12) and the value that `FREEZE.md`'s section "Search profile, order and commands" proposes and leaves to Haochen. A base-case attempt of a test now ends with an accepted, exported and checked base, then audit; the search runs as its own command. Switched at 7beee25 (Done row Q3). The question as it was put: the `--stop-after` value of a base-case attempt of a test (amendment 10, 10.12, point 1; amendment 12, 12.5, item 7), `("loop",)` until then. Its second half, the test's deadline, goes with `FREEZE.md`'s command lines, which Haochen confirms at the tag (16B.7, point 2). My proposal is in "Proposed caps of the stages".
 4. ~~The gpt-6.2 series~~: answered by Haochen's word of about 15:31 UTC (amendment 16). `gpt-6.2-astra` becomes every agent's model if it can be used (the three proofs of 16.3); otherwise `gpt-6-astra` stays. Until amendment 17, paid calls are on hold (16.2). C-R's earlier plan here, a fallback to `gpt-6-astra` inside task 4, is withdrawn: a failed proof is written at the top of this note, and the stage waits for amendment 17.
 
 ## Working folder and branch
@@ -88,6 +100,7 @@ Brief of 1 December (kept where the new brief says so): `docs/optimization/sprin
 | 16A.8.4 | The prompt audit's two items of amendment 16A, 16A.8, point 4 (section "Amendment 16A, 16A.8, point 4"): the mark "also a value of the sheet", with the result resting on the hits not so marked; the comparison-only lines of 0 or 1 listed, counted and not searched | 14 new stand-in tests in `tests/optim/test_run_case.py`, each failed first | 1b09b6a |
 | R9 | The review of proof 3, finding 9: the chain's line "HYSYS build" in `freeze_check.txt` finds HYSYS through the COM registration of `HYSYS.Application` (its `CLSID`, else its `CurVer`, then `LocalServer32`; read only, nothing started), else under `Program Files\AspenTech` of the system drive. On machine C it reads `aspenhysys.exe 37.0.0.395, in D:\ASPEN\Aspen HYSYS V11.0` | 5 new stand-in tests (a stand-in registry and made-up files), each failed first | 1b09b6a |
 | C1 | The chain's child commands against the code of the builds 0172814 and bc1d5d7 (16:42) of `sprint/int-gen-1`, read with `git show` (no run). Every flag that the chain passes exists there: for `spec_loop` (`fork`, `d0`, `loop`), `basis_agent`, `acceptance`, `reviewer`, `plain_base export-chain` and `check`, and `run_search`, with `--kind` in (`development`, `test`) and `--arm engine`. `--costing` is not passed, so its default `screening` holds. `--free-rounds`, `--drawing-to-builder` and `--web` are not on `spec_loop` there; the chain passes them only when asked, and only from B-S1's commit that names them | none (read only) | none |
+| Q3 | Haochen's answer to question 3: `TEST_STOP_AFTER` is `("dry_run",)`. A test may take only `--stop-after dry_run`, a base-case attempt: the stages `checks` to `dry_run`, then `audit`. The help and the docstring say so. The test of the change prepared behind the constant is removed, since the change is made | 9 stand-in tests changed, each failed first; C-R's tests: 225 passed | 7beee25 |
 
 ## Review of task 2
 
@@ -194,7 +207,11 @@ In `run_case.py` today (`STAGE_CAP_MIN`); confirmed by the advising session on 2
 
 Two contract notes for the advising session (from task 2's review):
 
-- Deadlines. Each stage gets the smaller of its cap and what is left of `--deadline-min` after the audit's 15 minutes; a stage with no time left is not started. The caps before `search` sum to 250 minutes (fork 45, basis 30, d0 20, loop 90, accept 30 and the reviewer 15, export 10, dry_run 10). With the test line of FREEZE.md, `--deadline-min 300`, the search keeps its 240 minutes only when the stages before it took 45 minutes or less in all; otherwise it gets what is left, as its own `--deadline-min`. If a test should keep 240 minutes for the search, its line needs about 505 (250 + 240 + 15).
+- Deadlines. Each stage gets the smaller of its cap and what is left of `--deadline-min` after the audit's 15 minutes; a stage with no time left is not started. The caps before `search` sum to 255 minutes (checks 5, fork 45, basis 30, d0 20, loop 90, accept 30 and the reviewer 15, export 10, dry_run 10). With the test line of FREEZE.md, `--deadline-min 300`, the search keeps its 240 minutes only when the stages before it took 45 minutes or less in all; otherwise it gets what is left, as its own `--deadline-min`. If a test should keep 240 minutes for the search, its line needs 510 (255 + 240 + 15). Corrected on 2 December at about 16:55: these sums left out `checks` (5) before.
+- The test's deadline (my proposal, for the advising session and for Haochen at the tag; question 3, second half). Haochen's word of about 16:17 (16B.7, point 2) asks that a search not run out of time and that it give the front. A search's deadline is at least twice its measured time, and A-S1 proposes the number. So I propose:
+  - a full test: `--deadline-min` = 255 + S + 15, where S is the search deadline confirmed at the tag (510 with S = 240). The chain's cap of stage `search` (`STAGE_CAP_MIN`, 240 today) becomes S in the same commit;
+  - a base-case attempt (`--stop-after dry_run`, Haochen's answer to question 3): `--deadline-min 270` (255 + 15).
+  FREEZE.md's line has 300 today. With 300, a search gets less than 240 minutes whenever the stages before it took more than 45.
 - The checks of a test. FREEZE.md is read at the tag `test-freeze`. Each test needs one section above the table "Development cases" whose heading holds its label (the `--case` value, equal to the label of its answer and source sheets) as a word; the drawing's and the workbook's SHA-256 go in that section, the sheet files' anywhere above the table. A heading that names the label only inside a longer label (`case2` for `case`) does not count.
 
 ## HYSYS runs
@@ -244,6 +261,12 @@ No HYSYS is started on machine A by this stream. On machine C, one run so far (2
 
 ## Decisions received
 
+- Amendment 17 (the advising session, 2 December, about 16:52; read at da873b5 at about 16:55 UTC): received.
+  - The three proofs of amendment 16 passed: B-S2's L0, and C-R's two, the endpoint check and Oracle 3's fork stage. So the pin of `RULES.md` rule 14 is `gpt-6.2-astra` for every agent. The embeddings' model does not change.
+  - The hold on paid model calls ends. Paid calls are made on `gpt-6.2-astra` only (17.2).
+  - B-S2 makes the one commit of `config.py` that rule 10 allows. Until a build holds it, every paid call sets the six model variables in its own command line, after a dry run or a plan that shows `gpt-6.2-astra`. No stream sets a model variable to another value or changes `.env` (17.3).
+  - For C-R (17.4, point 3): Oracle 3 goes on from its fork folder of proof 3, and the endpoint check is done. So `runs\c_oracle3_1` stays the fork of Oracle 3; no fork run on `gpt-6-astra` (16.4, point 3 held only if amendment 17 had kept that model).
+- Haochen's answer to question 3 (in this session, 2 December, about 16:50 UTC, to the question as the next-step box put it): the stop point of a base-case attempt of a test is `dry_run`. This is the advising session's recommendation (16A.9, item 12) and the value that `FREEZE.md`'s section "Search profile, order and commands" proposes and leaves to Haochen (amendment 10, 10.12, point 1). Done: `TEST_STOP_AFTER` is `("dry_run",)` since 7beee25. The second half of question 3, the test's deadline, was not part of the answer: it goes with `FREEZE.md`'s command lines at the tag (16B.7, point 2). Passed to the advising session ("Requests to other streams").
 - Amendment 16C (Haochen's offer of 2 December, about 16:35, and the advising session's assignment; read at 16940a5 at about 16:41 UTC): received. Two more sessions on machine C, each in its own folder and writing only its own note: a suite runner (`sprint/c-suites`, in `C:\work\wt_c_suites_run`) and an outside reviewer (`sprint/c-review`, in `C:\work\wt_c_review_code`). For C-R (16C.2, point 4): HYSYS on machine C stays C-R's alone. The suite runner does not run the suites while C-R's marker names a search. Neither session edits, switches or commits in this checkout. A finding of the reviewer reaches C-R only through the advising session (16C.2, point 3). Nothing to build. My census before and during a HYSYS stage still counts every `AspenHysys.exe`, and the chain ends only a process new in its own census.
 - Amendment 16B (Haochen's word of 2 December, about 15:53, 16:00, 16:16 and 16:17, and the advising session's rulings; read at 100bf42 at about 16:30 UTC): received. For C-R (16B.2, "C-R"; 16B.3, R5): proof 2 is recorded as passed, and the hold of 16.2 stays until amendment 17. The amendment says that proof 3 has not run yet: it was written from about 16:12, while proof 3 ran (16:13 to 16:22; its line is at the top of this note). Read for C-R also:
   - 16B.3, R1 (d): the fork stage's marker text names the stream that runs the command, and the marker file is created exclusively. B-S1 chooses how the command is told the stream's name and names that way in its note. This answers the substance of my request 2 to B-S1. When B-S1 names the way, the chain passes it.
@@ -292,6 +315,7 @@ No HYSYS is started on machine A by this stream. On machine C, one run so far (2
 
 ## Requests to other streams
 
+- **The advising session** (2 December, about 16:58 UTC): Haochen answered my question 3 in this session, at about 16:50 UTC: a base-case attempt of a test stops after `dry_run` ("Decisions received"). `run_case.py` takes it since 7beee25. Please write it into `FREEZE.md`, section "Search profile, order and commands" and its table "Amendments to the rules", where the value is still "proposed", and into your next amendment (16A.9, item 12 and 16B.5 can close it). My proposal for the test's deadline, the second half, is in "Proposed caps of the stages".
 Written on 2 December at about 06:40, after task 1 (4ca51cd). `run_case.py` calls each command below as `STRUCTURE.md` 3.1, point 7 gives it; please keep these flags, or say in your note what you use instead.
 
 - **B-S1**: the `spec_loop` flags `--reactions JSON`, `--agents {on,off}`, `--live-llm`, `--free-rounds {on,off}`, `--drawing-to-builder`, `--web`. The chain passes all six to `--stage loop` only; `--stage fork` and `--stage d0` get the flags of today (`--case --image --answers --settings --run-folder --marker --deadline-min --stage`). Please accept the six on `--stage loop` (and say if `d0` needs `--reactions`). The stop records name `spec_loop`'s exit codes 2 to 11 as your `EXIT` names them, and 12 as `limit_reached` (`STRUCTURE.md` 6.4): please confirm 12. The function names of `web_wrapper.py` follow by Thu 20:00 (task 5).
@@ -363,6 +387,11 @@ Read again on 2 December at about 06:20 (new plan): the heads of B-S1 dce8c2b, A
 
 ## What this stream read
 
+- On machine C, 2 December from about 16:50 to 16:58 UTC:
+  - amendment 17 at da873b5, and the lines of amendments 10, 12 and 16A that name the stop point of a base-case attempt, with `git show` at the head;
+  - `FREEZE.md` at 7b0d169: its section "Search profile, order and commands" and the lines of its rules and of "Amendments to the rules" that name the stop point. To find those sections I listed every heading of the file. That showed the headings of the two test sections, which rule 15 does not let me read; the heading of test 2's section names the publication that the test is taken from. I read nothing else of those sections, and I neither opened nor fetched that publication. I use nothing of it. From now on I find an allowed section by its exact heading. I deleted from my scratch folder the copy of `FREEZE.md` and the copies of plan pages at older heads;
+  - the harness's model rule (`configured_model`, `settings_for` in `sketch2sim/optim/agents/_harness.py`) at bc1d5d7;
+  - at their heads, the lines that name C-R in the notes of A-S1, A-S2, R-S1 and the custodian: none new.
 - On machine C, 2 December from about 16:30 to 16:45 UTC:
   - amendment 16C, its section only, and the two new rows of `RULES.md` section 4, at 16940a5 with `git show`;
   - 16A.3, point 4, and 16A.8 at 100bf42, from a saved copy of `AMENDMENTS.md` at that head;
