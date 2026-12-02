@@ -345,9 +345,10 @@ def test_m4_prints_each_duty_and_judges_its_sign_by_the_unit_type(duty, sign):
     assert m4["value"]["sign"] == sign
     assert m4["value"]["sign_source"] == ac.DUTY_SIGN_SOURCE and "P1" in ac.DUTY_SIGN_SOURCE
     assert result["accepted"] is True  # never blocking
-    # held until ACCEPTANCE.md says otherwise (review of 3a412ba, point 2): M4's status is
-    # its temperature part's, and the sign part counts neither there nor in CONVERGED ONLY
-    assert m4["status"] == "pass" and result["converged_only"] is False
+    # Haochen's word of 2 Dec, about 17:40 ("Yes, accept all 3"; ACCEPTANCE.md section 8):
+    # (a) M4 passes when both its parts pass; (c) CONVERGED ONLY reads yes when the sign
+    # part fails (its "not measured" counts there no more than the temperature part's)
+    assert m4["status"] == sign and result["converged_only"] is (sign == "fail")
 
 
 def test_a_coolers_duty_is_expected_positive_too():
@@ -361,9 +362,12 @@ def test_a_coolers_duty_is_expected_positive_too():
     assert m4["status"] == "pass" and m4["value"]["sign"] == "pass"
     reading.duties["Chill"] = -30.0
     m4 = ac.benchmark(reading, p, GATE_OK, BASIS)[3]
-    assert m4["value"]["sign"] == "fail" and "Chill" in m4["detail"] and m4["status"] == "pass"
+    assert m4["value"]["sign"] == "fail" and "Chill" in m4["detail"] and m4["status"] == "fail"
+    assert m4["value"]["temperature"] == "pass"  # the sign part alone fails M4 (rule (a))
+    reading.duties["Chill"] = 30.0
     reading.streams["Cold"]["Temperature"].update(value=95.0)  # it heats: the temperature part
-    assert ac.benchmark(reading, p, GATE_OK, BASIS)[3]["status"] == "fail"
+    m4 = ac.benchmark(reading, p, GATE_OK, BASIS)[3]
+    assert m4["status"] == "fail" and m4["value"]["sign"] == "pass"
 
 
 FLOWS = {"Feed": [6.0, 4.0], "Top": [6.0, 4.0], "Bottom": [1.0, 2.0], "Back": [1.0, 2.0]}
@@ -408,9 +412,12 @@ def test_m1_per_component_judges_only_a_case_with_no_reaction(reacts, component_
         a = per["components"]["Comp-A"]
         assert a["status"] == a_status
         assert a["difference"] == pytest.approx(a["in"] - a["out"] - a["recycle_inlet_less_outlet"])
-    # held until ACCEPTANCE.md says otherwise (review of 3a412ba, point 2): M1's status is
-    # the overall part's, and the part per component is printed with its own status
-    assert m1["status"] == "pass" and result["accepted"] is True and result["converged_only"] is False
+    # Haochen's word of 2 Dec, about 17:40 (rule (b); ACCEPTANCE.md section 8): with no
+    # reaction M1 is the worse of its overall part (here pass) and its part per component;
+    # with a reaction the overall part alone; M1's fail or not measured makes CONVERGED ONLY
+    m1_status = "pass" if reacts else per_status
+    assert m1["status"] == m1_status and result["accepted"] is True
+    assert result["converged_only"] is (m1_status != "pass")
 
 
 def test_m1_per_component_names_a_recycle_without_its_streams_and_a_case_with_no_feed():

@@ -913,6 +913,14 @@ def _bench(id_: str, status: str, value: Any, detail: str) -> dict[str, Any]:
     return {"id": id_, "status": status, "value": value, "detail": detail}
 
 
+_RANK = {"pass": 0, "not measured": 1, "fail": 2}
+
+
+def _worst(*statuses: str) -> str:
+    """The status of a line made of parts: ``fail`` over ``not measured`` over ``pass``."""
+    return max(statuses, key=lambda s: _RANK[s])
+
+
 def _finite(value: Any) -> float | None:
     """A read value as a finite float, or None (no number, NaN or infinite)."""
     if isinstance(value, bool):
@@ -1020,13 +1028,13 @@ def benchmark(
         error, overall, detail = None, "not measured", "the gate gave no balance"
     per = component_balance(reading, places)
     failing = [c for c, v in (per.get("components") or {}).items() if v["status"] == "fail"]
-    detail += f"; per component ({COMPONENT_FLOW_UNIT}, printed): {per['status']}" + (
+    detail += f"; per component ({COMPONENT_FLOW_UNIT}): {per['status']}" + (
         f" {failing}" if failing else ""
     )
-    # The status stays the overall part's, as ACCEPTANCE.md section 2 gives M1's pass; the
-    # part per component is printed with its own status (a request to word in that page
-    # whether it counts in M1's status)
-    m1 = _bench("M1", overall, error, detail)
+    # Haochen's word of 2 Dec, about 17:40 (ACCEPTANCE.md, section 8; amendment 19): for a
+    # case with no reaction M1 is the worse of its overall part and its part per
+    # component; with a reaction, the overall part alone (the numbers per component printed)
+    m1 = _bench("M1", overall if places.has_reaction else _worst(overall, per["status"]), error, detail)
     m1["per_component"] = per
     m2 = _bench(
         "M2", "not measured", None, "CanModify is not a verified read (ACCEPTANCE.md, M2)"
@@ -1057,17 +1065,17 @@ def benchmark(
         for text, names in (
             ("wrong direction", wrong),
             ("temperatures not read", missing),
-            ("duty of the wrong sign (printed)", wrong_sign),
+            ("duty of the wrong sign", wrong_sign),
             ("duty not read", unsigned),
         )
         if names
     ]
-    # The status stays the temperature part's, as ACCEPTANCE.md section 2 gives M4's pass;
-    # the sign part is measured now (its expected sign from a verified read, with its
-    # source) and printed, and counts nowhere until that page says so (a request)
+    # Haochen's word of 2 Dec, about 17:40 (ACCEPTANCE.md, section 8; amendment 19): M4
+    # passes when both its temperature part and its sign part pass (the sign expected per
+    # unit type from a verified read, with its source: EXPECTED_DUTY_SIGN, DUTY_SIGN_SOURCE)
     m4 = _bench(
         "M4",
-        temperature,
+        _worst(temperature, sign),
         {
             "temperature": temperature,
             "sign": sign,
@@ -1109,10 +1117,11 @@ def converged_only(accepted: bool, bench: Sequence[Mapping[str, Any]]) -> bool |
     by_id = {b["id"]: b for b in bench}
     if any(by_id[i]["status"] in ("fail", "not measured") for i in ("M1", "M3", "M5", "M6")):
         return True
-    # M4 by its temperature part alone, as the page says; M2 and M4's sign part stay outside
-    # until ACCEPTANCE.md, section 3, point 2, takes the sign part in (its read is verified
-    # by probe P1: a request to the advising session)
-    return (by_id["M4"]["value"] or {}).get("temperature") == "fail"
+    # M4 by its parts, each on "fail": the temperatures, and the sign of the duties (Haochen's
+    # word of 2 Dec, about 17:40; ACCEPTANCE.md, section 8; its read is verified by probe
+    # P1); M2 stays outside (no verified read)
+    m4 = by_id["M4"]["value"] or {}
+    return m4.get("temperature") == "fail" or m4.get("sign") == "fail"
 
 
 def _gate_summary(record: Mapping[str, Any] | None, *, balance: bool) -> dict[str, Any]:
