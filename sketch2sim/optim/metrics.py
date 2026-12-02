@@ -100,6 +100,8 @@ __all__ = [
     "setting_value",
     "utility_family",
     "wide_row",
+    "register_costing",
+    "registered_costing",
 ]
 
 
@@ -1225,3 +1227,26 @@ def ledger_derived(
     ).as_json()
     block["annualization"]["settings_sha256"] = digest
     return block
+
+
+# -- a costing registered from outside the chain's cost engine (amendment 19, 19.3, D2) ---
+
+_REGISTERED_COSTING: Mapping[str, Any] | None = None
+
+
+def register_costing(costing: Mapping[str, Any]) -> None:
+    """Register the costing that a module outside the chain's cost engine offers the
+    evaluator: its search label of a workbook (``search_label``: settings to a label, or
+    None), its rule that selects a study's workbook (``full_study_selected``), its engine
+    class (``engine_class``), the versions of its scoped engines (``scoped_versions``,
+    ``full_study_version``) and its cost point (``cost_point``). The registry ships empty;
+    a later registration replaces an earlier one."""
+    global _REGISTERED_COSTING
+    if not isinstance(costing, Mapping):
+        raise MetricsError(f"a registered costing is a mapping, got {costing!r}")
+    _REGISTERED_COSTING = costing
+
+
+def registered_costing() -> Mapping[str, Any] | None:
+    """The registered costing, or None when no module has registered one."""
+    return _REGISTERED_COSTING

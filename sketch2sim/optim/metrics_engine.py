@@ -2528,3 +2528,29 @@ def plan_from_manifest(
             modelling_register_sha256=modelling_register_sha256,
         ),
     )
+
+
+def _search_label(settings: Mapping[str, Any]) -> str | None:
+    """E1's search label of a workbook that this module's scoped engines read, as E1
+    gave it before amendment 19, 19.3, D2; None for any other workbook."""
+    if full_study_selected(settings):
+        return FULL_STUDY_VERSION
+    if "capex_inputs" in settings:
+        return SCOPED_VERSION
+    return None
+
+
+# Amendment 19, 19.3, D2 (the advising session's ruling of 2 Dec 2026, way (a)): E1 takes
+# the scoped and the full-study cases from this registry, not from an import of this module.
+metrics.register_costing(
+    MappingProxyType(
+        {
+            "search_label": _search_label,
+            "full_study_selected": full_study_selected,
+            "engine_class": MetricsEngine,
+            "scoped_versions": (SCOPED_VERSION, FULL_STUDY_VERSION),
+            "full_study_version": FULL_STUDY_VERSION,
+            "cost_point": capex_costing.CostPoint,
+        }
+    )
+)

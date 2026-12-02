@@ -9,6 +9,7 @@ number; no oracle or test-case value is used.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -218,7 +219,7 @@ def test_the_scope_is_refused_with_a_foreign_table_or_an_unknown_name(frozen):
     with pytest.raises(metrics.MetricsError, match="costing_scope"):
         metrics_engine.MetricsEngine(settings=frozen, plan=small_plan(),
                                      cost_table={}, costing_scope="cheap")
-    table = {"PUMP": (ss.sizing.CostSpec("PUMP", ss.PUMP, "shaft_power", "x"),)}
+    table = {"PUMP": (ss.cost_engine.CostSpec("PUMP", ss.PUMP, "shaft_power", "x"),)}
     plan = EnginePlan(**{**small_plan().__dict__, "units": ("PUMP",)})
     with pytest.raises(metrics.MetricsError, match="build_cost_table"):
         metrics_engine.MetricsEngine(settings=frozen, plan=plan, cost_table=table,
@@ -238,20 +239,27 @@ def test_the_configuration_hash_names_the_scope_and_the_defaults(frozen, monkeyp
 # -- the development-shaped plant, with the strict class path beside it --------------
 
 
-def development_engine(frozen):
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    plan = metrics_engine.plan_from_manifest(
-        manifest, product="Benzene", components=COMPONENTS, molecular_weights=MW,
-        feeds={"S1": "toluene", "S3": "hydrogen"}, credited_streams=None,
-    )  # fmt: skip
+def development_table():
+    """The development-shaped plant's screening table, under the fixture's unit ids."""
     record = h.development_shaped_record()
     units = record["handle_table"]["units"]
     record["handle_table"]["units"] = {RENAME[k]: v for k, v in units.items()}
     record["tags"] = {RENAME[k]: v for k, v in record["tags"].items()}
-    table = ss.build_cost_table(ss.units_from_d0(record))
-    return metrics_engine.MetricsEngine(
-        settings=frozen, plan=plan, cost_table=table, costing_scope="screening"
-    )
+    return ss.build_cost_table(ss.units_from_d0(record))
+
+
+def development_engine(frozen, module=metrics_engine):
+    """The development-shaped plant on the bench engine (``metrics_engine``, the
+    default) or on the chain's engine (``cost_engine``)."""
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    plan = module.plan_from_manifest(
+        manifest, product="Benzene", components=COMPONENTS, molecular_weights=MW,
+        feeds={"S1": "toluene", "S3": "hydrogen"}, credited_streams=None,
+    )  # fmt: skip
+    return module.MetricsEngine(
+        settings=frozen, plan=plan, cost_table=development_table(),
+        costing_scope="screening",
+    )  # fmt: skip
 
 
 DEV_T = {
@@ -1562,3 +1570,173 @@ def test_a_com_error_of_the_second_read_gives_the_row_of_a_first_read_error(
     for row in (first, second):
         assert row["scale_factor"] is None and row["raw"] is None
         assert row["metrics"] is None and "balance_alone_second_read" not in row
+
+
+# -- the chain's cost engine (amendment 19, 19.3, D1 and D6) ----------------------------
+
+
+def without_bench_paths(out):
+    """An engine output without the two entries that only the bench engine computes: the
+    combustion potential of a purge (D6) and the strict class path beside the screening
+    value."""
+    out = json.loads(json.dumps(out))
+    breakdown = out["e2_breakdown"]
+    breakdown["co2e_kg_h"].pop("purge_combustion")
+    breakdown.pop("capex_strict_MUSD")
+    breakdown.pop("capex_strict_missing")
+    out["flags"].pop("purge_combustion", None)
+    return out
+
+
+def assert_the_chain_engine_equals_the_bench_engine(chain, bench, b_out, c_out):
+    from sketch2sim.optim import cost_engine
+
+    assert without_bench_paths(c_out) == without_bench_paths(b_out)
+    assert b_out["metrics"]["capex_MUSD"] is not None  # the comparison is not vacuous
+    for key in ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t"):
+        if b_out["metrics"][key] is None:
+            assert c_out["metrics"][key] is None
+        else:
+            assert c_out["metrics"][key] == pytest.approx(
+                b_out["metrics"][key], rel=1e-6
+            )
+    assert c_out["e2_breakdown"]["co2e_kg_h"]["purge_combustion"] is None
+    assert c_out["flags"]["purge_combustion"] == [cost_engine.FLAG_PURGE_NOT_COMPUTED]
+    assert c_out["e2_breakdown"]["capex_strict_MUSD"] is None
+    assert c_out["e2_breakdown"]["capex_strict_missing"] == [
+        cost_engine.FLAG_STRICT_NO_TABLE
+    ]
+    assert chain.version == bench.version == cost_engine.SCREENING_VERSION
+    assert list(chain.read_plan()) == list(bench.read_plan())
+    assert chain.missing == bench.missing
+    assert dict(chain.missing_by_objective) == dict(bench.missing_by_objective)
+    assert dict(chain.conditional_missing_by_objective) == dict(
+        bench.conditional_missing_by_objective
+    )
+
+
+def test_the_chain_engine_equals_the_bench_engine_on_the_development_plant(frozen):
+    """D1: the chain's engine gives the development-shaped plant the bench engine's read
+    plan, gaps and outputs at two points, but for the purge potential (D6: null and
+    flagged) and the strict class path beside (a bench path)."""
+    from sketch2sim.optim import cost_engine
+
+    bench = development_engine(frozen)
+    chain = development_engine(frozen, cost_engine)
+    for k in range(2):
+        raw = development_raw(bench)
+        if k:
+            raw["duties_kW"] = {key: v * 1.3 for key, v in raw["duties_kW"].items()}
+        b_out = bench(results=raw, utilities=None, settings=frozen)
+        c_out = chain(results=raw, utilities=None, settings=frozen)
+        assert_the_chain_engine_equals_the_bench_engine(chain, bench, b_out, c_out)
+    # The plan holds no binding or purge stream: the hash is not the bench engine's.
+    assert chain.configuration_sha256 != bench.configuration_sha256
+
+
+BENCH_RUNS = Path(os.environ.get("S2S_BENCH_RUNS", ROOT / "runs"))
+"""The bench run folders (git-ignored; on machine A in the fork's ``runs``)."""
+
+
+@pytest.mark.skipif(
+    not (BENCH_RUNS / "cs4_s1_e1").is_dir() or not (BENCH_RUNS / "cs4_base_run6").is_dir(),
+    reason="the stored bench point (row S1 and run 6's base folder) is not on this machine",
+)
+def test_the_chain_engine_equals_the_bench_engine_on_the_stored_bench_point():
+    """D1: row S1's base row (``runs/cs4_s1_e1``, its frozen settings and run 6's base
+    folder, read only) gives the bench engine its stored numbers again, and the chain's
+    engine the same outputs but for D6 and the strict path beside."""
+    import glob
+
+    from sketch2sim.optim import cost_engine
+
+    def load(path):
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+
+    run, base = BENCH_RUNS / "cs4_s1_e1", BENCH_RUNS / "cs4_base_run6"
+    (ledger,) = glob.glob(str(run / "search" / "*" / "evaluations.jsonl"))
+    row = json.loads(Path(ledger).read_text(encoding="utf-8").splitlines()[0])
+    assert row["origin"] == "base" and row["gate"]["status"] == "ok"
+    settings = load(run / "settings_resolved.json")
+    manifest, gate = load(base / "spec_manifest.json"), load(base / "gate_inputs.json")
+    physical, record = load(base / "physical.json"), load(base / "d0_record.json")
+    outs, engines = [], []
+    for module in (metrics_engine, cost_engine):
+        plan = module.plan_from_manifest(
+            manifest,
+            product=gate["product"]["component"],
+            components=gate["component_order"],
+            molecular_weights=gate["molecular_weights"],
+            feeds=physical["feed_materials"],
+            credited_streams=physical["credited_stream_ids"],
+        )
+        engine = module.MetricsEngine(
+            settings=settings,
+            plan=plan,
+            cost_table=ss.build_cost_table(ss.units_from_d0(record)),
+            costing_scope="screening",
+            base_bed_volumes_m3=ss.base_bed_volumes(physical) or None,
+        )
+        utilities = {stream.key: stream.utility for stream in plan.energy_streams}
+        outs.append(
+            engine(
+                results=row["raw"],
+                utilities=utilities,
+                settings=settings,
+                scale_factor=row["scale_factor"],
+            )
+        )
+        engines.append(engine)
+    (b_out, c_out), (bench, chain) = outs, engines
+    for key in ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t"):
+        assert b_out["metrics"][key] == pytest.approx(row["metrics"][key], rel=1e-6)
+    assert_the_chain_engine_equals_the_bench_engine(chain, bench, b_out, c_out)
+
+
+# -- the registry of a costing from outside the chain (amendment 19, 19.3, D2, way (a)) --
+
+
+def test_the_registry_ships_empty_and_the_chain_engine_loads_no_bench_engine():
+    """The advising session's ruling of 2 Dec 2026, 18:45, condition 1: in a fresh
+    interpreter, importing ``metrics`` and the chain's ``cost_engine`` loads no
+    ``metrics_engine``, and the registry is empty."""
+    import os
+    import subprocess
+    import sys
+
+    code = (
+        "import sys\n"
+        "from sketch2sim.optim import cost_engine, metrics\n"
+        "print('sketch2sim.optim.metrics_engine' in sys.modules)\n"
+        "print(metrics.registered_costing() is None)"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True,
+        cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )  # fmt: skip
+    assert done.stdout.split() == ["False", "True"], done.stdout
+
+
+def test_the_bench_engine_registers_its_labels_and_its_classes_at_import():
+    """The ruling of 18:45: ``metrics_engine`` registers, at import, its search labels (the
+    labels that E1 gives its workbooks today), its rule that selects a study's workbook,
+    its engine class and its cost point."""
+    from sketch2sim.optim import capex_costing
+
+    registered = metrics.registered_costing()
+    assert registered is not None
+    label = registered["search_label"]
+    study = {"run": {"run_name": {"value": "cs4_full_study"}}}
+    assert label(study) == metrics_engine.FULL_STUDY_VERSION
+    assert label({"capex_inputs": {}}) == metrics_engine.SCOPED_VERSION
+    assert label({"run": {}}) is None
+    assert registered["full_study_selected"] is metrics_engine.full_study_selected
+    assert registered["engine_class"] is metrics_engine.MetricsEngine
+    assert registered["cost_point"] is capex_costing.CostPoint
+    assert registered["full_study_version"] == metrics_engine.FULL_STUDY_VERSION
+    assert set(registered["scoped_versions"]) == {
+        metrics_engine.SCOPED_VERSION,
+        metrics_engine.FULL_STUDY_VERSION,
+    }
+    with pytest.raises(metrics.MetricsError):
+        metrics.register_costing("not a mapping")

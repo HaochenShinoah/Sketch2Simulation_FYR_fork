@@ -50,9 +50,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from sketch2sim.optim import capex_costing, metrics, sizing
+from sketch2sim.optim import cost_engine, metrics
+from sketch2sim.optim.cost_engine import NO_COST_ITEM, CostSpec
 from sketch2sim.optim.metrics import MetricsError
-from sketch2sim.optim.sizing import NO_COST_ITEM, CostSpec
 
 __all__ = [
     "BED_VOLUME_FIELD",
@@ -221,7 +221,7 @@ SCREENING_DEFAULTS: dict[str, tuple[Any, str, str, str]] = {
         "W/m2 C; the middle of the range",
     ),
     "exchanger_F": (
-        sizing.F_UTILITY_EXCHANGER,
+        cost_engine.F_UTILITY_EXCHANGER,
         "-",
         DEFAULT,
         "a counter-current utility exchanger, F = 1, the strict path's value "
@@ -955,7 +955,7 @@ def exchanger_area(
 ) -> tuple[float | None, list[str]]:
     """Area (m2) from |Q|, U, F = 1 and the counter-current LMTD; None and a flag
     when a terminal difference is at or below 0."""
-    dt1, dt2 = sizing.terminal_differences(
+    dt1, dt2 = cost_engine.terminal_differences(
         process_in_C, process_out_C, supply_C, return_C, heating=heating
     )
     if dt1 <= 0 or dt2 <= 0:
@@ -969,8 +969,8 @@ def exchanger_area(
             f"approach {min(dt1, dt2):g} K is below the minimum {dt_min_K:g} K "
             "(sizing.dT_min_C)"
         )
-    area = sizing.exchanger_area_m2(
-        duty_kW, u_W_m2K, default("exchanger_F"), sizing.lmtd(dt1, dt2)
+    area = cost_engine.exchanger_area_m2(
+        duty_kW, u_W_m2K, default("exchanger_F"), cost_engine.lmtd(dt1, dt2)
     )
     return area, flags
 
@@ -1026,7 +1026,7 @@ def drum_size(
     if liquid > 0:
         volume = liquid / rho_l * metrics.positive("hold-up (min)", holdup_min) / 60.0
         volume /= metrics.positive("fill fraction", fill)
-        d_liquid, _ = sizing.cylinder_from_volume(volume, ratio)
+        d_liquid, _ = cost_engine.cylinder_from_volume(volume, ratio)
     d_vapour = 0.0
     if vapour > 0:
         if rho_V is None:
@@ -1118,7 +1118,7 @@ def a3_branches(
     """The class's Eq. A.3 branches from ``capex_inputs.pressure_branches`` of the
     frozen settings (Turton Table A.2 as the workbook holds it): (lower barg,
     upper barg, (C1, C2, C3)), the unity branch first."""
-    rows = capex_costing._rows(settings, "pressure_branches")
+    rows = cost_engine._rows(settings, "pressure_branches")
     chosen = [
         row
         for row in rows
@@ -1408,12 +1408,12 @@ def _service_u(settings, kind, role, utility):
     if role == "condenser":
         if family not in ("cooling_water", "refrigeration"):
             return None, None, f"condenser on {utility!r}: no screening service"
-        u, path = sizing.service_u(settings, SERVICE_CONDENSER)
+        u, path = cost_engine.service_u(settings, SERVICE_CONDENSER)
         return u, SERVICE_CONDENSER, None if u is not None else f"{path} missing"
     if role == "reboiler":
         if family != "steam":
             return None, None, f"reboiler on {utility!r}: no screening service"
-        u, path = sizing.service_u(settings, SERVICE_REBOILER)
+        u, path = cost_engine.service_u(settings, SERVICE_REBOILER)
         return u, SERVICE_REBOILER, None if u is not None else f"{path} missing"
     if family == "steam":
         return default("u_steam_liquid_heating"), "steam-liquid heating", None
@@ -1520,7 +1520,7 @@ def size_screening(
         for spec in specs:
             if not isinstance(spec, ScreeningSpec):
                 raise ScreeningInputError(f"{spec.key}: not a screening item")
-            size_unit, field_name = sizing.SIZE_KINDS[spec.size]
+            size_unit, field_name = cost_engine.SIZE_KINDS[spec.size]
             flags = list(spec.flags)
             missing: list[str] = []
             evidence: dict[str, Any] = {}
@@ -1554,7 +1554,7 @@ def size_screening(
                 if power is None:
                     missing.append("the power read is missing")
                 else:
-                    size = sizing.compressor_fluid_power_kW(power, efficiency)
+                    size = cost_engine.compressor_fluid_power_kW(power, efficiency)
                     evidence = {"power_kW": abs(power), "efficiency": efficiency}
             elif kind in ("flash_drum", "liquid_drum", "three_phase_separator"):
                 size, diameter, evidence, more, gaps = _drum(
@@ -1618,7 +1618,7 @@ def size_screening(
                     size = math.fsum(metrics.finite("bed volume", v) for v in found)
                     if size > 0:
                         ratio = metrics.setting_number(settings, "sizing", "vessel_L_over_D")
-                        diameter, length = sizing.cylinder_from_volume(size, ratio)
+                        diameter, length = cost_engine.cylinder_from_volume(size, ratio)
                         evidence = {"length_m": length}
                         flags.append(
                             f"diameter {diameter:.3g} m from the bed volume at L/D "
@@ -1824,7 +1824,7 @@ def _pressure_factor(
             if l_over_d is None:
                 return {"usable_factor": None, "disposition": "missing_input",
                         "reason": "Eq. A.2 needs the vessel diameter", "rule": rule}, []
-            diameter, _ = sizing.cylinder_from_volume(priced, l_over_d)
+            diameter, _ = cost_engine.cylinder_from_volume(priced, l_over_d)
             flags.append(
                 f"Eq. A.2 diameter {diameter:.3g} m from the priced volume at L/D "
                 f"{l_over_d:g} (sizing.vessel_L_over_D)"
@@ -1846,7 +1846,7 @@ def price_screening(
     materials: Mapping[str, str] | None = None,
 ) -> ScreeningCapex:
     """Price every item: Cp0 by Turton's Eq. A.1 at the size (or the curve's edge),
-    the bare-module factor by the class's form through ``capex_costing.module_factors``,
+    the bare-module factor by the class's form through ``cost_engine.module_factors``,
     and the total module cost; None with reasons when any item has no size."""
     missing: list[str] = []
     details: dict[str, dict[str, Any]] = {}
@@ -1924,7 +1924,7 @@ def price_screening(
             "disposition": "not_applicable" if pressure["rule"] is None else "fitted",
             "reason": pressure["reason"],
         }
-        factors, cause = capex_costing.module_factors(assignment, evidence, item.tray_count)
+        factors, cause = cost_engine.module_factors(assignment, evidence, item.tray_count)
         if factors is None:
             missing.append(f"{key}: {cause}")
             details[key] = {"unit": item.unit, "equipment_class": cls, "size": size,
