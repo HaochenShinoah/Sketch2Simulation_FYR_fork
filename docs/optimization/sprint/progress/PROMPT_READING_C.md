@@ -1,4 +1,4 @@
-State: Reading 1 · commit c75d50c · on item 11 of 14 (sketch2sim\optim\spec_loop\instructions\web_search.md); items 1–10 done · 2026-12-02 20:37:33 +00:00
+State: Reading 1 · commit c75d50c · on item 12 of 14 (READER_SYSTEM and FILLER_SYSTEM in sketch2sim\optim\spec_loop\values_agent.py); items 1–11 done · 2026-12-02 20:38:01 +00:00
 
 # Prompt reading, machine C
 
@@ -136,6 +136,14 @@ Looked at, not counted:
 - VL-01, CP-01, CP-02, HX-01 to HX-05, HX-08, HX-09, UT-01, UT-03, UT-05 to UT-09 are general handbook values or ranges that do not land on a cs4 design value (cs4's compressor ratio is about 1.07, far from CP-02's 4; its coolers approach cooling water by about 8 K, not HX-04's 10 K).
 
 Verdict: 1 hint
+
+### Item 11. sketch2sim\optim\spec_loop\instructions\web_search.md
+
+Last commit that changed it: c25ca2a
+
+Looked at, not counted: the text holds no process value, range or example. "Do not search for this flowsheet's own published design, its source or its drawing" and "Put no value of your input into a query" guard against carrying a case's numbers; letting component names stand in a query is general.
+
+Verdict: no hint found
 
 ### Not read
 
