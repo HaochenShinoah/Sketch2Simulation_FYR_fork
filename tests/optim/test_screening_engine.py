@@ -1740,3 +1740,94 @@ def test_the_bench_engine_registers_its_labels_and_its_classes_at_import():
     }
     with pytest.raises(metrics.MetricsError):
         metrics.register_costing("not a mapping")
+
+
+# -- D2: E1 reads the registry and names no bench module (amendment 19, 19.3, step (3)) --
+
+STUDY_WORKBOOK = {"run": {"run_name": {"value": "cs4_full_study"}}}
+"""The run name by which the bench engine's rule selects the study's workbook."""
+
+
+def test_a_fresh_interpreter_with_evaluator_and_cost_engine_labels_as_the_chain():
+    """The ruling of 18:45, condition 3, first test: importing ``evaluator`` and
+    ``cost_engine`` loads no ``metrics_engine`` (nor the strict kernels), the registry is
+    empty, and E1's label of a workbook is the chain's, its own ``EVALUATION_CODE_VERSION``,
+    also for a workbook with ``capex_inputs`` and for the study's workbook."""
+    import os
+    import subprocess
+    import sys
+
+    code = (
+        "import sys\n"
+        "from sketch2sim.optim import cost_engine, evaluator, metrics\n"
+        "strict = ('metrics_engine', 'sizing', 'capex_costing', 'column_hydraulics')\n"
+        "print(sorted(m for m in strict if 'sketch2sim.optim.' + m in sys.modules))\n"
+        "print(metrics.registered_costing() is None)\n"
+        "print(evaluator._evaluation_code_version({'capex_inputs': {}}))\n"
+        "print(evaluator._evaluation_code_version("
+        "{'run': {'run_name': {'value': 'cs4_full_study'}}}))\n"
+        "print(evaluator.EVALUATION_CODE_VERSION)"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True,
+        cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )  # fmt: skip
+    loaded, empty, scoped, study, own = done.stdout.split("\n")[:5]
+    assert loaded == "[]" and empty == "True", done.stdout
+    assert scoped == study == own, done.stdout
+
+
+def test_with_the_bench_engine_loaded_e1s_labels_are_the_present_ones():
+    """The ruling of 18:45, condition 3, second test: with ``metrics_engine`` loaded, E1
+    labels a workbook as it did before D2 (the frozen tests that pin the label hold)."""
+    from sketch2sim.optim import evaluator as ev
+
+    assert ev._evaluation_code_version({"capex_inputs": {}}) == metrics_engine.SCOPED_VERSION
+    assert ev._evaluation_code_version(STUDY_WORKBOOK) == metrics_engine.FULL_STUDY_VERSION
+    assert ev._evaluation_code_version({"run": {}}) == ev.EVALUATION_CODE_VERSION
+
+
+def test_e1_admits_a_screening_engine_by_its_declared_scope_and_version(tmp_path, frozen):
+    """D2: E1 admits a screening engine by its declared scope and version, not by its
+    class; here an engine that is no instance of the bench engine's class (a stand-in that
+    forwards to one) is admitted, and its row is costed as the bench engine's."""
+    from . import test_capex_evaluator_integration as integ
+    from . import test_evaluator as plant
+    from .test_specification import make_plan
+
+    (tmp_path / "plan").mkdir()
+    plant_plan = make_plan(tmp_path / "plan", run3_acceptance=True)
+    energy = integ.energy_plan(plant_plan, bind=False)
+    table = ss.build_cost_table(ss.units_from_d0(plant_plan.d0.record))
+    inner = metrics_engine.MetricsEngine(
+        settings=frozen, plan=energy, cost_table=table, costing_scope="screening"
+    )
+
+    class Declared:
+        """Not a ``metrics_engine.MetricsEngine``: it declares the scope and version."""
+
+        def __getattr__(self, name):
+            return getattr(inner, name)
+
+        def __call__(self, **kwargs):
+            return inner(**kwargs)
+
+    engine = Declared()
+    assert not isinstance(engine, metrics_engine.MetricsEngine)
+
+    def lookup(world):
+        return integ.standin_lookup(
+            world, plant_plan, optional_pressure=integ.Reading(250.0, "kPa"),
+            optional_top=integ.Reading(118.0, "C"),
+        )  # fmt: skip
+
+    utilities = {row.key: row.utility for row in energy.energy_streams}
+    _, evaluator = plant.build(
+        tmp_path / "e1", metrics_engine=engine, settings_data=frozen,
+        raw_reads=inner.read_plan(), utilities=utilities, lookup=lookup,
+    )  # fmt: skip
+    with evaluator:
+        row = evaluator.evaluate(evaluator.base_request()).row
+    assert row["gate"]["status"] == "ok"
+    assert row["e2_breakdown"]["capex_basis"] == "screening_estimate"
+    assert row["metrics"]["capex_MUSD"] is not None

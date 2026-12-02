@@ -48,21 +48,17 @@ from typing import Any, Protocol
 
 from pydantic import ValidationError
 
-from sketch2sim.optim import capex_costing, gate
+from sketch2sim.optim import gate
 from sketch2sim.optim import metrics as metrics_module
 from sketch2sim.optim.constraints import ConstraintError, Read, Reader, read_value
-from sketch2sim.optim.hysys import HysysSession, SessionError, SessionTimeout, census
-from sketch2sim.optim.metrics_engine import (
-    FULL_STUDY_VERSION,
+from sketch2sim.optim.cost_engine import (
     READ_MEMBERS,
-    SCOPED_VERSION,
     SCREENING_SCOPE,
     SCREENING_VERSION,
-    MetricsEngine,
     costing_read_members,
-    full_study_selected,
     scaled_costing,
 )
+from sketch2sim.optim.hysys import HysysSession, SessionError, SessionTimeout, census
 from sketch2sim.optim.run_folder import _private_path, write_json_atomic
 from sketch2sim.optim.settings import settings_identity_sha256, settings_sha256
 from sketch2sim.optim.settings.loader import canonical_json
@@ -692,13 +688,7 @@ def _search_identity_inputs(
     if not isinstance(variables_json, Mapping) or not isinstance(settings, Mapping):
         raise EvaluatorError("variables.json and the settings are JSON objects")
     return {
-        "evaluation_code_version": (
-            FULL_STUDY_VERSION
-            if full_study_selected(settings)
-            else SCOPED_VERSION
-            if "capex_inputs" in settings
-            else EVALUATION_CODE_VERSION
-        ),
+        "evaluation_code_version": _evaluation_code_version(settings),
         "manifest_sha256": manifest_sha256,
         "settings_identity_sha256": settings_identity_sha256(dict(settings)),
         "variables_sha256": _sha256(_as_floats(dict(variables_json))),
@@ -797,6 +787,15 @@ class SearchIdentity:
     def search_id(self) -> str:
         """SHA-256 of the four canonical inputs required by schema §12."""
         return _sha256(self.as_dict())
+
+
+def _evaluation_code_version(settings: Mapping[str, Any]) -> str:
+    """The search's code label (amendment 19, 19.3, D2): the label that a registered
+    costing gives the workbook (the bench engine registers the labels that E1 gave its
+    workbooks before), else E1's own :data:`EVALUATION_CODE_VERSION`."""
+    registered = metrics_module.registered_costing()
+    label = None if registered is None else registered["search_label"](settings)
+    return EVALUATION_CODE_VERSION if label is None else label
 
 
 def search_identity(
@@ -1598,7 +1597,7 @@ class _Attempt:
     e2: dict[str, Any] = field(default_factory=dict)
     x: dict[str, float] | None = None
     caps: dict[str, Any] = field(default_factory=dict)
-    cost_point: capex_costing.CostPoint | None = None
+    cost_point: Any = None  # a registered costing's cost point (D2)
     # K7: s, raw and the costs come from a second read after a gate failure on balance alone
     balance_alone_read: bool = False
 
@@ -1898,17 +1897,25 @@ class Evaluator:
             for group in costing_read_members()
             if group in self._raw_reads
         }
-        self._full_study = full_study_selected(settings)
-        scoped_engine = isinstance(
-            metrics_engine, MetricsEngine
-        ) and engine_version in (SCOPED_VERSION, FULL_STUDY_VERSION)
+        # Amendment 19, 19.3, D2: the scoped and the study engines are those of a
+        # registered costing (the bench engine registers itself when it is loaded);
+        # E1 names no bench module.
+        registered = metrics_module.registered_costing()
+        self._full_study = registered is not None and bool(
+            registered["full_study_selected"](settings)
+        )
+        scoped_engine = (
+            registered is not None
+            and isinstance(metrics_engine, registered["engine_class"])
+            and engine_version in registered["scoped_versions"]
+        )
         # Sprint A-S2 (additive): the screening engine reads its port pressures
         # through the intensive costing group, bound to its own read plan and to
-        # no cs4 costing binding.
+        # no costing binding of a study. D2: it is admitted by its declared scope and
+        # version, not by its class.
         screening_engine = (
-            isinstance(metrics_engine, MetricsEngine)
-            and engine_version == SCREENING_VERSION
-            and metrics_engine.costing_scope == SCREENING_SCOPE
+            engine_version == SCREENING_VERSION
+            and getattr(metrics_engine, "costing_scope", None) == SCREENING_SCOPE
             and not self._full_study
         )
         self._screening = screening_engine
@@ -1928,7 +1935,8 @@ class Evaluator:
             if (
                 not scoped_engine
                 or "capex_inputs" not in settings
-                or self._full_study != (engine_version == FULL_STUDY_VERSION)
+                or self._full_study
+                != (engine_version == registered["full_study_version"])
                 or metrics_engine.costing_manifest_sha256 != self.manifest_sha256
             ):
                 raise EvaluatorError(
@@ -2667,7 +2675,8 @@ class Evaluator:
                 attempt.raw = self._raw(x, snapshot, s)
                 self._merge_costing(attempt.raw, costing, s)
                 if self._full_study:
-                    attempt.cost_point = capex_costing.CostPoint(
+                    cost_point = metrics_module.registered_costing()["cost_point"]
+                    attempt.cost_point = cost_point(
                         self.search_identity.search_id,
                         self.run_id,
                         self.ledger.next_eval_id(),
