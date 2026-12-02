@@ -76,8 +76,8 @@ Files written into the run folder:
                            the chain ended (id and start time), the deadline rule
   stage_<stage>.out.txt, stage_<stage>.err.txt   each child's output
   stop_record.json         on a stop: everything the chain knows about it
-  stop_record_public.json  on a stop: stage, error class, code file and line; no message
-                           text and no number of the case
+  stop_record_public.json  on a stop: the keys stage, error_class, code_file and line (a
+                           string of digits, or null); no message text and no number
   prompt_audit.txt         every logged prompt (each llm_calls.jsonl under the run folder)
                            and the fork's script (fork/outputs/*.py), searched for each
                            value of the source sheet classed comparison only or production
@@ -924,6 +924,14 @@ def child_commands(args: argparse.Namespace, stage: str, deadline_min: float) ->
     return command
 
 
+def public_record(stage: str, klass: str, location: str) -> dict[str, Any]:
+    """stop_record_public.json: the stage, the error class, the code file and its line (a
+    string of digits, or null): no message text and no JSON number."""
+    match = re.fullmatch(r"(.+):(\d+)", location)
+    code_file, line = (match.group(1), match.group(2)) if match else (location, None)
+    return {"stage": stage, "error_class": klass, "code_file": code_file, "line": line}
+
+
 class Chain:
     def __init__(self, args: argparse.Namespace, hooks: Hooks | None):
         self.args, self.hooks = args, hooks
@@ -1062,7 +1070,7 @@ class Chain:
         return EXIT["hysys_left"] if failed else None
 
     def stop_record(self, result: StageResult, klass: str, location: str, note: str) -> dict[str, Any]:
-        public = {"stage": result.stage, "error_class": klass, "code": location}
+        public = public_record(result.stage, klass, location)
         full = {
             **public,
             "exit_code": result.exit_code,
@@ -1149,8 +1157,9 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         code = EXIT["error"]
         tb = traceback.extract_tb(error.__traceback__)
         where = f"tools/sprint/run_case.py:{tb[-1].lineno}" if tb else "tools/sprint/run_case.py"
-        write_json(folder / "stop_record.json", {"stage": "chain", "error_class": type(error).__name__, "code": where, "message": str(error), "traceback": traceback.format_exc()})
-        write_json(folder / "stop_record_public.json", {"stage": "chain", "error_class": type(error).__name__, "code": where})
+        public = public_record("chain", type(error).__name__, where)
+        write_json(folder / "stop_record.json", {**public, "message": str(error), "traceback": traceback.format_exc()})
+        write_json(folder / "stop_record_public.json", public)
     finally:
         try:
             if source:

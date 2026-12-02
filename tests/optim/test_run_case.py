@@ -131,7 +131,7 @@ def test_the_first_exit_code_not_zero_stops_the_chain_and_writes_both_records(tm
     assert [line["stage"] for line in setup.status()] == ["checks", "fork", "d0"]
     assert [child["stage"] for child in setup.children()] == ["checks", "fork", "d0"]
     public = setup.public()
-    assert public == {"stage": "d0", "error_class": "named_stop", "code": "sketch2sim/optim/spec_loop/__main__.py"}
+    assert public == {"stage": "d0", "error_class": "named_stop", "code_file": "sketch2sim/optim/spec_loop/__main__.py", "line": None}
     full = json.loads((setup.run / "stop_record.json").read_text(encoding="utf-8"))
     assert full["exit_code"] == 6 and full["stage"] == "d0"
 
@@ -148,7 +148,8 @@ def test_a_traceback_gives_the_error_class_and_the_code_line(tmp_path):
     assert setup.public() == {
         "stage": "d0",
         "error_class": "TwoColumnFeedsError",
-        "code": "sketch2sim/optim/spec_loop/d0_driver.py:566",
+        "code_file": "sketch2sim/optim/spec_loop/d0_driver.py",
+        "line": "566",
     }
 
 
@@ -166,7 +167,7 @@ def test_a_stage_past_its_deadline_is_stopped(tmp_path):
 def test_a_fork_stage_that_exits_0_without_an_hsc_is_a_stop(tmp_path):
     setup = Setup(tmp_path, _ok_stages(fork={"exit": 0}))
     assert setup.main() == run_case.EXIT["stopped"]
-    assert setup.public() == {"stage": "fork", "error_class": "no_hsc", "code": "tools/sprint/run_case.py"}
+    assert setup.public() == {"stage": "fork", "error_class": "no_hsc", "code_file": "tools/sprint/run_case.py", "line": None}
 
 
 def test_the_census_ends_only_a_process_new_in_its_second_census(tmp_path):
@@ -274,10 +275,11 @@ def test_the_public_stop_record_holds_no_number(tmp_path):
     setup = Setup(tmp_path, _ok_stages(loop={"exit": 2, "stderr": "refused: the made-up feed of 4321 kg/h at 47 C"}))
     assert setup.main() == run_case.EXIT["stopped"]
     public = setup.public()
-    assert set(public) == {"stage", "error_class", "code"}
-    assert all(isinstance(value, str) for value in public.values())
+    assert set(public) == {"stage", "error_class", "code_file", "line"}
+    assert all(isinstance(value, str) for value in public.values() if value is not None)
     assert not re.search(r"\d", public["stage"] + public["error_class"])
-    assert re.fullmatch(r"[A-Za-z0-9_./-]+(:\d+)?", public["code"])
+    assert re.fullmatch(r"[A-Za-z0-9_./-]+", public["code_file"])
+    assert public["line"] is None or re.fullmatch(r"\d+", public["line"])
     text = (setup.run / "stop_record_public.json").read_text(encoding="utf-8")
     assert "4321" not in text and "47" not in text
 
