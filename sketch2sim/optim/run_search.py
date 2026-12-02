@@ -1098,7 +1098,14 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             except ValueError as error:  # A1's own refusal of its inputs, before any call
                 raise _Refused(EXIT_SETTINGS, f"A1: {error}") from None
             write_json_atomic(written, proposed)
-            state["agents"] = {"A1": _outcome_record(outcome)}
+            skeleton = a["variables"]
+            state["agents"] = {
+                "A1": {
+                    **_outcome_record(outcome),
+                    "skeleton": None if skeleton is None else str(skeleton),
+                    "skeleton_sha256": None if skeleton is None else _sha256(skeleton),
+                }
+            }
             if a["try_of_record"] and getattr(outcome, "source", None) != "llm":
                 raise _Refused(
                     EXIT_NOT_OF_RECORD,

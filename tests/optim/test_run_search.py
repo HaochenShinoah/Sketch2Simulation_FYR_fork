@@ -1527,13 +1527,14 @@ def test_the_command_line_dry_run(tmp_path, capsys, monkeypatch):
 
 
 def test_the_launcher_never_names_the_run_specific_modules():
-    """The brief's done check, as a test: these names never appear in the three files."""
+    """The brief's done check, as a test: these names never appear in this stream's
+    files (the three of the brief, and the check command of step 7)."""
     root = Path(rs.__file__).parent
     forbidden = (
         "m2_run3_evidence", "m2_run4_evidence", "m2_run6_evidence", "m2_first_e1",
         "m2_driver", "m2_invocation", "hysys_probes",
     )
-    for name in ("run_search.py", "plain_base.py", "paper_log.py"):
+    for name in ("run_search.py", "plain_base.py", "paper_log.py", "record_check.py"):
         text = (root / name).read_text(encoding="utf-8")
         assert not [f for f in forbidden if f in text], name
 
