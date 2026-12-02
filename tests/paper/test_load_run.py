@@ -151,3 +151,54 @@ def test_tables_are_written_outside_the_run_folder_only(tmp_path, capsys):
 def test_the_non_dominated_helper():
     points = [(1, 2, 3), (2, 1, 3), (2, 2, 3), (1, 2, 3)]
     assert lr.non_dominated(points) == [True, True, False, True]
+
+
+# -- the review's findings (2 Dec) ----------------------------------------------------------------
+
+
+def test_a3s_choice_is_read_from_its_answer(tmp_path):
+    folder = s.write_run(tmp_path, "cs_try_8", agents=True)
+    t = lr.load_run(folder)
+    ids = [p["eval_id"] for p in t.front]
+    assert len(ids) > 1  # the stand-in's A3 picks the last point, F1 recommends the first
+    assert t.facts["a3_recommended_eval_id"] == ids[-1]
+    assert [p["eval_id"] for p in t.front if p["a3_recommended"]] == [ids[-1]]
+    assert [p["eval_id"] for p in t.front if p["recommended"]] == [ids[0]]
+
+
+def test_a_relative_frame_path_as_typed_is_found_from_above_the_run_folder(tmp_path):
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    folder = s.write_run(runs, "cs_try_9", frame="outside", frame_named="inputs/hv_frame.json")
+    t = lr.load_run(folder)
+    assert t.frame_path == runs / "inputs" / "hv_frame.json" and t.frame is not None
+    # a recorded frame whose file is nowhere: no frame, but its hash is kept for --frame
+    lost = s.write_run(runs, "cs_try_10", frame="outside", frame_named="nowhere/hv_frame.json")
+    t = lr.load_run(lost)
+    assert t.frame is None and t.frame_path is None
+    assert t.frame_sha256 == lr.read_frame(runs / "inputs" / "hv_frame.json")[1]
+    assert any("no frame file found" in n for n in t.notes)
+
+
+def test_a4_at_the_crash_is_the_drills_trigger_not_a_crash_by_itself(tmp_path):
+    folder = s.write_run(tmp_path, "cs_try_11", agents=True, natural_crash="fallback")
+    f = lr.load_run(folder).facts
+    assert f["acted_from_model"]["A4"] == "model at the crash"
+    assert f["a4_fallbacks_other"] == 2  # the crash that happened by itself and the cluster
+    folder = s.write_run(tmp_path, "cs_try_12", agents=True, natural_crash="llm", a4_crash="fallback")
+    assert lr.load_run(folder).facts["acted_from_model"]["A4"] == "fallback at the crash (rejected_3)"
+
+
+def test_a_record_of_source_llm_without_a_live_pinned_try_is_not_from_the_model(tmp_path):
+    folder = s.write_run(tmp_path, "cs_try_13", agents=True, live=False)
+    acted = lr.load_run(folder).facts["acted_from_model"]
+    assert acted["A1"] == "llm record, no accepted live try with the pinned model"
+    assert acted["A4"] == "llm decision at the crash, no accepted live try with the pinned model"
+
+
+def test_a_try_that_stopped_before_the_search_still_has_its_commit_and_agents(tmp_path):
+    folder = s.write_early_stop(tmp_path, "cs_min_9")
+    t = lr.load_run(folder)
+    assert t.search_folder is None
+    assert t.facts["code_commit"] == s.COMMIT
+    assert t.facts["acted_from_model"]["A1"] == "fallback (rejected_3)"

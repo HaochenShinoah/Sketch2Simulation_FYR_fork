@@ -151,14 +151,21 @@ def write_run(
     commit: str = COMMIT,
     record_check: dict[str, Any] | None = None,
     f2: bool = True,
+    live: bool = True,
+    natural_crash: str | None = None,
+    frame_named: str | None = None,
 ) -> Path:
     """Write one stand-in run folder ``root/name`` and return it.
 
     ``frame``: ``run`` (``hv_frame.json`` in the run folder), ``outside`` (a frame file
     beside the run folders, named in the summary, as ``--hv-frame`` gives it) or
-    ``none``. With ``agents`` the agents' folder, A3's record and A4's events are
-    written; ``a1``/``a2``/``a3`` are ``llm`` or ``fallback``; ``a4_crash`` is ``llm``,
-    ``fallback`` or None (the crash trigger not asked)."""
+    ``none``; ``frame_named`` replaces the path the summary records (a relative path
+    as typed on a command line). With ``agents`` the agents' folder, A3's record and
+    A4's events are written; ``a1``/``a2``/``a3`` are ``llm`` or ``fallback``;
+    ``a4_crash`` is ``llm``, ``fallback`` or None (the crash trigger not asked);
+    ``live`` False writes the tries of a fake caller (``live`` false);
+    ``natural_crash`` adds a crash trigger before the drill's, decided with that
+    source."""
     folder = root / name
     search_id = hashlib.sha256(f"{name}|{arm}|{seed}".encode()).hexdigest()[:16]
     search = folder / "search" / search_id
@@ -368,7 +375,18 @@ def write_run(
 
     # the agents (B-S2's harness, A3, A4)
     if agents:
-        _write_agents(folder, search, a1=a1, a2=a2, a3=a3, a4_crash=a4_crash, front_ids=front_ids, commit=commit)
+        _write_agents(
+            folder,
+            search,
+            a1=a1,
+            a2=a2,
+            a3=a3,
+            a4_crash=a4_crash,
+            front_ids=front_ids,
+            commit=commit,
+            live=live,
+            natural_crash=natural_crash,
+        )
 
     summary = {
         "arm": arm,
@@ -398,7 +416,7 @@ def write_run(
         "overrides": {},
         "costing": "screening",
         "engine_version": "e2-6-screening",
-        "hv_frame": str(frame_path) if frame_path is not None else None,
+        "hv_frame": frame_named if frame_named is not None else (str(frame_path) if frame_path is not None else None),
         "hv_frame_written_by_this_run_folder": frame == "run",
         "hv_frame_sha256": digest,
         "hv_frame_file_sha256": hashlib.sha256(frame_path.read_bytes()).hexdigest() if frame_path else None,
@@ -444,6 +462,82 @@ def write_run(
     return folder
 
 
+PINNED = "pinned-model"
+"""A made-up model name for the stand-in's pin and tries."""
+
+
+class _Calls:
+    """The harness's files of the stand-in: tries, records, pin, summary."""
+
+    def __init__(self, agents: Path, commit: str, live: bool) -> None:
+        self.agents, self.commit, self.live = agents, commit, live
+        self.tries: list[dict[str, Any]] = []
+        self.records: list[dict[str, Any]] = []
+        agents.mkdir(parents=True, exist_ok=True)
+
+    def call(self, agent: str, n: int, source: str, retry: bool = False) -> str:
+        call_id = f"{agent.lower()}c{n:04d}"
+        outcomes = (
+            ["rejected", "rejected", "rejected"]
+            if source == "fallback"
+            else (["rejected", "accepted"] if retry else ["accepted"])
+        )
+        for t, outcome in enumerate(outcomes, start=1):
+            self.tries.append(
+                {
+                    "call_id": call_id,
+                    "agent": agent,
+                    "try": t,
+                    "timestamp_utc": f"2026-12-02T00:{n:02d}:{t:02d}Z",
+                    "requested_model": PINNED,
+                    "reasoning_effort": "high",
+                    "max_output_tokens": 32000,
+                    "usage": {"input_tokens": 1000, "output_tokens": 200, "total_tokens": 1200},
+                    "duration_s": 10.0 * t + n,
+                    "outcome": outcome,
+                    "stripped_params": [],
+                    "live": self.live,
+                    "code_commit": self.commit,
+                }
+            )
+        record = {
+            "format": "b-s2-agent-record-1",
+            "agent": agent,
+            "call_id": call_id,
+            "code_commit": self.commit,
+            "started_utc": f"2026-12-02T00:{n:02d}:00Z",
+            "live": self.live,
+            "source": source,
+            "fallback_reason": None if source == "llm" else "rejected_3",
+            "tries": len(outcomes),
+            "accepted_try": next((i for i, o in enumerate(outcomes, start=1) if o == "accepted"), None),
+        }
+        self.records.append(record)
+        _json(self.agents / f"{agent}_{call_id}.json", record)
+        return call_id
+
+    def close(self) -> None:
+        _jsonl(self.agents / "llm_calls.jsonl", self.tries)
+        _json(
+            self.agents / "model_pin.json",
+            {
+                "format": "b-s2-pin-1",
+                "agents": {a: {"model": PINNED, "live": True} for a in ("A1", "A2", "A3", "A4")},
+            },
+        )
+
+
+def write_early_stop(root: Path, name: str, *, commit: str = COMMIT) -> Path:
+    """A try of record that A1's fallback ended before the search (the launcher's exit
+    11): only the agents' folder and A1's variables file, no manifest, no search."""
+    folder = root / name
+    calls = _Calls(folder / "agents", commit, True)
+    calls.call("A1", 1, "fallback")
+    calls.close()
+    _json(folder / "variables.json", {"variables": []})
+    return folder
+
+
 def _write_agents(
     folder: Path,
     search: Path,
@@ -454,73 +548,41 @@ def _write_agents(
     a4_crash: str | None,
     front_ids: list[int],
     commit: str,
+    live: bool = True,
+    natural_crash: str | None = None,
 ) -> None:
     agents = folder / "agents"
-    agents.mkdir()
-    tries: list[dict[str, Any]] = []
-    records: list[dict[str, Any]] = []
-
-    def call(agent: str, n: int, source: str, outcomes: list[str]) -> str:
-        call_id = f"{agent.lower()}c{n:04d}"
-        for t, outcome in enumerate(outcomes, start=1):
-            tries.append(
-                {
-                    "call_id": call_id,
-                    "agent": agent,
-                    "try": t,
-                    "timestamp_utc": f"2026-12-02T00:{n:02d}:{t:02d}Z",
-                    "usage": {"input_tokens": 1000, "output_tokens": 200, "total_tokens": 1200},
-                    "duration_s": 10.0 * t + n,
-                    "outcome": outcome,
-                    "stripped_params": [],
-                    "live": True,
-                    "code_commit": commit,
-                }
-            )
-        reason = None if source == "llm" else "rejected_3"
-        record = {
-            "format": "b-s2-agent-record-1",
-            "agent": agent,
-            "call_id": call_id,
-            "started_utc": f"2026-12-02T00:{n:02d}:00Z",
-            "live": True,
-            "source": source,
-            "fallback_reason": reason,
-            "tries": len(outcomes),
-            "accepted_try": next((i for i, o in enumerate(outcomes, start=1) if o == "accepted"), None),
-        }
-        records.append(record)
-        _json(agents / f"{agent}_{call_id}.json", record)
-        return call_id
-
-    def outcomes(source: str, retry: bool = False) -> list[str]:
-        if source == "fallback":
-            return ["rejected", "rejected", "rejected"]
-        return ["rejected", "accepted"] if retry else ["accepted"]
-
-    call("A1", 1, a1, outcomes(a1))
-    call("A2", 2, a2, outcomes(a2, retry=True))
-    a3_call = call("A3", 3, a3, outcomes(a3))
-    events: list[dict[str, Any]] = [
-        {"event": "crash_drill", "pid": 4242, "next_eval_id": 12, "utc": "2026-12-02T01:00:00Z"},
-        {"event": "trigger", "kind": "crash", "trigger_id": "t1", "eval_ids": [12], "utc": "2026-12-02T01:00:01Z"},
+    calls = _Calls(agents, commit, live)
+    tries, records = calls.tries, calls.records
+    calls.call("A1", 1, a1)
+    calls.call("A2", 2, a2, retry=True)
+    a3_call = calls.call("A3", 3, a3)
+    events: list[dict[str, Any]] = []
+    if natural_crash is not None:  # a crash that happened by itself, before the drill
+        natural_call = calls.call("A4", 6, natural_crash)
+        events += [
+            {"event": "trigger", "kind": "crash", "trigger_id": "t0", "eval_ids": [9], "at_eval_id": 9},
+            {"event": "decision", "kind": "crash", "trigger_id": "t0", "source": natural_crash, "action": "restart", "call_id": natural_call, "fallback_reason": None if natural_crash == "llm" else "rejected_3"},
+        ]
+    events += [
+        {"event": "crash_drill", "pid": 4242, "started": 1700000000, "before_eval_id": 12, "utc": "2026-12-02T01:00:00Z"},
+        {"event": "trigger", "kind": "crash", "trigger_id": "t1", "eval_ids": [12], "at_eval_id": 12, "utc": "2026-12-02T01:00:01Z"},
     ]
     if a4_crash is None:
         events.append({"event": "not_asked", "kind": "crash", "trigger_id": "t1", "reason": "call cap"})
     else:
-        crash_call = call("A4", 4, a4_crash, outcomes(a4_crash))
+        crash_call = calls.call("A4", 4, a4_crash)
         events += [
             {"event": "decision", "kind": "crash", "trigger_id": "t1", "source": a4_crash, "action": "restart", "call_id": crash_call, "fallback_reason": None if a4_crash == "llm" else "rejected_3"},
             {"event": "applied", "kind": "crash", "trigger_id": "t1", "action": "restart"},
             {"event": "outcome", "kind": "crash", "trigger_id": "t1", "outcome": "reopened"},
         ]
-    cluster_call = call("A4", 5, "fallback", outcomes("fallback"))
+    cluster_call = calls.call("A4", 5, "fallback")
     events += [
         {"event": "trigger", "kind": "cluster", "trigger_id": "t2", "eval_ids": [14, 15, 16]},
         {"event": "decision", "kind": "cluster", "trigger_id": "t2", "source": "fallback", "action": "continue", "call_id": cluster_call, "fallback_reason": "rejected_3"},
     ]
-    _jsonl(agents / "llm_calls.jsonl", tries)
-    _json(agents / "model_pin.json", {"format": "b-s2-pin-1", "agents": {a: {"model": "pinned-model"} for a in ("A1", "A2", "A3", "A4")}})
+    calls.close()
     per_agent = {}
     for agent in sorted({t["agent"] for t in tries}):
         mine = [t for t in tries if t["agent"] == agent]
@@ -531,7 +593,7 @@ def _write_agents(
             "calls": len({t["call_id"] for t in mine}),
             "records": len(recs),
             "tries": len(mine),
-            "live_tries": len(mine),
+            "live_tries": sum(1 for t in mine if t["live"]),
             "accepted_on_try": {str(n): accepted.get(str(n), 0) for n in (1, 2, 3)},
             "outcomes": {o: sum(1 for t in mine if t["outcome"] == o) for o in ("accepted", "rejected", "llm_error", "deadline", "pin_not_kept")},
             "source_llm": sum(1 for r in recs if r["source"] == "llm"),
@@ -543,13 +605,15 @@ def _write_agents(
     _jsonl(search / "a4_events.jsonl", events)
     _json(search / "a4_summary.json", {"triggers": {"crash": 1, "cluster": 1}})
     recommended = front_ids[-1] if front_ids else None
-    _json(
+    _json(  # B-S2's write_tradeoff: the choice sits in the answer
         search / "a3_tradeoff.json",
         {
             "format": "b-s2-a3-1",
+            "agent": "A3",
             "source": a3,
             "fallback_reason": None if a3 == "llm" else "rejected_3",
             "call_id": a3_call,
-            "recommended_eval_id": recommended,
+            "tries": 1,
+            "answer": {"tradeoffs": [], "relations": [], "recommended_eval_id": recommended, "reason": "made up"},
         },
     )

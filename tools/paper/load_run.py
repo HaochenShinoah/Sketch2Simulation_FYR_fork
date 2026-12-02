@@ -30,6 +30,16 @@ and parallel-unit items, ``utility_fallback``, ``feed_cost_excluded_no_price``,
 ``agents`` (per agent: calls, tries, accepted try, fallbacks by reason, tokens,
 latency), ``agent_records`` and ``a4_events``; and ``facts``, the run's own values
 (commit, arm, seed, case, budget, exit, frame, which agents acted from the model).
+
+Which agents acted from the model (amendment 6, lines 2 to 6, as A-S1's check command
+links them): A1, A2 and A3 each count only when every record of source ``llm`` has an
+accepted live try with the agent's pinned model in ``llm_calls.jsonl``; A4 is judged at
+the drill's crash trigger, the ``crash`` trigger whose rows hold the ``crash_drill``
+line's ``before_eval_id``, and every other trigger (a crash that happened by itself
+included) is counted under A4's other triggers. A3's choice is read from
+``a3_tradeoff.json``'s ``answer`` (B-S2's ``write_tradeoff``). A folder that stopped
+before its search (a try of record ended by A1's fallback) is read from its agents'
+files; its commit is the agents'.
 """
 
 from __future__ import annotations
@@ -55,7 +65,9 @@ __all__ = [
     "OBJECTIVES",
     "OBJECTIVE_LABELS",
     "RunTables",
+    "crash_trigger",
     "item_lines",
+    "live_linked",
     "load_run",
     "main",
     "non_dominated",
@@ -209,6 +221,7 @@ RECORD_COLUMNS: tuple[str, ...] = (
     "accepted_try",
     "live",
     "started_utc",
+    "code_commit",
 )
 A4_COLUMNS: tuple[str, ...] = (
     "event",
@@ -620,6 +633,7 @@ def _agent_rows(
                     "accepted_try": payload.get("accepted_try"),
                     "live": payload.get("live"),
                     "started_utc": payload.get("started_utc"),
+                    "code_commit": payload.get("code_commit"),
                 }
             )
     records.sort(key=lambda r: (str(r.get("started_utc") or ""), str(r.get("call_id") or "")))
@@ -707,49 +721,104 @@ def _a4_rows(events: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return [{k: e.get(k) for k in A4_COLUMNS} for e in events]
 
 
+def live_linked(
+    agent: str,
+    call_id: Any,
+    tries: Sequence[Mapping[str, Any]],
+    pin: Mapping[str, Any] | None,
+) -> bool:
+    """Amendment 6, line 2: a record of source ``llm`` counts only when its call id has
+    an accepted live try with the agent's pinned model in ``llm_calls.jsonl`` (as A-S1's
+    check command links them)."""
+    entries = _mapping(_mapping(pin).get("agents"))
+    pinned = _mapping(entries.get(agent)).get("model")
+    if pinned is None or not isinstance(call_id, str):
+        return False
+    return any(
+        t.get("call_id") == call_id
+        and t.get("agent") == agent
+        and t.get("outcome") == "accepted"
+        and t.get("live") is True
+        and t.get("requested_model") == pinned
+        for t in tries
+    )
+
+
+def crash_trigger(events: Sequence[Mapping[str, Any]]) -> tuple[str | None, str]:
+    """The trigger id of the drill's crash: the trigger of kind ``crash`` whose rows hold
+    the ``crash_drill`` line's ``before_eval_id`` (A-S1's ``crash_decision``, A-S3's
+    ``check_a4``); else None and why."""
+    drills = [e for e in events if e.get("event") == "crash_drill"]
+    if not drills:
+        return None, "no crash drill"
+    if len(drills) > 1:
+        return None, f"{len(drills)} crash_drill lines, not one"
+    row = drills[0].get("before_eval_id")
+    triggers = [
+        e
+        for e in events
+        if e.get("event") == "trigger"
+        and e.get("kind") == "crash"
+        and (row in (e.get("eval_ids") or []) or e.get("at_eval_id") == row)
+    ]
+    if not triggers:
+        return None, f"no crash trigger holds the drill's row {row}"
+    return str(triggers[0].get("trigger_id")), ""
+
+
 def _acted_from_model(
     records: Sequence[Mapping[str, Any]],
     a3: Mapping[str, Any] | None,
     events: Sequence[Mapping[str, Any]],
     agents_on: bool,
+    tries: Sequence[Mapping[str, Any]],
+    pin: Mapping[str, Any] | None,
 ) -> tuple[dict[str, str], dict[str, int]]:
-    """Per agent: ``model``, ``fallback (<reason>)``, ``error`` or ``not called`` (A4: at
-    the crash trigger); and A4's counts at the other triggers (amendment 6, lines 2 to
-    6)."""
+    """Per agent: ``model``, ``fallback (<reason>)``, ``llm record, no live try``, ``not
+    called`` or ``off`` (A4: at the drill's crash trigger); and A4's counts at every other
+    trigger (amendment 6, lines 2 to 6)."""
     acted: dict[str, str] = {}
     for agent in ("A1", "A2", "A3"):
         mine = [r for r in records if r.get("agent") == agent]
         falls = [r for r in mine if r.get("source") == "fallback"]
+        llm = [r for r in mine if r.get("source") == "llm"]
         if falls:
             reasons = sorted({str(r.get("fallback_reason")) for r in falls})
             acted[agent] = f"fallback ({', '.join(reasons)})"
-        elif any(r.get("source") == "llm" for r in mine):
+        elif llm and all(live_linked(agent, r.get("call_id"), tries, pin) for r in llm):
             acted[agent] = "model"
+        elif llm:
+            acted[agent] = "llm record, no accepted live try with the pinned model"
         else:
             acted[agent] = "not called" if agents_on else "off"
     if a3 is not None and acted.get("A3") in ("not called", "off"):
-        source = a3.get("source")
-        acted["A3"] = "model" if source == "llm" else f"fallback ({a3.get('fallback_reason')})"
-    crash_ids = {
-        str(e.get("trigger_id")) for e in events if e.get("event") == "trigger" and e.get("kind") == "crash"
-    }
-    closing = [e for e in events if str(e.get("trigger_id")) in crash_ids]
-    decision = next((e for e in closing if e.get("event") == "decision"), None)
-    if not crash_ids:
-        acted["A4"] = "no crash trigger" if agents_on or events else "off"
-    elif decision is not None:
-        acted["A4"] = (
-            "model at the crash"
-            if decision.get("source") == "llm"
-            else f"fallback at the crash ({decision.get('fallback_reason')})"
+        acted["A3"] = (
+            "llm record, no accepted live try with the pinned model"
+            if a3.get("source") == "llm"
+            else f"fallback ({a3.get('fallback_reason')})"
         )
+    tid, why = crash_trigger(events)
+    own = [e for e in events if tid is not None and str(e.get("trigger_id")) == tid]
+    decisions = [e for e in own if e.get("event") == "decision"]
+    if tid is None:
+        acted["A4"] = why if (agents_on or events) else "off"
+    elif len(decisions) == 1:
+        decision = decisions[0]
+        if decision.get("source") != "llm":
+            acted["A4"] = f"fallback at the crash ({decision.get('fallback_reason')})"
+        elif live_linked("A4", decision.get("call_id"), tries, pin):
+            acted["A4"] = "model at the crash"
+        else:
+            acted["A4"] = "llm decision at the crash, no accepted live try with the pinned model"
+    elif decisions:
+        acted["A4"] = f"{len(decisions)} decisions at the crash"
     else:
         other = next(
-            (e.get("event") for e in closing if e.get("event") in ("a4_error", "not_asked", "not_decided")),
+            (e.get("event") for e in own if e.get("event") in ("a4_error", "not_asked", "not_decided")),
             "no decision",
         )
         acted["A4"] = f"{other} at the crash"
-    others = [e for e in events if str(e.get("trigger_id")) not in crash_ids]
+    others = [e for e in events if tid is None or str(e.get("trigger_id")) != tid]
     counts = {
         "a4_fallbacks_other": sum(
             1 for e in others if e.get("event") == "decision" and e.get("source") != "llm"
@@ -774,24 +843,40 @@ def _case_of(base_case_id: Any) -> str | None:
 def _frame_of(
     folder: Path, summary: Mapping[str, Any], notes: list[str]
 ) -> tuple[dict[str, Any] | None, str | None, Path | None]:
-    """The run's fixed frame: ``hv_frame.json`` of the run folder, else the file the
-    summary names (accepted only when its hash is the summary's)."""
-    candidates = [folder / FRAME_FILE]
+    """The run's fixed frame and its SHA-256: ``hv_frame.json`` of the run folder (its
+    hash must be the summary's), else the file the summary names. The launcher records
+    ``--hv-frame`` as it was typed, so a relative path is tried from the working folder
+    and from each folder above the run folder, and only a file whose frame hash is the
+    summary's is taken. When none is found, the summary's hash is still returned, so
+    that a frame given by hand can be checked against it."""
+    expected = summary.get("hv_frame_sha256")
+    own = folder / FRAME_FILE
+    if own.is_file():
+        frame, digest = read_frame(own)
+        if expected not in (None, digest):
+            raise LoadError(f"{own}: frame sha256 {digest} is not the summary's {expected}")
+        return frame, digest, own
     named = summary.get("hv_frame")
+    candidates: list[Path] = []
     if isinstance(named, str) and named:
         path = Path(named)
-        candidates.append(path if path.is_absolute() else folder / path)
+        if path.is_absolute():
+            candidates.append(path)
+        else:
+            candidates += [Path.cwd() / path, *(parent / path for parent in folder.resolve().parents), folder / path]
     for path in candidates:
         if not path.is_file():
             continue
         frame, digest = read_frame(path)
-        expected = summary.get("hv_frame_sha256")
-        if expected not in (None, digest):
-            raise LoadError(f"{path}: frame sha256 {digest} is not the summary's {expected}")
-        return frame, digest, path
+        if expected in (None, digest):
+            return frame, digest, path
+        notes.append(f"{path} holds frame {digest[:12]}, not the run's {str(expected)[:12]}; not taken")
     if summary:
-        notes.append("no frame file found for this run")
-    return None, None, None
+        notes.append(
+            "no frame file found for this run"
+            + (f"; its recorded frame is {str(expected)[:12]}" if expected else "")
+        )
+    return None, expected if isinstance(expected, str) else None, None
 
 
 def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
@@ -841,8 +926,8 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
     a3 = _optional_json(search / A3_FILE) if search else None
     a3 = a3 if isinstance(a3, Mapping) else None
     a3_choice = None
-    if a3 is not None:
-        a3_choice = a3.get("recommended_eval_id", _mapping(a3.get("value")).get("recommended_eval_id"))
+    if a3 is not None:  # B-S2's write_tradeoff: the answer holds the choice
+        a3_choice = _mapping(a3.get("answer")).get("recommended_eval_id")
     tables.front = _front(_optional_json(search / FRONT_FILE) if search else None, rows, a3_choice, notes)
 
     agents, records, tries = _agent_rows(folder, notes)
@@ -850,15 +935,25 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
     events = _read_jsonl(search / A4_EVENTS, notes) if search else []
     tables.a4_events = _a4_rows(events)
     agents_on = (folder / AGENTS_DIR).is_dir()
-    acted, a4_counts = _acted_from_model(records, a3, events, agents_on)
+    model_pin = _optional_json(folder / AGENTS_DIR / MODEL_PIN)
+    acted, a4_counts = _acted_from_model(
+        records, a3, events, agents_on, tries, model_pin if isinstance(model_pin, Mapping) else None
+    )
 
     frame, frame_sha, frame_path = _frame_of(folder, summary, notes) if search else (None, None, None)
     tables.frame, tables.frame_sha256, tables.frame_path = frame, frame_sha, frame_path
 
     search_rows = tables.search_evaluations()
+    commits = [str(e["code_commit"]) for e in (_mapping(x.get("launcher")) for x in launched) if e.get("code_commit")]
     commit = summary.get("code_commit") or launcher.get("code_commit")
     if commit is None and paper:
         commit = paper[0].get("code_commit")
+    if commit is None:  # a try that stopped before the search (A1's fallback): the agents' commit
+        commit = next((r.get("code_commit") for r in records if r.get("code_commit")), None) or next(
+            (t.get("code_commit") for t in tries if t.get("code_commit")), None
+        )
+    if commit is not None and commit not in commits:
+        commits.append(str(commit))
     dirty = summary.get("code_dirty", launcher.get("code_dirty"))
     flag_counts = Counter(f["flag"] for f in tables.flags if f["origin"] in SEARCH_ORIGINS)
     flagged_rows = {
@@ -884,6 +979,7 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
         "arm": arm,
         "seed": seed,
         "code_commit": commit,
+        "code_commits": list(dict.fromkeys(commits)),
         "code_dirty": dirty,
         "launcher_version": summary.get("launcher_version", launcher.get("launcher_version")),
         "costing": summary.get("costing", launcher.get("costing")),
@@ -917,7 +1013,7 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
         "a3_source": None if a3 is None else a3.get("source"),
         "a3_recommended_eval_id": a3_choice,
         "a4_summary": _optional_json(search / A4_SUMMARY) if search else None,
-        "model_pin": _optional_json(folder / AGENTS_DIR / MODEL_PIN),
+        "model_pin": model_pin,
         "llm_calls_sha256": sha256_file(llm_calls),
         "llm_call_tries": len(tries),
         "record_check_sha256": sha256_file(record_check),

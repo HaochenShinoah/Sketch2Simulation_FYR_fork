@@ -262,12 +262,17 @@ def _common_frame(
     digests = {t.frame_sha256 for t in runs}
     if None in digests:
         missing = [t.facts["run_name"] for t in runs if t.frame_sha256 is None]
-        raise FigureError(f"no frame file for {missing}: give --frame")
+        raise FigureError(f"no frame recorded for {missing}: give --frame")
     if len(digests) > 1:
         named = {t.facts["run_name"]: (t.frame_sha256 or "")[:12] for t in runs}
         raise FigureError(f"the runs use different frames {named}: their curves are not comparable")
-    first = runs[0]
-    return dict(first.frame or {}), str(first.frame_sha256)
+    found = next((t for t in runs if t.frame is not None), None)
+    if found is None:
+        raise FigureError(
+            f"the frame {next(iter(digests))[:12]} of these runs is recorded but its file was not "
+            "found: give it with --frame"
+        )
+    return dict(found.frame), str(found.frame_sha256)
 
 
 def draw_hv(

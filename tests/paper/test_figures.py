@@ -147,3 +147,33 @@ def test_an_output_folder_inside_a_run_folder_is_refused(tmp_path):
 def test_the_median_keeps_a_shorter_curves_last_value():
     assert fg.median_curve([[0.0, 1.0, 2.0], [0.0, 3.0]]) == [0.0, 2.0, 2.5]
     assert fg.median_curve([]) == []
+
+
+# -- the review's findings (2 Dec) ----------------------------------------------------------------
+
+
+def test_a3s_choice_is_the_point_ringed_and_the_default_capex_point(tmp_path):
+    folder = s.write_run(tmp_path, "cs_engine_1", agents=True)
+    t = lr.load_run(folder)
+    chosen = t.facts["a3_recommended_eval_id"]
+    assert chosen is not None and chosen != next(p["eval_id"] for p in t.front if p["recommended"])
+    out = tmp_path / "figures"
+    assert fg.main([str(folder), "--out", str(out), "--formats", "png"]) == 0
+    marked = [r for r in _rows(out / "front_cs_engine_1.csv") if r["marked"] == "1"]
+    assert [int(r["eval_id"]) for r in marked] == [chosen]
+    assert (out / f"capex_by_unit_cs_engine_1_{chosen}.csv").is_file()
+
+
+def test_a_recorded_frame_whose_file_is_lost_is_still_checked_against_frame(tmp_path, capsys):
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    a = s.write_run(runs, "cs_engine_1", frame="outside", frame_named="nowhere/hv_frame.json")
+    assert fg.main([str(a), "--out", str(tmp_path / "f1")]) == 2
+    assert "give it with --frame" in capsys.readouterr().err
+    # the right frame by hand: accepted, and the run's own curve is compared
+    assert fg.main([str(a), "--out", str(tmp_path / "f2"), "--frame", str(runs / "inputs" / "hv_frame.json")]) == 0
+    # another frame by hand: refused, although the run's own file is not found
+    other = tmp_path / "other_frame.json"
+    s.write_frame(other, {"capex_MUSD": 9.0, "opex_MUSD_y": 9.0, "co2e_kg_t": 9.0})
+    assert fg.main([str(a), "--out", str(tmp_path / "f3"), "--frame", str(other)]) == 2
+    assert "cannot share this figure" in capsys.readouterr().err
