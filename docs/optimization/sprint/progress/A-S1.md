@@ -617,6 +617,20 @@ Form of the brief, section 8; a failed test gets a line with its reason; every s
 - The copy's `run_manifest.json` holds five invocations: S3's dry run 20261202T030721Z-0c2155 and run 20261202T030728Z-e08eaf, the closed session's dry run 20261202T144152Z-1f8e02, this session's dry run 20261202T145144Z-b906a4, and the run 20261202T150054Z-3dfc58; none carries a search receipt (`m2`). The paid search rows: 136 by 20261202T030728Z-e08eaf and 13 by 20261202T150054Z-3dfc58; the last paid row (eval 187) by 20261202T150054Z-3dfc58. So F1's producers are 20261202T030728Z-e08eaf and 20261202T150054Z-3dfc58 and its closer (the writer of the last paid row, no zero-row closer) is 20261202T150054Z-3dfc58; the closed session's dry run is neither (it paid no row and holds no receipt). F1 refused after binding them, in its replay of the plateau.
 - What it shows for the runs of record: at budget 150 the BO phase can reach the plateau's window (30 feasible BO rows) before the budget, and F1 may then refuse the plateau for want of proof; a search that ends on its budget is corroborated by the ledger's count instead (the check that refused row S3F). Request to A-S3 and to the advising session under "Requests".
 
+### P10-3: step (3) of P10's bench test again, at 5da8789 (2 Dec, 20:39:58 to 20:42:25): PASSED, with the three rules of `ACCEPTANCE.md` section 8, entry 6
+
+- From `C:\work\wt_a_runs` detached at 5da8789 (moved there by A-S1 at 20:39:27 from f72b66e, with no run in it and no marker; clean), the build for part tests (amendment 21A, 21A.2, point 6), which holds the checker of d87a0fb (the three rules) and d3cc673 (its review's fixes); `PYTHONPATH` that folder; started the usual way (`Start-Process` from this session, `runs\cs4_s1_accept_1\logs\p10_rerun3.cmd`: the four checks one at a time), in the slot R-S1 gave; the same four case folders and copies as P10-1 and P10-2; output `logs\check3_<case>.txt`, exits `logs\check3_exits.txt`; each check under the light gate (marker written and removed, protected hashes unchanged, its own HYSYS ended).
+
+| Case | run_id | Printed | Failing lines | Benchmark |
+|---|---|---|---|---|
+| copy | 20261202T203958Z-44f963 | ACCEPTED: yes, exit 0 | none | 3 pass, 1 fail, 2 not measured: M1 pass (overall; per component "numbers only", a case with a reaction), M4 PASS (temperatures pass; SIGN PASS: every duty read above zero), M6 fail (0.99500 against 0.996); CONVERGED ONLY yes |
+| a | 20261202T204035Z-52ad59 | ACCEPTED: no, exit 13 | B2 (intended), B5 | 3 pass, 1 fail, 2 not measured |
+| b | 20261202T204109Z-cc6ea4 | ACCEPTED: no, exit 13 | B4 (intended), B1, B2, B5 | 1 pass, 5 not measured |
+| c | 20261202T204147Z-fdb5a4 | ACCEPTED: no, exit 13 | B3 (intended), B4, B5 | 1 pass, 5 not measured |
+
+- THE FIRST HYSYS READ OF M4'S DUTIES (through each unit's energy stream, `HeatFlow.GetValue("kW")`): H-101 Feed Heater 7352.7 kW, E-101 Feed Preheater 4102.5, E-103 Tower Feed Heater 280.0, E-102 Reactor Effluent Cooler 12702.4, E-105 Product Cooler 166.0: every heater's and cooler's duty above zero, as probe P1 gives the sign (`DUTY_SIGN_SOURCE`); no read refused (`read_errors` empty).
+- THE FIRST HYSYS READ OF M1 PER COMPONENT (kgmole/h, the flow in less the flow out less each Recycle's inlet less its outlet; feeds' whole flow 409.7): toluene +108.257, hydrogen +108.257, methane -108.257, benzene -108.257: the reaction's own stoichiometry (one toluene and one hydrogen to one benzene and one methane), so the numbers stand, unjudged, as `ACCEPTANCE.md` asks for a case with a reaction.
+
 ### F1-2: the fresh bench search with the plateau rule off, then F1 and F2 (2 Dec, 17:48:56 to 20:02:52): a part test of P14 (1) and of P16's F1 half, never a result
 
 - From `C:\work\wt_a_runs` detached at f72b66e (`sprint/int-gen-1`, 17:35), `$env:PYTHONPATH = 'C:\work\wt_a_runs'`, agents off, no model call; the command of row F1-2 under "Tries" (`--solve-budget 80 --morris-r 4 --backbone-evals 5 --optimizer stopping.hv_window=1000 --seed 1 --deadline-min 240 --verify-front`); run folder `runs\cs4_s1_fresh_2` (cs4's two F2 sources placed first); run_id 20261202T174857Z-df84a1; exit 0 at 20:02:52 (133.9 min of the 240).
@@ -667,6 +681,10 @@ Form of the brief, section 8; a failed test gets a line with its reason; every s
 
 - Every record: `inputs_check` "bench"; `inputs.pin_purity` {claim 0.995, sheet 0.996, difference -0.001, counted false} (section 8, entry 4: recorded, not a mismatch; the gate with the pin ran with the claim's pin); `molecular_weights_source` `component.MolecularWeightValue.get`; the four weights read as in P10-1, the claim's largest relative difference 5.1e-5, recorded only (entry 3); the gates ran with the weights read.
 - AGAINST ACCEPTANCE.md section 6 and PARTS.md's P10 row: the copy prints ACCEPTED yes; the broken copies print ACCEPTED no, a on B2, b on B4, c on B3; the benchmark list printed for all four; each line B1 to B5 has one passing and one failing stand-in test (`tests/optim/test_acceptance.py`: `test_a_good_case_is_accepted_and_searchable` and `test_each_blocking_line_fails_on_its_own_break`, one case per line). So the checker's half of P10 is `passed alone on cs4 (bench input)` (point 5); the reviewer half is B-S2's. The copy's M6 `fail` is the bench base's purity (run 6 was built for 0.995), a benchmark line that never decides; with it the copy reads CONVERGED ONLY: yes, "counted as converged, not as checked" (section 2, point 2).
+
+## Proposed PARTS lines (2 Dec, about 20:45; P10-3)
+
+- `P10 | passed alone on cs4 (bench input) (the checker's half) | runs\cs4_s1_accept_1 | 5da8789 (sprint/int-gen-1; the checker of d87a0fb with the three rules of ACCEPTANCE.md section 8, entry 6) | 2 Dec 20:39 to 20:42` : step (3) run again: the copy ACCEPTED yes (B1 to B5 pass; CONVERGED ONLY yes, its only benchmark fail M6, 0.99500 against the sheet's 0.996); a no on B2, b no on B4, c no on B3; the benchmark list printed for all four; M4's duties read on HYSYS for the first time, all five above zero as probe P1 gives the sign; M1's numbers per component are the reaction's stoichiometry (unjudged, a case with a reaction). K7 (8378467) and C-R's request 5 (7c009ba) are not in this build.
 
 ## Proposed PARTS lines (2 Dec, about 20:16; K7)
 
