@@ -1,4 +1,4 @@
-State: Reading 1 · commit c75d50c · on item 7 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a4_correction.py); items 1–6 done · 2026-12-02 20:32:51 +00:00
+State: Reading 1 · commit c75d50c · on item 8 of 14 (sketch2sim\optim\spec_loop\defaults.csv); items 1–7 done · 2026-12-02 20:33:12 +00:00
 
 # Prompt reading, machine C
 
@@ -85,6 +85,16 @@ Last commit that changed it: b1aba99
 Read: SYSTEM_PROMPT (lines 112–121, a plain string; it puts in no name).
 
 Looked at, not counted: "All metrics are minimized except purity, which is maximized." fixes the metric directions for a set whose only maximized metric is one product purity. That matches cs4's single benzene product, but it is the general chain's one-product sheet and carries no value. "TAC-minimal" and "knee" points are general.
+
+Verdict: no hint found
+
+### Item 7. SYSTEM_PROMPT in sketch2sim\optim\agents\a4_correction.py
+
+Last commit that changed it: ddae775
+
+Read: SYSTEM_PROMPT (lines 387–420, an f-string) and the one name it puts in from the same file, MAX_REASON (line 341, 300).
+
+Looked at, not counted: the actions (continue, reset, restart, stop, shrink_bound, relax_limit) and their rules are general run control, with no process value.
 
 Verdict: no hint found
 
