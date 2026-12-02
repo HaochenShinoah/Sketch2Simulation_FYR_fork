@@ -2,7 +2,7 @@
 
 ## RESUME (a fresh session, under any account, starts here)
 
-State at the last update (Wed 2 December, 06:37 UTC): **machine A. Brief received (`BRIEF_R-S1_steps.md` and amendment 10 at `d29c419` of `origin/sprint/dec7`). Step 0 complete. Task 1 done (the map table and the first-volume rule `first_volume_inlet_rate`, waiting for the advising session's confirmation). Task 2 built on stand-ins (19 tests). Task 3 prepared: the wrapper `p1_fork_run.py` (section "Task 3"), its stand-in tests passed, reviewed (no blocking finding; the four should-fix items fixed once). P1 starts in R-S1's HYSYS turn on machine A, after B-S1's probe 20 (B-S1 tells R-S1), at the latest by 12:15; task 2 on stand-ins around it; task 4 if a turn is left. No HYSYS run is open. No run folder yet.**
+**HYSYS IN USE by R-S1 since 07:26 UTC (P1, the fork re-run): marker `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_R-S1.md`, run folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_fork_20261202T072600Z`, wall deadline 45 minutes (about 08:11 UTC), then up to 3 minutes of census.** State at the last update (Wed 2 December, 07:27 UTC): machine A. Tasks 1, 2 (stand-ins) and 8 done; task 3 (P1) started at 07:26 UTC after B-S1's word (probe 20 ended at 07:24 UTC). If this session is gone while the marker stands: read the run folder's `p1_record.json` (`outcome`, `exit_code`, `hysys_running_after`, `marker_removed`); never end a process, never remove the marker by hand; write what you see here and ask the advising session.
 
 1. Where: machine A, worktree folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16`, local branch `claude/r-s1-steps-90ab16`, remote branch `sprint/r-s1-steps`; push only with `git push origin HEAD:sprint/r-s1-steps`. On machine C (from Wed 14:30) the folder is `C:\work\wt_r-s1`; the first session there makes it from machine C's main checkout: `git fetch`, then `git worktree add C:\work\wt_r-s1 -b sprint/r-s1-steps origin/sprint/r-s1-steps`. First, in the folder: `git fetch`; `git status` (clean); `git pull --ff-only`.
 2. Python: always `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`; outside the main checkout every python command runs as `$env:PYTHONPATH = '<your folder>'; <command>` in one command line (RULES.md section 6). Drivers write `sketch2sim.__file__` and their folder's commit into their record at their start.
@@ -38,7 +38,9 @@ State at the last update (Wed 2 December, 06:37 UTC): **machine A. Brief receive
 
 ## HYSYS runs
 
-None.
+| Run | Start (UTC) | Folder | Protected hashes before | After | Outcome |
+|---|---|---|---|---|---|
+| P1, the fork re-run (task 3), wrapper SHA-256 `fc9ec964...afa30` | Wed 2 Dec 07:26 | `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_fork_20261202T072600Z` | probe11 `e53fc107...5b2b60`, probe16 `9d5ee289...36d048` (equal to RULES.md section 5; read 07:25) | (running) | (running) |
 
 ## Decisions received
 
