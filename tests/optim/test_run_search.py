@@ -168,6 +168,25 @@ class FrameStub:
 # -- the setting of one launcher run -------------------------------------------------------
 
 
+class StandInWatchdog:
+    """The run-level watchdog's stand-in: it records, and never arms a real timer."""
+
+    def __init__(self, marker):
+        self.marker, self.events = marker, []
+
+    def arm(self, seconds, why="the run's limit"):
+        self.events.append(("arm", seconds))
+
+    def tight(self, seconds, why):
+        import contextlib
+
+        self.events.append(("tight", seconds))
+        return contextlib.nullcontext()
+
+    def cancel(self):
+        self.events.append(("cancel", self.marker.exists()))
+
+
 class Case:
     """The files of one stand-in launcher run under ``tmp_path``."""
 
@@ -195,6 +214,7 @@ class Case:
             )
         self.output: list[str] = []
         self.audits: list[tuple[Path, bool]] = []
+        self.watchdog = StandInWatchdog(self.marker)
 
     def audit(self, folder):
         """The stand-in of the no-cs4 audit at the launcher's end (never the real tool)."""
@@ -224,6 +244,7 @@ class Case:
             fork=self.tmp,
             progress_note=self.note,
             audit=self.audit,
+            watchdog=self.watchdog,
             echo=self.output.append,
         )
         arguments.update(changes)
@@ -1639,6 +1660,72 @@ def test_the_copy_session_opens_only_an_unchanged_copy(tmp_path):
     finally:
         session.quit()
     assert log.is_file() and log.read_text(encoding="utf-8").strip()
+
+
+class Handler:
+    """``faulthandler``'s two calls, recorded (no real timer)."""
+
+    def __init__(self):
+        self.calls = []
+
+    def dump_traceback_later(self, seconds, repeat=False, file=None, exit=False):
+        assert repeat is False and exit is True and file is not None
+        self.calls.append(("arm", round(seconds, 6)))
+
+    def cancel_dump_traceback_later(self):
+        self.calls.append(("cancel",))
+
+
+def test_the_watchdog_arms_the_run_limit_tightens_a_start_and_cancels(tmp_path):
+    # A-S3's review of H1's path, point 1: a DispatchEx that never returns ends the launcher
+    now, handler = [100.0], Handler()
+    watch = rs.Watchdog(tmp_path / "work" / rs.WATCHDOG_FILE, clock=lambda: now[0], handler=handler)
+    watch.arm(3600.0)
+    now[0] += 600.0
+    with watch.tight(430.0, "a HYSYS start"):
+        now[0] += 30.0
+    now[0] += 2900.0  # near the run's limit, a start gets only what is left of it
+    with watch.tight(430.0, "a HYSYS start"):
+        pass
+    watch.cancel()
+    assert handler.calls == [
+        ("arm", 3600.0), ("arm", 430.0), ("arm", 2970.0), ("arm", 70.0), ("arm", 70.0), ("cancel",)
+    ]
+    text = (tmp_path / "work" / rs.WATCHDOG_FILE).read_text(encoding="utf-8")
+    assert "a HYSYS start" in text and "the run's limit again" in text and text.rstrip().endswith("cancelled")
+    alone = rs.Watchdog(tmp_path / "alone.txt", handler=Handler())  # no run limit: cancelled after
+    with alone.tight(10.0, "a HYSYS start"):
+        pass
+    assert alone.handler.calls == [("arm", 10.0), ("cancel",)]
+
+
+def test_each_hysys_start_of_the_copy_session_runs_under_the_watchdog_s_tight_bound(tmp_path):
+    backend = fake.FakeHysys()
+    copy = tmp_path / "work" / "base.hsc"
+    copy.parent.mkdir()
+    copy.write_bytes(b"SYNTHETIC copy")
+    backend.add_case(str(copy))
+    watch = rs.Watchdog(tmp_path / "work" / rs.WATCHDOG_FILE, handler=Handler())
+    session = rs.copy_session(
+        copy, pb.sha256_file(copy), None, watchdog=watch,
+        processes=backend.table, dispatch=backend.dispatch, sleep=backend.clock.sleep,
+        clock=backend.clock, timer=backend.clock.timer, poll_s=1.0,
+    )
+    session.start()
+    try:
+        bound = session.start_timeout_s + session.pid_wait_s + rs.WATCH_START_MARGIN_S
+        assert watch.handler.calls == [("arm", bound), ("cancel",)] and session.own_pid is not None
+    finally:
+        session.quit()
+
+
+def test_the_launcher_arms_the_watchdog_for_the_run_and_cancels_it_after_the_light_gate(tmp_path):
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="random") == 0
+    [(kind, seconds), cancelled] = case.watchdog.events
+    overrun = (2.0 * 60 + 3 * (300 + 120 + 90 + 30)) / 60.0  # E1's limits at eval_timeout_s 60
+    assert kind == "arm" and seconds == pytest.approx(60.0 * (60.0 + overrun + rs.WATCH_TAIL_MIN))
+    assert cancelled == ("cancel", False)  # after the light gate closed: the marker is gone
 
 
 def test_the_copy_session_hands_on_each_start_s_pid_as_soon_as_it_is_logged(tmp_path):

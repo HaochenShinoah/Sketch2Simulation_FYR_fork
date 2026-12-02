@@ -25,6 +25,9 @@ not be costed (ask Haochen); 9 the search is stored but F1/F2 failed (the JSON l
 when the crash trigger got no decision from the model; resumable); 11 a try of record
 ended because A1, A2 or A3 took its fallback. A wall deadline is checked between
 evaluations: one evaluation can overrun it by E1's own limits (written into the marker).
+Exit 1 is the run-level watchdog's (:class:`Watchdog`): a launcher that hung (a HYSYS start
+that never returns, or past the run's limit) is ended with the traceback of every thread in
+``work/<run_id>/watchdog.txt``; its marker stays, as a HYSYS left behind asks.
 
 The agents (amendment 6, A-S1 item 3) sit behind two seams: :class:`AgentHooks` (B-S2's A1
 to A3 and ``summarize``) and :class:`A4Hooks` (A-S3's observer, crash drill and A4).
@@ -177,6 +180,81 @@ AUDIT_LIMIT_S = 900.0
 """The audit's time limit: the cap of the chain's stage ``audit`` (15 min; amendment 12)."""
 CODE_TREE = Path(__file__).resolve().parents[2]
 """The tree whose code runs (the folder that holds this ``sketch2sim``)."""
+WATCHDOG_FILE = "watchdog.txt"
+WATCH_TAIL_MIN = 120.0
+"""The run's limit beyond the wall deadline and one evaluation's overrun: F1's cold
+verification, F2 and A3 after the search (A3 at most three tries of the client limit)."""
+WATCH_START_MARGIN_S = 120.0
+"""A HYSYS start is bounded by the session's own start limit and its wait for the process
+id, plus this margin; past it the watchdog ends the launcher (a ``DispatchEx`` that never
+returns: A-S3's review of H1's path, point 1)."""
+
+
+class Watchdog:
+    """The run-level watchdog (A-S3's review of H1's path, point 1): ``faulthandler``'s
+    ``dump_traceback_later(..., exit=True)``, armed when the marker is written with the run's
+    limit, tightened around each HYSYS start (:meth:`tight`), cancelled when the light gate
+    has closed. When it fires, the traceback of every thread goes to its record and the
+    process ends with exit 1, leaving the marker (a HYSYS left behind keeps it). One timer
+    at a time: :meth:`tight` arms the shorter of its bound and what is left of the run's
+    limit, and arms the rest of the run's limit again afterwards."""
+
+    def __init__(
+        self,
+        record: Path,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        handler: Any = None,
+    ) -> None:
+        import faulthandler
+
+        self.record, self.clock = Path(record), clock
+        self.handler = handler or faulthandler
+        self.until: float | None = None
+        self.handle: Any = None
+        self.armed: list[tuple[str, float]] = []
+
+    def _set(self, seconds: float, why: str) -> None:
+        if self.handle is None:
+            self.record.parent.mkdir(parents=True, exist_ok=True)
+            self.handle = open(self.record, "a", encoding="utf-8")
+        seconds = max(1.0, float(seconds))
+        self.handle.write(f"{_now()} armed for {seconds:.0f} s: {why}\n")
+        self.handle.flush()
+        self.armed.append((why, seconds))
+        self.handler.dump_traceback_later(seconds, repeat=False, file=self.handle, exit=True)
+
+    def arm(self, seconds: float, why: str = "the run's limit") -> None:
+        self.until = self.clock() + float(seconds)
+        self._set(seconds, why)
+
+    def tight(self, seconds: float, why: str) -> Any:
+        from contextlib import contextmanager
+
+        @contextmanager
+        def bounded():
+            left = None if self.until is None else self.until - self.clock()
+            self._set(seconds if left is None else min(float(seconds), left), why)
+            try:
+                yield
+            finally:
+                if self.until is not None:
+                    self._set(self.until - self.clock(), "the run's limit again")
+                else:
+                    self.cancel()
+
+        return bounded()
+
+    def cancel(self) -> None:
+        self.handler.cancel_dump_traceback_later()
+        self.until = None
+        if self.handle is not None:
+            try:
+                self.handle.write(f"{_now()} cancelled\n")
+                self.handle.close()
+            except OSError:
+                pass
+            self.handle = None
 
 
 def run_audit(
@@ -683,6 +761,7 @@ def copy_session(
     log_path: Path | None = None,
     *,
     on_pid: Callable[[Any], Any] | None = None,
+    watchdog: Watchdog | None = None,
     **options: Any,
 ) -> Any:
     """The real ``HysysSession`` that opens only the working copy, after checking its
@@ -690,7 +769,10 @@ def copy_session(
     ``M2Session.open`` guard), with the session's own log in the run folder.
     ``on_pid`` gets the process id of each start the session logs, as soon as it is
     logged (the launcher writes it into the marker, before any row of a restart is
-    stored). ``options`` go to ``HysysSession`` (tests give the fake's table and dispatch)."""
+    stored). With ``watchdog``, each start (the first and every restart's) runs under its
+    tight bound: the session's start limit and process-id wait, plus
+    :data:`WATCH_START_MARGIN_S`. ``options`` go to ``HysysSession`` (tests give the fake's
+    table and dispatch)."""
     import threading
 
     from sketch2sim.optim.hysys import HysysSession, SessionError
@@ -710,6 +792,13 @@ def copy_session(
                 pass  # the launcher notes it again after the start and after each restart
 
     class CopySession(HysysSession):
+        def start(self) -> None:
+            if watchdog is None:
+                return super().start()
+            bound = float(self.start_timeout_s) + float(self.pid_wait_s) + WATCH_START_MARGIN_S
+            with watchdog.tight(bound, "a HYSYS start"):
+                return super().start()
+
         def open(self, path: Any) -> Any:
             if Path(path).resolve() != copy_path:
                 raise SessionError(f"asked to open {path}, not the working copy {copy_path}")
@@ -978,13 +1067,15 @@ def run(
     crash_drill_after: int | None = None,
     a4_hooks: A4Hooks | None = None,
     audit: Callable[[Path], Mapping[str, Any]] | None = None,
+    watchdog: Watchdog | None = None,
     stream: str = "A-S1",
     command: str = "run_search.run",
     echo: Callable[[str], Any] = print,
 ) -> int:
     """Run one search; returns the exit code (module docstring). Every argument after
     ``verify_front`` is a seam for tests or for the CLI (``audit``: the no-cs4 audit of the
-    run folder at the end, :func:`run_audit` when None)."""
+    run folder at the end, :func:`run_audit` when None; ``watchdog``: the run-level
+    watchdog, a :class:`Watchdog` over ``work/<run_id>/watchdog.txt`` when None)."""
     clock = clock or time.monotonic
     sleep = sleep or time.sleep
     wall = wall or time.monotonic
@@ -1048,6 +1139,7 @@ def run(
             crash_drill_after=crash_drill_after,
             a4_hooks=a4_hooks,
             audit=audit,
+            watchdog=watchdog,
             stream=stream,
             command=command,
             echo=echo,
@@ -1499,7 +1591,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
 
     make_session = a["make_session"] or (
         lambda path: copy_session(
-            path, base.base_sha256, work / "session_log.jsonl", on_pid=note_pid
+            path, base.base_sha256, work / "session_log.jsonl", on_pid=note_pid, watchdog=watch
         )
     )
     views: dict[int, Mapping[str, Any]] = {}
@@ -1657,7 +1749,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     light.write(run_folder=folder.path, run_id=run_id, arm=arm, seed=seed)
     a4_stop: tuple[type, ...] = (a4.stop_type,) if a4 is not None else ()
     code, message = EXIT_DONE, None
+    watch = a["watchdog"] or Watchdog(work / WATCHDOG_FILE)
     try:
+        watch.arm(60.0 * (deadline_min + overrun_min + WATCH_TAIL_MIN))  # A-S3's point 1
         try:
             with monitor.error_exit(folder) as guard:
                 session = start(guard)
@@ -1808,6 +1902,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                             folder.update_invocation(ended=message)
     finally:
         changed = light.close()
+        watch.cancel()  # HYSYS has ended and the marker is gone: no slot left to hold
     if changed:
         code, message = EXIT_ERROR, f"STOP: protected file hash changed: {changed}"
         folder.update_invocation(ended=message)  # the run's own record says why it stopped
