@@ -8,6 +8,7 @@ crop-shaped stand-in build, and D0 runs on ``standin_fork_build.StandinHysys`` h
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 from pathlib import Path
 
@@ -25,6 +26,19 @@ from .standin_fork_build import (
 
 ROOT = Path(__file__).resolve().parents[2]
 ORACLE2 = ROOT / "docs" / "optimization" / "sprint" / "oracle2"
+
+
+def _harness_importable() -> bool:
+    """Whether B-S2's harness is on this tree (it is on an integrated tree, not on
+    B-S1's own branch): the command's ``agent_seam`` imports it the same way."""
+    try:
+        importlib.import_module("sketch2sim.optim.agents._harness")
+    except ImportError:
+        return False
+    return True
+
+
+HARNESS_ON_TREE = _harness_importable()
 
 
 def _files(root: Path) -> set[str]:
@@ -489,6 +503,11 @@ def test_agents_on_takes_b_s2s_harness_with_a_context_in_the_run_folder(
     assert seam["agent_ctx"] == AgentContext(folder.path / "agents", True)
 
 
+@pytest.mark.skipif(
+    HARNESS_ON_TREE,
+    reason="B-S2's harness is on this tree (an integrated tree): the refusal it tests"
+    " cannot happen here (amendment 12, 12.3, B-S1, item 7)",
+)
 def test_agents_on_without_the_harness_is_refused_before_any_stage(setup):
     tmp_path, hooks, world, folder, marker, argv = setup
     real = [a for a in argv if a != "--fake"]

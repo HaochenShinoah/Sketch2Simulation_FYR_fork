@@ -424,6 +424,22 @@ def test_the_filler_prompt_holds_only_numbers_of_its_inputs(
         assert all(str(value) not in c["user"] for c in harness.calls)
 
 
+def test_no_citation_of_the_sheet_enters_the_filler_prompt(defaults):
+    """Amendment 14, 14.3: an agent gets a value with its name and its unit, never the
+    workbook's ``source`` cell (the page or table of the published text it was found in)."""
+    cited = {
+        **ANSWERS["a1"],
+        "source": "Invented Book, Table Q.7, page 999",
+        "provenance": "Invented Book, Table Q.7, page 999",
+        "citation": "Invented Book, Table Q.7, page 999",
+    }
+    prompt = va.filler_prompt(_instances(), [cited], [], defaults)
+    assert "Invented Book" not in prompt and "Q.7" not in prompt
+    assert json.loads(prompt)["answers"] == [
+        {k: cited[k] for k in ("id", "quantity", "location", "value", "unit")}
+    ]
+
+
 def test_the_slots_of_a_column(registry):
     column = va.UnitObjects(
         "C-1 Column", "distillation", "C-1", ("Mid Feed",), ("Top", "Bottom")
