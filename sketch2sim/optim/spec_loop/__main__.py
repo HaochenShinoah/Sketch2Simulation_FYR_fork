@@ -596,6 +596,38 @@ def find_build_case(folder: RunFolder) -> Path:
     return cases[0]
 
 
+FORK_INPUT_FORMAT = "s2s-fork-input-1"
+
+
+def write_fork_input(
+    folder: RunFolder,
+    *,
+    image: Path,
+    command: Sequence[str] | str,
+    code_commit: str | None,
+    start_utc: str,
+    end_utc: str,
+    exit_code: int | None,
+    written_by: str = "stage",
+) -> Path:
+    """``fork/fork_input.json`` (``STRUCTURE.md`` 4.2): what ran the fork's pipeline on
+    which drawing, from which commit, and how it ended."""
+    path = folder.path / "fork" / "fork_input.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "format": FORK_INPUT_FORMAT,
+        "image": {"path": str(image), "sha256": sha256_file(Path(image))},
+        "command": list(command) if not isinstance(command, str) else command,
+        "code_commit": code_commit,
+        "start_utc": start_utc,
+        "end_utc": end_utc,
+        "exit_code": exit_code,
+        "written_by": written_by,
+    }
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return path
+
+
 def run_pipeline(
     folder: RunFolder,
     image: Path,
@@ -605,6 +637,7 @@ def run_pipeline(
     root: Path,
     watchdog: Watchdog,
     popen: Callable[..., Any] = subprocess.Popen,
+    info: dict[str, Any] | None = None,
 ) -> int:
     """The fork's pipeline in a child process, with its environment pinned; on its
     deadline its process tree is ended."""
@@ -641,6 +674,8 @@ def run_pipeline(
         errors="replace",
     )
     watchdog.child_pid = child.pid
+    if info is not None:
+        info["command"] = command
     try:
         try:
             out, err = child.communicate(timeout=deadline_s)
@@ -665,6 +700,8 @@ def run_pipeline(
             "stderr_tail": (err or "")[-2000:],
         },
     )
+    if info is not None:
+        info["exit_code"] = child.returncode
     return EXIT["ok"] if child.returncode == 0 else EXIT["session"]
 
 
@@ -701,10 +738,13 @@ def stage_fork(
     folder.fork_log_dir.mkdir(parents=True, exist_ok=True)
     watchdog.fork_table, watchdog.fork_before = table, before.listed
     code = EXIT["error"]
+    info: dict[str, Any] = {"command": None, "exit_code": None}
+    start_utc = utc()
     try:
         if hooks is not None:
             hooks.fork_build(folder, image, log)
             log("fork_done", {"fake": True})
+            info.update(command="the stand-in's fork build (tests)", exit_code=0)
             code = EXIT["ok"]
         else:
             code = run_pipeline(
@@ -714,11 +754,24 @@ def stage_fork(
                 deadline_s=max(60.0, watchdog.remaining() - FORK_RESERVE_S),
                 root=root,
                 watchdog=watchdog,
+                info=info,
             )
     except Exception as error:  # noqa: BLE001 - the stage's error exit, logged
         log("fork_error", error_record(error))
         code = EXIT["error"]
     finally:
+        try:
+            write_fork_input(
+                folder,
+                image=image,
+                command=info["command"] or "",
+                code_commit=git_commit(root),
+                start_utc=start_utc,
+                end_utc=utc(),
+                exit_code=info["exit_code"],
+            )
+        except OSError as error:
+            log("fork_input_failed", error_record(error))
         after = census(table)
         left = sorted((after.running | after.unreadable) - before.listed)
         log(

@@ -522,3 +522,33 @@ def test_reactions_are_hashed_and_a_missing_file_is_refused(setup):
         hooks=hooks,
     )
     assert missing == command.EXIT["refused"]
+
+
+def test_the_fork_stage_writes_fork_input(setup):
+    """Task 5 (d): fork/fork_input.json, STRUCTURE.md 4.2."""
+    tmp_path, hooks, world, folder, marker, argv = setup
+    assert command.main([*argv, "--stage", "fork"], hooks=hooks) == command.EXIT["ok"]
+    record = json.loads(
+        (folder / "fork" / "fork_input.json").read_text(encoding="utf-8")
+    )
+    assert record["format"] == "s2s-fork-input-1" and record["written_by"] == "stage"
+    image = ORACLE2 / "cs4_separation.png"
+    assert record["image"]["sha256"] == hashlib.sha256(image.read_bytes()).hexdigest()
+    assert record["exit_code"] == 0 and record["start_utc"] <= record["end_utc"]
+    assert record["code_commit"] is None or len(record["code_commit"]) == 40
+
+
+def test_a_pipeline_that_fails_still_leaves_its_fork_input(setup):
+    tmp_path, hooks, world, folder, marker, argv = setup
+
+    def failing(f, image, log):
+        raise RuntimeError("the pipeline fell over")
+
+    hooks.fork_build = failing
+    assert (
+        command.main([*argv, "--stage", "fork"], hooks=hooks) == command.EXIT["error"]
+    )
+    record = json.loads(
+        (folder / "fork" / "fork_input.json").read_text(encoding="utf-8")
+    )
+    assert record["exit_code"] is None
