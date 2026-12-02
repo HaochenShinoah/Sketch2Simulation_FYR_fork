@@ -1722,3 +1722,22 @@ def test_a_bare_setvalue_is_read_back_through_getvalue(tmp_path):
         )
     (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
     assert line["read_back"] == 2.0 and line["read_back_ok"] is True
+
+
+def test_the_door_keeps_every_proposal_it_wrote_in_order(tmp_path):
+    """Task 9: the export's base reads take the written slots from ``Door.written``: every
+    proposal written without an error, across the door's writes; a refused one is not."""
+    stream = SimpleNamespace(Temperature=_Var(12.0))
+    door = _door(tmp_path, _FreeSession(), lambda word, name: stream)
+    good = _feed_items()[0]
+    wrong_unit = wr.DoorItem(
+        replace(good.proposal, unit="K"), good.slot, "a wrong unit"
+    )
+    first = door.write([good], part="round0", round_=0, by="builder")
+    door.write([wrong_unit], part="round0", round_=0, by="builder")
+    later = replace(good.proposal, value=60.0)
+    door.write(
+        [wr.DoorItem(later, good.slot, "again")], part="column", round_=1, by="builder"
+    )
+    assert first.written == [good.proposal]
+    assert door.written == [good.proposal, later]

@@ -24,7 +24,9 @@ the start pair did not carry (the purity from the sheet), then a second run.
 
 The record (``STRUCTURE.md`` 4.6, without the caller's ``n``, ``round``, ``by`` and
 ``call_id``): ``step``, ``params``, ``result`` (``converged``, ``degrees_of_freedom``,
-``active``, ``errors``, ``products_known``, and ``runs``), ``ok``, ``seconds``, ``error``
+``active``, ``errors``, ``products_known``, ``active_pair``, ``final_pair_active``, and
+``runs``; :func:`column_state`, which is also the column part's pass test's read),
+``ok``, ``seconds``, ``error``
 (``refused`` with its problems and no call made; ``stop`` with its code; or the class
 and text of an error, ``fatal`` for a session error), ``write_seq`` (the first and the
 last write-log line of the step).
@@ -259,6 +261,40 @@ def read_column(lookup: Callable[[str, str], Any], case: CaseObjects) -> dict[st
     return out
 
 
+def column_state(
+    lookup: Callable[[str, str], Any], case: CaseObjects
+) -> dict[str, Any]:
+    """The pass test's reads of the column part (``STRUCTURE.md`` 6.1, part 7): those of
+    :func:`read_column`, with ``active_pair`` (the pair of ``templates.SPEC_PAIRS`` whose
+    specifications, with a partial condenser's temperature, are exactly the active ones;
+    else None) and ``final_pair_active`` (that pair holds the purity). A column that
+    cannot be reached reads as unread, with the error."""
+    try:
+        state = read_column(lookup, case)
+    except Exception as error:  # noqa: BLE001 - unread: the pass test fails on it
+        return {
+            "converged": None,
+            "degrees_of_freedom": None,
+            "active": [],
+            "errors": {},
+            "products_known": {},
+            "read_errors": {"column": f"{type(error).__name__}: {error}"},
+            "active_pair": None,
+            "final_pair_active": False,
+        }
+    keep = [CONDENSER_TEMPERATURE] if case.partial else []
+    active = set(state["active"])
+    pairs = [
+        p
+        for p in SPEC_PAIRS
+        if all(role in case.spec_names for role in p)
+        and wanted_specs(p, case.spec_names, keep) == active
+    ]
+    state["active_pair"] = list(pairs[0]) if pairs else None
+    state["final_pair_active"] = bool(pairs) and "purity" in pairs[0]
+    return state
+
+
 def _read_goal(lookup: Callable[[str, str], Any], spec: str, unit: str) -> float | None:
     """A specification's goal through ``Goal`` (``column_specification.Goal.get``, then
     ``real_variable.GetValue``); None when it raises or reads HYSYS's unknown."""
@@ -299,11 +335,19 @@ def run(
     source: str = "llm",
     ref: str = "",
     purity_ref: str = "product.purity",
+    condenser_origin: tuple[str, str] | None = None,
+    goal_refs: Mapping[str, str] | None = None,
+    reset: bool = False,
     round_: int = 0,
     log: Callable[[str, dict], None] = lambda e, r: None,
     clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, Any]:
-    """The step (see the module's text); returns its record."""
+    """The step (see the module's text); returns its record. ``condenser_origin`` is the
+    (source, ref) of ``condenser_temperature_C`` when it came from elsewhere than the
+    step's own ``source`` (the user sheet's answer in round 0's fill); ``goal_refs``
+    gives a start goal's own ``ref`` by its role (the rule that made it); ``reset``
+    resets the column through the door's block before the start pair (the stage's
+    call after round 0: review 3, should-fix 8 (c))."""
     from .stage import LoopStop, prepare_column, start_column
 
     begun, first_seq = clock(), door.seq + 1
@@ -348,7 +392,7 @@ def run(
                 params["start_goals"][role],
                 which="start",
                 source=source,
-                ref=ref,
+                ref=(goal_refs or {}).get(role, ref),
             )
             for role in start
         ]
@@ -368,6 +412,7 @@ def run(
                 )
         if params.get("condenser_temperature_C") is not None:
             tmpl = slot("distillation", "condenser_temperature")
+            t_source, t_ref = condenser_origin or (source, ref)
             goals.append(
                 Proposal(
                     tmpl.object_kind,
@@ -376,8 +421,8 @@ def run(
                     tmpl.access,
                     float(params["condenser_temperature_C"]),
                     tmpl.unit,
-                    source,
-                    ref,
+                    t_source,
+                    t_ref,
                     f"{case.column_label}:{tmpl.name}",
                 )
             )
@@ -390,11 +435,11 @@ def run(
             door=door,
             log=log,
             pair=start,
-            reset=False,
+            reset=reset,
         )
         cf = lookup("column_flowsheet", case.column)
         _run(session, door, cf, case.column, round_)
-        state = read_column(lookup, case)
+        state = column_state(lookup, case)
         runs = 1
         record["result"] = {**state, "runs": runs}  # kept if a later call stops
         if state["converged"] and final != start:
@@ -437,7 +482,7 @@ def run(
                     f" {[(i.proposal.object_name, p) for i, p in switched.refused]}",
                 )
             _run(session, door, cf, case.column, round_)
-            state = read_column(lookup, case)
+            state = column_state(lookup, case)
             runs = 2
         state["runs"] = runs
         record.update(result=state, ok=bool(state["converged"]))

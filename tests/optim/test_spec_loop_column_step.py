@@ -339,3 +339,81 @@ def test_purity_with_the_distillate_rate_held_is_a_pair_of_the_step():
     active = set(record["result"]["active"])
     assert active == {"A Purity", "Distillate Rate", "Condenser Temperature"}
     assert column.specs["Distillate Rate"].Goal.value == 100.0
+
+
+# -- task 9: the column part's reads and the origins of the step's writes -------------------
+
+
+def test_the_column_state_names_the_active_pair():
+    column, lookup, case, door, events, out = _setup()
+    record = cs.run(
+        door, door.session, lookup, case, PARAMS, purity=0.99, ref="c-1", log=door.log
+    )
+    assert record["result"]["active_pair"] == ["purity", "reflux_ratio"]
+    assert record["result"]["final_pair_active"] is True
+    state = cs.column_state(lookup, case)
+    assert state["active_pair"] == ["purity", "reflux_ratio"]
+    assert state["final_pair_active"] is True and state["converged"] is True
+    start = {"Reflux Ratio", "Distillate Rate", "Condenser Temperature"}
+    for name, spec in column.specs.items():
+        spec.IsActive = name in start
+    state = cs.column_state(lookup, case)
+    assert state["active_pair"] == ["reflux_ratio", "distillate_rate"]
+    assert state["final_pair_active"] is False
+    for (
+        name,
+        spec,
+    ) in column.specs.items():  # a partial condenser without its temperature
+        spec.IsActive = name in ("A Purity", "Reflux Ratio")
+    assert cs.column_state(lookup, case)["active_pair"] is None
+
+
+def test_a_column_that_cannot_be_read_is_unread():
+    _, _, case, *_ = _setup()
+
+    def gone(word, name):
+        raise RuntimeError("the column is gone")
+
+    state = cs.column_state(gone, case)
+    assert state["active_pair"] is None and state["final_pair_active"] is False
+    assert (
+        state["converged"] is None
+        and "the column is gone" in state["read_errors"]["column"]
+    )
+
+
+def test_the_step_keeps_each_goals_own_origin():
+    """The condenser temperature keeps its answer's origin; a start goal its rule's ref."""
+    column, lookup, case, door, events, out = _setup()
+    record = cs.run(
+        door,
+        door.session,
+        lookup,
+        case,
+        PARAMS,
+        purity=0.99,
+        ref="column step",
+        source="rule",
+        log=door.log,
+        condenser_origin=("answer", "a23"),
+        goal_refs={"reflux_ratio": "COLUMN-RR-START"},
+    )
+    assert record["ok"] is True
+    lines = [
+        json.loads(x)
+        for x in (out / "write_log.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+
+    def origin(spec):
+        found = [
+            (x["source"], x["ref"])
+            for x in lines
+            if x["object_name"].endswith(f"/{spec}")
+            and x["member"] in ("Goal.SetValue", "GoalValue")
+        ]
+        assert found, spec
+        return found[0]
+
+    assert origin("Condenser Temperature") == ("answer", "a23")
+    assert origin("Reflux Ratio") == ("rule", "COLUMN-RR-START")
+    assert origin("Distillate Rate") == ("rule", "column step")

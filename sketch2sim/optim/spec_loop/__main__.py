@@ -1057,14 +1057,17 @@ def stage_loop(
 
     fields = dict(hooks.loop or {}) if hooks is not None else {}
     if hooks is None:
-        # a real run: the fixed repair menu (STRUCTURE.md 6.5) until the free rounds
-        # exist; B-S2's harness with --agents on; the component read through the members
-        # probe 20 verified (registry section 31); no gate (the stage no longer accepts)
+        # a real run: B-S2's harness with --agents on; the component read through the
+        # members probe 20 verified (registry section 31); no gate (the stage no longer
+        # accepts)
         from .components import read_properties
 
-        fields["chooser"] = stage.PlainChooser()
         fields["properties"] = read_properties
         fields.update(dict(seam or {}))
+    # the free rounds (--free-rounds) and the book (STRUCTURE.md 6.5 and section 9)
+    fields.setdefault("free_rounds", args.free_rounds)
+    fields.setdefault("drawing_to_builder", bool(args.drawing_to_builder))
+    fields.setdefault("book", book_of(args))
     fields.setdefault(
         "session_factory",
         hooks.session_factory if hooks else (lambda lg: HysysSession(log=lg)),
@@ -1154,15 +1157,43 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
         action="store_true",
         help="with --agents on: the harness's calls are live (it also needs its own switch)",
     )
+    parser.add_argument(
+        "--free-rounds",
+        choices=("on", "off"),
+        default="on",
+        help="on: when a part of the build fails its pass test, the builder's free rounds"
+        " (with --agents on); off: the fixed menu (STRUCTURE.md 6.5)",
+    )
+    parser.add_argument(
+        "--drawing-to-builder",
+        action="store_true",
+        help="an open-book run: the builder's calls carry the drawing (with --agents on;"
+        " RULES.md rule 23, STRUCTURE.md section 9)",
+    )
+    parser.add_argument(
+        "--web",
+        action="store_true",
+        help="an open-book run: the builder may search the web through the web wrapper"
+        " (STRUCTURE.md section 9); refused until the stage calls it",
+    )
     parser.add_argument("--fake", action="store_true", help="the stand-in tests only")
     return parser.parse_args(argv)
 
 
-def agent_seam(folder: RunFolder, *, live: bool) -> dict[str, Any]:
-    """B-S2's harness for the reader and the values call (``--agents on``): its
-    ``run_agent`` and one ``AgentContext`` that logs into ``<run folder>/agents``.
-    ``--live-llm`` asks for live calls; the harness makes them only when its own
-    environment switch is on as well. Refused when the harness is not on the branch."""
+def book_of(args: argparse.Namespace) -> str:
+    """``"open"`` when either switch of an open-book run is on, else ``"closed"``."""
+    return "open" if args.drawing_to_builder or args.web else "closed"
+
+
+def agent_seam(
+    folder: RunFolder, *, live: bool, book: str = "closed"
+) -> dict[str, Any]:
+    """B-S2's harness for the reader, the values call and the builder's free rounds
+    (``--agents on``): its ``run_agent`` and one ``AgentContext`` that logs into
+    ``<run folder>/agents``, with ``book`` ``"open"`` in an open-book run (then, and only
+    then, the harness lets the builder send the drawing). ``--live-llm`` asks for live
+    calls; the harness makes them only when its own environment switch is on as well.
+    Refused when the harness is not on the branch."""
     try:
         from ..agents import _harness
     except ImportError as error:
@@ -1170,10 +1201,11 @@ def agent_seam(folder: RunFolder, *, live: bool) -> dict[str, Any]:
             "--agents on needs B-S2's harness (sketch2sim.optim.agents._harness), which"
             f" is not on this branch: {error}"
         ) from error
+    extra = {"book": "open"} if book == "open" else {}
     return {
         "run_agent": _harness.run_agent,
         "agent_ctx": _harness.AgentContext(
-            log_dir=Path(folder.path) / "agents", live=bool(live)
+            log_dir=Path(folder.path) / "agents", live=bool(live), **extra
         ),
     }
 
@@ -1234,6 +1266,15 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
     if args.live_llm and args.agents != "on":
         print("--live-llm needs --agents on", file=sys.stderr)
         return EXIT["refused"]
+    if args.drawing_to_builder and args.agents != "on":
+        print("--drawing-to-builder needs --agents on (the builder)", file=sys.stderr)
+        return EXIT["refused"]
+    if args.web:
+        print(
+            "--web: the builder's web path (web_values) is not called by the stage yet",
+            file=sys.stderr,
+        )
+        return EXIT["refused"]
     for name in ("image", "answers", "settings", "marker"):
         setattr(args, name, getattr(args, name).resolve())
     if args.reactions is not None:
@@ -1281,8 +1322,11 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         loader.read_workbook(args.settings)
         check_folder_ties(folder, entry)
         entry["agents"], entry["live_llm"] = args.agents, bool(args.live_llm)
+        entry["free_rounds"] = args.free_rounds
+        entry["book"] = book_of(args)
+        entry["drawing_to_builder"] = bool(args.drawing_to_builder)
         seam = (
-            agent_seam(folder, live=args.live_llm)
+            agent_seam(folder, live=args.live_llm, book=book_of(args))
             if args.agents == "on" and args.stage in ("loop", "all") and hooks is None
             else None
         )

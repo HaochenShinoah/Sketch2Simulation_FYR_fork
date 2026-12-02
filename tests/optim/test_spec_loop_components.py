@@ -85,12 +85,20 @@ def test_a_real_run_of_the_loop_stage_takes_the_read(monkeypatch):
 
     def fake_stage(folder, sheet, log, *, run_id, deps, watchdog, on_left):
         seen["properties"] = deps.properties
+        seen["book"] = (deps.free_rounds, deps.book, deps.drawing_to_builder)
         return "ok"
 
     from sketch2sim.optim.spec_loop import stage
 
     monkeypatch.setattr(stage, "run_loop_stage", fake_stage)
-    args = SimpleNamespace(image="x.png", settings="w.xlsx", reactions=None)
+    args = SimpleNamespace(
+        image="x.png",
+        settings="w.xlsx",
+        reactions=None,
+        free_rounds="on",
+        drawing_to_builder=False,
+        web=False,
+    )
     code = command.stage_loop(
         SimpleNamespace(),
         None,
@@ -103,3 +111,4 @@ def test_a_real_run_of_the_loop_stage_takes_the_read(monkeypatch):
         seam={},
     )
     assert code == command.EXIT["ok"] and seen["properties"] is comp.read_properties
+    assert seen["book"] == ("on", "closed", False)

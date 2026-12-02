@@ -404,6 +404,9 @@ class Door:
         self.sleep, self.clock = sleep, clock
         self.seq = 0
         self.holds = 0
+        self.written: list[Proposal] = []
+        """Every proposal that :meth:`write` wrote without an error, in order (the export's
+        base reads take the written slots from it)."""
         self.open_block: LoggedBlock | None = None
         """The block now open: while it is, no other write or block goes through the
         door, since its lines wait for their read-back and the seqs keep their order."""
@@ -723,6 +726,7 @@ class Door:
             read=True,
             holds=holds,
         )
+        self.written.extend(result.written)
         return result
 
     def _log_lines(

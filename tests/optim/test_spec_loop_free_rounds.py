@@ -15,6 +15,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
+from sketch2sim.optim.hysys import SessionError, SessionTimeout
 from sketch2sim.optim.hysys.com_facts import load_registry
 from sketch2sim.optim.spec_loop import free_rounds as fr
 from sketch2sim.optim.spec_loop import templates as tpl
@@ -38,9 +41,10 @@ class Outcome:
 class Harness:
     """Scripted tries per call; the caller's ``validate`` decides each try."""
 
-    def __init__(self, calls):
+    def __init__(self, calls, images=0):
         self.script = [list(c) for c in calls]
         self.made = []
+        self.images = images
 
     def __call__(
         self,
@@ -54,14 +58,17 @@ class Harness:
         validate,
         fallback,
         images_b64=(),
+        budget_s=None,
     ):
-        assert agent == "builder" and not images_b64
+        assert agent == "builder" and len(images_b64) == self.images
         call_id = f"builder-{len(self.made) + 1}"
         self.made.append(
             {
                 "call_id": call_id,
                 "prompt": json.loads(user_prompt),
                 "system": system_prompt,
+                "budget_s": budget_s,
+                "images": len(images_b64),
             }
         )
         errors: list[str] = []
@@ -393,6 +400,15 @@ def test_stop_ends_the_build_unsolved(tmp_path):
     )
     result = world.engine.run([_hot_part(world)])
     assert not result.solved and "nothing left to try" in result.stop_reason
+    # the builder's stop has its own line before the end (4.6)
+    rounds = _rounds(world)
+    assert [(r["action"], r["by"]) for r in rounds] == [
+        ("fixed", "code"),
+        ("stop", "llm"),
+    ]
+    assert rounds[1]["call_id"] == "builder-1" and rounds[1]["passed"] is False
+    assert rounds[1]["answer"]["reason"] == "nothing left to try"
+    assert rounds[1]["detail"] == {"outlet_temperature_set": False}
 
 
 def test_three_refused_tries_switch_back_to_the_fixed_menu(tmp_path):
@@ -403,8 +419,14 @@ def test_three_refused_tries_switch_back_to_the_fixed_menu(tmp_path):
     result = world.engine.run([part])
     assert not result.solved and result.free_rounds == "switched_back"
     assert "fixed menu ended" in result.stop_reason
-    actions = [r["action"] for r in _rounds(world)]
-    assert actions == ["fixed", "refused", "reset_and_run", "raise_cap_once"]
+    rounds = _rounds(world)
+    assert [(r["action"], r["by"]) for r in rounds] == [
+        ("fixed", "code"),
+        ("refused", "fallback"),
+        ("reset_and_run", "fallback"),
+        ("raise_cap_once", "fallback"),
+        ("stop", "fallback"),
+    ]
     assert len(runs) == 2  # the fixed action, then once more after the reset
     assert world.objects["C-1 Column"].MaximumIterations == 10000
 
@@ -505,3 +527,239 @@ def test_the_builders_instructions_hold_no_case_and_no_number():
     assert not re.search(r"\b[A-Z]{1,2}-?\d", text)
     for word in ("write", "call_step", "reset", "set_cap", "stop", "reason", "expect"):
         assert f"`{word}`" in text
+
+
+# -- task 9: the stage's parts on the engine ------------------------------------------------
+
+
+def _door_result(lines, refused=(), first_seq=1):
+    """A door's result: (slot, ok, read_back_ok) per line written, and the refused slots."""
+    return SimpleNamespace(
+        passed=[SimpleNamespace(proposal=SimpleNamespace(slot=s)) for s, _, _ in lines],
+        lines=[
+            {"seq": n, "ok": ok, "read_back_ok": back}
+            for n, (_, ok, back) in enumerate(lines, start=first_seq)
+        ],
+        refused=[
+            (SimpleNamespace(proposal=SimpleNamespace(slot=s)), ["a made-up problem"])
+            for s in refused
+        ],
+    )
+
+
+def test_the_tally_of_writes_takes_each_slots_latest_outcome():
+    tally = fr.WriteTally()
+    first = _door_result([("a", True, True), ("b", True, False), ("c", False, None)])
+    ok, detail = tally.test(first)
+    assert not ok and detail == {
+        "slots": 3,
+        "failed_slots": ["b", "c"],
+        "failed_seq": [2, 3],
+        "refused": 0,
+    }
+    assert tally.test(first)[1]["slots"] == 3  # the same result counts once
+    # later writes of b and c that read back equal replace their earlier outcomes; a
+    # read the registry does not verify (null) is no failure
+    ok, detail = tally.test(
+        _door_result([("b", True, True), ("c", True, None)], first_seq=4)
+    )
+    assert ok and detail["failed_slots"] == [] and detail["slots"] == 3
+    # a refused item is a failed write of its slot
+    ok, detail = tally.test(_door_result([], refused=["d"]))
+    assert not ok and detail["failed_slots"] == ["d"] and detail["refused"] == 1
+    # after a reset (a new generation) the case holds none of them: the tally starts again
+    ok, detail = tally.test(
+        _door_result([("d", True, True)], first_seq=6), generation=1
+    )
+    assert ok and detail["slots"] == 1
+    # a result that is no door's (a step record, none) adds nothing; an empty tally fails
+    assert not tally.test(None, generation=2)[0]
+    assert tally.test({"step": "column"}, generation=2)[1]["slots"] == 0
+
+
+def test_the_column_pass_test_needs_every_product_known_and_the_final_pair():
+    reads = {
+        "converged": True,
+        "degrees_of_freedom": 0,
+        "products_known": {"D": True, "B": True},
+        "final_pair_active": True,
+    }
+    assert fr.pass_column(reads) == (True, reads)
+    assert fr.pass_column({"step": "column", "result": reads})[0]  # a step record
+    for change in (
+        {"products_known": {"D": True, "B": False}},
+        {"products_known": {"D": True, "B": None}},
+        {"products_known": {}},
+        {"products_known": None},
+        {"final_pair_active": None},
+        {"final_pair_active": "yes"},
+        {"degrees_of_freedom": None},
+        {"converged": None},
+    ):
+        assert not fr.pass_column({**reads, **change})[0], change
+    assert not fr.pass_column(None)[0] and not fr.pass_column("converged")[0]
+
+
+def test_the_fixed_menu_raises_a_parts_own_cap(tmp_path):
+    """6.5: a part with its own cap raise (the column part: its step again with the cap
+    at the top of its range) gets it in place of the cap of every column."""
+    world = _make(tmp_path, agent=None)
+    raised = []
+    part = fr.Part(
+        "column",
+        lambda: {"converged": False},
+        lambda last: (bool(last and last.get("converged")), {}),
+        raise_cap=lambda: raised.append(1) or {"converged": True},
+    )
+    result = world.engine.run([part])
+    assert result.solved and raised == [1] and world.engine.resets == 1
+    assert [r["action"] for r in _rounds(world)] == [
+        "fixed",
+        "reset_and_run",
+        "raise_cap_once",
+        "passed",
+    ]
+    assert world.objects["C-1 Column"].MaximumIterations == 1000
+
+
+def test_a_cap_raised_on_every_column_does_not_pass_round_0(tmp_path):
+    """6.5: without a part's own cap raise, the fixed menu writes every column's cap; that
+    write is no value of the part, so round 0 keeps its failed result."""
+    world = _make(tmp_path, agent=None)
+    failed = SimpleNamespace(
+        lines=[{"seq": 1, "ok": False, "read_back_ok": None}], refused=[]
+    )
+    result = world.engine.run([fr.Part("round0", lambda: failed, fr.pass_round0)])
+    assert not result.solved
+    assert result.stop_reason == "the fixed menu ended on part round0"
+    assert [(r["action"], r["passed"]) for r in _rounds(world)] == [
+        ("fixed", False),
+        ("reset_and_run", False),
+        ("raise_cap_once", False),
+        ("stop", False),
+    ]
+    assert world.objects["C-1 Column"].MaximumIterations == 10000
+
+
+def test_a_step_gives_its_own_error_and_sees_who_calls_it(tmp_path):
+    world = _make(tmp_path, agent=None)
+    seen = []
+
+    def step(params):
+        seen.append(dict(world.engine.calling))
+        return {"converged": False}, False, {"class": "NotConverged", "text": "made up"}
+
+    world.engine.steps = {"column": step}
+    record = world.engine.call_step(
+        "column", {"start_pair": "x"}, "column", by="rule", call_id=None
+    )
+    assert seen == [{"by": "rule", "call_id": None}]
+    assert record["ok"] is False
+    assert record["error"] == {"class": "NotConverged", "text": "made up"}
+    saved = json.loads(
+        (world.out / "steps" / "1_column.json").read_text(encoding="utf-8")
+    )
+    assert saved["error"]["class"] == "NotConverged" and saved["by"] == "rule"
+
+
+@pytest.mark.parametrize(
+    "error", [SessionError("HYSYS is gone"), SessionTimeout("a call past its deadline")]
+)
+def test_a_session_error_in_a_step_is_recorded_then_raised(tmp_path, error):
+    world = _make(tmp_path, agent=None)
+
+    def step(params):
+        raise error
+
+    world.engine.steps = {"column": step}
+    with pytest.raises(type(error)):
+        world.engine.call_step("column", {}, "column", by="rule", call_id=None)
+    saved = json.loads(
+        (world.out / "steps" / "1_column.json").read_text(encoding="utf-8")
+    )
+    assert saved["error"] == {
+        "class": type(error).__name__,
+        "text": str(error),
+        "fatal": True,
+    }
+
+
+def test_a_deadline_inside_a_part_ends_the_build_unsolved(tmp_path):
+    """6.4: a release or a call past its own deadline is a limit: unsolved, with why."""
+    world = _make(tmp_path, agent=None)
+
+    def late():
+        raise SessionTimeout("release: past its 60 s")
+
+    result = world.engine.run([fr.Part("round0", late, fr.pass_round0)])
+    assert not result.solved and result.last_part == "round0"
+    assert result.stop_reason == "a deadline: SessionTimeout: release: past its 60 s"
+    assert (
+        "free_rounds_stop",
+        {"reason": result.stop_reason, "part": "round0"},
+    ) in world.events
+
+
+def test_another_session_error_inside_a_part_ends_the_stage(tmp_path):
+    world = _make(tmp_path, agent=None)
+
+    def gone():
+        raise SessionError("HYSYS is gone")
+
+    with pytest.raises(SessionError, match="HYSYS is gone"):
+        world.engine.run([fr.Part("round0", gone, fr.pass_round0)])
+
+
+def test_the_builders_call_carries_the_drawing_only_when_it_is_given(tmp_path):
+    """Section 9: the drawing goes with the builder's calls only in an open-book run; the
+    call's budget is the time left before the deadline."""
+    world = _make(
+        tmp_path, agent=Harness([[_answer("stop")]], images=1), deadline_at=600.0
+    )
+    world.engine.images_b64 = ("a drawing",)
+    world.engine.run([_hot_part(world)])
+    (made,) = world.engine.run_agent.made
+    assert made["images"] == 1 and made["budget_s"] == 600.0
+    closed = _make(tmp_path / "closed", agent=Harness([[_answer("stop")]]))
+    closed.engine.run([_hot_part(closed)])
+    assert closed.engine.run_agent.made[0]["images"] == 0
+
+
+def test_the_stage_notes_its_own_line(tmp_path):
+    world = _make(tmp_path, agent=None)
+    world.engine.note(
+        "done", "fixed", "code", {"solved": True}, passed=True, detail={"built": "x"}
+    )
+    (line,) = _rounds(world)
+    assert (line["part"], line["action"], line["by"], line["passed"]) == (
+        "done",
+        "fixed",
+        "code",
+        True,
+    )
+    assert line["report"] == {"solved": True} and line["detail"] == {"built": "x"}
+
+
+def test_the_fixed_menu_follows_the_order_it_is_given(tmp_path):
+    """6.5: the stage gives the plain chooser's order; another order of the same actions
+    is followed as given, and an order that does not end with ``stop`` is refused."""
+    from sketch2sim.optim.spec_loop import stage
+
+    assert stage.PlainChooser().order == fr.FIXED_ORDER
+    world = _make(tmp_path, agent=None)
+    world.engine.fixed_order = ("raise_cap_once", "stop")
+    result = world.engine.run([fr.Part("heater", None, lambda last: (False, {}))])
+    assert not result.solved and world.engine.resets == 0
+    assert [r["action"] for r in _rounds(world)] == ["fixed", "raise_cap_once", "stop"]
+    for order in ((), ("reset_and_run",), ("change_one_value", "stop")):
+        with pytest.raises(ValueError, match="no fixed menu"):
+            fr.FreeRounds(**{**_engine_fields(world.engine), "fixed_order": order})
+
+
+def _engine_fields(engine):
+    """The fields a new engine needs, taken from a made one."""
+    names = (
+        "session door out_dir work_case slots read_status steps step_checks cap_range"
+        " deadline_at log"
+    ).split()
+    return {n: getattr(engine, n) for n in names}
