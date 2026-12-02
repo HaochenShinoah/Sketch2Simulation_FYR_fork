@@ -4,15 +4,16 @@
 the loop stage then runs on :class:`fake_spec_flowsheet.FakeSpecFlowsheet`, seeded from
 D0's record (the crop's units by D0's names, the column wired to its feed and products),
 with a fake harness for the reader and A1 (A1 gives the tee's split, which the sheet does
-not answer), the ``case_basis`` stub, the stand-in's own component reads, a stub gate,
-the accept tests' stub of A-S1's ``plain_base`` and a recorded dry run. Every number but
-the sheet's answers is made up. No HYSYS, no model call.
+not answer), the ``case_basis`` stub and the stand-in's own component reads. The stage
+ends at ``built.hsc``, ``export/`` and ``loop_result.json`` (``STRUCTURE.md`` 4.6).
+Every number but the sheet's answers is made up. No HYSYS, no model call.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import math
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from sketch2sim.optim.gate import GateInputs
 from sketch2sim.optim.settings import loader
 from sketch2sim.optim.spec_loop import __main__ as command
 from sketch2sim.optim.spec_loop import stage as stg
@@ -30,7 +32,6 @@ from sketch2sim.optim.spec_loop.status import CasePlan
 from . import b_s1_helpers as helpers
 from .fake_spec_flowsheet import BOILING_POINTS_C, MOLECULAR_WEIGHTS, FakeSpecFlowsheet
 from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
-from .test_spec_loop_accept import StubPlainBase
 
 ROOT = Path(__file__).resolve().parents[2]
 ORACLE2 = ROOT / "docs" / "optimization" / "sprint" / "oracle2"
@@ -191,7 +192,6 @@ def chain(tmp_path):
         column_streams=WIRING,
         seed=seed_from(record),
     )
-    dry = []
     hooks.loop = {
         "session_factory": lambda log: fake.session(log=log),
         "run_agent": Harness(),
@@ -204,15 +204,6 @@ def chain(tmp_path):
             }
             for c in components
         },
-        "plain_base": StubPlainBase,
-        "run_gate": lambda **kw: (
-            Path(kw["path"]).write_text('{"status": "ok"}', encoding="utf-8")
-            and {"status": "ok", "failure_label": None}
-        ),
-        "dry_run": lambda base, settings, run_folder: (
-            dry.append((base, settings, run_folder))
-            or {"ran": True, "returncode": 0, "stdout": "the stand-in's gaps"}
-        ),
     }
     return SimpleNamespace(
         hooks=hooks,
@@ -221,7 +212,6 @@ def chain(tmp_path):
         marker=marker,
         fake=fake,
         record=record,
-        dry=dry,
     )
 
 
@@ -238,12 +228,25 @@ def _jsonl(path: Path) -> list[dict]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
 
 
-def test_the_loop_stage_accepts_the_crop_on_the_stand_in_and_exports_its_base(chain):
+def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(chain):
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
     assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
     out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
-    assert result["accepted"] and result["active_pair"] == ["purity", "reflux_ratio"]
+    assert result["solved"] and result["active_pair"] == ["purity", "reflux_ratio"]
+    assert "accepted" not in result
+    assert result["free_rounds"] == "off" and result["book"] == "closed"
+    assert result["call_ids"] == ["A1-2"] and result["calls_used"] == 1
+    assert result["seconds"] >= 0
+    d0_record = next((chain.folder / "d0").glob("*/d0_record.json"))
+    assert result["inputs"]["d0"] == {
+        "run_id": chain.record.get("run_id") or d0_record.parent.name,
+        "sha256": hashlib.sha256(d0_record.read_bytes()).hexdigest(),
+    }
+    assert (
+        result["inputs"]["answers_sha256"]
+        == hashlib.sha256((ORACLE2 / "answers.json").read_bytes()).hexdigest()
+    )
     rounds = _jsonl(out / "rounds.jsonl")
     assert [r.get("action") for r in rounds] == ["fill", "final_pair"]
     start = json.loads((out / "start_pair.json").read_text(encoding="utf-8"))
@@ -251,22 +254,44 @@ def test_the_loop_stage_accepts_the_crop_on_the_stand_in_and_exports_its_base(ch
     assert start["distillate_kgmole_h"] == pytest.approx(
         start["flow_kgmole_h"] * start["z_light"] / start["x_distillate"]
     )
-    accepted = json.loads((out / "accept.json").read_text(encoding="utf-8"))
-    assert accepted["accepted"] and [v["rule"] for v in accepted["verdicts"]] == [
-        "gate_stage_1",
-        "purity",
-        "save_reopen",
-        "sources",
-    ]
-    snapshot = json.loads(
-        (chain.folder / "loop" / "base_snapshot.json").read_text(encoding="utf-8")
+    built = out / "built.hsc"
+    assert built.is_file()
+    logged = [e for e in _log(chain.folder) if e["event"] == "built"]
+    assert logged[-1]["sha256"] == hashlib.sha256(built.read_bytes()).hexdigest()
+    saves = [e for e in _log(chain.folder) if e["event"] == "save_as"]
+    assert saves and Path(saves[-1]["path"]) == built.resolve()
+    export = out / "export"
+    files = {f.name for f in export.iterdir()}
+    assert files == {
+        "gate_inputs.json",
+        "lookup.json",
+        "physical.json",
+        "spec_manifest.json",
+        "base_reads.json",
+    }
+    gate_inputs = GateInputs.model_validate(
+        json.loads((export / "gate_inputs.json").read_text(encoding="utf-8"))
     )
-    product = snapshot["streams"]["Product"]
-    assert product["flows_kgmole_h"]["Benzene"] / product[
-        "F_kgmole_h"
+    assert gate_inputs.recycles == () and gate_inputs.pin.value == pytest.approx(0.996)
+    assert gate_inputs.product.stream == "Product"
+    lookup = json.loads((export / "lookup.json").read_text(encoding="utf-8"))
+    assert lookup["names"]["recycle"] == []
+    physical = json.loads((export / "physical.json").read_text(encoding="utf-8"))
+    assert physical["beds"] == []
+    manifest = json.loads((export / "spec_manifest.json").read_text(encoding="utf-8"))
+    column = manifest["units"]["T-101"]
+    assert set(column["energy_streams"]) == {"condenser", "reboiler"}
+    base_reads = json.loads((export / "base_reads.json").read_text(encoding="utf-8"))
+    column_name = chain.record["columns"]["T-101"]["hysys_name"]
+    assert base_reads[
+        f"column_spec|{column_name}/Benzene Purity|GoalValue|-"
     ] == pytest.approx(0.996)
-    assert (chain.folder / "base").is_dir()
-    assert chain.dry and chain.dry[0][0] == chain.folder / "base"
+    assert base_reads["operation|Tee from V-102 (overhead)|SplitsValue[0]|-"] == 0.9
+    assert all(key.count("|") == 3 for key in base_reads)
+    # acceptance, the base folder and the dry run are later stages of the chain
+    assert not list(chain.folder.rglob("accept.json"))
+    assert not list(chain.folder.rglob("base_snapshot.json"))
+    assert not (chain.folder / "base").exists()
     assert not chain.marker.exists()
     written = _jsonl(out / "proposals.jsonl")
     sources = {w["source"] for w in written}
@@ -301,7 +326,8 @@ def test_with_the_agents_off_the_tee_stays_open_and_the_loop_ends_unsolved(chain
     assert code == command.EXIT["unsolved"]
     out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
-    assert not result["accepted"]
+    assert not result["solved"] and result["calls_used"] == 0
+    assert not (out / "built.hsc").exists() and not (out / "export").exists()
     assert [r["kind"] for r in result["repairs"]] == [
         "reset_and_run",
         "raise_cap_once",
@@ -309,16 +335,6 @@ def test_with_the_agents_off_the_tee_stays_open_and_the_loop_ends_unsolved(chain
     ]
     fill = [e for e in _log(chain.folder) if e["event"] == "fill"][0]
     assert [q["slot"] for q in fill["questions"]] == [f"{TEE}:splits"]
-
-
-def test_without_plain_base_the_export_stops_by_name_after_acceptance(chain):
-    del chain.hooks.loop["plain_base"]
-    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
-    assert code == command.EXIT["named_stop"]
-    out = next((chain.folder / "loop").glob("*/accept.json")).parent
-    assert json.loads((out / "accept.json").read_text(encoding="utf-8"))["accepted"]
-    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
-    assert stop["stop"] == "plain_base_missing"
 
 
 def test_the_fork_builds_dropped_writes_are_logged_and_switched_off():
@@ -585,3 +601,123 @@ def test_the_stage_writes_only_through_the_door(chain):
     assert {x["by"] for x in lines} >= {"builder", "rule"}
     holds = {x["hold"] for x in lines}
     assert 0 in holds and max(holds) >= 3  # free writes, then held passes
+
+
+# -- the export parts (task 5 (b)) ------------------------------------------------------
+
+
+def test_the_recycles_come_from_the_d0_record_with_their_two_streams():
+    record = {
+        "recycles": {
+            "RCY-1": {
+                "hysys_name": "RCY-1",
+                "recycle_convergence": 2,
+                "is_ignored": True,
+            }
+        },
+        "structure_operations": {
+            "RCY-1": {"type": "recycle", "feeds": ["S7"], "products": ["S7 est"]}
+        },
+    }
+    assert stg.recycles_of(record) == [
+        {"name": "RCY-1", "inlet": "S7", "outlet": "S7 est"}
+    ]
+    assert stg.recycles_of({"structure_operations": {}}) == []
+    record["structure_operations"]["RCY-1"]["feeds"].append("S8")
+    with pytest.raises(stg.LoopStop) as stop:
+        stg.recycles_of(record)
+    assert stop.value.code == "recycle_ports"
+
+
+def test_the_beds_come_from_the_last_reaction_step_with_the_d0_outlet(tmp_path):
+    steps = tmp_path / "steps"
+    steps.mkdir()
+    for n, volume in ((1, 2.0), (2, 3.5), (10, 4.25)):
+        bed = {
+            "name": "Bed A",
+            "outlet": "the step's outlet",
+            "volume_m3": volume,
+            "diameter_m": 0.05,
+            "tubes": 400,
+            "void_fraction": 1.0,
+        }
+        (steps / f"{n}_reaction.json").write_text(
+            json.dumps({"step": "reaction", "n": n, "result": {"beds": [bed]}}),
+            encoding="utf-8",
+        )
+    (steps / "11_column.json").write_text("{}", encoding="utf-8")
+    record = {"structure_operations": {"Bed A": {"feeds": ["In"], "products": ["Out"]}}}
+    assert stg.beds_from_steps(tmp_path, record) == [
+        {
+            "hysys_name": "Bed A",
+            "outlet": "Out",
+            "area_m2": pytest.approx(math.pi * 0.05**2 / 4.0 * 400),
+            "void_fraction": 1.0,
+            "volume_m3": 4.25,  # step 10, not step 2: the numbers sort as numbers
+        }
+    ]
+    assert stg.beds_from_steps(tmp_path / "no steps", record) == []
+
+
+class _Variable:
+    def __init__(self, value):
+        self.value = value
+
+    def GetValue(self, unit):  # noqa: N802 - the COM name
+        if isinstance(self.value, Exception):
+            raise self.value
+        return self.value
+
+
+class _EmptySpec:
+    @property
+    def GoalValue(self):  # noqa: N802 - the COM name
+        raise RuntimeError("E_FAIL")
+
+
+def test_base_reads_take_each_written_slot_through_a_verified_read():
+    from sketch2sim.optim.spec_loop.proposals import Proposal
+
+    def proposal(kind, name, member, access="call"):
+        return Proposal(kind, name, member, access, 1.0, "", "answer", "x")
+
+    objects = {
+        ("stream", "S1"): SimpleNamespace(
+            Temperature=_Variable(40.0), Pressure=_Variable(-32767.0)
+        ),
+        ("operation", "TEE-1"): SimpleNamespace(SplitsValue=(0.25, 0.75)),
+        ("operation", "E-1"): SimpleNamespace(PressureDrop=_Variable(5.0)),
+        ("column_specification", "C-1/Spec A"): _EmptySpec(),
+        ("tray_section", "C-1/Main Tower"): SimpleNamespace(
+            TopStagePressure=_Variable(150.0)
+        ),
+    }
+    unverified = {("heater", "PressureDrop.GetValue")}
+    registry = SimpleNamespace(
+        is_verified=lambda kind, member, access: (kind, member) not in unverified
+    )
+    reads, left = stg.base_reads_for(
+        lambda word, name: objects[(word, name)],
+        [
+            proposal("material_stream", "S1", "Temperature.SetValue"),
+            proposal("material_stream", "S1", "Temperature.SetValue"),  # once
+            proposal("material_stream", "S1", "Pressure.SetValue"),
+            proposal("tee", "TEE-1", "SplitsValue", "put"),
+            proposal("heater", "E-1", "PressureDrop.SetValue"),
+            proposal("column_specification", "C-1/Spec A", "GoalValue", "put"),
+            proposal("column_specification", "C-1/Spec A", "IsActive", "put"),
+            proposal("tray_section", "C-1/Main Tower", "TopStagePressure.SetValue"),
+        ],
+        registry,
+    )
+    assert reads == {
+        "stream|S1|Temperature|C": 40.0,
+        "operation|TEE-1|SplitsValue[0]|-": 0.25,
+        "operation|TEE-1|SplitsValue[1]|-": 0.75,
+        "tray_section|C-1/Main Tower|TopStagePressure|kPa": 150.0,
+    }
+    assert {x["key"]: x["why"] for x in left} == {
+        "stream|S1|Pressure|kPa": "unknown",
+        "operation|E-1|PressureDrop|kPa": "no verified read",
+        "column_spec|C-1/Spec A|GoalValue|-": "RuntimeError: E_FAIL",
+    }

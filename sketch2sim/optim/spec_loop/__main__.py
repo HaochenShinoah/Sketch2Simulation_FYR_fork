@@ -5,8 +5,7 @@
         [--stage fork|d0|loop|all] [--fake]
 
 Brief B-S1, step 9, with amendment 4, items 3 and 9. The run folder holds ``fork/``
-(the fork's build), ``d0/`` (D0's completed case and record), later ``loop/`` and
-``base/``. Every invocation appends its line to ``command.jsonl`` (arguments, commit,
+(the fork's build), ``d0/`` (D0's completed case and record) and ``loop/``. Every invocation appends its line to ``command.jsonl`` (arguments, commit,
 input hashes) and its events to ``spec_loop_log.jsonl``. A run folder holds one case
 built from one drawing: an invocation that gives the folder another case or another
 drawing is refused (another answer sheet is recorded as such). Stages built so far:
@@ -22,8 +21,9 @@ drawing is refused (another answer sheet is recorded as such). Stages built so f
   and needs the key file: run it only on Haochen's word.
 - ``d0``: D0 completes the fork's build (:mod:`.d0_driver`); a named stop writes
   ``questions.json``.
-- ``loop``: the spec loop on a copy of D0's completed case, acceptance, the export and
-  the dry run (:mod:`.stage`); ``all`` runs the three stages in order.
+- ``loop``: the spec loop on a copy of D0's completed case, up to ``built.hsc``,
+  ``export/`` and ``loop_result.json`` (:mod:`.stage`); ``all`` runs the three stages in
+  order. Acceptance and the base folder are later stages of the chain.
 
 The light gate around the stages: a marker named ``HYSYS_IN_USE_<stream>.md``, no other
 such marker in its folder, the two protected cases' SHA-256 before and after (hashed,
@@ -47,8 +47,7 @@ error or deadline; 5 a protected hash changed; 6 a named stop of the driver
 error exit (D0's, or an unexpected error of a stage, logged with its traceback); 9 a
 HYSYS process may be left behind (``hysys_left.json``: by the fork's pipeline, or after a
 failed quit; the marker stays); 10 the stage is not built yet; 11 the wall deadline; 12
-the loop ended unsolved (``loop/<run_id>/loop_result.json``); 13 the solved case was not
-accepted (``loop/<run_id>/accept.json``).
+the loop ended unsolved (``loop/<run_id>/loop_result.json``).
 """
 
 from __future__ import annotations
@@ -137,7 +136,6 @@ EXIT = {
     "not_built": 10,
     "wall": 11,
     "unsolved": 12,
-    "not_accepted": 13,
 }
 SCRIPT_NAME = d0_driver.SCRIPT_NAME
 _CASE_LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
@@ -931,8 +929,6 @@ def stage_loop(
     hooks: Hooks | None,
     gate: Gate,
     watchdog: Watchdog,
-    root: Path,
-    commit: str | None,
     seam: Mapping[str, Any] | None = None,
 ) -> int:
     from . import stage
@@ -951,9 +947,6 @@ def stage_loop(
     deps = stage.LoopDeps(
         image=args.image,
         settings=args.settings,
-        case_name=args.case,
-        commit=commit,
-        fork_root=fields.pop("fork_root", root),
         reactions=fields.pop("reactions", args.reactions),
         **fields,
     )
@@ -1237,8 +1230,6 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
                         hooks=hooks,
                         gate=gate,
                         watchdog=watchdog,
-                        root=root,
-                        commit=entry["commit"],
                         seam=seam,
                     )
             except Refused:

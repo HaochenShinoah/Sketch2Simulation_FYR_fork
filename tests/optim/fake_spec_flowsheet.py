@@ -312,6 +312,16 @@ class ColumnSpec(_Com):
         column = self._backend.column
         return self._got("ErrorValue", 0.0 if column["converged"] else -1.0)
 
+    @property
+    def GoalValue(self) -> float:  # noqa: N802
+        """The goal as written (``column_specification.GoalValue.get``); E_FAIL while the
+        specification is empty or the column unsolved (``GoalValue.get.2``)."""
+        self._enter("GoalValue")
+        goal = self._spec().get("goal")
+        if goal is None or not self._backend.column["converged"]:
+            raise hysys_error(E_FAIL)
+        return self._got("GoalValue", float(goal))
+
     def _put_GoalValue(self, value: Any) -> None:  # noqa: N802
         self._backend.spec_put(self._name, "goal", float(value))
 

@@ -1,4 +1,4 @@
-"""The command's stage ``loop``: from D0's completed case to an accepted, exported base.
+"""The command's stage ``loop``: from D0's completed case to ``built.hsc`` and the export parts.
 
 Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
 
@@ -27,10 +27,13 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
 6. The loop (:func:`.loop.run_spec_loop`): the fill with the start pair (source
    ``rule``), the final pair (purity with the reflux ratio) once the start pair has
    solved, then repairs by the chooser (A-S3's when given, else :class:`PlainChooser`).
-7. Acceptance (:func:`.accept.accept`), ``loop/base_snapshot.json`` for the bench
-   comparison, the export (:func:`.accept.export_base` through
-   A-S1's ``plain_base``) and ``run_search --dry-run`` on the new base folder with its
-   output kept (amendment 4, item 10).
+7. When the build has solved: the export parts in ``loop/<run_id>/export/``
+   (``gate_inputs.json``, ``lookup.json``, ``physical.json``, ``spec_manifest.json`` and
+   ``base_reads.json``: ``STRUCTURE.md`` 4.6, the forms of ``BASE_FOLDER.md``), read from
+   the open case; then ``built.hsc`` saved with the solver free and hashed after
+   ``Close``. ``loop_result.json`` ends the stage, solved or not, with ``solved`` and
+   ``inputs``. Acceptance, the base folder and the dry run are later stages (A-S1);
+   ``accept.accept`` stays a bench check off the chain's path.
 
 The stage returns an outcome word that the command maps to its exit code.
 """
@@ -43,8 +46,7 @@ import json
 import math
 import re
 import shutil
-import subprocess
-import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,8 +56,7 @@ from ..hysys import SessionError, StartRefused
 from ..hysys.com_facts import load_registry
 from . import d0_driver
 from .accept import (
-    accept,
-    export_base,
+    base_reads_key,
     lookup_for,
     manifest_for,
     molecular_weights_for,
@@ -135,21 +136,15 @@ class LoopDeps:
     session_factory: Callable[[Callable[[str, dict], None]], Any]
     image: Path
     settings: Path
-    case_name: str
-    commit: str | None = None
     run_agent: Callable[..., Any] | None = None
     agent_ctx: Any = None
     case_basis: Any = None
-    plain_base: Any = None
     properties: (
         Callable[[Any, Sequence[str]], Mapping[str, Mapping[str, Any]]] | None
     ) = None
     chooser: (
         Callable[[UnsolvedReport, int, Sequence[RepairAction]], RepairAction] | None
     ) = None
-    run_gate: Callable[..., dict] | None = None
-    dry_run: Callable[[Path, Path], Mapping[str, Any]] | None = None
-    fork_root: Path | None = None
     reactions: Path | None = None
     """The user sheet's ``reactions.json`` (``--reactions``), for the reaction step."""
 
@@ -578,97 +573,11 @@ def start_proposals(
 # -- the base -----------------------------------------------------------------------------------
 
 
-def snapshot_for(
-    lookup: Callable[[str, str], Any],
-    case: CaseObjects,
-    order: Sequence[str],
-    *,
-    energy: Sequence[str],
-    trays: Any,
-    reflux_ratio: float | None,
-) -> dict[str, Any]:
-    """``base_snapshot.json`` in the shape of the probe-16 record's ``snapshot``."""
-    streams = sorted({s for u in case.plan.units for s in (*u.feeds, *u.products)})
-    reads = read_streams(lookup, streams)
-    out: dict[str, Any] = {"streams": {}, "duties_kW": {}, "column": {}}
-    for name in streams:
-        r = reads[name]
-        try:
-            x = [float(v) for v in lookup("stream", name).ComponentMolarFractionValue]
-        except Exception:  # noqa: BLE001 - unknown fractions
-            x = []
-        flow = r.get("MolarFlow")
-        out["streams"][name] = {
-            "T_C": r.get("Temperature"),
-            "P_kPa": r.get("Pressure"),
-            "F_kgmole_h": flow,
-            "flows_kgmole_h": {
-                c: flow * f for c, f in zip(order, x) if flow is not None
-            },
-        }
-    for name in energy:
-        try:
-            out["duties_kW"][name] = float(
-                lookup("energy_stream", name).HeatFlow.GetValue("kW")
-            )
-        except Exception:  # noqa: BLE001 - unknown duty
-            out["duties_kW"][name] = None
-    out["column"] = {"trays": trays, "reflux_ratio": reflux_ratio}
-    return out
-
-
 def _dump(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(data, indent=2, default=str) + "\n", encoding="utf-8", newline="\n"
     )
-
-
-def default_dry_run(base: Path, settings: Path, run_folder: Path) -> dict[str, Any]:
-    """``run_search --dry-run`` on the new base folder (A-S1's launcher, at merge 1)."""
-    try:
-        import importlib.util
-
-        if importlib.util.find_spec("sketch2sim.optim.run_search") is None:
-            return {
-                "ran": False,
-                "why": "run_search is not on this branch before merge 1",
-            }
-    except (ImportError, ValueError):
-        return {"ran": False, "why": "run_search cannot be found"}
-    command = [
-        sys.executable,
-        "-m",
-        "sketch2sim.optim.run_search",
-        "--base",
-        str(base),
-        "--workbook",
-        str(settings),
-        "--run-folder",
-        str(run_folder),
-        "--arm",
-        "engine",
-        "--seed",
-        "1",
-        "--deadline-min",
-        "10",
-        "--dry-run",
-    ]
-    try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=600)
-    except (OSError, subprocess.SubprocessError) as error:
-        return {
-            "ran": False,
-            "command": command,
-            "why": f"{type(error).__name__}: {error}",
-        }
-    return {
-        "ran": True,
-        "command": command,
-        "returncode": done.returncode,
-        "stdout": done.stdout[-4000:],
-        "stderr": done.stderr[-4000:],
-    }
 
 
 # -- the stage ----------------------------------------------------------------------------------
@@ -685,7 +594,8 @@ def run_loop_stage(
     on_left: Callable[[Mapping[str, Any], str], None],
 ) -> str:
     """The stage (see the module's text). Returns ``ok``, ``named_stop``, ``unsolved``,
-    ``not_accepted``, ``start_refused``, ``session``, ``error`` or ``hysys_left``."""
+    ``start_refused`` or ``session``."""
+    started = time.monotonic()
     watchdog.stage = "loop"
     out = Path(folder.path) / "loop" / run_id
     out.mkdir(parents=True, exist_ok=True)
@@ -976,94 +886,57 @@ def run_loop_stage(
             every={case.column: every},
             door=door,
         )
-        _dump(out / "loop_result.json", result.record())
-        if not result.accepted:
+        solved = bool(result.accepted)
+        call_ids = [first.call_id] if first.call_id else []
+        kept = result.record()
+        kept.pop("accepted")
+        loop_result = {
+            "solved": solved,
+            **kept,
+            "calls_used": len(call_ids),
+            "call_ids": call_ids,
+            "seconds": None,
+            "free_rounds": "off",
+            "book": "closed",
+            "inputs": stage_inputs(folder, record_path, record, sheet, deps),
+        }
+        if not solved:
+            loop_result["seconds"] = round(time.monotonic() - started, 3)
+            _dump(out / "loop_result.json", loop_result)
             log("loop_unsolved", {"stop_reason": result.stop_reason})
             return "unsolved"
-        from ..gate import Column, GateInputs, Pin, Product
-
-        weights, weight_sources = molecular_weights_for(
-            case.component_order,
-            read=lambda c: props[c].get("mw"),
-            read_source=str(next(iter(props.values())).get("source", "")),
-        )
-        column_unit = case.plan.unit(case.column)
-        energy = [u.energy for u in case.units if u.energy]
-        gate_inputs = GateInputs(
-            columns=[
-                Column(
-                    name=case.column,
-                    feeds=list(column_unit.feeds),
-                    products=list(column_unit.products),
-                )
-            ],
-            feeds=list(case.plan.feeds),
-            products=list(case.plan.products),
-            energy_streams=energy,
-            product=Product(stream=product_stream, component=component),
-            pin=Pin(stream=product_stream, component=component, value=purity),
-            component_order=list(case.component_order),
-            molecular_weights=weights,
-        )
-        verdict = accept(
-            session,
-            plan=case.plan,
-            gate_inputs=gate_inputs,
-            product={
-                "stream": product_stream,
-                "component": component,
-                "purity": purity,
-            },
-            proposals=result.proposals,
-            kept_ids=set(first.kept_ids),
-            out_dir=out,
-            run_gate=deps.run_gate,
-        )
-        _dump(out / "accept.json", verdict.record())
-        if not verdict.accepted:
-            log("not_accepted", verdict.record())
-            return "not_accepted"
         lookup = make_lookup(session, column_energy_streams=column_energy)
-        snapshot = snapshot_for(
-            lookup,
-            case,
-            case.component_order,
-            energy=[*energy, *COLUMN_ENERGY_NAMES],
-            trays=trays,
-            reflux_ratio=float(pair["reflux_ratio"]),
-        )
-        _dump(Path(folder.path) / "loop" / "base_snapshot.json", snapshot)
-        _dump(out / "base_snapshot.json", snapshot)
-        log("snapshot", {"streams": len(snapshot["streams"])})
-        base = export(
-            folder,
-            out,
-            deps,
+        export_parts(
+            out / "export",
+            lookup=lookup,
+            registry=registry,
+            folder=folder,
+            deps=deps,
             case=case,
-            record_path=record_path,
-            gate_inputs=gate_inputs,
-            accepted_case=verdict.accepted_case,
-            gate_record=out / "gate_record.json",
+            record=record,
             product_stream=product_stream,
             product_key=product_key,
             component=component,
-            weights=weights,
-            weight_sources=weight_sources,
-            snapshot=snapshot,
+            purity=purity,
+            props=props,
+            proposals=result.proposals,
             trays=trays,
-            run_id=run_id,
             log=log,
         )
-        if base is None:
-            return "named_stop"
-        dry = (deps.dry_run or default_dry_run)(
-            base, Path(deps.settings), Path(folder.path) / "dry_run"
-        )
-        _dump(out / "dry_run.json", dict(dry))
+        built = out / "built.hsc"
+        with session.deadline(OPEN_S):
+            session.save_as(built)
+        with session.deadline(OPEN_S):
+            session.close()
         log(
-            "dry_run",
-            {k: v for k, v in dict(dry).items() if k in ("ran", "returncode", "why")},
+            "built",
+            {
+                "path": str(built),
+                "sha256": hashlib.sha256(built.read_bytes()).hexdigest(),
+            },
         )
+        loop_result["seconds"] = round(time.monotonic() - started, 3)
+        _dump(out / "loop_result.json", loop_result)
         return "ok"
     except LoopStop as stop:
         path = d0_driver.write_questions(
@@ -1093,76 +966,294 @@ def run_loop_stage(
             )
 
 
-def export(
+def stage_inputs(
     folder: Any,
-    out: Path,
-    deps: LoopDeps,
-    *,
-    case: CaseObjects,
     record_path: Path,
-    gate_inputs: Any,
-    accepted_case: Path,
-    gate_record: Path,
+    record: Mapping[str, Any],
+    sheet: AnswerSheet,
+    deps: LoopDeps,
+) -> dict[str, Any]:
+    """The run id and SHA-256 of every result that this stage read, and of every
+    user-sheet file (``STRUCTURE.md`` 3.1)."""
+
+    def sha(path: Any) -> str | None:
+        return (
+            hashlib.sha256(Path(path).read_bytes()).hexdigest()
+            if path is not None and Path(path).is_file()
+            else None
+        )
+
+    fork = Path(folder.path) / "fork"
+    return {
+        "d0": {
+            "run_id": record.get("run_id") or record_path.parent.name,
+            "sha256": sha(record_path),
+        },
+        "fork": {
+            "fork_input_sha256": sha(fork / "fork_input.json"),
+            "script_sha256": sha(Path(folder.fork_output_dir) / d0_driver.SCRIPT_NAME),
+            "step7_sha256": sha(Path(folder.fork_log_dir) / "step7_unit_view.json"),
+        },
+        "answers_sha256": getattr(sheet, "sha256", None),
+        "image_sha256": sha(deps.image),
+        "reactions_sha256": sha(deps.reactions),
+        "workbook_sha256": sha(deps.settings),
+    }
+
+
+def recycles_of(record: Mapping[str, Any]) -> list[dict[str, str]]:
+    """Each Recycle of the D0 record with the stream it takes in and the estimate it
+    puts out (its operation's feed and product)."""
+    operations = record.get("structure_operations") or {}
+    out = []
+    for name, entry in (record.get("recycles") or {}).items():
+        hysys_name = (entry or {}).get("hysys_name") or name
+        op = operations.get(hysys_name) or {}
+        feeds, products = op.get("feeds") or [], op.get("products") or []
+        if len(feeds) != 1 or len(products) != 1:
+            raise LoopStop(
+                "recycle_ports",
+                f"the Recycle {hysys_name!r} has {len(feeds)} inlets and {len(products)}"
+                " outlets in the D0 record, not one of each",
+            )
+        out.append({"name": hysys_name, "inlet": feeds[0], "outlet": products[0]})
+    return out
+
+
+def beds_from_steps(out: Path, record: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The beds of the last reaction step's record (``steps/<n>_reaction.json``), in the
+    form of ``physical.json``: ``hysys_name``, ``outlet`` (the bed's product in the D0
+    record, else the step record's), ``area_m2`` (the flow area from the tube diameter and
+    the tube count as read back), ``void_fraction``, ``volume_m3``."""
+    operations = record.get("structure_operations") or {}
+    records = sorted(
+        Path(out, "steps").glob("*_reaction.json"),
+        key=lambda path: int(path.name.split("_", 1)[0]),
+    )
+    if not records:
+        return []
+    result = json.loads(records[-1].read_text(encoding="utf-8")).get("result") or {}
+    beds = []
+    for bed in result.get("beds") or []:
+        name = bed.get("hysys_name") or bed.get("name")
+        products = (operations.get(name) or {}).get("products") or []
+        d, tubes = bed.get("diameter_m"), bed.get("tubes")
+        area = (
+            math.pi * float(d) ** 2 / 4.0 * float(tubes)
+            if isinstance(d, (int, float)) and isinstance(tubes, (int, float))
+            else None
+        )
+        beds.append(
+            {
+                "hysys_name": name,
+                "outlet": products[0] if len(products) == 1 else bed.get("outlet"),
+                "area_m2": area,
+                "void_fraction": bed.get("void_fraction"),
+                "volume_m3": bed.get("volume_m3"),
+            }
+        )
+    return beds
+
+
+_STREAM_KEYS = {
+    "Temperature.SetValue": ("Temperature", "C"),
+    "Pressure.SetValue": ("Pressure", "kPa"),
+    "MolarFlow.SetValue": ("MolarFlow", "kgmole/h"),
+}
+_DROP_KEYS = {
+    "heater": ("PressureDrop", "kPa"),
+    "cooler": ("PressureDrop", "kPa"),
+    "vessel": ("VesselPressureDrop", "kPa"),
+}
+
+
+def base_reads_for(
+    lookup: Callable[[str, str], Any],
+    proposals: Sequence[Proposal],
+    registry: Any,
+) -> tuple[dict[str, float], list[dict[str, str]]]:
+    """``base_reads.json``: the base values of the written slots in B-S2's keys (A1's
+    ``base_read_keys``: ``<object>|<name>|<member>|<unit>``, a column specification's goal
+    as ``column_spec|<column>/<spec>|GoalValue|-``, a tee's split as
+    ``operation|<tee>|SplitsValue[<i>]|-``), each read from the open case through a member
+    that the registry verifies for the read; a key without one is left out and listed."""
+    out: dict[str, float] = {}
+    left: list[dict[str, str]] = []
+
+    def read(key: str, verified: bool, fn: Callable[[], Any]) -> None:
+        if not verified:
+            left.append({"key": key, "why": "no verified read"})
+            return
+        try:
+            value = float(fn())
+        except Exception as error:  # noqa: BLE001 - left out, listed
+            left.append({"key": key, "why": f"{type(error).__name__}: {error}"})
+            return
+        if not math.isfinite(value) or value <= -32766:
+            left.append({"key": key, "why": "unknown"})
+            return
+        out[key] = value
+
+    seen = set()
+    for p in proposals:
+        kind, member, name = p.object_kind, p.member, p.object_name
+        if (kind, member, name) in seen:
+            continue
+        seen.add((kind, member, name))
+        if kind == "material_stream" and member in _STREAM_KEYS:
+            head, unit = _STREAM_KEYS[member]
+            read(
+                base_reads_key("stream", name, head, unit),
+                registry.is_verified("material_stream", f"{head}.GetValue", "call"),
+                lambda h=head, u=unit, n=name: getattr(lookup("stream", n), h).GetValue(
+                    u
+                ),
+            )
+        elif kind == "tee" and member == "SplitsValue":
+            if not registry.is_verified("tee", "SplitsValue", "get"):
+                left.append(
+                    {
+                        "key": f"operation|{name}|SplitsValue|-",
+                        "why": "no verified read",
+                    }
+                )
+                continue
+            try:
+                values = [float(v) for v in lookup("operation", name).SplitsValue]
+            except Exception as error:  # noqa: BLE001 - left out, listed
+                left.append(
+                    {"key": f"operation|{name}|SplitsValue|-", "why": str(error)}
+                )
+                continue
+            for i, v in enumerate(values):
+                out[base_reads_key("operation", name, f"SplitsValue[{i}]", "-")] = v
+        elif kind == "column_specification" and member == "GoalValue":
+            read(
+                base_reads_key("column_spec", name, "GoalValue", "-"),
+                registry.is_verified("column_specification", "GoalValue", "get"),
+                lambda n=name: lookup("column_specification", n).GoalValue,
+            )
+        elif kind in _DROP_KEYS and member.endswith(".SetValue"):
+            head, unit = _DROP_KEYS[kind]
+            read(
+                base_reads_key("operation", name, head, unit),
+                registry.is_verified(kind, f"{head}.GetValue", "call"),
+                lambda h=head, u=unit, n=name: getattr(
+                    lookup("operation", n), h
+                ).GetValue(u),
+            )
+        elif kind == "tray_section" and member in (
+            "TopStagePressure.SetValue",
+            "BottomStagePressure.SetValue",
+        ):
+            head = member.split(".")[0]
+            read(
+                base_reads_key("tray_section", name, head, "kPa"),
+                registry.is_verified("tray_section", head, "get"),
+                lambda h=head, n=name: getattr(lookup("tray_section", n), h).GetValue(
+                    "kPa"
+                ),
+            )
+    return out, left
+
+
+def export_parts(
+    dest: Path,
+    *,
+    lookup: Callable[[str, str], Any],
+    registry: Any,
+    folder: Any,
+    deps: LoopDeps,
+    case: CaseObjects,
+    record: Mapping[str, Any],
     product_stream: str,
     product_key: str | None,
     component: str,
-    weights: Mapping[str, float],
-    weight_sources: Mapping[str, str],
-    snapshot: Mapping[str, Any],
+    purity: float,
+    props: Mapping[str, Mapping[str, Any]],
+    proposals: Sequence[Proposal],
     trays: Any,
-    run_id: str,
     log: Callable[[str, dict], None],
-) -> Path | None:
-    """The plain base folder through A-S1's ``plain_base`` (a named stop before merge 1)."""
-    plain_base = deps.plain_base
-    if plain_base is None:
-        try:
-            from .. import plain_base as plain_base  # noqa: PLC0415 - merge 1
-        except ImportError:
-            stop = LoopStop(
-                "plain_base_missing",
-                "the export waits for A-S1's plain_base.py (merge 1); the accepted case is"
-                f" {accepted_case}",
-            )
-            d0_driver.write_questions(
-                Path(folder.path), stop, run_id=run_id, stage="loop"
-            )
-            log("named_stop", {"stop": stop.code, "message": str(stop)})
-            return None
+) -> dict[str, Path]:
+    """The five export parts of ``STRUCTURE.md`` 4.6, read from the open case, in the
+    forms of ``BASE_FOLDER.md``. ``gate_inputs.json`` is a claim: the acceptance checker
+    compares it with the D0 record and the user sheet before it uses it."""
+    from ..gate import Column, GateInputs, Pin, Product, Recycle
     from ..settings import loader
 
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    weights, weight_sources = molecular_weights_for(
+        case.component_order,
+        read=lambda c: props[c].get("mw"),
+        read_source=str(next(iter(props.values())).get("source", "")),
+    )
+    recycles = recycles_of(record)
+    column_unit = case.plan.unit(case.column)
+    energy = [u.energy for u in case.units if u.energy]
+    gate_inputs = GateInputs(
+        columns=[
+            Column(
+                name=case.column,
+                feeds=list(column_unit.feeds),
+                products=list(column_unit.products),
+            )
+        ],
+        recycles=[Recycle(**r) for r in recycles],
+        feeds=list(case.plan.feeds),
+        products=list(case.plan.products),
+        energy_streams=energy,
+        product=Product(stream=product_stream, component=component),
+        pin=Pin(stream=product_stream, component=component, value=purity),
+        component_order=list(case.component_order),
+        molecular_weights=weights,
+    )
+    lookup_json = lookup_for(
+        case.plan,
+        energy_streams=energy,
+        column_energy_streams=list(COLUMN_ENERGY_NAMES),
+    )
+    lookup_json["names"]["recycle"] = [r["name"] for r in recycles]
+    defaults = load_defaults()
+    physical = physical_for(
+        case.plan,
+        feed_materials={label: f"feed_{label}" for label in case.feeds.values()},
+        caps=(column_cap(defaults), column_cap(defaults, final=True)),
+        sources={
+            "molecular_weights": "; ".join(
+                f"{k}: {v}" for k, v in weight_sources.items()
+            )
+        },
+    )
+    physical["beds"] = beds_from_steps(dest.parent, record)
     utilities, dT_min = d0_driver.utilities_from_workbook(
         loader.read_workbook(deps.settings)
     )
-    arguments = {}
-    driver_records = sorted(Path(folder.path).glob("d0_driver_*.json"))
-    if driver_records:
-        arguments = json.loads(driver_records[-1].read_text(encoding="utf-8"))
+    driver = {}
+    records = sorted(Path(folder.path).glob("d0_driver_*.json"))
+    if records:
+        driver = json.loads(records[-1].read_text(encoding="utf-8"))
+    reads = read_streams(lookup, sorted({*column_unit.products, *case.feeds}))
     units: dict[str, dict[str, Any]] = {}
     for unit in case.units:
         entry: dict[str, Any] = {"type": unit.hysys_type}
-        given = (arguments.get("energy_streams") or {}).get(unit.label)
+        given = (driver.get("energy_streams") or {}).get(unit.label)
         if unit.energy and given:
             entry["energy_stream"] = {
                 "hysys_name": unit.energy,
                 "utility": given["utility"],
             }
         if unit.name == case.column:
-            streams = snapshot["streams"]
-            tops = [s for s in unit.products if s in streams]
-            bottoms_t = max(
-                (streams[s]["T_C"] for s in tops if streams[s]["T_C"] is not None),
-                default=None,
-            )
-            condenser_t = min(
-                (streams[s]["T_C"] for s in tops if streams[s]["T_C"] is not None),
-                default=None,
-            )
+            temps = [
+                reads[s]["Temperature"]
+                for s in unit.products
+                if reads.get(s, {}).get("Temperature") is not None
+            ]
             reboiler, why_r = d0_driver.utility_for(
-                "heating", bottoms_t, utilities, dT_min
+                "heating", max(temps, default=None), utilities, dT_min
             )
             condenser, why_c = d0_driver.utility_for(
-                "cooling", condenser_t, utilities, dT_min
+                "cooling", min(temps, default=None), utilities, dT_min
             )
             entry["energy_streams"] = {
                 "condenser": {
@@ -1178,61 +1269,34 @@ def export(
             }
             entry["stages"] = {"value": trays}
         units[unit.label] = entry
-    streams_out: dict[str, dict[str, Any]] = {}
+    streams: dict[str, dict[str, Any]] = {}
     for stream, label in case.feeds.items():
-        s = snapshot["streams"].get(stream) or {}
-        flow = s.get("F_kgmole_h")
-        flows = s.get("flows_kgmole_h") or {}
-        streams_out[label] = {
+        flow = reads.get(stream, {}).get("MolarFlow")
+        try:
+            x = [float(v) for v in lookup("stream", stream).ComponentMolarFractionValue]
+        except Exception:  # noqa: BLE001 - an unreadable composition is left empty
+            x = []
+        streams[label] = {
             "hysys_name": stream,
             "molar_flow": {"value": flow, "unit": "kgmole/h"},
-            "composition": {
-                c: (flows.get(c, 0.0) / flow if flow else 0.0)
-                for c in case.component_order
-            },
+            "composition": dict(zip(case.component_order, x)),
         }
-    product_id = product_key or product_stream
-    streams_out[product_id] = {"hysys_name": product_stream}
-    manifest = manifest_for(units=units, streams=streams_out)
-    defaults = load_defaults()
-    physical = physical_for(
-        case.plan,
-        feed_materials={label: f"feed_{label}" for label in case.feeds.values()},
-        caps=(column_cap(defaults), column_cap(defaults, final=True)),
-        sources={
-            "molecular_weights": "; ".join(
-                f"{k}: {v}" for k, v in weight_sources.items()
-            )
-        },
+    streams[product_key or product_stream] = {"hysys_name": product_stream}
+    base_reads, left = base_reads_for(lookup, proposals, registry)
+    files = {
+        "gate_inputs": (dest / "gate_inputs.json", gate_inputs.model_dump(mode="json")),
+        "lookup": (dest / "lookup.json", lookup_json),
+        "physical": (dest / "physical.json", physical),
+        "spec_manifest": (
+            dest / "spec_manifest.json",
+            manifest_for(units=units, streams=streams),
+        ),
+        "base_reads": (dest / "base_reads.json", base_reads),
+    }
+    for path, data in files.values():
+        _dump(path, data)
+    log(
+        "export_parts",
+        {"folder": str(dest), "base_reads": len(base_reads), "left_out": left},
     )
-    lookup = lookup_for(
-        case.plan,
-        energy_streams=[u.energy for u in case.units if u.energy],
-        column_energy_streams=list(COLUMN_ENERGY_NAMES),
-    )
-    base = export_base(
-        Path(folder.path),
-        plain_base=plain_base,
-        base_hsc=accepted_case,
-        gate_inputs=gate_inputs.model_dump()
-        if hasattr(gate_inputs, "model_dump")
-        else gate_inputs,
-        lookup=lookup,
-        physical=physical,
-        manifest=manifest,
-        d0_record=record_path,
-        gate_record=gate_record,
-        case_name=deps.case_name,
-        kind="development",
-        image=Path(deps.image),
-        product={
-            "stream_id": product_id,
-            "stream": product_stream,
-            "component": component,
-        },
-        producer={"stage": "spec_loop", "run_id": run_id, "code_commit": deps.commit},
-        notes=[f"loop run {run_id}"],
-        fork_root=deps.fork_root,
-    )
-    log("export", {"base": str(base)})
-    return base
+    return {k: v[0] for k, v in files.items()}
