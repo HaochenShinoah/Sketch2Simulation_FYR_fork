@@ -169,6 +169,62 @@ class BaseUnsized(AskHaochen):
 
 
 SCREENING_BASIS = "screening_basis.json"
+AUDIT_TOOL = Path("tools") / "paper" / "audit_no_cs4.py"
+"""The no-cs4 audit (P-S1's; RULES.md rule 21), run by its path from the launcher's own tree."""
+AUDIT_FILE = Path("audit") / "no_cs4_audit.json"
+"""The file the audit writes into the run folder it is given (STRUCTURE.md, section 10)."""
+AUDIT_LIMIT_S = 900.0
+"""The audit's time limit: the cap of the chain's stage ``audit`` (15 min; amendment 12)."""
+CODE_TREE = Path(__file__).resolve().parents[2]
+"""The tree whose code runs (the folder that holds this ``sketch2sim``)."""
+
+
+def run_audit(
+    run_folder: Path,
+    *,
+    tree: Path = CODE_TREE,
+    output: Path | None = None,
+    limit_s: float = AUDIT_LIMIT_S,
+    runner: Callable[..., Any] = subprocess.run,
+) -> dict[str, Any]:
+    """The no-cs4 audit of a search run folder, at the launcher's end (STRUCTURE.md,
+    section 12, point 9, agreed with P-S1): ``python <tree>/tools/paper/audit_no_cs4.py
+    --run-folder <run folder>``, a child of this Python with ``PYTHONPATH`` set to the tree,
+    for at most ``limit_s`` seconds; its output goes to ``output``. Returns the record that
+    the launcher writes (the tool, its exit code, the audit file and their SHA-256, or why
+    it did not run). It never raises: the launcher's exit code does not depend on it, and
+    ``record_check`` judges the audit file."""
+    tool = Path(tree) / AUDIT_TOOL
+    record: dict[str, Any] = {"tool": str(tool), "limit_s": limit_s}
+    if not tool.is_file():
+        return {**record, "ran": False, "note": "no audit tool on this tree"}
+    record["tool_sha256"] = _sha256(tool)
+    env = {**os.environ, "PYTHONPATH": str(tree)}
+    begun = time.monotonic()
+    try:
+        done = runner(
+            [sys.executable, str(tool), "--run-folder", str(run_folder)],
+            cwd=str(tree), env=env, capture_output=True, text=True, timeout=limit_s,
+        )
+    except subprocess.TimeoutExpired:
+        return {**record, "ran": True, "exit": None, "note": f"no result within {limit_s} s"}
+    except OSError as error:
+        return {**record, "ran": False, "note": f"not started: {type(error).__name__}: {error}"}
+    if output is not None:
+        try:
+            Path(output).write_text(f"{done.stdout or ''}{done.stderr or ''}", encoding="utf-8")
+        except OSError:
+            pass
+    audit = Path(run_folder) / AUDIT_FILE
+    return {
+        **record,
+        "ran": True,
+        "exit": done.returncode,
+        "seconds": round(time.monotonic() - begun, 1),
+        "file": str(audit) if audit.is_file() else None,
+        "sha256": _sha256(audit) if audit.is_file() else None,
+        "output": str(output) if output is not None else None,
+    }
 """The run's screening basis (material classes and the like), written once after the
 base row by A-S2's ``screening_sizing.write_screening_basis`` (amendment 1, rule 1)."""
 
@@ -885,12 +941,14 @@ def run(
     agent_hooks: AgentHooks | None = None,
     crash_drill_after: int | None = None,
     a4_hooks: A4Hooks | None = None,
+    audit: Callable[[Path], Mapping[str, Any]] | None = None,
     stream: str = "A-S1",
     command: str = "run_search.run",
     echo: Callable[[str], Any] = print,
 ) -> int:
     """Run one search; returns the exit code (module docstring). Every argument after
-    ``verify_front`` is a seam for tests or for the CLI."""
+    ``verify_front`` is a seam for tests or for the CLI (``audit``: the no-cs4 audit of the
+    run folder at the end, :func:`run_audit` when None)."""
     clock = clock or time.monotonic
     sleep = sleep or time.sleep
     wall = wall or time.monotonic
@@ -953,6 +1011,7 @@ def run(
             agent_hooks=agent_hooks,
             crash_drill_after=crash_drill_after,
             a4_hooks=a4_hooks,
+            audit=audit,
             stream=stream,
             command=command,
             echo=echo,
@@ -1716,6 +1775,13 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     if changed:
         code, message = EXIT_ERROR, f"STOP: protected file hash changed: {changed}"
         folder.update_invocation(ended=message)  # the run's own record says why it stopped
+        audit = {"ran": False, "note": "not run: a protected file changed (STOP)"}
+    else:  # HYSYS has ended and the marker is gone: the audit of this run folder
+        audit = (a["audit"] or (lambda path: run_audit(path, output=work / "audit_output.txt")))(
+            folder.path
+        )
+    folder.update_invocation(audit=audit)
+    state["audit"] = audit
 
     # the paper records, for every arm and every exit
     rows = [view(r) for r in e1.Ledger(search_dir).rows]
@@ -1767,6 +1833,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "hv_frame_file_sha256": paper_log.sha256_of(frame_path),
         "screening_basis_sha256": paper_log.sha256_of(basis_path),
         "hv_note": hv_note,
+        "audit": state.get("audit"),
         "exit": code,
         "launcher_version": LAUNCHER_VERSION,
         "code_commit": commit,

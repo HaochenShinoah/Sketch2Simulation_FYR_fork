@@ -194,6 +194,12 @@ class Case:
                 FrameStub.fixed_frame({"capex_MUSD": 2.0, "opex_MUSD_y": 1.0, "co2e_kg_t": 50.0}),
             )
         self.output: list[str] = []
+        self.audits: list[tuple[Path, bool]] = []
+
+    def audit(self, folder):
+        """The stand-in of the no-cs4 audit at the launcher's end (never the real tool)."""
+        self.audits.append((Path(folder), self.marker.exists()))
+        return {"ran": False, "note": "stand-in audit"}
 
     def run(self, name="cs4_s1_test", *, arm="engine", seed=1, standin=None, engine=None, **changes):
         standin = standin or h.StandIn()
@@ -217,6 +223,7 @@ class Case:
             frame_module=FrameStub,
             fork=self.tmp,
             progress_note=self.note,
+            audit=self.audit,
             echo=self.output.append,
         )
         arguments.update(changes)
@@ -1380,6 +1387,71 @@ def test_a_changed_protected_file_is_exit_5_with_a_stop_line(tmp_path):
     # the run's own record says why it stopped (A-S3's review of H1's path, point 2)
     ended = case.manifest()["invocations"][-1]["ended"]
     assert ended.startswith("STOP: protected file hash changed: ") and case.protected[0].name in ended
+    assert case.audits == []  # "stop all work": no audit after a STOP
+    assert case.manifest()["invocations"][-1]["audit"]["note"] == "not run: a protected file changed (STOP)"
+
+
+def test_the_launcher_audits_its_run_folder_at_its_end_after_hysys(tmp_path):
+    # STRUCTURE.md section 12, point 9, agreed with P-S1: every search run folder its own audit
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="random") == 0
+    assert case.audits == [(case.runs / "cs4_s1_test", False)]  # once, the marker already gone
+    record = {"ran": False, "note": "stand-in audit"}
+    assert case.manifest()["invocations"][-1]["audit"] == record
+    assert case.summary()["audit"] == record
+
+
+def write_tool(tree, body):
+    tool = tree / "tools" / "paper" / "audit_no_cs4.py"
+    tool.parent.mkdir(parents=True)
+    tool.write_text(body, encoding="utf-8")
+    return tool
+
+
+def test_run_audit_runs_the_tree_s_tool_as_a_child_and_records_its_file(tmp_path):
+    tree, run = tmp_path / "tree", tmp_path / "runs" / "search_1"
+    run.mkdir(parents=True)
+    write_tool(tree, (
+        "import json, os, sys\n"
+        "out = os.path.join(sys.argv[sys.argv.index('--run-folder') + 1], 'audit')\n"
+        "os.makedirs(out, exist_ok=True)\n"
+        "json.dump({'hits': 0, 'pythonpath': os.environ.get('PYTHONPATH')},"
+        " open(os.path.join(out, 'no_cs4_audit.json'), 'w'))\n"
+        "print('audited')\n"
+        "sys.exit(0)\n"
+    ))
+    record = rs.run_audit(run, tree=tree, output=tmp_path / "audit_output.txt")
+    assert record["ran"] is True and record["exit"] == 0
+    audit = run / "audit" / "no_cs4_audit.json"
+    assert record["file"] == str(audit) and record["sha256"] == hashlib.sha256(audit.read_bytes()).hexdigest()
+    assert json.loads(audit.read_text(encoding="utf-8"))["pythonpath"] == str(tree)
+    assert (tmp_path / "audit_output.txt").read_text(encoding="utf-8").strip() == "audited"
+    assert record["tool_sha256"] == hashlib.sha256((tree / rs.AUDIT_TOOL).read_bytes()).hexdigest()
+
+
+def test_run_audit_records_a_missing_tool_a_failure_and_its_time_limit(tmp_path):
+    import subprocess
+
+    tree, run = tmp_path / "tree", tmp_path / "run"
+    run.mkdir()
+    assert rs.run_audit(run, tree=tree) == {
+        "tool": str(tree / rs.AUDIT_TOOL), "limit_s": rs.AUDIT_LIMIT_S,
+        "ran": False, "note": "no audit tool on this tree",
+    }
+    write_tool(tree, "import sys\nsys.exit(1)\n")
+    hits = rs.run_audit(run, tree=tree)
+    assert hits["ran"] is True and hits["exit"] == 1 and hits["file"] is None  # judged by record_check
+
+    def slow(*args, **kwargs):
+        raise subprocess.TimeoutExpired(args[0], kwargs["timeout"])
+
+    late = rs.run_audit(run, tree=tree, limit_s=5.0, runner=slow)
+    assert late["ran"] is True and late["exit"] is None and late["note"] == "no result within 5.0 s"
+
+    def broken(*args, **kwargs):
+        raise OSError("no such interpreter")
+
+    assert rs.run_audit(run, tree=tree, runner=broken)["note"].startswith("not started: OSError")
 
 
 @pytest.mark.parametrize("folder", ["notes_A", "notes_B"])
