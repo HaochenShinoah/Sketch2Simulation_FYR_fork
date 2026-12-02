@@ -926,3 +926,62 @@ A review of commit 0982dc2 found lines that a literal reader could not follow. T
 1. A stream is started only once. No stream is started that has a running session, or whose note says PARKED at its top.
 2. Who moves a runs folder to another commit: `RULES.md`, section 6, "Running another stream's code", new points 10 and 11. The stream that owns the folder moves it (B-S2: `C:\work\wt_b-s2_runs`; R-S1: `C:\work\wt_r-s1_runs`). `C:\work\wt_a_runs` is moved by the stream whose run is next there, when no run is in it. Each switch is written in the stream's note.
 3. R-S1's place in the HYSYS order of amendment 13, 13.3: the planned order is point 2. Point 1 changes it in one case only: a short run and a long run both wait, and no run is in progress; then the short run goes first.
+
+## 16. Haochen's word of 2 December, about 15:31: the model is GPT-6.2 if it can be used; Oracle 3 is approved
+
+Decided by Haochen on 2 December 2026. Written by the advising session. 16.1 holds his words and what they decide. 16.2 to 16.5 hold what the advising session made of them; he may change any line. `RULES.md` wins over this amendment, and it carries his two decisions since this push (section 3, rules 10 and 14). Each stream records this amendment in its progress note under "Decisions received". The custodian does not read this file.
+
+### 16.1 His words, and what they decide
+
+At about 15:00:
+
+> "one more thing, could you change our default llm from gpt 6 series to 6.2 series?"
+
+At about 15:06:
+
+> "never mind maybe because my api key is a old one, just use 6 series instead"
+
+At 15:08 B-S1 asked the API for its list of models on machine B (no model call). The list holds `gpt-6.2-astra`. The advising session told Haochen so. At about 15:31:
+
+> "For the 6.2/6 problem if you can use 6.2 than 6.2, if not then 6; I approve oracle 3 on c; i will ask b now"
+
+1. The model. `gpt-6.2-astra` becomes the model of every agent, if it can be used. If it cannot, `gpt-6-astra` stays. 16.3 says what "can be used" means. This changes the pin of `RULES.md`, section 3, rule 14. It also needs one change in a file of the fork, `sketch2sim/config.py`, which rule 10 allowed to nobody; rule 10 now names this one exception.
+2. Oracle 3, version 2, is approved. He said so in C-R's session too, at about 15:29. Its row in `FREEZE.md` is filled (16.4).
+
+### 16.2 A hold on paid model calls, from now
+
+1. From now on no session makes a paid model call on `gpt-6-astra`: no live check, no fork run, no builder run with a model, no endpoint check. A call on the old model would have to be paid again on the new one.
+2. Allowed are only the three proofs of 16.3, on `gpt-6.2-astra`.
+3. Everything that needs no model call goes on: code, stand-in tests, HYSYS runs with the agents off, dry runs that send nothing.
+4. A stream whose next step is a paid call takes its next step without a call. It writes in its note that the call waits for amendment 17.
+5. The hold ends with amendment 17. Amendment 17 will say one of two things: `gpt-6.2-astra` is the model, with the commit that changes the default and with the way each stream takes that commit over; or `gpt-6-astra` stays.
+
+### 16.3 "If it can be used": three proofs
+
+The model can be used when all three proofs pass. If one fails, `gpt-6-astra` stays for every agent, unless Haochen decides otherwise.
+
+A proof sets the model for one command only, in the same command line, and it changes no file:
+
+```
+$env:S2S_DESCRIPTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_DESCRIPTION_VALIDATOR_MODEL = 'gpt-6.2-astra'; $env:S2S_EXTRACTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_BASIS_MODEL = 'gpt-6.2-astra'; $env:S2S_INSTANTIATION_MODEL = 'gpt-6.2-astra'; $env:S2S_CONFIGURATION_MODEL = 'gpt-6.2-astra'; <command>
+```
+
+These are the six model variables of `sketch2sim/config.py`, lines 189 to 196; the fixer follows the configuration model. Before the paid call, a dry run with the same variables must show `gpt-6.2-astra` as the model of the call. If it shows another id, do not call: write what it shows in your note. The record of each proof names the model id that the API answered with.
+
+1. B-S2: your check L0 on `gpt-6.2-astra`, with the strict schema, the effort and the output cap of your L0 of 14:52. One call; a second call only after a fix of the command.
+2. C-R: the endpoint check of your task 3 on `gpt-6.2-astra` (tool calls and web search). At most two calls.
+3. C-R: the fork stage of Oracle 3 (your task 4) on `gpt-6.2-astra`. It proves that the model reads a drawing. It is also the first stage of Oracle 3's own run.
+
+Each of the two streams writes the result at the top of its note, in one line for each proof: passed, or failed with the error text. If the model refuses a setting (the effort, the schema, a tool, the image), name the setting. The advising session reads the three lines and writes amendment 17.
+
+### 16.4 Oracle 3
+
+1. Approved: version 2, the seven files at commit c21f0a5 of `sprint/c-r-rehearsal`. `FREEZE.md`, table "Development cases", holds their SHA-256 since this push. The advising session took the hashes from the committed files; they equal those in C-R's note.
+2. C-R: your task 4 may start. Its fork stage is proof 3 of 16.3, so it runs on `gpt-6.2-astra`, with the variables above. Every later stage that needs a model call waits for amendment 17, like every paid call. HYSYS on machine C is yours.
+3. If amendment 17 says that `gpt-6-astra` stays, the fork stage of Oracle 3 is run once more on `gpt-6-astra`, and the first fork folder is kept as the record of the proof.
+
+### 16.5 What does not change now
+
+1. The records of the live calls made before this amendment keep their worth as part tests. Each names its model. No run is repeated before amendment 17 says which.
+2. R-S1: your task 6 (gate NG1 (b)) takes the basis agent's block that was made on the model which amendment 17 names. B-S2 makes that block first. Prepare everything else.
+3. No stream changes `sketch2sim/config.py`, and no stream sets a model variable outside the three proofs.
