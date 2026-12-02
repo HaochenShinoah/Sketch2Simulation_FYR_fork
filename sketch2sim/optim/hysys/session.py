@@ -83,7 +83,8 @@ class SessionTimeout(SessionError):
 
 
 class RestartLimit(SessionError):
-    """Three consecutive restarts with no completed solve: the run ends in the error exit (A9b)."""
+    """The session's limit of consecutive restarts with no completed solve (three by
+    default) is reached: the run ends in the error exit (A9b)."""
 
 
 def _dispatch_ex(prog_id: str) -> Any:
@@ -196,7 +197,32 @@ class HysysSession:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         timer: TimerFactory = threading.Timer,
+        max_restarts_without_solve: int = MAX_RESTARTS_WITHOUT_SOLVE,
+        restart_wait_step_s: float = 0.0,
+        restart_wait_max_s: float = 120.0,
     ) -> None:
+        if (
+            isinstance(max_restarts_without_solve, bool)
+            or not isinstance(max_restarts_without_solve, int)
+            or max_restarts_without_solve < 1
+        ):
+            raise ValueError(
+                "max_restarts_without_solve must be a positive integer, got "
+                f"{max_restarts_without_solve!r}"
+            )
+        for name, value in (
+            ("restart_wait_step_s", restart_wait_step_s),
+            ("restart_wait_max_s", restart_wait_max_s),
+        ):
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not 0 <= value < float("inf")
+            ):
+                raise ValueError(
+                    f"{name} must be a finite number of seconds, not negative, "
+                    f"got {value!r}"
+                )
         for name, value in (
             ("quit_wait_s", quit_wait_s),
             ("start_timeout_s", start_timeout_s),
@@ -232,6 +258,9 @@ class HysysSession:
         self.own_started: int | None = None
         self.held = False
         self.restarts_without_solve = 0
+        self.max_restarts_without_solve = max_restarts_without_solve
+        self.restart_wait_step_s = float(restart_wait_step_s)
+        self.restart_wait_max_s = float(restart_wait_max_s)
         self._before: frozenset[int] = frozenset()
         self._start_refusal: str | None = None
         self._ended_at_start: frozenset[int] = frozenset()
@@ -713,19 +742,31 @@ class HysysSession:
         reopen the case that was open, under a deadline of ``open_timeout_s``. The restart
         is counted before the old process is ended, so a restart that fails on the way (a
         kill that fails, a start that is refused or times out, a reopen that times out)
-        counts too. The fourth consecutive restart with no completed solve in between is
-        refused: the run ends in the error exit (A9b), as it does on a SessionError that
-        says the own process could not be ended."""
-        if self.restarts_without_solve >= MAX_RESTARTS_WITHOUT_SOLVE:
+        counts too. The restart after ``max_restarts_without_solve`` consecutive restarts
+        with no completed solve in between (3 by default: the fourth) is refused: the run
+        ends in the error exit (A9b), as it does on a SessionError that says the own process
+        could not be ended. The n-th restart in a row waits ``restart_wait_step_s`` times
+        (n - 1) seconds, at most ``restart_wait_max_s``, between ending the old process and
+        the start (no wait by default), logged as ``restart_wait``."""
+        if self.restarts_without_solve >= self.max_restarts_without_solve:
             self._log("restart_limit", restarts=self.restarts_without_solve)
             raise RestartLimit(
                 f"{self.restarts_without_solve} consecutive restarts with no completed solve"
             )
         path = self.case_path
+        wait_s = min(
+            self.restart_wait_max_s,
+            self.restart_wait_step_s * self.restarts_without_solve,
+        )
         self.restarts_without_solve += 1
         self._end_own_process(
             quit_first=True, event="restart", count=self.restarts_without_solve
         )
+        if wait_s > 0:
+            self._log(
+                "restart_wait", count=self.restarts_without_solve, wait_s=wait_s
+            )
+            self._sleep(wait_s)
         self.start()
         if path is None:
             return None

@@ -243,6 +243,8 @@ class A4State:
     before_boundary: bool = False
     heuristic_limits: tuple[str, ...] = ()
     tier: int = 1
+    # the session's limit of restarts in a row (hysys/session.py, 3 by default)
+    max_restarts_without_solve: int = 3
 
 
 @dataclass(frozen=True)
@@ -310,7 +312,8 @@ def available_actions(trigger: Trigger, state: A4State) -> dict[str, dict[str, A
     menu["reset"] = {"reset_mode": modes}
     if (
         trigger.kind != "crash"  # G1 restarted HYSYS already
-        and state.restarts_without_solve <= 1  # one restart stays in reserve under 3
+        # one restart stays in reserve under the session's limit (3 by default)
+        and state.restarts_without_solve <= state.max_restarts_without_solve - 2
         and state.restarts_by_a4 < state.max_restarts_by_a4
     ):
         menu["restart"] = {
@@ -513,7 +516,13 @@ def build_prompt(
         f"Phase of the search: {state.phase}.",
         f"Search rows: {budget}.",
         "Restarts of the simulator since its last completed solve: "
-        f"{state.restarts_without_solve} (the session refuses a fourth in a row).",
+        f"{state.restarts_without_solve} (the session refuses "
+        + (
+            "a fourth"
+            if state.max_restarts_without_solve == 3
+            else f"restart number {state.max_restarts_without_solve + 1}"
+        )
+        + " in a row).",
         f"Restarts made by you in this run: {state.restarts_by_a4} of "
         f"{state.max_restarts_by_a4}.",
         "Every later point starts from the base case already: "
@@ -544,7 +553,7 @@ def _why_not_available(action: str, trigger: Trigger, state: A4State) -> str:
                 "restart is not offered at a crash trigger: code has restarted the "
                 "simulator already"
             )
-        if state.restarts_without_solve > 1:
+        if state.restarts_without_solve > state.max_restarts_without_solve - 2:
             return (
                 "restart is not offered now: no restart is left in reserve before the "
                 "session's limit"

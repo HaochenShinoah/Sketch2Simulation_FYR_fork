@@ -389,6 +389,48 @@ def test_the_call_cap_and_the_time_cap_give_not_asked(tmp_path):
     assert reasons == [monitor.NOT_ASKED_TIME]
 
 
+def test_a4_takes_the_cs4_caps_from_its_caller_and_keeps_its_own_defaults(tmp_path):
+    """Haochen's word of 2 December, about 22:39, point 3 (amendment 22, 22.3, items 10
+    and 11): on cs4 A4 may make 30 calls and use 1000 s per run. The values reach the
+    observer only from its caller (A-S1's launcher, ``settings``); without them the
+    observer keeps 6 calls and 600 s."""
+    defaults = monitor.A4Settings()
+    assert (defaults.max_calls, defaults.a4_wall_cap_s) == (6, 600.0)
+    cs4 = monitor.A4Settings(max_calls=30, a4_wall_cap_s=1000.0)
+
+    script = []
+    for i in range(31):
+        script += [row(2 + 2 * i, crash=True), row(3 + 2 * i)]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    decider = ScriptedDecider(*[decision("continue") for _ in range(30)])
+    observer = _observer(tmp_path, evaluator, decide=decider, settings=cs4)
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(len(script)):
+        evaluate(request())
+    assert len(decider.asked) == 30
+    not_asked = [e for e in _events(tmp_path) if e["event"] == "not_asked"]
+    assert [e["detail"] for e in not_asked] == ["30 calls made, the cap is 30"]
+
+    clock, folder = Clock(), tmp_path / "time"
+    folder.mkdir()
+    evaluator = FakeEvaluator(
+        [row(1, "base")],
+        script=[row(2, crash=True), row(3), row(4, crash=True), row(5)]
+        + [row(6, crash=True), row(7)],
+    )
+    decider = ScriptedDecider(
+        spending(clock, 600.0, decision("continue")),  # past the default cap of 600 s
+        spending(clock, 400.0, decision("continue")),  # now at the cs4 cap of 1000 s
+    )
+    observer = _observer(folder, evaluator, decide=decider, clock=clock, settings=cs4)
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(6):
+        evaluate(request())
+    assert len(decider.asked) == 2 and observer.a4_seconds == 1000.0
+    reasons = [e["reason"] for e in _events(folder) if e["event"] == "not_asked"]
+    assert reasons == [monitor.NOT_ASKED_TIME]
+
+
 def test_an_exception_in_the_decider_is_logged_and_the_next_trigger_is_asked(tmp_path):
     evaluator = FakeEvaluator(
         [row(1, "base")],
@@ -2715,11 +2757,14 @@ def _ending(monkeypatch, endings):
         index = names.index(run.name)
         seen.append(run.name)
         real(evaluate, space, subproblem, run, archive, checkpoints, **options)
-        if endings.get(index) == "unresolved":
+        if endings.get(index) in ("unresolved", "unauthenticated"):
+            why = (
+                "a stand-in of this test"
+                if endings[index] == "unresolved"
+                else "unauthenticated source for the constraint reread"
+            )
             raise backbone._UnknownPoint(
-                backbone.NumericalIdentity(
-                    "constraint", (0.0, 1.0, 0.5), (7, 9), "a stand-in of this test"
-                )
+                backbone.NumericalIdentity("constraint", (0.0, 1.0, 0.5), (7, 9), why)
             )
         if index in endings:
             run.reason = endings[index]
@@ -2769,6 +2814,7 @@ def test_phase_3_follows_a_backbone_whose_only_incomplete_run_is_unresolved(
                 "objective_calls": result.backbone.runs[3].objective_calls,
                 "context": "constraint",
                 "candidate_eval_ids": [7, 9],
+                "identity_reason": "a stand-in of this test",
             }
         ],
         "not_started": [5],
@@ -2905,3 +2951,253 @@ def test_the_rehearsals_profile_goes_on_to_phase_3_on_the_stand_in(
         (r["subproblem"], r["name"], r["objective_calls"], r["candidate_eval_ids"])
         for r in unresolved["runs"]
     ] == [(4, "min OpEx under CapEx cap", 19, [261, 288])]
+    assert [r["identity_reason"] for r in unresolved["runs"]] == [
+        "several possible measured origins in the all-shift enclosure"
+    ]
+
+
+# -- the two follow-ups of the advising session's reviewer on eb53977 (2 Dec, 22:08) ----
+
+
+def test_an_unauthenticated_solver_never_takes_the_opt_in(tmp_path, monkeypatch):
+    """When the solver is not the audited SciPy, the backbone cannot tie any re-read to a
+    measured row and ends on the same reason ("unauthenticated source ..."). The opt-in
+    must not send such a search quietly into phase 3: it stops before phase 3 as
+    without the opt-in."""
+    _scripted_densify(monkeypatch)
+    _ending(monkeypatch, {3: "unauthenticated"})
+    result = dispatch(_port(), SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
+    assert result.stop_rule is None and _origins(tmp_path)["densify"] == 0
+    assert DENSIFY_KEY not in _search_json(tmp_path)
+    (event,) = [e for e in result.events if e.get("backbone") == "incomplete"]
+    assert [(i["subproblem"], i["reason"]) for i in event["blocking_runs"]] == [
+        (4, UNRESOLVED)
+    ]
+
+
+def test_a_solver_that_is_not_the_audited_one_never_takes_the_opt_in(
+    tmp_path, monkeypatch
+):
+    """Whatever the identity's reason says (another solver can end first on a nonfinite
+    or wrong-dimensional re-read), the opt-in applies only when this process's COBYQA is
+    the audited SciPy driver, asked as ``backbone._solve`` asks it."""
+    _scripted_densify(monkeypatch)
+    _ending(monkeypatch, {3: "unresolved"})
+    monkeypatch.setattr(loop, "_audited_solver", lambda: False)
+    result = dispatch(_port(), SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
+    assert result.stop_rule is None and _origins(tmp_path)["densify"] == 0
+    assert DENSIFY_KEY not in _search_json(tmp_path)
+
+
+def test_the_audited_solver_is_asked_as_the_backbone_asks_it(monkeypatch):
+    from sketch2sim.optim.engine import backbone
+
+    asked = []
+
+    def native(minimize, constraint_type):
+        asked.append((minimize, constraint_type))
+        return True
+
+    monkeypatch.setattr(backbone, "_authenticated_native", native)
+    from scipy.optimize import NonlinearConstraint, minimize
+
+    assert loop._audited_solver() is True
+    assert asked == [(minimize, NonlinearConstraint)]
+
+
+def _cut_in_phase_3(tmp_path, monkeypatch):
+    """A search opted in, cut off at its third densify point; returns its port."""
+    _scripted_densify(monkeypatch)
+    _ending(monkeypatch, {3: "unresolved"})
+    port, densify = _port(), []
+
+    def cut(request):
+        if request.origin == "densify":
+            densify.append(request)
+            if len(densify) == 3:
+                raise _PowerCut("stopped at the third densify point")
+        return port.evaluate(request)
+
+    with pytest.raises(_PowerCut):
+        dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS, evaluate=cut, **OPT_IN)
+    return port
+
+
+def _rewrite_key(folder, change):
+    """Change the stored key through the engine's own record, so that the file keeps the
+    engine's format (a resume rewrites ``search.json`` at its boundary)."""
+    import copy
+
+    record = SearchRecord(folder)
+    key = copy.deepcopy(record.get(DENSIFY_KEY))
+    change(key)
+    record.set(DENSIFY_KEY, key)
+
+
+def test_a_resume_stops_by_name_when_the_stored_key_differs(tmp_path, monkeypatch):
+    """On a resume the stored key is compared with the replayed backbone's; a difference
+    stops the search by name before phase 3 goes on. No file changes: the boundary's
+    replay rewrites ``search.json`` with the same bytes, and the key is not written."""
+    port = _cut_in_phase_3(tmp_path, monkeypatch)
+    _rewrite_key(tmp_path, lambda key: key["runs"][0].update(candidate_eval_ids=[8]))
+    before = bytes_in(tmp_path)
+    with pytest.raises(ConfigError, match=f"the stored {DENSIFY_KEY} differs"):
+        dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
+    assert bytes_in(tmp_path) == before
+
+
+def test_a_resume_whose_backbone_completes_now_stops_by_name(tmp_path, monkeypatch):
+    """The stored key says phase 3 followed an unresolved run 4; a replay in which run 4
+    completes (here: the stand-in ending removed) allows no phase 3 after it, so the
+    search stops by name, the key stays as stored and no densify row is added. (Rows that
+    such a diverging replay solves for run 5 stay in the ledger, as for any replay.)"""
+    port = _cut_in_phase_3(tmp_path, monkeypatch)
+    stored = _search_json(tmp_path)[DENSIFY_KEY]
+    monkeypatch.undo()  # the real backbone._solve again (and no scripted densify)
+    with pytest.raises(ConfigError, match=f"the stored {DENSIFY_KEY} is not reproduced"):
+        dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
+    assert _search_json(tmp_path)[DENSIFY_KEY] == stored
+    assert _origins(tmp_path)["densify"] == 2
+
+
+def test_a_key_written_before_the_identity_reason_still_resumes(tmp_path, monkeypatch):
+    """A key in the form of eb53977 (no ``identity_reason``; the rehearsal D1-2 writes it)
+    is compared without that field: the search resumes to its solve budget and the
+    stored key is not rewritten."""
+    port = _cut_in_phase_3(tmp_path, monkeypatch)
+    _rewrite_key(tmp_path, lambda key: [run.pop("identity_reason") for run in key["runs"]])
+    old = _search_json(tmp_path)[DENSIFY_KEY]
+    result = dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS)
+    assert result.stop_rule == loop.STOP_BUDGET and _origins(tmp_path)["densify"] > 2
+    assert _search_json(tmp_path)[DENSIFY_KEY] == old
+
+
+# -- the session's limit of restarts in a row as a keyword, with a wait ------------------
+#
+# Haochen's word of 2 December, about 22:39, point 1 (amendment 22, 22.1 and 22.3, item 9):
+# the frozen hysys/session.py takes the limit as a keyword, 3 by default as today; on
+# cs4 A-S1's launcher passes 12 with a wait of 30 (n - 1) s, at most 120 s. The defaults
+# keep today's behaviour (A-S3's note, section "Budgets and caps").
+
+
+def _restarting_session(**options):
+    from .test_hysys_session import FakeTable, make_session
+
+    session, events = make_session(FakeTable(), **options)
+    session.start()
+    session.open("base.hsc")
+    return session, events
+
+
+def _waits(events):
+    return [record["wait_s"] for event, record in events if event == "restart_wait"]
+
+
+def test_the_session_keeps_todays_limit_and_waits_nothing_by_default():
+    from sketch2sim.optim.hysys import RestartLimit
+
+    session, events = _restarting_session()
+    assert session.max_restarts_without_solve == 3
+    for _ in range(3):
+        session.restart()
+    with pytest.raises(RestartLimit):
+        session.restart()
+    assert _waits(events) == [] and events[-1] == ("restart_limit", {"restarts": 3})
+
+
+def test_twelve_restarts_in_a_row_wait_longer_each_time_and_the_thirteenth_is_refused():
+    from sketch2sim.optim.hysys import RestartLimit
+
+    session, events = _restarting_session(
+        max_restarts_without_solve=12, restart_wait_step_s=30.0
+    )
+    for _ in range(12):
+        session.restart()
+    with pytest.raises(RestartLimit, match="12 consecutive restarts"):
+        session.restart()
+    # the n-th restart in a row waits 30 (n - 1) s, at most 120 s; the first waits nothing
+    assert _waits(events) == [30.0, 60.0, 90.0] + [120.0] * 8
+    assert events[-1] == ("restart_limit", {"restarts": 12})
+
+
+def _restart_times(**options):
+    """The session's own (fake) time that each of four restarts in a row takes."""
+    session, events = _restarting_session(max_restarts_without_solve=12, **options)
+    times = []
+    for _ in range(4):
+        before = session._clock()
+        session.restart()
+        times.append(session._clock() - before)
+    return times, events
+
+
+def test_the_wait_is_slept_after_the_old_process_ends_and_before_the_start():
+    """Review of the proposal, finding 3: the wait is really slept on the session's own
+    clock (the same restarts with no wait take exactly that much less time), and it falls
+    between the end of the old process (the ``restart`` line) and the new ``start``."""
+    plain, _ = _restart_times()
+    waiting, events = _restart_times(restart_wait_step_s=30.0)
+    assert [w - p for w, p in zip(waiting, plain)] == pytest.approx(
+        [0.0, 30.0, 60.0, 90.0]
+    )
+    names = [event for event, _ in events]
+    at = [i for i, name in enumerate(names) if name == "restart_wait"]
+    assert len(at) == 3
+    for i in at:
+        assert names[i - 1] == "restart" and "start" in names[i + 1 :]
+
+
+def test_a_completed_solve_starts_the_count_and_the_wait_again():
+    session, events = _restarting_session(
+        max_restarts_without_solve=12, restart_wait_step_s=30.0
+    )
+    session.restart()
+    session.restart()
+    session.completed_solve()
+    session.restart()
+    assert _waits(events) == [30.0] and session.restarts_without_solve == 1
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"max_restarts_without_solve": 0},
+        {"max_restarts_without_solve": True},
+        {"max_restarts_without_solve": 2.5},
+        {"restart_wait_step_s": -1.0},
+        {"restart_wait_max_s": -1.0},
+        {"restart_wait_step_s": float("inf")},
+        {"restart_wait_step_s": float("nan")},
+        {"restart_wait_max_s": "120"},
+    ],
+)
+def test_the_session_refuses_a_limit_or_a_wait_it_cannot_keep(options):
+    from .test_hysys_session import FakeTable, make_session
+
+    with pytest.raises(ValueError):
+        make_session(FakeTable(), **options)
+
+
+def test_a4_keeps_one_restart_in_reserve_under_the_sessions_own_limit():
+    def menu(**changes):
+        return list(a4.available_actions(CLUSTER, _state(CLUSTER, **changes)))
+
+    assert "restart" in menu(restarts_without_solve=1)  # today's limit 3
+    assert "restart" not in menu(restarts_without_solve=2)
+    assert "restart" in menu(restarts_without_solve=10, max_restarts_without_solve=12)
+    assert "restart" not in menu(restarts_without_solve=11, max_restarts_without_solve=12)
+    state = _state(CLUSTER, restarts_without_solve=11, max_restarts_without_solve=12)
+    assert "no restart is left in reserve" in a4._why_not_available(
+        "restart", CLUSTER, state
+    )
+
+
+def test_a4s_prompt_names_the_sessions_limit_and_keeps_todays_words():
+    def user(**changes):
+        state = _state(CLUSTER, **changes)
+        return a4.build_prompt(CLUSTER, state, a4.available_actions(CLUSTER, state))[1]
+
+    assert "(the session refuses a fourth in a row)" in user()
+    assert "(the session refuses restart number 13 in a row)" in user(
+        max_restarts_without_solve=12
+    )
