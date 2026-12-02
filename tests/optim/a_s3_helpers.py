@@ -4,7 +4,8 @@ every number here is made up."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+import contextlib
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from types import SimpleNamespace
 from typing import Any
 
@@ -122,6 +123,8 @@ class FakeEvaluator:
 class FakeSession:
     """The members of ``HysysSession`` that A4 uses."""
 
+    open_timeout_s = 120.0
+
     def __init__(self, *, fail: str | None = None) -> None:
         self.own_pid, self.own_started = 11, 1
         self.restarts_without_solve = 0
@@ -129,6 +132,13 @@ class FakeSession:
         self.case: Any = object()
         self.fail = fail
         self.log: list[str] = []
+        self.deadlines: list[float] = []
+
+    @contextlib.contextmanager
+    def deadline(self, seconds: float) -> Iterator[None]:
+        """``HysysSession.deadline``: here it only records the seconds of each block."""
+        self.deadlines.append(seconds)
+        yield
 
     def close(self) -> None:
         self.log.append("close")

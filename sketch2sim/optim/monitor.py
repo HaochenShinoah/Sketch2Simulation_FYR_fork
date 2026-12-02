@@ -589,7 +589,7 @@ SUMMARY_FORMAT = "a-s3-a4-summary-1"
 PHASES: Mapping[str, str] = {
     "base": "base row",
     "screening": "Morris screening",
-    "init": "Sobol initial design",
+    "init": "initial design (Sobol or random points)",
     "backbone": "COBYQA backbone",
     "densify": "trust-region BO",
     "verify": "check rows",
@@ -1195,7 +1195,12 @@ class A4Observer:
                 detail = "every later point starts from the reopened base copy"
             elif action == "reset":
                 if getattr(self.session, "case", None) is not None:
-                    self.session.close()
+                    # under the session's own deadline, as every other call to HYSYS on
+                    # this path: a Close that never returns ends the run's own HYSYS
+                    # there, and the error passes through (review of the crash smoke's
+                    # path, 2 December, finding 2)
+                    with self.session.deadline(float(self.session.open_timeout_s)):
+                        self.session.close()
                     detail = "the case was closed: the next point reopens the base copy"
                 else:
                     detail = "no case was open: the next point opens the base copy"
