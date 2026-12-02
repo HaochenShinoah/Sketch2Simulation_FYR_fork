@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.6 (sketch2sim\optim\spec_loop\web_values.py); items 1–13 and 14.1–14.5 done; Reading 1 (c75d50c) done · 2026-12-02 21:45:58 +00:00
+State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.7 (sketch2sim\optim\agents\basis_agent.py, changed); items 1–13 and 14.1–14.6 done; Reading 1 (c75d50c) done · 2026-12-02 21:46:23 +00:00
 
 # Prompt reading, machine C
 
@@ -535,5 +535,15 @@ Last commit that changed it: a10539a (the same as in Reading 1)
 Read: the reader's user message (700–701: "List every printed value with the classes: " and CLASSES, 69–86); READER_SCHEMA (107–149); filler_prompt (487–535); FILLER_SCHEMA (452–484); REPAIR_MENU (87–93); the two calls in fill (696–707, 723–747). No schema descriptions. The same text as in Reading 1.
 
 Looked at, not counted: as in Reading 1 (JSON of the slots, answers, kept drawing values and default rows: id, value, unit, rule only). The slots' ranges still come from another file (see "Not read" of this reading).
+
+Verdict: no hint found
+
+#### 14.6 sketch2sim\optim\spec_loop\web_values.py
+
+Last commit that changed it: c25ca2a (the same as in Reading 1)
+
+Read: plan_prompt (293–306); values_prompt (742–758); slot_view (154–178); _cut and _shown (710–739); plan_schema (226–249); values_schema (656–694); INSTRUCTIONS (90: web_search.md, item 11); the two calls (328–344, 846–860). No schema descriptions. The same text as in Reading 1.
+
+Looked at, not counted: as in Reading 1 (JSON payloads of open slots, pages and the caller's context; no fixed process text).
 
 Verdict: no hint found
