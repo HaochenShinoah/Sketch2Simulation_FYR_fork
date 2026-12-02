@@ -1377,6 +1377,9 @@ def test_a_changed_protected_file_is_exit_5_with_a_stop_line(tmp_path):
     assert any("CHANGED" in o for o in case.output)
     assert "STOP" in case.note.read_text(encoding="utf-8")
     assert not case.marker.exists()
+    # the run's own record says why it stopped (A-S3's review of H1's path, point 2)
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended.startswith("STOP: protected file hash changed: ") and case.protected[0].name in ended
 
 
 @pytest.mark.parametrize("folder", ["notes_A", "notes_B"])
@@ -1515,6 +1518,36 @@ def test_the_copy_session_opens_only_an_unchanged_copy(tmp_path):
     finally:
         session.quit()
     assert log.is_file() and log.read_text(encoding="utf-8").strip()
+
+
+def test_the_copy_session_hands_on_each_start_s_pid_as_soon_as_it_is_logged(tmp_path):
+    # A-S3's review of H1's path, point 3: the marker gets a new HYSYS's id at its start
+    backend = fake.FakeHysys()
+    copy = tmp_path / "work" / "base.hsc"
+    copy.parent.mkdir()
+    copy.write_bytes(b"SYNTHETIC copy")
+    backend.add_case(str(copy))
+    seen = []
+    options = dict(
+        processes=backend.table, dispatch=backend.dispatch, sleep=backend.clock.sleep,
+        clock=backend.clock, timer=backend.clock.timer, poll_s=1.0,
+    )
+    session = rs.copy_session(copy, pb.sha256_file(copy), None, on_pid=seen.append, **options)
+    session.start()
+    try:
+        assert seen == [session.own_pid] and isinstance(seen[0], int)  # before any open
+    finally:
+        session.quit()
+
+    def broken(pid):
+        raise OSError("the marker cannot be written")
+
+    session = rs.copy_session(copy, pb.sha256_file(copy), None, on_pid=broken, **options)
+    session.start()  # a failure to note the id never breaks the start
+    try:
+        assert session.open(copy) is not None
+    finally:
+        session.quit()
 
 
 def test_refusals_and_their_exit_codes(tmp_path, monkeypatch):

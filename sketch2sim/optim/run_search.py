@@ -586,12 +586,19 @@ def _default_engine(
 
 
 def copy_session(
-    copy_path: Path, sha256: str, log_path: Path | None = None, **options: Any
+    copy_path: Path,
+    sha256: str,
+    log_path: Path | None = None,
+    *,
+    on_pid: Callable[[Any], Any] | None = None,
+    **options: Any,
 ) -> Any:
     """The real ``HysysSession`` that opens only the working copy, after checking its
     SHA-256 before every open and every reopen of a restart (the M2 driver's
     ``M2Session.open`` guard), with the session's own log in the run folder.
-    ``options`` go to ``HysysSession`` (tests give the fake's table and dispatch)."""
+    ``on_pid`` gets the process id of each start the session logs, as soon as it is
+    logged (the launcher writes it into the marker, before any row of a restart is
+    stored). ``options`` go to ``HysysSession`` (tests give the fake's table and dispatch)."""
     import threading
 
     from sketch2sim.optim.hysys import HysysSession, SessionError
@@ -600,11 +607,15 @@ def copy_session(
     lock = threading.Lock()
 
     def log(event: str, fields: dict) -> None:  # the session's timer thread calls it too
-        if log_path is None:
-            return
-        line = json.dumps({"at": _now(), "event": event, **fields}, default=str)
-        with lock, open(log_path, "a", encoding="utf-8") as handle:
-            handle.write(line + "\n")
+        if log_path is not None:
+            line = json.dumps({"at": _now(), "event": event, **fields}, default=str)
+            with lock, open(log_path, "a", encoding="utf-8") as handle:
+                handle.write(line + "\n")
+        if event == "start" and on_pid is not None:
+            try:
+                on_pid(fields.get("pid"))
+            except Exception:  # noqa: BLE001 - noting the id must never break a start;
+                pass  # the launcher notes it again after the start and after each restart
 
     class CopySession(HysysSession):
         def open(self, path: Any) -> Any:
@@ -1392,7 +1403,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         return papers["paper"]
 
     make_session = a["make_session"] or (
-        lambda path: copy_session(path, base.base_sha256, work / "session_log.jsonl")
+        lambda path: copy_session(
+            path, base.base_sha256, work / "session_log.jsonl", on_pid=note_pid
+        )
     )
     views: dict[int, Mapping[str, Any]] = {}
     noted_pids: set[int] = set()
@@ -1702,6 +1715,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         changed = light.close()
     if changed:
         code, message = EXIT_ERROR, f"STOP: protected file hash changed: {changed}"
+        folder.update_invocation(ended=message)  # the run's own record says why it stopped
 
     # the paper records, for every arm and every exit
     rows = [view(r) for r in e1.Ledger(search_dir).rows]
