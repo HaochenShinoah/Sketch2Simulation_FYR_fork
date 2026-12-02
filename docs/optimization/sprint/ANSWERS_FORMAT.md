@@ -87,7 +87,7 @@ Each entry of `values`:
 | `unit` | as printed (see Units) |
 | `basis`, `pressure_basis` | where the quantity needs them |
 | `converted_from`, `arithmetic` | only on a converted line |
-| `reading` | optional: `"user"` when the line is the user's own reading of the source, not a printed value |
+| `reading` | optional: `"user"` when the line is the user's own reading of the source, not a printed value. A basis (`basis`, `pressure_basis`) that the source does not print, but the writer reads from the book's conventions, does not make the line a reading: the value is printed. The reading of the basis is recorded with its reason in the case's `SOURCES.md`. |
 | `value_added_in_copy` | optional: `true` when the source sheet names the line without its value and this copy adds the value from the cited source (FREEZE.md rule 17) |
 
 A line classed `"production target"` has one use: the production target of the settings workbook, which only scales results. It never enters `answers.json`, and the class filter of `RULES.md` rule 16 drops it from the drawing reading like a comparison-only value.
@@ -149,7 +149,7 @@ Example (made-up names and numbers that belong to no case; `Comp-A` to `Comp-C` 
 | `product` | `stream` (its label), `component` (a HYSYS library name) and `purity` (an answer entry with `basis` `"mole"`) |
 | `values` | a list of answer entries, one per value slot (below) |
 | `columns` | per column: `label`, `stages`, `feed_stage` and `condenser_type`, each an answer entry or the literal `"not given"` |
-| `answers_to_questions` | optional, from version 2 on: per question of a run's `questions.json`, its id and the answer entry or `"not given"` |
+| `answers_to_questions` | optional, from version 2 on: a list with one object per answered question, `{"id": <id>, "answer": <an answer entry, or "not given">}`. `id` is the question's id in the failed run's `questions.json`, or `failure:<run folder name>` where that run wrote none (`USER_SHEET.md`, section 6, point 4). An entry whose answer is `"not given"` fills nothing. |
 
 An answer entry:
 

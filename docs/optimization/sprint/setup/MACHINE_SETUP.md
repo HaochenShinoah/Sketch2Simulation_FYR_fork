@@ -1,6 +1,6 @@
 # Setting up another machine (B or C), once
 
-The commands on this page are for machines B and C. Machine A is set up already. Updated Wed 2 Dec, about 06:00, for the plan of 2 December (`briefs/AMENDMENTS.md`, amendment 10); only what that plan changes was changed.
+The commands on this page are for machines B and C. Machine A is set up already. Updated Wed 2 Dec, about 06:00, for the plan of 2 December (`briefs/AMENDMENTS.md`, amendment 10); only what that plan changes was changed. Brought in line with amendment 13 (R-S1 stays on machine A; machine C runs only C-R; no run folder is copied to machine C for R-S1; the P1 fork folder still goes to machine C, for C-R) on 2 December 2026 at about 15:45.
 
 Every machine uses the same folder names, so that the rules and the briefs hold everywhere. The repository is always `C:\work\Sketch2Simulation_FYR_fork`. The test inputs are always under `C:\work\test sets`.
 
@@ -10,7 +10,7 @@ Haochen does these steps himself. A build session never installs anything and ne
 
 - Laptops B and C come on Wed 2 Dec at 13:00, not in the morning. Haochen sets them up from 13:00 (`TIMELINE.md`, section 7).
 - Machine B runs B-S1 (the builder) from Wed 13:00. From Fri 20:00 whole cs4 runs on machine B with R-S1's steps inside; B-S1 starts every one of these runs, and R-S1 starts no HYSYS there. Where R-S1's session sits from Fri 20:00 is not decided (the advising session decides by message).
-- Machine C runs R-S1 (the general steps) and C-R (the chain command and Oracle 3) from Wed 14:30, on one account.
+- Machine C runs only C-R (the chain command and Oracle 3) from Wed 14:30. Machine C's HYSYS is C-R's alone. R-S1 (the general steps) stays on machine A and does not move to machine C (`briefs/AMENDMENTS.md`, amendment 13).
 - No stream starts HYSYS on machine A from Wed 13:00 to 15:00, so that the licence check can run.
 
 ## What the machine needs first
@@ -59,11 +59,11 @@ C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -c "import sketch2si
 
 | Item | Machine B | Machine C | Why |
 |---|---|---|---|
-| `C:\work\Sketch2Simulation_FYR_fork\.env` (the key file) | yes | yes | Live model calls (amendment 10, item 9). Copy it yourself, never through a chat or a session, into each folder that a stream's progress note names: on B the main checkout, later `C:\work\wt_b_runs` (B-S1, task 7); on C the main checkout (C-R), later `C:\work\wt_r-s1_runs` (R-S1, task 6). From the tag `test-freeze` on, also `C:\work\wt_b-s1` on B and `C:\work\wt_c-r` on C (new folders that B-S1 and C-R make at the tag; `START_PROMPTS.md`, sections B and C). |
+| `C:\work\Sketch2Simulation_FYR_fork\.env` (the key file) | yes | yes | Live model calls (amendment 10, item 9). Copy it yourself, never through a chat or a session, into each folder that a stream's progress note names: on B the main checkout, later `C:\work\wt_b_runs` (B-S1, task 7); on C the main checkout (C-R). The folder `C:\work\wt_r-s1_runs` (R-S1, task 6) is on machine A, not on machine C (amendment 13). From the tag `test-freeze` on, also `C:\work\wt_b-s1` on B and `C:\work\wt_c-r` on C (new folders that B-S1 and C-R make at the tag; `START_PROMPTS.md`, sections B and C). |
 | `C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe16_cs4_oracle.hsc` | yes | yes | Not for reading: it is bench. The light gate hashes it before and after every HYSYS stage and refuses when it is missing (`RULES.md`, section 5). Nobody opens it. (`probe11_cs4_oracle.hsc` comes with git.) |
-| The textbook PDF `C:\work\Sketch2Simulation_FYR_fork\docs\optimization\Turton's Fourth Edition.pdf` (git-ignored) and the handbook folder `C:\work\S2S_kb_sources\` | yes | yes | B-S1 (rows of `spec_loop/defaults.csv`) and R-S1 (rows of `step_defaults.csv`) write DEFAULT rows that cite a handbook by book, table and page, and must read the page themselves (`RULES.md`, rule 19). No agent of the chain reads them at run time. The custodian of the cs4 sheet works on machine A, where both are. Neither is ever committed. |
-| The P1 fork folder: R-S1's fork re-run on `images/cs4.png` (path and SHA-256 of every file in `progress/R-S1.md`) | yes | yes | Every later chain run on cs4 takes it with `--fork-from` (amendment 10, item 9): whole cs4 on machine B from Fri 20:00; R-S1's D0 on machine C. Copy it when R-S1's note names it. If P1 ran on machine C (the fallback of `briefs/BRIEF_R-S1_steps.md`, task 3), the folder is `runs\c_r-s1_fork_<stamp>` there, and the copy goes from machine C to machines A and B, under the same path. |
-| R-S1's D0 run folder of its task 4 (path and SHA-256 in `progress/R-S1.md`) | no | yes | R-S1's reaction step on machine C starts from its case (`briefs/BRIEF_R-S1_steps.md`, task 5). If it is missing, R-S1 runs task 4 again on machine C. |
+| The textbook PDF `C:\work\Sketch2Simulation_FYR_fork\docs\optimization\Turton's Fourth Edition.pdf` (git-ignored) and the handbook folder `C:\work\S2S_kb_sources\` | yes | yes | B-S1 (rows of `spec_loop/defaults.csv`) and R-S1 (rows of `step_defaults.csv`) write DEFAULT rows that cite a handbook by book, table and page, and must read the page themselves (`RULES.md`, rule 19). No agent of the chain reads them at run time. The custodian of the cs4 sheet works on machine A, where both are. R-S1 also works on machine A (amendment 13). Neither is ever committed. |
+| The P1 fork folder: R-S1's fork re-run on `images/cs4.png` (path and SHA-256 of every file in `progress/R-S1.md`) | yes | yes | Every later chain run on cs4 takes it with `--fork-from` (amendment 10, item 9): whole cs4 on machine B from Fri 20:00; C-R's chain command of part P17 on machine C (`briefs/BRIEF_C-R_chain.md`, section 4, row P17). R-S1 does not need a copy: it stays on machine A, where the folder is (amendment 13). The fallback of `briefs/BRIEF_R-S1_steps.md`, task 3, that ran P1 on machine C is withdrawn (amendment 13). Copy it when R-S1's note names it. |
+| R-S1's D0 run folder of its task 4 (path and SHA-256 in `progress/R-S1.md`) | no | no | Withdrawn (amendment 13): R-S1's reaction step runs on machine A from this folder, so it is not copied to machine C. |
 | The run 6 base folder `C:\work\Sketch2Simulation_FYR_fork\runs\m1_cs4\d1\20261130T202437Z-d2037d` (5 files, about 1 MB) | only if probe 20 did not run on machine A | no | Bench input, never loaded by the chain (`STRUCTURE.md`, section 10). Probe 20 works on a copy of its `base.hsc` (B-S1's note, list "Only on machine A"). The other bench tests on it (A-S1's checker, B-S2's bench calls, A-S3's crash test) run on machine A. Copy it to another machine only if a stream's note asks for a bench test there. |
 | The test inputs | not now | not now | They go to a test machine only on Friday evening (step 9). |
 
@@ -74,7 +74,7 @@ Get-FileHash -Algorithm SHA256 "C:\work\Sketch2Simulation_FYR_fork\docs\optimiza
 Get-ChildItem -Recurse -File C:\work\S2S_kb_sources | Measure-Object -Property Length -Sum | Format-List Count, Sum
 ```
 
-   A copied run folder (the P1 fork folder, the D0 folder) is checked by its stream against the SHA-256 in its own note, before its first use.
+   A copied run folder (the P1 fork folder on machines B and C) is checked by the stream that uses it against the SHA-256 in `progress/R-S1.md`, before its first use.
 
 7. Only on a machine that got the run 6 base folder: check it. Every line must begin with `OK`:
 
@@ -139,7 +139,7 @@ New-Item -ItemType Directory -Force C:\work\Sketch2Simulation_FYR_fork\logs\note
 New-Item -ItemType Directory -Force C:\work\Sketch2Simulation_FYR_fork\logs\notes_B
 ```
 
-7. Start the sessions from `START_PROMPTS.md`: B-S1 on machine B (section B); R-S1 and then C-R on machine C (section C), from Wed 14:30. A stream starts on B or C only after its session on machine A has stopped (its RESUME block says so).
+7. Start the sessions from `START_PROMPTS.md`: B-S1 on machine B (section B); C-R on machine C (section C), from Wed 14:30. R-S1 does not start on machine C: it stays on machine A (amendment 13). A stream starts on B or C only after its session on machine A has stopped (its RESUME block says so).
 
 Time box: if the build, the licence, the install, the import check or the suite is not right on a machine after about two hours, stop. That machine then does stand-in work only. Where its streams go then: `TIMELINE.md`, section 4a, is the advising session's proposal; Haochen decides at Wed 15:00. (The fallback of 1 December that moved C-R to machine B is withdrawn; `RULES.md`, section 6.)
 
@@ -163,5 +163,5 @@ Then open a new Claude session on the folder `C:\work\custodian_clone` and paste
 
 - Step 3 fails on one package: stop and tell the advising session the package name and the error text. Do not install a different version.
 - Step 7 or 8 shows a wrong hash: copy the file again. If it is still wrong, stop; do not start HYSYS on this machine.
-- The book check of step 6 shows another hash, count or sum: copy again. Until it is right, B-S1 and R-S1 write no DEFAULT row that cites a page.
+- The book check of step 6 shows another hash, count or sum: copy again. Until it is right, B-S1 writes no DEFAULT row that cites a page. (R-S1 works on machine A, where the textbook PDF and the handbook folder are: amendment 13.)
 - HYSYS does not open while the other copies are open: the licence does not allow it. This machine then does stand-in work only.
