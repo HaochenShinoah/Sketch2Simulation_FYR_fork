@@ -1,4 +1,4 @@
-State: Reading 1 · commit c75d50c · on item 5 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a2_strategy.py); items 1–4 done · 2026-12-02 20:31:45 +00:00
+State: Reading 1 · commit c75d50c · on item 6 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a3_tradeoff.py); items 1–5 done · 2026-12-02 20:32:15 +00:00
 
 # Prompt reading, machine C
 
@@ -67,3 +67,19 @@ Read: SYSTEM_PROMPT (lines 807–821, an f-string) and the one name it puts in f
 Looked at, not counted: the example "a cooling-water temperature beside a cooler outlet temperature" fits cs4's water-cooled coolers but fits nearly every flowsheet. "A reactor bed's variable is its volume in m3, written as the tube length ..." applies only when a bed exists and carries no value.
 
 Verdict: no hint found
+
+### Item 5. SYSTEM_PROMPT in sketch2sim\optim\agents\a2_strategy.py
+
+Last commit that changed it: 2a1dfc6
+
+Read: SYSTEM_PROMPT (lines 68–83, an f-string) and the one name it puts in from the same file, REASON_MAX (line 54, 300). It also puts in KEEP_DEFAULT, E4_OFFER and LOG_RATIO, imported from another file (see "Not read"); the counts of active variables they set could be tuned to cs4's number of key variables, which this reading cannot judge.
+
+Looked at, not counted: the Morris-screening rules and the log-scale rule are general method, with no process value.
+
+Verdict: no hint found
+
+### Not read
+
+Files and names that a prompt refers to or puts in and that this reading did not open:
+
+- sketch2sim\optim\engine\config.py: KEEP_DEFAULT, E4_OFFER, LOG_RATIO (put into A2's SYSTEM_PROMPT, item 5).
