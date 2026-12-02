@@ -56,6 +56,22 @@ split written under a held solver can be dropped without an error, and later hel
 with it (registry ``tee.SplitsValue.put.2``, negative); with the solver free it is taken
 (``tee.SplitsValue.put.3``). After such writes the door waits until the solver is idle,
 then reads back; a read-back that is empty or differs is a failed write."""
+BLOCK_OPERATION_KINDS = frozenset(
+    {
+        "heater",
+        "cooler",
+        "pump",
+        "compressor",
+        "valve",
+        "vessel",
+        "tee",
+        "mixer",
+        "pfr",
+        "recycle",
+    }
+)
+"""Object kinds of a block's write that the read-back reaches by name through the
+lookup's ``operation`` word (the flowsheet's ``Operations.Item``)."""
 NOT_UNDER_HOLD = frozenset({"NumberOfTrays", "CondenserType"})
 """Members not written under the hold: ``tray_section.NumberOfTrays.put.4`` is negative
 under it (registry) and ``condenser.CondenserType.put`` was verified only with the
@@ -216,6 +232,15 @@ def _solver_free(proposal: Proposal) -> bool:
     return proposal.member.split(".")[-1] in SOLVER_FREE
 
 
+def _writes_value(member: str, access: str) -> bool:
+    """Whether a call writes a value (amendment 12, 12.2, item 1): a ``put``, or a call
+    of ``<x>.SetValue`` or ``SetValues``. Any other call (``Reset``, ``Run``, ``Erase``,
+    an ``Add``) writes none, and its line keeps ``read_back`` null."""
+    return access == "put" or (
+        access == "call" and member.rsplit(".", 1)[-1] in ("SetValue", "SetValues")
+    )
+
+
 def _settle(door: Any, *, release: bool) -> dict[str, Any]:
     """Release the solver (when asked) and read ``solver.IsSolving`` until it is False,
     under the door's release deadline (as :func:`write_held` does after its writes)."""
@@ -308,6 +333,35 @@ def same_value(written: Any, read: Any) -> bool:
     return written == read
 
 
+SERVER_GONE = frozenset({-2147023170, -2147023174, -2147417848})
+"""RPC_S_CALL_FAILED, RPC_S_SERVER_UNAVAILABLE and RPC_E_DISCONNECTED: the HRESULTs of a
+call to a HYSYS that a deadline's kill has ended. A read that raises one tells nothing of
+the write: its line reads null, not false."""
+
+
+def _server_gone(error: BaseException) -> bool:
+    hresult = getattr(error, "hresult", None)
+    if hresult is None and error.args and isinstance(error.args[0], int):
+        hresult = error.args[0]
+    info = getattr(error, "excepinfo", None)
+    scode = info[5] if isinstance(info, tuple) and len(info) > 5 else None
+    return hresult in SERVER_GONE or scode in SERVER_GONE
+
+
+def _plain(value: Any) -> bool:
+    """A value that the read-back compares as it is: not an object of the case."""
+    return value is None or isinstance(value, (str, int, float, bool, list, tuple))
+
+
+def _setvalue_head(member: str) -> str | None:
+    """``<x>`` of a member ``<x>.SetValue``, "" for ``SetValue`` itself, else None."""
+    if member == "SetValue":
+        return ""
+    if member.endswith(".SetValue"):
+        return member[: -len(".SetValue")]
+    return None
+
+
 class Door:
     """The only code of the build stage that changes the open case (``STRUCTURE.md``
     section 7). Every value is checked first (``check_proposal`` for a value on a slot;
@@ -348,7 +402,17 @@ class Door:
         self.sleep, self.clock = sleep, clock
         self.seq = 0
         self.holds = 0
+        self.open_block: LoggedBlock | None = None
+        """The block now open: while it is, no other write or block goes through the
+        door, since its lines wait for their read-back and the seqs keep their order."""
         self.out_dir.mkdir(parents=True, exist_ok=True)
+
+    def _no_open_block(self, what: str) -> None:
+        if self.open_block is not None:
+            raise SessionError(
+                f"{what} while the door's block {self.open_block.label!r} is open: its"
+                " lines wait for their read-back and the seqs would leave their order"
+            )
 
     # -- the checks -------------------------------------------------------------------
     def problems(self, item: DoorItem) -> list[str]:
@@ -384,17 +448,52 @@ class Door:
     def _column_of(self, proposal: Proposal) -> str:
         return proposal.object_name.rsplit("/", 1)[0]
 
-    def read_back(self, proposal: Proposal) -> tuple[Any, bool | None]:
-        """The value read after the release, and whether it equals the written value;
-        (None, None) when the registry verifies no read of the member."""
+    def verified_read(self, proposal: Proposal) -> bool:
+        """Whether the registry verifies the read that checks this write: ``IsActive``
+        through the column's ``ActiveSpecifications.Names``, ``SetValues`` of the
+        fractions through ``ComponentMolarFractionValue``, ``<x>.SetValue`` through
+        ``<x>.GetValue`` or ``<x>``, a ``put`` through the member's ``get``. False also for
+        a call that writes no value (``Reset``, ``Run``, ``Erase``, an ``Add``)."""
         kind, member, access = proposal.object_kind, proposal.member, proposal.access
         verified = self.registry.is_verified
+        if kind == "column_specification" and member == "IsActive":
+            return verified("column_flowsheet", "ActiveSpecifications.Names", "get")
+        if member == "ComponentMolarFraction.SetValues":
+            return verified(kind, "ComponentMolarFractionValue", "get")
+        head = _setvalue_head(member)
+        if access == "call" and head is not None:
+            getter = f"{head}.GetValue" if head else "GetValue"
+            return verified(kind, getter, "call") or (
+                bool(head) and verified(kind, head, "get")
+            )
+        if access == "put":
+            return verified(kind, member, "get")
+        return False
+
+    def read_back(
+        self,
+        proposal: Proposal,
+        *,
+        obj: Any = None,
+        read: Callable[[], Any] | None = None,
+    ) -> tuple[Any, bool | None]:
+        """The value read after the release, and whether it equals the written value;
+        (None, None) when the registry verifies no read of the member. The object is
+        ``obj`` when given, else the lookup's (``target``); ``read``, when given, reads the
+        member's current value itself (a block call whose object the lookup does not
+        reach, or whose read is not the member itself). The read must still be one that
+        the registry verifies (:meth:`verified_read`). An object written and named by its
+        name (a reaction set, a stream, a stage: the value is a string, the read an
+        object of the case) is read back by its ``name``. A read that raises because HYSYS
+        is gone (:data:`SERVER_GONE`) reads null."""
+        kind, member, access = proposal.object_kind, proposal.member, proposal.access
+        if not self.verified_read(proposal):
+            return None, None
         try:
             if kind == "column_specification" and member == "IsActive":
-                if not verified(
-                    "column_flowsheet", "ActiveSpecifications.Names", "get"
-                ):
-                    return None, None
+                if read is not None:
+                    got = bool(read())
+                    return got, got == bool(proposal.value)
                 column = self._column_of(proposal)
                 names = self.lookup(
                     "column_flowsheet", column
@@ -405,46 +504,49 @@ class Door:
                     else ((names,) if isinstance(names, str) else tuple(names))
                 )
                 spec = proposal.object_name.rsplit("/", 1)[1]
-                read = spec in {str(n) for n in names}
-                return read, read == bool(proposal.value)
-            obj = target(self.lookup, proposal)
+                got = spec in {str(n) for n in names}
+                return got, got == bool(proposal.value)
+            if read is None and obj is None:
+                obj = target(self.lookup, proposal)
             if member == "ComponentMolarFraction.SetValues":
-                if not verified(kind, "ComponentMolarFractionValue", "get"):
-                    return None, None
-                read = [float(v) for v in obj.ComponentMolarFractionValue]
-                return read, same_value(list(proposal.value), read)
-            if access == "call" and member.endswith(".SetValue"):
-                head = member[: -len(".SetValue")]
-                if not (
-                    verified(kind, f"{head}.GetValue", "call")
-                    or verified(kind, head, "get")
-                ):
-                    return None, None
-                for name in head.split("."):
-                    obj = getattr(obj, name)
-                read = float(obj.GetValue(proposal.unit))
-                return read, same_value(proposal.value, read)
-            if access == "put":
-                if not verified(kind, member, "get"):
-                    return None, None
+                raw = read() if read is not None else obj.ComponentMolarFractionValue
+                got = [float(v) for v in raw]
+                return got, same_value(list(proposal.value), got)
+            head = _setvalue_head(member)
+            if access == "call" and head is not None:
+                if read is not None:
+                    got = float(read())
+                else:
+                    for name in head.split(".") if head else ():
+                        obj = getattr(obj, name)
+                    got = float(obj.GetValue(proposal.unit))
+                return got, same_value(proposal.value, got)
+            if read is not None:
+                got = read()
+            else:
                 *path, last = member.split(".")
                 for name in path:
                     obj = getattr(obj, name)
-                read = getattr(obj, last)
-                if isinstance(read, tuple):
-                    read = list(read)
-                written = proposal.value
-                if isinstance(written, tuple):
-                    written = list(written)
-                return read, same_value(written, read)
+                got = getattr(obj, last)
+            written = proposal.value
+            if isinstance(written, str) and not _plain(got):
+                # an object written by its name: what was written is its name (the
+                # review of amendment 12, 12.2, item 1, finding 1)
+                got = str(got.name)
+            if isinstance(got, tuple):
+                got = list(got)
+            if isinstance(written, tuple):
+                written = list(written)
+            return got, same_value(written, got)
         except Exception as error:  # noqa: BLE001 - unreadable: unknown or a failed read-back
+            if _server_gone(error):
+                return {"error": _error(error), "not_read": "HYSYS is gone"}, None
             negative = self._negative_read(proposal)
             if negative:
                 # the registry records this read as failing under a condition (for a
                 # goal: while the column is unsolved, as in round 0): not read
                 return {"error": _error(error), "negative": negative}, None
             return {"error": _error(error)}, False
-        return None, None
 
     def _negative_read(self, proposal: Proposal) -> list[str]:
         """The registry's negative entries of the read that the read-back makes. A column
@@ -453,11 +555,15 @@ class Door:
         (``GoalValue.get.2``: E_FAIL while the specification is empty or the column
         unsolved; review 4)."""
         kind, member = proposal.object_kind, proposal.member
-        if proposal.access == "call" and member.endswith(".SetValue"):
-            head = member[: -len(".SetValue")]
-            found = self.registry.find(
-                kind, f"{head}.GetValue", "call"
-            ) + self.registry.find(kind, head, "get")
+        head = _setvalue_head(member)
+        if proposal.access == "call" and head is not None:
+            found = list(
+                self.registry.find(
+                    kind, f"{head}.GetValue" if head else "GetValue", "call"
+                )
+            )
+            if head:
+                found += self.registry.find(kind, head, "get")
             if kind == "column_specification" and head == "Goal":
                 found += self.registry.find(kind, "GoalValue", "get")
         elif member == "ComponentMolarFraction.SetValues":
@@ -477,7 +583,9 @@ class Door:
         call_id: str | None = None,
         held: bool = True,
     ) -> DoorResult:
-        """Check, log, write (under one hold, or with the solver free), read back, log."""
+        """Check, log, write (under one hold, or with the solver free), read back, log.
+        :class:`SessionError` while a block of the door is open."""
+        self._no_open_block("a write")
         result = DoorResult()
         passed: list[tuple[DoorItem, int]] = []
         checked = [(item, self.problems(item)) for item in items]
@@ -684,28 +792,54 @@ class Door:
         """``logged_block``: a step's verified sequence of calls (for example a reaction
         set built inside one basis change). Each ``block.call(label, fn, record)`` is
         logged before and after and gives one write-log line; under ``held=True`` the
-        block runs inside one hold and ends with one release under its deadline."""
+        block runs inside one hold and ends with one release under its deadline. A line
+        that writes a value is read back at the next point where the solver is idle (the
+        release, a wait, a new hold, the block's end) and carries ``read_back`` and
+        ``read_back_ok`` (amendment 12, 12.2, item 1); the lines go into the write log in
+        their order. A block that ends by an error releases a held solver and writes its
+        lines without a read-back. While a block is open, the door takes no other write
+        and no other block (:class:`SessionError`); after its end the block takes no call."""
+        self._no_open_block("a block")
         block = LoggedBlock(
             self, label, part=part, round_=round_, by=by, call_id=call_id, hold=0
         )
-        if held:
-            block.hold()
-        self.log(
-            "block_begin",
-            {
-                "label": label,
-                "part": part,
-                "round": round_,
-                "by": by,
-                "hold": block.hold_no,
-            },
-        )
+        self.open_block = block
         try:
-            yield block
+            if held:
+                block.hold()
+            self.log(
+                "block_begin",
+                {
+                    "label": label,
+                    "part": part,
+                    "round": round_,
+                    "by": by,
+                    "hold": block.hold_no,
+                },
+            )
+            try:
+                yield block
+            except BaseException:
+                try:
+                    if block.hold_no:
+                        block.release(read=False)
+                finally:
+                    block.close(read=False)
+                    self.log("block_end", {"label": label, "calls": block.calls})
+                raise
+            released = False
+            try:
+                if block.hold_no:
+                    block.release()
+                released = True
+            finally:
+                try:
+                    block.close(read=released)
+                finally:
+                    self.log("block_end", {"label": label, "calls": block.calls})
         finally:
-            if block.hold_no:
-                block.release()
-            self.log("block_end", {"label": label, "calls": block.calls})
+            block.closed = True
+            self.open_block = None
 
 
 class LoggedBlock:
@@ -725,7 +859,32 @@ class LoggedBlock:
     ``ref`` (default the block's label); a read (``get``) gives one event, no line. Before
     the call: the member must be verified in the registry, the origin and the ``ref``
     checked as the door checks a proposal, and a member of :data:`NOT_UNDER_HOLD` is not
-    written under the hold; else :class:`DoorRefused` (logged)."""
+    written under the hold; else :class:`DoorRefused` (logged).
+
+    The read-back (amendment 12, 12.2, item 1): a line that writes a value (a ``put``, a
+    ``<x>.SetValue`` or the fractions' ``SetValues``) waits until the solver is idle: at
+    :meth:`release`, at :meth:`wait_idle`, before a new :meth:`hold`, or at the block's
+    end (after a wait for the solver). Then the door reads the member through a read that
+    the registry verifies and puts ``read_back`` and ``read_back_ok`` on the line, and
+    the lines go into the write log in their order. The object is reached through
+    ``record["read"]`` (a function that reads the member's value, for a read that is not
+    the member itself), else ``record["obj"]``, else by its name: the lookup's word for
+    the door's kinds and :data:`BLOCK_OPERATION_KINDS`, and a kinetic reaction through
+    the case's reaction package manager (verified outside a basis change). An object
+    that none of these reaches gives ``read_back`` ``{"unreached": ...}`` and
+    ``read_back_ok`` null. When one member is written twice before its read-back, the
+    earlier line reads ``{"overwritten_by": <seq>}`` with ``read_back_ok`` null. A call
+    that writes no value keeps ``read_back`` null.
+
+    Nothing is read while a basis change that the block started is open (a call of
+    ``StartBasisChange`` made, its ``EndBasisChange`` not yet returned): the registry
+    records reads of the reaction package inside a basis change as failing, and a half
+    built law reads sentinels (the review of 12.2, item 1). A line that is not read says
+    why, ``{"not_read": <why>}`` with ``read_back_ok`` null: a basis change is open, the
+    block ended by an error, the solve did not settle, no case is open, the read-back's
+    deadline; a read that raises because HYSYS is gone reads null too. A line whose
+    record gives no ``value`` keeps its read unjudged, ``{"read": ..., "unjudged": ...}``
+    with ``read_back_ok`` null. After the block's end every call is refused."""
 
     RECORD_KEYS = ("object_kind", "object_name", "member", "access")
 
@@ -748,6 +907,15 @@ class LoggedBlock:
             by,
         )
         self.call_id, self.hold_no, self.calls = call_id, hold, 0
+        self.pending: list[dict[str, Any]] = []
+        """The block's write-log lines not yet in the log, in seq order: each with the
+        ``proposal`` to read back (None when the line needs none) and its ``obj`` and
+        ``read`` from the call's record."""
+        self.basis_open = False
+        """A call of ``StartBasisChange`` was made and no ``EndBasisChange`` has returned
+        since: nothing is read."""
+        self.closed = False
+        """The block has ended: it takes no call and no hold."""
 
     # -- the solver ------------------------------------------------------------------
     @property
@@ -757,9 +925,14 @@ class LoggedBlock:
 
     def hold(self) -> int:
         """Hold the solver (``solver.CanSolve`` False); returns the hold's number, which
-        the write-log lines of the calls under it carry."""
+        the write-log lines of the calls under it carry. Values written with the solver
+        free and not yet read back are read back first, once the solver is idle."""
+        if self.closed:
+            raise SessionError(f"block {self.label!r} has ended")
         if self.hold_no:
             raise SessionError(f"block {self.label!r} holds the solver already")
+        if self._to_read():
+            self._settle_and_flush(release=False, event="block_idle")
         door = self.door
         door.holds += 1
         self.hold_no = door.holds
@@ -767,25 +940,182 @@ class LoggedBlock:
         door.log("block_hold", {"label": self.label, "hold": self.hold_no})
         return self.hold_no
 
-    def release(self) -> dict[str, Any]:
+    def release(self, *, read: bool = True) -> dict[str, Any]:
         """Release the solver and wait, under the door's release deadline, until it is
-        idle (``solver.IsSolving`` False); returns ``seconds`` and ``settle_reads``.
-        :class:`SessionTimeout` when the solve has not settled."""
+        idle (``solver.IsSolving`` False); then read back the values written before it
+        (``read`` False only when the block ends by an error). Returns ``seconds`` and
+        ``settle_reads``. :class:`SessionTimeout` when the solve has not settled; the
+        lines are then written without a read-back."""
         if not self.hold_no:
             raise SessionError(f"block {self.label!r} holds no solver to release")
         hold, self.hold_no = self.hold_no, 0
-        timing = _settle(self.door, release=True)
-        self.door.log("block_release", {"label": self.label, "hold": hold, **timing})
-        return timing
+        return self._settle_and_flush(
+            release=True, event="block_release", hold=hold, read=read
+        )
 
     def wait_idle(self) -> dict[str, Any]:
         """Wait, under the door's release deadline, until a solve that a write with the
-        solver free started is idle; returns ``seconds`` and ``settle_reads``."""
+        solver free started is idle, then read back the values written before it;
+        returns ``seconds`` and ``settle_reads``."""
         if self.hold_no:
             raise SessionError(f"block {self.label!r} holds the solver: nothing solves")
-        timing = _settle(self.door, release=False)
-        self.door.log("block_idle", {"label": self.label, **timing})
+        return self._settle_and_flush(release=False, event="block_idle")
+
+    def close(self, *, read: bool) -> None:
+        """The block's end: values written with the solver free and not yet read back are
+        read back once the solver is idle (``read`` True), and every line still waiting
+        goes into the write log. With no case open (HYSYS ended, and the step caught its
+        error), the lines go in without a read and without a wait."""
+        if read and self._to_read():
+            if self.door.session.case is None:
+                self._flush(read=False, why="no case is open")
+            else:
+                self._settle_and_flush(release=False, event="block_idle")
+        self._flush(read=False, why="the block ended by an error")
+
+    # -- the read-back ----------------------------------------------------------------
+    def _to_read(self) -> bool:
+        return any(entry["proposal"] is not None for entry in self.pending)
+
+    def _settle_and_flush(
+        self, *, release: bool, event: str, hold: int | None = None, read: bool = True
+    ) -> dict[str, Any]:
+        try:
+            timing = _settle(self.door, release=release)
+        except BaseException as error:
+            self._flush(
+                read=False, why=f"the solve did not settle ({type(error).__name__})"
+            )
+            raise
+        record = {"label": self.label, **timing}
+        if hold is not None:
+            record["hold"] = hold
+        self.door.log(event, record)
+        self._flush(read=read, why="the block ended by an error")
         return timing
+
+    def _queue(
+        self,
+        line: dict[str, Any],
+        proposal: Proposal | None = None,
+        obj: Any = None,
+        read: Callable[[], Any] | None = None,
+    ) -> None:
+        """Keep a line until its read-back; the lines before the first one that waits go
+        into the log at once."""
+        self.pending.append(
+            {"line": line, "proposal": proposal, "obj": obj, "read": read}
+        )
+        while self.pending and self.pending[0]["proposal"] is None:
+            self.door._append(WRITE_LOG, self.pending.pop(0)["line"])
+
+    def _reach(self, proposal: Proposal) -> Any:
+        """The written object by its name, for the read-back; None when no lookup of the
+        door reaches its kind."""
+        kind = proposal.object_kind
+        if kind in TARGET_WORDS or kind in BLOCK_OPERATION_KINDS:
+            return target(self.door.lookup, proposal)
+        if kind == "kinetic_reaction":
+            # simulation_case.BasisManager.ReactionPackageManager.get and
+            # reaction_package_manager.Reactions.Item.get (verified outside a basis change)
+            return self.case.BasisManager.ReactionPackageManager.Reactions.Item(
+                proposal.object_name
+            )
+        return None
+
+    def _read_one(self, entry: Mapping[str, Any]) -> tuple[Any, bool | None]:
+        door, proposal = self.door, entry["proposal"]
+        obj, read = entry["obj"], entry["read"]
+        if not door.verified_read(proposal):
+            return None, None
+        if (
+            read is None
+            and obj is None
+            and not (
+                proposal.object_kind == "column_specification"
+                and proposal.member == "IsActive"
+            )
+        ):
+            try:
+                obj = self._reach(proposal)
+            except Exception as error:  # noqa: BLE001 - not reached: not a failed write
+                return {"error": _error(error), "unreached": True}, None
+            if obj is None:
+                return {
+                    "unreached": f"no lookup of the door reaches a {proposal.object_kind}"
+                    " by its name: the call's record names no read"
+                }, None
+        back, ok = door.read_back(proposal, obj=obj, read=read)
+        if proposal.value is None and ok is not None:
+            # nothing to compare the read with (the review of 12.2, item 1, finding 3)
+            return {"read": back, "unjudged": "the call's record gives no value"}, None
+        return back, ok
+
+    def _flush(self, *, read: bool, why: str = "") -> None:
+        """Every waiting line into the write log, in order, with its read-back when
+        ``read`` (under the door's read-back deadline; a deadline leaves the lines not yet
+        read without one, writes them all, and is raised again). A line that the registry
+        lets the door read but that is not read gets ``{"not_read": <why>}``."""
+        entries, self.pending = self.pending, []
+        if not entries:
+            return
+        door = self.door
+        if read and self.basis_open:
+            read, why = False, "a basis change is open"
+        last: dict[tuple[str, str, str], int] = {}
+        for n, entry in enumerate(entries):
+            p = entry["proposal"]
+            if p is not None:
+                last[(p.object_kind, p.object_name, p.member)] = n
+        reads: dict[int, tuple[Any, bool | None]] = {}
+        failure: BaseException | None = None
+        if read and any(entry["proposal"] is not None for entry in entries):
+            try:
+                with door.session.deadline(door.read_back_s):
+                    for n, entry in enumerate(entries):
+                        p = entry["proposal"]
+                        if p is None:
+                            continue
+                        later = last[(p.object_kind, p.object_name, p.member)]
+                        if later != n:
+                            reads[n] = (
+                                {"overwritten_by": entries[later]["line"]["seq"]},
+                                None,
+                            )
+                        else:
+                            reads[n] = self._read_one(entry)
+            except BaseException as error:  # a deadline: the lines first (review 4)
+                failure = error
+        if read:
+            why = f"the read-back ended ({type(failure).__name__})" if failure else ""
+        for n, entry in enumerate(entries):
+            line, p = entry["line"], entry["proposal"]
+            if p is None:
+                pass
+            elif n in reads:
+                line["read_back"], line["read_back_ok"] = reads[n]
+            elif why and door.verified_read(p):
+                line["read_back"], line["read_back_ok"] = {"not_read": why}, None
+            else:
+                line["read_back"], line["read_back_ok"] = None, None
+            door._append(WRITE_LOG, line)
+        waited = [e["line"] for e in entries if e["proposal"] is not None]
+        if waited:
+            door.log(
+                "block_read_back",
+                {
+                    "label": self.label,
+                    "read": bool(read),
+                    "not_read": why or None,
+                    "seqs": [x["seq"] for x in waited],
+                    "true": sum(1 for x in waited if x["read_back_ok"] is True),
+                    "false": sum(1 for x in waited if x["read_back_ok"] is False),
+                    "null": sum(1 for x in waited if x["read_back_ok"] is None),
+                    "error": _error(failure) if failure is not None else None,
+                },
+            )
+        if failure is not None:
+            raise failure
 
     # -- the calls -------------------------------------------------------------------
     def _record(self, label: str, record: Mapping[str, Any]) -> dict[str, Any]:
@@ -811,6 +1141,8 @@ class LoggedBlock:
         from .proposals import SOURCES
 
         door, problems = self.door, []
+        if self.closed:
+            problems.append("the block has ended")
         if not door.registry.is_verified(
             rec["object_kind"], rec["member"], rec["access"]
         ):
@@ -864,7 +1196,7 @@ class LoggedBlock:
                 read_back=None,
                 read_back_ok=None,
             )
-            door._append(WRITE_LOG, line)
+            self._queue(line)
             door.log(
                 "block_call_refused",
                 {
@@ -879,19 +1211,38 @@ class LoggedBlock:
             )
         door.log("block_call_begin", {"label": label, "seq": line["seq"]})
         self.calls += 1
+        step = str(rec["member"]).rsplit(".", 1)[-1]
+        if step == "StartBasisChange":
+            self.basis_open = True  # also when the call raises: no read is safe then
         try:
             value = fn()
         except Exception as error:
             line.update(
                 ok=False, error=_error(error), read_back=None, read_back_ok=None
             )
-            door._append(WRITE_LOG, line)
+            self._queue(line)
             door.log(
                 "block_call_end", {"label": label, "seq": line["seq"], "ok": False}
             )
             raise
+        if step == "EndBasisChange":
+            self.basis_open = False
         line.update(ok=True, error=None, read_back=None, read_back_ok=None)
-        door._append(WRITE_LOG, line)
+        proposal = None
+        if _writes_value(rec["member"], rec["access"]):
+            proposal = Proposal(
+                rec["object_kind"],
+                rec["object_name"],
+                rec["member"],
+                rec["access"],
+                line["value"],
+                line["unit"],
+                line["source"],
+                line["ref"],
+                line["slot"],
+            )
+        read = rec.get("read")
+        self._queue(line, proposal, rec.get("obj"), read if callable(read) else None)
         door.log("block_call_end", {"label": label, "seq": line["seq"], "ok": True})
         return value
 

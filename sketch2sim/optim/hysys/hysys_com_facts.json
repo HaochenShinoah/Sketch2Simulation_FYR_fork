@@ -3803,6 +3803,21 @@
    ]
   },
   {
+   "id": "fluid_package.PropertyPackageName.put.6",
+   "object": "fluid_package",
+   "member": "PropertyPackageName",
+   "access": "put",
+   "status": "negative",
+   "condition": "the name of the package that the case's fluid package already holds, written inside a basis change with the solver held (D0's)",
+   "result": "Raises com_error DISP_E_EXCEPTION whose exception info carries E_INVALIDARG (-2147024809); the package stays as it was and reads back the same name after the basis change. D0 judges the write by its read-back and went on (exit 0). A writer reads the name first and skips a write of the name it reads, or takes the error as written when the read-back equals the value (R-S1's try P3-PR, its fact F3).",
+   "probes": [
+    "P22"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
    "id": "fluid_package.ReactionPackage.ReactionSets.Count.get",
    "object": "fluid_package",
    "member": "ReactionPackage.ReactionSets.Count",

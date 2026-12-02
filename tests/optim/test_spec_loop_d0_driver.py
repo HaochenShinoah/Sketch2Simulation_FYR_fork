@@ -9,6 +9,7 @@ merge 1. No HYSYS, no model call.
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
 from pathlib import Path
 
@@ -302,6 +303,8 @@ def test_a_fired_heater_needs_its_substitution_in_the_basis_block(
         data["block"]["substitute_units"] = [
             {"unit_id": "H-1", "from": "dynamicfiredheaterop", "to": "heaterop"}
         ]
+        # the substituted heater takes an energy stream (code's part of the block)
+        data["block"]["energy_streams"].append({"unit_id": "H-1"})
         data["block"]["tears"] = [{"stream_id": "S99", "recycle_unit": "RCY-1"}]
 
     args = drv.d0_arguments(
@@ -445,3 +448,164 @@ def test_the_drivers_questions_never_overwrite_d0s(tmp_path):
         "stage": "d0"
     }
     assert not list(tmp_path.glob("*.tmp"))
+
+
+# -- R-S1's request 13 (2 December): the block as written; a utility before round 0 -------
+
+
+def _no_outlet_answered(data):
+    """The sheet with no temperature at a heater's or cooler's outlet (a11 at E-102's
+    outlet, a15 on stream 10 from E-103, a21 on stream 15 from E-105): in the long order
+    these are slot values of round 0, set after D0."""
+    data["values"] = [
+        e for e in data["values"] if e.get("id") not in ("a11", "a15", "a21")
+    ]
+
+
+def test_the_block_d0_executes_is_the_basis_blocks_own(tmp_path, sheet, utilities):
+    """P3's pass rule: the D0 record's ``inputs.hashes.completion_block`` equals
+    ``read_block(<the basis block's block>).sha256``, so stage ``d0`` adds no key and
+    replaces none (request 13 (b))."""
+
+    def as_the_basis_agent_writes_it(data):
+        data["block"].pop("preflight")
+        data["block"].pop("tears")
+        data["block"]["property_package"] = {"to": data["package"]}
+
+    rows, dT_min = utilities
+    basis = _basis(as_the_basis_agent_writes_it)
+    args = drv.d0_arguments(
+        _build(tmp_path), sheet, basis=basis, utilities=rows, dT_min=dT_min
+    )
+    assert args.block == basis.block
+    assert "preflight" not in args.block and "tears" not in args.block
+    assert read_block(args.block).sha256 == read_block(basis.block).sha256
+
+
+def test_a_substituted_fired_heater_gets_its_energy_stream_and_a_utility(
+    tmp_path, sheet, utilities
+):
+    """H-101 of whole cs4: the fork's fired heater, substituted to a heater by the basis
+    block, which lists it among its energy units (request 13 (b))."""
+    build = _build(tmp_path, extra_units=(("H-1", "H-1 Furnace", "fired_heater"),))
+
+    def substitute(data):
+        data["block"]["substitute_units"] = [
+            {"unit_id": "H-1", "from": "dynamicfiredheaterop", "to": ["heaterop"]}
+        ]
+        data["block"]["energy_streams"].append({"unit_id": "H-1"})
+
+    rows, dT_min = utilities
+    basis = _basis(substitute)
+    args = drv.d0_arguments(build, sheet, basis=basis, utilities=rows, dT_min=dT_min)
+    assert [e["unit_id"] for e in args.block["energy_streams"]] == [
+        "E-102",
+        "C-101A/B",
+        "E-103",
+        "E-105",
+        "H-1",
+    ]
+    assert list(args.energy_streams) == ["E-102", "C-101A/B", "E-103", "E-105", "H-1"]
+    assert args.energy_streams["H-1"] == {
+        "utility": "Fired Heat",
+        "hysys_utility_tag": "Fired Heat (1000)",
+        "needs_tag": True,
+        "hysys_name": "Q-H-1",
+    }
+    provisional = [d for d in args.defaults if d.get("provisional")]
+    assert [(d["unit"], d["rule"], d["kind"]) for d in provisional] == [
+        ("H-1", "utility_without_outlet", "heating")
+    ]
+    assert read_block(args.block).sha256 == read_block(basis.block).sha256
+
+
+def test_with_no_outlet_answered_each_heater_and_cooler_takes_the_provisional_utility(
+    tmp_path, sheet, utilities
+):
+    """Request 13 (a): no named stop before HYSYS; D0's own checks pass."""
+    unanswered = _sheet_with(tmp_path, sheet, _no_outlet_answered)
+    rows, dT_min = utilities
+    args = drv.d0_arguments(
+        _build(tmp_path), unanswered, basis=_basis(), utilities=rows, dT_min=dT_min
+    )
+    assert {u: e["utility"] for u, e in args.energy_streams.items()} == {
+        "E-102": "Refrigeration",
+        "C-101A/B": "Electricity",
+        "E-103": "Fired Heat",
+        "E-105": "Refrigeration",
+    }
+    assert {d["unit"]: d["rule"] for d in args.defaults} == {
+        "E-102": "utility_without_outlet",
+        "C-101A/B": "utility_by_temperature",
+        "E-103": "utility_without_outlet",
+        "E-105": "utility_without_outlet",
+    }
+    assert all(
+        d["provisional"] is True
+        for d in args.defaults
+        if d["rule"] == "utility_without_outlet"
+    )
+    unit_view, _ = crop_ir()
+    check_arguments(
+        read_block(args.block),
+        ir_graph(unit_view),
+        required=args.required,
+        package=args.package,
+        columns=args.columns,
+        energy_streams=args.energy_streams,
+    )
+
+
+def test_the_provisional_rule_serves_any_outlet_and_names_the_unit(utilities):
+    rows, _ = utilities
+    assert drv.utility_without_outlet(drv.HEATING, rows)[0] == "Fired Heat"
+    assert drv.utility_without_outlet(drv.COOLING, rows)[0] == "Refrigeration"
+    assert drv.utility_without_outlet(drv.POWER, rows)[0] == "Electricity"
+    no_fire = {k: v for k, v in rows.items() if k != "Fired Heat"}
+    assert drv.utility_without_outlet(drv.HEATING, no_fire)[0] == "HP Steam"
+    no_cold = {k: v for k, v in rows.items() if k != "Refrigeration"}
+    assert drv.utility_without_outlet(drv.COOLING, no_cold)[0] == "Cooling Water"
+    # a row whose utility needs a tag and gives none is passed over (D0 tags each stream)
+    untagged = {**rows, "Fired Heat": dataclasses.replace(rows["Fired Heat"], tag=None)}
+    assert drv.utility_without_outlet(drv.HEATING, untagged)[0] == "HP Steam"
+    cold_only = {
+        k: v for k, v in rows.items() if k in ("Cooling Water", "Refrigeration")
+    }
+    with pytest.raises(drv.NoUtility) as stop:
+        drv.utility_without_outlet(drv.HEATING, cold_only, unit="H-101")
+    assert stop.value.questions[0]["about"] == "H-101"
+
+
+def test_the_utility_rules_question_names_the_unit(utilities):
+    rows, dT_min = utilities
+    with pytest.raises(drv.NoUtility) as stop:
+        drv.utility_for(drv.COOLING, None, rows, dT_min, unit="E-105")
+    question = stop.value.questions[0]
+    assert question["about"] == "E-105" and question["kind"] == drv.COOLING
+
+
+@pytest.mark.parametrize(
+    ("edit", "unit"),
+    [
+        (lambda d: d["block"]["energy_streams"].append({"unit_id": "X-9"}), "X-9"),
+        (lambda d: d["block"]["energy_streams"].append({"unit_id": "V-102"}), "V-102"),
+        (
+            lambda d: d["block"].update(
+                energy_streams=[
+                    e for e in d["block"]["energy_streams"] if e["unit_id"] != "E-103"
+                ]
+            ),
+            "E-103",
+        ),
+    ],
+    ids=["not_in_the_build", "no_energy_port", "left_out"],
+)
+def test_the_block_and_the_build_agree_on_the_energy_units(
+    tmp_path, sheet, utilities, edit, unit
+):
+    rows, dT_min = utilities
+    with pytest.raises(drv.EnergyUnitsDiffer) as stop:
+        drv.d0_arguments(
+            _build(tmp_path), sheet, basis=_basis(edit), utilities=rows, dT_min=dT_min
+        )
+    assert [q["about"] for q in stop.value.questions] == [unit]

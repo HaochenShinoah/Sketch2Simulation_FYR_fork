@@ -567,6 +567,14 @@ def test_a_partial_condenser_gets_its_temperature_spec_made_and_the_start_pair_o
     ]
     reset = [x for x in lines if x["member"] == "Reset"]
     assert reset and reset[0]["block"] == "reset after the pre-round" and reset[0]["ok"]
+    # amendment 12, 12.2, item 1: the bind (seq 3 of the P4 run, a put inside a block)
+    # carries its read-back; the specification's Add writes no value and reads null
+    (bind,) = [x for x in lines if x["member"] == "SpecifiedStage"]
+    assert bind["value"] == "Condenser" and bind["read_back"] == "Condenser"
+    assert bind["read_back_ok"] is True
+    (add,) = [x for x in lines if x["member"] == "Specifications.Add"]
+    assert add["read_back"] is None and add["read_back_ok"] is None
+    assert [x["seq"] for x in lines] == sorted(x["seq"] for x in lines)
 
 
 def test_a_total_condenser_gets_its_type_written_with_the_solver_free():
@@ -699,8 +707,12 @@ def test_the_beds_come_from_the_last_reaction_step_with_the_d0_outlet(tmp_path):
     assert stg.beds_from_steps(tmp_path / "no steps", record) == []
 
 
-@pytest.mark.parametrize("volume", [None, 0.0, -1.0, float("nan"), float("inf"), True, "4"])
-def test_a_bed_volume_that_is_not_a_finite_number_above_zero_is_left_out(tmp_path, volume):
+@pytest.mark.parametrize(
+    "volume", [None, 0.0, -1.0, float("nan"), float("inf"), True, "4"]
+)
+def test_a_bed_volume_that_is_not_a_finite_number_above_zero_is_left_out(
+    tmp_path, volume
+):
     """A-S2's request of 2 Dec, 15:03: ``volume_m3`` stands in ``physical.json`` only as a
     finite number above 0 (``plain_base``'s folder check refuses any other value of the
     key); a bed whose read-back gave no volume keeps its other keys and loses this one."""
@@ -1148,3 +1160,67 @@ def test_a_final_pair_out_of_reach_at_a_held_reflux_ratio_ends_unsolved(chain):
     final = [r for r in rounds if r.get("action") == "final_pair"]
     assert final and final[0]["report"]["unconverged_columns"]
     assert [r["kind"] for r in result["repairs"]][-1] == "stop"
+
+
+# -- R-S1's request 13 (a), 2 December: the utility of a heater or cooler after the solve ---
+
+
+def _workbook_utilities():
+    from sketch2sim.optim.spec_loop import d0_driver
+
+    return d0_driver.utilities_from_workbook(loader.read_workbook(loader.TEMPLATE_PATH))
+
+
+PROVISIONAL = {
+    "rule": "utility_without_outlet",
+    "unit": "E-103",
+    "kind": "heating",
+    "utility": "Fired Heat",
+    "reason": "DEFAULT utility_without_outlet: provisional",
+    "provisional": True,
+}
+FIRED = {
+    "utility": "Fired Heat",
+    "hysys_utility_tag": "Fired Heat (1000)",
+    "needs_tag": True,
+    "hysys_name": "Q-E-103",
+}
+
+
+def test_a_provisional_utility_is_chosen_again_from_the_solved_outlet():
+    """D0 tagged the heater by the provisional rule (no outlet was answered before round
+    0); the export, which the cost reads, takes the rule on the solved outlet."""
+    rows, dT_min = _workbook_utilities()
+    entry = stg.energy_stream_entry(
+        "Q-E-103", FIRED, PROVISIONAL, [90.0], utilities=rows, dT_min=dT_min
+    )
+    assert entry["hysys_name"] == "Q-E-103" and entry["utility"] == "LP Steam"
+    assert "utility_by_temperature" in entry["rule"] and "Fired Heat" in entry["rule"]
+    cooler = {**PROVISIONAL, "unit": "E-105", "kind": "cooling"}
+    cold = stg.energy_stream_entry(
+        "Q-E-105", FIRED, cooler, [38.0], utilities=rows, dT_min=dT_min
+    )
+    assert cold["utility"] == "Refrigeration"
+    assert (
+        stg.energy_stream_entry(
+            "Q-E-105", FIRED, cooler, [60.0], utilities=rows, dT_min=dT_min
+        )["utility"]
+        == "Cooling Water"
+    )
+
+
+def test_an_answered_utility_passes_and_an_unread_outlet_keeps_the_provisional_one():
+    rows, dT_min = _workbook_utilities()
+    answered = {
+        "rule": "utility_by_temperature",
+        "unit": "E-103",
+        "utility": "LP Steam",
+    }
+    steam = {**FIRED, "utility": "LP Steam", "hysys_utility_tag": "LP Steam"}
+    assert stg.energy_stream_entry(
+        "Q-E-103", steam, answered, [90.0], utilities=rows, dT_min=dT_min
+    ) == {"hysys_name": "Q-E-103", "utility": "LP Steam"}
+    kept = stg.energy_stream_entry(
+        "Q-E-103", FIRED, PROVISIONAL, [None], utilities=rows, dT_min=dT_min
+    )
+    assert kept["utility"] == "Fired Heat" and "could not be read" in kept["rule"]

@@ -18,12 +18,21 @@ D0's arguments for a new case:
   product that the product stream comes from), and the stage count and feed stage of the
   answer sheet; a count answered "not given" takes ``case_basis.default_stages``, logged
   DEFAULT; a column with more than one feed is the named stop :class:`TwoColumnFeeds`;
-- ``energy_streams``: per unit with an energy port, its utility by the DEFAULT rule
-  :func:`utility_for` (``utility_by_temperature``), from the settings workbook's own
-  utility rows and ``sizing.dT_min_C``;
-- ``block``: the completion block of a case with no reaction and no recycle (no
-  substitution, no tear). A unit D0 would have to substitute (a fired heater, a reactor)
-  is the named stop :class:`UnsupportedUnit`.
+- ``energy_streams``: per unit of the basis block's ``energy_streams`` (code's part of
+  the block, made from the unit types after substitution), its utility by the DEFAULT
+  rule :func:`utility_for` (``utility_by_temperature``) from an answered outlet
+  temperature, with the settings workbook's own utility rows and ``sizing.dT_min_C``. A
+  heater or cooler whose outlet temperature is not answered (in the long order it is a
+  slot value of round 0, set after D0) takes the provisional rule
+  :func:`utility_without_outlet`; the export chooses its utility again with
+  :func:`utility_for` from the solved outlet (``stage.energy_stream_entry``; R-S1's
+  request 13 (a));
+- ``block``: the basis block's completion block as written, no key added and none
+  replaced, so that the D0 record's ``inputs.hashes.completion_block`` equals
+  ``read_block(<the basis block's block>).sha256`` (P3's pass rule; request 13 (b)). A
+  unit D0 would have to substitute (a fired heater, a reactor) and that the block does
+  not substitute is the named stop :class:`UnsupportedUnit`; the block's energy units and
+  the build's must agree (:class:`EnergyUnitsDiffer`).
 
 A named stop writes ``questions.json`` at the run folder's root (:func:`write_questions`)
 and raises :class:`D0DriverStop`; nothing is written into HYSYS.
@@ -188,6 +197,15 @@ class EnergyStreamPresent(D0DriverStop):
     gives one; D0 refuses a unit that holds one already."""
 
     code = "energy_stream_present"
+
+
+class EnergyUnitsDiffer(D0DriverStop):
+    """The basis block's ``energy_streams`` and the fork's build disagree: the block names
+    a unit the build lacks, or one whose type (after substitution) takes no energy
+    stream, or leaves out a unit whose type takes one and that holds none (D0 would build
+    it without its duty)."""
+
+    code = "energy_units_differ"
 
 
 # -- the fork's build, read by code ------------------------------------------------------------
@@ -615,8 +633,27 @@ class Utility:
     return_C: float | None
 
 
+PROVISIONAL_RULE = "utility_without_outlet"
+"""The rule name of a utility that D0 takes before the unit's outlet temperature is
+known (:func:`utility_without_outlet`); the export chooses it again."""
+
+
+def _utility_question(kind: str, unit: str | None, asked: str) -> dict[str, Any]:
+    return {
+        "id": f"q_utility_{unit}" if unit else f"q_utility_{kind}",
+        "about": unit or kind,
+        "kind": kind,
+        "asked": asked,
+    }
+
+
 def utility_for(
-    kind: str, outlet_C: float | None, utilities: Mapping[str, Utility], dT_min: float
+    kind: str,
+    outlet_C: float | None,
+    utilities: Mapping[str, Utility],
+    dT_min: float,
+    *,
+    unit: str | None = None,
 ) -> tuple[str, str]:
     """The DEFAULT rule ``utility_by_temperature`` (a rule, no constant of its own; the
     rows and ``dT_min`` are the settings workbook's): power takes Electricity; heating
@@ -624,7 +661,8 @@ def utility_for(
     outlet, else Fired Heat; cooling takes Cooling Water when the outlet lies at least
     ``dT_min`` above its supply temperature, and Refrigeration otherwise. It follows the
     outlet end of A-S2's ``screening_sizing.utility_for_duty`` (the costing checks the
-    inlet end too, at each solved point). Returns the utility and the reason."""
+    inlet end too, at each solved point). Returns the utility and the reason. A named
+    stop's question names ``unit`` when it is given (R-S1's request 13 (a))."""
     if kind == POWER:
         return (
             "Electricity",
@@ -632,14 +670,9 @@ def utility_for(
         )
     if outlet_C is None:
         raise NoUtility(
-            "no outlet temperature is answered, so no utility can be chosen",
-            [
-                {
-                    "id": "q_outlet_temperature",
-                    "about": kind,
-                    "asked": "the unit's outlet temperature",
-                }
-            ],
+            f"no outlet temperature is known for {unit or 'the unit'}, so no utility can"
+            " be chosen",
+            [_utility_question(kind, unit, "the unit's outlet temperature")],
         )
     if kind == HEATING:
         steams = sorted(
@@ -661,7 +694,14 @@ def utility_for(
                 "Fired Heat",
                 f"DEFAULT utility_by_temperature: no steam reaches {outlet_C} C + dT_min",
             )
-        raise NoUtility(f"no heating utility reaches {outlet_C} C", [])
+        raise NoUtility(
+            f"no heating utility reaches {outlet_C} C",
+            [
+                _utility_question(
+                    kind, unit, "a heating utility of the settings workbook"
+                )
+            ],
+        )
     cw = utilities.get("Cooling Water")
     if cw is not None and cw.supply_C is not None and outlet_C - cw.supply_C >= dT_min:
         return "Cooling Water", (
@@ -673,7 +713,56 @@ def utility_for(
             "Refrigeration",
             "DEFAULT utility_by_temperature: cooling water cannot reach the outlet",
         )
-    raise NoUtility(f"no cooling utility reaches {outlet_C} C", [])
+    raise NoUtility(
+        f"no cooling utility reaches {outlet_C} C",
+        [_utility_question(kind, unit, "a cooling utility of the settings workbook")],
+    )
+
+
+def _taggable(row: Utility | None) -> bool:
+    """D0 tags each energy stream whose utility needs a tag (``check_arguments``, point
+    3): a row that needs one and gives none cannot be D0's."""
+    return row is not None and (not row.needs_tag or bool(row.tag))
+
+
+def utility_without_outlet(
+    kind: str, utilities: Mapping[str, Utility], *, unit: str | None = None
+) -> tuple[str, str]:
+    """The DEFAULT rule ``utility_without_outlet`` for a heater or cooler whose outlet
+    temperature is not answered: in the long order it is a slot value of round 0, set
+    after D0, and D0 needs a utility for each energy stream it adds
+    (``completion_run.check_arguments``, point 3). It takes the utility of the settings
+    workbook that serves any outlet: heating Fired Heat, else the steam row of the highest
+    supply temperature; cooling Refrigeration, else Cooling Water; a row that D0 cannot tag
+    is passed over. The choice is provisional: the export takes :func:`utility_for` on
+    the solved outlet temperature, which the cost reads (``stage.energy_stream_entry``).
+    Power takes Electricity, as in :func:`utility_for`. R-S1's request 13 (a)."""
+    if kind == POWER:
+        return utility_for(POWER, None, utilities, 0.0)
+    if kind == HEATING:
+        steams = sorted(
+            (
+                u
+                for u in utilities.values()
+                if u.name.endswith("Steam") and u.supply_C is not None
+            ),
+            key=lambda u: -u.supply_C,
+        )
+        candidates = [utilities.get("Fired Heat"), *steams]
+    else:
+        candidates = [utilities.get("Refrigeration"), utilities.get("Cooling Water")]
+    for row in candidates:
+        if _taggable(row):
+            return row.name, (
+                f"DEFAULT {PROVISIONAL_RULE}: no outlet temperature is answered before"
+                f" round 0, so D0 takes the {kind} utility that serves any outlet"
+                f" ({row.name}), provisional until the export chooses by the solved"
+                " outlet (utility_by_temperature)"
+            )
+    raise NoUtility(
+        f"the settings workbook has no {kind} utility that D0 can tag",
+        [_utility_question(kind, unit, f"a {kind} utility row with its HYSYS tag")],
+    )
 
 
 def utilities_from_workbook(content: Any) -> tuple[dict[str, Utility], float]:
@@ -785,11 +874,13 @@ def d0_arguments(
     dT_min: float,
 ) -> D0Arguments:
     """D0's arguments for a case, or a named stop. The package, the components, each
-    column's stage count and feed stage, the substitutions and the tears come from the
-    basis block, never from the sheet (``STRUCTURE.md`` 4.3); the sheet gives the product,
-    its component, and the outlet temperatures that the utility rule reads. A unit of a
-    type that D0 builds only by a substitution (a reactor, a fired heater) needs its
-    entry in the block's ``substitute_units``; else it is a named stop by type."""
+    column's stage count and feed stage, the substitutions, the tears and the units that
+    take an energy stream come from the basis block, never from the sheet
+    (``STRUCTURE.md`` 4.3), and the block goes to D0 as written; the sheet gives the
+    product, its component, and any outlet temperature that the utility rule reads (a
+    heater or cooler without one takes :func:`utility_without_outlet`). A unit of a type
+    that D0 builds only by a substitution (a reactor, a fired heater) needs its entry in
+    the block's ``substitute_units``; else it is a named stop by type."""
     block = json.loads(json.dumps(basis.block))
     substituted = {
         str(e.get("unit_id"))
@@ -829,11 +920,9 @@ def d0_arguments(
                 }
             ],
         )
-    attached = sorted(
-        k
-        for k in build.energy
-        if k in build.units and build.units[k].type in ENERGY_TYPES
-    )
+    energy_units = block_energy_units(block)
+    _check_energy_units(build, block, energy_units)
+    attached = sorted(k for k in build.energy if k in energy_units)
     if attached:
         raise EnergyStreamPresent(
             f"the fork's build attached an energy stream to {attached}; D0 attaches them itself and refuses a unit that holds one",
@@ -896,14 +985,17 @@ def d0_arguments(
             "feed_stage": int(given["hysys_feed_stage"]),
         }
     energy_streams: dict[str, dict[str, Any]] = {}
-    for key, unit in build.units.items():
-        if unit.type not in ENERGY_TYPES:
-            continue
-        kind = KIND_OF_TYPE[unit.type]
+    for key in energy_units:
+        kind = KIND_OF_TYPE[type_after_substitution(build, block, key)]
         outlet = (
             answered_outlet_temperature(sheet, build, key) if kind != POWER else None
         )
-        name, reason = utility_for(kind, outlet, utilities, dT_min)
+        if kind != POWER and outlet is None:
+            name, reason = utility_without_outlet(kind, utilities, unit=key)
+            rule: dict[str, Any] = {"rule": PROVISIONAL_RULE, "kind": kind}
+        else:
+            name, reason = utility_for(kind, outlet, utilities, dT_min, unit=key)
+            rule = {"rule": "utility_by_temperature"}
         row = utilities.get(name)
         energy_streams[key] = {
             "utility": name,
@@ -913,29 +1005,87 @@ def d0_arguments(
             else name != "Electricity",
             "hysys_name": energy_name(key),
         }
-        defaults.append(
-            {
-                "rule": "utility_by_temperature",
-                "unit": key,
-                "utility": name,
-                "reason": reason,
-            }
-        )
-    block["energy_streams"] = [{"unit_id": key} for key in energy_streams]
-    block.setdefault("substitute_units", [])
-    block.setdefault("tears", [])
-    block.setdefault(
-        "preflight",
-        [
-            "no column with external condenser or reboiler units",
-            "no unattached streams",
-            "every product and reaction species in the package",
-            "every tear cuts a cycle of the IR graph",
-        ],
-    )
+        defaults.append({**rule, "unit": key, "utility": name, "reason": reason})
+        if rule["rule"] == PROVISIONAL_RULE:
+            defaults[-1]["provisional"] = True
+    # the block goes to D0 as the basis block wrote it: no key added or replaced, so
+    # that P3's hash rule holds (R-S1's request 13 (b))
     return D0Arguments(
         block, required, package, columns, energy_streams, defaults, list(build.writes)
     )
+
+
+def block_energy_units(block: Mapping[str, Any]) -> list[str]:
+    """The unit ids of the block's ``energy_streams``, in its order (code's part of the
+    basis block, ``STRUCTURE.md`` 4.3)."""
+    return [
+        str(entry.get("unit_id"))
+        for entry in block.get("energy_streams") or []
+        if isinstance(entry, Mapping)
+    ]
+
+
+def type_after_substitution(
+    build: ForkBuild, block: Mapping[str, Any], unit: str
+) -> str | None:
+    """A unit's HYSYS type as D0 builds it: the one type of its ``substitute_units``
+    entry's ``to`` (a list, or a name), else the fork's type; None for a unit the block
+    replaces by several objects or that the build lacks."""
+    for entry in block.get("substitute_units") or []:
+        if isinstance(entry, Mapping) and str(entry.get("unit_id")) == unit:
+            to = entry.get("to")
+            names = [to] if isinstance(to, str) else list(to or [])
+            return str(names[0]) if len(names) == 1 else None
+    found = build.units.get(unit)
+    return found.type if found is not None else None
+
+
+def _check_energy_units(
+    build: ForkBuild, block: Mapping[str, Any], energy_units: Sequence[str]
+) -> None:
+    """The block's energy units against the build: each is a unit of the build whose
+    type after substitution takes an energy stream, and each unit of such a type is
+    among them unless the fork's build attached one already (:class:`EnergyUnitsDiffer`;
+    :class:`EnergyStreamPresent` stops a unit in both)."""
+    questions = []
+    for unit in energy_units:
+        if unit not in build.units:
+            why = "the fork's build has no unit of this id"
+        elif type_after_substitution(build, block, unit) not in ENERGY_TYPES:
+            why = (
+                f"its type after substitution, {type_after_substitution(build, block, unit)!r},"
+                " takes no energy stream"
+            )
+        else:
+            continue
+        questions.append(
+            {
+                "id": f"q_energy_unit_{unit}",
+                "about": unit,
+                "asked": "an energy_streams entry that the build's unit types give",
+                "why": why,
+            }
+        )
+    for unit in build.units:
+        if (
+            type_after_substitution(build, block, unit) in ENERGY_TYPES
+            and unit not in energy_units
+            and unit not in build.energy
+        ):
+            questions.append(
+                {
+                    "id": f"q_energy_unit_{unit}",
+                    "about": unit,
+                    "asked": "an energy_streams entry for this unit",
+                    "why": "its type takes an energy stream and the block gives it none",
+                }
+            )
+    if questions:
+        raise EnergyUnitsDiffer(
+            "the basis block's energy_streams and the fork's build disagree on "
+            + ", ".join(q["about"] for q in questions),
+            questions,
+        )
 
 
 def _column_answer(sheet: AnswerSheet, key: str, build: ForkBuild) -> Mapping[str, Any]:

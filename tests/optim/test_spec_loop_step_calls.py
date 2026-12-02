@@ -1,0 +1,784 @@
+"""H4: the calls of R-S1's steps in the long order (``spec_loop/step_calls.py``).
+
+Stand-in modules with the signatures of R-S1's ``reaction_step`` and ``recycle_step``
+record each call. The tests against R-S1's real modules skip on a tree that lacks them
+(B-S1's branch); on an integrated tree they run. The flowsheet of the D0 record below is
+invented (a mixer, a reactor, a flash, a tee, a column, two Recycles); it holds no name
+or number of a case. No test starts HYSYS.
+"""
+
+from __future__ import annotations
+
+import ast
+import copy
+import importlib
+import inspect
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sketch2sim.optim.hysys.com_facts import load_registry
+from sketch2sim.optim.spec_loop import step_calls as sc
+
+from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse guard
+
+
+def _real(name: str) -> Any:
+    try:
+        return importlib.import_module(f"sketch2sim.optim.{name}")
+    except ImportError:
+        return None
+
+
+REAL_REACTION = _real("reaction_step")
+REAL_RECYCLE = _real("recycle_step")
+STEPS_ON_TREE = REAL_REACTION is not None and REAL_RECYCLE is not None
+needs_steps = pytest.mark.skipif(
+    not STEPS_ON_TREE,
+    reason="R-S1's reaction_step and recycle_step are not on this tree",
+)
+
+# -- an invented D0 record ---------------------------------------------------------------
+D0 = {
+    "component_order": ["A", "B", "C"],
+    "completion": {
+        "substitute_units": [
+            {
+                "unit_id": "RX",
+                "objects": [
+                    {
+                        "hysys_name": "RX-1",
+                        "type": "pfreactorop",
+                        "feeds": ["m1"],
+                        "products": ["r1"],
+                    }
+                ],
+            }
+        ],
+        "tears": [
+            {"stream_id": "t1", "recycle_unit": "RCY-1"},
+            {"stream_id": "t2", "recycle_unit": "RCY-2"},
+        ],
+    },
+    "handle_table": {
+        "units": {
+            "RCY-1": {
+                "type": "recycle",
+                "hysys_name": "RCY-1",
+                "estimate": {"hysys_name": "est1"},
+                "inlet": "in1",
+                "tear_stream": "t1",
+            },
+            "RCY-2": {
+                "type": "recycle",
+                "hysys_name": "RCY-2",
+                "estimate": {"hysys_name": "est2"},
+                "inlet": "in2",
+                "tear_stream": "t2",
+            },
+        }
+    },
+    "structure_operations": {
+        "MIX": {
+            "type": "mixerop",
+            "feeds": ["feed", "est1", "est2"],
+            "products": ["m1"],
+        },
+        "RX-1": {"type": "pfreactorop", "feeds": ["m1"], "products": ["r1"]},
+        "SEP": {"type": "flashtank", "feeds": ["r1"], "products": ["vap", "liq"]},
+        "TEE": {"type": "teeop", "feeds": ["vap"], "products": ["in1", "purge"]},
+        "COL": {"type": "distillation", "feeds": ["liq"], "products": ["top", "in2"]},
+    },
+    "columns": {"COL": {"hysys_name": "COL"}},
+}
+REACTIONS: tuple = ()
+LIMITS = ("a limit",)
+
+
+def _bed(name: str, **over: Any) -> dict[str, Any]:
+    bed = {
+        "name": name,
+        "inlet": "in",
+        "outlet": "out",
+        "solved": True,
+        "met": True,
+        "volume_m3": 2.0,
+        "diameter_m": 1.0,
+        "tubes": 1,
+        "void_fraction": 1.0,
+        "outlet_temperature_C": 300.0,
+        "conversion": 0.5,
+        "trials": [{"length_m": 2.5}],
+    }
+    bed.update(over)
+    return bed
+
+
+def _reaction_record(beds=None, *, met=True, sizings_met=None, error=None):
+    if error is not None:
+        return {
+            "step": "reaction",
+            "params": {},
+            "result": None,
+            "ok": False,
+            "seconds": 0.1,
+            "error": error,
+        }
+    result: dict[str, Any] = {
+        "beds": [_bed("RX-1")] if beds is None else beds,
+        "met": met,
+    }
+    if sizings_met is not None:
+        result["sizings_met"] = sizings_met
+    return {
+        "step": "reaction",
+        "params": {},
+        "result": result,
+        "ok": bool(met),
+        "seconds": 0.1,
+        "error": None,
+    }
+
+
+def _close_record(
+    recycle="RCY-2", state="converged", others=None, columns=None, error=None
+):
+    if error is not None:
+        return {
+            "step": "recycle",
+            "mode": "close",
+            "params": {"recycle": recycle},
+            "result": None,
+            "ok": False,
+            "seconds": 0.1,
+            "error": error,
+        }
+    return {
+        "step": "recycle",
+        "mode": "close",
+        "params": {"recycle": recycle},
+        "result": {
+            "recycle": recycle,
+            "state": state,
+            "others": {"RCY-1": "converged"} if others is None else others,
+            "columns_converged": {"COL": True} if columns is None else columns,
+        },
+        "ok": True,
+        "seconds": 0.1,
+        "error": None,
+    }
+
+
+# -- stand-ins of R-S1's modules, with their signatures ------------------------------------
+class StandinReaction:
+    STEP = "reaction"
+
+    def __init__(self, record=None, problems=()):
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.record = _reaction_record() if record is None else record
+        self.problems = list(problems)
+
+    def check_params(
+        self,
+        params,
+        d0_record,
+        reactions,
+        *,
+        defaults=None,
+        mode="build",
+        max_passes=None,
+    ):
+        self.calls.append(
+            ("check_params", {"params": params, "mode": mode, "max_passes": max_passes})
+        )
+        return list(self.problems)
+
+    def run(
+        self,
+        block,
+        d0_record,
+        reactions,
+        params,
+        *,
+        limits=(),
+        defaults=None,
+        clock=time.monotonic,
+        mode="build",
+        max_passes=None,
+    ):
+        self.calls.append(
+            (
+                "run",
+                {
+                    "block": block,
+                    "d0_record": d0_record,
+                    "reactions": reactions,
+                    "params": params,
+                    "limits": limits,
+                    "mode": mode,
+                    "max_passes": max_passes,
+                },
+            )
+        )
+        return copy.deepcopy(self.record)
+
+
+class StandinRecycle:
+    STEP = "recycle"
+    COLD_SEED = "a sentinel for the cold seed"
+
+    def __init__(self, record=None, problems=(), plan=None):
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.record = _close_record() if record is None else record
+        self.problems = list(problems)
+        self.plan = plan or {"without_column": ["RCY-1"], "through_column": ["RCY-2"]}
+
+    def recycles(self, d0_record):
+        return {
+            uid: {"hysys_name": u["hysys_name"]}
+            for uid, u in d0_record["handle_table"]["units"].items()
+            if u.get("type") == "recycle"
+        }
+
+    def check_params(self, mode, params, d0_record, *, defaults=None):
+        self.calls.append(("check_params", {"mode": mode, "params": params}))
+        return list(self.problems)
+
+    def seed(
+        self,
+        block,
+        d0_record,
+        params,
+        *,
+        defaults=None,
+        held_by_caller=False,
+        clock=time.monotonic,
+    ):
+        self.calls.append(
+            (
+                "seed",
+                {"block": block, "params": params, "held_by_caller": held_by_caller},
+            )
+        )
+        return {"step": "recycle", "mode": "seed", "params": params, "ok": True}
+
+    def close(self, block, d0_record, params, *, defaults=None, clock=time.monotonic):
+        self.calls.append(("close", {"block": block, "params": params}))
+        return copy.deepcopy(self.record)
+
+    def closing_order(self, d0_record, order=None):
+        self.calls.append(("closing_order", {"order": order}))
+        return {
+            "order": list(order or []),
+            "without_column": list(self.plan["without_column"]),
+            "through_column": list(self.plan["through_column"]),
+            "loops": {},
+        }
+
+    def loop_through_column(self, d0_record, recycle, *, closed=()):
+        self.calls.append(
+            ("loop_through_column", {"recycle": recycle, "closed": closed})
+        )
+        return recycle in self.plan["through_column"]
+
+
+class Block:
+    """A stand-in of the door's block: it records its calls, holds and releases."""
+
+    def __init__(self, case=None, hold_no=0):
+        self.case = case
+        self.hold_no = hold_no
+        self.events: list[str] = []
+        self.calls: list[tuple[str, str, str, str]] = []
+
+    def hold(self):
+        self.events.append("hold")
+        self.hold_no = 1
+        return 1
+
+    def release(self):
+        self.events.append("release")
+        self.hold_no = 0
+        return {"seconds": 0.0}
+
+    def wait_idle(self):
+        self.events.append("wait_idle")
+        return {"seconds": 0.0}
+
+    def call(self, label, fn, record):
+        """As the door resolves a call: the record's kind, member and access, else the
+        label read as a registry id (``<kind>.<member>.<access>[.<n>]``)."""
+        out = dict(record)
+        if not all(out.get(k) for k in ("object_kind", "member", "access")):
+            parts = label.split(".")
+            if parts[-1].isdigit():
+                parts = parts[:-1]
+            out.setdefault("object_kind", parts[0])
+            out.setdefault("member", ".".join(parts[1:-1]))
+            out.setdefault("access", parts[-1])
+        self.calls.append((label, out["object_kind"], out["member"], out["access"]))
+        return fn()
+
+
+class Opener:
+    """The stage's ``open_block``: one stand-in block per call, by step name."""
+
+    def __init__(self):
+        self.names: list[str] = []
+        self.blocks: list[Block] = []
+
+    def __call__(self, name):
+        @contextmanager
+        def opened():
+            block = Block()
+            self.names.append(name)
+            self.blocks.append(block)
+            yield block
+
+        return opened()
+
+
+def _steps(part, *, reaction=None, recycle=None, closed=None, opener=None):
+    opener = opener or Opener()
+    reaction = reaction or StandinReaction()
+    recycle = recycle or StandinRecycle()
+    kwargs = {} if closed is None else {"closed": closed}
+    steps = sc.make_steps(
+        opener,
+        D0,
+        REACTIONS,
+        LIMITS,
+        reaction=reaction,
+        recycle=recycle,
+        part=part,
+        **kwargs,
+    )
+    return steps, opener, reaction, recycle
+
+
+# -- the module ----------------------------------------------------------------------------
+def test_the_module_imports_no_step_module():
+    tree = ast.parse(Path(sc.__file__).read_text(encoding="utf-8"))
+    names = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names += [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names += [node.module or ""] + [a.name for a in node.names]
+    assert not [n for n in names if "reaction_step" in n or "recycle_step" in n]
+
+
+# -- round 0's seed ------------------------------------------------------------------------
+def test_the_seed_runs_under_the_callers_hold_and_holds_nothing():
+    recycle = StandinRecycle()
+    block = Block(hold_no=3)
+    estimate = {"T_C": 40.0, "P_kPa": 300.0}
+    record = sc.seed_round0(
+        block, D0, {"RCY-1": estimate, "RCY-2": "cold_seed"}, recycle=recycle
+    )
+    [(name, call)] = recycle.calls
+    assert name == "seed" and call["block"] is block
+    assert call["held_by_caller"] is True
+    assert call["params"] == {
+        "estimates": {"RCY-1": estimate, "RCY-2": recycle.COLD_SEED}
+    }
+    assert block.events == [] and block.hold_no == 3
+    assert record == {
+        "step": "recycle",
+        "mode": "seed",
+        "params": call["params"],
+        "ok": True,
+    }
+
+
+def test_a_recycle_without_an_entry_is_left_to_hysys():
+    recycle = StandinRecycle()
+    sc.seed_round0(Block(hold_no=1), D0, {"RCY-2": "cold_seed"}, recycle=recycle)
+    assert recycle.calls[0][1]["params"] == {"estimates": {"RCY-2": recycle.COLD_SEED}}
+    sc.seed_round0(Block(hold_no=1), D0, None, recycle=recycle)
+    assert recycle.calls[1][1]["params"] == {"estimates": {}}
+
+
+def test_the_seed_refuses_a_block_that_holds_no_solver():
+    recycle = StandinRecycle()
+    with pytest.raises(sc.StepCallError, match="hold"):
+        sc.seed_round0(Block(hold_no=0), D0, {}, recycle=recycle)
+    with pytest.raises(sc.StepCallError):
+        sc.seed_round0(Block(hold_no=1), D0, ["RCY-1"], recycle=recycle)
+    assert recycle.calls == []
+
+
+# -- the closing order of parts 5 and 8 -----------------------------------------------------
+def test_the_closing_order_defaults_to_the_d0_records_tears():
+    recycle = StandinRecycle()
+    assert sc.closing_order(D0, None, recycle=recycle) == (["RCY-1"], ["RCY-2"])
+    assert sc.closing_order(D0, [], recycle=recycle) == (["RCY-1"], ["RCY-2"])
+    assert [c[1]["order"] for c in recycle.calls] == [None, None]
+
+
+def test_the_closing_order_follows_the_basis_blocks_tears():
+    recycle = StandinRecycle()
+    tears = [
+        {"stream_id": "t2", "recycle_unit": "RCY-2"},
+        {"stream_id": "t1", "recycle_unit": "RCY-1"},
+    ]
+    without, through = sc.closing_order(D0, tears, recycle=recycle)
+    assert (without, through) == (["RCY-1"], ["RCY-2"])
+    assert isinstance(without, list) and isinstance(through, list)
+    sc.closing_order(D0, ["RCY-1", "RCY-2"], recycle=recycle)
+    assert [c[1]["order"] for c in recycle.calls] == [
+        ["RCY-2", "RCY-1"],
+        ["RCY-1", "RCY-2"],
+    ]
+
+
+def test_the_closing_order_refuses_bad_tears():
+    recycle = StandinRecycle()
+    for bad in ([{"stream_id": "t1"}], [7], "RCY-1", [{"recycle_unit": ""}]):
+        with pytest.raises(sc.StepCallError):
+            sc.closing_order(D0, bad, recycle=recycle)
+    with pytest.raises(sc.StepCallError, match="RCY-2"):
+        sc.closing_order(D0, [{"recycle_unit": "RCY-1"}], recycle=recycle)
+    assert recycle.calls == []
+
+
+# -- the reaction parts --------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("part", "mode", "max_passes"),
+    [
+        ("reaction", "build", None),
+        ("reaction_resize", "closed_loop", 1),
+        ("reaction_closed", "closed_loop", None),
+    ],
+)
+def test_each_reaction_part_calls_its_mode(part, mode, max_passes):
+    record = _reaction_record(sizings_met=True)
+    steps, opener, reaction, recycle = _steps(part, reaction=StandinReaction(record))
+    assert set(steps) == {"reaction"}
+    params = {"trial_budget": 3}
+    out, ok = steps["reaction"](params)
+    assert out == record and ok is True
+    assert opener.names == ["reaction"]
+    [check, run] = reaction.calls
+    assert check == (
+        "check_params",
+        {"params": params, "mode": mode, "max_passes": max_passes},
+    )
+    assert run[0] == "run" and run[1]["block"] is opener.blocks[0]
+    assert run[1]["d0_record"] is D0 and run[1]["reactions"] is REACTIONS
+    assert run[1]["params"] == params and tuple(run[1]["limits"]) == LIMITS
+    assert (run[1]["mode"], run[1]["max_passes"]) == (mode, max_passes)
+    assert recycle.calls == []
+
+
+def test_refused_parameters_open_no_block():
+    reaction = StandinReaction(problems=["trial_budget: a whole number"])
+    steps, opener, _, _ = _steps("reaction_resize", reaction=reaction)
+    out, ok = steps["reaction"]({"trial_budget": 0})
+    assert ok is False and opener.names == []
+    assert [c[0] for c in reaction.calls] == ["check_params"]
+    assert out["step"] == "reaction" and out["result"] is None and out["ok"] is False
+    assert out["error"]["class"] == "refused"
+    assert out["error"]["problems"] == ["trial_budget: a whole number"]
+    assert out["error"]["fatal"] is False and out["error"]["case_changed"] is False
+    assert (out["error"]["mode"], out["error"]["max_passes"]) == ("closed_loop", 1)
+
+
+def test_the_build_part_passes_when_every_bed_is_solved_and_met():
+    two = [_bed("RX-1"), _bed("RX-2")]
+    assert sc.step_ok("reaction", _reaction_record(two))[0] is True
+    unsolved = [_bed("RX-1"), _bed("RX-2", solved=False)]
+    assert sc.step_ok("reaction", _reaction_record(unsolved))[0] is False
+    assert sc.step_ok("reaction", _reaction_record(two, met=False))[0] is False
+    assert sc.step_ok("reaction", _reaction_record([]))[0] is False
+    stop = {"class": "stop", "problems": ["a question"]}
+    ok, detail = sc.step_ok("reaction", _reaction_record(error=stop))
+    assert ok is False and detail["error"] == "stop"
+
+
+def test_the_one_pass_part_reads_each_beds_own_sizing():
+    beds = [_bed("RX-1", met=False), _bed("RX-2")]
+    record = _reaction_record(beds, met=False, sizings_met=True)
+    ok, detail = sc.step_ok("reaction_resize", record)
+    assert ok is True and detail["sizings_met"] is True
+    record = _reaction_record(beds, met=True, sizings_met=False)
+    assert sc.step_ok("reaction_resize", record)[0] is False
+    unsolved = [_bed("RX-1", solved=False), _bed("RX-2")]
+    record = _reaction_record(unsolved, met=False, sizings_met=True)
+    assert sc.step_ok("reaction_resize", record)[0] is False
+
+
+def test_the_closed_loop_part_reads_the_end_snapshot():
+    assert sc.step_ok("reaction_closed", _reaction_record(met=True))[0] is True
+    record = _reaction_record(met=False, sizings_met=True)
+    assert sc.step_ok("reaction_closed", record)[0] is False
+
+
+# -- the recycle parts ---------------------------------------------------------------------
+def test_a_recycle_part_closes_its_own_recycle():
+    steps, opener, reaction, recycle = _steps("recycle:RCY-2", closed=["RCY-1"])
+    assert set(steps) == {"recycle"}
+    out, ok = steps["recycle"]({"max_iterations": 20})
+    assert ok is True and out == recycle.record
+    assert opener.names == ["recycle"]
+    params = {"recycle": "RCY-2", "max_iterations": 20}
+    assert recycle.calls == [
+        ("check_params", {"mode": "close", "params": params}),
+        ("close", {"block": opener.blocks[0], "params": params}),
+    ]
+    assert reaction.calls == []
+
+
+def test_a_recycle_part_refuses_another_recycle():
+    steps, opener, _, recycle = _steps("recycle:RCY-2", closed=["RCY-1"])
+    out, ok = steps["recycle"]({"recycle": "RCY-1"})
+    assert ok is False and opener.names == []
+    assert out["step"] == "recycle" and out["mode"] == "close"
+    assert out["error"]["class"] == "refused"
+    assert any("RCY-2" in p for p in out["error"]["problems"])
+    assert [c[0] for c in recycle.calls] == ["check_params"]
+
+
+def test_a_recycle_part_passes_when_it_and_every_earlier_one_converged():
+    good = _close_record()
+    assert sc.step_ok("recycle:RCY-2", good, closed=["RCY-1"])[0] is True
+    earlier_open = _close_record(others={"RCY-1": "unconverged"})
+    ok, detail = sc.step_ok("recycle:RCY-2", earlier_open, closed=["RCY-1"])
+    assert ok is False and detail["earlier"] == {"RCY-1": "unconverged"}
+    assert sc.step_ok("recycle:RCY-2", earlier_open, closed=[])[0] is True
+    column_lost = _close_record(columns={"COL": False})
+    assert sc.step_ok("recycle:RCY-2", column_lost, closed=["RCY-1"])[0] is False
+    at_cap = _close_record(state="max_iterations")
+    assert sc.step_ok("recycle:RCY-2", at_cap, closed=["RCY-1"])[0] is False
+    other = _close_record(recycle="RCY-1")
+    assert sc.step_ok("recycle:RCY-2", other, closed=[])[0] is False
+    failed = _close_record(error={"class": "stop", "problems": ["x"]})
+    assert sc.step_ok("recycle:RCY-2", failed, closed=[])[0] is False
+
+
+def test_a_recycle_parts_earlier_recycles_default_to_the_closing_order():
+    for part, earlier in (("recycle:RCY-1", []), ("recycle:RCY-2", ["RCY-1"])):
+        record = _close_record(
+            recycle=part.split(":", 1)[1], others={"RCY-1": "unconverged"}
+        )
+        steps, _, _, recycle = _steps(part, recycle=StandinRecycle(record))
+        out, ok = steps["recycle"]({})
+        assert ok is (not earlier), part
+        assert recycle.calls[0] == ("closing_order", {"order": None})
+
+
+def test_other_parts_have_no_step_of_r_s1_and_unknown_parts_are_refused():
+    for part in (
+        "round0",
+        "column_start",
+        "open_loop",
+        "column_final",
+        "column",
+        "done",
+    ):
+        assert _steps(part)[0] == {}
+        assert (
+            sc.make_checks(
+                D0,
+                REACTIONS,
+                reaction=StandinReaction(),
+                recycle=StandinRecycle(),
+                part=part,
+            )
+            == {}
+        )
+    for part in ("reactions", "recycle:", "recycle:RCY-9", ""):
+        with pytest.raises(sc.StepCallError):
+            _steps(part)
+    with pytest.raises(sc.StepCallError):
+        sc.step_ok("column_final", {})
+
+
+def test_the_checks_are_the_steps_checks():
+    reaction = StandinReaction(problems=["a problem"])
+    checks = sc.make_checks(
+        D0,
+        REACTIONS,
+        reaction=reaction,
+        recycle=StandinRecycle(),
+        part="reaction_resize",
+    )
+    assert set(checks) == {"reaction"}
+    assert checks["reaction"]({"trial_budget": 2}) == ["a problem"]
+    assert reaction.calls == [
+        (
+            "check_params",
+            {"params": {"trial_budget": 2}, "mode": "closed_loop", "max_passes": 1},
+        )
+    ]
+    recycle = StandinRecycle()
+    checks = sc.make_checks(
+        D0,
+        REACTIONS,
+        reaction=StandinReaction(),
+        recycle=recycle,
+        part="recycle:RCY-1",
+    )
+    assert set(checks) == {"recycle"}
+    assert checks["recycle"]({}) == []
+    assert checks["recycle"]({"recycle": "RCY-2"}) != []
+    assert recycle.calls[0] == (
+        "check_params",
+        {"mode": "close", "params": {"recycle": "RCY-1"}},
+    )
+
+
+# -- the beds of physical.json -------------------------------------------------------------
+def test_the_beds_of_physical_json_are_the_last_results_beds_unchanged():
+    first = _reaction_record([_bed("RX-1", volume_m3=1.0)])
+    last = _reaction_record(
+        [_bed("RX-1", volume_m3=3.0), _bed("RX-2", volume_m3=4.0, sizing_met=True)]
+    )
+    refused = _reaction_record(error={"class": "refused", "problems": ["p"]})
+    beds = sc.last_beds([first, last, refused, _close_record()])
+    assert beds == last["result"]["beds"]
+    assert beds[0] is not last["result"]["beds"][0]
+    nested = {"step": "reaction", "n": 4, "result": last, "ok": True, "error": None}
+    assert sc.last_beds([first, nested]) == last["result"]["beds"]
+    assert sc.last_beds([]) == []
+    broken = _reaction_record([{k: v for k, v in _bed("RX-1").items() if k != "tubes"}])
+    with pytest.raises(sc.StepCallError, match="tubes"):
+        sc.last_beds([broken])
+
+
+# -- against R-S1's real modules (skipped on a tree that lacks them) -------------------------
+def _parameters(fn):
+    return [
+        (p.name, p.kind, p.default) for p in inspect.signature(fn).parameters.values()
+    ]
+
+
+@needs_steps
+def test_the_standins_have_r_s1s_signatures():
+    pairs = [
+        (StandinReaction().run, REAL_REACTION.run),
+        (StandinReaction().check_params, REAL_REACTION.check_params),
+        (StandinRecycle().seed, REAL_RECYCLE.seed),
+        (StandinRecycle().close, REAL_RECYCLE.close),
+        (StandinRecycle().closing_order, REAL_RECYCLE.closing_order),
+        (StandinRecycle().loop_through_column, REAL_RECYCLE.loop_through_column),
+        (StandinRecycle().check_params, REAL_RECYCLE.check_params),
+        (StandinRecycle().recycles, REAL_RECYCLE.recycles),
+    ]
+    for standin, real in pairs:
+        assert _parameters(standin) == _parameters(real), real.__name__
+    assert REAL_RECYCLE.COLD_SEED == sc.COLD_SEED_ANSWER
+    assert (REAL_REACTION.STEP, REAL_RECYCLE.STEP) == ("reaction", "recycle")
+
+
+@needs_steps
+def test_the_real_closing_order_splits_the_invented_loops():
+    assert sc.closing_order(D0, None, recycle=REAL_RECYCLE) == (["RCY-1"], ["RCY-2"])
+    tears = D0["completion"]["tears"][::-1]
+    assert sc.closing_order(D0, tears, recycle=REAL_RECYCLE) == (["RCY-1"], ["RCY-2"])
+    assert REAL_RECYCLE.loop_through_column(D0, "RCY-2", closed=["RCY-1"]) is True
+
+
+class _Value:
+    def __init__(self, value):
+        self.value = value
+
+    def SetValue(self, value, unit):  # noqa: N802 - the COM name
+        self.value = value
+
+    def GetValue(self, unit):  # noqa: N802 - the COM name
+        return self.value
+
+
+class _Fractions:
+    def __init__(self, stream):
+        self.stream = stream
+
+    def SetValues(self, values, unit):  # noqa: N802 - the COM name
+        self.stream.fractions = list(values)
+
+
+class _Stream:
+    def __init__(self, T=-32767.0, P=-32767.0, F=-32767.0, fractions=None):
+        self.Temperature = _Value(T)
+        self.Pressure = _Value(P)
+        self.MolarFlow = _Value(F)
+        self.fractions = [-32767.0] * 3 if fractions is None else list(fractions)
+        self.ComponentMolarFraction = _Fractions(self)
+
+    @property
+    def ComponentMolarFractionValue(self):  # noqa: N802 - the COM name
+        return tuple(self.fractions)
+
+
+class _Items:
+    def __init__(self, items):
+        self.items = items
+
+    def Item(self, name):  # noqa: N802 - the COM name
+        return self.items[name]
+
+
+class _Recycle:
+    IsIgnored = True
+    RecycleConvergence = 2
+
+
+class _Case:
+    def __init__(self):
+        self.streams = {
+            name: _Stream()
+            for name in ("est1", "est2", "m1", "r1", "vap", "liq", "in1", "in2")
+        }
+        self.streams["feed"] = _Stream(30.0, 200.0, 100.0, [0.5, 0.3, 0.2])
+        flowsheet = type("Flowsheet", (), {})()
+        flowsheet.Operations = _Items({"RCY-1": _Recycle(), "RCY-2": _Recycle()})
+        flowsheet.MaterialStreams = _Items(self.streams)
+        self.Flowsheet = flowsheet
+
+
+@needs_steps
+def test_the_real_seed_under_the_callers_hold_writes_through_verified_members():
+    """R-S1's seed through the adapter: no hold and no release of its own, every call a
+    member that the registry verifies (as the door checks it), the given estimate and the
+    cold seed written."""
+    case = _Case()
+    block = Block(case=case, hold_no=1)
+    given = {"T_C": 40.0, "P_kPa": 300.0, "molar_flow_kgmole_h": 5.0}
+    given["composition"] = {"A": 0.2, "B": 0.3, "C": 0.5}
+    record = sc.seed_round0(
+        block, D0, {"RCY-1": given, "RCY-2": "cold_seed"}, recycle=REAL_RECYCLE
+    )
+    assert record["error"] is None and record["ok"] is True, record["error"]
+    assert block.events == [] and block.hold_no == 1
+    assert record["result"]["held_by_caller"] is True
+    uses = sorted({call[1:] for call in block.calls})
+    assert load_registry().check(uses) == []
+    est1, est2 = case.streams["est1"], case.streams["est2"]
+    assert (est1.Temperature.value, est1.Pressure.value) == (40.0, 300.0)
+    assert est1.fractions == [0.2, 0.3, 0.5]
+    assert (est2.Temperature.value, est2.Pressure.value) == (30.0, 200.0)
+    assert 0.0 < est2.MolarFlow.value < 100.0
+    assert record["result"]["recycles"]["RCY-2"]["source"] == "rule"
+
+
+@needs_steps
+def test_the_real_checks_refuse_before_any_block():
+    steps, opener, _, _ = _steps(
+        "reaction_resize", reaction=REAL_REACTION, recycle=REAL_RECYCLE
+    )
+    out, ok = steps["reaction"]({"beds": {"RX-1": {"volume_m3": 1.0}}})
+    assert ok is False and opener.names == []
+    assert any("beds" in p for p in out["error"]["problems"])
+    checks = sc.make_checks(
+        D0,
+        REACTIONS,
+        reaction=REAL_REACTION,
+        recycle=REAL_RECYCLE,
+        part="recycle:RCY-2",
+    )
+    assert checks["recycle"]({"max_iterations": 1}) != []
+    assert checks["recycle"]({"max_iterations": 20}) == []
