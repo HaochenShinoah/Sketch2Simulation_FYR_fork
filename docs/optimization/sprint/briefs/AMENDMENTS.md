@@ -624,3 +624,138 @@ One more decision of the advising session is new in this amendment: `STRUCTURE.m
 5. The stop point of a base-case attempt of a test (`--stop-after`; 10.12, point 1), and where test 1 runs: Haochen, before the tag `test-freeze`.
 6. `RULES.md`, section 4, lets B-S1 add only P20 entries to the registry. So R-S1's facts F1 to F4 wait (11.3, B-S1, point 5). The advising session proposes the change of B-S1's row; until it is made, that row holds.
 7. `PARTS.md` is not yet in line with decision 2 (11.2, its row). The advising session makes that change at its next edit of `PARTS.md`. Until then `STRUCTURE.md` 6.1 holds on the order of parts.
+
+## 12. Decisions of the advising session at its first look on machine A's next account (2 December 2026, about 14:00; all streams)
+
+Written by the advising session's successor, which took over at 13:08. Every item is a decision of the advising session and NOT Haochen's word. He has not seen these items yet. They hold as provisional until he confirms them, and he may withdraw any of them (12.5, item 1). This amendment never wins over a decision of Haochen: where an item differs from one of his decisions in an earlier amendment or in a brief, his decision holds, and the stream tells the advising session. Apart from that, this amendment holds where an earlier amendment, a brief or `START_PROMPTS.md` differs from it. `RULES.md` wins over it. Each stream records this amendment in its progress note under "Decisions received". The custodian does not read this file: it got its items by message.
+
+### 12.1 What was checked
+
+1. Between 12:57 and 13:10 no branch head moved. Seven readers read the nine progress notes at their heads. Seven checkers then tried to refute each new claim from the files. `PARTS.md` holds what they proved.
+2. An early build of `sprint/int-gen-1` from every pushed head was made at 13:21 (commit 5407b96). All ten heads merged with no conflict. It is pushed in the same push as this amendment, and its line in `PARTS.md`, section 5, gives the result of its suites. In this amendment, "the commit of `sprint/int-gen-1` that `PARTS.md`, section 5, names" means: the newest line of that table that reads pushed. That line also says whether a HYSYS run may start from the commit.
+3. Times in notes. Several notes hold clock times that cannot be right. Read the clock with a command before you write a time.
+
+### 12.2 Rulings
+
+1. **The door's read-back; part P4.** This closes 11.5, point 2.
+   1. A line of the write log that writes a value carries `read_back` and `read_back_ok` after the release. A line writes a value when its `access` is `put`, and also when its `access` is `call` and the call sets a value (for example `<Member>.SetValue`). This holds in every part and through every entry of the door: a held write, a free-solver write, and a write inside `logged_block`. Part P4 passes only when every such line reads `read_back_ok` true.
+   2. A value write on a member with no verified read is not accepted as it is. B-S1 verifies the read with a small probe on HYSYS and adds the registry entry. `RULES.md`, section 4, B-S1's row, now allows this probe. Today this concerns two lines of the run of 08:33 (seq 25 and 26, part `round0`): the pressure drop of the column's condenser and of its reboiler.
+   3. Only a call that writes no value may read `read_back` null and `read_back_ok` null. In the run of 08:33 this is one line: seq 2, part `column`, the add of a specification. `PARTS.md` lists such lines in P4's evidence.
+   4. Seq 3 of that run is a put inside a block (part `column`). The registry holds a verified read of its member. B-S1 puts that read-back on the line.
+   5. Gate NG1 (a) is not changed. It is read as `TIMELINE.md` words it: every line of part `round0` reads `ok` and `read_back_ok` true. So the gate needs the two verified reads of point 2.
+   6. Still owed for P4: the second forced-deadline run on HYSYS, which tests the watchdog's longer wait.
+2. **The registry's evidence texts.** `hysys/hysys_com_facts.json` is a development record. Code reads its kind, member, access and status. No agent reads it. Its fields `condition` and `result` keep the evidence of the probes, with the case names that some of them hold. They are not cut now. Whether the no-cs4 audit counts them is put to Haochen (12.5, item 5). Until he decides, P-S1's audit lists the registry's mentions on a line of their own and reports their number. A new entry is written in case-free words. An agent reads only the case-free extract (object kind, member, access, status). B-S1 generates the extract from the registry (decided in amendment 11, 11.4); this item adds the date, NG2, and it is the message that `BRIEF_B-S1_builder.md`, task 5 (k), waits for. B-S1 names the file in its note. P-S1 runs the string audit over the extract.
+3. **`STRUCTURE.md`, section 12.** Point 2: A-S2 clears the cs4 names of the cost files (12.3, A-S2); the owner is named before P-S1's count on the new tree, because every one of these files is A-S2's. Point 3: A-S2 removes the three `m2_*` imports from `evaluator.py`. Point 5: the pin entries of `basis`, `builder` and `reviewer`, and the caps of the stages, are confirmed as B-S2's and C-R's notes propose them. Point 6: B-S1's decision is recorded (refused). Point 10: R-S1's rule for the first bed volume is confirmed. Point 14: the fields of `review.json` stand in 4.7; its format id is `"s2s-review-1"`. Point 15: item 7 below.
+4. **The basis block** (`STRUCTURE.md`, 4.3; B-S2's four proposals). Accepted: (1) code names each Recycle (the first free `RCY-<n>`), and the agent chooses only the tear stream; (3) stage `basis` checks D0's two tear refusals first; (4) `to` is written as a list in every case. Not decided: (2) what a stage count means when a sheet gives one; Haochen is asked (12.5, item 11). Also accepted: the named stop of stage `basis` is `basis/<run_id>/questions.json`; a fork build script that cannot be read is refused input (exit 2). A1 puts no slot on a Recycle's tear stream or estimate stream.
+5. **Oracle 3's sheet** (`USER_SHEET.md`, section 7, point 5). C-R makes version 2. Version 2 changes only these entries: the package, and each column's `stages` and `feed_stage`; each becomes `"not given"`. Every other entry stays. Version 2 gets new hashes and a new `drawing.json`. C-R makes it before Oracle 3's first run and before it asks Haochen again for his approval of Oracle 3 (C-R's question 1). No step of `USER_SHEET.md`, section 5, is asked of Oracle 3.
+6. **The web log** (`STRUCTURE.md`, section 9) gains the field `error`. A search line reads `blocked` true when at least one hit was removed, as C-R built it.
+7. **A search that reaches its wall deadline.**
+   1. The agents-off search S3 is completed on a copy. A-S1 copies the folder `runs\cs4_s1_m4` to the new folder `runs\cs4_s1_m4_r1` and resumes the search there to its own budget, with F1 and F2, in its first HYSYS turn after Wed 15:00. The folder `runs\cs4_s1_m4` stays as it is (`RULES.md`, section 4: existing run folders are read-only). It is a bench part test of P14 and P16. This is the word that A-S1's note waits for.
+   2. No new stop rule goes into the engine. Amendment 6 (A-S3, item 5) says "The engine gets no new stop rule", and A-S3's brief lists it as decided on 1 December. So A-S1's request line to A-S3 of 2 December, about 11:30 (a declared stop in `engine/loop.py`) is withdrawn. A-S1 marks it withdrawn in its note. A-S3 does not build it. Whether Haochen wants such a stop after all is put to him (12.5, item 8).
+   3. A search of record must end on its own budget before its wall deadline. The advising session decides the pair of budget and deadline by Fri 20:00, from the pace of the completed S3 and of the agents-on smoke. The two candidates are those of A-S1's note: budget 150 with 420 minutes; budget 125 with 240 minutes. Until then `record_check` keeps its deadline pin.
+8. **A-S1's review of the checker.**
+   1. The reading of finding 2 and the rule for a claim that differs from the checked inputs stand in `ACCEPTANCE.md`, section 8, as A-S1 built them. They wait for Haochen's word (12.5, item 3). A-S1 changes nothing in them until then. The bench test of P10 may run; its record says that it ran under these readings.
+   2. Finding 6: no new check now. It is a stated limit: the checker does not compare the claim's energy streams and extra reads with the checked inputs; a wrong name ends the check with no verdict. A-S1 writes this limit in its note.
+   3. Finding 8: A-S1 builds the missing parts of M6, then of M1, then of M4, as `ACCEPTANCE.md`, section 2, words them, after the bench test of P10 and before NG3.
+   4. Nit 9 (d): the bench copy for B3 deletes a unit at the edge of the flowsheet, so that only B3 fails. The other nits are A-S1's own choice.
+9. **Folders on machine A.** `C:\work\wt_b-s2_runs` is new (made by the advising session, detached at 5407b96): B-S2 runs there, with that folder's code, its live model checks that need other streams' code. Its check outputs stay under `logs\notes_A\b-s2_<check>_<n>` (its brief, section 5). Haochen copies the key file into `C:\work\wt_b-s2_runs` (12.5, item 2). P-S1 may run its audit tools and C-R's plant helper, read only, on `C:\work\wt_int_gen`, outside the half hour around a build time (`RULES.md`, section 6).
+10. **The table "values by origin" on the section** (P-S1's question 4). No new field in any sheet file. A run whose `handover.json` `remark` is exactly the remark of `USER_SHEET.md`, section 7, point 6 ("a published design exists; its feed is a solved stream of that design") is a section run. In such a run the tool prints, in the row "section feed from the published solution", every value of origin `answer` that stands at a stream with role `feed` in the sheet's `answers.json`.
+11. **Two small rules.** (a) `USER_SHEET.md`, section 5, step 6: a name that is not a value (`run_name`, an id) gets no class; the content audit lists such names on a line of their own. (b) `RULES.md`, section 4: a stream owns a list of the SHA-256 values of one of its run folders that it writes beside its note.
+12. **Closed points of amendment 11.** 11.5, point 6: `RULES.md`, section 4, already lets B-S1 add the registry entries for R-S1's facts (the push of 12:57). 11.5, point 7, and the row "`PARTS.md`: owed" of 11.2: `PARTS.md` was brought in line in that same push. 11.5, point 2: item 1 above.
+
+### 12.3 What follows for each stream
+
+**A-S1** (machine A).
+
+1. Wire the verified molecular-weight member of probe 20 into the checker (B-S1's note names it). Then one review agent. Then the bench test of P10 on HYSYS, after the turn of 12.2, item 7.1.
+2. 12.2, item 7.1, in your first HYSYS turn after Wed 15:00: copy `runs\cs4_s1_m4` to `runs\cs4_s1_m4_r1`; `C:\work\wt_a_runs` detached at dec296a; the command of row S3 with the new run folder; a dry run first.
+3. 12.2, item 7.2: mark your request to A-S3 withdrawn. Build no code for a declared stop.
+4. 12.2, item 8.
+5. `stored_files.py`, `plain_base_bench.py` and `tools/bench/acceptance_bench.py` now stand in your row of `RULES.md`, section 4, and the two bench files in `STRUCTURE.md`, section 10. The field `inputs.molecular_weights_source` stands in `ACCEPTANCE.md`, section 5.
+6. B-S2's bench base `runs\cs4_base_run6b` exists: answer B-S2's request with one line.
+7. The old command for the tries of record on run 6's base is withdrawn with amendment 10. Your questions 1 and 3 stay on hold. The bench run S3 keeps the modelling register that its folder holds; this concerns only the bench report.
+
+**B-S2** (machine A).
+
+1. Two of your requests are out of date. `runs\cs4_base_run6b` with `base_reads.json` exists since 07:38. B-S1's rows `COLUMN-STAGES-MIN` and `COLUMN-STAGES-MAX` are on its branch.
+2. First L0 (one live call through the harness; the first step of task 4 in your note). Then `live_check a2` on `runs\cs4_s1_m4`; A-S1 completes S3 on a copy, so this folder does not change. Then `live_check a1` on `runs\cs4_base_run6b`. `live_check a3` waits for a verified front: A-S1's note names the folder when F1 has run.
+3. The basis agent live on cs4 (your task 5). Start the command inside `C:\work\wt_b-s2_runs`, with `$env:PYTHONPATH = 'C:\work\wt_b-s2_runs'` in the same command line. That folder is detached at the commit of `sprint/int-gen-1` that `PARTS.md`, section 5, names. Start it only after Haochen has copied the key file there. The outputs go to your check folder under `logs\notes_A` (your brief, section 5). Inputs: a copy of R-S1's fork folder `runs\cs4_r-s1_fork_20261202T072600Z` inside that check folder (never write into the fork folder itself), and the custodian's cs4 sheet as it stands on that commit. When the block passes its checks, write one request line to R-S1 that says so, with the commit. R-S1 then runs the basis agent itself on machine C (its brief, task 6). Your check folder is the evidence of part P2.
+4. 12.2, item 3 (point 14): change `REVIEW_FORMAT` in `reviewer.py` to `"s2s-review-1"`. The other fields of `review.json` stay as built.
+5. Your task 7 (the section's basis block) no longer waits for a decision. It waits for the custodian's folder `dev_cases/cs4_separation/`.
+6. B-S1's request of 2 December, about 09:35 (a handbook heuristic for the recovery of a key component) concerns the agents-off path only. Answer it when you have no step on the path of gate NG1.
+
+**A-S3** (machine A, when Haochen starts it).
+
+1. Do not build A-S1's request for a declared stop: it is withdrawn (12.2, item 7.2).
+2. The fixes of your delta review (should-fix 1 and 2, nit 3), each with a failing stand-in test first. Push them by Thu 06:00, for the build of Thu 08:00. If you start later, they go into the build of Thu 20:00.
+3. The crash smoke with A4's live call then runs in `C:\work\wt_a_runs`, at a build of `sprint/int-gen-1` that holds these fixes. Agree the turn with A-S1 in the notes (12.4).
+
+**P-S1** (machine A, when Haochen starts it).
+
+1. Run the no-cs4 audit on `C:\work\wt_int_gen` now: your task 5 starts with the build of 13:21, not on Thu 08:00. Write the counts per file and per owner into your note. `STRUCTURE.md`, section 12, point 2, waits for them.
+2. C-R's plants, in two steps. (a) Make them with C-R's helper, with the code of `C:\work\wt_int_gen`: `$env:PYTHONPATH = 'C:\work\wt_int_gen'; python C:\work\wt_int_gen\tests\optim\c_r_helpers.py plant <a new folder under your own logs>`. (b) Run `tools/paper/audit_open_book.py` on the two folders that the helper made, and write in your note whether both plants are found.
+3. Your question 5: yes, reword the two comment lines of the token file now. Question 6: yes, add `sketch2sim/optim/plain_base_bench.py` and `tools/bench/acceptance_bench.py` as path tokens. Question 4: 12.2, item 10. Questions 2 and 3 are put to Haochen (12.5, items 4 and 6).
+4. The launcher's run folder lies two levels below the chain run folder (`<chain run folder>/search/<run_id>/`): correct `results_index.py`.
+5. R-S1's request 3: name the format of the token file in your note.
+6. 12.2, item 2: list the registry's mentions on a line of their own, and report their number.
+
+**A-S2** (machine A, when Haochen starts it).
+
+1. Order: tasks 1 to 3; then the list of task 6, widened as point 2 says; then task 4; then tasks 5 and 6. This replaces the words "After task 4" in task 6, point 1, of your brief.
+2. The widened list: every cs4 name that the audit counts in `metrics_engine.py`, `sizing.py`, `capex_costing.py`, `column_hydraulics.py`, `settings/capex_inputs.py` and `settings/catalogue.py`, and in any further cost file that P-S1's count names. For each name give your proposal: a bench module that the screening path never imports, or a general form. Send it as one request line to the advising session, by Thu 12:00. You own the clearing (12.2, item 3). You write its code only after the advising session's word; `RULES.md`, section 4, your row, now names these files for that work.
+3. 12.2, item 3, point 3: remove the three `m2_*` imports from `evaluator.py`, outside the crash path.
+4. R-S1's request 5 belongs to your task 2: a reactor price that rests on the convention of the bed diameter is flagged, or the bed is priced from its volume only.
+
+**B-S1** (machine B).
+
+1. 12.2, item 1: the read-back on every value write, also inside `logged_block`; the probe for the two pressure-drop reads; the second forced-deadline run.
+2. 12.2, item 2: you generate the case-free extract. `RULES.md`, section 4, your row, now names this file.
+3. Add R-S1's fact F3 (a write of the package name that the case already holds raises an error) when R-S1's request line gives its evidence.
+4. Run other streams' code from the commit of `sprint/int-gen-1` that `PARTS.md`, section 5, names. Your head 8deda63 is in the build of 13:21.
+5. Your proposed line for P8 is out of date: `SPEC_PAIRS` holds the pair of purity with the distillate rate since edb72e3.
+6. Your request to B-S2 of about 09:35 is answered late (B-S2, point 6). It does not block you.
+7. Guard `tests/optim/test_spec_loop_command.py::test_agents_on_without_the_harness_is_refused_before_any_stage`: it fails on a tree that holds B-S2's harness (the build of 13:21). Skip it when the harness can be imported.
+
+**R-S1** (machine C).
+
+1. Your tasks are those of amendment 11, 11.3. Your note is older than that amendment.
+2. Write a request line to B-S1 for fact F3, with its evidence.
+3. Task 6 (D0 from the basis agent's block; gate NG1 (b)). You run the basis agent yourself, as your brief says, in `C:\work\wt_r-s1_runs`. Start it as soon as these three hold: (a) B-S2's note says that the agent passed its checks on cs4; (b) the key file is in that folder; (c) `PARTS.md`, section 5, names a pushed commit of `sprint/int-gen-1` that holds B-S2's agent. This item is the word that your note waits for.
+4. Until Fri 12:00 you keep HYSYS priority on machine C. From Fri 12:00 C-R has it, because P7 has passed on SRK (`START_PROMPTS.md`, section C). Before Fri 12:00, C-R takes the gaps that you two agree in the notes.
+5. The advising session decides by message, by Thu 20:00, where your session sits from Fri 20:00.
+
+**C-R** (machine C).
+
+1. 12.2, item 5: Oracle 3's sheet, version 2.
+2. 12.2, item 3: your stage caps are confirmed.
+3. 12.2, item 6: the field `error`.
+4. Before the tag: the answer check of `run_case.py` takes `"not given"` for the package (`USER_SHEET.md`, section 3).
+5. Your task 5, point 4, waits only for the custodian's folder.
+6. The advising session names the file of the web block list by Thu 22:00, after your answer on open point 7 of `STRUCTURE.md`, section 12. The deadline of a test's command line: 12.5, item 7.
+
+### 12.4 HYSYS on machine A from Wed 15:00
+
+This order replaces the HYSYS column of `TIMELINE.md`, section 4, machine A, from Wed 15:00 to Thu 12:00. One user at a time, with the marker files. The order:
+
+1. A-S1: S3 completed on its copy, then F1 and F2 (12.2, item 7.1).
+2. A-S1: the bench test of the checker (part P10).
+3. A-S3: the crash smoke with A4's live call, once its fixes are in a build.
+4. A-S1 with B-S2: the agents-on smoke on the bench.
+
+A stream whose turn is not ready lets the next one go first and says so in its note.
+
+### 12.5 Put to Haochen; not decided
+
+1. This amendment as a whole: he confirms it, or he names the items to withdraw.
+2. To do: copy the key file into `C:\work\wt_b-s2_runs` (machine A), beside `C:\work\wt_a_runs` and B-S2's worktree folder.
+3. The checker: the three points of `ACCEPTANCE.md`, section 8. Each reads or changes a pass rule, so each needs his word.
+4. The names of the audit itself hold the case name (`audit_no_cs4.py`, `no_cs4_tokens.txt`, `no_cs4_audit.json`). Either `STRUCTURE.md` renames them, or its section 10 names them as a second allowed class.
+5. The registry file `hysys_com_facts.json`: the chain loads it, and its evidence texts name cs4 units and species on about 327 lines. Either the audit lists them on a line of their own and they do not count for the 0 hits of a run of record, or B-S1 moves the evidence texts into a file that the chain never loads.
+6. The fork's own instruction files hold names and species that the token list also holds (64 mentions on the tree of 1 December). `RULES.md` rule 10 freezes those files. Proposed: the audit lists them in a class of their own, and `KNOWLEDGE_FLOW.md` states the count.
+7. The command line of a test before the tag: its `--stop-after` value; its deadline (C-R's note: with `--deadline-min 300` the search keeps less than 240 minutes); where test 1 runs.
+8. A declared stop at the wall deadline in the engine. Amendment 6 excludes a new stop rule in the engine. The advising session keeps that, and chooses a budget and a deadline that fit (12.2, item 7).
+9. How many sessions run at once on machine A's present account. Three further streams have work due by Thu 06:00 (A-S3, P-S1, A-S2), beside A-S1, B-S2 and the custodian.
+10. The bed-outlet instruction of the cs4 problem text. It presumes a number of beds, and the number of beds is an agent choice. Until he decides, it stays out of the sheet.
+11. What a stage count in an answer sheet means, for `ANSWERS_FORMAT.md`. B-S2 built: the count of the tray section, taken as it is given.
+12. A-S3's question 3 (a fix in `hysys/session.py`); the kill check by hand; B-S2's questions 3 to 5.
+13. "Green" for the integration branch (`TIMELINE.md`, section 5, point 5 (c)). The build of 13:21 has 25 failures: the 21 known environment failures; 3 tests of `test_m2_run6_evidence.py` that pin the exact source of `hysys/com_facts.py`, which B-S1's brief told it to change; and 1 test of B-S1 that fails by design on an integrated tree and that B-S1 guards. Proposed: the 3 join the list of known failures, because they test bench evidence of run 6 and nothing on the chain's path.

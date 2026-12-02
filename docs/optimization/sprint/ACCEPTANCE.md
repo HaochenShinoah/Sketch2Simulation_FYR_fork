@@ -1,7 +1,7 @@
 # ACCEPTANCE: when a built case may go to the search
 
 Repository path: docs/optimization/sprint/ACCEPTANCE.md
-Owner: the advising session (the two lists and every pass rule). Stream A-S1 owns the checker's code. A change needs Haochen's word.
+Owner: the advising session (the two lists and every pass rule). Stream A-S1 owns the checker's code. A change needs Haochen's word. Section 8 holds points that wait for his word.
 Written 2 December 2026, about 05:00, after Haochen approved the general-structure plan (briefs/AMENDMENTS.md, amendment 10).
 
 Stage `accept` of the chain (`STRUCTURE.md`, section 2) judges the case that the build stage saved. It uses two lists. The blocking list decides. The benchmark list is printed and counted, and never decides. This follows Haochen's words: "use whether a case converge as the only judgement ... make these problems ... as benchmark". `RULES.md` wins over this page. This page was revised at about 06:15, after two challengers read it and their findings were checked against the code.
@@ -68,7 +68,7 @@ File: `<run folder>/accept/<run_id>/acceptance.json`. The stage `export` puts a 
 | `format` | text | `"s2s-acceptance-1"` |
 | `run_id`, `time_utc`, `code_commit`, `checker_version` | text | of this check |
 | `case` | object | `built_sha256` (of `built.hsc` as read); `path` and `sha256` of `accepted.hsc` after the save |
-| `inputs` | object | the run id of the build stage's result; the SHA-256 of `d0_record.json`, `answers.json`, step 7, step 9, `write_log.jsonl`, `basis_block.json` and the claim `export/gate_inputs.json`; `inputs_check` (`"ok"`, the mismatches, or `"bench"`) |
+| `inputs` | object | the run id of the build stage's result; the SHA-256 of `d0_record.json`, `answers.json`, step 7, step 9, `write_log.jsonl`, `basis_block.json` and the claim `export/gate_inputs.json`; `inputs_check` (`"ok"`, the mismatches, or `"bench"`); `molecular_weights_source` (the registry id of the member through which the checker read the weights; named in section 8) |
 | `blocking` | list of 5 | each: `id`, `passed`, `read` (the values read), `detail` |
 | `accepted` | true or false | all five passed |
 | `converged_only` | true, false or null | section 3, point 2 |
@@ -91,3 +91,13 @@ Before the checker judges any case of the builder, A-S1 runs it on bench inputs,
 1. This page is committed on `sprint/dec7` before the builder's first HYSYS run. A builder run is a run of stage `loop` on HYSYS, on any case. A probe is not a builder run.
 2. Until the checker is on `sprint/int-gen-1` and has passed the bench test, a result of the build stage is reported as "solved, not judged".
 3. After the builder's first HYSYS run, a pass rule changes only by a dated amendment at the end of this page, with the reason and the list of the runs judged before it. A blocking line changes only on Haochen's word. No change is made to let one failed case pass.
+
+## 8 Points recorded after the builder's first HYSYS run
+
+The builder's first HYSYS run was on Wed 2 Dec at 08:33 (part P4). Section 7, point 3, holds from that run on. The checker had judged no case on HYSYS when the entries below were written.
+
+1. 2 December 2026, about 14:00. Three points of the checker as A-S1 built it. Each reads or changes a pass rule, so each needs Haochen's word (`briefs/AMENDMENTS.md`, amendment 12, 12.5, item 3). The advising session records them here; they are not its decisions. Until he answers, A-S1 changes nothing in them, and a result of the checker says that it was made under them.
+   1. Line B4, the draw. B4's text names no draw. A-S1's checker takes "the component-fraction specification on the product component" as the column's one specification of that type on the product component, at any draw. Reason: on a flowsheet with a unit between the column and the sheet's product stream (a product cooler, for example), the specification sits at the column's draw, not at the product stream.
+   2. Section 4, point 3, the pin. A-S1's checker accepts the claim's pin when its component and its purity are the sheet's, and its stream is the sheet's product stream or the draw of the specification of entry 1. Any other stream is a mismatch. Reason: the same as for entry 1. Benchmark line M6 always reads the sheet's product stream.
+   3. A claim that differs from the checked inputs. Section 3, point 1, says that only B1 to B5 decide ACCEPTED. Section 4, point 3, says that a mismatch is "not accepted", with the reason `gate_inputs_mismatch`. The two sentences differ. A-S1's checker follows section 4, point 3. Which sentence holds, and the exit code of a mismatch, are his to decide. A-S1 writes in its note what the checker prints and returns today.
+2. 2 December 2026, about 14:00, by the advising session (`briefs/AMENDMENTS.md`, amendment 12; provisional until Haochen confirms that amendment). A name, not a pass rule: the field `inputs.molecular_weights_source` of section 5.
