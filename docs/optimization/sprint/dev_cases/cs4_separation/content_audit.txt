@@ -1,0 +1,55 @@
+CONTENT AUDIT  case cs4_separation  2026-12-02 14:12 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
+file setting_cs4_separation.xlsx  sha256 225cf3cc489983a19220da1d42fc414c1b6c4901a4094dfcaf48baebf96a068c
+file answers.json  sha256 9d4ee293e70ef474da44506c864d76c5119ea6bc8e09343496ebc5198142e86f
+file source.json  sha256 6149394e9429b1f341eb200d84be0240ad159d7f059a376b6c59cef82ac5e887
+file drawing.json  sha256 701889c3e06c2af2a2165bce2de0de92a03a1f6dbbc7b2ae727065306aa3ac78
+values checked 14  (workbook rows changed 4, value cells 4, of which 1 a name, not a value; answers.json entries 9 plus product.stream and product.component; reactions.json values 0)
+loader check: exit 0
+  loader remark: Prices dated outside the cost year: prices.hydrogen, prices.toluene
+format check: 0 problems  (check_source and check_against_source of a scratch copy of sketch2sim/optim/spec_loop/answers.py from origin/sprint/b-s1-spec-loop at 8deda63; this copy accepts "not given" for the property package)
+F1 0
+F2 0
+F3 0
+F4 0
+F5 0
+F6 0
+F7 0
+F8 0
+F9 0
+F10 0
+F11 0
+rows written for a case: 22  (version 1: expected: P12b pending)
+  sizing.tbl_capex_sizing, sheet row 31 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 32 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 34 (scope cs4)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 35 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 36 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 37 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 101 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 102 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 103 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 104 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 105 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 106 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 107 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 108 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 109 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 110 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 111 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 112 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 113 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 114 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 115 (scope cs4)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 116 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+values outside U1 to U9: 0
+class reading of the values: U1 4; U2 4; U3 5; U4 1
+names that are not values of the case (not classed; SOURCES.md, 'Names that are not values of the case'): setting_cs4_separation.xlsx run.run_name (given by the brief); the entry ids of answers.json and source.json
+ids and labels that name the book, a problem, a table, an example or a figure: 0
+source cells of the changed workbook rows that cite the book (source cells, not ids or labels): run.production_target, run.product_name, run.purity_min
+assisted answers: 0
+values without page and line: 0
+values from a solved table: 0  (Table 1.5 is used for the line of the section's feed, counted on the next line, and for the production target, the two uses that USER_SHEET.md section 7, point 6 and section 4, point 2 allow)
+section feed (solved result): 4  (a06, a07, a08, a09: the flow, composition, temperature and pressure of the section's feed, USER_SHEET.md section 7, point 6, option (a); read from the same line of the stream table: the component names a01, a02, a03, a04)
+reviewer remarks: 20 (second reading by one reviewer subagent on 2 December, 13:44 to 14:06 UTC; it found no wrong value; the answers are in progress/CUSTODIAN.md); all answered: yes
+pages opened and compared by the custodian (PDF p.): 47, 51 (Figure 1.3, of which the crop is a part), 56, 252, 434, 435, 436, 452, 481, 482, 843; seen but not cited: 60 (to locate Figure 1.5)
+VERDICT: PASS
