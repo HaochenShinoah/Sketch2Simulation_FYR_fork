@@ -1123,3 +1123,193 @@ Each item is a proposal of the advising session. None changes a page before his 
 4. `ANSWERS_FORMAT.md`: row `answers_to_questions` of `answers.json` (16A.2, point 2); row `reading` of the `source.json` table (16A.3, point 5).
 5. `KNOWLEDGE_FLOW.md`, section 5: item 13, the counts (16A.6, point 3); new item 14, the three defaults (16A.4, point 3).
 6. Not changed by this amendment: `ACCEPTANCE.md`, `USER_SHEET.md`, `FREEZE.md` and `START_PROMPTS.md`. In the same push, for amendment 13 (13.2, point 6) and not for this amendment: `briefs/BRIEF_R-S1_steps.md`, `TIMELINE.md` and `setup/MACHINE_SETUP.md` now follow amendment 13.
+
+## 16B. Haochen's word of 2 December, about 15:53 and 16:00: six points confirmed; two helper sessions on machine B; the search of record; rulings
+
+Decided by Haochen on 2 December 2026 (16B.1). Written by the advising session on 2 December 2026, from about 16:12 UTC. 16B.1 holds his words and what they decide. 16B.2 says what follows for each stream. 16B.3 to 16B.5 hold rulings of the advising session; Haochen may change any line of them. The number 17 stays reserved for the result of the model proofs of amendment 16 (16.3); this amendment does not take it. Where amendment 16A differs from this amendment, this amendment holds. `RULES.md` wins over this amendment. Each stream records this amendment in its progress note under "Decisions received". The custodian does not read this file: the advising session sends it the item "The custodian" of 16B.2 as a message.
+
+### 16B.1 His words, and what they decide
+
+At 15:47 the advising session put six points to Haochen, each with its recommendation:
+
+1. the rule for the claim's molecular weights (16A.1, point 2; 16A.9, item 1): yes;
+2. A-S2's change of frozen tests for the workbook split, in the narrow form (16A.4, point 1; 16A.9, item 8): yes;
+3. N9, the assignment memorandum of Chapter 30 (16A.9, item 3): option (a), it is not part of the problem statement of cs4;
+4. N11 (16A.9, item 7): yes;
+5. the one constant in `sketch2sim/optim/spec_manifest.py`, moved by R-S1 (16A.6, point 2; 16A.9, item 9): yes;
+6. N3, the text type "user's requirement" (16A.3, point 2; 16A.9, item 2): yes.
+
+At about 15:53:
+
+> "Yes accpet point 1-6"
+
+At about 16:00:
+
+> "I told b to read; it proposed 2 helper sub-session earlier, i approved them"
+
+"b" is B-S1's session on machine B. "To read" means R-S1's request 13 and the amendments.
+
+What his words decide:
+
+**H1. The claim's molecular weights.** Option C, in the text of the challenger that 16A.1, point 2, quotes. Since this push:
+- `ACCEPTANCE.md`, section 8, holds the new entry 3, confirmed by Haochen on 2 December 2026, about 15:53;
+- `ACCEPTANCE.md`, section 4, point 3; section 5, row `inputs`; and section 6, point 1, hold the edits of that text;
+- `STRUCTURE.md`, 4.7, holds its addition: the checked `gate_inputs.json` holds the checker's own reads of the weights.
+
+The last sentences of that text ("If there is no time for the code before P10: ...") are not applied: the code exists. A-S1's commit 8e5040a holds the code (A-S1's note, Done row T2w). Checked by the advising session: 8e5040a is on `origin/sprint/a-s1-launcher`; A-S1's head 72368b1 holds it; the build 0172814 of `sprint/int-gen-1` holds it. 8e5040a was committed at 15:46:15 UTC, before his word. It holds the form that he approved. So 8e5040a is the commit for P10, and the sentence of 16A.1, point 3, "Commits that you push before his word are not that commit", does not apply to it. The bench test of part P10 may run at 0172814. A-S1's note (24b25f8) says that it ran there as row P10-1, from 16:05 to 16:09:29, detached in `C:\work\wt_a_runs`. The unbroken copy printed ACCEPTED no on two points: the product label (fixed in the checker at 3d5ad99, which 0172814 does not hold) and the pin's purity (0.995 in the bench claim, 0.996 in the sheet). A-S1 asks the advising session for a ruling on the pin's purity. This amendment does not answer it. A change of a pass rule of `ACCEPTANCE.md` needs Haochen's word. 16A.1, points 2 and 3, and 16A.9, item 1, are closed.
+
+**H2. A-S2's change of frozen tests for the workbook split.** The narrow form, option (b) of 16A.9, item 8. `RULES.md`, section 4, A-S2's row, now holds the permission. In short: in `tests\optim\conftest.py` only the fixture `cs4_workbook` changes, and it copies `tools\bench\cs4_settings_bench.xlsx`; `template_copy` stays on the shipped template; in the test files that A-S2's note lists by name, only the path from which a test that reads a row written for cs4 loads its workbook changes; no assertion and no expected value changes; every test of the shipped template itself keeps reading `TEMPLATE_PATH`; `settings\loader.py` stays unchanged. `RULES.md` holds the exact words. A-S2 may now replace the shipped template `sketch2sim/optim/settings/optim_settings.xlsx`, as the design of its task 3 says (A-S2's note, section "Task 3: the design of the split"). 16A.4, point 1, and 16A.9, item 8, are closed.
+
+**H3. N9: option (a).** The assignment memorandum of Chapter 30 is not part of the problem statement of cs4. No page changes. Neither sheet changes. The memorandum and Example 12.1 stay recorded in `SOURCES.md` as texts known and not used. 16A.9, item 3, is closed.
+
+**H4. N11: yes.** The custodian's task D also covers Examples 8.9 and 8.10 and the example report of Chapter 30, as comparison-only lines. Task D changes no value. 16A.9, item 7, is closed.
+
+**H5. The constant in `sketch2sim/optim/spec_manifest.py`.** R-S1 moves the constant `ORACLE_RECORD_PATH` into the bench module `sketch2sim/optim/specification_exec.py`, and updates the lines of `specification.py` and of the bench tests that read it, with their outputs unchanged. `RULES.md`, section 4, R-S1's row, names the files and the lines for this one change. R-S1 does it after its task 6 and its probe 31. 16A.6, point 2, and 16A.9, item 9, are closed.
+
+**H6. N3: option (c).** `USER_SHEET.md`, section 5, step 7, now lists two more text types: "user's requirement" for the product and its purity (U3), where the problem statement does not print them, with the place where the book states it; and "reaction data table" for a stoichiometry that the problem statement names but does not print, with the table, only after Haochen accepts that table for the case. The words "only after Haochen accepts that table for the case" stay, because they are still true: his check of the custodian's Q2 is open (`PARTS.md`, row P0). The custodian relabels the rows of both `SOURCES.md` files at task D, as 16A.3, point 2, says, except row 18 of `cs4/SOURCES.md`: it keeps its label until Haochen accepts the table (Q2). 16A.9, item 2, is closed.
+
+**H7. Two helper sessions on machine B, as B-S1 proposed.** The tasks are those of the section "Tasks a second or third session on machine B could take, with their interfaces" of `progress/B-S1.md` on `origin/sprint/b-s1-spec-loop` (its rules 1 to 8 and the tasks H1 to H4). Decided:
+- a second session takes task H1, then task H4;
+- a third session takes task H3;
+- B-S1 takes task H2 itself.
+
+`RULES.md` now says this in three places: section 8 (machine B runs B-S1 and two helper sessions); section 6, "Working folder" (the one exception to "one stream per folder"); and section 4 (a new row for B-S1's helper sessions, with exactly the files that the section of B-S1's note lists under "Owns" for H1, H3 and H4). Rule 8 of that section asks for Haochen's word for a third session: this is his word.
+
+The tasks H1 to H4 of B-S1's note are not the points H1 to H7 of this amendment. Where this amendment names a task of B-S1's note, it writes "task H1", "task H2", "task H3" or "task H4".
+
+### 16B.2 What follows for each stream
+
+**A-S1.**
+1. H1: `ACCEPTANCE.md`, section 8, entry 3, and the edits that go with it stand since this push. Your bench test P10-1 at 0172814 ran under this rule. Your request on the pin's purity (your note, about 16:15) is answered at the advising session's next look. The next run of the bench test waits for that answer and for a build of `sprint/int-gen-1` that holds 3d5ad99.
+2. R2 (16B.3): your request to A-S3 on F1's proof of the plateau stands. A-S3 answered it at 16:11 (A-S3's note at 76fe086). A-S3's proposed fix waits for the advising session's word at its next look. The engine gets no new stop rule. If you and A-S3 do not agree on the way, each of you writes its view in its own note, and the advising session rules at its next look.
+
+**A-S2.**
+1. H2: `RULES.md`, section 4, your row, now holds the change of frozen tests. Read the exact words there.
+2. You may now replace `sketch2sim/optim/settings/optim_settings.xlsx`, as the design of your task 3 says. The last sentence of 16A.4, point 1 ("You do not replace ...") no longer holds.
+3. Your note lists by name each test file and each test that you change, in the same commit as the change.
+4. Any other change of a frozen test is not part of this permission. Your proposals D1 to D8 (commit 126f3bd) are answered by Thu 3 Dec 20:00 at the latest (16A.4, point 6).
+5. While a search holds HYSYS on machine A, you run only your own test files (amendment 13, 13.3, point 4).
+
+**R-S1.**
+1. R1 (16B.3): stage d0 on whole cs4. The cs4 sheet does not change. B-S1 corrects `sketch2sim/optim/spec_loop/d0_driver.py` first. When B-S1's note names the commit, the advising session builds `sprint/int-gen-1` and names the build in `PARTS.md`, section 5. Then you move `C:\work\wt_r-s1_runs` to that build (`RULES.md`, section 6, "Running another stream's code", point 11) and run stage d0. Amendment 16, 16.5, point 2, still holds for the basis block that task 6 takes.
+2. H5: after your task 6 and your probe 31, you move `ORACLE_RECORD_PATH` out of `sketch2sim/optim/spec_manifest.py`. `RULES.md`, section 4, your row, names the files and the lines. The outputs do not change. A fact for this change: the two bench drivers `tools/hysys_probes/hysys_cs4_run3_d1.py` and `tools/hysys_probes/hysys_cs4_run4_d1.py` read and set `spec_manifest.ORACLE_RECORD_PATH` (lines 249 to 254 and 375 to 380 at 0172814). They have run, so `RULES.md`, section 3, rule 8, freezes them. Your row does not name them.
+3. R6 (16B.3): your basis-agent call of 15:36 stays a part test on `gpt-6-astra`. Nothing is repeated now.
+
+**B-S1.**
+1. R1 (16B.3), points (b) to (e): your FIRST step, before task H2, holds three changes: the correction of `sketch2sim/optim/spec_loop/d0_driver.py` (points (b) and (c)), and the two changes of point (d) in the gate of `sketch2sim/optim/spec_loop/__main__.py`. Each change has a stand-in test that fails first. Name the commit in your note.
+2. In your note you propose at which later stage the utility of a heater or a cooler without an answered outlet temperature is written (the end of stage `loop`, or the export), and you build it (R1, point (b)).
+3. H7: two helper sessions work beside you on your branch and in your folder. The second session takes task H1, then task H4. The third session takes task H3. You take task H2 after the correction of point 1. Record Haochen's word of about 16:00 under "Decisions received".
+4. Your live part run waits for amendment 17, as before (16A.8, point 1).
+
+**B-S1's helper sessions.** `RULES.md`, sections 4, 6 and 8, hold your files and your folder. The rules 1 to 8 of the section "Tasks a second or third session on machine B could take, with their interfaces" of `progress/B-S1.md` hold for you. `RULES.md` wins over them.
+
+**A-S3.**
+1. R2 (16B.3): your answer of 16:11 to A-S1's request of about 16:05 on F1's proof of the plateau (`engine/loop.py`, `_possible_plateau_frames`) is received. Your fix in `engine/loop.py` waits for the advising session's word at its next look. It does not wait for your crash smoke. Reason: gate NG1 (c) needs a verified front for A3's live check.
+2. The engine gets no new stop rule (amendment 6).
+3. If you and A-S1 do not agree on the way, each of you writes its view in its own note, and the advising session rules at its next look.
+
+**B-S2.**
+1. R2 (16B.3): there is no verified front yet. Your `live_check a3` still waits for one.
+2. R5 (16B.3): your proof 1 passed (L0 on `gpt-6.2-astra`, 15:47:01). The hold of amendment 16, 16.2, stays until amendment 17.
+3. R4 (16B.4, point 1): for your questions 3 and 5 the recommendation is to hold a variable at its base value in a fallback. For your question 4 (the bounds of the structural tier) the recommendation is to keep it as built. Both are still put to Haochen (16B.5).
+
+**C-R.**
+1. R5 (16B.3): your proof 2 passed (the endpoint check on `gpt-6.2-astra`, 15:48:37 to 15:48:43). Proof 3, the fork stage of Oracle 3, has not run yet. It is your next step, as amendment 16, 16.4, point 2, says.
+2. The hold of amendment 16, 16.2, stays until amendment 17.
+
+**The custodian.** The text below is the message. It may be sent as it stands.
+
+> To the custodian of the cs4 sheet, from the advising session (2 December 2026, written at about 16:13 UTC):
+>
+> 1. N9. Haochen chose option (a), at about 15:53. The assignment memorandum of Chapter 30 is not part of the problem statement of cs4. No value of either sheet changes. The memorandum and Example 12.1 stay recorded in `SOURCES.md` as texts known and not used.
+> 2. N11. Haochen answered yes, at about 15:53. Task D also covers Examples 8.9 and 8.10 and the example report of Chapter 30, as comparison-only lines. Task D changes no value.
+> 3. N3. Haochen accepted option (c), at about 15:53. `USER_SHEET.md`, section 5, step 7, now lists two more text types: "user's requirement", for the product and its purity (U3), where the problem statement does not print them, with the place where the book states it; and "reaction data table", for a stoichiometry that the problem statement names but does not print, with the table, only after Haochen accepts that table for the case. At task D: relabel rows 5, 6, 30 and 31 of `cs4/SOURCES.md` and rows 5, 6, 15 and 16 of `cs4_separation/SOURCES.md` as "user's requirement"; for row 18 of `cs4/SOURCES.md`, point 4 holds; extend each list of text types; run both content audits again. No value changes.
+> 4. Row 18 of `cs4/SOURCES.md` (the equation of the reaction). The type "reaction data table" holds only after Haochen accepts that table for the case: your Q2. His check of Q2 is still open. Until the advising session tells you that he has accepted the table, row 18 keeps its present label.
+> 5. N2, N4 and N8 are still with Haochen. Until his word, no value of either sheet changes for them. Task D goes on as your RESUME says, with item 2 of this message.
+
+### 16B.3 Rulings of the advising session
+
+**R1. Stage d0 on whole cs4** (R-S1's requests 13 and 14 in `progress/R-S1.md` on `origin/sprint/r-s1-steps`, commit ba9758f; gate NG1 (b), Thu 3 Dec 22:00). What R-S1 found: at a411009, stage `d0` stops with exit 6 (`no_utility`) before HYSYS, because the cs4 sheet answers no outlet temperature for the heaters and coolers (request 13 (a)); and `d0_arguments` replaces the basis block's `energy_streams` (H-101 is dropped) and adds a key `preflight`, so P3's hash rule cannot hold (request 13 (b)). The ruling:
+- (a) The cs4 sheet does not change. Decision 6 of amendment 11 stands: the sheet gives the outlet temperature of a unit only where the problem text sets it.
+- (b) B-S1 corrects `sketch2sim/optim/spec_loop/d0_driver.py` as its FIRST step, before its task H2. Stage d0 needs no answered outlet temperature. At D0 each energy unit of the basis block gets its energy stream. The utility of a heater or a cooler is chosen only when its outlet temperature exists: the answered one where the sheet gives it; otherwise the value that the builder wrote in round 0 and that HYSYS solved. B-S1 proposes in its note at which later stage the utility is then written (the end of stage `loop`, or the export), and builds it. The named stop `no_utility` no longer fires at D0 for a unit whose outlet temperature is not yet known.
+- (c) D0 executes the basis block unchanged. It takes `energy_streams` as the block gives them, so the fired heater that the block substitutes keeps its energy stream. No key is added to the block: a preflight result goes into D0's own record. The pass rule of part P3 stays: `completion_block` equals `read_block(block).sha256`.
+- (d) The two notes of request 13 (c) on the gate of `sketch2sim/optim/spec_loop/__main__.py`: the marker's text names the stream that runs the command; the marker file is created exclusively. B-S1 chooses how the command is told the name of the stream that runs it, and names that way in its note.
+- (e) Each change has a stand-in test that fails first. B-S1 names the commit in its note. The advising session then builds `sprint/int-gen-1`. R-S1 moves `C:\work\wt_r-s1_runs` to that build and runs stage d0. Stage d0 takes the basis block that amendment 16, 16.5, point 2, names: the block made on the model that amendment 17 names. This amendment does not decide whether stage d0 may run before amendment 17 on the block of 15:36 (on `gpt-6-astra`) as a part test.
+- (f) `STRUCTURE.md` is not changed now. The advising session changes its text on D0's utility rule after B-S1's proposal of point (b).
+
+**R2. A-S1's search S3R and F1's proof of the plateau.** From A-S1's note on `origin/sprint/a-s1-launcher` (row S3R): the search ended at 16:00:07 with exit 9. It stopped on its own rule `plateau` at 149 of 150 search rows. F1 refused before any re-solve: "the stored plateau is indeterminate: the proof-work limit of 512 distinct B5 states was exceeded" (`engine/loop.py`, `_possible_plateau_frames`, A-S3's file). So there is no verified front, no `pareto_front.json` and no `report.md`, and B-S2's `live_check a3` still waits. A-S3 answered A-S1's request at 16:11 (A-S3's note at 76fe086, committed at 16:11:54 UTC, section "Requests to other streams"). It proposes a fix in `engine/loop.py` and names a way that needs no code (a search budget of 125). Its fix waits for the advising session's word. The ruling: the work on this proof does not wait for A-S3's crash smoke, because gate NG1 (c) needs a verified front for A3's live check. The advising session gives its word on A-S3's proposal at its next look. The engine gets no new stop rule (amendment 6). If A-S1 and A-S3 do not agree on the way, each writes its view in its note, and the advising session rules at its next look.
+
+**R3. The build 0172814 of `sprint/int-gen-1`.** Committed at 15:54:04 UTC. Merged heads: A-S1 72368b1 (it holds the weight rule 8e5040a), B-S2 5cf8eef, A-S3 983209d, R-S1 ba9758f, C-R c056f8c, the custodian 703361b (only its note changed since d50f6b8). Unchanged since a411009: A-S2 126f3bd, P-S1 453f598, B-S1 7cfddae. No conflict. 172 light tests passed on the merged tree (acceptance, tank, templates, basis agent). The full suites (`tests\optim` and `tests\paper`) run on it since about 16:02. Their result goes into `PARTS.md`, section 5, when they end. A part test may start from this build. `PARTS.md`, section 5, holds its row since this push.
+
+**R4. Corrections to 16A.** They stand in 16B.4.
+
+**R5. The model.** Proofs 1 and 2 of amendment 16, 16.3, have passed: B-S2's L0 at 15:47:01 and C-R's endpoint check at 15:48:37 to 15:48:43, each on `gpt-6.2-astra`; each stream's note has the line at its top. Proof 3, the fork stage of Oracle 3, has not run yet. The hold of amendment 16, 16.2, stays until amendment 17.
+
+**R6. R-S1's call of 15:36.** R-S1 made one basis-agent call at 15:36 (run folder `runs\cs4_r-s1_chain_20261202T153613Z`). Amendment 16 was pushed two minutes before it, and R-S1 had not read it yet. Its record stays as a part test on `gpt-6-astra` (amendment 16, 16.5, point 1). Nothing is repeated now.
+
+### 16B.4 Corrections to 16A
+
+1. 16A.9, item 14. The recommendation "in a fallback, a variable without a handbook range is held at its base value" is for B-S2's questions 3 and 5 only. For its question 4 (the bounds of the structural tier) the recommendation is: keep it as built.
+2. The edits of `STRUCTURE.md` made with 16A are rulings of the advising session. They are listed in 16A.10, point 2: section 1, the row of D0's substitutions, third column (16A.2, point 1); section 8, point 2 (16A.7, point 1); section 10, point 4 (b) (16A.6, point 1); section 11, item 1 (16A.2, point 1); section 12, row 9 (16A.1, point 4) and the new row 16 (16A.2, point 1). `STRUCTURE.md` says that a change needs Haochen's word. So they are put to him for confirmation with the other open points of 16A.9 (16B.5). They hold until he says otherwise.
+3. `KNOWLEDGE_FLOW.md`, section 5, item 14. Its words "their texts name no case" are true only from part P12b on. The sentence is corrected in `KNOWLEDGE_FLOW.md` since this push: until part P12b, the texts of the three rows in the shipped template name units of cs4 and its numbers; from part P12b on, they name no case.
+
+### 16B.5 Still put to Haochen
+
+These items of 16A.9 are not closed by this amendment. Each keeps the recommendation that 16A.9 gives, with the correction of 16B.4, point 1, for item 14:
+
+- item 4: N2, the three book prices without a cell that the workbook requires;
+- item 5: N4, the fired-heater efficiency;
+- item 6: N8, the utility levels;
+- item 10: `STRUCTURE.md`, section 8, point 2 (R-S1's loop test), to confirm;
+- item 11: A-S3's questions 1 to 3;
+- item 12: C-R's question 3 (`TEST_STOP_AFTER` and the test's deadline);
+- item 13: A-S1's task 3, point 7 (a base whose only gate label is `balance`);
+- item 14: B-S2's questions 3 to 5, with the recommendations of 16B.4, point 1.
+
+Also put to him: the other edits of `STRUCTURE.md` made with 16A (16B.4, point 2), to confirm. Items 1, 2, 3, 7, 8 and 9 of 16A.9 are closed by 16B.1.
+
+### 16B.6 Pages changed with this amendment
+
+1. `ACCEPTANCE.md`: section 4, point 3; section 5, row `inputs`; section 6, point 1; section 8, its first paragraph (the checker had judged no case when entries 1 and 2 were written) and the new entry 3 (H1).
+2. `STRUCTURE.md`: 4.7, the clause on the checked `gate_inputs.json` (H1). No other section (R1, point (f)).
+3. `RULES.md`: section 4, A-S2's row (H2), R-S1's row (H5) and the new row of B-S1's helper sessions (H7); section 6, "Working folder" (H7); section 8 (H7).
+4. `USER_SHEET.md`: section 5, step 7 (H6).
+5. `PARTS.md`: section 5, the row of the build 0172814 (R3).
+6. `KNOWLEDGE_FLOW.md`: section 5, item 14 (16B.4, point 3).
+7. Not changed by this amendment: `FREEZE.md`, `START_PROMPTS.md`, `TIMELINE.md`, `ANSWERS_FORMAT.md` and the briefs.
+
+### 16B.7 Added by the advising session at about 16:26, before the push: two more words of Haochen; the search of record; the pin purity on the bench
+
+Haochen at about 16:16, word for word:
+
+> "Yes, record it"
+
+This answers the advising session's question whether, on the bench test only, a pin purity of the claim that differs from the sheet's purity may be recorded and not counted.
+
+Haochen at about 16:17, word for word:
+
+> "By the way just want to emphasize a bit that we don't care that much about the points and time limitation and efficiency of our optimization algorithem, just make sure it doesn't timeout and produce the front result"
+
+And a moment later, word for word ("case 4" is cs4):
+
+> "(like for case 4 test you dont need to set a budget, just make sure it produce the front)"
+
+1. The pin purity on the bench. A-S1's bench test of part P10 ran from 16:05 to 16:09 (its note at 24b25f8, P10-1). Each broken copy failed on its intended line. The unbroken copy read ACCEPTED no, for two reasons. The first is corrected by A-S1 at 3d5ad99: the checker now resolves a label of the sheet as the builder does. The second: the bench base of run 6 was built for another purity than the cs4 sheet asks. The rule, confirmed by Haochen:
+   - With `--bench`, a pin purity of the claim that differs from the sheet's purity is recorded in `acceptance.json`, with both values and the difference, and it is not a mismatch. The gate with the pin then runs with the claim's pin.
+   - Without `--bench` it stays a mismatch, and the gate with the pin takes the sheet's purity.
+   - `--bench` records exactly two differences without counting them: the molecular weights and the pin purity. Any further difference between a bench claim and the sheet is a mismatch until `ACCEPTANCE.md` names it.
+   - `ACCEPTANCE.md`, section 8, entry 4, holds this rule.
+   - A-S1: write the code with a stand-in test for each half and one for the limit, each failing first. Name the commit that holds 3d5ad99 and this code. The advising session builds from it. Then you rerun step (3) of the bench test.
+2. A search of record ends on its budget and gives the front. This point replaces point R2 of 16B.3.
+   - A-S3 does NOT build the fix of F1's plateau proof. Nothing changes in what F1's custody check trusts. If A-S3 has started on that fix, it stops, and it commits nothing of it to its branch.
+   - A search of record ends only on its budget. The plateau rule must not be able to fire in it. A-S3 writes in its note how the rule can be switched off for one search: a setting or a flag that exists today, or the smallest change that does it. A-S1 owns the launcher and F1: it reads A-S3's lines, and it writes in its note the way that it takes and what F1 then checks. A new flag of the launcher is built with a stand-in test that fails first.
+   - Why this matters for the tests. The profile of `FREEZE.md` for every new case is `--solve-budget 80 --morris-r 4 --backbone-evals 15 --seed 1`. By the advising session's count, the BO phase then has 44 - 4k rows for k variables. This count is not checked against the code: A-S3 writes the right formula in its note. With 3 variables or fewer the plateau rule, with its window of 30, could fire. F1 refuses a plateau stop today: A-S1's search S3R ended so at 16:00, with no front.
+   - Tonight, on machine A, after A-S1's rerun of the bench test of P10 and after R-S1's probe 31: A-S1 runs one fresh search on the bench base, with the agents off and with `--verify-front`, from the newest build of `sprint/int-gen-1`. No particular budget is required for cs4 (Haochen's second sentence above). A-S1 chooses the settings that most surely end the search on its own stop inside its deadline and pass F1 and F2. First choice: the profile of `FREEZE.md` with a search deadline of 240 minutes, because it is short and it is the profile of the tests. If A-S1 takes other settings, it writes them and its reason in its note before the run. First a dry run counts the rows of each phase. It is a part test, never a result. It must show two things: the search ends on its budget inside its deadline, and F1 and F2 give the front. It also gives the verified front for B-S2's `live_check a3` (gate NG1 (c)). While it runs, no full suite runs on machine A (amendment 13, 13.3, point 4).
+   - The deadline of a search of record is set from the measured time of that search, with a wide margin: at least twice the measured time. A-S1 writes the wall time of each phase and of F1 and F2 in its note and proposes the number. The profile and the two command lines of `FREEZE.md` are confirmed at the tag, on Haochen's word.
+3. The times in four messages. Four messages of the advising session to A-S1 and A-S3 are headed 16:16, 16:18, 16:22 and 16:30. They were sent between about 16:13 and 16:17: the advising session wrote those times without reading the clock. Where a message differs from this section, this section holds.
+4. Five points that the writer and the reviewer of 16B left to the advising session. Rulings:
+   - The constant in `spec_manifest.py` (16B.1, H5). Two bench drivers that have run and are frozen, `tools/hysys_probes/hysys_cs4_run3_d1.py` and `tools/hysys_probes/hysys_cs4_run4_d1.py`, read and set `spec_manifest.ORACLE_RECORD_PATH`. They are not changed, and they must still import and read that attribute. So R-S1 takes the value of the bench path out of `spec_manifest.py` in a way that keeps the attribute's name there: for example the attribute stays with the value None, and the bench module sets it when it needs it. If R-S1 finds no such way, it changes nothing and says so in its note.
+   - The helper sessions on machine B (16B.1, H7). (a) A helper owns the files of its task while the task runs. When its note says that the task is done, they pass to B-S1; so each file has one owner at a time (`RULES.md`, section 4). The file `verified_calls.csv` is written only by the command `python -m sketch2sim.optim.spec_loop.verified_calls write`, never by hand; whoever changes the registry runs that command and commits the file. (b) A helper runs its own test files, named by path (`RULES.md`, section 9), and not the wider selection `-k spec_loop`. (c) The notes are `docs/optimization/sprint/progress/B-S1_H1_H4.md` for the second session and `docs/optimization/sprint/progress/B-S1_H3.md` for the third, both on the branch `sprint/b-s1-spec-loop`.
+   - A-S2's tests after the split (16B.1, H2). The bench workbook is byte for byte today's template, so every assertion of an existing test holds on it unchanged. A test whose assertions name a row written for cs4 reads the bench workbook from now on; this also holds for a fixture that such a test uses. A test whose assertions hold unchanged on the general template keeps `TEMPLATE_PATH`. No test is changed beyond the path of its input. A-S2 lists in its note which test and which fixture took which path.
+   - Stage d0 and the basis block (16B.3, R1). The run for gate NG1 (b) takes the block that was made on the model which amendment 17 names. Before that, R-S1 may run stage d0 once as a part test on its block of 15:36, as soon as a build holds B-S1's correction: that run makes no model call.
+   - `PARTS.md`, row P0, still lists N9, N11 and N3 as open. They are decided (16B.1). The row is corrected at the advising session's next push.
