@@ -458,6 +458,17 @@ Form of the brief, section 8; a failed test gets a line with its reason; every s
 ### P10-1: the bench test of the checker (2 Dec, from about 16:05; running)
 
 - From `C:\work\wt_a_runs` detached at 0172814 (`sprint/int-gen-1`, holding this branch at 72368b1: the checker with both reviews' fixes and the weight rule of Haochen's word, the bench script with its rule (c) and its review's fixes), `$env:PYTHONPATH = 'C:\work\wt_a_runs'`, `sketch2sim` loaded from `C:\work\wt_a_runs\sketch2sim`; the answers file `W\docs\optimization\sprint\dev_cases\cs4\answers.json` at ffc8a58b... (its recorded hash); agents off, no model call. Into `runs\cs4_s1_accept_1\` (`copies\`, `cases\`, `logs\`). The commands of RESUME step 3, in order. Started 16:05 with step (1), `copies`.
+- Step (1), `copies`: 16:05:27 to 16:06:16, exit 0, in a HYSYS session of its own under the light gate (the marker written and removed; protected hashes before and after equal RULES.md's; its own HYSYS ended; only 16716 and 24848 listed after). `bench_copies.json` (SHA-256 5c89b1155537eac5b7850c36e890d1303bbc01dccea51b50134c3f3fee83697b) records the code (0172814, loaded from `C:\work\wt_a_runs\sketch2sim`, the script `C:\work\wt_a_runs\tools\bench\acceptance_bench.py`), each edit and every hash; `base.hsc` 7eeda86b... before and after (never opened); each fresh copy unchanged before its edit.
+
+| Copy | The edit (rule) | SHA-256 of the saved copy |
+|---|---|---|
+| `copy.hsc` | none (a byte copy of `base.hsc`) | 7eeda86b51312ef9641214b42dc6c658af2a8d6c21d7183d8a838638616dc7f7 |
+| `a_recycle_ignored.hsc` | (a) RCY-1 `IsIgnored` False to True | 23498109eebfc5c43ba8f3c9c7700a95a64fdcbbd2052f373c7c874111e10c07 |
+| `b_purity_spec_off.hsc` | (b) T-101: "Benzene Purity" off, "Btms Prod Rate" on (active before: Benzene Purity, Benzene Recovery, Condenser Temperature; after: Btms Prod Rate, Benzene Recovery, Condenser Temperature) | fc5203bee8da2781aecc67f567640db19ac4bb6f62aad88d7edfbd89fff43b4d |
+| `c_unit_deleted.hsc` | (c) E-105 Product Cooler removed (`Operations.Remove`; 19 operations, then 18), the unit at the edge; expected to fail B3, B4, B5 | a779cbc0a15d83768f2b7c8d021971548561d67a2fc913d4b1caff4ef1bd6b11 |
+
+- Step (2), `layout`: 16:06:37, exit 0 (no HYSYS): four bench run folders `cases\copy`, `cases\a`, `cases\b`, `cases\c`, each with its copy as `loop\<run_id>\built.hsc`, the bench base's `gate_inputs.json` and `d0_record.json`, and the stored fork files `tests\optim\fixtures\cs4\step7_unit_view.json` and `step9_topology.json` of W; `layout.json` SHA-256 dee3437337b226877ad3d21c78e939f43a6887e698220ce748bc6b62b9b31331. The deleted unit E-105 is a unit of the fork's unit view.
+- Step (3), the checker with `--bench` on the four: running from 16:06:50.
 
 ## Proposed PARTS lines (2 Dec, about 16:05)
 
