@@ -1093,7 +1093,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             state["agents"] = {"A1": {"source": "reused", "file": str(written)}}
         else:
             (run_folder / AGENTS_DIR).mkdir(parents=True, exist_ok=True)
-            proposed, outcome = hooks.propose_variables(base.folder, a["variables"], ctx)
+            try:
+                proposed, outcome = hooks.propose_variables(base.folder, a["variables"], ctx)
+            except ValueError as error:  # A1's own refusal of its inputs, before any call
+                raise _Refused(EXIT_SETTINGS, f"A1: {error}") from None
             write_json_atomic(written, proposed)
             state["agents"] = {"A1": _outcome_record(outcome)}
             if a["try_of_record"] and getattr(outcome, "source", None) != "llm":
@@ -1214,6 +1217,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "agent_outcomes": state.get("agents"),
             "a4_observer": a4 is not None,
             "crash_drill": drill_plan,
+            "command": a["command"],
+            "marker": str(marker),
         }
     )
 
@@ -1704,6 +1709,12 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         write_json_atomic(run_folder / AGENTS_DIR / SUMMARY_FILE, counts)
         summary["agents"] = {"outcomes": state.get("agents"), "summary": counts}
     summary["crash_drill"] = drill_plan
+    summary["light_gate"] = {  # for the check command's item 7
+        "marker": str(light.marker),
+        "marker_removed": not light.marker.exists(),
+        "protected_before": dict(light.before),
+        "changed": list(changed),
+    }
     if a4 is not None:  # the counts of a4_summary.json (A-S3's request 5)
         summary["a4"] = a4_counts(search_dir, a4.summary_file)
     paper_log.write_summary(search_dir, summary)

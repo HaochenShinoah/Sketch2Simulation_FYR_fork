@@ -153,7 +153,23 @@ def manifest_json(*, stage: str = "d1") -> dict[str, Any]:
     return rest
 
 
-D0_RECORD = {"run_name": "a_s1_standin", "run_id": "d0-standin", "component_order": list(fake.COMPONENTS)}
+STRUCTURE_OPERATIONS = {
+    TEE: {"type": "teeop", "feeds": [], "products": []},
+    **{bed: {"type": "pfreactorop", "feeds": [], "products": [out]} for bed, out in BEDS.items()},
+    **{name: {"type": "heaterop", "feeds": [], "products": []} for name in fake.HEATERS},
+    fake.COLUMN: {"type": "distillation", "feeds": [], "products": list(fake.COLUMN_PRODUCTS)},
+    **{name: {"type": "recycle", "feeds": [], "products": []} for name in fake.RECYCLES},
+}
+"""The fake's operations by HYSYS name and TypeName, as a D0 record lists them
+(``specification.read_d0_record``'s ``structure_operations``): B-S2's A1 checks a tee
+split and a bed length against it."""
+
+D0_RECORD = {
+    "run_name": "a_s1_standin",
+    "run_id": "d0-standin",
+    "component_order": list(fake.COMPONENTS),
+    "structure_operations": STRUCTURE_OPERATIONS,
+}
 GATE_RECORD = {"status": "ok", "failure_label": None}
 
 

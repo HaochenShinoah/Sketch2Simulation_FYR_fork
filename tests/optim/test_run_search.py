@@ -311,6 +311,11 @@ def test_the_launcher_end_to_end(tmp_path, arm, seed):
     # the light gate: the marker held during the run, gone after; protected unchanged
     assert seen["marker"] is True and not case.marker.exists()
     assert hashes(case.protected) == before
+    gate_record = summary["light_gate"]
+    assert gate_record["marker_removed"] is True and gate_record["changed"] == []
+    assert gate_record["protected_before"] == before
+    assert invocation["launcher"]["marker"] == str(case.marker)
+    assert invocation["launcher"]["command"] == "run_search.run"
     assert any("unchanged" in o for o in case.output)
 
 
@@ -450,12 +455,14 @@ def test_the_short_flags_record_the_same_override_and_check_the_range(tmp_path, 
     assert "outside the workbook row's range" in capsys.readouterr().out
 
 
-def test_variables_are_required_with_the_agents_off(tmp_path):
-    case = Case(tmp_path)
+def test_variables_are_required_with_the_agents_off(tmp_path, observer_hook):
+    case = Case(tmp_path, budget=10)
     assert case.run(variables=None) == 2
     assert any("--variables is required with --agents off" in o for o in case.output)
     case.output.clear()
-    assert case.run(variables=None, agents=True) == 2  # A1 proposes them, from step 7
+    agents = StubAgents()
+    assert case.run(arm="random", **agents_on(agents)) == 0  # A1 proposes them (step 7)
+    assert agents.calls["A1"] == 1
     assert not any("--variables is required" in o for o in case.output)
 
 
@@ -997,6 +1004,27 @@ def test_the_drill_row_is_checked_before_a1_and_c0(tmp_path, observer_hook):
     assert any(o.startswith("note: this drill row fails line 1 of A4's check") for o in case.output)
 
 
+def test_a1s_refusal_of_its_inputs_is_exit_2(tmp_path, observer_hook):
+    case = Case(tmp_path)
+    agents = StubAgents()
+
+    def refuse(base_folder, skeleton, ctx):
+        raise ValueError("d0_record.json has no structure_operations")  # A1InputError's base
+
+    on = agents_on(agents)
+    on["agent_hooks"] = dataclasses.replace(agents.hooks(), propose_variables=refuse)
+    standin = h.StandIn()
+    assert case.run(arm="random", standin=standin, **on) == 2
+    assert any(o == "refused: A1: d0_record.json has no structure_operations" for o in case.output)
+    assert standin.sessions == [] and not (case.runs / "cs4_s1_test" / "variables.json").exists()
+
+
+def test_the_stand_in_base_lists_the_operations_a1_checks(tmp_path):
+    record = pb.check_folder(Case(tmp_path).base).d0_record
+    kinds = {name: op["type"] for name, op in record["structure_operations"].items()}
+    assert kinds[h.TEE] == "teeop" and {kinds[b] for b in h.BEDS} == {"pfreactorop"}
+
+
 def test_the_drill_never_runs_on_a_test_base(tmp_path, observer_hook):
     case = Case(tmp_path)
     image = tmp_path / "frozen" / "drawing.png"
@@ -1431,11 +1459,15 @@ def test_the_copy_session_opens_only_an_unchanged_copy(tmp_path):
     assert log.is_file() and log.read_text(encoding="utf-8").strip()
 
 
-def test_refusals_and_their_exit_codes(tmp_path):
+def test_refusals_and_their_exit_codes(tmp_path, monkeypatch):
+    import sys
+
     case = Case(tmp_path)
     assert case.run("cs4_full_study") == 4
     assert case.run(arm="grid") == 2
-    assert case.run(agents=True) == 2
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", None)  # B-S2's absent
+    assert case.run(arm="random", agents=True) == 2
+    monkeypatch.undo()
     assert case.run(deadline_min=0) == 2
     broken = tmp_path / "broken_base"
     broken.mkdir()
@@ -1474,7 +1506,9 @@ def test_the_dry_run_reports_a_changed_protected_file(tmp_path, monkeypatch):
     assert any("CHANGED" in o for o in case.output)
 
 
-def test_the_command_line_dry_run(tmp_path, capsys):
+def test_the_command_line_dry_run(tmp_path, capsys, monkeypatch):
+    import sys
+
     case = Case(tmp_path)
     argv = [
         "--base", str(case.base), "--variables", str(case.variables),
@@ -1487,7 +1521,9 @@ def test_the_command_line_dry_run(tmp_path, capsys):
     assert rs.main(argv) == 0
     line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert line["exit"] == 0 and line["arm"] == "lhs" and line["seed"] == 7
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", None)  # B-S2's absent
     assert rs.main([*argv, "--agents", "on"]) == 2
+    assert "B-S2's agents are not on this tree" in capsys.readouterr().out
 
 
 def test_the_launcher_never_names_the_run_specific_modules():
