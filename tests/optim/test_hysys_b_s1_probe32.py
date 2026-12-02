@@ -1,9 +1,11 @@
 """Stand-in tests of probe 32 (stream B-S1, H2): ``tools/hysys_probes/hysys_b_s1_probe32.py``.
 
 The probe runs against :class:`fake_spec_flowsheet.FakeSpecFlowsheet` in temporary
-folders. The stand-in's condenser and reboiler serve only the put of
-``VesselPressureDropValue``; the tests give them made-up reads where a test needs them
-(``monkeypatch`` on ``COLUMN_PARTS``), and a made-up ``Solver.IsSolving`` where a test
+folders. The stand-in's condenser and reboiler serve the put and, since this probe's run
+(registry section 33), the get of ``VesselPressureDropValue``; the tests give them
+made-up reads of ``VesselPressureDrop`` where a test needs them, and a get that is not
+served where a test needs every read to fail (``monkeypatch`` on ``COLUMN_PARTS``, before
+the probe's run the stand-in's only form), and a made-up ``Solver.IsSolving`` where a test
 needs a solve that takes time. Every number and name here is made up. The tests show that
 each read and write is recorded in order; that a write is made as the door makes it (the
 solver held, the part looked up, the put, a get under the hold, the release, the wait,
@@ -135,6 +137,24 @@ def _readable(base: type, variable: type = _Drop) -> type:
 def readable(monkeypatch):
     monkeypatch.setitem(fsf.COLUMN_PARTS, "Condenser", _readable(fsf.Condenser))
     monkeypatch.setitem(fsf.COLUMN_PARTS, "Reboiler", _readable(fsf.Reboiler))
+
+
+def _unreadable(base: type) -> type:
+    class Unreadable(base):
+        @property
+        def VesselPressureDropValue(self) -> float:  # noqa: N802
+            raise UnverifiedMember(
+                f"{self._kind}.VesselPressureDropValue.get: not served in this test"
+            )
+
+    return Unreadable
+
+
+@pytest.fixture
+def unreadable(monkeypatch):
+    """The parts as the stand-in served them before this probe's run: a put only."""
+    monkeypatch.setitem(fsf.COLUMN_PARTS, "Condenser", _unreadable(fsf.Condenser))
+    monkeypatch.setitem(fsf.COLUMN_PARTS, "Reboiler", _unreadable(fsf.Reboiler))
 
 
 @pytest.fixture
@@ -404,8 +424,8 @@ def test_a_write_whose_solve_does_not_settle_is_not_counted(
 # -- parts that do not serve the reads, or are not reached ---------------------------------
 
 
-def test_reads_that_fail_are_recorded_and_the_probe_goes_on(probe, setup):
-    fake = _fake()  # the stand-in's own parts: a put only
+def test_reads_that_fail_are_recorded_and_the_probe_goes_on(probe, setup, unreadable):
+    fake = _fake()  # parts that serve a put only
     code, result, lines = _run(probe, setup, fake)
     assert code == command.EXIT["ok"]
     for word, key in (("condenser", "condenser_dp"), ("reboiler", "reboiler_dp")):
@@ -693,7 +713,10 @@ def test_the_starts_own_time_is_taken_from_the_work(probe, setup, monkeypatch):
 # -- HYSYS: the deadlines ---------------------------------------------------------------------
 
 
-def test_a_stalled_put_is_ended_by_the_sessions_deadline_before_the_wall(probe, setup):
+def test_a_stalled_put_is_ended_by_the_sessions_deadline_before_the_wall(
+    probe, setup, unreadable
+):
+    # the get is not served here, so the stall is met first at the put
     fake = _fake(stall="condenser.VesselPressureDropValue")
     walls: list[int] = []
     code, result, lines = _run(probe, setup, fake, exit_fn=walls.append)

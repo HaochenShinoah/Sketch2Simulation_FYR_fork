@@ -458,8 +458,8 @@ def test_the_shipped_registry_loads_and_names_its_version(shipped):
     assert statuses == {"verified", "negative", "tlb"}
     # Section 29 records the first paid E1 evaluation of the accepted Run 6 base;
     # section 31 records probe 20 (section 30 cites no registry entry); section 32 the
-    # four facts of stream R-S1's tries of 2 December.
-    assert all(1 <= s <= 32 for m in shipped.members for s in m.sections)
+    # four facts of stream R-S1's tries of 2 December; section 33 probe 32.
+    assert all(1 <= s <= 33 for m in shipped.members for s in m.sections)
 
 
 def test_first_e1_cites_only_the_three_measured_members(shipped):
