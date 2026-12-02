@@ -1,4 +1,4 @@
-State: read `sprint/int-gen-1` at 5da8789 (build of Wed 2 Dec 18:12; detached in `C:\work\wt_c_review_code`; areas 1 and 4 were read at 7446ff5, and each finding was checked again at 5da8789); areas 1, 2 and 4 done, area 5 next; 2026-12-02 18:20 UTC (read with `date -u`).
+State: read `sprint/int-gen-1` at 5da8789 (build of Wed 2 Dec 18:12; detached in `C:\work\wt_c_review_code`; areas 1 and 4 were read at 7446ff5, and each finding was checked again at 5da8789); areas 1, 2, 4 and 6 done, area 3 next (its agent has reported), then area 5; 2026-12-02 18:29 UTC (read with `date -u`).
 
 # REVIEW_C: the outside reviewer's note (machine C)
 
@@ -12,8 +12,9 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Done: area 1 (at 7446ff5; R1 to R4). Read on the path, with no finding beyond those below: `tools/sprint/run_case.py` (stage list, flags, deadlines, checks, prompt audit; it holds no case value), `spec_loop/stage.py` (start pair, feed read, export parts), `spec_loop/templates.py`, `spec_loop/column_step.py`, `spec_loop/case.py`, `spec_loop/values_agent.py` (reader prompt), `spec_loop/d0_driver.py` (package aliases, column draw, utility rule, condenser type), `spec_loop/accept.py` (export parts), `plain_base.export_chain`, `agents/basis_agent.py` (package list, stage hint), `agents/instructions/basis.md`, `case_basis.py` (column rules), `reaction_step.py` (kinetics conversion), `completion.py` (the two reactor members), `agents/a1_slots.py`, `screening_sizing.py` (type table), `run_search._default_engine`, `metrics_engine.py` (cs4 branches). The closed lists that `STRUCTURE.md` sections 1 and 11 state (two packages, the bed menu, one column, the template types) are not repeated as findings.
 - Done: area 4 (R5 to R11). A read-only review agent of this session read `acceptance.py`, `gate.py`, `plain_base.py` and `record_check.py` against `ACCEPTANCE.md` line by line at 7446ff5; I checked each of its findings in the code myself, and again at 5da8789 (none of these four files changed). Its table: B1 to B4, M1 to M6, section 3 points 1, 2 and 6, section 4 point 3 (apart from R6), section 5 (apart from R5) and section 8 entries 1 to 4 and 6 are built as written; the reviewer agent cannot change `accepted` or the exit code; `run_case.py` never passes `--bench`; `acceptance.py` holds no case name and no case number.
 - Done: area 2 (at 5da8789; R12, R13). The search list: every number of every line of the three source sheets that is not a specification (cs4 467 lines, its separation section 462, Oracle 3 26 lines; compositions taken number by number; 0 and 1 left out), in four forms: as printed, rounded to 3 and to 4 significant digits, and in the other units of its family (t/h and kg/h; MW, kW and W; bar, kPa and MPa; C and K). Searched as whole numbers, with forms of at least 3 digits, in every `.py`, `.md`, `.csv`, `.json` and `.txt` file under `sketch2sim`, `tools/sprint`, `tools/paper` and `tests/optim` (351 files; not the bench folders of `STRUCTURE.md` section 10, not `sketch2sim/instructions` and `sketch2sim/RAG`), and in every cell of the shipped settings template `sketch2sim/optim/settings/optim_settings.xlsx`. I read each hit on the chain's path and in the agents' texts (`defaults.csv`, `step_defaults.csv`, `handbook_heuristics.csv`, `basis.md`, `reviewer.md`, `builder.md`, `web_search.md`, the system prompts of the reader, the filler, A1 to A4): each is a deadline, a cap, a table or equation number, or a cited handbook value that differs in quantity from the line it matched (for example `UT-10`, fused salt up to 600 C, beside cs4's reactor feed at 600 C; the template's spiral-tube K3 0.243 beside cs4's steam cost 0.243). No comparison-only value of a development case reaches a prompt, a default, a bound or a start value of the chain's code. On the chain's path A1 gets no constraint and the three default objectives (`a1_variables.py:737`); its constraints come only from a skeleton, which is bench only. What the search cannot see: the prompts of a run, which only `prompt_audit.txt` searches (R12). Tests: the hits in tests of general modules are book examples or stand-in fixtures; they go to area 6.
-- Running: one read-only review agent each for areas 3 and 6 (started 17:58 UTC). Told at about 18:12 to read the pages only at 14b5602 and to check their findings at 5da8789. Their findings enter this note only after I check each in the code.
-- Next: area 5 (records of `PARTS.md` section 3, read at the head of `origin/sprint/dec7`); then areas 3 and 6 from the agents.
+- Done: area 6 (at 5da8789; R14 to R22). A read-only review agent read the tests of the chain's modules for cases that a wrong implementation would pass (no test was run, by rule); I checked each of its nine findings in the code and the tests myself. Checked with no finding: the no-cs4 audit's test plants a bench import and string tokens and finds each; `check_proposal`'s other refusals; B1 to B5 and the claim's mismatch in `test_acceptance.py`; the basis agent's and the reviewer's refusals; the harness's live flag; `record_check`'s links 1, 2, 3, 5, 6, 10, 12 and 13 and its audit link; the recycle step's cap, drops and order. Not read for time: the tests of `a1_slots`, `a1_variables`, `web_wrapper`, `status`, `free_rounds`, `column_step`, `values_agent` and `case_basis`. The list holds the 20 most serious; R21 and R22 wait below it.
+- Running: none. The area 3 agent (started 17:58 UTC; told at about 18:12 to read the pages only at 14b5602 and to check its findings at 5da8789) reported at about 18:28; its findings enter this note only after I check each in the code.
+- Next: area 3 (check the agent's nine findings at 5da8789); then area 5 (records of `PARTS.md` section 3, read at the head of `origin/sprint/dec7`).
 
 ## Findings (the 20 most serious; most serious first)
 
@@ -52,6 +53,13 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Owner: A-S2 (19.3 D1 and D2); A-S1 (19.3 D3).
 - Request: tracked by amendment 19, 19.3, steps (2) to (4). A-S2, land `cost_engine.py` and E1's admission by scope; A-S1, point `_default_engine` at it. Until then, every `PARTS.md` row that runs the search says that its engine is a bench module.
 
+### R14. should fix: the spec_loop tests run on cs4's separation section from the bench hand sheet, so a stage written for cs4 passes them
+- Where: `tests/optim/b_s1_helpers.py:42` to 92 (`UNITS`, `STREAMS`, `CONNECTIONS`) and `:455` to 467 (`crop_basis_block` reads `oracle2/answers.json`); `tests/optim/fake_spec_flowsheet.py:44` to 58; `tests/optim/test_spec_loop_stage.py:37`, 168 to 172, 257, 279, 290 to 296; `tests/optim/test_spec_loop_d0_driver.py:27`, 116 to 131, 432 to 434. Code: `sketch2sim/optim/spec_loop/stage.py:815` (`keys_of`); `spec_loop/d0_driver.py:962` (`_column_draw`).
+- Objection: the tests of the start pair, of D0's arguments and of the export read `oracle2/answers.json`, a bench file (`STRUCTURE.md` at 14b5602, line 331). They run on a stand-in build of cs4's section, with its tags (T-101, V-102, V-103, C-101A/B, E-102, E-103, E-105) and its four components. They pin the values that this sheet and this stand-in give: the purity 0.996, Benzene and Toluene as keys, SRK, T-101's 25 stages with the feed on stage 12, LP Steam, `Q-C-101AB`, the tee split 0.9 and 23 trays. A stage that holds any of these values passes. Only one component boils above the product, so a `keys_of` that takes the heaviest component instead of the next one also passes. No test reaches the stop `no_heavy_key`. The only test of the draw expects the distillate ("Top Product"), and no stand-in has a product at the bottom (R1). The helper's text says "Names are the stand-in's own".
+- Evidence: the lines above at 5da8789; `return component, heavier[0][1]`; `grep -rn no_heavy_key tests/optim` finds nothing. `RULES.md` rule 21 lets a part test use bench input, with the status "passed alone on cs4 (bench input)". Found by the area 6 agent; checked by me.
+- Owner: B-S1.
+- Request: B-S1, run the tests of `stage.py` and `d0_driver.py` on a made-up sheet with other names and other numbers. It needs a column whose product leaves at the bottom (R1), two components that boil above the light key, and a case that stops with `no_heavy_key`. Keep the bench sheet only in tests named as bench part tests (rule 21), and correct the helper's text.
+
 ### R7. should fix: a claim that names a stream the D0 record lacks ends the check with exit 8, not 13
 - Where: `sketch2sim/optim/acceptance.py:1553` to 1555; `base_lookup.py:76`; `gate.py:1490` to 1492.
 - Objection: section 4, point 3 and section 8, entry 1.3 make every mismatch "not accepted", exit 13. The checker runs both gates on the claim whatever its problems are. A claim that names a column, Recycle, feed, product or pin stream outside the D0 record makes the lookup raise `LookupError`; the gate re-raises any error that is not a COM error or a timeout, and the check ends with exit 8 and no `acceptance.json`.
@@ -72,6 +80,48 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Evidence: the word `gate_inputs` does not occur in `record_check.py`; the fields written into `acceptance.json` (lines 1215 to 1235). Found by the area 4 agent; checked by me.
 - Owner: A-S1.
 - Request: A-S1, `record_check` FAILs unless `base/gate_inputs.json` and `base/gate_record.json` are byte copies of the files in the accept folder that `acceptance.json` names.
+
+### R15. should fix: `record_check`'s run-of-record line is tested with a fake git that answers any reference, and three of its conditions have no failing case
+- Where: `tests/optim/test_record_check.py:633` to 635 (`ChainGit`), 772 to 778, 781 to 800, 820 to 840. Code: `sketch2sim/optim/record_check.py:687` (`DEC7`), 703 (`CHAIN_AGENTS`), 1137 to 1139 (`dec7_commits`), 1146, 1151, 1170 to 1172.
+- Objection: `ChainGit` gives the set of dec7 commits for `rev-list --first-parent`, whatever reference follows. So a `dec7_commits` that reads `HEAD` or `origin/sprint/int-gen-1` passes, and a run from the build branch would read as a commit of dec7. Three other changes also pass every test. Dropping `or command.get("live_llm") is not True` passes, because the only case sets `agents="off"`. Dropping the comparison with `producer.code_commit` passes, because no case tests it. `CHAIN_AGENTS = ("builder",)` passes, because only a fallback of the builder is tested, not one of the basis agent.
+- Evidence: `if args[:2] == ["rev-list", "--first-parent"]: self.asked.append(args); return 0, "\n".join(sorted(self.dec7))`; `asked` is asserted only for the `show` of `FREEZE.md` (line 869); `producer` and `live_llm` occur in the test file only in the stand-in's own record (lines 126 and 665). Found by the area 6 agent; checked by me.
+- Owner: A-S1.
+- Request: A-S1, let `ChainGit` answer only `rev-list --first-parent origin/sprint/dec7` and refuse any other reference. Add three cases: `live_llm` false with the agents on, a commit other than `producer.code_commit`, and a fallback of the basis agent.
+
+### R16. should fix: the hash-chain tests assert only the link's number, so a single check can be deleted unseen
+- Where: `tests/optim/test_plain_base.py:563` to 580 (the stand-in test behind `PARTS.md` P11's "`export` refuses when a recorded hash differs"); `tests/optim/test_record_check.py:752`. Code: `sketch2sim/optim/plain_base.py:1378` to 1411 (`export_chain`); `record_check.py:980` to 990.
+- Objection: in `export_chain` each damage trips several checks, and the test asks only that "link N" is in the message. So each of these checks can be deleted with every test still passing:
+  - the canonical comparison of link 4 (lines 1408 and 1409);
+  - either check of link 1 (1378 to 1381);
+  - any two of the three checks of the answers file (1388 to 1397);
+  - the workbook's entry (no test changes the workbook);
+  - "the checker judged another D0 record" (1398 and 1399; no test changes the D0 record).
+
+  In `record_check`, the damage for link 4 appends a space to `basis_block.json`. The file's hash changes but its block does not, so the comparison that `STRUCTURE.md` 3.3, point 3 names (lines 980 and 981) can be deleted too. Lines 984 and 990 skip their comparison when `acceptance.json` lacks the key, though `ACCEPTANCE.md` section 5 makes both hashes fields of `inputs`.
+- Evidence: the damages are parametrized with `words` "link 1" to "link 7" and checked by `assert words in str(caught.value)`; the link-4 damage is `c.basis.write_text(c.basis.read_text(...) + " ", ...)`. `grep -rn "made from another basis block\|checker judged another D0\|records another workbook\|names another drawing" tests/optim` finds nothing. See also `ACCEPTANCE.md` at 14b5602, line 71. Found by the area 6 agent; checked by me.
+- Owner: A-S1.
+- Request: A-S1, give each check its own damage, each asserting its own sentence. The damages: a block changed with its file hashes written again; a changed workbook; a changed `d0_record.json`; a `freeze_check.txt` without the drawing's hash; an `acceptance.json` without the two keys. Also let `record_check` FAIL when either key is missing.
+
+### R17. should fix: the stop after a HYSYS stage in which a protected file changed (exit 5) is untested in two commands, and stage accept never compares the hashes with `RULES.md` section 5
+- Where: `sketch2sim/optim/spec_loop/__main__.py:440` (`hashes_after`), 474, 652 to 659, 1358 and 1359; `sketch2sim/optim/acceptance.py:1745` to 1748; `sketch2sim/optim/run_search.py:602` to 614 (`LightGate.check`). Tests: `tests/optim/test_spec_loop_command.py:156` to 162; `tests/optim/test_acceptance.py:1282` to 1297.
+- Objection: the spec_loop command and the checker each end with exit 5 when a protected file's hash changes during the stage, but no test changes a file during a stage of either. So each of these wrong versions passes every test: a `hashes_after` that is always False, a `main` without lines 1358 and 1359, or a checker without `if changed: return EXIT_PROTECTED`. The only protected-file test of spec_loop changes the expected hash, so the command refuses before the stage. The search's own close is tested (`test_run_search.py:1638` to 1652). There is also a gap in the code. The light gate of stage accept and of the search (`LightGate.check`) hashes the files before and after the stage, but never compares them with the hashes that `RULES.md` section 5 gives, as spec_loop's gate does (`__main__.py:85` to 88). A file changed before the stage passes it.
+- Evidence: `grep -rn "hash_after\|EXIT_PROTECTED\|hashes_after" tests/` finds nothing; `if gate.changed: code = EXIT["hash_after"]`; `self.before = {str(p): _sha256(p) for p in self.protected}`; `RULES.md` at 14b5602, line 130 ("A mismatch: stop and ask"). Found by the area 6 agent; checked by me.
+- Owner: B-S1 (spec_loop); A-S1 (`acceptance.py`, `run_search.py`).
+- Request: B-S1 and A-S1, for each command, a stand-in test that changes a protected file during the stage and asserts exit 5 and no accepted record. A-S1, compare the hashes taken before the stage with those of `RULES.md` section 5, or say why not.
+
+### R18. should fix: the reaction step's tests never pass through the real door, and the stand-in door checks neither the hold nor the record
+- Where: `tests/optim/r_s1_helpers.py:267` to 298 (`FakeBlock`); `tests/optim/test_reaction_step.py:102` to 104 (every run). Code: `sketch2sim/optim/spec_loop/writer.py:926` to 961 (`hold`, `release`, `wait_idle`) and 1140 to 1163 (`_problems`); `sketch2sim/optim/reaction_step.py:749` to 752.
+- Objection: `FakeBlock` checks only that a label is a verified registry id. Its `hold`, `release` and `wait_idle` only log. The real door refuses each of these:
+  - a second hold;
+  - a release with no hold;
+  - a wait under the hold ("holds the solver: nothing solves");
+  - a write with an empty ref or an unknown source;
+  - a solver-free member written under the hold.
+
+  So a reaction step that waits under its hold (line 749 moved below line 752), or that releases twice, passes `test_reaction_step.py`, and the error is first met on HYSYS. The recycle tests pin the order of hold, release and wait (`test_recycle_step.py:141` to 145); the reaction tests do not. No test of either step uses `writer.LoggedBlock`.
+- Evidence: `def wait_idle(self) -> None: self.log.append({"label": "wait_idle"})`; `if self.hold_no: raise SessionError(... "holds the solver: nothing solves")`; `grep -rln LoggedBlock tests/optim` finds nothing. Found by the area 6 agent; checked by me.
+- Owner: R-S1 (`reaction_step.py` and its tests); B-S1 owns the door.
+- Request: R-S1, run one reaction-step test and one recycle-step test through `writer.LoggedBlock` on the fake, or give `FakeBlock` the door's checks of the hold and of the record.
 
 ### R3. note: a liquid-phase or reversible reaction is a named stop that `STRUCTURE.md` section 11 does not state
 - Where: `sketch2sim/optim/reaction_step.py:302` (`GAS_REGIMES`), `:304` (rate per bed or reactor volume only), `:318` (one frequency factor and one activation term per set), `:353` (`phase=VAPOUR_PHASE`); `design_basis.py:430` (`regime` is `homogeneous_gas`, `heterogeneous_catalytic` or `unknown`).
@@ -107,6 +157,41 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Evidence: read lines 883 to 909 and 1331 to 1360; `gate.py` 1087 (`SolvingStatus` read per column) and 1198 to 1205 (the idle test). Found by the area 4 agent; checked by me.
 - Owner: A-S1; the advising session for the page.
 - Request: A-S1, name such values in B5's detail. Advising session, say in section 1 which reader decides B1, B2 and B4.
+
+### R19. note: the reader of the bench list is tested only on a made-up page with one path per row
+- Where: `tests/optim/c_r_helpers.py:378` to 381 (`write_structure_md`); `tests/optim/test_run_case.py:42`, 511 to 537. Code: `tools/sprint/run_case.py:591` to 614 (`bench_list`), 1461 to 1478 (`check_fork_from`).
+- Objection: every test page has one path per row, so a reader that takes only the first path of a row passes. On the real table (`STRUCTURE.md` section 10 at 14b5602, lines 328 to 332), such a reader would miss:
+  - five of the six run folders of the first row, among them `runs/m1_cs4_oracle/`;
+  - `tests/optim/fixtures/cs4_inputs/` and `tests/optim/fixtures/cs4/`;
+  - `oracle2/source.json` and `FACTS.md`.
+
+  The real rows' other tokens are not exercised either. `results/probe11_cs4_oracle.hsc` is read as a path from the checkout's root, and the branch name `sprint/b-s1-spec-loop` is read as a path. Both are harmless today, because `tools/hysys_probes/` is listed whole. `test_fork_from_refusals` asserts only the exit code. Without the check "holds no fork_input.json", `_load_json` still refuses with the same code.
+- Evidence: ``rows = "\n".join(f"| `{item}` | made up |" for item in bench)``; the table's rows at 14b5602. Found by the area 6 agent; checked by me.
+- Owner: C-R.
+- Request: C-R, run `bench_list` on a copy of that table as it stands at the head of `origin/sprint/dec7` and assert its paths, and assert the texts of the refusals.
+
+### R20. note: the search's tests read the cs4 bench workbook and cs4's names
+- Where: `tests/optim/a_s1_helpers.py:380` to 398 (`CS4_BENCH_WORKBOOK`, `workbook_source`), 418 (every workbook is copied from it), 36 (feeds of toluene and hydrogen), 97 (`H2_to_tol_fresh`), 437 (`R101_V1`); `tests/optim/test_run_search.py:200` (every `Case`).
+- Objection: every launcher test copies `tools/bench/cs4_settings/optim_settings.xlsx`, a bench file (`STRUCTURE.md` section 10, the paragraph of amendment 19), so a `run_search` that needs a cs4 row passes. Amendment 16B.7, point 4 gives the bench workbook to A-S2's tests whose assertions name a row written for cs4; the others keep `TEMPLATE_PATH`. While the search's engine is the bench `metrics_engine` (R2), some launcher tests may need those rows. I could not tell which without running them.
+- Evidence: "the cs4 bench workbook, because the stand-in bases here are cs4-shaped and the stand-in engine reports the price of toluene" (lines 391 and 392). `test_record_check.py:902` uses the workbook as 16B.7 allows: there the cs4 rows must fail. Found by the area 6 agent; checked by me.
+- Owner: A-S1.
+- Request: A-S1, name the tests that need a cs4 row, and give the others the template and made-up names.
+
+## Below the twenty (least serious; each moves up when a place frees)
+
+### R21. note: `check_proposal`'s refusal of a proposal with no reference has no failing test
+- Where: `sketch2sim/optim/spec_loop/proposals.py:155` to 158; `tests/optim/test_spec_loop_templates.py:107` to 170 (`test_each_fault_is_reported`).
+- Objection: a `check_proposal` without the check passes every test. Only the door's own refusal of an empty ref is tested (`test_spec_loop_writer_status.py:1378` to 1381).
+- Evidence: no test holds "names no reference" or `ref=""` for a proposal. Found by the area 6 agent; checked by me.
+- Owner: B-S1.
+- Request: B-S1, add a case with an empty `ref` to `test_each_fault_is_reported`.
+
+### R22. note: B-S2's import guard leaves out the reviewer agent
+- Where: `tests/optim/test_agents_a1_note.py:420` (`CHAIN_MODULES`); `sketch2sim/optim/agents/reviewer.py:44`.
+- Objection: stage accept runs the reviewer, but a bench import added to `reviewer.py` passes the guard. Today it imports only `run_folder` and `_harness` of the project. P-S1's import audit of a run would still list such an import.
+- Evidence: `CHAIN_MODULES = ("_harness", "a1_slots", "a1_variables", "a2_strategy", "a3_tradeoff", "basis_agent")`. Found by the area 6 agent; checked by me.
+- Owner: B-S2.
+- Request: B-S2, add `reviewer` to `CHAIN_MODULES`.
 
 ## Answered or moved
 
