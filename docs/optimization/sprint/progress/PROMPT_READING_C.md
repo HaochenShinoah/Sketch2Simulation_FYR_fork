@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.3 (sketch2sim\optim\agents\a3_tradeoff.py); items 1–13 and 14.1–14.2 done; Reading 1 (c75d50c) done · 2026-12-02 21:44:50 +00:00
+State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.4 (sketch2sim\optim\agents\a4_correction.py); items 1–13 and 14.1–14.3 done; Reading 1 (c75d50c) done · 2026-12-02 21:44:50 +00:00
 
 # Prompt reading, machine C
 
@@ -505,5 +505,15 @@ Last commit that changed it: 2a1dfc6 (the same as in Reading 1)
 Read: build_user_prompt (153–203); SCHEMA (57–66, no descriptions). The same text as in Reading 1.
 
 Looked at, not counted: as in Reading 1 (screening statistics only). The message still puts in KEEP_DEFAULT, LOG_RATIO and the rule text of default_e4 from another file (see "Not read" of this reading).
+
+Verdict: no hint found
+
+#### 14.3 sketch2sim\optim\agents\a3_tradeoff.py
+
+Last commit that changed it: b1aba99 (the same as in Reading 1)
+
+Read: build_user_prompt (441–453); OBJECTIVES, METRICS, MAXIMIZED, DERIVED, SPEARMAN_NOTE (59–63); A3Tables.as_prompt (151–155); SCHEMA (65–110, no descriptions). The same text as in Reading 1.
+
+Looked at, not counted: as in Reading 1 ("Objectives (minimized): ... Also reported: energy_GJ_t (minimized), purity (maximized)." is general).
 
 Verdict: no hint found
