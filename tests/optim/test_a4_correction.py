@@ -1992,11 +1992,13 @@ def test_the_drill_waits_while_hysys_has_gone_already(tmp_path):
     session.app = object()
     session.processes.entry = Entry(0, 7)  # the own process has ended already
     evaluate(request())
-    assert session.processes.killed == [] and _kinds(tmp_path) == []
+    waiting = ["crash_drill_waiting"]  # one line while it waits (delta review, nit 6)
+    assert session.processes.killed == [] and _kinds(tmp_path) == waiting
     session.processes.entry = Entry(4, 7)  # a running own process: the drill acts
     with pytest.raises(SessionError, match="still runs"):
         evaluate(request())
-    assert session.processes.killed == [11] and _kinds(tmp_path) == ["crash_drill"]
+    assert session.processes.killed == [11]
+    assert _kinds(tmp_path) == [*waiting, "crash_drill"]
 
 
 def test_a_row_that_breaks_the_scan_on_a_resume_is_a_fault_not_a_stop(tmp_path):
@@ -2495,8 +2497,9 @@ def test_the_drill_waits_while_the_start_time_of_the_own_process_cannot_be_read(
 ):
     """Nit 3: the drill acts only on a census that shows the own process running with
     the own start time; a running process whose start time cannot be read is not told
-    apart, so the drill writes nothing, ends nothing and waits for a later call (the
-    identity-checked kill would refuse it, and the run would end in the error exit)."""
+    apart, so the drill ends nothing and waits for a later call (the identity-checked
+    kill would refuse it, and the run would end in the error exit); while it waits it
+    writes only its one waiting line (nit 6)."""
     from sketch2sim.optim.hysys.processes import Entry
 
     session = FakeSession()
@@ -2512,13 +2515,101 @@ def test_the_drill_waits_while_the_start_time_of_the_own_process_cannot_be_read(
     )
     observer = _observer(tmp_path, evaluator, session=session, drill=drill)
     evaluate = observer.wrap(evaluator.evaluate)
-    evaluate(request())  # not told apart: the point is solved, nothing else happens
-    assert session.processes.killed == [] and _kinds(tmp_path) == []
+    evaluate(request())  # not told apart: the point is solved, nothing is ended
+    waiting = ["crash_drill_waiting"]
+    assert session.processes.killed == [] and _kinds(tmp_path) == waiting
     assert len(evaluator.calls) == 1
     session.processes.entry = Entry(4, 8)  # another process's start time: not its own
     evaluate(request())
-    assert session.processes.killed == [] and _kinds(tmp_path) == []
+    assert session.processes.killed == [] and _kinds(tmp_path) == waiting
     session.processes.entry = Entry(4, 7)  # the own process, told apart: the drill acts
     with pytest.raises(SessionError, match="crash drill"):
         evaluate(request())
-    assert session.processes.killed == [11] and _kinds(tmp_path) == ["crash_drill"]
+    assert session.processes.killed == [11]
+    assert _kinds(tmp_path) == [*waiting, "crash_drill"]
+
+
+# -- the delta review's other findings, fixed once (2 December, afternoon) ------------------
+
+
+def test_tier_1_reads_no_record_of_the_search_folder_for_the_state(tmp_path):
+    """Nit 4: on the default tier 1 the observer builds A4's state without reading
+    ``search.json`` or ``spec_edits.jsonl``, so an unreadable one cannot turn a crash
+    trigger into an ``a4_error``; on tier 2 it reads both."""
+    (tmp_path / "search.json").write_text("{not json", encoding="utf-8")
+    (tmp_path / a4.SPEC_EDITS_FILE).write_text("{not json\n", encoding="utf-8")
+    trigger = a4.Trigger("crash", (1, 2), 2)
+    state = _observer(tmp_path, FakeEvaluator()).state(trigger)
+    assert state.tier == 1 and state.shrunk == () and state.before_boundary is False
+    with pytest.raises(ValueError):
+        _observer(tmp_path, FakeEvaluator(), menu_tier=2).state(trigger)
+
+
+def test_a_shrink_is_offered_only_for_a_classed_variable_with_its_base_inside():
+    """Nit 5: the bound shrink is offered for a searched variable of class guess or
+    heuristic whose base point lies strictly inside its interval; a variable of unset
+    class is neither offered nor accepted."""
+    views = (
+        a4.VariableView("a", "C", "guess", 0.0, 10.0, 5.0, True),
+        a4.VariableView("u", "-", None, 0.0, 1.0, 0.5, True),
+        a4.VariableView("e", "-", "heuristic", 0.0, 1.0, 1.0, True),
+        a4.VariableView("h", "-", "hard", 0.0, 1.0, 0.5, True),
+    )
+    state = _state(CLUSTER, variables=views, **TIER2)
+    offered = a4.available_actions(CLUSTER, state)["shrink_bound"]["variable_id"]
+    assert offered == ["a"]
+    unset = answer("shrink_bound", variable_id="u", new_lower_u=0.1, new_upper_u=0.9)
+    made, problems = a4.validate(unset, CLUSTER, state)
+    assert made is None and any("u has no class" in p for p in problems), problems
+    edge = answer("shrink_bound", variable_id="e", new_lower_u=0.1, new_upper_u=0.9)
+    assert a4.validate(edge, CLUSTER, state)[0] is None
+    only_edge = _state(CLUSTER, variables=views[2:3], **TIER2)
+    assert "shrink_bound" not in a4.available_actions(CLUSTER, only_edge)
+
+
+def test_a_waiting_drill_writes_one_line_with_its_reason(tmp_path):
+    """Nit 6: a drill that is due but waits writes one ``crash_drill_waiting`` line with
+    its reason (once per search folder), so that a run whose drill never acts shows
+    why; the drill then acts as before, and the summary holds the line."""
+    from sketch2sim.optim.hysys.processes import Entry
+
+    session = FakeSession()
+    session.own_pid, session.own_started = 11, 7
+    session.processes, session.app = _Table(), None
+    evaluator = FakeEvaluator(
+        [row(i, "screening") for i in range(1, 7)], script=[row(7), row(8), row(9)]
+    )
+    clock = Clock()
+    drill = monitor.CrashDrill(
+        6, clock=clock, sleep=lambda s: setattr(clock, "now", clock.now + s)
+    )
+    observer = _observer(tmp_path, evaluator, session=session, drill=drill)
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request())  # no application: HYSYS has gone already
+    session.app = object()
+    session.processes.entry = Entry(4, None)  # running; its start time cannot be read
+    evaluate(request())
+    assert session.processes.killed == [] and _kinds(tmp_path) == ["crash_drill_waiting"]
+    (waiting,) = _events(tmp_path)
+    assert waiting["search_rows"] == 6 and "has gone already" in waiting["reason"]
+    session.processes.entry = Entry(4, 7)
+    with pytest.raises(SessionError, match="still runs"):
+        evaluate(request())
+    assert _kinds(tmp_path) == ["crash_drill_waiting", "crash_drill"]
+    observer.close(search_returned=False)
+    summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
+    assert summary["drill_waiting"]["reason"] == waiting["reason"]
+    assert summary["menu_tier"] == 1
+
+
+def test_a_malformed_record_fails_every_line_of_the_check_instead_of_raising(tmp_path):
+    """Nit 8: ``check_a4`` reads the budget inside its guard, so a malformed record
+    gives six failed lines with the reason, never an exception in the check command."""
+    _, folder = _record(tmp_path)
+    (folder / "search.json").write_text(json.dumps({"stop_rule": None}), "utf-8")
+    (folder / "optimizer_config.json").write_text("{broken", encoding="utf-8")
+    lines = a4.check_a4(folder)
+    assert len(lines) == 6 and not any(ok for _, ok, _ in lines)
+    assert all("cannot be read" in text for _, _, text in lines)
+    (folder / "search.json").write_text("[]", encoding="utf-8")
+    assert not any(ok for _, ok, _ in a4.check_a4(folder))

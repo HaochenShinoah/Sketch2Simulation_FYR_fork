@@ -289,6 +289,19 @@ def fallback(reason: str) -> A4Decision:
     )
 
 
+def _shrinkable(view: VariableView) -> bool:
+    """Whether a bound shrink can pass for this variable: searched, of a class other than
+    unset and hard, with its base point strictly inside its interval (delta review of 2
+    December, nit 5)."""
+    base = view.fraction(view.initial)
+    return (
+        view.searched
+        and view.cls not in (None, "", "hard")
+        and base is not None
+        and 0.0 < base < 1.0
+    )
+
+
 def available_actions(trigger: Trigger, state: A4State) -> dict[str, dict[str, Any]]:
     """The actions open for this trigger, each with its limits (brief step 3), worked out
     in code from the state; the model sees exactly these."""
@@ -304,8 +317,9 @@ def available_actions(trigger: Trigger, state: A4State) -> dict[str, dict[str, A
             "restarts_left_for_a4": state.max_restarts_by_a4 - state.restarts_by_a4
         }
     if trigger.kind != "base_unconverged":
-        searched = [v.id for v in state.variables if v.searched and v.cls != "hard"]
-        shrinkable = [v for v in searched if v not in state.shrunk]
+        shrinkable = [
+            v.id for v in state.variables if _shrinkable(v) and v.id not in state.shrunk
+        ]
         if state.tier >= 2 and state.before_boundary and shrinkable:
             menu["shrink_bound"] = {
                 "variable_id": shrinkable,
@@ -630,6 +644,8 @@ def shrink_problems(answer: Mapping[str, Any], state: A4State) -> list[str]:
         )
     if view.cls == "hard":
         problems.append(f"{name} is of class hard: its bounds are never shrunk")
+    elif not view.cls:
+        problems.append(f"{name} has no class: its bounds are never shrunk")
     if name in state.shrunk:
         problems.append(f"{name} has been shrunk once in this run already")
     lo, hi = _number(answer.get("new_lower_u")), _number(answer.get("new_upper_u"))
@@ -932,6 +948,10 @@ def check_a4(
             if (folder / "search.json").exists()
             else {}
         )
+        if not isinstance(search, Mapping):
+            raise ValueError("search.json does not hold one JSON object")
+        # inside the guard: a malformed record fails every line (delta review, nit 8)
+        budget = _budget(folder, search)
     except (OSError, ValueError) as error:
         why = f"the search folder cannot be read: {type(error).__name__}: {error}"
         return [(f"A4 line {n}", False, why) for n in range(1, 7)]
@@ -939,7 +959,6 @@ def check_a4(
     # line 1: one crash_drill line, in the middle third of the budget, after Morris
     drills = [e for e in events if e.get("event") == "crash_drill"]
     drill = drills[0] if len(drills) == 1 else None
-    budget = _budget(folder, search)
     morris = sum(1 for r in rows if r.get("origin") in ("base", "screening"))
     if drill is None:
         results.append(

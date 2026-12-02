@@ -477,26 +477,36 @@ class CrashDrill:
         if rows < self.after_rows:
             return False
         if getattr(session, "app", None) is None:
-            return False  # HYSYS has gone already: G1 restarts it at the next point
+            return self._wait(
+                observer, rows, "HYSYS has gone already: G1 restarts it at the next point"
+            )
         pid, started = session.own_pid, session.own_started
         if not isinstance(pid, int) or not isinstance(started, int):
             raise SessionError(
                 "crash drill: the session has no identified own HYSYS process; nothing "
                 "is ended"
             )
+        # Not running, or not told apart as the own process: the drill waits for a later
+        # call, so that its line is always followed by a kill that the identity check
+        # allows and a crash that E1 sees (reviews of 2 December: the first review's
+        # fix 2; delta review, nit 3).
         before = census(session.processes)
-        if (
-            before.error is not None
-            or pid not in before.running
-            or before.started.get(pid) != started
-        ):
-            # Not running, or not told apart as the own process (the census failed, or
-            # its thread count or start time cannot be read, or the start time is
-            # another process's): the drill waits for a later call, so that its line is
-            # always followed by a kill that the identity check allows and a crash that
-            # E1 sees (reviews of 2 December: the first review's fix 2; delta review,
-            # nit 3).
-            return False
+        if before.error is not None:
+            return self._wait(observer, rows, f"the census failed: {before.error}")
+        if pid not in before.running:
+            return self._wait(
+                observer,
+                rows,
+                "the census does not show the own process running (ended, absent, or "
+                "its thread count cannot be read)",
+            )
+        if before.started.get(pid) != started:
+            return self._wait(
+                observer,
+                rows,
+                "the census does not show the own start time (it cannot be read, or "
+                "the process id is another process's now)",
+            )
         events.append(
             {
                 "event": "crash_drill",
@@ -537,6 +547,24 @@ class CrashDrill:
         except Exception as error:  # noqa: BLE001 - a log line never stops the drill
             observer._fault("crash_drill_ended line", error)
         return True
+
+    def _wait(self, observer: A4Observer, rows: int, reason: str) -> bool:
+        """The drill is due but waits for a later call: one ``crash_drill_waiting`` line
+        with the reason, once per search folder, so that a run whose drill never acts
+        shows why (delta review, nit 6). A fault of the line never stops the drill."""
+        if not observer.events.of("crash_drill_waiting"):
+            try:
+                observer.events.append(
+                    {
+                        "event": "crash_drill_waiting",
+                        "search_rows": rows,
+                        "after_rows": self.after_rows,
+                        "reason": reason,
+                    }
+                )
+            except Exception as error:  # noqa: BLE001 - a log line never stops the drill
+                observer._fault("crash_drill_waiting line", error)
+        return False
 
 
 def _own_gone(observed: Any, pid: int, started: int) -> bool:
@@ -1082,6 +1110,9 @@ class A4Observer:
         if budget is None:
             budget = getattr(self.evaluator, "_solve_budget", None)
         at = rows.get(trigger.at_eval_id, {})
+        # tier 1 reads no record of the search folder (delta review, nit 4): only the
+        # bound shrink of tier 2 needs spec_edits.jsonl and search.json
+        tier2 = self.menu_tier >= 2
         return a4.A4State(
             trigger=trigger,
             window=window,
@@ -1094,9 +1125,9 @@ class A4Observer:
             max_restarts_by_a4=self.settings.max_restarts_by_a4,
             cold=bool(getattr(self.evaluator, "cold", False)),
             earlier=self._earlier(),
-            shrunk=a4.shrunk_ids(self.events_path.parent),
+            shrunk=a4.shrunk_ids(self.events_path.parent) if tier2 else (),
             tier=self.menu_tier,
-            before_boundary=self._before_boundary(rows.values()),
+            before_boundary=self._before_boundary(rows.values()) if tier2 else False,
         )
 
     def _before_boundary(self, rows: Any = None) -> bool:
@@ -1327,9 +1358,11 @@ class A4Observer:
         counts of the events are ``a4_correction.event_counts``, which ``check_a4``
         recomputes."""
         drill = self.events.of("crash_drill")
+        waiting = self.events.of("crash_drill_waiting")
         return {
             "format": SUMMARY_FORMAT,
             "settings": self.settings.as_json(),
+            "menu_tier": self.menu_tier,
             **a4.event_counts(self.events.lines),
             "calls": self.calls,
             "a4_wall_s": round(self.a4_seconds, 3),
@@ -1342,6 +1375,7 @@ class A4Observer:
             ),
             "outcomes": self.events.of("outcome"),
             "drill": drill[0] if drill else None,
+            "drill_waiting": waiting[0] if waiting else None,
             "problems": list(self.problems),
         }
 
