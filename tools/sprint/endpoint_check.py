@@ -1,6 +1,6 @@
 """The endpoint check: can the model endpoint make tool calls, and can it search the web?
 
-    python tools/sprint/endpoint_check.py [--runs-dir DIR] [--timeout-s S]
+    python tools/sprint/endpoint_check.py [--runs-dir DIR] [--timeout-s S] [--dry-run]
 
 Stream C-R (BRIEF_C-R_chain.md, task 3; STRUCTURE.md, section 12, point 7: how the builder
 reaches the web). Run it from the repository's root, the folder that holds the key file.
@@ -31,6 +31,11 @@ as a JSON object. "yes" for web search: an answer holds a completed web-search c
 Responses API), or a URL citation (the Chat Completions API, which has no search item).
 "no": the endpoint refused the tool, or the answer did not use it; the reason follows in
 brackets. "not known": the call ended for another reason (its error class is printed).
+
+``--dry-run`` prints what call 1 would send (the model, the transport, the tools offered,
+the settings; never the key) and stops: no call and no run folder. It is the dry run that
+amendment 16, 16.3 asks for before the paid call of a proof: it must show the model that the
+proof is about.
 
 The key is never printed, logged or copied. An error is recorded by its class, HTTP status,
 code, type and param; its message only after every key-like text is removed, and not at all
@@ -529,6 +534,23 @@ def answers(check: Check) -> tuple[tuple[str, str], tuple[str, str]]:
 # --------------------------------------------------------------------------- the command
 
 
+def dry_run(model: str, api: str, base_url: str | None, timeout_s: float) -> dict[str, Any]:
+    """What call 1 would send, without the key (``--dry-run``)."""
+    kwargs = request(api, model, web=True)
+    return {
+        "dry_run": True,
+        "calls": 0,
+        "model": model,
+        "request_model": kwargs["model"],
+        "api": api,
+        "base_url_set": bool(base_url),
+        "base_url_host": urlsplit(base_url).hostname if base_url else None,
+        "offered": offered(kwargs),
+        "settings": {"effort": EFFORT if is_reasoning_model(model) else None, "max_output_tokens": MAX_OUTPUT_TOKENS,
+                     "timeout_s": timeout_s, "sdk_retries": 0, "store": False},
+    }
+
+
 def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python tools/sprint/endpoint_check.py",
@@ -537,6 +559,7 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--runs-dir", type=Path, default=REPO / "runs", help="where c_endpoint_<n> is made (default: runs/ of this checkout)")
     parser.add_argument("--timeout-s", type=float, default=TIMEOUT_S, help=f"the timeout of one call in seconds (default {TIMEOUT_S:.0f})")
+    parser.add_argument("--dry-run", action="store_true", help="show what call 1 would send (never the key), then stop: no call, no run folder")
     return parser.parse_args(argv)
 
 
@@ -565,13 +588,17 @@ def main(
             model = configured_model(config.model_table())
             api = (config.OPENAI_API_MODE or "responses").lower()
             base_url = os.getenv("OPENAI_BASE_URL", "").strip() or None
-            client = llm.get_client().with_options(max_retries=0, timeout=args.timeout_s)
+            if not args.dry_run:
+                client = llm.get_client().with_options(max_retries=0, timeout=args.timeout_s)
         if not key:
             raise Refused("no key")
         if not model:
             raise Refused("no model")
         if api not in ("responses", "chat"):
             raise Refused(f"unknown transport {api!r}; expected 'responses' or 'chat'")
+        if args.dry_run:
+            print(json.dumps(dry_run(model, api, base_url, args.timeout_s), ensure_ascii=False))
+            return 0
         try:
             folder = next_run_folder(args.runs_dir)
         except OSError as error:
