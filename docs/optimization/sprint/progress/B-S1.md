@@ -2,14 +2,14 @@
 
 HYSYS slot free since 07:24 (UTC, 2 Dec): probe 20 ended at 07:24:05, exit 0, its HYSYS quit, the protected hashes unchanged, the marker removed.
 
-## RESUME (updated 08:24 UTC, 2 Dec)
+## RESUME (updated 08:35 UTC, 2 Dec)
 
 ```
 Machine, folder, branch, last pushed commit: A, C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s1-spec-loop-4de3e3, sprint/b-s1-spec-loop, see git log (this note's commit)
-Task of BRIEF_B-S1_builder.md in progress, and its next action: task 6 (P4) on machine A: the fork build of the crop running since 08:22:45 UTC; then the bench basis block copied, D0, stage loop with the agents off, the forced deadline (commands under "HYSYS runs")
-HYSYS: the fork build of task 6, run folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_b-s1_p4_20261202T0830Z, marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_B-S1.md, wall deadline 09:22:44 UTC
+Task of BRIEF_B-S1_builder.md in progress, and its next action: task 6 (P4) on machine A: the fork build passed (08:32:34 UTC); the bench basis block copied to the run folder (SHA-256 f732f633...215acb, equal to the file in git); D0 running; then stage loop with the agents off and the forced deadline
+HYSYS: D0 of task 6, run folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_b-s1_p4_20261202T0830Z, marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_B-S1.md, wall deadline 20 min from about 08:34 UTC
 Live calls used in the current builder run: none (no builder run yet; no live call before the key file is in this folder)
-Waiting for: the fork build's end
+Waiting for: D0's end
 Proposed PARTS lines not yet in PARTS.md: none
 ```
 
@@ -120,6 +120,7 @@ The tasks of `BRIEF_B-S1_builder.md`, section 5, in the order of the advising se
 
 | Run | When (UTC) | Machine, folder | Outcome | Gate |
 |---|---|---|---|---|
+| Task 6, fork build of the crop | 2 Dec, 08:22:45 to 08:32:34 (9 min 49 s; one attempt) | A; `runs\cs4_b-s1_p4_20261202T0830Z\fork` (main checkout), the pipeline from the main checkout (`--fork-root`, commit `d29c419`), the crop `oracle2\cs4_separation.png` (SHA-256 `aa384c57...608d9`) | exit 0; `fork_input.json` written by the stage; `Benzene_Recovery.hsc` and attempt 1; the build reads by code as the stand-in's: 8 units (E-102, V-102, the overhead tee, C-101A/B, V-103, E-103, T-101, E-105), T-101 with distillate S14, bottoms S11, overhead vapour S19, feed S10; the sheet's product 15 is S15; no value written by the build | census after: nothing new running (the two thread-less entries of 13 and 17 Nov only); marker written and removed; protected hashes equal |
 | Probe 20 | 2 Dec, 07:23:31 to 07:24:05 (33 s; HYSYS start 17.9 s) | A; `runs\new_probe20\20261202T072331Z-cdb377` (main checkout), a copy of run 6's base (SHA-256 `7eeda86b...` before the copy) | exit 0; parts (a) to (f) done, (g) not run (no conversion reactor in run 6); the case closed unsaved; HYSYS PID 20916 quit, not killed | protected hashes equal before and after; marker `logs\notes_A\HYSYS_IN_USE_B-S1.md` written and removed; two `AspenHysys.exe` entries of 13 and 17 Nov with no thread listed and left alone (ended, decision 16) |
 
 Probe 20's results (facts section 31): a valve's own drop through `PressureDrop.SetValue` (its `PressureDropValue` put raises); a heater's duty by `DutyValue` or its energy stream's `HeatFlow`; a pump's or compressor's outlet by its product stream's pressure or `ProductPressureValue`; on run 6's converged T-101 the start pair in place of D0's two and back, DOF 0, converged in 2 iterations each (the template's Reflux Rate is a `clmliquidflowspec`); molecular weights and normal boiling points through the fluid package's components; the unsolved signal of a valve without its outlet (T and P unknown, -32767). The script is frozen since this run: a fix is a new probe file.
