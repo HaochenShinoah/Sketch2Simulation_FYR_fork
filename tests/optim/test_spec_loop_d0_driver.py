@@ -830,3 +830,24 @@ def test_the_block_and_the_build_agree_on_the_energy_units(
             _build(tmp_path), sheet, basis=_basis(edit), utilities=rows, dT_min=dT_min
         )
     assert [q["about"] for q in stop.value.questions] == [unit]
+
+
+@pytest.mark.parametrize("name", ["cs4_p1", "cs4_section"])
+def test_the_gates_fork_records_hold_no_drawn_reflux_return(name):
+    """Amendment 20, 20.10, point 12 (a): the guard's inputs, copies of the fork records of
+    cs4 (part P1) and of its separation section (task 6), each with the SHA-256 of its
+    source. Today's detection finds no return on either; the fold's guard (H5) runs on
+    the same files."""
+    import hashlib
+
+    folder = ROOT / "tests" / "optim" / "fixtures" / "fork_records" / name
+    source = json.loads((folder / "SOURCE.json").read_text(encoding="utf-8"))
+    for file, entry in source["files"].items():
+        assert (
+            hashlib.sha256((folder / file).read_bytes()).hexdigest() == entry["sha256"]
+        )
+    build = drv.read_fork_build(folder / drv.SCRIPT_NAME)
+    assert build.column_feeds and not build.unread
+    assert drv.reflux_returns(build) == []
+    for file in ("step7_unit_view.json", "step9_topology.json"):
+        assert json.loads((folder / file).read_text(encoding="utf-8"))

@@ -1,0 +1,272 @@
+{
+  "units_unit_view": [
+    {
+      "unit_id": "E-102",
+      "unit_name": "Feed cooler",
+      "tags": [
+        "heat_exchanger",
+        "cooler"
+      ],
+      "streams_in": [
+        {
+          "id": "S9",
+          "name": "Incoming process feed",
+          "role": "feed",
+          "from_unit": null,
+          "connect_point": "unknown"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "E-102_to_V-102",
+          "name": "Cooled feed",
+          "role": "intermediate",
+          "to_unit": "V-102",
+          "connect_point": "side"
+        }
+      ]
+    },
+    {
+      "unit_id": "V-102",
+      "unit_name": "First separator",
+      "tags": [
+        "separator"
+      ],
+      "streams_in": [
+        {
+          "id": "E-102_to_V-102",
+          "name": "Cooled feed",
+          "role": "intermediate",
+          "from_unit": "E-102",
+          "connect_point": "side"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "V-102_to_V-103",
+          "name": "First-separator liquid through letdown valve",
+          "role": "intermediate",
+          "to_unit": "V-103",
+          "connect_point": "bottom"
+        },
+        {
+          "id": "S_TEE_FROM_V-102_OVERHEAD",
+          "name": "V-102 outlet to tee (overhead)",
+          "role": "intermediate",
+          "to_unit": "TEE_FROM_V-102_OVERHEAD",
+          "connect_point": "overhead"
+        }
+      ]
+    },
+    {
+      "unit_id": "TEE_FROM_V-102_OVERHEAD",
+      "unit_name": "Tee from V-102 (overhead)",
+      "tags": [
+        "tee"
+      ],
+      "streams_in": [
+        {
+          "id": "S_TEE_FROM_V-102_OVERHEAD",
+          "name": "V-102 outlet to tee (overhead)",
+          "role": "intermediate",
+          "from_unit": "V-102",
+          "connect_point": "overhead"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S8",
+          "name": "First-separator vapor branch to compressors",
+          "role": "intermediate",
+          "to_unit": "C-101A/B",
+          "connect_point": "side"
+        },
+        {
+          "id": "S16",
+          "name": "Fuel gas from stream 8 branch via common outlet 16, joined by streams 17 and 19",
+          "role": "product",
+          "to_unit": null,
+          "connect_point": "side"
+        }
+      ]
+    },
+    {
+      "unit_id": "C-101A/B",
+      "unit_name": "Gas compressors",
+      "tags": [
+        "compressor"
+      ],
+      "streams_in": [
+        {
+          "id": "S8",
+          "name": "First-separator vapor branch to compressors",
+          "role": "intermediate",
+          "from_unit": "TEE_FROM_V-102_OVERHEAD",
+          "connect_point": "side"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "C-101A/B_discharge",
+          "name": "Compressed gas leaving drawing; destination not shown",
+          "role": "product",
+          "to_unit": null,
+          "connect_point": "unknown"
+        }
+      ]
+    },
+    {
+      "unit_id": "V-103",
+      "unit_name": "Second separator",
+      "tags": [
+        "separator"
+      ],
+      "streams_in": [
+        {
+          "id": "V-102_to_V-103",
+          "name": "First-separator liquid through letdown valve",
+          "role": "intermediate",
+          "from_unit": "V-102",
+          "connect_point": "bottom"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S18",
+          "name": "Second-separator liquid to feed heater",
+          "role": "intermediate",
+          "to_unit": "E-103",
+          "connect_point": "bottom"
+        },
+        {
+          "id": "S17",
+          "name": "Second-separator vapor contribution to common fuel-gas outlet 16",
+          "role": "product",
+          "to_unit": null,
+          "connect_point": "overhead"
+        }
+      ]
+    },
+    {
+      "unit_id": "E-103",
+      "unit_name": "Feed heater",
+      "tags": [
+        "heat_exchanger",
+        "heater"
+      ],
+      "streams_in": [
+        {
+          "id": "S18",
+          "name": "Second-separator liquid to feed heater",
+          "role": "intermediate",
+          "from_unit": "V-103",
+          "connect_point": "bottom"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S10",
+          "name": "Heated column feed",
+          "role": "intermediate",
+          "to_unit": "T-101",
+          "connect_point": "side"
+        }
+      ]
+    },
+    {
+      "unit_id": "T-101",
+      "unit_name": "Distillation column",
+      "tags": [
+        "distillation_column"
+      ],
+      "streams_in": [
+        {
+          "id": "S10",
+          "name": "Heated column feed",
+          "role": "intermediate",
+          "from_unit": "E-103",
+          "connect_point": "side"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S14",
+          "name": "Pump discharge product branch to benzene cooler",
+          "role": "intermediate",
+          "to_unit": "E-105",
+          "connect_point": "unknown",
+          "integrated_via": "P-102A/B"
+        },
+        {
+          "id": "S11",
+          "name": "Net column bottoms",
+          "role": "product",
+          "to_unit": null,
+          "connect_point": "bottom"
+        },
+        {
+          "id": "S19",
+          "name": "Reflux-drum gas contribution to common fuel-gas outlet 16",
+          "role": "product",
+          "to_unit": null,
+          "connect_point": "overhead",
+          "integrated_via": "V-104"
+        }
+      ],
+      "hysys_overrides": {
+        "integrated_reboiler": {
+          "unit_id": "E-106",
+          "evidence_streams": [
+            "T-101_to_E-106"
+          ]
+        },
+        "integrated_overhead_system": {
+          "unit_ids": [
+            "E-104",
+            "V-104",
+            "P-102A/B"
+          ],
+          "evidence_streams": [
+            "S13",
+            "E-104_to_V-104",
+            "V-104_to_P-102A/B",
+            "S12"
+          ]
+        },
+        "skip_unit_ids": [
+          "E-106",
+          "E-104",
+          "V-104",
+          "P-102A/B"
+        ]
+      }
+    },
+    {
+      "unit_id": "E-105",
+      "unit_name": "Benzene product cooler",
+      "tags": [
+        "heat_exchanger",
+        "cooler"
+      ],
+      "streams_in": [
+        {
+          "id": "S14",
+          "name": "Pump discharge product branch to benzene cooler",
+          "role": "intermediate",
+          "from_unit": "T-101",
+          "connect_point": "unknown",
+          "integrated_via": "P-102A/B"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S15",
+          "name": "Benzene",
+          "role": "product",
+          "to_unit": null,
+          "connect_point": "unknown"
+        }
+      ]
+    }
+  ]
+}
