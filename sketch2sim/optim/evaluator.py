@@ -2592,12 +2592,10 @@ class Evaluator:
             if self._started_fresh or self._warm_x is None
             else self._warm_x
         )
-        attempt = self._run_point(
-            request.x,
-            TOLERANCES[request.origin],
-            times,
-            second_read=self._balance_alone_read_applies(request),
-        )
+        # K7: the keyword is passed only where it applies, so that every other call is
+        # the call it was (a stand-in that replaces the step takes no new keyword)
+        k7 = {"second_read": True} if self._balance_alone_read_applies(request) else {}
+        attempt = self._run_point(request.x, TOLERANCES[request.origin], times, **k7)
         if attempt.timed_out or attempt.s is None:
             return attempt
         attempt.e2 = self._cost_attempt(attempt)
@@ -2642,7 +2640,10 @@ class Evaluator:
             if _is_rpc_gone(outcome.error):
                 raise _SessionCrash(record, outcome.step, "rpc_disconnect")
             return _Attempt(record, False, x=x, caps=dict(self._reset_caps))
-        record, snapshot, s, costing = self._gate(second_read=second_read)
+        # K7: as in _attempt, the keyword only where it applies
+        record, snapshot, s, costing = (
+            self._gate(second_read=True) if second_read else self._gate()
+        )
         if record["failure_label"] == "timeout":
             return self._timed_out(record, self._reset_caps)
         read_error = record["hidden"]["com_error"]
