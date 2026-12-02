@@ -567,7 +567,8 @@ def _check_base_reads(data: Any, problems: list[str]) -> None:
 
 
 def _check_acceptance(data: Any, base_sha256: str, problems: list[str]) -> None:
-    """``acceptance.json``, the checker's byte copy: accepted, and of this ``base.hsc``."""
+    """``acceptance.json``, the checker's byte copy: accepted and searchable, its inputs
+    checked ``ok`` (amendment 21A, 21A.6, R10), and of this ``base.hsc``."""
     where = OPTIONAL_FILES["acceptance"]
     if not isinstance(data, Mapping):
         problems.append(f"{where}: a JSON object")
@@ -576,6 +577,11 @@ def _check_acceptance(data: Any, base_sha256: str, problems: list[str]) -> None:
         problems.append(f"{where}: format is {ACCEPTANCE_FORMAT!r}")
     if data.get("accepted") is not True:
         problems.append(f"{where}: accepted is not true")
+    # amendment 21A, 21A.6, R10: a base is the checker's exit 0 on the chain's own inputs
+    if data.get("searchable") is not True:
+        problems.append(f"{where}: searchable is not true")
+    if (data.get("inputs") or {}).get("inputs_check") != "ok":
+        problems.append(f"{where}: inputs.inputs_check is not 'ok'")
     case = data.get("case")
     if not isinstance(case, Mapping) or case.get("sha256") != base_sha256:
         problems.append(f"{where}: case.sha256 is not the SHA-256 of {BASE_FILE}")

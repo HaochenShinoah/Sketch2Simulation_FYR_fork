@@ -822,12 +822,16 @@ def test_on_the_bench_a_pin_purity_that_is_not_the_sheets_is_recorded_and_the_ga
     assert reader.gate_inputs[1].pin.value == 0.94  # the gate with the pin: the claim's pin
 
 
-def test_in_the_chain_a_pin_purity_that_is_not_the_sheets_is_a_mismatch_and_the_gate_takes_the_sheets(tmp_path):
+def test_in_the_chain_a_pin_purity_that_is_not_the_sheets_is_a_mismatch_and_no_gate_runs(tmp_path):
+    # a claim with problems runs no gate: 13, its gates recorded as not run (amendment
+    # 21A, 21A.6, R7 (1)); before, both gates ran on it with the sheet's purity
     code, record, reader = check_with_pin(tmp_path, PIN_OFF, bench=False)
     assert code == ac.EXIT_NOT_ACCEPTED
     assert any(p.startswith("pin:") for p in record["inputs"]["inputs_check"])
     assert record["inputs"]["pin_purity"]["counted"] is True
-    assert reader.gate_inputs[1].pin.value == 0.95  # the gate with the pin: the sheet's purity
+    assert reader.gate_inputs == [] and record["accepted"] is False
+    assert record["gate"]["with_pin"] == {"status": "not run", "failure_label": None}
+    assert record["gate"]["no_pin"]["status"] == "not run"
 
 
 @pytest.mark.parametrize(
@@ -1485,3 +1489,42 @@ def test_b5_names_each_value_unknown_before_and_after_the_reopen():
     assert "unknown before and after, so not compared: Feed.Temperature" in line.detail
     assert line.read["unknown_both"] == ["Feed.Temperature"]
     assert ac.line_b5(good_reading(), good_reading(), places()).read["unknown_both"] == []
+
+
+def test_a_column_or_a_recycle_that_the_case_lacks_reads_as_absent(monkeypatch):
+    # amendment 21A, 21A.6, R7 (2) and R8: LiveReader.read reads the case first; the D0
+    # record's column and Recycle that the case lacks are never looked up and read as absent,
+    # and so do the streams it lacks, so that B1, B2 and B3 fail with a verdict (13); before,
+    # the lookup of a missing name ended the check with no verdict
+    import types
+
+    from sketch2sim.optim import completion_exec
+
+    held = {name: op["type"] for name, op in OPERATIONS.items() if name not in ("Column", "RCY")}
+    case_reading = types.SimpleNamespace(
+        operations={name: types.SimpleNamespace(type=kind) for name, kind in held.items()},
+        material_streams=("Feed", "Pumped", "Hot", "Mixed", "Out"),
+        energy_streams=(),
+        components=("Comp-A", "Comp-B"),
+        property_package="Pkg",
+    )
+    monkeypatch.setattr(completion_exec, "read_case", lambda session, **kwargs: case_reading)
+    session = FakeWeightSession(dict(WEIGHTS))
+    session.case.Solver = types.SimpleNamespace(IsSolving=False)
+    reader = live_reader(session, monkeypatch)
+    asked = []
+
+    def lookup(kind, name):
+        asked.append((kind, name))
+        variable = types.SimpleNamespace(IsKnown=True, GetValue=lambda unit: 1.0)
+        return types.SimpleNamespace(Temperature=variable, Pressure=variable, MolarFlow=variable)
+
+    reader.lookup = lookup
+    reading = reader.read(places(), benchmark_reads=False)
+    assert "Column" not in reading.columns and "RCY" not in reading.recycles
+    assert {kind for kind, _ in asked} == {"stream"} and ("stream", "Top") not in asked
+    assert reading.streams["Top"]["MolarFlow"] == {"known": False, "value": None}
+    assert reading.product_fraction is None
+    p = places()
+    assert not ac.line_b1(reading, p).passed and not ac.line_b2(reading, p).passed
+    assert "'Column' is not in the case" in ac.line_b3(reading, p).detail

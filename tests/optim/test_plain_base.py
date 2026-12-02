@@ -436,6 +436,10 @@ class TestChainBase:
         own = _hashlib.sha256(base_bytes).hexdigest()
         chain_refused(tmp_path / "b", "accepted is not true", acceptance=h.acceptance_json(own, accepted=False))
         chain_refused(tmp_path / "c", "format is", acceptance=h.acceptance_json(own, format="other"))
+        # amendment 21A, 21A.6, R10: searchable, and the inputs checked ok
+        chain_refused(tmp_path / "d", "searchable is not true", acceptance=h.acceptance_json(own, searchable=False))
+        chain_refused(tmp_path / "e", "inputs.inputs_check is not 'ok'",
+                      acceptance=h.acceptance_json(own, inputs={"inputs_check": "bench"}))
 
     @pytest.mark.parametrize(
         ("changes", "words"),
