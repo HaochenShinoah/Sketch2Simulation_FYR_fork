@@ -10,17 +10,20 @@ it as ``STRUCTURE.md`` 4.3 lists, and writes ``basis/<run_id>/basis_block.json``
 
 There is no fallback in code. After the harness's last refused try the stage writes
 ``basis/<run_id>/questions.json`` with the harness's fallback reason, and the call record
-carries ``source`` ``fallback``: a named stop. Four named stops come before any call: a
+carries ``source`` ``fallback``: a named stop. Five named stops come before any call: a
 drawn return of a column that the chain's fold function reports and does not fold (by
 that function's own name, as stage d0 stops; amendment 20, 20.2.2, point 11); a unit of a
 type that the chain cannot build (``unit_type``: neither a type of the build stage's
 templates nor a ``from`` type of D0's closed list; ``STRUCTURE.md`` section 1); a fork
-record with no column, or with more than one (``column_count``); and a stage count that
-the sheet gives outside the range of stage counts (``stage_range``; the outside review's
-R28): its question is the column's stage count, and the user's answer to it under
-``answers_to_questions`` replaces the sheet's count outside the range. The stage reads the
-fork record through the fold: the cycles, the units, the streams and the tears are those
-of the folded record, so a folded loop asks no tear.
+record with no column, or with more than one (``column_count``); a reactor that the
+closed list turns into beds and whose outlet comes back into it through units with one
+inlet and one outlet only, as an interstage cooler does (``reactor_form``; amendment 22,
+22.9, item 2: no member of the closed list builds a loop through the reactor); and a
+stage count that the sheet gives outside the range of stage counts (``stage_range``; the
+outside review's R28): its question is the column's stage count, and the user's answer
+to it under ``answers_to_questions`` replaces the sheet's count outside the range. The
+stage reads the fork record through the fold: the cycles, the units, the streams and the
+tears are those of the folded record, so a folded loop asks no tear.
 
 What the agent sees (``RULES.md`` rule 16; ``STRUCTURE.md`` 4.1, item 4): the units'
 ids, labels and HYSYS types; the streams' ids, labels and ends; the cycles of the graph;
@@ -93,6 +96,7 @@ STOP_COLUMN_COUNT = "column_count"
 STOP_UNIT_TYPE = "unit_type"
 STOP_AGENT = "agent_fallback"
 STOP_STAGE_RANGE = "stage_range"
+STOP_REACTOR_FORM = "reactor_form"
 
 BASIS_BUDGET_S = 1500.0
 """The wall budget of the basis call (``run_agent``'s ``budget_s``). The chain command gives
@@ -132,6 +136,11 @@ PLUG_FLOW_TYPE = "pfreactorop"
 SUBSTITUTED_FROM = frozenset(m.from_type for m in CLOSED_LIST.values() if m.build)
 """The unit types that need a member of the closed list."""
 
+BED_FROM_TYPES = frozenset(
+    m.from_type for m in CLOSED_LIST.values() if m.build and PLUG_FLOW_TYPE in m.to_types
+)
+"""The unit types that the closed list turns into adiabatic beds (amendment 22, 22.9, item 2)."""
+
 QUESTION_PACKAGE = "basis.package"
 QUESTION_STAGES = "basis.column.{unit}.stages"
 QUESTION_FEED_STAGE = "basis.column.{unit}.feed_stage"
@@ -139,6 +148,7 @@ QUESTION_SUBSTITUTION = "basis.substitution.{unit}"
 QUESTION_TEARS = "basis.tears"
 QUESTION_COLUMN_COUNT = "basis.column_count"
 QUESTION_UNIT_TYPE = "basis.unit_type"
+QUESTION_REACTOR_FORM = "basis.reactor_form.{unit}"
 """The ids of the stage's questions. An entry of ``answers_to_questions`` with one of the
 first three ids is copied with origin ``user_added`` (``USER_SHEET.md``, section 6); the
 others have no place in ``s2s-answers-1`` yet (section 6, point 7 (b))."""
@@ -1021,6 +1031,35 @@ def _object_names(unit: str, member: completion.Member, taken: set[str]) -> list
     return names
 
 
+def reactor_loops(record: ForkRecord) -> dict[str, list[str]]:
+    """The reactors that the closed list turns into beds (:data:`BED_FROM_TYPES`) and whose
+    outlet comes back into them through units with one inlet and one outlet only, as an
+    interstage cooler does (amendment 22, 22.9, item 2): each with the streams of its first
+    such loop, from the reactor's outlet to the stream that enters it again. No member of
+    the closed list builds such a reactor: a bed has one product, and the stream that
+    comes back is no cold shot. A way through a unit with two inlets or two outlets (a
+    mixer, a tee, a flash, the two sides of an exchanger) is no such loop."""
+    loops: dict[str, list[str]] = {}
+    for unit in record.graph.units:
+        if record.types.get(unit) not in BED_FROM_TYPES:
+            continue
+        for start in record.outlets(unit):
+            stream = record.graph.streams[start]
+            path, seen = [stream.id], {unit}
+            while stream.to_unit is not None and stream.to_unit not in seen:
+                ahead = stream.to_unit
+                ins, outs = record.inlets(ahead), record.outlets(ahead)
+                if len(ins) != 1 or len(outs) != 1:
+                    break
+                seen.add(ahead)
+                stream = record.graph.streams[outs[0]]
+                path.append(stream.id)
+            if stream.to_unit == unit:
+                loops[unit] = path
+                break
+    return loops
+
+
 def member_stream_problems(record: ForkRecord, unit: str, streams: Any) -> list[str]:
     """A member of several objects: the unit's feed and cold shot are its two inlets and
     the product its one outlet (``completion``'s two-bed member checks the same on the
@@ -1472,6 +1511,39 @@ def run_basis(
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
         return BasisResult(EXIT["named_stop"], run_id, path, STOP_COLUMN_COUNT, None)
+
+    loops = reactor_loops(record)
+    if loops:  # amendment 22, 22.9, item 2: a reactor form that no member of the closed list builds
+        record_file = _questions_file(
+            run_id=run_id,
+            stop=STOP_REACTOR_FORM,
+            message="; ".join(
+                f"the reactor {unit!r} has an outlet that comes back into it through the streams"
+                f" {streams} (an interstage cooler, for example); the closed list builds such a"
+                " reactor as one adiabatic bed or as two beds with one cold shot between them, and"
+                " neither form has a loop through the reactor"
+                for unit, streams in loops.items()
+            ),
+            questions=[
+                {
+                    "id": QUESTION_REACTOR_FORM.format(unit=unit),
+                    "about": unit,
+                    "quantity": None,
+                    "asked": (
+                        "the reactor's form without a loop through it: one adiabatic bed, or two"
+                        " beds with one cold shot between them"
+                    ),
+                    "candidates": [
+                        m.id for m in CLOSED_LIST.values() if m.build and m.from_type == record.types[unit]
+                    ],
+                }
+                for unit in loops
+            ],
+            inputs=inputs,
+        )
+        path = out_dir / QUESTIONS_FILE
+        write_json_atomic(path, record_file)
+        return BasisResult(EXIT["named_stop"], run_id, path, STOP_REACTOR_FORM, None)
 
     column = columns[0]
     try:

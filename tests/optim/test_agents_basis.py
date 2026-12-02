@@ -1072,6 +1072,64 @@ def test_column_count_is_a_named_stop_before_any_call(tmp_path, units):
     assert not (folder / "agents" / "llm_calls.jsonl").exists()
 
 
+# -- reactor_form: a loop through the reactor, as an interstage cooler makes (amendment 22, 22.9, item 2)
+
+
+# the chilled stream S5 goes back into the reactor RX1, whose second outlet S9 feeds the flash
+INTERSTAGE_STREAMS = [s for s in STREAMS if s[0] != "S5"] + [
+    ("S5", "Chilled", "CL1", "RX1"),
+    ("S9", "Converted Out", "RX1", "SP1"),
+]
+
+
+def graph_record(units, streams):
+    """A fork record of the made-up units and streams, for the functions that read only
+    its graph and types."""
+    graph = completion.ir_graph(unit_view(units, streams))
+    return ba.ForkRecord(graph, {u: t for u, _, t in units}, {}, (), None, {})
+
+
+def test_an_interstage_cooler_loop_is_a_named_stop_before_any_call(tmp_path):
+    folder, fake, result = run(tmp_path, GOOD, streams=INTERSTAGE_STREAMS)
+    assert fake.calls == [] and result.outcome is None
+    assert result.exit_code == 6 and result.stop == "reactor_form"
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert record["stop"] == "reactor_form" and "RX1" in record["message"] and "['S4', 'S5']" in record["message"]
+    (question,) = record["questions"]
+    assert question["id"] == "basis.reactor_form.RX1" and question["about"] == "RX1"
+    assert set(question["candidates"]) == {"conversion_reactor_as_two_beds", "conversion_reactor_as_pfr"}
+    assert not (folder / "basis" / result.run_id / "basis_block.json").exists()
+
+
+def test_a_loop_is_found_only_through_units_of_one_inlet_and_one_outlet():
+    # the made-up case's own loops run through the flash and the tee (two outlets each)
+    record = graph_record(UNITS, STREAMS)
+    assert ba.reactor_loops(record) == {} and record.graph.streams["S5"].to_unit == "SP1"
+    assert ba.reactor_loops(graph_record(UNITS, INTERSTAGE_STREAMS)) == {"RX1": ["S4", "S5"]}
+    # a feed-effluent exchanger: the effluent leaves by one side, the feed enters by the other
+    exchanger = [("RX1", "Converter", "conversionreactorop"), ("HX1", "Interchanger", "heatexop")]
+    sides = [
+        ("F1", "Cold Feed", None, "HX1"),
+        ("H1", "Warm Feed", "HX1", "RX1"),
+        ("E1", "Effluent", "RX1", "HX1"),
+        ("E2", "Cooled Effluent", "HX1", None),
+    ]
+    assert ba.reactor_loops(graph_record(exchanger, sides)) == {}
+    # the same loop through a cooler and a pump; and a reactor type that the closed list does not bed
+    pumped = [("RX1", "Converter", "conversionreactorop"), ("CL1", "Chiller", "coolerop"), ("PM1", "Pump", "pumpop")]
+    loop = [
+        ("F1", "Feed", None, "RX1"),
+        ("E1", "Effluent", "RX1", "CL1"),
+        ("C1", "Cooled", "CL1", "PM1"),
+        ("C2", "Pumped", "PM1", "RX1"),
+        ("P1", "Product", "RX1", None),
+    ]
+    assert ba.reactor_loops(graph_record(pumped, loop)) == {"RX1": ["E1", "C1", "C2"]}
+    other = [(u, n, "flashtank" if u == "RX1" else t) for u, n, t in pumped]
+    assert ba.reactor_loops(graph_record(other, loop)) == {}
+    assert ba.BED_FROM_TYPES == {"conversionreactorop"}
+
+
 # -- inputs -------------------------------------------------------------------------------------
 
 
