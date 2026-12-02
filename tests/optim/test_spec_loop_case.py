@@ -232,3 +232,37 @@ def test_an_answered_overhead_stream_gives_the_top_pressure(crop):
     )
     assert mapped.by_slot["T-101:top_pressure"]["id"] == "a90"
     assert mapped.by_slot["T-101:bottom_pressure"]["value"] == pytest.approx(270.0)
+
+
+def test_a_gauge_pressure_is_made_absolute_or_listed_with_why(crop):
+    """Review 3, should-fix 9: by case_basis.to_kpa_abs, or not at all, with why."""
+    case, instances = _case(crop)
+    record, build, view, sheet = crop
+    gauge = copy.deepcopy(sheet)
+    entry = next(
+        e
+        for _, e in gauge.entries()
+        if e.get("quantity") == "pressure" and e["location"].get("label") == "C-101A/B"
+    )
+    entry["pressure_basis"] = "gauge"
+    calls = []
+
+    def to_kpa_abs(value, unit, basis):
+        calls.append((value, unit, basis))
+        return 1000.0 + value  # a made-up conversion: only the path is tested
+
+    ids = {i.id for i in instances}
+    mapped = cs.answers_by_slot(case, gauge, build, slot_ids=ids, to_kpa_abs=to_kpa_abs)
+    slot_entry = mapped.by_slot["C-101A/B:outlet_pressure"]
+    assert slot_entry["id"] == entry["id"] and slot_entry["unit"] == "kPa"
+    assert slot_entry["value"] == 1000.0 + entry["value"]
+    assert (
+        slot_entry["pressure_basis"] == "absolute"
+        and "to_kpa_abs" in slot_entry["converted"]
+    )
+    assert calls == [(entry["value"], entry["unit"], "gauge")]
+    left = cs.answers_by_slot(case, gauge, build, slot_ids=ids)
+    assert "C-101A/B:outlet_pressure" not in left.by_slot
+    assert [u["reason"] for u in left.unmapped if u["id"] == entry["id"]] == [
+        "a gauge pressure and no to_kpa_abs"
+    ]

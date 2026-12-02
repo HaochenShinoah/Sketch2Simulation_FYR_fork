@@ -838,11 +838,9 @@ def stage_d0(
         {
             "record": str(record_path),
             "defaults": arguments.defaults,
-            "fork_writes": arguments.fork_writes,
+            "fork_writes": len(arguments.fork_writes),
         },
     )
-    if arguments.fork_writes:
-        log("fork_writes_listed", {"count": len(arguments.fork_writes)})
     case = find_build_case(folder)
     ir = load_ir(folder)
     timeouts = D0Timeouts(

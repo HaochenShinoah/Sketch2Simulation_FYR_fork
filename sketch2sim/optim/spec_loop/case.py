@@ -33,7 +33,7 @@ slot. An answer that fills no slot of the case and enters no derivation is liste
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -198,8 +198,13 @@ def case_from_d0(
     return case
 
 
+ToKpaAbs = Callable[[float, str, str], float]
+"""``case_basis.to_kpa_abs(value, unit, pressure_basis)``."""
+
+
 def _kpa(entry: Mapping[str, Any]) -> float | None:
-    """An answered pressure (absolute) or pressure drop in kPa; None otherwise."""
+    """An answered pressure (absolute) or pressure drop in kPa; None otherwise (a gauge
+    pressure is converted before, by :func:`absolute_pressures`)."""
     if entry.get("unit") not in PRESSURE_TO_KPA:
         return None
     if (
@@ -208,6 +213,60 @@ def _kpa(entry: Mapping[str, Any]) -> float | None:
     ):
         return None
     return float(entry["value"]) * PRESSURE_TO_KPA[entry["unit"]]
+
+
+def absolute_pressures(
+    sheet: AnswerSheet, to_kpa_abs: ToKpaAbs | None
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, str]]]:
+    """Each gauge pressure of the sheet as an absolute one in kPa, by
+    ``case_basis.to_kpa_abs`` (review 3, should-fix 9): ``{id: the converted entry}``, and
+    the gauge pressures left unconverted (no converter, or one that refused) with why."""
+    converted: dict[str, dict[str, Any]] = {}
+    left: list[dict[str, str]] = []
+    for _, entry in sheet.entries():
+        if (
+            entry.get("quantity") != "pressure"
+            or entry.get("pressure_basis", "absolute") == "absolute"
+        ):
+            continue
+        ident = str(entry.get("id"))
+        if to_kpa_abs is None:
+            left.append({"id": ident, "why": "a gauge pressure and no to_kpa_abs"})
+            continue
+        try:
+            value = float(
+                to_kpa_abs(
+                    float(entry["value"]), str(entry["unit"]), entry["pressure_basis"]
+                )
+            )
+        except Exception as error:  # noqa: BLE001 - case_basis's named errors
+            left.append({"id": ident, "why": f"{type(error).__name__}: {error}"})
+            continue
+        converted[ident] = {
+            **entry,
+            "value": value,
+            "unit": "kPa",
+            "pressure_basis": "absolute",
+            "converted": f"case_basis.to_kpa_abs({entry['value']}, {entry['unit']!r},"
+            f" {entry['pressure_basis']!r})",
+        }
+    return converted, left
+
+
+class _AbsoluteSheet:
+    """The sheet with its gauge pressures replaced by their absolute entries."""
+
+    def __init__(self, sheet: AnswerSheet, converted: Mapping[str, Mapping[str, Any]]):
+        self._sheet, self._converted = sheet, converted
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._sheet, name)
+
+    def entries(self) -> list[tuple[str, Mapping[str, Any]]]:
+        return [
+            (where, dict(self._converted.get(str(entry.get("id")), entry)))
+            for where, entry in self._sheet.entries()
+        ]
 
 
 def _derived(
@@ -234,11 +293,17 @@ def answers_by_slot(
     slot_ids: set[str] | None = None,
     condenser_drop: tuple[str, float] = ("CONDENSER-DP", 0.0),
     vessel_default: str = "VESSEL-DP",
+    to_kpa_abs: ToKpaAbs | None = None,
 ) -> SlotAnswers:
     """The sheet's answers by slot (see the module's text). ``slot_ids``, when given,
     keeps only the slots the case has; ``condenser_drop`` is the DEFAULT row's id and
-    value in kPa."""
+    value in kPa. A gauge pressure is first made absolute by ``to_kpa_abs``
+    (``case_basis.to_kpa_abs``); one left gauge is listed in ``unmapped`` with why, and
+    neither fills a slot nor enters a derivation."""
     out = SlotAnswers()
+    converted, left = absolute_pressures(sheet, to_kpa_abs)
+    sheet = _AbsoluteSheet(sheet, converted)  # type: ignore[assignment]
+    gauge_left = {x["id"]: x["why"] for x in left}
     by_slot, derived = out.by_slot, out.derived
     produced_by: dict[str, str] = {}  # the build's stream key -> the unit's label
     for unit in case.units:
@@ -258,6 +323,8 @@ def answers_by_slot(
     for _, entry in sheet.entries():
         quantity, loc = entry.get("quantity"), entry.get("location") or {}
         label = str(loc.get("label", ""))
+        if str(entry.get("id")) in gauge_left:
+            continue  # listed below with why
         if quantity in D0_QUANTITIES:
             used.add(entry.get("id", ""))
             continue
@@ -348,7 +415,10 @@ def answers_by_slot(
                     "id": ident,
                     "quantity": str(entry.get("quantity")),
                     "location": str(entry.get("location")),
-                    "reason": "fills no slot of the case and enters no derivation",
+                    "reason": gauge_left.get(
+                        str(ident),
+                        "fills no slot of the case and enters no derivation",
+                    ),
                 }
             )
     return out

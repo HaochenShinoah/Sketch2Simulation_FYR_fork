@@ -4,26 +4,34 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
 
 1. The inputs: D0's newest record whose completed case exists, the fork's build and its
    IR, the case (:mod:`.case`), the slots the filler fills (without those this stage
-   owns: :data:`LOOP_OWNED`) and the answers by slot, kept in ``slots.json``.
+   owns: :data:`LOOP_OWNED`) and the answers by slot, kept in ``slots.json`` (a gauge
+   pressure made absolute by ``case_basis.to_kpa_abs``, else listed with why). Checked
+   before HYSYS, each a named stop: ``case_basis``, the component read, the workbook's
+   utilities (review 3, should-fix 6).
 2. The build's own writes (amendment 4, item 7), classed by code: one of a dropped class
    goes to ``dropped_drawing_values.json`` with origin ``fork_build`` (its place, class
-   and unit, never its value); a column specification among them is switched off with
-   the others below, and the column is then reset (logged).
-3. A copy of D0's completed case, ``loop/<run_id>/work.hsc``, opened in a session.
+   and unit, never its value). A column specification among them is switched off with
+   the others below; one on a stream variable is erased through the door once the case
+   is open; any other is a named stop before HYSYS (review 3, should-fix 8 (b)).
+3. A copy of D0's completed case, ``loop/<run_id>/work.hsc``, opened in a session; the
+   boiling points and molecular weights read (``properties``, through members a probe
+   has verified; a missing one is a named stop), and a feed given in mass units
+   converted to kmol/h and mole fractions with them (``case_basis.mass_to_molar_feed``).
 4. The column, with the solver free: a total condenser's type (``CondenserType``, never
    under the hold), the start cap from ``defaults.csv``, a partial condenser's
    temperature specification created when it is missing (as D1 does: ``Specifications.
-   Add`` with ``clmtempspec``, bound to the condenser's stage); then, under one hold, the
-   start pair active and every other specification off.
+   Add`` with ``clmtempspec``, bound to the condenser's stage); then, under one hold,
+   every specification off, so that no goal of the fork's build or of D0 acts during
+   the pre-round (review 3, should-fix 8 (c)).
 5. The fill (the reader and A1 when a ``run_agent`` is given; else the fallback from the
    answers and ``defaults.csv``) and a pre-round: every filled value but the column's
    specifications, written under one hold and released, so that the column feed is
    solved; its flow and the light key's fraction are read for the start pair
    (``templates.start_pair``: D = F z / x_D, the reflux ratio from
    ``case_basis.default_reflux`` on ``case_basis.alpha_from_boiling_points``; the
-   heavy key is the component that boils next above the light key). The boiling points
-   and molecular weights come from ``properties``, a read through members a probe has
-   verified (probe 20, part (e)); without it the stage stops by name and asks.
+   heavy key is the component that boils next above the light key; an error of
+   ``case_basis`` is a named stop). The column is then reset through the door, and the
+   start pair switched on with its two goals under one hold (:func:`start_column`).
 6. The loop (:func:`.loop.run_spec_loop`): the fill with the start pair (source
    ``rule``), the final pair (purity with the reflux ratio) once the start pair has
    solved, then repairs by the chooser (A-S3's when given, else :class:`PlainChooser`).
@@ -56,6 +64,7 @@ from ..hysys import SessionError, StartRefused
 from ..hysys.com_facts import load_registry
 from . import d0_driver
 from .accept import (
+    MissingMolecularWeight,
     base_reads_key,
     lookup_for,
     manifest_for,
@@ -224,6 +233,11 @@ def find_d0_record(folder: Any) -> tuple[Path, dict[str, Any]]:
 
 
 _SPEC_ITEM = re.compile(r"Specifications\.Item\(\s*['\"]([^'\"]+)['\"]")
+_ERASABLE = re.compile(
+    r"\b(MaterialStreams|EnergyStreams)\.Item\(\s*['\"]([^'\"]+)['\"]\s*\)"
+    r"\.(\w+)\.(?:SetValue\s*\(|Value\s*=)"
+)
+_STREAM_WORDS = {"MaterialStreams": "stream", "EnergyStreams": "energy_stream"}
 
 
 def classify_fork_write(write: Mapping[str, Any]) -> dict[str, Any]:
@@ -253,9 +267,20 @@ def classify_fork_write(write: Mapping[str, Any]) -> dict[str, Any]:
             "class": cls,
             "unit": unit,
             "line": write.get("line"),
+            "target": None,
         }
     member = str(write.get("member", ""))
     text = f"{code} {member}"
+    named = _ERASABLE.search(code)
+    target = (
+        {
+            "word": _STREAM_WORDS[named.group(1)],
+            "name": named.group(2),
+            "variable": named.group(3),
+        }
+        if named
+        else None
+    )
     if "HeatFlow" in text or "Duty" in text:
         cls = "duty"
     elif "Power" in text:
@@ -283,6 +308,7 @@ def classify_fork_write(write: Mapping[str, Any]) -> dict[str, Any]:
         "class": cls,
         "unit": unit,
         "line": write.get("line"),
+        "target": target,
     }
 
 
@@ -307,17 +333,17 @@ def prepare_column(
     *,
     cap: int,
     switch_off: Sequence[str],
-    reset: bool,
     release_s: float,
     log: Callable[[str, dict], None],
     door: Door,
 ) -> tuple[list[Proposal], tuple[str, ...]]:
-    """The column before the loop (see the module's text, item 4); returns the switch
-    proposals written and every specification of the column. The switch writes
-    ``IsActive`` on every name of ``Specifications.Names`` (the template's other
-    specifications among them) and reads ``ActiveSpecifications.Names`` back: a
-    difference from the wanted set is a named stop (review 3, blocker 1; as D1's
-    ``activate``)."""
+    """The column before the pre-round (see the module's text, item 4); returns the
+    switch proposals written and every specification of the column. Every name of
+    ``Specifications.Names`` (the template's other specifications among them: review 3,
+    blocker 1) is switched off, so that no goal of the fork's build or of D0 acts
+    during the pre-round (review 3, should-fix 8 (c)); ``ActiveSpecifications.Names`` is
+    read back and must be empty. :func:`start_column` switches the start pair on after
+    the pre-round."""
     column = case.column
     keep = [CONDENSER_TEMPERATURE] if case.partial else []
     cf = lookup("column_flowsheet", column)
@@ -465,14 +491,25 @@ def prepare_column(
             "fork_build_off": list(switch_off),
         },
     )
-    switches = switch_pair(column, START_PAIR, case.spec_names, keep, every)
-    result = door.write(
-        [DoorItem(p) for p in switches], part="column", round_=0, by="rule"
-    )
+    offs = [
+        Proposal(
+            "column_specification",
+            f"{column}/{name}",
+            "IsActive",
+            "put",
+            False,
+            "",
+            "repair",
+            "pre-round: every specification off",
+            "switch",
+        )
+        for name in sorted(set(every) | set(case.spec_names.values()) | set(keep))
+    ]
+    result = door.write([DoorItem(p) for p in offs], part="column", round_=0, by="rule")
     if result.failed or result.refused:
         raise LoopStop(
-            "start_pair_switch",
-            "the start pair could not be switched on: "
+            "spec_off_switch",
+            "the column's specifications could not be switched off: "
             + "; ".join(
                 [
                     f"{x['object_name']}: {x['error'] or 'read back differs'}"
@@ -481,6 +518,76 @@ def prepare_column(
                 + [f"{i.proposal.object_name}: {p}" for i, p in result.refused]
             ),
         )
+    back = set(active_specs(lookup, column))
+    log("active_specs", {"column": column, "read": sorted(back), "wanted": []})
+    if back:
+        raise LoopStop(
+            "spec_switch_mismatch",
+            f"after the switch the active specifications of {column!r} are"
+            f" {sorted(back)}, not none",
+        )
+    return offs, every
+
+
+def start_column(
+    session: Any,
+    lookup: Callable[[str, str], Any],
+    case: CaseObjects,
+    *,
+    starts: Sequence[Proposal],
+    every: Sequence[str],
+    door: Door,
+    log: Callable[[str, dict], None],
+) -> list[Proposal]:
+    """The column after the pre-round (review 3, should-fix 8 (c)): reset through the
+    door's block (``column_flowsheet.Reset``), then, under one hold, the start pair (and a
+    partial condenser's temperature) switched on with the start goals and every other
+    specification off; ``ActiveSpecifications.Names`` read back must equal the wanted
+    set, else a named stop."""
+    column = case.column
+    keep = [CONDENSER_TEMPERATURE] if case.partial else []
+    cf = lookup("column_flowsheet", column)
+    with session.deadline(COLUMN_S):
+        with door.block(
+            "reset after the pre-round", part="column", round_=0, by="rule"
+        ) as block:
+            block.call(
+                "reset",
+                cf.Reset,
+                {
+                    "object_kind": "column_flowsheet",
+                    "object_name": column,
+                    "member": "Reset",
+                    "access": "call",
+                    "source": "rule",
+                    "ref": "after the pre-round",
+                },
+            )
+    log("column_reset", {"column": column, "reason": "after the pre-round"})
+    switches = switch_pair(column, START_PAIR, case.spec_names, keep, every)
+    result = door.write(
+        [DoorItem(p) for p in switches]
+        + [
+            DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
+            for p in starts
+        ],
+        part="column",
+        round_=0,
+        by="rule",
+    )
+    if result.failed or result.refused:
+        raise LoopStop(
+            "start_pair_switch",
+            "the start pair could not be switched on with its goals: "
+            + "; ".join(
+                [
+                    f"{x['object_name']}: {x['error'] or 'read back differs'}"
+                    for x in result.failed
+                ]
+                + [f"{i.proposal.object_name}: {p}" for i, p in result.refused]
+            ),
+        )
+    wanted = wanted_specs(START_PAIR, case.spec_names, keep)
     back = set(active_specs(lookup, column))
     log(
         "active_specs",
@@ -492,11 +599,121 @@ def prepare_column(
             f"after the switch the active specifications of {column!r} are"
             f" {sorted(back)}, not {sorted(wanted)}",
         )
-    if reset:
-        with session.deadline(COLUMN_S):
-            cf.Reset()
-        log("column_reset", {"column": column, "reason": "fork_build"})
-    return switches, every
+    return switches
+
+
+def erase_dropped(
+    door: Door,
+    lookup: Callable[[str, str], Any],
+    dropped: Sequence[Mapping[str, Any]],
+    log: Callable[[str, dict], None],
+) -> int:
+    """Each value of a dropped class that the fork's build wrote on a stream variable,
+    freed with ``Erase`` (``real_variable.Erase``, verified) under one hold through the
+    door's block (review 3, should-fix 8 (b)); the run stopped by name before HYSYS on any
+    other (:func:`run_loop_stage`). Returns the count."""
+    targets = [d for d in dropped if d.get("spec") is None and d.get("target")]
+    if not targets:
+        return 0
+    with door.block(
+        "erase the fork build's dropped writes",
+        part="round0",
+        round_=0,
+        by="rule",
+        held=True,
+    ) as block:
+        for item in targets:
+            t = item["target"]
+            block.call(
+                f"erase line {item['line']}",
+                lambda t=t: getattr(
+                    lookup(t["word"], t["name"]), t["variable"]
+                ).Erase(),
+                {
+                    "object_kind": "real_variable",
+                    "object_name": f"{t['name']}/{t['variable']}",
+                    "member": "Erase",
+                    "access": "call",
+                    "source": "rule",
+                    "ref": f"fork_build line {item['line']}",
+                },
+            )
+    log(
+        "fork_build_erased",
+        {"count": len(targets), "lines": [d["line"] for d in targets]},
+    )
+    return len(targets)
+
+
+def basis_errors(case_basis: Any) -> tuple[type[BaseException], ...]:
+    """``case_basis``'s named errors (``CaseBasisError`` and its kinds), when it has them."""
+    error = getattr(case_basis, "CaseBasisError", None)
+    return (error,) if isinstance(error, type) and issubclass(error, Exception) else ()
+
+
+def molar_feeds(
+    case: CaseObjects,
+    by_slot: dict[str, Any],
+    weights: Mapping[str, float],
+    case_basis: Any,
+    log: Callable[[str, dict], None],
+) -> list[str]:
+    """Each feed whose answered flow is a mass flow, or whose composition is on a mass
+    basis, in kmol/h and mole fractions by ``case_basis.mass_to_molar_feed`` with the
+    molecular weights just read (review 3, should-fix 9): its two entries in ``by_slot``
+    replaced by converted ones that keep their ids. Returns the feeds converted."""
+    done = []
+    for label in sorted(set(case.feeds.values())):
+        flow = by_slot.get(f"{label}:molar_flow")
+        comp = by_slot.get(f"{label}:composition")
+        mass_flow = flow is not None and flow.get("unit") != "kmol/h"
+        mass_comp = comp is not None and comp.get("basis", "mole") != "mole"
+        if not (mass_flow or mass_comp):
+            continue
+        if comp is None:
+            raise LoopStop(
+                "feed_conversion",
+                f"the feed {label!r} has a mass flow but no composition to convert it",
+                [
+                    {
+                        "id": f"q_{label}_composition",
+                        "about": label,
+                        "asked": "its composition",
+                    }
+                ],
+            )
+        try:
+            converted = case_basis.mass_to_molar_feed(
+                float(flow["value"]) if flow is not None else 1.0,
+                str(flow["unit"]) if flow is not None else "kg/h",
+                dict(comp["value"]),
+                str(comp.get("basis", "mole")),
+                dict(weights),
+            )
+        except basis_errors(case_basis) as error:
+            raise LoopStop(
+                "feed_conversion",
+                f"the feed {label!r} cannot be converted to kmol/h and mole fractions:"
+                f" {type(error).__name__}: {error}",
+            ) from error
+        how = "case_basis.mass_to_molar_feed with the molecular weights read"
+        if flow is not None:
+            by_slot[f"{label}:molar_flow"] = {
+                **flow,
+                "value": float(converted.flow_kmol_h),
+                "unit": "kmol/h",
+                "converted": how,
+            }
+        by_slot[f"{label}:composition"] = {
+            **comp,
+            "value": dict(converted.mole_fractions),
+            "basis": "mole",
+            "converted": how,
+        }
+        done.append(label)
+    if done:
+        log("feeds_converted", {"feeds": done})
+    return done
 
 
 def read_feed(
@@ -615,6 +832,34 @@ def run_loop_stage(
             raise LoopStop("no_column", "D0's record holds no column for the spec loop")
         defaults = load_defaults()
         registry = load_registry()
+        case_basis = deps.case_basis
+        if case_basis is None:
+            try:
+                from .. import case_basis as case_basis  # noqa: PLC0415 - merge 1
+            except ImportError:
+                raise LoopStop(
+                    "case_basis_missing",
+                    "case_basis.py arrives at merge 1; the start pair needs it",
+                ) from None
+        if deps.properties is None:
+            raise LoopStop(
+                "properties_unverified",
+                "the boiling points and molecular weights are read from HYSYS only through"
+                " members a probe has verified (probe 20, part (e)); none is wired yet",
+                [
+                    {
+                        "id": "q_properties",
+                        "about": "component properties",
+                        "asked": "run probe 20 and add its registry entries; then wire the read",
+                    }
+                ],
+            )
+        from ..settings import loader  # noqa: PLC0415 - the workbook's reader
+
+        # NoUtility (D0's stop) before HYSYS: review 3, should-fix 6
+        utilities, dT_min = d0_driver.utilities_from_workbook(
+            loader.read_workbook(deps.settings)
+        )
         instances = [
             i
             for i in instances_for(
@@ -632,6 +877,7 @@ def run_loop_stage(
             build,
             slot_ids={i.id for i in instances},
             condenser_drop=(dp.id, float(dp.value or 0.0)),
+            to_kpa_abs=getattr(case_basis, "to_kpa_abs", None),
         )
         _dump(
             out / "slots.json",
@@ -665,6 +911,23 @@ def run_loop_stage(
                 ],
             )
         log("fork_build_writes", {"dropped": len(dropped), "kept": len(kept)})
+        stuck = [d for d in dropped if d["spec"] is None and d["target"] is None]
+        if stuck:
+            raise LoopStop(
+                "dropped_fork_write",
+                f"the fork's build wrote {len(stuck)} value(s) of a dropped class that"
+                " the stage cannot free (lines"
+                f" {', '.join(str(d['line']) for d in stuck)})",
+                [
+                    {
+                        "id": f"q_fork_write_line_{d['line']}",
+                        "about": d["place"],
+                        "class": d["class"],
+                        "asked": "a build without this write, or the value in the user sheet",
+                    }
+                    for d in stuck
+                ],
+            )
         product = sheet.product
         component = str(product["component"])
         purity = float(product["purity"]["value"])
@@ -675,29 +938,7 @@ def run_loop_stage(
                 "product_stream",
                 f"the product stream {product['stream']!r} is not a stream of the build",
             )
-        case_basis = deps.case_basis
-        if case_basis is None:
-            try:
-                from .. import case_basis as case_basis  # noqa: PLC0415 - merge 1
-            except ImportError:
-                raise LoopStop(
-                    "case_basis_missing",
-                    "case_basis.py arrives at merge 1; the start pair needs it",
-                ) from None
-        if deps.properties is None:
-            raise LoopStop(
-                "properties_unverified",
-                "the boiling points and molecular weights are read from HYSYS only through"
-                " members a probe has verified (probe 20, part (e)); none is wired yet",
-                [
-                    {
-                        "id": "q_properties",
-                        "about": "component properties",
-                        "asked": "run probe 20 and add its registry entries; then wire the read",
-                    }
-                ],
-            )
-    except LoopStop as stop:
+    except d0_driver.D0DriverStop as stop:  # LoopStop, and D0's own (NoUtility)
         path = d0_driver.write_questions(
             Path(folder.path), stop, run_id=run_id, stage="loop"
         )
@@ -726,6 +967,37 @@ def run_loop_stage(
             session.open(work)
         column_energy = {name: case.column for name in COLUMN_ENERGY_NAMES}
         lookup = make_lookup(session, column_energy_streams=column_energy)
+        # the component reads first, so that a missing one stops before any write
+        # (review 3, should-fix 6)
+        props = deps.properties(session, case.component_order)
+        try:
+            weights, weight_sources = molecular_weights_for(
+                case.component_order,
+                read=lambda c: (props.get(c) or {}).get("mw"),
+                read_source=str(
+                    next(iter(props.values()), {}).get("source", "") if props else ""
+                ),
+            )
+        except MissingMolecularWeight as error:
+            raise LoopStop(
+                "molecular_weights",
+                str(error),
+                [
+                    {
+                        "id": "q_molecular_weights",
+                        "about": "component properties",
+                        "asked": "a verified read or a published table of the weights",
+                    }
+                ],
+            ) from error
+        try:
+            boiling = {c: float(props[c]["tb_C"]) for c in case.component_order}
+        except (KeyError, TypeError, ValueError) as error:
+            raise LoopStop(
+                "boiling_points",
+                f"a normal boiling point is not read: {type(error).__name__}: {error}",
+            ) from error
+        molar_feeds(case, mapped.by_slot, weights, case_basis, log)
         trays = (record.get("columns") or {}).get(case.column_label, {}).get("trays")
         release_s = release_deadline_s(int(trays or 0), defaults)
         door = Door(
@@ -738,13 +1010,13 @@ def run_loop_stage(
             book="closed",
             release_deadline_s=release_s,
         )
+        erase_dropped(door, lookup, dropped, log)
         _, every = prepare_column(
             session,
             lookup,
             case,
             cap=column_cap(defaults),
             switch_off=sorted({d["spec"] for d in dropped if d["spec"]}),
-            reset=bool(dropped),
             release_s=release_s,
             log=log,
             door=door,
@@ -811,8 +1083,6 @@ def run_loop_stage(
                     }
                 ],
             )
-        props = deps.properties(session, case.component_order)
-        boiling = {c: float(props[c]["tb_C"]) for c in case.component_order}
         light, heavy = keys_of(component, boiling)
         top = next(
             (
@@ -824,17 +1094,31 @@ def run_loop_stage(
         )
         if top is None:
             raise LoopStop("no_top_pressure", "the column's top pressure is not filled")
-        alpha = case_basis.alpha_from_boiling_points(
-            boiling[light], boiling[heavy], top
-        )
-        starts, pair = start_proposals(
-            case,
-            flow=flow,
-            z=z,
-            x_distillate=purity,
-            alpha=alpha,
-            case_basis=case_basis,
-        )
+        try:
+            alpha = case_basis.alpha_from_boiling_points(
+                boiling[light], boiling[heavy], top
+            )
+            starts, pair = start_proposals(
+                case,
+                flow=flow,
+                z=z,
+                x_distillate=purity,
+                alpha=alpha,
+                case_basis=case_basis,
+            )
+        except basis_errors(case_basis) as error:
+            # SeparationError, VolatilityError and their kind: review 3, should-fix 6
+            raise LoopStop(
+                "start_pair_basis",
+                f"the start pair cannot be computed: {type(error).__name__}: {error}",
+                [
+                    {
+                        "id": "q_start_pair",
+                        "about": case.column_label,
+                        "asked": "the column's separation (keys, purity, pressure)",
+                    }
+                ],
+            ) from error
         problems = [
             f"{p.slot}: {problem}"
             for p in starts
@@ -857,6 +1141,9 @@ def run_loop_stage(
                 "alpha": alpha,
                 **pair,
             },
+        )
+        start_column(
+            session, lookup, case, starts=starts, every=every, door=door, log=log
         )
         filler = StageFiller(
             FillResult(
@@ -918,7 +1205,10 @@ def run_loop_stage(
             product_key=product_key,
             component=component,
             purity=purity,
-            props=props,
+            weights=weights,
+            weight_sources=weight_sources,
+            utilities=utilities,
+            dT_min=dT_min,
             proposals=result.proposals,
             trays=trays,
             log=log,
@@ -938,7 +1228,7 @@ def run_loop_stage(
         loop_result["seconds"] = round(time.monotonic() - started, 3)
         _dump(out / "loop_result.json", loop_result)
         return "ok"
-    except LoopStop as stop:
+    except d0_driver.D0DriverStop as stop:  # LoopStop, and D0's own (NoUtility)
         path = d0_driver.write_questions(
             Path(folder.path), stop, run_id=run_id, stage="loop"
         )
@@ -1170,7 +1460,10 @@ def export_parts(
     product_key: str | None,
     component: str,
     purity: float,
-    props: Mapping[str, Mapping[str, Any]],
+    weights: Mapping[str, float],
+    weight_sources: Mapping[str, str],
+    utilities: Mapping[str, Any],
+    dT_min: float,
     proposals: Sequence[Proposal],
     trays: Any,
     log: Callable[[str, dict], None],
@@ -1179,15 +1472,9 @@ def export_parts(
     forms of ``BASE_FOLDER.md``. ``gate_inputs.json`` is a claim: the acceptance checker
     compares it with the D0 record and the user sheet before it uses it."""
     from ..gate import Column, GateInputs, Pin, Product, Recycle
-    from ..settings import loader
 
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    weights, weight_sources = molecular_weights_for(
-        case.component_order,
-        read=lambda c: props[c].get("mw"),
-        read_source=str(next(iter(props.values())).get("source", "")),
-    )
     recycles = recycles_of(record)
     column_unit = case.plan.unit(case.column)
     energy = [u.energy for u in case.units if u.energy]
@@ -1226,9 +1513,6 @@ def export_parts(
         },
     )
     physical["beds"] = beds_from_steps(dest.parent, record)
-    utilities, dT_min = d0_driver.utilities_from_workbook(
-        loader.read_workbook(deps.settings)
-    )
     driver = {}
     records = sorted(Path(folder.path).glob("d0_driver_*.json"))
     if records:

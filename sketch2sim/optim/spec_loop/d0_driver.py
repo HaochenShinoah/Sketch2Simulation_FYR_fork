@@ -720,7 +720,12 @@ class D0Arguments:
             "columns": self.columns,
             "energy_streams": self.energy_streams,
             "defaults": self.defaults,
-            "fork_writes": self.fork_writes,
+            # the line and the member only: the code text carries the build's values
+            # (RULES.md rule 16; review 3, should-fix 8 (a))
+            "fork_writes": [
+                {"line": w.get("line"), "member": w.get("member")}
+                for w in self.fork_writes
+            ],
         }
 
 

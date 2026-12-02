@@ -320,9 +320,14 @@ def instances_for(
 def to_slot_unit(entry: Mapping[str, Any], slot: Slot) -> float | list[float] | None:
     """An answer entry's value in the slot's unit, by arithmetic only (no constant): a
     pressure in kPa, bar or MPa to kPa (an absolute one only), a flow in kmol/h as
-    kgmole/h, a temperature in C, fractions as they are. None when the units do not meet."""
+    kgmole/h, a temperature in C, mole fractions as they are. None when the units do not
+    meet: a gauge pressure (``case.answers_by_slot`` converts it first), a mass flow or a
+    composition on a mass basis (the stage converts them once the molecular weights are
+    read), never written as if it were absolute or molar."""
     value, unit = entry.get("value"), entry.get("unit")
     if value is None:
+        return None
+    if entry.get("quantity") == "composition" and entry.get("basis", "mole") != "mole":
         return None
     if slot.unit == "kPa" and unit in PRESSURE_TO_KPA:
         if (
@@ -384,6 +389,21 @@ def fallback_fill(
                 if group:
                     filled_groups.add(group)
                 continue
+            # an answer that does not meet the slot's unit is asked about, never
+            # replaced by a DEFAULT row (review 3, should-fix 9)
+            result.questions.append(
+                {
+                    "slot": inst.id,
+                    "object": inst.object_name,
+                    "quantity": inst.slot.quantity,
+                    "unit": inst.slot.unit,
+                    "answer": entry.get("id"),
+                    "why": "the answer's unit or basis"
+                    f" ({entry.get('unit')!r}, {entry.get('basis') or entry.get('pressure_basis')!r})"
+                    f" is not written as {inst.slot.unit!r} by arithmetic alone",
+                }
+            )
+            continue
         row = defaults.get(inst.slot.default) if inst.slot.default else None
         if row is not None and row.value is not None:
             result.proposals.append(inst.proposal(row.value, "DEFAULT", row.id))

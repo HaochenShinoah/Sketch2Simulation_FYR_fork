@@ -442,7 +442,7 @@ class _Session:
         yield
 
 
-def _prepared(partial, names, stuck=(), **kwargs):
+def _prepared(partial, names, stuck=(), start=False, **kwargs):
     column = _Column(names, stuck)
 
     def lookup(word, name):
@@ -490,7 +490,7 @@ def _prepared(partial, names, stuck=(), **kwargs):
         log=log,
         release_deadline_s=60.0,
     )
-    stg.prepare_column(
+    _, every = stg.prepare_column(
         session,
         lookup,
         case,
@@ -500,6 +500,11 @@ def _prepared(partial, names, stuck=(), **kwargs):
         door=door,
         **kwargs,
     )
+    column.off_after_prepare = {n for n, s in column.specs.items() if s.IsActive}
+    if start:
+        stg.start_column(
+            session, lookup, case, starts=[], every=every, door=door, log=log
+        )
     column.door_dir = door.out_dir
     return column, events
 
@@ -509,8 +514,9 @@ def test_a_partial_condenser_gets_its_temperature_spec_made_and_the_start_pair_o
         True,
         ["Reflux Ratio", "Distillate Rate", "A Purity", "A Recovery", "Ovhd Vap Rate"],
         switch_off=["Ovhd Vap Rate"],
-        reset=True,
+        start=True,
     )
+    assert column.off_after_prepare == set()  # review 3, should-fix 8 (c)
     assert column.added == [("Condenser Temperature", "clmtempspec")]
     assert column.specs["Condenser Temperature"].SpecifiedStage.name == "Condenser"
     active = {n: s.IsActive for n, s in column.specs.items()}
@@ -525,8 +531,20 @@ def test_a_partial_condenser_gets_its_temperature_spec_made_and_the_start_pair_o
     assert column.MaximumIterations == 1000 and column.condenser.CondenserType == 0
     assert (
         column.resets == 1
-        and ("column_reset", {"column": "T-1 Column", "reason": "fork_build"}) in events
+        and (
+            "column_reset",
+            {"column": "T-1 Column", "reason": "after the pre-round"},
+        )
+        in events
     )
+    lines = [
+        json.loads(x)
+        for x in (column.door_dir / "write_log.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    reset = [x for x in lines if x["member"] == "Reset"]
+    assert reset and reset[0]["block"] == "reset after the pre-round" and reset[0]["ok"]
 
 
 def test_a_total_condenser_gets_its_type_written_with_the_solver_free():
@@ -534,7 +552,6 @@ def test_a_total_condenser_gets_its_type_written_with_the_solver_free():
         False,
         ["Reflux Ratio", "Distillate Rate", "A Purity", "A Recovery"],
         switch_off=[],
-        reset=False,
     )
     assert column.condenser.CondenserType == stg.CONDENSER_TOTAL
     assert column.added == [] and column.resets == 0
@@ -556,7 +573,8 @@ def test_every_specification_of_the_column_is_switched_and_read_back():
         "A Recovery",
         "Condenser Temperature",
     ]
-    column, events = _prepared(True, names, switch_off=[], reset=False)
+    column, events = _prepared(True, names, switch_off=[], start=True)
+    assert column.off_after_prepare == set()
     assert {n for n, s in column.specs.items() if s.IsActive} == {
         "Reflux Ratio",
         "Distillate Rate",
@@ -575,9 +593,9 @@ def test_a_switch_that_hysys_does_not_take_is_a_named_stop():
         "A Recovery",
     ]
     with pytest.raises(stg.LoopStop) as stop:
-        _prepared(False, names, stuck=("Ovhd Vap Rate",), switch_off=[], reset=False)
+        _prepared(False, names, stuck=("Ovhd Vap Rate",), switch_off=[])
     # the door's read-back catches it first: a failed write of the switch
-    assert stop.value.code == "start_pair_switch"
+    assert stop.value.code == "spec_off_switch"
     assert "Ovhd Vap Rate" in str(stop.value) and "read back differs" in str(stop.value)
 
 
@@ -721,3 +739,211 @@ def test_base_reads_take_each_written_slot_through_a_verified_read():
         "operation|E-1|PressureDrop|kPa": "no verified read",
         "column_spec|C-1/Spec A|GoalValue|-": "RuntimeError: E_FAIL",
     }
+
+
+# -- task 5 (i): review 3's should-fix items 6, 8 and 9 ------------------------------------
+
+
+def test_a_dropped_stream_write_is_named_for_its_erase_and_others_are_not():
+    erasable = stg.classify_fork_write(
+        {
+            "member": "SetValue",
+            "line": 7,
+            "code": 'fs.MaterialStreams.Item("S9").MolarFlow.SetValue(10.0, "kgmole/h")',
+        }
+    )
+    assert erasable["target"] == {
+        "word": "stream",
+        "name": "S9",
+        "variable": "MolarFlow",
+    }
+    assert "10.0" not in json.dumps(erasable)
+    energy = stg.classify_fork_write(
+        {
+            "member": "Value",
+            "line": 8,
+            "code": 'fs.EnergyStreams.Item("Q-1").HeatFlow.Value = 5.0',
+        }
+    )
+    assert energy["target"] == {
+        "word": "energy_stream",
+        "name": "Q-1",
+        "variable": "HeatFlow",
+    }
+    other = stg.classify_fork_write(
+        {"member": "DutyValue", "line": 9, "code": 'units["E-1"].DutyValue = 5.0'}
+    )
+    assert other["target"] is None and other["class"] == "duty"
+
+
+class _Erasable:
+    def __init__(self):
+        self.erased = 0
+
+    def Erase(self):  # noqa: N802 - the COM name
+        self.erased += 1
+
+
+def test_the_dropped_stream_writes_are_erased_through_the_door_under_one_hold(tmp_path):
+    from sketch2sim.optim.hysys.com_facts import load_registry
+    from sketch2sim.optim.spec_loop.templates import load_defaults
+    from sketch2sim.optim.spec_loop.writer import Door
+
+    flow, duty = _Erasable(), _Erasable()
+    objects = {
+        ("stream", "S9"): SimpleNamespace(MolarFlow=flow),
+        ("energy_stream", "Q-1"): SimpleNamespace(HeatFlow=duty),
+    }
+    session, events = _Session(), []
+    door = Door(
+        session,
+        lambda word, name: objects[(word, name)],
+        tmp_path,
+        registry=load_registry(),
+        defaults=load_defaults(),
+        log=lambda e, r: events.append((e, r)),
+        release_deadline_s=60.0,
+    )
+    dropped = [
+        {
+            "spec": None,
+            "line": 7,
+            "target": {"word": "stream", "name": "S9", "variable": "MolarFlow"},
+        },
+        {
+            "spec": None,
+            "line": 8,
+            "target": {"word": "energy_stream", "name": "Q-1", "variable": "HeatFlow"},
+        },
+        {"spec": "Reflux Ratio", "line": 9, "target": None},  # switched off, not erased
+    ]
+    assert stg.erase_dropped(door, door.lookup, dropped, door.log) == 2
+    assert flow.erased == 1 and duty.erased == 1 and session.holds == 1
+    lines = [
+        json.loads(x)
+        for x in (tmp_path / "write_log.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert [(x["object_kind"], x["member"], x["ref"]) for x in lines] == [
+        ("real_variable", "Erase", "fork_build line 7"),
+        ("real_variable", "Erase", "fork_build line 8"),
+    ]
+    assert ("fork_build_erased", {"count": 2, "lines": [7, 8]}) in events
+
+
+def test_a_dropped_write_the_stage_cannot_free_stops_before_hysys(chain, monkeypatch):
+    real = stg.d0_driver.read_fork_build
+
+    def with_a_duty(path):
+        build = real(path)
+        build.writes.append(
+            {"member": "DutyValue", "line": 99, "code": 'units["E-1"].DutyValue = 5.0'}
+        )
+        return build
+
+    monkeypatch.setattr(stg.d0_driver, "read_fork_build", with_a_duty)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stop"] == "dropped_fork_write"
+    assert [q["id"] for q in stop["questions"]] == ["q_fork_write_line_99"]
+    assert "5.0" not in json.dumps(stop)
+    assert not list((chain.folder / "loop").glob("*/work.hsc"))  # nothing opened
+
+
+def test_a_missing_molecular_weight_is_a_named_stop_before_any_write(chain):
+    chain.hooks.loop["properties"] = lambda session, components: {
+        c: {"tb_C": BOILING_POINTS_C[c], "mw": None, "source": "the stand-in"}
+        for c in components
+    }
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stop"] == "molecular_weights"
+    out = next((chain.folder / "loop").glob("*/work.hsc")).parent
+    assert not (out / "write_log.jsonl").exists()
+
+
+def test_a_case_basis_error_in_the_start_pair_is_a_named_stop(chain):
+    class CaseBasisError(ValueError):
+        pass
+
+    def refuse(*args, **kwargs):
+        raise CaseBasisError("boiling points that would give a volatility of 1")
+
+    chain.hooks.loop["case_basis"] = SimpleNamespace(
+        **{**vars(helpers.STUB_CASE_BASIS), "alpha_from_boiling_points": refuse},
+        CaseBasisError=CaseBasisError,
+    )
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stop"] == "start_pair_basis" and "volatility" in stop["message"]
+
+
+def test_the_column_runs_no_specification_during_the_pre_round(chain):
+    """Review 3, should-fix 8 (c): every specification off before the pre-round's
+    release, the reset after it, then the start pair with its goals under one hold."""
+    assert command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks) == 0
+    events = _log(chain.folder)
+    names = [e["event"] for e in events]
+    reads = [e for e in events if e["event"] == "active_specs"]
+    assert reads[0]["read"] == [] and reads[0]["wanted"] == []
+    assert names.index("column_feed") < names.index("column_reset")
+    assert reads[1]["read"] == reads[1]["wanted"] and reads[1]["wanted"]
+    assert names.index("column_reset") < events.index(reads[1])
+
+
+def test_the_fork_writes_are_recorded_by_line_and_member_only(tmp_path):
+    arguments = stg.d0_driver.D0Arguments(
+        {},
+        [],
+        "SRK",
+        {},
+        {},
+        [],
+        [
+            {
+                "member": "SetValue",
+                "line": 3,
+                "code": 'x.Temperature.SetValue(612.5, "C")',
+            }
+        ],
+    )
+    assert arguments.record()["fork_writes"] == [{"line": 3, "member": "SetValue"}]
+
+
+def test_a_mass_feed_is_converted_with_the_weights_read():
+    """Review 3, should-fix 9: through case_basis.mass_to_molar_feed (here the stub)."""
+    case = SimpleNamespace(feeds={"Feed Stream": "F-1"})
+    by_slot = {
+        "F-1:molar_flow": {
+            "id": "f1",
+            "quantity": "flow",
+            "value": 100.0,
+            "unit": "kg/h",
+        },
+        "F-1:composition": {
+            "id": "c1",
+            "quantity": "composition",
+            "value": {"A": 0.5, "B": 0.5},
+            "unit": "fraction",
+            "basis": "mass",
+        },
+    }
+    events = []
+    done = stg.molar_feeds(
+        case,
+        by_slot,
+        {"A": 10.0, "B": 40.0},
+        helpers.STUB_CASE_BASIS,
+        lambda e, r: events.append((e, r)),
+    )
+    assert done == ["F-1"]
+    flow, comp = by_slot["F-1:molar_flow"], by_slot["F-1:composition"]
+    assert (flow["id"], flow["unit"]) == ("f1", "kmol/h")
+    assert flow["value"] == pytest.approx(100.0 * 0.5 / 10.0 + 100.0 * 0.5 / 40.0)
+    assert (comp["id"], comp["basis"]) == ("c1", "mole")
+    assert comp["value"] == pytest.approx({"A": 0.8, "B": 0.2})
+    assert ("feeds_converted", {"feeds": ["F-1"]}) in events
+    molar = {"F-1:molar_flow": {"id": "f1", "value": 5.0, "unit": "kmol/h"}}
+    assert stg.molar_feeds(case, molar, {}, helpers.STUB_CASE_BASIS, print) == []

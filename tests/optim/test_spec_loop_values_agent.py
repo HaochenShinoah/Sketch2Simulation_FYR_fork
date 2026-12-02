@@ -474,3 +474,38 @@ def test_the_crop_sheets_pressures_convert_by_arithmetic_only():
     assert (
         va.to_slot_unit(gauge, slot) is None
     )  # a gauge reading needs case_basis.to_kpa_abs
+
+
+def test_a_mass_basis_composition_is_never_written_as_mole_fractions():
+    """Review 3, should-fix 9: the stage converts it once the weights are read."""
+    slot = tpl.slot("feed", "composition")
+    entry = {
+        "id": "c1",
+        "quantity": "composition",
+        "value": {"A": 0.5, "B": 0.5},
+        "unit": "fraction",
+        "basis": "mass",
+    }
+    assert va.to_slot_unit(entry, slot) is None
+    assert va.to_slot_unit({**entry, "basis": "mole"}, slot) == {"A": 0.5, "B": 0.5}
+
+
+def test_an_answer_the_slot_cannot_take_is_asked_about_not_replaced(defaults):
+    """Review 3, should-fix 9: never a DEFAULT row in place of the user's own value."""
+    inst = next(
+        i
+        for i in _instances()
+        if i.slot.default
+        and defaults.get(i.slot.default) is not None
+        and defaults[i.slot.default].value is not None
+    )
+    entry = {
+        "id": "x1",
+        "quantity": inst.slot.quantity,
+        "value": 5.0,
+        "unit": "psi",
+    }
+    result = va.fallback_fill([inst], {inst.id: entry}, defaults)
+    assert result.proposals == []
+    assert [q["answer"] for q in result.questions] == ["x1"]
+    assert "'psi'" in result.questions[0]["why"]
