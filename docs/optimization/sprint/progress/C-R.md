@@ -218,7 +218,7 @@ Two contract notes for the advising session (from task 2's review):
 
 ## HYSYS runs
 
-No HYSYS is started on machine A by this stream. On machine C, two chain runs under the light gate so far (2 December, 17:35 UTC); the second started no HYSYS:
+No HYSYS is started on machine A by this stream. On machine C, two chain runs under the light gate so far (2 December, 17:25 UTC); the second started no HYSYS:
 
 - `runs\c_oracle3_1`: Oracle 3's fork stage, proof 3 of amendment 16 and task 4's first stage. 2 December 16:13:21 to 16:22:49 UTC, from the main checkout detached at a411009, as a background process with its deadline inside.
   - The command, in one PowerShell line:
@@ -282,7 +282,7 @@ No HYSYS is started on machine A by this stream. On machine C, two chain runs un
 
 ## Paid model calls
 
-8 in all, and the fork's embedding calls (2 December, 17:35 UTC):
+8 in all, and the fork's embedding calls (2 December, 17:25 UTC):
 
 - 1 for the endpoint check (task 3; at most two allowed): `runs\c_endpoint_1`, 14:56 UTC, `gpt-6-astra`, 8823 input and 72 output tokens.
 - 1 for proof 2 of amendment 16, 16.3 (at most two allowed): `runs\c_endpoint_2`, 15:48 UTC, `gpt-6.2-astra` (the API's answer), 8742 input and 74 output tokens.
@@ -358,7 +358,7 @@ No HYSYS is started on machine A by this stream. On machine C, two chain runs un
 
 ## Requests to other streams
 
-- **B-S1, B-S2, A-S1 and the advising session** (2 December, about 17:35 UTC, after `runs\c_oracle3_2`): four requests in `REHEARSALS.md` ("Requests", 3 to 6), with the run's row.
+- **B-S1, B-S2, A-S1 and the advising session** (2 December, about 17:25 UTC, after `runs\c_oracle3_2`): four requests in `REHEARSALS.md` ("Requests", 3 to 6), with the run's row.
   - 3, B-S1: read the keyword arguments of the fork's build helpers (`stage=`, `position=`, `phase=`).
   - 4, B-S1, B-S2 and the advising session: how a drawn reflux return of a column is handled.
   - 5, A-S1: the checker's marker names A-S1, and is removed even when HYSYS is left behind.
@@ -441,7 +441,7 @@ Read again on 2 December at about 06:20 (new plan): the heads of B-S1 dce8c2b, A
 
 ## What this stream read
 
-- On machine C, 2 December from about 17:15 to 17:35 UTC:
+- On machine C, 2 December from about 17:15 to 17:25 UTC:
   - amendment 18 at d050788, with `git show` at the head;
   - `FREEZE.md` at d050788: only its section "Search profile, order and commands", printed alone by a match of its heading (no other heading was printed);
   - `ACCEPTANCE.md` at d050788: section 3, point 4, and the row `searchable` of section 5 (K7);
