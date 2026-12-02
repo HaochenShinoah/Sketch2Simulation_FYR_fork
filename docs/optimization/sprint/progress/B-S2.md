@@ -9,10 +9,11 @@
 
 The advising session ruled at 23:37 on Wed 2 Dec: while D1-2's marker stands, local commits are pushed with no test run on machine A. That ruling adds to amendment 22, 22.7, item 1. A run by machine C's suite runner on a night build of `sprint/int-gen-1` counts as the test run for every test it runs. A test that machine C skips stays owed on machine A, to run when no marker stands. Each commit below is complete as written: ruff is clean and no pytest has run.
 
-| Commit (pushed Wed 2 Dec, about 23:40 UTC) | What | Test files owed | Also owed on machine A, when no marker stands |
+| Commit (pushed Wed 2 Dec: f420529, d7907ed and 7c8f1b7 at 23:39; e27086b at about 23:45 UTC) | What | Test files owed | Also owed on machine A, when no marker stands |
 |---|---|---|---|
 | f420529 | The reviewer: a remark about a blocking line that failed is a `concern`. `reviewer.md` and `check_answer` (`failed_blocking`) say so. Amendment 22, 22.8, item 6. | `tests/optim/test_agents_reviewer.py`; the three new tests are `test_a_note_about_a_failed_blocking_line_is_refused_then_a_concern_is_accepted`, `test_a_note_about_a_blocking_line_that_passed_stands` and `test_the_instructions_make_a_failed_blocking_line_a_concern`. | The failing-first check against the code of 94f61b9: two of the three should fail there and the guard should pass. |
 | d7907ed | `_MAX_ECHO` 20000 (22.4, item 15). | `tests/optim/test_agents_harness.py`; the two new tests are `test_a_rejected_answer_of_up_to_20000_characters_is_quoted_back_whole` and `test_a_rejected_answer_longer_than_20000_characters_is_cut_at_20000`. | The failing-first check against the code of c0c4b15: both should fail there. |
+| e27086b | The named stop `reactor_form` before any call (22.9, item 2; part 1 of the proposal in section "Amendment 22: what it asks of B-S2", (d)). It stops a reactor that the closed list turns into beds and whose outlet comes back into it through units with one inlet and one outlet only, as an interstage cooler does. | `tests/optim/test_agents_basis.py`; the two new tests are `test_an_interstage_cooler_loop_is_a_named_stop_before_any_call` and `test_a_loop_is_found_only_through_units_of_one_inlet_and_one_outlet`. | The failing-first check against the code of 17c6724: both should fail there, the first at `agent_fallback` after three refused tries, the second on the missing `reactor_loops`. |
 | 7c8f1b7 | R36 (22.8, item 9): the detection test forces its fallback, and two stage tests go through `load_seam()` and B-S1's fold on a neutral record. | `tests/optim/test_agents_basis.py` in a build that holds B-S1's fold, so `sprint/int-gen-1`: there `test_until_the_fold_is_built_each_return_found_stops_by_d0s_name`, `test_stage_basis_through_load_seam_folds_a_neutral_return_and_asks_no_tear` and `test_stage_basis_through_load_seam_stops_on_an_added_answer_that_names_the_return` run. On this branch the two stage tests are skipped. | Each of the three wrong versions that R36 names must fail one of the two stage tests: `fold=None` in `load_seam`, a misspelled `FOLD_MODULE`, and line 1410 without `sheet.answers`. |
 
 For all three, `test_agents_*.py` with `tests/test_config_env.py` and `tests/test_llm_layer.py` is owed. Machine C runs them in each night build. Every test that machine C's entry lists as skipped is named here once its note is read, and stays owed on machine A.
@@ -28,9 +29,9 @@ For all three, `test_agents_*.py` with `tests/test_config_env.py` and `tests/tes
   - R36: 7c8f1b7.
 
   Until 23:38 each was held on a local ref (eee0bb8, 820964d, 172cbe8). The refs are deleted after the push. Their tests are owed as that block lists.
-- **The cold-shot stop (22.9, item 2; Fri 4 Dec, 10:00): a proposal for the advising session's word**, section "Amendment 22: what it asks of B-S2", (d).
-  - Before any call, by structure, stop by name a reactor with an interstage-cooler loop.
-  - In the answer, the agent names each reactor's cold shots; two or more is the named stop `reactor_form` with a question. Only the model can tell a cold shot from a feed.
+- **The cold-shot stop (22.9, item 2; Fri 4 Dec, 10:00)**, section "Amendment 22: what it asks of B-S2", (d):
+  - Part 1 is built: a reactor with an interstage-cooler loop stops by name (`reactor_form`) before any call. Commit e27086b, pushed without a test run on machine A.
+  - Part 2 waits for the advising session's word: the agent names each reactor's cold shots in its answer, and two or more is the same named stop with a question. Only the model can tell a cold shot from a feed.
 - **Row TW-05's range:** optional (22.9, item 6; before Fri 4 Dec, 12:00); not started.
 
 **Wed 2 Dec 22:12 UTC, the advising session's message of 22:08** (section "The advising session's message of 22:08"):
@@ -69,12 +70,12 @@ For all three, `test_agents_*.py` with `tests/test_config_env.py` and `tests/tes
 
 ## RESUME
 
-**State at Wed 2 Dec, 23:40 UTC (for a restart under the next account).** Amendment 22 (ea83504) and the advising session's ruling of 23:37 are read.
+**State at Wed 2 Dec, 23:45 UTC (for a restart under the next account).** Amendment 22 (ea83504) and the advising session's ruling of 23:37 are read.
 - **P2's request is done:** the diff of block 86983cb0 at 23:16, with its SHA-256 and the PARTS line in this note (c0c4b15). The advising session checks that line from the files; the row moves in the next amendment if they prove it.
-- **Pushed without a test run on machine A** (the ruling of 23:37): f420529 (the reviewer kind), d7907ed (`_MAX_ECHO` 20000) and 7c8f1b7 (R36). Their owed tests are listed in the block "Pushed without a test run on machine A". The local refs `b-s2-held-*` are deleted.
+- **Pushed without a test run on machine A** (the ruling of 23:37): f420529 (the reviewer kind), d7907ed (`_MAX_ECHO` 20000) and 7c8f1b7 (R36) at 23:39; e27086b (the stop `reactor_form`, part 1 of the cold-shot proposal) at about 23:45. Their owed tests are listed in the block "Pushed without a test run on machine A". The local refs `b-s2-held-*` are deleted.
 - **Machine C's counts:** at about 00:15 the advising session merges every stream's head into `sprint/int-gen-1` as a night build. The suite runner's round starts at about 00:35, and its note gives counts and failing tests at about 01:20. Read them with `git fetch` and `git show origin/sprint/c-suites:docs/optimization/sprint/progress/SUITES_C.md`. Fix B-S2's failures locally, push again, and name in the block every test that machine C skipped.
 - **Next, with no test run, no HYSYS and no paid call:**
-  - the interstage-cooler stop, part 1 of the proposal in section "Amendment 22: what it asks of B-S2", (d); it is local until pushed. Part 2 waits for the advising session's word.
+  - part 2 of the cold-shot proposal (section "Amendment 22: what it asks of B-S2", (d)), once the advising session gives its word; part 1 is e27086b.
   - Then the outside reviewer's new findings for B-S2 (REVIEW_C at 182f17f) and the prompt reading's hints for B-S2's files, which the advising session sends within about 45 minutes of 23:37.
 - **When no marker stands:** run the checks the block lists as owed on machine A.
 
@@ -86,7 +87,7 @@ Nothing runs. Everything is pushed. The last tests ran at 20:24 (`test_agents_*.
   - the reviewer's first live call at 21:12, and the reviewer on P10-3's three refused cases at 21:16 to 21:17;
   - code: R4 with the call's budget (20ad3a6), K8 (fd2a1dd), the fold's seam (a6b4820, b2e48e4), R22, R28 and R29 (64870f1);
   - notes: R31's lists (50efec0) and the list "Budgets and caps" (61d686a).
-- **Open for B-S2:** the owed tests (above); the cold-shot stop (part 1 now, part 2 after the advising session's word); TW-05's range (optional).
+- **Open for B-S2:** the owed tests (above); part 2 of the cold-shot stop after the advising session's word; TW-05's range (optional).
 - **Waiting on others:** the advising session's word on the cold-shot proposal; the status of each proposed PARTS line (set by the advising session; P2's line of 23:16 moves the row, 22.2, item 5). The list "Budgets and caps" is answered (amendment 22, 22.4).
 - **Rules now:** no pytest on machine A while any marker `HYSYS_IN_USE_*` stands (amendment 22, 22.7, item 1; A-S1's D1-2 since 21:58, `HYSYS_IN_USE_A-S1.md`, 4 to 10 hours, deadline Fri 4 Dec 05:58:27). Model calls without HYSYS and the log tool are allowed.
 - **At the next start:** `git fetch`; read every amendment after 22 and this block; read the clock with a command before writing a time.
@@ -365,7 +366,11 @@ Every change below is committed on a local ref only. None is pushed, because no 
 
 **The difficulty.** Code cannot tell a cold shot from a feed by structure: both are inlets. A stop before the call on every reactor with three or more inlets would also stop a reactor with several plain feeds, which R4 (20ad3a6) builds as one bed.
 
-**Proposed, for the advising session's word** (the date, Fri 4 Dec, 10:00, leaves time):
+**Proposed, for the advising session's word** (the date, Fri 4 Dec, 10:00, leaves time). **Part 1 is built at e27086b** (23:42, pushed without a test run on machine A), because 22.9, item 2 already asks for a stop for the interstage cooler:
+- `reactor_loops` follows each outlet of a reactor of `BED_FROM_TYPES` (the types the closed list turns into beds; today `conversionreactorop`) through units with exactly one inlet and one outlet in the graph.
+- The way is no loop where it reaches a unit with two inlets or two outlets: a mixer, a tee, a flash, or a feed-effluent exchanger whose sides do not loop.
+- It comes after `column_count` and before the sheet's values are read.
+
 1. **Before any call, by structure:** the named stop `reactor_form` for a reactor with an outlet that comes back into it through heat-transfer units only (a cooler, heater or exchanger: the interstage cooler). One question: the reactor's form; the chain builds one adiabatic bed, or two beds with one cold shot.
 2. **In the answer:** the agent lists, for each substituted conversion reactor, the inlet stream ids that it reads as cold shots (`cold_shots`, possibly empty). Code checks that each is an inlet of the unit.
    - 0 cold shots → one bed;
