@@ -442,6 +442,23 @@ def slot(hysys_type: str, name: str) -> Slot:
     raise KeyError(f"{hysys_type} has no slot {name!r}")
 
 
+def slot_for(
+    object_kind: str, member: str, access: str, slot_id: str = ""
+) -> Slot | None:
+    """The template slot of a proposal: the one with its object kind, member and access,
+    the one named by the slot id's last part (``<label>:<slot name>``) first; None for a
+    member that no template has (a switch, a cap: a code action)."""
+    name = slot_id.rsplit(":", 1)[-1] if ":" in slot_id else ""
+    matches = [
+        s
+        for template in TEMPLATES.values()
+        for s in template
+        if (s.object_kind, s.member, s.access) == (object_kind, member, access)
+    ]
+    named = [s for s in matches if s.name == name]
+    return (named or matches or [None])[0]
+
+
 def start_pair(
     feed_kgmole_h: float,
     z_light: float,

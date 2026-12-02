@@ -25,9 +25,9 @@ from ..hysys import SessionTimeout
 from ..hysys.com_facts import Registry
 from .proposals import Proposal
 from .status import CasePlan, UnsolvedReport, make_lookup, read_status
-from .templates import SPEC_PAIRS
+from .templates import SPEC_PAIRS, load_defaults, slot_for
 from .values_agent import REPAIR_MENU, FillResult
-from .writer import write_held
+from .writer import Door, DoorItem
 
 COLUMN_RUN_S = 120.0
 FINAL_CAP = 10000
@@ -175,6 +175,7 @@ def run_spec_loop(
     start_pair: tuple[str, str] | None = None,
     final_pair: tuple[str, str] | None = None,
     every: Mapping[str, Sequence[str]] | None = None,
+    door: Door | None = None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> SpecLoopResult:
@@ -182,7 +183,8 @@ def run_spec_loop(
     start pair (``start_pair``, active when the loop begins) has solved; repair at most
     ``max_rounds`` times. ``case_path`` is opened when no case is open. ``every`` gives
     each column's specifications by name: a pair switch writes them all, and the active
-    list read back after it must equal the wanted set, else the loop stops."""
+    list read back after it must equal the wanted set, else the loop stops. Every write
+    goes through ``door`` (``writer.Door``; one is made when none is given)."""
     for pair in (start_pair, final_pair):
         if pair is not None and pair not in SPEC_PAIRS:
             raise ValueError(f"{pair!r} is not a specification pair of {SPEC_PAIRS}")
@@ -193,6 +195,18 @@ def run_spec_loop(
         with session.deadline(120.0):
             session.open(case_path)
     lookup = make_lookup(session)
+    if door is None:
+        door = Door(
+            session,
+            lookup,
+            out_dir,
+            registry=registry,
+            defaults=load_defaults(),
+            log=log,
+            release_deadline_s=release_deadline_s,
+            sleep=sleep,
+            clock=clock,
+        )
     spec_names = dict(spec_names or {})
     proposals: list[Proposal] = []
     repairs: list[RepairAction] = []
@@ -211,7 +225,12 @@ def run_spec_loop(
         """Write the pair on every column; the problem when an active list differs."""
         for column in plan.columns:
             names = (every or {}).get(column, ())
-            write(switch_pair(column, pair, spec_names, keep_specs, names), round_)
+            write(
+                switch_pair(column, pair, spec_names, keep_specs, names),
+                round_,
+                part="column",
+                by="rule",
+            )
             if names:
                 back = set(active_specs(lookup, column))
                 want = wanted_specs(pair, spec_names, keep_specs)
@@ -226,19 +245,28 @@ def run_spec_loop(
                     )
         return None
 
-    def write(batch: Sequence[Proposal], round_: int) -> None:
-        result = write_held(
-            session,
-            lookup,
-            batch,
-            release_deadline_s=release_deadline_s,
-            log=log,
-            sleep=sleep,
-            clock=clock,
+    def write(
+        batch: Sequence[Proposal],
+        round_: int,
+        *,
+        part: str,
+        by: str,
+        call_id: str | None = None,
+        held: bool = True,
+    ) -> None:
+        """Through the door: code's values (sources rule and repair) are by rule."""
+        items = [
+            DoorItem(
+                p,
+                slot_for(p.object_kind, p.member, p.access, p.slot),
+                by="rule" if p.source in ("rule", "repair") else None,
+            )
+            for p in batch
+        ]
+        result = door.write(
+            items, part=part, round_=round_, by=by, call_id=call_id, held=held
         )
-        for outcome in result.outcomes:
-            _append(out_dir / "proposals.jsonl", {"round": round_, **outcome.record()})
-        proposals.extend(o.proposal for o in result.outcomes if o.ok)
+        proposals.extend(result.written)
 
     def status(round_: int, extra: Mapping[str, Any]) -> UnsolvedReport:
         report = read_status(lookup, plan)
@@ -266,7 +294,13 @@ def run_spec_loop(
         _append(out_dir / "fill.jsonl", {"round": 0, **fill.record()})
         if fill.questions:
             log("open_questions", {"questions": fill.questions})
-        write(fill.proposals, 0)
+        write(
+            fill.proposals,
+            0,
+            part="round0",
+            by="builder" if fill.source == "llm" else "fallback",
+            call_id=fill.call_id,
+        )
         run_columns(session, lookup, plan, log)
         report = status(0, {"action": "fill", "source": fill.source})
         round_ = 0
@@ -296,7 +330,7 @@ def run_spec_loop(
             if action.kind == "change_one_value":
                 if len(action.proposals) != 1:
                     raise ValueError("change_one_value changes exactly one value")
-                write(list(action.proposals), round_)
+                write(list(action.proposals), round_, part="column", by="fallback")
             elif action.kind == "switch_spec_pair":
                 if action.pair not in SPEC_PAIRS:
                     raise ValueError(
@@ -318,7 +352,25 @@ def run_spec_loop(
                     )
                 cap_raised = True
                 for column in plan.columns:
-                    lookup("column_flowsheet", column).MaximumIterations = FINAL_CAP
+                    write(
+                        [
+                            Proposal(
+                                "column_flowsheet",
+                                column,
+                                "MaximumIterations",
+                                "put",
+                                FINAL_CAP,
+                                "",
+                                "repair",
+                                "raise_cap_once",
+                                "cap",
+                            )
+                        ],
+                        round_,
+                        part="column",
+                        by="rule",
+                        held=False,
+                    )
                     log("column_cap", {"column": column, "cap": FINAL_CAP})
             run_columns(session, lookup, plan, log)
             report = status(round_, {"action": action.kind})

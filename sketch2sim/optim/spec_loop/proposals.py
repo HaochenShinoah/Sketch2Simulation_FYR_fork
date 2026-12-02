@@ -18,10 +18,22 @@ from typing import Any
 from ..hysys.com_facts import Registry, UnverifiedMember
 from .templates import DefaultRow, Slot
 
-SOURCES = ("drawing", "answer", "DEFAULT", "rule", "llm", "repair")
-"""Where a written value comes from. ``rule``: computed by a named rule of the code
-(the column's start pair, ``templates.start_pair``), the rule named as the
-reference."""
+SOURCES = (
+    "drawing",
+    "answer",
+    "DEFAULT",
+    "rule",
+    "llm",
+    "repair",
+    "web",
+    "user_added",
+)
+"""The closed list of origins (``STRUCTURE.md`` section 7): ``answer`` (the user
+sheet), ``drawing`` (a kept drawing value), ``DEFAULT`` (a row of a defaults
+table), ``rule`` (a named rule of the code), ``llm`` (an agent's estimate, its call
+id as the reference), ``repair`` (a switch, an activation, a cap: not a physical
+value), ``web`` (a saved page: open-book runs only), ``user_added`` (an answer added
+after a failure, fallback A)."""
 FRACTION_TOLERANCE = 1e-6
 
 

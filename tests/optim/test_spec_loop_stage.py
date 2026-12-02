@@ -456,16 +456,35 @@ def _prepared(partial, names, stuck=(), **kwargs):
         },
         partial=partial,
     )
+    import tempfile
+
+    from sketch2sim.optim.hysys.com_facts import load_registry
+    from sketch2sim.optim.spec_loop.templates import load_defaults
+    from sketch2sim.optim.spec_loop.writer import Door
+
     events = []
+    session = _Session()
+    log = lambda e, r: events.append((e, r))  # noqa: E731
+    door = Door(
+        session,
+        lookup,
+        Path(tempfile.mkdtemp()),
+        registry=load_registry(),
+        defaults=load_defaults(),
+        log=log,
+        release_deadline_s=60.0,
+    )
     stg.prepare_column(
-        _Session(),
+        session,
         lookup,
         case,
         cap=1000,
         release_s=60.0,
-        log=lambda e, r: events.append((e, r)),
+        log=log,
+        door=door,
         **kwargs,
     )
+    column.door_dir = door.out_dir
     return column, events
 
 
@@ -541,5 +560,28 @@ def test_a_switch_that_hysys_does_not_take_is_a_named_stop():
     ]
     with pytest.raises(stg.LoopStop) as stop:
         _prepared(False, names, stuck=("Ovhd Vap Rate",), switch_off=[], reset=False)
-    assert stop.value.code == "spec_switch_mismatch"
-    assert "Ovhd Vap Rate" in str(stop.value)
+    # the door's read-back catches it first: a failed write of the switch
+    assert stop.value.code == "start_pair_switch"
+    assert "Ovhd Vap Rate" in str(stop.value) and "read back differs" in str(stop.value)
+
+
+def test_the_stage_writes_only_through_the_door(chain):
+    """Task 4: one write-log line per write attempt, numbered in order; each proposal
+    that passed its checks names its line; every read-back that was made agrees."""
+    assert command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks) == 0
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    lines = _jsonl(out / "write_log.jsonl")
+    proposals = _jsonl(out / "proposals.jsonl")
+    assert [x["seq"] for x in lines] == list(range(1, len(lines) + 1))
+    assert all(x["ok"] for x in lines)
+    assert all(x["read_back_ok"] in (True, None) for x in lines)
+    assert any(x["read_back_ok"] is True for x in lines)
+    written = sorted(
+        p["written_seq"] for p in proposals if p["written_seq"] is not None
+    )
+    block_seqs = {x["seq"] for x in lines if "block" in x}
+    assert written == sorted(x["seq"] for x in lines if x["seq"] not in block_seqs)
+    assert {x["part"] for x in lines} >= {"round0", "column"}
+    assert {x["by"] for x in lines} >= {"builder", "rule"}
+    holds = {x["hold"] for x in lines}
+    assert 0 in holds and max(holds) >= 3  # free writes, then held passes

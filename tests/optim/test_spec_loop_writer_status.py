@@ -9,6 +9,7 @@ deadline raises ``SessionTimeout`` with a logged event. Numbers are made up.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -559,3 +560,267 @@ def test_a_column_name_with_a_slash_is_split_at_its_last_slash():
     lookup = st.make_lookup(session)
     assert lookup("condenser", "T-101/A/Condenser") == ("part", "Condenser")
     assert seen == ["T-101/A"]
+
+
+# -- the door: write log, read-back, proposals before the door, logged_block (task 4) ----
+
+from sketch2sim.optim.hysys.com_facts import load_registry  # noqa: E402
+from sketch2sim.optim.spec_loop import templates as tpl  # noqa: E402
+from sketch2sim.optim.spec_loop import writer as wr  # noqa: E402
+
+FEED_SLOTS = {s.name: s for s in tpl.TEMPLATES["feed"]}
+
+
+def _door(tmp_path, session, lookup, *, book="closed", events=None):
+    return wr.Door(
+        session,
+        lookup,
+        tmp_path / "loop" / "r1",
+        registry=load_registry(),
+        defaults=tpl.load_defaults(),
+        log=(lambda e, r: events.append((e, r)))
+        if events is not None
+        else (lambda e, r: None),
+        book=book,
+        release_deadline_s=60.0,
+    )
+
+
+def _jsonl(path):
+    import json
+
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+
+
+def _feed_items(name="S1"):
+    return [
+        wr.DoorItem(p, FEED_SLOTS[p.slot], "from the answer sheet") for p in _feed(name)
+    ]
+
+
+def test_the_door_logs_one_line_per_write_attempt_and_reads_back(tmp_path):
+    fake = FakeSpecFlowsheet()
+    session, _ = _open(tmp_path, fake)
+    _build(session, [("E-1", "heaterop", "S1", "S2", "Q-E-1")])
+    door = _door(tmp_path, session, st.make_lookup(session))
+    items = _feed_items()
+    result = door.write(items, part="round0", round_=0, by="builder", call_id="c1")
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    proposals = _jsonl(tmp_path / "loop" / "r1" / "proposals.jsonl")
+    assert len(lines) == len(items) == len(proposals)
+    assert [x["seq"] for x in lines] == [1, 2, 3, 4]
+    assert [p["written_seq"] for p in proposals] == [1, 2, 3, 4]
+    assert all(p["problems"] == [] and p["reason"] for p in proposals)
+    assert all(x["ok"] and x["read_back_ok"] is True for x in lines)
+    assert all(
+        x["hold"] == 1 and x["by"] == "builder" and x["call_id"] == "c1" for x in lines
+    )
+    assert lines[0]["read_back"] == pytest.approx(50.0)
+    assert not result.failed and not result.refused
+
+
+class _Var:
+    """A real variable that keeps a value of its own whatever is written."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def SetValue(self, value, unit):  # noqa: N802
+        pass
+
+    def GetValue(self, unit):  # noqa: N802
+        return self.value
+
+
+class _FreeSession:
+    def __init__(self):
+        self.case = SimpleNamespace(Solver=SimpleNamespace(IsSolving=False))
+        self.holds = self.releases = 0
+
+    def hold(self):
+        self.holds += 1
+
+    def release(self):
+        self.releases += 1
+
+    @contextmanager
+    def deadline(self, seconds):
+        yield
+
+
+def test_a_read_back_that_differs_is_a_failed_write(tmp_path):
+    stream = SimpleNamespace(Temperature=_Var(12.0))
+    door = _door(tmp_path, _FreeSession(), lambda word, name: stream)
+    item = _feed_items()[0]  # 50 C written; the stream keeps 12 C
+    result = door.write([item], part="round0", round_=0, by="builder")
+    (line,) = result.lines
+    assert line["ok"] is True and line["read_back"] == 12.0
+    assert line["read_back_ok"] is False and result.failed == [line]
+
+
+def test_a_refused_proposal_is_logged_and_not_written(tmp_path):
+    stream = SimpleNamespace(Temperature=_Var(12.0))
+    touched = []
+    door = _door(
+        tmp_path, _FreeSession(), lambda word, name: touched.append(name) or stream
+    )
+    good = _feed_items()[0]
+    wrong_unit = wr.DoorItem(
+        replace(good.proposal, unit="K"), good.slot, "a wrong unit"
+    )
+    outside = wr.DoorItem(
+        replace(good.proposal, source="guess"), good.slot, "no origin"
+    )
+    result = door.write([wrong_unit, outside], part="round0", round_=0, by="builder")
+    assert len(result.refused) == 2 and result.lines == []
+    proposals = _jsonl(tmp_path / "loop" / "r1" / "proposals.jsonl")
+    assert [p["written_seq"] for p in proposals] == [None, None]
+    assert any("unit" in x for x in proposals[0]["problems"])
+    assert any("source 'guess'" in x for x in proposals[1]["problems"])
+    assert touched == [] and not (tmp_path / "loop" / "r1" / "write_log.jsonl").exists()
+
+
+def test_web_is_refused_in_a_closed_book_run_and_taken_in_an_open_one(tmp_path):
+    stream = SimpleNamespace(Temperature=_Var(50.0))
+    good = _feed_items()[0]
+    web = wr.DoorItem(
+        replace(good.proposal, source="web", ref="sha256-of-a-saved-page"),
+        good.slot,
+        "a saved page",
+    )
+    closed = _door(tmp_path / "closed", _FreeSession(), lambda w, n: stream)
+    refused = closed.write([web], part="round0", round_=0, by="builder")
+    assert refused.refused and "closed-book" in refused.refused[0][1][0]
+    opened = _door(tmp_path / "open", _FreeSession(), lambda w, n: stream, book="open")
+    taken = opened.write([web], part="round0", round_=0, by="builder")
+    assert not taken.refused and taken.lines[0]["source"] == "web"
+
+
+def test_a_code_action_without_a_slot_needs_source_repair(tmp_path):
+    spec = SimpleNamespace(IsActive=True)
+    session = _FreeSession()
+    door = _door(tmp_path, session, lambda w, n: spec)
+    switch = Proposal(
+        "column_specification",
+        f"{COLUMN}/Reflux Ratio",
+        "IsActive",
+        "put",
+        False,
+        "",
+        "repair",
+        "pair:test",
+        "switch",
+    )
+    result = door.write([wr.DoorItem(switch)], part="column", round_=0, by="code")
+    assert not result.refused and spec.IsActive is False
+    agent = wr.DoorItem(replace(switch, source="llm", ref="c9"))
+    refused = door.write([agent], part="column", round_=1, by="builder")
+    assert refused.refused and "no template slot" in refused.refused[0][1][0]
+
+
+def test_writes_with_the_solver_free_carry_hold_0(tmp_path):
+    stream = SimpleNamespace(Temperature=_Var(50.0))
+    session = _FreeSession()
+    door = _door(tmp_path, session, lambda w, n: stream)
+    result = door.write(
+        _feed_items()[:1], part="column", round_=0, by="code", held=False
+    )
+    assert result.lines[0]["hold"] == 0 and session.holds == 0
+
+
+def test_a_logged_block_logs_each_call_and_refuses_an_unverified_member(tmp_path):
+    events = []
+    door = _door(tmp_path, _FreeSession(), lambda w, n: None, events=events)
+    calls = []
+    record = {
+        "object_kind": "material_stream",
+        "object_name": "S1",
+        "member": "Temperature.SetValue",
+        "access": "call",
+        "value": 40.0,
+        "unit": "C",
+        "source": "rule",
+        "ref": "a_step",
+    }
+    with door.block(
+        "a step's sequence", part="reaction", round_=2, by="step:reaction"
+    ) as block:
+        assert block.call("first", lambda: calls.append(1) or "done", record) == "done"
+        with pytest.raises(wr.DoorRefused):
+            block.call(
+                "unverified",
+                lambda: calls.append(2),
+                {**record, "object_kind": "made_up_kind", "member": "MadeUp"},
+            )
+        with pytest.raises(RuntimeError):
+            block.call(
+                "raises", lambda: (_ for _ in ()).throw(RuntimeError("COM")), record
+            )
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert [x["label"] for x in lines] == ["first", "unverified", "raises"]
+    assert [x["ok"] for x in lines] == [True, False, False]
+    assert all(
+        x["block"] == "a step's sequence" and x["by"] == "step:reaction" for x in lines
+    )
+    assert calls == [1]
+    kinds = [e for e, _ in events]
+    assert kinds[0] == "block_begin" and kinds[-1] == "block_end"
+    assert kinds.count("block_call_begin") == 2 and "block_call_refused" in kinds
+
+
+class _Unreadable:
+    """An object whose reads raise, as HYSYS does for some reads in some states."""
+
+    def __init__(self, member):
+        object.__setattr__(self, "member", member)
+
+    def __setattr__(self, name, value):
+        pass
+
+    def __getattr__(self, name):
+        raise RuntimeError(f"E_FAIL on {name}")
+
+
+def test_a_read_back_that_the_registry_records_as_failing_is_not_a_failed_write(
+    tmp_path,
+):
+    """GoalValue's read is negative while the column is unsolved (round 0): not read."""
+    door = _door(tmp_path, _FreeSession(), lambda w, n: _Unreadable("GoalValue"))
+    goal = Proposal(
+        "column_specification",
+        f"{COLUMN}/Comp Fraction",
+        "GoalValue",
+        "put",
+        0.9,
+        "",
+        "answer",
+        "a1",
+        "x:final_purity",
+    )
+    slot = tpl.slot("distillation", "final_purity")
+    result = door.write(
+        [wr.DoorItem(goal, slot)], part="round0", round_=0, by="builder"
+    )
+    (line,) = result.lines
+    assert line["ok"] and line["read_back_ok"] is None
+    assert "column_specification.GoalValue.get.2" in line["read_back"]["negative"]
+    assert not result.failed
+
+
+def test_a_read_back_without_a_recorded_failure_that_raises_is_a_failed_write(tmp_path):
+    door = _door(tmp_path, _FreeSession(), lambda w, n: _Unreadable("SplitsValue"))
+    split = Proposal(
+        "tee",
+        "TEE-1",
+        "SplitsValue",
+        "put",
+        [0.9, 0.1],
+        "",
+        "llm",
+        "c3",
+        "TEE-1:splits",
+    )
+    item = wr.DoorItem(split, tpl.slot("teeop", "splits"), "a made-up split")
+    result = door.write([item], part="round0", round_=0, by="builder")
+    (line,) = result.lines
+    assert line["read_back_ok"] is False and result.failed == [line]

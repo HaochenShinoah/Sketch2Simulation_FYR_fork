@@ -80,6 +80,7 @@ from .templates import (
     load_defaults,
     release_deadline_s,
     slot,
+    slot_for,
     start_pair,
 )
 from .values_agent import (
@@ -90,7 +91,7 @@ from .values_agent import (
     instances_for,
     write_dropped,
 )
-from .writer import write_held
+from .writer import Door, DoorItem
 
 START_PAIR = ("reflux_ratio", "distillate_rate")
 FINAL_PAIR = ("purity", "reflux_ratio")
@@ -312,6 +313,7 @@ def prepare_column(
     reset: bool,
     release_s: float,
     log: Callable[[str, dict], None],
+    door: Door,
 ) -> tuple[list[Proposal], tuple[str, ...]]:
     """The column before the loop (see the module's text, item 4); returns the switch
     proposals written and every specification of the column. The switch writes
@@ -321,29 +323,127 @@ def prepare_column(
     ``activate``)."""
     column = case.column
     keep = [CONDENSER_TEMPERATURE] if case.partial else []
-    with session.deadline(COLUMN_S):
-        cf = lookup("column_flowsheet", column)
-        if not case.partial:
-            lookup("condenser", f"{column}/Condenser").CondenserType = CONDENSER_TOTAL
-            log("condenser_type", {"column": column, "type": "total"})
-        cf.MaximumIterations = int(cap)
-        log("column_cap", {"column": column, "cap": int(cap)})
-        if case.partial:
-            try:
-                lookup("column_specification", f"{column}/{CONDENSER_TEMPERATURE}")
-                log("condenser_temperature_spec", {"column": column, "made": False})
-            except Exception:  # noqa: BLE001 - missing: made as D1 makes it
-                spec = cf.Specifications.Add(CONDENSER_TEMPERATURE, "clmtempspec")
-                stage = cf.Operations.Item("Condenser").SeparationStage
-                spec.SpecifiedStage = stage
-                bound = str(spec.SpecifiedStage.name)
-                if bound != "Condenser":
-                    raise LoopStop(
-                        "condenser_spec",
-                        f"{CONDENSER_TEMPERATURE} is bound to {bound!r}, not the condenser",
-                    ) from None
-                log("condenser_temperature_spec", {"column": column, "made": True})
-    every = every_spec(lookup, column)
+    cf = lookup("column_flowsheet", column)
+    free = []  # written with the solver free, through the door
+    if not case.partial:
+        free.append(
+            Proposal(
+                "condenser",
+                f"{column}/Condenser",
+                "CondenserType",
+                "put",
+                CONDENSER_TOTAL,
+                "",
+                "rule",
+                "d0_driver.condenser_type",
+                f"{case.column_label}:condenser_type",
+            )
+        )
+    free.append(
+        Proposal(
+            "column_flowsheet",
+            column,
+            "MaximumIterations",
+            "put",
+            int(cap),
+            "",
+            "repair",
+            "COLUMN-CAP-START",
+            "cap",
+        )
+    )
+    door.write(
+        [
+            DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
+            for p in free
+        ],
+        part="column",
+        round_=0,
+        by="rule",
+        held=False,
+    )
+    log("column_cap", {"column": column, "cap": int(cap)})
+    if not case.partial:
+        log("condenser_type", {"column": column, "type": "total"})
+    if case.partial and CONDENSER_TEMPERATURE not in every_spec(lookup, column):
+        # made as D1 makes it, each call through the door's block
+        record = {
+            "object_kind": "column_flowsheet",
+            "object_name": column,
+            "source": "rule",
+            "ref": "condenser_temperature_spec",
+        }
+        spec_name = f"{column}/{CONDENSER_TEMPERATURE}"
+        with door.block(
+            "condenser temperature specification",
+            part="column",
+            round_=0,
+            by="rule",
+        ) as block:
+            spec = block.call(
+                "add",
+                lambda: cf.Specifications.Add(CONDENSER_TEMPERATURE, "clmtempspec"),
+                {
+                    **record,
+                    "member": "Specifications.Add",
+                    "access": "call",
+                    "value": CONDENSER_TEMPERATURE,
+                },
+            )
+            condenser = block.call(
+                "condenser",
+                lambda: cf.Operations.Item("Condenser"),
+                {
+                    **record,
+                    "member": "Operations.Item",
+                    "access": "get",
+                    "value": "Condenser",
+                },
+            )
+            stage = block.call(
+                "its stage",
+                lambda: condenser.SeparationStage,
+                {
+                    **record,
+                    "object_kind": "condenser",
+                    "object_name": f"{column}/Condenser",
+                    "member": "SeparationStage",
+                    "access": "get",
+                },
+            )
+            block.call(
+                "bind",
+                lambda: setattr(spec, "SpecifiedStage", stage),
+                {
+                    **record,
+                    "object_kind": "column_specification",
+                    "object_name": spec_name,
+                    "member": "SpecifiedStage",
+                    "access": "put",
+                },
+            )
+            bound = str(
+                block.call(
+                    "read the binding",
+                    lambda: spec.SpecifiedStage.name,
+                    {
+                        **record,
+                        "object_kind": "column_specification",
+                        "object_name": spec_name,
+                        "member": "SpecifiedStage",
+                        "access": "get",
+                    },
+                )
+            )
+        if bound != "Condenser":
+            raise LoopStop(
+                "condenser_spec",
+                f"{CONDENSER_TEMPERATURE} is bound to {bound!r}, not the condenser",
+            )
+        log("condenser_temperature_spec", {"column": column, "made": True})
+    elif case.partial:
+        log("condenser_temperature_spec", {"column": column, "made": False})
+    every = every_spec(lookup, column)  # read again: the block may have made one
     wanted = wanted_specs(START_PAIR, case.spec_names, keep)
     missing = sorted(wanted - set(every))
     if missing:
@@ -369,14 +469,20 @@ def prepare_column(
         },
     )
     switches = switch_pair(column, START_PAIR, case.spec_names, keep, every)
-    result = write_held(
-        session, lookup, switches, release_deadline_s=release_s, log=log
+    result = door.write(
+        [DoorItem(p) for p in switches], part="column", round_=0, by="rule"
     )
-    if result.failed:
+    if result.failed or result.refused:
         raise LoopStop(
             "start_pair_switch",
             "the start pair could not be switched on: "
-            + "; ".join(f"{o.proposal.object_name}: {o.error}" for o in result.failed),
+            + "; ".join(
+                [
+                    f"{x['object_name']}: {x['error'] or 'read back differs'}"
+                    for x in result.failed
+                ]
+                + [f"{i.proposal.object_name}: {p}" for i, p in result.refused]
+            ),
         )
     back = set(active_specs(lookup, column))
     log(
@@ -710,6 +816,16 @@ def run_loop_stage(
         lookup = make_lookup(session, column_energy_streams=column_energy)
         trays = (record.get("columns") or {}).get(case.column_label, {}).get("trays")
         release_s = release_deadline_s(int(trays or 0), defaults)
+        door = Door(
+            session,
+            lookup,
+            out,
+            registry=registry,
+            defaults=defaults,
+            log=log,
+            book="closed",
+            release_deadline_s=release_s,
+        )
         _, every = prepare_column(
             session,
             lookup,
@@ -719,6 +835,7 @@ def run_loop_stage(
             reset=bool(dropped),
             release_s=release_s,
             log=log,
+            door=door,
         )
         if deps.run_agent is not None:
             image_b64 = base64.b64encode(Path(deps.image).read_bytes()).decode("ascii")
@@ -748,7 +865,16 @@ def run_loop_stage(
                 {"source": "fallback", "agents": "off", "questions": first.questions},
             )
         pre = [p for p in first.proposals if p.object_kind != "column_specification"]
-        write_held(session, lookup, pre, release_deadline_s=release_s, log=log)
+        door.write(
+            [
+                DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
+                for p in pre
+            ],
+            part="round0",
+            round_=0,
+            by="builder" if first.source == "llm" else "fallback",
+            call_id=first.call_id,
+        )
         feed = case.plan.unit(case.column).feeds
         flow, z = (
             read_feed(lookup, feed[0], component, case.component_order)
@@ -846,6 +972,7 @@ def run_loop_stage(
             start_pair=START_PAIR,
             final_pair=FINAL_PAIR,
             every={case.column: every},
+            door=door,
         )
         _dump(out / "loop_result.json", result.record())
         if not result.accepted:
