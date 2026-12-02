@@ -8,8 +8,12 @@ these:
    with the fields of STRUCTURE.md section 9: ``seq`` (1, 2, 3 and so on, going on from the
    lines already in the file), ``time_utc``, ``call_id`` (the harness call that asked, or
    null), ``query`` (a search) or ``url`` (a fetch), ``page_file`` (the saved page, relative
-   to ``<run folder>/web/``, or null), ``sha256`` (of the saved page, or null) and
-   ``blocked``. A failed request has its line too, with ``page_file`` and ``sha256`` null.
+   to ``<run folder>/web/``, or null), ``sha256`` (of the saved page, or null), ``blocked``
+   and ``error`` (amendment 12: the text of a failed request, or null). A failed request has
+   its line too, with ``page_file`` and ``sha256`` null and ``error`` the failure's class and
+   text, with every key-like text removed (only the class for an error of authentication or
+   permission). A refusal by the block list is no failed request: ``blocked`` true, ``error``
+   null.
 2. It saves. Every fetched page is saved in ``web/pages/`` under its SHA-256, byte for byte,
    and so is the result list of every search (as JSON). A value that the builder takes from
    the web has origin ``web`` and names that SHA-256 as its ``ref``; P-S1's audit checks that
@@ -52,6 +56,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import re
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -78,10 +83,28 @@ __all__ = [
 WEB_DIR = "web"
 LOG_FILE = "web_log.jsonl"
 PAGES_DIR = "pages"
-LOG_FIELDS = ("seq", "time_utc", "call_id", "query", "url", "page_file", "sha256", "blocked")
+LOG_FIELDS = ("seq", "time_utc", "call_id", "query", "url", "page_file", "sha256", "blocked", "error")
 """The fields of a line of web_log.jsonl (STRUCTURE.md section 9); a line has ``query`` for a
 search and ``url`` for a fetch, never both."""
 _SUFFIX = {"text/html": ".html", "application/json": ".json", "text/plain": ".txt", "application/pdf": ".pdf"}
+_ERROR_CHARS = 500
+_AUTH_STATUS = (401, 403)
+_AUTH_CLASSES = ("AuthenticationError", "PermissionDeniedError")
+_KEY_LIKE = re.compile(
+    r"(?i)\b(?:sk|pk|rk|sess|key|api[_-]?key|bearer|token)[-_:= ]+"
+    r"(?=[A-Za-z0-9*._\-]*[0-9*])[A-Za-z0-9*._\-]{6,}"
+    r"|\bsk-[A-Za-z0-9*._\-]{4,}"
+)
+
+
+def _error_text(error: BaseException) -> str:
+    """The ``error`` field of a failed request: the class and the text, with every key-like
+    text removed; only the class for an error of authentication or permission."""
+    name = type(error).__name__
+    if getattr(error, "status_code", None) in _AUTH_STATUS or name in _AUTH_CLASSES:
+        return name
+    text = _KEY_LIKE.sub("[removed]", str(error)).strip()
+    return f"{name}: {text}"[:_ERROR_CHARS] if text else name
 
 
 class WebError(RuntimeError):
@@ -235,7 +258,8 @@ class WebWrapper:
     # -- the record ---------------------------------------------------------------
 
     def _line(self, *, call_id: str | None, query: str | None = None, url: str | None = None,
-              page_file: str | None = None, sha256: str | None = None, blocked: bool = False) -> dict[str, Any]:
+              page_file: str | None = None, sha256: str | None = None, blocked: bool = False,
+              error: str | None = None) -> dict[str, Any]:
         with self._lock:
             self._seq += 1
             line = {
@@ -246,6 +270,7 @@ class WebWrapper:
                 "page_file": page_file,
                 "sha256": sha256,
                 "blocked": blocked,
+                "error": error,
             }
             with open(self.log_path, "a", encoding="utf-8", newline="\n") as handle:
                 handle.write(json.dumps(line, ensure_ascii=False) + "\n")
@@ -273,7 +298,7 @@ class WebWrapper:
         try:
             raw = list(self.transport.search(query))
         except Exception as error:  # noqa: BLE001 - every failure is logged, then raised
-            self._line(call_id=call_id, query=query)
+            self._line(call_id=call_id, query=query, error=_error_text(error))
             raise WebUnavailable(f"the search failed: {type(error).__name__}") from error
         kept: list[Hit] = []
         dropped = 0
@@ -299,7 +324,7 @@ class WebWrapper:
         try:
             content, content_type, final_url = self.transport.fetch(url)
         except Exception as error:  # noqa: BLE001 - every failure is logged, then raised
-            self._line(call_id=call_id, url=url)
+            self._line(call_id=call_id, url=url, error=_error_text(error))
             raise WebUnavailable(f"the fetch failed: {type(error).__name__}") from error
         if self.block_list.blocks(final_url or url):
             self._line(call_id=call_id, url=url, blocked=True)

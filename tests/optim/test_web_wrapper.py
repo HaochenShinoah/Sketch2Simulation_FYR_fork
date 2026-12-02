@@ -94,7 +94,7 @@ def test_a_fetch_is_saved_under_its_sha256_and_logged(tmp_path, wrapper, web):
     assert "12.5" in page.text
     (line,) = ww.read_log(tmp_path / "run")
     assert line == {"seq": 1, "time_utc": "2026-12-02T06:00:01.000000Z", "call_id": "call-1", "url": "https://open.example/a",
-                    "page_file": page.page_file, "sha256": digest, "blocked": False}
+                    "page_file": page.page_file, "sha256": digest, "blocked": False, "error": None}
 
 
 def test_a_search_saves_its_hits_and_drops_the_blocked_ones(tmp_path, wrapper, web):
@@ -161,6 +161,34 @@ def test_a_failed_request_has_its_line_too(tmp_path, wrapper, web):
         (1, "https://open.example/down", None, None, False),
         (2, None, "failing query", None, False),
     ]
+    assert [x["error"] for x in lines] == ["OSError: made-up failure", "OSError: made-up failure"]
+    assert all(x["sha256"] is None for x in lines)
+
+
+class _AuthError(Exception):
+    status_code = 401
+
+
+def test_the_error_text_holds_no_key(tmp_path, wrapper, web):
+    made_up_key = "sk-proj-madeUpKey0123456789abcdef"
+
+    def failing_search(query):
+        raise OSError(f"refused for {made_up_key} (Bearer abc123def456)")
+
+    def failing_fetch(url):
+        raise _AuthError(f"Incorrect API key provided: {made_up_key}")
+
+    web.search = failing_search
+    web.fetch = failing_fetch
+    with pytest.raises(ww.WebUnavailable):
+        wrapper.search("made-up query")
+    with pytest.raises(ww.WebUnavailable):
+        wrapper.fetch("https://open.example/a")
+    search_line, fetch_line = ww.read_log(tmp_path / "run")
+    assert search_line["error"].startswith("OSError: refused for [removed]")
+    assert "abc123def456" not in search_line["error"]
+    assert fetch_line["error"] == "_AuthError"
+    assert made_up_key not in (tmp_path / "run" / "web" / "web_log.jsonl").read_text(encoding="utf-8")
 
 
 def test_without_a_transport_every_request_is_refused(tmp_path):
@@ -194,6 +222,7 @@ def test_every_line_has_exactly_the_fields_of_structure_section_9(tmp_path, wrap
     for line in ww.read_log(tmp_path / "run"):
         assert set(line) | {"query", "url"} == set(ww.LOG_FIELDS)
         assert ("query" in line) != ("url" in line)
+        assert line["error"] is None  # a saved page, a search and a refusal by the block list
 
 
 def test_the_module_reaches_no_network_and_names_no_case():
@@ -204,7 +233,9 @@ def test_the_module_reaches_no_network_and_names_no_case():
         assert name != "urllib.request", name
     for word in ("cs4", "oracle", "toluene", "benzene", "pentan", "es22", "test2"):
         assert word not in text.lower(), word
-    assert json.loads(json.dumps(list(ww.LOG_FIELDS))) == ["seq", "time_utc", "call_id", "query", "url", "page_file", "sha256", "blocked"]
+    assert json.loads(json.dumps(list(ww.LOG_FIELDS))) == [
+        "seq", "time_utc", "call_id", "query", "url", "page_file", "sha256", "blocked", "error"
+    ]
 
 
 # ---------------------------------------------------------------- the plant (task 5, point 2)

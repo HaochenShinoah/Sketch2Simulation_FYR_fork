@@ -1,21 +1,10 @@
 {
   "format": "s2s-answers-1",
   "case": "oracle3",
-  "version": 1,
+  "version": 2,
   "status": "draft",
-  "source_sheet_sha256": "cc8c3c499acb93559075c873f27881f2235254de627405b5975e06be6c5512c6",
-  "property_package": {
-    "id": "a01",
-    "quantity": "property_package",
-    "location": {
-      "kind": "case",
-      "label": "oracle3"
-    },
-    "value": "Peng-Robinson",
-    "unit": "",
-    "source": "answer",
-    "source_ref": "user_package"
-  },
+  "source_sheet_sha256": "54b3ea4eedb16546b8f66023292ef9cd370e34356ad32f5dd57181ef53757667",
+  "property_package": "not given",
   "components": [
     {
       "id": "a02",

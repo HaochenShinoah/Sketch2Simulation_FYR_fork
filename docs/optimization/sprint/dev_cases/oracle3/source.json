@@ -262,18 +262,6 @@
       "unit": "kW"
     },
     {
-      "id": "user_package",
-      "quantity": "property_package",
-      "place": {
-        "kind": "case",
-        "label": "oracle3"
-      },
-      "class": "specification",
-      "value": "Peng-Robinson",
-      "unit": "",
-      "reading": "user"
-    },
-    {
       "id": "user_comp_1",
       "quantity": "component_name",
       "place": {
@@ -342,6 +330,14 @@
     }
   ],
   "not_given": [
+    {
+      "quantity": "property_package",
+      "place": {
+        "kind": "case",
+        "label": "oracle3"
+      },
+      "answer": "not given"
+    },
     {
       "quantity": "stage_count",
       "place": {
