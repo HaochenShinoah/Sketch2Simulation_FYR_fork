@@ -7,6 +7,7 @@ three made-up candidates on [0, 1]; no number of a case is used.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import replace
@@ -53,6 +54,7 @@ from .test_engine_four_phase import (
     dispatch,
     resolved_for,
     scripted,
+    settings_for,
     untouched,
 )
 from .test_evaluator import StubEngine, cs4_json
@@ -830,13 +832,13 @@ SHRINK_A = {"variable_id": "a", "new_lower_u": 0.1, "new_upper_u": 0.9}
         (CLUSTER, {}, answer("jump"), "'jump' is not an action of the menu"),
         (
             CLUSTER,
-            {"tier": 1},
+            {"before_boundary": True},  # the default tier 1 of a run
             answer("shrink_bound", **SHRINK_A),
-            "shrink_bound is not built yet",
+            "shrink_bound is not offered in this run",
         ),
         (
             CLUSTER,
-            {},  # tier 2, after the boundary
+            {"tier": 2},  # after the boundary
             answer("shrink_bound", **SHRINK_A),
             "offered only before the Morris-to-Sobol boundary",
         ),
@@ -2337,7 +2339,7 @@ def test_a_shrink_during_the_morris_rows_holds_for_every_later_phase(
     )
     assert history.stop_rule == result.stop_rule
     (folder / loop.SPEC_EDITS).rename(folder / "spec_edits.moved")
-    with pytest.raises(ConfigError):
+    with pytest.raises(ConfigError, match="differs from the bound shrinks that E4"):
         loop.inspect_search_history(
             SearchRecord(folder),
             args["spec"],
@@ -2363,3 +2365,160 @@ def test_by_default_the_observer_offers_tier_1_only(tmp_path):
     assert not (tmp_path / a4.SPEC_EDITS_FILE).exists()
     with pytest.raises(ValueError, match="menu_tier"):
         _observer(tmp_path / "x", FakeEvaluator(), menu_tier=3)
+
+
+# -- the delta review's fixes (2 December, afternoon): should-fix 1 and 2, nit 3 ------------
+
+
+def test_the_model_check_shows_the_tier_1_menu_of_a_run(tmp_path, capsys):
+    """Should-fix 1: the model check L4 (``--live-check``) shows A4 the menu of a run as
+    it is reviewed, tier 1: a cluster before the Morris-to-Sobol boundary lists no bound
+    shrink, and a shrink asked for is refused and fed back, never accepted."""
+    from sketch2sim.optim.variables import load_variables
+
+    rows = [row(1, "base"), *(_fail(i, "screening") for i in (2, 3, 4))]
+    folder = _stored(tmp_path, [*rows, row(5, "screening")])
+    (trigger,) = a4.replay(folder)
+    assert trigger.kind == "cluster" and trigger.at_eval_id == 4
+    variables = load_variables(folder / "variables.json")
+    state = a4.stored_state(trigger, rows, variables, 40)
+    assert state.before_boundary and state.tier == 1
+    assert "shrink_bound" not in a4.available_actions(trigger, state)
+    name = state.variables[0].id
+    shrink = answer("shrink_bound", variable_id=name, new_lower_u=0.0, new_upper_u=0.9)
+    harness = FakeHarness(shrink, answer("continue"))
+    args = ["--live-check", str(folder), "--run-folder", str(tmp_path / "run"), "--live"]
+    assert a4.main(args, run_agent=harness.run_agent) == 0
+    (call,) = harness.calls
+    assert "shrink_bound" not in call["prompts"][0].split("Actions you")[1]
+    assert call["outcomes"] == ["rejected", "accepted"]
+    assert "shrink_bound is not offered in this run" in call["prompts"][1]
+    assert json.loads(capsys.readouterr().out)["windows"][0]["source"] == "llm"
+
+
+def _cut_after_sobol(port, n):
+    """E1's port that stops the process at the Sobol point after the n-th (E4 is
+    stored by then)."""
+    seen = []
+
+    def evaluate(request):
+        if request.origin == "init":
+            seen.append(request)
+            if len(seen) > n:
+                raise _PowerCut(f"stopped after {n} Sobol points")
+        return port.evaluate(request)
+
+    return evaluate
+
+
+@pytest.mark.parametrize("shrunk_at_e4", [False, True])
+def test_a_change_of_the_shrinks_after_e4_is_refused_never_applied(
+    monkeypatch, tmp_path, shrunk_at_e4
+):
+    """Should-fix 2: the bound shrinks that E4 applied are frozen with it in
+    ``search.json`` (the SHA-256 of ``spec_edits.jsonl``, only when there is one); a line
+    appended or the file removed before a resume is refused (``ConfigError``) before
+    anything is written, on the resume and in F1's replay, so that the later rows never
+    mix two boxes."""
+    port, folder = _port(), tmp_path
+    if shrunk_at_e4:
+        _edits(folder, _shrink("x", (0.25, 0.75)))
+    with pytest.raises(_PowerCut):
+        dispatch(
+            port,
+            SearchRecord(folder),
+            HOOK_SETTINGS,
+            evaluate=_cut_after_sobol(port, 2),  # of 3 Sobol points (two kept)
+            e4_chooser=_Chooser(CHOSEN),  # x and y kept, z held
+        )
+    stored = _search_json(folder)
+    assert "e4" in stored and stored["stop_rule"] is None
+    if shrunk_at_e4:
+        frozen = (folder / loop.SPEC_EDITS).read_bytes()
+        assert stored[loop.SPEC_EDITS_SHA256] == hashlib.sha256(frozen).hexdigest()
+    else:
+        assert loop.SPEC_EDITS_SHA256 not in stored  # nothing new without a shrink
+    with open(folder / loop.SPEC_EDITS, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(_shrink("y", (0.0, 0.6))) + "\n")  # after E4
+    args = settings_for(port, HOOK_SETTINGS)
+    before = bytes_in(folder)
+    _proposals(monkeypatch)
+    with pytest.raises(ConfigError, match="spec_edits.jsonl"):
+        dispatch(port, SearchRecord(folder), HOOK_SETTINGS, clock=lambda: 0.0)
+    with pytest.raises(ConfigError, match="spec_edits.jsonl"):
+        loop.inspect_search_history(
+            SearchRecord(folder),
+            args["spec"],
+            args["settings"],
+            base_case_id=args["base_case_id"],
+            search_identity=args["search_identity"],
+            settings_sha256=args["settings_sha256"],
+        )
+    assert bytes_in(folder) == before  # the refused resume wrote nothing
+    (folder / loop.SPEC_EDITS).unlink()
+    if shrunk_at_e4:
+        with pytest.raises(ConfigError, match="spec_edits.jsonl"):
+            dispatch(port, SearchRecord(folder), HOOK_SETTINGS, clock=lambda: 0.0)
+        (folder / loop.SPEC_EDITS).write_bytes(frozen)  # as E4 applied it
+    result = dispatch(port, SearchRecord(folder), HOOK_SETTINGS, clock=lambda: 0.0)
+    assert result.entered and result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
+    later = [r["x"] for r in port.rows if r["origin"] in LATER]
+    assert later and {x["z"] for x in later} == {0.5}  # dropped at E4: held
+    if shrunk_at_e4:
+        assert all(0.25 <= x["x"] <= 0.75 for x in later)
+    assert len({x["y"] for x in later}) > 1  # the unshrunk variable still ranges
+
+
+def test_the_engine_checks_the_width_and_the_base_of_a_shrink(tmp_path):
+    """Should-fix 2: the engine checks again what A4's check holds and the spec can
+    tell: at least half of the width kept, the base point strictly inside (a variable's
+    class is not in the spec; A4's check refuses a hard one)."""
+    assert loop.SHRINK_MIN_WIDTH == a4.MIN_SHRUNK_WIDTH  # one rule on both sides
+    spec = _port().spec  # x, y, z on [0, 1], base 0.5
+    for n, (new_u, refusal) in enumerate(
+        (
+            ((0.2, 0.6), "at least 0.5 of its width"),
+            ((0.5, 1.0), "the base point strictly inside"),
+            ((0.0, 0.5), "the base point strictly inside"),
+        )
+    ):
+        record = _edits(tmp_path / str(n), _shrink("x", new_u))
+        with pytest.raises(ConfigError, match=refusal):
+            loop._shrunk(spec, loop._spec_edits(record))
+    record = _edits(tmp_path / "ok", _shrink("x", (0.1, 0.65)))
+    shrunk = loop._shrunk(spec, loop._spec_edits(record))
+    assert (shrunk.candidates[0].lower, shrunk.candidates[0].upper) == (0.1, 0.65)
+
+
+def test_the_drill_waits_while_the_start_time_of_the_own_process_cannot_be_read(
+    tmp_path,
+):
+    """Nit 3: the drill acts only on a census that shows the own process running with
+    the own start time; a running process whose start time cannot be read is not told
+    apart, so the drill writes nothing, ends nothing and waits for a later call (the
+    identity-checked kill would refuse it, and the run would end in the error exit)."""
+    from sketch2sim.optim.hysys.processes import Entry
+
+    session = FakeSession()
+    session.own_pid, session.own_started = 11, 7
+    session.processes, session.kill_wait_s = _Table(kill_ok=False), 3.0
+    session.processes.entry = Entry(4, None)  # running; no start time read
+    evaluator = FakeEvaluator(
+        [row(i, "screening") for i in range(1, 7)], script=[row(7), row(8), row(9)]
+    )
+    clock = Clock()
+    drill = monitor.CrashDrill(
+        6, clock=clock, sleep=lambda s: setattr(clock, "now", clock.now + s)
+    )
+    observer = _observer(tmp_path, evaluator, session=session, drill=drill)
+    evaluate = observer.wrap(evaluator.evaluate)
+    evaluate(request())  # not told apart: the point is solved, nothing else happens
+    assert session.processes.killed == [] and _kinds(tmp_path) == []
+    assert len(evaluator.calls) == 1
+    session.processes.entry = Entry(4, 8)  # another process's start time: not its own
+    evaluate(request())
+    assert session.processes.killed == [] and _kinds(tmp_path) == []
+    session.processes.entry = Entry(4, 7)  # the own process, told apart: the drill acts
+    with pytest.raises(SessionError, match="crash drill"):
+        evaluate(request())
+    assert session.processes.killed == [11] and _kinds(tmp_path) == ["crash_drill"]

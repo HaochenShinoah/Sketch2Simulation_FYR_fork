@@ -487,11 +487,15 @@ class CrashDrill:
         before = census(session.processes)
         if (
             before.error is not None
-            or pid in before.unreadable
-            or _own_gone(before, pid, started)
+            or pid not in before.running
+            or before.started.get(pid) != started
         ):
-            # Not running, or it cannot be told: the drill waits for a later call, so
-            # that its line is always followed by a crash that E1 sees (review, 2 Dec).
+            # Not running, or not told apart as the own process (the census failed, or
+            # its thread count or start time cannot be read, or the start time is
+            # another process's): the drill waits for a later call, so that its line is
+            # always followed by a kill that the identity check allows and a crash that
+            # E1 sees (reviews of 2 December: the first review's fix 2; delta review,
+            # nit 3).
             return False
         events.append(
             {

@@ -4,8 +4,10 @@ A4 reacts to three triggers that the observer of a run (``monitor.A4Observer``) 
 E1's rows: a crash of HYSYS (``crash``), a cluster of failed points (``cluster``) and a
 base case that does not converge (``base_unconverged``). It chooses one action from a
 closed menu; a check in code accepts or refuses the choice; code applies it. Tier 1 of
-the menu is ``continue``, ``reset``, ``restart`` and ``stop``; ``shrink_bound`` (tier 2)
-and ``relax_limit`` (tier 3) are never offered until they are built.
+the menu is ``continue``, ``reset``, ``restart`` and ``stop``, and it is what a run and
+the model check offer by default. ``shrink_bound`` (tier 2) is built and offered only
+when the observer is made with ``menu_tier=2``, and only before the Morris-to-Sobol
+boundary. ``relax_limit`` (tier 3) is not built and never offered.
 
 This module holds what both the observer and the agent use: the menu, the trigger and the
 decision, the actions available for a trigger (worked out in code), the labelled fallback
@@ -221,7 +223,10 @@ def variable_views(source: Any) -> tuple[VariableView, ...]:
 
 @dataclass(frozen=True)
 class A4State:
-    """What the observer knows when a trigger is decided (built in code)."""
+    """What the observer knows when a trigger is decided (built in code). ``tier`` is
+    the highest tier of the menu offered: 1, the reviewed tier of a run, unless the
+    observer is made with ``menu_tier=2`` (delta review of 2 December, should-fix 1: the
+    model check builds its state with this default too)."""
 
     trigger: Trigger
     window: tuple[Mapping[str, Any], ...]
@@ -237,7 +242,7 @@ class A4State:
     shrunk: tuple[str, ...] = ()
     before_boundary: bool = False
     heuristic_limits: tuple[str, ...] = ()
-    tier: int = TIER
+    tier: int = 1
 
 
 @dataclass(frozen=True)
@@ -535,7 +540,7 @@ def _why_not_available(action: str, trigger: Trigger, state: A4State) -> str:
         if trigger.kind == "base_unconverged":
             return "shrink_bound is not offered when the base case did not converge"
         if state.tier < 2:
-            return "shrink_bound is not built yet: it is not offered"
+            return "shrink_bound is not offered in this run"
         if not state.before_boundary:
             return "shrink_bound is offered only before the Morris-to-Sobol boundary"
         return "shrink_bound has no variable left to shrink"
@@ -1174,7 +1179,8 @@ def stored_state(
     budget: int | None,
 ) -> A4State:
     """The state A4 is shown for a trigger of a stored ledger: as the observer builds it,
-    with no restart and no earlier decision (nothing was decided in that run)."""
+    with no restart and no earlier decision (nothing was decided in that run), on the
+    menu of a run's default tier 1 (``A4State.tier``)."""
     from sketch2sim.optim import monitor
 
     by_id = {r["eval_id"]: r for r in rows if "eval_id" in r}
