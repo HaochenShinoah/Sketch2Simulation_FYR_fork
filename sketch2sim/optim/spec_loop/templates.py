@@ -378,9 +378,13 @@ SPEC_PAIRS = (
     ("reflux_ratio", "distillate_rate"),
     ("purity", "reflux_ratio"),
     ("purity", "recovery"),
+    ("purity", "distillate_rate"),
 )
 """The column's specification pairs in the order the repair menu switches them (brief
-step 7): the start pair, then purity with the reflux ratio, then purity with recovery.
+step 7): the start pair, then purity with the reflux ratio, then purity with recovery,
+then purity with the distillate rate held (the reflux ratio floats: a purity goal that a
+held reflux ratio cannot reach may be reached at a held product rate; the members are
+those of the purity and the draw-rate specifications, both verified).
 A partial condenser has one degree of freedom more: its condenser-temperature
 specification stays active beside every pair."""
 

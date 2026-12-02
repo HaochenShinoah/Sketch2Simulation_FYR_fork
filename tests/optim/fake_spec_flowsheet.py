@@ -652,13 +652,17 @@ class FakeSpecFlowsheet:
         column_streams: dict[str, str] | None = None,
         product_component: str = "Benzene",
         seed: Callable[[FakeSpecFlowsheet], None] | None = None,
+        out_of_reach: Iterable[tuple[str, str]] = (),
     ) -> None:
         """``column`` and ``specs`` name the stand-in column and its specifications.
         ``column_streams`` (keys ``feed``, ``distillate``, ``bottoms``, ``vapour``) wires
         the column into the flowsheet: once converged it makes its products from its
         feed, the distillate at the active purity's goal of ``product_component``.
         ``seed`` builds a case that opens with no saved state (a copy of another
-        stand-in's file)."""
+        stand-in's file). ``out_of_reach`` names pairs of specifications that the column
+        cannot meet together (a purity goal at a held reflux ratio, say): with both active
+        it does not converge."""
+        self.out_of_reach = [tuple(pair) for pair in out_of_reach]
         self.column_name = column
         self.spec_rows = tuple(specs)
         self.column_streams = dict(column_streams or {})
@@ -1164,8 +1168,10 @@ class FakeSpecFlowsheet:
     def run_column(self) -> None:
         c = self.column
         active = {n: s for n, s in self.specs.items() if s["active"]}
-        feasible = len(active) == COLUMN_DOF and all(
-            self._feasible(s) for s in active.values()
+        feasible = (
+            len(active) == COLUMN_DOF
+            and all(self._feasible(s) for s in active.values())
+            and not any(set(pair) <= set(active) for pair in self.out_of_reach)
         )
         iterations = CONVERGED_ITERATIONS if feasible else c["cap"]
         c["dirty"] = False

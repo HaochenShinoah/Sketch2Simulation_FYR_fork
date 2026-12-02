@@ -317,3 +317,25 @@ def test_a_first_run_that_does_not_converge_keeps_its_readings():
     record = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99)
     assert record["ok"] is False and record["error"] is None
     assert record["result"]["converged"] is False and record["result"]["runs"] == 1
+
+
+def test_purity_with_the_distillate_rate_held_is_a_pair_of_the_step():
+    """The general option (the reflux ratio floats): the step switches to it after the
+    start pair and keeps the distillate rate's start goal."""
+    column, lookup, case, door, events, out = _setup()
+    params = {**PARAMS, "final_pair": ["purity", "distillate_rate"]}
+    assert (
+        cs.check_params(
+            params,
+            case=case,
+            registry=door.registry,
+            defaults=door.defaults,
+            purity=0.99,
+        )
+        == []
+    )
+    record = cs.run(door, door.session, lookup, case, params, purity=0.99)
+    assert record["ok"] is True and record["result"]["runs"] == 2
+    active = set(record["result"]["active"])
+    assert active == {"A Purity", "Distillate Rate", "Condenser Temperature"}
+    assert column.specs["Distillate Rate"].Goal.value == 100.0
