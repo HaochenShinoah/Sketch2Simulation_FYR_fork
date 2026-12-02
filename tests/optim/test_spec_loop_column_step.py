@@ -226,3 +226,94 @@ def test_a_session_error_ends_the_step_as_fatal():
     record = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99)
     assert record["ok"] is False and record["error"]["fatal"] is True
     assert record["error"]["class"] == "SessionError"
+
+
+# -- the review of the column step ------------------------------------------------------
+
+
+@pytest.mark.parametrize("ratio", [5000.0, 0.0, True])
+def test_a_reflux_ratio_out_of_its_range_is_refused_before_any_call(ratio):
+    column, lookup, case, door, events, out = _setup()
+    params = {
+        **PARAMS,
+        "start_goals": {"reflux_ratio": ratio, "distillate_rate": 100.0},
+    }
+    record = cs.run(door, door.session, lookup, case, params, purity=0.99)
+    assert record["error"]["class"] == "refused"
+    assert any("reflux_ratio" in p for p in record["error"]["problems"])
+    assert not (out / "write_log.jsonl").exists()
+
+
+def test_the_sheets_purity_and_a_start_purity_are_checked():
+    column, lookup, case, door, events, out = _setup()
+    kw = {"case": case, "registry": door.registry, "defaults": door.defaults}
+    assert any(
+        "sheet's purity" in p for p in cs.check_params(PARAMS, purity=99.5, **kw)
+    )
+    both = {
+        **PARAMS,
+        "start_pair": ["purity", "reflux_ratio"],
+        "start_goals": {"purity": 0.5, "reflux_ratio": 2.0},
+    }
+    assert any(
+        "is not the sheet's purity" in p
+        for p in cs.check_params(both, purity=0.995, **kw)
+    )
+
+
+def test_the_fallback_passes_the_check():
+    column, lookup, case, door, events, out = _setup()
+    params = cs.fallback_params(
+        flow=100.0,
+        z=0.5,
+        purity=0.99,
+        alpha=2.5,
+        case_basis=helpers.STUB_CASE_BASIS,
+        defaults=door.defaults,
+    )
+    params["condenser_temperature_C"] = 40.0
+    assert (
+        cs.check_params(
+            params,
+            case=case,
+            registry=door.registry,
+            defaults=door.defaults,
+            purity=0.99,
+        )
+        == []
+    )
+
+
+def test_a_condenser_temperature_with_no_goal_stops_by_name():
+    column, lookup, case, door, events, out = _setup()
+    params = {k: v for k, v in PARAMS.items() if k != "condenser_temperature_C"}
+    record = cs.run(door, door.session, lookup, case, params, purity=0.99, log=door.log)
+    assert record["error"]["class"] == "stop"
+    assert record["error"]["code"] == "condenser_temperature_unknown"
+    assert column.runs == 0
+
+
+def test_a_com_error_is_recorded_not_raised():
+    column, lookup, case, door, events, out = _setup()
+
+    def com_error():
+        raise OSError(-2147467259, "Unspecified error")
+
+    column.Run = com_error
+    record = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99)
+    assert record["ok"] is False and record["error"]["class"] == "OSError"
+    assert record["error"]["fatal"] is False
+
+
+def test_a_first_run_that_does_not_converge_keeps_its_readings():
+    column, lookup, case, door, events, out = _setup(names=[*NAMES, "Extra"])
+    real_run = column.Run
+
+    def never(self=column):
+        real_run()
+        column.CfsConverged = False
+
+    column.Run = never
+    record = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99)
+    assert record["ok"] is False and record["error"] is None
+    assert record["result"]["converged"] is False and record["result"]["runs"] == 1

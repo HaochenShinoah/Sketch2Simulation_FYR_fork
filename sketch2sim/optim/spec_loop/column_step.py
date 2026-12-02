@@ -131,7 +131,11 @@ def check_params(
                 if role not in case.spec_names:
                     continue
                 value = goals[role]
-                if not isinstance(value, (int, float)) or not math.isfinite(value):
+                if (
+                    not isinstance(value, (int, float))
+                    or isinstance(value, bool)
+                    or not math.isfinite(value)
+                ):
                     problems.append(f"start_goals[{role!r}] is a number")
                     continue
                 p = goal_proposal(
@@ -141,14 +145,26 @@ def check_params(
                 problems += [
                     f"start_goals[{role!r}]: {x}"
                     for x in check_proposal(p, registry, tmpl, defaults)
-                    if "source" not in x and "ref" not in x
                 ]
+                if role == "purity" and purity is not None and value != purity:
+                    problems.append(
+                        f"start_goals['purity'] {value} is not the sheet's purity {purity}"
+                    )
     if start is not None and final is not None:
         for role in final:
             if role in start:
                 continue
             if role == "purity" and purity is None:
                 problems.append("the final pair's purity needs the sheet's purity")
+            elif role == "purity":
+                tmpl = slot("distillation", GOAL_SLOTS["final"]["purity"])
+                p = goal_proposal(
+                    case, "purity", purity, which="final", source="answer", ref="check"
+                )
+                problems += [
+                    f"the sheet's purity: {x}"
+                    for x in check_proposal(p, registry, tmpl, defaults)
+                ]
             elif role not in ("purity",):
                 problems.append(
                     f"the final pair's {role!r} has no goal: it is not in the start pair"
@@ -243,6 +259,16 @@ def read_column(lookup: Callable[[str, str], Any], case: CaseObjects) -> dict[st
     return out
 
 
+def _read_goal(lookup: Callable[[str, str], Any], spec: str, unit: str) -> float | None:
+    """A specification's goal through ``Goal`` (``column_specification.Goal.get``, then
+    ``real_variable.GetValue``); None when it raises or reads HYSYS's unknown."""
+    try:
+        value = float(lookup("column_specification", spec).Goal.GetValue(unit))
+    except Exception:  # noqa: BLE001 - not known
+        return None
+    return None if not math.isfinite(value) or value == -32767.0 else value
+
+
 def _run(session: Any, door: Door, cf: Any, column: str, round_: int) -> None:
     with session.deadline(RUN_S):
         with door.block(
@@ -326,6 +352,20 @@ def run(
             )
             for role in start
         ]
+        if case.partial and params.get("condenser_temperature_C") is None:
+            # keep_hysys_default (STRUCTURE.md section 8): HYSYS's own goal, read and
+            # logged; a goal it does not know is a named stop
+            kept = _read_goal(lookup, f"{case.column}/{CONDENSER_TEMPERATURE}", "C")
+            log(
+                "keep_hysys_default",
+                {"spec": CONDENSER_TEMPERATURE, "goal_C": kept},
+            )
+            if kept is None:
+                raise LoopStop(
+                    "condenser_temperature_unknown",
+                    "the condenser temperature specification has no goal and the step"
+                    " was given none",
+                )
         if params.get("condenser_temperature_C") is not None:
             tmpl = slot("distillation", "condenser_temperature")
             goals.append(
@@ -356,6 +396,7 @@ def run(
         _run(session, door, cf, case.column, round_)
         state = read_column(lookup, case)
         runs = 1
+        record["result"] = {**state, "runs": runs}  # kept if a later call stops
         if state["converged"] and final != start:
             keep = [CONDENSER_TEMPERATURE] if case.partial else []
             finals = [
@@ -391,7 +432,9 @@ def run(
                 raise LoopStop(
                     "final_pair_switch",
                     f"the final pair could not be switched on: active {sorted(back)},"
-                    f" wanted {sorted(wanted)}",
+                    f" wanted {sorted(wanted)}; failed"
+                    f" {[x['object_name'] for x in switched.failed]}, refused"
+                    f" {[(i.proposal.object_name, p) for i, p in switched.refused]}",
                 )
             _run(session, door, cf, case.column, round_)
             state = read_column(lookup, case)
@@ -405,6 +448,12 @@ def run(
             "class": type(error).__name__,
             "text": str(error),
             "fatal": True,
+        }
+    except Exception as error:  # noqa: BLE001 - a COM error, a refused call: recorded
+        record["error"] = {
+            "class": type(error).__name__,
+            "text": str(error),
+            "fatal": False,
         }
     record["seconds"] = round(clock() - begun, 3)
     last_seq = door.seq
