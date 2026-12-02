@@ -1,10 +1,17 @@
 # P-S1 progress (the paper tools, machine A, branch sprint/p-s1-paper-tools)
 
-**State: DONE and stopped (2 Dec 2026).** All five scripts are pushed, reviewed once, and the review's findings fixed once (section "Review"); `tests\paper`: 55 passed. The stream was paused from about 01:50 to 02:25 UTC on 2 Dec on Haochen's word and resumed on his word (section "Decisions received"). Nothing is uncommitted. A later change is a request to P-S1 in a sender's note.
+## RESUME
+
+- Machine A. Working folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\p-s1-paper-tools-9472cf`, branch `sprint/p-s1-paper-tools`. Brief: `docs/optimization/sprint/briefs/BRIEF_P-S1_audits.md` (read it with `git show origin/sprint/dec7:<path>`), with amendment 10.
+- Last commit: see `git log -1` (this RESUME block is rewritten at every step).
+- State: the five paper tools of 1-2 Dec are done (`tests\paper` 55 passed). Since 2 Dec, about 06:30, the stream works under its new brief. Task 0 (this block) is done.
+- Exact next step: task 1, the no-cs4 audit (`tools/paper/audit_no_cs4.py`, `tools/paper/no_cs4_tokens.txt`, `tests/paper/test_audit_no_cs4.py`), then its baseline on `C:\work\wt_int_cs4` into `logs\notes_A\p_s1_audit_baseline.json`, the count per file and class in this note. Then tasks 2, 3 and 4 of the brief.
+- Waits on whom: nothing for tasks 1 to 4. Task 3's two plant folders: agreed with C-R through the notes. Task 5 waits for `sprint/int-gen-1` (Thu 08:00).
+- Usage guard: pause at a step boundary when the advising session says the account is at 88 % of its week.
 
 ## Questions for Haochen (open; work goes on meanwhile)
 
-1. **Owner of `tools\paper\`.** RULES.md section 4 names Codex (branch `sprint/codex-paper`) as the owner of `tools\paper\`. Codex was never started; the advising session gave the folder to this stream on 2 Dec, about 01:00 (its start message). Please confirm, and let the advising session move the row of section 4 to P-S1 (`sprint/p-s1-paper-tools`), so that merge 2 takes this branch.
+1. ~~Owner of `tools\paper\`~~: answered by amendment 10 (items 10.6, 10.6.2 and 10.7; RULES.md section 4): P-S1 owns `tools\paper\` and `tests\paper\` on `sprint/p-s1-paper-tools`.
 
 ## Working folder and branch
 
@@ -12,7 +19,11 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\p-s1-paper
 
 Files this stream owns (start message of the advising session): everything under `tools\paper\`, the tests under `tests\paper\`, and this note. It edits no other file.
 
-## Brief (the advising session's start message, 2 Dec 2026, about 01:00; in short)
+## Brief
+
+Since 2 Dec, about 06:30: `docs/optimization/sprint/briefs/BRIEF_P-S1_audits.md` (the no-cs4 audit, the audit of open-book runs, the table "values by origin", the renderer of `PARTS.md`, the paper tables), with amendment 10. The old brief below is kept as the record; where it differs, the new brief wins (its section 3): its rules hold, "an output inside a run folder is refused" holds except for the two audits (they write `<run folder>/audit/`), and "stop when all five are pushed" is withdrawn.
+
+### The old brief (the advising session's start message, 2 Dec 2026, about 01:00; in short)
 
 Write five scripts, in this order, each with a stand-in test under `tests\paper\` that needs no HYSYS and no model call. The scripts import nothing from another stream's unmerged branch: they read files.
 
@@ -30,6 +41,7 @@ Rules: never start HYSYS, make no live model call, write no value of a test case
 - At the heads of the other streams' branches (`git show`, 2 Dec, about 01:05): A-S1 (`c816e48`): `run_search.py`, `paper_log.py`, `BASE_FOLDER.md`, its progress note, its test file, and the output names in `pareto_run.py`, `pareto_verification.py`, `pareto_delivery.py`, `nominal_report.py`; A-S2 (`1a8380c`): `hv_frame.py`, `screening_sizing.py` (the pricing and the item fields), `metrics_engine.py` (the screening breakdown and the flags), `evaluator.py` (the row), its progress note; B-S2 (`efc52d1`): `agents\_harness.py` (the call log, the records, `summarize`), the agent names of A1 to A3 and the output fields of `a3_tradeoff.py`; A-S3 (`66fd67d`): the events log and its counts in `agents\a4_correction.py`.
 - In the shared notes folder of the session group (outside the repository) only three notes written by build streams (A-S1, A-S2, A-S3 status notes of 1 Dec); no other file there was opened.
 - Nothing under `C:\work\test sets`, nothing under `C:\work\S2S_handover_*`, no run folder, no file of Claude's auto-memory for this repository. This session has seen no value of a test case.
+- 2 Dec, about 06:30, at the head of `origin/sprint/dec7` (`d29c419`): RULES.md, `briefs/BRIEF_P-S1_audits.md`, `briefs/AMENDMENTS.md` (amendment 10 in full), `STRUCTURE.md` in full, `ACCEPTANCE.md` sections 5 to 7, `PARTS.md` in full, `TIMELINE.md` sections 1 and 2 and its lines on P-S1. Not `USER_SHEET.md` (the brief does not need it) and nothing more of `FREEZE.md`.
 
 ## Decisions received
 
@@ -40,6 +52,7 @@ Rules: never start HYSYS, make no live model call, write no value of a test case
 - Amendments 2, 3, 4, 7 and 8: read; nothing in them is addressed to this stream.
 - **Pause** (Haochen's word of 2 Dec, early morning, relayed by the advising session at about 01:50 UTC): start no new step and no further review agent; record the review's report and do nothing with it. Done (`21f638b`, `f5ace2d`).
 - **Resume** (Haochen's word of 2 Dec, about 02:25, relayed by the advising session): the cs4 streams go on and the paper tools with them, those parts first that any new structure also needs; the five scripts read run folders of the launcher, which stays under either plan. Apply the review's findings, push, finish the list, stop. Done (this section's commits under "Done").
+- **Amendment 10** (one general structure, built part by part on cs4; decided by Haochen on 2 Dec between about 03:00 and 03:37, pushed at `d29c419`; received by the advising session's message at about 06:30). One chain builds every case from a drawing and a user sheet (`STRUCTURE.md`); cs4 is the test bench of 20 parts (`PARTS.md`); run 6 and the other bench files are never loaded by the chain and never presented (RULES.md rule 21); no cs4 value in a text an agent reads or in general code (rule 22); open-book runs only where rule 23 allows. For P-S1: the new brief `BRIEF_P-S1_audits.md`; P-S1 owns `tools/paper/` (it takes the row of Codex: 10.6, point 2) and the new files `audit_no_cs4.py` and `no_cs4_tokens.txt` (10.7); parts P17 (the audit half) and P18 (the audit share); the no-cs4 audit with 0 hits is part of the new definition of done (10.4), and it is never cut (TIMELINE.md section 8). Usage guard (10.11, point 6): from 88 % of the account's week P-S1 pauses at a step boundary. Withdrawn for everyone: the minimum target on run 6, gates G1 to G8, merges 1 to 3 and `rc1` (10.2).
 
 ## Done
 
@@ -57,7 +70,7 @@ Rules: never start HYSYS, make no live model call, write no value of a test case
 
 ## Next step
 
-None: the stream's list is done and it stops here. A later change comes as a request to P-S1.
+Task 1 of the new brief: the no-cs4 audit and its baseline (see RESUME). Then tasks 2, 3 and 4.
 
 ## Review
 
@@ -97,13 +110,13 @@ None. This stream never starts HYSYS.
 
 ## Resume prompt
 
-RULES.md section 7's prompt, filled in (this stream has no brief file; its brief is the section "Brief" above):
+The brief's own prompt (`BRIEF_P-S1_audits.md`, section 10):
 
 ```
 You continue sprint work stream P-S1 on machine A, in the working folder that progress/P-S1.md names.
-Read docs/optimization/sprint/RULES.md, briefs/AMENDMENTS.md and progress/P-S1.md (its section "Brief" is the brief) in full.
+Read docs/optimization/sprint/RULES.md, briefs/BRIEF_P-S1_audits.md, briefs/AMENDMENTS.md and progress/P-S1.md in full (git show origin/sprint/dec7:<path> for the first three).
 git fetch; stay on sprint/p-s1-paper-tools in that folder (never switch to a branch that a worktree folder holds); git pull --ff-only.
-Read the requests addressed to P-S1 in the other branches' progress notes and in REHEARSALS.md.
-Do the next step named in the progress note, editing only files your stream owns.
-Commit and push after each step and update the progress note. This stream never starts HYSYS.
+Read the requests addressed to P-S1 in the other branches' progress notes.
+Do the next step named in the RESUME block, editing only files your stream owns.
+Commit and push after each step and update the note. This stream never starts HYSYS.
 ```
