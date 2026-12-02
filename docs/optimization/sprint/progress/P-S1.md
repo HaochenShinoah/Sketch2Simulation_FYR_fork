@@ -1,5 +1,7 @@
 # P-S1 progress (the paper tools, machine A, branch sprint/p-s1-paper-tools)
 
+**PAUSED on 2 December on Haochen's word** (relayed by the advising session, 2 Dec about 01:50 UTC): no new step and no further review agent until a message says resume. Nothing is uncommitted: all five scripts and their tests are pushed (`635eb21`, 38 stand-in tests green). The one review agent over the five scripts was started before the pause (about 01:45 UTC); when it reports, its findings are recorded under "Review" below and nothing is done with them. Exact next step after resume: fix the review's findings once (stand-in test first where a finding is a wrong result), run `tests\paper`, commit and push, update this note, then stop. One line for the advising session: the relayed words exempt "the paper agent"; if that means this stream, say resume.
+
 ## Questions for Haochen (open; work goes on meanwhile)
 
 1. **Owner of `tools\paper\`.** RULES.md section 4 names Codex (branch `sprint/codex-paper`) as the owner of `tools\paper\`. Codex was never started; the advising session gave the folder to this stream on 2 Dec, about 01:00 (its start message). Please confirm, and let the advising session move the row of section 4 to P-S1 (`sprint/p-s1-paper-tools`), so that merge 2 takes this branch.
@@ -50,7 +52,11 @@ Rules: never start HYSYS, make no live model call, write no value of a test case
 
 ## Next step
 
-6. One review agent over the five scripts, fix once, push; then stop.
+6. PAUSED (see the top). The review agent over the five scripts is running (started before the pause). After a resume: fix its findings once, run `tests\paper`, push; then stop.
+
+## Review
+
+Pending: the one review agent started at about 01:45 UTC on 2 Dec has not reported yet.
 
 How the advising session runs the audit before a push of `docs\optimization\sprint` (rule 20), from the repository: `.venv\Scripts\python.exe -m tools.paper.audit_forbidden --list <list outside the repository> docs\optimization\sprint --diff origin/sprint/dec7..HEAD`, and for each stream's note `... --list <list> docs\optimization\sprint\progress --ref origin/<branch>`. Exit 1 lists the places; the entries never appear.
 
