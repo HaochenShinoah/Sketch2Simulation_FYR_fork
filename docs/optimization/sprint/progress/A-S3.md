@@ -107,7 +107,15 @@ C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m sketch2sim.optim.
 
 ## HYSYS runs
 
-### The crash smoke with A4's live call (part P15, half (b)): PLANNED, not started; WAITS FOR AMENDMENT 17
+### The crash smoke with A4's live call (part P15, half (b)): IN PROGRESS since 16:56 (A-S3's HYSYS turn)
+
+The turn so far (clock read before each time):
+
+- 16:56: the turn begins (amendment 17; the advising session's message of 16:53). `C:\work\wt_a_runs` was already detached at `bc1d5d7` (switched there by A-S1 at 16:43:45), `git status` clean, no run in it: not moved. From it, with PYTHONPATH set to it: `sketch2sim.__file__` = `C:\work\wt_a_runs\sketch2sim\__init__.py`, commit `bc1d5d7`. The plan of the paid calls, with the six model variables of 17.3, point 2, and no call (`AgentContext.settings_for`): A1 `gpt-6.2-astra`, effort high, 32000, 600 s; A4 `gpt-6.2-astra`, effort low, 16000, 120 s.
+- About 16:58 to 17:05: A-S3's own test file in `C:\work\wt_a_runs`: 128 passed, 5 failed. The five were the H1-shape tests through A-S1's launcher: this file's helper wrapped `LightGate.close` as `close(self)`, and A-S1's launcher at `bc1d5d7` calls `close(left_behind=...)`, so the stand-in run ended in the error exit; the launcher's code was not at fault. Fixed in the test file at `bd036ca` (the wrapper passes every argument through); on an export of `bc1d5d7` with that file: 133 passed. The code that runs is `bc1d5d7`'s, unchanged.
+- 17:06:06 to 17:06:30: the model check L4, A4's first live call, at `bc1d5d7` from `C:\work\wt_a_runs`, on H1's stored crash window (one window; the plan first: one call at most, the key file present, the live flag set; a check in the same command line that A4's model reads `gpt-6.2-astra` gated the call). Run folder `C:\work\Sketch2Simulation_FYR_forkuns\cs4_a4_livecheck_20261202T1706Z`. Exit 0: one call (`20261202T170607Z-06fae5`), source `llm`, accepted on try 1 (21.7 s of the model, finish `completed`, nothing stripped, `temperature` omitted by the harness); `agents\model_pin.json`, A4: `gpt-6.2-astra`, effort low, 16000, 120 s, live, code `bc1d5d7`. The call log names the requested model; it has no field for the id the API answered with. So A4's pin entry (effort low, the strict schema) is taken by the model.
+- 17:07:13: the light gate: no `HYSYS_IN_USE_*.md`; SHA-256 of `probe11_cs4_oracle.hsc` `e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60` and of `probe16_cs4_oracle.hsc` `9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048`, equal to RULES.md's; census: only the two old entries 16716 and 24848 (no thread, no start time).
+- 17:07:32: the dry run started detached (starter PID 36844), the command of step 6 with `--dry-run`, run folder `C:\work\Sketch2Simulation_FYR_forkuns\cs4_a4_smoke_20261202T1707Z`, console folder `C:\work\Sketch2Simulation_FYR_forkuns\cs4_a4_console_20261202T1707Z_dry`; the starter sets the six model variables, `S2S_OPTIM_LIVE_LLM` 1 and `S2S_LLM_TIMEOUT` 600. A1 is asked live in it (one call).
 
 Written before the run (RULES.md section 5, the light gate; amendment 12, 12.3; amendment 13, 13.3; RULES.md section 6, point 11). A part test on bench input, never a result.
 
@@ -144,7 +152,12 @@ $env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; $env:
 
 ## Live model calls
 
-0 so far (2 December, 15:30). None on Wednesday morning (no key file); since about 14:25 the key file is in `C:\work\wt_a_runs` (Haochen copied it; amendment 13, 13.1). Planned: the model check L4 with one window (1 call of A-S3's 3), then the crash smoke (A1 one call; A4 within its caps).
+2 December, all on `gpt-6.2-astra` (amendment 17), with the six model variables in each command line:
+
+1. 17:06, the model check L4: 1 call of A4 (1 try, accepted), run folder `runs\cs4_a4_livecheck_20261202T1706Z`; 1 of the 3 calls of A-S3's check without HYSYS.
+2. From 17:07, the crash smoke `runs\cs4_a4_smoke_20261202T1707Z`: A1 once in its dry run; A4 within its caps in its run (counted here when it ends).
+
+None before 17:06 (no key file on Wednesday morning; the hold of amendment 16 from 15:34 to 16:52).
 
 ## Decisions received
 
