@@ -14,8 +14,9 @@ Below each table, for every run with the agents, the SHA-256 of
 (amendment 6, line 11).
 
 The case is the name in the run's ``base_case_id`` (``<case>-<16 hex>``), or ``--case``.
-A folder made by the chain command (``tools/sprint/run_case.py``) may hold the launcher's
-run folder one level down; both are looked for. A try that A1's fallback ended before
+A folder made by the chain command (``tools/sprint/run_case.py``) holds the launcher's
+run folder two levels down, as ``search/<run_id>/`` (STRUCTURE.md 3.1); a folder one level
+down is looked for too. A try that A1's fallback ended before
 its search (the launcher's exit 11 in a try of record) has only the agents' files; it is
 listed from them, with the agents' commit. The outcome names the launcher's exit codes
 0 and 2 to 11 (10: stopped by A4; 11: a try of record ended on a fallback of A1, A2 or
@@ -123,18 +124,28 @@ def _launcher_folder(path: Path, notes: list[str]) -> Path | None:
     def started(folder: Path) -> bool:
         return (folder / lr.RUN_MANIFEST).is_file() or (folder / lr.AGENTS_DIR).is_dir()
 
+    def inside(predicate) -> list[Path]:
+        """Folders one level down, and two levels down as ``search/<run_id>/`` (the chain
+        command's place of the launcher's run folder, STRUCTURE.md 3.1); by name, so that
+        the newest run id comes last."""
+        found = []
+        for base in (path, path / lr.SEARCH_DIR):
+            if base.is_dir():
+                found += [d for d in base.iterdir() if d.is_dir() and predicate(d)]
+        return sorted(found, key=lambda d: (d.name, str(d)))
+
     if (path / lr.E1_LEDGER).is_file() and path.parent.name == lr.SEARCH_DIR:
         return path.parent.parent
     if holds_search(path):
         return path
-    children = sorted(d for d in path.iterdir() if d.is_dir() and holds_search(d)) if path.is_dir() else []
+    children = inside(holds_search)
     if len(children) > 1:
-        notes.append(f"{len(children)} launcher folders inside; {children[-1].name} is read")
+        notes.append(f"{len(children)} launcher folders inside; {children[-1].relative_to(path).as_posix()} is read")
     if children:
         return children[-1]
     if started(path):
         return path
-    begun = sorted(d for d in path.iterdir() if d.is_dir() and started(d)) if path.is_dir() else []
+    begun = inside(started)
     return begun[-1] if begun else None
 
 

@@ -1,5 +1,5 @@
-"""The no-cs4 audit of the chain (sprint stream P-S1; STRUCTURE.md section 10; RULES.md
-rules 21 and 22).
+"""The audit ``audit_no_cs4`` of the chain (sprint stream P-S1; STRUCTURE.md section 10;
+RULES.md rules 21 and 22).
 
 The chain calls it as ``python tools/paper/audit_no_cs4.py --run-folder DIR`` and it then
 writes ``DIR/audit/no_cs4_audit.json``. ``--root DIR`` names the tree to audit (default:
@@ -43,18 +43,34 @@ What it does:
    or in an agent's text is a hit. In a new file of STRUCTURE.md section 2 a token in a
    comment or a docstring is a hit too; in an older module it is a ``comment_mention``. A
    string that stands alone as a statement (a docstring, also after an assignment) counts
-   as a docstring. The user prompts of a run are not searched, nor the texts that the
-   fork reads by path (its own instructions and retrieval files).
-3. Allowed: only the light gate's two protected file names (the list's ``hash-only``
-   tokens), and only as a string of code that is exactly that name; a token inside such a
-   name counts once, with it. Anywhere else (in a longer string, an agent's text, a comment
-   of a new file) the name is a hit.
+   as a docstring; a comment that names a token hides no hit of the code on its line. The
+   user prompts of a run are not searched. The registry ``hysys/hysys_com_facts.json`` is
+   searched leaf by leaf of its parsed JSON (escapes undone), each leaf under its own key: a
+   token in the evidence fields ``condition`` and ``result`` is listed (point 4), in any
+   other field a hit.
+3. Allowed, two classes only (STRUCTURE.md section 10). (a) "Hash only": the light gate's
+   two protected file names (the list's ``hash-only`` tokens), and only as a string of code
+   that is exactly that name; a token inside such a name counts once, with it. Anywhere else
+   (in a longer string, an agent's text, a comment of a new file) the name is a hit. (b)
+   "The audit's own name": a token inside one of ``OWN_NAMES`` (this tool's, its token
+   list's and its output's names, and the format id), wherever a module writes it; an
+   agent's text gets no such exception.
+4. Listed, not hits (STRUCTURE.md section 10, point 4; amendment 13): ``registry_mentions``,
+   the tokens in the registry's evidence fields; ``fork_text_mentions``, the tokens in the
+   fork's own instruction and recipe files (``FORK_TEXT_FOLDERS``, ``FORK_TEXT_FILES``; a
+   workbook's text members are searched by their text, XML tags removed; UTF-16 and UTF-32
+   texts by their byte-order mark; a binary file or member is listed; a module among them
+   that the walk reaches, and an agent's text, are left to the string audit). Both are
+   counted and printed.
 
 Output fields (STRUCTURE.md section 10): ``format``, ``code_commit`` (``+dirty`` when the
 tree has changes), ``method``, ``modules``, ``import_hits`` (each: ``file``, ``line``,
 ``module``, ``place``, ``what``, ``token``, ``class``), ``string_hits`` (each: ``file``,
 ``line``, ``token``, ``class``, ``place``), ``comment_mentions``, ``listed``, ``allowed``,
-``hits`` (a number), ``token_list_sha256``. In the file a token is named by its line number
+``hits`` (a number), ``token_list_sha256``, ``registry_mentions`` (each: ``file``,
+``line``, ``token``, ``class``, ``key``), ``fork_text_mentions`` (each: ``file``, ``line``,
+``token``, ``class``, and ``member`` in a workbook). An ``allowed`` entry has ``place``
+"hash only" or "the audit's own name" (then ``at``: code, comment or docstring). In the file a token is named by its line number
 in the token list and its class; an import hit also names the module or input path that it
 reached, which is a bench path. In what is printed every token is masked as
 ``<token N>``. Exit codes: 0 no hit; 1 one hit or more; 2 refused or an error. The chain
@@ -74,6 +90,7 @@ import re
 import subprocess
 import sys
 import tokenize
+import zipfile
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
@@ -82,6 +99,25 @@ from typing import Any
 
 FORMAT = "s2s-no-cs4-audit-1"
 EXIT_CLEAN, EXIT_HITS, EXIT_REFUSED = 0, 1, 2
+TOKENS_NAME = "no_cs4_tokens.txt"
+OUTPUT_NAME = "no_cs4_audit.json"
+OWN_NAMES: tuple[str, ...] = ("audit_no_cs4", "no_cs4_tokens", "no_cs4_audit", FORMAT)
+"""The audit's own names (STRUCTURE.md section 10; amendment 13): wherever a module names
+them, a token inside one is "allowed: the audit's own name", never a hit."""
+_OWN = re.compile(
+    r"(?<![A-Za-z0-9])(?:" + "|".join(re.escape(n) for n in OWN_NAMES) + r")(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
+REGISTRY = "sketch2sim/optim/hysys/hysys_com_facts.json"
+REGISTRY_EVIDENCE_KEYS: tuple[str, ...] = ("condition", "result")
+"""The registry's evidence fields: a token there is a ``registry_mentions`` entry, not a hit;
+a token in any other field of the registry (code reads kind, member, access, status) is a hit."""
+FORK_TEXT_FOLDERS: tuple[str, ...] = ("sketch2sim/instructions", "sketch2sim/RAG")
+FORK_TEXT_FILES: tuple[str, ...] = ("sketch2sim/hysys_template_base.py",)
+"""The fork's own instruction and recipe files (RULES.md rule 10 freezes them): a token there
+is a ``fork_text_mentions`` entry, not a hit. A Python module among them that the walk reaches
+is audited as a module instead."""
+_ZIP_SUFFIXES: tuple[str, ...] = (".xlsx", ".xlsm", ".docx")
 
 ENTRY_MODULES: tuple[str, ...] = (
     "sketch2sim.optim.spec_loop",
@@ -175,8 +211,17 @@ METHOD = (
     "(a string standing alone as a statement is a docstring) in an older module is a "
     "comment_mention, in a new file of STRUCTURE.md section 2 a hit; a hash-only name is "
     "allowed only as a string of code that is exactly that name, and a token inside it "
-    "counts once with it; texts that the fork reads by path (its instructions and "
-    "retrieval files) are not searched"
+    "counts once with it; a token inside one of the audit's own names (audit_no_cs4, "
+    "no_cs4_tokens, no_cs4_audit, the format id; case-insensitive, no letter or digit beside "
+    "it) in a module is allowed as the audit's own name; agents' texts get no such "
+    "exception; a comment naming a token hides no code hit on its line. listed, not hits: "
+    "registry_mentions, every token in the evidence fields condition and result of "
+    "sketch2sim/optim/hysys/hysys_com_facts.json, read leaf by leaf of its parsed JSON under "
+    "each leaf's own key (a token in any other field of it is a hit); fork_text_mentions, "
+    "every token in the files under sketch2sim/instructions/ and sketch2sim/RAG/ and in "
+    "sketch2sim/hysys_template_base.py (a workbook's text members by their text, XML tags "
+    "removed; binary files and members listed; a Python module there that the walk reaches, "
+    "and an agent's text, are audited as such)"
 )
 
 
@@ -552,15 +597,27 @@ def _standalone_literals(tree: ast.Module, names: Sequence[str]) -> dict[int, se
     return out
 
 
-def _unshielded(found: list[tuple[Token, int, int]]) -> list[tuple[Token, int]]:
-    """``(token, start)`` of the tokens found, less those inside a hash-only name (a token
-    inside such a name counts once, with it)."""
+def _unshielded(found: list[tuple[Token, int, int]]) -> list[tuple[Token, int, int]]:
+    """``(token, start, end)`` of the tokens found, less those inside a hash-only name (a
+    token inside such a name counts once, with it)."""
     shields = [(s, e) for t, s, e in found if t.kind == "hash-only"]
     return [
-        (t, s)
+        (t, s, e)
         for t, s, e in found
         if t.kind == "hash-only" or not any(a <= s and e <= b for a, b in shields)
     ]
+
+
+def _own_spans(text: str) -> list[tuple[int, int]]:
+    """Where the audit's own names stand in ``text``."""
+    return [m.span() for m in _OWN.finditer(text)]
+
+
+_NOTE_PLACES = ("comment", "docstring")
+
+
+def _inside_any(start: int, end: int, spans: list[tuple[int, int]]) -> bool:
+    return any(a <= start and end <= b for a, b in spans)
 
 
 def _comment_columns(source: str) -> dict[int, int]:
@@ -895,9 +952,12 @@ def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | No
         comments = _comment_columns(source) if is_py else {}
         standalone = _standalone_literals(tree, hash_names) if tree is not None else {}
         new = rel in NEW_FILES
-        by_line: dict[int, list[tuple[Token, str]]] = {}
+        # (token, place, own): own is True for a token inside one of the audit's own names,
+        # which a module may write anywhere (agents' texts get no such exception)
+        by_line: dict[int, list[tuple[Token, str, bool]]] = {}
         for number, line in enumerate(source.split("\n"), start=1):
-            for token, start in _unshielded(matcher.find(line)):
+            own_spans = _own_spans(line) if is_py else []
+            for token, start, end in _unshielded(matcher.find(line)):
                 if not is_py:
                     place = "agent text"
                 elif number in doc_lines:
@@ -906,26 +966,42 @@ def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | No
                     place = "comment"
                 else:
                     place = "code"
-                by_line.setdefault(number, []).append((token, place))
+                by_line.setdefault(number, []).append((token, place, _inside_any(start, end, own_spans)))
         if tree is not None:  # what a line of source does not show: string values, joined paths
             for first, last, text, place in _code_texts(tree):
-                for token, _ in _unshielded(matcher.find(text)):
-                    if any(t.line == token.line for n in range(first, last + 1) for t, _ in by_line.get(n, [])):
+                own_spans = _own_spans(text)
+                for token, start, end in _unshielded(matcher.find(text)):
+                    own = _inside_any(start, end, own_spans)
+                    # skipped only when the source line already shows this token as code; a
+                    # comment or docstring that names it on the same line hides no code hit
+                    if any(
+                        t.line == token.line and o == own and p not in _NOTE_PLACES
+                        for n in range(first, last + 1)
+                        for t, p, o in by_line.get(n, [])
+                    ):
                         continue
-                    by_line.setdefault(first, []).append((token, place))
+                    by_line.setdefault(first, []).append((token, place, own))
         for number in sorted(by_line):
-            seen: set[int] = set()
-            for token, place in by_line[number]:
-                if token.line in seen:
+            seen: set[tuple[int, bool, bool]] = set()
+            for token, place, own in by_line[number]:
+                key = (token.line, own, place in _NOTE_PLACES)
+                if key in seen:
                     continue
-                seen.add(token.line)
+                seen.add(key)
                 entry = {"file": rel, "line": number, "token": token.line, "class": token.cls, "place": place}
-                if token.kind == "hash-only" and place == "code" and token.text.lower() in standalone.get(number, set()):
+                if own:
+                    allowed.append({**entry, "place": "the audit's own name", "at": place})
+                elif token.kind == "hash-only" and place == "code" and token.text.lower() in standalone.get(number, set()):
                     allowed.append({**entry, "place": "hash only"})
                 elif place in ("comment", "docstring") and not new:
                     mentions.append(entry)
                 else:
                     string_hits.append(entry)
+    registry_mentions, registry_hits, registry_listed = registry_scan(root, matcher)
+    string_hits.extend(registry_hits)
+    listed.extend(registry_listed)
+    fork_mentions, fork_listed = fork_text_scan(root, matcher, set(walk.reached) | set(texts))
+    listed.extend(fork_listed)
     return {
         "format": FORMAT,
         "code_commit": _code_commit(root),
@@ -938,7 +1014,175 @@ def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | No
         "allowed": allowed,
         "hits": len(import_hits) + len(string_hits),
         "token_list_sha256": token_sha,
+        "registry_mentions": registry_mentions,
+        "fork_text_mentions": fork_mentions,
     }
+
+
+def _json_leaves(text: str) -> list[tuple[str, str, int]]:
+    """``(key, text, offset)`` of every leaf of a JSON text: a string by its decoded value, a
+    number, true, false or null by its written text; a list's items under the list's key; the
+    offset is where the leaf is written. The text must be valid JSON."""
+    decoder = json.JSONDecoder()
+    out: list[tuple[str, str, int]] = []
+    ws = re.compile(r"[ \t\n\r]*")
+
+    def skip(i: int) -> int:
+        return ws.match(text, i).end()  # type: ignore[union-attr]
+
+    def value(i: int, key: str) -> int:
+        i = skip(i)
+        ch = text[i]
+        if ch == "{":
+            i = skip(i + 1)
+            if text[i] == "}":
+                return i + 1
+            while True:
+                name, i = json.decoder.scanstring(text, skip(i) + 1)
+                i = skip(i) + 1  # the ":"
+                i = skip(value(i, name))
+                if text[i] == "}":
+                    return i + 1
+                i += 1  # the ","
+        if ch == "[":
+            i = skip(i + 1)
+            if text[i] == "]":
+                return i + 1
+            while True:
+                i = skip(value(i, key))
+                if text[i] == "]":
+                    return i + 1
+                i += 1
+        if ch == '"':
+            string, end = json.decoder.scanstring(text, i + 1)
+            out.append((key, string, i))
+            return end
+        _, end = decoder.raw_decode(text, i)
+        out.append((key, text[i:end], i))
+        return end
+
+    value(0, "")
+    return out
+
+
+def registry_scan(
+    root: Path, matcher: Matcher
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """The registry ``REGISTRY``, by the key of each leaf of its parsed JSON (escapes undone):
+    a token in an evidence field (``condition``, ``result``) is a mention; a token in any other
+    field is a string hit. The line is where the leaf is written. A registry missing from the
+    tree is listed; one that is not UTF-8 or not JSON is refused."""
+    path = root / REGISTRY
+    if not path.is_file():
+        return [], [], [{"kind": "registry not in the tree", "file": REGISTRY, "line": None, "module": None}]
+    try:
+        text = path.read_bytes().decode("utf-8-sig")
+        json.loads(text)
+    except ValueError:  # UnicodeDecodeError and JSONDecodeError are both ValueErrors
+        raise AuditError(f"the registry {REGISTRY} is not valid UTF-8 JSON") from None
+    mentions: list[dict[str, Any]] = []
+    hits: list[dict[str, Any]] = []
+    seen: set[tuple[int, int, str]] = set()
+    for key, leaf, offset in _json_leaves(text):
+        number = text.count("\n", 0, offset) + 1
+        for token, _, _ in _unshielded(matcher.find(leaf)):
+            if (number, token.line, key) in seen:
+                continue
+            seen.add((number, token.line, key))
+            entry = {"file": REGISTRY, "line": number, "token": token.line, "class": token.cls}
+            if key in REGISTRY_EVIDENCE_KEYS:
+                mentions.append({**entry, "key": key})
+            else:
+                hits.append({**entry, "place": f"registry field {key or '(none)'}"})
+    return mentions, hits, []
+
+
+def _fork_files(root: Path) -> list[str]:
+    found: set[str] = set()
+    for folder in FORK_TEXT_FOLDERS:
+        base = root / folder
+        if not base.is_dir():
+            continue
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames[:] = [d for d in dirnames if d not in ("__pycache__", ".git")]
+            for name in filenames:
+                found.add((Path(dirpath) / name).relative_to(root).as_posix())
+    found.update(rel for rel in FORK_TEXT_FILES if (root / rel).is_file())
+    return sorted(found)
+
+
+_XML_BREAK = re.compile(r"</(?:[A-Za-z0-9_]+:)?(?:si|c|row|p|tr|tc)>|<br\s*/?>", re.IGNORECASE)
+_XML_TAG = re.compile(r"<[^>]*>")
+
+
+def _xml_text(xml: str) -> str:
+    """The text of an XML member: one line per shared string, cell, row or paragraph, with the
+    runs of one string joined (a word split into runs is found whole) and entities undone."""
+    import html
+
+    return html.unescape(_XML_TAG.sub("", _XML_BREAK.sub("\n", xml)))
+
+
+def _decode(data: bytes) -> str | None:
+    """A text file's text (UTF-8, or UTF-16/32 by its byte-order mark), or None if binary."""
+    for bom, codec in ((b"\xef\xbb\xbf", "utf-8-sig"), (b"\xff\xfe\x00\x00", "utf-32"), (b"\x00\x00\xfe\xff", "utf-32"),
+                       (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16")):
+        if data.startswith(bom):
+            return data.decode(codec, errors="replace")
+    if b"\x00" in data[:8192]:
+        return None
+    return data.decode("utf-8", errors="replace")
+
+
+def fork_text_scan(
+    root: Path, matcher: Matcher, skipped: set[str]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Every token in the fork's own instruction and recipe files: ``fork_text_mentions``
+    (never hits). A workbook's text members are searched by their text (XML tags removed); a
+    member or a file that is not text is listed, not searched; a module that the walk reaches
+    and an agent's text are left to the string audit (``skipped``)."""
+    mentions: list[dict[str, Any]] = []
+    listed: list[dict[str, Any]] = []
+
+    def scan(rel: str, text: str, member: str | None) -> None:
+        for number, line in enumerate(text.split("\n"), start=1):
+            seen: set[int] = set()
+            for token, _, _ in _unshielded(matcher.find(line)):
+                if token.line in seen:
+                    continue
+                seen.add(token.line)
+                entry = {"file": rel, "line": number, "token": token.line, "class": token.cls}
+                mentions.append({**entry, "member": member} if member else entry)
+
+    def note(kind: str, rel: str, member: str | None = None) -> None:
+        listed.append({"kind": kind, "file": rel, "line": None, "module": member})
+
+    for rel in _fork_files(root):
+        if rel in skipped:
+            continue
+        path = root / rel
+        if rel.lower().endswith(_ZIP_SUFFIXES):
+            try:
+                with zipfile.ZipFile(path) as book:
+                    for info in book.infolist():
+                        if info.is_dir():
+                            continue
+                        text = _decode(book.read(info))
+                        if text is None:
+                            note("fork workbook member not searched (binary)", rel, info.filename)
+                        elif info.filename.lower().endswith((".xml", ".rels", ".vml")):
+                            scan(rel, _xml_text(text), info.filename)
+                        else:
+                            scan(rel, text, info.filename)
+            except (OSError, zipfile.BadZipFile):
+                note("fork file not searched (not a readable workbook)", rel)
+            continue
+        text = _decode(path.read_bytes())
+        if text is None:
+            note("fork file not searched (binary)", rel)
+            continue
+        scan(rel, text, None)
+    return mentions, listed
 
 
 # -- the command line ---------------------------------------------------------------------------
@@ -975,12 +1219,12 @@ def _write(out: Path, result: dict[str, Any]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python tools/paper/audit_no_cs4.py",
-        description="The no-cs4 audit: bench imports and cs4 tokens in the chain's code and agent texts.",
+        description="audit_no_cs4: bench imports and the case's tokens in the chain's code and agent texts.",
     )
-    parser.add_argument("--run-folder", type=Path, help="write <run folder>/audit/no_cs4_audit.json")
+    parser.add_argument("--run-folder", type=Path, help=f"write <run folder>/audit/{OUTPUT_NAME}")
     parser.add_argument("--root", type=Path, help="the tree to audit (default: this script's repository)")
     parser.add_argument("--out", type=Path, help="write the result here instead")
-    parser.add_argument("--tokens", type=Path, help="the token list (default: no_cs4_tokens.txt beside this script)")
+    parser.add_argument("--tokens", type=Path, help=f"the token list (default: {TOKENS_NAME} beside this script)")
     args = parser.parse_args(argv)
     here = Path(__file__).resolve()
     root = (args.root or here.parents[2]).resolve()
@@ -988,8 +1232,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not root.is_dir():
             raise AuditError(f"the root {root} is not a folder")
-        tokens, token_sha = read_tokens(args.tokens or here.with_name("no_cs4_tokens.txt"))
-        out = args.out or (args.run_folder / "audit" / "no_cs4_audit.json" if args.run_folder else None)
+        tokens, token_sha = read_tokens(args.tokens or here.with_name(TOKENS_NAME))
+        out = args.out or (args.run_folder / "audit" / OUTPUT_NAME if args.run_folder else None)
         if out is not None:
             _check_out(out, root, args.run_folder)
         if args.run_folder is not None and not args.run_folder.is_dir():
@@ -1000,14 +1244,20 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as error:  # noqa: BLE001 - every failure is exit 2
         kind = "" if isinstance(error, AuditError) else f"{type(error).__name__}: "
         text = f"{kind}{error}"
-        print(f"no-cs4 audit refused: {Matcher(tokens).mask(text) if tokens else text}", file=sys.stderr)
+        print(f"audit_no_cs4 refused: {Matcher(tokens).mask(text) if tokens else text}", file=sys.stderr)
         return EXIT_REFUSED
     mask = Matcher(tokens).mask  # what is printed names a token by its line, never its text
     print(
-        f"no-cs4 audit of {mask(str(root))} at {result['code_commit']}: {result['hits']} hit(s) "
+        f"audit_no_cs4 of {mask(str(root))} at {result['code_commit']}: {result['hits']} hit(s) "
         f"({len(result['import_hits'])} import, {len(result['string_hits'])} string), "
         f"{len(result['comment_mentions'])} comment mention(s), {len(result['listed'])} listed, "
         f"{len(result['allowed'])} allowed; {len(result['modules'])} module(s); token list sha256 {token_sha}"
+    )
+    own = sum(1 for a in result["allowed"] if a["place"] == "the audit's own name")
+    print(
+        f"allowed: {len(result['allowed']) - own} hash only, {own} the audit's own name; listed, not hits: "
+        f"{len(result['registry_mentions'])} registry mention(s), "
+        f"{len(result['fork_text_mentions'])} fork text mention(s)"
     )
     for hit in result["import_hits"]:
         where = f"{hit['file']}:{hit['line']}" if hit["line"] is not None else hit["file"]

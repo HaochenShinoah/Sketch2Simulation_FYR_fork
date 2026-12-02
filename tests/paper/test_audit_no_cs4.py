@@ -116,6 +116,7 @@ def test_planted_import_and_string_hits_are_found(tree, tmp_path, capsys):
     assert set(result) == {
         "format", "code_commit", "method", "modules", "import_hits", "string_hits",
         "comment_mentions", "listed", "allowed", "hits", "token_list_sha256",
+        "registry_mentions", "fork_text_mentions",
     }
     assert result["format"] == "s2s-no-cs4-audit-1"
     import hashlib
@@ -418,3 +419,220 @@ def test_comments_and_bare_strings_old_and_new_files(tree, tmp_path, capsys):
     mentions = {(h["file"], h["line"], h["token"], h["place"]) for h in result["comment_mentions"]}
     assert ("sketch2sim/optim/helper.py", 2, LINE["QX-901"], "docstring") in mentions
     assert not any(h["file"] == "sketch2sim/optim/helper.py" for h in result["string_hits"])
+
+
+# -- amendment 13 (STRUCTURE.md section 10): the audit's own names; the two listed classes ------
+
+OWN_TOKENS = TOKENS + "[class: names]\nname cs4\n"
+OWN_LINE = len(TOKENS.split("\n")) + 1  # the line of "name cs4" in OWN_TOKENS
+
+
+def _own_result(root: Path, tmp_path: Path) -> tuple[int, dict]:
+    tokens = tmp_path / "tokens_own.txt"
+    tokens.write_text(OWN_TOKENS, encoding="utf-8")
+    assert OWN_TOKENS.split("\n")[OWN_LINE - 1] == "name cs4"
+    out_file = tmp_path / "result_own.json"
+    code = ac.main(["--root", str(root), "--tokens", str(tokens), "--out", str(out_file)])
+    return code, json.loads(out_file.read_text(encoding="utf-8"))
+
+
+def test_the_audits_own_names_are_allowed_in_modules_only(tree, tmp_path, capsys):
+    root, _ = tree
+    _write(
+        root,
+        "sketch2sim/optim/helper.py",
+        "from pathlib import Path\n"
+        'TOOL = Path("tools") / "paper" / "audit_no_cs4.py"\n'  # 2: the tool's name, a joined path
+        "# reads no_cs4_tokens.txt and writes the format S2S-NO-CS4-AUDIT-1\n"  # 3: an old module's comment
+        'BOTH = "no_cs4_audit.json for the cs4 run"\n'  # 4: one own name and one bare token
+        'OTHER = "xaudit_no_cs4"\n'  # 5: a letter beside it: not the audit's name
+        'RUN = "cs4_full"\n',  # 6: a plain hit
+    )
+    _write(root, "sketch2sim/optim/acceptance.py", '"""A new file: it reads audit/no_cs4_audit.json."""\nOK = True\n')
+    _write(root, "sketch2sim/optim/agents/instructions/basis.md", "# Basis\nThe chain writes no_cs4_audit.json.\n")
+    code, result = _own_result(root, tmp_path)
+    printed = capsys.readouterr().out
+    assert code == ac.EXIT_HITS
+    own = {(h["file"], h["line"], h["at"]) for h in result["allowed"] if h["place"] == "the audit's own name"}
+    assert own == {
+        ("sketch2sim/optim/helper.py", 2, "code"),
+        ("sketch2sim/optim/helper.py", 3, "comment"),
+        ("sketch2sim/optim/helper.py", 4, "code"),
+        ("sketch2sim/optim/acceptance.py", 1, "docstring"),  # a new file's docstring too
+    }
+    hits = {(h["file"], h["line"]) for h in result["string_hits"] if h["token"] == OWN_LINE}
+    assert ("sketch2sim/optim/helper.py", 4) in hits  # the bare token beside the own name
+    assert ("sketch2sim/optim/helper.py", 5) in hits and ("sketch2sim/optim/helper.py", 6) in hits
+    assert ("sketch2sim/optim/agents/instructions/basis.md", 2) in hits  # an agent's text: no exception
+    assert not any(h["token"] == OWN_LINE for h in result["comment_mentions"])
+    not_hits = {("sketch2sim/optim/helper.py", 2), ("sketch2sim/optim/helper.py", 3), ("sketch2sim/optim/acceptance.py", 1)}
+    assert not not_hits & hits
+    assert "the audit's own name" in printed
+    assert ac.OWN_NAMES == ("audit_no_cs4", "no_cs4_tokens", "no_cs4_audit", ac.FORMAT)
+
+
+REGISTRY_TEXT = json.dumps(
+    {
+        "hysys": "made-up",
+        "members": [
+            {
+                "id": "a.B.get", "object": "a", "member": "B", "access": "get", "status": "verified",
+                "condition": "on the zork7 bench case", "result": "read Unobtainium on QX-901", "probes": ["P1"],
+            },
+            {
+                "id": "c.D.put", "object": "c", "member": "D_zork7", "access": "put", "status": "tlb",
+                "condition": "", "result": "", "probes": ["P2", "QX-901"],
+            },
+        ],
+    },
+    indent=1,
+)
+
+
+def test_registry_evidence_is_listed_and_other_fields_are_hits(tree, tmp_path, capsys):
+    root, tokens = tree
+    _write(root, ac.REGISTRY, REGISTRY_TEXT)
+    result = _result(capsys, root, tokens, tmp_path)
+    lines = REGISTRY_TEXT.split("\n")
+
+    def line_of(text: str) -> int:
+        return next(i for i, line in enumerate(lines, start=1) if text in line)
+
+    mentions = {(h["line"], h["token"], h["key"]) for h in result["registry_mentions"]}
+    assert mentions == {
+        (line_of('"condition": "on the zork7'), LINE["zork7"], "condition"),
+        (line_of('"result": "read'), LINE["species"], "result"),
+        (line_of('"result": "read'), LINE["QX-901"], "result"),
+    }
+    reg_hits = {(h["line"], h["token"], h["place"]) for h in result["string_hits"] if h["file"] == ac.REGISTRY}
+    assert reg_hits == {
+        (line_of('"member": "D_zork7"'), LINE["zork7"], "registry field member"),
+        (line_of('"QX-901"'), LINE["QX-901"], "registry field probes"),  # a list item under its key
+    }
+    assert result["hits"] == len(result["import_hits"]) + len(result["string_hits"])
+    _write(root, ac.REGISTRY, "{ not json")
+    code, _, err = _run(capsys, "--root", str(root), "--tokens", str(tokens))
+    assert code == ac.EXIT_REFUSED and "not valid UTF-8 JSON" in err
+
+
+def test_the_forks_own_texts_are_listed_not_hits(tree, tmp_path, capsys):
+    import zipfile
+
+    root, tokens = tree
+    _write(root, "sketch2sim/instructions/configuration.txt", "line one\nuse zork7 and Unobtainium\n")
+    _write(root, "sketch2sim/instructions/template_base.py", "X = 'QX-901'\n")  # read by path, never imported
+    _write(root, "sketch2sim/hysys_template_base.py", "Y = 'zork7'\n")
+    _write(root, "sketch2sim/RAG/recipes.txt", "a recipe with Unobtainium\n")
+    (root / "sketch2sim/RAG/blob.bin").write_bytes(b"\x00\x01zork7")
+    with zipfile.ZipFile(root / "sketch2sim/RAG/list.xlsx", "w") as book:
+        book.writestr("xl/sharedStrings.xml", "<sst><si><t>Unobtainium</t></si></sst>")
+    _write(root, "sketch2sim/RAG/__init__.py", "")
+    _write(root, "sketch2sim/RAG/rag.py", "NAME = 'zork7'\n")  # a module the fork imports
+    _write(root, "sketch2sim/pipeline.py", "import sketch2sim\nfrom sketch2sim.RAG import rag\n")
+    result = _result(capsys, root, tokens, tmp_path)
+    fork = {(h["file"], h["line"], h["token"], h.get("member")) for h in result["fork_text_mentions"]}
+    assert fork == {
+        ("sketch2sim/instructions/configuration.txt", 2, LINE["zork7"], None),
+        ("sketch2sim/instructions/configuration.txt", 2, LINE["species"], None),
+        ("sketch2sim/instructions/template_base.py", 1, LINE["QX-901"], None),
+        ("sketch2sim/hysys_template_base.py", 1, LINE["zork7"], None),
+        ("sketch2sim/RAG/recipes.txt", 1, LINE["species"], None),
+        ("sketch2sim/RAG/list.xlsx", 1, LINE["species"], "xl/sharedStrings.xml"),
+    }
+    binary = [x for x in result["listed"] if x["kind"] == "fork file not searched (binary)"]
+    assert [x["file"] for x in binary] == ["sketch2sim/RAG/blob.bin"]
+    # the module that the walk reaches is audited as a module: its token is a hit
+    assert ("sketch2sim/RAG/rag.py", 1) in {(h["file"], h["line"]) for h in result["string_hits"]}
+    forked = ("sketch2sim/instructions/", "sketch2sim/hysys_template")
+    assert not any(h["file"].startswith(forked) for h in result["string_hits"])
+
+
+def test_only_listed_classes_and_own_names_leave_a_clean_tree_at_exit_0(tmp_path, capsys):
+    root = tmp_path / "clean"
+    for pkg in ("sketch2sim", "sketch2sim/optim", "sketch2sim/optim/hysys"):
+        _write(root, f"{pkg}/__init__.py", "")
+    _write(root, "sketch2sim/optim/run_search.py", 'AUDIT = "tools/paper/audit_no_cs4.py"\n')
+    registry = {"members": [{"member": "B", "condition": "cs4 bench", "result": "zork7"}]}
+    _write(root, ac.REGISTRY, json.dumps(registry, indent=1))
+    _write(root, "sketch2sim/instructions/text.txt", "Unobtainium cs4\n")
+    tokens = tmp_path / "tokens_own.txt"
+    tokens.write_text(OWN_TOKENS, encoding="utf-8")
+    code = ac.main(["--root", str(root), "--tokens", str(tokens), "--out", str(tmp_path / "r.json")])
+    printed = capsys.readouterr().out
+    result = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
+    assert code == ac.EXIT_CLEAN and result["hits"] == 0
+    assert len(result["registry_mentions"]) == 2 and len(result["fork_text_mentions"]) == 2
+    assert [a["place"] for a in result["allowed"]] == ["the audit's own name"]
+    assert "2 registry mention(s), 2 fork text mention(s)" in printed
+
+
+# -- review 3 (2 Dec): the fixes, each with the input that failed ---------------------------------
+
+
+def test_a_comment_on_the_same_line_hides_no_code_hit(tree, tmp_path, capsys):
+    root, tokens = tree
+    _write(
+        root,
+        "sketch2sim/optim/helper.py",
+        "from pathlib import Path\n"
+        'X = "zo" + "rk7"  # zork7\n'
+        'P = Path("runs") / "zork_bench"  # see runs/zork_bench/\n'
+        'Q = "zork7"  # zork7\n',
+    )
+    result = _result(capsys, root, tokens, tmp_path)
+    hits = {(h["line"], h["token"]) for h in result["string_hits"] if h["file"] == "sketch2sim/optim/helper.py"}
+    assert hits == {(2, LINE["zork7"]), (3, LINE["bench_runs"]), (4, LINE["zork7"])}
+    mentions = {(h["line"], h["token"]) for h in result["comment_mentions"] if h["file"] == "sketch2sim/optim/helper.py"}
+    assert mentions == {(2, LINE["zork7"]), (3, LINE["bench_runs"]), (4, LINE["zork7"])}
+
+
+def test_the_registry_is_read_by_the_key_of_each_leaf(tree, tmp_path, capsys):
+    root, tokens = tree
+    text = (
+        '{"members": [\n'
+        '  {"condition": "x", "member": "zork7",\n'
+        '   "result": "ok", "status": "QX-901", "probes": ["P1",\n'
+        '   "zork\\u0037"]}\n'
+        "]}\n"
+    )
+    _write(root, ac.REGISTRY, text)
+    result = _result(capsys, root, tokens, tmp_path)
+    reg = {(h["line"], h["token"], h["place"]) for h in result["string_hits"] if h["file"] == ac.REGISTRY}
+    assert reg == {
+        (2, LINE["zork7"], "registry field member"),  # a code-read field behind an evidence key
+        (3, LINE["QX-901"], "registry field status"),
+        (4, LINE["zork7"], "registry field probes"),  # written with an escape
+    }
+    assert result["registry_mentions"] == []
+    (root / ac.REGISTRY).unlink()
+    result = _result(capsys, root, tokens, tmp_path)
+    assert any(x["kind"] == "registry not in the tree" for x in result["listed"])
+    (root / ac.REGISTRY).write_bytes(b'{"members": [{"result": "\xff"}]}')
+    code, _, err = _run(capsys, "--root", str(root), "--tokens", str(tokens))
+    assert code == ac.EXIT_REFUSED and "not valid UTF-8 JSON" in err
+
+
+def test_fork_workbooks_utf16_texts_and_agent_texts_in_fork_folders(tree, tmp_path, capsys):
+    import zipfile
+
+    root, tokens = tree
+    (root / "sketch2sim/RAG").mkdir(parents=True, exist_ok=True)
+    (root / "sketch2sim/instructions").mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(root / "sketch2sim/RAG/book.xlsm", "w") as book:
+        book.writestr("xl/sharedStrings.xml", "<sst><si><r><t>zo</t></r><r><t>rk7</t></r></si><si><t>Q</t></si></sst>")
+        book.writestr("xl/data.csv", "a,Unobtainium\n")
+        book.writestr("xl/vbaProject.bin", b"\x00\x01\x02")
+    (root / "sketch2sim/instructions/wide.txt").write_bytes("use QX-901\n".encode("utf-16"))
+    _write(root, "sketch2sim/RAG/defaults.csv", "id,value\n1,zork7\n")  # an agent's text by its name
+    result = _result(capsys, root, tokens, tmp_path)
+    fork = {(h["file"], h["token"], h.get("member")) for h in result["fork_text_mentions"]}
+    assert fork == {
+        ("sketch2sim/RAG/book.xlsm", LINE["zork7"], "xl/sharedStrings.xml"),  # runs of one string joined
+        ("sketch2sim/RAG/book.xlsm", LINE["species"], "xl/data.csv"),
+        ("sketch2sim/instructions/wide.txt", LINE["QX-901"], None),
+    }
+    assert {"kind": "fork workbook member not searched (binary)", "file": "sketch2sim/RAG/book.xlsm",
+            "line": None, "module": "xl/vbaProject.bin"} in result["listed"]
+    # the agent's text is counted once, as a hit of the string audit
+    assert any(h["file"] == "sketch2sim/RAG/defaults.csv" for h in result["string_hits"])
+    assert not any(h["file"] == "sketch2sim/RAG/defaults.csv" for h in result["fork_text_mentions"])
