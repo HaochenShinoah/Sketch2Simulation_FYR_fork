@@ -26,10 +26,10 @@
           "catalyst": true,
           "provenance": "lit:Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed., PDF p. 482"
         },
-        "nominal": "turton_problem_13_11",
+        "nominal": "k1",
         "parameter_sets": [
           {
-            "id": "turton_problem_13_11",
+            "id": "k1",
             "role": "unknown",
             "constants": {
               "k0": {

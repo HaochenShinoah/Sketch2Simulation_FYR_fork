@@ -2,7 +2,7 @@
 
 ## RESUME (a fresh session reads this block first, then acts)
 
-You continue as the custodian of the cs4 user sheet (part P0 of the sprint plan) on machine A. Where it stands (2 Dec, 07:00 GMT): the brief's section 5, steps 1 to 13, are done; the sheet folder `docs/optimization/sprint/dev_cases/cs4/` is at commit `4888786` with content audit PASS (`answers.json` stays "draft" until Haochen confirms the values). The stream now waits for a message of the advising session: Haochen's answers (at about 13:00) on the two undecided classes and on questions Q1 to Q9, the order for `drawing.json` (brief section 7, task 1), the commit of A-S2's general template for workbook version 2, or any other task of section 7. Start nothing of section 7 without such a message.
+You continue as the custodian of the cs4 user sheet (part P0 of the sprint plan) on machine A. Where it stands (2 Dec, 07:00 GMT): the brief's section 5, steps 1 to 13, are done; the sheet folder `docs/optimization/sprint/dev_cases/cs4/` is at the commit that made the two ids of `reactions.json` neutral (2 Dec, 11:20 UTC; `git log -1 -- docs/optimization/sprint/dev_cases/cs4`), with content audit PASS (`answers.json` stays "draft" until Haochen confirms the values). The stream now waits for a message of the advising session: Haochen's answers (at about 13:00) on the two undecided classes and on questions Q1 to Q9, the order for `drawing.json` (brief section 7, task 1), the commit of A-S2's general template for workbook version 2, or any other task of section 7. Start nothing of section 7 without such a message.
 
 1. Working folder: until Wed 2 Dec 13:00 `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\custodian-cs4-sheet-1c6ad8` (a git worktree; local branch `claude/custodian-cs4-sheet-1c6ad8`). From the next account on (about 13:10): the clone `C:\work\custodian_clone` (Haochen makes it once); in it `git fetch`, then `git switch -c claude/custodian-cs4-sheet origin/sprint/custodian-cs4-sheet` (or `git switch claude/custodian-cs4-sheet` and `git pull --ff-only` if that branch exists). Both push as `sprint/custodian-cs4-sheet`.
 2. Read, each with `git show origin/sprint/dec7:docs/optimization/sprint/<name>`: `RULES.md` sections 3, 4, 6, 7 and 9; `briefs/BRIEF_CUSTODIAN_cs4_sheet.md`; `USER_SHEET.md`; `ANSWERS_FORMAT.md`. Then this note in full.
@@ -120,7 +120,8 @@ Quantities printed in more than one place, in short: the two feeds (L1 to L5; th
 - Steps 7 and 8: `SOURCES.md` with the page and line of every value and the hashes of version 1 (`ddebeb1`).
 - Step 9: content audit run once before the review: every check clean except "reviewer remarks: pending" (format check: only the expected `property_package` problem; F1 to F11 all 0; 22 template rows with scope `cs4`, expected in version 1).
 - Step 10: one reviewer subagent (second reading, `USER_SHEET.md` section 5, step 8); 10 remarks, all answered (see "Second reading"); steps 8 and 9 repeated; content audit **PASS**; `source.json`, `answers.json`, `reactions.json`, `SOURCES.md` and `content_audit.txt` committed (`4888786`).
-- Step 11: this note (hashes, verdict, questions, proposed status line for P0).
+- Step 11: this note (hashes, verdict, questions, proposed status line for P0) (`b61cd4f`).
+- 2 Dec, 11:20 UTC, on the advising session's message: the two ids of `reactions.json` that named the textbook's problem renamed to `k1`; format check and content audit run again (PASS; the audit now also scans every id and label for a naming of the book); hashes updated in `SOURCES.md`, `content_audit.txt` and this note (the commit "Custodian: neutral ids in reactions.json").
 
 ## Second reading (step 10): the reviewer's remarks and the answers
 
@@ -135,22 +136,26 @@ Quantities printed in more than one place, in short: the two feeds (L1 to L5; th
 9. The citation of `source.json` implied that Problem 13.11 prints the equation. Fixed.
 10. The audit's list of pages opened was short. Fixed: it lists 47, 51, 56, 191, 192, 252, 434, 435, 436, 452, 481, 482, 842, 843.
 
-## The sheet folder at `4888786` (version 1)
+## The sheet folder (version 1), after the id rename of 2 Dec, 11:20
 
-Content audit: **PASS** (2 Dec, 06:52 UTC). Loader check exit 0; format check: only the expected `property_package` problem (format change pending); F1 to F11 all 0; rows written for a case: 22 (scope `cs4`, in the template's sizing and correlations sheets; expected in version 1, P12b pending); values outside U1 to U8: 0; values without page and line: 0; values from a solved table: 0; reviewer remarks 10, all answered.
+The two ids of `reactions.json` that named the textbook's problem (`kinetics.nominal` and `parameter_sets[0].id`) are now the neutral `k1` (the advising session's request, see "Decisions received"); every provenance field and page reference is unchanged. Only `reactions.json` changed among the four sheet files; `SOURCES.md` and `content_audit.txt` carry the new hash. Before the rename the folder stood at `4888786` (audit PASS at 06:52 UTC).
+
+Content audit: **PASS** (2 Dec, 11:20 UTC). Loader check exit 0; format check: only the expected `property_package` problem (format change pending); F1 to F11 all 0; rows written for a case: 22 (scope `cs4`, in the template's sizing and correlations sheets; expected in version 1, P12b pending); values outside U1 to U8: 0; ids and labels that name the book, a problem, a table, an example or a figure: 0 (a new line of the audit, which scans every id and label of `answers.json`, `reactions.json` and the changed `run` rows, provenance fields excepted); values without page and line: 0; values from a solved table: 0; reviewer remarks 10, all answered.
+
+Book citations that remain in the files a stage reads, none of them an id or a label: the provenance fields of `reactions.json` (as `USER_SHEET.md` section 2.2 requires), and the source cells of the three changed `run` rows (`production_target`, `product_name`, `purity_min`), which name Table 1.5, Example 13.2 and PDF pages; many template rows' source cells also cite books. `source.json`, read only by the chain's checks, has comparison-only ids and four place labels that name tables, figures, problems and examples (`c-t1.5-...`, `c-p13.11-...`, `c-e13.2-...`, `6b (Figure 23.4)` and so on); `answers.json` refers only to its lines `p01` to `p17`.
 
 ```
 620b07de09921bd1829bef180250e8e6966ac227d17a4ba743e9842a9d20c1b8  setting_cs4.xlsx
 ffc8a58b52e63bd048eaaa1f13634b36a836cb7a8cf870bb6b5685077c1f8b52  answers.json
 a26b499047209ce5b4bde57157e0b4750ac789d89e6cdcf26a54969b81263cdf  source.json
-bb2a5eec87a6609d318312533cb1f1213b6b2d673a5e2fc5b609c7b4e48bc1cb  reactions.json
-73dd58629047427ef5e58a13968537f1f84575213144938c7aa654b6e2d05437  SOURCES.md
-8e7b17c665428b86bf3de7a899f9140dc1b5bc03acf963c92d1d9f6e00d6e1d9  content_audit.txt
+a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658  reactions.json
+15cababd2d42f762b27e60cb9c5c820719ebbecd8cf90a8232bc186197b60e21  SOURCES.md
+17c4228b6c7561c0714c0228224797b9f647eed9ab3b809d41692bf3bf5e5638  content_audit.txt
 ```
 
 The JSON and Markdown files are LF on disk, as `.gitattributes` (`eol=lf`) checks them out, so these hashes hold on every checkout; the workbook is binary.
 
-Proposed status line for P0 (first half), for the advising session to copy into `PARTS.md` once checked: "P0, cs4 sheet: `dev_cases/cs4/` written from the textbook (Problem 13.11, Example 13.2, Table 1.5, Table 6.6), version 1 (workbook for part tests only, P12b pending), content audit PASS at `4888786` on `sprint/custodian-cs4-sheet`; `answers.json` draft until Haochen confirms; `drawing.json` not yet written (brief section 7, task 1, on the advising session's message); prices and utilities and the bed-outlet temperature wait for Haochen's word."
+Proposed status line for P0 (first half), for the advising session to copy into `PARTS.md` once checked: "P0, cs4 sheet: `dev_cases/cs4/` written from the textbook (Problem 13.11, Example 13.2, Table 1.5, Table 6.6), version 1 (workbook for part tests only, P12b pending), content audit PASS (2 Dec, 11:20 UTC, after the ids were made neutral) on `sprint/custodian-cs4-sheet`; `answers.json` draft until Haochen confirms; `drawing.json` not yet written (brief section 7, task 1, on the advising session's message); prices and utilities and the bed-outlet temperature wait for Haochen's word."
 
 ## Next step
 
@@ -170,6 +175,7 @@ None. The custodian starts no HYSYS.
 ## Decisions received
 
 - 2 Dec 2026, message of the advising session (session `local_32b3db0d-3163-4422-8584-e6563abb5390`): the brief is pushed on `origin/sprint/dec7` (`briefs/BRIEF_CUSTODIAN_cs4_sheet.md`). Read with `git show origin/sprint/dec7:...`, in this order: `RULES.md` (sections 3, 4, 6, 7, 9), the brief, `USER_SHEET.md`, `ANSWERS_FORMAT.md`; read nothing that the brief's section 3 does not name. First task: the brief's section 5, steps in order from step 1 (the cs4 sheet, a page reference for every value). Do not start the later tasks of section 7 (`drawing.json`, `dev_cases/cs4_separation/`, the web block list, assisted answers), each only when a message names it; no pick of unseen drawings without an order citing Haochen's word; no HYSYS, no paid model call. Keep the RESUME block current; commit and push after every step. Machine A changes account at about Wed 13:00. Two points of `USER_SHEET.md` are not decided until Haochen comes at 13:00: section 2.1 (a temperature or pressure that the problem text itself sets for a unit) and section 4 point 9 (where prices and utility data may come from). Write the rest of the sheet now; for these two classes write the locations and the candidates into this note and put nothing of them into the sheet's files until his answer is sent. This folder is kept until about 13:00; a later session works in the clone the brief names.
+- 2 Dec 2026, about 11:20, message of the advising session: two ids of `reactions.json` named the textbook's problem; an id reaches the prompts of the basis agent and the builder agent (code removes provenance fields before a sheet file enters a prompt, not ids). Rename them to neutral ones, keep every provenance field and page reference, run the format check and the content audit again, update the SHA-256 lines of `SOURCES.md` and `content_audit.txt`, commit by path, push; report the new commit in one line and whether any other id or label in a file that a stage reads names the book, a problem number, a table or an example. Start nothing else; the questions to Haochen (the class of the purity value and the two undecided points) wait for him at 13:00. Done: ids renamed to `k1` (see "Done").
 
 ## Undecided classes: locations and candidates (nothing of them is in the sheet's files)
 

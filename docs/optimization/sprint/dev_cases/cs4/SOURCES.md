@@ -71,7 +71,7 @@ Sheet `run` only: `run_name`, `production_target` (value, unit `kg/h`, source ce
 
 ### Names that are not values of the case
 
-The workbook's `run_name` (row 28); the ids of the entries of `answers.json` and `source.json`; in `reactions.json`, `kinetics.nominal` and `parameter_sets[0].id` (the name of the one parameter set, which the record requires) and `limits[0].id`. They carry no value of the book. The content audit lists them on their own line (question Q9). `reactions.json` holds no free-text note.
+The workbook's `run_name` (row 28); the ids of the entries of `answers.json` and `source.json`; in `reactions.json`, `kinetics.nominal` and `parameter_sets[0].id` (the neutral name `k1` of the one parameter set, which the record requires) and `limits[0].id`. They carry no value of the book, and no id or label in a file that a stage reads names the book, a problem, a table, an example or a figure (the two ids were renamed to `k1` on 2 December at the advising session's request, because an id reaches an agent's prompt while the provenance fields do not). The content audit lists them on their own line (question Q9). `reactions.json` holds no free-text note.
 
 ### Lines of `source.json` that no stage reads
 
@@ -116,5 +116,5 @@ Version 1, computed with `Get-FileHash -Algorithm SHA256` on 2 December 2026, af
 620b07de09921bd1829bef180250e8e6966ac227d17a4ba743e9842a9d20c1b8  setting_cs4.xlsx
 ffc8a58b52e63bd048eaaa1f13634b36a836cb7a8cf870bb6b5685077c1f8b52  answers.json
 a26b499047209ce5b4bde57157e0b4750ac789d89e6cdcf26a54969b81263cdf  source.json
-bb2a5eec87a6609d318312533cb1f1213b6b2d673a5e2fc5b609c7b4e48bc1cb  reactions.json
+a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658  reactions.json
 ```

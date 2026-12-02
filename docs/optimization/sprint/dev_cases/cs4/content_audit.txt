@@ -1,8 +1,8 @@
-CONTENT AUDIT  case cs4  2026-12-02 06:52 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
+CONTENT AUDIT  case cs4  2026-12-02 11:20 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
 file setting_cs4.xlsx  sha256 620b07de09921bd1829bef180250e8e6966ac227d17a4ba743e9842a9d20c1b8
 file answers.json  sha256 ffc8a58b52e63bd048eaaa1f13634b36a836cb7a8cf870bb6b5685077c1f8b52
 file source.json  sha256 a26b499047209ce5b4bde57157e0b4750ac789d89e6cdcf26a54969b81263cdf
-file reactions.json  sha256 bb2a5eec87a6609d318312533cb1f1213b6b2d673a5e2fc5b609c7b4e48bc1cb
+file reactions.json  sha256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658
 values checked 37  (workbook rows changed 4, of which run_name is a name, not a value; answers.json entries 13 plus product.stream and product.component; reactions.json values 19)
 loader check: exit 0
 format check: 1 problems
@@ -44,9 +44,11 @@ rows written for a case: 22  (version 1: expected: P12b pending)
   correlations.tbl_capex_items, sheet row 116 (scope cs4)  expected: P12b pending
 values outside U1 to U8: 0
 names that are not values of the case (not classed; SOURCES.md, 'Names that are not values of the case'; question Q9): setting_cs4.xlsx run.run_name (given by the brief); reactions.json kinetics.nominal, parameter_sets[0].id, limits[0].id; the entry ids of answers.json and source.json
+ids and labels that name the book, a problem, a table, an example or a figure: 0
+source cells of the changed run rows that cite the book (source cells, not ids or labels): run.production_target, run.product_name, run.purity_min
 free text in reactions.json: 0
 values without page and line: 0
 values from a solved table: 0  (Table 1.5 is used only for its feed lines and the production target, the two uses that USER_SHEET.md section 4, point 2 allows)
-reviewer remarks: 10 (second reading by one reviewer subagent; answers in progress/CUSTODIAN.md); all answered: yes
+reviewer remarks: 10 (second reading by one reviewer subagent, before the id rename that the advising session asked for at 11:20; answers in progress/CUSTODIAN.md); all answered: yes
 pages opened and compared by the custodian (PDF p.): 47, 51 (the drawing), 56, 191, 192, 252, 434, 435, 436, 452, 481, 482, 842, 843
 VERDICT: PASS
