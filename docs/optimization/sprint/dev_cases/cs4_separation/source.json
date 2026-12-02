@@ -4110,7 +4110,7 @@
       },
       "class": "comparison only",
       "value": 0.95,
-      "unit": "stream factor assumed in Examples 8.8 to 8.10"
+      "unit": "stream factor assumed in Examples 8.8 and 8.9"
     },
     {
       "id": "c-e8.10-hydrogen-price",
