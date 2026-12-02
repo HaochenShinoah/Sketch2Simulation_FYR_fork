@@ -1113,3 +1113,20 @@ def test_without_case_basis_round_0_is_written_and_read_back_then_it_stops(
     round0 = [x for x in lines if x["part"] == "round0"]
     assert round0 and all(x["ok"] for x in round0)
     assert any(x["read_back_ok"] is True for x in round0)
+
+
+def test_a_final_pair_out_of_reach_at_a_held_reflux_ratio_ends_unsolved(chain):
+    """P8's failure class (try 2 on HYSYS): the start pair converges, the final pair
+    (purity with the start's reflux ratio held) cannot be met, and the fixed menu,
+    which changes no value, cannot repair it."""
+    chain.fake.out_of_reach = [("Benzene Purity", "Reflux Ratio")]
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert result["active_pair"] == ["purity", "reflux_ratio"]
+    rounds = _jsonl(out / "rounds.jsonl")
+    assert rounds[0]["report"]["unconverged_columns"] == []  # the start pair converged
+    final = [r for r in rounds if r.get("action") == "final_pair"]
+    assert final and final[0]["report"]["unconverged_columns"]
+    assert [r["kind"] for r in result["repairs"]][-1] == "stop"
