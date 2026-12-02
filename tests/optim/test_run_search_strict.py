@@ -14,13 +14,21 @@ rs = h.launcher()  # the whole file skips where the tree has no A-S2's cost_engi
 strict = importlib.import_module("tools.bench.run_search_strict")
 
 
-def test_the_bench_module_gives_the_launcher_the_strict_engine(monkeypatch):
+def test_the_bench_module_gives_the_launcher_its_engine_and_names_itself(monkeypatch):
     seen = {}
     monkeypatch.setattr(
         rs, "main", lambda argv=None, *, make_engine=None, prog=None: seen.update(argv=argv, make=make_engine, prog=prog) or 0
     )
-    assert strict.main(["--anything"]) == 0
-    assert seen == {"argv": ["--anything"], "make": strict.strict_engine, "prog": strict.PROG}
+    assert strict.main(["--base", "b"]) == 0  # the screening engine by default
+    assert seen == {"argv": ["--base", "b"], "make": None, "prog": strict.PROG + " --bench-engine screening"}
+    assert strict.main(["--bench-engine", "strict", "--base", "b"]) == 0
+    assert seen == {"argv": ["--base", "b"], "make": strict.strict_engine, "prog": strict.PROG + " --bench-engine strict"}
+
+
+def test_the_bench_module_registers_the_bench_costing():
+    from sketch2sim.optim import metrics
+
+    assert metrics.registered_costing() is not None  # loaded with the bench's engine
 
 
 def test_the_strict_engine_takes_the_benchs_own_plan(monkeypatch):

@@ -225,7 +225,8 @@ class Case:
         self.audits.append((Path(folder), self.marker.exists()))
         return {"ran": False, "note": "stand-in audit"}
 
-    def run(self, name="cs4_s1_test", *, arm="engine", seed=1, standin=None, engine=None, **changes):
+    def run(self, name="cs4_s1_test", *, arm="engine", seed=1, standin=None, engine=None, launcher=None,
+            **changes):
         standin = standin or h.StandIn()
         engine = engine or StandInEngine()
         arguments = dict(
@@ -254,7 +255,7 @@ class Case:
         )
         arguments.update(changes)
         self.last_standin = standin
-        return rs.run(**arguments)
+        return (launcher or rs.run)(**arguments)
 
     def line(self) -> dict:
         return json.loads(self.output[-1])
@@ -626,11 +627,15 @@ def test_a_flat_plain_base_end_to_end_through_f1_and_f2(tmp_path, with_report_so
     case.variables = tmp_path / "flat_variables.json"
     case.variables.write_text(json.dumps(h.flat_variables_json(held=("T101_P",))), encoding="utf-8")
     run = case.runs / "cs4_s1_test"
-    if with_report_sources:  # what F2 reads from the run folder's root
+    launcher = None
+    if with_report_sources:  # what F2 reads from the run folder's root: a bench run
         run.mkdir(parents=True)
         for name in ("design_basis.json", "modelling_register.json"):
             shutil.copyfile(Path(__file__).parent / "fixtures" / "cs4_inputs" / name, run / name)
-    code = case.run(arm="engine")
+        import importlib
+
+        launcher = importlib.import_module("tools.bench.run_search_strict").run  # D3, ruling (a)
+    code = case.run(arm="engine", launcher=launcher)
     assert code == 0, case.output
     rows = case.rows()
     assert rows[0]["origin"] == "base" and len([r for r in rows if r["origin"] != "eps_pair"]) >= 10
@@ -2318,3 +2323,43 @@ def test_the_command_line_takes_the_engine_of_a_bench_module(monkeypatch):
     assert rs.main(argv) == 0
     assert seen["make_engine"] is None and seen["costing"] == "screening"
     assert seen["command"].startswith("python -m sketch2sim.optim.run_search --base b ")
+
+
+# -- D3's ruling (a): one search label from the start to F2, in a fresh interpreter ------------
+
+
+def _fresh(tmp_path, way):
+    """One stand-in run of ``tests/optim/a_s1_fresh_run.py`` in a fresh interpreter (no strict
+    cost module loaded and no costing registered at its start, as a launcher process starts)."""
+    import os
+    import subprocess
+    import sys
+
+    env = {**os.environ, "PYTHONPATH": str(rs.CODE_TREE)}
+    done = subprocess.run([sys.executable, "-m", "tests.optim.a_s1_fresh_run", str(tmp_path), way],
+                          capture_output=True, text=True, cwd=rs.CODE_TREE, env=env, timeout=900)
+    assert done.returncode == 0, done.stdout[-2000:] + done.stderr[-4000:]
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def test_a_bench_folder_through_the_launcher_alone_is_refused_before_hysys(tmp_path):
+    # the fault, failing first: after D3 such a run went on, and F2's bench report, which loads
+    # the bench costing, refused the search's identity (ReportError, exit 9)
+    result = _fresh(tmp_path, "bench-alone")
+    assert result["start"] == {"strict_loaded": [], "registered": False}, result
+    assert result["exit"] == rs.EXIT_SETTINGS and result["sessions"] == 0, result
+    assert rs.BENCH_MODULE in " ".join(result["output"]), result
+
+
+def test_a_bench_run_through_the_bench_module_keeps_one_label_to_f2(tmp_path):
+    result = _fresh(tmp_path, "bench-module")
+    assert result["start"]["registered"] is False and result["after_setup"]["registered"] is True, result
+    assert result["exit"] == 0 and result["report"] is True, result  # F2 took the search's identity
+
+
+def test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_end(tmp_path):
+    # failing first: F2's write_report imported the bench's scenario modules before it checked
+    # the identity, so a chain run registered the bench costing at F2 and its report refused it
+    result = _fresh(tmp_path, "chain")
+    assert result["exit"] == 0 and result["front_report"] == "chain", result
+    assert result["end"] == {"strict_loaded": [], "registered": False}, result

@@ -784,6 +784,19 @@ def left_behind(table: Any, before: frozenset[int] | None, sessions: Sequence[An
 # -- the run -------------------------------------------------------------------------------
 
 
+F2_HAND_FILES: tuple[str, ...] = ("design_basis.json", "modelling_register.json")
+"""The two hand-written files from which F2 writes its bench report (a bench run places
+them in its run folder; a chain run has neither)."""
+BENCH_MODULE = "python -m tools.bench.run_search_strict"
+BENCH_F2_REFUSAL = (
+    "this run folder holds F2's two hand-written files ({files}), and no bench costing is "
+    "registered in this process: E1 would label the search with the chain's label, and F2's "
+    "bench report, which loads the bench costing, would refuse the search's identity; start "
+    "a bench run through " + BENCH_MODULE + " (amendment 19, 19.3, D3; ruling (a) of 2 Dec)"
+)
+"""The refusal (exit 2, before any HYSYS start) of a bench run started without the bench
+module: the search label depends on the costing registered when E1 reads it."""
+
 COSTINGS: tuple[str, ...] = ("screening",)
 """``--costing``: A-S2's screening estimate by equipment class, priced by the chain's
 cost engine (``cost_engine``). The strict engine of before the sprint is a bench engine:
@@ -1154,6 +1167,13 @@ def _outcome_record(outcome: Any) -> dict[str, Any]:
     }
 
 
+def _bench_costing_registered() -> bool:
+    """Whether a costing module outside the chain has registered its costing in this
+    process (``metrics.registered_costing``; a bench module does, as it loads the bench's
+    engine)."""
+    return (getattr(metrics, "registered_costing", None) or (lambda: None))() is not None
+
+
 def _takes_opt_in() -> bool:
     """Whether the engine's ``run_search`` on this tree takes A-S3's opt-in (by its signature)."""
     return DENSIFY_KEYWORD in inspect.signature(engine_search).parameters
@@ -1342,6 +1362,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         raise _Refused(EXIT_SETTINGS, "--deadline-min is a number of minutes above 0")
     if a["costing"] not in (*COSTINGS, "injected"):
         raise _Refused(EXIT_SETTINGS, f"--costing is one of {', '.join(COSTINGS)}")
+    held = [n for n in F2_HAND_FILES if (Path(a["run_folder"]) / n).is_file()]
+    if len(held) == len(F2_HAND_FILES) and not _bench_costing_registered():
+        raise _Refused(EXIT_SETTINGS, BENCH_F2_REFUSAL.format(files=", ".join(held)))
     agents = bool(a["agents"])
     if a["live_llm"] and not agents:
         raise _Refused(EXIT_SETTINGS, "--live-llm needs --agents on")
