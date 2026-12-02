@@ -116,6 +116,20 @@ class RefusingTee(Obj):
         return super().__getattr__(name)
 
 
+class SplitlessTee(Obj):
+    """A stand-in tee that never takes a split: it reads back empty."""
+
+    def __setattr__(self, name, value):
+        if name == "SplitsValue":
+            return
+        object.__setattr__(self, name, value)
+
+    def __getattr__(self, name):
+        if name == "SplitsValue":
+            return (-32767.0,) * len(self.AttachedProducts.Names)
+        return super().__getattr__(name)
+
+
 class Items:
     def __init__(self, make):
         self.items, self.make = {}, make
@@ -271,3 +285,24 @@ def test_a_tee_that_takes_a_split_only_with_the_solver_free_stops_probe_23b_and_
         old.HOOKS.clear()
     error = json.loads((tmp / "runs" / "c_r-s1_p7_old" / "probe23b_record.json").read_text(encoding="utf-8"))["error"]
     assert "tee-p.SplitsValue" in json.dumps(error) and len(calls) == 1
+
+
+def test_a_split_that_still_reads_back_empty_stops_probe_23c_before_the_step(setup) -> None:
+    driver, args, tmp, calls = setup
+    record = d0_record()
+    ops = record["structure_operations"]
+
+    def session(log):
+        s = FakeSession(log, record)
+        s._case.Flowsheet.Operations = Items(
+            lambda n: (SplitlessTee if n == "tee-p" else Obj)(ops.get(n, {}).get("products", ())))
+        return s
+
+    driver.HOOKS["session"] = session
+    assert driver.main(args) == 1 and calls == []
+    rec = json.loads((tmp / "runs" / "c_r-s1_p7_test" / "probe23c_record.json").read_text(encoding="utf-8"))
+    last = rec["bench_writes"][-1]
+    assert last["name"] == "tee-p" and last["solver"] == "free" and not last["ok"]
+    assert last["read_back_idle"] == [-32767.0, -32767.0] and "read back" in rec["error"]["error"]
+    assert set(rec["tee_products_before_split"]) == {"forward", "back"} and "tee_products_after_split" in rec
+    assert rec["marker_removed"] is True and not (tmp / "notes" / "HYSYS_IN_USE_R-S1.md").exists()

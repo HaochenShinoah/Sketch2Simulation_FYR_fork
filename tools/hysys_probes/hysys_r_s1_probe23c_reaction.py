@@ -333,7 +333,8 @@ def tee_last(block, w, record, tol=1e-6) -> dict:
     flows of its products read before and after, and the split read again once IsSolving reads false."""
     products = list(w["value"])
     record["tee_products_before_split"] = _flows(block, products)
-    rec = apply_write(block, w, tol)
+    with block.session.deadline(block.deadline_s):  # the solve downstream of the tee may run inside this write
+        rec = apply_write(block, w, tol)
     rec["solver"], rec["ok_at_write"] = "free", rec["ok"]
     rec["idle"] = block.wait_idle()
     fs = block.call("simulation_case.Flowsheet.get", lambda: block.case.Flowsheet, {})
