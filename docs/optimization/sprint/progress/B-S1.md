@@ -2,15 +2,15 @@
 
 HYSYS slot free since 07:24 (UTC, 2 Dec): probe 20 ended at 07:24:05, exit 0, its HYSYS quit, the protected hashes unchanged, the marker removed.
 
-## RESUME (updated 08:35 UTC, 2 Dec)
+## RESUME (updated 08:40 UTC, 2 Dec)
 
 ```
 Machine, folder, branch, last pushed commit: A, C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s1-spec-loop-4de3e3, sprint/b-s1-spec-loop, see git log (this note's commit)
-Task of BRIEF_B-S1_builder.md in progress, and its next action: task 6 (P4) on machine A: the fork build passed (08:32:34 UTC); the bench basis block copied to the run folder (SHA-256 f732f633...215acb, equal to the file in git); D0 running; then stage loop with the agents off and the forced deadline
-HYSYS: D0 of task 6, run folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_b-s1_p4_20261202T0830Z, marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_B-S1.md, wall deadline 20 min from about 08:34 UTC
+Task of BRIEF_B-S1_builder.md in progress, and its next action: task 6 (P4) done on machine A (four runs, 08:22 to 08:36 UTC; the PARTS line proposed in "Proposed PARTS lines"); next: the watchdog waits for its own HYSYS to end after a kill (task 6's finding), on stand-ins; stop at about 12:45 to 13:00
+HYSYS: none running (machine A's slot free since 08:36 UTC)
 Live calls used in the current builder run: none (no builder run yet; no live call before the key file is in this folder)
-Waiting for: D0's end
-Proposed PARTS lines not yet in PARTS.md: none
+Waiting for: nothing
+Proposed PARTS lines not yet in PARTS.md: P4 (section \"Proposed PARTS lines\"); run folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_b-s1_p4_20261202T0830Z, its files' SHA-256 in docs/optimization/sprint/progress/B-S1_task6_files_sha256.json (SHA-256 241d5872...bc970fce)
 ```
 
 ## For A-S1: probe 20's verified molecular-weight member (2 Dec, 07:24 UTC)
@@ -20,6 +20,10 @@ Proposed PARTS lines not yet in PARTS.md: none
 - The normal boiling point: `("component", "NormalBoilingPointValue", "get")`, in degrees C.
 - B-S1's reader of both: `sketch2sim/optim/spec_loop/components.py`, `read_properties(session, components)`; a value that raises, is not finite or reads -32767 is None.
 - Evidence: `tools/hysys_probes/results/probe20_20261202_072331.jsonl`, registry section 31, `docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md` section 31.
+
+## Proposed PARTS lines
+
+`P4 | passed alone on cs4 (bench input), with two findings | C:\work\Sketch2Simulation_FYR_fork\runs\cs4_b-s1_p4_20261202T0830Z | sprint/b-s1-spec-loop 62ab965 (the fork from the main checkout, d29c419); the hand sheet oracle2/answers.json and the bench basis block | round 0 on the section's D0 case under one hold, released and read back: 28 write-log lines all ok, 24 read back true, 4 without a read-back (2 block calls by design; the condenser's and reboiler's VesselPressureDropValue, no verified read), none different; 26 proposals, each with its written_seq; the forced deadline ended only the session's own HYSYS (exit 11), but its one check after the kill came too early and kept the marker (fixed in code next) | Wed 08:36`
 
 ## Questions for Haochen
 
@@ -121,6 +125,9 @@ The tasks of `BRIEF_B-S1_builder.md`, section 5, in the order of the advising se
 | Run | When (UTC) | Machine, folder | Outcome | Gate |
 |---|---|---|---|---|
 | Task 6, fork build of the crop | 2 Dec, 08:22:45 to 08:32:34 (9 min 49 s; one attempt) | A; `runs\cs4_b-s1_p4_20261202T0830Z\fork` (main checkout), the pipeline from the main checkout (`--fork-root`, commit `d29c419`), the crop `oracle2\cs4_separation.png` (SHA-256 `aa384c57...608d9`) | exit 0; `fork_input.json` written by the stage; `Benzene_Recovery.hsc` and attempt 1; the build reads by code as the stand-in's: 8 units (E-102, V-102, the overhead tee, C-101A/B, V-103, E-103, T-101, E-105), T-101 with distillate S14, bottoms S11, overhead vapour S19, feed S10; the sheet's product 15 is S15; no value written by the build | census after: nothing new running (the two thread-less entries of 13 and 17 Nov only); marker written and removed; protected hashes equal |
+| Task 6, D0 for the section | 2 Dec, 08:33:07 to 08:33:38 (HYSYS start 17.2 s) | A; `runs\cs4_b-s1_p4_20261202T0830Z\d0\20261202T083307Z-37e3b7`; the bench basis block `basis\20261202T000000Z-bench0\basis_block.json` (copied by hand; SHA-256 `f732f633...215acb`, equal to `oracle2\basis_block_bench.json`) | exit 0; D0 completed (`d0_record.json`, `completed.hsc`); utilities by the DEFAULT rule (E-102 Refrigeration) | HYSYS PID 46064 quit, not killed; protected hashes equal; marker removed |
+| Task 6, stage `loop` with the agents off | 2 Dec, 08:33:58 to 08:34:30 | A; `loop\20261202T083358Z-486d84` | exit 6, the planned stop `case_basis_missing` at the start pair, after: the column's cap 1000 and its condenser-temperature specification made (free writes and the door's block); every specification off under one hold, read back none active; round 0 (17 values: the hand sheet and `defaults.csv`; the tee's split asked, the agents off) under one hold, released (0.023 s); the column feed solved (142.2 kgmole/h, light key 0.748). `write_log.jsonl`: 28 lines, all `ok`; `read_back_ok` true 24, null 4 (two block calls of the condenser-temperature specification, which have no read-back; the condenser's and the reboiler's `VesselPressureDropValue`, whose read the registry does not verify), false 0. `proposals.jsonl`: 26, none with problems, each with its `written_seq` | HYSYS PID 12672 quit, not killed; hashes equal; marker removed |
+| Task 6, the forced deadline | 2 Dec, 08:35:27 to 08:35:52; `--deadline-min 0.3833` (23 s, chosen from the run above: after the session's start, inside the case's open) | A; `loop\20261202T083527Z-ff6cc3` | exit 11: the wall deadline at t = 23.78 s (start done at 18.05 s, `start_pending` false) ended PID 30768, the session's own HYSYS, by PID and start time; nothing else was touched. The watchdog's one check 1.5 s after its kill still saw the process (`wall_kill` `gone` false), so it kept the marker and wrote `hysys_left.json` (review of task 6, note 4, foresaw it). B-S1 checked twice: at 08:35:58 the census listed only the two thread-less entries of 13 and 17 Nov; at 08:36:22 `Get-Process -Id 30768` found no such process. Marker removed by B-S1 at 08:36:34 | hashes equal; slot free since 08:36 |
 | Probe 20 | 2 Dec, 07:23:31 to 07:24:05 (33 s; HYSYS start 17.9 s) | A; `runs\new_probe20\20261202T072331Z-cdb377` (main checkout), a copy of run 6's base (SHA-256 `7eeda86b...` before the copy) | exit 0; parts (a) to (f) done, (g) not run (no conversion reactor in run 6); the case closed unsaved; HYSYS PID 20916 quit, not killed | protected hashes equal before and after; marker `logs\notes_A\HYSYS_IN_USE_B-S1.md` written and removed; two `AspenHysys.exe` entries of 13 and 17 Nov with no thread listed and left alone (ended, decision 16) |
 
 Probe 20's results (facts section 31): a valve's own drop through `PressureDrop.SetValue` (its `PressureDropValue` put raises); a heater's duty by `DutyValue` or its energy stream's `HeatFlow`; a pump's or compressor's outlet by its product stream's pressure or `ProductPressureValue`; on run 6's converged T-101 the start pair in place of D0's two and back, DOF 0, converged in 2 iterations each (the template's Reflux Rate is a `clmliquidflowspec`); molecular weights and normal boiling points through the fluid package's components; the unsolved signal of a valve without its outlet (T and P unknown, -32767). The script is frozen since this run: a fix is a new probe file.
@@ -144,6 +151,8 @@ On machine B, from the main checkout: the same with `PYTHONPATH` set to `C:\work
 Protected hashes expected on every machine (RULES.md section 5): probe11 `e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60`, probe16 `9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048`.
 
 ## Only on machine A
+
+- Task 6's run folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_b-s1_p4_20261202T0830Z` (44 files; each with its SHA-256 in `docs/optimization/sprint/progress/B-S1_task6_files_sha256.json` on this branch, whose own SHA-256 is `241d587295f67dd9c9e29dfaed4e6e5f3e0b5aa6624a757d29770d93bc970fce`): the crop's fork build (`fork\`, for later runs with `--fork-from`), D0's completed case, the two loop runs. For Haochen's copy to machine B.
 
 Checked 2 Dec, about 01:55. Everything B-S1 has made is committed and pushed: the code, the tests, the crop (`oracle2\cs4_separation.png`, `crop.json`), the source and answer sheets and this note. Nothing needs to be redone on machine B.
 
