@@ -3192,6 +3192,35 @@ def test_a4_keeps_one_restart_in_reserve_under_the_sessions_own_limit():
     )
 
 
+@pytest.mark.parametrize(
+    "limit, restarts, offered",
+    [(None, 1, True), (None, 2, False), (12, 10, True), (12, 11, False)],
+    ids=["default-1", "default-2", "cs4-10", "cs4-11"],
+)
+def test_the_observer_gives_a4_the_sessions_own_limit(tmp_path, limit, restarts, offered):
+    """Review of 2 December (the proposal, finding 6): the observer builds A4's state
+    from the session's own limit of restarts in a row (12 on cs4); a session without
+    the attribute counts as today's 3. The restart is offered while one stays in
+    reserve under that limit."""
+    session = FakeSession()
+    session.restarts_without_solve = restarts
+    if limit is not None:
+        session.max_restarts_without_solve = limit
+    evaluator = FakeEvaluator(
+        [row(1, "base")],
+        script=[row(2, ok=False), row(3, ok=False), row(4, ok=False), row(5)],
+    )
+    decider = ScriptedDecider(decision("continue"))
+    observer = _observer(tmp_path, evaluator, decide=decider, session=session)
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(4):
+        evaluate(request())
+    ((trigger, state),) = decider.asked
+    assert trigger.kind == "cluster"
+    assert state.max_restarts_without_solve == (3 if limit is None else limit)
+    assert ("restart" in a4.available_actions(trigger, state)) is offered
+
+
 def test_a4s_prompt_names_the_sessions_limit_and_keeps_todays_words():
     def user(**changes):
         state = _state(CLUSTER, **changes)
