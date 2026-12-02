@@ -16,9 +16,11 @@ strict = importlib.import_module("tools.bench.run_search_strict")
 
 def test_the_bench_module_gives_the_launcher_the_strict_engine(monkeypatch):
     seen = {}
-    monkeypatch.setattr(rs, "main", lambda argv=None, *, make_engine=None: seen.update(argv=argv, make=make_engine) or 0)
+    monkeypatch.setattr(
+        rs, "main", lambda argv=None, *, make_engine=None, prog=None: seen.update(argv=argv, make=make_engine, prog=prog) or 0
+    )
     assert strict.main(["--anything"]) == 0
-    assert seen == {"argv": ["--anything"], "make": strict.strict_engine}
+    assert seen == {"argv": ["--anything"], "make": strict.strict_engine, "prog": strict.PROG}
 
 
 def test_the_strict_engine_takes_the_benchs_own_plan(monkeypatch):

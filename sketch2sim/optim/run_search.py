@@ -807,6 +807,8 @@ def _default_engine(
     not on this tree is refused. A run resumed in a new process rebuilds the screening
     engine with the material classes its base row fixed (``basis_path``, A-S2's request
     under amendment 1, rule 1)."""
+    if costing not in COSTINGS:  # D3: a bench engine comes from a bench module
+        raise _Refused(EXIT_SETTINGS, f"--costing is one of {', '.join(COSTINGS)}, not {costing!r}")
     try:
         from sketch2sim.optim import screening_sizing  # A-S2's, from the merge on
     except ImportError:
@@ -2272,12 +2274,15 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     make_engine: Callable[[Mapping[str, Any], Any, pb.PlainBase], Any] | None = None,
+    prog: str = "python -m sketch2sim.optim.run_search",
 ) -> int:
     """The command line. ``make_engine``: the engine of a bench module that runs the
     launcher with an engine of its own (``tools/bench/run_search_strict.py``; the run's
-    costing is then recorded as ``injected``); None: the chain's screening engine."""
+    costing is then recorded as ``injected``); None: the chain's screening engine.
+    ``prog``: the command as it was started, recorded in the run manifest (a bench
+    module names itself, so that its command runs again as it ran)."""
     parser = argparse.ArgumentParser(
-        prog="python -m sketch2sim.optim.run_search",
+        prog=prog,
         description="Run one search from a plain base folder (sprint brief A-S1).",
     )
     parser.add_argument("--base", type=Path, required=True, help="the plain base folder")
@@ -2381,7 +2386,7 @@ def main(
         live_llm=args.live_llm,
         try_of_record=args.try_of_record,
         crash_drill_after=args.crash_drill_after,
-        command=" ".join(["python -m sketch2sim.optim.run_search", *(argv or sys.argv[1:])]),
+        command=" ".join([prog, *(argv or sys.argv[1:])]),
     )
 
 

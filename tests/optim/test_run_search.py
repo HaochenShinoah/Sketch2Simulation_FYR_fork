@@ -1572,6 +1572,8 @@ def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
         "cost_table": "table",
         "costing_scope": "screening",
     }
+    with pytest.raises(rs._Refused, match="--costing is one of screening, not 'strict'"):
+        rs._default_engine({"sha256": "s"}, "the plan", base, costing="strict")
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", None)
     with pytest.raises(rs._Refused, match="screening_sizing"):
         rs._default_engine({"sha256": "s"}, "the plan", base)
@@ -2309,8 +2311,10 @@ def test_the_command_line_takes_the_engine_of_a_bench_module(monkeypatch):
     def engine(settings, plan, base):
         return None
 
-    assert rs.main(argv, make_engine=engine) == 0
+    assert rs.main(argv, make_engine=engine, prog="python -m SYNTHETIC.bench") == 0
     assert seen["make_engine"] is engine and seen["costing"] == "injected"
+    assert seen["command"].startswith("python -m SYNTHETIC.bench --base b ")  # the bench's own
     seen.clear()
     assert rs.main(argv) == 0
     assert seen["make_engine"] is None and seen["costing"] == "screening"
+    assert seen["command"].startswith("python -m sketch2sim.optim.run_search --base b ")

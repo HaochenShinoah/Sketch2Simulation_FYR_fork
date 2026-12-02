@@ -38,8 +38,12 @@ def strict_engine(settings: Mapping[str, Any], plan: Any, base: Any) -> Any:
     return metrics_engine.MetricsEngine(settings=settings, plan=bench_plan)
 
 
+PROG = "python -m tools.bench.run_search_strict"
+"""This module's command, which the run manifest records."""
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    return run_search.main(argv, make_engine=strict_engine)
+    return run_search.main(argv, make_engine=strict_engine, prog=PROG)
 
 
 if __name__ == "__main__":

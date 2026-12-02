@@ -24,14 +24,17 @@ def test_the_study_rule_is_the_registered_one(monkeypatch):
 
 
 def test_the_purge_figure_prints_null_with_its_flag():
+    # a regression guard: the report printed a null purge figure with its flag before
+    # D3 too; every other column holds a number, so the null is the purge column's
     flag = "SYNTHETIC flag: the purge's combustion potential is not computed"
+    flux = {"scope1_fired": 1.0, "scope1_steam": 2.0, "scope2": 3.0, "process": 4.0, "purge_combustion": None}
     row = {
-        "e2_breakdown": {"co2e_kg_h": {"scope1_fired": 1.0, "purge_combustion": None}},
+        "e2_breakdown": {"co2e_kg_h": flux},
         "e2_flags": {"purge_combustion": flag},
-        "metrics": {"co2e_kg_t": 2.0},
+        "metrics": {"co2e_kg_t": 5.0, "co2e_annual_t_y": 6.0},
     }
     point = types.SimpleNamespace(subject={"eval_id": 7}, verify=row)
     text = f2._engineering_section(types.SimpleNamespace(front=[point]))
     carbon = next(line for line in text.splitlines() if line.startswith("| 7 |"))
-    assert carbon.split(" | ")[5] == "unavailable"  # the purge column: null
+    assert carbon == "| 7 | 1 | 2 | 3 | 4 | unavailable | 5 | 6 |"  # the purge column alone: null
     assert "SYNTHETIC flag: the purge's combustion potential is not computed" in text
