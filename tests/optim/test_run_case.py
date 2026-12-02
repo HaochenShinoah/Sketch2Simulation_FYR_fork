@@ -480,6 +480,73 @@ def test_a_stop_reads_only_the_log_lines_of_its_own_child(tmp_path):
     }
 
 
+
+# ---------------------------------------------------------------- R27: a named stop's code in its error class
+
+
+@pytest.mark.parametrize(("stage", "record_stage", "code"), [("d0", "d0_driver", "two_column_feeds"), ("loop", "loop", "drawn_reflux_return")])
+def test_a_named_stop_of_d0_or_loop_carries_its_code_in_the_error_class(tmp_path, stage, record_stage, code):
+    questions = tmp_path / "runs" / "c_madeup_1" / "questions.json"
+    write = {"spec_loop_log.jsonl": helpers.named_stop_line(questions, code), "questions.json": helpers.b_s1_questions(record_stage, code)}
+    setup = Setup(tmp_path, {stage: {"exit": 6, "write": write}})
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert setup.json("stop_record_public.json") == {
+        "stage": stage, "error_class": f"named_stop:{code}", "code_file": "sketch2sim/optim/spec_loop/__main__.py", "line": None,
+    }
+    assert "12.5" not in setup.text("stop_record_public.json") and "stream" not in setup.text("stop_record_public.json")
+
+
+def test_a_named_stop_reads_its_code_from_the_questions_file_that_its_log_line_names(tmp_path):
+    # questions.json holds an earlier stage's record, so the loop's went to questions_loop_<run_id>.json
+    second = tmp_path / "runs" / "c_madeup_1" / "questions_loop_20261202T200000.json"
+    write = {
+        "questions.json": helpers.b_s1_questions("d0_driver", "made_up_earlier"),
+        second.name: helpers.b_s1_questions("loop", "product_not_overhead"),
+        "spec_loop_log.jsonl": helpers.named_stop_line(second, "made_up_line"),
+    }
+    setup = Setup(tmp_path, {"loop": {"exit": 6, "write": write}})
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert setup.json("stop_record_public.json")["error_class"] == "named_stop:product_not_overhead"
+
+
+def test_a_named_stop_is_not_classed_by_a_traceback_that_its_child_logged_before_it(tmp_path):
+    caught = json.dumps({"event": "error", "class": "MadeUpComError", "traceback": 'Traceback (most recent call last):\n  File "made_up.py", line 3, in f\nMadeUpComError: caught; the stage went on\n'})
+    questions = tmp_path / "runs" / "c_madeup_1" / "questions.json"
+    write = {"spec_loop_log.jsonl": caught + "\n" + helpers.named_stop_line(questions, "no_utility"), "questions.json": helpers.b_s1_questions("d0_driver", "no_utility")}
+    setup = Setup(tmp_path, {"d0": {"exit": 6, "write": write}})
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert setup.json("stop_record_public.json") == {
+        "stage": "d0", "error_class": "named_stop:no_utility", "code_file": "sketch2sim/optim/spec_loop/__main__.py", "line": None,
+    }
+
+
+def test_a_named_stop_of_basis_carries_the_code_of_its_questions_json(tmp_path):
+    setup = Setup(tmp_path, {"basis": {"exit": 6, "write": {"basis/20261202T200000/questions.json": helpers.b_s2_basis_questions("unit_type")}}})
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert setup.json("stop_record_public.json") == {
+        "stage": "basis", "error_class": "named_stop:unit_type", "code_file": "sketch2sim/optim/agents/basis_agent.py", "line": None,
+    }
+
+
+@pytest.mark.parametrize("code", ["made_up_12", "Made_Up", "made up", "made__up", "_made_up", "made-up", "", "a" * 65, 12, None])
+def test_a_code_other_than_letters_joined_by_underscores_stays_out_of_the_error_class(tmp_path, code):
+    questions = tmp_path / "runs" / "c_madeup_1" / "questions.json"
+    write = {"spec_loop_log.jsonl": helpers.named_stop_line(questions, code), "questions.json": helpers.b_s1_questions("loop", code)}
+    setup = Setup(tmp_path, {"loop": {"exit": 6, "write": write}})
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert setup.json("stop_record_public.json")["error_class"] == "named_stop"
+    # no record and no log line: the bare class too
+    bare = Setup(tmp_path / "bare", {"basis": {"exit": 6}})
+    assert bare.main() == run_case.EXIT["stopped"]
+    assert bare.json("stop_record_public.json")["error_class"] == "named_stop"
+
+
+def test_stop_b_keeps_its_class_beside_a_questions_file(tmp_path):
+    setup = Setup(tmp_path, {"loop": {"exit": 7, "write": {"questions.json": helpers.b_s1_questions("loop", "made_up_code")}}})
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert setup.json("stop_record_public.json")["error_class"] == "stop_b"
+
+
 # ---------------------------------------------------------------- task 1, point 4: the flags
 
 
@@ -586,6 +653,94 @@ def test_the_bench_list_reads_a_bare_name_beside_the_path_before_it(tmp_path):
     expected = ["runs/a", "docs/x/answers.json", "docs/x/source.json", "tools/p", "tools/p/b.json"]
     assert run_case.bench_paths(page, [tmp_path]) == [(tmp_path / p).resolve() for p in expected]
     assert run_case.bench_paths(page, [tmp_path, tmp_path / "main"])[:2] == [(tmp_path / "runs/a").resolve(), (tmp_path / "main" / "runs/a").resolve()]
+
+
+# ---------------------------------------------------------------- R19: section 10 as it stands at the head of sprint/dec7
+
+HEAD_BENCH = [
+    # row 1: six run folders
+    "runs/m1_cs4", "runs/m1_cs4_oracle", "runs/cs4_base_run6", "runs/cs4_base_run6b", "runs/cs4_first_e1_run6", "runs/cs4_full_study",
+    # row 2: a run folder; two fixture folders, each with the files named in parentheses after it
+    "runs/cs4_inputs",
+    "tests/optim/fixtures/cs4_inputs", "tests/optim/fixtures/cs4_inputs/design_basis.json", "tests/optim/fixtures/cs4_inputs/modelling_register.json",
+    "tests/optim/fixtures/cs4_inputs/spec_manifest.json", "tests/optim/fixtures/cs4_inputs/variables.json",
+    "tests/optim/fixtures/cs4", "tests/optim/fixtures/cs4/cs4_completion.json", "tests/optim/fixtures/cs4/completion_block.json",
+    # row 3: the probes' folder "with" two oracle files inside it, then "their `.json` records"
+    "tools/hysys_probes", "tools/hysys_probes/results/probe11_cs4_oracle.hsc", "tools/hysys_probes/results/probe16_cs4_oracle.hsc",
+    "tools/hysys_probes/results/probe11_cs4_oracle.json", "tools/hysys_probes/results/probe16_cs4_oracle.json",
+    # row 4: the hand sheet and its source sheet beside it; "(on `sprint/b-s1-spec-loop`)" names a branch, not a path
+    "docs/optimization/sprint/oracle2/answers.json", "docs/optimization/sprint/oracle2/source.json",
+    # row 5: two facts files
+    "docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md", "docs/optimization/sprint/FACTS.md",
+]
+"""Every path of the first table of section 10 at cbbfdaa, as a reader of the page reads it."""
+
+
+def test_the_bench_list_reads_each_path_of_section_10_as_it_stands_at_the_head(tmp_path):
+    page = helpers.write_structure_md_at_head(tmp_path / "STRUCTURE.md")
+    assert run_case.bench_paths(page, [tmp_path]) == [(tmp_path / rel).resolve() for rel in HEAD_BENCH]
+    main = tmp_path / "main"
+    assert run_case.bench_paths(page, [tmp_path, main]) == [(root / rel).resolve() for rel in HEAD_BENCH for root in (tmp_path, main)]
+    assert run_case.bench_list(page.read_text(encoding="utf-8"), "a copy") == [(run_case.REPO / rel).resolve() for rel in HEAD_BENCH]
+
+
+def test_a_path_in_parentheses_before_any_path_of_its_cell_is_read_from_the_root(tmp_path):
+    page = tmp_path / "page.md"
+    page.write_text(
+        "## 10 The bench list\n\n| Bench files and folders | What |\n|---|---|\n"
+        "| (`runs/x/`) and `b.json` | made up |\n| (with `tools/y/`) | made up |\n\n## 11 Next\n",
+        encoding="utf-8",
+    )
+    assert run_case.bench_paths(page, [tmp_path]) == [(tmp_path / p).resolve() for p in ("runs/x", "runs/x/b.json", "tools/y")]
+
+
+def _copy(source: Path, target: Path) -> Path:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(source.read_bytes())
+    return target
+
+
+@pytest.mark.parametrize(("place", "reason"), [
+    ("run folder", "the run folder lies under a path of the bench list (STRUCTURE.md, section 10)"),
+    ("answers", "--answers lies under a path of the bench list (STRUCTURE.md, section 10)"),
+    ("source", "--source-sheet lies under a path of the bench list (STRUCTURE.md, section 10)"),
+    ("fork", "--fork-from lies under a path of the bench list (STRUCTURE.md, section 10)"),
+])
+def test_the_bench_list_of_section_10_at_the_head_refuses_with_its_texts(tmp_path, monkeypatch, capsys, place, reason):
+    monkeypatch.setattr(run_case, "REPO", tmp_path)
+    setup = Setup(tmp_path, structure_md=helpers.write_structure_md_at_head(tmp_path / "STRUCTURE.md"))
+    extra: list[str] = []
+    if place == "run folder":
+        setup.run = tmp_path / "runs" / "m1_cs4_oracle" / "c_madeup_1"
+    elif place == "answers":
+        setup.case["answers"] = _copy(setup.case["answers"], tmp_path / "docs" / "optimization" / "sprint" / "oracle2" / "answers.json")
+    elif place == "source":
+        setup.case["source"] = _copy(setup.case["source"], tmp_path / "docs" / "optimization" / "sprint" / "oracle2" / "source.json")
+    else:
+        extra = ["--fork-from", str(helpers.write_fork_folder(tmp_path / "tests" / "optim" / "fixtures" / "cs4" / "fork", setup.case["image"]))]
+    assert setup.main(*extra) == run_case.EXIT["refused"]
+    assert reason in capsys.readouterr().err
+    assert not setup.run.exists()
+
+
+def test_the_texts_of_the_refusals_of_a_page_that_cannot_be_read(tmp_path, monkeypatch):
+    missing = tmp_path / "missing.md"
+    renamed = helpers.write_structure_md_at_head(tmp_path / "renamed.md", helpers.SECTION_10_AT_HEAD.replace("## 10 The bench list", "## 10 The list", 1))
+    unquoted = helpers.write_structure_md_at_head(tmp_path / "unquoted.md", helpers.SECTION_10_AT_HEAD.replace("`", ""))
+    for page, text in (
+        (missing, f"the bench list cannot be read: {missing} is missing"),
+        (renamed, f"the bench list cannot be read: {renamed} has no section 10 on the bench"),
+        (unquoted, f"the bench list cannot be read: no path in the first table of {unquoted}"),
+    ):
+        with pytest.raises(run_case.Refused) as refused:
+            run_case.bench_paths(page)
+        assert str(refused.value) == text
+    monkeypatch.setattr(run_case, "REPO", tmp_path)  # no page here
+    monkeypatch.setattr(run_case, "run_git", lambda args, hooks=None: (False, "made up: no such ref"))
+    with pytest.raises(run_case.Refused) as refused:
+        run_case.sprint_page(run_case.STRUCTURE_MD)
+    assert str(refused.value) == f"the bench list cannot be read: docs/optimization/sprint/STRUCTURE.md is missing here and at {run_case.SPRINT_REF}"
+
 
 
 def test_a_run_folder_that_is_not_empty_is_refused(tmp_path, capsys):
@@ -1350,6 +1505,7 @@ def test_help_lists_every_stage_flag_file_and_exit_code():
     for name in ("run_case_command.json", "freeze_check.txt", "answer_check.txt", "status.jsonl", "run_case_log.jsonl",
                  "stop_record.json", "stop_record_public.json", "prompt_audit.txt", "level.json", "run_case_command_search.json"):
         assert name in text, name
+    assert "named_stop:<code>" in text  # R27
     for code in ("0 done", "2 refused", "3 a check failed", "4 a stage stopped", "5 a HYSYS stage", "6 an AspenHysys.exe", "7 every stage ran", "8 an error"):
         assert code in text, code
 
