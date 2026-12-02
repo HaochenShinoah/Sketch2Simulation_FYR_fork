@@ -343,7 +343,8 @@ def test_the_state_shows_the_window_phase_budget_and_variables(tmp_path):
     trigger, state = decider.asked[0]
     assert trigger.eval_ids == tuple(range(4, 14))  # the last ten rows, any origin
     assert [r["eval_id"] for r in state.window] == list(range(4, 14))
-    assert state.phase == "Sobol initial design" and state.budget_used == 13
+    assert state.phase == "initial design (Sobol or random points)"
+    assert state.budget_used == 13
     assert state.budget_total == 40 and state.variables == VARIABLES
     assert state.restarts_without_solve == 0 and state.cold is False
     assert not state.before_boundary
@@ -2633,3 +2634,39 @@ def test_the_live_check_reads_a_random_arms_search_folder(tmp_path, capsys):
     (call,) = harness.calls
     assert "Search rows: 5 used of 12 (7 left)" in call["prompts"][0]
     assert json.loads(capsys.readouterr().out)["windows"][0]["source"] == "llm"
+
+
+# -- the review of the crash smoke's path (2 December, afternoon) --------------------------
+
+
+def test_reset_once_closes_the_case_under_the_sessions_deadline(tmp_path):
+    """Review of the crash smoke's path, finding 2: ``reset once`` closes the case under
+    the session's own deadline (``open_timeout_s``), so a ``Close`` that never returns
+    ends the run's own HYSYS at that deadline and the error passes through (the guard's
+    exit), logged ``apply_failed``; before, it waited with no limit and the run hung."""
+    from sketch2sim.optim.hysys import SessionTimeout
+
+    decider = ScriptedDecider(decision("reset", reset_mode="once"))
+    backend, evaluator, observer = _on_e1(tmp_path, decider)
+    with evaluator:
+        evaluate = observer.wrap(evaluator.evaluate)
+        evaluate(evaluator.base_request())
+        evaluate(at_fraction(evaluator, 0.4))
+        own = evaluator.session.own_pid
+        _pending_cluster(observer, evaluator)
+        backend.stall = "simulation_case.Close"  # the close never returns by itself
+        try:
+            with pytest.raises(SessionTimeout):
+                evaluate(at_fraction(evaluator, 0.5))
+        finally:
+            backend.stall = None
+        assert backend.table.killed == [own]  # only the run's own process, by its id
+    failed = [e for e in _events(evaluator.ledger.folder) if e["event"] == "apply_failed"]
+    assert len(failed) == 1 and failed[0]["error_class"] == "SessionTimeout"
+
+
+def test_a_random_arms_rows_are_not_called_sobol_in_the_prompt():
+    """Review of the crash smoke's path, nit 5: the origin ``init`` is the initial
+    design, Sobol points in the engine and random points in the random arm, so A4 is
+    shown "initial design", never a Sobol design that a random arm does not have."""
+    assert monitor.PHASES["init"] == "initial design (Sobol or random points)"
