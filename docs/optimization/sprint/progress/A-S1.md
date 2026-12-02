@@ -397,6 +397,32 @@ THE REHEARSAL PROPOSED (one; a part test, never a result; started only on the ad
 
 It measures the time of the BO phase at a full archive, the backbone's real length with model steps, and F1 on a larger front. Expected 4 to 10.5 h of machine A's HYSYS. If the advising session takes `morris_r` 4: `--solve-budget 234 --morris-r 4`, `--deadline-min 1440`.
 
+## Budgets and caps (amendment 21, 21.3, point 1; A-S1's code and commands; written 2 Dec, from about 20:12; nothing changed before the advising session's word)
+
+Each: value; where set; what it protects against; whether it has ended a run; the value proposed for cs4 (a safety net of at least three times the measured need, 21.2, point 4). Measured needs from S3, S3R, F1-1, F1-2 and P10-2 (this note).
+
+| Name | Value | Where | Protects against | Has it ended a run? | Proposed for cs4 |
+|---|---|---|---|---|---|
+| `--solve-budget` (`optimizer.solve_budget`) | the workbook's (cs4 sheet 400; bench workbook 150; FREEZE.md's tests 80) | launcher flag (`run_search.py`, `main`); else the workbook row | nothing: the search's designed end (21.2, point 5) | yes, by design: S3F (136), F1-2 (80) | the sum of the planned rows: 282 (section "The search profile as designed") |
+| `--morris-r` (`optimizer.morris_r`) | the workbook's (cs4 sheet 10; bench 4) | launcher flag; else the workbook | a phase count, no limit | no | 10, as designed (the cs4 workbook) |
+| `--backbone-evals` (`optimizer.backbone_evals_per_run`) | the workbook's (cs4 sheet 30; bench 15) | launcher flag; else the workbook; read by the frozen `engine/backbone.py` as COBYQA's `maxfev` | a run's calls; at 5 or 15 with 7 kept variables it cuts every run short of a model step (20.10, point 6) | it shortened every backbone run of S3, S3R, F1-1 and F1-2 | 30, as designed |
+| `optimizer.stopping.hv_window` | the workbook's 30 | the workbook; `--optimizer stopping.hv_window=N` | the plateau stop rule | yes: S3R (plateau, then F1's refusal) | 1000 (the rule off; in the workbook for a run of record) |
+| `--deadline-min` (the wall deadline) | the command's (240 so far) | launcher flag, required; `DeadlineReached`, exit 6 (resumable); F1 does not start after it | a hung or endless search | yes: S3 (exit 6 at 240 min, 136 of 150 rows) | 3 x the expected time: 1920 min for the profile as designed |
+| `WATCH_TAIL_MIN` | 120 min | `run_search.py:190` | a launcher that hangs past the deadline and one evaluation's overrun (the watchdog ends the process, exit 1) | no | 120 (above 3 x the longest overrun of one evaluation, about 29 min by E1's limits, the marker's line); unchanged |
+| `WATCH_F1_MIN` | 240 min | `run_search.py:194` | a hung cold verification | no (F1-2's F1: about 10 min) | 240 (more than 3 x the 15 to 25 min of a front of the profile as designed); unchanged |
+| `WATCH_START_MARGIN_S` | 120 s | `run_search.py:198` | a HYSYS start that never returns | no (starts take about 3 to 5 s) | unchanged |
+| `AUDIT_LIMIT_S` | 900 s | `run_search.py:185` | a hung audit after the search | no (F1-2's audit: 13 s) | unchanged |
+| `SIZING_STOP_SHARE`, `SIZING_STOP_MIN_ROWS` | 0.1 from 10 rows | `run_search.py:138-139` | a costing that cannot size more than one point in ten (Haochen's rule of 1 Dec, 20:12; exit 8, a question) | no (0 `sizing_failed` in S3, S3R, F1-2) | unchanged (a stop on a broken costing, not a budget) |
+| `S2S_LLM_TIMEOUT` with `--live-llm` | at most the pin's longest deadline | launcher check (amendment 6, A-S1 item 3) | a model call longer than its pin | no | the pins' entries are Haochen's (21.2, point 7); unchanged |
+| the checker's `--deadline-min` | the command's (20 in P10) | `acceptance.py`, required; exit 11 with no verdict | a hung check | no (P10-2: about 40 s a case) | the chain's stage `accept` sets it (C-R); 20 min is far above 3 x 40 s |
+| the checker's `read_s` | 120 s per state read | `acceptance.py`, `LiveReader` | a hung read | no | unchanged |
+| the bench script's `--deadline-min` | 20 | `tools/bench/acceptance_bench.py` | a hung copy | no (P10-1's copies: 49 s) | unchanged |
+| `record_check`, line 1: `RECORD_DEADLINE_MIN` | 240.0 | `record_check.py:83`, a fixed value of a run of record | a run of record started with another deadline | not yet run on a run of record | the deadline of the profile as designed (1920), on the advising session's word |
+| `record_check`, line 1: where a run's profile comes from | the run's own workbook (amendment 10, 10.4): any setting the launcher set, but the run folder and the seed, fails | `record_check.py`, `_launcher_settings` | a run of record with a profile other than its workbook's | no | unchanged: the profile goes into the cs4 sheet's workbook (its custodian) |
+| not A-S1's, in A-S1's commands: E1's `eval_timeout_s` | 60 s | the workbook's row; `evaluator.py:721` checks the frozen settings' 60 | a hung solve (label `timeout`) | it cut short Morris row 4 in S3 and F1-2 (59 s) and F1-1's row 23; successful evaluations took at most 34 s (S3) and 42 s (F1-2) | 130 s (3 x 42 s), on its owner's word (A-S2 or the frozen check) |
+
+G1's restart limit (three restarts in a row with no completed solve, which ended F1-1) is `monitor.py`'s, on A-S3's list. F1 (`pareto_verification.py`) and F2 (`nominal_report.py`, `pareto_run.py`) hold no count limit or deadline of their own beyond the watchdog's `WATCH_F1_MIN`; the plateau proof's 512 states are `engine/loop.py`'s (A-S3's list, frozen).
+
 ## The backbone at 7 kept variables (amendment 20, 20.10, point 6; checked 2 Dec, 19:14, no code changed)
 
 - The finding, from the paper session: with `--backbone-evals` 5 or 15 at 7 kept variables, no backbone run of COBYQA gets past its starting set of 2n + 1 points, so none takes a model-based step.
