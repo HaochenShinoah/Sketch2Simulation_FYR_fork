@@ -181,10 +181,18 @@ Files written into the run folder:
                            the fork's script (fork/outputs/*.py), searched for each value of
                            the source sheet classed comparison only or production target, and
                            for each provenance text and citation of the sheet files; a hit is
-                           named by the line's id, or by the file and key, never by its value
+                           named by the line's id, or by the file and key, never by its value.
+                           Hits in the drawing reader's answer and in the fork's script are
+                           listed apart from hits in a prompt; one there whose text the
+                           drawing prints (under the source sheet's drawing.printed) is
+                           marked "printed on the drawing". The result line (the last line
+                           that begins with "result: ") rests on the hits marked neither so
+                           nor "also a value of the sheet"
   level.json               the level of RULES.md section 2.1 that the evidence shows (key
                            "level": "L0" to "L4", or null), each stage's evidence read from
-                           the run id that status.jsonl gives for it
+                           the run id that status.jsonl gives for it; key
+                           "prompt_audit_result": the result line of prompt_audit.txt (null
+                           when the file is missing)
   run_case_command_search.json   with --search-only: the record of the search's own command
                            (the keys of run_case_command.json, and "search_only" true). The
                            attempt's audit/no_cs4_audit.json, prompt_audit.txt and level.json
@@ -1157,6 +1165,24 @@ SHEET_MARK = "also a value of the sheet"
 """The mark of a hit whose text is also a form of a specification value (amendment 16A, 16A.8,
 point 4): the user gives that value, so the prompt may hold it."""
 
+PRINTED_MARK = "printed on the drawing"
+"""The mark of a hit in the drawing reader's answer or in the fork's script whose text the
+drawing prints, by the source sheet's drawing.printed (amendment 21A, 21A.6, item 8, from
+REVIEW_C R12): the drawing gives that value, so the reader's answer and the fork's script may
+hold it. A hit in a prompt is never so marked."""
+
+READER_AGENT = "reader"
+"""The drawing reader: the harness agent that lists the values printed on the drawing
+(sketch2sim/optim/spec_loop/values_agent.py, READER). Its record is
+agents/reader_<call_id>.json; each of its tries is a line of agents/llm_calls.jsonl."""
+
+_PRINTED_NUMBER = re.compile(
+    r"(?<![\w.,])(?<!\w-)(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?!\d|[.,]\d)"
+    r"(?:\s*([^\s\d,;()\[\]{}][^\s,;()\[\]{}]*))?"
+)
+"""A number of a printed text, and the unit printed after it: "Q 1.2 MW" gives 1.2 and MW. A
+number inside a word or a label (S10, E-103) is none."""
+
 
 def _numbers(value: Any) -> list[float]:
     """The numbers of a line's value: the value, or each value of a mapping (a composition);
@@ -1192,6 +1218,24 @@ def _sheet_forms(source: Mapping[str, Any]) -> set[str]:
         if isinstance(line, Mapping) and line.get("class") == "specification":
             for number in _numbers(line.get("value")):
                 forms |= _number_forms(number, str(line.get("unit", "")))
+    return forms
+
+
+def printed_texts(source: Mapping[str, Any]) -> list[str]:
+    """Every text under the source sheet's drawing.printed; none when the sheet has none."""
+    drawing = source.get("drawing")
+    printed = drawing.get("printed") if isinstance(drawing, Mapping) else None
+    return [text for text in _strings(printed) if text.strip()]
+
+
+def printed_forms(texts: Iterable[str]) -> set[str]:
+    """Every form (``_number_forms``) of each number of the printed texts, in the unit printed
+    after it: "Q 1.2 MW" gives 1.2, 1200 and 1200000 (and 1,200 and 1,200,000)."""
+    forms: set[str] = set()
+    for text in texts:
+        for match in _PRINTED_NUMBER.finditer(text):
+            number = float(match.group(1).replace(",", ""))
+            forms |= _number_forms(number, (match.group(2) or "").rstrip(".:"))
     return forms
 
 
@@ -1233,30 +1277,93 @@ def sheet_texts(files: Mapping[str, Path]) -> list[tuple[str, str]]:
     return found
 
 
+def _not_hashes(strings: Iterable[str]) -> list[str]:
+    """The strings, without one that is only a hash."""
+    return [s for s in strings if not HASH_TEXT.fullmatch(s.strip())]
+
+
 def _logged_strings(data: Any) -> list[str]:
     """The strings of a logged call: of a harness record (agents/<agent>_<call_id>.json)
     its transcript (the system prompt, and each try's prompt and answer), of any other
     record all its strings; never a string that is only a hash, never a JSON number."""
     if isinstance(data, Mapping) and isinstance(data.get("transcript"), Mapping):
         data = data["transcript"]
-    return [s for s in _strings(data) if not HASH_TEXT.fullmatch(s.strip())]
+    return _not_hashes(_strings(data))
 
 
-def searched_text(path: Path) -> str:
-    """A searched file as text: the fork's script as it is; a JSON or JSON lines file by
-    the strings it logs, decoded (a part that is not JSON, as it is)."""
+def _reader_strings(transcript: Mapping[str, Any]) -> tuple[list[str], list[str]]:
+    """``(prompts, answer)``: the strings of the transcript of a record of the drawing reader.
+    Its answer: each try's answer and the problems that the checks in code found in it, and
+    what a later try's prompt adds to the first try's prompt (the harness quotes the rejected
+    answer and its problems there). Its prompts: the system prompt, the first try's prompt, a
+    later prompt that does not begin with the first, and every other string."""
+    prompts: list[str] = []
+    answer: list[str] = []
+    first: str | None = None
+    for key, value in transcript.items():
+        if key != "tries" or not isinstance(value, (list, tuple)):
+            prompts.extend(_strings(value))
+            continue
+        for one in value:
+            if not isinstance(one, Mapping):
+                prompts.extend(_strings(one))
+                continue
+            for name, item in one.items():
+                if name == "user_prompt" and isinstance(item, str):
+                    if first is None:
+                        first = item
+                        prompts.append(item)
+                    elif first and item.startswith(first):
+                        answer.append(item[len(first):])
+                    else:
+                        prompts.append(item)
+                elif name in ("answer_text", "problems"):
+                    answer.extend(_strings(item))
+                else:
+                    prompts.extend(_strings(item))
+    return prompts, answer
+
+
+def searched_parts(folder: Path, path: Path) -> list[tuple[str, str, bool]]:
+    """A searched file as ``(name, text, apart)`` parts, named by its path in the run folder.
+    The fork's script is one part as it is, apart. A JSON or JSON lines file is searched by
+    the strings it logs, decoded (a part that is not JSON, as it is), never a string that is
+    only a hash; the drawing reader's answer is a part of its own, apart (amendment 21A,
+    21A.6, item 8, from REVIEW_C R12): of its record agents/reader_<call_id>.json the answer
+    of ``_reader_strings`` ("<file>, answer"; the rest is "<file>, prompts"), of a
+    llm_calls.jsonl the problems of the reader's tries, key validation_errors ("<file>, the
+    reader's problems"). Every other string is a prompt."""
+    rel = path.relative_to(folder).as_posix()
     text = path.read_text(encoding="utf-8", errors="replace")
     if path.suffix not in (".json", ".jsonl"):
-        return text
-    parts: list[str] = []
+        return [(rel, text, path.suffix == ".py" and path.parent == folder / "fork" / "outputs")]
+    record = path.suffix == ".json" and path.parent.name == "agents" and path.name.startswith(f"{READER_AGENT}_")
+    split = False
+    prompts: list[str] = []
+    answer: list[str] = []
     for chunk in text.splitlines() if path.suffix == ".jsonl" else [text]:
         try:
             data = json.loads(chunk)
         except ValueError:
-            parts.append(chunk)
+            prompts.append(chunk)
             continue
-        parts.extend(_logged_strings(data))
-    return "\n".join(parts)
+        reader = isinstance(data, Mapping) and data.get("agent") == READER_AGENT
+        if reader and record and isinstance(data.get("transcript"), Mapping):
+            split = True
+            asked, answered = _reader_strings(data["transcript"])
+        elif reader and path.suffix == ".jsonl":
+            asked = list(_strings({key: value for key, value in data.items() if key != "validation_errors"}))
+            answered = list(_strings(data.get("validation_errors")))
+        else:
+            asked, answered = _logged_strings(data), []
+        prompts += _not_hashes(asked)
+        answer += _not_hashes(answered)
+    if split:
+        return [(f"{rel}, prompts", "\n".join(prompts), False), (f"{rel}, answer", "\n".join(answer), True)]
+    parts = [(rel, "\n".join(prompts), False)]
+    if answer:
+        parts.append((f"{rel}, the reader's problems", "\n".join(answer), True))
+    return parts
 
 
 def logged_prompt_files(folder: Path) -> list[Path]:
@@ -1312,6 +1419,14 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         "the same reason a 0 or 1 beside other numbers of a line is not searched, nor the text 0 or 1 that a number",
         "takes in another unit of its family; each of these two is counted on a line of its own (amendment 19, 19.4,",
         "point 2).",
+        "Amendment 21A, 21A.6, item 8 (REVIEW_C R12): hits in the drawing reader's answer and in the fork's script",
+        "are reported apart from hits in a prompt. The reader's answer is, in its record agents/reader_<call_id>.json,",
+        "each try's answer and the problems that the checks in code found in it, and what a later try's prompt adds",
+        "to the first try's prompt (the harness quotes the rejected answer and its problems there); in",
+        "llm_calls.jsonl, the problems of the reader's tries. A hit reported apart whose text the drawing prints is",
+        f"marked \"{PRINTED_MARK}\": a number in a form that a number of a text under the source sheet's",
+        "drawing.printed takes in the unit printed after it, or a text inside such a text. A hit in a prompt is",
+        "never so marked, also in the reader's own prompt. The result rests on the hits marked neither way.",
         f"written: {utc()}",
         f"files searched: {len(files)}",
     ]
@@ -1327,31 +1442,48 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         ids = f" ({', '.join(counts)})" if counts else ""
         lines.append(f"{label}: {sum(counts.values())}{ids}")
     lines.append(f"texts searched: {', '.join(name for name, _ in texts_out) or '(none)'}")
-    content = {path: searched_text(path) for path in files}
-    hits: list[tuple[str, bool]] = []
+    printed = printed_texts(source)
+    on_drawing = printed_forms(printed)
+    lines.append(f"texts printed on the drawing (drawing.printed of the source sheet): {len(printed)}")
+    parts = [part for path in files for part in searched_parts(folder, path)]
+    hits: list[tuple[str, str | None, bool]] = []  # the hit's line, its mark, whether apart
+
+    def hit(name: str, where: str, count: int, mark: str | None, apart: bool) -> None:
+        if count:
+            hits.append((f"  {name}: {where}: {count}" + (f" ({mark})" if mark else ""), mark, apart))
+
     for target, forms in searched:
-        patterns = [(_pattern(form), form in sheet_forms) for form in sorted(forms)]
-        for path, text in content.items():
-            where = f"  {target.get('id')}: {path.relative_to(folder).as_posix()}"
-            other = sum(len(p.findall(text)) for p, of_sheet in patterns if not of_sheet)
-            also = sum(len(p.findall(text)) for p, of_sheet in patterns if of_sheet)
-            if other:
-                hits.append((f"{where}: {other}", False))
-            if also:
-                hits.append((f"{where}: {also} ({SHEET_MARK})", True))
+        patterns = [(_pattern(form), form in sheet_forms, form in on_drawing) for form in sorted(forms)]
+        for where, text, apart in parts:
+            counts: dict[str | None, int] = {}
+            for pattern, of_sheet, of_drawing in patterns:
+                found = len(pattern.findall(text))
+                if found:
+                    mark = SHEET_MARK if of_sheet else PRINTED_MARK if apart and of_drawing else None
+                    counts[mark] = counts.get(mark, 0) + found
+            for mark in (None, SHEET_MARK, PRINTED_MARK):
+                hit(str(target.get("id")), where, counts.get(mark, 0), mark, apart)
     for name, text in texts_out:
-        for path, body in content.items():
-            count = body.count(text)
-            if count:
-                hits.append((f"  {name}: {path.relative_to(folder).as_posix()}: {count}", False))
-    counted = sum(1 for _, marked in hits if not marked)
+        for where, body, apart in parts:
+            mark = PRINTED_MARK if apart and any(text in shown for shown in printed) else None
+            hit(name, where, body.count(text), mark, apart)
+    in_prompts = [line for line, _, apart in hits if not apart]
+    in_apart = [line for line, _, apart in hits if apart]
+    marks = [mark for mark in (SHEET_MARK, PRINTED_MARK) if any(found == mark for _, found, _ in hits)]
+    counted = sum(1 for _, mark, _ in hits if mark is None)
     lines.append(f"hits: {len(hits)}")
-    lines += [hit for hit, _ in hits]
-    lines.append(f"hits not {SHEET_MARK}: {counted}")
+    lines.append(f"hits in a prompt: {len(in_prompts)}")
+    lines += in_prompts
+    lines.append(f"hits in the drawing reader's answer or the fork's script, reported apart: {len(in_apart)}")
+    lines += in_apart
+    lines.append(f"hits not {SHEET_MARK}: {sum(1 for _, mark, _ in hits if mark != SHEET_MARK)}")
+    lines.append(f"hits not {SHEET_MARK} and not {PRINTED_MARK}: {counted}")
     if counted:
         lines.append("result: HITS, listed above")
+    elif hits:
+        lines.append(f"result: no hit that is not {' or '.join(marks)}")
     else:
-        lines.append(f"result: no hit{f' that is not {SHEET_MARK}' if hits else ''}")
+        lines.append("result: no hit")
     return lines
 
 
@@ -1382,14 +1514,33 @@ def _json(path: Path | None) -> Any:
         return None
 
 
+def prompt_audit_result(folder: Path) -> str | None:
+    """The result line of the run folder's prompt_audit.txt, its last line that begins with
+    "result: "; None when the file is missing or holds none (amendment 21A, 21A.6, item 8)."""
+    try:
+        text = (folder / "prompt_audit.txt").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    found = [line for line in text.splitlines() if line.startswith("result: ")]
+    return found[-1] if found else None
+
+
 def level_record(folder: Path, codes: Mapping[str, int | None], checks_ok: bool) -> dict[str, Any]:
     """The highest level of RULES.md section 2.1 that the evidence files show; each
-    stage's evidence is read from the run id that status.jsonl gives for it."""
+    stage's evidence is read from the run id that status.jsonl gives for it. The key
+    prompt_audit_result holds the result line of prompt_audit.txt."""
     run_ids = {line.get("stage"): line.get("run_id") for line in _jsonl(folder / "status.jsonl")}
     evidence: dict[str, Any] = {"run_ids": {stage: run_ids.get(stage) for stage in RUN_ID_STAGES}}
+    audit_result = prompt_audit_result(folder)
 
     def done(level: str | None) -> dict[str, Any]:
-        return {"format": "c-r-level-1", "level": level, "evidence": evidence, "written": utc()}
+        return {
+            "format": "c-r-level-1",
+            "level": level,
+            "evidence": evidence,
+            "prompt_audit_result": audit_result,
+            "written": utc(),
+        }
 
     def result(stage: str, name: str) -> Path | None:
         run_id = run_ids.get(stage)
