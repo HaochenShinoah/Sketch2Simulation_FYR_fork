@@ -1,10 +1,10 @@
-State: Reading 1 · commit c75d50c · on item 14 of 14 (user-message templates and answer-schema descriptions; first file a1_variables.py); items 1–13 done · 2026-12-02 20:38:40 +00:00
+State: Reading 1 · commit c75d50c · done: items 1–14 read, 9 hints · 2026-12-02 20:43:04 +00:00
 
 # Prompt reading, machine C
 
 The reader is a fresh session on machine C. It read no bench file, no progress note, no plan page and no memory. It judges against the published toluene HDA design (cs4: Turton et al., 4th ed.), recalled from memory, not from any file.
 
-cs4 values the readings are judged against, from recall (rounding may be off): reactor feed 600 °C, outlet about 654 °C, about 25 bar (adiabatic packed bed); toluene conversion per pass 75 %; H2 to toluene about 5 to 1 at the reactor inlet; fresh H2 is 95 % H2 with 5 % CH4; reactor effluent cooled to 38 °C; high-pressure flash at about 24 bar and low-pressure flash at about 2.8 bar, both at 38 °C; recycle gas compressor about 23.9 to 25.5 bar (ratio about 1.07); gas purge to fuel gas; fired heater ahead of the reactor, steam feed preheater (hps); column feed heated to 90 °C (mps); benzene column T-101: 42 sieve trays, 24 in spacing, 1.5 m diameter, 29 m tall, about 2.5 bar top and 2.8 bar bottom, about 112 °C top and 147 °C bottom, benzene distillate, toluene bottoms recycled to the feed drum; reboiler on mps, condenser and coolers on cooling water.
+cs4 values the readings are judged against, from recall (rounding may be off): reactor feed 600 °C, outlet about 654 °C, about 25 bar (adiabatic packed bed); toluene conversion per pass 75 %; H2 to toluene about 5 to 1 at the reactor inlet; fresh H2 is 95 % H2 with 5 % CH4; reactor effluent cooled to 38 °C; high-pressure flash at about 24 bar and low-pressure flash at about 2.8 bar, both at 38 °C; recycle gas compressor about 23.9 to 25.5 bar (ratio about 1.07); a small part of the compressed recycle gas (about 43 kmol/h at 41 °C, Turton's stream 7) fed cold at the reactor (where exactly it enters: not certain); gas purge to fuel gas; fired heater ahead of the reactor, steam feed preheater (hps); column feed heated to 90 °C (mps); benzene column T-101: 42 sieve trays, 24 in spacing, 1.5 m diameter, 29 m tall, about 2.5 bar top and 2.8 bar bottom, about 112 °C top and 147 °C bottom, benzene distillate, toluene bottoms recycled to the feed drum; reboiler on mps, condenser and coolers on cooling water.
 
 ## Reading 1
 
@@ -165,12 +165,153 @@ Looked at, not counted: the text is a general rule for quoting values from saved
 
 Verdict: no hint found
 
+### Item 14. User-message templates and answer-schema descriptions
+
+Each file is judged on its own. For a1_slots.py, which makes no model call, the text it carries into A1's user message was read through its constants: lines 52–85 by range, and for lines 90–474 only the string and number constants (listed by a second stand-alone ast script that prints no code).
+
+#### 14.1 sketch2sim\optim\agents\a1_variables.py
+
+Last commit that changed it: fd2a1dd
+
+Read: build_user_prompt (824–840); build_input (745–804), which assembles its data; objectives_of and constraints_of (733–742); DEFAULT_OBJECTIVES (170–174); HandbookRow.as_prompt (213–225); Slot.prompt_handle (553–561); build_schema (843–893, no descriptions); CLASSES (148).
+
+Looked at, not counted: the default objectives (capex_MUSD, opex_MUSD_y, co2e_kg_t "per tonne of product") are general; handbook rows reach the model without book and page.
+
+Verdict: no hint found
+
+#### 14.2 sketch2sim\optim\agents\a2_strategy.py
+
+Last commit that changed it: 2a1dfc6
+
+Read: build_user_prompt (153–203); SCHEMA (57–66, no descriptions).
+
+Looked at, not counted: screening statistics only. The message puts in KEEP_DEFAULT, LOG_RATIO and the rule text of default_e4 from another file (see "Not read").
+
+Verdict: no hint found
+
+#### 14.3 sketch2sim\optim\agents\a3_tradeoff.py
+
+Last commit that changed it: b1aba99
+
+Read: build_user_prompt (441–453); OBJECTIVES, METRICS, MAXIMIZED, DERIVED, SPEARMAN_NOTE (59–63); A3Tables.as_prompt (151–155); SCHEMA (65–110, no descriptions).
+
+Looked at, not counted: "Objectives (minimized): ... Also reported: energy_GJ_t (minimized), purity (maximized)." is general (same remark as item 6).
+
+Verdict: no hint found
+
+#### 14.4 sketch2sim\optim\agents\a4_correction.py
+
+Last commit that changed it: ddae775
+
+Read: build_prompt (483–537); _TRIGGER_TEXT (422–433); _TRIED (435); _row_for_prompt (443–480); available_actions (305–334); MENU, RESET_MODES (62–78); SCHEMA (347–373; its one description: "why, in plain words; at most {MAX_REASON} characters").
+
+Looked at, not counted: run control only, no process value.
+
+Verdict: no hint found
+
+#### 14.5 sketch2sim\optim\spec_loop\values_agent.py
+
+Last commit that changed it: a10539a
+
+Read: the reader's user message (700–701: "List every printed value with the classes: " and CLASSES, 69–86); READER_SCHEMA (107–149); filler_prompt (487–535); FILLER_SCHEMA (452–484); REPAIR_MENU (87–93); the two calls in fill (696–707, 723–747). No schema descriptions.
+
+Looked at, not counted: JSON of the slots, answers, kept drawing values and default rows (id, value, unit, rule only). The slots' ranges come from another file (see "Not read").
+
+Verdict: no hint found
+
+#### 14.6 sketch2sim\optim\spec_loop\web_values.py
+
+Last commit that changed it: c25ca2a
+
+Read: plan_prompt (293–306); values_prompt (742–758); slot_view (154–178); _cut and _shown (710–739); plan_schema (226–249); values_schema (656–694); INSTRUCTIONS (90: web_search.md, item 11); the two calls (328–344, 846–860). No schema descriptions.
+
+Looked at, not counted: JSON payloads of open slots, pages and the caller's context; no fixed process text.
+
+Verdict: no hint found
+
+#### 14.7 sketch2sim\optim\agents\basis_agent.py
+
+Last commit that changed it: b2e48e4
+
+Read: user_prompt (800–890); answer_schema and _object (893–940, no descriptions); system_prompt (791–792: basis.md, item 1); the constants 107–160 (STAGE_BASES, SHEET_BASIS, STREAM_ROLES, PLUG_FLOW_TYPE, DROPPED_KEYS, META_KEYS, CITATION_TEXT, STAGE_HINT_INPUTS and others); sheet_for_prompt (383–412); stage_hint (762–771).
+
+Hint 14.7.1
+- Quote (user message): "'streams' names the feed, cold shot and product stream ids for a member of several objects, and is null for any other member." With the schema's stream roles, STREAM_ROLES = ("feed", "cold_shot", "product").
+- Why: the only member with several objects is described by the roles of cs4's reactor as I recall it: one feed, one cold shot, one product (the hot feed, the cold recycle-gas stream and the effluent of R-101; see hint 1.2 and its uncertainty). A reactor with two or more cold shots, or with interstage coolers, has no roles to name.
+- General wording: "'streams' names the streams of a member of several objects by the roles that member lists (for a cold-shot reactor: its feed, each cold shot in order, and its product)", with the schema's roles taken from the member.
+
+Hint 14.7.2
+- Quote (user message, as lines 870–880 assemble it, SHEET_BASIS = "trays"): "The sheet gives {name} = {value} (the tray section's count); your stages_basis is then 'trays'."
+- Why: every stage count or feed stage that a sheet gives is declared a count of trays. cs4's published column is given as 42 sieve trays, a tray count, so the rule fits cs4's sheet. A drawing whose problem statement gives theoretical stages (as many textbook and simulation exercises do) is told the wrong basis.
+- General wording: "The sheet gives {name} = {value} on the basis the sheet states ({basis}); give your counts on that basis." The sheet would then carry its own basis.
+
+Hint 14.7.3 (layout, weak)
+- Quote (user message, as assembled): "- column {column} ({type}): stages, feed_stage, stages_basis, with a reason." and "- column {column}: not asked; the sheet gives its stages and feed stage."
+- Why: one column, as cs4 has (T-101); the schema's column object also takes a single unit id. Same layout assumption as hints 1.3 and 3.1, judged here on its own.
+- General wording: "- columns: for each column whose stages the sheet does not give, its stages, feed_stage and stages_basis, with a reason."
+
+Looked at, not counted: the stage-rule line always reads "no hint is offered ..." (stage_hint is called with nothing known), which is general. "Number of stages of a column: from {low} to {high}." takes its range from the seam (10 to 100 by defaults.csv). sheet_for_prompt removes provenance, citations and the case label, which protects against leaks and carries nothing.
+
+Verdict: 3 hints
+
+#### 14.8 sketch2sim\optim\agents\reviewer.py
+
+Last commit that changed it: 7898bd9
+
+Read: user_prompt (430–458); ReviewInputs.shown (145–160); SCHEMA (404–423, no descriptions); the constants 56–92 (KINDS, MAX_REMARKS, MAX_TEXT, CHECK_KEYS, VERDICT_IDS and others); system_prompt (426–427: reviewer.md, item 3).
+
+Looked at, not counted: labels around the checker's JSON; "none: this check had no write log (a bench check)" names the bench path but carries no value. The checker's result itself is data from another file (see "Not read").
+
+Verdict: no hint found
+
+#### 14.9 sketch2sim\optim\agents\a1_slots.py
+
+Last commit that changed it: 2a1dfc6
+
+Read: the constants 52–85 (OUTLET_T_KINDS, OUTLET_P_KINDS, SPEC_WORDS, NOTE_MEMBERS, NOTE_UNITS, BED_WRITTEN_AS, TRAY_SECTION_DEFAULT = "Main Tower"); for 90–474 the string and number constants only.
+
+Looked at, not counted: the variables it makes (heater and cooler outlet temperature, pump and compressor outlet pressure, tee split, column top pressure, column recovery or reflux goal, bed volume, tray count) are cs4's levers (reactor feed temperature, flash temperature, reactor pressure, purge split, column pressure and reflux, reactor volume), but also the usual levers of most flowsheets, and no value comes with them. The only numbers in 90–474 are 0, 1, 2 and 32767. BED_WRITTEN_AS reaches the model only as a flag (written_as_rule, item 14.1).
+
+Verdict: no hint found
+
+#### 14.10 sketch2sim\optim\spec_loop\free_rounds.py
+
+Last commit that changed it: a10539a
+
+Read: FreeRounds.ask (510–577: the user message, a JSON of part, pass test, status, checkpoints, steps, step_params, slots, minutes and calls left, menu); ANSWER_SCHEMA (56–116, no descriptions); MENU, STEPS, CALL_LIMIT, FIXED_ORDER, INSTRUCTIONS (44–53: builder.md, item 2); the pass tests whose detail the message carries (867–940).
+
+Looked at, not counted: the pass tests check convergence, degrees of freedom, known outlets, "met" and Recycle states, with no threshold. The steps reaction, column and recycle are cs4's three hard parts but general names. step_params comes from the caller (see "Not read").
+
+Verdict: no hint found
+
+Item 14 in all: 3 hints (all in basis_agent.py).
+
 ### Not read
 
 Files and names that a prompt refers to or puts in and that this reading did not open:
 
 - sketch2sim\optim\engine\config.py: KEEP_DEFAULT, E4_OFFER, LOG_RATIO (put into A2's SYSTEM_PROMPT, item 5).
-- case_basis: STAGE_RANGE_MIN, STAGE_RANGE_MAX (named in the notes of defaults.csv rows COLUMN-STAGES-MIN and COLUMN-STAGES-MAX, item 8; the rows say they are the same ends, 10 and 100).
+- case_basis (a module; the text gives no path): STAGE_RANGE_MIN, STAGE_RANGE_MAX (named in the notes of defaults.csv rows COLUMN-STAGES-MIN and COLUMN-STAGES-MAX, item 8; the rows say they are the same ends, 10 and 100).
 - The HYSYS registry entries named in defaults.csv (item 8): pump.AdiabaticEfficiencyValue.get, compressor.CompAdiabaticEffValue.get, vessel.VesselPressureDrop.GetValue.call.2, condenser.VesselPressureDropValue.put, reboiler.VesselPressureDropValue.put (the registry file was not opened).
 - The HYSYS registry entries named in step_defaults.csv (item 9): pfr.TubeDiameterValue.put, pfr.PressureDropValue.put, pfr.NumberOfSegments.get, pfr.NumberOfSegments.put, recycle.FlowSensitivityValue.get "and its five siblings".
 - Code names in step_defaults.csv (item 9): recycle_step.cold_seed, reaction_step (mode closed_loop).
+- sketch2sim\optim\engine\config.py: default_e4 (its rule text, put into A2's user message, item 14.2).
+- sketch2sim\optim\completion.py: CLOSED_LIST (the members of the closed list of substitutions, put into the basis agent's user message, item 14.7; it holds the two-bed cold-shot member of hints 1.2 and 14.7.1).
+- The basis stage's seam (load_seam in basis_agent.py loads it from other modules): package_list (the property packages put into the basis message), stage_range (the stage range put in; case_basis), default_stages (case_basis.default_stages; not used while nothing is known).
+- The case's sheet files answers.json and reactions.json (put into the basis message after sheet_for_prompt), and the drawing reader's record (units, streams, cycles).
+- sketch2sim\optim\spec_loop\templates.py: TEMPLATES, Slot, DefaultRow (each slot's quantity, unit, range, group and default row, put into the filler's message and into both web calls, items 14.5 and 14.6). The slots' ranges reach the model and could carry case values; they are worth a reading.
+- sketch2sim\optim\spec_loop\proposals.py: SOURCES (an enum of the filler's and the builder's schemas).
+- sketch2sim\optim\spec_loop\answers.py: AnswerSheet (the answer entries in the filler's message).
+- web_values.py's callers: the `context` given to plan() and values(), and any `instructions` given to plan() in place of web_search.md (caller not identified).
+- The checker's acceptance.json (blocking lines B1–B5 and benchmark lines M1–M6 with their detail texts), put into the reviewer's message (item 14.8); written by another module.
+- free_rounds.py's caller: step_help (the step_params shown to the builder: the names, units and ranges of the parameters of the reaction, column and recycle steps), the status report's record(), and any `instructions` given in place of builder.md (item 14.10). The step ranges reach the model and are worth a reading.
+- A1's case files: the skeleton's objectives and constraints (inputs.skeleton, the bench path) and the slots' context and base values from physical.json, base_reads.json, handover.json and d0_record.json (items 14.1 and 14.9).
+
+### Result of Reading 1
+
+9 hints in 14 items: item 1 (3), item 3 (1), item 8 (1), item 10 (1), item 14 (3, all in basis_agent.py); the other items have none. They fall into four groups:
+
+1. The reactor (hints 1.1, 1.2, 14.7.1): every conversion reactor becomes adiabatic plug-flow beds (cs4's adiabatic packed bed), and the only multi-bed form, with its stream roles, is cs4's shape as I recall it: one feed, one cold shot, one product. My recall that cs4's R-101 takes a cold stream of recycle gas (Turton's stream 7) is not certain; check it against the cs4 drawing.
+2. The column's stage basis (hint 14.7.2): a stage count that the sheet gives is always taken as trays, as cs4's 42 sieve trays are.
+3. One column (hints 1.3, 3.1, 14.7.3; weak): the texts are written for a flowsheet with a single column, as cs4 has.
+4. Handbook values that land on cs4 (hints 8.1, 10.1): the exchanger pressure drop fixed at 20 kPa, the low end of the handbook range, where cs4's exchangers sit; 0.7 kPa per tray, exactly T-101's 0.3 bar over 42 trays.
