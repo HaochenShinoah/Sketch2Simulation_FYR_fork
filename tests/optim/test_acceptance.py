@@ -3,6 +3,7 @@ ACCEPTANCE.md). No HYSYS; every name and number is made up."""
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import json
 from pathlib import Path
@@ -11,6 +12,9 @@ import pytest
 
 from sketch2sim.optim import acceptance as ac
 from sketch2sim.optim import gate
+
+from . import fake_hysys as fake
+from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
 
 # -- one made-up flowsheet: pump, heater, mixer, a substituted reactor, a column, a Recycle --
 
@@ -411,6 +415,8 @@ class StandInReader:
         return dict(self.weights), "stand-in member"
 
     def save_reopen(self, path):
+        if isinstance(self.reopen_error, BaseException):
+            raise self.reopen_error
         if self.reopen_error:
             raise RuntimeError(self.reopen_error)
         Path(path).write_bytes(b"saved case")
@@ -511,20 +517,38 @@ def gate_args(tmp_path, run, answers, *extra):
 
 
 class StandInRegistry:
-    """A registry that verifies only ``verified`` (the checker calls ``check`` alone)."""
+    """A registry that verifies only ``verified``; ``ids`` gives an entry another id."""
 
-    def __init__(self, verified):
-        self.verified = set(verified)
+    def __init__(self, verified, ids=None):
+        self.verified, self.ids = set(verified), dict(ids or {})
 
     def check(self, uses):
         return [f"{k}.{m} ({a}) is not verified: not recorded" for k, m, a in uses
                 if (k, m, a) not in self.verified]
 
+    def require_verified(self, kind, member, access):
+        import types
 
-def stand_in_registry(monkeypatch, verified):
+        if (kind, member, access) not in self.verified:
+            raise LookupError(f"{kind}.{member} ({access}) is not verified")
+        return [types.SimpleNamespace(id=self.ids.get((kind, member, access), f"{kind}.{member}.{access}"))]
+
+
+def stand_in_registry(monkeypatch, verified, ids=None):
     from sketch2sim.optim.hysys import com_facts
 
-    monkeypatch.setattr(com_facts, "load_registry", lambda *a, **k: StandInRegistry(verified))
+    monkeypatch.setattr(com_facts, "load_registry", lambda *a, **k: StandInRegistry(verified, ids))
+
+
+def forbid_real_session(monkeypatch):
+    """A test of the live path that must stop before HYSYS fails here if it does not."""
+    from sketch2sim.optim import hysys
+
+    class NoSession:
+        def __init__(self, *args, **kwargs):
+            raise AssertionError("the command reached a real HYSYS session")
+
+    monkeypatch.setattr(hysys, "HysysSession", NoSession)
 
 
 def test_the_weights_member_is_probe_20s_and_its_path_is_checked_in_this_tree_s_registry():
@@ -532,17 +556,40 @@ def test_the_weights_member_is_probe_20s_and_its_path_is_checked_in_this_tree_s_
 
     assert ac.MOLECULAR_WEIGHT_MEMBER == ("component", "MolecularWeightValue", "get")
     assert ac.MOLECULAR_WEIGHT_PATH[-1] == ac.MOLECULAR_WEIGHT_MEMBER
-    assert ac.MOLECULAR_WEIGHTS_SOURCE == "component.MolecularWeightValue.get"
     registry = load_registry()
     assert registry.is_verified("simulation_case", "BasisManager", "get")
     assert registry.is_verified("basis_manager", "FluidPackages.Item", "get")
     problems = ac.weights_unverified(registry)
-    if registry.find("component", "MolecularWeightValue", "get"):
-        assert problems == []  # a tree with probe 20's entries (sprint/int-gen-1)
+    if registry.find("component", "MolecularWeightValue", "get"):  # a tree with probe 20's entries
+        assert problems == []
+        assert ac.weights_source(registry) == "component.MolecularWeightValue.get"
     else:  # a tree without them (a stream's branch): the command refuses before HYSYS
         assert [p.split(" ")[0] for p in problems] == [
             "fluid_package.Components.Item", "component.MolecularWeightValue"
         ]
+
+
+def test_the_source_is_the_registry_s_own_id_of_the_verified_entry():
+    suffixed = {ac.MOLECULAR_WEIGHT_MEMBER: "component.MolecularWeightValue.get.2"}
+    assert ac.weights_source(StandInRegistry(ac.MOLECULAR_WEIGHT_PATH, suffixed)) == (
+        "component.MolecularWeightValue.get.2"
+    )
+
+
+def test_an_unreadable_registry_is_a_refusal_not_a_traceback(tmp_path, capsys, monkeypatch):
+    from sketch2sim.optim.hysys import com_facts
+
+    run, answers = chain_folder(tmp_path)
+    forbid_real_session(monkeypatch)
+
+    def unreadable(*args, **kwargs):
+        raise com_facts.RegistryError("a probe id the loader does not know")
+
+    monkeypatch.setattr(com_facts, "load_registry", unreadable)
+    assert ac.main(gate_args(tmp_path, run, answers)) == ac.EXIT_REFUSED
+    out = capsys.readouterr().out
+    assert "refused: molecular weights not verified: the registry cannot be read: RegistryError" in out
+    assert not (run / "accept").exists() and not (tmp_path / "logs" / "notes_A").exists()
 
 
 def test_weights_unverified_names_each_member_of_the_path_that_the_registry_lacks():
@@ -559,6 +606,7 @@ def test_the_command_refuses_before_hysys_while_the_weights_are_not_verified(
 ):
     run, answers = chain_folder(tmp_path)
     stand_in_registry(monkeypatch, ac.MOLECULAR_WEIGHT_PATH[:3])
+    forbid_real_session(monkeypatch)
     assert ac.main(gate_args(tmp_path, run, answers)) == ac.EXIT_REFUSED
     out = capsys.readouterr().out
     assert "refused: molecular weights not verified: component.MolecularWeightValue (get)" in out
@@ -570,6 +618,7 @@ def test_with_the_weights_path_verified_the_command_goes_on_to_its_other_checks(
 ):
     run, answers = chain_folder(tmp_path)
     stand_in_registry(monkeypatch, ac.MOLECULAR_WEIGHT_PATH)
+    forbid_real_session(monkeypatch)
     for built in (run / "loop").rglob("built.hsc"):
         built.unlink()  # so the command stops at its inputs, before the light gate
     assert ac.main(gate_args(tmp_path, run, answers)) == ac.EXIT_REFUSED
@@ -579,100 +628,166 @@ def test_with_the_weights_path_verified_the_command_goes_on_to_its_other_checks(
 
 
 class FakeComponent:
-    def __init__(self, value):
-        self.value = value
+    def __init__(self, value, session):
+        self.value, self.session = value, session
 
     @property
     def MolecularWeightValue(self):
-        if isinstance(self.value, Exception):
+        assert self.session.inside, "a weight read outside the session's deadline"
+        if isinstance(self.value, BaseException):
             raise self.value
         return self.value
 
 
-class FakeFluidPackages:
-    def __init__(self, table):
-        self.table, self.asked = table, []
-
-    def Item(self, index):
-        assert index == 0
-        return self
-
-    @property
-    def Components(self):
-        return self
-
-    def Item_component(self, name):
-        self.asked.append(name)
-        if name not in self.table:
-            raise RuntimeError(f"no component {name!r}")  # what a COM error stands for
-        return FakeComponent(self.table[name])
-
-
 class FakeWeightSession:
-    """The members of the path, and the session's deadline, as the live reader uses them."""
+    """The path ``case.BasisManager.FluidPackages.Item(0).Components.Item(name)
+    .MolecularWeightValue`` and the session's deadline, as the live reader uses them.
+    ``table``: each component's value (or the error its member raises); a name not in it
+    is refused as HYSYS refuses a name it lacks (a plain COM error); ``item_errors``: the
+    error that ``Item`` raises for a name; ``deadline_error``: what the deadline raises as
+    its block ends (a timeout after its kill)."""
 
-    def __init__(self, table):
+    def __init__(self, table, *, item_errors=None, deadline_error=None):
         import types
 
-        packages = FakeFluidPackages(table)
-        components = types.SimpleNamespace(Item=packages.Item_component)
-        package = types.SimpleNamespace(Components=components)
-        self.packages = packages
+        self.table, self.item_errors = dict(table), dict(item_errors or {})
+        self.deadline_error = deadline_error
+        self.asked, self.deadlines, self.inside = [], [], False
+        package = types.SimpleNamespace(Components=types.SimpleNamespace(Item=self._item))
         self.case = types.SimpleNamespace(
             BasisManager=types.SimpleNamespace(
                 FluidPackages=types.SimpleNamespace(Item=lambda i: package if i == 0 else None)
             )
         )
-        self.deadlines = []
 
+    def _item(self, name):
+        assert self.inside, "a component read outside the session's deadline"
+        self.asked.append(name)
+        if name in self.item_errors:
+            raise self.item_errors[name]
+        if name not in self.table:
+            raise fake.FakeComError(fake.E_INVALIDARG)
+        return FakeComponent(self.table[name], self)
+
+    @contextlib.contextmanager
     def deadline(self, seconds):
-        import contextlib
-
         self.deadlines.append(seconds)
-        return contextlib.nullcontext()
+        self.inside = True
+        try:
+            yield
+        finally:
+            self.inside = False
+        if self.deadline_error is not None:
+            raise self.deadline_error
 
 
-def live_reader(session, **kwargs):
+def live_reader(session, monkeypatch, **kwargs):
+    stand_in_registry(monkeypatch, ac.MOLECULAR_WEIGHT_PATH)
     plan = ac.lookup_plan_for(places(), [])
     return ac.LiveReader(session, places(), plan, **kwargs)
 
 
-def test_the_live_reader_reads_each_weight_through_the_verified_path_under_the_deadline():
+def test_the_live_reader_reads_each_weight_through_the_verified_path_inside_the_deadline(monkeypatch):
     session = FakeWeightSession({"Comp-A": 40.0, "Comp-B": 60.0})
-    weights, source = live_reader(session, read_s=7.0).molecular_weights(["Comp-A", "Comp-B"])
+    reader = live_reader(session, monkeypatch, read_s=7.0)
+    weights, source = reader.molecular_weights(["Comp-A", "Comp-B"])
     assert weights == {"Comp-A": 40.0, "Comp-B": 60.0}
-    assert source == "component.MolecularWeightValue.get"
-    assert session.packages.asked == ["Comp-A", "Comp-B"] and session.deadlines == [7.0]
+    assert source == "component.MolecularWeightValue.get"  # the registry entry's id
+    assert session.asked == ["Comp-A", "Comp-B"] and session.deadlines == [7.0]
+
+
+def test_the_live_reader_refuses_on_its_own_while_the_registry_lacks_the_path(monkeypatch):
+    session = FakeWeightSession({"Comp-A": 40.0})
+    reader = live_reader(session, monkeypatch)
+    stand_in_registry(monkeypatch, ac.MOLECULAR_WEIGHT_PATH[:3])
+    with pytest.raises(ac.AcceptanceError, match="molecular weights not verified: component.MolecularWeightValue"):
+        reader.molecular_weights(["Comp-A"])
+    assert session.asked == [] and session.deadlines == []
 
 
 @pytest.mark.parametrize(
     "value",
-    [RuntimeError("E_FAIL"), -32767.0, 0.0, float("nan"), float("inf"), "not a number", None],
-    ids=["raises", "empty", "zero", "nan", "inf", "text", "none"],
+    [-32767.0, 0.0, float("nan"), float("inf"), "not a number", None],
+    ids=["empty", "zero", "nan", "inf", "text", "none"],
 )
-def test_a_weight_that_is_not_read_is_left_out_and_the_claim_then_mismatches(value):
+def test_a_value_that_is_no_weight_is_left_out_and_the_claim_then_mismatches(value, monkeypatch):
     session = FakeWeightSession({"Comp-A": 40.0, "Comp-B": value})
-    weights, _ = live_reader(session).molecular_weights(["Comp-A", "Comp-B"])
+    weights, _ = live_reader(session, monkeypatch).molecular_weights(["Comp-A", "Comp-B"])
     assert weights == {"Comp-A": 40.0}
     assert ac.weight_problems(claim(), weights) == [
         "molecular weight of 'Comp-B': not read from HYSYS"
     ]
 
 
-def test_a_component_the_package_does_not_hold_is_left_out():
-    session = FakeWeightSession({"Comp-A": 40.0})
-    weights, _ = live_reader(session).molecular_weights(["Comp-A", "Comp-B"])
-    assert weights == {"Comp-A": 40.0} and session.packages.asked == ["Comp-A", "Comp-B"]
+def test_a_component_the_package_does_not_hold_is_left_out(monkeypatch):
+    session = FakeWeightSession({"Comp-A": 40.0})  # Comp-B: a plain COM refusal of Item
+    weights, _ = live_reader(session, monkeypatch).molecular_weights(["Comp-A", "Comp-B"])
+    assert weights == {"Comp-A": 40.0} and session.asked == ["Comp-A", "Comp-B"]
 
 
-def test_the_weights_are_not_read_once_the_wall_deadline_is_spent():
+@pytest.mark.parametrize(
+    "error",
+    [
+        fake.FakeComError(fake.RPC_S_CALL_FAILED),
+        fake.FakeComError(-2147418111),  # RPC_E_CALL_REJECTED: the server is busy
+        fake.FakeComError(fake.DISP_E_EXCEPTION, None, (0, None, None, None, 0, fake.RPC_S_SERVER_UNAVAILABLE)),
+        AttributeError("Components.Item"),
+        RuntimeError("not a COM error"),
+    ],
+    ids=["call-failed", "rejected", "scode-unavailable", "attribute", "other"],
+)
+def test_a_lost_or_busy_server_at_a_component_ends_the_check_with_no_verdict(error, monkeypatch):
+    session = FakeWeightSession({"Comp-A": 40.0, "Comp-B": 60.0}, item_errors={"Comp-B": error})
+    with pytest.raises(type(error)):
+        live_reader(session, monkeypatch).molecular_weights(["Comp-A", "Comp-B"])
+
+
+@pytest.mark.parametrize(
+    "error", [AttributeError("Item.MolecularWeightValue"), fake.FakeComError(fake.E_FAIL)], ids=["member", "com"]
+)
+def test_an_error_of_the_weight_member_ends_the_check_with_no_verdict(error, monkeypatch):
+    session = FakeWeightSession({"Comp-A": 40.0, "Comp-B": error})
+    with pytest.raises(type(error)):
+        live_reader(session, monkeypatch).molecular_weights(["Comp-A", "Comp-B"])
+
+
+def test_the_weights_are_not_read_once_the_wall_deadline_is_spent(monkeypatch):
     import time
 
     session = FakeWeightSession({"Comp-A": 40.0, "Comp-B": 60.0})
-    reader = live_reader(session, deadline_at=time.monotonic() - 1.0)
+    reader = live_reader(session, monkeypatch, deadline_at=time.monotonic() - 1.0)
     with pytest.raises(ac.CheckDeadline):
         reader.molecular_weights(["Comp-A", "Comp-B"])
-    assert session.packages.asked == [] and session.deadlines == []
+    assert session.asked == [] and session.deadlines == []
+
+
+def test_a_timeout_in_the_weights_block_ends_the_command_with_no_verdict(tmp_path, capsys, monkeypatch):
+    from sketch2sim.optim.hysys import session as hs
+
+    run, answers = chain_folder(tmp_path)
+    stand_in_registry(monkeypatch, ac.MOLECULAR_WEIGHT_PATH)
+    killed = hs.SessionTimeout("no answer within 120 s: PID 1 killed")
+    session = FakeWeightSession(dict(WEIGHTS), deadline_error=killed)
+    factory = lambda s, places_, plan: ac.LiveReader(session, places_, plan)  # noqa: E731
+    assert ac.main(gate_args(tmp_path, run, answers), reader_factory=factory) == ac.EXIT_SESSION
+    assert "session error: SessionTimeout" in capsys.readouterr().out
+    [folder] = (run / "accept").iterdir()
+    assert not (folder / "acceptance.json").exists() and session.asked == list(WEIGHTS)
+
+
+def test_a_timeout_or_a_lost_server_at_the_save_and_reopen_gives_no_verdict(tmp_path):
+    from sketch2sim.optim.hysys import session as hs
+
+    run, answers = chain_folder(tmp_path)
+    inputs = ac.find_inputs(run, answers)
+    for n, error in enumerate((hs.SessionTimeout("stand-in"), fake.FakeComError(fake.RPC_S_SERVER_UNAVAILABLE))):
+        with pytest.raises(type(error)):
+            ac.run_check(inputs=inputs, reader=StandInReader(reopen_error=error),
+                         out_dir=run / "accept" / f"x{n}", run_id=f"x{n}", bench=False, code_commit=None)
+    # HYSYS that cannot save or reopen the case itself is B5's failure: a verdict
+    code = ac.run_check(inputs=inputs, reader=StandInReader(reopen_error=fake.FakeComError(fake.E_FAIL)),
+                        out_dir=run / "accept" / "y", run_id="y", bench=False, code_commit=None)
+    assert code == ac.EXIT_NOT_ACCEPTED
 
 
 def test_the_command_under_the_light_gate_with_a_stand_in_reader(tmp_path, capsys):

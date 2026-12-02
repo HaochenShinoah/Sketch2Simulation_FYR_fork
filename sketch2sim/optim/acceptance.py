@@ -55,7 +55,6 @@ __all__ = [
     "FORMAT",
     "MOLECULAR_WEIGHT_MEMBER",
     "MOLECULAR_WEIGHT_PATH",
-    "MOLECULAR_WEIGHTS_SOURCE",
     "CaseReader",
     "ChainInputs",
     "Line",
@@ -106,9 +105,17 @@ the package's component by the name HYSYS stores, then the weight. The command r
 before any HYSYS start (exit 2, "molecular weights not verified") while the registry of the
 tree it runs from does not hold a verified entry for each of them (:func:`weights_unverified`)."""
 
-MOLECULAR_WEIGHTS_SOURCE = ".".join(MOLECULAR_WEIGHT_MEMBER)
-"""The registry id of the member, written as ``inputs.molecular_weights_source``
-(ACCEPTANCE.md, section 5)."""
+SESSION_GONE_HRESULTS: frozenset[int] = frozenset(
+    {
+        -2147023170,  # RPC_S_CALL_FAILED
+        -2147023174,  # RPC_S_SERVER_UNAVAILABLE
+        -2147417848,  # RPC_E_DISCONNECTED
+        -2147418111,  # RPC_E_CALL_REJECTED
+        -2147417846,  # RPC_E_SERVERCALL_RETRYLATER
+    }
+)
+"""COM's codes of a server that has gone or does not answer now. A read that raises one of
+them says nothing about the case: the check ends with no verdict."""
 
 MW_NOT_VERIFIED = "molecular weights not verified"
 MISMATCH = "gate_inputs_mismatch"
@@ -492,15 +499,50 @@ def claim_problems(claim: gate.GateInputs, places: Places) -> list[str]:
     return problems
 
 
+def tree_registry() -> Any:
+    """The registry of the tree this module runs from; :class:`AcceptanceError` (exit 2,
+    no traceback) when it cannot be read."""
+    from sketch2sim.optim.hysys.com_facts import load_registry
+
+    try:
+        return load_registry()
+    except Exception as error:  # noqa: BLE001 - RegistryError, OSError, a JSON error
+        raise AcceptanceError(
+            f"{MW_NOT_VERIFIED}: the registry cannot be read: {type(error).__name__}: {error}"
+        ) from None
+
+
 def weights_unverified(registry: Any = None) -> list[str]:
     """One line for each member of :data:`MOLECULAR_WEIGHT_PATH` that no verified entry of
     the registry covers (the registry of the tree this module runs from when None). The
     command reads no weight, and starts no HYSYS, while this list is not empty."""
-    if registry is None:
-        from sketch2sim.optim.hysys.com_facts import load_registry
-
-        registry = load_registry()
+    registry = tree_registry() if registry is None else registry
     return list(registry.check(MOLECULAR_WEIGHT_PATH))
+
+
+def weights_source(registry: Any = None) -> str:
+    """The id of the registry's verified entry of :data:`MOLECULAR_WEIGHT_MEMBER`, written
+    as ``inputs.molecular_weights_source`` (ACCEPTANCE.md, section 5)."""
+    registry = tree_registry() if registry is None else registry
+    return str(registry.require_verified(*MOLECULAR_WEIGHT_MEMBER)[0].id)
+
+
+def session_failure(error: BaseException) -> bool:
+    """True for a COM error whose HRESULT, or HYSYS's own code in its ``excepinfo``, says
+    that the server has gone or does not answer now (:data:`SESSION_GONE_HRESULTS`)."""
+    info = getattr(error, "excepinfo", None)
+    scode = info[5] if isinstance(info, tuple) and len(info) > 5 else None
+    return getattr(error, "hresult", None) in SESSION_GONE_HRESULTS or scode in SESSION_GONE_HRESULTS
+
+
+def no_verdict(error: BaseException) -> bool:
+    """True when ``error`` says nothing about the case: a ``SessionError`` of the session (a
+    timeout among them: the deadline killed its HYSYS) or a COM error of a lost server."""
+    try:
+        from sketch2sim.optim.hysys.session import SessionError
+    except ImportError:  # pragma: no cover - the session module is part of this tree
+        return session_failure(error)
+    return isinstance(error, SessionError) or session_failure(error)
 
 
 def weight_problems(claim: gate.GateInputs, weights: Mapping[str, float]) -> list[str]:
@@ -1041,21 +1083,37 @@ class LiveReader:
 
     def molecular_weights(self, components: Sequence[str]) -> tuple[dict[str, float], str]:
         """Each component's weight, read through :data:`MOLECULAR_WEIGHT_PATH` by the name
-        that the D0 record gives (the name HYSYS stores), under the session's deadline. A
-        weight whose read raises, or that is not a finite number above 0 (HYSYS's empty
-        value, -32767, among them), is left out: the claim's check then names it "not read
-        from HYSYS" (:func:`weight_problems`)."""
+        that the D0 record gives (the name HYSYS stores), under the session's deadline, and
+        the registry id of the member. It refuses (exit 2) while the tree's registry lacks a
+        verified member of the path. Left out, so that the claim's check names it "not read
+        from HYSYS" (:func:`weight_problems`): a component that the package does not hold
+        (a COM error of ``Components.Item`` that names no lost server) and a value that is
+        not a finite number above 0 (HYSYS's empty value, -32767, among them). Any other
+        error (a lost or busy server, a missing member, the deadline) ends the check with
+        no verdict."""
+        registry = tree_registry()
+        unverified = weights_unverified(registry)
+        if unverified:
+            raise AcceptanceError(f"{MW_NOT_VERIFIED}: " + "; ".join(unverified))
+        source = weights_source(registry)
         weights: dict[str, float] = {}
         with self.session.deadline(seconds_left(self.deadline_at, self.read_s)):
             package = self.session.case.BasisManager.FluidPackages.Item(0)
             for name in components:
                 try:
-                    value = float(package.Components.Item(name).MolecularWeightValue)
-                except Exception:  # noqa: BLE001 - a COM error or a value that is no number
-                    continue  # a killed HYSYS ends the block in the session's own timeout
-                if math.isfinite(value) and value > 0:
-                    weights[name] = value
-        return weights, MOLECULAR_WEIGHTS_SOURCE
+                    component = package.Components.Item(name)
+                except Exception as error:  # noqa: BLE001 - only a plain COM refusal is "absent"
+                    if not isinstance(getattr(error, "hresult", None), int) or session_failure(error):
+                        raise
+                    continue
+                value = component.MolecularWeightValue  # its errors end the check: no verdict
+                try:
+                    number = float(value)
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(number) and number > 0:
+                    weights[name] = number
+        return weights, source
 
     def save_reopen(self, path: Path) -> None:
         with self.session.deadline(seconds_left(self.deadline_at, self.read_s)):
@@ -1121,6 +1179,8 @@ def run_check(
     except AcceptanceError:
         raise
     except Exception as error:  # noqa: BLE001 - B5's failure is a verdict, with its reason
+        if no_verdict(error):
+            raise  # a timeout or a lost session says nothing about the case (exit 4 or 8)
         reopen_error = f"save, close and reopen failed: {type(error).__name__}: {error}"
     verdict = judge(
         places=places,
@@ -1192,8 +1252,12 @@ def main(argv: Sequence[str] | None = None, *, reader_factory: Callable[..., Any
         print("refused: --deadline-min is a number of minutes above 0")
         return EXIT_REFUSED
     if reader_factory is None:
-        unverified = weights_unverified()
-        if unverified:  # before any HYSYS start (ACCEPTANCE.md 4.3)
+        try:  # before any HYSYS start (ACCEPTANCE.md 4.3)
+            unverified = weights_unverified()
+        except AcceptanceError as error:
+            print(f"refused: {error}")
+            return EXIT_REFUSED
+        if unverified:
             print(f"refused: {MW_NOT_VERIFIED}: " + "; ".join(unverified))
             return EXIT_REFUSED
     try:
