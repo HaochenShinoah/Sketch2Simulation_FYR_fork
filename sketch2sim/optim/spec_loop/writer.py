@@ -20,8 +20,10 @@ its proposal in the log. A member that HYSYS may drop under the hold
 is never written here; it is recorded as a failed write, for the caller to write with
 the solver free. The settle poll checks its own time and leaves once the deadline has
 passed, so the session's deadline raises; when it does not, :class:`SessionTimeout` is
-raised here. A release that raises carries the :class:`WriteResult` as the error's
-``write_result``.
+raised here. A release that raises, whatever the error (a :class:`SessionError`, or a
+COM error once the wall watchdog has ended HYSYS), is logged as ``release_error`` and
+carries the :class:`WriteResult` as the error's ``write_result``, so the door logs the
+writes that were made as made.
 """
 
 from __future__ import annotations
@@ -214,7 +216,7 @@ def write_held(
             )
             error.write_result = result  # type: ignore[attr-defined]
             raise
-        except SessionError as error:
+        except Exception as error:  # SessionError, or a COM error once HYSYS is gone
             result.release_s = round(clock() - started, 3)
             log("release_error", {"error": _error(error)})
             error.write_result = result  # type: ignore[attr-defined]

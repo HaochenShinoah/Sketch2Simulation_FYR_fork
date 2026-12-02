@@ -557,12 +557,29 @@ class Watchdog:
     process, which had ended a few seconds later)."""
     KILL_POLL_S = 2.0
 
-    def _own_gone(self, session: Any, pid: int, started: int) -> bool:
+    def _own_gone(
+        self, session: Any, pid: int, started: int
+    ) -> tuple[bool, bool | None]:
+        """Kill the session's own HYSYS (the table checks its identity), then look until it
+        has ended. Returns whether it was seen to end, and the kill's result: True (ended,
+        or already gone), False (refused because its identity could not be checked, or
+        failed; logged as ``wall_kill_failed``, and the looks go on, since the process may
+        still end by itself), or None when the kill raised."""
         try:
-            session.processes.kill(pid, started)
+            killed = bool(session.processes.kill(pid, started))
         except Exception as error:  # noqa: BLE001 - counted as still running
             self.log("wall_kill_failed", error_record(error))
-            return False
+            return False, None
+        if not killed:
+            self.log(
+                "wall_kill_failed",
+                {
+                    "pid": pid,
+                    "started": started,
+                    "result": False,
+                    "why": "the kill was refused (the identity could not be checked) or failed",
+                },
+            )
         deadline = self.clock() + self.KILL_WAIT_S
         looks = 0
         while True:
@@ -571,7 +588,7 @@ class Watchdog:
                 now = census(session.processes)
             except Exception as error:  # noqa: BLE001 - counted as still running
                 self.log("wall_kill_failed", error_record(error))
-                return False
+                return False, killed
             if now.error is None:
                 if pid in now.started and now.started[pid] != started:
                     gone = True  # another process has the PID now
@@ -579,10 +596,10 @@ class Watchdog:
                     gone = pid not in now.running and pid not in now.unreadable
                 if gone:
                     self.log("wall_kill_looks", {"pid": pid, "looks": looks})
-                    return True
+                    return True, killed
             if self.clock() >= deadline:
                 self.log("wall_kill_looks", {"pid": pid, "looks": looks, "gone": False})
-                return False
+                return False, killed
             self.sleep(self.KILL_POLL_S)
 
     def _end(self) -> int:
@@ -614,8 +631,11 @@ class Watchdog:
                 }
             )
         elif pid is not None and started is not None:
-            gone = self._own_gone(session, pid, started)
-            self.log("wall_kill", {"pid": pid, "started": started, "gone": gone})
+            gone, killed = self._own_gone(session, pid, started)
+            self.log(
+                "wall_kill",
+                {"pid": pid, "started": started, "killed": killed, "gone": gone},
+            )
             if not gone:
                 left.append(
                     {
