@@ -219,7 +219,7 @@ One row per try of the minimum target (amendment 6, A-S1 item 7), written when t
 |---|---|---|---|---|---|---|
 | S1 | `runs\cs4_s1_e1` | `int-e1-1` dec296a | `P --run-folder F\runs\cs4_s1_e1 --solve-budget 1 --deadline-min 15` (A-S2's one cs4 evaluation) | 2 Dec, 02:47:37 | exit 0 at 02:48:57 (79 s): CapEx 15.14 MUSD (a number), OpEx 135.0 MUSD/y, CO2e 409.8 kg/t; hashes unchanged, marker removed, own HYSYS ended ("HYSYS runs") | none (agents off) |
 | S2 | `runs\cs4_s1_smoke` | `int-e1-1` dec296a | `P --run-folder F\runs\cs4_s1_smoke --solve-budget 5 --deadline-min 20 --hv-frame F\runs\cs4_inputs\hv_frame.json`, with cs4's two F2 sources placed in the run folder first ("HYSYS runs", S2) | 2 Dec, 02:51:58 | exit 0 at 03:05:19 (13 min): 5 search rows, stop `solve_budget`, F1 `diagnostic_before_phase1`, F2's report written; hashes unchanged, marker removed, own HYSYS ended ("HYSYS runs", S2) | none (agents off) |
-| S3 | `runs\cs4_s1_m4` | `int-e1-1` dec296a | `P --run-folder F\runs\cs4_s1_m4 --deadline-min 240 --verify-front --hv-frame F\runs\cs4_inputs\hv_frame.json` (milestone 4, the agents-off comparison arm; budget 150, Morris r 4, backbone 15 from the workbook), cs4's two F2 sources placed first | 2 Dec, about 03:10 | (running) | none (agents off) |
+| S3 | `runs\cs4_s1_m4` | `int-e1-1` dec296a | `P --run-folder F\runs\cs4_s1_m4 --deadline-min 240 --verify-front --hv-frame F\runs\cs4_inputs\hv_frame.json` (milestone 4, the agents-off comparison arm; budget 150, Morris r 4, backbone 15 from the workbook), cs4's two F2 sources placed first | 2 Dec, 03:07:27 (dry run exit 0 first; launcher PID 47288; wall deadline 07:07, then F1's re-solves; a waiter of the harness wakes A-S1 when it ends) | (running) | none (agents off) |
 
 ## Notes
 
