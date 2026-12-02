@@ -1,0 +1,228 @@
+"""Stand-in tests of ``spec_loop.column_step`` (stream B-S1, task 8): the column step on a
+recording column (the stage tests' stand-in, with goals, errors and a run). Every number
+is made up. No HYSYS, no model call."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from sketch2sim.optim.hysys.com_facts import load_registry
+from sketch2sim.optim.spec_loop import column_step as cs
+from sketch2sim.optim.spec_loop.case import CaseObjects
+from sketch2sim.optim.spec_loop.status import CasePlan, UnitPlan
+from sketch2sim.optim.spec_loop.templates import load_defaults
+from sketch2sim.optim.spec_loop.writer import Door
+
+from . import b_s1_helpers as helpers
+from .test_spec_loop_stage import _Column, _Session, _Spec
+
+NAMES = [
+    "Reflux Ratio",
+    "Distillate Rate",
+    "Ovhd Vap Rate",
+    "Reflux Rate",
+    "Btms Prod Rate",
+    "A Purity",
+    "A Recovery",
+]
+
+
+class _Goal:
+    def __init__(self):
+        self.value = None
+
+    def SetValue(self, value, unit):  # noqa: N802 - the COM name
+        self.value = float(value)
+
+    def GetValue(self, unit):  # noqa: N802 - the COM name
+        return -32767.0 if self.value is None else self.value
+
+
+class _StepSpec(_Spec):
+    def __init__(self, name, active=False):
+        super().__init__(name, active)
+        self.GoalValue, self.Goal, self.ErrorValue = None, _Goal(), 0.0
+
+
+class _StepColumn(_Column):
+    """It converges when exactly three specifications are active (a partial condenser:
+    the pair and the condenser temperature)."""
+
+    def __init__(self, names):
+        super().__init__(names)
+        self.specs = {n: _StepSpec(n, active=True) for n in names}
+        self.runs, self.CfsConverged, self.DegreesOfFreedom = 0, False, 1
+
+    def _add(self, name, kind):
+        self.added.append((name, kind))
+        self.specs[name] = _StepSpec(name)
+        return self.specs[name]
+
+    def Run(self):  # noqa: N802 - the COM name
+        self.runs += 1
+        active = [n for n, s in self.specs.items() if s.IsActive]
+        self.CfsConverged = len(active) == 3
+        self.DegreesOfFreedom = 3 - len(active)
+
+
+def _setup(names=NAMES):
+    column = _StepColumn(names)
+
+    def lookup(word, name):
+        if word == "column_flowsheet":
+            return column
+        if word == "condenser":
+            return column.condenser
+        if word == "column_specification":
+            return column.specs[name.rsplit("/", 1)[1]]
+        if word == "stream":
+            return SimpleNamespace(
+                Temperature=SimpleNamespace(IsKnown=column.CfsConverged)
+            )
+        raise LookupError(word)
+
+    case = CaseObjects(
+        CasePlan((UnitPlan("T-1 Column", "distillation", ("F",), ("D", "B")),)),
+        [],
+        {},
+        column="T-1 Column",
+        column_label="T-1",
+        spec_names={
+            "reflux_ratio": "Reflux Ratio",
+            "distillate_rate": "Distillate Rate",
+            "purity": "A Purity",
+            "recovery": "A Recovery",
+            "condenser_temperature": "Condenser Temperature",
+        },
+        partial=True,
+    )
+    events = []
+    out = Path(tempfile.mkdtemp())
+    door = Door(
+        _Session(),
+        lookup,
+        out,
+        registry=load_registry(),
+        defaults=load_defaults(),
+        log=lambda e, r: events.append((e, r)),
+        release_deadline_s=60.0,
+    )
+    return column, lookup, case, door, events, out
+
+
+PARAMS = {
+    "start_pair": ["reflux_ratio", "distillate_rate"],
+    "final_pair": ["purity", "reflux_ratio"],
+    "start_goals": {"reflux_ratio": 2.0, "distillate_rate": 100.0},
+    "condenser_temperature_C": 40.0,
+    "iteration_cap": 1000,
+}
+
+
+def test_the_step_runs_the_start_pair_then_the_final_pair():
+    column, lookup, case, door, events, out = _setup()
+    record = cs.run(
+        door, door.session, lookup, case, PARAMS, purity=0.99, ref="c-1", log=door.log
+    )
+    assert record["error"] is None and record["ok"] is True
+    result = record["result"]
+    assert result["converged"] is True and result["runs"] == 2
+    assert set(result["active"]) == {
+        "A Purity",
+        "Reflux Ratio",
+        "Condenser Temperature",
+    }
+    assert result["degrees_of_freedom"] == 0
+    assert result["products_known"] == {"D": True, "B": True}
+    assert column.runs == 2 and column.MaximumIterations == 1000
+    specs = column.specs
+    assert specs["Reflux Ratio"].GoalValue == 2.0
+    assert specs["Distillate Rate"].Goal.value == 100.0
+    assert specs["Condenser Temperature"].Goal.value == 40.0
+    assert specs["A Purity"].GoalValue == 0.99
+    lines = [
+        json.loads(x)
+        for x in (out / "write_log.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    first, last = record["write_seq"]
+    assert first == 1 and last == lines[-1]["seq"]
+    runs = [x for x in lines if x["member"] == "Run"]
+    assert [x["block"] for x in runs] == ["run the column", "run the column"]
+    assert all(x["ok"] for x in lines)
+    purity = [
+        x
+        for x in lines
+        if x["object_name"].endswith("/A Purity") and x["member"] == "GoalValue"
+    ]
+    assert purity and purity[0]["source"] == "answer"
+
+
+def test_refused_parameters_make_no_call():
+    column, lookup, case, door, events, out = _setup()
+    bad = {
+        "start_pair": ["reflux_ratio", "boil_up"],
+        "final_pair": ["purity", "recovery"],
+        "start_goals": {"reflux_ratio": -1.0},
+        "condenser_temperature_C": "warm",
+        "iteration_cap": 5,
+        "web_page": "x",
+    }
+    record = cs.run(door, door.session, lookup, case, bad, purity=0.99)
+    assert record["error"]["class"] == "refused" and record["ok"] is False
+    text = " ".join(record["error"]["problems"])
+    for part in ("start_pair", "iteration_cap", "condenser_temperature_C", "web_page"):
+        assert part in text
+    assert column.runs == 0 and not (out / "write_log.jsonl").exists()
+
+
+def test_a_final_pair_with_a_role_that_has_no_goal_is_refused():
+    column, lookup, case, door, events, out = _setup()
+    params = {**PARAMS, "final_pair": ["purity", "recovery"]}
+    problems = cs.check_params(
+        params, case=case, registry=door.registry, defaults=door.defaults, purity=0.99
+    )
+    assert any("'recovery' has no goal" in p for p in problems)
+
+
+def test_a_goal_out_of_its_range_is_refused():
+    column, lookup, case, door, events, out = _setup()
+    params = {**PARAMS, "start_goals": {"reflux_ratio": 2.0, "distillate_rate": -5.0}}
+    problems = cs.check_params(
+        params, case=case, registry=door.registry, defaults=door.defaults, purity=0.99
+    )
+    assert any(p.startswith("start_goals['distillate_rate']") for p in problems)
+
+
+def test_the_fallback_is_the_stage_rule():
+    params = cs.fallback_params(
+        flow=100.0,
+        z=0.5,
+        purity=0.99,
+        alpha=2.5,
+        case_basis=helpers.STUB_CASE_BASIS,
+        defaults=load_defaults(),
+        condenser_temperature_C=40.0,
+    )
+    assert params["start_pair"] == ["reflux_ratio", "distillate_rate"]
+    assert params["final_pair"] == ["purity", "reflux_ratio"]
+    assert params["start_goals"]["distillate_rate"] == pytest.approx(100.0 * 0.5 / 0.99)
+    assert params["iteration_cap"] == 1000 and params["condenser_temperature_C"] == 40.0
+
+
+def test_a_session_error_ends_the_step_as_fatal():
+    from sketch2sim.optim.hysys import SessionError
+
+    column, lookup, case, door, events, out = _setup()
+
+    def dead():
+        raise SessionError("HYSYS is gone")
+
+    column.Run = dead
+    record = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99)
+    assert record["ok"] is False and record["error"]["fatal"] is True
+    assert record["error"]["class"] == "SessionError"

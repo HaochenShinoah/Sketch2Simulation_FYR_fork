@@ -1,0 +1,413 @@
+"""The column step (``STRUCTURE.md`` section 8; ``BRIEF_B-S1_builder.md`` task 8).
+
+One distillation column of the case, from its start to its final specification pair, in
+the call order of the stage's own code (:func:`.stage.prepare_column`,
+:func:`.stage.start_column`, :func:`.loop.switch_pair`) and through the door
+(:class:`.writer.Door`) for every write and every run.
+
+Inputs from files (the caller's): the column, its stage count and its specifications
+from the D0 record (:class:`.case.CaseObjects`); the purity from the user sheet.
+The agent chooses (``params``, checked by :func:`check_params` before any call):
+``start_pair`` and ``final_pair`` (each one of ``templates.SPEC_PAIRS``), ``start_goals``
+(one value per role of the start pair, in its slot's unit), ``condenser_temperature_C``
+(a partial condenser only; optional) and ``iteration_cap`` (within the rows
+``COLUMN-CAP-MIN`` and ``COLUMN-CAP-MAX``). :func:`fallback_params` is the labelled rule
+(origin ``rule``): the pairs of the stage, the start goals of ``templates.start_pair``
+with ``case_basis.default_reflux``, the start cap.
+
+What the code does: with the solver free, the cap and a total condenser's type, and a
+partial condenser's temperature specification when it is missing; every specification
+off and read back; under one hold, the start pair on, every other specification off, and
+the start goals; then the column's ``Run`` (through the door's block). When it has
+solved and the final pair differs: under one hold, the final pair on with the goals that
+the start pair did not carry (the purity from the sheet), then a second run.
+
+The record (``STRUCTURE.md`` 4.6, without the caller's ``n``, ``round``, ``by`` and
+``call_id``): ``step``, ``params``, ``result`` (``converged``, ``degrees_of_freedom``,
+``active``, ``errors``, ``products_known``, and ``runs``), ``ok``, ``seconds``, ``error``
+(``refused`` with its problems and no call made; ``stop`` with its code; or the class
+and text of an error, ``fatal`` for a session error), ``write_seq`` (the first and the
+last write-log line of the step).
+"""
+
+from __future__ import annotations
+
+import math
+import time
+from collections.abc import Callable, Mapping
+from typing import Any
+
+from ..hysys import SessionError
+from .case import CONDENSER_TEMPERATURE, CaseObjects
+from .loop import active_specs, switch_pair, wanted_specs
+from .proposals import Proposal, check_proposal
+from .templates import SPEC_PAIRS, column_cap, slot
+from .writer import Door, DoorItem
+
+STEP = "column"
+PARAM_KEYS = (
+    "start_pair",
+    "final_pair",
+    "start_goals",
+    "condenser_temperature_C",
+    "iteration_cap",
+)
+GOAL_SLOTS = {
+    # the template's slot that carries each role's goal, as a start or a final goal
+    "start": {
+        "reflux_ratio": "start_reflux_ratio",
+        "distillate_rate": "start_distillate_rate",
+        "purity": "final_purity",
+        "recovery": "final_recovery",
+    },
+    "final": {
+        "reflux_ratio": "final_reflux_ratio",
+        "distillate_rate": "start_distillate_rate",
+        "purity": "final_purity",
+        "recovery": "final_recovery",
+    },
+}
+RUN_S = 120.0
+"""The deadline of one ``Run`` of the column (as ``loop.COLUMN_RUN_S``)."""
+
+
+def _pair(value: Any) -> tuple[str, str] | None:
+    if isinstance(value, (list, tuple)) and len(value) == 2:
+        pair = (str(value[0]), str(value[1]))
+        if pair in SPEC_PAIRS:
+            return pair
+    return None
+
+
+def goal_proposal(
+    case: CaseObjects,
+    role: str,
+    value: float,
+    *,
+    which: str,
+    source: str,
+    ref: str,
+) -> Proposal:
+    """The goal of one role of a pair on the column's specification of that role."""
+    tmpl = slot("distillation", GOAL_SLOTS[which][role])
+    return Proposal(
+        tmpl.object_kind,
+        f"{case.column}/{case.spec_names[role]}",
+        tmpl.member,
+        tmpl.access,
+        float(value),
+        tmpl.unit,
+        source,
+        ref,
+        f"{case.column_label}:{tmpl.name}",
+    )
+
+
+def check_params(
+    params: Mapping[str, Any],
+    *,
+    case: CaseObjects,
+    registry: Any,
+    defaults: Mapping[str, Any],
+    purity: float | None,
+) -> list[str]:
+    """The problems of the agent's parameters (empty: the step may run)."""
+    problems = [f"unknown parameter {k!r}" for k in params if k not in PARAM_KEYS]
+    start, final = _pair(params.get("start_pair")), _pair(params.get("final_pair"))
+    if start is None:
+        problems.append(f"start_pair is one of {list(SPEC_PAIRS)}")
+    if final is None:
+        problems.append(f"final_pair is one of {list(SPEC_PAIRS)}")
+    for pair in (p for p in (start, final) if p):
+        for role in pair:
+            if role not in case.spec_names:
+                problems.append(f"the column has no specification for {role!r}")
+    goals = params.get("start_goals")
+    if start is not None:
+        if not isinstance(goals, Mapping) or set(goals) != set(start):
+            problems.append(f"start_goals gives one value for each of {list(start)}")
+        else:
+            for role in start:
+                if role not in case.spec_names:
+                    continue
+                value = goals[role]
+                if not isinstance(value, (int, float)) or not math.isfinite(value):
+                    problems.append(f"start_goals[{role!r}] is a number")
+                    continue
+                p = goal_proposal(
+                    case, role, value, which="start", source="llm", ref="check"
+                )
+                tmpl = slot("distillation", GOAL_SLOTS["start"][role])
+                problems += [
+                    f"start_goals[{role!r}]: {x}"
+                    for x in check_proposal(p, registry, tmpl, defaults)
+                    if "source" not in x and "ref" not in x
+                ]
+    if start is not None and final is not None:
+        for role in final:
+            if role in start:
+                continue
+            if role == "purity" and purity is None:
+                problems.append("the final pair's purity needs the sheet's purity")
+            elif role not in ("purity",):
+                problems.append(
+                    f"the final pair's {role!r} has no goal: it is not in the start pair"
+                    " and the sheet gives none"
+                )
+    t_c = params.get("condenser_temperature_C")
+    if t_c is not None:
+        if not case.partial:
+            problems.append("condenser_temperature_C is for a partial condenser only")
+        elif not isinstance(t_c, (int, float)) or not math.isfinite(t_c):
+            problems.append("condenser_temperature_C is a number")
+        else:
+            tmpl = slot("distillation", "condenser_temperature")
+            if not (tmpl.lo <= float(t_c) <= tmpl.hi):
+                problems.append(
+                    f"condenser_temperature_C {t_c} is outside [{tmpl.lo}, {tmpl.hi}]"
+                )
+    cap = params.get("iteration_cap")
+    lo, hi = defaults["COLUMN-CAP-MIN"].value, defaults["COLUMN-CAP-MAX"].value
+    if not isinstance(cap, int) or isinstance(cap, bool) or not lo <= cap <= hi:
+        problems.append(f"iteration_cap is a whole number in [{lo:g}, {hi:g}]")
+    return problems
+
+
+def fallback_params(
+    *,
+    flow: float,
+    z: float,
+    purity: float,
+    alpha: float,
+    case_basis: Any,
+    defaults: Mapping[str, Any],
+    condenser_temperature_C: float | None = None,
+) -> dict[str, Any]:
+    """The labelled rule (origin ``rule``): the stage's pairs, the start goals of
+    ``templates.start_pair`` (D = F z / x_D; the reflux ratio by
+    ``case_basis.default_reflux``), the start cap, an answered condenser temperature."""
+    from .stage import FINAL_PAIR, START_PAIR
+    from .templates import start_pair
+
+    goals = start_pair(flow, z, purity, alpha=alpha, case_basis=case_basis)
+    params: dict[str, Any] = {
+        "start_pair": list(START_PAIR),
+        "final_pair": list(FINAL_PAIR),
+        "start_goals": {
+            "reflux_ratio": goals["reflux_ratio"],
+            "distillate_rate": goals["distillate_kgmole_h"],
+        },
+        "iteration_cap": column_cap(defaults),
+    }
+    if condenser_temperature_C is not None:
+        params["condenser_temperature_C"] = float(condenser_temperature_C)
+    return params
+
+
+def read_column(lookup: Callable[[str, str], Any], case: CaseObjects) -> dict[str, Any]:
+    """The step's ``result`` reads, each through a verified member: ``CfsConverged``,
+    ``DegreesOfFreedom``, ``ActiveSpecifications.Names``, each active specification's
+    ``ErrorValue``, and ``IsKnown`` of each product's temperature."""
+    cf = lookup("column_flowsheet", case.column)
+    out: dict[str, Any] = {}
+    for key, member in (
+        ("converged", "CfsConverged"),
+        ("degrees_of_freedom", "DegreesOfFreedom"),
+    ):
+        try:
+            out[key] = getattr(cf, member)
+        except Exception as error:  # noqa: BLE001 - kept as unread
+            out[key] = None
+            out.setdefault("read_errors", {})[member] = (
+                f"{type(error).__name__}: {error}"
+            )
+    out["converged"] = bool(out["converged"]) if out["converged"] is not None else None
+    active = list(active_specs(lookup, case.column))
+    out["active"] = active
+    errors: dict[str, float | None] = {}
+    for name in active:
+        try:
+            errors[name] = float(
+                lookup("column_specification", f"{case.column}/{name}").ErrorValue
+            )
+        except Exception:  # noqa: BLE001 - an unreadable error is None
+            errors[name] = None
+    out["errors"] = errors
+    known: dict[str, bool | None] = {}
+    for stream in case.plan.unit(case.column).products:
+        try:
+            known[stream] = bool(lookup("stream", stream).Temperature.IsKnown)
+        except Exception:  # noqa: BLE001 - an unreadable product is None
+            known[stream] = None
+    out["products_known"] = known
+    return out
+
+
+def _run(session: Any, door: Door, cf: Any, column: str, round_: int) -> None:
+    with session.deadline(RUN_S):
+        with door.block(
+            "run the column", part="column", round_=round_, by="rule"
+        ) as block:
+            block.call(
+                "run",
+                cf.Run,
+                {
+                    "object_kind": "column_flowsheet",
+                    "object_name": column,
+                    "member": "Run",
+                    "access": "call",
+                    "source": "rule",
+                    "ref": "column step",
+                },
+            )
+
+
+def run(
+    door: Door,
+    session: Any,
+    lookup: Callable[[str, str], Any],
+    case: CaseObjects,
+    params: Mapping[str, Any],
+    *,
+    purity: float | None,
+    source: str = "llm",
+    ref: str = "",
+    purity_ref: str = "product.purity",
+    round_: int = 0,
+    log: Callable[[str, dict], None] = lambda e, r: None,
+    clock: Callable[[], float] = time.monotonic,
+) -> dict[str, Any]:
+    """The step (see the module's text); returns its record."""
+    from .stage import LoopStop, prepare_column, start_column
+
+    begun, first_seq = clock(), door.seq + 1
+    record: dict[str, Any] = {
+        "step": STEP,
+        "params": dict(params),
+        "result": None,
+        "ok": False,
+        "seconds": 0.0,
+        "error": None,
+        "write_seq": None,
+    }
+    problems = check_params(
+        params,
+        case=case,
+        registry=door.registry,
+        defaults=door.defaults,
+        purity=purity,
+    )
+    if problems:
+        record["error"] = {"class": "refused", "problems": problems}
+        return record
+    start, final = _pair(params["start_pair"]), _pair(params["final_pair"])
+    assert start is not None and final is not None  # checked above
+    ref = ref or "column step"
+    try:
+        _, every = prepare_column(
+            session,
+            lookup,
+            case,
+            cap=int(params["iteration_cap"]),
+            switch_off=[],
+            release_s=door.release_deadline_s,
+            log=log,
+            door=door,
+            pair=start,
+        )
+        goals = [
+            goal_proposal(
+                case,
+                role,
+                params["start_goals"][role],
+                which="start",
+                source=source,
+                ref=ref,
+            )
+            for role in start
+        ]
+        if params.get("condenser_temperature_C") is not None:
+            tmpl = slot("distillation", "condenser_temperature")
+            goals.append(
+                Proposal(
+                    tmpl.object_kind,
+                    f"{case.column}/{CONDENSER_TEMPERATURE}",
+                    tmpl.member,
+                    tmpl.access,
+                    float(params["condenser_temperature_C"]),
+                    tmpl.unit,
+                    source,
+                    ref,
+                    f"{case.column_label}:{tmpl.name}",
+                )
+            )
+        start_column(
+            session,
+            lookup,
+            case,
+            starts=goals,
+            every=every,
+            door=door,
+            log=log,
+            pair=start,
+            reset=False,
+        )
+        cf = lookup("column_flowsheet", case.column)
+        _run(session, door, cf, case.column, round_)
+        state = read_column(lookup, case)
+        runs = 1
+        if state["converged"] and final != start:
+            keep = [CONDENSER_TEMPERATURE] if case.partial else []
+            finals = [
+                goal_proposal(
+                    case,
+                    "purity",
+                    purity,
+                    which="final",
+                    source="answer",
+                    ref=purity_ref,
+                )
+                for role in final
+                if role == "purity" and role not in start
+            ]
+            switched = door.write(
+                [
+                    DoorItem(p)
+                    for p in switch_pair(
+                        case.column, final, case.spec_names, keep, every
+                    )
+                ]
+                + [
+                    DoorItem(p, slot("distillation", GOAL_SLOTS["final"]["purity"]))
+                    for p in finals
+                ],
+                part="column",
+                round_=round_,
+                by="rule",
+            )
+            wanted = wanted_specs(final, case.spec_names, keep)
+            back = set(active_specs(lookup, case.column))
+            if switched.failed or switched.refused or back != wanted:
+                raise LoopStop(
+                    "final_pair_switch",
+                    f"the final pair could not be switched on: active {sorted(back)},"
+                    f" wanted {sorted(wanted)}",
+                )
+            _run(session, door, cf, case.column, round_)
+            state = read_column(lookup, case)
+            runs = 2
+        state["runs"] = runs
+        record.update(result=state, ok=bool(state["converged"]))
+    except LoopStop as stop:
+        record["error"] = {"class": "stop", "code": stop.code, "problems": [str(stop)]}
+    except SessionError as error:
+        record["error"] = {
+            "class": type(error).__name__,
+            "text": str(error),
+            "fatal": True,
+        }
+    record["seconds"] = round(clock() - begun, 3)
+    last_seq = door.seq
+    record["write_seq"] = [first_seq, last_seq] if last_seq >= first_seq else None
+    log("column_step", {k: record[k] for k in ("ok", "seconds", "error", "write_seq")})
+    return record
