@@ -22,8 +22,12 @@ inlet and one outlet only, as an interstage cooler does (``reactor_form``; amend
 stage count that the sheet gives outside the range of stage counts (``stage_range``; the
 outside review's R28): its question is the column's stage count, and the user's answer
 to it under ``answers_to_questions`` replaces the sheet's count outside the range. The
-stage reads the fork record through the fold: the cycles, the units, the streams and the
-tears are those of the folded record, so a folded loop asks no tear.
+stop ``reactor_form`` also comes after the call, when the cold shots that the agent reads
+at a reactor (``cold_shots``, which only the model can tell from feeds) fit no member of
+the closed list: two or more, or one beside more than one other inlet or with more than
+one product (:class:`ReactorForms`). The stage reads the fork record through the fold: the
+cycles, the units, the streams and the tears are those of the folded record, so a folded
+loop asks no tear.
 
 What the agent sees (``RULES.md`` rule 16; ``STRUCTURE.md`` 4.1, item 4): the units'
 ids, labels and HYSYS types; the streams' ids, labels and ends; the cycles of the graph;
@@ -911,8 +915,10 @@ def user_prompt(plan: Plan) -> str:
         units = ", ".join(f"{u} ({record.types[u]})" for u in asks.substitutions)
         lines.append(
             f"- substitutions: one entry for each of these units and for no other: {units}."
-            " 'streams' names the feed, cold shot and product stream ids for a member of"
-            " several objects, and is null for any other member."
+            " 'cold_shots' lists the ids of a conversion reactor's inlets that are cold shots,"
+            " and is empty when none is and for every other unit. 'streams' names the feed,"
+            " cold shot and product stream ids for a member of several objects, and is null"
+            " for any other member."
         )
     else:
         lines.append("- substitutions: not asked; no unit needs one.")
@@ -972,6 +978,7 @@ def answer_schema(plan: Plan) -> dict[str, Any]:
                 {
                     "unit_id": {"type": "string", "enum": list(asks.substitutions)},
                     "from": text,
+                    "cold_shots": {"type": "array", "items": {"type": "string", "enum": stream_ids}},
                     "to": {"type": "array", "items": text},
                     "streams": streams,
                     "reason": text,
@@ -1029,6 +1036,55 @@ def _object_names(unit: str, member: completion.Member, taken: set[str]) -> list
         taken.add(name.casefold())
         names.append(name)
     return names
+
+
+FORM_LIMIT = (
+    "the closed list builds a conversion reactor as one adiabatic bed when no inlet is a cold"
+    " shot, or as two beds with one cold shot between them when the reactor has exactly two"
+    " inlets and one product; no member builds this form"
+)
+"""The stated limit behind the stop ``reactor_form`` (amendment 22, 22.9, items 1 and 2)."""
+
+
+@dataclass(frozen=True)
+class ReactorForms:
+    """An accepted answer whose cold shots give a reactor no member of the closed list
+    (amendment 22, 22.9, item 2): the stage stops by the name ``reactor_form`` after the
+    call, because only the model reads which inlet of a reactor is a cold shot. One
+    question per reactor; ``problems`` are the answer's other problems, kept for the
+    record (no block is built, so they end nothing)."""
+
+    message: str
+    questions: tuple[dict[str, Any], ...]
+    problems: tuple[str, ...] = ()
+
+
+def reactor_form_question(record: ForkRecord, unit: str, asked: str) -> dict[str, Any]:
+    """The question of the stop ``reactor_form`` for one reactor: its candidates are the
+    reactor's members of the closed list."""
+    return {
+        "id": QUESTION_REACTOR_FORM.format(unit=unit),
+        "about": unit,
+        "quantity": None,
+        "asked": asked,
+        "candidates": [m.id for m in CLOSED_LIST.values() if m.build and m.from_type == record.types[unit]],
+    }
+
+
+def cold_shot_misfit(record: ForkRecord, unit: str, cold: Sequence[str]) -> str | None:
+    """Why no member of the closed list builds the reactor ``unit`` with the cold shots
+    ``cold`` that the agent reads (amendment 22, 22.9, item 2), or None when one does: no
+    cold shot gives one bed, whatever the number of feeds; one cold shot gives two beds,
+    only between the reactor's two inlets and its one product."""
+    inlets, outlets = record.inlets(unit), record.outlets(unit)
+    if len(cold) >= 2:
+        return f"the basis agent reads {len(cold)} cold shots {list(cold)} at the reactor {unit!r}"
+    if len(cold) == 1 and (len(inlets) != 2 or len(outlets) != 1):
+        return (
+            f"the basis agent reads the cold shot {cold[0]!r} at the reactor {unit!r}, whose"
+            f" inlets are {inlets} and whose outlets are {outlets}"
+        )
+    return None
 
 
 def reactor_loops(record: ForkRecord) -> dict[str, list[str]]:
@@ -1105,9 +1161,13 @@ def tear_problems(record: ForkRecord, stream_id: str, replaced: Mapping[str, com
     return []
 
 
-def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] | None, list[str]]:
+def check_answer(
+    answer: Mapping[str, Any], plan: Plan
+) -> tuple[dict[str, Any] | ReactorForms | None, list[str]]:
     """Build the basis block from the answer and the copied choices, and check it
-    (``STRUCTURE.md`` 4.3). Returns the draft (``call_id`` still null) or the problems."""
+    (``STRUCTURE.md`` 4.3). Returns the draft (``call_id`` still null) or the problems; or,
+    when the cold shots that the agent reads give a reactor no member of the closed list,
+    :class:`ReactorForms`, on which the stage stops by name (amendment 22, 22.9, item 2)."""
     record, asks, seam = plan.record, plan.asks, plan.seam
     problems: list[str] = []
     choices: list[dict[str, Any]] = []
@@ -1133,6 +1193,7 @@ def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] 
 
     # the substitutions: completion.member_for on each entry
     substitute_units: list[dict[str, Any]] = []
+    form_stops: dict[str, tuple[str, list[str]]] = {}  # reactors whose cold shots fit no member
     replaced: dict[str, completion.Member] = {}
     seen: set[str] = set()
     taken = record.taken_names()
@@ -1151,6 +1212,24 @@ def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] 
         if given_from != record.types[unit]:
             problems.append(f"{where}: 'from' must be the unit's HYSYS type {record.types[unit]!r}, not {given_from!r}")
             continue
+        # the cold shots that the agent reads (amendment 22, 22.9, item 2)
+        cold = item.get("cold_shots")
+        if not isinstance(cold, list) or not all(isinstance(s, str) for s in cold):
+            problems.append(f"{where}: 'cold_shots' must be a list of stream ids")
+            continue
+        if given_from not in BED_FROM_TYPES:
+            if cold:
+                problems.append(f"{where}: 'cold_shots' must be empty for a unit that does not become beds")
+                continue
+        else:
+            inlets = record.inlets(unit)
+            if len(set(cold)) != len(cold) or any(s not in inlets for s in cold):
+                problems.append(f"{where}: 'cold_shots' {cold} must name distinct inlets of the unit, of {inlets}")
+                continue
+            misfit = cold_shot_misfit(record, unit, cold)
+            if misfit is not None:  # no member builds it: the stage stops by name after the call
+                form_stops[unit] = (misfit, list(cold))
+                continue
         entry: dict[str, Any] = {
             "unit_id": unit,
             "from": given_from,
@@ -1161,11 +1240,21 @@ def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] 
         except CompletionError as error:
             problems.append(f"{where}: {_short(error)}")
             continue
+        beds = sum(1 for t in member.to_types if t == PLUG_FLOW_TYPE)
+        if member.from_type in BED_FROM_TYPES and beds != (2 if cold else 1):
+            problems.append(
+                f"{where}: with {'the cold shot ' + repr(cold[0]) if cold else 'no cold shot'} the reactor"
+                f" becomes {'two beds' if cold else 'one bed'}, not {member.id!r}"
+            )
+            continue
         streams = item.get("streams")
         if len(member.to_types) > 1:
             found = member_stream_problems(record, unit, streams)
             if found:
                 problems.extend(f"{where}: {p}" for p in found)
+                continue
+            if cold and str(streams["cold_shot"]) != cold[0]:
+                problems.append(f"{where}: 'streams' must name as 'cold_shot' the stream {cold[0]!r} of 'cold_shots'")
                 continue
             entry["hysys_names"] = _object_names(unit, member, taken)
             entry["streams"] = {role: str(streams[role]) for role in STREAM_ROLES}
@@ -1181,7 +1270,6 @@ def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] 
         replaced[unit] = member
         substitute_units.append(entry)
         choices.append(_choice(f"substitution.{unit}", member.id, reason, "llm"))
-        beds = sum(1 for t in member.to_types if t == PLUG_FLOW_TYPE)
         if beds:
             choices.append(_choice(f"reactor_beds.{unit}", beds, reason, "llm"))
     missing = [u for u in asks.substitutions if u not in seen]
@@ -1293,6 +1381,24 @@ def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] 
             read_block(block)
         except CompletionError as error:
             problems.append(f"the completion block: {_short(error)}")
+    if form_stops:  # amendment 22, 22.9, item 2: the answer stands, and the stage stops by name
+        return (
+            ReactorForms(
+                message="; ".join(misfit for misfit, _ in form_stops.values()) + "; " + FORM_LIMIT,
+                questions=tuple(
+                    reactor_form_question(
+                        record,
+                        unit,
+                        f"the reactor's form with the cold shots {cold} that the basis agent reads:"
+                        " one adiabatic bed with no cold shot, or two beds with one cold shot between"
+                        " the reactor's two inlets and its one product",
+                    )
+                    for unit, (_, cold) in form_stops.items()
+                ),
+                problems=tuple(problems),
+            ),
+            [],
+        )
     if problems:
         return None, problems
     return (
@@ -1525,18 +1631,12 @@ def run_basis(
                 for unit, streams in loops.items()
             ),
             questions=[
-                {
-                    "id": QUESTION_REACTOR_FORM.format(unit=unit),
-                    "about": unit,
-                    "quantity": None,
-                    "asked": (
-                        "the reactor's form without a loop through it: one adiabatic bed, or two"
-                        " beds with one cold shot between them"
-                    ),
-                    "candidates": [
-                        m.id for m in CLOSED_LIST.values() if m.build and m.from_type == record.types[unit]
-                    ],
-                }
+                reactor_form_question(
+                    record,
+                    unit,
+                    "the reactor's form without a loop through it: one adiabatic bed, or two beds"
+                    " with one cold shot between them",
+                )
                 for unit in loops
             ],
             inputs=inputs,
@@ -1600,6 +1700,20 @@ def run_basis(
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
         return BasisResult(EXIT["named_stop"], run_id, path, STOP_AGENT, outcome)
+
+    if isinstance(outcome.value, ReactorForms):  # amendment 22, 22.9, item 2: after the call
+        record_file = _questions_file(
+            run_id=run_id,
+            stop=STOP_REACTOR_FORM,
+            message=outcome.value.message,
+            questions=[dict(q) for q in outcome.value.questions],
+            inputs=inputs,
+            call_id=outcome.call_id,
+            problems=outcome.value.problems,
+        )
+        path = out_dir / QUESTIONS_FILE
+        write_json_atomic(path, record_file)
+        return BasisResult(EXIT["named_stop"], run_id, path, STOP_REACTOR_FORM, outcome)
 
     path = out_dir / BLOCK_FILE
     write_json_atomic(path, finalize(outcome.value, outcome.call_id))

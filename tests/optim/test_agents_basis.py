@@ -153,6 +153,7 @@ GOOD = {
         {
             "unit_id": "FH1",
             "from": "dynamicfiredheaterop",
+            "cold_shots": [],
             "to": ["heaterop"],
             "streams": None,
             "reason": "a fired heater is modelled by its process side",
@@ -160,6 +161,7 @@ GOOD = {
         {
             "unit_id": "RX1",
             "from": "conversionreactorop",
+            "cold_shots": ["Q1"],
             "to": ["pfreactorop", "mixerop", "pfreactorop"],
             "streams": {"feed": "S3", "cold_shot": "Q1", "product": "S4"},
             "reason": "a cold shot enters the reactor",
@@ -413,6 +415,7 @@ def test_one_plug_flow_bed_needs_no_streams(tmp_path):
     answer["substitutions"][1] = {
         "unit_id": "RX1",
         "from": "conversionreactorop",
+        "cold_shots": [],
         "to": ["pfreactorop"],
         "streams": None,
         "reason": "one feed",
@@ -439,6 +442,7 @@ def test_a_reactor_with_two_feeds_and_no_cold_shot_takes_one_bed(tmp_path):
     answer["substitutions"][1] = {
         "unit_id": "RX1",
         "from": "conversionreactorop",
+        "cold_shots": [],
         "to": ["pfreactorop"],
         "streams": None,
         "reason": "two feeds and no cold shot: one bed that both feeds enter",
@@ -450,6 +454,95 @@ def test_a_reactor_with_two_feeds_and_no_cold_shot_takes_one_bed(tmp_path):
     assert pfr == {"unit_id": "RX1", "from": "conversionreactorop", "to": ["pfreactorop"]}
     assert completion.member_for(pfr).id == "conversion_reactor_as_pfr"
     assert next(c for c in block["choices"] if c["what"] == "reactor_beds.RX1")["value"] == 1
+
+
+# -- the cold shots that the agent reads (amendment 22, 22.9, item 2) ---------------------------
+
+
+def reactor_answer(cold_shots, to=("pfreactorop",), streams=None):
+    """GOOD with the reactor's entry replaced: its cold shots as the agent reads them."""
+    answer = with_(GOOD)
+    answer["substitutions"][1] = {
+        "unit_id": "RX1",
+        "from": "conversionreactorop",
+        "cold_shots": list(cold_shots),
+        "to": list(to),
+        "streams": streams,
+        "reason": "as the agent reads the reactor's inlets",
+    }
+    return answer
+
+
+TWO_BEDS = ("pfreactorop", "mixerop", "pfreactorop")
+BED_STREAMS = {"feed": "S3", "cold_shot": "Q1", "product": "S4"}
+
+
+@pytest.mark.parametrize(
+    "extra, cold, expected",
+    [
+        (("Q2", "Quench B", None, "RX1"), ["Q1", "Q2"], "reads 2 cold shots ['Q1', 'Q2'] at the reactor 'RX1'"),
+        (("F2", "Fresh B", None, "RX1"), ["Q1"], "reads the cold shot 'Q1' at the reactor 'RX1', whose inlets are"),
+    ],
+    ids=["two cold shots", "one cold shot beside two other inlets"],
+)
+def test_cold_shots_that_fit_no_member_are_the_named_stop_reactor_form_after_the_call(tmp_path, extra, cold, expected):
+    folder, fake, result = run(tmp_path, reactor_answer(cold), streams=[*STREAMS, extra])
+    assert result.exit_code == 6 and result.stop == "reactor_form"
+    assert len(fake.calls) == 1 and result.outcome.tries == 1 and result.outcome.source == "llm"
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert record["stop"] == "reactor_form" and record["call_id"] == result.outcome.call_id
+    assert expected in record["message"] and ba.FORM_LIMIT in record["message"]
+    (question,) = record["questions"]
+    assert question["id"] == "basis.reactor_form.RX1" and question["about"] == "RX1"
+    assert set(question["candidates"]) == {"conversion_reactor_as_two_beds", "conversion_reactor_as_pfr"}
+    assert record["problems"] == []
+    assert not (folder / "basis" / result.run_id / "basis_block.json").exists()
+
+
+@pytest.mark.parametrize(
+    "bad, expected",
+    [
+        (
+            reactor_answer([], to=TWO_BEDS, streams=BED_STREAMS),
+            "with no cold shot the reactor becomes one bed, not 'conversion_reactor_as_two_beds'",
+        ),
+        (reactor_answer(["Q1"]), "with the cold shot 'Q1' the reactor becomes two beds, not 'conversion_reactor_as_pfr'"),
+        (
+            reactor_answer(["S3"], to=TWO_BEDS, streams=BED_STREAMS),
+            "'streams' must name as 'cold_shot' the stream 'S3' of 'cold_shots'",
+        ),
+        (reactor_answer(["S4"]), "'cold_shots' ['S4'] must name distinct inlets of the unit"),
+        (reactor_answer(["Q1", "Q1"]), "'cold_shots' ['Q1', 'Q1'] must name distinct inlets of the unit"),
+    ],
+    ids=["two beds with no cold shot", "one bed with a cold shot", "another cold shot", "an outlet", "twice"],
+)
+def test_the_cold_shots_must_agree_with_the_member_and_the_inlets(tmp_path, bad, expected):
+    refused_then_accepted(tmp_path, bad, expected)
+
+
+def test_cold_shots_of_a_unit_that_does_not_become_beds_are_refused(tmp_path):
+    bad = with_(GOOD)
+    bad["substitutions"][0]["cold_shots"] = ["S2"]
+    refused_then_accepted(tmp_path, bad, "'cold_shots' must be empty for a unit that does not become beds")
+
+
+def test_the_schema_and_the_prompt_ask_the_cold_shots_of_each_substitution(tmp_path):
+    folder, fake, result = run(tmp_path, GOOD)
+    items = fake.calls[0]["json_schema"]["properties"]["substitutions"]["items"]
+    assert "cold_shots" in items["required"]
+    assert set(items["properties"]["cold_shots"]["items"]["enum"]) == {s[0] for s in STREAMS}
+    assert "'cold_shots' lists the ids of a conversion reactor's inlets that are cold shots" in fake.calls[0]["user_prompt"]
+    assert result.exit_code == 0
+
+
+def test_the_instructions_ask_the_cold_shots_and_stop_a_reactor_with_no_form():
+    text = ba.INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "First list in `cold_shots` the ids of the reactor's inlets that are cold shots" in text
+    assert (
+        "A reactor with two or more cold shots, or with one cold shot beside two or more other inlets,"
+        " has no form in the closed list" in text
+    )
+    assert "Choose two beds with a cold-shot mixer between them only when" not in text  # the old line
 
 
 # -- a drawn reflux return, folded into its column (amendment 20, 20.2.2, point 11) ------------
