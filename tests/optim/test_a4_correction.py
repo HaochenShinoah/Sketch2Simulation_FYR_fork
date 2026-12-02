@@ -2613,3 +2613,23 @@ def test_a_malformed_record_fails_every_line_of_the_check_instead_of_raising(tmp
     assert all("cannot be read" in text for _, _, text in lines)
     (folder / "search.json").write_text("[]", encoding="utf-8")
     assert not any(ok for _, ok, _ in a4.check_a4(folder))
+
+
+def test_the_live_check_reads_a_random_arms_search_folder(tmp_path, capsys):
+    """The model check L4 reads a search folder without the engine's record (a random
+    arm's, as the crash-only smoke H1 wrote it): the budget comes from the drill's plan
+    in ``paper_summary.json``, as in ``check_a4``, and the crash window is asked."""
+    folder = _stored(tmp_path, FAILURES)
+    (folder / "search.json").unlink()
+    (folder / "paper_summary.json").write_text(
+        json.dumps({"crash_drill": {"after_rows": 3, "budget": 12}}), encoding="utf-8"
+    )
+    run = tmp_path / "run"
+    harness = FakeHarness(answer("continue"))
+    args = ["--live-check", str(folder), "--run-folder", str(run), "--windows", "1"]
+    assert a4.main(args, run_agent=harness.run_agent) == 0
+    assert json.loads(capsys.readouterr().out)["windows"] == [{"kind": "crash", "rows": 5}]
+    assert a4.main([*args, "--live"], run_agent=harness.run_agent) == 0
+    (call,) = harness.calls
+    assert "Search rows: 5 used of 12 (7 left)" in call["prompts"][0]
+    assert json.loads(capsys.readouterr().out)["windows"][0]["source"] == "llm"
