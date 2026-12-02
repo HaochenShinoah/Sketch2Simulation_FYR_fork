@@ -377,6 +377,27 @@ class StandIn:
         return lookup
 
 
+CS4_BENCH_WORKBOOK = (
+    Path(__file__).resolve().parents[2] / "tools" / "bench" / "cs4_settings" / "optim_settings.xlsx"
+)
+"""The cs4 bench workbook (part P12b; A-S2's switch b94b87c): the template as it stood before
+the split, with the rows written for cs4 (the prices of toluene and hydrogen, the four heating
+values, the scoped purchases and sizing inputs of the strict CapEx), as A-S2's bench build
+writes it (its bytes are not those of the template before the switch; its rows are meant to
+be). Since the switch the shipped template is the general one and holds none of them."""
+
+
+def workbook_source() -> Path:
+    """The workbook that :func:`workbook` copies: the cs4 bench workbook, because the
+    stand-in bases here are cs4-shaped and the stand-in engine reports the price of toluene
+    (as amendment 16B, 16B.7, point 4, gave A-S2's tests their bench workbook). FALLBACK: a
+    tree without A-S2's switch b94b87c (this branch before the merge) has no bench workbook,
+    and its shipped template still holds those rows, so the shipped template is copied."""
+    from sketch2sim.optim.settings import TEMPLATE_PATH
+
+    return CS4_BENCH_WORKBOOK if CS4_BENCH_WORKBOOK.is_file() else Path(TEMPLATE_PATH)
+
+
 def workbook(
     tmp_path: Path,
     *,
@@ -386,16 +407,15 @@ def workbook(
     backbone: int = 5,
     name: str = "search.xlsx",
 ) -> Path:
-    """A copy of the shipped template with the run sheet filled (conftest's
-    illustrative cs4 run values) and a small optimizer block."""
+    """A copy of :func:`workbook_source` (the cs4 bench workbook where the tree has it) with
+    the run sheet filled (conftest's illustrative cs4 run values) and a small optimizer
+    block. A test that needs no row written for cs4 copies the shipped template itself."""
     import shutil
-
-    from sketch2sim.optim.settings import TEMPLATE_PATH
 
     from .conftest import CS4_RUN, WorkbookEditor
 
     path = Path(tmp_path) / name
-    shutil.copyfile(TEMPLATE_PATH, path)
+    shutil.copyfile(workbook_source(), path)
     with WorkbookEditor(path) as wb:
         for key, value in CS4_RUN.items():
             wb.set("run", key, value)
