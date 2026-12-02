@@ -32,7 +32,10 @@ cs4_settings/optim_settings.xlsx: the committed file holds that template's own b
 and a fresh build equals it member for member but for the times in docProps/core.xml;
 the M2 bench driver takes a D1 workbook only under that file name) and
 ``--cs4-full-study`` the full-study workbook. ``--readme-only`` refuses the bench
-workbook: a bench build rewrites it whole.
+workbook: a bench build rewrites it whole. Since amendment 19, 19.3, D4, each bench build
+checks the workbook it wrote against the approvals of the cs4 study
+(``check_built_workbook`` of the bench module; C0 no longer checks them) before it moves
+the workbook into place, so a workbook that breaks one never replaces the last good one.
 Since the switch of 2 December (Haochen's word of about 15:53, amendment 16B, H2), the default
 build is the general template, and the shipped template equals it; the tests that read a row
 written for cs4 read the bench workbook (``BENCH_IS_DEFAULT`` False).
@@ -51,6 +54,7 @@ schema and keeps every data sheet as it is.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import textwrap
 from pathlib import Path
@@ -1576,7 +1580,22 @@ def build(
     wb.properties.title = CS4_STUDY_TITLE if cs4_full_study else "optim_settings"
     wb.properties.creator = "tools/optim/build_settings_template.py"
     out.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(out)
+    if not (cs4_full_study or cs4_bench):
+        wb.save(out)
+        return
+    # Amendment 19, 19.3, D4: a bench workbook is checked where it is built, for the
+    # approvals of the cs4 study that C0 no longer checks
+    # (tools/bench/cs4_settings_rows.py::check_cs4_purchases). It is written beside its
+    # place and moved there only once the check passes, so a workbook that breaks an
+    # approval never takes the place of the last good one.
+    checking = out.with_name(f".{out.stem}.checking.xlsx")
+    wb.save(checking)
+    try:
+        _bench_rows().check_built_workbook(checking)
+    except Exception:
+        checking.unlink(missing_ok=True)
+        raise
+    os.replace(checking, out)
 
 
 def rewrite_readme(path: Path) -> None:
