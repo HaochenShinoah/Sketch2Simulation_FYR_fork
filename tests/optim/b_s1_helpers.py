@@ -1,0 +1,347 @@
+"""Stand-in material of stream B-S1: a crop-shaped fork build, its IR and a case_basis stub.
+
+The fork's generated script is written here in the form the fork's template gives it
+(``add_unit(key, name, TYPES[...])``, ``add_stream``, ``connect``,
+``connect_column_feed``, ``connect_column_product``), for a small separation train of
+the shape of Oracle 2 (the cs4 crop): a cooler, a flash drum and its overhead tee, a
+compressor, a second flash drum, a heater, one distillation column with a partial
+condenser, a product cooler. Names are the stand-in's own; the script carries no value.
+:func:`crop_ir` gives the fork's ``step7_unit_view.json`` and ``step9_topology.json`` of
+that build, and :func:`crop_inventory` the inventory of ``standin_fork_build.StandinHysys``.
+
+:data:`STUB_CASE_BASIS` stands in for ``sketch2sim.optim.case_basis`` (stream C-CB, merged
+at merge 1) with its signatures as C-CB's note fixes them; its numbers are the stub's.
+No copy of ``case_basis`` is made here (amendment 4, item 3).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from types import SimpleNamespace
+from typing import Any
+
+SCRIPT_HEAD = '''"""A stand-in of the fork's generated script (helpers left out)."""
+TYPES = {
+    "compressor": ["compressor"],
+    "valve": ["valveop"],
+    "mixer": ["mixerop"],
+    "tee": ["teeop"],
+    "heater": ["heaterop"],
+    "cooler": ["coolerop"],
+    "pump": ["pumpop"],
+    "fired_heater": ["dynamicfiredheaterop"],
+    "separator": ["flashtank"],
+    "column_distillation": ["distillation"],
+}
+
+
+def add_unit(key, name, type_names):
+    raise SystemExit("never run")
+'''
+
+UNITS = (
+    ("E-102", "E-102 Effluent Cooler", "cooler"),
+    ("V-102", "V-102 HP Separator", "separator"),
+    ("TEE_FROM_V-102_OVERHEAD", "Tee from V-102 (overhead)", "tee"),
+    ("C-101A/B", "C-101AB Gas Compressor", "compressor"),
+    ("V-103", "V-103 LP Separator", "separator"),
+    ("E-103", "E-103 Feed Heater", "heater"),
+    ("T-101", "T-101 Product Column", "column_distillation"),
+    ("E-105", "E-105 Product Cooler", "cooler"),
+)
+STREAMS = (
+    ("S9", "Section Feed"),
+    ("S_E-102_OUT", "Cooled Feed"),
+    ("S_V-102_OVHD", "V-102 overhead to tee"),
+    ("S8", "Separator Gas"),
+    ("S16", "Purge Gas"),
+    ("S_C-101_OUT", "Compressed Gas"),
+    ("S_V-102_LIQ", "Separator Liquid"),
+    ("S17", "Flash Gas"),
+    ("S18", "Liquid Feed"),
+    ("S10", "Column Feed"),
+    ("S11", "Column Bottoms"),
+    ("S_DIST", "Top Product"),
+    ("S19", "Drum Gas"),
+    ("S15", "Product"),
+)
+CONNECTIONS = (
+    ("E-102", "S9", "single_in"),
+    ("E-102", "S_E-102_OUT", "single_out"),
+    ("V-102", "S_E-102_OUT", "multi_in"),
+    ("V-102", "S_V-102_LIQ", "liquid_out"),
+    ("V-102", "S_V-102_OVHD", "vapour_out"),
+    ("TEE_FROM_V-102_OVERHEAD", "S_V-102_OVHD", "tee_in"),
+    ("TEE_FROM_V-102_OVERHEAD", "S8", "tee_out"),
+    ("TEE_FROM_V-102_OVERHEAD", "S16", "tee_out"),
+    ("C-101A/B", "S8", "single_in"),
+    ("C-101A/B", "S_C-101_OUT", "single_out"),
+    ("V-103", "S_V-102_LIQ", "multi_in"),
+    ("V-103", "S18", "liquid_out"),
+    ("V-103", "S17", "vapour_out"),
+    ("E-103", "S18", "single_in"),
+    ("E-103", "S10", "single_out"),
+    ("E-105", "S_DIST", "single_in"),
+    ("E-105", "S15", "single_out"),
+)
+COLUMN_FEEDS = (("T-101", "S10"),)
+COLUMN_PRODUCTS = (
+    ("T-101", "S11", "bottoms"),
+    ("T-101", "S_DIST", "distillate"),
+    ("T-101", "S19", "overhead_vapour"),
+)
+
+
+def crop_script(
+    *,
+    extra_units: tuple = (),
+    extra_feeds: tuple = (),
+    overhead_vapour: bool = True,
+    extra_lines: tuple[str, ...] = (),
+) -> str:
+    """The stand-in's generated script, with optional changes for a test."""
+    lines = [SCRIPT_HEAD, "units = {}"]
+    lines += [
+        f"add_unit({k!r}, {n!r}, TYPES[{t!r}])" for k, n, t in (*UNITS, *extra_units)
+    ]
+    lines.append("streams = {}")
+    lines += [f"add_stream({k!r}, {n!r})" for k, n in STREAMS]
+    lines += [f"connect({u!r}, {s!r}, {r!r})" for u, s, r in CONNECTIONS]
+    lines += [
+        f"connect_column_feed({u!r}, {s!r})" for u, s in (*COLUMN_FEEDS, *extra_feeds)
+    ]
+    for unit, stream, role in COLUMN_PRODUCTS:
+        if role == "overhead_vapour" and not overhead_vapour:
+            continue
+        lines.append(f"connect_column_product({unit!r}, {stream!r}, {role!r})")
+    lines += list(extra_lines)
+    return "\n".join(lines) + "\n"
+
+
+NAMES = dict(STREAMS)
+UNIT_NAMES = {k: n for k, n, _ in UNITS}
+HYSYS_TYPES = {
+    "cooler": "coolerop",
+    "separator": "flashtank",
+    "tee": "teeop",
+    "compressor": "compressor",
+    "heater": "heaterop",
+    "column_distillation": "distillation",
+}
+
+
+def _ends() -> dict[str, dict[str, Any]]:
+    ends: dict[str, dict[str, Any]] = {
+        k: {"from": None, "to": None} for k, _ in STREAMS
+    }
+    for unit, stream, role in CONNECTIONS:
+        ends[stream]["to" if role.endswith("_in") else "from"] = unit
+    for unit, stream in COLUMN_FEEDS:
+        ends[stream]["to"] = unit
+    for unit, stream, _ in COLUMN_PRODUCTS:
+        ends[stream]["from"] = unit
+    return ends
+
+
+def crop_ir() -> tuple[dict, dict]:
+    """``step7_unit_view.json`` and ``step9_topology.json`` of the stand-in build."""
+    ends = _ends()
+    view = []
+    topology: dict[str, Any] = {"units": {}, "energy": []}
+    for key, name, _ in UNITS:
+        ins = [s for s, e in ends.items() if e["to"] == key]
+        outs = [s for s, e in ends.items() if e["from"] == key]
+
+        def role(s: str) -> str:
+            e = ends[s]
+            return (
+                "feed"
+                if e["from"] is None
+                else "product"
+                if e["to"] is None
+                else "intermediate"
+            )
+
+        view.append(
+            {
+                "unit_id": key,
+                "unit_name": name,
+                "tags": [key],
+                "streams_in": [
+                    {
+                        "id": s,
+                        "name": NAMES[s],
+                        "role": role(s),
+                        "from_unit": ends[s]["from"],
+                        "connect_point": "unknown",
+                    }
+                    for s in ins
+                ],
+                "streams_out": [
+                    {
+                        "id": s,
+                        "name": NAMES[s],
+                        "role": role(s),
+                        "to_unit": ends[s]["to"],
+                        "connect_point": "unknown",
+                    }
+                    for s in outs
+                ],
+            }
+        )
+        topology["units"][key] = {
+            "name": name,
+            "feeds": [NAMES[s] for s in ins],
+            "products": [NAMES[s] for s in outs],
+        }
+    return {"units_unit_view": view}, topology
+
+
+PORT_MEMBERS = {
+    "single_in": "FeedStream",
+    "single_out": "ProductStream",
+    "multi_in": "Feeds",
+    "vapour_out": "VapourProduct",
+    "liquid_out": "LiquidProduct",
+    "tee_in": "FeedStream",
+    "tee_out": "Products",
+}
+COLUMN_PORTS = {
+    "bottoms": "BtmLiquidProduct",
+    "distillate": "TopLiquidProduct",
+    "overhead_vapour": "TopVapourProduct",
+}
+
+
+def crop_inventory(
+    package: str = "Peng-Robinson", components=("Benzene", "Toluene", "Ethane")
+) -> dict:
+    """The stand-in build as ``StandinHysys`` holds it (``standin_fork_case.json``'s form)."""
+    operations = []
+    for key, name, kind in UNITS:
+        feeds = [NAMES[s] for u, s, r in CONNECTIONS if u == key and r.endswith("_in")]
+        products = [
+            NAMES[s] for u, s, r in CONNECTIONS if u == key and not r.endswith("_in")
+        ]
+        ports: dict[str, Any] = {}
+        for u, s, r in CONNECTIONS:
+            if u != key:
+                continue
+            member = PORT_MEMBERS[r]
+            if member in ("Feeds", "Products"):
+                ports.setdefault(member, []).append(NAMES[s])
+            else:
+                ports[member] = NAMES[s]
+        if kind == "separator":
+            ports.setdefault("VapourProduct", None)
+        if kind == "column_distillation":
+            feeds = [NAMES[s] for u, s in COLUMN_FEEDS if u == key]
+            products = [NAMES[s] for u, s, _ in COLUMN_PRODUCTS if u == key]
+            ports = {"Feeds": feeds}
+            for u, s, role in COLUMN_PRODUCTS:
+                ports[COLUMN_PORTS[role]] = NAMES[s]
+            ports["TopWaterProduct"] = None
+        operations.append(
+            {
+                "name": name,
+                "type": HYSYS_TYPES[kind],
+                "attached_feeds": feeds,
+                "attached_products": products,
+                "ports": ports,
+            }
+        )
+    return {
+        "_fixture": "B-S1's crop-shaped stand-in build (tests/optim/b_s1_helpers.py)",
+        "operations": operations,
+        "material_streams": [n for _, n in STREAMS],
+        "energy_streams": [],
+        "fluid_packages": [
+            {"property_package": package, "components": list(components)}
+        ],
+    }
+
+
+def crop_columns(trays: int = 10, feed_stage: int = 5) -> dict:
+    """``StandinHysys``'s ``columns`` for the stand-in column (the template's specs)."""
+    from .standin_fork_build import TEMPLATE_SPECS
+
+    return {
+        UNIT_NAMES["T-101"]: {
+            "tray_section": "Main Tower",
+            "trays": trays,
+            "feed_stage": feed_stage,
+            "internal_streams": [
+                "Column Feed",
+                "Drum Gas",
+                "Top Product",
+                "Column Bottoms",
+            ],
+            "specs": TEMPLATE_SPECS,
+            "pressures_kPa": [None, None],
+        }
+    }
+
+
+# -- the stub of case_basis (signatures of C-CB's note; numbers of the stub) -------------------
+
+
+@dataclass(frozen=True)
+class StubStages:
+    n_min: float
+    n_from_multiple: float
+    n_stages: int
+    clipped: str | None
+    kirkbride_ratio: float
+    n_above_feed: int
+    feed_stage: int
+    rule: str = "case_basis.default_stages"
+
+
+@dataclass(frozen=True)
+class StubFeed:
+    flow_kmol_h: float
+    mole_fractions: dict
+    mean_molecular_weight: float
+    composition_sum: float
+
+
+def _stub_default_stages(
+    alpha: float, x_distillate: float, x_bottoms: float, x_feed: float
+) -> StubStages:
+    _STUB_CALLS.append(("default_stages", alpha, x_distillate, x_bottoms, x_feed))
+    return StubStages(5.0, 10.0, 20, None, 1.0, 9, 10)
+
+
+def _stub_mass_to_molar_feed(
+    flow, unit, composition, basis, molecular_weights
+) -> StubFeed:
+    _STUB_CALLS.append(
+        (
+            "mass_to_molar_feed",
+            flow,
+            unit,
+            dict(composition),
+            basis,
+            dict(molecular_weights),
+        )
+    )
+    kg_h = flow * (1000.0 if unit == "t/h" else 1.0)
+    if basis == "mass":
+        kmol = {c: kg_h * x / molecular_weights[c] for c, x in composition.items()}
+        total = sum(kmol.values())
+        return StubFeed(
+            total,
+            {c: v / total for c, v in kmol.items()},
+            kg_h / total,
+            sum(composition.values()),
+        )
+    mean = sum(x * molecular_weights[c] for c, x in composition.items())
+    return StubFeed(kg_h / mean, dict(composition), mean, sum(composition.values()))
+
+
+_STUB_CALLS: list[tuple] = []
+STUB_CASE_BASIS = SimpleNamespace(
+    default_stages=_stub_default_stages,
+    mass_to_molar_feed=_stub_mass_to_molar_feed,
+    calls=_STUB_CALLS,
+)
