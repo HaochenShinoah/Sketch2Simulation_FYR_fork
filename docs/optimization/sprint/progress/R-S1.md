@@ -254,6 +254,12 @@ Each fact with its tries as evidence (folders under "HYSYS runs"), the request l
 
 ## Proposed PARTS lines
 
+New on Wed 2 Dec, 15:40 UTC (amendment 11, 11.3; not yet run on HYSYS; the bench run is probe 31):
+
+`P7, mode closed_loop | built on stand-ins | no run folder (stand-ins) | commit 6fb0890 (reaction_step.py) | block: the stand-in FakeBlock of r_s1_helpers.py; a stand-in loop that couples the beds | Wed 15:30` (6 stand-in tests: the passes until no bed is off its band, one pass with each bed's own met, a case without the set, the parameters, an error that keeps the passes and trials, no limit)
+
+`P9, mode seed without an estimate and the loop test | built on stand-ins | no run folder (stand-ins) | commit 6fb0890 (recycle_step.py, step_defaults.csv rows RECYCLE-SEED-FRACTION and BED-PASSES-MAX) | block: the stand-in FakeBlock | Wed 15:30` (11 stand-in tests on an invented coupled flowsheet; checked offline on the real D0 record of P3-3, no HYSYS: the split RCY-1, RCY-3 before the switch and RCY-2 after, and the cold seeds' sources, fresh hydrogen for RCY-1 and fresh toluene for RCY-2 and RCY-3, as the bench named them by hand)
+
 `P1 | passed alone on cs4 (bench input) | C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_fork_20261202T072600Z | main checkout commit d29c419 (pipeline unchanged); fork_input.json written_by hand | exit 0; step9_topology.json lists 16 units with R-101 (reactor_conversion), H-101 (fired_heater), V-102 and V-103 (separator), C-101A/B (compressor), T-101 (column_distillation) | Wed 07:39` (bench input: none was loaded; the status is the brief's best for P1 before a chain run takes the folder with --fork-from)
 
 `P3 (bench half) | passed alone on cs4 (bench input) | C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_d0_20261202T081552Z | commit 250c955 (probe 22b) | the hand block tests/optim/fixtures/cs4/cs4_completion.json as a bench block with one added tear for a cycle of P1's build (RCY-3 on the feed-pump return) and the manifest tests/optim/fixtures/cs4_inputs/spec_manifest.json as a bench copy with one draw name of T-101 changed to P1's name; exit 0, d0_record.json written, preflight P1 to P4 passed, inventory equal to the plan | Wed 08:16`
