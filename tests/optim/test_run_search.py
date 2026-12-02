@@ -600,7 +600,7 @@ def test_a_chain_base_gets_f2s_report_without_the_two_hand_written_files(tmp_pat
     assert code == 0, case.output
     front = case.summary()["front"]
     assert front["report"] == "chain", front
-    assert any("F2 requires design_basis.json" in n for n in front["notes"])  # the full F2's note
+    assert any(n.startswith("F2's bench report left out") for n in front["notes"])  # D3: never tried
     folder = case.search_dir()
     for name in ("report.md", "basis_sheet.md", "hv_history.csv", "plots/fronts.html"):
         assert (folder / name).is_file(), name
@@ -2358,8 +2358,9 @@ def test_a_bench_run_through_the_bench_module_keeps_one_label_to_f2(tmp_path):
 
 
 def test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_end(tmp_path):
-    # failing first: F2's write_report imported the bench's scenario modules before it checked
-    # the identity, so a chain run registered the bench costing at F2 and its report refused it
+    # failing first: F1's finish_nominal_search tried F2's bench report for a chain base too,
+    # whose source binding loads the bench costing (scenario_run), so the chain report that
+    # followed refused the search's identity; a chain base now leaves the bench report out
     result = _fresh(tmp_path, "chain")
     assert result["exit"] == 0 and result["front_report"] == "chain", result
     assert result["end"] == {"strict_loaded": [], "registered": False}, result

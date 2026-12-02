@@ -3351,6 +3351,11 @@ def write_report(
         presentation_lock,
     )
     from sketch2sim.optim.pareto_verification import assert_verification_current
+    from sketch2sim.optim.scenario_evidence import (
+        publish_scenario_report,
+        scenario_report,
+    )
+    from sketch2sim.optim.scenario_run import authenticated_register_source
 
     folder = Path(search_folder)
     _ordinary(folder, directory=True)
@@ -3395,16 +3400,6 @@ def write_report(
                 "the previously bound report inputs no longer match the producing records"
             )
         basis, register = sources.design_basis, sources.register
-        # The bench's scenario modules load the bench costing (its engine registers it), so
-        # they are imported only once this search's identity is checked and its report
-        # sources are bound: a chain run, whose sources are unavailable, never loads them,
-        # and keeps its label to its end (amendment 19, 19.3, D3).
-        from sketch2sim.optim.scenario_evidence import (
-            publish_scenario_report,
-            scenario_report,
-        )
-        from sketch2sim.optim.scenario_run import authenticated_register_source
-
         front_file = ordinary_path(folder / "pareto_front.json")
         front_pin = _digest_file(front_file)
 

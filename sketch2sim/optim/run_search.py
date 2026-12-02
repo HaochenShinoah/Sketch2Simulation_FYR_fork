@@ -2127,12 +2127,17 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         guard.register(evaluator=checker)
                         try:
                             outcome = finish_nominal_search(
-                                search_dir, run_id=run_id, evaluator=checker
+                                search_dir, run_id=run_id, evaluator=checker,
+                                bench_report=base.handover is None,
                             )
                         except (ValueError, OSError, RunFolderError) as error:
                             f1_error = error  # not a HYSYS error: the guard ends normally
                 else:
-                    outcome = finish_nominal_search(search_dir, run_id=run_id)
+                    # a base made by the chain takes the chain report, never the bench
+                    # report, whose modules register the bench costing (D3)
+                    outcome = finish_nominal_search(
+                        search_dir, run_id=run_id, bench_report=base.handover is None
+                    )
             except monitor.ErrorExit as error:
                 code, message = EXIT_ERROR, f"error exit in F1: {error.kind}: {error.message}"
             except (ValueError, OSError, RunFolderError) as error:
