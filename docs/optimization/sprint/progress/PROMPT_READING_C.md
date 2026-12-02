@@ -1,4 +1,4 @@
-State: Reading 1 · commit c75d50c · on item 3 of 14 (sketch2sim\optim\agents\instructions\reviewer.md); items 1–2 done · 2026-12-02 20:29:43 +00:00
+State: Reading 1 · commit c75d50c · on item 4 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a1_variables.py); items 1–3 done · 2026-12-02 20:30:48 +00:00
 
 # Prompt reading, machine C
 
@@ -44,3 +44,16 @@ Last commit that changed it: a10539a
 Looked at, not counted: the offered steps "`reaction`, `column`, `recycle`" match cs4's three hard parts, but they are named as what code offers, with no value. The column example pair "`reflux_ratio+distillate_rate`" is the usual easy start pair for any column. "Do not chase a solved number of a published design" warns against cs4-like recall and carries no value.
 
 Verdict: no hint found
+
+### Item 3. sketch2sim\optim\agents\instructions\reviewer.md
+
+Last commit that changed it: 7898bd9
+
+Hint 3.1 (layout, weak)
+- Quote: "- the choices that the basis stage made: the property package, the substitutions, the number of reactor beds, the tears, the column's stages and feed stage, with their reasons and origins;"
+- Why: "the column's stages and feed stage" is written for one column, as cs4 has one (T-101). Same layout assumption as hint 1.3, judged here on its own.
+- General wording: "... the tears, the stages and feed stage of each column, with their reasons and origins;"
+
+Looked at, not counted: the checker lines "B1 to B5" and "M1 to M6" are named without values. "a Recycle near its limit" and the other concern rules are general.
+
+Verdict: 1 hint
