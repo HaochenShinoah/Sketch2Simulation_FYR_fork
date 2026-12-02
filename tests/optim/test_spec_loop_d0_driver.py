@@ -20,7 +20,7 @@ from sketch2sim.optim.settings import loader
 from sketch2sim.optim.spec_loop import answers as fmt
 from sketch2sim.optim.spec_loop import d0_driver as drv
 
-from .b_s1_helpers import STUB_CASE_BASIS, crop_ir, crop_script
+from .b_s1_helpers import STUB_CASE_BASIS, crop_basis_block, crop_ir, crop_script
 
 ROOT = Path(__file__).resolve().parents[2]
 SHEET_PATH = ROOT / "docs" / "optimization" / "sprint" / "oracle2" / "answers.json"
@@ -34,6 +34,14 @@ def utilities():
 @pytest.fixture
 def sheet():
     return fmt.load_answers(SHEET_PATH)
+
+
+def _basis(edit=None) -> drv.BasisBlock:
+    """The crop's bench basis block (b_s1_helpers), edited when asked."""
+    data = crop_basis_block()
+    if edit is not None:
+        edit(data)
+    return drv.BasisBlock(Path("bench"), "bench", "0" * 64, data)
 
 
 def _build(tmp_path, **changes) -> drv.ForkBuild:
@@ -103,7 +111,7 @@ def test_an_unknown_package_is_a_named_stop(tmp_path):
 def test_the_arguments_of_the_crop_pass_d0s_own_checks(tmp_path, sheet, utilities):
     build = _build(tmp_path)
     rows, dT_min = utilities
-    args = drv.d0_arguments(build, sheet, utilities=rows, dT_min=dT_min)
+    args = drv.d0_arguments(build, sheet, basis=_basis(), utilities=rows, dT_min=dT_min)
     assert args.package == "SRK"
     assert args.required == ["Hydrogen", "Methane", "Benzene", "Toluene"]
     column = args.columns["T-101"]
@@ -137,7 +145,9 @@ def test_the_sheets_components_replace_the_forks_list_in_full(
     tmp_path, sheet, utilities
 ):
     rows, dT_min = utilities
-    args = drv.d0_arguments(_build(tmp_path), sheet, utilities=rows, dT_min=dT_min)
+    args = drv.d0_arguments(
+        _build(tmp_path), sheet, basis=_basis(), utilities=rows, dT_min=dT_min
+    )
     # the stand-in build's package holds other species (b_s1_helpers.crop_inventory)
     assert args.required == list(sheet.components)
 
@@ -146,41 +156,82 @@ def test_two_column_feeds_are_a_named_stop_with_questions(tmp_path, sheet, utili
     build = _build(tmp_path, extra_feeds=(("T-101", "S17"),))
     rows, dT_min = utilities
     with pytest.raises(drv.TwoColumnFeeds) as stop:
-        drv.d0_arguments(build, sheet, utilities=rows, dT_min=dT_min)
+        drv.d0_arguments(build, sheet, basis=_basis(), utilities=rows, dT_min=dT_min)
     path = drv.write_questions(tmp_path, stop.value, run_id="r2")
     record = json.loads(path.read_text(encoding="utf-8"))
     assert record["stop"] == "two_column_feeds"
     assert record["questions"][0]["feeds"] == ["Column Feed", "Flash Gas"]
 
 
-def test_not_given_stages_take_the_default_rule_and_log_it(tmp_path, sheet, utilities):
-    def not_given(data):
-        data["columns"][0]["stages"] = fmt.NOT_GIVEN
-        data["columns"][0]["feed_stage"] = fmt.NOT_GIVEN
+def test_the_basis_block_gives_package_components_and_stages_not_the_sheet(
+    tmp_path, sheet, utilities
+):
+    def other(data):
+        data["package"] = data["block"]["property_package"]["to"] = "Peng-Robinson"
+        data["required"] = ["Hydrogen", "Methane", "Benzene", "Toluene", "Biphenyl"]
+        data["columns"]["T-101"].update(
+            stages=30,
+            feed_stage=14,
+            stages_basis="theoretical",
+            hysys_stages=28,
+            hysys_feed_stage=13,
+        )
 
-    edited = _sheet_with(tmp_path, sheet, not_given)
     rows, dT_min = utilities
-    build = _build(tmp_path)
+    args = drv.d0_arguments(
+        _build(tmp_path), sheet, basis=_basis(other), utilities=rows, dT_min=dT_min
+    )
+    assert args.package == "Peng-Robinson" and "Biphenyl" in args.required
+    assert (args.columns["T-101"]["stages"], args.columns["T-101"]["feed_stage"]) == (
+        28,
+        13,
+    )
+    assert args.block["property_package"]["to"] == "Peng-Robinson"
+
+
+def test_a_column_the_basis_block_does_not_give_is_a_named_stop(
+    tmp_path, sheet, utilities
+):
+    rows, dT_min = utilities
     with pytest.raises(drv.StageInputsMissing):
         drv.d0_arguments(
-            build, edited, utilities=rows, dT_min=dT_min, case_basis=STUB_CASE_BASIS
+            _build(tmp_path),
+            sheet,
+            basis=_basis(lambda d: d["columns"].clear()),
+            utilities=rows,
+            dT_min=dT_min,
         )
-    inputs = {"alpha": 2.0, "x_distillate": 0.9, "x_bottoms": 0.1, "x_feed": 0.5}
-    args = drv.d0_arguments(
-        build,
-        edited,
-        utilities=rows,
-        dT_min=dT_min,
-        case_basis=STUB_CASE_BASIS,
-        stage_inputs=lambda column: inputs,
+
+
+def test_the_loader_takes_the_greatest_run_id_and_refuses_a_bad_block(tmp_path):
+    with pytest.raises(drv.NoBasisBlock):
+        drv.load_basis_block(tmp_path)
+    for run_id, stages in (
+        ("20261202T080000Z-aaaaaa", 20),
+        ("20261202T090000Z-bbbbbb", 21),
+    ):
+        data = crop_basis_block()
+        data["columns"]["T-101"]["hysys_stages"] = stages
+        path = tmp_path / "basis" / run_id / "basis_block.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(data), encoding="utf-8")
+    block = drv.load_basis_block(tmp_path)
+    assert (
+        block.run_id == "20261202T090000Z-bbbbbb"
+        and block.columns["T-101"]["hysys_stages"] == 21
     )
-    assert STUB_CASE_BASIS.calls[-1] == ("default_stages", 2.0, 0.9, 0.1, 0.5)
-    entry = next(d for d in args.defaults if d["rule"] == "case_basis.default_stages")
-    # the stub's 20 equilibrium stages, feed 10: a partial condenser and the reboiler are two of them
-    assert (entry["hysys_trays"], entry["hysys_feed_tray"]) == (18, 9)
-    assert (args.columns["T-101"]["stages"], args.columns["T-101"]["feed_stage"]) == (
-        18,
-        9,
+    assert len(block.sha256) == 64 and block.record()["run_id"] == block.run_id
+    bad = crop_basis_block()
+    bad["block"]["property_package"]["to"] = "another package"
+    bad["columns"]["T-101"]["stages_basis"] = "guessed"
+    path = tmp_path / "basis" / "20261202T100000Z-cccccc" / "basis_block.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(bad), encoding="utf-8")
+    with pytest.raises(drv.BadBasisBlock) as stop:
+        drv.load_basis_block(tmp_path)
+    problems = stop.value.questions[0]["problems"]
+    assert any("property_package" in x for x in problems) and any(
+        "stages_basis" in x for x in problems
     )
 
 
@@ -238,11 +289,26 @@ def test_the_condenser_follows_the_overhead_vapour_or_the_answer(tmp_path, sheet
     )
 
 
-def test_a_fired_heater_or_a_reactor_is_a_named_stop(tmp_path, sheet, utilities):
+def test_a_fired_heater_needs_its_substitution_in_the_basis_block(
+    tmp_path, sheet, utilities
+):
     build = _build(tmp_path, extra_units=(("H-1", "H-1 Furnace", "fired_heater"),))
     rows, dT_min = utilities
-    with pytest.raises(drv.UnsupportedUnit):
-        drv.d0_arguments(build, sheet, utilities=rows, dT_min=dT_min)
+    with pytest.raises(drv.UnsupportedUnit) as stop:
+        drv.d0_arguments(build, sheet, basis=_basis(), utilities=rows, dT_min=dT_min)
+    assert stop.value.questions[0]["type"] == "dynamicfiredheaterop"
+
+    def substitute(data):
+        data["block"]["substitute_units"] = [
+            {"unit_id": "H-1", "from": "dynamicfiredheaterop", "to": "heaterop"}
+        ]
+        data["block"]["tears"] = [{"stream_id": "S99", "recycle_unit": "RCY-1"}]
+
+    args = drv.d0_arguments(
+        build, sheet, basis=_basis(substitute), utilities=rows, dT_min=dT_min
+    )
+    assert args.block["substitute_units"][0]["unit_id"] == "H-1"
+    assert args.block["tears"] == [{"stream_id": "S99", "recycle_unit": "RCY-1"}]
 
 
 def test_an_unreadable_script_is_a_named_stop(tmp_path):
@@ -257,7 +323,7 @@ def test_an_unreadable_script_is_a_named_stop(tmp_path):
 
 def _arguments(build, sheet, utilities):
     rows, dT_min = utilities
-    return drv.d0_arguments(build, sheet, utilities=rows, dT_min=dT_min)
+    return drv.d0_arguments(build, sheet, basis=_basis(), utilities=rows, dT_min=dT_min)
 
 
 def test_the_product_traced_through_a_cooler_gives_the_draw(tmp_path, sheet, utilities):

@@ -404,7 +404,8 @@ STUB_CASE_BASIS = SimpleNamespace(
 
 
 def write_crop_build(folder, image, log, **changes) -> None:
-    """The fork stage of the stand-in: the generated script, the built case and the IR."""
+    """The fork stage of the stand-in: the generated script, the built case and the IR;
+    and, in place of stage basis, the crop's bench basis block."""
     import json as _json
 
     folder.fork_output_dir.mkdir(parents=True, exist_ok=True)
@@ -421,6 +422,7 @@ def write_crop_build(folder, image, log, **changes) -> None:
     (folder.fork_log_dir / "step9_topology.json").write_text(
         _json.dumps(topology), encoding="utf-8"
     )
+    write_crop_basis(folder)  # the stand-in chain has no stage basis: its bench block
     log("stand-in fork build", {"image": str(image)})
 
 
@@ -445,3 +447,66 @@ def crop_world(**options):
         )
 
     return world, factory
+
+
+BENCH_BASIS_RUN_ID = "20261202T000000Z-bench0"
+
+
+def crop_basis_block(sheet_path=None) -> dict:
+    """A bench basis block of the crop, in the form of ``STRUCTURE.md`` 4.3, made from the
+    hand sheet ``oracle2/answers.json`` (bench: ``STRUCTURE.md`` section 10). It stands in
+    for stage ``basis`` (B-S2) in the stand-in chain; the chain never reads it."""
+    from pathlib import Path as _Path
+
+    from sketch2sim.optim.spec_loop import answers as _fmt
+
+    root = _Path(__file__).resolve().parents[2]
+    sheet = _fmt.load_answers(
+        sheet_path
+        or root / "docs" / "optimization" / "sprint" / "oracle2" / "answers.json"
+    )
+    columns = {}
+    for column in sheet.data["columns"]:
+        stages = int(column["stages"]["value"])
+        feed = int(column["feed_stage"]["value"])
+        columns[column["label"]] = {
+            "stages": stages,
+            "feed_stage": feed,
+            "stages_basis": "trays",
+            "reason": "bench: the hand sheet's counts",
+            "hysys_stages": stages,
+            "hysys_feed_stage": feed,
+        }
+    return {
+        "format": "s2s-basis-block-1",
+        "package": sheet.package,
+        "block": {
+            "property_package": {"fluid_package": "Basis-1", "to": sheet.package},
+            "substitute_units": [],
+            "energy_streams": [],
+            "tears": [],
+            "preflight": [
+                "no column with external condenser or reboiler units",
+                "no unattached streams",
+                "every product and reaction species in the package",
+                "every tear cuts a cycle of the IR graph",
+            ],
+        },
+        "required": list(sheet.components),
+        "columns": columns,
+        "choices": [],
+        "call_id": None,
+        "inputs": {},
+    }
+
+
+def write_crop_basis(folder, block=None, run_id=BENCH_BASIS_RUN_ID):
+    """``basis/<run_id>/basis_block.json`` in a run folder (the stand-in of stage basis)."""
+    import json as _json
+
+    path = folder.path / "basis" / run_id / "basis_block.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        _json.dumps(block or crop_basis_block(), indent=2), encoding="utf-8"
+    )
+    return path

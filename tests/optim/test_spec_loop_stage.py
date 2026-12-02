@@ -274,7 +274,7 @@ def test_the_loop_stage_accepts_the_crop_on_the_stand_in_and_exports_its_base(ch
     split = [w for w in written if w["object_name"] == "Tee from V-102 (overhead)"]
     assert split and split[0]["source"] == "llm"
     agents = [c["agent"] for c in chain.hooks.loop["run_agent"].calls]
-    assert agents == ["reader", "A1"]
+    assert agents == ["reader", "builder"]
     assert [c["images"] for c in chain.hooks.loop["run_agent"].calls] == [1, 0]
 
 

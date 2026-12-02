@@ -335,7 +335,7 @@ def check_entry(entry: Any, what: str) -> list[tuple[str, str]]:
 
 def iter_entries(sheet: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
     """Every answer entry of a sheet with a short description of where it is."""
-    if "property_package" in sheet:
+    if isinstance(sheet.get("property_package"), Mapping):
         yield "property_package", sheet["property_package"]
     for i, entry in enumerate(sheet.get("components") or ()):
         yield f"components[{i}]", entry
@@ -385,6 +385,13 @@ def check_answers(
     for key in ("property_package", "components", "product", "values", "columns"):
         if key not in sheet:
             problems.append(("format", f"{key} is missing"))
+    package = sheet.get("property_package")
+    if (
+        "property_package" in sheet
+        and not isinstance(package, Mapping)
+        and package != NOT_GIVEN
+    ):
+        problems.append(("format", f"property_package: an entry or {NOT_GIVEN!r}"))
     if not isinstance(sheet.get("components"), list) or not sheet.get("components"):
         problems.append(("format", "components is a non-empty list"))
     if not isinstance(sheet.get("values"), list):
@@ -615,8 +622,11 @@ class AnswerSheet:
         return self.data["case"]
 
     @property
-    def package(self) -> str:
-        return self.data["property_package"]["value"]
+    def package(self) -> str | None:
+        """The package entry's value; None when the sheet says "not given" (the basis
+        agent chooses it: USER_SHEET.md, section 3, F1)."""
+        entry = self.data["property_package"]
+        return entry["value"] if isinstance(entry, Mapping) else None
 
     @property
     def components(self) -> tuple[str, ...]:

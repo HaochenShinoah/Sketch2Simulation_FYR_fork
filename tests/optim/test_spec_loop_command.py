@@ -499,3 +499,26 @@ def test_live_llm_needs_agents_on(setup):
     tmp_path, hooks, world, folder, marker, argv = setup
     code = command.main([*argv, "--stage", "loop", "--live-llm"], hooks=hooks)
     assert code == command.EXIT["refused"]
+
+
+def test_reactions_are_hashed_and_a_missing_file_is_refused(setup):
+    tmp_path, hooks, world, folder, marker, argv = setup
+    reactions = tmp_path / "reactions.json"
+    reactions.write_text('{"format": "s2s-reactions-1"}', encoding="utf-8")
+    assert (
+        command.main(
+            [*argv, "--stage", "fork", "--reactions", str(reactions)], hooks=hooks
+        )
+        == 0
+    )
+    entry = json.loads(
+        (folder / "command.jsonl").read_text(encoding="utf-8").splitlines()[-1]
+    )
+    assert (
+        entry["reactions_sha256"] == hashlib.sha256(reactions.read_bytes()).hexdigest()
+    )
+    missing = command.main(
+        [*argv, "--stage", "d0", "--reactions", str(tmp_path / "none.json")],
+        hooks=hooks,
+    )
+    assert missing == command.EXIT["refused"]

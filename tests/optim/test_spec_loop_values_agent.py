@@ -299,7 +299,7 @@ READER_OUTPUT = {
 def test_the_filter_drops_results_and_logs_them_without_their_values(
     tmp_path, registry, defaults
 ):
-    harness = FakeHarness({"reader": [READER_OUTPUT], "A1": [_good_answer()]})
+    harness = FakeHarness({"reader": [READER_OUTPUT], "builder": [_good_answer()]})
     _fill(tmp_path, harness, registry, defaults)
     dropped = json.loads((tmp_path / va.DROPPED_FILE).read_text(encoding="utf-8"))[
         "entries"
@@ -313,14 +313,14 @@ def test_the_filter_drops_results_and_logs_them_without_their_values(
 
 
 def test_the_filler_call_carries_no_image(tmp_path, registry, defaults):
-    harness = FakeHarness({"reader": [READER_OUTPUT], "A1": [_good_answer()]})
+    harness = FakeHarness({"reader": [READER_OUTPUT], "builder": [_good_answer()]})
     _fill(tmp_path, harness, registry, defaults)
-    assert [c["agent"] for c in harness.calls] == ["reader", "A1"]
+    assert [c["agent"] for c in harness.calls] == ["reader", "builder"]
     assert harness.calls[0]["images"] and harness.calls[1]["images"] == ()
 
 
 def test_a_good_answer_is_accepted(tmp_path, registry, defaults):
-    harness = FakeHarness({"A1": [_good_answer()]})
+    harness = FakeHarness({"builder": [_good_answer()]})
     result = _fill(tmp_path, harness, registry, defaults, image=None)
     assert (
         result.source == "llm" and len(result.proposals) == 7 and result.questions == []
@@ -332,7 +332,7 @@ def test_a_good_answer_is_accepted(tmp_path, registry, defaults):
 def test_a_bad_answer_is_fed_back_and_corrected_on_try_2(tmp_path, registry, defaults):
     bad = _good_answer()
     bad["proposals"][1]["value"] = 5.0  # bar left unconverted: not the answer in kPa
-    harness = FakeHarness({"A1": [bad, _good_answer()]})
+    harness = FakeHarness({"builder": [bad, _good_answer()]})
     result = _fill(tmp_path, harness, registry, defaults, image=None)
     assert result.source == "llm"
     problems = va.validate_filler(
@@ -345,7 +345,7 @@ def test_three_bad_answers_give_the_fallback_with_open_questions(
     tmp_path, registry, defaults
 ):
     bad = {"proposals": [], "repair": None}
-    harness = FakeHarness({"A1": [bad, bad, bad]})
+    harness = FakeHarness({"builder": [bad, bad, bad]})
     result = _fill(tmp_path, harness, registry, defaults, image=None)
     assert result.source == "fallback"
     slots = {p.slot: p for p in result.proposals}
@@ -406,7 +406,7 @@ def test_the_filler_prompt_holds_only_numbers_of_its_inputs(
         "duty_kW": 1234.567,
         "reflux_kmol_h": 89.0123,
     }  # a fake fork record: never an input
-    harness = FakeHarness({"reader": [READER_OUTPUT], "A1": [_good_answer()]})
+    harness = FakeHarness({"reader": [READER_OUTPUT], "builder": [_good_answer()]})
     _fill(tmp_path, harness, registry, defaults)
     prompt = harness.calls[-1]["user"]
     allowed = set()

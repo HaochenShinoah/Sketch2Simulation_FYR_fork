@@ -378,3 +378,25 @@ def test_a_copy_of_the_crops_sheet_with_a_bad_unit_is_refused(tmp_path):
     path.write_text(json.dumps(bad), encoding="utf-8")
     with pytest.raises(fmt.UnitNotAllowed):
         fmt.load_answers(path)
+
+
+# -- task 5 (f): the package may be "not given" (USER_SHEET.md, section 3, F1) ---------------
+
+
+def test_the_package_may_be_not_given(tmp_path):
+    data = json.loads((ORACLE2 / "answers.json").read_text(encoding="utf-8"))
+    data["property_package"] = fmt.NOT_GIVEN
+    path = tmp_path / "answers.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    sheet = fmt.load_answers(path)
+    assert sheet.package is None
+    assert all(where != "property_package" for where, _ in sheet.entries())
+
+
+def test_a_package_that_is_neither_an_entry_nor_not_given_is_refused(tmp_path):
+    data = json.loads((ORACLE2 / "answers.json").read_text(encoding="utf-8"))
+    data["property_package"] = "a package by name only"
+    path = tmp_path / "answers.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(fmt.AnswerFormatError, match="property_package"):
+        fmt.load_answers(path)

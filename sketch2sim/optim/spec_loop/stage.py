@@ -150,6 +150,8 @@ class LoopDeps:
     run_gate: Callable[..., dict] | None = None
     dry_run: Callable[[Path, Path], Mapping[str, Any]] | None = None
     fork_root: Path | None = None
+    reactions: Path | None = None
+    """The user sheet's ``reactions.json`` (``--reactions``), for the reaction step."""
 
 
 @dataclass

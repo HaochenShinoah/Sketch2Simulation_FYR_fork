@@ -763,8 +763,9 @@ def stage_d0(
         utilities, dT_min = d0_driver.utilities_from_workbook(
             loader.read_workbook(settings)
         )
+        basis = d0_driver.load_basis_block(folder.path)
         arguments = d0_driver.d0_arguments(
-            build, sheet, utilities=utilities, dT_min=dT_min
+            build, sheet, basis=basis, utilities=utilities, dT_min=dT_min
         )
     except d0_driver.D0DriverStop as stop:
         path = d0_driver.write_questions(folder.path, stop, run_id=run_id)
@@ -775,7 +776,11 @@ def stage_d0(
         return EXIT["named_stop"]
     record_path = folder.path / f"d0_driver_{run_id}.json"
     record_path.write_text(
-        json.dumps(arguments.record(), indent=2) + "\n", encoding="utf-8"
+        json.dumps(
+            {**arguments.record(), "inputs": {"basis": basis.record()}}, indent=2
+        )
+        + "\n",
+        encoding="utf-8",
     )
     log(
         "d0_arguments",
@@ -896,6 +901,7 @@ def stage_loop(
         case_name=args.case,
         commit=commit,
         fork_root=fields.pop("fork_root", root),
+        reactions=fields.pop("reactions", args.reactions),
         **fields,
     )
 
@@ -929,6 +935,12 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--image", type=Path, required=True)
     parser.add_argument("--answers", type=Path, required=True)
     parser.add_argument("--settings", type=Path, required=True)
+    parser.add_argument(
+        "--reactions",
+        type=Path,
+        default=None,
+        help="the user sheet's reactions.json (a case with a reactor); hashed and passed on",
+    )
     parser.add_argument(
         "--run-folder",
         type=Path,
@@ -1041,6 +1053,8 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         return EXIT["refused"]
     for name in ("image", "answers", "settings", "marker"):
         setattr(args, name, getattr(args, name).resolve())
+    if args.reactions is not None:
+        args.reactions = args.reactions.resolve()
     run_id = new_run_id()
     folder_path = (
         args.run_folder.resolve()
@@ -1062,8 +1076,11 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
     }
     deadline_s = args.deadline_min * 60.0
     try:
-        for name in ("image", "answers", "settings"):
+        for name in ("image", "answers", "settings", "reactions"):
             path = getattr(args, name)
+            if path is None:
+                entry[f"{name}_sha256"] = None
+                continue
             if not path.is_file():
                 raise Refused(f"--{name} {path} is not a file")
             entry[f"{name}_sha256"] = sha256_file(path)

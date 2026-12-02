@@ -32,6 +32,7 @@ and raises :class:`D0DriverStop`; nothing is written into HYSYS.
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import os
 import re
@@ -40,7 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .answers import NOT_GIVEN, AnswerSheet
+from .answers import AnswerSheet
 
 SCRIPT_NAME = "hysys_combined_latest.py"
 ENERGY_TYPES = frozenset({"pumpop", "compressor", "heaterop", "coolerop"})
@@ -155,6 +156,18 @@ class ForkBuildUnreadable(D0DriverStop):
 
 class StageInputsMissing(D0DriverStop):
     code = "stage_inputs_missing"
+
+
+class NoBasisBlock(D0DriverStop):
+    """The run folder holds no basis block: stage ``basis`` has not run."""
+
+    code = "no_basis_block"
+
+
+class BadBasisBlock(D0DriverStop):
+    """The basis block is not of its format (``STRUCTURE.md`` 4.3)."""
+
+    code = "bad_basis_block"
 
 
 class UntracedProduct(D0DriverStop):
@@ -384,6 +397,138 @@ def _read_call(
         build.column_products.setdefault(str(args[0]), {})[str(args[2])] = str(args[1])
     elif name == "skip" and len(args) >= 3:
         build.skips.append((str(args[0]), str(args[1]), str(args[2])))
+
+
+# -- the basis block (STRUCTURE.md 4.3; BRIEF_B-S1_builder.md, task 5 (c)) -----------------
+
+BASIS_FORMAT = "s2s-basis-block-1"
+BASIS_FILE = "basis_block.json"
+STAGE_BASES = ("theoretical", "trays")
+
+
+@dataclass(frozen=True)
+class BasisBlock:
+    """The basis block of a run (``basis/<run_id>/basis_block.json``), as written by stage
+    ``basis``: the package, the completion block, the required components, the columns'
+    stage counts (``hysys_stages`` and ``hysys_feed_stage`` as the tray section takes
+    them: the basis stage converts a theoretical count with :func:`hysys_stages`), the
+    choices and the inputs."""
+
+    path: Path
+    run_id: str
+    sha256: str
+    data: dict
+
+    @property
+    def package(self) -> str:
+        return str(self.data["package"])
+
+    @property
+    def block(self) -> dict:
+        return dict(self.data["block"])
+
+    @property
+    def required(self) -> list[str]:
+        return [str(c) for c in self.data["required"]]
+
+    @property
+    def columns(self) -> dict[str, dict]:
+        return {str(k): dict(v) for k, v in self.data["columns"].items()}
+
+    def record(self) -> dict[str, Any]:
+        return {"path": str(self.path), "run_id": self.run_id, "sha256": self.sha256}
+
+
+def basis_problems(data: Any) -> list[str]:
+    """What keeps a file from being a basis block of ``STRUCTURE.md`` 4.3."""
+    if not isinstance(data, Mapping):
+        return ["the basis block is not a JSON object"]
+    problems = []
+    if data.get("format") != BASIS_FORMAT:
+        problems.append(f"format is not {BASIS_FORMAT!r}")
+    if not isinstance(data.get("package"), str) or not data.get("package"):
+        problems.append("package is not a name")
+    block = data.get("block")
+    if not isinstance(block, Mapping):
+        problems.append("block is not an object")
+    else:
+        to = (block.get("property_package") or {}).get("to")
+        if to != data.get("package"):
+            problems.append(f"block.property_package.to {to!r} is not the package")
+    required = data.get("required")
+    if not (
+        isinstance(required, list)
+        and required
+        and all(isinstance(c, str) and c for c in required)
+    ):
+        problems.append("required is not a list of component names")
+    columns = data.get("columns")
+    if not isinstance(columns, Mapping):
+        problems.append("columns is not an object")
+    else:
+        for key, column in columns.items():
+            if not isinstance(column, Mapping):
+                problems.append(f"columns.{key} is not an object")
+                continue
+            whole = [
+                k
+                for k in ("stages", "feed_stage", "hysys_stages", "hysys_feed_stage")
+                if not (
+                    isinstance(column.get(k), int)
+                    and not isinstance(column.get(k), bool)
+                )
+            ]
+            if whole:
+                problems.append(f"columns.{key}: {whole} are not whole numbers")
+            elif not 1 <= column["hysys_feed_stage"] <= column["hysys_stages"]:
+                problems.append(f"columns.{key}: the feed tray lies outside the trays")
+            if column.get("stages_basis") not in STAGE_BASES:
+                problems.append(
+                    f"columns.{key}: stages_basis is not one of {STAGE_BASES}"
+                )
+    return problems
+
+
+def load_basis_block(folder: Path) -> BasisBlock:
+    """The complete basis block with the greatest run id in ``basis/`` (``STRUCTURE.md``
+    3.1: a stage reads the complete result with the greatest run id; never by folder
+    time), or a named stop."""
+    found = sorted(
+        Path(folder, "basis").glob(f"*/{BASIS_FILE}"), key=lambda p: p.parent.name
+    )
+    if not found:
+        raise NoBasisBlock(
+            f"{Path(folder) / 'basis'} holds no {BASIS_FILE}: run stage basis first",
+            [
+                {
+                    "id": "q_basis",
+                    "about": "basis",
+                    "asked": "a basis block of this run folder",
+                }
+            ],
+        )
+    path = found[-1]
+    raw = path.read_bytes()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as error:
+        raise BadBasisBlock(f"{path}: not JSON ({error})") from error
+    problems = basis_problems(data)
+    if problems:
+        raise BadBasisBlock(
+            f"{path}: " + "; ".join(problems),
+            [
+                {
+                    "id": "q_basis_format",
+                    "about": "basis",
+                    "asked": "a basis block of its format",
+                    "problems": problems,
+                }
+            ],
+        )
+    return BasisBlock(
+        path, path.parent.name, hashlib.sha256(raw).hexdigest(), dict(data)
+    )
 
 
 # -- the arguments -----------------------------------------------------------------------------
@@ -631,28 +776,36 @@ def d0_arguments(
     build: ForkBuild,
     sheet: AnswerSheet,
     *,
+    basis: BasisBlock,
     utilities: Mapping[str, Utility],
     dT_min: float,
-    case_basis: Any = None,
-    stage_inputs: Callable[[str], Mapping[str, float]] | None = None,
-    fluid_package: str = "Basis-1",
 ) -> D0Arguments:
-    """D0's arguments for a new case, or a named stop.
-
-    ``stage_inputs(column)`` gives ``case_basis.default_stages``'s ``alpha``,
-    ``x_distillate``, ``x_bottoms`` and ``x_feed`` for a column whose stage count is
-    answered "not given"; without it such a column is the named stop
-    :class:`StageInputsMissing` (the light key's feed fraction is not known before a
-    solve)."""
-    odd = sorted(u.key for u in build.units.values() if u.type in SUBSTITUTED_TYPES)
+    """D0's arguments for a case, or a named stop. The package, the components, each
+    column's stage count and feed stage, the substitutions and the tears come from the
+    basis block, never from the sheet (``STRUCTURE.md`` 4.3); the sheet gives the product,
+    its component, and the outlet temperatures that the utility rule reads. A unit of a
+    type that D0 builds only by a substitution (a reactor, a fired heater) needs its
+    entry in the block's ``substitute_units``; else it is a named stop by type."""
+    block = json.loads(json.dumps(basis.block))
+    substituted = {
+        str(e.get("unit_id"))
+        for e in block.get("substitute_units") or []
+        if isinstance(e, Mapping)
+    }
+    odd = sorted(
+        u.key
+        for u in build.units.values()
+        if u.type in SUBSTITUTED_TYPES and u.key not in substituted
+    )
     if odd:
         raise UnsupportedUnit(
-            f"the build holds {odd}: a new case of this sprint has no reactor and no fired heater",
+            f"the build holds {odd}, of a type that D0 builds only by a substitution of the basis block, and the block substitutes none of them",
             [
                 {
                     "id": f"q_unit_{u}",
                     "about": u,
-                    "asked": "a unit type this sprint handles",
+                    "asked": "a substitution of this unit in the basis block",
+                    "type": build.units[u].type,
                 }
                 for u in odd
             ],
@@ -662,12 +815,12 @@ def d0_arguments(
     )
     if len(columns_in_build) > 1:
         raise TooManyColumns(
-            f"the build holds {len(columns_in_build)} columns {columns_in_build}; a new case of this sprint has one",
+            f"the build holds {len(columns_in_build)} columns {columns_in_build}; a case of this chain has one",
             [
                 {
                     "id": "q_columns",
                     "about": "columns",
-                    "asked": "which one column the spec loop completes",
+                    "asked": "which one column the build stage completes",
                     "columns": columns_in_build,
                 }
             ],
@@ -690,8 +843,8 @@ def d0_arguments(
                 for u in attached
             ],
         )
-    package = resolve_package(sheet.package)
-    required = list(sheet.components)
+    package = resolve_package(basis.package)
+    required = basis.required
     defaults: list[dict[str, Any]] = []
     columns: dict[str, dict[str, Any]] = {}
     product = sheet.product
@@ -712,48 +865,18 @@ def d0_arguments(
                     }
                 ],
             )
-        answer = _column_answer(sheet, key, build)
-        stages, feed_stage = (
-            answer.get("stages", NOT_GIVEN),
-            answer.get("feed_stage", NOT_GIVEN),
-        )
-        if (
-            NOT_GIVEN in (stages, feed_stage)
-            or not isinstance(stages, Mapping)
-            or not isinstance(feed_stage, Mapping)
-        ):
-            if stage_inputs is None:
-                raise StageInputsMissing(
-                    f"the column {key!r} has no answered stage count and no inputs for the DEFAULT rule",
-                    [
-                        {
-                            "id": f"q_stages_{key}",
-                            "about": key,
-                            "asked": "the stage count and feed stage",
-                        }
-                    ],
-                )
-            if case_basis is None:
-                from .. import case_basis as case_basis  # noqa: PLC0415 - arrives at merge 1
-            inputs = dict(stage_inputs(key))
-            estimate = case_basis.default_stages(**inputs)
-            partial = condenser_type(build, key, sheet) == "partial"
-            stages_value, feed_value = hysys_stages(
-                estimate.n_stages, estimate.feed_stage, partial
+        given = basis.columns.get(key)
+        if given is None:
+            raise StageInputsMissing(
+                f"the basis block gives no stage count for the column {key!r}",
+                [
+                    {
+                        "id": f"q_stages_{key}",
+                        "about": key,
+                        "asked": "the column's stage count in the basis block",
+                    }
+                ],
             )
-            defaults.append(
-                {
-                    "rule": estimate.rule,
-                    "column": key,
-                    "inputs": inputs,
-                    "n_stages": estimate.n_stages,
-                    "feed_stage": estimate.feed_stage,
-                    "hysys_trays": stages_value,
-                    "hysys_feed_tray": feed_value,
-                }
-            )
-        else:
-            stages_value, feed_value = int(stages["value"]), int(feed_stage["value"])
         draw = _column_draw(build, key, product_stream, str(product["stream"]))
         columns[key] = {
             "specs": [
@@ -765,8 +888,8 @@ def d0_arguments(
                 }
                 for name, type_ in zip(SPEC_NAMES, SPEC_TYPES)
             ],
-            "stages": stages_value,
-            "feed_stage": feed_value,
+            "stages": int(given["hysys_stages"]),
+            "feed_stage": int(given["hysys_feed_stage"]),
         }
     energy_streams: dict[str, dict[str, Any]] = {}
     for key, unit in build.units.items():
@@ -794,18 +917,18 @@ def d0_arguments(
                 "reason": reason,
             }
         )
-    block = {
-        "property_package": {"fluid_package": fluid_package, "to": package},
-        "substitute_units": [],
-        "energy_streams": [{"unit_id": key} for key in energy_streams],
-        "tears": [],
-        "preflight": [
+    block["energy_streams"] = [{"unit_id": key} for key in energy_streams]
+    block.setdefault("substitute_units", [])
+    block.setdefault("tears", [])
+    block.setdefault(
+        "preflight",
+        [
             "no column with external condenser or reboiler units",
             "no unattached streams",
             "every product and reaction species in the package",
             "every tear cuts a cycle of the IR graph",
         ],
-    }
+    )
     return D0Arguments(
         block, required, package, columns, energy_streams, defaults, list(build.writes)
     )

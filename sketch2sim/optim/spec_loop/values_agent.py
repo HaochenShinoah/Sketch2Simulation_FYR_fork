@@ -9,7 +9,7 @@ filler call that never sees it (RULES.md rule 16; amendment 4, item 7; brief ste
    is not at a feed stream (the target product's flow included). What it drops goes to
    ``dropped_drawing_values.json`` at the top of the run folder with its place, class,
    unit and the reader's call id, never its value (:func:`write_dropped`).
-3. The filler (agent ``"A1"``, no image) sees the template slots of the case, the kept
+3. The filler (agent ``"builder"``, no image) sees the template slots of the case, the kept
    values, the answer sheet's entries and ``defaults.csv``, and returns one proposal per
    slot with its source and reason. Its check is :func:`validate_filler`:
    ``check_proposal`` on each item, every slot filled once (one slot of each group), an
@@ -47,7 +47,7 @@ from .templates import (
     Slot,
 )
 
-READER, FILLER = "reader", "A1"
+READER, FILLER = "reader", "builder"
 SPEC_CLASSES = frozenset(
     {
         "temperature",
