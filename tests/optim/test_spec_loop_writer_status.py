@@ -947,3 +947,44 @@ def test_the_block_serves_the_steps_calls_hold_release_and_wait(tmp_path):
     kinds = [e for e, _ in events]
     assert "block_read" in kinds and "block_hold" in kinds and "block_release" in kinds
     assert "block_idle" in kinds
+
+
+class _UnsolvedGoal:
+    """A specification whose goal, read through ``Goal``, raises while the column is
+    unsolved (as ``GoalValue`` does: registry ``GoalValue.get.2``)."""
+
+    def __init__(self):
+        self.written = []
+        outer = self
+
+        class _Goal:
+            def SetValue(self, value, unit):  # noqa: N802 - the COM name
+                outer.written.append((value, unit))
+
+            def GetValue(self, unit):  # noqa: N802 - the COM name
+                raise RuntimeError("E_FAIL")
+
+        self.Goal = _Goal()
+
+
+def test_a_goal_written_through_goal_is_not_failed_when_its_read_raises(tmp_path):
+    """Review 4: the start pair's goal on a column the release did not solve."""
+    spec = _UnsolvedGoal()
+    door = _door(tmp_path, _FreeSession(), lambda w, n: spec)
+    goal = Proposal(
+        "column_specification",
+        f"{COLUMN}/Distillate Rate",
+        "Goal.SetValue",
+        "call",
+        105.0,
+        "kgmole/h",
+        "rule",
+        "templates.start_pair",
+        "T-1:start_distillate_rate",
+    )
+    slot = tpl.slot("distillation", "start_distillate_rate")
+    result = door.write([wr.DoorItem(goal, slot)], part="column", round_=0, by="rule")
+    (line,) = result.lines
+    assert spec.written == [(105.0, "kgmole/h")]
+    assert line["ok"] is True and line["read_back_ok"] is None and not result.failed
+    assert "column_specification.GoalValue.get.2" in line["read_back"]["negative"]

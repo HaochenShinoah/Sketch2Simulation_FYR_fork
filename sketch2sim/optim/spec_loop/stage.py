@@ -60,7 +60,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..hysys import SessionError, StartRefused
+from ..hysys import SessionError, SessionTimeout, StartRefused
 from ..hysys.com_facts import load_registry
 from . import d0_driver
 from .accept import (
@@ -1009,6 +1009,8 @@ def run_loop_stage(
     log("work_copy", {"from": str(source), "to": str(work)})
     session = deps.session_factory(log)
     watchdog.session = session
+    calls_made: list[str] = []  # this run's harness calls so far
+    looping = False  # the loop handles its own deadlines (STRUCTURE.md 6.4)
     try:
         watchdog.starting = True
         try:
@@ -1104,6 +1106,7 @@ def run_loop_stage(
                 "fill",
                 {"source": "fallback", "agents": "off", "questions": first.questions},
             )
+        calls_made = list(first.call_ids)
         pre = [p for p in first.proposals if p.object_kind != "column_specification"]
         pre_round = door.write(
             [
@@ -1212,6 +1215,7 @@ def run_loop_stage(
             deps.chooser or PlainChooser(),
         )
         keep = [CONDENSER_TEMPERATURE] if case.partial else []
+        looping = True
         result: SpecLoopResult = run_spec_loop(
             session,
             case_path=work,
@@ -1296,6 +1300,35 @@ def run_loop_stage(
             {"stop": stop.code, "message": str(stop), "questions": str(path)},
         )
         return "named_stop"
+    except SessionTimeout as error:
+        if looping:  # after the loop's end (the save, the export, the close)
+            log(
+                "loop_session_error",
+                {"class": type(error).__name__, "error": str(error)},
+            )
+            return "session"
+        # a release or a call past its deadline before the loop: a limit of 6.4, so the
+        # stage ends unsolved with the reason (inside the loop, the loop does this)
+        log("loop_deadline", {"class": type(error).__name__, "error": str(error)})
+        _dump(
+            out / "loop_result.json",
+            {
+                "solved": False,
+                "rounds": 0,
+                "stop_reason": f"deadline before the loop: {error}",
+                "unsolved": None,
+                "proposals": 0,
+                "repairs": [],
+                "active_pair": None,
+                "calls_used": len(calls_made),
+                "call_ids": calls_made,
+                "seconds": round(time.monotonic() - started, 3),
+                "free_rounds": "off",
+                "book": "closed",
+                "inputs": stage_inputs(folder, record_path, record, sheet, deps),
+            },
+        )
+        return "unsolved"
     except SessionError as error:
         log("loop_session_error", {"class": type(error).__name__, "error": str(error)})
         return "session"

@@ -1053,3 +1053,28 @@ def test_a_round_0_value_that_does_not_land_ends_the_loop_unsolved(chain, monkey
     assert not result["solved"] and result["rounds"] == 0
     assert result["stop_reason"] == "round 0: 1 write(s) failed and 0 were refused"
     assert not (out / "built.hsc").exists()
+
+
+@pytest.mark.parametrize(
+    ("where", "calls"),
+    [("prepare_column", []), ("start_column", ["reader-1", "A1-2"])],
+)
+def test_a_deadline_before_the_loop_ends_the_stage_unsolved(
+    chain, monkeypatch, where, calls
+):
+    """Review 4 (STRUCTURE.md 6.4): a release past its deadline before the loop ends
+    the stage unsolved, with the reason and the calls made in loop_result.json."""
+    from sketch2sim.optim.hysys import SessionTimeout
+
+    def times_out(*args, **kwargs):
+        raise SessionTimeout("the release had not settled in 120 s")
+
+    monkeypatch.setattr(stg, where, times_out)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert not result["solved"] and result["rounds"] == 0
+    assert result["stop_reason"].startswith("deadline before the loop")
+    assert result["call_ids"] == calls and result["calls_used"] == len(calls)
+    assert result["inputs"]["d0"]["sha256"]

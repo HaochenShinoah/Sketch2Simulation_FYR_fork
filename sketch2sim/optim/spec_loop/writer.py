@@ -436,13 +436,19 @@ class Door:
         return None, None
 
     def _negative_read(self, proposal: Proposal) -> list[str]:
-        """The registry's negative entries of the read that the read-back makes."""
+        """The registry's negative entries of the read that the read-back makes. A column
+        specification's goal is one value whether read as ``GoalValue`` or through
+        ``Goal``: a read of ``Goal`` takes ``GoalValue``'s negative entries too
+        (``GoalValue.get.2``: E_FAIL while the specification is empty or the column
+        unsolved; review 4)."""
         kind, member = proposal.object_kind, proposal.member
         if proposal.access == "call" and member.endswith(".SetValue"):
             head = member[: -len(".SetValue")]
             found = self.registry.find(
                 kind, f"{head}.GetValue", "call"
             ) + self.registry.find(kind, head, "get")
+            if kind == "column_specification" and head == "Goal":
+                found += self.registry.find(kind, "GoalValue", "get")
         elif member == "ComponentMolarFraction.SetValues":
             found = self.registry.find(kind, "ComponentMolarFractionValue", "get")
         else:
