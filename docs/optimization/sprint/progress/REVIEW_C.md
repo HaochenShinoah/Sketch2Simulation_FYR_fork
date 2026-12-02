@@ -34,6 +34,36 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
   Started 21:40 UTC. Three read-only agents are running: amendments 20 to 21B without 20.2, 20.3 and 21A.6; the cost changes and the agents' texts, with R2, R4, R13, R22, R28 and R30; the tests of the new code, with R14 to R22. I read `reflux_fold.py`, `start_rule.py`, the `balance` base, 20.1 to 20.3 and 21A.6, and check the other findings myself. A successor who finds this line unchanged starts the three parts again, as written here.
 - Next: on each new build of `sprint/int-gen-1` (switch the code folder, write its commit in the state line) and each new head of `sprint/dec7`, check each open finding again, and move what is answered to the list "Answered or moved", with the commit that answers it.
 
+## Second pass: the state of each open finding at 02ebc53 and 987666a
+
+How read: the code with `git -C C:\work\wt_c_review_code diff 5da8789 02ebc53 -- <file>` (code only) and at 02ebc53, the pages at 987666a, and the stream branches at their heads of 21:45 UTC. The due dates are those of amendment 21A, 21A.6. These files are the same at 02ebc53 as at 5da8789 (`git diff --stat` lists none of them): `run_search.py`, `record_check.py`, `gate.py`, `base_lookup.py`, `metrics_engine.py`, `reaction_step.py`, `spec_loop/case.py`, `spec_loop/d0_driver.py`, `spec_loop/answers.py`, `spec_loop/status.py`, `spec_loop/step_calls.py`, `spec_loop/templates.py`, `spec_loop/proposals.py`, `spec_loop/defaults.csv`, `agents/reviewer.py`.
+
+| Finding | State | At 02ebc53 (pages at 987666a) | Due |
+|---|---|---|---|
+| R23 | partly | The fold is built (`spec_loop/reflux_fold.py`, the helper's task H5), and stage `basis` folds through it (`agents/basis_agent.py:292` to 323 and 602 to 611). Stage `d0` still stops before anything is folded (`d0_driver.py:1140` to 1147, unchanged). Stage `loop` reads the fork's own build and step 7 (`stage.py:1011` to 1020). `record_check`'s link 3 does not know the fold (the file is unchanged). Ruled by amendment 20, 20.2; the limit is stated in `STRUCTURE.md` section 11, item 16. | every piece Thu 3 Dec 18:00; the build of Thu 20:00 |
+| R1 | partly | (a) is built. A product drawn anywhere but at the top is the named stop `product_not_overhead` before HYSYS (`stage.py:856` to 898, called at 1131). (b) is built but not wired (`stage.py:867`): `spec_loop/start_rule.py`. It stops every binary column (R34). The top rule stays as it is, as 20.3, R1 rules. | (b): B-S1's word, Fri 4 Dec 10:00 |
+| R26 | partly | A Recycle or a plug-flow bed in the D0 record is a named stop before HYSYS (`stage.stop_on_other_order`, `stage.py:958` to 980, called at 1023). Not built: a stop for any other type that has neither a template nor a step (`values_agent.py:283` still skips it). `step_calls` still has no caller in the chain. | the build of Thu 20:00 |
+| R5 | fixed in code | `plain_base.balance_only` (`plain_base.py:876` to 896) decides "only `balance`" from the label and the gate's hidden reads of the two later labels. `judge` (`acceptance.py:1160`), `check_folder` (`plain_base.py:945` and 1022 to 1036) and E1 (`evaluator.py:967`, a copy of the same rule, and 3372 to 3410) take such a base. Commits: A-S1 8378467; A-S2 6c4f48e, 6a73e23. The tests are in the agent's part (pending). | |
+| R6 | open | `acceptance.py:551` and 687 are unchanged. | Fri 4 Dec 10:00, after Haochen's word (21A.8, item 1) |
+| R12 | open in the build | (a) is built at 8b50990 on `sprint/c-r-rehearsal`. 02ebc53 does not hold that commit (`git merge-base --is-ancestor`), so `run_case.py:1271` is still the old audit here. (b): `record_check.py` is unchanged. (c), the custodian's lists: not checked. | (a) Thu 3 Dec 18:00; (b) and (c) Fri 4 Dec 10:00 |
+| R31 | partly | Hash lists are committed on the stream branches: 12 on `sprint/r-s1-steps` (P1's fork folder among them), 10 on `sprint/b-s2-agents` (`b-s2_basis_1` among them), 2 on `sprint/b-s1-spec-loop`, 1 on `sprint/a-s1-launcher`; none on `sprint/a-s3-correction` (P15). No row of `PARTS.md` cites any of them yet (21A.7, item 2, comes in a later push). Where the folders are kept is put to Haochen (21A.8, item 3). | Fri 4 Dec 18:00 |
+| R25 | open | `spec_loop/case.py` is unchanged. | Fri 4 Dec 10:00 |
+| R24 | open | `d0_driver.py` is unchanged. | the build of Thu 20:00 |
+| R7 | open | `acceptance.py:1549` to 1560 are unchanged in substance. | Fri 4 Dec 10:00 |
+| R8 | open | `acceptance.py:1347` and 1360 are unchanged in substance. | Fri 4 Dec 10:00 |
+| R9 | open | `record_check.py` is unchanged. | Fri 4 Dec 10:00 |
+| R32 | partly | `PROMPT_READING.md` now exists on `origin/sprint/c-prompt-reading` (89aa3c5). It is not on `sprint/dec7`, and rows P2, P13 and P15 still name it as missing. The corrections 21A.7, items 3 and 4, come in a later push. | the first reading by NG3, Fri 20:00 |
+| R17 | open (code part) | `run_search.py` is unchanged, so `LightGate.check` still compares its hashes with nothing. The tests are in the agent's part (pending). | Fri 4 Dec 10:00 (code), 18:00 (tests) |
+| R27 | fixed | daf3f82, which 02ebc53 holds through ec0495a: the class is `named_stop:<code>`, read from the stage's record (`run_case.py:1059` to 1081 and 1850 to 1878). A fold's stop keeps one class for its nine reasons (`reflux_fold.py:69` to 79). | |
+| R30 | open, and wider | 7 (b) is still undecided (`USER_SHEET.md`, line 144). Three new stops ask questions that no stage reads: `product_not_overhead` (`q_product_side_<column>`, `stage.py:886`; `grep -rn q_product_side` finds only that line), and the fold's `drawn_reflux_return` and `drawn_boilup_return` (`reflux_fold.py:491`). | Haochen, before Sat 20:00 |
+| R29 | open | `basis_agent.py` has no check of a unit typed by its ports. | Fri 4 Dec 10:00 |
+| R33 | open | `p1_fork_run.py` is on no branch, and `RULES.md` section 4 gives it no path yet (21A.7, item 5). Its run folder's hash list is now committed (`R-S1_fork_20261202T072600Z_sha256.json` on `sprint/r-s1-steps`): the hash, not the text. | Fri 4 Dec 12:00 |
+| R3 | answered | `STRUCTURE.md` section 11, item 3 at 987666a states the limit. | |
+| R10 | open | `plain_base.py:569` to 581 are unchanged. | Fri 4 Dec 10:00 |
+| R11 | open | `acceptance.py:884` to 886 are unchanged. | Fri 4 Dec 10:00 (code) |
+
+Pending, from the agents' parts: R2, R4, R13, R14 to R16, R18 to R22, R28, and the tests of R5 and R17.
+
 ## Findings (the 20 most serious; most serious first)
 
 ### R23. blocker: a reflux drawn as a line back to the column is a named stop that nothing can answer, and Oracle 3 meets it at `d0`
