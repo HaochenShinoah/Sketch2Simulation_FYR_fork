@@ -331,7 +331,7 @@ The finding: run folders lie under `runs\` and `logs\`, which git ignores, so no
 
 ## Review 4 (row T7, `pack_run.py`)
 
-One review agent (2 Dec, about 22:20 to 22:25 UTC; read only; it ran no Python because of the HYSYS marker) read `tools/paper/pack_run.py` and `tests/paper/test_pack_run.py`. Each finding fixed once:
+One review agent (2 Dec, between about 22:08 and 22:13 UTC; read only; it ran no Python because of the HYSYS marker) read `tools/paper/pack_run.py` and `tests/paper/test_pack_run.py`. Each finding fixed once:
 
 - Must-fix 1: only the run folder's own path was checked, not its subfolders: packing `runs\` would have taken `runs\new_test_*` and `runs\c_test*`. Fixed: every folder at any depth is checked; a test's run folder, `test sets` or a `.env` folder inside refuses the whole folder.
 - Should-fix 2: "inside the repository" knew only this worktree, not the main checkout. Fixed: an archive folder with a `.git` entry at or above it is refused (any repository).
