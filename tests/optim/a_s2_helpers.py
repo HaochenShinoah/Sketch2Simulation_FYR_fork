@@ -14,15 +14,22 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from sketch2sim.optim.settings import TEMPLATE_PATH, load_settings
+from sketch2sim.optim.settings import load_settings
 
 from .conftest import FIXED_NOW, fill_run
 
+ROOT = Path(__file__).resolve().parents[2]
+BENCH_WORKBOOK = ROOT / "tools" / "bench" / "cs4_settings_bench.xlsx"
+"""The cs4 bench workbook (part P12b): the settings template as it stood before the split,
+byte for byte, with the rows written for cs4. The stand-ins of these tests price their feeds
+from its rows, so they do not change when the shipped template becomes the general one."""
 
-def loaded_template(folder: Path) -> dict:
-    """The shipped template with a named run, loaded through C0 (its ``data``)."""
+
+def loaded_template(folder: Path, source: Path = BENCH_WORKBOOK) -> dict:
+    """A settings workbook (the bench workbook by default) with a named run, loaded
+    through C0 (its ``data``)."""
     path = folder / "optim_settings.xlsx"
-    shutil.copyfile(TEMPLATE_PATH, path)
+    shutil.copyfile(source, path)
     fill_run(path)
     return load_settings(path, now=FIXED_NOW).data
 

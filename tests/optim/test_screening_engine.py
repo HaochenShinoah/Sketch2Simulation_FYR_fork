@@ -519,22 +519,28 @@ def test_given_material_classes_are_used_and_written_once(frozen, tmp_path):
 DEVELOPMENT_GOLDEN = "51d893af70133b280f7ce17dce67dd04f0470f6f4800386e9ae0aa70ac2695a9"
 
 
-def test_the_development_case_outputs_do_not_change_with_amendment_3(frozen):
+def development_digest(settings) -> str:
+    """The SHA-256 of the development-shaped plant's screening outputs at two points, with
+    the engine's version, configuration hash, read plan and gaps."""
     import hashlib
 
-    engine = development_engine(frozen)
+    engine = development_engine(settings)
     outs = []
     for k in range(2):
         raw = development_raw(engine)
         if k:
             raw["duties_kW"] = {key: v * 1.3 for key, v in raw["duties_kW"].items()}
-        outs.append(engine(results=raw, utilities=None, settings=frozen))
+        outs.append(engine(results=raw, utilities=None, settings=settings))
     blob = {"version": engine.version, "configuration_sha256": engine.configuration_sha256,
             "read_plan": list(engine.read_plan()), "missing": list(engine.missing),
             "missing_by_objective": {k: list(v) for k, v in engine.missing_by_objective.items()},
             "outputs": outs}  # fmt: skip
     text = json.dumps(blob, sort_keys=True, separators=(",", ":"), allow_nan=False)
-    assert hashlib.sha256(text.encode()).hexdigest() == DEVELOPMENT_GOLDEN
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def test_the_development_case_outputs_do_not_change_with_amendment_3(frozen):
+    assert development_digest(frozen) == DEVELOPMENT_GOLDEN
 
 
 def test_a_feed_without_a_price_row_is_left_out_of_opex_and_flagged(frozen):
@@ -925,3 +931,91 @@ def test_the_base_bed_volumes_are_checked_and_hashed_at_build(frozen):
     with pytest.raises(metrics.MetricsError, match="belongs to the screening scope"):
         metrics_engine.MetricsEngine(settings=frozen, plan=small_plan(),
                                      base_bed_volumes_m3={h.REACTOR_BED: 1.0})  # fmt: skip
+
+
+# -- the workbook split (brief A-S2, cost general, tasks 3 and 4; part P12b) ------------
+
+BUILDER = ROOT / "tools" / "optim" / "build_settings_template.py"
+
+
+def build_template(target: Path, **kw) -> Path:
+    """A fresh build of the template builder: the general template, or a bench build."""
+    import runpy
+    import sys
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "path", sys.path.copy())
+        runpy.run_path(str(BUILDER))["build"](target, **kw)
+    return target
+
+
+@pytest.fixture(scope="module")
+def general_template(tmp_path_factory) -> Path:
+    return build_template(
+        tmp_path_factory.mktemp("general") / "optim_settings.xlsx", cs4_bench=False
+    )
+
+
+def test_the_bench_build_reproduces_the_bench_workbook(tmp_path):
+    from .test_capex_settings import package_equal
+
+    package_equal(build_template(tmp_path / "bench.xlsx", cs4_bench=True), h.BENCH_WORKBOOK)
+
+
+def test_the_general_template_holds_no_row_written_for_cs4(general_template, tmp_path):
+    """No scoped purchase or sizing input of a study, no price or heating value of the
+    case's species, and no data cell that names the case, one of its unit tags or one of
+    its species (the readme's column text waits for task 6, decision D5)."""
+    import re
+
+    import openpyxl
+
+    from tools.bench import cs4_settings_rows as bench
+
+    data = h.loaded_template(tmp_path, general_template)
+    assert data["capex_inputs"]["items"] == []
+    assert {row["scope"] for row in data["capex_inputs"]["sizing"]} == {"generic"}
+    assert len(data["capex_inputs"]["pressure_branches"]) == 10
+    assert sorted(data["prices"]) == ["natural_gas"]
+    assert data["heating_values"] == {}
+    items = bench.capex_items("", "")
+    tags = {re.match(r"[A-Z]+-\d+", row["item"]).group(0) for row in items}
+    species = {row["component"] for row in bench.HEATING_VALUES}
+    words = {items[0]["scope"], *tags, *species}
+    pattern = re.compile(
+        "|".join(rf"(?<![A-Za-z0-9]){re.escape(w)}(?![A-Za-z0-9])" for w in sorted(words)),
+        re.IGNORECASE,
+    )
+    book = openpyxl.load_workbook(general_template)
+    found = [
+        f"{ws.title}!{cell.coordinate}"
+        for ws in book.worksheets
+        if ws.title != "readme"
+        for row in ws.iter_rows()
+        for cell in row
+        if isinstance(cell.value, str) and pattern.search(cell.value)
+    ]
+    assert found == []
+
+
+def test_the_development_outputs_are_the_same_with_the_general_template_and_the_case_rows(
+    frozen, general_template, tmp_path
+):
+    """Task 4, point 5: the general template plus the case's rows (made by the bench tool
+    of point 3 from the bench workbook) gives the development-shaped plant the screening
+    outputs of the old workbook, digest for digest, without one scoped CapEx row."""
+    from sketch2sim.optim.settings import load_settings
+    from tools.bench import p12b_price_sheet as sheet
+
+    from .conftest import FIXED_NOW, fill_run
+
+    case = tmp_path / "case.xlsx"
+    case.write_bytes(h.BENCH_WORKBOOK.read_bytes())
+    fill_run(case)
+    out = tmp_path / "general_plus_case.xlsx"
+    log = sheet.make(general_template, case, out)
+    assert sum(line.startswith("left out tbl_capex_items") for line in log) == 16
+    data = load_settings(out, now=FIXED_NOW).data
+    data["sha256"] = settings_sha256(data)
+    assert data["capex_inputs"]["items"] == []
+    assert development_digest(data) == development_digest(frozen) == DEVELOPMENT_GOLDEN
