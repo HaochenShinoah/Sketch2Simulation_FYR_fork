@@ -1381,3 +1381,151 @@ $env:S2S_DESCRIPTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_DESCRIPTION_VALIDATOR_MODE
 6. A-S1: the agents-on smoke, in its turn.
 7. Not repeated: the fork run of cs4 of this morning (P1, made on `gpt-6-astra`) stays the bench input of the bench parts. Whether the first whole run of the chain on cs4 makes a new fork run on `gpt-6.2-astra` is put to Haochen: amendment 11, decision 3, asks his word for a second fork run on `images/cs4.png`.
 8. A record that was made on `gpt-6-astra` keeps its worth as a part test. Each record names its model.
+
+## 18. Haochen's word of 2 December, about 16:50: the eight open points are decided; the profile of a search of record; notices
+
+Decided by Haochen on 2 December 2026 (18.1). Written by the advising session on 2 December 2026, from about 16:58 UTC. 18.1 holds his words and what they decide (K1 to K8). 18.2 says what follows for each stream. 18.3 holds notices and rulings of the advising session (N1 to N6); Haochen may change any line of them. 18.4 holds what is put to Haochen. Where an earlier amendment differs from this amendment, this amendment holds. `RULES.md` wins over this amendment. Each stream records this amendment in its progress note under "Decisions received". The custodian does not read this file: the advising session sends it the item "The custodian" of 18.2 as a message.
+
+### 18.1 His words, and what they decide
+
+At 16:40 the advising session put to Haochen the eight open points of 16B.5, each with its recommendation. At about 16:50, word for word:
+
+> "All good for answers, please proceed"
+
+So all eight points are decided as recommended:
+
+**K1. N2, the book prices (16A.9, item 4).** No price goes into the cs4 sheet for its version 1. The price rows stay as shipped. For version 2 of the sheet: the toluene price comes from the book's price table (Table 8.4), with its printed year and a basis that Haochen names when version 2 is made. The hydrogen price stays blank, for the cost step to fill with a source. How the cost step fills it is not decided here. `RULES.md`, section 10, lists "C1.1 literature search" as cut in this sprint. The advising session puts this to Haochen when version 2 is made. No page changes now. The custodian gets this decision by message (18.2).
+
+**K2. N4, the fired-heater efficiency (16A.9, item 5).** No fired-heater efficiency goes into the cs4 sheet. The template's 0.85 stays. In part P12b, A-S2 changes only the source cell of the row `Fired Heat`, to this text (the challenger's verdict N4 of the look of 15:15, its field "better"): '0.85 on NCV, inside the range of Table 11.11, item 13 (70-90 % on the lower heating value), Turton et al., 4th ed., a general heuristics table; no case value'. The value stays 0.85.
+
+**K3. N8, the utility levels (16A.9, item 6).** Nothing changes. The template's utility levels follow the book's utility table (Table 8.3). No cooling-water return temperature is set in the sheet.
+
+**K4. `STRUCTURE.md`, section 8, point 2 (16A.9, item 10), and the other edits of `STRUCTURE.md` made with 16A (16B.4, point 2).** Confirmed. These are: section 1, the row of D0's substitutions, third column; section 8, point 2; section 10, point 4 (b); section 11, item 1; section 12, row 9 and row 16. The writer searched `STRUCTURE.md` for a mark that says that one of them waits for his confirmation, and found none. So no mark was changed. Since this push, the owner line of `STRUCTURE.md` records his confirmation, and row 9 of section 12 names it. Row 16 stays an open point: its text is confirmed, and its state stays "not decided".
+
+**K5. A-S3's questions 1 to 3 (16A.9, item 11).**
+1. Both reset modes stay: `once` and `cold_rest_of_run`.
+2. No limit counts as heuristic in this sprint. So tier 3 (`relax_limit`) is not built. `STRUCTURE.md`, section 11, new item 14, states this limit.
+3. The small reviewed fix in `sketch2sim/optim/hysys/session.py` of amendment 7, item 8, is allowed. A-S3 may make one fix there, if the crash smoke or the kill check shows a fault there. The fix has a stand-in test that fails first, one review agent and a line in A-S3's progress note. `RULES.md`, section "When to stop and ask Haochen", now says that this point is decided. `RULES.md`, section 4, still lists `hysys\session.py` in B-S1's row, as a file that is owned and kept unchanged. The line of the section "When to stop and ask Haochen" is the one exception to that row, for this one fix.
+
+**K6. C-R's question 3 (16A.9, item 12).** `TEST_STOP_AFTER` is `("dry_run",)`. A base-case attempt of a test ends after stage `dry_run`, with an accepted, exported and checked base. The search then runs as its own command, with its own deadline. That deadline is set with a wide margin (16B.7, point 2). Since this push:
+- `FREEZE.md`, section "Search profile, order and commands", holds one dated sentence with this decision, after its first paragraph. The profile line and the two literal command lines there are not changed.
+- `STRUCTURE.md`, section 3.1, point 1 (a), and section 12, row 4, say that it is decided.
+
+C-R proposes the new literal command lines in its progress note by Thu 3 Dec 20:00, from the command's own help. They are confirmed at the tag `test-freeze`. C-R switched its constant at 7beee25 on `sprint/c-r-rehearsal` (16:56:13 UTC), before this amendment. It checks that commit against this amendment (18.2, C-R, point 1). Not read by the writer: the rules of `FREEZE.md`, among them rule 20. The advising session checks rule 20 against this decision before the tag.
+
+**K7. A base whose only gate label is `balance` (16A.9, item 13; A-S1's task 3, point 7; `STRUCTURE.md`, section 12, point 1; `ACCEPTANCE.md`, section 3, point 4).** Option (a). A base whose only gate label is `balance` is taken by the folder check and by the search. The label is printed and counted. Since this push, `ACCEPTANCE.md`, section 3, point 4, and section 8, new entry 5, hold the rule, and row 1 of `STRUCTURE.md`, section 12, is closed. The advising session writes option (a) in this form: for such a base the line SEARCHABLE reads yes and prints the label `balance` beside the gate's status, and the checker's exit code is 0. So the chain goes on to `export`.
+
+**K8. B-S2's questions 3 to 5 (16A.9, item 14).** In a fallback, A1 holds a variable that has no handbook range at its base value. The invented span `FALLBACK_SPAN` (question 3) and the half-width of 10 K for a temperature (question 5) are not used any more. The bounds of the structural tier stay as built (question 4). B-S2 changes the code with a stand-in test that fails first. `KNOWLEDGE_FLOW.md`, section 5, lists none of these constants (checked by the writer), so it does not change.
+
+16B.5 is closed by K1 to K8. Of 16A.9, no item is still open: items 1, 2, 3, 7, 8 and 9 are closed by 16B.1, and items 4, 5, 6, 10, 11, 12, 13 and 14 by this amendment.
+
+### 18.2 What follows for each stream
+
+**A-S1.**
+1. K7: build option (a) in the files of your row of `RULES.md`, section 4, that refuse such a base today: the checker `sketch2sim/optim/acceptance.py`, `plain_base.check_folder` in `sketch2sim/optim/plain_base.py`, and the search's own check of its base. `ACCEPTANCE.md`, section 3, point 4, and section 8, entry 5, give the rule. Each change has a stand-in test that fails first. Your note names each file that you change and the commit.
+2. N1: tonight, first a dry run of the replacement profile, then the fresh bench search, as N1 says. Write the planned rows of each phase in your note before the start. Every invocation of this search carries the same `--optimizer stopping.hv_window=1000`, a resume included, if the search takes the replacement profile.
+3. N1: after the search, write in your note the wall time of each phase and of F1 and F2 (16B.7, point 2). Also write a stand-in table of the rows of each phase at 2 to 10 searched variables, for the profile of `FREEZE.md`, and for the replacement profile with `--optimizer stopping.hv_window=1000`, in the form of your table "Item 5". The stand-in table needs no HYSYS.
+4. N2: your row P10-2 is received. The advising session checks the record at its next look. `PARTS.md`, row P10, is not changed now.
+5. N3: you answer for `tests/optim/test_run_search.py::test_with_e1s_marking_f1_replays_a_sizing_failure_inside_the_morris_rows`. Write in your note why it fails on the build 0172814, and which change makes it pass.
+6. N5: your fresh search is the third HYSYS run on machine A tonight. Start it only when R-S1's note says that its part test of stage d0 has ended or does not run tonight, and A-S3's note says that its crash smoke has ended or does not run tonight.
+
+**A-S2.**
+1. K2: in part P12b, change only the source cell of the row `Fired Heat`, to the text of K2. The value stays 0.85.
+2. K1 and K3: no value of a price row or of a utility row changes. The two price rows go to the bench price sheet in P12b, as 16A.4, point 5, says.
+3. N3: run `tests/optim/test_scenario_observation.py::test_column_used_by_the_paid_e2_cannot_be_repaired_only_in_the_saved_case` on your branch. Write in your note whether it fails there and why. Run that test by its path only: while a search holds HYSYS on machine A, you run only named test files (amendment 13, 13.3, point 4).
+
+**A-S3.**
+1. K5: mark your questions 1 to 3 as answered in your note. (1) Both reset modes stay; nothing more is built. (2) Tier 3 (`relax_limit`) is not built. (3) If the crash smoke or the kill check shows a fault in `sketch2sim/optim/hysys/session.py`, you may make one fix there, with a stand-in test that fails first, one review agent and a line in your note. A second fault there is a stop-and-ask, with no edit.
+2. N5: your crash smoke with A4's live call is the second HYSYS run on machine A tonight. Your note at 0b942e6 says that your HYSYS turn began at 16:56, with the model check L4 first, after R-S1's line of 16:52:33. Your note at 3a1e981 says that the crash smoke itself started at 17:09:34. Amendment 17 allows its paid call, on `gpt-6.2-astra` only (17.4, point 5). Write in your note when it has ended.
+3. N3: run `tests/optim/test_scenario_observation.py::test_column_used_by_the_paid_e2_cannot_be_repaired_only_in_the_saved_case` on your branch. Write in your note whether it fails there and why.
+4. N1: your count of the BO rows (your note, section "F1's plateau proof", point 2) replaces the count "44 - 4k" of 16B.7, point 2. Nothing is built for it.
+
+**B-S2.**
+1. K8: after the one commit of amendment 17, 17.3, point 1, change `sketch2sim/optim/agents/a1_variables.py`: in a fallback, A1 holds each variable that has no handbook range at its base value. `FALLBACK_SPAN` and the half-width of 10 K (the row `HX-06` of `sketch2sim/optim/agents/handbook_heuristics.csv`, used as a half-width) are not used any more. A stand-in test that fails first. Name the commit in your note.
+2. This amendment does not decide what happens to the constant `FALLBACK_CONFIDENCE` or to the row `HX-06` itself. Write in your note what your change does with each, and why.
+3. K8, question 4: the bounds of the structural tier stay as built.
+4. Mark your questions 3 to 5 as answered in your note.
+
+**C-R.**
+1. K6: your commit 7beee25 (16:56:13 UTC) already sets `TEST_STOP_AFTER` in `tools/sprint/run_case.py` to `("dry_run",)`. Your note at 9e3e90d records it (Done row Q3). Read this amendment and the new sentence of `FREEZE.md`, section "Search profile, order and commands". Then write in your note whether 7beee25 agrees with them, and whether its test failed first. The advising session did not check that. `sprint/int-gen-1` at bc1d5d7 still holds `("loop",)`.
+2. K6: by Thu 3 Dec 20:00, propose in your note the new literal command lines of `FREEZE.md`, from the command's own help: for each test, the chain command of the base-case attempt and the search command. The chain command line carries `--stop-after dry_run`. In `run_case.py` at 7beee25, a test without `--stop-after` runs on to stage `search` (`planned_stages`). Write the search's deadline as `<deadline>`: the advising session proposes the number to Haochen (N1). The lines are confirmed at the tag.
+3. A fact for point 2, from A-S3's note (section "F1's plateau proof", point 1): `run_case.py` builds its search command with `--solve-budget`, `--morris-r`, `--backbone-evals` and `--variables` only. Whether a test's search command carries `--optimizer stopping.hv_window=1000` follows the profile that Haochen confirms (N1).
+
+**B-S1.**
+1. N4: your correction of stage d0 (commit efc796b; row R13 of `progress/B-S1.md` on `origin/sprint/b-s1-spec-loop`) is accepted in kind. `STRUCTURE.md`, 4.3, now holds its utility rule as a ruling of the advising session, to be confirmed by Haochen. This answers point (2) of your request line of about 16:25.
+2. Point (1) of that request line (a build at the commit of row R13r or later): row R13r is commit a99dff6 on `origin/sprint/b-s1-spec-loop` (16:55:50 UTC). The build bc1d5d7 holds efc796b and does not hold a99dff6 (checked with `git merge-base --is-ancestor`). The advising session builds `sprint/int-gen-1` from a99dff6 or later.
+3. Point (3) of that request line: 16B.3, R1, point (a), holds. The cs4 sheet does not change.
+4. Your request line of about 16:58 ("To the advising session: D0's utility against the frozen `completion_run.py`", with the ways (A) and (B)) is not answered by this amendment. N4 describes way (B), which is what your branch does today. The advising session answers the request at its next look.
+
+**R-S1.**
+1. N5: your part test of stage d0 on your block of 15:36 was the first HYSYS run on machine A tonight (16B.7, point 4; it makes no model call). Your note says that it ended at 16:52:33 UTC with exit 0 (be523b5, 148b250). A-S3 and A-S1 use that line.
+2. The run of stage d0 for gate NG1 (b) takes the whole-cs4 block made on `gpt-6.2-astra` that B-S2's request line names (17.4, points 1 and 2).
+3. H5 of 16B.1 stands: after your task 6 and your probe 31.
+
+**The custodian.** The text below is the message. It may be sent as it stands.
+
+> To the custodian of the cs4 sheet, from the advising session (2 December 2026, written at about 17:00 UTC):
+>
+> 1. N2. Haochen decided at about 16:50, as recommended. No price goes into the cs4 sheet for its version 1. The price rows stay as shipped. For version 2 of the sheet: the toluene price comes from Table 8.4, with its printed year and a basis that Haochen names when version 2 is made. The hydrogen price stays blank, for the cost step to fill with a source.
+> 2. N4. No fired-heater efficiency goes into the cs4 sheet. The template's 0.85 stays. A-S2 changes only its source cell, in part P12b. You change nothing.
+> 3. N8. Nothing changes. The template's utility levels follow Table 8.3. No cooling-water return temperature is set in the sheet.
+> 4. So N2, N3, N4, N8, N9 and N11 are all decided. What stays open for Haochen on the cs4 sheet: his own check of the sheet, by Thu 3 Dec 20:00 (your questions Q2, Q3 with S4 for the section, and Q4 with S5 for the section); and the basis of the toluene price for version 2. `answers.json` stays a draft until he confirms it. Row 18 of `cs4/SOURCES.md` keeps its present label until he accepts the table (Q2).
+> 5. Task D goes on as your RESUME says, with item 2 of the message of 16B. No value of either sheet changes.
+
+### 18.3 Notices and rulings of the advising session
+
+**N1. The profile of a search of record.** A-S1's note (`progress/A-S1.md` on `origin/sprint/a-s1-launcher`, at c9a1d7b and 946dbc6) says: with the profile of `FREEZE.md` (`--solve-budget 80 --morris-r 4 --backbone-evals 15 --seed 1`), the BO phase gets 0 or 1 row at cs4's 7 searched variables, by the engine's own counts. On the stand-in (A-S1's table "Item 5"), the BO phase got no row at 4, 5, 7 and 8 variables, and 10 rows at 6. With `--backbone-evals 5`, every phase got rows at 4 to 8 variables (BO: 36, 41, 32, 27 and 27 rows). A-S3's note (section "F1's plateau proof", point 2) gives the count from the code: BO rows = max(0, 73 − 4k − 2d′ − B), for k searched variables, d′ of them kept by E4, and B new backbone rows; with d′ = k, max(0, 73 − 6k − B). `FREEZE.md` says that the profile may be changed once before the tag if the stand-in shows that a phase gets no evaluations. The ruling:
+1. Tonight A-S1 rehearses the replacement profile: `--solve-budget 80 --morris-r 4 --backbone-evals 5 --seed 1`, with `--optimizer stopping.hv_window=1000`. That flag exists in the launcher today, and it switches the plateau rule off (A-S3's note, section "F1's plateau proof", point 1). F1 requires the same flag on every invocation of the search, a resume included.
+2. A-S1's dry run comes first. If it shows rows in all four phases, the fresh bench search of 16B.7, point 2, takes the replacement profile with the flag. Otherwise it takes the profile of `FREEZE.md`.
+3. A-S1 sets the search deadline of the fresh search from its dry run's planned rows and from the pace of the rows of its search S3. It writes the number and its reason in its note before the run (16B.7, point 2). The first choice of 16B.7, 240 minutes, was set for the profile of `FREEZE.md`. Facts read at about 17:12 UTC from A-S1's note at 7dbbca9 (17:07:58 UTC) on `origin/sprint/a-s1-launcher`: the replacement profile plans 11 to 25 BO rows at cs4's 7 searched variables; S3's BO rows took about 5.9 minutes each; the note expects about 2 to 3.7 hours of search, then F1's re-solves of the front, 10 to 40 minutes; it writes the deadline 240 minutes. At the upper end of that estimate, 3.7 hours of search and 40 minutes of F1 take about 262 minutes, which is more than 240. Before the run, A-S1 writes in its note whether its deadline covers the upper end of its own estimate, and if not, the number that it takes instead. The advising session has not checked these numbers.
+4. From the wall times of that search and from a stand-in table of the rows of each phase at 2 to 10 variables (18.2, A-S1, point 3), the advising session proposes the profile and the deadline of the tests to Haochen before the tag.
+5. The profile line of `FREEZE.md` is not changed now.
+
+**N2. A-S1's bench test of part P10.** A-S1's note at 946dbc6 says: row P10-2, the bench test of the checker, step (3) run again at bc1d5d7, from 16:45:21 to 16:47:57, passed. The copy printed ACCEPTED yes; the broken copies a, b and c failed on B2, B4 and B3. The advising session checks the record at its next look. `PARTS.md`, row P10, is not changed now.
+
+**N3. The two new failures of the full suites on the build 0172814** (`PARTS.md`, section 5). They passed on the build 5407b96 of 13:21.
+1. A-S1 answers for `tests/optim/test_run_search.py::test_with_e1s_marking_f1_replays_a_sizing_failure_inside_the_morris_rows`.
+2. A-S2 and A-S3 each run `tests/optim/test_scenario_observation.py::test_column_used_by_the_paid_e2_cannot_be_repaired_only_in_the_saved_case` on their own branch. Each writes in its note whether the test fails there and why. On 0172814 it reads `e1_base` where it expects `e1_candidate`.
+
+**N4. B-S1's correction of stage d0** (commit efc796b, committed at 16:38:15 UTC; row R13 of `progress/B-S1.md` on `origin/sprint/b-s1-spec-loop`). Accepted in kind. Where the sheet answers no outlet temperature of a heater or a cooler, D0 tags a provisional utility by the rule `d0_driver.utility_without_outlet` and records it as provisional. The export chooses that unit's utility again, from the solved outlet temperature. Since this push, `STRUCTURE.md`, 4.3, the sentence on D0's utility rule, holds this as a ruling of the advising session, to be confirmed by Haochen (18.4).
+
+**N5. Machine A's HYSYS tonight, in this order.**
+1. R-S1's part test of stage d0 on its block of 15:36.
+2. A-S3's crash smoke with A4's live call.
+3. A-S1's fresh bench search (N1).
+
+The two short runs go before the long one. Each stream writes in its note when its run has ended. The next run starts only after that line. Facts read at about 17:10 UTC: R-S1's note says "HYSYS slot free since 16:52:33 UTC" (be523b5 on `origin/sprint/r-s1-steps`). Its part test of stage d0 ended with exit 0 (148b250). A-S3's note (0b942e6 on `origin/sprint/a-s3-correction`) says that its HYSYS turn began at 16:56, with the model check L4 first. A-S3's note at 3a1e981 says that the crash smoke started at 17:09:34. So step 1 has ended and step 2 runs.
+
+**N6. `PARTS.md`, section 3, row P0, column "Status today".** N9, N11 and N3 are decided (16B.1). N2, N4 and N8 are decided (K1 to K3). Since this push the sentence that lists what is open for Haochen says: his own check of the sheet (the custodian's questions Q2, Q3 with S4 and Q4 with S5; `answers.json` stays a draft until he confirms it), by Thu 3 Dec 20:00; and the basis of the toluene price for version 2. This carries out 16B.7, point 4, last item.
+
+### 18.4 Put to Haochen
+
+1. N7. May the first whole run of the chain on cs4 make one new fork run on `images/cs4.png` with `gpt-6.2-astra`? Amendment 11, decision 3, asks his word for a second fork run on that drawing (17.4, point 7). Recommendation: yes. Then every stage of that run uses one model.
+2. To confirm: the ruling N4 (`STRUCTURE.md`, 4.3, D0's utility rule).
+3. Later, before the tag: the profile and the deadline of the tests (N1, point 4).
+4. Of 16A.9, nothing else is open (18.1, last paragraph).
+
+### 18.5 Pages changed with this amendment
+
+1. `ACCEPTANCE.md`: section 3, points 3 and 4; section 5, row `searchable`; section 8, the new entry 5 (K7).
+2. `STRUCTURE.md`: the owner line (K4; and the mark that N4 waits for his confirmation); section 3.1, point 1 (a) (K6); section 3.1, point 8 (K7); 4.3, the sentence on D0's utility rule (N4); section 11, item 6 (K7); section 11, the new item 14 (K5); section 12, row 1 (K7), row 4 (K6) and row 9 (K4).
+3. `RULES.md`: section "When to stop and ask Haochen", the line on `hysys\session.py` (K5).
+4. `FREEZE.md`: section "Search profile, order and commands", one new sentence after its first paragraph (K6). Its profile line and its two literal command lines are not changed.
+5. `PARTS.md`: section 3, row P0, column "Status today" (N6).
+6. Not changed: `KNOWLEDGE_FLOW.md` (K8: its section 5 lists none of the constants), `USER_SHEET.md`, `START_PROMPTS.md`, `TIMELINE.md`, `ANSWERS_FORMAT.md` and the briefs.
+
+### 18.6 Added by the advising session at about 17:15, before the push: two more words of Haochen, and three notices
+
+1. The blank row in one frozen test (A-S2, part P12b). A-S2 asked at 17:05 (its note at a0728ca). The advising session asked Haochen: "May that one test skip fully blank rows, yes or no?" His answer, between 17:05 and 17:14, word for word:
+
+> "Yes, skip blank rows"
+
+   So A-S2 may add one line to the test `test_every_default_carries_a_source_and_a_year` of `test_settings_template.py`: the test skips a row whose every cell is blank. The test still asserts a source and a year for every row that has at least one filled cell. A-S2 adds a check of its own that a row with one filled cell and no source still fails. `RULES.md`, section 4, A-S2's row, holds this exception.
+2. The bench workbook's path (A-S2; a ruling of the advising session). The bench workbook is `tools\bench\cs4_settings\optim_settings.xlsx`, with the same bytes as the template of today. It replaces the name `tools\bench\cs4_settings_bench.xlsx` of 16A and 16B. Reason: the frozen M2 bench driver takes a D1 workbook only under the file name `optim_settings.xlsx`. `RULES.md`, section 4, A-S2's row, names the new path.
+3. One new fork run of cs4 on gpt-6.2-astra (18.4). The advising session asked Haochen whether the first whole run of the chain on cs4 may read the drawing once more on `gpt-6.2-astra`. His answer, between 17:05 and 17:14, word for word:
+
+> "yes you can do one more on gpt-6.2 astra, don't worry about the paper session i will discuss with it freely"
+
+   This is the word that amendment 11, decision 3, asks for. It covers one run. R-S1 makes it (part P1 again), in a new fork folder of its row of `RULES.md`, section 4, in its next turn on machine A's HYSYS, with the six model variables of amendment 17, 17.3, point 2. If the run fails for a reason that is not the model's answer, R-S1 stops and writes it in its note; a further run needs Haochen's word again. B-S2's basis call on whole cs4 on `gpt-6.2-astra` reads the new fork record, not the record of this morning. R-S1's run for gate NG1 (b) takes stage basis and stage d0 on that record, at a build that holds B-S1's commit a99dff6 or a later one. The fork run of this morning stays the bench input of the bench parts.
+4. The two new failures of the full suites on build 0172814 are explained (18.3, N3). A-S1 and A-S2 both report one cause: A-S2's commit 2252847 passes the scale factor to the engine as a keyword, and the two tests put in a stand-in engine that did not take it. A-S1 corrected the stand-in of its own test at 867cd26. A-S2 reports a correction at 34548df. The file `tests/optim/test_scenario_observation.py` is frozen and belongs to no stream: the advising session checks at the next build that it is unchanged and that both tests pass on the merged tree. A-S3 no longer has to run that test for N3.
+5. R-S1's part test of stage d0 passed (its note at 148b250: try T6-D1, 16:51:59 to 16:52:33, on its block of 15:36, at bc1d5d7, exit 0; the block that D0 executed equals the basis block). The advising session checks the record at its next look. It was made before B-S1's review fixes of a99dff6.

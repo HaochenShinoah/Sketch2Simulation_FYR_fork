@@ -88,6 +88,8 @@ The overlap of each development case with each test (shared components, package,
 
 The lines below are the plan before the tag. The profile, the order and the two literal command lines are confirmed here in the commit that gets the tag, and they do not change after it.
 
+Decided by Haochen on 2 December 2026, about 16:50 (`briefs/AMENDMENTS.md`, amendment 18, K6): `TEST_STOP_AFTER` is `("dry_run",)`, so a base-case attempt of a test ends after stage `dry_run` with an accepted, exported and checked base, and the search then runs as its own command with its own deadline, set with a wide margin; this decides the `--stop-after` value that the last item of this list leaves to him; the two literal command lines below are rewritten before the tag from C-R's proposal, the chain command of each test with `--stop-after dry_run`, and confirmed at the tag.
+
 - Search profile of every new case, development or test: `--solve-budget 80 --morris-r 4 --backbone-evals 15 --seed 1`, all four phases, search deadline 4 hours. It may be changed once, before the tag, if the stand-in shows that a phase gets no evaluations.
 - Order: ES22 on machine B, 30 minutes after the tag; test 2 on machine C, one hour after ES22's start (on machine B after ES22's attempt has ended, if rule 8 rules machine C out).
 - `tools/sprint/run_case.py`, SHA-256 at the tag: (filled at the tag).
