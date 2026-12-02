@@ -346,6 +346,13 @@ def test_with_the_agents_off_the_tee_stays_open_and_the_loop_ends_unsolved(chain
     ]
     fill = [e for e in _log(chain.folder) if e["event"] == "fill"][0]
     assert [q["slot"] for q in fill["questions"]] == [f"{TEE}:splits"]
+    # the repairs go through the door (review 4): the reset by the block, the cap raised
+    # to COLUMN-CAP-FINAL
+    lines = _jsonl(out / "write_log.jsonl")
+    resets = [x for x in lines if x["member"] == "Reset" and x["round"] >= 1]
+    assert [x["block"] for x in resets] == ["reset and run"] and resets[0]["ok"]
+    caps = [x for x in lines if x["member"] == "MaximumIterations"]
+    assert [x["value"] for x in caps][-1] == 10000
 
 
 def test_the_fork_builds_dropped_writes_are_logged_and_switched_off():

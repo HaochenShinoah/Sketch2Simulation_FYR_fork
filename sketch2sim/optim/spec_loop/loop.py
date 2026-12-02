@@ -25,12 +25,11 @@ from ..hysys import SessionTimeout
 from ..hysys.com_facts import Registry
 from .proposals import Proposal
 from .status import CasePlan, UnsolvedReport, make_lookup, read_status
-from .templates import SPEC_PAIRS, load_defaults, slot_for
+from .templates import SPEC_PAIRS, column_cap, load_defaults, slot_for
 from .values_agent import REPAIR_MENU, FillResult
 from .writer import Door, DoorItem
 
 COLUMN_RUN_S = 120.0
-FINAL_CAP = 10000
 
 
 @dataclass(frozen=True)
@@ -211,6 +210,7 @@ def run_spec_loop(
     proposals: list[Proposal] = []
     repairs: list[RepairAction] = []
     cap_raised = False
+    final_cap = column_cap(door.defaults, final=True)  # COLUMN-CAP-FINAL
     active = start_pair
     final_pending = final_pair is not None and final_pair != start_pair
 
@@ -363,8 +363,23 @@ def run_spec_loop(
                 active = action.pair
             elif action.kind == "reset_and_run":
                 for column in plan.columns:
+                    cf = lookup("column_flowsheet", column)
                     with session.deadline(COLUMN_RUN_S):
-                        lookup("column_flowsheet", column).Reset()
+                        with door.block(
+                            "reset and run", part="column", round_=round_, by="rule"
+                        ) as block:  # through the door (review 4)
+                            block.call(
+                                "reset",
+                                cf.Reset,
+                                {
+                                    "object_kind": "column_flowsheet",
+                                    "object_name": column,
+                                    "member": "Reset",
+                                    "access": "call",
+                                    "source": "repair",
+                                    "ref": "reset_and_run",
+                                },
+                            )
                     log("column_reset", {"column": column})
             elif action.kind == "raise_cap_once":
                 if cap_raised:
@@ -380,7 +395,7 @@ def run_spec_loop(
                                 column,
                                 "MaximumIterations",
                                 "put",
-                                FINAL_CAP,
+                                final_cap,
                                 "",
                                 "repair",
                                 "raise_cap_once",
@@ -392,7 +407,7 @@ def run_spec_loop(
                         by="rule",
                         held=False,
                     )
-                    log("column_cap", {"column": column, "cap": FINAL_CAP})
+                    log("column_cap", {"column": column, "cap": final_cap})
             run_columns(session, lookup, plan, log)
             report = status(round_, {"action": action.kind})
         if report.solved:
