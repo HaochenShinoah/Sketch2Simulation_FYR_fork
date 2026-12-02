@@ -129,6 +129,7 @@ them says nothing about the case: the check ends with no verdict."""
 
 MW_NOT_VERIFIED = "molecular weights not verified"
 MISMATCH = "gate_inputs_mismatch"
+GATE_NOT_RUN = "not run"
 CONVERGED = "Converged"
 STREAM_MEMBERS: tuple[tuple[str, str], ...] = (
     ("Temperature", "C"),
@@ -894,19 +895,24 @@ def line_b5(before: Reading, after: Reading | None, places: Places, error: str |
     for line in (line_b1(after, places), line_b2(after, places), line_b3(after, places), line_b4(after, places)):
         if not line.passed:
             problems.append(f"after the reopen {line.id}: {line.detail}")
-    differ = []
+    differ, unknown = [], []
     for stream in places.feeds + places.products:
         for member, _unit in STREAM_MEMBERS:
             a, b = _value(before, stream, member), _value(after, stream, member)
-            if a[0] != b[0] or not _close(a[1], b[1]):
+            if not a[0] and not b[0]:  # named in the detail (amendment 21A, 21A.6, R11)
+                unknown.append(f"{stream}.{member}")
+            elif a[0] != b[0] or not _close(a[1], b[1]):
                 differ.append(f"{stream}.{member}: {a[1]!r} then {b[1]!r}")
     if differ:
         problems.append("values differ after the reopen: " + "; ".join(differ))
+    detail = "; ".join(problems) or "saved, reopened and read again: equal"
+    if unknown:
+        detail += "; unknown before and after, so not compared: " + ", ".join(unknown)
     return Line(
         "B5",
         not problems,
-        {"compared": len(places.feeds + places.products) * len(STREAM_MEMBERS)},
-        "; ".join(problems) or "saved, reopened and read again: equal",
+        {"compared": len(places.feeds + places.products) * len(STREAM_MEMBERS), "unknown_both": unknown},
+        detail,
     )
 
 
@@ -1126,7 +1132,13 @@ def converged_only(accepted: bool, bench: Sequence[Mapping[str, Any]]) -> bool |
 
 
 def _gate_summary(record: Mapping[str, Any] | None, *, balance: bool) -> dict[str, Any]:
-    record = record or {}
+    """A gate's status and label for ``acceptance.json``; a gate that did not run (no claim,
+    or a claim with problems: amendment 21A, 21A.6, R7) reads ``not run``."""
+    if record is None:
+        out: dict[str, Any] = {"status": GATE_NOT_RUN, "failure_label": None}
+        if balance:
+            out["balance_rel_error"] = None
+        return out
     out = {"status": record.get("status"), "failure_label": record.get("failure_label")}
     if balance:
         out["balance_rel_error"] = (record.get("hidden") or {}).get("balance_rel_error")
@@ -1303,6 +1315,11 @@ with their types, the components and the package are read by D0's own reader,
 ``completion_exec.read_case``."""
 
 
+def _absent_stream() -> dict[str, Any]:
+    """A stream of the D0 record that the case does not hold: each member unknown."""
+    return {member: {"known": False, "value": None} for member, _unit in STREAM_MEMBERS}
+
+
 class LiveReader:
     """The checker's reads over a ``HysysSession`` with the working copy open. Every read
     of one state runs under the session's deadline (``read_s`` seconds)."""
@@ -1343,7 +1360,15 @@ class LiveReader:
             reading = Reading()
             case = self.session.case
             reading.solver_idle = not bool(case.Solver.IsSolving)
+            # the case first: a column, Recycle or stream of the D0 record that the case
+            # lacks reads as absent, so that B1 to B4 fail on it (a verdict, 13), where its
+            # lookup ended the check before (amendment 21A, 21A.6, R7 and R8)
+            case_reading = completion_exec.read_case(self.session)
+            present = set(case_reading.operations)
+            streams = set(case_reading.material_streams)
             for column in places.columns:
+                if column.name not in present:
+                    continue
                 flowsheet = self.lookup("column_flowsheet", column.name)
                 reading.columns[column.name] = {
                     "converged": bool(flowsheet.CfsConverged),
@@ -1355,8 +1380,10 @@ class LiveReader:
             wanted |= {s for h in places.heaters for s in h[2:4] if s}
             wanted |= {s for m in places.movers for s in m[2:4]}
             for name in sorted(wanted):
-                reading.streams[name] = self._stream(name)
+                reading.streams[name] = self._stream(name) if name in streams else _absent_stream()
             for recycle in places.recycles:
+                if recycle.name not in present:
+                    continue
                 op = self.lookup("recycle", recycle.name)
                 reading.recycles[recycle.name] = {
                     "state": gate.recycle_state(op.RecycleConvergence),
@@ -1364,7 +1391,6 @@ class LiveReader:
                     "iterations": op.IterationNumberValue,
                     "max_iterations": op.MaximumIterationsValue,
                 }
-            case_reading = completion_exec.read_case(self.session)
             reading.operations = {n: op.type for n, op in case_reading.operations.items()}
             reading.components = list(case_reading.components)
             reading.package = case_reading.property_package
@@ -1449,8 +1475,10 @@ class LiveReader:
         entry is no fraction between 0 and 1: M6 then reads ``not measured``."""
         if not places.product_stream or places.product_component not in places.component_order:
             return None
-        stream = self.lookup("stream", places.product_stream)
         known = ((reading.streams.get(places.product_stream) or {}).get("MolarFlow") or {}).get("known")
+        if known is False:  # not known, or not in the case: no lookup
+            return None
+        stream = self.lookup("stream", places.product_stream)
         if known is None:  # the stream was not among those read for B1 to B5
             known = bool(stream.MolarFlow.IsKnown)
         if not known:
@@ -1556,7 +1584,9 @@ def run_check(
     out_dir.mkdir(parents=True, exist_ok=True)
     before = reader.read(places)
     gate_nopin = gate_pin = None
-    if claim is not None:
+    # a claim with problems runs no gate: the check ends with 13 and
+    # gate_inputs_mismatch, its gates recorded as not run (amendment 21A, 21A.6, R7)
+    if claim is not None and not problems:
         gate_nopin = reader.gate(claim.model_copy(update={"pin": None}))
         gate_pin = reader.gate(claim)
         gate.write_gate_record(gate_nopin, out_dir / "gate_record_nopin.json")

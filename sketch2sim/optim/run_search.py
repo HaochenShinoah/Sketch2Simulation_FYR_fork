@@ -69,7 +69,7 @@ from typing import Any
 import numpy as np
 
 from sketch2sim.optim import evaluator as e1
-from sketch2sim.optim import metrics_engine, monitor, nominal_report, paper_log, recovery
+from sketch2sim.optim import cost_engine, metrics, monitor, nominal_report, paper_log, recovery
 from sketch2sim.optim import plain_base as pb
 from sketch2sim.optim import base_lookup
 from sketch2sim.optim.constraints import Read
@@ -119,6 +119,14 @@ True the Bayesian phase also starts when every incomplete backbone run ended on
 DENSIFY_RECORD_KEY = "densify_after_unresolved_backbone"
 """The key of ``search.json`` that records the opt-in's use, shown in ``paper_summary.json`` and
 in the last line."""
+PIN_BEFORE_OPT_IN = (
+    "holds no {key}: it was written before the launcher pinned the opt-in, so an engine search "
+    "in it is resumed only by the build that started it (run_manifest.json names its commit); "
+    "or use another run folder"
+)
+"""The refusal of an engine search whose ``launcher_search.json`` predates the opt-in in the pin
+(the advising session's word of 2 Dec 2026, 22:07): such a pin cannot say which way the
+search took after an unresolved backbone. The random and LHS arms read it as null."""
 
 ARMS: tuple[str, ...] = ("engine", "random", "lhs")
 
@@ -156,6 +164,13 @@ from the ledger cost nothing)."""
 PROTECTED_NAMES: tuple[str, ...] = ("probe11_cs4_oracle.hsc", "probe16_cs4_oracle.hsc")
 """The protected oracle cases (RULES.md rule 7), found by name in the probe results
 folder under FORK's ``tools`` folder."""
+PROTECTED_SHA256: Mapping[str, str] = {
+    PROTECTED_NAMES[0]: "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+    PROTECTED_NAMES[1]: "9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048",
+}
+"""The SHA-256 of each protected file that RULES.md, section 5 expects on every machine;
+the light gate stops on another ("a mismatch: stop and ask"; amendment 21A, 21A.6, R11
+and R17). A protected file of another name (a test's) has no expected value."""
 
 MARKER_PREFIX = "HYSYS_IN_USE_"
 
@@ -620,6 +635,17 @@ class LightGate:
         if missing:
             raise _Refused(EXIT_ERROR, f"light gate: protected file(s) missing: {missing}")
         self.before = {str(p): _sha256(p) for p in self.protected}
+        wrong = [
+            f"{p}: {h}, not {PROTECTED_SHA256[Path(p).name]}"
+            for p, h in self.before.items()
+            if Path(p).name in PROTECTED_SHA256 and h != PROTECTED_SHA256[Path(p).name]
+        ]
+        if wrong:
+            raise _Refused(
+                EXIT_ERROR,
+                "light gate: a protected file is not the one RULES.md section 5 names "
+                "(stop and ask Haochen): " + "; ".join(wrong),
+            )
 
     def write(self, **extra: Any) -> None:
         self.marker.parent.mkdir(parents=True, exist_ok=True)
@@ -758,9 +784,25 @@ def left_behind(table: Any, before: frozenset[int] | None, sessions: Sequence[An
 # -- the run -------------------------------------------------------------------------------
 
 
-COSTINGS: tuple[str, ...] = ("screening", "strict")
-"""``--costing``: A-S2's screening estimate by equipment class (the default), or the
-strict engine of before the sprint (``MetricsEngine`` with its strict cost table)."""
+F2_HAND_FILES: tuple[str, ...] = ("design_basis.json", "modelling_register.json")
+"""The two hand-written files from which F2 writes its bench report (a bench run places
+them in its run folder; a chain run has neither)."""
+BENCH_MODULE = "python -m tools.bench.run_search_strict"
+BENCH_F2_REFUSAL = (
+    "this run folder holds F2's two hand-written files ({files}), and no bench costing is "
+    "registered in this process: E1 would label the search with the chain's label, and F2's "
+    "bench report, which loads the bench costing, would refuse the search's identity; start "
+    "a bench run through " + BENCH_MODULE + " (amendment 19, 19.3, D3; ruling (a) of 2 Dec)"
+)
+"""The refusal (exit 2, before any HYSYS start) of a bench run started without the bench
+module: the search label depends on the costing registered when E1 reads it."""
+
+COSTINGS: tuple[str, ...] = ("screening",)
+"""``--costing``: A-S2's screening estimate by equipment class, priced by the chain's
+cost engine (``cost_engine``). The strict engine of before the sprint is a bench engine:
+the launcher imports no strict cost module, and a bench run that needs it runs through
+``tools/bench/run_search_strict.py``, which gives the launcher its engine (amendment 19,
+19.3, D3)."""
 
 
 def _default_engine(
@@ -773,20 +815,20 @@ def _default_engine(
 ) -> Any:
     """E2's engine from the frozen settings and the energy plan (brief section 7.4):
     A-S2's screening factory (``screening_sizing.build_cost_table`` over the plain
-    base's D0 record, then ``MetricsEngine(..., costing_scope="screening")``), or with
-    ``costing="strict"`` the strict engine. Never a silent fallback: a screening engine
-    that is not on this branch is refused. A run resumed in a new process rebuilds the
-    screening engine with the material classes its base row fixed
-    (``basis_path``, A-S2's request under amendment 1, rule 1)."""
-    if costing == "strict":
-        return metrics_engine.MetricsEngine(settings=settings, plan=energy_plan)
+    base's D0 record, then the chain's ``cost_engine.MetricsEngine(...,
+    costing_scope="screening")``). Never a silent fallback: a screening estimate that is
+    not on this tree is refused. A run resumed in a new process rebuilds the screening
+    engine with the material classes its base row fixed (``basis_path``, A-S2's request
+    under amendment 1, rule 1)."""
+    if costing not in COSTINGS:  # D3: a bench engine comes from a bench module
+        raise _Refused(EXIT_SETTINGS, f"--costing is one of {', '.join(COSTINGS)}, not {costing!r}")
     try:
         from sketch2sim.optim import screening_sizing  # A-S2's, from the merge on
     except ImportError:
         raise _Refused(
             EXIT_SETTINGS,
             "the screening CapEx estimate (A-S2's screening_sizing) is not on this "
-            "branch: merge it, or pass --costing strict",
+            "tree: merge it",
         ) from None
     table = screening_sizing.build_cost_table(
         screening_sizing.units_from_d0(base.d0_record)
@@ -798,7 +840,7 @@ def _default_engine(
     held = _held_bed_volumes(screening_sizing, base)
     if held:  # a base made by the chain holds each bed's volume (A-S2's request, 15:01)
         resumed["base_bed_volumes_m3"] = held
-    return metrics_engine.MetricsEngine(
+    return cost_engine.MetricsEngine(
         settings=settings,
         plan=energy_plan,
         cost_table=table,
@@ -827,7 +869,7 @@ def _held_bed_volumes(screening_sizing: Any, base: pb.PlainBase) -> dict[str, fl
     if not any(isinstance(b, Mapping) and pb.BED_OPTIONAL_KEYS[0] in b for b in beds):
         return {}
     reader = getattr(screening_sizing, "base_bed_volumes", None)
-    if reader is None or not _accepts_keyword(metrics_engine.MetricsEngine, "base_bed_volumes_m3"):
+    if reader is None or not _accepts_keyword(cost_engine.MetricsEngine, "base_bed_volumes_m3"):
         raise _Refused(
             EXIT_SETTINGS,
             "the base folder holds bed volumes (physical.json volume_m3), and this tree's "
@@ -906,12 +948,18 @@ def _check_engine(engine: Any) -> None:
     version = getattr(engine, "version", None)
     if not isinstance(version, str) or not version.strip():
         raise _Refused(EXIT_SETTINGS, "the metrics engine declares no version")
-    if version in (metrics_engine.SCOPED_VERSION, metrics_engine.FULL_STUDY_VERSION):
+    # the scoped and study versions are those that a costing module outside the chain
+    # registers (metrics.registered_costing, amendment 19, 19.3, D2): none in a chain
+    # process, which loads no strict cost module (D3)
+    registered = (getattr(metrics, "registered_costing", None) or (lambda: None))()
+    registered = registered if isinstance(registered, Mapping) else {}
+    scoped = {*(registered.get("scoped_versions") or ()), registered.get("full_study_version")}
+    if version in scoped - {None}:
         raise _Refused(
             EXIT_SETTINGS,
             f"the metrics engine is the scoped version {version!r}, which E1 admits only "
             "with an authenticated costing plan of its own; the launcher takes the "
-            "screening or the strict engine",
+            "screening engine, or on the bench the engine of a bench module",
         )
     for name in ("read_plan", "missing_by_objective"):
         if not hasattr(engine, name):
@@ -1119,6 +1167,18 @@ def _outcome_record(outcome: Any) -> dict[str, Any]:
     }
 
 
+def _bench_costing_registered() -> bool:
+    """Whether a costing module outside the chain has registered its costing in this
+    process (``metrics.registered_costing``; a bench module does, as it loads the bench's
+    engine)."""
+    return (getattr(metrics, "registered_costing", None) or (lambda: None))() is not None
+
+
+def _takes_opt_in() -> bool:
+    """Whether the engine's ``run_search`` on this tree takes A-S3's opt-in (by its signature)."""
+    return DENSIFY_KEYWORD in inspect.signature(engine_search).parameters
+
+
 def _search_record(search_dir: Path) -> Mapping[str, Any]:
     """The engine's ``search.json`` of the search folder, read by the engine's own reader (no
     NaN), or ``{}`` where it is absent or unreadable."""
@@ -1302,6 +1362,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         raise _Refused(EXIT_SETTINGS, "--deadline-min is a number of minutes above 0")
     if a["costing"] not in (*COSTINGS, "injected"):
         raise _Refused(EXIT_SETTINGS, f"--costing is one of {', '.join(COSTINGS)}")
+    held = [n for n in F2_HAND_FILES if (Path(a["run_folder"]) / n).is_file()]
+    if len(held) == len(F2_HAND_FILES) and not _bench_costing_registered():
+        raise _Refused(EXIT_SETTINGS, BENCH_F2_REFUSAL.format(files=", ".join(held)))
     agents = bool(a["agents"])
     if a["live_llm"] and not agents:
         raise _Refused(EXIT_SETTINGS, "--live-llm needs --agents on")
@@ -1586,7 +1649,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     # 4. E2's engine and the science reads
     gate_inputs = base.gate_inputs
     try:
-        energy_plan = metrics_engine.plan_from_manifest(
+        energy_plan = cost_engine.plan_from_manifest(
             base.manifest,
             product=gate_inputs.product.component,
             components=gate_inputs.component_order,
@@ -1617,17 +1680,27 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     opts = optimizer_settings(settings)
     # The arm, the seed and the base are pinned to the search folder at first use: the
     # search identity does not hold the arm, and a resume under another arm or base
-    # would mix rows (an LHS design also depends on its budget).
+    # would mix rows (an LHS design also depends on its budget). So is the opt-in after
+    # an unresolved backbone: a resume by an engine that takes it or not would take
+    # another way after the backbone unnoticed.
     pin = {
         "arm": arm,
         "seed": seed,
         "base_sha256": base.base_sha256,
         "plain_base_sha256": base.index_sha256,
         "lhs_budget": opts.solve_budget if arm == "lhs" else None,
+        DENSIFY_KEYWORD: True if arm == "engine" and _takes_opt_in() else None,
     }
     pinned = search_dir / "launcher_search.json"
     if pinned.exists():
         earlier = json.loads(pinned.read_text(encoding="utf-8"))
+        if DENSIFY_KEYWORD not in earlier:  # a pin from before the opt-in was pinned
+            if arm == "engine":
+                return stop(
+                    EXIT_RUN_FOLDER,
+                    f"{pinned} " + PIN_BEFORE_OPT_IN.format(key=DENSIFY_KEYWORD),
+                )
+            earlier = {**earlier, DENSIFY_KEYWORD: None}
         if earlier != pin:
             return stop(
                 EXIT_RUN_FOLDER,
@@ -1984,8 +2057,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     chooser_kwargs: dict[str, Any] = {}
                     if hooks is not None:  # A2 through A-S3's e4_chooser
                         chooser_kwargs["e4_chooser"] = a2_chooser(hooks.make_e4_chooser(ctx))
-                    if DENSIFY_KEYWORD in inspect.signature(engine_search).parameters:
-                        chooser_kwargs[DENSIFY_KEYWORD] = True  # always (ruling 21:21)
+                    if pin[DENSIFY_KEYWORD]:  # always where the engine takes it (ruling 21:21)
+                        chooser_kwargs[DENSIFY_KEYWORD] = True
                         state[DENSIFY_KEYWORD] = True
                     result = monitor.guarded_search(
                         guard,
@@ -2054,12 +2127,17 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         guard.register(evaluator=checker)
                         try:
                             outcome = finish_nominal_search(
-                                search_dir, run_id=run_id, evaluator=checker
+                                search_dir, run_id=run_id, evaluator=checker,
+                                bench_report=base.handover is None,
                             )
                         except (ValueError, OSError, RunFolderError) as error:
                             f1_error = error  # not a HYSYS error: the guard ends normally
                 else:
-                    outcome = finish_nominal_search(search_dir, run_id=run_id)
+                    # a base made by the chain takes the chain report, never the bench
+                    # report, whose modules register the bench costing (D3)
+                    outcome = finish_nominal_search(
+                        search_dir, run_id=run_id, bench_report=base.handover is None
+                    )
             except monitor.ErrorExit as error:
                 code, message = EXIT_ERROR, f"error exit in F1: {error.kind}: {error.message}"
             except (ValueError, OSError, RunFolderError) as error:
@@ -2220,9 +2298,19 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
 # -- the command line ----------------------------------------------------------------------
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    make_engine: Callable[[Mapping[str, Any], Any, pb.PlainBase], Any] | None = None,
+    prog: str = "python -m sketch2sim.optim.run_search",
+) -> int:
+    """The command line. ``make_engine``: the engine of a bench module that runs the
+    launcher with an engine of its own (``tools/bench/run_search_strict.py``; the run's
+    costing is then recorded as ``injected``); None: the chain's screening engine.
+    ``prog``: the command as it was started, recorded in the run manifest (a bench
+    module names itself, so that its command runs again as it ran)."""
     parser = argparse.ArgumentParser(
-        prog="python -m sketch2sim.optim.run_search",
+        prog=prog,
         description="Run one search from a plain base folder (sprint brief A-S1).",
     )
     parser.add_argument("--base", type=Path, required=True, help="the plain base folder")
@@ -2236,7 +2324,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--costing",
         choices=COSTINGS,
         default="screening",
-        help="CapEx: A-S2's screening estimate (default) or the strict engine",
+        help="CapEx: A-S2's screening estimate (the only one; a bench run with the strict "
+        "engine goes through tools/bench/run_search_strict.py)",
     )
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--deadline-min", type=float, required=True)
@@ -2313,7 +2402,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         dry_run=args.dry_run,
         solve_budget=args.solve_budget,
         optimizer=optimizer,
-        costing=args.costing,
+        costing="injected" if make_engine is not None else args.costing,
+        make_engine=make_engine,
         protected=args.protected,
         marker=args.marker,
         hv_frame=args.hv_frame,
@@ -2324,7 +2414,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         live_llm=args.live_llm,
         try_of_record=args.try_of_record,
         crash_drill_after=args.crash_drill_after,
-        command=" ".join(["python -m sketch2sim.optim.run_search", *(argv or sys.argv[1:])]),
+        command=" ".join([prog, *(argv or sys.argv[1:])]),
     )
 
 

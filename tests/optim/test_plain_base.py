@@ -436,6 +436,10 @@ class TestChainBase:
         own = _hashlib.sha256(base_bytes).hexdigest()
         chain_refused(tmp_path / "b", "accepted is not true", acceptance=h.acceptance_json(own, accepted=False))
         chain_refused(tmp_path / "c", "format is", acceptance=h.acceptance_json(own, format="other"))
+        # amendment 21A, 21A.6, R10: searchable, and the inputs checked ok
+        chain_refused(tmp_path / "d", "searchable is not true", acceptance=h.acceptance_json(own, searchable=False))
+        chain_refused(tmp_path / "e", "inputs.inputs_check is not 'ok'",
+                      acceptance=h.acceptance_json(own, inputs={"inputs_check": "bench"}))
 
     @pytest.mark.parametrize(
         ("changes", "words"),
@@ -513,6 +517,18 @@ def _lines(path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     return path
+
+
+def _edited(where, change):
+    """A damage of the stand-in chain: change the JSON file ``where(chain)`` in place."""
+
+    def damage(chain):
+        path = where(chain)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        change(data)
+        _w(path, data)
+
+    return damage
 
 
 class Chain:
@@ -616,13 +632,28 @@ class TestExportChain:
     @pytest.mark.parametrize(
         ("damage", "words"),
         [
-            (lambda c: _w(c.image, b"another drawing"), "link 1"),
-            (lambda c: _w(c.answers, {"product": {"stream": "P1", "component": "Benzene"}, "x": 1}), "link 2"),
+            # each check of export_chain its own damage and sentence (amendment 21A, 21A.6, R16)
+            (lambda c: _w(c.run / "freeze_check.txt", "image: sha256 0\n"),
+             "link 1: the drawing's SHA-256 is not in freeze_check.txt"),
+            (_edited(lambda c: c.run / "fork" / "fork_input.json", lambda d: d["image"].update(sha256="0" * 64)),
+             "link 1: fork_input.json names another drawing"),
+            (_edited(lambda c: c.run / "run_case_command.json",
+                     lambda d: d["inputs"]["workbook"].update(sha256="0" * 64)),
+             "link 2: run_case_command.json records another workbook"),
+            (_edited(lambda c: c.basis, lambda d: d["inputs"].update(answers_sha256="0" * 64)),
+             "link 2: the basis block was made from another answers"),
+            (_edited(lambda c: c.acceptance, lambda d: d["inputs"].update(answers_sha256="0" * 64)),
+             "link 2: the checker judged with another answers file"),
+            (_edited(lambda c: c.acceptance, lambda d: d["inputs"].update(d0_record_sha256="0" * 64)),
+             "the checker judged another D0 record"),
             (lambda c: _w(c.basis, {**json.loads(c.basis.read_text(encoding="utf-8")),
-                                    "block": {"property_package": {"to": "Other"}}}), "link 4"),
+                                    "block": {"property_package": {"to": "Other"}}}),
+             "link 4: the D0 record was made from another basis block"),
+            (_edited(lambda c: c.acceptance, lambda d: d["inputs"].update(basis_block_sha256="0" * 64)),
+             "link 4: the checker judged another basis block"),
             (lambda c: c.write_log.write_text(c.write_log.read_text(encoding="utf-8") + "\n", encoding="utf-8"),
-             "link 6"),
-            (lambda c: _w(c.accepted, b"another case"), "link 7"),
+             "link 6: the write log changed after the check"),
+            (lambda c: _w(c.accepted, b"another case"), "link 7: accepted.hsc is not the case the checker saved"),
         ],
     )
     def test_a_recorded_hash_that_differs_refuses_the_export(self, tmp_path, damage, words):
@@ -669,3 +700,17 @@ class TestExportChain:
         line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
         assert line["folder"] == str(chain.run / "base")
         assert pb.main(argv) == 7  # never rewritten
+
+
+def test_export_copies_the_checkers_gate_files_byte_for_byte(tmp_path):
+    # amendment 21A, 21A.6, R7 (3): base/ holds the accept folder's gate_inputs.json and
+    # gate_record.json as byte copies; the checker writes its own form (indent 2), and the
+    # export does not write it again
+    chain = Chain(tmp_path)
+    accept = chain.acceptance.parent
+    claim = json.dumps(h.GATE_INPUTS.model_dump(mode="json"), indent=2) + "\n"
+    (accept / "gate_inputs.json").write_text(claim, encoding="utf-8")
+    base = chain.export()
+    for name in ("gate_inputs.json", "gate_record.json"):
+        assert (base / name).read_bytes() == (accept / name).read_bytes(), name
+    assert pb.check_folder(base).gate_inputs == h.GATE_INPUTS

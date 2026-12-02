@@ -567,7 +567,8 @@ def _check_base_reads(data: Any, problems: list[str]) -> None:
 
 
 def _check_acceptance(data: Any, base_sha256: str, problems: list[str]) -> None:
-    """``acceptance.json``, the checker's byte copy: accepted, and of this ``base.hsc``."""
+    """``acceptance.json``, the checker's byte copy: accepted and searchable, its inputs
+    checked ``ok`` (amendment 21A, 21A.6, R10), and of this ``base.hsc``."""
     where = OPTIONAL_FILES["acceptance"]
     if not isinstance(data, Mapping):
         problems.append(f"{where}: a JSON object")
@@ -576,6 +577,11 @@ def _check_acceptance(data: Any, base_sha256: str, problems: list[str]) -> None:
         problems.append(f"{where}: format is {ACCEPTANCE_FORMAT!r}")
     if data.get("accepted") is not True:
         problems.append(f"{where}: accepted is not true")
+    # amendment 21A, 21A.6, R10: a base is the checker's exit 0 on the chain's own inputs
+    if data.get("searchable") is not True:
+        problems.append(f"{where}: searchable is not true")
+    if (data.get("inputs") or {}).get("inputs_check") != "ok":
+        problems.append(f"{where}: inputs.inputs_check is not 'ok'")
     case = data.get("case")
     if not isinstance(case, Mapping) or case.get("sha256") != base_sha256:
         problems.append(f"{where}: case.sha256 is not the SHA-256 of {BASE_FILE}")
@@ -1105,7 +1111,7 @@ def write_plain_base(
     dest: str | os.PathLike[str],
     *,
     base_hsc: str | os.PathLike[str],
-    gate_inputs: gate.GateInputs | Mapping[str, Any],
+    gate_inputs: gate.GateInputs | Mapping[str, Any] | str | os.PathLike[str],
     lookup: Mapping[str, Any],
     physical: Mapping[str, Any],
     manifest: Mapping[str, Any] | str | os.PathLike[str],
@@ -1129,8 +1135,9 @@ def write_plain_base(
     :func:`check_folder`, and only then renamed to ``dest``; on any problem nothing is
     left behind. ``base_hsc`` is hashed before the copy (and must equal ``base_sha256``
     when that is given), and the copy and the source after the copy must have the same
-    hash. ``manifest``, ``d0_record`` and ``gate_record`` may be paths: their bytes are
-    then copied unchanged. A ``spec_loop`` manifest without ``manifest_sha256`` gets it
+    hash. ``manifest``, ``d0_record``, ``gate_record`` and ``gate_inputs`` may be paths:
+    their bytes are then copied unchanged (``gate_inputs`` after its check as
+    ``gate.GateInputs``; amendment 21A, 21A.6, R7 (3)). A ``spec_loop`` manifest without ``manifest_sha256`` gets it
     filled (the canonical rule of section 7.1). ``image`` is stored relative to
     ``fork_root`` (default: this repository) for a development case and absolute for a
     test case."""
@@ -1141,6 +1148,9 @@ def write_plain_base(
     if not isinstance(producer, Mapping):
         raise PlainBaseError("producer is a mapping {stage, run_id, code_commit}")
     stage = producer.get("stage")
+    gate_inputs_bytes = None
+    if isinstance(gate_inputs, (str, os.PathLike)):  # copied byte for byte
+        gate_inputs_bytes, gate_inputs = _json_source(gate_inputs, "gate_inputs")
     if not isinstance(gate_inputs, gate.GateInputs):
         problems: list[str] = []
         gate_inputs = _check_gate_inputs(gate_inputs, problems)
@@ -1168,7 +1178,9 @@ def write_plain_base(
         manifest_data["manifest_sha256"] = spec_loop_manifest_sha256(manifest_data)
         manifest_bytes = _dump(manifest_data)
     sources = {
-        FILES["gate_inputs"]: _dump(gate_inputs.model_dump(mode="json")),
+        FILES["gate_inputs"]: gate_inputs_bytes
+        if gate_inputs_bytes is not None
+        else _dump(gate_inputs.model_dump(mode="json")),
         FILES["lookup"]: _json_source(lookup, "lookup")[0],
         FILES["physical"]: _json_source(physical, "physical")[0],
         FILES["manifest"]: manifest_bytes,
@@ -1502,7 +1514,7 @@ def export_chain(
         dest,
         base_hsc=accept / "accepted.hsc",
         base_sha256=case_sha,
-        gate_inputs=gate_inputs,
+        gate_inputs=accept / "gate_inputs.json",
         lookup=export / FILES["lookup"],
         physical=export / FILES["physical"],
         manifest=export / FILES["manifest"],

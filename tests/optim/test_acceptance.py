@@ -14,8 +14,11 @@ import pytest
 from sketch2sim.optim import acceptance as ac
 from sketch2sim.optim import gate
 
+from . import a_s1_helpers as h
 from . import fake_hysys as fake
 from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+
+h.require_cost_engine()  # the checker's command imports the launcher (D3)
 
 # -- one made-up flowsheet: pump, heater, mixer, a substituted reactor, a column, a Recycle --
 
@@ -750,7 +753,8 @@ def check_once(tmp_path, reader, *, bench=False):
         run_id=out.name, bench=bench, code_commit=None, echo=lambda line: None,
     )
     record = json.loads((out / "acceptance.json").read_text(encoding="utf-8"))
-    return code, record, json.loads((out / "gate_inputs.json").read_text(encoding="utf-8"))
+    checked = out / "gate_inputs.json"  # none when no gate ran (a claim with problems)
+    return code, record, json.loads(checked.read_text(encoding="utf-8")) if checked.is_file() else None
 
 
 def test_the_gates_run_with_the_weights_the_checker_read_never_the_claims(tmp_path):
@@ -771,7 +775,7 @@ def test_a_claimed_weight_beyond_1e_6_is_a_mismatch_and_only_recorded_with_bench
     code, record, checked = check_once(tmp_path / "chain", StandInReader(weights=READ_FAR))
     assert code == ac.EXIT_NOT_ACCEPTED
     assert any("molecular weight of 'Comp-A'" in p for p in record["inputs"]["inputs_check"])
-    assert checked["molecular_weights"] == READ_FAR  # the gates took the read weights all the same
+    assert checked is None and record["gate"]["with_pin"]["status"] == "not run"  # R7 (1)
     code, record, checked = check_once(tmp_path / "bench", StandInReader(weights=READ_FAR), bench=True)
     assert code == ac.EXIT_ACCEPTED and record["inputs"]["inputs_check"] == "bench"
     difference = record["inputs"]["molecular_weights_claim"]["Comp-A"]["relative_difference"]
@@ -779,7 +783,7 @@ def test_a_claimed_weight_beyond_1e_6_is_a_mismatch_and_only_recorded_with_bench
 
 
 @pytest.mark.parametrize("bench", [False, True], ids=["chain", "bench"])
-def test_a_weight_hysys_does_not_give_is_a_mismatch_in_every_run_and_the_gates_take_the_claims(tmp_path, bench):
+def test_a_weight_hysys_does_not_give_is_a_mismatch_in_every_run_and_no_gate_runs(tmp_path, bench):
     reader = StandInReader(weights={"Comp-A": 40.000004})  # Comp-B: HYSYS gave no weight
     code, record, checked = check_once(tmp_path, reader, bench=bench)
     assert code == ac.EXIT_NOT_ACCEPTED
@@ -788,9 +792,9 @@ def test_a_weight_hysys_does_not_give_is_a_mismatch_in_every_run_and_the_gates_t
     assert record["inputs"]["molecular_weights_claim"]["Comp-B"] == {
         "claim": 60.0, "relative_difference": None, "gate_uses": "claim"
     }
-    used = {"Comp-A": 40.000004, "Comp-B": 60.0}  # the claim's weight for that component alone
-    assert checked["molecular_weights"] == used
-    assert [dict(g.molecular_weights) for g in reader.gate_inputs] == [used, used]
+    # a claim with problems runs no gate (amendment 21A, 21A.6, R7 (1)): nothing checked
+    assert checked is None and reader.gate_inputs == []
+    assert record["gate"]["with_pin"]["status"] == "not run"
 
 
 def check_with_pin(tmp_path, pin, *, bench):
@@ -822,12 +826,16 @@ def test_on_the_bench_a_pin_purity_that_is_not_the_sheets_is_recorded_and_the_ga
     assert reader.gate_inputs[1].pin.value == 0.94  # the gate with the pin: the claim's pin
 
 
-def test_in_the_chain_a_pin_purity_that_is_not_the_sheets_is_a_mismatch_and_the_gate_takes_the_sheets(tmp_path):
+def test_in_the_chain_a_pin_purity_that_is_not_the_sheets_is_a_mismatch_and_no_gate_runs(tmp_path):
+    # a claim with problems runs no gate: 13, its gates recorded as not run (amendment
+    # 21A, 21A.6, R7 (1)); before, both gates ran on it with the sheet's purity
     code, record, reader = check_with_pin(tmp_path, PIN_OFF, bench=False)
     assert code == ac.EXIT_NOT_ACCEPTED
     assert any(p.startswith("pin:") for p in record["inputs"]["inputs_check"])
     assert record["inputs"]["pin_purity"]["counted"] is True
-    assert reader.gate_inputs[1].pin.value == 0.95  # the gate with the pin: the sheet's purity
+    assert reader.gate_inputs == [] and record["accepted"] is False
+    assert record["gate"]["with_pin"] == {"status": "not run", "failure_label": None}
+    assert record["gate"]["no_pin"]["status"] == "not run"
 
 
 @pytest.mark.parametrize(
@@ -1442,3 +1450,85 @@ def test_a_verdict_makes_the_record_final_unless_the_case_changed(tmp_path):
     pending.write_text(json.dumps({"case": {"path": str(case), "sha256": "0" * 64}}), encoding="utf-8")
     assert ac.finish_record(pending, tmp_path / "again.json", ac.EXIT_NOT_ACCEPTED) == ac.EXIT_ERROR
     assert pending.is_file() and not (tmp_path / "again.json").exists()
+
+
+# == amendment 20, 20.2.2, point 10: lines B3 and B4 on a case folded in the preferred form ==
+
+
+def test_lines_b3_and_b4_hold_on_a_case_folded_in_the_preferred_form():
+    # After the fold of a drawn reflux return in the preferred form (point 4) only the returned
+    # stream is gone: the tee T-1 keeps its handle, so B3 finds every unit of the folded step
+    # 7; the sheet's product is the tee's onward stream, a stream of the D0 record, so B4
+    # holds. SYNTHETIC ids, a stand-in of a folded record: the tee left with one outlet.
+    d0 = copy.deepcopy(D0)
+    d0["handle_table"]["units"]["T-1"] = {"hysys_name": "Tee", "type": "teeop"}
+    d0["handle_table"]["streams"]["S-on"] = {"hysys_name": "Onward"}
+    d0["structure_operations"] = {
+        **OPERATIONS,
+        "Tee": {"type": "teeop", "feeds": ["Top"], "products": ["Onward"], "energy": []},
+    }
+    folded_view = {"units_unit_view": VIEW["units_unit_view"] + [{"unit_id": "T-1"}]}
+    answers = {"product": {**ANSWERS["product"], "stream": "S-on"}}
+    found = ac.places_from(d0, folded_view, answers)
+    assert found.problems == {"B3": (), "B4": ()} and found.product_stream == "Onward"
+    reading = good_reading()
+    reading.operations["Tee"] = "teeop"
+    reading.streams["Onward"] = stream(60.0, 120.0, 4.0)
+    assert ac.line_b3(reading, found).passed and ac.line_b4(reading, found).passed
+    # the control: a tee without its handle (as the fallback form, which removes the tee,
+    # would leave it) fails B3
+    gone = copy.deepcopy(d0)
+    del gone["handle_table"]["units"]["T-1"]
+    assert not ac.line_b3(reading, ac.places_from(gone, folded_view, answers)).passed
+
+
+def test_b5_names_each_value_unknown_before_and_after_the_reopen():
+    # amendment 21A, 21A.6, R11: a value unknown on both sides is not compared, and B5's
+    # detail names it (it passed without a word before)
+    before = good_reading()
+    before.streams["Feed"]["Temperature"].update(known=False)
+    after = copy.deepcopy(before)
+    line = ac.line_b5(before, after, places())
+    assert line.passed, line.detail
+    assert "unknown before and after, so not compared: Feed.Temperature" in line.detail
+    assert line.read["unknown_both"] == ["Feed.Temperature"]
+    assert ac.line_b5(good_reading(), good_reading(), places()).read["unknown_both"] == []
+
+
+def test_a_column_or_a_recycle_that_the_case_lacks_reads_as_absent(monkeypatch):
+    # amendment 21A, 21A.6, R7 (2) and R8: LiveReader.read reads the case first; the D0
+    # record's column and Recycle that the case lacks are never looked up and read as absent,
+    # and so do the streams it lacks, so that B1, B2 and B3 fail with a verdict (13); before,
+    # the lookup of a missing name ended the check with no verdict
+    import types
+
+    from sketch2sim.optim import completion_exec
+
+    held = {name: op["type"] for name, op in OPERATIONS.items() if name not in ("Column", "RCY")}
+    case_reading = types.SimpleNamespace(
+        operations={name: types.SimpleNamespace(type=kind) for name, kind in held.items()},
+        material_streams=("Feed", "Pumped", "Hot", "Mixed", "Out"),
+        energy_streams=(),
+        components=("Comp-A", "Comp-B"),
+        property_package="Pkg",
+    )
+    monkeypatch.setattr(completion_exec, "read_case", lambda session, **kwargs: case_reading)
+    session = FakeWeightSession(dict(WEIGHTS))
+    session.case.Solver = types.SimpleNamespace(IsSolving=False)
+    reader = live_reader(session, monkeypatch)
+    asked = []
+
+    def lookup(kind, name):
+        asked.append((kind, name))
+        variable = types.SimpleNamespace(IsKnown=True, GetValue=lambda unit: 1.0)
+        return types.SimpleNamespace(Temperature=variable, Pressure=variable, MolarFlow=variable)
+
+    reader.lookup = lookup
+    reading = reader.read(places(), benchmark_reads=False)
+    assert "Column" not in reading.columns and "RCY" not in reading.recycles
+    assert {kind for kind, _ in asked} == {"stream"} and ("stream", "Top") not in asked
+    assert reading.streams["Top"]["MolarFlow"] == {"known": False, "value": None}
+    assert reading.product_fraction is None
+    p = places()
+    assert not ac.line_b1(reading, p).passed and not ac.line_b2(reading, p).passed
+    assert "'Column' is not in the case" in ac.line_b3(reading, p).detail

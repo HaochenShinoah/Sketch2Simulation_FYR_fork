@@ -632,7 +632,9 @@ class ChainGit(Git):
         args = list(args)
         if args[:2] == ["rev-list", "--first-parent"]:
             self.asked.append(args)
-            return 0, "\n".join(sorted(self.dec7))
+            # only origin/sprint/dec7 is answered (amendment 21A, 21A.6, R15): a check that
+            # asked about another reference would read no history
+            return (0, "\n".join(sorted(self.dec7))) if args[2:] == [rc.DEC7] else (128, "")
         if args[0] == "show":
             self.asked.append(args)
             commit, path = args[1].split(":", 1)
@@ -677,6 +679,7 @@ def chain_for(record, tmp_path, *, keep_fallback=False, before_export=None, unit
         for c, a in (("call-basis", "basis"), ("call-1", "builder"), ("call-2", "builder"))
     ])
     _w(run / AUDIT, {"hits": 0, "code_commit": CHAIN_COMMIT, "token_list_sha256": _text_sha(TOKENS)})
+    _w(run / rc.PROMPT_AUDIT, "prompt audit (SYNTHETIC)\nhits: 0\nresult: PASS (SYNTHETIC: no hit)\n")
     if before_export is not None:
         before_export(chain)
     base = chain.export()
@@ -704,7 +707,9 @@ def test_a_run_of_record_passes_along_the_hash_chain(tmp_path):
     failed = {k: v["details"] for k, v in links(result).items() if v["status"] != "pass"}
     assert failed == {}, failed
     assert result["passed"] is True
-    assert set(links(result)) == {1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13, "run ids", "record", "chain record", "audit"}
+    assert set(links(result)) == {
+        1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13, "run ids", "prompt audit", "record", "chain record", "audit"
+    }
     assert result["audit_sha256"] == {"the chain run": _sha(chain.run / AUDIT), "the search": _sha(record.run / AUDIT)}
     info = result["chain_info"]
     assert "fork_written_by: stage" in info and "values with origin user_added: 0" in info
@@ -722,6 +727,30 @@ def _rewrite(attribute, data):
     from .test_plain_base import _w
 
     return lambda r, c: _w(getattr(c, attribute), data)
+
+
+def _edit_json(where, change):
+    """Change a JSON file of the chain run after its export: ``where(chain)`` is its path."""
+
+    def damage(r, c):
+        path = where(c)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        change(data)
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    return damage
+
+
+def _base_acceptance_without(key):
+    """Take an input hash key out of base/acceptance.json (R11, R16: a missing key fails)."""
+
+    def damage(r, c):
+        path = c.run / "base" / "acceptance.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        del data["inputs"][key]
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    return damage
 
 
 def _block_input(**values):
@@ -749,7 +778,27 @@ def _block_input(**values):
         (_block_input(unit_view_sha256="0" * 64), 3, "basis_block.json: inputs.unit_view_sha256 is not the fork record's"),
         (lambda r, c: (c.run / "fork" / "logs" / "step7_unit_view.json").write_text("{}", encoding="utf-8"), 3, "unit_view"),
         (lambda r, c: (c.run / "fork" / "outputs" / "drawing.hsc").write_bytes(b"x"), 3, "inputs.hashes.case"),
-        (lambda r, c: c.basis.write_text(c.basis.read_text(encoding="utf-8") + " ", encoding="utf-8"), 4, "another basis_block.json"),
+        (lambda r, c: (c.run / "fork" / "outputs" / "fold_other").mkdir(), 3, "unrecorded files in fork/outputs"),
+        (lambda r, c: (c.run / "base" / "gate_inputs.json").write_text("{}", encoding="utf-8"), 7,
+         "base/gate_inputs.json is not a byte copy of accept/<run_id>/gate_inputs.json"),
+        (lambda r, c: (c.acceptance.parent / "gate_record.json").write_text("{}", encoding="utf-8"), 7,
+         "base/gate_record.json is not a byte copy of accept/<run_id>/gate_record.json"),
+        (_base_acceptance_without("basis_block_sha256"), 4, "acceptance.json names no basis_block_sha256"),
+        (_base_acceptance_without("d0_record_sha256"), 5, "acceptance.json names no d0_record_sha256"),
+        (lambda r, c: (c.run / rc.PROMPT_AUDIT).unlink(), "prompt audit", "prompt_audit.txt: missing"),
+        (lambda r, c: (c.run / rc.PROMPT_AUDIT).write_text("hits: 0\n", encoding="utf-8"), "prompt audit",
+         "prompt_audit.txt: no result line"),
+        # links 4 and 5: each check its own damage and sentence (amendment 21A, 21A.6, R16)
+        (_edit_json(lambda c: c.basis, lambda d: d.update(block="not a block")), 4,
+         "basis_block.json: the block cannot be read"),
+        (_edit_json(lambda c: c.d0, lambda d: d["inputs"]["hashes"].update(completion_block="0" * 64)), 4,
+         "d0_record.json was made from another basis block (inputs.hashes.completion_block)"),
+        (_edit_json(lambda c: c.run / "base" / "handover.json", lambda d: d["chain"].update(basis_block_sha256="0" * 64)),
+         4, "handover.json names another basis_block.json"),
+        (_edit_json(lambda c: c.run / "base" / "acceptance.json", lambda d: d["inputs"].update(basis_block_sha256="0" * 64)),
+         4, "acceptance.json names another basis_block.json"),
+        (_edit_json(lambda c: c.run / "base" / "acceptance.json", lambda d: d["inputs"].update(d0_record_sha256="0" * 64)),
+         5, "acceptance.json names another d0_record.json"),
         (lambda r, c: (c.d0.parent / "completed.hsc").write_bytes(b"x"), 5, "completed.hsc does not hash"),
         (lambda r, c: c.write_log.write_text(c.write_log.read_text(encoding="utf-8") + "\n", encoding="utf-8"),
          6, "not the one the checker judged"),
@@ -782,6 +831,7 @@ def test_a_run_not_on_dec7s_first_parent_history_fails_and_names_the_commit(tmp_
     ("change", "words"),
     [
         (lambda c: c.update(agents="off"), "does not hold --agents on and --live-llm"),
+        (lambda c: c.update(live_llm=False), "does not hold --agents on and --live-llm"),  # R15
         (lambda c: c.update(git_status=" M x.py"), "git_status is not empty"),
     ],
 )
@@ -929,3 +979,329 @@ def test_without_a_chain_run_the_check_fails(tmp_path):
     assert "the launcher names no base folder" in link_text(result, "chain")
     result = record.check(chain_run=tmp_path / "nowhere")
     assert "is not a folder" in link_text(result, "chain")
+
+
+def test_the_bayesian_phase_after_an_incomplete_backbone_is_named(tmp_path):
+    # the advising session's word of 2 Dec, 22:07: record_check says when a search's Bayesian
+    # phase started after an incomplete backbone (A-S3's record in search.json)
+    record = Record(tmp_path)
+    unresolved = {
+        "reason": "numerical_identity_unresolved",
+        "runs": [
+            {
+                "subproblem": 4,
+                "name": "SYNTHETIC run",
+                "reason": "numerical_identity_unresolved",
+                "objective_calls": 19,
+                "context": "constraint",
+                "candidate_eval_ids": [30, 33],
+            }
+        ],
+        "not_started": [5],
+    }
+    record.edit("search/" + "s" * 64 + "/search.json", lambda d: d.update({rc.DENSIFY_RECORD_KEY: unresolved}))
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        "the Bayesian phase started after an incomplete backbone (densify_after_unresolved_backbone): "
+        "run 4 (SYNTHETIC run) ended on numerical_identity_unresolved after 19 calls; "
+        "not started: [5]; first densify row: eval_id 36"
+    ) in details(result, 7)
+    assert "incomplete backbone" not in details(Record(tmp_path / "plain").check(), 7)
+    record.edit("search/" + "s" * 64 + "/search.json", lambda d: d.update({rc.DENSIFY_RECORD_KEY: "garbled"}))
+    result = record.check()
+    assert statuses(result)[7] == "fail"
+    assert "search.json's densify_after_unresolved_backbone is not a record of runs" in details(result, 7)
+
+
+# -- link 3 and the fold of a drawn reflux return (amendment 20, 20.2.2, point 10) ----------
+#
+# A chain run after stage d0 folded a return, laid out as B-S1's note gives it (section H5):
+# the fork's build script, case, step 7 and step 9; fork/outputs/fold_<d0 run id>/ with the
+# folded step 7 and step 9, the folded copy of the case and fold_record.json; d0/<run
+# id>/d0_record.json with the folded copies' hashes; d0_driver_<run id>.json with the block
+# fold. Neutral ids (units Q1, Q2, ...; streams W1, W2, ...; HYSYS names U1, ... and N1, ...);
+# step 7 and step 9 are worked out from the build here, and the fold by hand. Nothing of
+# spec_loop is imported: record_check works the fold out with code of its own.
+
+FOLD_RUN = "20261202T000000Z-f0f0f0"
+FOLD_HEAD = """TYPES = {
+    "distillation": ["distillation"],
+    "teeop": ["teeop"],
+    "pumpop": ["pumpop"],
+    "valveop": ["valveop"],
+    "coolerop": ["coolerop"],
+}
+
+
+def connect(unit_key, stream_key, role):
+    connect("not", "read", "inside a helper")
+"""
+
+
+def fold_shape(way=(), stage=1):
+    """A column Q1 (its feed W1 on stage 5, its products W2, the distillate, and W3, the
+    bottoms) and a tee Q2 whose inlet comes from W2 through units of the types ``way``; the
+    tee's first outlet goes back to Q1 on ``stage``, its second goes on."""
+    units = [("Q1", "distillation"), ("Q2", "teeop")]
+    streams = ["W1", "W2", "W3"]
+    connections = []
+    stream = "W2"
+    for n, type_ in enumerate(way, 3):
+        units.append((f"Q{n}", type_))
+        connections.append((f"Q{n}", stream, "single_in"))
+        stream = f"W{len(streams) + 1}"
+        streams.append(stream)
+        connections.append((f"Q{n}", stream, "single_out"))
+    connections.append(("Q2", stream, "tee_in"))
+    returned, onward = f"W{len(streams) + 1}", f"W{len(streams) + 2}"
+    streams += [returned, onward]
+    connections += [("Q2", returned, "tee_out"), ("Q2", onward, "tee_out")]
+    feeds = [("Q1", "W1", 5), ("Q1", returned, stage)]
+    products = [("Q1", "W2", "distillate"), ("Q1", "W3", "bottoms")]
+    return {"units": units, "streams": streams, "connections": connections, "feeds": feeds,
+            "products": products, "returned": returned}
+
+
+def fold_script(shape, extra=()):
+    lines = [FOLD_HEAD]
+    lines += [f"add_unit({k!r}, {'U' + k[1:]!r}, TYPES[{t!r}])" for k, t in shape["units"]]
+    lines += [f"add_stream({s!r}, {'N' + s[1:]!r})" for s in shape["streams"]]
+    lines += [f"connect({u!r}, {s!r}, {r!r})" for u, s, r in shape["connections"]]
+    lines += [f"connect_column_feed({c!r}, {s!r}, stage={g!r})" for c, s, g in shape["feeds"]]
+    lines += [f"connect_column_product({c!r}, {s!r}, {r!r})" for c, s, r in shape["products"]]
+    return "\n".join([*lines, *extra]) + "\n"
+
+
+def fold_ir(shape):
+    """Step 7 and step 9 of the shape's build, in its order."""
+    ends = {s: {"from": None, "to": None} for s in shape["streams"]}
+    for unit, stream, role in shape["connections"]:
+        ends[stream]["to" if role.endswith("_in") else "from"] = unit
+    for column, stream, _ in shape["feeds"]:
+        ends[stream]["to"] = column
+    for column, stream, _ in shape["products"]:
+        ends[stream]["from"] = column
+    view, rows = [], {}
+    for key, _ in shape["units"]:
+        ins = [s for s in shape["streams"] if ends[s]["to"] == key]
+        outs = [s for s in shape["streams"] if ends[s]["from"] == key]
+        view.append({
+            "unit_id": key,
+            "unit_name": "U" + key[1:],
+            "streams_in": [{"id": s, "name": "N" + s[1:], "from_unit": ends[s]["from"]} for s in ins],
+            "streams_out": [{"id": s, "name": "N" + s[1:], "to_unit": ends[s]["to"]} for s in outs],
+        })
+        rows[key] = {"name": "U" + key[1:], "feeds": ["N" + s[1:] for s in ins], "products": ["N" + s[1:] for s in outs]}
+    return {"units_unit_view": view}, {"units": rows, "failed": [], "notes": []}
+
+
+def without_stream(view, topology, key):
+    """Step 7 and step 9 with the stream ``key`` taken out by hand."""
+    view, topology = json.loads(json.dumps(view)), json.loads(json.dumps(topology))
+    for unit in view["units_unit_view"]:
+        for side in ("streams_in", "streams_out"):
+            unit[side] = [e for e in unit[side] if e["id"] != key]
+    for row in topology["units"].values():
+        for side in ("feeds", "products"):
+            row[side] = [n for n in row[side] if n != "N" + key[1:]]
+    return view, topology
+
+
+def fold_chain(tmp_path, *, way=(), stage=1, edit=None, extra=()):
+    shape = fold_shape(way, stage)
+    run = tmp_path / "chain"
+    outputs, logs = run / "fork" / "outputs", run / "fork" / "logs"
+    outputs.mkdir(parents=True)
+    (outputs / "hysys_combined_latest.py").write_text(fold_script(shape, extra), encoding="utf-8")
+    case = outputs / "U1.hsc"
+    case.write_bytes(b"SYNTHETIC built case")
+    view, topology = fold_ir(shape)
+    write_json(logs / "step7_unit_view.json", view)
+    write_json(logs / "step9_topology.json", topology)
+    folded_view, folded_topology = without_stream(view, topology, shape["returned"])
+    if edit is not None:
+        edit(folded_view, folded_topology)
+    folder = outputs / f"fold_{FOLD_RUN}"
+    write_json(folder / "step7_unit_view.json", folded_view)
+    write_json(folder / "step9_topology.json", folded_topology)
+    (folder / case.name).write_bytes(b"SYNTHETIC folded copy of the built case")
+    names = ("step7_unit_view.json", "step9_topology.json")
+    hashes = {
+        "original": {"case": _sha(case), **{n: _sha(logs / n) for n in names}},
+        "folded": {"case": _sha(folder / case.name), **{n: _sha(folder / n) for n in names}},
+    }
+    block = {
+        "rule": {"id": "reflux_fold", "version": 1},
+        "folds": [{"column": "Q1", "returned": shape["returned"], "tee": "Q2", "stage": stage}],
+        "not_folded": [],
+        "folder": f"fork/outputs/{folder.name}",
+        "hashes": hashes,
+        "structure": [],
+    }
+    write_json(folder / rc.FOLD_FILE, block)
+    folded = hashes["folded"]
+    inputs = {
+        "case_path": f"{folder.name}/{case.name}",
+        "hashes": {"case": folded["case"], "unit_view": folded[names[0]], "topology": folded[names[1]]},
+    }
+    write_json(run / "d0" / FOLD_RUN / "d0_record.json", {"inputs": inputs})
+    write_json(run / rc.D0_DRIVER.format(run_id=FOLD_RUN), {"fold": block})
+    return run
+
+
+def fold_link(run):
+    from types import SimpleNamespace
+
+    found = rc.chain_links(SimpleNamespace(launchers=[]), rc.ChainRun(run), lambda args: (1, ""))
+    (line,) = [entry for entry in found if entry["link"] == 3]
+    return line
+
+
+def edit_block(run, change):
+    """Change the fold block in d0_driver_<run id>.json and in fold_record.json alike."""
+    driver = run / rc.D0_DRIVER.format(run_id=FOLD_RUN)
+    data = json.loads(driver.read_text(encoding="utf-8"))
+    change(data["fold"])
+    write_json(driver, data)
+    write_json(run / "fork" / "outputs" / f"fold_{FOLD_RUN}" / rc.FOLD_FILE, data["fold"])
+
+
+def _drop_the_onward_stream(view, topology):
+    (tee,) = [u for u in view["units_unit_view"] if u["unit_id"] == "Q2"]
+    tee["streams_out"] = []
+
+
+@pytest.mark.parametrize("way", [(), ("pumpop",), ("valveop", "pumpop")])
+def test_link_3_reproduces_a_fold_of_the_rule(tmp_path, way):
+    line = fold_link(fold_chain(tmp_path, way=way))
+    assert line["status"] == rc.PASS, line["details"]
+    assert line["details"] == ["fold: 1 return(s) folded"]
+
+
+def test_link_3_refuses_a_fold_that_removes_anything_else(tmp_path):
+    line = fold_link(fold_chain(tmp_path, edit=_drop_the_onward_stream))
+    assert line["status"] == rc.FAIL
+    assert any(d.startswith("fold not reproduced: the folded step 7 and step 9") for d in line["details"]), line
+
+
+@pytest.mark.parametrize(
+    ("way", "stage", "why"),
+    [((), 5, "another stage than 1"), (("coolerop",), 1, "not a pump or a valve")],
+)
+def test_link_3_refuses_a_fold_that_the_rule_does_not_make(tmp_path, way, stage, why):
+    line = fold_link(fold_chain(tmp_path, way=way, stage=stage))
+    assert line["status"] == rc.FAIL
+    assert any(d.startswith("fold not reproduced: returns that the rule does not fold") and why in d
+               for d in line["details"]), line
+
+
+@pytest.mark.parametrize(
+    ("damage", "words"),
+    [
+        (lambda run: edit_block(run, lambda b: b["hashes"]["original"].update(case="0" * 64)),
+         "hashes.original.case is not the fork's file"),
+        (lambda run: edit_block(run, lambda b: b["hashes"]["folded"].update({"step9_topology.json": "0" * 64})),
+         "hashes.folded.step9_topology.json is not the folded copy's"),
+        (lambda run: edit_block(run, lambda b: b.update(folder="fork/outputs/fold_other")),
+         "the fold record's folder is"),
+        (lambda run: edit_block(run, lambda b: b.update(not_folded=[{"code": "drawn_reflux_return"}])),
+         "lists returns not folded"),
+        (lambda run: edit_block(run, lambda b: b["folds"].append({"column": "Q1", "returned": "W1"})),
+         "fold not reproduced: the record folds"),
+        (lambda run: write_json(run / "fork" / "outputs" / f"fold_{FOLD_RUN}" / rc.FOLD_FILE, {"another": "record"}),
+         "fold_record.json is not the block fold of"),
+        (lambda run: write_json(run / "d0" / FOLD_RUN / "d0_record.json", {"inputs": {"hashes": {}}}),
+         "d0_record.json: inputs.hashes.case is not the folded copy's"),
+        (lambda run: (run / "fork" / "outputs" / "fold_other").mkdir(), "unrecorded files in fork/outputs: fold_other"),
+    ],
+)
+def test_link_3_checks_the_fold_record_and_its_copies(tmp_path, damage, words):
+    run = fold_chain(tmp_path)
+    damage(run)
+    line = fold_link(run)
+    assert line["status"] == rc.FAIL and any(words in d for d in line["details"]), line
+
+
+def test_link_3_reads_the_build_with_its_own_code_and_refuses_what_it_cannot_bind(tmp_path):
+    build = rc.read_fold_build(fold_chain(tmp_path / "a") / "fork" / "outputs" / "hysys_combined_latest.py")
+    assert build.types["Q2"] == "teeop" and build.feeds["Q1"][1][1] == {"stage": 1, "position": None}
+    assert ("not", "read", "inside a helper") not in build.connections  # helpers are skipped
+    line = fold_link(fold_chain(tmp_path / "b", extra=("connect('Q2', 'W9', 'tee_out', 'one too many')",)))
+    assert line["status"] == rc.FAIL
+    assert any(d.startswith("fold not reproduced: ValueError") for d in line["details"]), line
+
+
+def test_the_prompt_audits_result_line_is_printed(tmp_path):
+    # amendment 21A, 21A.6, R12 (b): record_check prints the result line of the chain run's
+    # prompt_audit.txt (its last line that begins with "result: ")
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    result = record.check(git=ChainGit(chain))
+    assert links(result)["prompt audit"] == {
+        "link": "prompt audit",
+        "name": "the chain run's prompt audit",
+        "status": "pass",
+        "details": ["result: PASS (SYNTHETIC: no hit)"],
+    }
+    assert "  - result: PASS (SYNTHETIC: no hit)" in rc.render(result)
+
+
+# -- the reviewer's R15: the run-of-record line's missing cases (amendment 21A, 21A.6) ---------
+
+
+def test_the_chain_runs_commit_must_be_the_one_that_made_its_base(tmp_path):
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    command = json.loads((chain.run / "run_case_command.json").read_text(encoding="utf-8"))
+    command["commit"] = "e" * 40
+    _w(chain.run / "run_case_command.json", command)
+    result = record.check(git=ChainGit(chain, dec7={COMMIT, CHAIN_COMMIT, "e" * 40}))
+    assert "run_case_command.json's commit is not plain_base.json's producer.code_commit" in link_text(
+        result, "chain record"
+    )
+
+
+def test_a_fallback_of_the_basis_agent_fails_the_run_of_record(tmp_path):
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+
+    def basis_fallback(chain):
+        _w(chain.run / "agents" / "basis_call-7.json", {"agent": "basis", "call_id": "call-7",
+                                                        "source": "fallback", "fallback_reason": "timeout"})
+
+    chain = chain_for(record, tmp_path, before_export=basis_fallback)
+    result = record.check(git=ChainGit(chain))
+    assert links(result)["chain record"]["status"] == "fail"
+    assert "a fallback of the basis agent (timeout)" in link_text(result, "chain record")
+
+
+def test_chaingit_answers_only_dec7s_history(tmp_path):
+    record = Record(tmp_path)
+    git = ChainGit(chain_for(record, tmp_path))
+    assert git(["rev-list", "--first-parent", rc.DEC7])[0] == 0
+    assert git(["rev-list", "--first-parent", "origin/main"]) == (128, "")
+
+
+def test_link_3_takes_the_forks_attempt_cases_and_an_earlier_d0_attempts_fold_folder(tmp_path):
+    # the review of 2 Dec, findings 1 and 4: the fork keeps each attempt's case beside its final
+    # case; an earlier d0 attempt leaves its own recorded fold folder; and the fold line is
+    # printed on a failure too (finding 5)
+    from .test_plain_base import _lines as chain_lines
+
+    run = fold_chain(tmp_path)
+    (run / "fork" / "outputs" / "U1_attempt1.hsc").write_bytes(b"SYNTHETIC first attempt")
+    earlier = "20261201T235959Z-e0e0e0"
+    (run / "fork" / "outputs" / f"fold_{earlier}").mkdir()
+    write_json(run / rc.D0_DRIVER.format(run_id=earlier), {"fold": {"folder": f"fork/outputs/fold_{earlier}"}})
+    chain_lines(run / "status.jsonl", [{"stage": "d0", "run_id": earlier, "exit_code": 5},
+                                       {"stage": "d0", "run_id": FOLD_RUN, "exit_code": 0}])
+    line = fold_link(run)
+    assert line["status"] == rc.PASS and line["details"] == ["fold: 1 return(s) folded"], line
+    (run / "fork" / "outputs" / "fold_20261201T000000Z-0a0a0a").mkdir()  # recorded by nobody
+    line = fold_link(run)
+    assert line["status"] == rc.FAIL and "fold: 1 return(s) folded" in line["details"], line
+    assert any(d.startswith("unrecorded files in fork/outputs: fold_20261201T000000Z-0a0a0a") for d in line["details"])

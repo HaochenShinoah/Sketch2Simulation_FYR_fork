@@ -158,6 +158,18 @@ def _show(v):
     return str(v)
 
 
+def _full_study_selected(settings: Any) -> bool:
+    """Whether the settings select a study's workbook, by the rule that a costing module
+    outside the chain registers (``metrics.registered_costing``, amendment 19, 19.3, D2 and
+    D3): this module imports no strict cost module, and a chain process registers no rule,
+    so its workbook selects no study."""
+    from sketch2sim.optim import metrics
+
+    registered = (getattr(metrics, "registered_costing", None) or (lambda: None))()
+    rule = registered.get("full_study_selected") if isinstance(registered, Mapping) else None
+    return bool(rule(settings)) if callable(rule) else False
+
+
 def _cell(v):
     text = html.escape(" ".join(_show(v).split()), quote=False)
     for char in ("\\", "|", "[", "]", "*", "\x60", "_"):
@@ -430,9 +442,7 @@ def format_basis(
     costing_gaps = []
     reactor_representation = []
     entries = register.get("entries", ())
-    from sketch2sim.optim.metrics_engine import full_study_selected
-
-    if full_study_selected(settings):
+    if _full_study_selected(settings):
         _, show_bed_representation = _shell_register_evidence(register)
     else:
         # Earlier searches report their own recorded representation and source.
@@ -1198,10 +1208,9 @@ def _shell_register_evidence(register):
 
 def _reactor_shell_comparison(verification, settings, sources):
     """Show recorded R-101 estimates even when a different purchase has no price."""
-    from sketch2sim.optim.metrics_engine import full_study_selected
     from sketch2sim.optim.scenario_evidence import _paid_costing_operands
 
-    if not full_study_selected(settings):
+    if not _full_study_selected(settings):
         return ""
     register_origin = sources.register_origin
     shell_rule, bed_rule = _shell_register_evidence(sources.register)
