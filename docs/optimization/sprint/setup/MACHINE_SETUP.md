@@ -15,6 +15,8 @@ Haochen does these steps himself. A build session never installs anything and ne
 
 ## What the machine needs first
 
+If Git or Python 3.13 is missing on a laptop: `docs/optimization/sprint/startup/1_CHECKLIST.md`, steps 9a to 9d, says how to check and how to install each. That folder (`startup/`) holds the whole afternoon of 2 December in order, with every prompt.
+
 - [ ] Aspen HYSYS V11, the same build as machine A: 37.0.0.395 (HYSYS menu, About). Open it once by hand while HYSYS is open on the other machines: the licence must allow all copies at once. Close it again.
 - [ ] Git, signed in so that it can push to the fork on GitHub.
 - [ ] Python 3.13, 64-bit (machine A has 3.13.17).

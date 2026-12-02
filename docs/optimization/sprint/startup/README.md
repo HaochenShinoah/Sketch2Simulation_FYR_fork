@@ -1,0 +1,41 @@
+# Start here: Wednesday 2 December 2026, afternoon
+
+This folder holds everything you need to start the afternoon: one checklist, and every prompt you paste. You need no other file.
+
+| File | What it is |
+|---|---|
+| `1_CHECKLIST.md` | Every step in order, for computer A and for laptops B and C: the commands, the copies by hand, the checks, and what to do if a step fails |
+| `2_PROMPTS_laptop_A.md` | The prompts for computer A after the account change: the adviser's successor first, then each stream |
+| `3_PROMPT_laptop_B.md` | The one prompt for laptop B (the builder, stream B-S1) |
+| `4_PROMPTS_laptop_C.md` | The two prompts for laptop C (stream R-S1, then stream C-R) |
+| `5_PROMPTS_later.md` | Prompts for later: the custodian of test inputs today at 16:00; the readers of test attempts on Friday evening |
+
+On laptops B and C you can read these files in a browser before the clone exists:
+https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork/tree/sprint/dec7/docs/optimization/sprint/startup
+
+## The afternoon in eight steps
+
+1. Computer A: switch the Claude app to the next account. (Checklist step 3.)
+2. Computer A: start the adviser's successor with prompt 1 of file 2, and give it the path of the state folder. (Step 4.)
+3. Computer A: make the custodian's clone; copy the key file into the folders named; start A-S1 and B-S2. (Steps 5 to 7.)
+4. Laptops B and C: first check that Git and Python 3.13 are there, and install them if they are not (steps 9a to 9d). Then the install of the project, five commands on each. Copy the files by hand while it installs. (Steps 9 to 14.)
+5. Laptops B and C: the checks and the test suite. (Steps 15 to 19.)
+6. All three machines: open HYSYS on all three at once (the licence check). Then copy the key file to B and C. (Steps 20 to 22.)
+7. Laptop B: start B-S1 with file 3. Laptop C: start R-S1, then C-R, with file 4. (Steps 23 and 24.)
+8. 16:00, computer A: start the custodian of test inputs with prompt 1 of file 5. (Step 26.)
+
+## Already decided
+
+On 2 December at about 12:20 you confirmed nine decisions. Amendment 11 in `docs/optimization/sprint/briefs/AMENDMENTS.md` records them, and the sessions read it at their start. You do not need to repeat them to any session.
+
+## Three rules that never change
+
+1. Only you copy the key file `.env`. Never through a chat, a session, git, e-mail or a cloud folder.
+2. Never type a command that is meant for laptop B or C on computer A. The one command for computer A is the custodian's clone (checklist step 5).
+3. A merge into `sprint/dec7` and a tag happen only on your word.
+
+## If you are unsure
+
+Ask the adviser's successor on computer A. It has the plan, the state of every stream and the open points.
+
+The prompts in files 2 to 5 are copies of `docs/optimization/sprint/START_PROMPTS.md` at commit 6c38498. If they ever differ, `START_PROMPTS.md` wins.
