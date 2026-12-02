@@ -2598,15 +2598,30 @@ def _conditioned_oracle(
     return inputs, identity
 
 
+ORACLE_RECORD_PATH = Path("tools/hysys_probes/results/probe16_cs4_oracle.json")
+"""The oracle's record (probe 16, run 1e), which gave cs4's two bed volumes (point 4),
+relative to the fork's root: the one named setting for the oracle's path, which D1 reads
+when it is called. Moved here from ``spec_manifest`` on 2 December (amendment 16B, H5);
+``spec_manifest.ORACLE_RECORD_PATH``, when set, overrides it (:func:`oracle_record_path`)."""
+
+
+def oracle_record_path() -> str | Path:
+    """The path D1 reads the oracle's record from: ``spec_manifest.ORACLE_RECORD_PATH``
+    when a bench run driver or a test has set it (a copy of the record), else
+    :data:`ORACLE_RECORD_PATH`."""
+    override = spec_manifest.ORACLE_RECORD_PATH
+    return ORACLE_RECORD_PATH if override is None else override
+
+
 def _read_oracle(
     reference_copy: str | Path | None = None,
 ) -> tuple[OracleInputs | None, dict[str, Any] | None]:
-    """The oracle's record at ``spec_manifest.ORACLE_RECORD_PATH``, the one named
-    setting, read when D1 is called (a test passes another path through it): its match
-    inputs (``specification.oracle_match_inputs``), and its path and sha256; ``(None,
-    None)`` while it does not exist. A record D1 cannot read refuses before any COM
-    access and before ``out_dir`` is made."""
-    path = FORK_ROOT / spec_manifest.ORACLE_RECORD_PATH
+    """The oracle's record at :func:`oracle_record_path`, the one named setting, read
+    when D1 is called (a test passes another path through it): its match inputs
+    (``specification.oracle_match_inputs``), and its path and sha256; ``(None, None)``
+    while it does not exist. A record D1 cannot read refuses before any COM access and
+    before ``out_dir`` is made."""
+    path = FORK_ROOT / oracle_record_path()
     if reference_copy is not None:
         path = Path(reference_copy).resolve(strict=True)
         protected = FORK_ROOT / "tools/hysys_probes/results"

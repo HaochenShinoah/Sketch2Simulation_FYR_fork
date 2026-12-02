@@ -19,6 +19,7 @@ import pytest
 
 from sketch2sim.optim import spec_manifest as sm
 from sketch2sim.optim import specification as sp
+from sketch2sim.optim import specification_exec as sx
 from sketch2sim.optim.design_basis import load_design_basis
 from sketch2sim.optim.hysys.com_facts import Registry, load_registry
 from sketch2sim.optim.specification import SpecificationError
@@ -190,7 +191,7 @@ def test_the_rate_basis_is_one_constant_copied_from_the_oracle():
 
 
 def test_the_rate_basis_against_the_oracle_record():
-    path = ROOT / sm.ORACLE_RECORD_PATH
+    path = ROOT / sx.ORACLE_RECORD_PATH
     if not path.exists():
         pytest.skip("probe16_cs4_oracle.json does not exist (run 1e)")
     record = json.loads(path.read_text(encoding="utf-8"))
@@ -1739,7 +1740,7 @@ def test_an_empty_oracle_law_compares_nothing():
 
 
 def test_the_adapter_reads_the_oracles_record_and_its_law_is_d1s(plan):
-    path = ROOT / sm.ORACLE_RECORD_PATH
+    path = ROOT / sx.ORACLE_RECORD_PATH
     if not path.exists():
         pytest.skip("probe16_cs4_oracle.json does not exist (run 1e)")
     record = json.loads(path.read_text(encoding="utf-8"))
