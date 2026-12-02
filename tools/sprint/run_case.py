@@ -5,7 +5,7 @@ accepted base folder (and, for a test, searches on from it).
         --workbook XLSX --answers JSON --source-sheet JSON [--reactions JSON]
         --run-folder DIR --marker MD --deadline-min N [--agents {off,on}] [--live-llm]
         [--fork-from DIR] [--remark TEXT] [--free-rounds {on,off}] [--drawing-to-builder]
-        [--web] [--stop-after STAGE] [--solve-budget N] [--morris-r N]
+        [--web] [--stop-after STAGE | --search-only] [--solve-budget N] [--morris-r N]
         [--backbone-evals N] [--seed N] [--variables JSON]
 
 Stream C-R (BRIEF_C-R_chain.md, task 1; STRUCTURE.md, sections 2 and 3). Run it from the
@@ -36,8 +36,10 @@ this order:
            rehearsal, never a run of record): python -m sketch2sim.optim.run_search --base
            <run folder>/base --workbook XLSX --run-folder <run folder>/search/<run_id>
            --arm engine --seed N --deadline-min M --verify-front --marker MD --stream S
-           --agents {off,on} [--live-llm] [--solve-budget N] [--morris-r N]
-           [--backbone-evals N] [--variables JSON]
+           --agents {off,on} [--live-llm] --optimizer stopping.hv_window=1000
+           [--solve-budget N] [--morris-r N] [--backbone-evals N] [--variables JSON]
+           (the fixed pair keeps the launcher's plateau rule off: a search ends only on
+           its budget; amendment 19, 19.4, point 3)
   audit    always and last, also after a stop: python tools/paper/audit_no_cs4.py
            --run-folder DIR, and python tools/paper/audit_open_book.py --run-folder DIR
            when the book is open; then the chain's own prompt_audit.txt and level.json
@@ -47,6 +49,17 @@ A development run ends after dry_run (then audit). A test runs on to search, unl
 accepted, exported and checked base (then audit). The source sheet is never passed
 to a child and never copied into the run folder: only the checks and the prompt audit
 read it.
+
+The search of a finished base-case attempt runs as its own command (amendment 18, K6;
+ruled by the advising session on 2 December, about 18:50): the attempt's line with
+--search-only in place of --stop-after dry_run, the same --run-folder, and the search's
+own --deadline-min. It refuses (exit 2, before any stage) unless the run folder holds a
+finished base-case attempt of the same command: run_case_command.json with the same kind,
+case and commit, the same SHA-256 of every file a flag names, and dry_run as its last
+stage before audit; status.jsonl with dry_run exit 0 and no line of search; no stop
+record. It runs no check and no stage before search; search gets all of --deadline-min but
+the audit's reserve (the stage's cap of 240 does not cut it); then audit runs again over
+the whole folder. The attempt's run_case_command.json stays as it is.
 
 Flags:
   --kind               development (a development case) or test (a frozen test case)
@@ -78,10 +91,14 @@ Flags:
   --free-rounds        on or off, passed to loop
   --drawing-to-builder, --web
                        development only: the open-book switches, passed to loop; either
-                       one makes the book "open" (run_case_command.json, key "book")
+                       one makes the book "open" (run_case_command.json, key "book");
+                       --drawing-to-builder needs --agents on (the builder), as loop does
   --stop-after         the last stage before audit: for a development case any stage from
                        checks to search (default dry_run); for a test only dry_run (a
                        base-case attempt; TEST_STOP_AFTER)
+  --search-only        the search of the finished base-case attempt in --run-folder, as
+                       its own command (above); not with --stop-after or --fork-from, and
+                       not with an open book
   --solve-budget, --morris-r, --backbone-evals, --seed (default 1), --variables
                        passed to search (--variables: development only)
   --fake               stand-in children; accepted only when a test hands the chain its
@@ -162,11 +179,18 @@ Files written into the run folder:
   level.json               the level of RULES.md section 2.1 that the evidence shows (key
                            "level": "L0" to "L4", or null), each stage's evidence read from
                            the run id that status.jsonl gives for it
+  run_case_command_search.json   with --search-only: the record of the search's own command
+                           (the keys of run_case_command.json, and "search_only" true). The
+                           attempt's audit/no_cs4_audit.json, prompt_audit.txt and level.json
+                           are first kept as audit/attempt_no_cs4_audit.json,
+                           attempt_prompt_audit.txt and attempt_level.json, then written
+                           again; status.jsonl and run_case_log.jsonl go on
 
 Exit codes:
   0 done: every stage up to the last one, and the audit, exited 0
   2 refused before any stage: flags, files, the bench list, --fork-from, a run folder that
-    is not new (the reason is printed)
+    is not new, or with --search-only one that holds no finished base-case attempt of the
+    same command (the reason is printed)
   3 a check failed (freeze_check.txt or answer_check.txt); no stage started
   4 a stage stopped: its exit code, its deadline or no time left, a fork build without an
     .hsc, accept's 13 or 14, a child that could not be started; see
@@ -256,6 +280,19 @@ REVIEWER_CAP_MIN = 15.0
 RESERVE_MIN = 15.0
 GRACE_S = 300.0
 """A child that keeps its own --deadline-min gets this much more before the chain ends it."""
+SEARCH_FIXED: tuple[str, ...] = ("--optimizer", "stopping.hv_window=1000")
+"""The fixed pair of every search command (amendment 19, 19.4, point 3, RULED): the
+launcher's own override that keeps its plateau rule from firing, so that a search of
+record ends only on its budget (amendment 16B, 16B.7, point 2). The numbers of the
+profile stay open for the tag (amendment 18, 18.3, N1, point 4)."""
+SEARCH_RECORD = "run_case_command_search.json"
+KEPT_AS = {
+    "audit/no_cs4_audit.json": "audit/attempt_no_cs4_audit.json",
+    "prompt_audit.txt": "attempt_prompt_audit.txt",
+    "level.json": "attempt_level.json",
+}
+"""--search-only: the attempt's records that the search's own command writes again, and the
+names they are kept under first."""
 RUN_CASE = "tools/sprint/run_case.py"
 
 FREEZE_MD = Path("docs") / "optimization" / "sprint" / "FREEZE.md"
@@ -1191,6 +1228,24 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
     ]
     left_out = [line for line in audited if _not_searched(line)]
     targets = [line for line in audited if not _not_searched(line)]
+    # the forms searched for each line, and the two kinds of left-out form that amendment 19,
+    # 19.4, point 2 (b) allows only when each is counted on a line of its own
+    searched: list[tuple[Mapping[str, Any], set[str]]] = []
+    beside: dict[str, int] = {}
+    in_family: dict[str, int] = {}
+    for target in targets:
+        unit, name = str(target.get("unit", "")), str(target.get("id"))
+        forms: set[str] = set()
+        for number in _numbers(target.get("value")):
+            if target.get("class") == "comparison only" and _zero_or_one(number, unit):
+                beside[name] = beside.get(name, 0) + 1
+                continue
+            kept = _searched_forms(number, unit)
+            dropped = len(_number_forms(number, unit) - kept)
+            if dropped:
+                in_family[name] = in_family.get(name, 0) + dropped
+            forms |= kept
+        searched.append((target, forms))
     sheet_forms = _sheet_forms(source)
     texts_out = sheet_texts(sheet_files)
     lines = [
@@ -1206,7 +1261,8 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         "the result rests on the hits not so marked. A comparison-only line whose number is 0 or 1 (also 0 or 100",
         "with a percentage unit) is listed and counted, and not searched, since such a number cannot show a leak; for",
         "the same reason a 0 or 1 beside other numbers of a line is not searched, nor the text 0 or 1 that a number",
-        "takes in another unit of its family.",
+        "takes in another unit of its family; each of these two is counted on a line of its own (amendment 19, 19.4,",
+        "point 2).",
         f"written: {utc()}",
         f"files searched: {len(files)}",
     ]
@@ -1215,15 +1271,16 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
     lines.append(f"lines searched: {', '.join(str(t.get('id')) for t in targets) or '(none)'}")
     named = f" ({', '.join(str(t.get('id')) for t in left_out)})" if left_out else ""
     lines.append(f"comparison-only lines not searched because the number is 0 or 1: {len(left_out)}{named}")
+    for label, counts in (
+        ("numbers 0 or 1 beside other numbers of a comparison-only line, not searched", beside),
+        ("texts 0 or 1 that a number takes in another unit of its family, not searched", in_family),
+    ):
+        ids = f" ({', '.join(counts)})" if counts else ""
+        lines.append(f"{label}: {sum(counts.values())}{ids}")
     lines.append(f"texts searched: {', '.join(name for name, _ in texts_out) or '(none)'}")
     content = {path: searched_text(path) for path in files}
     hits: list[tuple[str, bool]] = []
-    for target in targets:
-        unit = str(target.get("unit", ""))
-        forms: set[str] = set()
-        for number in _numbers(target.get("value")):
-            if not (target.get("class") == "comparison only" and _zero_or_one(number, unit)):
-                forms |= _searched_forms(number, unit)
+    for target, forms in searched:
         patterns = [(_pattern(form), form in sheet_forms) for form in sorted(forms)]
         for path, text in content.items():
             where = f"  {target.get('id')}: {path.relative_to(folder).as_posix()}"
@@ -1388,6 +1445,7 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--drawing-to-builder", action="store_true")
     parser.add_argument("--web", action="store_true")
     parser.add_argument("--stop-after", choices=STOP_AFTER, default=None)
+    parser.add_argument("--search-only", action="store_true")
     parser.add_argument("--solve-budget", type=int, default=None)
     parser.add_argument("--morris-r", type=int, default=None)
     parser.add_argument("--backbone-evals", type=int, default=None)
@@ -1407,6 +1465,8 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
     if not (math.isfinite(args.deadline_min) and args.deadline_min > RESERVE_MIN):
         raise Refused(f"--deadline-min must be a number above the audit's reserve of {RESERVE_MIN:g}")
     args.book = "open" if (args.web or args.drawing_to_builder) else "closed"
+    if args.search_only and args.stop_after is not None:  # before the rule of a test's --stop-after
+        raise Refused("--search-only takes no --stop-after: it runs the search of a finished base-case attempt")
     if args.kind == "test":
         if args.stop_after not in (None, *TEST_STOP_AFTER):
             raise Refused(f"with --kind test, --stop-after may only be one of {', '.join(TEST_STOP_AFTER)}")
@@ -1421,6 +1481,9 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
                 raise Refused(f"{flag} is for a development case only")
         if args.agents != "on" or not args.live_llm:
             raise Refused("a test runs with its four agents on: give --agents on --live-llm")
+    if args.drawing_to_builder and args.agents != "on":
+        # stage loop refuses it too (B-S1's 2eafb5f), but only after the fork, basis and d0
+        raise Refused("--drawing-to-builder needs --agents on (the builder)")
     for name in ("image", "workbook", "answers", "source_sheet", "reactions", "variables"):
         path = getattr(args, name)
         if path is None:
@@ -1438,7 +1501,9 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
             raise Refused("--reactions is not an s2s-reactions-1 file")
     args.marker = args.marker.resolve()
     args.run_folder = args.run_folder.resolve()
-    if args.run_folder.exists() and (not args.run_folder.is_dir() or any(args.run_folder.iterdir())):
+    if args.search_only:
+        check_search_only(args, hooks)
+    elif args.run_folder.exists() and (not args.run_folder.is_dir() or any(args.run_folder.iterdir())):
         raise Refused("the run folder exists and is not empty: give a new --run-folder")
     roots = checkout_roots(hooks)
     if hooks is not None and hooks.structure_md is not None:
@@ -1456,6 +1521,43 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
             raise Refused(f"{flag} lies under a path of the bench list (STRUCTURE.md, section 10)")
     if args.fork_from is not None:
         check_fork_from(args, bench)
+
+
+def check_search_only(args: argparse.Namespace, hooks: Hooks | None) -> None:
+    """--search-only: the run folder holds a finished base-case attempt of the same command
+    (amendment 18, K6; ruled by the advising session on 2 December, about 18:50). Its rule
+    on --stop-after comes first, in check_arguments."""
+    if args.fork_from is not None:
+        raise Refused("--search-only takes no --fork-from")
+    if args.book == "open":
+        raise Refused("--search-only is built for a closed book only")
+    folder = args.run_folder
+    if not (folder / "run_case_command.json").is_file():
+        raise Refused("--search-only: the run folder holds no base-case attempt (no run_case_command.json)")
+    record = _load_json(folder / "run_case_command.json")
+    if not isinstance(record, Mapping):
+        raise Refused("--search-only: the attempt's run_case_command.json is not a JSON object")
+    if (folder / SEARCH_RECORD).exists():
+        raise Refused("--search-only: the run folder already holds a search command")
+    for key in ("kind", "case"):
+        if record.get(key) != getattr(args, key):
+            raise Refused(f"--search-only: the attempt's {key} differs from --{key}")
+    stages = record.get("stages")
+    if not (isinstance(stages, list) and len(stages) >= 2 and stages[-2] == "dry_run"):
+        raise Refused("--search-only: the run folder holds no base-case attempt (its last stage before audit is not dry_run)")
+    if record.get("commit") != git(["rev-parse", "HEAD"], hooks):
+        raise Refused("--search-only: the attempt ran at another commit")
+    inputs = record.get("inputs") if isinstance(record.get("inputs"), Mapping) else {}
+    recorded = {name: entry.get("sha256") for name, entry in inputs.items() if name != "fork_from" and isinstance(entry, Mapping)}
+    if recorded != {name: sha256_file(path) for name, path in input_files(args).items()}:
+        raise Refused("--search-only: the files that the flags name differ from the attempt's (by name or SHA-256)")
+    lines = [line for line in _jsonl(folder / "status.jsonl") if isinstance(line, Mapping)]
+    if not any(line.get("stage") == "dry_run" and line.get("exit_code") == 0 for line in lines):
+        raise Refused("--search-only: the attempt did not end stage dry_run with exit 0")
+    if any(line.get("stage") == "search" for line in lines):
+        raise Refused("--search-only: the run folder already holds a search")
+    if (folder / "stop_record.json").exists() or (folder / "stop_record_public.json").exists():
+        raise Refused("--search-only: the attempt holds a stop record")
 
 
 def check_fork_from(args: argparse.Namespace, bench: Sequence[Path]) -> None:
@@ -1548,6 +1650,7 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
             "--stream", stream,
             "--agents", args.agents,
             *live,
+            *SEARCH_FIXED,
         ]
         for flag, value in (
             ("--solve-budget", args.solve_budget),
@@ -1567,6 +1670,8 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
 
 def planned_stages(args: argparse.Namespace) -> list[str]:
     """The stages after checks and before audit that this command runs."""
+    if getattr(args, "search_only", False):
+        return ["search"]
     if args.kind == "test":
         last = args.stop_after or "search"
     else:
@@ -1697,7 +1802,9 @@ class Chain:
         """Run one stage; returns the chain's exit code (0 to go on) and a stop record."""
         if stage == "fork" and self.args.fork_from is not None:
             return self.copy_fork()
-        deadline_s, rule = self.stage_deadline_s(stage)
+        # the search of a finished attempt, as its own command, is not cut to the stage's cap
+        whole = self.args.deadline_min if (stage == "search" and self.args.search_only) else None
+        deadline_s, rule = self.stage_deadline_s(stage, whole)
         self.log("stage_deadline", {"stage": stage, "deadline_s": deadline_s, "rule": rule})
         if deadline_s <= 0:
             self.status(stage, None, exit_code=None, deadline_s=0.0)
@@ -1752,6 +1859,19 @@ class Chain:
         if left_code:
             return left_code, self.stop(stage, result, "hysys_left", RUN_CASE, "a new AspenHysys.exe was not ended")
         return EXIT["done"], None
+
+    def resume_attempt(self) -> None:
+        """--search-only: the attempt's exit codes stand for its stages in level.json, and its
+        records that this command writes again are first kept under other names (KEPT_AS)."""
+        for line in _jsonl(self.folder / "status.jsonl"):
+            if isinstance(line, Mapping) and line.get("stage") in STAGES:
+                self.codes[str(line["stage"])] = line.get("exit_code")
+        kept: dict[str, str] = {}
+        for name, other in KEPT_AS.items():
+            if (self.folder / name).is_file():
+                (self.folder / name).replace(self.folder / other)
+                kept[name] = other
+        self.log("search_only", {"attempt_exit_codes": dict(self.codes), "kept": kept})
 
     def reviewer(self) -> int | None:
         """The reviewer after the checker, with what is left (up to 15 minutes); skipped
@@ -1911,7 +2031,8 @@ def command_record(args: argparse.Namespace, argv: Sequence[str] | None, hooks: 
         "started": utc(),
         "deadline_min": args.deadline_min,
         "stop_after": args.stop_after,
-        "stages": ["checks", *planned_stages(args), "audit"],
+        "search_only": bool(args.search_only),
+        "stages": [*(() if args.search_only else ("checks",)), *planned_stages(args), "audit"],
         "fake": bool(args.fake),
     }
 
@@ -1975,12 +2096,19 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
     folder = args.run_folder
     folder.mkdir(parents=True, exist_ok=True)
     chain = Chain(args, hooks)
-    write_json(folder / "run_case_command.json", command_record(args, argv, hooks))
+    if args.search_only:
+        chain.resume_attempt()
+        write_json(folder / SEARCH_RECORD, command_record(args, argv, hooks))
+    else:
+        write_json(folder / "run_case_command.json", command_record(args, argv, hooks))
     code = EXIT["done"]
     checks_ok = False
     source: Mapping[str, Any] = {}
     try:
-        checks_ok, source = run_checks(args, chain, hooks)
+        if args.search_only:  # the attempt's checks passed (check_search_only)
+            checks_ok, source = True, _load_json(args.source_sheet)
+        else:
+            checks_ok, source = run_checks(args, chain, hooks)
         if not checks_ok:
             code = EXIT["checks"]
         else:
