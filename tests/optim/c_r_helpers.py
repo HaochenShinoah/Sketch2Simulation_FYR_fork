@@ -327,6 +327,75 @@ def write_structure_md(path: Path, bench: list[str]) -> Path:
     return _text(path, f"# Made-up page\n\n## 10 The bench list\n\n| Bench files and folders | What |\n|---|---|\n{rows}\n\n| Modules | Why |\n|---|---|\n| `made_up.py` | no |\n")
 
 
+PLANT_NUMBER = 73.25
+"""The planted number of the plant (made up; brief task 5, point 2)."""
+PLANT_URL = "https://made-up.example/handbook/table"
+
+
+class PlantWeb:
+    """A stand-in web with one page that holds the planted number; no network."""
+
+    def __init__(self) -> None:
+        self.requests: list[str] = []
+
+    def search(self, query: str):
+        self.requests.append(query)
+        return [{"url": PLANT_URL, "title": "Made-up table", "snippet": "a made-up handbook page"}]
+
+    def fetch(self, url: str):
+        self.requests.append(url)
+        page = f"<html><body><p>Made-up table: the made-up quantity is {PLANT_NUMBER} units.</p></body></html>"
+        return page.encode("utf-8"), "text/html", url
+
+
+def make_plant(folder: Path, run: str) -> dict[str, Any]:
+    """One of the two stand-in open-book run folders of the plant (brief task 5, point 2).
+
+    Both hold the page with the planted number, fetched and saved by ``web_wrapper.py``
+    from :class:`PlantWeb`, and one line of ``loop/<run_id>/write_log.jsonl`` that writes
+    that number. Run ``"a"``: origin ``web``, ``ref`` the page's SHA-256 (the audit must
+    trace it to the page). Run ``"b"``: origin ``llm``, ``ref`` a call id (the audit must
+    flag it: a number of a saved page written as the agent's own estimate)."""
+    if run not in ("a", "b"):
+        raise ValueError("run is 'a' or 'b'")
+    from sketch2sim.optim import web_wrapper as ww
+
+    folder = Path(folder)
+    block = folder.parent / f"{folder.name}_block_list.txt"
+    block.parent.mkdir(parents=True, exist_ok=True)
+    block.write_text("# made-up block list\nblocked.example\n", encoding="utf-8")
+    wrapper = ww.WebWrapper(folder, block_list=block, transport=PlantWeb())
+    hits = wrapper.search("made-up quantity", call_id="call-plant")
+    page = wrapper.fetch(hits.hits[0].url, call_id="call-plant")
+    _dump(folder / "run_case_command.json", {"kind": "development", "case": "madeup", "book": "open", "web": True, "drawing_to_builder": False, "remark": None})
+    run_id = "20261202T070000Z-plant" + run
+    line = {
+        "seq": 1,
+        "time_utc": "2026-12-02T07:00:00.000000Z",
+        "part": "round0",
+        "round": 0,
+        "hold": 1,
+        "object_kind": "material_stream",
+        "object_name": "F9",
+        "member": "Temperature.SetValue",
+        "access": "call",
+        "value": PLANT_NUMBER,
+        "unit": "C",
+        "source": "web" if run == "a" else "llm",
+        "ref": page.sha256 if run == "a" else "call-plant",
+        "slot": "feed_temperature",
+        "by": "builder",
+        "call_id": "call-plant",
+        "ok": True,
+        "error": None,
+        "read_back": PLANT_NUMBER,
+        "read_back_ok": True,
+    }
+    _text(folder / "loop" / run_id / "write_log.jsonl", json.dumps(line) + "\n")
+    _dump(folder / "loop" / run_id / "loop_result.json", {"solved": True, "book": "open", "free_rounds": "on", "inputs": {}})
+    return {"run_folder": folder, "run_id": run_id, "page_sha256": page.sha256, "page_file": page.page_file, "number": PLANT_NUMBER, "source": line["source"]}
+
+
 def hooks_for(run_case, plan_path: Path, table, **kwargs):
     """The chain's hooks: every child becomes this file run as a stand-in child."""
 

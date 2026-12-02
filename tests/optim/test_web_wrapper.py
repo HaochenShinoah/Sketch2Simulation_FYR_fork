@@ -205,3 +205,29 @@ def test_the_module_reaches_no_network_and_names_no_case():
     for word in ("cs4", "oracle", "toluene", "benzene", "pentan", "es22", "test2"):
         assert word not in text.lower(), word
     assert json.loads(json.dumps(list(ww.LOG_FIELDS))) == ["seq", "time_utc", "call_id", "query", "url", "page_file", "sha256", "blocked"]
+
+
+# ---------------------------------------------------------------- the plant (task 5, point 2)
+
+
+def test_the_plant_makes_its_two_run_folders(tmp_path):
+    from tests.optim import c_r_helpers as helpers
+
+    a = helpers.make_plant(tmp_path / "plant_a", "a")
+    b = helpers.make_plant(tmp_path / "plant_b", "b")
+    for plant in (a, b):
+        folder = plant["run_folder"]
+        lines = ww.read_log(folder)
+        assert [x.get("query") or x.get("url") for x in lines] == ["made-up quantity", helpers.PLANT_URL]
+        page = (folder / "web" / plant["page_file"]).read_text(encoding="utf-8")
+        assert str(helpers.PLANT_NUMBER) in page
+        assert hashlib.sha256((folder / "web" / plant["page_file"]).read_bytes()).hexdigest() == plant["page_sha256"]
+        (write,) = [json.loads(x) for x in (folder / "loop" / plant["run_id"] / "write_log.jsonl").read_text(encoding="utf-8").splitlines()]
+        assert write["value"] == helpers.PLANT_NUMBER
+        assert json.loads((folder / "run_case_command.json").read_text(encoding="utf-8"))["book"] == "open"
+    write_a = json.loads((a["run_folder"] / "loop" / a["run_id"] / "write_log.jsonl").read_text(encoding="utf-8"))
+    write_b = json.loads((b["run_folder"] / "loop" / b["run_id"] / "write_log.jsonl").read_text(encoding="utf-8"))
+    # run (a) names the saved page that holds the number; run (b) writes the same number as llm
+    assert write_a["source"] == "web" and write_a["ref"] == a["page_sha256"]
+    assert write_b["source"] == "llm" and write_b["ref"] == "call-plant"
+    assert a["page_sha256"] == b["page_sha256"]
