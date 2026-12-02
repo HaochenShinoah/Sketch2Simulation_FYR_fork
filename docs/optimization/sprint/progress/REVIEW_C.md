@@ -1,4 +1,4 @@
-State: read `sprint/int-gen-1` at 5da8789 (build of Wed 2 Dec 18:12; detached in `C:\work\wt_c_review_code`; areas 1 and 4 were read at 7446ff5, and each finding was checked again at 5da8789); areas 1, 2, 3, 4 and 6 done, area 5 next; 2026-12-02 18:35 UTC (read with `date -u`).
+State: read `sprint/int-gen-1` at 5da8789 (build of Wed 2 Dec 18:12; detached in `C:\work\wt_c_review_code`; areas 1 and 4 were read at 7446ff5, and each finding was checked again at 5da8789); all six areas done; next, each open finding again on a new build or a new head of the pages; 2026-12-02 18:40 UTC (read with `date -u`).
 
 # REVIEW_C: the outside reviewer's note (machine C)
 
@@ -23,9 +23,10 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
   - These are named stops at `basis`: a heat exchanger with two sides, no column or two or more, and every other type without a template.
 
   The agent found nothing wrong in these (I did not check each): the 13 stop codes of `d0_driver.py` test types and topology, not names; the basis stops `unit_type`, `column_count` and `agent_fallback` write `questions.json` and exit 6 before any model call; a `LoopStop` is caught with `questions.json`; `acceptance.py` and `plain_base.py` hold no type of a case; `screening_sizing.TYPE_KIND` covers every template type and refuses an unknown one; no cs4 name stands in a stop's condition.
-- The list: with area 3, 30 findings are open. The list holds the 20 most serious; the others wait below it, least serious last.
+- Done: area 5 (R31 to R33). I read `PARTS.md` at 14b5602 (sections 2 and 3) and checked, for each row with a passed status (P1, P2, P3, P7, P9, P10, P13, P15), what its column "Evidence" names against its column "Evidence kept". Each named commit exists on a pushed branch. Each named folder is git-ignored, and I did not look for it. The one committed hash list that a row names (R-S1's, for P3's chain half) agrees with the row. I read no file of a stream's branch at an older commit than its head.
+- The list: 33 findings are open. The list holds the 20 most serious; the others wait below it, least serious last.
 - Running: none. Both agents (areas 3 and 6, started 17:58 UTC) have reported.
-- Next: area 5 (the records of `PARTS.md` section 3, read at the head of `origin/sprint/dec7`).
+- Next: on each new build of `sprint/int-gen-1` (switch the code folder, write its commit in the state line) and each new head of `sprint/dec7`, check each open finding again, and move what is answered to the list "Answered or moved", with the commit that answers it.
 
 ## Findings (the 20 most serious; most serious first)
 
@@ -70,6 +71,23 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Evidence: read `run_case.py` 1040 to 1066 and 1150 to 1250 at 5da8789; `values_agent.py` 147 to 152 and 634 to 700 (the reader gets the image; the filler does not); `_harness.py` 895 to 918 (the transcript holds each try's prompt and answer; the image is not logged, only `n_images`); Oracle 3's `source.json` at 82ce4b1, `drawing.printed` of the lines `fig_s10_flow`, `fig_s15_flow`, `fig_s8_reflux`, `fig_e103_duty`, `fig_p101_power`; `grep -c prompt_audit record_check.py` reads 0.
 - Owner: C-R (`run_case.py`; Oracle 3's sheets); A-S1 (`record_check.py`); the custodian (cs4's sheets).
 - Request: C-R, report hits in the reader's answer and in the fork's script apart from hits in any other prompt, marked "printed on the drawing" when the hit's text is a printed text of the drawing (for Oracle 3 from `drawing.printed`), and rest the result line on the other hits; write the result into `level.json`. A-S1, let `record_check` print the result line of `prompt_audit.txt`. Custodian, record in cs4's sheets which comparison-only values the drawing prints. Advising session, say in `KNOWLEDGE_FLOW.md` what the audit shows for a drawing that prints comparison values.
+
+### R31. should fix: no passed row of `PARTS.md` can be checked again from the repository; its folders are git-ignored and almost none of their files is hashed in a committed file
+- Where: `docs/optimization/sprint/PARTS.md` at 14b5602, section 3, column "Evidence" of the rows with a passed status: P1 (line 41), P2 (42), P3 (43), P7 (47), P9 (49), P10 (50), P13 (54), P15 (56); `.gitignore` at 14b5602, lines 2 and 4 (`logs/`, `runs/`).
+- Objection: each passed row names folders under `runs\` or `logs\notes_A\` of machine A. Both are git-ignored, nothing under them is tracked at 14b5602 or at 5da8789, and no page says where they are kept for a reader of the published repository (`PLAN.md` line 171 names a "results index per case" for Monday, not the folders). Such a reader can check only the commits of code that the rows name (all 22 exist on pushed branches) and one committed hash list: R-S1's `progress/R-S1_chain_20261202T153613Z_sha256.json` (P3's chain half). Its SHA-256 equals the row's `b52e3a5e…`, and it lists every file of that run folder, among them `d0_record.json` (`ad14a090…`, as the row says) and `completed.hsc`. Row by row:
+  - P1: `runs/cs4_r-s1_fork_20261202T072600Z` and R-S1's note at 10d3cf1, with no hash. R-S1's note at its head (03b2efc, line 326) gives the full SHA-256 of the folder's own list `files_sha256.json`, which lies in the folder.
+  - P2: `logs\notes_A\b-s2_basis_1`, with the full SHA-256 of its `basis_block.json`; the section's call by an 8-digit prefix.
+  - P3: the bench half's folder, with no hash; the chain half as above.
+  - P7: three folders, and the list `files_sha256.json` of a fourth by a prefix.
+  - P9: four folders, with no hash.
+  - P10: `runs/cs4_s1_accept_1`, with no hash of the four `acceptance.json` and two prefixes.
+  - P13: the bench base and two folders under `logs\notes_A\`, by prefixes.
+  - P15: four folders, with no hash.
+
+  So the rows' claims stand on what the advising session's readers saw on machine A, and their own record is not committed either.
+- Evidence: `git show origin/sprint/dec7:.gitignore`; `git ls-tree -r origin/sprint/dec7 -- runs logs` and the same at `origin/sprint/int-gen-1` list nothing; `git branch -r --contains` for each named commit; R-S1's hash list read at the head of `origin/sprint/r-s1-steps`. I did not look for the folders (they are on other machines).
+- Owner: the advising session (`PARTS.md`); each stream for the hash lists of its folders.
+- Request: each stream, for every folder that a passed row names, commit a hash list in R-S1's form (every file with its full SHA-256) on its branch. Advising session, cite that list in the row by its full hash, and say in `PARTS.md` section 2 where the folders of record are kept for a reader of the published repository (for example an archive whose SHA-256 the repository holds).
 
 ### R2. should fix: the search command's cost engine is a bench module with branches on cs4 by name
 - Where: `sketch2sim/optim/run_search.py:793` (`_default_engine` returns `metrics_engine.MetricsEngine(..., costing_scope="screening")`); `metrics_engine.py:1241`, `:1803`, `:2505`.
@@ -127,6 +145,13 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Owner: A-S1.
 - Request: A-S1, `record_check` FAILs unless `base/gate_inputs.json` and `base/gate_record.json` are byte copies of the files in the accept folder that `acceptance.json` names.
 
+### R32. should fix: rows P1, P2, P13 and P15 hold a passed status without items that their own column "Evidence kept" names
+- Where: `docs/optimization/sprint/PARTS.md` at 14b5602, section 3, column "Evidence kept" against column "Evidence": P1 (line 41), P2 (42), P13 (54), P15 (56); section 2, rule 2 (line 28: a line is copied "when they prove the line").
+- Objection: P2, P13 and P15 name "the commit of `PROMPT_READING.md`" as kept evidence. Each row says that the file does not exist yet, and no remote branch holds it, yet each holds `passed alone on cs4 (bench input)`. P2 also names the SHA-256 of `basis_diff.json` and the file `agents/llm_calls.jsonl`, and its evidence gives neither. P1 names "the topology file's SHA-256", and the row gives none. R-S1's committed hash list holds `fork/logs/step9_topology.json` of the copy that P3's chain half used, said to equal P1's, but P1's row does not cite it. P10 names `PROMPT_READING.md` only for its reviewer half, which stays `built on stand-ins`.
+- Evidence: the two columns of each row; `git ls-tree -r --name-only` of every remote branch finds no `PROMPT_READING.md`.
+- Owner: the advising session (`PARTS.md`; `PROMPT_READING.md` is its own debt, as the rows say).
+- Request: advising session, write `PROMPT_READING.md` or take it out of "Evidence kept" with a reason. Until each named item exists, say in the row which item is missing. Cite in P1's row the hash of `step9_topology.json`.
+
 ### R15. should fix: `record_check`'s run-of-record line is tested with a fake git that answers any reference, and three of its conditions have no failing case
 - Where: `tests/optim/test_record_check.py:633` to 635 (`ChainGit`), 772 to 778, 781 to 800, 820 to 840. Code: `sketch2sim/optim/record_check.py:687` (`DEC7`), 703 (`CHAIN_AGENTS`), 1137 to 1139 (`dec7_commits`), 1146, 1151, 1170 to 1172.
 - Objection: `ChainGit` gives the set of dec7 commits for `rev-list --first-parent`, whatever reference follows. So a `dec7_commits` that reads `HEAD` or `origin/sprint/int-gen-1` passes, and a run from the build branch would read as a commit of dec7. Three other changes also pass every test. Dropping `or command.get("live_llm") is not True` passes, because the only case sets `agents="off"`. Dropping the comparison with `producer.code_commit` passes, because no case tests it. `CHAIN_AGENTS = ("builder",)` passes, because only a fallback of the builder is tested, not one of the basis agent.
@@ -169,6 +194,8 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Owner: R-S1 (`reaction_step.py` and its tests); B-S1 owns the door.
 - Request: R-S1, run one reaction-step test and one recycle-step test through `writer.LoggedBlock` on the fake, or give `FakeBlock` the door's checks of the hold and of the record.
 
+## Below the twenty (least serious; each moves up when a place frees)
+
 ### R27. should fix: the public stop record gives every stop of `d0` and of the loop the same class
 - Where: `tools/sprint/run_case.py:984` to 1013 (`error_class_and_code`), 1016 to 1021 (`public_record`), 287 to 300 (`SPEC_LOOP_EXITS`, `BASIS_EXITS`).
 - Objection: a named stop leaves no traceback, so its class is its exit's name ("named_stop", "stop_b" or "refused"), and its place is the stage's module with no line. `d0` and `loop` share one module, so one class covers every stop of D0 and of the loop. Rule 17 (`RULES.md` at 14b5602, line 85) lets a build session write a fix after a test stops only when a stand-in test or a development run "shows the same error class". With a class this coarse, almost any stop meets that condition. The record also does not say which stop the test met.
@@ -183,8 +210,6 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Owner: the advising session (7 (b)); B-S2 and B-S1.
 - Request: advising session, decide 7 (b), or let `questions.json` mark these stops as ones that no answer can lift.
 
-## Below the twenty (least serious; each moves up when a place frees)
-
 ### R4. note: the basis instruction picks cs4's bed arrangement from the reactor's inlet pattern
 - Where: `sketch2sim/optim/agents/instructions/basis.md:26`.
 - Objection: "Choose two beds with a cold-shot mixer between them only when the reactor has exactly two inlets, one of which is a cold shot" is cs4's arrangement written as a rule of the drawing's pattern. So the two-bed answer on cs4 (`PARTS.md` P2: R-101 `conversion_reactor_as_two_beds`) follows from the instruction and shows no choice of the agent. A reactor with two reactant feeds and no cold shot has no line (`conversion_reactor_as_pfr` takes every feed: `completion.py:1450`).
@@ -198,6 +223,13 @@ Branch `sprint/c-review`, folder `C:\work\wt_c_review`. Code read in `C:\work\wt
 - Evidence: `outside = {u: t for u, t in record.types.items() if t not in buildable}`; the instructions read "Unknown equipment: do NOT invent a type. Decide by topology:". I did not check whether the fork's record marks a unit typed this way. Found by the area 3 agent; checked by me.
 - Owner: the advising session; B-S2.
 - Request: advising session, rule whether a unit typed by its ports counts as outside the closed lists. B-S2, if the fork's record marks such a unit, stop on it by name.
+
+### R33. note: the script that wrote P1's `fork_input.json`, the fork input of every cs4 chain run, is kept outside the repository
+- Where: `docs/optimization/sprint/PARTS.md` at 14b5602, line 41 (P1: "`fork_input.json` was written by R-S1's wrapper, with `written_by` "hand""); `progress/R-S1.md` at the head of `origin/sprint/r-s1-steps` (03b2efc), line 438.
+- Objection: every chain run on cs4 takes P1's folder with `--fork-from` (`PARTS.md` section 2, rule 6), so its `fork_input.json` is an input of each run of record on cs4. The wrapper `p1_fork_run.py` that wrote it is "kept outside the repository (scratch ...)" and copied into the run folder on machine A. The repository holds its SHA-256, not its text, so a reader cannot see how the record was made.
+- Evidence: R-S1's note, line 438, gives the wrapper's SHA-256 "before the review".
+- Owner: R-S1.
+- Request: R-S1, commit `p1_fork_run.py` as it ran (bench code under `tools/`, if the advising session so classes it), with the SHA-256 of the copy in the run folder, and cite it in P1's row.
 
 ### R3. note: a liquid-phase or reversible reaction is a named stop that `STRUCTURE.md` section 11 does not state
 - Where: `sketch2sim/optim/reaction_step.py:302` (`GAS_REGIMES`), `:304` (rate per bed or reactor volume only), `:318` (one frequency factor and one activation term per set), `:353` (`phase=VAPOUR_PHASE`); `design_basis.py:430` (`regime` is `homogeneous_gas`, `heterogeneous_catalytic` or `unknown`).
