@@ -17,6 +17,7 @@ from typing import Any
 
 from sketch2sim.optim.design_basis import Reaction
 from sketch2sim.optim.hysys.com_facts import load_registry
+from sketch2sim.optim.hysys.session import SessionError
 from tests.optim.fake_hysys import FakeHysys
 
 R_GAS = 8.314462618
@@ -267,13 +268,22 @@ class StepFakeHysys(FakeHysys):
 class FakeBlock:
     """The door's ``logged_block`` as the step calls it: ``call(label, fn, record)``, logged
     before and after; ``hold``, ``release`` (one solve, the solver then idle), ``wait_idle``.
-    Every label must be a registry id with status verified or recorded."""
+    Every label must be a registry id with status verified or recorded.
+
+    ``hold``, ``release`` and ``wait_idle`` keep the door's three checks (``LoggedBlock`` of
+    ``sketch2sim/optim/spec_loop/writer.py``, read at the build 02ebc53; REVIEW_C R18): a
+    second hold, a release with no hold, and a wait under the block's own hold each raise
+    ``SessionError`` with the door's words. ``hold`` returns the hold's number (1, 2, ...)."""
 
     def __init__(self, hysys: StepFakeHysys) -> None:
         self.hysys = hysys
         self.case = hysys.step_case
         self.log: list[dict[str, Any]] = []
         self.registry = {m.id: m.status for m in load_registry().members}
+        self.holds = 0
+        """Holds taken so far (the door counts them: each hold's number is the next one)."""
+        self.hold_no = 0
+        """The number of the hold the block now takes; 0 when the solver is free."""
 
     def call(self, label: str, fn: Callable[[], Any], record: Mapping[str, Any]) -> Any:
         status = self.registry.get(label)
@@ -284,18 +294,29 @@ class FakeBlock:
         self.log.append({"label": label, "event": "end"})
         return result
 
-    def hold(self) -> None:
+    def hold(self) -> int:
+        if self.hold_no:
+            raise SessionError("block 'fake' holds the solver already")
+        self.holds += 1
+        self.hold_no = self.holds
         self.hysys.step_held = True
         self.log.append({"label": "hold"})
+        return self.hold_no
 
     def release(self) -> dict[str, Any]:
+        if not self.hold_no:
+            raise SessionError("block 'fake' holds no solver to release")
+        self.hold_no = 0
         self.hysys.step_held = False
         self.hysys.step_solve()
         self.log.append({"label": "release"})
-        return {"seconds": 0.0}
+        return {"seconds": 0.0, "settle_reads": 0}
 
-    def wait_idle(self) -> None:
+    def wait_idle(self) -> dict[str, Any]:
+        if self.hold_no:
+            raise SessionError("block 'fake' holds the solver: nothing solves")
         self.log.append({"label": "wait_idle"})
+        return {"seconds": 0.0, "settle_reads": 0}
 
 
 # -- an invented case ------------------------------------------------------------------------------
