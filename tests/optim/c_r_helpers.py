@@ -2,26 +2,39 @@
 
 Run as a script, this file is a stand-in child of ``tools/sprint/run_case.py``:
 
-    python tests/optim/c_r_helpers.py child <stage> <plan.json> -- <the real child's argv>
+    python tests/optim/c_r_helpers.py child <child> <plan.json> -- <the real child's argv>
 
-The plan (written by the test) holds ``run_folder`` and, per stage, ``exit`` (the exit
-code), ``sleep_s``, ``write`` (files relative to the run folder, with their text) and
-``stderr`` (text written to the error output). The child appends its stage and the real
-argv it was given to ``<run folder>/children.jsonl``, so that a test can check what each
-child got. Nothing here starts HYSYS, reads a test file or calls a model; the case of
-:func:`make_case` is made up and belongs to no case of the sprint.
+``<child>`` is a stage of the chain (``checks``, ``fork``, ``basis``, ``d0``, ``loop``,
+``accept``, ``export``, ``dry_run``, ``search``, ``audit``) or ``reviewer`` or
+``audit_open_book``. Unless the plan says ``"standard": false``, a child that ends with
+exit 0 writes the hand-over files of its stage in the forms of ``STRUCTURE.md`` section 4
+(made-up content), in a new run-id folder where the stage has one; each reads the newest
+complete result of the stage before it, as section 3.1 says ("Which result a stage
+reads"), and records that result's run id and SHA-256 under ``inputs``. The plan (written
+by the test) holds ``run_folder`` and, per child, ``exit`` (the exit code), ``sleep_s``,
+``write`` (more files relative to the run folder, with their text), ``stderr`` (text
+written to the error output) and ``standard``. Every child appends its name and the real
+argv it got to ``<run folder>/children.jsonl``.
+
+Nothing here starts HYSYS, reads a test file or calls a model; the case of :func:`make_case`
+is made up and belongs to no case of the sprint.
 
 Imported by the tests (``from tests.optim import c_r_helpers``): :func:`make_case`,
-:func:`load_run_case`, :func:`hooks_for` and :class:`StartingTable`, a
-``FakeProcessTable`` that can start an AspenHysys.exe during a stage (extended by
-subclassing, as RULES.md section 4 asks; ``fake_hysys.py`` is not edited).
+:func:`load_run_case`, :func:`hooks_for`, :func:`write_plan`, :func:`make_table` (a
+``FakeProcessTable`` that can start an AspenHysys.exe during a stage, extended by
+subclassing as RULES.md section 4 asks; ``fake_hysys.py`` is not edited),
+:func:`write_freeze_md` and :func:`write_structure_md` (stand-in pages for the checks of a
+test and for the bench list).
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import importlib.util
 import json
+import re
+import secrets
 import sys
 import time
 from pathlib import Path
@@ -30,28 +43,180 @@ from typing import Any
 HERE = Path(__file__).resolve()
 ROOT = HERE.parents[2]
 RUN_CASE = ROOT / "tools" / "sprint" / "run_case.py"
+RUN_ID = re.compile(r"\d{8}T\d{6}")
 
 
 # --------------------------------------------------------------------------- the child
 
 
-def child(stage: str, plan_path: Path, argv: list[str]) -> int:
+def _sha(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _dump(path: Path, data: Any) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return path
+
+
+def _text(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return path
+
+
+def _run_id() -> str:
+    time.sleep(0.002)
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") + "-" + secrets.token_hex(2)
+
+
+def _flag(argv: list[str], flag: str) -> str | None:
+    return argv[argv.index(flag) + 1] if flag in argv else None
+
+
+def newest_complete(root: Path, name: str, test=lambda data: True) -> tuple[str, Path] | None:
+    """The newest run-id folder under ``root`` whose file ``name`` exists and passes ``test``."""
+    if not root.is_dir():
+        return None
+    for run in sorted((p for p in root.iterdir() if p.is_dir() and RUN_ID.match(p.name)), key=lambda p: p.name, reverse=True):
+        path = run / name
+        if path.is_file():
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError:
+                continue
+            if test(data):
+                return run.name, path
+    return None
+
+
+def _input(found: tuple[str, Path] | None) -> dict[str, Any] | None:
+    return None if found is None else {"run_id": found[0], "sha256": _sha(found[1])}
+
+
+def standard(child: str, folder: Path, argv: list[str], plan: dict[str, Any]) -> None:
+    """The hand-over files of a stage, made up, in the forms of STRUCTURE.md section 4."""
+    case = plan.get("case_label", "madeup")
+    basis = plan.get("basis", {"package": "Package-Q", "required": ["Comp-Q", "Comp-R"]})
+    if child == "fork":
+        _text(folder / "fork" / "outputs" / f"{case}.hsc", "stand-in case")
+        _text(folder / "fork" / "outputs" / "hysys_combined_latest.py", "# stand-in build script\n")
+        _dump(folder / "fork" / "logs" / "step7_unit_view.json", {"units": {"K9": {"type": "distillation"}}})
+        _dump(folder / "fork" / "logs" / "step9_topology.json", {"units": {"K9": {"name": "K9", "feeds": ["F9"], "products": ["P9"]}}, "energy": []})
+        image = _flag(argv, "--image")
+        _dump(
+            folder / "fork" / "fork_input.json",
+            {
+                "format": "s2s-fork-input-1",
+                "image": {"path": image, "sha256": _sha(Path(image)) if image else None},
+                "command": "stand-in",
+                "code_commit": "0" * 40,
+                "start_utc": "t0",
+                "end_utc": "t1",
+                "exit_code": 0,
+                "written_by": "stage",
+            },
+        )
+    elif child == "basis":
+        fork_input = folder / "fork" / "fork_input.json"
+        _dump(
+            folder / "basis" / _run_id() / "basis_block.json",
+            {
+                "format": "s2s-basis-block-1",
+                "package": basis["package"],
+                "block": {"property_package": {"fluid_package": "Basis-1", "to": basis["package"]}, "substitute_units": [], "energy_streams": [], "tears": []},
+                "required": basis["required"],
+                "columns": {"K9": {"stages": 12, "feed_stage": 6, "stages_basis": "theoretical", "reason": "made up"}},
+                "choices": [{"what": "package", "value": basis["package"], "reason": "made up", "source": "llm", "call_id": "c1"}],
+                "call_id": "c1",
+                "inputs": {"answers": _sha(Path(_flag(argv, "--answers"))), "fork_input": _sha(fork_input) if fork_input.is_file() else None},
+            },
+        )
+    elif child == "d0":
+        block = newest_complete(folder / "basis", "basis_block.json")
+        run = folder / "d0" / _run_id()
+        _text(run / "completed.hsc", "stand-in completed case")
+        _dump(
+            run / "d0_record.json",
+            {
+                "run_id": run.name,
+                "inputs": {"basis_block": _input(block)},
+                "basis_change": {"components_after": basis["required"], "package_after": basis["package"]},
+                "completed_case": {"path": str(run / "completed.hsc"), "sha256": _sha(run / "completed.hsc")},
+            },
+        )
+    elif child == "loop":
+        record = newest_complete(folder / "d0", "d0_record.json")
+        run = folder / "loop" / _run_id()
+        for name in ("write_log.jsonl", "proposals.jsonl", "rounds.jsonl", "fill.jsonl"):
+            _text(run / name, json.dumps({"seq": 1}) + "\n")
+        _dump(run / "slots.json", {})
+        (run / "steps").mkdir(parents=True, exist_ok=True)
+        (run / "checkpoints").mkdir(parents=True, exist_ok=True)
+        _text(run / "built.hsc", "stand-in built case")
+        for name in ("gate_inputs.json", "lookup.json", "physical.json", "spec_manifest.json", "base_reads.json"):
+            _dump(run / "export" / name, {})
+        command = json.loads((folder / "run_case_command.json").read_text(encoding="utf-8"))
+        _dump(run / "loop_result.json", {"solved": True, "rounds": 0, "stop_reason": None, "book": command["book"], "inputs": {"d0": _input(record)}})
+    elif child == "accept":
+        result = newest_complete(folder / "loop", "loop_result.json", lambda d: d.get("solved") is True)
+        run = folder / "accept" / _run_id()
+        _text(run / "accepted.hsc", "stand-in accepted case")
+        for name in ("gate_inputs.json", "gate_record_nopin.json"):
+            _dump(run / name, {})
+        _dump(run / "gate_record.json", {"status": "ok"})
+        verdict = plan.get("acceptance", {"accepted": True, "searchable": True})
+        _dump(run / "acceptance.json", {**verdict, "inputs": {"loop": _input(result)}, "case": {"sha256": _sha(run / "accepted.hsc")}})
+    elif child == "reviewer":
+        found = newest_complete(folder / "accept", "acceptance.json")
+        if found is not None:
+            _dump(folder / "accept" / found[0] / "review.json", {"remarks": []})
+    elif child == "export":
+        found = newest_complete(folder / "accept", "acceptance.json", lambda d: d.get("accepted") is True)
+        base = folder / "base"
+        command = json.loads((folder / "run_case_command.json").read_text(encoding="utf-8"))
+        _text(base / "base.hsc", "stand-in base case")
+        _dump(base / "acceptance.json", json.loads(found[1].read_text(encoding="utf-8")) if found else {})
+        _dump(base / "handover.json", {"format": "s2s-handover-1", "book": command["book"], "remark": command["remark"], "chain": {"accept": _input(found)}})
+        _dump(base / "plain_base.json", {"format": "s2s-plain-base-1", "producer": {"stage": "spec_loop"}})
+    elif child == "search":
+        run = Path(_flag(argv, "--run-folder"))
+        _dump(run / "run_manifest.json", {"plain_base_sha256": _sha(folder / "base" / "plain_base.json")})
+        rows = []
+        for i, origin in enumerate(["base", "screening", "screening", "init", "init", "backbone", "backbone", "densify", "densify", "densify", "densify", "densify"]):
+            rows.append({"origin": origin, "eval_index": i, "converged": True, "feasible": True, "capex_MUSD": 1.0 + i, "opex_MUSD_y": 2.0, "co2e_kg_t": 3.0})
+        search = run / "search" / "s1"
+        _text(search / "paper_ledger.jsonl", "".join(json.dumps(r) + "\n" for r in rows))
+        _dump(search / "paper_summary.json", {"exit": 0, "stop_rule": "budget", "front": {"verification": "verified_front", "verified_points": 3}})
+        _dump(search / "pareto_front.json", {})
+        _dump(search / "a3_tradeoff.json", {"source": "llm"})
+        _text(run / "agents" / "llm_calls.jsonl", json.dumps({"agent": "A1", "prompt": "made up"}) + "\n")
+    elif child == "audit":
+        _dump(folder / "audit" / "no_cs4_audit.json", {"format": "made-up", "hits": plan.get("audit_hits", 0)})
+    elif child == "audit_open_book":
+        _dump(folder / "audit" / "open_book_audit.json", {"format": "made-up", "hits": 0})
+
+
+def child(name: str, plan_path: Path, argv: list[str]) -> int:
     plan = json.loads(Path(plan_path).read_text(encoding="utf-8"))
     folder = Path(plan["run_folder"])
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / "children.jsonl", "a", encoding="utf-8", newline="\n") as handle:
-        handle.write(json.dumps({"stage": stage, "argv": argv}) + "\n")
-    step = plan.get("stages", {}).get(stage, {})
+        handle.write(json.dumps({"child": name, "argv": argv}) + "\n")
+    step = plan.get("stages", {}).get(name, {})
+    code = int(step.get("exit", 0))
+    if name == "dry_run" and "exit" not in step:
+        code = 0 if (folder / "base" / "plain_base.json").is_file() else 7
+    if step.get("sleep_s"):
+        time.sleep(float(step["sleep_s"]))
+    if code == 0 and step.get("standard", True) or step.get("standard") == "always":
+        standard(name, folder, argv, plan)
     for rel, text in (step.get("write") or {}).items():
-        path = folder / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8", newline="\n")
+        _text(folder / rel, text)
     if step.get("stderr"):
         sys.stderr.write(step["stderr"])
         sys.stderr.flush()
-    if step.get("sleep_s"):
-        time.sleep(float(step["sleep_s"]))
-    return int(step.get("exit", 0))
+    return code
 
 
 # --------------------------------------------------------------------------- helpers
@@ -65,18 +230,10 @@ def load_run_case():
     return module
 
 
-def _sha(path: Path) -> str:
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
-def _dump(path: Path, data: Any) -> Path:
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
-    return path
-
-
-def make_case(folder: Path) -> dict[str, Path]:
-    """A made-up development case: a drawing, a source sheet, an answer sheet, a
-    drawing record and a workbook file. Labels and numbers are invented here."""
+def make_case(folder: Path, *, package: str | dict | None = None, reactions: bool = False) -> dict[str, Path]:
+    """A made-up development case: a drawing, a source sheet, an answer sheet, a drawing
+    record, a workbook file and, with ``reactions``, a reactions file. Labels and numbers
+    are invented here."""
     folder.mkdir(parents=True, exist_ok=True)
     image = folder / "made_up_clean.png"
     image.write_bytes(b"\x89PNG made-up bytes for the chain's tests")
@@ -102,13 +259,14 @@ def make_case(folder: Path) -> dict[str, Path]:
         "not_given": [],
     }
     source_path = _dump(folder / "source.json", source)
+    package_entry = {"id": "a1", "quantity": "property_package", "location": case, "value": "Package-Q", "unit": "", "source": "answer", "source_ref": "u_pkg"}
     answers = {
         "format": "s2s-answers-1",
         "case": "madeup",
         "version": 1,
         "status": "draft",
         "source_sheet_sha256": _sha(source_path),
-        "property_package": {"id": "a1", "quantity": "property_package", "location": case, "value": "Package-Q", "unit": "", "source": "answer", "source_ref": "u_pkg"},
+        "property_package": package_entry if package is None else package,
         "components": [
             {"id": "a2", "quantity": "component_name", "location": case, "value": "Comp-Q", "unit": "", "source": "answer", "source_ref": "u_a"},
             {"id": "a3", "quantity": "component_name", "location": case, "value": "Comp-R", "unit": "", "source": "answer", "source_ref": "u_b"},
@@ -125,27 +283,61 @@ def make_case(folder: Path) -> dict[str, Path]:
         "columns": [{"label": "K9", "stages": "not given", "feed_stage": "not given", "condenser_type": "not given"}],
     }
     answers_path = _dump(folder / "answers.json", answers)
-    drawing = {
-        "format": "c-r-drawing-1",
-        "case": "madeup",
-        "source_sheet": {"file": "source.json", "sha256": _sha(source_path)},
-        "images": {"clean": {"file": image.name, "sha256": _sha(image)}},
-    }
-    _dump(folder / "drawing.json", drawing)
-    return {"image": image, "workbook": workbook, "answers": answers_path, "source": source_path}
+    _dump(
+        folder / "drawing.json",
+        {
+            "format": "c-r-drawing-1",
+            "case": "madeup",
+            "source_sheet": {"file": "source.json", "sha256": _sha(source_path)},
+            "images": {"clean": {"file": image.name, "sha256": _sha(image)}},
+        },
+    )
+    files = {"image": image, "workbook": workbook, "answers": answers_path, "source": source_path}
+    if reactions:
+        files["reactions"] = _dump(
+            folder / "reactions.json",
+            {
+                "format": "s2s-reactions-1",
+                "case": "madeup",
+                "version": 1,
+                "reactions": [{"name": "made-up reaction", "provenance": "lit:Made-Up Book, PDF p. 999"}],
+                "limits": [],
+            },
+        )
+    return files
+
+
+def write_fork_folder(folder: Path, image: Path) -> Path:
+    """A made-up fork folder of an earlier run, with its fork_input.json."""
+    standard("fork", folder.parent / "_fork_source_run", ["--image", str(image)], {})
+    source = folder.parent / "_fork_source_run" / "fork"
+    source.rename(folder)
+    return folder
+
+
+def write_freeze_md(path: Path, hashes: list[str]) -> Path:
+    """A stand-in freeze page: the made-up hashes above its table "Development cases"."""
+    rows = "\n".join(f"| made-up file {i} | {digest} |" for i, digest in enumerate(hashes))
+    return _text(path, f"# Made-up freeze page\n\n## Made-up case\n\n| File | SHA-256 |\n|---|---|\n{rows}\n\n## Development cases\n\nnone\n")
+
+
+def write_structure_md(path: Path, bench: list[str]) -> Path:
+    """A stand-in page with a bench list: section 10, first table, paths in back quotes."""
+    rows = "\n".join(f"| `{item}` | made up |" for item in bench)
+    return _text(path, f"# Made-up page\n\n## 10 The bench list\n\n| Bench files and folders | What |\n|---|---|\n{rows}\n\n| Modules | Why |\n|---|---|\n| `made_up.py` | no |\n")
 
 
 def hooks_for(run_case, plan_path: Path, table, **kwargs):
     """The chain's hooks: every child becomes this file run as a stand-in child."""
 
-    def child_command(stage: str, argv: list[str]) -> list[str]:
-        return [sys.executable, str(HERE), "child", stage, str(plan_path), "--", *argv]
+    def child_command(name: str, argv: list[str]) -> list[str]:
+        return [sys.executable, str(HERE), "child", name, str(plan_path), "--", *argv]
 
     return run_case.Hooks(child_command=child_command, table=table, **kwargs)
 
 
-def write_plan(path: Path, run_folder: Path, stages: dict[str, dict[str, Any]]) -> Path:
-    return _dump(path, {"run_folder": str(run_folder), "stages": stages})
+def write_plan(path: Path, run_folder: Path, stages: dict[str, dict[str, Any]], **extra: Any) -> Path:
+    return _dump(path, {"run_folder": str(run_folder), "stages": stages, **extra})
 
 
 def make_table():
@@ -169,4 +361,4 @@ if __name__ == "__main__":
         if rest and rest[0] == "--":
             rest = rest[1:]
         raise SystemExit(child(sys.argv[2], Path(sys.argv[3]), rest))
-    raise SystemExit("usage: c_r_helpers.py child <stage> <plan.json> -- <argv>")
+    raise SystemExit("usage: c_r_helpers.py child <child> <plan.json> -- <argv>")
