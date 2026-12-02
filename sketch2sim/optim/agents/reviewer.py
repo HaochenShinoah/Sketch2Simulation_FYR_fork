@@ -53,7 +53,7 @@ from ._harness import (
 from .a3_tradeoff import matches, numbers_in
 
 AGENT = "reviewer"
-REVIEW_FORMAT = "b-s2-review-1"
+REVIEW_FORMAT = "s2s-review-1"
 ACCEPTANCE_FORMAT = "s2s-acceptance-1"
 SCHEMA_NAME = "reviewer_remarks"
 INSTRUCTIONS = Path(__file__).with_name("instructions") / "reviewer.md"
