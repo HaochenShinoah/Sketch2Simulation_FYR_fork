@@ -107,8 +107,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--deadline-min", type=float, default=20.0)
     ap.add_argument("--block", type=Path, default=DEFAULTS["block"])
     ap.add_argument("--package", default=None, help="replaces only the package (task 5)")
-    ap.add_argument("--protected", nargs="*", default=[], help="PATH=SHA256 pairs")
+    ap.add_argument("--protected", nargs="*", default=[], help="PATH=SHA256 pairs: both oracle cases of RULES.md section 5")
     ap.add_argument("--check-only", action="store_true", help="steps 0 to 3 only: no marker, no HYSYS")
+    ap.add_argument("--account", default="machine A, first account")
     args = ap.parse_args(argv)
 
     import sketch2sim
@@ -190,14 +191,16 @@ def main(argv: list[str] | None = None) -> int:
     marker.parent.mkdir(parents=True, exist_ok=True)
     try:
         with open(marker, "x", encoding="utf-8") as handle:
-            handle.write(f"stream: R-S1\naccount: machine A, first account\ncommand: probe 22 (D0 on P1's build)\n"
+            handle.write(f"stream: R-S1\naccount: {args.account}\ncommand: {' '.join(sys.argv)}\n"
                          f"run folder: {run}\nwritten: {utc()}\ndeadline: {args.deadline_min} min\n"
                          "start no HYSYS on this machine, by hand included, while this file stands\n")
     except FileExistsError:
         print(json.dumps({"refused": [f"the marker exists: {marker}"]}))
         return 2
     gate = []
-    others = sorted(p.name for p in marker.parent.glob("HYSYS_IN_USE_*.md") if p.resolve() != marker)
+    if len(args.protected) < 2:
+        gate.append("the light gate needs both protected oracle cases with their hashes (--protected, RULES.md section 5)")
+    others =sorted(p.name for p in marker.parent.glob("HYSYS_IN_USE_*.md") if p.resolve() != marker)
     if others:
         gate.append(f"marker files stand: {others}")
     before = census_now()
@@ -217,24 +220,40 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"refused": gate}, indent=2))
         return 2
     # 5. HYSYS, D0, the wall deadline
-    events: list = []
-    log = lambda event, data: events.append({"t": utc(), "event": event, **{k: str(v)[:500] for k, v in dict(data).items()}})  # noqa: E731
+    events_path = run / "d0_events.jsonl"
+    lock = threading.Lock()
+
+    def log(event, data) -> None:  # every event of the session and of D0, written in full as it comes
+        line = json.dumps({"t": utc(), "event": event, **{k: v for k, v in dict(data).items()}}, ensure_ascii=False, default=str)
+        with lock, open(events_path, "a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+
     from sketch2sim.optim.hysys import HysysSession
 
     session = HOOKS["session"](log) if "session" in HOOKS else HysysSession(log=log)
     run_d0 = HOOKS.get("run_d0", completion_run.run_d0)
+    leave = HOOKS.get("exit", os._exit)
     fired = threading.Event()
 
     def deadline() -> None:
         fired.set()
-        killed = None
         try:
-            killed = bool(session.processes.kill(session.own_pid, session.own_started)) if session.own_pid else None
-        finally:
-            record.update(wall_deadline={"minutes": args.deadline_min, "pid": session.own_pid, "killed": killed}, events=events)
+            pid, started = session.own_pid, session.own_started
+            killed = bool(session.processes.kill(pid, started)) if pid else None
+            gone = None
+            for _ in range(30):  # wait for the own process to leave, as run 2's watchdog did
+                if not pid or pid not in census_now()["running"]:
+                    gone = True
+                    break
+                time.sleep(0.5)
+            for path, entry in protected.items():
+                entry["after"] = sha256(Path(path)) if Path(path).is_file() else None
+            record.update(wall_deadline={"minutes": args.deadline_min, "pid": pid, "killed": killed, "gone": gone},
+                          protected_equal=all(e.get("after") == e["expected"] for e in protected.values()))
             write_json(run / "probe22_record.json", record)
             print(json.dumps({"wall_deadline": record["wall_deadline"], "marker_kept": str(marker)}), flush=True)
-            os._exit(11)
+        finally:
+            leave(11)
 
     timer = threading.Timer(args.deadline_min * 60.0, deadline)
     timer.daemon = True
@@ -259,6 +278,8 @@ def main(argv: list[str] | None = None) -> int:
             record["quit_error"] = f"{type(error).__name__}: {error}"
         timer.cancel()
     if fired.is_set():
+        if "exit" in HOOKS:  # stand-in tests: the deadline thread did not end the process
+            return 11
         time.sleep(3600)  # the deadline thread ends the process
     record["end_utc"] = utc()
     # 6. after
@@ -272,8 +293,9 @@ def main(argv: list[str] | None = None) -> int:
         entry["after"] = sha256(Path(path)) if Path(path).is_file() else None
     equal = all(e["after"] == e["expected"] for e in protected.values())
     left = new(censuses[-1])
-    record.update(census_after=censuses, hysys_running_after=left, protected_equal=equal, events=events, exit=code)
-    clean = equal and not left and not censuses[-1]["error"]
+    record.update(census_after=censuses, hysys_running_after=left, protected_equal=equal, exit=code,
+                  own_pid_after_quit=session.own_pid)
+    clean = equal and not left and not censuses[-1]["error"] and session.own_pid is None and "quit_error" not in record
     record["marker_removed"] = clean
     write_json(run / "probe22_record.json", record)
     write_json(run / "files_sha256.json", {str(p.relative_to(run)).replace("\\", "/"): sha256(p)

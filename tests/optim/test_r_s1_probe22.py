@@ -51,11 +51,25 @@ class FakeSession:
 
     def quit(self):
         self.quitted = True
+        if not getattr(self, "quit_fails", False):
+            self.own_pid = None
+        else:
+            raise RuntimeError("stand-in quit failure")
 
 
-def args(tmp: Path, src: Path, *extra: str) -> list[str]:
-    return ["--fork-from", str(src), "--runs-root", str(tmp / "runs"), "--run-name", "cs4_r-s1_d0_test",
+def protected(tmp: Path) -> list[str]:
+    pairs = []
+    for name in ("one.bin", "two.bin"):
+        path = tmp / name
+        path.write_bytes(name.encode())
+        pairs.append(f"{path}={hashlib.sha256(path.read_bytes()).hexdigest()}")
+    return pairs
+
+
+def args(tmp: Path, src: Path, *extra: str, prot: bool = True) -> list[str]:
+    base = ["--fork-from", str(src), "--runs-root", str(tmp / "runs"), "--run-name", "cs4_r-s1_d0_test",
             "--marker", str(tmp / "notes" / "HYSYS_IN_USE_R-S1.md"), *extra]
+    return base + (["--protected", *protected(tmp)] if prot and "--check-only" not in extra else [])
 
 
 @pytest.fixture()
@@ -132,3 +146,57 @@ def test_another_marker_refuses(tmp_path, driver) -> None:
     sessions = hooks(driver)
     assert driver.main(args(tmp_path, src)) == 2
     assert sessions == [] and not (tmp_path / "notes" / "HYSYS_IN_USE_R-S1.md").exists()
+
+
+def test_fewer_than_two_protected_pairs_refuse(tmp_path, driver) -> None:
+    src = p1_folder(tmp_path)
+    sessions = hooks(driver)
+    assert driver.main(args(tmp_path, src, prot=False)) == 2
+    assert sessions == []
+
+
+def test_a_failed_quit_keeps_the_marker(tmp_path, driver) -> None:
+    src = p1_folder(tmp_path)
+    sessions = hooks(driver)
+    original = driver.HOOKS["session"]
+
+    def failing(log):
+        session = original(log)
+        session.quit_fails = True
+        return session
+
+    driver.HOOKS["session"] = failing
+    assert driver.main(args(tmp_path, src)) == 9
+    assert (tmp_path / "notes" / "HYSYS_IN_USE_R-S1.md").exists()
+
+
+def test_a_changed_protected_hash_is_exit_5(tmp_path, driver) -> None:
+    src = p1_folder(tmp_path)
+
+    def d0(session, **kw):
+        (tmp_path / "one.bin").write_bytes(b"changed")
+        return SimpleNamespace(outcome="completed", close="ok", record=None, case=None, questions=None)
+
+    hooks(driver, d0=d0)
+    assert driver.main(args(tmp_path, src)) == 5
+    assert (tmp_path / "notes" / "HYSYS_IN_USE_R-S1.md").exists()
+
+
+def test_the_wall_deadline_ends_only_its_own_hysys(tmp_path, driver) -> None:
+    import time as _time
+
+    src = p1_folder(tmp_path)
+    killed, left = [], []
+
+    def slow(session, **kw):
+        session.processes.kill = lambda pid, started: killed.append(pid) or True
+        _time.sleep(3.0)
+        return SimpleNamespace(outcome="completed", close="ok", record=None, case=None, questions=None)
+
+    hooks(driver, d0=slow)
+    driver.HOOKS["exit"] = left.append
+    assert driver.main(args(tmp_path, src, "--deadline-min", "0.02")) == 11
+    assert killed == [4242] and left == [11]
+    record = json.loads((tmp_path / "runs" / "cs4_r-s1_d0_test" / "probe22_record.json").read_text(encoding="utf-8"))
+    assert record["wall_deadline"]["killed"] is True and record["protected_equal"] is True
+    assert (tmp_path / "notes" / "HYSYS_IN_USE_R-S1.md").exists()
