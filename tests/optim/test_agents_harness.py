@@ -464,6 +464,58 @@ def test_a_bad_agent_name_is_refused(log_dir):
         call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD)), agent="../A1")
 
 
+# -- a call's wall budget (the review of 2 Dec, finding 2) ----------------------------------
+
+
+class StepClock:
+    """A fake clock for the budget: each reading is ``step`` seconds after the last."""
+
+    def __init__(self, step):
+        self.now, self.step = 0.0, step
+
+    def __call__(self):
+        value, self.now = self.now, self.now + self.step
+        return value
+
+
+BAD = {"choice": "left", "size": -1.0, "note": None}
+
+
+def test_a_try_that_cannot_end_inside_the_budget_is_not_started(log_dir, monkeypatch):
+    monkeypatch.setattr(h, "_clock", StepClock(100.0))  # 100 s pass before try 2 is weighed
+    ctx = AgentContext(log_dir=log_dir, call=ScriptedModel(BAD, GOOD), deadline_s=60.0)
+    out = call(ctx, budget_s=120.0)
+    assert (out.source, out.fallback_reason, out.tries) == ("fallback", "deadline", 1)
+    assert out.value == ("fallback", "deadline")
+    rec = record(log_dir, out)
+    assert rec["budget"] == {"budget_s": 120.0, "stopped": True} and rec["tries"] == 1
+    assert len(lines(log_dir)) == 1  # the one try is logged; the call record is written
+
+
+def test_a_budget_that_fits_changes_nothing(log_dir, monkeypatch):
+    monkeypatch.setattr(h, "_clock", StepClock(1.0))
+    out = call(AgentContext(log_dir=log_dir, call=ScriptedModel(BAD, GOOD), deadline_s=60.0), budget_s=600.0)
+    assert (out.source, out.tries) == ("llm", 2)
+    assert record(log_dir, out)["budget"] == {"budget_s": 600.0, "stopped": False}
+
+
+def test_without_a_budget_the_record_has_no_budget_field(log_dir):
+    out = call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD)))
+    assert "budget" not in record(log_dir, out)
+
+
+@pytest.mark.parametrize("budget", [0, -5.0, True, "600"])
+def test_a_budget_that_is_not_a_positive_number_is_refused(log_dir, budget):
+    with pytest.raises(HarnessError, match="budget_s"):
+        call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD)), budget_s=budget)
+
+
+def test_an_agent_error_record_names_its_book_and_no_image(log_dir):
+    call_id = h.record_agent_error(AgentContext(log_dir=log_dir, book="closed"), "reviewer", ValueError("x"), [])
+    data = json.loads((log_dir / f"reviewer_{call_id}.json").read_text(encoding="utf-8"))
+    assert (data["book"], data["n_images"], data["fallback_reason"]) == ("closed", 0, "agent_error")
+
+
 def test_the_guard_blocks_the_model_layer():
     with pytest.raises(AssertionError, match="live LLM call in a test"):
         llm.complete("m", None, "u")

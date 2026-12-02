@@ -258,3 +258,16 @@ def test_live_check_a1_without_live_names_a_refused_base_folder(tmp_path, capsys
 def test_field_names_nest_and_list():
     assert live_check.field_names({"a": [{"b": 1, "c": {"d": 2}}], "e": 3}) == [
         "a", "a[].b", "a[].c", "a[].c.d", "e"]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("TEE-9: a tee with 3 outlets; E1 writes two", "TEE-9: a tee with # outlets; E1 writes two"),
+        ("CX-2: its product S12 is a tear or estimate stream of RCY-1", "CX-2: its product S12 is a tear or estimate stream of RCY-1"),
+        ("HX-1_T_out: initial -32767 is not finite; value 0.25 at 1e5", "HX-1_T_out: initial # is not finite; value # at #"),
+        ("TK-9 Drum: no slot rule for the TypeName tankop", "TK-9 Drum: no slot rule for the TypeName tankop"),
+    ],
+)
+def test_a_no_slot_reason_shows_names_but_no_standalone_number(text, expected):
+    assert live_check.masked_reason(text) == expected

@@ -46,6 +46,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -343,9 +344,21 @@ def _a1_slots(args: argparse.Namespace):
     return inputs, list(slots), tuple(no_slot), registry
 
 
+_STANDALONE_NUMBER = re.compile(r"(?<![A-Za-z0-9_.\-])-?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?(?![A-Za-z0-9_])")
+"""A number that stands alone in a text (not a digit of a name such as ``S12`` or ``RCY-1``)."""
+
+
+def masked_reason(text: str) -> str:
+    """A slot's no-slot text with every standalone number of its reason replaced by ``#``:
+    the name before the first ``": "`` stays, and no value can reach the printed plan."""
+    label, sep, reason = str(text).partition(": ")
+    return label + sep + _STANDALONE_NUMBER.sub("#", reason) if sep else _STANDALONE_NUMBER.sub("#", label)
+
+
 def _a1_shape(inputs: Any, slots: Sequence[Any], no_slot: Sequence[str]) -> dict[str, Any]:
     """Counts and names only: the path, the note, the slots, the reactor slots and the
-    texts of the slots that got none (names and reasons, never a value)."""
+    texts of the slots that got none (names and reasons, each standalone number of a
+    reason masked; never a value)."""
     from sketch2sim.optim.agents import a1_variables as a1
 
     return {
@@ -354,7 +367,7 @@ def _a1_shape(inputs: Any, slots: Sequence[Any], no_slot: Sequence[str]) -> dict
         "slots": sum(1 for s in slots if not s.structural),
         "structural_slots": sum(1 for s in slots if s.structural),
         "reactor_slots": sum(1 for s in slots if _is_bed(s.handle)),
-        "no_slot": list(no_slot),
+        "no_slot": [masked_reason(t) for t in no_slot],
     }
 
 

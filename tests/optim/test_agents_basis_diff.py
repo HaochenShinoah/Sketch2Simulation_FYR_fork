@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import time
 
 import pytest
 
@@ -73,7 +75,14 @@ def test_compare_names_what_differs():
 
 def test_the_tool_writes_once_and_prints_only_the_path_and_the_hash(tmp_path, capsys):
     older, newer = agent_file(package="Package A"), agent_file()
-    folder, bench = write_check(tmp_path, ("20261202T100000Z-aaaaaa", older), ("20261202T110000Z-bbbbbb", newer))
+    # the newer run id is written first and the older one gets the later folder time, so
+    # only an order by run id (never by folder time) picks the newer block
+    folder, bench = write_check(tmp_path, ("20261202T110000Z-bbbbbb", newer), ("20261202T100000Z-aaaaaa", older))
+    later = time.time() + 3600
+    for path in (folder / "basis" / "20261202T100000Z-aaaaaa", folder / "basis" / "20261202T100000Z-aaaaaa" / diff.BLOCK_FILE):
+        os.utime(path, (later, later))
+    by_time = max((folder / "basis").iterdir(), key=lambda p: p.stat().st_mtime)
+    assert by_time.name == "20261202T100000Z-aaaaaa"  # the folder time points at the older run
     before = {p: p.read_bytes() for p in (*folder.rglob("*.json"), bench)}
     assert diff.main(["--check-folder", str(folder), "--bench", str(bench)]) == 0
     out = capsys.readouterr().out.strip().splitlines()
