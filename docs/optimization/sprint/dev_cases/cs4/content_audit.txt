@@ -1,13 +1,14 @@
-CONTENT AUDIT  case cs4  2026-12-02 11:20 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
-file setting_cs4.xlsx  sha256 620b07de09921bd1829bef180250e8e6966ac227d17a4ba743e9842a9d20c1b8
+CONTENT AUDIT  case cs4  2026-12-02 15:08 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
+file setting_cs4.xlsx  sha256 f69b4058293dcf9ff94ffe2231f3f9e40d4e43f926e863ec6c2dda6eee9ae38c
 file answers.json  sha256 ffc8a58b52e63bd048eaaa1f13634b36a836cb7a8cf870bb6b5685077c1f8b52
 file source.json  sha256 a26b499047209ce5b4bde57157e0b4750ac789d89e6cdcf26a54969b81263cdf
 file reactions.json  sha256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658
-values checked 37  (workbook rows changed 4, of which run_name is a name, not a value; answers.json entries 13 plus product.stream and product.component; reactions.json values 19)
+values checked 44  (workbook rows changed 8, value cells 11, of which 1 a name, not a value; answers.json entries 13 plus product.stream and product.component; reactions.json values 19)
 loader check: exit 0
-format check: 1 problems
-  answers.json, property_package, [format] property_package: the entry is not an object  (expected: format change pending, USER_SHEET.md section 3)
+  loader remark: Prices dated outside the cost year: prices.hydrogen, prices.toluene
+format check: 0 problems  (check_source and check_against_source of a scratch copy of sketch2sim/optim/spec_loop/answers.py from origin/sprint/b-s1-spec-loop at 8deda63; this copy accepts "not given" for the property package)
 reactions[0]: Reaction.model_validate ok
+reactions.json fields outside USER_SHEET.md section 2.2: 0
 F1 0
 F2 0
 F3 0
@@ -20,35 +21,36 @@ F9 0
 F10 0
 F11 0
 rows written for a case: 22  (version 1: expected: P12b pending)
-  sizing.tbl_capex_sizing, sheet row 31 (scope cs4)  expected: P12b pending
-  sizing.tbl_capex_sizing, sheet row 32 (scope cs4)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 31 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 32 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
   sizing.tbl_capex_sizing, sheet row 34 (scope cs4)  expected: P12b pending
-  sizing.tbl_capex_sizing, sheet row 35 (scope cs4)  expected: P12b pending
-  sizing.tbl_capex_sizing, sheet row 36 (scope cs4)  expected: P12b pending
-  sizing.tbl_capex_sizing, sheet row 37 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 101 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 102 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 103 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 104 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 105 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 106 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 107 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 108 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 109 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 110 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 111 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 112 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 113 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 114 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 115 (scope cs4)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 116 (scope cs4)  expected: P12b pending
-values outside U1 to U8: 0
-names that are not values of the case (not classed; SOURCES.md, 'Names that are not values of the case'; question Q9): setting_cs4.xlsx run.run_name (given by the brief); reactions.json kinetics.nominal, parameter_sets[0].id, limits[0].id; the entry ids of answers.json and source.json
+  sizing.tbl_capex_sizing, sheet row 35 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 36 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  sizing.tbl_capex_sizing, sheet row 37 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 101 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 102 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 103 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 104 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 105 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 106 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 107 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 108 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 109 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 110 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 111 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 112 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 113 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 114 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 115 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+  correlations.tbl_capex_items, sheet row 116 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+values outside U1 to U9: 0
+class reading of the values: U1 8; U2 4; U3 5; U4 1; U5 18; U6 1; U7 7
+names that are not values of the case (not classed; SOURCES.md, 'Names that are not values of the case'): setting_cs4.xlsx run.run_name (given by the brief); reactions.json kinetics.nominal, parameter_sets[0].id, limits[0].id; the entry ids of answers.json and source.json
 ids and labels that name the book, a problem, a table, an example or a figure: 0
-source cells of the changed run rows that cite the book (source cells, not ids or labels): run.production_target, run.product_name, run.purity_min
-free text in reactions.json: 0
+source cells of the changed workbook rows that cite the book (source cells, not ids or labels): run.production_target, run.product_name, run.purity_min, utilities.LP Steam, utilities.MP Steam, utilities.HP Steam, utilities.Cooling Water
+assisted answers: 0
 values without page and line: 0
 values from a solved table: 0  (Table 1.5 is used only for its feed lines and the production target, the two uses that USER_SHEET.md section 4, point 2 allows)
-reviewer remarks: 10 (second reading by one reviewer subagent, before the id rename that the advising session asked for at 11:20; answers in progress/CUSTODIAN.md); all answered: yes
-pages opened and compared by the custodian (PDF p.): 47, 51 (the drawing), 56, 191, 192, 252, 434, 435, 436, 452, 481, 482, 842, 843
+reviewer remarks: 22 (second reading of the second issue by one reviewer subagent on 2 December, 14:17 to 15:00 UTC; it found no wrong value; the answers are in progress/CUSTODIAN.md); all answered: yes
+pages opened and compared by the custodian (PDF p.): 47, 51 (the drawing), 56, 191, 192, 252, 253, 264, 265, 266, 386, 392, 400, 434, 435, 436, 452, 481, 482, 842, 843, 1129, 1130, 1132, 1142; seen but not cited by source.json: 58, 59, 60, 61, 450, 451 (read for task D)
 VERDICT: PASS
