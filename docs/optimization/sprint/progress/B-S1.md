@@ -2,7 +2,8 @@
 
 ## Questions for Haochen
 
-None yet. (Step 2 will put the approval question for the crop's draft answer sheet here.)
+1. **Approve the crop's answer sheet (brief step 2; needed before the first spec-loop run on the crop).** `docs\optimization\sprint\oracle2\answers.json`, version 1, status draft, 25 entries; each entry and its textbook line are listed in `docs\optimization\sprint\oracle2\SOURCE_NOTES.md` (table "The draft answer sheet"). Please confirm each value or correct it, and check by hand in HYSYS: the component names Hydrogen, Methane, Benzene, Toluene and the package name SRK. Three readings of B-S1's need your word: (a) Turton's pressures are read as absolute; (b) the stage count 25 and feed stage 12 come from decision 15 (3) (42 trays and feed tray 20 at the efficiency 0.6 of Problem 13.7); (c) the condenser is partial (V-104's vent, stream 19). On your yes, B-S1 sets status `confirmed` and records the date and time here.
+2. **The brief's pointer to Appendix B (for your information; nothing waits on it).** The HDA tables are in chapter 1 of the 4th edition (Figure 1.5, Tables 1.5 and 1.7) and Turton's simulation inputs in Table 13.1 (section 13.5); Appendix B is on the book's CD and holds other processes. The sheet cites those pages. Following the brief, every stream-table value other than the feed's is classed comparison only for the crop; temperatures and pressures of the figure, of Table 13.1 and of Table 1.7 are classed specification (FREEZE.md rule 5).
 
 ## Working folder and branch
 
@@ -13,7 +14,7 @@ None yet. (Step 2 will put the approval question for the crop's draft answer she
 
 ## Next step
 
-Step 2: the crop's draft answer sheet `docs\optimization\sprint\oracle2\answers.json` (with its machine-readable source sheet `source.json`, format of `ANSWERS_FORMAT.md`, status draft, every value cited from Turton 4th ed., Appendix B, read in the textbook PDF), its format check and test `tests\optim\test_spec_loop_answers.py`, and the approval question at the top of this note.
+Step 3: probe 20 written and green on the stand-in, then one review agent: `tools\hysys_probes\hysys_b_s1_probe20.py` (parts (a) to (g) of brief step 3, each with its own deadline and logged before and after, JSONL log `tools\hysys_probes\results\probe20_<stamp>.jsonl`, works only on a copy of run 6's `base.hsc` in `runs\new_probe20\<run_id>\work.hsc`, refuses any path under `tools\hysys_probes\results` ending in `_oracle.hsc`), the stand-in flowsheet `tests\optim\fake_spec_flowsheet.py` (on `fake_hysys.py`'s classes, never editing it) and the test `tests\optim\test_spec_loop_probe20.py`. The probe is not run tonight.
 
 Order after it (amendment 4, item 3; amendment 8): step 2 (the crop's draft answer sheet), step 3 (probe 20 on the stand-in, one review agent), then the stand-in parts of step 9 (`d0_driver.py`, the stages `fork` and `d0` of the command), then steps 5 to 8 on the stand-in. HYSYS: probe 20 on machine A on Wednesday morning only under the conditions of "Decisions received" (machine A); otherwise on machine B.
 
@@ -23,6 +24,7 @@ Order after it (amendment 4, item 3; amendment 8): step 2 (the crop's draft answ
 |---|---|---|---|
 | 0 | Branch `sprint/b-s1-spec-loop`, this note | none | c8839a5 |
 | 1 | The crop: `tools\sprint\crop_oracle2.py` (checks the drawing's SHA-256, paints three white rectangles, crops, saves PNG with no resizing; `--verify` recomputes and compares), `docs\optimization\sprint\oracle2\cs4_separation.png` and `crop.json`, `tests\optim\test_crop_oracle2.py` | `test_crop_oracle2.py`: 10 passed | a9422dd |
+| 2 | The crop's source sheet `oracle2\source.json` (177 lines from Turton 4th ed.: Figure 1.5, Tables 1.5, 1.7 and 13.1, Example 13.2, section 13.5, Problem 13.7) and draft answer sheet `oracle2\answers.json` (version 1, status draft, 25 entries; approval question 1 above), `oracle2\SOURCE_NOTES.md`; the format check `sketch2sim\optim\spec_loop\answers.py` (`load_answers` with named errors `UnitNotAllowed`, `MissingSource`, `ComparisonOnly`, `BadBasis`, `BadLocation`, `BadValue`, `BadDefaultRow`; `check_against_source`, checks 1 to 6 of ANSWERS_FORMAT.md) | `test_spec_loop_answers.py`: 22 passed | baf15a4 |
 
 ## HYSYS runs
 
