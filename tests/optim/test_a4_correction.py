@@ -389,6 +389,48 @@ def test_the_call_cap_and_the_time_cap_give_not_asked(tmp_path):
     assert reasons == [monitor.NOT_ASKED_TIME]
 
 
+def test_a4_takes_the_cs4_caps_from_its_caller_and_keeps_its_own_defaults(tmp_path):
+    """Haochen's word of 2 December, about 22:39, point 3 (amendment 22, 22.3, items 10
+    and 11): on cs4 A4 may make 30 calls and use 1000 s per run. The values reach the
+    observer only from its caller (A-S1's launcher, ``settings``); without them the
+    observer keeps 6 calls and 600 s."""
+    defaults = monitor.A4Settings()
+    assert (defaults.max_calls, defaults.a4_wall_cap_s) == (6, 600.0)
+    cs4 = monitor.A4Settings(max_calls=30, a4_wall_cap_s=1000.0)
+
+    script = []
+    for i in range(31):
+        script += [row(2 + 2 * i, crash=True), row(3 + 2 * i)]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    decider = ScriptedDecider(*[decision("continue") for _ in range(30)])
+    observer = _observer(tmp_path, evaluator, decide=decider, settings=cs4)
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(len(script)):
+        evaluate(request())
+    assert len(decider.asked) == 30
+    not_asked = [e for e in _events(tmp_path) if e["event"] == "not_asked"]
+    assert [e["detail"] for e in not_asked] == ["30 calls made, the cap is 30"]
+
+    clock, folder = Clock(), tmp_path / "time"
+    folder.mkdir()
+    evaluator = FakeEvaluator(
+        [row(1, "base")],
+        script=[row(2, crash=True), row(3), row(4, crash=True), row(5)]
+        + [row(6, crash=True), row(7)],
+    )
+    decider = ScriptedDecider(
+        spending(clock, 600.0, decision("continue")),  # past the default cap of 600 s
+        spending(clock, 400.0, decision("continue")),  # now at the cs4 cap of 1000 s
+    )
+    observer = _observer(folder, evaluator, decide=decider, clock=clock, settings=cs4)
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(6):
+        evaluate(request())
+    assert len(decider.asked) == 2 and observer.a4_seconds == 1000.0
+    reasons = [e["reason"] for e in _events(folder) if e["event"] == "not_asked"]
+    assert reasons == [monitor.NOT_ASKED_TIME]
+
+
 def test_an_exception_in_the_decider_is_logged_and_the_next_trigger_is_asked(tmp_path):
     evaluator = FakeEvaluator(
         [row(1, "base")],
