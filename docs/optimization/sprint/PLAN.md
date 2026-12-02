@@ -1,5 +1,22 @@
 # Sprint plan to Monday 7 December 2026
 
+## Read first: the plan since 2 December 2026, about 03:40
+
+1. Since 2 December, about 03:40, the plan is: `STRUCTURE.md` (the one general chain, its hand-over files, its agents, the bench list), `ACCEPTANCE.md` (the two lists), `PARTS.md` (the parts, their cs4 tests and their status), `TIMELINE.md` (the stages N0 to N6 and the gates NG1 to NG5), and amendment 10 in `briefs/AMENDMENTS.md`. `USER_SHEET.md` and `KNOWLEDGE_FLOW.md` go with them. `RULES.md` wins over all of them.
+2. In short: one structure is presented, the general chain from the drawing. cs4 is the test bench of every part and the first case through the whole chain. The minimum target, fallbacks A and B and the gates are in `RULES.md`, section 1, and amendment 10.
+3. The text below this banner is the plan of 1 December. It is kept as a record, unchanged but for the two lines that item 4 names. Where it differs from the documents of item 1, those documents hold.
+4. Withdrawn from the text below: the two routes to a base case (D1's run 6 for cs4, the spec loop for new drawings); the minimum target on run 6 and its gates G1 to G8; the machine roles; merges 1 to 3 and the tag `rc1`; the day-by-day rows; the reserve rule; the list "What is cut first when late". One change was made to the record itself, on 2 December: the two lines on test 1 and test 2 in the list "Cases" lost their unit lists (`FREEZE.md`, Disclosures; git history keeps the old lines). What a build session may know of a test is what `RULES.md`, section 2, gives (rule 15).
+5. Still holds from the text below:
+   - "Structure": the shared harness and the agents A2, A3 and A4 (A1 now works from the base folder's hand-over note; the chain is `STRUCTURE.md`).
+   - "What is cut": the screening CapEx and its approved cost rules; no structural changes by A4; a single seed and small budgets; the light gate in place of the custody gate.
+   - "Light rules", as `RULES.md` now words them.
+   - "Development cases": the rules for a development case and the row of Oracle 3.
+   - "Protocol of the two tests", items 1 to 5 and 7 to 13; item 6 (the tags) is now `FREEZE.md` rule 11.
+   - "Levels of runs fine", as `RULES.md`, section 2.1, now words levels L1 and L2.
+   - "Stated limits (for the paper)".
+
+## The plan of 1 December (record)
+
 Building finished by Monday 7 December, morning. Corrections made after this plan was written are in RULES.md and in the last section of this page, "Three machines": all four optimizer phases stay (shrunk by settings), every search logs what the paper needs (seed, arm, baseline at equal budget), and a third machine rehearses the new-flowsheet path and runs the second test. The minimum target of the sprint, set by Haochen on 1 December, is the cs4 run driven by all four agents, with the crash-recovery demonstration; its gates and its order of priority are in the section "Minimum target: gates and order".
 
 ## Target
@@ -21,8 +38,8 @@ One general structure is shown working: four LLM agents with code checks around 
 - Oracle 1, cs4 HDA (development): run 6 base (runs/m1_cs4/d1/20261130T202437Z-d2037d), 7 plain variables. Every new piece runs here first.
 - Oracle 2, development: crop FORK\images\cs4.png to the separation section (C-101, V-102/V-103, T-101). Its base case is checked against probe16_cs4_oracle.hsc. This is the dry run of the new-flowsheet path.
 - Oracle 3, development (added 1 December): a small train around one column with a total condenser, on another mixture and package than cs4. Designed and drawn by stream C-R on machine C. The second dry run of the new-flowsheet path.
-- Test 1, frozen: ES22 (two compressors, two coolers, a flash drum, one distillation column with a total condenser; no reaction, no recycle). Specifications come only from what FREEZE.md rule 5 allows. Reflux, duties and boil-up are for comparison after the test is closed.
-- Test 2, frozen (a feed pump, a feed heater, one distillation column with a total condenser and a reflux drum, a reboiler, two product pumps, two product coolers; no reaction, no recycle), from outside the test set. ES46 is dropped: the fork wires recycles with no Recycle block, and its reactor is liquid-phase.
+- Test 1, frozen: ES22 (on 2 December the unit list that stood here was taken out; FREEZE.md, Disclosures). Specifications come only from what FREEZE.md rule 5 allows. Reflux, duties and boil-up are for comparison after the test is closed.
+- Test 2, frozen (on 2 December the unit list that stood here was taken out; FREEZE.md, Disclosures), from outside the test set. ES46 is dropped: the fork wires recycles with no Recycle block, and its reactor is liquid-phase.
 - Test 3, a reactor case: not attempted unless a clean case is frozen in FREEZE.md. There is no reactor stream this week; a general reactor path is future work.
 
 ## What is cut

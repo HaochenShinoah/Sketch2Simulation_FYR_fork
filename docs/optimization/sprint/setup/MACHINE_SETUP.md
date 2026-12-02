@@ -1,8 +1,17 @@
 # Setting up another machine (B or C), once
 
+The commands on this page are for machines B and C. Machine A is set up already. Updated Wed 2 Dec, about 06:00, for the plan of 2 December (`briefs/AMENDMENTS.md`, amendment 10); only what that plan changes was changed.
+
 Every machine uses the same folder names, so that the rules and the briefs hold everywhere. The repository is always `C:\work\Sketch2Simulation_FYR_fork`. The test inputs are always under `C:\work\test sets`.
 
 Haochen does these steps himself. A build session never installs anything and never touches `.env`.
+
+## When, and which streams
+
+- Laptops B and C come on Wed 2 Dec at 13:00, not in the morning. Haochen sets them up from 13:00 (`TIMELINE.md`, section 7).
+- Machine B runs B-S1 (the builder) from Wed 13:00. From Fri 20:00 whole cs4 runs on machine B with R-S1's steps inside; B-S1 starts every one of these runs, and R-S1 starts no HYSYS there. Where R-S1's session sits from Fri 20:00 is not decided (the advising session decides by message).
+- Machine C runs R-S1 (the general steps) and C-R (the chain command and Oracle 3) from Wed 14:30, on one account.
+- No stream starts HYSYS on machine A from Wed 13:00 to 15:00, so that the licence check can run.
 
 ## What the machine needs first
 
@@ -10,7 +19,7 @@ Haochen does these steps himself. A build session never installs anything and ne
 - [ ] Git, signed in so that it can push to the fork on GitHub.
 - [ ] Python 3.13, 64-bit (machine A has 3.13.17).
 - [ ] The Claude desktop app, signed in with an account of its own.
-- [ ] Power settings: the laptop does not sleep while it is plugged in. Long HYSYS searches run for hours.
+- [ ] Power settings: the laptop does not sleep while it is plugged in. Long HYSYS runs go on for hours.
 
 ## Steps (PowerShell, one after another)
 
@@ -44,15 +53,28 @@ C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m pip install --no-
 C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -c "import sketch2sim, torch, botorch, scipy, SALib, win32com.client; print('ok', torch.__version__, botorch.__version__, scipy.__version__)"
 ```
 
-6. Copy by hand from machine A to the SAME paths. These are not in git:
+6. Copy by hand from machine A to the SAME paths. These are not in git. The table says for each item whether a machine still needs it under the plan of 2 December, and why.
 
-   - `C:\work\Sketch2Simulation_FYR_fork\.env` (the API key; copy it yourself, never through a chat or a session)
-   - the folder `C:\work\Sketch2Simulation_FYR_fork\runs\m1_cs4\d1\20261130T202437Z-d2037d` (5 files, about 1 MB: the accepted cs4 base case)
-   - the file `C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe16_cs4_oracle.hsc`
-   - on machines B and C: the textbook PDF `C:\work\Sketch2Simulation_FYR_fork\docs\optimization\Turton's Fourth Edition.pdf` (git-ignored) and the handbook folder `C:\work\S2S_kb_sources\` that the brief of stream B-S2 names. Haochen copies both himself; neither is ever committed. Machine C needs them for the short stream C-CB, so they are copied there before Wednesday 09:00.
-   - not now: the test inputs. They go to a test machine only on Friday evening (step 9).
+| Item | Machine B | Machine C | Why |
+|---|---|---|---|
+| `C:\work\Sketch2Simulation_FYR_fork\.env` (the key file) | yes | yes | Live model calls (amendment 10, item 9). Copy it yourself, never through a chat or a session, into each folder that a stream's progress note names: on B the main checkout, later `C:\work\wt_b_runs` (B-S1, task 7); on C the main checkout (C-R), later `C:\work\wt_r-s1_runs` (R-S1, task 6). From the tag `test-freeze` on, also `C:\work\wt_b-s1` on B and `C:\work\wt_c-r` on C (new folders that B-S1 and C-R make at the tag; `START_PROMPTS.md`, sections B and C). |
+| `C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe16_cs4_oracle.hsc` | yes | yes | Not for reading: it is bench. The light gate hashes it before and after every HYSYS stage and refuses when it is missing (`RULES.md`, section 5). Nobody opens it. (`probe11_cs4_oracle.hsc` comes with git.) |
+| The textbook PDF `C:\work\Sketch2Simulation_FYR_fork\docs\optimization\Turton's Fourth Edition.pdf` (git-ignored) and the handbook folder `C:\work\S2S_kb_sources\` | yes | yes | B-S1 (rows of `spec_loop/defaults.csv`) and R-S1 (rows of `step_defaults.csv`) write DEFAULT rows that cite a handbook by book, table and page, and must read the page themselves (`RULES.md`, rule 19). No agent of the chain reads them at run time. The custodian of the cs4 sheet works on machine A, where both are. Neither is ever committed. |
+| The P1 fork folder: R-S1's fork re-run on `images/cs4.png` (path and SHA-256 of every file in `progress/R-S1.md`) | yes | yes | Every later chain run on cs4 takes it with `--fork-from` (amendment 10, item 9): whole cs4 on machine B from Fri 20:00; R-S1's D0 on machine C. Copy it when R-S1's note names it. If P1 ran on machine C (the fallback of `briefs/BRIEF_R-S1_steps.md`, task 3), the folder is `runs\c_r-s1_fork_<stamp>` there, and the copy goes from machine C to machines A and B, under the same path. |
+| R-S1's D0 run folder of its task 4 (path and SHA-256 in `progress/R-S1.md`) | no | yes | R-S1's reaction step on machine C starts from its case (`briefs/BRIEF_R-S1_steps.md`, task 5). If it is missing, R-S1 runs task 4 again on machine C. |
+| The run 6 base folder `C:\work\Sketch2Simulation_FYR_fork\runs\m1_cs4\d1\20261130T202437Z-d2037d` (5 files, about 1 MB) | only if probe 20 did not run on machine A | no | Bench input, never loaded by the chain (`STRUCTURE.md`, section 10). Probe 20 works on a copy of its `base.hsc` (B-S1's note, list "Only on machine A"). The other bench tests on it (A-S1's checker, B-S2's bench calls, A-S3's crash test) run on machine A. Copy it to another machine only if a stream's note asks for a bench test there. |
+| The test inputs | not now | not now | They go to a test machine only on Friday evening (step 9). |
 
-7. Check the copied base folder. Every line must begin with `OK`:
+   Check the copied books. The first command must print the hash `E87D786FA7BFC60498888292B35667C7930039B59312A316FF01ABC247C27929`, and the PDF must have 66800369 bytes. The second must print the count 338 and the sum 537651622 (bytes; amendment 7, item 5):
+
+```powershell
+Get-FileHash -Algorithm SHA256 "C:\work\Sketch2Simulation_FYR_fork\docs\optimization\Turton's Fourth Edition.pdf" | Format-List Hash, Path
+Get-ChildItem -Recurse -File C:\work\S2S_kb_sources | Measure-Object -Property Length -Sum | Format-List Count, Sum
+```
+
+   A copied run folder (the P1 fork folder, the D0 folder) is checked by its stream against the SHA-256 in its own note, before its first use.
+
+7. Only on a machine that got the run 6 base folder: check it. Every line must begin with `OK`:
 
 ```powershell
 Get-Content C:\work\Sketch2Simulation_FYR_fork\docs\optimization\sprint\setup\run6_base_manifest.sha256 | ForEach-Object { $h, $size, $rel = $_ -split '\s+', 3; $p = Join-Path 'C:\work\Sketch2Simulation_FYR_fork\runs\m1_cs4\d1\20261130T202437Z-d2037d' $rel; if ((Test-Path -LiteralPath $p) -and ((Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash -eq $h)) { "OK    $rel" } else { "WRONG $rel" } }
@@ -64,7 +86,7 @@ Get-Content C:\work\Sketch2Simulation_FYR_fork\docs\optimization\sprint\setup\ru
 Get-FileHash -Algorithm SHA256 C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe11_cs4_oracle.hsc, C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe16_cs4_oracle.hsc | Format-List Hash, Path
 ```
 
-9. Friday evening only, on a machine that runs a test (B for test 1, C for test 2; B also takes test 2's files if `FREEZE.md` rule 8 moves test 2 to B): Haochen copies that test's input files to the same paths, as `FREEZE.md` lists them on that evening, and nothing else of the test set. Then he checks each copied file against the hash in `FREEZE.md`. Put every path that `FREEZE.md` lists for that machine's test into the command:
+9. Friday evening only, on a machine that runs a test: Haochen copies that test's input files to the same paths, as `FREEZE.md` lists them on that evening, and nothing else of the test set. `FREEZE.md` rule 8 names machine B for test 1 and machine C for test 2. Where test 1's attempt 1 runs is not decided (`TIMELINE.md`, section 4); Haochen decides at the tag `test-freeze`, and copies test 1's files only to the machine that runs it. B also takes test 2's files if `FREEZE.md` rule 8 moves test 2 to B. Then he checks each copied file against the hash in `FREEZE.md`. Put every path that `FREEZE.md` lists for that machine's test into the command:
 
 ```powershell
 Get-FileHash -Algorithm SHA256 '<first path listed in FREEZE.md>', '<next path listed in FREEZE.md>' | Format-List Hash, Path
@@ -78,7 +100,7 @@ No build session opens these files or this folder (`RULES.md`, section 3, rule 1
 git clone --branch sprint/dec7 https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork.git C:\work\attempts_clone
 ```
 
-   Then open a new Claude session on the folder `C:\work\attempts_clone` and paste the reader's prompt for this machine (`START_PROMPTS.md`).
+   Then open a new Claude session on the folder `C:\work\attempts_clone` and paste the reader's prompt for this machine (`START_PROMPTS.md`, section F).
 
 10. Check that git can push (nothing is sent by this command):
 
@@ -86,41 +108,58 @@ git clone --branch sprint/dec7 https://github.com/HaochenShinoah/Sketch2Simulati
 git -C C:\work\Sketch2Simulation_FYR_fork push --dry-run origin sprint/dec7
 ```
 
-## Wednesday morning on machine C
+## Wednesday afternoon on machines B and C
 
-Steps 1 to 4 run on Tuesday night and are left to finish. On Wednesday, from about 07:45, before any session starts on machine C:
+From Wed 13:00, before any session starts on machine B or C:
 
-1. Build check: open HYSYS by hand on machine C and read the build under HYSYS menu, About. It must be machine A's build, 37.0.0.395. Any other build: machine C does stand-in work only.
-2. Licence check, only while no session runs HYSYS (no file `HYSYS_IN_USE_*.md` in `logs\notes_A` or `logs\notes_B`; machine B's first HYSYS contact is at 09:00): open HYSYS by hand on machines A, B and C at once, let a small case solve on C, then close all three. A copy left open makes a session's start check refuse.
-3. Import check: step 5 above. It must print `ok` and the three versions.
-4. Steps 6, 7, 8 and 10 above (copies and checks). Machine C also gets the textbook PDF and the handbook folder (for stream C-CB, before 09:00). It gets no test file now.
-5. The test suite, once:
+1. Steps 1 to 5 above, on each machine.
+2. Build check: open HYSYS by hand on the machine and read the build under HYSYS menu, About. It must be machine A's build, 37.0.0.395. Any other build: that machine does stand-in work only.
+3. Licence check, between Wed 13:00 and 15:00, while no session runs HYSYS (no file `HYSYS_IN_USE_*.md` in `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A` on machine A): open HYSYS by hand on machines A, B and C at once, let a small case solve on B and on C, then close all three. A copy left open makes a session's start check refuse.
+4. Steps 6, 8 and 10 above (copies and checks), and step 7 where the run 6 base folder was copied. No test file now.
+5. The test suite, once on each machine:
 
 ```powershell
 Set-Location C:\work\Sketch2Simulation_FYR_fork
 .venv\Scripts\python.exe -m pytest tests -q
 ```
 
-   The pass count must equal machine A's on the same commit. If it differs, stop and tell the advising session; do not start a session on C.
+   The pass count must equal machine A's on the same commit. If it differs, stop and tell the advising session; do not start a session on that machine.
 
-6. Make the notes folder:
+6. Make the notes folder. On machine C:
 
 ```powershell
 New-Item -ItemType Directory -Force C:\work\Sketch2Simulation_FYR_fork\logs\notes_C
 ```
 
-7. At 09:00, start the rehearsal stream C-R on machine C with its start prompt.
+   On machine B:
 
-Time box: if the build, the licence, the install, the import check or the suite is not right after about two hours, stop. Machine C then goes quiet, and the rehearsal stream C-R starts on machine B under a second account, with run folders `runs\new_oracle3_*` and the marker `logs\notes_B\HYSYS_IN_USE_C-R.md` (`PLAN.md`, section "Three machines"). It works in the worktree folder `C:\work\wt_C-R` and runs other streams' commits in the worktree folder `C:\work\wt_C-R_runs`; machine B's main checkout stays B-S1's (`RULES.md`, section 6). Haochen copies `.env` into `C:\work\wt_C-R_runs` himself. The advising session writes the start prompt for that case.
+```powershell
+New-Item -ItemType Directory -Force C:\work\Sketch2Simulation_FYR_fork\logs\notes_B
+```
+
+7. Start the sessions from `START_PROMPTS.md`: B-S1 on machine B (section B); R-S1 and then C-R on machine C (section C), from Wed 14:30. A stream starts on B or C only after its session on machine A has stopped (its RESUME block says so).
+
+Time box: if the build, the licence, the install, the import check or the suite is not right on a machine after about two hours, stop. That machine then does stand-in work only. Where its streams go then: `TIMELINE.md`, section 4a, is the advising session's proposal; Haochen decides at Wed 15:00. (The fallback of 1 December that moved C-R to machine B is withdrawn; `RULES.md`, section 6.)
+
+## Machine A, Wed 13:10: the clone of the custodian of the cs4 sheet
+
+Before the custodian of the cs4 sheet starts under the next account, Haochen makes its clone once. It is a clone of its own, not a worktree folder of the main checkout, so that it shares no Claude memory with this repository (`FREEZE.md`, Disclosures; `KNOWLEDGE_FLOW.md`, section 5, item 10):
+
+```powershell
+git clone --branch sprint/dec7 https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork.git C:\work\custodian_clone
+```
+
+Then open a new Claude session on the folder `C:\work\custodian_clone` and paste the custodian's prompt (`START_PROMPTS.md`, section D). The textbook PDF stays in the main checkout and is read there in place.
 
 ## After the setup
 
-- Open the folder `C:\work\Sketch2Simulation_FYR_fork` in the Claude desktop app and paste the start prompt of the work stream for this machine. The prompts are in `docs\optimization\sprint\START_PROMPTS.md`.
-- A session on this machine writes its notes to `logs\notes_<machine letter>` and its run folders as `RULES.md` section 4 says for its stream.
-- A check evaluation of the cs4 base against machine A is needed only if a cs4 paper run ever moves to another machine. The stream that owns the launcher then names the command.
+- Open the Claude desktop app on the folder that the stream's heading in `START_PROMPTS.md` names, and paste the stream's start prompt. The prompts are in `docs\optimization\sprint\START_PROMPTS.md`.
+- A session on this machine writes its notes to `logs\notes_<machine letter>` and its run folders as `RULES.md` section 4 says for its stream (machine B: `runs\new_*`; machine C: `runs\c_*`).
+- A chain run folder made on machine B is copied by Haochen to machine A, to the same path under `C:\work\Sketch2Simulation_FYR_fork\runs\`; A-S1 checks the base folder, and `record_check` checks the copy by its hashes (`TIMELINE.md`, section 6).
 
 ## If a step fails
 
 - Step 3 fails on one package: stop and tell the advising session the package name and the error text. Do not install a different version.
 - Step 7 or 8 shows a wrong hash: copy the file again. If it is still wrong, stop; do not start HYSYS on this machine.
+- The book check of step 6 shows another hash, count or sum: copy again. Until it is right, B-S1 and R-S1 write no DEFAULT row that cites a page.
 - HYSYS does not open while the other copies are open: the licence does not allow it. This machine then does stand-in work only.

@@ -146,7 +146,7 @@ About 30 h in total, across 2-3 parallel sessions, can finish by Saturday on sta
 
 ## simple_test_cases
 
-Redacted on 1 December 2026. As first committed (075121c), this section held the case-selection reader's notes, with values printed on test drawings. A build session must not see such values, so the notes were taken out of the repository's working files. The earlier text stays visible in the git history; FREEZE.md records this under Disclosures. What a build session may know about a test case is its name and its unit types, as written in RULES.md section 2 and PLAN.md.
+Redacted on 1 December 2026. As first committed (075121c), this section held the case-selection reader's notes, with values printed on test drawings. A build session must not see such values, so the notes were taken out of the repository's working files. The earlier text stays visible in the git history; FREEZE.md records this under Disclosures. What a build session may know about a test case is what RULES.md, section 2, gives (rule 15).
 
 What the selection found, without any test value:
 

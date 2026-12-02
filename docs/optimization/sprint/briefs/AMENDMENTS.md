@@ -360,3 +360,176 @@ Decided by Haochen before any test run. The binding text is in `FREEZE.md` (the 
 1. **Attempt 1 stays blind.** Until a test's attempt 1 has ended, nothing changes: a build session knows a test by its name and unit types only.
 2. **After attempt 1.** When a test's attempt 1 has ended, the owner of the code that stopped may read the run folder of that test's ended attempts (logs, the fork's record and script, check files, the stop record) to find the cause. The test's drawing, workbook, source sheet and answer sheet stay closed. A fix is a general change: no value of the test, a failing stand-in test or a development-case run first, the development cases checked before the next attempt. No value seen in a run folder goes into code, a prompt, a default, a document or a progress note. Say in your note which run folder you read, and when.
 3. **Re-labelling.** After three attempts without level L4, Haochen may re-label a test as a case study. From the time written in `FREEZE.md`'s log table it is a development case. Until that entry exists, rule 15 holds in full.
+
+## 10. One general structure, built part by part on cs4 (2 December 2026, about 03:40; all streams)
+
+Decided by Haochen on 2 December 2026, between about 03:00 and 03:37, before any test run. Written by the advising session. Where an earlier amendment, a brief, `PLAN.md` or `START_PROMPTS.md` differs from this amendment, this amendment holds. `RULES.md` wins over it. Each stream records this amendment in its progress note under "Decisions received".
+
+### 10.1 The change, in Haochen's words
+
+At about 03:00:
+
+> "Hey let's continue our discussion in the paper agent here. First thing first, we are working 24/7 during the weekend. And my thinking is like this: 1) I agree with you to keep the cs4 case part, but could we only use it as a testing branch for the general case.; 2) you can first build around cs4, but using the full from graph structure 3) the only structure we aim to present will be the new one, this is saying no cs4 specific cases anymore. we just build the MAS with cs4, but with general structure, and this make sure at least we have cs4 to present on the general structure. and I agree with your plan starting sunday night (which now should start by friday as we are working during the weekend). If this looks fine for you, please give me a brief of the new plan, and use the rest of usage this weekly session first prioritizing developing the plan after I approve, either the timeline and the design itself (so you can pause the building session after clear exit). Other detail of design are basically all good, like code check, etc. if you want to add more element in the final version, prioritize using LLM agents and prompts instead of complicate rules"
+
+At about 03:10:
+
+> "A bit more thought on "build around cs4": this is saying like when you finish a new agent, part of harness, or anything else, you can use cs4 to test, even that's only a part. If that part pass, you mark this part pass and proceed to next; if failed, you try to improve base on it. This will make our design more breakdown into details."
+
+His four answers, at about 03:30 to 03:37:
+
+1. Keep the ready-made cs4 base case as a named last fallback? He chose "No, general structure only".
+2. The user sheet: he chose "As planned: agents choose (Recommended)". The sheet holds only values from the published problem text. The agents choose the property package, the number of reactor beds and the stage count.
+3. The open-book builder: he chose "Yes, from Friday, beside it (Recommended)".
+4. Weekend runs on new drawings. He wrote at about 03:37: "For last question yes, sorry I click skip, other are all fine, please proceed with your plan now. You can write and review the plan in detail, and if there is anymore usage left, you can start building. The cap of usage is 95%. I am going to sleep see you tomorrow morning." The advising session reads "yes" as the recommended option: the two frozen tests first; further unseen drawings only if time is left.
+
+### 10.2 What is withdrawn
+
+1. The minimum target of amendment 6 in its form of 1 December (a cs4 run on the run-6 base), and its gates G1 to G8. The reserve rule tied to G4 and G5 (C-R parks for a helper session) goes with them. So do checkpoints 1 and 2 of `RULES.md` section 1 as written on 1 December.
+2. From the three-machine plan of 1 December: the role of each machine, merges 1, 1b, 2 and 3, and the tag `rc1`. The tags now follow `FREEZE.md` rule 11.
+3. The two-route plan: cs4's base case from step D1 (run 6), new drawings through the spec loop. Now one chain builds every case (`STRUCTURE.md`).
+
+Each earlier amendment:
+
+| Amendment | State | In one line |
+|---|---|---|
+| 1 Cost rules | holds | The four approved cost rules and the facts of 1 December stay. |
+| 2 Test values out of documents | holds | Unchanged. |
+| 3 A new case through cost and launcher | holds in part | Items 1 to 5 of A-S2 and items 1 to 5 of A-S1 hold; "A-S2 closes at merge 1" and item 6 (paper searches on the run-6 base) are withdrawn. |
+| 4 The input side of a new case | holds in part | B-S1's eleven changes hold where `BRIEF_B-S1_builder.md` does not replace them; the re-cut after merge 1 is withdrawn; `case_basis.py` is done (C-CB). |
+| 5 Rules for every stream | holds in part | Rules 15 to 20, notes, requests, folders, resume prompt and the two permissions hold; the three merges, `rc1` and checkpoint 1 are withdrawn; test 3's reason "no reactor stream" is withdrawn. |
+| 6 The minimum target of 1 December | holds in part | Withdrawn: the target on run 6, gates G1 to G8, decisions 3(c), 4 and 11. Holds: decisions 1, 2 (widened by 10.9), 5, 7 to 10, 12, the record names, A-S3's list; the definition of done as 10.4 says; decision 6: 10.12. |
+| 7 Wednesday from 13:00 | holds in part | B-S2 stays on machine A; item 8 holds; the gate G1 time and merges 1 and 1b are withdrawn; Haochen's actions at 13:00 are now 10.11. |
+| 8 B-S1 and C-CB on machine A | holds in part | B-S1 moves to machine B at 13:00; probe 20 runs on machine A by the order of 10.11; C-CB is done; item 4 is replaced by 10.11. |
+| 9 After a test's first attempt | holds | Unchanged. |
+
+### 10.3 What stays
+
+1. Every rule of `RULES.md`, section 3 (Haochen's rules). New rules 21 to 23 are added there.
+2. The freeze of the two tests: their files, hashes, rules and labels (`FREEZE.md`).
+3. The three labels of closed-book runs; the light gate before a HYSYS start; the HYSYS marker files; the branch, ownership and commit rules; the 5-hour-limit rule with the resume prompt.
+4. The approved cost rules (amendments 1 and 3).
+5. The existing code checks. New elements and open choices go to LLM agents and prompts. Code keeps the door to HYSYS, the checks and the record.
+
+### 10.4 The new minimum target, and fallbacks A and B
+
+The minimum target has three parts:
+
+1. A chain run builds and accepts a cs4 base folder from `images/cs4.png` and the cs4 user sheet.
+2. A search run on that folder: all four agents on live model calls, the run's own HYSYS ended once and recovered, a front that F1 verifies, and A3's report.
+3. `record_check` follows the hash chain between the two runs (`STRUCTURE.md`, section 3.3) and prints PASS.
+
+"Each agent decides from the model" holds as decided on 1 December. It now also counts the basis agent and the builder agent. A fallback of either one fails the run of record.
+
+The definition of done of amendment 6 holds for the search command, with these changes. Line 1: the base is the chain's base folder, not run 6; the run is compared with the search profile of its own workbook. Line 3: A1 works from the hand-over note of the base folder, not from a skeleton file. Line 10: the sentences on run 6 and on the skeleton, and the sentence "The run with the agents off is shown as the comparison arm at the same budget", are withdrawn. Every agents-off search (S3 among them) is a part test, listed in `PARTS.md`, and is never shown beside a result. New: the hash chain, the no-cs4 audit with 0 hits, and the table "values by origin".
+
+Fallback A, the assisted run. From Sat 20:00, only where an agent failed. The same commands and code. The user sheet gains counted textbook answers. Each has the origin `user_added` ("user answer added after a failure") and obeys the source rule (`USER_SHEET.md`, sections 4 and 6).
+
+Fallback B, the section run. The same chain, the four agents and the crash recovery on cs4's separation section. It runs on Saturday whatever whole cs4 does, as soon as the section's base is accepted, if Haochen chooses option (a) of `USER_SHEET.md`, section 7, point 6 (10.12, point 5). With option (b) fallback B is withdrawn, and gate NG3 needs the replacement that that point describes.
+
+There is no fallback with the ready-made cs4 base case. Run 6 is bench only.
+
+What is presented, in this order: whole cs4; else whole cs4 assisted (A); else the section run (B); else each part by its row in `PARTS.md`. A front with the agents off is never a result.
+
+### 10.5 The documents, and which one wins
+
+New in `docs/optimization/sprint/`: `STRUCTURE.md` (the chain, its hand-over files, its agents, the bench list), `ACCEPTANCE.md` (the two lists), `USER_SHEET.md`, `KNOWLEDGE_FLOW.md`; `PARTS.md` and `TIMELINE.md` (new files; owner: the advising session). New briefs in `briefs/`: the eight of 10.6. Changed: `RULES.md`, `PLAN.md` (a banner; the old text is the record of 1 December), `FREEZE.md` (the amendment of 2 December, about 03:40), this file, `START_PROMPTS.md` (rewritten), `setup/MACHINE_SETUP.md`.
+
+Order when two texts differ:
+
+1. `RULES.md`.
+2. This amendment.
+3. The stream's new brief.
+4. The stream's old brief.
+
+`STRUCTURE.md` wins over every brief on the names of stages, files and fields. `ACCEPTANCE.md` holds the pass rules of acceptance. A new brief says which sections of the old brief still hold.
+
+### 10.6 What each stream becomes
+
+| Stream | Machine | Becomes | New brief | Parts |
+|---|---|---|---|---|
+| A-S1 | A | Intake of the general chain and the search launcher: the acceptance checker, the hand-over checker, the general exporter, `record_check` along the hash chain, F2 without cs4 sections | `BRIEF_A-S1_intake.md` | P10 (checker), P11, P12, P14, P16, P17 |
+| A-S2 | A, short sessions | Cost: the reactor priced from the base's bed volume; the workbook split | `BRIEF_A-S2_cost_general.md` | P12 (the reactor price), P12b |
+| A-S3 | A | Unchanged: A4 and the restart after a crash | keeps `BRIEF_A-S3_self_correction.md` | P15 |
+| B-S1 | A until Wed 13:00, then B | The builder: the door, the values agent, free rounds, the column step, export parts | `BRIEF_B-S1_builder.md` | P4, P5, P6, P8, P11 (export parts); code for P3 (the block loader) and P18 (the two switches) |
+| B-S2 | A | Every agent outside the builder: the basis agent, the reviewer agent, A1 from the hand-over note, A2, A3 | `BRIEF_B-S2_agents_general.md` | P2, P10 (reviewer), P13, P14, P16; code for P18 (the image for `builder`) |
+| R-S1 (new) | A until Wed 14:30, then C; in stage N3 its steps run inside the whole-cs4 runs that B-S1 starts on machine B | The general steps taken out of D1 (reaction step from user kinetics, bed sizing by trial, recycle step); the fork re-run on cs4; D0 on whole cs4 | `BRIEF_R-S1_steps.md` | P1, P3, P7, P9 |
+| C-R | A until Wed 14:30, then C | The chain command with its new stages, Oracle 3, the open-book builder's runs, the weekend runs | `BRIEF_C-R_chain.md` | P17, P18 |
+| P-S1 | A, or any machine without HYSYS | The no-cs4 audit, the audit of saved pages and of the write log, the table "values by origin", a renderer for `PARTS.md` | `BRIEF_P-S1_audits.md` | P17 (audit), P18 (audit) |
+| Custodian | A | The cs4 user sheet under the source rule; later the pick of further unseen drawings | `BRIEF_CUSTODIAN_cs4_sheet.md` | P0 |
+
+1. A-S3 keeps its brief, except these lines, which are withdrawn: in section 4, step 2, "Gate G4 (Thursday 20:00) needs part 2a only", and in section 4 the paragraph on tier 1, its sentences on gate G4, on the integration tree `sprint/int-cs4-1` and on merge 2; every mention of merge 1 (sections 1, 3 and 7); in section 6, the paper wording "on cs4 the search starts from an accepted base case (D1's run 6), not from the spec loop" and "the candidate handles, the held flags and the base values come from a skeleton file written by hand for cs4, without bounds". In their place: on cs4 the search of record starts from the base folder that the chain made (`STRUCTURE.md` 3.2); a search on run 6's base is a bench part test and never a result; the integration branch is `sprint/int-gen-1` (10.8). Its part is P15. Its first task is the crash-only test on the bench (H1).
+2. R-S1 and P-S1 enter the owner table of `RULES.md`, section 4. R-S1's branch is `sprint/r-s1-steps`. P-S1's branch is `sprint/p-s1-paper-tools`. P-S1 takes the row of `tools/paper/` that was Codex's.
+3. C-CB is done. `case_basis.py` is merged as it is.
+4. The reader of test attempts is unchanged.
+5. The custodian reads no run folder, no probe result and no D1 input.
+6. Each new brief names the stream's first task. On Wednesday before 13:00 each stream does the first task that needs nothing from another stream (10.11).
+
+### 10.7 Owners of the new files
+
+| New file | Owner |
+|---|---|
+| `sketch2sim/optim/agents/basis_agent.py`, `agents/reviewer.py`, `agents/instructions/basis.md`, `agents/instructions/reviewer.md`; `tests/optim/b_s2_basis_diff.py` | B-S2 |
+| `sketch2sim/optim/spec_loop/free_rounds.py`, `spec_loop/column_step.py`, `spec_loop/instructions/builder.md`; the writer of `fork/fork_input.json` | B-S1 |
+| `sketch2sim/optim/reaction_step.py`, `recycle_step.py`, `step_defaults.csv`; `tools/hysys_probes/hysys_r_s1_probe22_d0.py`, `hysys_r_s1_probe23_reaction.py`, `hysys_r_s1_probe24_recycle.py` (each frozen once run) and `tools/hysys_probes/results/probe22_*`, `probe23_*`, `probe24_*`; `tests/optim/test_reaction_step.py`, `test_recycle_step.py`, `r_s1_helpers.py` | R-S1 |
+| `sketch2sim/optim/acceptance.py`, `base_lookup.py`; the subcommand `export-chain` of `plain_base.py`; the bench script of the checker | A-S1 |
+| `sketch2sim/optim/web_wrapper.py`, `tests/optim/test_web_wrapper.py`, `tools/sprint/endpoint_check.py`; the changes of `tools/sprint/run_case.py` | C-R |
+| `tools/paper/audit_no_cs4.py`, `tools/paper/no_cs4_tokens.txt`; `tests/paper/` (the tests of `tools/paper/`) | P-S1 |
+| `docs/optimization/sprint/dev_cases/cs4/drawing.json` (with the cs4 sheet's files); the folder `docs/optimization/sprint/dev_cases/cs4_separation/` | the custodian |
+
+Changes of existing files: R-S1 removes the cs4 names from the three string tables `_MEMBER_TABLE`, `_STAGE_2_TABLE` and `_RECHECK_TABLE` of `completion_exec.py` (the cs4 names are in the first two; `STRUCTURE.md`, section 10). That file passes from B-S1 to R-S1 for those three tables only, with the lines of `tests/optim/test_completion_exec.py` and `test_completion_run.py` that pin their old text. The other changes of existing files are in `RULES.md`, section 4. Each stream names its test files in its progress note.
+
+### 10.8 Gates and the integration branch
+
+Times are laptop time (UTC). A gate is read from git and from file times, not from a progress note. `TIMELINE.md` gives the detail.
+
+| Gate | When | What must be true | If it is missed |
+|---|---|---|---|
+| NG1 | Thu 3 Dec 22:00 | (a) The door and round 0 written and read back on HYSYS. (b) D0 exit 0 from the basis agent's block. (c) The crash smoke and live calls of A1, A2 and A3 on the bench. | (a) One more day on machine B. (b) The hand block stays bench input for P7; P2 keeps its current status in `PARTS.md`, and the failed run goes into its evidence column (`PARTS.md` section 2, rule 3). (c) A second session helps. |
+| NG2 | Fri 4 Dec 12:00 | One bed solved by the general reaction step. Free rounds ended one HYSYS run without a fault of their own code. | Free rounds off, fixed menu on (`--free-rounds off`). A failure on the second property package is written in `PARTS.md` and in `STRUCTURE.md` section 11, item 3, as a stated limit. An instruction file gets this line only on Haochen's word, and `KNOWLEDGE_FLOW.md` then discloses it. |
+| NG3 | Fri 4 Dec 20:00 | cs4's separation section accepted on `sprint/int-gen-1` and exported; one evaluation on it. Then, on Haochen's word, the merge and the tag `test-freeze` (`FREEZE.md` rule 11). | No tag. No unseen drawing starts. |
+| NG4 | Sat 5 Dec 12:00 | Whole cs4: the open loop solved. | Machine C helps cs4. From Sat 20:00 fallback A is allowed. |
+| NG5 | Sun 6 Dec 12:00 | An accepted whole-cs4 base. Then, on Haochen's word, the NG5 merge into `sprint/dec7` (`RULES.md`, section 6), the whole-cs4 chain run of record from the merge commit, and the tag `test-freeze-2`. | The section run (fallback B) is the record. Whole cs4 goes on while slots remain. |
+
+NG2 and NG5 are expected to slip. The odds of the plan already assume this.
+
+The integration branch `sprint/int-gen-1`: the advising session builds it from all pushed heads, and runs every stream's stand-in tests on it. The first build is on Thu 3 Dec at 08:00. The build of Thu 3 Dec at 20:00 is the one read for NG1. Later builds: `TIMELINE.md`, section 5. Nobody commits on it. It is never merged into `sprint/dec7`. A fix goes on its owner's branch. Whole cs4 runs only once the integration is green. A later build merges the newer pushed heads on top, under the same branch name; each build gets its line in `PARTS.md`, section 5. A merge into `sprint/dec7` happens only on Haochen's word. Two merges are planned (`RULES.md`, section 6). The NG3 merge: when NG3 holds, of the heads on which NG3 was read; the section's chain run of record starts from its commit. The NG5 merge: when NG5 holds, of the heads on which NG5 was read, under `FREEZE.md` rule 9; the whole-cs4 chain run of record starts from its commit (`TIMELINE.md`, section 6, point 2). A fix merge may follow on Mon 7 Dec at 07:00. A HYSYS run from `sprint/int-gen-1` is a part test, never a run of record.
+
+### 10.9 Permissions
+
+Approved by Haochen on 2 December.
+
+1. Live model calls are allowed, without asking each time, for part tests, cs4 runs, cs4's separation section and Oracle 3, on all three machines. At most 40 calls of `reader` and `builder` per run of the build stage. The limits of amendment 6 per search run stay. On a test, live calls are made only inside the frozen command of a test attempt, which Haochen launches. A live call on any other case still needs Haochen's word.
+2. The total of 20 calls for the model checks without HYSYS (amendment 6) held for A1 to A4. For the new agents no total is set: not decided; the advising session decides at a look if the usage guard (10.11) needs it. Each stream counts its calls in its progress note.
+3. One fork re-run on `images/cs4.png` (part P1, R-S1). Every later chain run on cs4 takes that fork folder with `--fork-from`. One fork run on the crop `docs/optimization/sprint/oracle2/cs4_separation.png` (B-S1, task 6). Later section runs take that fork folder with `--fork-from`. Any other fork run on cs4 or on the crop needs Haochen's word.
+4. The deadline of the build stage (stage `loop`) is 90 minutes (it was 40).
+5. The key file: only Haochen copies it.
+
+### 10.10 Labels
+
+1. Closed-book runs keep the three labels: "held-out test", "attempt after a general fix", "case study developed with access".
+2. New fourth label: "open-book run". It is a run in which the builder agent got the whole drawing as an image, or used web search through the one logged wrapper, or both.
+3. cs4 always carries "case study developed with access", with the remark "a published design exists". It is never called unseen.
+4. Open-book runs start on Fri 4 Dec at 12:00 on machine C, on Oracle 3. No open-book run on cs4 is reported as a result. An open-book run on a test is made only after that test's closed-book attempts are over, and only on Haochen's word. No web search for A1 on cs4 this week.
+
+### 10.11 Wednesday 2 December on machine A, before Haochen comes at 13:00
+
+1. About 07:00: the plan documents are pushed on `sprint/dec7`. The advising session sends each stream its new brief by a message.
+2. From then until 13:00 these sessions work on machine A under the first account: A-S1, A-S3, B-S2, B-S1, R-S1, C-R, P-S1 and the custodian. This is an exception to `RULES.md`, section 8, for this morning. Each does the first task of its new brief that needs nothing from another stream.
+3. At 13:00 B-S1 moves to machine B; at 14:30 R-S1 and C-R move to machine C. A fresh session under a fresh account continues from the stream's progress note and its start prompt. So every session keeps a RESUME block at the top of its note, and commits and pushes after every step.
+4. HYSYS on machine A, one user at a time, with the marker files of `RULES.md`, section 5, in this order: (a) A-S1's search with the agents off, then F1 and F2 (until about 07:45); (b) A-S3's crash-only test H1; (c) B-S1's probe 20; (d) then whoever has a reviewed script. R-S1 goes before B-S1 when both wait.
+5. Live model calls before 13:00. The key file is only in the main checkout, and only Haochen copies it. So the one live run before 13:00 is the fork re-run on `images/cs4.png` (part P1), started from the main checkout `C:\work\Sketch2Simulation_FYR_fork`. Every other live call waits until Haochen has copied the key file into the folders that the progress notes name.
+6. The usage guard, read at every look of the advising session (weekly usage, all models). Below 88 %: every session works. From 88 %: C-R, P-S1 and A-S2 pause at a step boundary. From 92 %: every session pauses at a step boundary with its RESUME block written. The rest, up to 95 %, is for the report at 12:10 and the handover to the next account.
+7. At 13:00 Haochen reads the report; checks laptops B and C (the HYSYS build, three licences at once, the test suite); copies the key file; starts the sessions on B and C from `START_PROMPTS.md`; and switches machine A to the next account. No stream on machine A starts HYSYS from Wed 13:00 to 15:00 (the licence check). This part of amendment 7, item 5, holds.
+8. How many build sessions run at once on machine A's next account after 13:00: Haochen decides at 13:00. Until he decides, this proposal of the advising session holds, inside the limit of two of `RULES.md`, section 8:
+   1. A-S1 and B-S2 hold the two places. Both are on the path of gate NG1 (c) and of the integration at Thu 20:00.
+   2. A-S3 takes one place only for its HYSYS turns (H1 if not done; the crash smoke), at a step boundary of the session whose place it takes, and then stops.
+   3. P-S1, the custodian and A-S2 run one at a time, in this order, when a place is free.
+   4. Each machine keeps a second account signed in (`RULES.md`, section 8).
+
+### 10.12 Open points of this amendment
+
+1. `FREEZE.md`, the command line of a base-case attempt: `--stop-after loop` becomes `--stop-after dry_run` (`STRUCTURE.md`, section 12, point 4). Not decided; Haochen decides.
+2. The latest closure time of the two tests in the new timeline. Not decided; Haochen decides (`TIMELINE.md`).
+3. Amendment 6, decision 6: whether Haochen still ends a run's HYSYS once by hand in a kill check. Gate G2, which asked for it, is withdrawn; A-S3's crash-only test H1 runs first. Not decided; Haochen decides.
+4. The open points of `STRUCTURE.md`, section 12, and of `ACCEPTANCE.md`, section 3, point 4, keep their owners and dates.
+5. The source of the feed in the sheet of cs4's separation section (`USER_SHEET.md`, section 7, point 6; `STRUCTURE.md`, section 12, point 13). Not decided; Haochen decides at Wed 13:00. Fallback B and gate NG3 wait for it.
