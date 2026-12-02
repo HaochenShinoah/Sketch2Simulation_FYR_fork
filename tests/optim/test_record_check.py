@@ -892,8 +892,10 @@ def test_an_input_on_the_bench_list_or_in_the_hand_sheet_folder_fails(tmp_path):
 
 
 def test_a_workbook_row_keyed_by_the_case_or_a_unit_tag_fails(tmp_path):
-    """USER_SHEET.md, section 1, rule 3, on the shipped template (which still holds rows
-    written for one case until P12b): the values are taken from the template itself."""
+    """USER_SHEET.md, section 1, rule 3, on a workbook that holds rows written for one case:
+    ``a_s1_helpers.workbook`` copies the cs4 bench workbook where the tree has it (A-S2's
+    switch b94b87c), else the shipped template, which held those rows until that switch; the
+    values are taken from that workbook itself."""
     from . import a_s1_helpers as h
 
     (tmp_path / "wb").mkdir()
