@@ -111,7 +111,12 @@ process id is new in that second census, by that id and its recorded start time,
 it. It ends nothing, and stops with exit 6, when the second census fails, when another
 stream's HYSYS_IN_USE_*.md lies in the marker's folder, or when the stage refused before
 starting HYSYS (exit 2 or 3, or a child that could not be started): a new process may
-then be another run's. It never touches any other process. Every child gets
+then be another run's. It never touches any other process. A HYSYS stage's child that the
+chain ended at its deadline cannot remove its marker: the chain removes the marker that it
+passed when that child has exited, its second census left no HYSYS and no other stream's
+marker lies beside it, and otherwise keeps it (a HYSYS left behind keeps the marker); the
+log says which, and why. A child that ends by itself removes its own marker; a marker that it leaves stays, and
+the next HYSYS stage does not start. Every child gets
 S2S_HYSYS_KEEP_OPEN=0 and PYTHONPATH set to this checkout. A fork stage that exits 0
 without an .hsc in <run folder>/fork/outputs is a stop.
 
@@ -1725,6 +1730,8 @@ class Chain:
             if before is not None:
                 # the second census, right after the HYSYS child and before anything else
                 left_code = self.end_new_hysys(stage, before, result.exit_code if result is not None else None, result is not None)
+        if result is not None and result.timed_out and before is not None:
+            self.marker_after_deadline(stage, left_code, exited=result.exit_code is not None)
         if result is None:
             self.status(stage, None, exit_code=None, deadline_s=deadline_s)
             return left_code or EXIT["stopped"], self.stop(stage, None, "child_not_started", RUN_CASE, not_started)
@@ -1811,6 +1818,34 @@ class Chain:
             if not ok:
                 failed.append(pid)
         return EXIT["hysys_left"] if failed else None
+
+    def marker_after_deadline(self, stage: str, left_code: int | None, *, exited: bool) -> None:
+        """The marker of a HYSYS stage whose child the chain ended at its deadline: that child
+        can no longer remove it. The chain removes the marker that it passed only when the
+        child has exited (``exited``), its second census left no HYSYS of the stage
+        (``left_code`` None) and no other stream's marker lies beside it; otherwise the marker
+        stays (RULES.md section 5: a HYSYS left behind keeps the marker). Before the stage no
+        marker lay in that folder, so the file is the stage's own. Either way the log says
+        what was done and why."""
+        marker = self.args.marker
+        if not marker.exists():
+            return
+        foreign = [name for name in self.markers() if name != marker.name]
+        if not exited:
+            reason = "the child has not exited within 60 s of the end of its tree"
+        elif left_code is not None:
+            reason = "a HYSYS of the stage may be left: its second census did not end every new process"
+        elif foreign:
+            reason = f"another stream's HYSYS marker is present ({', '.join(foreign)})"
+        else:
+            try:
+                marker.unlink()
+            except OSError as error:
+                reason = f"it could not be removed: {error}"
+            else:
+                self.log("marker_removed", {"stage": stage, "marker": str(marker), "reason": "the chain ended the stage's child at its deadline, and its second census left no HYSYS of the stage"})
+                return
+        self.log("marker_kept", {"stage": stage, "marker": str(marker), "reason": reason})
 
     def stop(self, stage: str, result: ChildResult | None, klass: str, location: str, note: str) -> dict[str, Any]:
         public = public_record(stage, klass, location)

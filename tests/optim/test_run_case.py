@@ -1104,6 +1104,70 @@ def test_its_own_marker_does_not_keep_its_own_hysys_alive(tmp_path):
     assert setup.json("stop_record_public.json") == {"stage": "loop", "error_class": "marker_present", "code_file": "tools/sprint/run_case.py", "line": None}
 
 
+def _ended_at_its_deadline(tmp_path, *, hysys: bool = True, other_marker: bool = False) -> Setup:
+    """A loop stage that wrote its marker (and started HYSYS) before the chain ended it at
+    its deadline: the child itself can no longer remove the marker."""
+    setup = Setup(tmp_path, {"loop": {"sleep_s": 60}}, stage_caps_s={"loop": 1.0})
+
+    def after(child):
+        if child == "loop":
+            setup.marker_dir.mkdir(parents=True, exist_ok=True)
+            setup.marker.write_text("in use", encoding="utf-8")
+            if hysys:
+                setup.table.start_hysys(777, started=4242)
+            if other_marker:
+                (setup.marker_dir / "HYSYS_IN_USE_other.md").write_text("in use", encoding="utf-8")
+
+    setup.hooks.after_child = after
+    return setup
+
+
+def test_the_marker_of_a_child_ended_at_its_deadline_is_removed_when_no_hysys_is_left(tmp_path):
+    setup = _ended_at_its_deadline(tmp_path)
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert setup.table.killed == [777]
+    assert not setup.marker.exists()
+    removed = [e for e in setup.log() if e["event"] == "marker_removed"]
+    assert [(e["stage"], Path(e["marker"]).name) for e in removed] == [("loop", "HYSYS_IN_USE_C-R.md")]
+    assert setup.json("stop_record_public.json")["error_class"] == "deadline"
+    assert [line["stage"] for line in setup.status()][-1] == "audit"
+
+
+def test_the_marker_of_a_child_ended_at_its_deadline_stays_when_a_hysys_is_left(tmp_path):
+    setup = _ended_at_its_deadline(tmp_path)
+    setup.table.kill_fails = True
+    assert setup.main() == run_case.EXIT["hysys_left"]
+    assert setup.marker.exists()
+    kept = [e for e in setup.log() if e["event"] == "marker_kept"]
+    assert [e["stage"] for e in kept] == ["loop"] and "HYSYS" in kept[0]["reason"]
+    assert not any(e["event"] == "marker_removed" for e in setup.log())
+
+
+def test_the_marker_of_a_child_ended_at_its_deadline_stays_beside_another_streams_marker(tmp_path):
+    setup = _ended_at_its_deadline(tmp_path, hysys=False, other_marker=True)
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert setup.marker.exists()
+    kept = [e for e in setup.log() if e["event"] == "marker_kept"]
+    assert [e["stage"] for e in kept] == ["loop"] and "HYSYS_IN_USE_other.md" in kept[0]["reason"]
+
+
+def test_the_marker_stays_while_the_child_ended_at_its_deadline_has_not_exited(tmp_path, monkeypatch):
+    setup = _ended_at_its_deadline(tmp_path, hysys=False)
+    real = run_case.run_child
+
+    def not_exited(name, command, **kwargs):
+        result = real(name, command, **kwargs)
+        if name == "loop":
+            result.exit_code = None  # no exit code within 60 s of the kill
+        return result
+
+    monkeypatch.setattr(run_case, "run_child", not_exited)
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert setup.marker.exists()
+    kept = [e for e in setup.log() if e["event"] == "marker_kept"]
+    assert [e["stage"] for e in kept] == ["loop"] and "not exited" in kept[0]["reason"]
+
+
 @pytest.mark.parametrize("code", [2, 3])
 def test_a_stage_that_refused_before_hysys_ends_nothing(tmp_path, code):
     setup = Setup(tmp_path, {"d0": {"exit": code}})
