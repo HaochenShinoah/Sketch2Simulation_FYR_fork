@@ -120,7 +120,7 @@ def test_utf16_and_cp1252_files_are_read(place, capsys):
     assert code == audit.EXIT_HITS
     assert f"{Path('docs/wide.txt')}:3: entry {LINE[E1]}" in out
     assert f"{Path('docs/legacy.txt')}:2: entry {LINE[E3]}" in out
-    assert "1 read as cp1252" in out
+    assert "1 not UTF-8 (searched as UTF-8 and cp1252)" in out
 
 
 def test_names_are_searched_and_masked_in_every_printed_path(place, capsys):
@@ -219,3 +219,97 @@ def test_the_matcher_finds_each_entry_once_per_line():
     assert matcher.in_text("x ab-1 ab-1\nno\nAB-1 x y\n") == [(1, 1), (3, 1), (3, 4)]
     assert matcher.mask("dir/ab-1_AB-1/f") == "dir/***_***/f"
     assert audit.Matcher(entries, case_sensitive=True).in_text("AB-1\n") == []
+
+
+# -- the review's findings (2 Dec) ----------------------------------------------------------------
+
+E4 = "Zéphyr-9"
+"""A made-up entry with a letter outside ASCII."""
+
+
+def test_diff_mode_searches_what_git_shows_no_lines_of(place, capsys):
+    listing, repo = place
+    listing.write_text(LIST_TEXT, encoding="utf-8")
+    _git(repo, "init", "-q")
+    (repo / "docs" / "keep.md").write_text("start\n", encoding="utf-8")
+    _git(repo, "add", "docs")
+    _git(repo, "commit", "-q", "-m", "v1")
+    (repo / "docs" / "wide_note.md").write_bytes(f"one\r\ntwo {E1}\r\n".encode("utf-16"))
+    with zipfile.ZipFile(repo / "docs" / "book.xlsx", "w") as archive:
+        archive.writestr("xl/sharedStrings.xml", f"<sst><si><t>{E3}</t></si></sst>")
+    (repo / "docs" / f"{E2}.bin").write_bytes(b"\x00\x01\x02")
+    (repo / "docs" / f"empty_{E3}.txt").write_bytes(b"")
+    _git(repo, "add", "docs")
+    _git(repo, "commit", "-q", "-m", "v2")
+    code, out, _ = _run(capsys, "--list", str(listing), "docs", "--diff", "HEAD~1..HEAD", "--repo", str(repo))
+    assert code == audit.EXIT_HITS
+    assert f"docs/wide_note.md:2: entry {LINE[E1]} (added in HEAD~1..HEAD; git shows no lines" in out
+    assert f"docs/book.xlsx[xl/sharedStrings.xml]:1: entry {LINE[E3]}" in out
+    assert f"docs/***.bin: (in the name): entry {LINE[E2]} (named in HEAD~1..HEAD)" in out
+    assert f"docs/empty_***.txt: (in the name): entry {LINE[E3]} (named in HEAD~1..HEAD)" in out
+
+
+def test_bytes_that_are_not_utf8_are_searched_in_both_readings(tmp_path, monkeypatch, capsys):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    listing = outside / "list.txt"
+    listing.write_text(f"{E4}\n", encoding="utf-8")
+    repo = tmp_path / "repo"
+    (repo / "docs").mkdir(parents=True)
+    monkeypatch.chdir(repo)
+    # UTF-8 text with one stray byte: the entry is still found
+    (repo / "docs" / "mixed.md").write_bytes(b"x \xff y\n" + f"the {E4} here\n".encode("utf-8"))
+    code = audit.main(["--list", str(listing), "docs"])
+    out, err = capsys.readouterr()
+    assert code == audit.EXIT_HITS and f"{audit.Path('docs/mixed.md')}:2: entry 1" in out
+    assert E4.casefold() not in (out + err).casefold()
+    # a cp1252 file added in a diff
+    _git(repo, "init", "-q")
+    (repo / "docs" / "mixed.md").unlink()
+    (repo / "docs" / "a.md").write_text("start\n", encoding="utf-8")
+    _git(repo, "add", "docs")
+    _git(repo, "commit", "-q", "-m", "v1")
+    (repo / "docs" / "legacy.txt").write_bytes(f"line\n{E4}\n".encode("cp1252"))
+    _git(repo, "add", "docs")
+    _git(repo, "commit", "-q", "-m", "v2")
+    code = audit.main(["--list", str(listing), "docs", "--diff", "HEAD~1..HEAD", "--repo", str(repo)])
+    out, err = capsys.readouterr()
+    assert code == audit.EXIT_HITS and "docs/legacy.txt:2: entry 1 (added in HEAD~1..HEAD)" in out
+    assert E4.casefold() not in (out + err).casefold()
+
+
+def test_every_printed_path_and_refusal_is_masked_whatever_the_case(place, capsys):
+    listing, repo = place
+    folder = repo / "docs" / f"run_{E3.upper()}"
+    folder.mkdir()
+    (folder / "note.md").write_text(f"{E1}\n", encoding="utf-8")
+    code, out, _ = _run(capsys, "--list", str(listing), "docs", "--case-sensitive")
+    assert code == audit.EXIT_HITS and f"{Path('docs/run_***/note.md')}:1: entry {LINE[E1]}" in out
+    code, _, err = _run(capsys, "--list", str(listing), f"docs/{E2}_missing")
+    assert code == audit.EXIT_REFUSED and "does not exist" in err and "***" in err
+
+
+def test_an_unreadable_folder_or_an_unexpected_error_cannot_pass(place, capsys, monkeypatch):
+    listing, repo = place
+    (repo / "docs" / "a.md").write_text("clean\n", encoding="utf-8")
+    real_walk = audit.os.walk
+
+    def walk(top, onerror=None, **kwargs):
+        if onerror is not None:
+            error = PermissionError("denied")
+            error.filename = str(repo / "docs" / "locked")
+            onerror(error)
+        yield from real_walk(top, **kwargs)
+
+    monkeypatch.setattr(audit.os, "walk", walk)
+    code, out, err = _run(capsys, "--list", str(listing), "docs")
+    assert code == audit.EXIT_REFUSED and "could not be read, not searched" in err
+    assert "1 folder(s) not readable" in out
+    monkeypatch.setattr(audit.os, "walk", real_walk)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError(f"boom near {E1}")
+
+    monkeypatch.setattr(audit, "audit_tree", broken)
+    code, _, err = _run(capsys, "--list", str(listing), "docs")
+    assert code == audit.EXIT_REFUSED and "unexpected RuntimeError: boom near ***" in err
