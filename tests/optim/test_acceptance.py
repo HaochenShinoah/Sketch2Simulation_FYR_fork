@@ -1,0 +1,659 @@
+"""The acceptance checker's judgement on stand-in readings (brief A-S1, intake, task 2;
+ACCEPTANCE.md). No HYSYS; every name and number is made up."""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from sketch2sim.optim import acceptance as ac
+from sketch2sim.optim import gate
+
+# -- one made-up flowsheet: pump, heater, mixer, a substituted reactor, a column, a Recycle --
+
+OPERATIONS = {
+    "Pump": {"type": "pumpop", "feeds": ["Feed"], "products": ["Pumped"], "energy": ["Q-pump"]},
+    "Heater": {"type": "heaterop", "feeds": ["Pumped"], "products": ["Hot"], "energy": ["Q-heat"]},
+    "Mixer": {"type": "mixerop", "feeds": ["Hot", "Back"], "products": ["Mixed"], "energy": []},
+    "Bed": {"type": "pfreactorop", "feeds": ["Mixed"], "products": ["Out"], "energy": []},
+    "Column": {"type": "distillation", "feeds": ["Out"], "products": ["Top", "Bottom"], "energy": ["Q-c", "Q-r"]},
+    "RCY": {"type": "recycle", "feeds": ["Bottom"], "products": ["Back"], "energy": []},
+}
+D0 = {
+    "handle_table": {
+        "units": {
+            "P-1": {"hysys_name": "Pump", "type": "pumpop"},
+            "H-1": {"hysys_name": "Heater", "type": "heaterop"},
+            "M-1": {"hysys_name": "Mixer", "type": "mixerop"},
+            "R-1": {"substituted_by": "a member", "objects": [{"hysys_name": "Bed", "type": "pfreactorop"}]},
+            "C-1": {"hysys_name": "Column", "type": "distillation"},
+        },
+        "streams": {"S-feed": {"hysys_name": "Feed"}, "S-top": {"hysys_name": "Top"}},
+        "energy_streams": {},
+    },
+    "structure_operations": OPERATIONS,
+    "columns": {
+        "C-1": {
+            "hysys_name": "Column",
+            "specs": [
+                {"name": "Top Fraction", "type": "clmcompfracspec", "component": ["Comp-A"], "draw": "Top"},
+                {"name": "Ratio", "type": "clmrefluxratiospec", "component": [], "draw": None},
+            ],
+        }
+    },
+    "recycles": {"RCY": {"hysys_name": "RCY"}},
+    "component_order": ["Comp-A", "Comp-B"],
+}
+VIEW = {"units_unit_view": [{"unit_id": u} for u in ("P-1", "H-1", "M-1", "R-1", "C-1")]}
+ANSWERS = {"product": {"stream": "S-top", "component": "Comp-A", "purity": {"value": 0.95, "basis": "mole"}}}
+BASIS = {"package": "Pkg", "required": ["Comp-A", "Comp-B"]}
+WEIGHTS = {"Comp-A": 40.0, "Comp-B": 60.0}
+CLAIM = {
+    "columns": [{"name": "Column", "feeds": ["Out"], "products": ["Top", "Bottom"]}],
+    "recycles": [{"name": "RCY", "inlet": "Bottom", "outlet": "Back"}],
+    "feeds": ["Feed"],
+    "products": ["Top"],
+    "energy_streams": ["Q-pump", "Q-heat", "Q-c", "Q-r"],
+    "product": {"stream": "Top", "component": "Comp-A"},
+    "pin": {"stream": "Top", "component": "Comp-A", "value": 0.95},
+    "component_order": ["Comp-A", "Comp-B"],
+    "molecular_weights": WEIGHTS,
+}
+GATE_OK = {"status": "ok", "failure_label": None, "hidden": {"balance_rel_error": 1e-7}}
+
+
+def stream(t, p, f):
+    return {
+        "Temperature": {"known": t is not None, "value": t},
+        "Pressure": {"known": p is not None, "value": p},
+        "MolarFlow": {"known": f is not None, "value": f},
+    }
+
+
+def good_reading() -> ac.Reading:
+    return ac.Reading(
+        solver_idle=True,
+        columns={"Column": {"converged": True, "degrees_of_freedom": 0, "active": ["Top Fraction", "Ratio"]}},
+        streams={
+            "Feed": stream(20.0, 100.0, 10.0),
+            "Pumped": stream(21.0, 300.0, 10.0),
+            "Hot": stream(90.0, 290.0, 10.0),
+            "Top": stream(60.0, 120.0, 4.0),
+            "Bottom": stream(110.0, 130.0, 6.0),
+        },
+        recycles={"RCY": {"state": "Converged", "ignored": False, "iterations": 6, "max_iterations": 50}},
+        operations={name: op["type"] for name, op in OPERATIONS.items()},
+        components=["Comp-A", "Comp-B"],
+        package="Pkg",
+        product_fraction=0.97,
+        duties={"Heater": 50.0},
+    )
+
+
+def places():
+    return ac.places_from(D0, VIEW, ANSWERS)
+
+
+def verdict(before=None, after="same", gate_nopin=GATE_OK, gate_pin=GATE_OK, basis=BASIS, problems=(), places_=None):
+    before = before or good_reading()
+    after = copy.deepcopy(before) if after == "same" else after
+    return ac.judge(
+        places=places_ or places(),
+        before=before,
+        after=after,
+        gate_nopin=gate_nopin,
+        gate_pin=gate_pin,
+        basis_block=basis,
+        inputs_problems=list(problems),
+    )
+
+
+def line(result, line_id):
+    return next(b for b in result["blocking"] if b["id"] == line_id)
+
+
+# -- the places --------------------------------------------------------------------------
+
+
+def test_the_places_come_from_the_d0_record_the_fork_record_and_the_sheet():
+    p = places()
+    assert p.feeds == ("Feed",) and p.products == ("Top",)
+    assert [c.name for c in p.columns] == ["Column"] and p.columns[0].purity_spec == "Top Fraction"
+    assert p.columns[0].products == ("Top", "Bottom")
+    assert [(r.name, r.inlet, r.outlet) for r in p.recycles] == [("RCY", "Bottom", "Back")]
+    assert {u.unit_id: u.objects for u in p.units}["R-1"] == (("Bed", "pfreactorop"),)
+    assert (p.product_stream, p.product_component, p.purity) == ("Top", "Comp-A", 0.95)
+    assert [h[0] for h in p.heaters] == ["Heater"] and [m[0] for m in p.movers] == ["Pump"]
+    assert p.problems == {"B3": (), "B4": ()}
+
+
+# -- a good case ---------------------------------------------------------------------------
+
+
+def test_a_good_case_is_accepted_and_searchable():
+    result = verdict()
+    assert result["accepted"] is True and result["searchable"] is True and result["exit"] == 0
+    assert all(b["passed"] for b in result["blocking"])
+    assert [b["status"] for b in result["benchmark"]] == ["pass", "not measured", "pass", "pass", "pass", "pass"]
+    assert result["converged_only"] is False  # M2 and the sign part of M4 stay outside
+    lines = ac.render(result)
+    assert lines[0].startswith("ACCEPTED: yes") and lines[0].endswith("B1 pass B2 pass B3 pass B4 pass B5 pass")
+    assert lines[1] == "CONVERGED ONLY: no"
+    assert lines[2] == "BENCHMARK: 5 pass, 0 fail, 1 not measured (of 6)"
+    assert lines[3].startswith("SEARCHABLE: yes") and lines[3].endswith("gate with the pin: ok None")
+
+
+# -- each blocking line: one break each ------------------------------------------------------
+
+
+def broken(change):
+    reading = good_reading()
+    change(reading)
+    return reading
+
+
+@pytest.mark.parametrize(
+    ("line_id", "change", "words"),
+    [
+        ("B1", lambda r: setattr(r, "solver_idle", False), "not idle"),
+        ("B1", lambda r: r.columns["Column"].update(converged=False), "not converged"),
+        ("B1", lambda r: r.streams["Bottom"]["Temperature"].update(known=False), "Temperature not known"),
+        ("B2", lambda r: r.recycles["RCY"].update(state="Ignored"), "not Converged"),
+        ("B2", lambda r: r.recycles["RCY"].update(state="MaxIterations"), "not Converged"),
+        ("B2", lambda r: r.recycles["RCY"].update(ignored=True), "IsIgnored"),
+        ("B2", lambda r: r.operations.update({"RCY-extra": "recycle"}), "holds the Recycles"),
+        ("B3", lambda r: r.operations.pop("Bed"), "'Bed' is not in the case"),
+        ("B3", lambda r: r.operations.update(Bed="cstr"), "is a cstr, not a pfreactorop"),
+        ("B4", lambda r: r.streams["Top"]["MolarFlow"].update(value=0.0), "not above zero"),
+        ("B4", lambda r: r.streams["Top"]["MolarFlow"].update(known=False), "flow is not known"),
+        ("B4", lambda r: r.columns["Column"].update(active=["Ratio", "Other"]), "not among the active"),
+    ],
+)
+def test_each_blocking_line_fails_on_its_own_break(line_id, change, words):
+    result = verdict(before=broken(change), after="same")
+    assert result["accepted"] is False and result["exit"] == ac.EXIT_NOT_ACCEPTED
+    assert line(result, line_id)["passed"] is False and words in line(result, line_id)["detail"]
+    # an unknown product flow is also an unknown value of a column product: B1 as well
+    also = {"B1"} if words == "flow is not known" else set()
+    others = {"B1", "B2", "B3", "B4"} - {line_id} - also
+    assert all(line(result, o)["passed"] for o in others)
+    assert all(not line(result, o)["passed"] for o in also)
+    assert result["converged_only"] is None and ac.render(result)[1] == "CONVERGED ONLY: -"
+
+
+def test_a_case_without_recycles_passes_b2():
+    d0 = copy.deepcopy(D0)
+    d0["recycles"] = {}
+    ops = {k: v for k, v in OPERATIONS.items() if k != "RCY"}
+    d0["structure_operations"] = ops
+    reading = good_reading()
+    reading.recycles, reading.operations = {}, {n: o["type"] for n, o in ops.items()}
+    result = verdict(before=reading, places_=ac.places_from(d0, VIEW, ANSWERS))
+    assert line(result, "B2")["passed"] is True and line(result, "B2")["detail"] == "no Recycle"
+
+
+def test_b5_compares_the_reopened_case():
+    after = good_reading()
+    after.streams["Top"]["MolarFlow"]["value"] = 4.0 * (1 + 1e-7)  # within 1e-6
+    assert line(verdict(after=after), "B5")["passed"] is True
+    after.streams["Top"]["MolarFlow"]["value"] = 4.0 * (1 + 1e-5)
+    result = verdict(after=after)
+    assert line(result, "B5")["passed"] is False and "Top.MolarFlow" in line(result, "B5")["detail"]
+    reopened = good_reading()
+    reopened.recycles["RCY"]["state"] = "Unconverged"
+    assert "after the reopen B2" in line(verdict(after=reopened), "B5")["detail"]
+    missing = verdict(after=None)
+    assert line(missing, "B5")["passed"] is False and missing["exit"] == ac.EXIT_NOT_ACCEPTED
+
+
+def test_places_that_the_inputs_do_not_give_fail_their_line():
+    answers = copy.deepcopy(ANSWERS)
+    answers["product"]["stream"] = "S-unknown"
+    result = verdict(places_=ac.places_from(D0, VIEW, answers))
+    assert line(result, "B4")["passed"] is False and "no handle in the D0 record" in line(result, "B4")["detail"]
+    view = {"units_unit_view": VIEW["units_unit_view"] + [{"unit_id": "X-9"}]}
+    result = verdict(places_=ac.places_from(D0, view, ANSWERS))
+    assert line(result, "B3")["passed"] is False and "'X-9' has no handle" in line(result, "B3")["detail"]
+
+
+# -- the claim ------------------------------------------------------------------------------
+
+
+def claim(**changes):
+    data = copy.deepcopy(CLAIM)
+    data.update(changes)
+    return gate.GateInputs.model_validate(data)
+
+
+def test_the_claim_of_the_builder_is_checked():
+    assert ac.claim_problems(claim(), places()) == []
+    assert ac.weight_problems(claim(), WEIGHTS) == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "words"),
+    [
+        ({"feeds": ["Feed", "Extra"]}, "feeds:"),
+        ({"component_order": ["Comp-B", "Comp-A"], "molecular_weights": WEIGHTS}, "component order"),
+        ({"pin": {"stream": "Top", "component": "Comp-A", "value": 0.9}}, "pin:"),
+        ({"recycles": []}, "recycles:"),
+        ({"columns": [{"name": "Column", "feeds": ["Out"], "products": ["Top"]}]}, "columns:"),
+    ],
+)
+def test_a_claim_that_differs_is_not_accepted(changes, words):
+    problems = ac.claim_problems(claim(**changes), places())
+    assert problems and any(words in p for p in problems)
+    result = verdict(problems=problems)
+    assert result["accepted"] is False and result["reasons"] == ["gate_inputs_mismatch"]
+    assert result["exit"] == ac.EXIT_NOT_ACCEPTED
+    assert "(gate_inputs_mismatch)" in ac.render(result)[0]
+
+
+def test_the_claims_weights_are_checked_against_hysys():
+    assert ac.weight_problems(claim(), {"Comp-A": 40.0 * (1 + 1e-7), "Comp-B": 60.0}) == []
+    problems = ac.weight_problems(claim(), {"Comp-A": 41.0, "Comp-B": 60.0})
+    assert problems == ["molecular weight of 'Comp-A': the claim gives 40.0, HYSYS 41.0"]
+    assert "not read from HYSYS" in ac.weight_problems(claim(), {"Comp-A": 40.0})[0]
+
+
+def test_a_claim_that_is_not_gate_inputs_is_a_problem(tmp_path):
+    path = tmp_path / "gate_inputs.json"
+    path.write_text(json.dumps({"feeds": []}), encoding="utf-8")
+    parsed, problems = ac.check_claim(path, places())
+    assert parsed is None and "not valid gate inputs" in problems[0]
+
+
+# -- the benchmark list, converged only, searchable -----------------------------------------------
+
+
+def test_searchable_follows_the_gate_with_the_pin():
+    result = verdict(gate_pin={"status": "failed", "failure_label": "balance", "hidden": {}})
+    assert result["accepted"] is True and result["searchable"] is False
+    assert result["exit"] == ac.EXIT_NOT_SEARCHABLE
+    assert ac.render(result)[3].endswith("gate with the pin: failed balance")
+
+
+@pytest.mark.parametrize(
+    ("change", "bench_id", "status"),
+    [
+        (lambda r: r.streams["Hot"]["Temperature"].update(value=10.0), "M4", "fail"),
+        (lambda r: r.streams["Pumped"]["Pressure"].update(value=50.0), "M5", "fail"),
+        (lambda r: setattr(r, "package", "Other"), "M3", "fail"),
+        (lambda r: setattr(r, "product_fraction", 0.9), "M6", "fail"),
+        (lambda r: setattr(r, "product_fraction", None), "M6", "not measured"),
+    ],
+)
+def test_the_benchmark_lines_print_and_never_decide(change, bench_id, status):
+    result = verdict(before=broken(change))
+    assert result["accepted"] is True  # never blocking
+    assert next(b for b in result["benchmark"] if b["id"] == bench_id)["status"] == status
+    assert result["converged_only"] is True
+
+
+def test_m1_reads_the_gates_balance():
+    bad = {"status": "failed", "failure_label": "balance", "hidden": {"balance_rel_error": 0.01}}
+    result = verdict(gate_nopin=bad)
+    m1 = result["benchmark"][0]
+    assert m1["status"] == "fail" and m1["value"] == 0.01 and "balance" in m1["detail"]
+    assert result["gate"]["no_pin"] == {"status": "failed", "failure_label": "balance", "balance_rel_error": 0.01}
+    assert verdict(gate_nopin={"status": "ok", "hidden": {}})["benchmark"][0]["status"] == "not measured"
+
+
+def test_without_a_basis_block_m3_is_not_measured():
+    result = verdict(basis=None)
+    assert result["benchmark"][2]["status"] == "not measured" and result["converged_only"] is True
+
+
+# -- the inputs of a check and its record ----------------------------------------------------
+
+
+def write(path: Path, data) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def chain_folder(tmp_path, *, bench=False):
+    run = tmp_path / "run"
+    for run_id, solved in (("20261202T010000Z-a", True), ("20261202T020000Z-b", True), ("20261202T030000Z-c", False)):
+        loop = run / "loop" / run_id
+        write(loop / "loop_result.json", {"solved": solved})
+        (loop / "built.hsc").write_bytes(b"case " + run_id.encode())
+        write(loop / "export" / "gate_inputs.json", CLAIM)
+        if not bench:
+            (loop / "write_log.jsonl").write_text("", encoding="utf-8")
+    write(run / "d0" / "20261202T000000Z-d" / "d0_record.json", D0)
+    if not bench:
+        write(run / "basis" / "20261201T230000Z-e" / "basis_block.json", BASIS)
+    write(run / "fork" / "logs" / "step7_unit_view.json", VIEW)
+    write(run / "fork" / "logs" / "step9_topology.json", {"units": {}})
+    answers = write(tmp_path / "answers.json", ANSWERS)
+    return run, answers
+
+
+def test_the_inputs_are_the_greatest_complete_results(tmp_path):
+    run, answers = chain_folder(tmp_path)
+    found = ac.find_inputs(run, answers)
+    assert found.loop.name == "20261202T020000Z-b"  # the greatest with solved true
+    assert found.write_log is not None and found.basis_block is not None
+    assert set(found.hashes()) == {
+        "d0_record", "answers", "unit_view", "topology", "write_log", "basis_block", "gate_inputs_claim"
+    }
+
+
+def test_a_bench_check_takes_no_write_log_and_no_basis_block(tmp_path):
+    run, answers = chain_folder(tmp_path, bench=True)
+    with pytest.raises(ac.AcceptanceError, match="write log is missing.*no basis block"):
+        ac.find_inputs(run, answers)
+    found = ac.find_inputs(run, answers, bench=True)
+    assert found.write_log is None and found.basis_block is None
+    assert found.hashes()["write_log"] is None and found.hashes()["basis_block"] is None
+
+
+def test_the_record_has_the_fields_of_acceptance_md(tmp_path):
+    run, answers = chain_folder(tmp_path)
+    found = ac.find_inputs(run, answers)
+    record = ac.acceptance_record(
+        run_id="20261202T040000Z-f", code_commit="c" * 40, inputs=found, built_sha256="b" * 64,
+        accepted_path=None, verdict=verdict(), inputs_check="ok", weights_source="a verified member",
+    )
+    assert list(record) == [
+        "format", "run_id", "time_utc", "code_commit", "checker_version", "case", "inputs",
+        "blocking", "accepted", "converged_only", "benchmark", "gate", "searchable",
+    ]
+    assert record["format"] == "s2s-acceptance-1" and len(record["blocking"]) == 5
+    assert len(record["benchmark"]) == 6 and record["inputs"]["inputs_check"] == "ok"
+    assert record["inputs"]["build_run_id"] == "20261202T020000Z-b"
+    assert set(record["gate"]) == {"with_pin", "no_pin"}
+
+
+# -- part b: the HYSYS side and the command, with a stand-in reader ----------------------------
+
+
+def gate_record(status="ok", label=None, balance=1e-7):
+    return {
+        "status": status,
+        "failure_label": label,
+        "hidden": {"balance_rel_error": balance},
+        "slacks": None,
+        "scaled_slacks": None,
+        "slack_errors": None,
+        "plausibility_flags": [],
+    }
+
+
+class StandInReader:
+    """The checker's HYSYS side, given: two readings (before, after the reopen), the gate
+    records by pin, and the weights."""
+
+    def __init__(self, *, before=None, after=None, weights=WEIGHTS, pin_gate=None, reopen_error=None):
+        self.before = before or good_reading()
+        self.after = after if after is not None else copy.deepcopy(self.before)
+        self.weights, self.pin_gate, self.reopen_error = weights, pin_gate, reopen_error
+        self.reads, self.gates, self.saved = 0, [], []
+
+    def read(self, places):
+        self.reads += 1
+        return self.before if self.reads == 1 else self.after
+
+    def gate(self, inputs):
+        self.gates.append(inputs.pin)
+        if inputs.pin is not None and self.pin_gate is not None:
+            return self.pin_gate
+        return gate_record()
+
+    def molecular_weights(self, components):
+        if self.weights is None:
+            raise ac.AcceptanceError(ac.MW_NOT_VERIFIED)
+        return dict(self.weights), "stand-in member"
+
+    def save_reopen(self, path):
+        if self.reopen_error:
+            raise RuntimeError(self.reopen_error)
+        Path(path).write_bytes(b"saved case")
+        self.saved.append(Path(path))
+
+
+def test_every_live_read_is_a_verified_registry_entry():
+    from sketch2sim.optim.hysys.com_facts import load_registry
+
+    registry = load_registry()
+    assert [m for m in ac.READ_MEMBERS if not registry.is_verified(*m)] == []
+
+
+def test_the_lookup_reaches_a_claimed_column_duty_through_the_column():
+    plan = ac.lookup_plan_for(places(), ["Q-pump", "Q-heat", "Q-cond", "Q-reb"])
+    names = plan.lookup_names
+    assert names["column_energy_stream"] == {"Q-cond", "Q-reb"} and plan.column == "Column"
+    assert {"Q-pump", "Q-heat", "Q-cond", "Q-reb"} <= names["energy_stream"]
+    assert "RCY" in names["recycle"] and "RCY" in names["operation"] and "Feed" in names["stream"]
+
+
+def test_one_check_writes_the_files_of_accept(tmp_path):
+    run, answers = chain_folder(tmp_path)
+    out = run / "accept" / "20261202T050000Z-x"
+    reader, printed = StandInReader(), []
+    code = ac.run_check(
+        inputs=ac.find_inputs(run, answers), reader=reader, out_dir=out,
+        run_id=out.name, bench=False, code_commit="c" * 40, echo=printed.append,
+    )
+    assert code == ac.EXIT_ACCEPTED and printed[0].startswith("ACCEPTED: yes")
+    assert sorted(p.name for p in out.iterdir()) == [
+        "acceptance.json", "accepted.hsc", "gate_inputs.json", "gate_record.json", "gate_record_nopin.json"
+    ]
+    record = json.loads((out / "acceptance.json").read_text(encoding="utf-8"))
+    assert record["accepted"] is True and record["inputs"]["inputs_check"] == "ok"
+    assert record["case"]["sha256"] == ac.sha256_file(out / "accepted.hsc")
+    assert record["inputs"]["molecular_weights_source"] == "stand-in member"
+    assert reader.gates[0] is None and reader.gates[1] is not None  # no pin, then the pin
+    checked = json.loads((out / "gate_inputs.json").read_text(encoding="utf-8"))
+    assert checked["pin"]["value"] == 0.95
+
+
+def test_a_bench_check_is_marked_bench(tmp_path):
+    run, answers = chain_folder(tmp_path, bench=True)
+    out = run / "accept" / "20261202T050000Z-y"
+    code = ac.run_check(
+        inputs=ac.find_inputs(run, answers, bench=True), reader=StandInReader(), out_dir=out,
+        run_id=out.name, bench=True, code_commit=None, echo=lambda line: None,
+    )
+    record = json.loads((out / "acceptance.json").read_text(encoding="utf-8"))
+    assert code == ac.EXIT_ACCEPTED and record["inputs"]["inputs_check"] == "bench"
+    assert record["inputs"]["write_log_sha256"] is None and record["inputs"]["basis_block_sha256"] is None
+
+
+@pytest.mark.parametrize(
+    ("reader", "code", "words"),
+    [
+        (lambda: StandInReader(weights={"Comp-A": 45.0, "Comp-B": 60.0}), ac.EXIT_NOT_ACCEPTED, "molecular weight"),
+        (lambda: StandInReader(reopen_error="no file written"), ac.EXIT_NOT_ACCEPTED, None),
+        (lambda: StandInReader(pin_gate=gate_record("failed", "spec_not_met")), ac.EXIT_NOT_SEARCHABLE, None),
+    ],
+)
+def test_the_check_ends_with_its_verdict(tmp_path, reader, code, words):
+    run, answers = chain_folder(tmp_path)
+    out = run / "accept" / "20261202T050000Z-z"
+    assert ac.run_check(
+        inputs=ac.find_inputs(run, answers), reader=reader(), out_dir=out,
+        run_id=out.name, bench=False, code_commit=None, echo=lambda line: None,
+    ) == code
+    record = json.loads((out / "acceptance.json").read_text(encoding="utf-8"))
+    if words:
+        assert any(words in p for p in record["inputs"]["inputs_check"])
+    if code == ac.EXIT_NOT_SEARCHABLE:
+        assert record["searchable"] is False and record["gate"]["with_pin"]["failure_label"] == "spec_not_met"
+
+
+def test_without_verified_weights_the_check_is_refused(tmp_path):
+    run, answers = chain_folder(tmp_path)
+    with pytest.raises(ac.AcceptanceError, match="molecular weights not verified"):
+        ac.run_check(
+            inputs=ac.find_inputs(run, answers), reader=StandInReader(weights=None),
+            out_dir=run / "accept" / "x", run_id="x", bench=False, code_commit=None,
+        )
+
+
+def gate_args(tmp_path, run, answers, *extra):
+    protected = []
+    for name in ("one.hsc", "two.hsc"):
+        path = tmp_path / "protected" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"SYNTHETIC " + name.encode())
+        protected += ["--protected", str(path)]
+    return [
+        "--run-folder", str(run), "--answers", str(answers),
+        "--marker", str(tmp_path / "logs" / "notes_A" / "HYSYS_IN_USE_A-S1.md"),
+        "--deadline-min", "30", "--fork-root", str(tmp_path), *protected, *extra,
+    ]
+
+
+def test_the_command_refuses_before_hysys_while_the_weights_are_not_verified(tmp_path, capsys):
+    run, answers = chain_folder(tmp_path)
+    assert ac.MOLECULAR_WEIGHT_MEMBER is None
+    assert ac.main(gate_args(tmp_path, run, answers)) == ac.EXIT_REFUSED
+    assert "refused: molecular weights not verified" in capsys.readouterr().out
+    assert not (run / "accept").exists() and not (tmp_path / "logs" / "notes_A").exists()
+
+
+def test_the_command_under_the_light_gate_with_a_stand_in_reader(tmp_path, capsys):
+    run, answers = chain_folder(tmp_path)
+    readers = []
+
+    def factory(session, places_, plan):
+        readers.append(StandInReader())
+        return readers[-1]
+
+    assert ac.main(gate_args(tmp_path, run, answers), reader_factory=factory) == ac.EXIT_ACCEPTED
+    out = capsys.readouterr().out
+    assert "ACCEPTED: yes" in out and "SEARCHABLE: yes" in out and "unchanged" in out
+    [folder] = (run / "accept").iterdir()
+    assert (folder / "acceptance.json").is_file() and (folder / "work" / "built_copy.hsc").is_file()
+    assert not (tmp_path / "logs" / "notes_A" / "HYSYS_IN_USE_A-S1.md").exists()
+
+
+def test_the_command_refuses_missing_inputs_and_a_foreign_marker(tmp_path, capsys):
+    run, answers = chain_folder(tmp_path, bench=True)
+    factory = lambda session, places_, plan: StandInReader()  # noqa: E731
+    assert ac.main(gate_args(tmp_path, run, answers), reader_factory=factory) == ac.EXIT_REFUSED
+    assert "write log is missing" in capsys.readouterr().out
+    foreign = tmp_path / "logs" / "notes_B" / "HYSYS_IN_USE_B-S1.md"
+    foreign.parent.mkdir(parents=True)
+    foreign.write_text("busy", encoding="utf-8")
+    assert ac.main(gate_args(tmp_path, run, answers, "--bench"), reader_factory=factory) == ac.EXIT_REFUSED
+    assert "another run holds HYSYS" in capsys.readouterr().out
+
+
+def test_the_module_holds_no_case_token():
+    text = Path(ac.__file__).read_text(encoding="utf-8")
+    for token in ("cs4", "HDA", "Benzene", "Toluene", "T-101", "R-101", "H-101", "run 6", "run6"):
+        assert token not in text, token
+
+
+# == the review of 2 Dec (task 2, point 6): findings 1 to 5 ====================================
+
+
+def test_a_unit_that_d0_removed_as_a_logged_change_is_not_looked_for():
+    d0 = copy.deepcopy(D0)
+    d0["completion"] = {"substitute_units": [{"unit_id": "H-1", "removed": {"units": ["H-1", "BURNER-1"]}}]}
+    view = {"units_unit_view": VIEW["units_unit_view"] + [{"unit_id": "BURNER-1"}]}
+    found = ac.places_from(d0, view, ANSWERS)
+    assert found.problems["B3"] == () and found.removed_units == ("BURNER-1",)
+    line = ac.line_b3(good_reading(), found)
+    assert line.passed and line.read["removed_by_d0"] == ["BURNER-1"]
+    assert ac.places_from(D0, view, ANSWERS).problems["B3"]  # not logged: B3 fails
+
+
+def test_the_purity_spec_may_draw_upstream_of_the_product_and_the_pin_may_name_its_draw():
+    d0 = copy.deepcopy(D0)
+    d0["handle_table"]["streams"]["S-prod"] = {"hysys_name": "Product"}  # after a product cooler
+    answers = {"product": {"stream": "S-prod", "component": "Comp-A", "purity": {"value": 0.95, "basis": "mole"}}}
+    found = ac.places_from(d0, VIEW, answers)
+    [column] = found.columns
+    assert (column.purity_spec, column.purity_draw) == ("Top Fraction", "Top")
+    product = {"stream": "Product", "component": "Comp-A"}
+    at_draw = claim(product=product, products=["Product"], pin={"stream": "Top", "component": "Comp-A", "value": 0.95})
+    assert [p for p in ac.claim_problems(at_draw, found) if p.startswith("pin")] == []
+    elsewhere = claim(product=product, products=["Product"], pin={"stream": "Bottom", "component": "Comp-A", "value": 0.95})
+    assert [p for p in ac.claim_problems(elsewhere, found) if p.startswith("pin")]
+    two = copy.deepcopy(d0)
+    two["columns"]["C-1"]["specs"].append({"name": "Bottom Fraction", "type": "clmcompfracspec", "component": ["Comp-A"]})
+    assert ac.places_from(two, VIEW, answers).columns[0].purity_spec is None  # not one: B4 fails
+
+
+def test_seconds_left_cuts_each_block_to_the_wall_deadline():
+    import time
+
+    assert ac.seconds_left(None, 120) == 120.0
+    assert ac.seconds_left(time.monotonic() + 1000, 120) == 120.0
+    assert 0 < ac.seconds_left(time.monotonic() + 10, 120) <= 10
+    with pytest.raises(ac.CheckDeadline):
+        ac.seconds_left(time.monotonic() - 1, 120)
+
+
+def test_the_wall_deadline_ends_the_check_without_a_verdict(tmp_path, capsys):
+    run, answers = chain_folder(tmp_path)
+
+    class Late(StandInReader):
+        def read(self, places_):
+            raise ac.CheckDeadline("the wall deadline of the check is reached")
+
+    assert ac.main(gate_args(tmp_path, run, answers), reader_factory=lambda s, p, q: Late()) == ac.EXIT_DEADLINE
+    assert "no verdict" in capsys.readouterr().out
+    [folder] = (run / "accept").iterdir()
+    assert not (folder / "acceptance.json").exists()
+    assert not (tmp_path / "logs" / "notes_A" / "HYSYS_IN_USE_A-S1.md").exists()
+
+
+@pytest.mark.parametrize(("error", "code"), [("StartRefused", 3), ("SessionTimeout", 4), ("SessionError", 4)])
+def test_a_session_failure_has_its_own_exit_code(tmp_path, capsys, error, code):
+    from sketch2sim.optim.hysys import session as hs
+
+    run, answers = chain_folder(tmp_path)
+
+    class Broken(StandInReader):
+        def read(self, places_):
+            raise getattr(hs, error)("stand-in")
+
+    assert (ac.EXIT_START, ac.EXIT_SESSION) == (3, 4)
+    assert ac.main(gate_args(tmp_path, run, answers), reader_factory=lambda s, p, q: Broken()) == code
+
+
+def test_a_refusal_while_the_light_gate_is_set_up_is_exit_2(tmp_path, capsys, monkeypatch):
+    from sketch2sim.optim import run_search as rs
+
+    run, answers = chain_folder(tmp_path)
+
+    def refuse(fork):
+        raise rs._Refused(rs.EXIT_ERROR, "light gate: protected file(s) missing: ['x']")
+
+    monkeypatch.setattr(rs, "default_protected", refuse)
+    argv = [
+        "--run-folder", str(run), "--answers", str(answers),
+        "--marker", str(tmp_path / "logs" / "notes_A" / "HYSYS_IN_USE_A-S1.md"),
+        "--deadline-min", "30", "--fork-root", str(tmp_path),
+    ]
+    assert ac.main(argv, reader_factory=lambda s, p, q: StandInReader()) == ac.EXIT_REFUSED
+    assert "refused: light gate: protected file(s) missing" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("code", [8, 9, 11])
+def test_without_a_verdict_the_record_stays_pending(tmp_path, code):
+    pending = tmp_path / ac.PENDING_FILE
+    pending.write_text(json.dumps({"case": {"path": None, "sha256": None}}), encoding="utf-8")
+    assert ac.finish_record(pending, tmp_path / "acceptance.json", code) == code
+    assert pending.is_file() and not (tmp_path / "acceptance.json").exists()
+
+
+def test_a_verdict_makes_the_record_final_unless_the_case_changed(tmp_path):
+    case = tmp_path / "accepted.hsc"
+    case.write_bytes(b"case")
+    pending = tmp_path / ac.PENDING_FILE
+    pending.write_text(json.dumps({"case": {"path": str(case), "sha256": ac.sha256_file(case)}}), encoding="utf-8")
+    assert ac.finish_record(pending, tmp_path / "acceptance.json", ac.EXIT_ACCEPTED) == ac.EXIT_ACCEPTED
+    assert (tmp_path / "acceptance.json").is_file() and not pending.exists()
+    pending.write_text(json.dumps({"case": {"path": str(case), "sha256": "0" * 64}}), encoding="utf-8")
+    assert ac.finish_record(pending, tmp_path / "again.json", ac.EXIT_NOT_ACCEPTED) == ac.EXIT_ERROR
+    assert pending.is_file() and not (tmp_path / "again.json").exists()

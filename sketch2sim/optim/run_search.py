@@ -1,0 +1,1892 @@
+"""The reusable search launcher: one command runs one search (sprint brief A-S1, steps
+4 and 5).
+
+``python -m sketch2sim.optim.run_search --base B --variables V --workbook W --run-folder R
+--arm {engine,random,lhs} --seed N --deadline-min M [--verify-front] [--dry-run]
+[--protected P ...] [--marker M] [--hv-frame F] [--agents {off,on}] [--live-llm]
+[--try-of-record] [--crash-drill-after K]``
+
+From a plain base folder (``plain_base``), a variables file, a settings workbook and a run
+folder it: checks the base; runs C0 with two overrides (``run.run_name`` from the run
+folder, ``optimizer.seed`` from ``--seed``); copies ``base.hsc`` into
+``<run folder>/work/<run_id>/``; builds E2's engine (``make_engine``) and E1 on a
+``HysysSession`` (or a stand-in); runs the four-phase engine through
+``monitor.guarded_search``, or a random / Latin-hypercube baseline through the same
+evaluator at the same budget; then F1/F2 (``pareto_run.finish_nominal_search``) for the
+engine arm. Every E1 row gets a paper-ledger line (``paper_log``); every run writes the
+hypervolume curve (when the fixed frame exists) and ``paper_summary.json``.
+
+Exit codes: 0 done; 2 inputs or settings refused; 3 blank required rows; 4 run folder;
+5 error exit (the monitor's, the light gate's, a changed protected file); 6 wall deadline
+reached (resumable: the same command again continues the search; also before a cold
+verification); 7 plain base refused; 8 stopped because more than one point in ten could
+not be costed (ask Haochen); 9 the search is stored but F1/F2 failed (the JSON line's
+``front`` says why); 10 stopped by A4 (its ``stop``, or the switch for the tries of record
+when the crash trigger got no decision from the model; resumable); 11 a try of record
+ended because A1, A2 or A3 took its fallback. A wall deadline is checked between
+evaluations: one evaluation can overrun it by E1's own limits (written into the marker).
+
+The agents (amendment 6, A-S1 item 3) sit behind two seams: :class:`AgentHooks` (B-S2's A1
+to A3 and ``summarize``) and :class:`A4Hooks` (A-S3's observer, crash drill and A4).
+``--agents on`` uses both; ``--crash-drill-after K`` alone uses the second with the agents
+off (the crash-only smoke). Without either flag the search is exactly the agents-off
+search: no observer, no chooser.
+
+A point the CapEx estimate cannot size or price counts as a failed point (Haochen, 1 Dec
+20:12): the search sees, through :func:`engine_view`, a converged E1 row with a null
+``capex_MUSD`` as a failed row of class ``sizing_failed`` with its reasons, instead of
+the engine's ``ObjectiveMissing`` error exit. E1's ledger keeps what E1 measured.
+
+The light gate (RULES.md section 5) is inside the launcher: before HYSYS starts it
+refuses when any ``HYSYS_IN_USE_*.md`` lies in the marker's folder, hashes the protected
+files and writes the marker; afterwards, even on an error, it hashes them again, removes
+the marker and prints the comparison. ``--dry-run`` does every step and check up to the
+search folder and starts no HYSYS.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import dataclasses
+import datetime as dt
+import inspect
+from dataclasses import dataclass
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from sketch2sim.optim import evaluator as e1
+from sketch2sim.optim import metrics_engine, monitor, nominal_report, paper_log, recovery
+from sketch2sim.optim import plain_base as pb
+from sketch2sim.optim import base_lookup
+from sketch2sim.optim.constraints import Read
+from sketch2sim.optim.engine.config import optimizer_settings
+from sketch2sim.optim.engine.loop import STOP_BUDGET
+from sketch2sim.optim.engine.loop import run_search as engine_search
+from sketch2sim.optim.engine.record import SearchRecord
+from sketch2sim.optim.engine.space import SearchSpec, SpaceError
+from sketch2sim.optim.run_folder import RunFolder, RunFolderError, write_json_atomic
+from sketch2sim.optim.settings import (
+    BlankRequiredRows,
+    SettingsError,
+    freeze_settings,
+    load_settings,
+)
+from sketch2sim.optim.variables import (
+    VariablesError,
+    check_bounds,
+    check_ready_for_search,
+    parse_variables,
+)
+
+__all__ = [
+    "ARMS",
+    "LAUNCHER_VERSION",
+    "SIZING_FAILED",
+    "A4Hooks",
+    "AgentHooks",
+    "DeadlineReached",
+    "LightGate",
+    "TooManyUnsized",
+    "baseline_search",
+    "design_points",
+    "engine_view",
+    "main",
+    "run",
+    "unsized",
+]
+
+LAUNCHER_VERSION = "a-s1-1"
+"""Bumped by hand when a change can change a ledger row or a paper line."""
+
+ARMS: tuple[str, ...] = ("engine", "random", "lhs")
+
+EXIT_DONE = 0
+EXIT_SETTINGS = 2
+EXIT_BLANK = 3
+EXIT_RUN_FOLDER = 4
+EXIT_ERROR = monitor.EXIT_CODE  # 5
+EXIT_DEADLINE = 6
+EXIT_BASE = 7
+EXIT_ASK = 8
+EXIT_F1 = 9
+EXIT_A4_STOP = 10
+EXIT_NOT_OF_RECORD = 11
+
+AGENTS_DIR = "agents"
+SUMMARY_FILE = "summary.json"
+LLM_TIMEOUT_ENV = "S2S_LLM_TIMEOUT"
+"""The environment variable behind ``sketch2sim.config.LLM_TIMEOUT``: with ``--live-llm``
+it must not be longer than the pin's longest deadline (amendment 6, A-S1 item 3)."""
+
+SIZING_FAILED = "sizing_failed"
+"""The failure class of a converged point whose CapEx estimate cannot be computed."""
+
+SIZING_STOP_SHARE = 0.1
+SIZING_STOP_MIN_ROWS = 10
+"""More than one search row in ten unsized, counted from ten search rows on: the run
+stops and asks (Haochen's rule of 1 Dec 20:12, "more than about one point in ten")."""
+
+WORK_DIR = "work"
+STOP_DESIGN = "design_exhausted"
+"""A baseline's stop when its seeded points are spent before the budget (rows served
+from the ledger cost nothing)."""
+
+PROTECTED_NAMES: tuple[str, ...] = ("probe11_cs4_oracle.hsc", "probe16_cs4_oracle.hsc")
+"""The protected oracle cases (RULES.md rule 7), found by name in the probe results
+folder under FORK's ``tools`` folder."""
+
+MARKER_PREFIX = "HYSYS_IN_USE_"
+
+
+class DeadlineReached(e1.EvaluatorStop):
+    """The wall deadline: a stop of the search, not an error; the same command resumes
+    it (E1 serves every stored row from its ledger)."""
+
+
+class AskHaochen(e1.EvaluatorStop):
+    """A stop whose question goes to Haochen (exit 8)."""
+
+
+class TooManyUnsized(AskHaochen):
+    """More than one point in ten could not be costed: the search stops (exit 8) and the
+    question goes to Haochen."""
+
+
+class BaseUnsized(AskHaochen):
+    """The base row could not be costed (or its frame refused): no hypervolume frame can
+    be made from it (A-S2's request; amendment 3, item 3): stop and ask."""
+
+
+SCREENING_BASIS = "screening_basis.json"
+"""The run's screening basis (material classes and the like), written once after the
+base row by A-S2's ``screening_sizing.write_screening_basis`` (amendment 1, rule 1)."""
+
+FRAME_FILE = "hv_frame.json"
+"""The fixed hypervolume frame the launcher writes into the run folder from the base row
+when no ``--hv-frame`` is given (amendment 3, item 3)."""
+
+
+# -- the engine's view of E1: an unsized point is a failed point -------------------------
+
+
+def unsized(row: Mapping[str, Any]) -> bool:
+    """A converged E1 row (stage 1 passed) whose CapEx the estimate could not give."""
+    gate_record = row.get("gate") if isinstance(row, Mapping) else None
+    if not isinstance(gate_record, Mapping) or gate_record.get("status") != "ok":
+        return False
+    metrics = row.get("metrics")
+    value = metrics.get("capex_MUSD") if isinstance(metrics, Mapping) else None
+    return value is None or isinstance(value, bool) or not isinstance(value, (int, float))
+
+
+def sizing_reasons(row: Mapping[str, Any]) -> list[str]:
+    """Why the estimate could not cost a point, as E2 left it in the row
+    (``e2_breakdown.capex_gaps`` and the like, then ``e2_flags``)."""
+    reasons: list[str] = []
+    breakdown = row.get("e2_breakdown")
+    if isinstance(breakdown, Mapping):
+        for key in ("capex_gaps", "capex_missing", "gaps", "missing"):
+            value = breakdown.get(key)
+            if isinstance(value, Mapping):
+                reasons += [f"{k}: {v}" for k, v in value.items()]
+            elif isinstance(value, (list, tuple)):
+                reasons += [str(v) for v in value]
+            elif isinstance(value, str) and value.strip():
+                reasons.append(value)
+    flags = row.get("e2_flags")
+    if isinstance(flags, Mapping):  # MetricsEngine: {subject: [texts]}, "missing: ..."
+        for text in flags.get("capex_MUSD") or ():
+            if isinstance(text, str) and text.startswith("missing:"):
+                reasons.append(text)
+    elif isinstance(flags, (list, tuple)):
+        for flag in flags:
+            reasons.append(flag if isinstance(flag, str) else json.dumps(flag, sort_keys=True))
+    return reasons or ["the metrics engine gave no CapEx and no reason"]
+
+
+def engine_view(row: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The row the search sees: the row itself, or, for an unsized point, a copy whose
+    stage 1 failed with class ``sizing_failed`` and whose ``costing_failure`` keeps the
+    reasons and E1's own gate status."""
+    if not unsized(row):
+        return row
+    view = copy.deepcopy(dict(row))
+    view["gate"] = {**view["gate"], "status": "failed", "failure_label": SIZING_FAILED}
+    view["costing_failure"] = {
+        "failure_class": SIZING_FAILED,
+        "e1_gate_status": row["gate"]["status"],
+        "reasons": sizing_reasons(row),
+        "rule": "a point the estimate cannot size counts as a failed point "
+        "(Haochen, 1 Dec 2026 20:12)",
+    }
+    return view
+
+
+def unsized_share(rows: Sequence[Mapping[str, Any]]) -> tuple[int, int]:
+    """(unsized search rows, search rows) of the rows the search has seen."""
+    search = [r for r in rows if r.get("origin") in e1.SEARCH_ORIGINS]
+    failed = sum(
+        1
+        for r in search
+        if isinstance(r.get("gate"), Mapping) and r["gate"].get("failure_label") == SIZING_FAILED
+    )
+    return failed, len(search)
+
+
+class _Refused(Exception):
+    """A refusal before HYSYS, with its exit code."""
+
+    def __init__(self, code: int, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+# -- small helpers ------------------------------------------------------------------------
+
+
+def fork_root() -> Path:
+    """The main checkout (FORK) of the repository this code runs from, also from a git
+    worktree: the parent of git's common directory. The marker folder and the protected
+    files are FORK's, one set per machine. Refused (never a silent fallback to the
+    worktree, whose copies would be the wrong files) when git cannot say."""
+    here = pb.repo_root()
+    try:
+        common = subprocess.run(
+            ["git", "-C", str(here), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        common = ""
+    if not common:
+        raise _Refused(EXIT_SETTINGS, "FORK cannot be found through git: pass --fork-root")
+    return Path(common).parent
+
+
+def default_protected(root: Path | None = None) -> tuple[Path, ...]:
+    """Each protected oracle case, found by name exactly once under FORK's ``tools``."""
+    root = Path(root) if root is not None else fork_root()
+    found = []
+    for name in PROTECTED_NAMES:
+        paths = sorted((root / "tools").glob(f"*/results/{name}"))
+        if len(paths) != 1:
+            raise _Refused(
+                EXIT_ERROR,
+                f"light gate: {name} found {len(paths)} times under {root / 'tools'}, "
+                "not once: pass --protected",
+            )
+        found += paths
+    return tuple(found)
+
+
+def default_marker(root: Path | None = None) -> Path:
+    root = Path(root) if root is not None else fork_root()
+    return root / "logs" / "notes_A" / f"{MARKER_PREFIX}A-S1.md"
+
+
+def _sha256(path: Path) -> str:
+    return pb.sha256_file(path)
+
+
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def _override(data: dict, block: str, key: str, value: Any, provenance: str) -> dict:
+    """Set ``<block>.<key>`` (``key`` may be dotted, as ``stopping.hv_window``) in the
+    loaded settings before they are frozen; returns the record of the override."""
+    node: Any = data.get(block, {})
+    parts = key.split(".")
+    for part in parts[:-1]:
+        node = node.get(part) if isinstance(node, dict) else None
+    entry = node.get(parts[-1]) if isinstance(node, dict) else None
+    if not isinstance(entry, dict) or "value" not in entry:
+        raise _Refused(EXIT_SETTINGS, f"the settings have no {block}.{key} to override")
+    before = entry["value"]
+    entry["value"] = value
+    entry["provenance"] = provenance
+    return {"path": f"{block}.{key}", "workbook": before, "launcher": value, "provenance": provenance}
+
+
+def _optimizer_override(
+    data: dict, ranges: Mapping[str, Any], key: str, text: Any
+) -> dict:
+    """One ``--optimizer KEY=VALUE`` override of the search-size settings (a frozen test
+    workbook is never copied and edited): parsed as the workbook's own value is (a whole
+    number stays whole), inside the workbook row's own range, recorded like ``--seed``."""
+    if key == "seed":
+        raise _Refused(EXIT_SETTINGS, "the seed is set with --seed, not --optimizer")
+    node: Any = data.get("optimizer", {})
+    for part in key.split("."):
+        node = node.get(part) if isinstance(node, dict) else None
+    if not isinstance(node, dict) or "value" not in node:
+        raise _Refused(EXIT_SETTINGS, f"--optimizer: the settings have no optimizer.{key}")
+    current = node["value"]
+    try:
+        if isinstance(current, int) and not isinstance(current, bool):
+            number = float(text)
+            if not number.is_integer():
+                raise ValueError(f"{text!r} is not a whole number")
+            value: Any = int(number)
+        else:
+            value = float(text)
+            if not math.isfinite(value):
+                raise ValueError(f"{text!r} is not finite")
+    except (TypeError, ValueError) as error:
+        raise _Refused(EXIT_SETTINGS, f"--optimizer {key}: {error}") from None
+    low, high = ranges.get(f"optimizer.{key}", (None, None))
+    if key != "solve_budget" and (
+        (low is not None and value < low) or (high is not None and value > high)
+    ):
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"--optimizer {key}={value} lies outside the workbook row's range [{low}, {high}]",
+        )
+    return _override(data, "optimizer", key, value, f"launcher:--optimizer {key}")
+
+
+# -- the baseline arms -----------------------------------------------------------------------
+
+
+def design_points(kind: str, spec: SearchSpec, n: int, seed: int) -> list[dict[str, float]]:
+    """``n`` seeded points over the searched variables' bounds, the held ones at
+    ``initial``: uniform (``random``) or a Latin hypercube with one stratum per point
+    (``lhs``)."""
+    if kind not in ("random", "lhs"):
+        raise ValueError(f"no design {kind!r}")
+    searched = [c for c in spec.candidates if c.searched]
+    rng = np.random.Generator(np.random.PCG64(seed))
+    if n <= 0:
+        return []
+    if kind == "random":
+        unit = rng.random((n, len(searched)))
+    else:
+        unit = np.empty((n, len(searched)))
+        for j in range(len(searched)):
+            unit[:, j] = (rng.permutation(n) + rng.random(n)) / n
+    points = []
+    for i in range(n):
+        x = {c.id: float(c.initial) for c in spec.candidates}
+        for j, c in enumerate(searched):
+            x[c.id] = float(c.lower + unit[i, j] * (c.upper - c.lower))
+        points.append(x)
+    return points
+
+
+def baseline_search(
+    evaluate: Callable[[e1.Request], Any],
+    rows: Callable[[], Sequence[Mapping[str, Any]]],
+    *,
+    kind: str,
+    spec: SearchSpec,
+    base_request: e1.Request,
+    budget: int,
+    seed: int,
+) -> str:
+    """The base row, then seeded points (origin ``init``) through the same E1 until its
+    search rows reach ``budget``; returns the stop rule."""
+
+    def count() -> int:
+        return sum(1 for r in rows() if r.get("origin") in e1.SEARCH_ORIGINS)
+
+    try:
+        evaluate(base_request)
+        for x in design_points(kind, spec, budget - 1, seed):
+            if count() >= budget:
+                break
+            evaluate(e1.Request(x=x, origin="init"))
+    except e1.BudgetSpent:
+        pass
+    return STOP_BUDGET if count() >= budget else STOP_DESIGN
+
+
+# -- the light gate (RULES.md section 5) ---------------------------------------------------
+
+
+class LightGate:
+    """The marker and the protected hashes around one HYSYS use."""
+
+    def __init__(
+        self,
+        marker: Path,
+        protected: Sequence[Path],
+        *,
+        stream: str,
+        command: str,
+        deadline: str,
+        echo: Callable[[str], Any] = print,
+        progress_note: Path | None = None,
+    ) -> None:
+        self.marker = Path(marker)
+        self.protected = tuple(Path(p) for p in protected)
+        self.stream = stream
+        self.command = command
+        self.deadline = deadline
+        self.echo = echo
+        self.progress_note = progress_note
+        self.before: dict[str, str] = {}
+        self.written = False
+
+    def foreign_markers(self) -> list[str]:
+        """Every marker in the marker's folder and its ``notes_*`` siblings (RULES.md:
+        no ``logs\\notes_<A|B>\\HYSYS_IN_USE_*.md`` on this machine)."""
+        folder = self.marker.parent
+        folders = {folder}
+        if folder.parent.is_dir():
+            folders |= {p for p in folder.parent.glob("notes_*") if p.is_dir()}
+        return sorted(
+            str(p) for f in folders if f.is_dir() for p in f.glob(f"{MARKER_PREFIX}*.md")
+        )
+
+    def check(self) -> None:
+        """Refuse a foreign marker and a missing protected file; hash the files."""
+        held = self.foreign_markers()
+        if held:
+            raise _Refused(
+                EXIT_ERROR, f"light gate: {', '.join(held)}: another run holds HYSYS"
+            )
+        if not self.protected:
+            raise _Refused(EXIT_ERROR, "light gate: no protected file named")
+        missing = [str(p) for p in self.protected if not p.is_file()]
+        if missing:
+            raise _Refused(EXIT_ERROR, f"light gate: protected file(s) missing: {missing}")
+        self.before = {str(p): _sha256(p) for p in self.protected}
+
+    def write(self, **extra: Any) -> None:
+        self.marker.parent.mkdir(parents=True, exist_ok=True)
+        lines = [
+            f"# HYSYS in use: {self.stream}",
+            "",
+            f"- stream: {self.stream}",
+            f"- account: {os.environ.get('USERNAME', 'unknown')}",
+            f"- command: {self.command}",
+            f"- start: {_now()}",
+            f"- deadline: {self.deadline}",
+            f"- launcher pid: {os.getpid()}",
+            *(f"- {k}: {v}" for k, v in extra.items()),
+            "",
+            "Protected files, SHA-256 before:",
+            *(f"- {p}: {h}" for p, h in self.before.items()),
+            "",
+        ]
+        try:  # an exclusive create: two launchers cannot both hold the marker
+            with open(self.marker, "x", encoding="utf-8") as handle:
+                handle.write("\n".join(lines))
+        except FileExistsError:
+            raise _Refused(
+                EXIT_ERROR, f"light gate: {self.marker} appeared: another run holds HYSYS"
+            ) from None
+        self.written = True
+
+    def add(self, **extra: Any) -> None:
+        if self.written and self.marker.is_file():
+            with open(self.marker, "a", encoding="utf-8") as handle:
+                for k, v in extra.items():
+                    handle.write(f"- {k}: {v}\n")
+
+    def close(self) -> list[str]:
+        """Hash the protected files again, print the comparison, write a STOP line on a
+        change, and remove the marker whatever happens; returns the changed paths. A file
+        that cannot be read now counts as CHANGED (fail-safe)."""
+        changed: list[str] = []
+        try:
+            after = {}
+            for p in self.before:
+                try:
+                    after[p] = _sha256(Path(p))
+                except OSError as error:
+                    after[p] = f"unreadable ({type(error).__name__})"
+            changed = [p for p in self.before if after[p] != self.before[p]]
+            for p in self.before:
+                state = "unchanged" if p not in changed else "CHANGED"
+                self.echo(f"protected {p}: before {self.before[p]} after {after[p]} ({state})")
+            if changed:
+                line = (
+                    f"STOP ({_now()}, launcher): protected file hash changed: {changed}; "
+                    "stop all work and tell Haochen."
+                )
+                self.echo(line)
+                if self.progress_note is not None:
+                    try:
+                        with open(self.progress_note, "a", encoding="utf-8") as handle:
+                            handle.write(f"\n{line}\n")
+                    except OSError as error:
+                        self.echo(f"the STOP line could not be written: {error}")
+        finally:
+            if self.written:
+                try:
+                    self.marker.unlink()
+                except FileNotFoundError:
+                    pass
+                self.written = False
+                self.echo(f"marker removed: {self.marker}")
+        return changed
+
+
+# -- the run -------------------------------------------------------------------------------
+
+
+COSTINGS: tuple[str, ...] = ("screening", "strict")
+"""``--costing``: A-S2's screening estimate by equipment class (the default), or the
+strict engine of before the sprint (``MetricsEngine`` with its strict cost table)."""
+
+
+def _default_engine(
+    settings: Mapping[str, Any],
+    energy_plan: Any,
+    base: pb.PlainBase,
+    *,
+    costing: str = "screening",
+    basis_path: Path | None = None,
+) -> Any:
+    """E2's engine from the frozen settings and the energy plan (brief section 7.4):
+    A-S2's screening factory (``screening_sizing.build_cost_table`` over the plain
+    base's D0 record, then ``MetricsEngine(..., costing_scope="screening")``), or with
+    ``costing="strict"`` the strict engine. Never a silent fallback: a screening engine
+    that is not on this branch is refused. A run resumed in a new process rebuilds the
+    screening engine with the material classes its base row fixed
+    (``basis_path``, A-S2's request under amendment 1, rule 1)."""
+    if costing == "strict":
+        return metrics_engine.MetricsEngine(settings=settings, plan=energy_plan)
+    try:
+        from sketch2sim.optim import screening_sizing  # A-S2's, from the merge on
+    except ImportError:
+        raise _Refused(
+            EXIT_SETTINGS,
+            "the screening CapEx estimate (A-S2's screening_sizing) is not on this "
+            "branch: merge it, or pass --costing strict",
+        ) from None
+    table = screening_sizing.build_cost_table(
+        screening_sizing.units_from_d0(base.d0_record)
+    )
+    resumed: dict[str, Any] = {}
+    if basis_path is not None and Path(basis_path).is_file():
+        stored = json.loads(Path(basis_path).read_text(encoding="utf-8"))
+        resumed["material_classes"] = stored["material_classes"]
+    return metrics_engine.MetricsEngine(
+        settings=settings,
+        plan=energy_plan,
+        cost_table=table,
+        costing_scope="screening",
+        **resumed,
+    )
+
+
+def copy_session(
+    copy_path: Path, sha256: str, log_path: Path | None = None, **options: Any
+) -> Any:
+    """The real ``HysysSession`` that opens only the working copy, after checking its
+    SHA-256 before every open and every reopen of a restart (the M2 driver's
+    ``M2Session.open`` guard), with the session's own log in the run folder.
+    ``options`` go to ``HysysSession`` (tests give the fake's table and dispatch)."""
+    import threading
+
+    from sketch2sim.optim.hysys import HysysSession, SessionError
+
+    copy_path = Path(copy_path).resolve()
+    lock = threading.Lock()
+
+    def log(event: str, fields: dict) -> None:  # the session's timer thread calls it too
+        if log_path is None:
+            return
+        line = json.dumps({"at": _now(), "event": event, **fields}, default=str)
+        with lock, open(log_path, "a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+
+    class CopySession(HysysSession):
+        def open(self, path: Any) -> Any:
+            if Path(path).resolve() != copy_path:
+                raise SessionError(f"asked to open {path}, not the working copy {copy_path}")
+            if pb.sha256_file(copy_path) != sha256:
+                raise SessionError(f"the working copy {copy_path} changed before its open")
+            return super().open(path)
+
+    return CopySession(**{"visible": False, "log": log, **options})
+
+
+def _default_lookup(session: Any, base: pb.PlainBase) -> Any:
+    """The lookup of every evaluation (STRUCTURE.md 3.2): ``base_lookup``, built from the
+    base folder's lookup plan alone."""
+    return base_lookup.case_lookup(session, base.lookup_plan())
+
+
+def _check_engine(engine: Any) -> None:
+    if not callable(engine):
+        raise _Refused(EXIT_SETTINGS, "the metrics engine is not callable")
+    version = getattr(engine, "version", None)
+    if not isinstance(version, str) or not version.strip():
+        raise _Refused(EXIT_SETTINGS, "the metrics engine declares no version")
+    if version in (metrics_engine.SCOPED_VERSION, metrics_engine.FULL_STUDY_VERSION):
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"the metrics engine is the scoped version {version!r}, which E1 admits only "
+            "with an authenticated costing plan of its own; the launcher takes the "
+            "screening or the strict engine",
+        )
+    for name in ("read_plan", "missing_by_objective"):
+        if not hasattr(engine, name):
+            raise _Refused(EXIT_SETTINGS, f"the metrics engine has no {name}")
+
+
+def chain_basis(base: pb.PlainBase) -> dict[str, Any]:
+    """The basis of F2's report for a base made by the chain (brief A-S1, intake, task 5):
+    from its hand-over note and its gate inputs, never from a hand-written file."""
+    note = base.handover or {}
+    choices = [c for c in note.get("choices") or () if isinstance(c, Mapping)]
+    package = next((c.get("value") for c in choices if c.get("what") == "package"), None)
+    return {
+        "label": note.get("label"),
+        "remark": note.get("remark"),
+        "book": note.get("book"),
+        "package": package,
+        "components": list(base.gate_inputs.component_order),
+        "origin_counts": dict(note.get("origin_counts") or {}),
+        "choices": choices,
+    }
+
+
+def science_reads(engine: Any, base: pb.PlainBase) -> dict[str, dict[str, Read]]:
+    """E1's raw read plan, as the M2 driver's science reads build it: every entry of
+    ``engine.read_plan()`` by group and key, plus one bed-outlet temperature per bed of
+    the plain base (``bed_T_out_C``, a group E1 fills from its caller's plan only)."""
+    plan: dict[str, dict[str, Read]] = {}
+    for entry in engine.read_plan():
+        group, key = entry["group"], entry["key"]
+        if key in plan.setdefault(group, {}):
+            raise _Refused(EXIT_SETTINGS, f"the engine reads {group}.{key} twice")
+        plan[group][key] = Read.model_validate(
+            {f: entry[f] for f in ("object", "name", "member", "unit", "components")}
+        )
+    if base.beds:
+        plan["bed_T_out_C"] = {
+            bed.hysys_name: Read(object="stream", name=bed.outlet, member="Temperature", unit="C")
+            for bed in base.beds
+        }
+    return plan
+
+
+# -- the agents behind one seam (brief step 7; amendment 6, A-S1 item 3) ------------------
+
+
+class NotOfRecord(e1.EvaluatorStop):
+    """With the switch for the tries of record: A1, A2 or A3 took its fallback, so the
+    run cannot count; it ends at once (exit 11) and is kept as a step."""
+
+
+@dataclass(frozen=True)
+class AgentHooks:
+    """A1 to A3 behind one seam, so the launcher's wiring is tested with stand-ins and
+    B-S2's modules (A1 to A3, the harness's context and ``summarize``) come with the
+    merge. A1's, A2's and A3's outcomes carry ``source``, ``call_id`` and
+    ``fallback_reason``; the launcher writes no prompt and no DEFAULT rule."""
+
+    context: Callable[[Path, bool], Any]
+    propose_variables: Callable[[Path, Path | None, Any], tuple[Mapping[str, Any], Any]]
+    make_e4_chooser: Callable[[Any], Callable[..., Any]]
+    write_tradeoff: Callable[[Path, Sequence[Mapping[str, Any]], str, Any], Any]
+    summarize: Callable[[Path], Mapping[str, Any]]
+    llm_timeout_s: float
+    pin_deadlines_s: Mapping[str, float]
+
+
+@dataclass(frozen=True)
+class A4Hooks:
+    """A4 behind one seam (stream A-S3): ``make_observer`` takes the keywords of
+    ``monitor.A4Observer``, ``make_drill(after_rows)`` is ``monitor.CrashDrill``,
+    ``make_decider(ctx)`` is ``a4_correction.make_decider``, ``stop_type`` is
+    ``monitor.A4Stop`` (an ``EvaluatorStop`` with ``reason``). The observer goes to
+    ``monitor.guarded_search(..., observer=...)``."""
+
+    make_observer: Callable[..., Any]
+    make_drill: Callable[[int], Any]
+    make_decider: Callable[[Any], Any]
+    stop_type: type
+    events_file: str = "a4_events.jsonl"
+    summary_file: str = "a4_summary.json"
+
+
+A4_COUNTS: tuple[str, ...] = (
+    "triggers",
+    "calls",
+    "a4_wall_s",
+    "decisions_by_source",
+    "decisions_by_action",
+    "fallbacks_by_kind_and_reason",
+    "errors_by_kind",
+    "not_asked",
+    "not_decided",
+    "restarts_by_a4",
+    "restarts_by_g1",
+    "drill",
+)
+"""The counts of ``a4_summary.json`` (format ``a-s3-a4-summary-1``) that
+``paper_summary.json`` carries (A-S3's request 5)."""
+
+
+def default_a4_hooks() -> A4Hooks:
+    """A-S3's observer, crash drill and A4: refused while they are not on this tree (they
+    are not in merge 1; the integration tree holds them)."""
+    names = ("A4Observer", "CrashDrill", "A4Stop")
+    missing = [n for n in names if not hasattr(monitor, n)]
+    if missing:
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"A-S3's A4 observer is not on this tree (monitor lacks {', '.join(missing)}): "
+            "--agents on and --crash-drill-after need it",
+        )
+    try:
+        from sketch2sim.optim.agents import a4_correction
+    except ImportError as error:
+        raise _Refused(
+            EXIT_SETTINGS, f"A-S3's a4_correction is not on this tree ({error})"
+        ) from None
+    return A4Hooks(
+        make_observer=monitor.A4Observer,
+        make_drill=monitor.CrashDrill,
+        make_decider=a4_correction.make_decider,
+        stop_type=monitor.A4Stop,
+        events_file=a4_correction.EVENTS_FILE,
+        summary_file=a4_correction.SUMMARY_FILE,
+    )
+
+
+def a4_counts(search_dir: Path, summary_file: str) -> dict[str, Any] | None:
+    """The counts of ``<search folder>/a4_summary.json`` for ``paper_summary.json``, or
+    None when the run made no A4 summary; an unreadable file is named, never patched."""
+    path = Path(search_dir) / summary_file
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return {"unreadable": f"{type(error).__name__}: {error}"}
+    counts = {k: data.get(k) for k in A4_COUNTS}
+    counts["format"] = data.get("format")
+    counts["file_sha256"] = paper_log.sha256_of(path)
+    return counts
+
+
+def g1_restart_pids(row: Mapping[str, Any]) -> list[int]:
+    """The process ids of G1's restarts in one E1 row (``g1_events``: an event
+    ``restart`` with outcome ``reopened`` and an integer ``pid``)."""
+    events = row.get("g1_events")
+    pids = []
+    for event in events if isinstance(events, list) else ():
+        if not isinstance(event, Mapping):
+            continue
+        pid = event.get("pid")
+        if (
+            event.get("event") == "restart"
+            and event.get("outcome") == "reopened"
+            and isinstance(pid, int)
+            and not isinstance(pid, bool)
+        ):
+            pids.append(pid)
+    return pids
+
+
+def default_agent_hooks() -> AgentHooks:
+    """B-S2's agents and harness: refused while they are not on this tree."""
+    try:
+        from sketch2sim.optim.agents import _harness, a1_variables, a2_strategy, a3_tradeoff
+    except ImportError as error:
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"--agents on: B-S2's agents are not on this tree ({error}); they arrive "
+            "with merge 1",
+        ) from None
+    from sketch2sim import config
+
+    def propose(base_folder: Path, skeleton: Path | None, ctx: Any) -> tuple[Mapping, Any]:
+        inputs = a1_variables.load_base_inputs(base_folder, skeleton)
+        result = a1_variables.propose(inputs, ctx, reader=None)  # base values: see A1
+        return result.variables_json, result.outcome
+
+    def tradeoff(folder: Path, rows: Sequence[Mapping], base_case_id: str, ctx: Any) -> Any:
+        return a3_tradeoff.write_tradeoff(folder, rows, base_case_id, ctx).outcome
+
+    return AgentHooks(
+        context=lambda log_dir, live: _harness.AgentContext(log_dir=log_dir, live=live),
+        propose_variables=propose,
+        make_e4_chooser=a2_strategy.make_e4_chooser,
+        write_tradeoff=tradeoff,
+        summarize=_harness.summarize,
+        llm_timeout_s=float(config.LLM_TIMEOUT),
+        pin_deadlines_s={k: float(v.deadline_s) for k, v in _harness.AGENT_PIN.items()},
+    )
+
+
+def _outcome_record(outcome: Any) -> dict[str, Any]:
+    return {
+        "source": getattr(outcome, "source", None),
+        "call_id": getattr(outcome, "call_id", None),
+        "fallback_reason": getattr(outcome, "fallback_reason", None),
+        "tries": getattr(outcome, "tries", None),
+    }
+
+
+def _summary_line(**fields: Any) -> str:
+    return json.dumps(fields, ensure_ascii=True, default=str)
+
+
+def run(
+    *,
+    base: str | os.PathLike[str],
+    variables: str | os.PathLike[str] | None,
+    workbook: str | os.PathLike[str],
+    run_folder: str | os.PathLike[str],
+    arm: str,
+    seed: int,
+    deadline_min: float,
+    verify_front: bool = False,
+    make_session: Callable[[Path], Any] | None = None,
+    make_engine: Callable[[Mapping[str, Any], Any, pb.PlainBase], Any] | None = None,
+    make_lookup: Callable[[Any, pb.PlainBase], Any] | None = None,
+    clock: Callable[[], float] | None = None,
+    sleep: Callable[[float], None] | None = None,
+    wall: Callable[[], float] | None = None,
+    marker: str | os.PathLike[str] | None = None,
+    protected: Sequence[str | os.PathLike[str]] | None = None,
+    dry_run: bool = False,
+    solve_budget: int | None = None,
+    optimizer: Mapping[str, Any] | None = None,
+    costing: str = "screening",
+    hv_frame: str | os.PathLike[str] | None = None,
+    frame_module: Any = None,
+    fork: str | os.PathLike[str] | None = None,
+    progress_note: str | os.PathLike[str] | None = None,
+    agents: bool = False,
+    live_llm: bool = False,
+    try_of_record: bool = False,
+    agent_hooks: AgentHooks | None = None,
+    crash_drill_after: int | None = None,
+    a4_hooks: A4Hooks | None = None,
+    stream: str = "A-S1",
+    command: str = "run_search.run",
+    echo: Callable[[str], Any] = print,
+) -> int:
+    """Run one search; returns the exit code (module docstring). Every argument after
+    ``verify_front`` is a seam for tests or for the CLI."""
+    clock = clock or time.monotonic
+    sleep = sleep or time.sleep
+    wall = wall or time.monotonic
+    run_folder = Path(run_folder)
+    started = wall()
+    state: dict[str, Any] = {"run_id": None, "search_id": None, "stop_rule": None, "rows": 0}
+
+    def finish(code: int, message: str | None = None) -> int:
+        if message:
+            echo(message)
+        echo(
+            _summary_line(
+                run_id=state["run_id"],
+                arm=arm,
+                seed=seed,
+                search_id=state["search_id"],
+                stop_rule=state["stop_rule"],
+                rows=state["rows"],
+                front=state.get("front"),
+                exit=code,
+            )
+        )
+        return code
+
+    try:
+        return _run(
+            base=Path(base),
+            variables=None if variables is None else Path(variables),
+            workbook=Path(workbook),
+            run_folder=run_folder,
+            arm=arm,
+            seed=seed,
+            deadline_min=deadline_min,
+            verify_front=verify_front,
+            make_session=make_session,
+            make_engine=make_engine
+            or (
+                lambda s, p, b: _default_engine(
+                    s, p, b, costing=costing, basis_path=run_folder / SCREENING_BASIS
+                )
+            ),
+            costing=costing if make_engine is None else "injected",
+            make_lookup=make_lookup or _default_lookup,
+            clock=clock,
+            sleep=sleep,
+            wall=wall,
+            started=started,
+            marker=Path(marker) if marker is not None else None,
+            protected=protected,
+            dry_run=dry_run,
+            solve_budget=solve_budget,
+            optimizer=dict(optimizer or {}),
+            hv_frame=Path(hv_frame) if hv_frame is not None else None,
+            frame_module=frame_module,
+            fork=Path(fork) if fork is not None else None,
+            progress_note=Path(progress_note) if progress_note is not None else None,
+            agents=agents,
+            live_llm=live_llm,
+            try_of_record=try_of_record,
+            agent_hooks=agent_hooks,
+            crash_drill_after=crash_drill_after,
+            a4_hooks=a4_hooks,
+            stream=stream,
+            command=command,
+            echo=echo,
+            state=state,
+            finish=finish,
+        )
+    except _Refused as refusal:
+        return finish(refusal.code, f"refused: {refusal}")
+    except Exception as error:  # noqa: BLE001 - every exit records its end and its line
+        text = f"error exit: launcher: {type(error).__name__}: {error}"
+        folder = state.get("folder")
+        if folder is not None:
+            try:
+                manifest = folder.read_manifest() or {}
+                entry = next(
+                    (e for e in manifest.get("invocations", []) if e.get("run_id") == folder.run_id),
+                    {},
+                )
+                if entry.get("ended") is None:
+                    folder.update_invocation(ended=text)
+            except Exception as problem:  # noqa: BLE001 - the original error is reported
+                echo(f"ended could not be written: {problem}")
+        return finish(EXIT_ERROR, text)
+
+
+def _handle_problems(parsed: Any, plan: pb.LookupPlan) -> list[str]:
+    """Each variable whose handle names an object the plain base's lookup does not
+    serve (checked before HYSYS starts; E1's own words reach the column)."""
+    problems = []
+    for variable in parsed.all_variables():
+        handle = variable.hysys_handle
+        word, name = handle.object, handle.name
+        if word in plan.lookup_names:
+            served = name in plan.lookup_names[word]
+        elif word == "tray_section":
+            served = plan.column is not None and name.split("/", 1)[0] == plan.column
+        elif word == "column_spec":
+            served = plan.column is not None and name == plan.column
+        else:
+            served = False
+        if not served:
+            problems.append(f"{variable.id} ({word} {name!r})")
+    return problems
+
+
+def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief lists it
+    echo, state, finish = a["echo"], a["state"], a["finish"]
+    arm, seed = a["arm"], a["seed"]
+    # 0. the arguments
+    if arm not in ARMS:
+        raise _Refused(EXIT_SETTINGS, f"--arm is one of {', '.join(ARMS)}, not {arm!r}")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise _Refused(EXIT_SETTINGS, f"--seed is a whole number of at least 0, not {seed!r}")
+    deadline_min = a["deadline_min"]
+    if not (isinstance(deadline_min, (int, float)) and math.isfinite(deadline_min) and deadline_min > 0):
+        raise _Refused(EXIT_SETTINGS, "--deadline-min is a number of minutes above 0")
+    if a["costing"] not in (*COSTINGS, "injected"):
+        raise _Refused(EXIT_SETTINGS, f"--costing is one of {', '.join(COSTINGS)}")
+    agents = bool(a["agents"])
+    if a["live_llm"] and not agents:
+        raise _Refused(EXIT_SETTINGS, "--live-llm needs --agents on")
+    if a["try_of_record"] and not agents:
+        raise _Refused(EXIT_SETTINGS, "--try-of-record needs --agents on")
+    if a["variables"] is None and not agents:  # A1 proposes them (amendment 3, item 2)
+        raise _Refused(EXIT_SETTINGS, "--variables is required with --agents off")
+    hooks: AgentHooks | None = None
+    if agents:
+        hooks = a["agent_hooks"] or default_agent_hooks()
+        if a["live_llm"]:
+            longest = max(hooks.pin_deadlines_s.values())
+            if hooks.llm_timeout_s > longest:
+                raise _Refused(
+                    EXIT_SETTINGS,
+                    f"--live-llm: the client's time limit ({hooks.llm_timeout_s:g} s) is "
+                    f"longer than the pin's longest deadline ({longest:g} s): set "
+                    f"{LLM_TIMEOUT_ENV}={longest:g} in the shell and start again",
+                )
+        if a["arm"] == "engine" and "e4_chooser" not in inspect.signature(engine_search).parameters:
+            raise _Refused(
+                EXIT_SETTINGS,
+                "--agents on: the engine on this tree takes no e4_chooser (A-S3's hook "
+                "arrives with merge 1)",
+            )
+    drill_after = a["crash_drill_after"]
+    if drill_after is not None and (
+        isinstance(drill_after, bool) or not isinstance(drill_after, int) or drill_after < 1
+    ):
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"--crash-drill-after is a whole number of at least 1, not {drill_after!r}",
+        )
+    a4: A4Hooks | None = None
+    if agents or drill_after is not None:  # A4 decides; the drill runs in its observer
+        a4 = a["a4_hooks"] or default_a4_hooks()
+        if "observer" not in inspect.signature(monitor.guarded_search).parameters:
+            raise _Refused(
+                EXIT_SETTINGS,
+                "monitor.guarded_search on this tree takes no observer (A-S3's A4 "
+                "observer is not on this tree)",
+            )
+    fork = a["fork"] or fork_root()
+    marker = a["marker"] or default_marker(fork)
+    held = LightGate(marker, (), stream="", command="", deadline="").foreign_markers()
+    if held:  # before C0 writes anything into the run folder
+        raise _Refused(EXIT_ERROR, f"light gate: {', '.join(held)}: another run holds HYSYS")
+
+    # 1. the plain base and the run folder's name
+    try:
+        base = pb.check_folder(a["base"])
+        image = base.check_image(fork)
+    except pb.PlainBaseError as error:
+        raise _Refused(EXIT_BASE, f"plain base: {error}") from None
+    if drill_after is not None and base.kind == "test":
+        raise _Refused(
+            EXIT_SETTINGS,
+            "--crash-drill-after: the crash drill is never part of a test's run (the "
+            "plain base is of kind test)",
+        )
+    run_folder: Path = a["run_folder"]
+    try:
+        pb.check_run_name(run_folder.name, "the run folder's name")
+    except pb.PlainBaseError as error:
+        raise _Refused(EXIT_RUN_FOLDER, str(error)) from None
+
+    # the settings workbook and the launcher's overrides, read and checked before A1 (so
+    # that a refused workbook or drill row costs no model call) and before C0 writes
+    try:
+        loaded = load_settings(a["workbook"])
+    except SettingsError as error:
+        raise _Refused(EXIT_SETTINGS, f"settings: {error}") from None
+    data = copy.deepcopy(loaded.data)
+    overrides = [
+        _override(data, "run", "run_name", run_folder.name, "launcher:--run-folder"),
+        _override(data, "optimizer", "seed", seed, "launcher:--seed"),
+    ]
+    budget = a["solve_budget"]
+    if budget is not None:
+        if isinstance(budget, bool) or not isinstance(budget, int) or budget < 1:
+            raise _Refused(EXIT_SETTINGS, f"--solve-budget is a whole number of at least 1, not {budget!r}")
+        # outside the search identity (settings.loader.SEARCH_IDENTITY_EXCLUDED), as
+        # run.run_name is; C0's row minimum (10) is for searches, not the milestone
+        # checks of one and five evaluations (brief section 5)
+        overrides.append(
+            _override(data, "optimizer", "solve_budget", budget, "launcher:--solve-budget")
+        )
+    for key, text in (a["optimizer"] or {}).items():
+        if key == "solve_budget" and budget is not None:
+            raise _Refused(EXIT_SETTINGS, "solve_budget given by --solve-budget and --optimizer")
+        overrides.append(_optimizer_override(data, loaded.ranges, key, text))
+    try:  # the engine's own checks of the optimizer block, before anything is written
+        early = optimizer_settings(data)
+    except ValueError as error:
+        raise _Refused(EXIT_SETTINGS, f"optimizer settings: {error}") from None
+    if drill_after is not None and drill_after >= early.solve_budget:
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"--crash-drill-after {drill_after}: at or past the solve budget "
+            f"({early.solve_budget}), so the drill would never run",
+        )
+
+    # A1, once per run folder, before the variables are parsed: the --variables file is
+    # its skeleton; the written <run folder>/variables.json is what the search uses, and
+    # a resume reuses it without calling A1 again
+    ctx = None
+    if hooks is not None:
+        ctx = hooks.context(run_folder / AGENTS_DIR, bool(a["live_llm"]))
+        written = run_folder / "variables.json"
+        if written.exists():
+            state["agents"] = {"A1": {"source": "reused", "file": str(written)}}
+        else:
+            (run_folder / AGENTS_DIR).mkdir(parents=True, exist_ok=True)
+            try:
+                proposed, outcome = hooks.propose_variables(base.folder, a["variables"], ctx)
+            except ValueError as error:  # A1's own refusal of its inputs, before any call
+                raise _Refused(EXIT_SETTINGS, f"A1: {error}") from None
+            write_json_atomic(written, proposed)
+            skeleton = a["variables"]
+            state["agents"] = {
+                "A1": {
+                    **_outcome_record(outcome),
+                    "skeleton": None if skeleton is None else str(skeleton),
+                    "skeleton_sha256": None if skeleton is None else _sha256(skeleton),
+                }
+            }
+            if a["try_of_record"] and getattr(outcome, "source", None) != "llm":
+                raise _Refused(
+                    EXIT_NOT_OF_RECORD,
+                    "try of record: A1 took its fallback "
+                    f"({getattr(outcome, 'fallback_reason', None)}); the run is a step",
+                )
+        a["variables"] = written
+
+    # the variables (the file the search uses)
+    try:
+        variables_bytes = a["variables"].read_bytes()
+        variables_json = json.loads(variables_bytes.decode("utf-8"))
+        parsed = parse_variables(variables_json)
+        check_ready_for_search(parsed)
+        problems = check_bounds(parsed)
+        if problems:
+            raise VariablesError(list(problems))
+        spec = SearchSpec.from_variables(parsed)
+    except (OSError, ValueError, VariablesError, SpaceError) as error:
+        raise _Refused(EXIT_SETTINGS, f"variables: {error}") from None
+    try:
+        areas = base.bed_areas_m2(parsed)
+        voids = base.bed_void_fractions(parsed)
+        flows = base.reference_flows_kgmole_h(parsed)
+    except pb.PlainBaseError as error:
+        raise _Refused(EXIT_BASE, f"plain base against the variables: {error}") from None
+    unserved = _handle_problems(parsed, base.lookup_plan())
+    if unserved:
+        raise _Refused(
+            EXIT_SETTINGS,
+            "variables whose handle the plain base's lookup does not serve: "
+            + ", ".join(unserved),
+        )
+
+    # 2. C0 with the launcher's overrides (read and checked above, before A1)
+    drill_plan = None
+    if drill_after is not None:
+        # the base row, then (engine arm) the Morris rows: r x (d + 1) for d searched
+        morris = early.morris_r * (len(spec.searched) + 1) if arm == "engine" else 0
+        low, high = early.solve_budget // 3, (2 * early.solve_budget) // 3
+        drill_plan = {
+            "after_rows": drill_after,
+            "budget": early.solve_budget,
+            "base_rows": 1,
+            "morris_rows": morris,
+            "after_base_and_morris": drill_after > 1 + morris,
+            "middle_third": [low + 1, high],
+            "in_middle_third": low < drill_after <= high,
+        }
+        echo(
+            f"crash drill: after search row {drill_after} of a budget of "
+            f"{early.solve_budget}; the base row is row 1 and the Morris rows end at row "
+            f"{1 + morris}; A4's check wants the drill after them and in rows "
+            f"{low + 1} to {high}"
+        )
+        if not (drill_plan["after_base_and_morris"] and drill_plan["in_middle_third"]):
+            echo(
+                "note: this drill row fails line 1 of A4's check (fine for a smoke, not "
+                "for a run of record)"
+            )
+    state["overrides"] = overrides
+    loaded = dataclasses.replace(loaded, data=data)
+    folder = RunFolder(run_folder.parent, run_folder.name)
+    try:
+        inputs = folder.check_inputs(image)
+        folder.begin_invocation(
+            inputs=inputs,
+            workbook_bytes=loaded.workbook_bytes,
+            workbook_sha256=loaded.workbook_sha256,
+            loader_version=loaded.data["loader_version"],
+        )
+    except RunFolderError as error:
+        raise _Refused(EXIT_RUN_FOLDER, f"run folder: {error}") from None
+    state["run_id"] = run_id = folder.run_id
+    state["folder"] = folder
+    if loaded.blank_required:
+        folder.update_invocation(
+            ended="stop: blank required workbook rows", blank_required=loaded.blank_required
+        )
+        raise _Refused(EXIT_BLANK, f"blank required rows: {loaded.blank_required}")
+    try:
+        frozen = freeze_settings(loaded, folder)
+    except BlankRequiredRows as error:
+        folder.update_invocation(ended=f"stop: {error}")
+        raise _Refused(EXIT_BLANK, str(error)) from None
+    except RunFolderError as error:
+        raise _Refused(EXIT_RUN_FOLDER, f"run folder: {error}") from None
+    settings = frozen.data
+    commit, dirty = pb.code_identity()
+
+    def stop(code: int, message: str) -> int:
+        folder.update_invocation(ended=f"stop: {message}")
+        return finish(code, f"refused: {message}")
+
+    variables_sha256 = _sha256(a["variables"])
+    folder.update_invocation(
+        launcher={
+            "arm": arm,
+            "seed": seed,
+            "overrides": overrides,
+            "code_commit": commit,
+            "code_dirty": dirty,
+            "launcher_version": LAUNCHER_VERSION,
+            "plain_base": str(base.folder),
+            "plain_base_sha256": base.index_sha256,
+            "base_sha256": base.base_sha256,
+            "workbook": str(a["workbook"]),
+            "workbook_sha256": loaded.workbook_sha256,  # link 13 of the hash chain
+            "variables": str(a["variables"]),
+            "variables_sha256": variables_sha256,
+            "deadline_min": deadline_min,
+            "verify_front": a["verify_front"],
+            "costing": a["costing"],
+            "dry_run": a["dry_run"],
+            "agents": agents,
+            "live_llm": bool(a["live_llm"]),
+            "try_of_record": bool(a["try_of_record"]),
+            "agent_outcomes": state.get("agents"),
+            "a4_observer": a4 is not None,
+            "crash_drill": drill_plan,
+            "command": a["command"],
+            "marker": str(marker),
+        }
+    )
+
+    # 3. the working copy of base.hsc
+    work = folder.path / WORK_DIR / run_id
+    work.mkdir(parents=True, exist_ok=False)
+    copy_path = work / pb.BASE_FILE
+    before = _sha256(base.base_path)
+    shutil.copyfile(base.base_path, copy_path)
+    copied, after = _sha256(copy_path), _sha256(base.base_path)
+    if not before == copied == after == base.base_sha256:
+        return stop(EXIT_BASE, f"base.hsc changed around its copy ({before}, {copied}, {after})")
+
+    # 4. E2's engine and the science reads
+    gate_inputs = base.gate_inputs
+    try:
+        energy_plan = metrics_engine.plan_from_manifest(
+            base.manifest,
+            product=gate_inputs.product.component,
+            components=gate_inputs.component_order,
+            molecular_weights=gate_inputs.molecular_weights,
+            feeds=base.feed_materials,
+            credited_streams=base.credited_stream_ids,
+        )
+        engine = a["make_engine"](settings, energy_plan, base)
+        _check_engine(engine)
+        reads = science_reads(engine, base)
+    except _Refused as refusal:
+        return stop(refusal.code, str(refusal))
+    except Exception as error:  # noqa: BLE001 - recorded, then refused
+        return stop(EXIT_SETTINGS, f"the metrics engine: {error}")
+
+    # 5. the search folder and the attribution
+    identity = e1.search_identity(base.manifest_sha256, parsed, settings)
+    state["search_id"] = search_id = identity.search_id
+    search_dir = folder.path / "search" / search_id
+    search_dir.mkdir(parents=True, exist_ok=True)
+    stored = search_dir / "variables.json"
+    if stored.exists():
+        earlier = json.loads(stored.read_text(encoding="utf-8"))
+        if e1.search_identity(base.manifest_sha256, earlier, settings) != identity:
+            return stop(EXIT_RUN_FOLDER, f"{stored} is not this search's variables")
+    else:
+        write_json_atomic(stored, parsed.as_json())
+    opts = optimizer_settings(settings)
+    # The arm, the seed and the base are pinned to the search folder at first use: the
+    # search identity does not hold the arm, and a resume under another arm or base
+    # would mix rows (an LHS design also depends on its budget).
+    pin = {
+        "arm": arm,
+        "seed": seed,
+        "base_sha256": base.base_sha256,
+        "plain_base_sha256": base.index_sha256,
+        "lhs_budget": opts.solve_budget if arm == "lhs" else None,
+    }
+    pinned = search_dir / "launcher_search.json"
+    if pinned.exists():
+        earlier = json.loads(pinned.read_text(encoding="utf-8"))
+        if earlier != pin:
+            return stop(
+                EXIT_RUN_FOLDER,
+                f"this search folder was run with {earlier}, not {pin}: use another run folder",
+            )
+    else:
+        write_json_atomic(pinned, pin)
+    base_case_id = f"{base.case_name}-{base.base_sha256[:16]}"
+    folder.update_invocation(
+        base_case_id=base_case_id,
+        search_id=search_id,
+        manifest_sha256=identity.manifest_sha256,
+        settings_identity_sha256=identity.settings_identity_sha256,
+    )
+    deadline_at = a["started"] + 60.0 * deadline_min
+    deadline_text = (
+        dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=deadline_min)
+    ).isoformat(timespec="seconds")
+    timeout_s = float(settings["optimizer"]["eval_timeout_s"]["value"])
+    # E1 checks no wall deadline inside one evaluation: its own limits bound the overrun
+    # (eval_timeout_s with one retry, then up to three restarts at the session's start,
+    # open, quit and kill limits of 300, 120, 90 and 30 s)
+    overrun_min = (2.0 * timeout_s + 3 * (300 + 120 + 90 + 30)) / 60.0
+
+    # the engine's named gaps refuse before any HYSYS start (the engine's own check)
+    missing = engine.missing_by_objective
+    named = [k for k in paper_log.OBJECTIVES if isinstance(missing, Mapping) and missing.get(k)]
+    if arm == "engine" and named:
+        text = "; ".join(f"{k}: {', '.join(map(str, missing[k]))}" for k in named)
+        folder.update_invocation(
+            ended=f"error exit: objective_missing: ObjectiveMissing before any solve: {text}"
+        )
+        return finish(EXIT_ERROR, f"error exit: ObjectiveMissing before any solve: {text}")
+
+    # the light gate's checks
+    try:
+        protected = (
+            tuple(Path(p) for p in a["protected"])
+            if a["protected"] is not None
+            else default_protected(fork)
+        )
+        light = LightGate(
+            marker,
+            protected,
+            stream=a["stream"],
+            command=a["command"],
+            deadline=f"{deadline_text} (one evaluation may overrun it by up to about "
+            f"{overrun_min:.0f} min: E1's own limits)",
+            echo=echo,
+            progress_note=a["progress_note"],
+        )
+        light.check()
+    except _Refused as refusal:
+        return stop(refusal.code, str(refusal))
+    if a["dry_run"]:
+        light.write(run_folder=folder.path, run_id=run_id, arm=arm, seed=seed, dry_run=True)
+        echo(f"marker written: {light.marker}")
+        if light.close():
+            return stop(EXIT_ERROR, "STOP: a protected file changed during the dry run")
+        folder.update_invocation(ended="dry run: every check passed; no HYSYS started")
+        return finish(EXIT_DONE, "dry run: every check passed; no HYSYS started")
+
+    facts = paper_log.RunFacts(
+        seed=seed,
+        arm=arm,
+        code_commit=commit,
+        code_dirty=dirty,
+        settings_sha256=settings["sha256"],
+        settings_identity_sha256=identity.settings_identity_sha256,
+        variables_sha256=variables_sha256,
+        base_sha256=base.base_sha256,
+        plain_base_sha256=base.index_sha256,
+        launcher_version=LAUNCHER_VERSION,
+    )
+    wall = a["wall"]
+    papers: dict[str, paper_log.PaperLedger] = {}
+
+    def paper_ledger() -> paper_log.PaperLedger:
+        """Opened once E1 holds the search folder's lock (it may cut a torn last line)."""
+        if "paper" not in papers:
+            papers["paper"] = paper_log.PaperLedger(
+                search_dir, facts, spec.required_slacks or (), wall=wall
+            )
+        return papers["paper"]
+
+    make_session = a["make_session"] or (
+        lambda path: copy_session(path, base.base_sha256, work / "session_log.jsonl")
+    )
+    views: dict[int, Mapping[str, Any]] = {}
+    noted_pids: set[int] = set()
+
+    def note_pid(pid: Any) -> None:
+        """Each process id of the run's own HYSYS goes into the marker once: the first
+        start, G1's restarts after a crash, A4's restarts (the observer's ``on_restart``)."""
+        if isinstance(pid, int) and not isinstance(pid, bool) and pid not in noted_pids:
+            noted_pids.add(pid)
+            light.add(hysys_pid=pid)
+
+    def view(row: Mapping[str, Any]) -> Mapping[str, Any]:
+        """``engine_view``, once per eval_id (a ledger row never changes)."""
+        if not unsized(row):
+            return row
+        if row["eval_id"] not in views:
+            views[row["eval_id"]] = engine_view(row)
+        return views[row["eval_id"]]
+
+    module = a["frame_module"] if a["frame_module"] is not None else paper_log.load_frame_module()
+    frame_path = a["hv_frame"] if a["hv_frame"] is not None else folder.path / FRAME_FILE
+    basis_path = folder.path / SCREENING_BASIS
+    based: dict[str, bool] = {}
+
+    def after_base(row: Mapping[str, Any]) -> None:
+        """Once per run, at the first base row (paid or served): the screening basis is
+        written once; without ``--hv-frame`` the frame file is made from this row."""
+        if based:
+            return
+        based["done"] = True
+        failed = isinstance(row.get("gate"), Mapping) and (
+            row["gate"].get("failure_label") == SIZING_FAILED
+        )
+        if a["hv_frame"] is None and failed:
+            raise BaseUnsized(
+                "the base row could not be costed, so no hypervolume frame can be made "
+                "from it: ask Haochen"
+            )
+        if a["costing"] == "screening" and not basis_path.exists():
+            from sketch2sim.optim import screening_sizing  # A-S2's (the engine needs it)
+
+            screening_sizing.write_screening_basis(basis_path, engine)
+        if a["hv_frame"] is None and not frame_path.exists() and module is not None:
+            try:
+                module.write_frame(frame_path, module.fixed_frame(row["metrics"]))
+            except ValueError as error:  # hv_frame's FrameError: never patched
+                raise BaseUnsized(
+                    f"no hypervolume frame from the base row ({error}): ask Haochen"
+                ) from None
+
+    def a2_chooser(inner: Callable[..., Any]) -> Callable[..., Any]:
+        """A2's chooser, its source kept for the record; with the switch for tries of
+        record a fallback ends the run at once (amendment 6, A-S1 item 3)."""
+
+        def chooser(result: Any, chosen_spec: Any) -> Any:
+            e4 = inner(result, chosen_spec)
+            source = getattr(e4, "source", None)
+            state.setdefault("agents", {})["A2"] = {
+                "source": source,
+                "rules": dict(getattr(e4, "rules", None) or {}),
+            }
+            if a["try_of_record"] and source != "llm":
+                raise NotOfRecord(
+                    f"try of record: A2 took its fallback (source {source!r}); the run is a step"
+                )
+            return e4
+
+        return chooser
+
+    def with_paper(search: Callable[..., Any]) -> Callable[..., Any]:
+        def call(evaluate: Callable[[e1.Request], Any], rows: Callable[[], Any], **kwargs: Any) -> Any:
+            def seen() -> list[Mapping[str, Any]]:
+                return [view(r) for r in rows()]
+
+            def timed(request: e1.Request) -> Any:
+                if wall() >= deadline_at:
+                    raise DeadlineReached(
+                        f"the wall deadline of {deadline_min} min is reached"
+                    )
+                t0 = wall()
+                result = evaluate(request)
+                row = view(result.row)
+                if not result.served:
+                    for pid in g1_restart_pids(result.row):
+                        note_pid(pid)
+                    paper_ledger().record(row, seen(), wall_s=wall() - t0)
+                if request.origin == "base":
+                    after_base(row)
+                failed, total = unsized_share(seen())
+                if total >= SIZING_STOP_MIN_ROWS and failed > SIZING_STOP_SHARE * total:
+                    raise TooManyUnsized(
+                        f"{failed} of {total} search rows could not be costed (more "
+                        "than one in ten): ask Haochen"
+                    )
+                return result if row is result.row else dataclasses.replace(result, row=row)
+
+            return search(timed, seen, **kwargs)
+
+        return call
+
+    def build(session: Any) -> e1.Evaluator:
+        return e1.Evaluator(
+            session=session,
+            lookup=a["make_lookup"](session, base),
+            base_case_path=copy_path,
+            search_folder=search_dir,
+            variables=parsed,
+            inputs=gate_inputs,
+            settings=settings,
+            run_id=run_id,
+            base_case_id=base_case_id,
+            manifest_sha256=base.manifest_sha256,
+            search_settings=base.search_settings(),
+            reporting_settings=base.reporting_settings(),
+            bed_areas_m2=areas,
+            bed_void_fractions=voids,
+            reference_flows_kgmole_h=flows,
+            raw_reads=reads,
+            utilities={s.key: s.utility for s in energy_plan.energy_streams},
+            metrics_engine=engine,
+            ladder=recovery.Ladder(hysys_gone=lambda: session.app is None, clock=a["clock"]),
+            clock=a["clock"],
+            sleep=a["sleep"],
+        )
+
+    def start(guard: monitor.Guard) -> Any:
+        session = make_session(copy_path)
+        guard.register(session=session)
+        session.start()
+        note_pid(getattr(session, "own_pid", None))
+        return session
+
+    def observe(session: Any, evaluator: Any) -> dict[str, Any]:
+        """A4's observer for ``guarded_search`` (A-S3's request 1), or nothing: without
+        ``--agents on`` and ``--crash-drill-after`` no observer is made at all. With the
+        agents off, A4 is not asked (each trigger is logged) and the drill still runs."""
+        if a4 is None:
+            return {}
+        observer = a4.make_observer(
+            session=session,
+            evaluator=evaluator,
+            events_path=search_dir / a4.events_file,
+            decide=a4.make_decider(ctx) if hooks is not None else None,
+            view=view,
+            drill=a4.make_drill(drill_after) if drill_after is not None else None,
+            on_restart=note_pid,
+            stop_on_fallback=bool(a["try_of_record"]),
+            variables=parsed,
+            solve_budget=opts.solve_budget,
+        )
+        return {"observer": observer}
+
+    # 6-7. the guard, the session, E1 and the search
+    light.write(run_folder=folder.path, run_id=run_id, arm=arm, seed=seed)
+    a4_stop: tuple[type, ...] = (a4.stop_type,) if a4 is not None else ()
+    code, message = EXIT_DONE, None
+    try:
+        try:
+            with monitor.error_exit(folder) as guard:
+                session = start(guard)
+                evaluator = build(session)
+                guard.register(evaluator=evaluator)
+                paper_ledger()  # E1 holds the folder's lock now
+                if evaluator.search_identity != identity:
+                    raise e1.EvaluatorError("E1 verified a different search identity")
+                # A4's observer wraps E1's evaluate inside guarded_search; the paper's
+                # wrapper (with_paper) stays outside it
+                observed = observe(session, evaluator)
+                if arm == "engine":
+                    chooser_kwargs: dict[str, Any] = {}
+                    if hooks is not None:  # A2 through A-S3's e4_chooser
+                        chooser_kwargs["e4_chooser"] = a2_chooser(hooks.make_e4_chooser(ctx))
+                    result = monitor.guarded_search(
+                        guard,
+                        evaluator,
+                        with_paper(engine_search),
+                        **observed,
+                        base_case_id=base_case_id,
+                        spec=spec,
+                        settings=opts,
+                        record=SearchRecord(search_dir),
+                        search_id=search_id,
+                        search_identity=identity,
+                        settings_sha256=settings["sha256"],
+                        missing=engine.missing_by_objective,
+                        **chooser_kwargs,
+                    )
+                    state["stop_rule"] = result.stop_rule
+                else:
+                    state["stop_rule"] = monitor.guarded_search(
+                        guard,
+                        evaluator,
+                        with_paper(baseline_search),
+                        **observed,
+                        kind=arm,
+                        spec=spec,
+                        base_request=evaluator.base_request(),
+                        budget=opts.solve_budget,
+                        seed=seed,
+                    )
+        except DeadlineReached as reached:
+            code, message = EXIT_DEADLINE, f"deadline: {reached} (resumable: run the same command)"
+            folder.update_invocation(ended=f"stop: wall deadline reached ({deadline_min} min); resumable")
+        except AskHaochen as stopped:
+            code, message = EXIT_ASK, f"stop: {stopped}"
+            folder.update_invocation(ended=f"stop: {stopped}")
+        except NotOfRecord as stopped:
+            code, message = EXIT_NOT_OF_RECORD, f"stop: {stopped}"
+            folder.update_invocation(ended=f"stop: {stopped}")
+        except a4_stop as stopped:  # A4's stop (A-S3's request 2); () catches nothing
+            reason = getattr(stopped, "reason", None) or str(stopped)
+            code, message = EXIT_A4_STOP, f"stop: A4: {reason}; resumable"
+            folder.update_invocation(ended=message)
+        except monitor.ErrorExit as error:
+            code, message = EXIT_ERROR, f"error exit: {error.kind}: {error.message}"
+        # 9. F1/F2 for the engine arm, with or without a cold verification
+        if code == EXIT_DONE and arm == "engine":
+            from sketch2sim.optim.pareto_run import finish_nominal_search
+
+            f1_error: Exception | None = None
+            outcome = None
+            try:
+                if a["verify_front"] and wall() >= deadline_at:
+                    # no second HYSYS after the deadline: rerun with --verify-front
+                    code = EXIT_DEADLINE
+                    message = (
+                        "deadline: the cold verification was not started (the wall "
+                        "deadline is reached; rerun the same command)"
+                    )
+                    folder.update_invocation(
+                        ended="stop: wall deadline reached before the cold verification; resumable"
+                    )
+                elif a["verify_front"]:
+                    with monitor.error_exit(folder) as guard:
+                        checker = build(start(guard))
+                        guard.register(evaluator=checker)
+                        try:
+                            outcome = finish_nominal_search(
+                                search_dir, run_id=run_id, evaluator=checker
+                            )
+                        except (ValueError, OSError, RunFolderError) as error:
+                            f1_error = error  # not a HYSYS error: the guard ends normally
+                else:
+                    outcome = finish_nominal_search(search_dir, run_id=run_id)
+            except monitor.ErrorExit as error:
+                code, message = EXIT_ERROR, f"error exit in F1: {error.kind}: {error.message}"
+            except (ValueError, OSError, RunFolderError) as error:
+                f1_error = error
+            chain_report = chain_error = None
+            if (
+                outcome is not None
+                and outcome.report is None
+                and outcome.delivery is not None
+                and base.handover is not None
+            ):  # F2 on a base made by the chain, without the two hand-written files
+                try:
+                    chain_report = nominal_report.write_chain_report(
+                        search_dir,
+                        outcome.verification,
+                        outcome.delivery,
+                        settings=settings,
+                        variables=json.loads(
+                            (search_dir / "variables.json").read_text(encoding="utf-8")
+                        ),
+                        basis=chain_basis(base),
+                    )
+                    outcome = dataclasses.replace(outcome, report=chain_report)
+                except (ValueError, OSError) as error:  # named in the JSON line
+                    chain_error = f"{type(error).__name__}: {error}"
+            if outcome is not None:
+                state["front"] = {
+                    "verification": outcome.verification.status,
+                    "verified_points": len(outcome.verification.front),
+                    "finished": outcome.finished,
+                    "notes": list(outcome.source_notes),
+                }
+                if chain_report is not None or chain_error is not None:
+                    state["front"]["report"] = (
+                        "chain" if chain_report is not None else f"chain report failed: {chain_error}"
+                    )
+            if f1_error is not None:
+                state["front"] = {"verification": None, "error": str(f1_error)}
+                code = EXIT_F1
+                message = f"the search is stored; F1/F2 did not finish: {f1_error}"
+                folder.update_invocation(ended=f"stop: F1/F2 failed: {f1_error}")
+            # A3 after F1, once per search folder (also when the same command runs again
+            # on a finished folder that holds no A3 record)
+            if hooks is not None and outcome is not None and code == EXIT_DONE:
+                if (search_dir / "a3_tradeoff.json").exists():
+                    state.setdefault("agents", {})["A3"] = {"source": "stored"}
+                else:
+                    try:
+                        a3 = hooks.write_tradeoff(
+                            search_dir, e1.Ledger(search_dir).rows, base_case_id, ctx
+                        )
+                    except ValueError as error:  # A3's own refusal (no verified point)
+                        state.setdefault("agents", {})["A3"] = {"not_run": str(error)}
+                    else:
+                        state.setdefault("agents", {})["A3"] = _outcome_record(a3)
+                        if a["try_of_record"] and getattr(a3, "source", None) != "llm":
+                            code, message = (
+                                EXIT_NOT_OF_RECORD,
+                                "stop: try of record: A3 took its fallback; the run is a step",
+                            )
+                            folder.update_invocation(ended=message)
+    finally:
+        changed = light.close()
+    if changed:
+        code, message = EXIT_ERROR, f"STOP: protected file hash changed: {changed}"
+
+    # the paper records, for every arm and every exit
+    rows = [view(r) for r in e1.Ledger(search_dir).rows]
+    state["rows"] = sum(1 for r in rows if r.get("origin") in e1.SEARCH_ORIGINS)
+    paper = paper_ledger()
+    paper.reconcile(rows)
+    lines = paper.ordered(rows)
+    hv_note = None
+    try:
+        drawn = paper_log.hv_curve(search_dir, lines, frame_path, module)
+    except Exception as error:  # noqa: BLE001 - FrameError and the like: recorded, never patched
+        drawn, hv_note = None, f"hv_frame refused: {error}"
+    curve, frame_sha256 = drawn if drawn is not None else (None, None)
+    if drawn is None and hv_note is None:
+        hv_note = (
+            "no hv_frame module on this branch"
+            if module is None
+            else f"no frame file at {frame_path}"
+        )
+    search_lines = [x for x in lines if x.get("eval_index") is not None]
+    feasible = sum(1 for x in search_lines if x["feasible"] and x["converged"])
+    unsized_rows = sum(1 for x in search_lines if x["failure_class"] == SIZING_FAILED)
+    summary = {
+        "arm": arm,
+        "seed": seed,
+        "run_id": run_id,
+        "search_id": search_id,
+        "budget": opts.solve_budget,
+        "rows": state["rows"],
+        "checks": sum(1 for r in rows if r.get("origin") in e1.CHECK_ORIGINS),
+        "stop_rule": state["stop_rule"],
+        "wall_s": wall() - a["started"],
+        "restarts": sum(x["restarts"] for x in lines),
+        "feasible": feasible,
+        "feasible_share": (feasible / len(search_lines)) if search_lines else None,
+        "sizing_failed": unsized_rows,
+        "sizing_failed_share": (unsized_rows / len(search_lines)) if search_lines else None,
+        "final_hv": curve[-1][1] if curve else None,
+        "front_size": paper_log.front_size(lines),
+        "front": state.get("front"),
+        "objective_labels": dict(paper_log.OBJECTIVE_LABELS),
+        "overrides": state.get("overrides"),
+        "costing": a["costing"],
+        "engine_version": engine.version,
+        "engine_configuration_sha256": getattr(engine, "configuration_sha256", None),
+        "hv_frame": str(frame_path) if frame_path.is_file() else None,
+        "hv_frame_written_by_this_run_folder": a["hv_frame"] is None,
+        "hv_frame_sha256": frame_sha256,
+        "hv_frame_file_sha256": paper_log.sha256_of(frame_path),
+        "screening_basis_sha256": paper_log.sha256_of(basis_path),
+        "hv_note": hv_note,
+        "exit": code,
+        "launcher_version": LAUNCHER_VERSION,
+        "code_commit": commit,
+        "code_dirty": dirty,
+    }
+    if hooks is not None:  # the counts of every agent call (B-S2's summarize)
+        counts = hooks.summarize(run_folder / AGENTS_DIR)
+        write_json_atomic(run_folder / AGENTS_DIR / SUMMARY_FILE, counts)
+        summary["agents"] = {"outcomes": state.get("agents"), "summary": counts}
+    summary["crash_drill"] = drill_plan
+    summary["light_gate"] = {  # for the check command's item 7
+        "marker": str(light.marker),
+        "marker_removed": not light.marker.exists(),
+        "protected_before": dict(light.before),
+        "changed": list(changed),
+    }
+    if a4 is not None:  # the counts of a4_summary.json (A-S3's request 5)
+        summary["a4"] = a4_counts(search_dir, a4.summary_file)
+    paper_log.write_summary(search_dir, summary)
+    if code == EXIT_DONE:
+        folder.update_invocation(ended=f"done: {arm} search, stop {state['stop_rule']}")
+    return finish(code, message)
+
+
+# -- the command line ----------------------------------------------------------------------
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m sketch2sim.optim.run_search",
+        description="Run one search from a plain base folder (sprint brief A-S1).",
+    )
+    parser.add_argument("--base", type=Path, required=True, help="the plain base folder")
+    parser.add_argument(
+        "--variables", type=Path, help="required with --agents off; with --agents on A1 proposes"
+    )
+    parser.add_argument("--workbook", type=Path, required=True)
+    parser.add_argument("--run-folder", type=Path, required=True, help="runs/<name>")
+    parser.add_argument("--arm", choices=ARMS, required=True)
+    parser.add_argument(
+        "--costing",
+        choices=COSTINGS,
+        default="screening",
+        help="CapEx: A-S2's screening estimate (default) or the strict engine",
+    )
+    parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--deadline-min", type=float, required=True)
+    parser.add_argument("--verify-front", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--solve-budget", type=int, help="override optimizer.solve_budget (recorded)"
+    )
+    parser.add_argument(
+        "--optimizer",
+        action="append",
+        metavar="KEY=VALUE",
+        help="override one optimizer setting (morris_r=4, stopping.hv_window=20 ...), "
+        "inside the workbook row's range, recorded like --seed; repeatable",
+    )
+    parser.add_argument(
+        "--morris-r", type=int, help="the same as --optimizer morris_r=N"
+    )
+    parser.add_argument(
+        "--backbone-evals",
+        type=int,
+        help="the same as --optimizer backbone_evals_per_run=N",
+    )
+    parser.add_argument("--protected", type=Path, action="append")
+    parser.add_argument("--marker", type=Path)
+    parser.add_argument("--hv-frame", type=Path)
+    parser.add_argument("--progress-note", type=Path)
+    parser.add_argument("--stream", default="A-S1")
+    parser.add_argument(
+        "--fork-root", type=Path, help="FORK (default: the main checkout of this code)"
+    )
+    parser.add_argument("--agents", choices=("off", "on"), default="off")
+    parser.add_argument("--live-llm", action="store_true")
+    parser.add_argument(
+        "--try-of-record",
+        action="store_true",
+        help="end the run at once when A1, A2 or A3 takes its fallback (or A4 at the "
+        "crash trigger): no HYSYS time on a run that cannot count",
+    )
+    parser.add_argument(
+        "--crash-drill-after",
+        type=int,
+        metavar="K",
+        help="end the run's own HYSYS once, after search row K (a development case only, "
+        "never a test; "
+        "also with --agents off: the crash-only smoke)",
+    )
+    args = parser.parse_args(argv)
+    optimizer: dict[str, str] = {}
+    for item in args.optimizer or ():
+        key, sep, value = item.partition("=")
+        if not sep or not key.strip() or key.strip() in optimizer:
+            print(f"refused: --optimizer is KEY=VALUE, once per key, not {item!r}")
+            return EXIT_SETTINGS
+        optimizer[key.strip()] = value.strip()
+    for key, value in (
+        ("morris_r", args.morris_r),
+        ("backbone_evals_per_run", args.backbone_evals),
+    ):
+        if value is not None:
+            if key in optimizer:
+                print(f"refused: {key} given twice (an alias and --optimizer)")
+                return EXIT_SETTINGS
+            optimizer[key] = str(value)
+    return run(
+        base=args.base,
+        variables=args.variables,
+        workbook=args.workbook,
+        run_folder=args.run_folder,
+        arm=args.arm,
+        seed=args.seed,
+        deadline_min=args.deadline_min,
+        verify_front=args.verify_front,
+        dry_run=args.dry_run,
+        solve_budget=args.solve_budget,
+        optimizer=optimizer,
+        costing=args.costing,
+        protected=args.protected,
+        marker=args.marker,
+        hv_frame=args.hv_frame,
+        progress_note=args.progress_note,
+        fork=args.fork_root,
+        stream=args.stream,
+        agents=args.agents == "on",
+        live_llm=args.live_llm,
+        try_of_record=args.try_of_record,
+        crash_drill_after=args.crash_drill_after,
+        command=" ".join(["python -m sketch2sim.optim.run_search", *(argv or sys.argv[1:])]),
+    )
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

@@ -1,0 +1,929 @@
+"""The check command of a run of record (A-S1, step 7 part 3) on stand-in run folders.
+
+Every file is written here in the formats the launcher, B-S2's harness and A-S3's
+observer write (record names of amendment 6); B-S2's and A-S3's code is replaced by the
+stand-in seams below. No HYSYS, no model, no number of a test case.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from sketch2sim.optim import paper_log
+from sketch2sim.optim import record_check as rc
+
+MODEL = "model-standin"
+PINS = {
+    "A1": {"effort": "high", "max_output_tokens": 32000, "deadline_s": 600.0},
+    "A2": {"effort": "medium", "max_output_tokens": 32000, "deadline_s": 300.0},
+    "A3": {"effort": "high", "max_output_tokens": 32000, "deadline_s": 600.0},
+    "A4": {"effort": "low", "max_output_tokens": 16000, "deadline_s": 120.0},
+}
+COMMIT = "c" * 40
+CRASH_ROW = 30
+
+
+def write_json(path: Path, payload) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=1), encoding="utf-8")
+
+
+def write_lines(path: Path, lines) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+
+
+def read_lines(path: Path):
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x]
+
+
+def summarize(agents: Path) -> dict:
+    """A stand-in of B-S2's ``summarize``: the counts the check compares."""
+    tries = read_lines(agents / rc.CALLS_FILE) if (agents / rc.CALLS_FILE).is_file() else []
+    records = [
+        record
+        for p in sorted(agents.glob("*.json"))
+        if (record := json.loads(p.read_text(encoding="utf-8"))).get("format") == rc.RECORD_FORMAT
+    ]
+    per = {}
+    for agent in sorted({t["agent"] for t in tries} | {r["agent"] for r in records}):
+        mine = [t for t in tries if t["agent"] == agent]
+        recs = [r for r in records if r["agent"] == agent]
+        per[agent] = {
+            "calls": len({t["call_id"] for t in mine}),
+            "tries": len(mine),
+            "accepted_on_try": {
+                str(n): sum(1 for t in mine if t["outcome"] == "accepted" and t["try"] == n)
+                for n in (1, 2, 3)
+            },
+            "fallbacks": {
+                "rejected_3": sum(
+                    1 for r in recs if r["source"] == "fallback" and r["fallback_reason"] == "rejected_3"
+                ),
+                "llm_error": sum(
+                    1 for r in recs if r["source"] == "fallback" and r["fallback_reason"] == "llm_error"
+                ),
+            },
+            "tokens": {"total": 10 * len(mine)},
+            "latency_s": {"median": 1.0 if mine else None, "max": 1.0 if mine else None},
+        }
+    return {"agents": per, "totals": {"calls": sum(a["calls"] for a in per.values())}}
+
+
+class Git:
+    """git's answers about the commit: pushed, and the tag absent unless set."""
+
+    def __init__(self, *, pushed=True, tag=None):
+        self.pushed, self.tag = pushed, tag
+        self.asked = []
+
+    def __call__(self, args):
+        self.asked.append(list(args))
+        if args[:2] == ["branch", "-r"]:
+            return (0, "  origin/sprint/a-s1-launcher\n") if self.pushed else (0, "")
+        if args[0] == "rev-parse":
+            return (0, "t" * 40) if self.tag is not None else (1, "")
+        if args[0] == "merge-base":
+            return (0, "") if self.tag == "holds" else (1, "")
+        raise AssertionError(args)
+
+
+def a4_lines(*, failing=()):
+    return [(f"A4 line {n}", n not in failing, "stand-in") for n in range(1, 7)]
+
+
+def seams(**changes):
+    values = dict(
+        check_a4=lambda search, run_folder=None: a4_lines(),
+        a3_recheck=lambda search, rows, base_case_id: [],
+        summarize=summarize,
+        configured_model=lambda: MODEL,
+        pins=PINS,
+    )
+    values.update(changes)
+    return rc.Seams(**values)
+
+
+class Record:
+    """A stand-in run folder of a run of record that passes every item."""
+
+    def __init__(self, tmp_path: Path):
+        self.run = tmp_path / "runs" / "cs4_min_1"
+        self.search = self.run / "search" / ("s" * 64)
+        self.agents = self.run / "agents"
+        self.write()
+
+    # the parts, each rewritable by a test
+    def launcher(self):
+        return {
+            "arm": "engine",
+            "seed": 1,
+            "agents": True,
+            "live_llm": True,
+            "try_of_record": True,
+            "deadline_min": 240.0,
+            "costing": "screening",
+            "verify_front": True,
+            "plain_base_sha256": "p" * 64,
+            "base_sha256": "b" * 64,
+            "code_commit": COMMIT,
+            "code_dirty": False,
+            "overrides": [
+                {"path": "run.run_name", "provenance": "launcher:--run-folder"},
+                {"path": "optimizer.seed", "provenance": "launcher:--seed"},
+            ],
+            "crash_drill": {"after_rows": CRASH_ROW - 1, "budget": 150},
+        }
+
+    def write(self):
+        variables = {
+            "variables": [
+                {"id": "x1", "opposed_by": ["capex_MUSD"], "provenance": "llm:A1"},
+                {"id": "x2", "opposed_by": ["opex_MUSD_y"], "provenance": "llm:A1"},
+                {"id": "x3", "opposed_by": [], "provenance": "llm:A1"},
+            ],
+            "structural_tier": [],
+        }
+        write_json(self.run / "variables.json", variables)
+        digest = hashlib.sha256((self.run / "variables.json").read_bytes()).hexdigest()
+        write_json(
+            self.run / "run_manifest.json",
+            {
+                "invocations": [
+                    {
+                        "run_id": "r1",
+                        "base_case_id": "cs4-0123456789abcdef",
+                        "ended": "done: engine search, stop solve_budget",
+                        "launcher": self.launcher(),
+                    }
+                ]
+            },
+        )
+        write_json(
+            self.run / "settings_resolved.json",
+            {
+                "run": {"run_name": {"value": "standin_run", "provenance": "launcher:--run-folder"}},
+                "optimizer": {
+                    "solve_budget": {"value": 150, "provenance": "workbook:optimizer.solve_budget"},
+                    "morris_r": {"value": 4, "provenance": "workbook:optimizer.morris_r"},
+                    "seed": {"value": 1, "provenance": "launcher:--seed"},
+                },
+            },
+        )
+        # the agents' files
+        calls = {agent: f"{agent.lower()}-call" for agent in rc.AGENTS}
+        write_json(
+            self.agents / rc.PIN_FILE,
+            {
+                "format": rc.PIN_FORMAT,
+                "agents": {
+                    a: {"model": MODEL, **PINS[a], "harness_version": "b-s2-1", "live": True}
+                    for a in rc.AGENTS
+                },
+            },
+        )
+        write_lines(
+            self.agents / rc.CALLS_FILE,
+            [
+                {
+                    "call_id": calls[a],
+                    "agent": a,
+                    "try": 1,
+                    "requested_model": MODEL,
+                    "reasoning_effort": PINS[a]["effort"],
+                    "max_output_tokens": PINS[a]["max_output_tokens"],
+                    "outcome": "accepted",
+                    "stripped_params": [],
+                    "live": True,
+                }
+                for a in rc.AGENTS
+            ],
+        )
+        values = {"A1": variables, "A2": {"kept": ["x1", "x2"]}, "A3": {"recommended_eval_id": 40}}
+        for n, agent in enumerate(rc.AGENTS):
+            write_json(
+                self.agents / f"{agent}_{calls[agent]}.json",
+                {
+                    "format": rc.RECORD_FORMAT,
+                    "agent": agent,
+                    "call_id": calls[agent],
+                    "started_utc": f"2026-12-04T10:0{n}:00Z",
+                    "source": "llm",
+                    "fallback_reason": None,
+                    "value": values.get(agent, {"action": "continue"}),
+                },
+            )
+        write_json(
+            self.agents / rc.A1_INPUT,
+            {"path": "skeleton", "variables": [
+                {"id": "x1", "held": False, "base_value": 1.0},
+                {"id": "x2", "held": False, "base_value": 2.0},
+                {"id": "x3", "held": True, "base_value": 3.0},
+            ]},
+        )
+        write_json(self.agents / rc.AGENT_SUMMARY, summarize(self.agents))
+        # the search folder
+        rows = [{"eval_id": 1, "origin": "base"}]
+        for origin, count in (("screening", 12), ("init", 7), ("backbone", 15), ("densify", 15)):
+            rows += [{"origin": origin} for _ in range(count)]
+        for n, row in enumerate(rows, 1):
+            row["eval_id"] = n
+            row["gate"] = {"status": "ok"}
+            row["metrics"] = {"capex_MUSD": 1.0 + n, "opex_MUSD_y": 2.0, "co2e_kg_t": 3.0}
+        rows[CRASH_ROW - 1]["gate"] = {"status": "failed", "failure_label": "com_error"}
+        rows[CRASH_ROW - 1]["g1_events"] = [
+            {"event": "crash"}, {"event": "restart", "outcome": "reopened", "pid": 200}
+        ]
+        write_lines(self.search / "evaluations.jsonl", rows)
+        write_json(
+            self.search / "search.json",
+            {
+                "stop_rule": "solve_budget",
+                "e4": {"source": "llm", "rules": {"kept": "A2: stand-in", "a2_call_id": calls["A2"]}},
+            },
+        )
+        write_lines(
+            self.search / paper_log.PAPER_LEDGER,
+            [{"eval_id": r["eval_id"], "variables_sha256": digest} for r in rows],
+        )
+        write_json(
+            self.search / paper_log.PAPER_SUMMARY,
+            {
+                "exit": 0,
+                "front": {"verification": "verified_front", "verified_points": 3},
+                "light_gate": {"marker_removed": True, "changed": []},
+            },
+        )
+        write_json(
+            self.search / rc.FRONT_FILE,
+            {"points": [{"eval_id": 40, "verified": True}, {"eval_id": 41, "verified": False}]},
+        )
+        write_json(
+            self.search / rc.A3_FILE,
+            {"agent": "A3", "source": "llm", "call_id": calls["A3"], "answer": {"recommended_eval_id": 40}},
+        )
+        for name in rc.F2_FILES:
+            (self.search / name).write_text("stand-in\n", encoding="utf-8")
+        write_lines(
+            self.search / "a4_events.jsonl",
+            [
+                {"event": "crash_drill", "pid": 100, "before_eval_id": CRASH_ROW},
+                {"event": "trigger", "trigger_id": "t1", "kind": "crash", "eval_ids": [CRASH_ROW], "at_eval_id": CRASH_ROW},
+                {"event": "decision", "trigger_id": "t1", "kind": "crash", "call_id": calls["A4"], "source": "llm", "fallback_reason": None, "action": "continue"},
+                {"event": "applied", "trigger_id": "t1", "kind": "crash"},
+                {"event": "outcome", "trigger_id": "t1", "kind": "crash"},
+            ],
+        )
+        write_json(
+            self.search / rc.A4_SUMMARY,
+            {"format": "a-s3-a4-summary-1", "fallbacks_by_kind_and_reason": {}, "errors_by_kind": {}, "not_asked": {}, "not_decided": {}},
+        )
+        write_lines(
+            self.run / "work" / "r1" / rc.SESSION_LOG,
+            [
+                {"event": "start", "pid": 100},
+                {"event": "restart", "pid": 100},
+                {"event": "start", "pid": 200},
+                {"event": "exit", "pid": 200},
+            ],
+        )
+
+    def edit(self, relative: str, change) -> None:
+        path = self.run / relative
+        data = json.loads(path.read_text(encoding="utf-8"))
+        change(data)
+        write_json(path, data)
+
+    def edit_lines(self, relative: str, change) -> None:
+        path = self.run / relative
+        lines = read_lines(path)
+        change(lines)
+        write_lines(path, lines)
+
+    def check(self, **kwargs):
+        kwargs.setdefault("seams", seams())
+        kwargs.setdefault("git", Git())
+        return rc.check(self.run, **kwargs)
+
+
+def statuses(result):
+    return {item["item"]: item["status"] for item in result["items"]}
+
+
+def details(result, number):
+    return " | ".join(result["items"][number - 1]["details"])
+
+
+def test_a_run_of_record_passes_every_item_with_the_tag_pending(tmp_path):
+    record = Record(tmp_path)
+    result = record.check()
+    assert statuses(result) == {1: "tag pending", **{n: "pass" for n in range(2, 9)}}, result
+    # the launcher names no base folder here, so the hash chain fails (its own tests below)
+    assert [link["link"] for link in result["links"]] == ["chain"] and result["passed"] is False
+    assert result["llm_calls_sha256"] == hashlib.sha256(
+        (record.agents / rc.CALLS_FILE).read_bytes()
+    ).hexdigest()
+    assert "4 call ids linked" in details(result, 2)
+
+
+def test_the_tag_holds_the_commit_or_fails_item_1(tmp_path):
+    record = Record(tmp_path)
+    assert statuses(record.check(git=Git(tag="holds")))[1] == "pass"
+    result = record.check(git=Git(tag="elsewhere"))
+    assert statuses(result)[1] == "fail" and "does not hold commit" in details(result, 1)
+    result = record.check(git=Git(pushed=False))
+    assert statuses(result)[1] == "fail" and "not pushed" in details(result, 1)
+
+
+def manifest_change(change):
+    def apply(data):
+        change(data["invocations"][0])
+
+    return "run_manifest.json", apply
+
+
+ITEM_DAMAGES = {
+    "a dirty tree": (1, *manifest_change(lambda e: e["launcher"].update(code_dirty=True)), "code_dirty"),
+    "seed 2": (1, *manifest_change(lambda e: e["launcher"].update(seed=2)), "seed is 2"),
+    "agents off": (1, *manifest_change(lambda e: e["launcher"].update(agents=False)), "agents is False"),
+    "no drill": (1, *manifest_change(lambda e: e["launcher"].update(crash_drill=None)), "no --crash-drill-after"),
+    "a budget override": (
+        1,
+        *manifest_change(lambda e: e["launcher"]["overrides"].append({"provenance": "launcher:--solve-budget"})),
+        "overrides beyond",
+    ),
+    "a short deadline": (1, *manifest_change(lambda e: e["launcher"].update(deadline_min=60.0)), "deadline_min"),
+    "not done": (1, *manifest_change(lambda e: e.update(ended="stop: wall deadline reached")), "not done"),
+    "a budget set by the launcher": (
+        1,
+        "settings_resolved.json",
+        lambda d: d["optimizer"]["solve_budget"].update(value=80, provenance="launcher:--solve-budget"),
+        "optimizer.solve_budget was set by the launcher (launcher:--solve-budget), not by the run's workbook",
+    ),
+    "a stale summary": (
+        2,
+        "agents/summary.json",
+        lambda d: d["agents"]["A1"].update(tries=2),
+        "differs from the counts",
+    ),
+    "a pin of another model": (
+        2,
+        "agents/model_pin.json",
+        lambda d: d["agents"]["A2"].update(model="another"),
+        "pinned model 'another'",
+    ),
+    "A1 not from the model": (
+        3,
+        "agents/A1_a1-call.json",
+        lambda d: d.update(source="fallback"),
+        "not llm",
+    ),
+    "a bound in A1's input": (
+        3,
+        "agents/a1_input.json",
+        lambda d: d["variables"][0].update(lower=0.0),
+        "holds the keys ['lower']",
+    ),
+    "a held variable searched": (
+        3,
+        "variables.json",
+        lambda d: d["variables"][2].update(opposed_by=["capex_MUSD"]),
+        "held in the skeleton but not held now: ['x3']",
+    ),
+    "e4 by the default": (
+        4,
+        "search/" + "s" * 64 + "/search.json",
+        lambda d: d["e4"].update(source="default"),
+        "e4.source is 'default'",
+    ),
+    "e4 with another A2 call": (
+        4,
+        "search/" + "s" * 64 + "/search.json",
+        lambda d: d["e4"]["rules"].update(a2_call_id="other"),
+        "a2_call_id",
+    ),
+    "A3 fell back": (5, "search/" + "s" * 64 + "/a3_tradeoff.json", lambda d: d.update(source="fallback"), "not llm"),
+    "an unverified recommendation": (
+        5,
+        "search/" + "s" * 64 + "/a3_tradeoff.json",
+        lambda d: d["answer"].update(recommended_eval_id=41),
+        "not a verified point",
+    ),
+    "F1 not verified": (
+        7,
+        "search/" + "s" * 64 + "/paper_summary.json",
+        lambda d: d["front"].update(verification="verification_required"),
+        "F1: 'verification_required'",
+    ),
+    "a protected file changed": (
+        7,
+        "search/" + "s" * 64 + "/paper_summary.json",
+        lambda d: d["light_gate"].update(changed=["oracle.hsc"]),
+        "protected files changed",
+    ),
+    "no stop rule": (
+        7,
+        "search/" + "s" * 64 + "/search.json",
+        lambda d: d.update(stop_rule=None),
+        "engine stop rule",
+    ),
+    "an A2 fallback counted": (
+        8,
+        "agents/summary.json",
+        lambda d: d["agents"]["A2"]["fallbacks"].update(rejected_3=1),
+        "A2 has 1 fallback",
+    ),
+}
+
+
+@pytest.mark.parametrize("damage", sorted(ITEM_DAMAGES))
+def test_each_damage_fails_its_item(tmp_path, damage):
+    number, relative, change, words = ITEM_DAMAGES[damage]
+    record = Record(tmp_path)
+    record.edit(relative, change)
+    result = record.check()
+    assert statuses(result)[number] == "fail", (damage, result["items"][number - 1])
+    assert words in details(result, number)
+    assert result["passed"] is False
+
+
+def test_the_call_log_and_its_links(tmp_path):
+    record = Record(tmp_path)
+    record.edit_lines("agents/llm_calls.jsonl", lambda lines: lines[0].update(live=False))
+    result = record.check()
+    assert statuses(result)[2] == "fail"
+    assert "A1 call a1-call try 1: not live" in details(result, 2)
+    assert "A1 call a1-call: no accepted live try" in details(result, 2)
+
+    record = Record(tmp_path / "b")
+    record.edit_lines("agents/llm_calls.jsonl", lambda lines: lines[1].update(stripped_params=["reasoning"]))
+    assert "accepted with stripped_params" in details(record.check(), 2)
+
+    record = Record(tmp_path / "c")  # a second A1 call in the log
+    record.edit_lines(
+        "agents/llm_calls.jsonl", lambda lines: lines.append({**lines[0], "call_id": "a1-again"})
+    )
+    assert "2 call ids of A1, not one" in details(record.check(), 2)
+
+    record = Record(tmp_path / "d")  # A4's decision names a call with no accepted try
+    record.edit_lines(
+        "search/" + "s" * 64 + "/a4_events.jsonl",
+        lambda lines: lines[2].update(call_id="a4-missing"),
+    )
+    assert "A4 call a4-missing: no accepted live try" in details(record.check(), 2)
+
+
+def test_a4s_lines_and_its_decision_at_the_crash(tmp_path):
+    record = Record(tmp_path)
+    result = record.check(seams=seams(check_a4=lambda search, run_folder=None: a4_lines(failing=(4,))))
+    assert statuses(result)[6] == "fail" and "A4 line 4" in details(result, 6)
+
+    record.edit_lines(
+        "search/" + "s" * 64 + "/a4_events.jsonl",
+        lambda lines: lines[2].update(source="fallback", fallback_reason="llm_error"),
+    )
+    result = record.check()
+    assert statuses(result)[8] == "fail" and "a fallback (llm_error)" in details(result, 8)
+
+
+def test_the_search_rows_and_the_session_log(tmp_path):
+    record = Record(tmp_path)
+    record.edit_lines(
+        "search/" + "s" * 64 + "/evaluations.jsonl",
+        lambda rows: rows.__setitem__(slice(None), [r for r in rows if r["origin"] != "densify"]),
+    )
+    result = record.check()
+    assert "no rows in the phase(s) densify" in details(result, 7)
+
+    record = Record(tmp_path / "b")
+    record.edit_lines(f"work/r1/{rc.SESSION_LOG}", lambda lines: lines.pop())  # no exit of 200
+    assert "HYSYS process(es) [200] of the run have no end" in details(record.check(), 7)
+
+    record = Record(tmp_path / "c")
+    for name in rc.F2_FILES[:1]:
+        (record.search / name).unlink()
+    assert "F2: report.md missing" in details(record.check(), 7)
+
+
+def test_a_missing_file_fails_its_item_by_name(tmp_path):
+    record = Record(tmp_path)
+    (record.search / rc.A3_FILE).unlink()  # A3 did not run
+    result = record.check()
+    assert statuses(result)[5] == "fail" and details(result, 5) == "a3_tradeoff.json is missing"
+
+
+def test_a3s_recheck_runs_on_the_stored_answer(tmp_path):
+    record = Record(tmp_path)
+    seen = {}
+
+    def recheck(search, rows, base_case_id):
+        seen.update(search=search, rows=len(rows), base_case_id=base_case_id)
+        return ["the tables changed since A3 answered"]
+
+    result = record.check(seams=seams(a3_recheck=recheck))
+    assert statuses(result)[5] == "fail" and "the tables changed" in details(result, 5)
+    assert seen == {"search": record.search, "rows": 50, "base_case_id": "cs4-0123456789abcdef"}
+
+
+def test_a_resume_must_be_the_same_command(tmp_path):
+    record = Record(tmp_path)
+
+    def resume(data):
+        first = data["invocations"][0]
+        data["invocations"].insert(0, {**first, "run_id": "r0", "ended": "stop: wall deadline reached (240.0 min); resumable"})
+        data["invocations"][1] = {**first, "launcher": {**first["launcher"], "code_commit": "d" * 40}}
+
+    record.edit("run_manifest.json", resume)
+    result = record.check()
+    assert statuses(result)[1] == "fail"
+    assert "not the same command: code_commit differ" in details(result, 1)
+    assert "2 commits" in details(result, 1)
+
+
+def test_the_command_line_writes_record_check_json(tmp_path, monkeypatch, capsys):
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    monkeypatch.setattr(rc, "default_seams", seams)
+    monkeypatch.setattr(rc, "git_runner", lambda root: ChainGit(chain, tag="holds"))
+    assert rc.main([str(record.run), "--chain-run", str(chain.run), "--fork-root", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "item 1 (one command, one folder, one commit): PASS" in out
+    assert "link 13 (the search's workbook): PASS" in out and "fork_written_by: stage" in out
+    assert f"audit of the chain run: SHA-256 {_sha(chain.run / AUDIT)}" in out
+    assert "PASS: run of record: YES" in out
+    stored = json.loads((record.run / rc.OUTPUT).read_text(encoding="utf-8"))
+    assert stored["format"] == rc.FORMAT and stored["passed"] is True
+    assert [i["status"] for i in stored["items"]] == ["pass"] * 8
+
+    record.edit("search/" + "s" * 64 + "/search.json", lambda d: d.update(stop_rule=None))
+    assert rc.main([str(record.run), "--fork-root", str(tmp_path)]) == 1
+    assert "FAIL: run of record: NO (a step)" in capsys.readouterr().out
+
+
+def test_a_folder_that_is_not_a_run_folder_is_exit_2(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(rc, "default_seams", seams)
+    assert rc.main([str(tmp_path)]) == 2
+    assert "no run_manifest.json" in capsys.readouterr().out
+
+
+def test_without_the_other_streams_modules_the_check_is_refused(tmp_path, monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", None)
+    with pytest.raises(rc.RecordCheckError, match="not on this tree"):
+        rc.default_seams()
+
+
+# == along the hash chain (STRUCTURE.md 3.3; brief A-S1, intake, task 4) ========================
+
+TOKENS = "names: stand-in tokens\n"
+CHAIN_COMMIT = "a" * 40  # test_plain_base.Chain's command commit
+AUDIT = Path("audit") / "standin_audit.json"
+TOKEN_PATH = "tools/paper/standin_tokens.txt"
+STRUCTURE_TEXT = (
+    "### 3.3 The hash chain\n\n"
+    "3. Every input path lies outside every path of the first table of section 10 and outside "
+    "`docs/made_up/oracle_x/` (the crop image `oracle_x/crop.png` for `--image` excepted). Else FAIL.\n\n"
+    "## 10 The bench list\n\n"
+    "| Bench files and folders | What it is |\n|---|---|\n"
+    "| `runs/bench_case/`, `tests/optim/fixtures/bench_case/` | made-up bench folders |\n"
+    "| `docs/made_up/hand_sheet/answers.json`, `source.json` (on `sprint/some-branch`) | a made-up hand sheet |\n\n"
+    "| Bench modules | Why |\n|---|---|\n| `x.py` | y |\n\n"
+    f"The stage `audit` writes `{AUDIT.as_posix()}` into every chain run folder.\n"
+    f"2. The string audit. `{TOKEN_PATH}` (new) holds two classes of tokens.\n\n"
+    "## 11 Stated limits\n"
+)
+
+
+def _sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _text_sha(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def freeze_text(*paths):
+    rows = "".join(f"| standin | {Path(p).name} | 1 | {_sha(p)} | 2 Dec |\n" for p in paths)
+    return (
+        "## Development cases\n\nInputs of development cases written by the custodian (rows):\n\n"
+        "| Case | File | Size (bytes) | SHA-256 | Hashed on |\n|---|---|---|---|---|\n" + rows + "\nNext paragraph.\n"
+    )
+
+
+class ChainGit(Git):
+    """git's answers for the hash chain as well: the first-parent history of
+    ``origin/sprint/dec7`` and three files at a commit."""
+
+    def __init__(self, chain, *, dec7=None, freeze=None, structure=STRUCTURE_TEXT, **kwargs):
+        super().__init__(**kwargs)
+        self.dec7 = dec7 if dec7 is not None else {COMMIT, CHAIN_COMMIT}
+        self.files = {
+            rc.FREEZE_FILE: freeze if freeze is not None else freeze_text(chain.answers, chain.source, chain.workbook),
+            rc.STRUCTURE_FILE: structure,
+            TOKEN_PATH: TOKENS,
+        }
+
+    def __call__(self, args):
+        args = list(args)
+        if args[:2] == ["rev-list", "--first-parent"]:
+            self.asked.append(args)
+            return 0, "\n".join(sorted(self.dec7))
+        if args[0] == "show":
+            self.asked.append(args)
+            commit, path = args[1].split(":", 1)
+            return (0, self.files[path]) if path in self.files and commit else (128, "")
+        return super().__call__(args)
+
+
+def chain_for(record, tmp_path, *, keep_fallback=False, before_export=None, unit_name="Q-7"):
+    """A chain run folder made with test_plain_base's stand-in, every link of which holds,
+    exported with export-chain; the search record points at its base folder."""
+    from .test_plain_base import Chain, _lines as chain_lines, _w
+
+    chain = Chain(tmp_path / "chainfx")
+    run = chain.run
+    if not keep_fallback:
+        (run / "agents" / "builder_call-9.json").unlink()
+    view = _w(run / "fork" / "logs" / "step7_unit_view.json", {"units_unit_view": [{"unit_id": "U-1", "unit_name": unit_name}]})
+    topology = _w(run / "fork" / "logs" / "step9_topology.json", {"units": {"U-1": {"name": unit_name}}})
+    built = _w(run / "fork" / "outputs" / "drawing.hsc", b"SYNTHETIC built case")
+    completed = _w(chain.d0.parent / "completed.hsc", b"SYNTHETIC completed case")
+    d0 = json.loads(chain.d0.read_text(encoding="utf-8"))
+    d0["inputs"]["hashes"].update(unit_view=_sha(view), topology=_sha(topology), case=_sha(built))
+    d0["completed_case"] = {"path": str(completed), "size": completed.stat().st_size, "sha256": _sha(completed)}
+    _w(chain.d0, d0)
+    acceptance = json.loads(chain.acceptance.read_text(encoding="utf-8"))
+    acceptance["inputs"]["d0_record_sha256"] = _sha(chain.d0)
+    _w(chain.acceptance, acceptance)
+    chain.source = _w(tmp_path / "chainfx" / "sheet" / "source.json", {"format": "standin-source"})
+    command = json.loads((run / "run_case_command.json").read_text(encoding="utf-8"))
+    command.update(agents="on", live_llm=True, kind="development", case="standin", free_rounds="on")
+    command["inputs"]["source sheet"] = {"path": str(chain.source), "sha256": _sha(chain.source)}
+    _w(run / "run_case_command.json", command)
+    chain_lines(run / "status.jsonl", [
+        {"stage": "fork", "run_id": None, "exit_code": 0},
+        {"stage": "basis", "run_id": Chain.BASIS, "exit_code": 0},
+        {"stage": "d0", "run_id": Chain.D0, "exit_code": 0},
+        {"stage": "loop", "run_id": Chain.LOOP, "exit_code": 0},
+        {"stage": "accept", "run_id": Chain.ACCEPT, "exit_code": 0},
+    ])
+    chain_lines(run / "agents" / "llm_calls.jsonl", [
+        {"call_id": c, "agent": a, "try": 1, "outcome": "accepted", "live": True}
+        for c, a in (("call-basis", "basis"), ("call-1", "builder"), ("call-2", "builder"))
+    ])
+    _w(run / AUDIT, {"hits": 0, "code_commit": CHAIN_COMMIT, "token_list_sha256": _text_sha(TOKENS)})
+    if before_export is not None:
+        before_export(chain)
+    base = chain.export()
+    record.edit("run_manifest.json", lambda d: d["invocations"][0]["launcher"].update(
+        plain_base=str(base), plain_base_sha256=_sha(base / "plain_base.json"),
+        base_sha256=_sha(base / "base.hsc"), workbook_sha256=_sha(chain.workbook),
+    ))
+    write_json(record.run / AUDIT, {"hits": 0, "code_commit": COMMIT, "token_list_sha256": _text_sha(TOKENS)})
+    return chain
+
+
+def links(result):
+    return {link["link"]: link for link in result["links"]}
+
+
+def link_text(result, link_id):
+    return " | ".join(links(result)[link_id]["details"])
+
+
+def test_a_run_of_record_passes_along_the_hash_chain(tmp_path):
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    result = record.check(git=ChainGit(chain))
+    assert result["chain_run"] == str(chain.run)  # by default the base folder's parent
+    failed = {k: v["details"] for k, v in links(result).items() if v["status"] != "pass"}
+    assert failed == {}, failed
+    assert result["passed"] is True
+    assert set(links(result)) == {1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13, "run ids", "record", "chain record", "audit"}
+    assert result["audit_sha256"] == {"the chain run": _sha(chain.run / AUDIT), "the search": _sha(record.run / AUDIT)}
+    info = result["chain_info"]
+    assert "fork_written_by: stage" in info and "values with origin user_added: 0" in info
+    assert "book: closed" in info and "M7 (review.json): not available" in info
+    assert any(line.startswith("label: case study developed with access") for line in info)
+    lines = rc.render(result)
+    assert lines[-1] == "PASS: run of record: YES" and "link 13 (the search's workbook): PASS" in lines
+
+
+def _set_launcher(**values):
+    return lambda r, c: r.edit("run_manifest.json", lambda d: d["invocations"][0]["launcher"].update(**values))
+
+
+def _rewrite(attribute, data):
+    from .test_plain_base import _w
+
+    return lambda r, c: _w(getattr(c, attribute), data)
+
+
+def _block_input(**values):
+    """Change an entry of the basis block's ``inputs`` (B-S2's names) after the export."""
+
+    def damage(r, c):
+        data = json.loads(c.basis.read_text(encoding="utf-8"))
+        data["inputs"].update(values)
+        c.basis.write_text(json.dumps(data), encoding="utf-8")
+
+    return damage
+
+
+@pytest.mark.parametrize(
+    ("damage", "link_id", "words"),
+    [
+        (_set_launcher(workbook_sha256="0" * 64), 13, "the search's workbook is not the chain's"),
+        (_set_launcher(plain_base_sha256="0" * 64), 10, "plain_base.json is not the folder the search ran on"),
+        (_set_launcher(base_sha256="0" * 64), 10, "base.hsc is not the case the search ran on"),
+        (lambda r, c: (c.run / "base" / "handover.json").write_text("{}", encoding="utf-8"), 8, "plain_base check"),
+        (lambda r, c: (c.run / "fork" / "fork_input.json").write_text("{}", encoding="utf-8"), 1, "fork_input.json"),
+        (_rewrite("image", b"another drawing"), 1, "does not hash to plain_base.json's image.sha256"),
+        (_rewrite("answers", {"another": "sheet"}), 2, "answers: the file does not hash"),
+        (_block_input(answers_sha256="0" * 64), 2, "basis_block.json's inputs.answers_sha256 names another file"),
+        (_block_input(unit_view_sha256="0" * 64), 3, "basis_block.json: inputs.unit_view_sha256 is not the fork record's"),
+        (lambda r, c: (c.run / "fork" / "logs" / "step7_unit_view.json").write_text("{}", encoding="utf-8"), 3, "unit_view"),
+        (lambda r, c: (c.run / "fork" / "outputs" / "drawing.hsc").write_bytes(b"x"), 3, "inputs.hashes.case"),
+        (lambda r, c: c.basis.write_text(c.basis.read_text(encoding="utf-8") + " ", encoding="utf-8"), 4, "another basis_block.json"),
+        (lambda r, c: (c.d0.parent / "completed.hsc").write_bytes(b"x"), 5, "completed.hsc does not hash"),
+        (lambda r, c: c.write_log.write_text(c.write_log.read_text(encoding="utf-8") + "\n", encoding="utf-8"),
+         6, "not the one the checker judged"),
+        (lambda r, c: (c.run / "agents" / "model_pin.json").write_text("{}", encoding="utf-8"), 12, "model_pin.json"),
+        (lambda r, c: (c.run / "status.jsonl").write_text("", encoding="utf-8"), "run ids", "is not in status.jsonl"),
+        (lambda r, c: r.edit(AUDIT.as_posix(), lambda d: d.update(hits=3)), "audit", "reads 3 hits"),
+        (lambda r, c: r.edit(AUDIT.as_posix(), lambda d: d.update(token_list_sha256="0" * 64)), "audit", "token_list_sha256"),
+        (lambda r, c: (c.run / AUDIT).unlink(), "audit", "missing or unreadable"),
+    ],
+)
+def test_each_broken_link_fails(tmp_path, damage, link_id, words):
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    damage(record, chain)
+    result = record.check(git=ChainGit(chain))
+    assert links(result)[link_id]["status"] == "fail" and words in link_text(result, link_id), result["links"]
+    assert result["passed"] is False and rc.render(result)[-1] == "FAIL: run of record: NO (a step)"
+
+
+def test_a_run_not_on_dec7s_first_parent_history_fails_and_names_the_commit(tmp_path):
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    result = record.check(git=ChainGit(chain, dec7={COMMIT}))
+    assert f"not a commit of sprint/dec7: the chain run ran at {CHAIN_COMMIT}" in link_text(result, "chain record")
+    result = record.check(git=ChainGit(chain, dec7={CHAIN_COMMIT}))
+    assert f"not a commit of sprint/dec7: the search ran at {COMMIT}" in link_text(result, "chain record")
+
+
+@pytest.mark.parametrize(
+    ("change", "words"),
+    [
+        (lambda c: c.update(agents="off"), "does not hold --agents on and --live-llm"),
+        (lambda c: c.update(git_status=" M x.py"), "git_status is not empty"),
+    ],
+)
+def test_the_chain_run_must_be_a_run_of_record(tmp_path, change, words):
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+
+    def edit(chain):
+        command = json.loads((chain.run / "run_case_command.json").read_text(encoding="utf-8"))
+        change(command)
+        _w(chain.run / "run_case_command.json", command)
+
+    chain = chain_for(record, tmp_path, before_export=edit)
+    result = record.check(git=ChainGit(chain))
+    assert words in link_text(result, "chain record") and result["passed"] is False
+
+
+def test_a_call_without_an_accepted_live_try_fails(tmp_path):
+    from .test_plain_base import _lines as chain_lines
+
+    record = Record(tmp_path)
+
+    def not_live(chain):
+        chain_lines(chain.run / "agents" / "llm_calls.jsonl", [
+            {"call_id": "call-basis", "agent": "basis", "try": 1, "outcome": "accepted", "live": True},
+            {"call_id": "call-1", "agent": "builder", "try": 1, "outcome": "accepted", "live": False},
+            {"call_id": "call-2", "agent": "builder", "try": 1, "outcome": "rejected", "live": True},
+        ])
+
+    chain = chain_for(record, tmp_path, before_export=not_live)
+    result = record.check(git=ChainGit(chain))
+    assert "calls without an accepted live try in agents/llm_calls.jsonl: call-1, call-2" in link_text(result, "chain record")
+
+
+def test_a_fallback_of_the_builder_fails_and_one_of_the_reviewer_is_printed(tmp_path):
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path, keep_fallback=True)
+    result = record.check(git=ChainGit(chain))
+    assert "a fallback of the builder agent (rejected_3)" in link_text(result, "chain record")
+
+    record = Record(tmp_path / "second")
+
+    def reviewer(chain):
+        (chain.run / "agents" / "builder_call-9.json").unlink()
+        _w(chain.run / "agents" / "reviewer_call-8.json", {"agent": "reviewer", "call_id": "call-8",
+                                                           "source": "fallback", "fallback_reason": "timeout"})
+
+    chain = chain_for(record, tmp_path / "second", keep_fallback=True, before_export=reviewer)
+    result = record.check(git=ChainGit(chain))
+    assert links(result)["chain record"]["status"] == "pass", result["links"]
+    assert "a fallback of the reviewer agent (timeout)" in link_text(result, "chain record")
+
+
+def test_a_bench_check_or_a_bench_base_fails_link_7(tmp_path):
+    from . import a_s1_helpers as h
+
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    acceptance = chain.run / "base" / "acceptance.json"
+    data = json.loads(acceptance.read_text(encoding="utf-8"))
+    data["inputs"]["inputs_check"] = "bench"
+    acceptance.write_text(json.dumps(data), encoding="utf-8")
+    assert 'a "bench" check of the checker' in link_text(record.check(git=ChainGit(chain)), 7)
+
+    other = Record(tmp_path / "second")
+    bench = h.write_base(tmp_path / "second" / "runs" / "bench_1", "bench_base")  # producer.stage d1
+    other.edit("run_manifest.json", lambda d: d["invocations"][0]["launcher"].update(
+        plain_base=str(bench), plain_base_sha256=_sha(bench / "plain_base.json"), base_sha256=_sha(bench / "base.hsc")))
+    result = other.check(git=ChainGit(chain))
+    assert result["chain_run"] == str(bench.parent)
+    assert "producer.stage is 'd1': a bench base" in link_text(result, 7) and result["passed"] is False
+
+
+def test_the_users_sheet_is_checked_against_freeze_md_at_the_runs_commit(tmp_path):
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    git = ChainGit(chain, freeze=freeze_text(chain.answers, chain.source))
+    result = record.check(git=git)
+    assert link_text(result, "record") == (
+        f"workbook: {chain.workbook.name} is in no row of FREEZE.md's table of the custodian's inputs at {CHAIN_COMMIT[:12]}"
+    )
+    assert ["show", f"{CHAIN_COMMIT}:{rc.FREEZE_FILE}"] in git.asked
+
+
+def test_an_input_on_the_bench_list_or_in_the_hand_sheet_folder_fails(tmp_path):
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+
+    def bench_input(chain):
+        moved = _w(chain.root / "runs" / "bench_case" / "answers.json", chain.answers.read_bytes())
+        hand = _w(chain.root / "docs" / "made_up" / "oracle_x" / "source.json", chain.source.read_bytes())
+        crop = _w(chain.root / "docs" / "made_up" / "oracle_x" / "crop.png", chain.image.read_bytes())
+        command = json.loads((chain.run / "run_case_command.json").read_text(encoding="utf-8"))
+        command["inputs"]["answers"]["path"] = str(moved)
+        command["inputs"]["source sheet"]["path"] = str(hand)
+        command["inputs"]["image"]["path"] = str(crop)  # the one image the rule excepts
+        _w(chain.run / "run_case_command.json", command)
+
+    chain = chain_for(record, tmp_path, before_export=bench_input)
+    text = link_text(record.check(git=ChainGit(chain)), "record")
+    assert "answers: " in text and "lies under the bench path runs/bench_case/" in text
+    assert "source sheet: " in text and "lies under docs/made_up/oracle_x/" in text
+    assert "image:" not in text and "sprint/some-branch" not in text
+
+
+def test_a_workbook_row_keyed_by_the_case_or_a_unit_tag_fails(tmp_path):
+    """USER_SHEET.md, section 1, rule 3, on the shipped template (which still holds rows
+    written for one case until P12b): the values are taken from the template itself."""
+    from . import a_s1_helpers as h
+
+    (tmp_path / "wb").mkdir()
+    workbook = h.workbook(tmp_path / "wb")
+    keys = rc._workbook_keys(workbook)
+    scope = next((v for where, v in keys if where.endswith(".scope") and v.strip()), None)
+    tag = next((v for where, v in keys if not where.endswith(".scope") and rc._tag_like(v)), None)
+    if scope is None or tag is None:
+        pytest.skip("the template holds no row written for a case (P12b)")
+    for n, (case, unit_name, keyed) in enumerate(((scope, "Q-7", scope), ("standin", tag, tag))):
+        record = Record(tmp_path / str(n))
+
+        def real_workbook(chain, case=case):
+            chain.workbook.write_bytes(workbook.read_bytes())
+            command = json.loads((chain.run / "run_case_command.json").read_text(encoding="utf-8"))
+            command["case"] = case
+            command["inputs"]["workbook"]["sha256"] = _sha(chain.workbook)
+            (chain.run / "run_case_command.json").write_text(json.dumps(command), encoding="utf-8")
+
+        chain = chain_for(record, tmp_path / str(n), before_export=real_workbook, unit_name=unit_name)
+        result = record.check(git=ChainGit(chain))
+        text = link_text(result, "record")
+        assert f"is keyed by {keyed!r} (the case or a unit tag of the drawing)" in text, (case, unit_name)
+        assert links(result)[3]["status"] == "pass"  # the fork record is intact: only the workbook fails
+
+
+def test_without_a_chain_run_the_check_fails(tmp_path):
+    record = Record(tmp_path)
+    result = record.check()
+    assert [link["link"] for link in result["links"]] == ["chain"] and result["passed"] is False
+    assert "the launcher names no base folder" in link_text(result, "chain")
+    result = record.check(chain_run=tmp_path / "nowhere")
+    assert "is not a folder" in link_text(result, "chain")
