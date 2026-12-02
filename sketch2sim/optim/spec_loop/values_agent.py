@@ -481,7 +481,9 @@ def filler_prompt(
                     "unit",
                     "basis",
                     "pressure_basis",
+                    "derived",
                 )
+                if k in a
             }
             for a in answers
         ],
@@ -613,9 +615,11 @@ def fill(
     composition_order: Sequence[str] = (),
     report: Mapping[str, Any] | None = None,
     log: Callable[[str, dict], None] = lambda e, r: None,
+    extra_answers: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> FillResult:
     """The reader call (when an image is given), the filter, then the filler call; the
-    filler's fallback is :func:`fallback_fill`."""
+    filler's fallback is :func:`fallback_fill`. ``extra_answers`` are entries derived by
+    arithmetic on answers (``case.answers_by_slot``), shown and citable like answers."""
     kept: list[dict] = []
     if image_b64 is not None:
         reader = run_agent(
@@ -642,6 +646,7 @@ def fill(
             },
         )
     entries = answer_entries(sheet)
+    entries.update({k: dict(v) for k, v in (extra_answers or {}).items()})
     kept_by_id = {k["id"]: k for k in kept}
     prompt = filler_prompt(
         instances, list(entries.values()), kept, defaults, report=report

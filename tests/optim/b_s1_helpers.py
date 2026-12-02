@@ -189,12 +189,38 @@ def crop_ir() -> tuple[dict, dict]:
                 ],
             }
         )
+        if key == "T-101":
+            _fold_overhead(view[-1])
         topology["units"][key] = {
             "name": name,
             "feeds": [NAMES[s] for s in ins],
             "products": [NAMES[s] for s in outs],
         }
     return {"units_unit_view": view}, topology
+
+
+FOLDED = {"S19": ("overhead", "V-104"), "S_DIST": ("unknown", "P-102A/B")}
+"""The column's outlets the fork leads through its folded overhead system, as in the
+cs4 build's IR (``tests/optim/fixtures/cs4/step7_unit_view.json``): the drum gas leaves
+by the reflux drum, the top product by the reflux pump."""
+
+
+def _fold_overhead(entry: dict[str, Any]) -> None:
+    """The fork's ``hysys_overrides`` on the column, in the shape of the cs4 build's IR."""
+    for stream in entry["streams_out"]:
+        if stream["id"] in FOLDED:
+            stream["connect_point"], stream["integrated_via"] = FOLDED[stream["id"]]
+    entry["hysys_overrides"] = {
+        "integrated_reboiler": {
+            "unit_id": "E-106",
+            "evidence_streams": ["Reboiler feed"],
+        },
+        "integrated_overhead_system": {
+            "unit_ids": ["E-104", "V-104", "P-102A/B"],
+            "evidence_streams": ["S13", "Condenser discharge", "S14", "S12"],
+        },
+        "skip_unit_ids": ["E-106", "E-104", "V-104", "P-102A/B"],
+    }
 
 
 PORT_MEMBERS = {
