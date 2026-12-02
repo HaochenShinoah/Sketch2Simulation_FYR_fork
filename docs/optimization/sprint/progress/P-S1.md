@@ -5,7 +5,7 @@
 - Machine A. Working folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\p-s1-paper-tools-9472cf`, branch `sprint/p-s1-paper-tools`. Brief: `docs/optimization/sprint/briefs/BRIEF_P-S1_audits.md` (read it with `git show origin/sprint/dec7:<path>`), with amendment 10.
 - Last commit: see `git log -1` (this RESUME block is rewritten at every step).
 - State: the five paper tools of 1-2 Dec are done. Since 2 Dec, about 06:10 UTC, the stream works under its new brief. Tasks 0 to 4 are done, reviewed by one review agent (review 2) and its findings fixed once (row R4); `tests/paper`: 87 passed.
-- Exact next step: task 5 from the first build of `sprint/int-gen-1` (Thu 3 Dec, 08:00): run the no-cs4 audit on it (`--root` its worktree, `--out` under this worktree's `logs/`), counts per file and class into this note, the same for every chain run folder named in a progress note; with A-S1, open point 9 by Thu 20:00. Meanwhile task 6 (the paper tables, `tools/paper/paper_tables.py`, and `load_run.py` reading the chain's agent calls `basis`, `reader`, `builder`, `reviewer`) on stand-ins.
+- Exact next step: task 5 from the first build of `sprint/int-gen-1` (Thu 3 Dec, 08:00): run the no-cs4 audit on it (`--root` its worktree, `--out` under this worktree's `logs/`), counts per file and class into this note, at each new integration build and on every chain run folder the advising session names; with A-S1, open point 9 by Thu 20:00. Then task 6 (the paper tables, `tools/paper/paper_tables.py`, and `load_run.py` reading the chain's agent calls `basis`, `reader`, `builder`, `reviewer`) on stand-ins from Sat 5 Dec, ready by Sun 12:00 (NG5), run in stage N6 (Mon 02:00 to 08:00). Until Thu 08:00 nothing is due.
 - Waits on whom: task 5 waits for `sprint/int-gen-1` (Thu 08:00). C-R: the two plant folders of task 3 in the form of the request below. The advising session: questions 2 to 6 (the audit's own names; the fork's prompt texts; how the section's feed values are told apart; two comment lines of the token list; A-S1's bench module).
 - Usage guard: pause at a step boundary when the advising session says the account is at 88 % of its week.
 
@@ -81,7 +81,7 @@ Rules: never start HYSYS, make no live model call, write no value of a test case
 
 ## Next step
 
-Task 5 from the first build of `sprint/int-gen-1` (Thu 08:00), and task 6 on stand-ins meanwhile (see RESUME).
+Task 5 from the first build of `sprint/int-gen-1` (Thu 08:00), then task 6 on stand-ins from Sat (see RESUME).
 
 ## The no-cs4 audit (task 1): baseline
 
