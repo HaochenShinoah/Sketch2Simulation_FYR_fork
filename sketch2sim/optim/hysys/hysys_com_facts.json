@@ -7678,6 +7678,36 @@
    ]
   },
   {
+   "id": "pfr.TubeDiameterValue.get.2",
+   "object": "pfr",
+   "member": "TubeDiameterValue",
+   "access": "get",
+   "status": "negative",
+   "condition": "on a new plug-flow bed whose diameter was never written",
+   "result": "Raises com_error DISP_E_EXCEPTION with E_FAIL where an empty value (-32767) was expected; it reads back once written (R-S1's tries P7-3 to P7-5, its fact F2).",
+   "probes": [
+    "P23"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
+   "id": "pfr.PressureDropValue.get.3",
+   "object": "pfr",
+   "member": "PressureDropValue",
+   "access": "get",
+   "status": "negative",
+   "condition": "on a new plug-flow bed whose pressure drop was never written",
+   "result": "Raises com_error DISP_E_EXCEPTION with E_FAIL where an empty value (-32767) was expected; it reads back once written (R-S1's tries P7-3 to P7-5, its fact F2).",
+   "probes": [
+    "P23"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
    "id": "pump.AdiabaticEfficiencyValue.put",
    "object": "pump",
    "member": "AdiabaticEfficiencyValue",
@@ -9158,6 +9188,21 @@
    ]
   },
   {
+   "id": "recycle.IterationNumberValue.get.2",
+   "object": "recycle",
+   "member": "IterationNumberValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "after a Recycle closed",
+   "result": "Answered a one-element tuple, (1.0,), where a number was read before; a reader unpacks it (R-S1's try P9-1, its fact F4).",
+   "probes": [
+    "P24"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
    "id": "separation_stage.name.get",
    "object": "separation_stage",
    "member": "name",
@@ -10039,6 +10084,51 @@
    "sections": [
     7,
     9
+   ]
+  },
+  {
+   "id": "tee.SplitsValue.put.2",
+   "object": "tee",
+   "member": "SplitsValue",
+   "access": "put",
+   "status": "negative",
+   "condition": "under a held solver, on a two-product tee whose second product feeds an ignored Recycle (what drops it is not known: another tee in the same holds took a moderate split)",
+   "result": "Returned without an error and the split then read (-32767, -32767), for (1.0, 0.0) and for (0.999999, 1e-6); after the second, later held writes of the Recycle's outlet streams (temperature, pressure, molar flow) read back -32767 too. The door writes a split with the solver free (R-S1's tries P7-1 and P7-2, its fact F1).",
+   "probes": [
+    "P23"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
+   "id": "tee.SplitsValue.put.3",
+   "object": "tee",
+   "member": "SplitsValue",
+   "access": "put",
+   "status": "verified",
+   "condition": "with the solver free, after the open loop's releases",
+   "result": "(0.999999, 1e-6) read back exactly, at once and after the solver was idle, and the tee's products held their flows (R-S1's tries P7-3 to P7-5, its fact F1).",
+   "probes": [
+    "P23"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
+   "id": "tee.SplitsValue.get.2",
+   "object": "tee",
+   "member": "SplitsValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "after a split write dropped under a held solver",
+   "result": "Reads -32767 for each fraction (R-S1's tries P7-1 and P7-2, its fact F1).",
+   "probes": [
+    "P23"
+   ],
+   "sections": [
+    32
    ]
   },
   {

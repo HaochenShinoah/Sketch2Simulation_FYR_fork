@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from sketch2sim.optim.hysys import SessionTimeout
+from sketch2sim.optim.hysys import SessionError, SessionTimeout
 from sketch2sim.optim.spec_loop import status as st
 from sketch2sim.optim.spec_loop.proposals import Proposal
 from sketch2sim.optim.spec_loop.writer import write_held
@@ -988,3 +988,153 @@ def test_a_goal_written_through_goal_is_not_failed_when_its_read_raises(tmp_path
     assert spec.written == [(105.0, "kgmole/h")]
     assert line["ok"] is True and line["read_back_ok"] is None and not result.failed
     assert "column_specification.GoalValue.get.2" in line["read_back"]["negative"]
+
+
+class _HoldingSession(_FreeSession):
+    """A session that knows whether the solver is held (for a stand-in tee that drops a
+    split written under the hold, as fact F1 of R-S1's note records)."""
+
+    def __init__(self):
+        super().__init__()
+        self.held_now = False
+
+    def hold(self):
+        super().hold()
+        self.held_now = True
+
+    def release(self):
+        super().release()
+        self.held_now = False
+
+
+class _DroppingTee:
+    """A tee whose split written under a held solver is dropped without an error (it
+    then reads back empty); with the solver free it is taken."""
+
+    def __init__(self, session, *, always_drop=False):
+        object.__setattr__(self, "session", session)
+        object.__setattr__(self, "split", None)
+        object.__setattr__(self, "always_drop", always_drop)
+        object.__setattr__(self, "writes", [])
+
+    @property
+    def SplitsValue(self):  # noqa: N802 - the COM name
+        return (-32767.0, -32767.0) if self.split is None else tuple(self.split)
+
+    def __setattr__(self, name, value):
+        if name != "SplitsValue":
+            raise AttributeError(name)
+        self.writes.append(("held" if self.session.held_now else "free", tuple(value)))
+        if not (self.session.held_now or self.always_drop):
+            object.__setattr__(self, "split", list(value))
+
+
+def _split_items(stream):
+    split = Proposal(
+        "tee",
+        "TEE-1",
+        "SplitsValue",
+        "put",
+        [0.9, 0.1],
+        "",
+        "llm",
+        "c-1",
+        "TEE-1:splits",
+    )
+    return [
+        wr.DoorItem(split, tpl.slot("teeop", "splits"), "a made-up split"),
+        _feed_items()[0],
+    ]
+
+
+def test_a_tees_split_is_written_with_the_solver_free_after_the_held_batch(tmp_path):
+    """R-S1's fact F1: a held split can be dropped silently; the door writes it after the
+    batch's release, waits until the solver is idle, then reads it back."""
+    session, events = _HoldingSession(), []
+    stream = SimpleNamespace(Temperature=_Var(50.0))
+    tee = _DroppingTee(session)
+    door = _door(
+        tmp_path,
+        session,
+        lambda word, name: tee if name == "TEE-1" else stream,
+        events=events,
+    )
+    result = door.write(_split_items(stream), part="round0", round_=0, by="builder")
+    assert tee.writes == [("free", (0.9, 0.1))] and tee.split == [0.9, 0.1]
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert [x["member"] for x in lines] == ["Temperature.SetValue", "SplitsValue"]
+    assert [x["seq"] for x in lines] == [1, 2]
+    assert lines[0]["hold"] == 1 and lines[1]["hold"] == 0
+    assert (
+        all(x["ok"] and x["read_back_ok"] is True for x in lines) and not result.failed
+    )
+    names = [e for e, _ in events]
+    assert names.index("release") < names.index("solver_free_writes")
+
+
+def test_a_split_that_reads_back_empty_is_a_failed_write(tmp_path):
+    session = _HoldingSession()
+    stream = SimpleNamespace(Temperature=_Var(50.0))
+    tee = _DroppingTee(session, always_drop=True)
+    door = _door(
+        tmp_path, session, lambda word, name: tee if name == "TEE-1" else stream
+    )
+    result = door.write(_split_items(stream), part="round0", round_=0, by="builder")
+    (failed,) = result.failed
+    assert failed["member"] == "SplitsValue" and failed["ok"] is True
+    assert (
+        failed["read_back"] == [-32767.0, -32767.0] and failed["read_back_ok"] is False
+    )
+
+
+def test_a_split_is_refused_under_a_held_block_and_in_write_held(tmp_path):
+    """The split path's review, SHOULD 1: F1's silent drop cannot come back through a
+    held block or a direct ``write_held``."""
+    session = _HoldingSession()
+    tee = _DroppingTee(session)
+    door = _door(tmp_path, session, lambda word, name: tee)
+    with door.block("a step", part="column", round_=1, by="step:x", held=True) as block:
+        with pytest.raises(wr.DoorRefused, match="with the solver free"):
+            block.call(
+                "tee.SplitsValue.put",
+                lambda: setattr(tee, "SplitsValue", (0.9, 0.1)),
+                {"name": "TEE-1", "value": [0.9, 0.1]},
+            )
+    split = Proposal(
+        "tee",
+        "TEE-1",
+        "SplitsValue",
+        "put",
+        [0.9, 0.1],
+        "",
+        "llm",
+        "c-1",
+        "TEE-1:splits",
+    )
+    result = wr.write_held(
+        session,
+        lambda w, n: tee,
+        [split],
+        release_deadline_s=60.0,
+        log=lambda e, r: None,
+    )
+    assert result.outcomes[0].ok is False and tee.writes == []
+
+
+def test_a_refused_item_between_others_keeps_the_seqs_and_the_free_writes_need_a_free_solver(
+    tmp_path,
+):
+    session = _HoldingSession()
+    stream = SimpleNamespace(Temperature=_Var(50.0))
+    tee = _DroppingTee(session)
+    door = _door(
+        tmp_path, session, lambda word, name: tee if name == "TEE-1" else stream
+    )
+    split, good = _split_items(stream)
+    bad = wr.DoorItem(replace(good.proposal, source="guess"), good.slot, "no origin")
+    door.write([split, bad, good], part="round0", round_=0, by="builder")
+    proposals = _jsonl(tmp_path / "loop" / "r1" / "proposals.jsonl")
+    assert [p["written_seq"] for p in proposals] == [2, None, 1]
+    session.held_now, session.held = True, True  # a caller inside a held block
+    with pytest.raises(SessionError, match="with the solver free"):
+        door.write([split], part="round0", round_=1, by="builder")
