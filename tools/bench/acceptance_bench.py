@@ -24,11 +24,12 @@ the protected oracle files are only hashed, by the light gate.
 (c) ``c_unit_deleted.hsc``: one unit operation deleted; B3. The unit: one at the edge of
     the flowsheet, so that the rest of the case still solves: the first, by unit id, of the
     D0 record's handle table whose entry is one HYSYS object, which is neither a column nor
-    a Recycle, and none of whose products in the D0 record's ``structure_operations`` is a
-    feed of any operation; a unit that does not make the claim's product stream goes before
-    one that does. B5 repeats B1 to B4 after the reopen, so it fails beside B3; a unit that
-    makes the product stream also leaves that stream without a flow (B4). The choice
-    records the lines expected to fail.
+    a Recycle, none of whose products in the D0 record's ``structure_operations`` is a feed
+    of any operation, and none of whose energy streams another operation names; a unit
+    that does not make the claim's product stream goes before one that does. B5 repeats B1
+    to B4 after the reopen, so it fails beside B3; a unit that makes the product stream also
+    leaves that stream without a flow (B4). The choice records the lines expected to fail:
+    a prediction, not a pass rule (ACCEPTANCE.md, section 6, point 2, asks for B3).
 
 Each edit runs under the session's deadline: the edit with the solver held, the release,
 the wait until ``Solver.IsSolving`` reads False, the edit read back, then ``SaveAs`` with
@@ -47,8 +48,9 @@ the checker reads with ``--bench``: ``loop/<run_id>/built.hsc`` (the case), its
 (the base folder's claim), ``d0/<run_id>/d0_record.json`` (the base folder's D0 record),
 ``fork/logs/step7_unit_view.json`` and ``step9_topology.json`` (the stored fork files).
 No write log and no basis block: the checker then writes ``inputs_check`` ``"bench"``,
-which never passes ``record_check``. ``INTO/layout.json`` records each file's source and
-SHA-256. No HYSYS.
+which never passes ``record_check``. It refuses when the unit that copy (c) deleted is not a
+unit of the fork record's unit view (B3 checks only those). ``INTO/layout.json`` records
+each file's source and SHA-256. No HYSYS.
 """
 
 from __future__ import annotations
@@ -204,9 +206,22 @@ def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, 
         if isinstance(op, Mapping)
     }
     fed = {str(s) for op in operations.values() for s in op.get("feeds") or ()}
+    energy_users: dict[str, set[str]] = {}
+    for name, op in operations.items():
+        for stream in op.get("energy") or ():
+            energy_users.setdefault(str(stream), set()).add(name)
 
     def outlets(unit: Mapping[str, Any]) -> list[str]:
         return [str(s) for s in (operations.get(str(unit.get("hysys_name"))) or {}).get("products") or ()]
+
+    def shares_energy(unit: Mapping[str, Any]) -> bool:
+        """An energy stream that another operation also names links the unit to it (heat
+        integration): such a unit is not at the edge (review of a25bf52, nit 3)."""
+        own = str(unit.get("hysys_name"))
+        return any(
+            energy_users.get(str(e), set()) - {own}
+            for e in (operations.get(own) or {}).get("energy") or ()
+        )
 
     single = sorted(
         uid
@@ -218,7 +233,13 @@ def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, 
         and str(unit.get("hysys_name")) not in recycle_names
         and str(unit.get("type") or "").lower() != acc.RECYCLE_TYPE
     )
-    edge = [uid for uid in single if outlets(units[uid]) and not fed.intersection(outlets(units[uid]))]
+    edge = [
+        uid
+        for uid in single
+        if outlets(units[uid])
+        and not fed.intersection(outlets(units[uid]))
+        and not shares_energy(units[uid])
+    ]
     apart = [uid for uid in edge if product.get("stream") not in outlets(units[uid])]
     if edge:
         uid = (apart or edge)[0]
@@ -227,8 +248,9 @@ def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, 
             "c", "B3", BROKEN[2][2], "operation", str(unit["hysys_name"]),
             "the first unit at the edge of the flowsheet, by unit id, of the D0 record's handle "
             "table: one HYSYS object, neither a column nor a Recycle, none of whose products "
-            "(the D0 record's structure_operations) is a feed of any operation; one that does "
-            "not make the claim's product stream before one that does",
+            "(the D0 record's structure_operations) is a feed of any operation, and none of "
+            "whose energy streams another operation names; one that does not make the claim's "
+            "product stream before one that does",
             {
                 "unit_id": uid,
                 "type": unit.get("type"),
@@ -242,7 +264,7 @@ def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, 
         problems.append(
             "(c): the D0 record's handle table has no unit at the edge of the flowsheet (one "
             "HYSYS object, neither a column nor a Recycle, none of whose products in "
-            "structure_operations is a feed of any operation)"
+            "structure_operations is a feed of any operation, no energy stream shared)"
         )
     if problems:
         raise BenchError("; ".join(problems))
@@ -434,6 +456,20 @@ def layout(base_folder: Path, copies: Path, fork_files: Path, into: Path) -> dic
     missing += [str(copies / name) for _, name in CASES if not (copies / name).is_file()]
     if missing:
         raise BenchError(f"missing: {missing}")
+    deleted = next(
+        (((b.get("choice") or {}).get("detail") or {}).get("unit_id") for b in made["broken"] if b.get("key") == "c"),
+        None,
+    )
+    viewed = {
+        str(u.get("unit_id"))
+        for u in _json(sources["step7_unit_view.json"]).get("units_unit_view") or ()
+        if isinstance(u, Mapping)
+    }
+    if str(deleted) not in viewed:  # B3 checks the units of the fork record's unit view only
+        raise BenchError(
+            f"(c): the deleted unit {deleted!r} is not a unit of the fork record's unit view, "
+            "so B3 would not see it missing"
+        )
     for key, name in CASES:
         if acc.sha256_file(copies / name) != want.get(key):
             raise BenchError(f"{copies / name} does not hash to {RECORD}'s entry")

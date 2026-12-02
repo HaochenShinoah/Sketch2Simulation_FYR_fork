@@ -168,6 +168,25 @@ class FrameStub:
 # -- the setting of one launcher run -------------------------------------------------------
 
 
+class StandInWatchdog:
+    """The run-level watchdog's stand-in: it records, and never arms a real timer."""
+
+    def __init__(self, marker):
+        self.marker, self.events = marker, []
+
+    def arm(self, seconds, why="the run's limit"):
+        self.events.append(("arm", seconds))
+
+    def tight(self, seconds, why):
+        import contextlib
+
+        self.events.append(("tight", seconds))
+        return contextlib.nullcontext()
+
+    def cancel(self):
+        self.events.append(("cancel", self.marker.exists()))
+
+
 class Case:
     """The files of one stand-in launcher run under ``tmp_path``."""
 
@@ -194,6 +213,13 @@ class Case:
                 FrameStub.fixed_frame({"capex_MUSD": 2.0, "opex_MUSD_y": 1.0, "co2e_kg_t": 50.0}),
             )
         self.output: list[str] = []
+        self.audits: list[tuple[Path, bool]] = []
+        self.watchdog = StandInWatchdog(self.marker)
+
+    def audit(self, folder):
+        """The stand-in of the no-cs4 audit at the launcher's end (never the real tool)."""
+        self.audits.append((Path(folder), self.marker.exists()))
+        return {"ran": False, "note": "stand-in audit"}
 
     def run(self, name="cs4_s1_test", *, arm="engine", seed=1, standin=None, engine=None, **changes):
         standin = standin or h.StandIn()
@@ -217,6 +243,8 @@ class Case:
             frame_module=FrameStub,
             fork=self.tmp,
             progress_note=self.note,
+            audit=self.audit,
+            watchdog=self.watchdog,
             echo=self.output.append,
         )
         arguments.update(changes)
@@ -1272,6 +1300,55 @@ def test_the_engine_view_reads_the_metrics_engines_flag_form():
     ]
 
 
+def test_the_default_engine_passes_the_base_folders_bed_volumes(monkeypatch):
+    # A-S2's request of 2 Dec, 15:01: base_bed_volumes_m3 from the base folder's physical.json
+    import sys
+    import types
+
+    import sketch2sim.optim as optim_package
+    from sketch2sim.optim import metrics_engine
+
+    calls = {}
+
+    class Recorder:
+        def __init__(self, *, settings, plan, cost_table=None, costing_scope=None,
+                     material_classes=None, base_bed_volumes_m3=None):
+            calls["engine"] = {"base_bed_volumes_m3": base_bed_volumes_m3, "costing_scope": costing_scope}
+
+    def base_bed_volumes(physical):
+        return {b["hysys_name"]: b["volume_m3"] for b in physical["beds"] if "volume_m3" in b}
+
+    fake_module = types.SimpleNamespace(
+        units_from_d0=lambda record: "units", build_cost_table=lambda units: "table",
+        base_bed_volumes=base_bed_volumes,
+    )
+    monkeypatch.setattr(metrics_engine, "MetricsEngine", Recorder)
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
+    chain = types.SimpleNamespace(
+        d0_record={}, physical={"beds": [{"hysys_name": "Bed 1", "volume_m3": 31.0}, {"hysys_name": "Bed 2"}]}
+    )
+    rs._default_engine({"sha256": "s"}, "plan", chain)
+    assert calls["engine"] == {"base_bed_volumes_m3": {"Bed 1": 31.0}, "costing_scope": "screening"}
+    bench = types.SimpleNamespace(d0_record={}, physical={"beds": [{"hysys_name": "Bed 1"}]})
+    rs._default_engine({"sha256": "s"}, "plan", bench)  # no volume in the folder: no keyword
+    assert calls["engine"]["base_bed_volumes_m3"] is None
+
+    class Older:  # an engine of a tree before A-S2's change
+        def __init__(self, *, settings, plan, cost_table=None, costing_scope=None, material_classes=None):
+            calls["engine"] = "older"
+
+    monkeypatch.setattr(metrics_engine, "MetricsEngine", Older)
+    with pytest.raises(rs._Refused, match="cannot take them"):
+        rs._default_engine({"sha256": "s"}, "plan", chain)
+    rs._default_engine({"sha256": "s"}, "plan", bench)  # the bench base still runs there
+    assert calls["engine"] == "older"
+    monkeypatch.setattr(metrics_engine, "MetricsEngine", Recorder)
+    del fake_module.base_bed_volumes  # a tree without A-S2's reader
+    with pytest.raises(rs._Refused, match="cannot take them"):
+        rs._default_engine({"sha256": "s"}, "plan", chain)
+
+
 def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
     import sys
     import types
@@ -1380,6 +1457,71 @@ def test_a_changed_protected_file_is_exit_5_with_a_stop_line(tmp_path):
     # the run's own record says why it stopped (A-S3's review of H1's path, point 2)
     ended = case.manifest()["invocations"][-1]["ended"]
     assert ended.startswith("STOP: protected file hash changed: ") and case.protected[0].name in ended
+    assert case.audits == []  # "stop all work": no audit after a STOP
+    assert case.manifest()["invocations"][-1]["audit"]["note"] == "not run: a protected file changed (STOP)"
+
+
+def test_the_launcher_audits_its_run_folder_at_its_end_after_hysys(tmp_path):
+    # STRUCTURE.md section 12, point 9, agreed with P-S1: every search run folder its own audit
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="random") == 0
+    assert case.audits == [(case.runs / "cs4_s1_test", False)]  # once, the marker already gone
+    record = {"ran": False, "note": "stand-in audit"}
+    assert case.manifest()["invocations"][-1]["audit"] == record
+    assert case.summary()["audit"] == record
+
+
+def write_tool(tree, body):
+    tool = tree / "tools" / "paper" / "audit_no_cs4.py"
+    tool.parent.mkdir(parents=True)
+    tool.write_text(body, encoding="utf-8")
+    return tool
+
+
+def test_run_audit_runs_the_tree_s_tool_as_a_child_and_records_its_file(tmp_path):
+    tree, run = tmp_path / "tree", tmp_path / "runs" / "search_1"
+    run.mkdir(parents=True)
+    write_tool(tree, (
+        "import json, os, sys\n"
+        "out = os.path.join(sys.argv[sys.argv.index('--run-folder') + 1], 'audit')\n"
+        "os.makedirs(out, exist_ok=True)\n"
+        "json.dump({'hits': 0, 'pythonpath': os.environ.get('PYTHONPATH')},"
+        " open(os.path.join(out, 'no_cs4_audit.json'), 'w'))\n"
+        "print('audited')\n"
+        "sys.exit(0)\n"
+    ))
+    record = rs.run_audit(run, tree=tree, output=tmp_path / "audit_output.txt")
+    assert record["ran"] is True and record["exit"] == 0
+    audit = run / "audit" / "no_cs4_audit.json"
+    assert record["file"] == str(audit) and record["sha256"] == hashlib.sha256(audit.read_bytes()).hexdigest()
+    assert json.loads(audit.read_text(encoding="utf-8"))["pythonpath"] == str(tree)
+    assert (tmp_path / "audit_output.txt").read_text(encoding="utf-8").strip() == "audited"
+    assert record["tool_sha256"] == hashlib.sha256((tree / rs.AUDIT_TOOL).read_bytes()).hexdigest()
+
+
+def test_run_audit_records_a_missing_tool_a_failure_and_its_time_limit(tmp_path):
+    import subprocess
+
+    tree, run = tmp_path / "tree", tmp_path / "run"
+    run.mkdir()
+    assert rs.run_audit(run, tree=tree) == {
+        "tool": str(tree / rs.AUDIT_TOOL), "limit_s": rs.AUDIT_LIMIT_S,
+        "ran": False, "note": "no audit tool on this tree",
+    }
+    write_tool(tree, "import sys\nsys.exit(1)\n")
+    hits = rs.run_audit(run, tree=tree)
+    assert hits["ran"] is True and hits["exit"] == 1 and hits["file"] is None  # judged by record_check
+
+    def slow(*args, **kwargs):
+        raise subprocess.TimeoutExpired(args[0], kwargs["timeout"])
+
+    late = rs.run_audit(run, tree=tree, limit_s=5.0, runner=slow)
+    assert late["ran"] is True and late["exit"] is None and late["note"] == "no result within 5.0 s"
+
+    def broken(*args, **kwargs):
+        raise OSError("no such interpreter")
+
+    assert rs.run_audit(run, tree=tree, runner=broken)["note"].startswith("not started: OSError")
 
 
 @pytest.mark.parametrize("folder", ["notes_A", "notes_B"])
@@ -1518,6 +1660,72 @@ def test_the_copy_session_opens_only_an_unchanged_copy(tmp_path):
     finally:
         session.quit()
     assert log.is_file() and log.read_text(encoding="utf-8").strip()
+
+
+class Handler:
+    """``faulthandler``'s two calls, recorded (no real timer)."""
+
+    def __init__(self):
+        self.calls = []
+
+    def dump_traceback_later(self, seconds, repeat=False, file=None, exit=False):
+        assert repeat is False and exit is True and file is not None
+        self.calls.append(("arm", round(seconds, 6)))
+
+    def cancel_dump_traceback_later(self):
+        self.calls.append(("cancel",))
+
+
+def test_the_watchdog_arms_the_run_limit_tightens_a_start_and_cancels(tmp_path):
+    # A-S3's review of H1's path, point 1: a DispatchEx that never returns ends the launcher
+    now, handler = [100.0], Handler()
+    watch = rs.Watchdog(tmp_path / "work" / rs.WATCHDOG_FILE, clock=lambda: now[0], handler=handler)
+    watch.arm(3600.0)
+    now[0] += 600.0
+    with watch.tight(430.0, "a HYSYS start"):
+        now[0] += 30.0
+    now[0] += 2900.0  # near the run's limit, a start gets only what is left of it
+    with watch.tight(430.0, "a HYSYS start"):
+        pass
+    watch.cancel()
+    assert handler.calls == [
+        ("arm", 3600.0), ("arm", 430.0), ("arm", 2970.0), ("arm", 70.0), ("arm", 70.0), ("cancel",)
+    ]
+    text = (tmp_path / "work" / rs.WATCHDOG_FILE).read_text(encoding="utf-8")
+    assert "a HYSYS start" in text and "the run's limit again" in text and text.rstrip().endswith("cancelled")
+    alone = rs.Watchdog(tmp_path / "alone.txt", handler=Handler())  # no run limit: cancelled after
+    with alone.tight(10.0, "a HYSYS start"):
+        pass
+    assert alone.handler.calls == [("arm", 10.0), ("cancel",)]
+
+
+def test_each_hysys_start_of_the_copy_session_runs_under_the_watchdog_s_tight_bound(tmp_path):
+    backend = fake.FakeHysys()
+    copy = tmp_path / "work" / "base.hsc"
+    copy.parent.mkdir()
+    copy.write_bytes(b"SYNTHETIC copy")
+    backend.add_case(str(copy))
+    watch = rs.Watchdog(tmp_path / "work" / rs.WATCHDOG_FILE, handler=Handler())
+    session = rs.copy_session(
+        copy, pb.sha256_file(copy), None, watchdog=watch,
+        processes=backend.table, dispatch=backend.dispatch, sleep=backend.clock.sleep,
+        clock=backend.clock, timer=backend.clock.timer, poll_s=1.0,
+    )
+    session.start()
+    try:
+        bound = session.start_timeout_s + session.pid_wait_s + rs.WATCH_START_MARGIN_S
+        assert watch.handler.calls == [("arm", bound), ("cancel",)] and session.own_pid is not None
+    finally:
+        session.quit()
+
+
+def test_the_launcher_arms_the_watchdog_for_the_run_and_cancels_it_after_the_light_gate(tmp_path):
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="random") == 0
+    [(kind, seconds), cancelled] = case.watchdog.events
+    overrun = (2.0 * 60 + 3 * (300 + 120 + 90 + 30)) / 60.0  # E1's limits at eval_timeout_s 60
+    assert kind == "arm" and seconds == pytest.approx(60.0 * (60.0 + overrun + rs.WATCH_TAIL_MIN))
+    assert cancelled == ("cancel", False)  # after the light gate closed: the marker is gone
 
 
 def test_the_copy_session_hands_on_each_start_s_pid_as_soon_as_it_is_logged(tmp_path):

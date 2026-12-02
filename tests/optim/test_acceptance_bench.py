@@ -41,11 +41,14 @@ D0 = {
             "U-3": {"hysys_name": "COL-1", "type": "distillation"},
             "U-2": {"hysys_name": "HX-2", "type": "heaterop"},
             "U-1": {"hysys_name": "MIX-1", "type": "mixerop"},
+            # a drum whose vapour leaves and whose liquid feeds the mixer: not at the edge
+            "U-1A": {"hysys_name": "FL-1A", "type": "flashtank"},
             "U-0": {"objects": [{"hysys_name": "PFR-a"}, {"hysys_name": "PFR-b"}]},
         }
     },
     "structure_operations": {
-        "MIX-1": {"type": "mixerop", "feeds": ["Feed", "Back"], "products": ["Mixed"]},
+        "FL-1A": {"type": "flashtank", "feeds": ["Raw"], "products": ["Vapour-out", "Liquid"]},
+        "MIX-1": {"type": "mixerop", "feeds": ["Feed", "Back", "Liquid"], "products": ["Mixed"]},
         "COL-1": {"type": "distillation", "feeds": ["Mixed"], "products": ["Product", "Bottom", "Side"]},
         "HX-2": {"type": "heaterop", "feeds": ["Side"], "products": ["Side-hot"]},
         "RCY-A": {"type": "recycle", "feeds": ["Bottom"], "products": ["Back"]},
@@ -194,7 +197,8 @@ def test_the_rules_choose_from_the_base_folders_records():
     assert choices["a"].hysys_name == "RCY-A" and choices["a"].line == "B2"
     assert choices["b"].hysys_name == "COL-1" and choices["b"].line == "B4"
     assert choices["b"].detail == {"column_unit_id": "U-3", "purity_spec": "Purity", "record_specs": ["Recovery"]}
-    # U-0 is two objects, U-3 the column, MIX-1 feeds the column: HX-2 is the unit at the edge
+    # U-0 is two objects, U-3 the column, MIX-1 feeds the column, FL-1A's liquid feeds the
+    # mixer though its vapour leaves (review of a25bf52, should-fix 1): HX-2 is at the edge
     assert choices["c"].hysys_name == "HX-2" and choices["c"].line == "B3"
     assert choices["c"].detail == {
         "unit_id": "U-2", "type": "heaterop", "products": ["Side-hot"],
@@ -222,6 +226,13 @@ def test_without_a_unit_at_the_edge_rule_c_finds_nothing():
     d0["structure_operations"]["HX-2"]["products"] = ["Feed"]  # it feeds the mixer: no edge
     with pytest.raises(bench.BenchError, match=r"\(c\): the D0 record's handle table has no unit at the edge"):
         bench.choose(d0, CLAIM)
+    shared = json.loads(json.dumps(D0))  # heat integration: an energy stream of two units
+    shared["structure_operations"]["HX-2"]["energy"] = ["Q-shared"]
+    shared["structure_operations"]["COL-1"]["energy"] = ["Q-shared"]
+    with pytest.raises(bench.BenchError, match=r"\(c\)"):
+        bench.choose(shared, CLAIM)
+    shared["structure_operations"]["COL-1"]["energy"] = ["Q-own"]  # its own energy stream only
+    assert bench.choose(shared, CLAIM)["c"].hysys_name == "HX-2"
     del d0["structure_operations"]  # no connections in the record: no edge either
     with pytest.raises(bench.BenchError, match=r"\(c\)"):
         bench.choose(d0, CLAIM)
@@ -365,8 +376,9 @@ def copies_done(tmp_path):
     (tmp_path / "out" / bench.RECORD).write_text(json.dumps(record), encoding="utf-8")
     fork = tmp_path / "fork_files"
     fork.mkdir()
+    view = [{"unit_id": uid} for uid in sorted(D0["handle_table"]["units"])]
     for name in bench.FORK_FILES:
-        (fork / name).write_text(json.dumps({"units_unit_view": [], "units": {}}), encoding="utf-8")
+        (fork / name).write_text(json.dumps({"units_unit_view": view, "units": {}}), encoding="utf-8")
     return base, fork
 
 
@@ -385,11 +397,16 @@ def test_the_layout_gives_the_checker_four_bench_run_folders(tmp_path):
     assert json.loads((tmp_path / "bench_runs" / bench.LAYOUT).read_text(encoding="utf-8"))["format"] == bench.LAYOUT_FORMAT
 
 
-@pytest.mark.parametrize("damage", ["into exists", "a copy changed", "copies not done"])
+@pytest.mark.parametrize(
+    "damage", ["into exists", "a copy changed", "copies not done", "deleted unit not in the view"]
+)
 def test_the_layout_refuses(tmp_path, damage):
     base, fork = copies_done(tmp_path)
     if damage == "into exists":
         (tmp_path / "bench_runs").mkdir()
+    if damage == "deleted unit not in the view":  # B3 would not see (c)'s unit missing
+        view = [{"unit_id": u} for u in ("U-0", "U-1", "U-3")]
+        (fork / "step7_unit_view.json").write_text(json.dumps({"units_unit_view": view}), encoding="utf-8")
     if damage == "a copy changed":
         (tmp_path / "out" / "b_purity_spec_off.hsc").write_text("{}", encoding="utf-8")
     if damage == "copies not done":

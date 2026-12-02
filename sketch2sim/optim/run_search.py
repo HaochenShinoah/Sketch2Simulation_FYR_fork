@@ -25,6 +25,9 @@ not be costed (ask Haochen); 9 the search is stored but F1/F2 failed (the JSON l
 when the crash trigger got no decision from the model; resumable); 11 a try of record
 ended because A1, A2 or A3 took its fallback. A wall deadline is checked between
 evaluations: one evaluation can overrun it by E1's own limits (written into the marker).
+Exit 1 is the run-level watchdog's (:class:`Watchdog`): a launcher that hung (a HYSYS start
+that never returns, or past the run's limit) is ended with the traceback of every thread in
+``work/<run_id>/watchdog.txt``; its marker stays, as a HYSYS left behind asks.
 
 The agents (amendment 6, A-S1 item 3) sit behind two seams: :class:`AgentHooks` (B-S2's A1
 to A3 and ``summarize``) and :class:`A4Hooks` (A-S3's observer, crash drill and A4).
@@ -169,6 +172,137 @@ class BaseUnsized(AskHaochen):
 
 
 SCREENING_BASIS = "screening_basis.json"
+AUDIT_TOOL = Path("tools") / "paper" / "audit_no_cs4.py"
+"""The no-cs4 audit (P-S1's; RULES.md rule 21), run by its path from the launcher's own tree."""
+AUDIT_FILE = Path("audit") / "no_cs4_audit.json"
+"""The file the audit writes into the run folder it is given (STRUCTURE.md, section 10)."""
+AUDIT_LIMIT_S = 900.0
+"""The audit's time limit: the cap of the chain's stage ``audit`` (15 min; amendment 12)."""
+CODE_TREE = Path(__file__).resolve().parents[2]
+"""The tree whose code runs (the folder that holds this ``sketch2sim``)."""
+WATCHDOG_FILE = "watchdog.txt"
+WATCH_TAIL_MIN = 120.0
+"""The run's limit beyond the wall deadline and one evaluation's overrun: F1's cold
+verification, F2 and A3 after the search (A3 at most three tries of the client limit)."""
+WATCH_START_MARGIN_S = 120.0
+"""A HYSYS start is bounded by the session's own start limit and its wait for the process
+id, plus this margin; past it the watchdog ends the launcher (a ``DispatchEx`` that never
+returns: A-S3's review of H1's path, point 1)."""
+
+
+class Watchdog:
+    """The run-level watchdog (A-S3's review of H1's path, point 1): ``faulthandler``'s
+    ``dump_traceback_later(..., exit=True)``, armed when the marker is written with the run's
+    limit, tightened around each HYSYS start (:meth:`tight`), cancelled when the light gate
+    has closed. When it fires, the traceback of every thread goes to its record and the
+    process ends with exit 1, leaving the marker (a HYSYS left behind keeps it). One timer
+    at a time: :meth:`tight` arms the shorter of its bound and what is left of the run's
+    limit, and arms the rest of the run's limit again afterwards."""
+
+    def __init__(
+        self,
+        record: Path,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        handler: Any = None,
+    ) -> None:
+        import faulthandler
+
+        self.record, self.clock = Path(record), clock
+        self.handler = handler or faulthandler
+        self.until: float | None = None
+        self.handle: Any = None
+        self.armed: list[tuple[str, float]] = []
+
+    def _set(self, seconds: float, why: str) -> None:
+        if self.handle is None:
+            self.record.parent.mkdir(parents=True, exist_ok=True)
+            self.handle = open(self.record, "a", encoding="utf-8")
+        seconds = max(1.0, float(seconds))
+        self.handle.write(f"{_now()} armed for {seconds:.0f} s: {why}\n")
+        self.handle.flush()
+        self.armed.append((why, seconds))
+        self.handler.dump_traceback_later(seconds, repeat=False, file=self.handle, exit=True)
+
+    def arm(self, seconds: float, why: str = "the run's limit") -> None:
+        self.until = self.clock() + float(seconds)
+        self._set(seconds, why)
+
+    def tight(self, seconds: float, why: str) -> Any:
+        from contextlib import contextmanager
+
+        @contextmanager
+        def bounded():
+            left = None if self.until is None else self.until - self.clock()
+            self._set(seconds if left is None else min(float(seconds), left), why)
+            try:
+                yield
+            finally:
+                if self.until is not None:
+                    self._set(self.until - self.clock(), "the run's limit again")
+                else:
+                    self.cancel()
+
+        return bounded()
+
+    def cancel(self) -> None:
+        self.handler.cancel_dump_traceback_later()
+        self.until = None
+        if self.handle is not None:
+            try:
+                self.handle.write(f"{_now()} cancelled\n")
+                self.handle.close()
+            except OSError:
+                pass
+            self.handle = None
+
+
+def run_audit(
+    run_folder: Path,
+    *,
+    tree: Path = CODE_TREE,
+    output: Path | None = None,
+    limit_s: float = AUDIT_LIMIT_S,
+    runner: Callable[..., Any] = subprocess.run,
+) -> dict[str, Any]:
+    """The no-cs4 audit of a search run folder, at the launcher's end (STRUCTURE.md,
+    section 12, point 9, agreed with P-S1): ``python <tree>/tools/paper/audit_no_cs4.py
+    --run-folder <run folder>``, a child of this Python with ``PYTHONPATH`` set to the tree,
+    for at most ``limit_s`` seconds; its output goes to ``output``. Returns the record that
+    the launcher writes (the tool, its exit code, the audit file and their SHA-256, or why
+    it did not run). It never raises: the launcher's exit code does not depend on it, and
+    ``record_check`` judges the audit file."""
+    tool = Path(tree) / AUDIT_TOOL
+    record: dict[str, Any] = {"tool": str(tool), "limit_s": limit_s}
+    if not tool.is_file():
+        return {**record, "ran": False, "note": "no audit tool on this tree"}
+    record["tool_sha256"] = _sha256(tool)
+    env = {**os.environ, "PYTHONPATH": str(tree)}
+    begun = time.monotonic()
+    try:
+        done = runner(
+            [sys.executable, str(tool), "--run-folder", str(run_folder)],
+            cwd=str(tree), env=env, capture_output=True, text=True, timeout=limit_s,
+        )
+    except subprocess.TimeoutExpired:
+        return {**record, "ran": True, "exit": None, "note": f"no result within {limit_s} s"}
+    except OSError as error:
+        return {**record, "ran": False, "note": f"not started: {type(error).__name__}: {error}"}
+    if output is not None:
+        try:
+            Path(output).write_text(f"{done.stdout or ''}{done.stderr or ''}", encoding="utf-8")
+        except OSError:
+            pass
+    audit = Path(run_folder) / AUDIT_FILE
+    return {
+        **record,
+        "ran": True,
+        "exit": done.returncode,
+        "seconds": round(time.monotonic() - begun, 1),
+        "file": str(audit) if audit.is_file() else None,
+        "sha256": _sha256(audit) if audit.is_file() else None,
+        "output": str(output) if output is not None else None,
+    }
 """The run's screening basis (material classes and the like), written once after the
 base row by A-S2's ``screening_sizing.write_screening_basis`` (amendment 1, rule 1)."""
 
@@ -576,6 +710,9 @@ def _default_engine(
     if basis_path is not None and Path(basis_path).is_file():
         stored = json.loads(Path(basis_path).read_text(encoding="utf-8"))
         resumed["material_classes"] = stored["material_classes"]
+    held = _held_bed_volumes(screening_sizing, base)
+    if held:  # a base made by the chain holds each bed's volume (A-S2's request, 15:01)
+        resumed["base_bed_volumes_m3"] = held
     return metrics_engine.MetricsEngine(
         settings=settings,
         plan=energy_plan,
@@ -585,12 +722,46 @@ def _default_engine(
     )
 
 
+def _accepts_keyword(target: Any, name: str) -> bool:
+    try:
+        parameters = inspect.signature(target).parameters
+    except (TypeError, ValueError):
+        return False
+    return name in parameters or any(
+        p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values()
+    )
+
+
+def _held_bed_volumes(screening_sizing: Any, base: pb.PlainBase) -> dict[str, float]:
+    """The base folder's bed volumes (``physical.json``, ``volume_m3``), read by A-S2's one
+    reader ``screening_sizing.base_bed_volumes``, for ``MetricsEngine(base_bed_volumes_m3=)``.
+    A base without them (the bench base) gives ``{}``: the engine and its configuration stay
+    as they were. A base with them on a tree whose estimate cannot take them is refused,
+    never priced without its beds."""
+    beds = (base.physical or {}).get("beds") or ()
+    if not any(isinstance(b, Mapping) and pb.BED_OPTIONAL_KEYS[0] in b for b in beds):
+        return {}
+    reader = getattr(screening_sizing, "base_bed_volumes", None)
+    if reader is None or not _accepts_keyword(metrics_engine.MetricsEngine, "base_bed_volumes_m3"):
+        raise _Refused(
+            EXIT_SETTINGS,
+            "the base folder holds bed volumes (physical.json volume_m3), and this tree's "
+            "screening estimate cannot take them (A-S2's base_bed_volumes and "
+            "MetricsEngine(base_bed_volumes_m3=...))",
+        )
+    try:
+        return dict(reader(base.physical))
+    except Exception as error:  # noqa: BLE001 - A-S2's reader names a bad volume
+        raise _Refused(EXIT_SETTINGS, f"the base folder's bed volumes: {error}") from None
+
+
 def copy_session(
     copy_path: Path,
     sha256: str,
     log_path: Path | None = None,
     *,
     on_pid: Callable[[Any], Any] | None = None,
+    watchdog: Watchdog | None = None,
     **options: Any,
 ) -> Any:
     """The real ``HysysSession`` that opens only the working copy, after checking its
@@ -598,7 +769,10 @@ def copy_session(
     ``M2Session.open`` guard), with the session's own log in the run folder.
     ``on_pid`` gets the process id of each start the session logs, as soon as it is
     logged (the launcher writes it into the marker, before any row of a restart is
-    stored). ``options`` go to ``HysysSession`` (tests give the fake's table and dispatch)."""
+    stored). With ``watchdog``, each start (the first and every restart's) runs under its
+    tight bound: the session's start limit and process-id wait, plus
+    :data:`WATCH_START_MARGIN_S`. ``options`` go to ``HysysSession`` (tests give the fake's
+    table and dispatch)."""
     import threading
 
     from sketch2sim.optim.hysys import HysysSession, SessionError
@@ -618,6 +792,13 @@ def copy_session(
                 pass  # the launcher notes it again after the start and after each restart
 
     class CopySession(HysysSession):
+        def start(self) -> None:
+            if watchdog is None:
+                return super().start()
+            bound = float(self.start_timeout_s) + float(self.pid_wait_s) + WATCH_START_MARGIN_S
+            with watchdog.tight(bound, "a HYSYS start"):
+                return super().start()
+
         def open(self, path: Any) -> Any:
             if Path(path).resolve() != copy_path:
                 raise SessionError(f"asked to open {path}, not the working copy {copy_path}")
@@ -885,12 +1066,16 @@ def run(
     agent_hooks: AgentHooks | None = None,
     crash_drill_after: int | None = None,
     a4_hooks: A4Hooks | None = None,
+    audit: Callable[[Path], Mapping[str, Any]] | None = None,
+    watchdog: Watchdog | None = None,
     stream: str = "A-S1",
     command: str = "run_search.run",
     echo: Callable[[str], Any] = print,
 ) -> int:
     """Run one search; returns the exit code (module docstring). Every argument after
-    ``verify_front`` is a seam for tests or for the CLI."""
+    ``verify_front`` is a seam for tests or for the CLI (``audit``: the no-cs4 audit of the
+    run folder at the end, :func:`run_audit` when None; ``watchdog``: the run-level
+    watchdog, a :class:`Watchdog` over ``work/<run_id>/watchdog.txt`` when None)."""
     clock = clock or time.monotonic
     sleep = sleep or time.sleep
     wall = wall or time.monotonic
@@ -953,6 +1138,8 @@ def run(
             agent_hooks=agent_hooks,
             crash_drill_after=crash_drill_after,
             a4_hooks=a4_hooks,
+            audit=audit,
+            watchdog=watchdog,
             stream=stream,
             command=command,
             echo=echo,
@@ -1404,7 +1591,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
 
     make_session = a["make_session"] or (
         lambda path: copy_session(
-            path, base.base_sha256, work / "session_log.jsonl", on_pid=note_pid
+            path, base.base_sha256, work / "session_log.jsonl", on_pid=note_pid, watchdog=watch
         )
     )
     views: dict[int, Mapping[str, Any]] = {}
@@ -1562,7 +1749,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     light.write(run_folder=folder.path, run_id=run_id, arm=arm, seed=seed)
     a4_stop: tuple[type, ...] = (a4.stop_type,) if a4 is not None else ()
     code, message = EXIT_DONE, None
+    watch = a["watchdog"] or Watchdog(work / WATCHDOG_FILE)
     try:
+        watch.arm(60.0 * (deadline_min + overrun_min + WATCH_TAIL_MIN))  # A-S3's point 1
         try:
             with monitor.error_exit(folder) as guard:
                 session = start(guard)
@@ -1713,9 +1902,17 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                             folder.update_invocation(ended=message)
     finally:
         changed = light.close()
+        watch.cancel()  # HYSYS has ended and the marker is gone: no slot left to hold
     if changed:
         code, message = EXIT_ERROR, f"STOP: protected file hash changed: {changed}"
         folder.update_invocation(ended=message)  # the run's own record says why it stopped
+        audit = {"ran": False, "note": "not run: a protected file changed (STOP)"}
+    else:  # HYSYS has ended and the marker is gone: the audit of this run folder
+        audit = (a["audit"] or (lambda path: run_audit(path, output=work / "audit_output.txt")))(
+            folder.path
+        )
+    folder.update_invocation(audit=audit)
+    state["audit"] = audit
 
     # the paper records, for every arm and every exit
     rows = [view(r) for r in e1.Ledger(search_dir).rows]
@@ -1767,6 +1964,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "hv_frame_file_sha256": paper_log.sha256_of(frame_path),
         "screening_basis_sha256": paper_log.sha256_of(basis_path),
         "hv_note": hv_note,
+        "audit": state.get("audit"),
         "exit": code,
         "launcher_version": LAUNCHER_VERSION,
         "code_commit": commit,
