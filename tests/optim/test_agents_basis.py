@@ -4,6 +4,7 @@ column and two cycles. Every name and number here is made up and belongs to no c
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -447,6 +448,112 @@ def test_a_reactor_with_two_feeds_and_no_cold_shot_takes_one_bed(tmp_path):
     assert pfr == {"unit_id": "RX1", "from": "conversionreactorop", "to": ["pfreactorop"]}
     assert completion.member_for(pfr).id == "conversion_reactor_as_pfr"
     assert next(c for c in block["choices"] if c["what"] == "reactor_beds.RX1")["value"] == 1
+
+
+# -- a drawn reflux return, folded into its column (amendment 20, 20.2.2, point 11) ------------
+
+RETURN_UNITS = UNITS + [("TS1", "Divider", "teeop")]
+RETURN_STREAMS = [s for s in STREAMS if s[0] != "TOP"] + [
+    ("TOP", "Top Cut", "CO1", "TS1"),
+    ("S55", "Stream S55", "TS1", "CO1"),  # the returned stream, back to the column
+    ("S66", "Stream S66", "TS1", None),  # the onward stream
+]
+
+
+def fold_away(returned):
+    """A made-up fold in place of B-S1's one fold function: it removes one returned stream
+    from the unit view, the topology and nothing else, and says that it did."""
+
+    def fold(unit_view, topology, build):
+        view = json.loads(json.dumps(unit_view))
+        for unit in view["units_unit_view"]:
+            unit["streams_in"] = [s for s in unit["streams_in"] if s["id"] != returned]
+            unit["streams_out"] = [s for s in unit["streams_out"] if s["id"] != returned]
+        name = next(n for s, n, f, t in RETURN_STREAMS if s == returned)
+        topo = json.loads(json.dumps(topology))
+        for record in topo["units"].values():
+            record["feeds"] = [n for n in record["feeds"] if n != name]
+            record["products"] = [n for n in record["products"] if n != name]
+        return ba.Folded(unit_view=view, topology=topo, build=build, folded=(returned,))
+
+    return fold
+
+
+def return_seam(fold):
+    return dataclasses.replace(standin_seam(RETURN_UNITS)[0], fold=fold)
+
+
+def test_a_folded_return_asks_no_tear_and_its_loop_is_no_cycle(tmp_path):
+    seam = return_seam(fold_away("S55"))
+    folder, fake, result = run(tmp_path / "folded", GOOD, units=RETURN_UNITS, streams=RETURN_STREAMS, seam=seam)
+    assert result.exit_code == 0, result
+    assert "S55" not in fake.calls[0]["user_prompt"]  # no stream of the fold in the prompt
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert [t["stream_id"] for t in block["block"]["tears"]] == ["G9", "L8"]  # no tear on the return
+    # the same record without the fold: its return closes a loop that no tear of the answer cuts
+    folder, fake, result = run(tmp_path / "unfolded", GOOD, GOOD, GOOD, units=RETURN_UNITS, streams=RETURN_STREAMS)
+    assert result.exit_code == 6 and result.stop == "agent_fallback"
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert any("hold no tear" in p for p in record["problems"])
+
+
+def test_a_tear_names_only_a_stream_of_the_folded_record(tmp_path):
+    bad = with_(GOOD, tears=[*GOOD["tears"], {"stream_id": "S55", "reason": "the return"}])
+    seam = return_seam(fold_away("S55"))
+    folder, fake, result = run(tmp_path, bad, GOOD, units=RETURN_UNITS, streams=RETURN_STREAMS, seam=seam)
+    assert result.exit_code == 0 and result.outcome.tries == 2
+    assert "S55" in fake.calls[1]["user_prompt"]  # the refused tear is named in the next try
+
+
+def test_a_return_that_the_fold_does_not_fold_is_a_named_stop_before_any_call(tmp_path):
+    question = {"id": "q-made-up", "about": ["CO1", "S55"], "asked": "made up"}
+
+    def reports(unit_view, topology, build):
+        stop = ba.FoldStop("drawn_boilup_return", "a made-up return the fold does not fold", (question,))
+        return ba.Folded(unit_view=unit_view, topology=topology, build=build, stops=(stop,))
+
+    folder, fake, result = run(tmp_path, GOOD, units=RETURN_UNITS, streams=RETURN_STREAMS, seam=return_seam(reports))
+    assert result.exit_code == 6 and result.stop == "drawn_boilup_return" and fake.calls == []
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert (record["stop"], record["questions"]) == ("drawn_boilup_return", [question])
+    assert record["call_id"] is None and record["inputs"]["unit_view_sha256"]
+    assert not (folder / "basis" / result.run_id / "basis_block.json").exists()
+
+
+def test_until_the_fold_is_built_each_return_found_stops_by_d0s_name():
+    found = [SimpleNamespace(column="CO1", returned="S55", tee="TS1")]
+    view, topo, build = {"units_unit_view": []}, {"units": {}}, object()
+    d0 = SimpleNamespace(reflux_returns=lambda b: found if b is build else [])
+    fold = ba.fold_from_spec_loop(d0)  # the module of the fold is not in this checkout
+    folded = fold(view, topo, build)
+    assert folded.unit_view is view and folded.topology is topo and folded.build is build and folded.folded == ()
+    (stop,) = folded.stops
+    assert stop.name == ba.STOP_DRAWN_RETURN == "drawn_reflux_return"
+    assert stop.questions[0]["id"] == "basis.drawn_reflux_return.CO1.S55" and "S55" in stop.message
+    assert ba.fold_from_spec_loop(SimpleNamespace()) is None  # neither the fold nor the detection
+
+
+def test_the_fold_functions_result_is_read_by_its_fields():
+    view, topo, build = {"units_unit_view": []}, {"units": {}}, object()
+    as_dict = ba.folded_from(
+        {"unit_view": view, "topology": topo, "build": build, "folds": [{"returned": "S55"}], "stops": []}
+    )
+    assert (as_dict.unit_view, as_dict.topology, as_dict.build) == (view, topo, build)
+    assert as_dict.folded == ("S55",) and as_dict.stops == ()
+    stop = SimpleNamespace(name="drawn_reflux_return", reason="a made-up reason", questions=[{"id": "q"}])
+    as_object = ba.folded_from(SimpleNamespace(unit_view=view, topology=topo, build=build, folds=[], stops=[stop]))
+    assert as_object.stops == (ba.FoldStop("drawn_reflux_return", "a made-up reason", ({"id": "q"},)),)
+
+
+def test_a_fold_that_finds_no_return_changes_nothing(tmp_path):
+    def nothing(unit_view, topology, build):
+        return ba.Folded(unit_view=unit_view, topology=topology, build=build)
+
+    seam = dataclasses.replace(standin_seam()[0], fold=nothing)
+    _, _, with_fold = run(tmp_path / "with", GOOD, seam=seam)
+    _, _, without = run(tmp_path / "without", GOOD)
+    a, b = (json.loads(r.path.read_text(encoding="utf-8")) for r in (with_fold, without))
+    assert (a["block"], a["required"], a["columns"], a["inputs"]) == (b["block"], b["required"], b["columns"], b["inputs"])
 
 
 # -- refused once for each check of STRUCTURE.md 4.3, then accepted --------------------------
