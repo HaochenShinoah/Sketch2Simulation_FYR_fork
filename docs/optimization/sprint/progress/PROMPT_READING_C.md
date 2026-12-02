@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 5 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a2_strategy.py); items 1–4 done; Reading 1 (c75d50c) done · 2026-12-02 21:37:05 +00:00
+State: Reading 2 · commit 02ebc53 · on item 6 of 14 (SYSTEM_PROMPT in sketch2sim\optim\agents\a3_tradeoff.py); items 1–5 done; Reading 1 (c75d50c) done · 2026-12-02 21:37:20 +00:00
 
 # Prompt reading, machine C
 
@@ -381,5 +381,15 @@ Last commit that changed it: fd2a1dd (the same as in Reading 1)
 Read: SYSTEM_PROMPT (lines 807–821) and ABSOLUTE_ZERO_C (line 147, -273.15); the same text as in Reading 1.
 
 Looked at, not counted: as in Reading 1 (the cooling-water example; the reactor bed's variable).
+
+Verdict: no hint found
+
+### Item 5. SYSTEM_PROMPT in sketch2sim\optim\agents\a2_strategy.py
+
+Last commit that changed it: 2a1dfc6 (the same as in Reading 1)
+
+Read: SYSTEM_PROMPT (lines 68–83) and REASON_MAX (line 54, 300); the same text as in Reading 1. It still puts in KEEP_DEFAULT, E4_OFFER and LOG_RATIO from another file (see "Not read" of this reading).
+
+Looked at, not counted: as in Reading 1 (Morris-screening and log-scale rules).
 
 Verdict: no hint found
