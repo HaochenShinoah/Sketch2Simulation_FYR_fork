@@ -390,6 +390,49 @@ def test_an_energy_stream_the_build_attached_is_a_named_stop(
     assert stop.value.questions[0]["about"] == "E-103"
 
 
+def test_the_committed_bench_block_is_the_helpers_and_passes_d0(
+    tmp_path, sheet, utilities
+):
+    """The review of R-S1's request 13, item 3: ``oracle2/basis_block_bench.json``
+    (copied by hand into task 6's basis folder) had ``energy_streams`` empty and now
+    stopped D0 with ``energy_units_differ``. It is the helper's block again."""
+    path = SHEET_PATH.parent / "basis_block_bench.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data == crop_basis_block()
+    assert [e["unit_id"] for e in data["block"]["energy_streams"]] == [
+        "E-102",
+        "C-101A/B",
+        "E-103",
+        "E-105",
+    ]
+    rows, dT_min = utilities
+    basis = drv.BasisBlock(path, "bench", "0" * 64, data)
+    args = drv.d0_arguments(
+        _build(tmp_path), sheet, basis=basis, utilities=rows, dT_min=dT_min
+    )
+    assert args.block == data["block"]
+
+
+def test_a_unit_the_build_powered_and_the_block_leaves_out_is_a_named_stop(
+    tmp_path, sheet, utilities
+):
+    """Before the review of R-S1's request 13 (item 4) this passed: E-103 kept the
+    fork's stream, untagged, and its duty was never costed."""
+    rows, dT_min = utilities
+    build = _build(tmp_path, extra_lines=("connect_energy('E-103')",))
+
+    def leave_out(d):
+        kept = [e for e in d["block"]["energy_streams"] if e["unit_id"] != "E-103"]
+        d["block"]["energy_streams"] = kept
+
+    with pytest.raises(drv.EnergyUnitsDiffer) as stop:
+        drv.d0_arguments(
+            build, sheet, basis=_basis(leave_out), utilities=rows, dT_min=dT_min
+        )
+    (question,) = stop.value.questions
+    assert question["about"] == "E-103" and "untagged" in question["why"]
+
+
 @pytest.mark.parametrize(
     ("line", "why"),
     [

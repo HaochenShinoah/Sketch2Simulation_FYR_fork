@@ -148,6 +148,32 @@ def overhead_of(
     return set(), None
 
 
+def unit_labels(handles: Mapping[str, Any]) -> dict[str, str]:
+    """HYSYS operation name -> the unit's id, from D0's ``handle_table.units``. A unit
+    built as itself has its ``hysys_name``. A unit substituted by one operation (a fired
+    heater built as a heater) has ``objects`` with one entry, and that operation takes
+    the unit's id too, so D0's tag and the export's ``energy_stream`` meet under that
+    id (the review of R-S1's request 13, item 2). A unit substituted by several
+    operations leaves each its own name."""
+    labels: dict[str, str] = {}
+    for unit_id, handle in handles.items():
+        if not isinstance(handle, Mapping):
+            continue
+        if handle.get("hysys_name"):
+            labels[handle["hysys_name"]] = unit_id
+            continue
+        objects = handle.get("objects")
+        if (
+            isinstance(objects, Sequence)
+            and not isinstance(objects, str)
+            and len(objects) == 1
+            and isinstance(objects[0], Mapping)
+            and objects[0].get("hysys_name")
+        ):
+            labels[objects[0]["hysys_name"]] = unit_id
+    return labels
+
+
 def case_from_d0(
     record: Mapping[str, Any],
     build: ForkBuild,
@@ -157,11 +183,7 @@ def case_from_d0(
 ) -> CaseObjects:
     operations = record.get("structure_operations") or {}
     handles = (record.get("handle_table") or {}).get("units") or {}
-    labels = {
-        h["hysys_name"]: unit_id
-        for unit_id, h in handles.items()
-        if isinstance(h, Mapping) and h.get("hysys_name")
-    }
+    labels = unit_labels(handles)
     tags = record.get("tags") or {}
     energy_by_unit = {
         unit_id: t.get("hysys_name")

@@ -129,6 +129,28 @@ def test_the_case_comes_from_d0s_record_and_the_forks_ir(crop):
     assert case.plan.columns == (case.column,)
 
 
+def test_a_unit_substituted_by_one_operation_is_labelled_by_its_id(crop):
+    """The review of R-S1's request 13, item 2: a fired heater built as a heater has
+    ``objects`` in D0's handle table, not ``hysys_name``. Before, its operation kept its
+    HYSYS name as label, so the export found neither D0's tag nor its energy stream
+    under the unit's id."""
+    record, build, view, sheet = crop
+    record = copy.deepcopy(record)
+    handle = record["handle_table"]["units"]["E-103"]
+    name = handle.pop("hysys_name")
+    handle["objects"] = [{"hysys_name": name, "type": handle.get("type")}]
+    handle["substituted_by"] = "fired_heater_as_heater"
+    case = cs.case_from_d0(record, build, sheet, unit_view=view)
+    (unit,) = [u for u in case.units if u.name == name]
+    assert unit.label == "E-103"
+    assert unit.energy == record["tags"]["E-103"]["hysys_name"]
+    # several operations keep their own names (the beds of a reactor)
+    two = {"objects": [{"hysys_name": "Bed 1"}, {"hysys_name": "Bed 2"}]}
+    assert cs.unit_labels({"R-101": two, "E-103": {"hysys_name": name}}) == {
+        name: "E-103"
+    }
+
+
 def test_the_answers_fill_the_slots_by_rule(crop):
     case, instances = _case(crop)
     record, build, view, sheet = crop

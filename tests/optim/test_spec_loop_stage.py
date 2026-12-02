@@ -1195,7 +1195,13 @@ def test_a_provisional_utility_is_chosen_again_from_the_solved_outlet():
         "Q-E-103", FIRED, PROVISIONAL, [90.0], utilities=rows, dT_min=dT_min
     )
     assert entry["hysys_name"] == "Q-E-103" and entry["utility"] == "LP Steam"
-    assert "utility_by_temperature" in entry["rule"] and "Fired Heat" in entry["rule"]
+    assert "utility_by_temperature" in entry["rule"]
+    # D0's record keeps the provisional tag (A-S2's screening CapEx reads it): named
+    assert entry["d0_tag"] == {
+        "utility": "Fired Heat",
+        "rule": "utility_without_outlet",
+        "provisional": True,
+    }
     cooler = {**PROVISIONAL, "unit": "E-105", "kind": "cooling"}
     cold = stg.energy_stream_entry(
         "Q-E-105", FIRED, cooler, [38.0], utilities=rows, dT_min=dT_min
@@ -1209,7 +1215,9 @@ def test_a_provisional_utility_is_chosen_again_from_the_solved_outlet():
     )
 
 
-def test_an_answered_utility_passes_and_an_unread_outlet_keeps_the_provisional_one():
+def test_an_answered_utility_passes_and_a_provisional_one_is_never_kept_unchosen():
+    """The review of request 13, item 5: before, an unread outlet or an outlet no
+    utility reaches kept the provisional utility, and the cost priced it silently."""
     rows, dT_min = _workbook_utilities()
     answered = {
         "rule": "utility_by_temperature",
@@ -1220,7 +1228,15 @@ def test_an_answered_utility_passes_and_an_unread_outlet_keeps_the_provisional_o
     assert stg.energy_stream_entry(
         "Q-E-103", steam, answered, [90.0], utilities=rows, dT_min=dT_min
     ) == {"hysys_name": "Q-E-103", "utility": "LP Steam"}
-    kept = stg.energy_stream_entry(
-        "Q-E-103", FIRED, PROVISIONAL, [None], utilities=rows, dT_min=dT_min
-    )
-    assert kept["utility"] == "Fired Heat" and "could not be read" in kept["rule"]
+    with pytest.raises(stg.LoopStop) as stop:
+        stg.energy_stream_entry(
+            "Q-E-103", FIRED, PROVISIONAL, [None], utilities=rows, dT_min=dT_min
+        )
+    assert stop.value.code == "outlet_not_read"
+    assert stop.value.questions[0]["about"] == "E-103"
+    no_fire = {k: v for k, v in rows.items() if k != "Fired Heat"}
+    with pytest.raises(stg.d0_driver.NoUtility) as stop:  # 300 C: above every steam
+        stg.energy_stream_entry(
+            "Q-E-103", FIRED, PROVISIONAL, [300.0], utilities=no_fire, dT_min=dT_min
+        )
+    assert stop.value.questions[0]["about"] == "E-103"
