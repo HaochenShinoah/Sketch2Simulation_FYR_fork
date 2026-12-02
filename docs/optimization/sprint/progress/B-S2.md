@@ -10,14 +10,16 @@
   - The log tool `tests/optim/b_s2_basis_diff.py` ran at 23:16:39 on a byte copy of the block of record, 86983cb0 (R-S1's NG1b-B1).
   - `basis_diff.json` sha256 **1bb534745adb59c53bdef27e57a45435a1094c59d6381e3e5331384b42f85ae0**, not opened.
   - The folder's list is `progress/B-S2_b-s2_basis-diff_4_sha256.json`. The PARTS line is under "Proposed PARTS lines".
-- **Held while a marker stands** (22.7, item 1: no pytest on machine A while any `HYSYS_IN_USE_*` stands):
-  - the reviewer change (eee0bb8);
-  - `_MAX_ECHO` 20000 and R36, both due Thu 3 Dec, 18:00.
+- **Written and held while a marker stands** (22.7, item 1: no pytest on machine A while any `HYSYS_IN_USE_*` stands). Each is committed on a local ref only:
+  - the reviewer change: eee0bb8, ref `b-s2-held-reviewer-kind`;
+  - `_MAX_ECHO` 20000: 820964d, ref `b-s2-held-max-echo`;
+  - R36: 172cbe8, ref `b-s2-held-r36`.
 
-  Each is committed locally only. It is tested, then pushed, once no marker stands. If a marker still holds one back at its date, this note says so and the push moves to the next build.
-- **Later:**
-  - the cold-shot stop test (22.9, item 2; Fri 4 Dec, 10:00);
-  - row TW-05's range, which is optional (22.9, item 6; before Fri 4 Dec, 12:00).
+  Both `_MAX_ECHO` and R36 are due Thu 3 Dec, 18:00. Each is tested, then pushed, once no marker stands. If a marker still holds one back at its date, this note says so and the push moves to the next build.
+- **The cold-shot stop (22.9, item 2; Fri 4 Dec, 10:00): a proposal for the advising session's word**, section "Amendment 22: what it asks of B-S2", (d).
+  - Before any call, by structure, stop by name a reactor with an interstage-cooler loop.
+  - In the answer, the agent names each reactor's cold shots; two or more is the named stop `reactor_form` with a question. Only the model can tell a cold shot from a feed.
+- **Row TW-05's range:** optional (22.9, item 6; before Fri 4 Dec, 12:00); not started.
 
 **Wed 2 Dec 22:12 UTC, the advising session's message of 22:08** (section "The advising session's message of 22:08"):
 - **(1) Case b's B4 came out as a note.** The cause is that `reviewer.md` does not name a failed blocking line as a concern. A change is proposed and prepared: a held local commit eee0bb8 on the local ref `b-s2-held-reviewer-kind`, not pushed. Its tests run when A-S1's marker is gone.
@@ -55,7 +57,24 @@
 
 ## RESUME
 
-**State at Wed 2 Dec, 23:20 UTC (for a restart under the next account).** Amendment 22 (ea83504) is read. Its P2 request is done: the diff of block 86983cb0 at 23:16, with its SHA-256 and the PARTS line in this note. Its other requests to B-S2 are listed in section "Amendment 22: what it asks of B-S2", (b): `_MAX_ECHO` 20000 and R36 by Thu 3 Dec, 18:00; the cold-shot stop test by Fri 4 Dec, 10:00; TW-05, optional. Each test waits until no marker stands (22.7, item 1). Below, the state of 22:13, unchanged except where marked. Nothing runs. **One change is held, not pushed:** the reviewer's rule that a remark about a failed blocking line is a concern (`instructions/reviewer.md`, `reviewer.py`, `tests/optim/test_agents_reviewer.py`; section "The advising session's message of 22:08", (1)). It is the held commit eee0bb8 on the local ref `b-s2-held-reviewer-kind`, and the same three files are changed but uncommitted in this folder. Its tests wait until A-S1's marker is gone (the long search since 21:58). Everything else is pushed. The last tests ran at 20:24: `test_agents_*.py` with the two config and model test files, 320 passed, 1 skipped. `C:\work\wt_b-s2_runs` is detached at c75d50c since 22:10:36, clean.
+**State at Wed 2 Dec, 23:30 UTC (for a restart under the next account).** Amendment 22 (ea83504) is read.
+- **Its P2 request is done:** the diff of block 86983cb0 at 23:16, with its SHA-256 and the PARTS line in this note (pushed c0c4b15).
+- **Three changes are held on local refs, none pushed:**
+  - `b-s2-held-reviewer-kind` (eee0bb8): the reviewer kind;
+  - `b-s2-held-max-echo` (820964d): `_MAX_ECHO` 20000;
+  - `b-s2-held-r36` (172cbe8): R36.
+- **The working tree** holds all three changes, uncommitted. They touch six files: `instructions/reviewer.md`, `reviewer.py` and `test_agents_reviewer.py`; `_harness.py` and `test_agents_harness.py`; `test_agents_basis.py`. No two changes share a file.
+- **The cold-shot stop** waits for the advising session's word on the proposal in section "Amendment 22: what it asks of B-S2", (d). Its date is Fri 4 Dec, 10:00.
+- **When no marker stands, for each change:**
+  1. Check that `git diff <ref> -- <its files>` prints nothing.
+  2. Run its failing-first check:
+     - for the reviewer change and `_MAX_ECHO`: a `git archive` copy of c0c4b15 with the new test file laid over it;
+     - for R36: the bed and the three wrong versions of (b2), item 2.
+  3. Run `test_agents_*.py` with `tests/test_config_env.py` and `tests/test_llm_layer.py` on this folder.
+  4. Make one commit per change, by path, then push.
+  5. Delete the three refs with `git branch -D`.
+
+Nothing runs. Everything but the three held changes is pushed. The last tests ran at 20:24 (`test_agents_*.py` with the two config and model test files: 320 passed, 1 skipped). `C:\work\wt_b-s2_runs` is detached at c75d50c since 22:10:36, clean.
 - **Done since 14:49:**
   - L0, with proof 1 on `gpt-6.2-astra`;
   - A2, A1 and A3 live (A3 on F1-2's verified front at 20:06);
@@ -63,12 +82,11 @@
   - the reviewer's first live call at 21:12, and the reviewer on P10-3's three refused cases at 21:16 to 21:17;
   - code: R4 with the call's budget (20ad3a6), K8 (fd2a1dd), the fold's seam (a6b4820, b2e48e4), R22, R28 and R29 (64870f1);
   - notes: R31's lists (50efec0) and the list "Budgets and caps" (61d686a).
-- **Open for B-S2:** the held reviewer change: test it when the marker is gone, then commit and push. The reviewer also ran on P10-3's refused cases a, b and c (21:16 to 21:17, Haochen's word).
-- **Waiting on others:** the advising session's answer to the list "Budgets and caps" (by Thu 3 Dec, 16:00), and the status of each proposed PARTS line (set by the advising session).
-- **Rules now:** no pytest on machine A while a search's marker stands (A-S1's long search since 21:58, `HYSYS_IN_USE_A-S1.md`, 4 to 10 hours). Model calls without HYSYS are allowed.
-- **At the next start:** `git fetch`; read every amendment after 21B and this block; read the clock with a command before writing a time.
-  - `git status` shows only the three reviewer files changed. They must equal the held commit: `git diff refs/heads/b-s2-held-reviewer-kind -- sketch2sim/optim/agents/instructions/reviewer.md sketch2sim/optim/agents/reviewer.py tests/optim/test_agents_reviewer.py` prints nothing.
-  - When no search marker stands in `logs\notes_A`: the failing-first check of the three new tests against the code of 94f61b9 (a `git archive` copy in the scratch folder with the new test file laid over it: two should fail and the guard pass), then the tests, then one commit on `sprint/b-s2-agents`, a push, and `git branch -D b-s2-held-reviewer-kind`.
+- **Open for B-S2:** the three held changes (above); the cold-shot stop after the advising session's word; TW-05's range (optional).
+- **Waiting on others:** the advising session's word on the cold-shot proposal; the status of each proposed PARTS line (set by the advising session; P2's line of 23:16 moves the row, 22.2, item 5). The list "Budgets and caps" is answered (amendment 22, 22.4).
+- **Rules now:** no pytest on machine A while any marker `HYSYS_IN_USE_*` stands (amendment 22, 22.7, item 1; A-S1's D1-2 since 21:58, `HYSYS_IN_USE_A-S1.md`, 4 to 10 hours, deadline Fri 4 Dec 05:58:27). Model calls without HYSYS and the log tool are allowed.
+- **At the next start:** `git fetch`; read every amendment after 22 and this block; read the clock with a command before writing a time.
+  - `git status` shows the six files of the three held changes, and nothing else. Each change must equal its ref (see the steps above).
   - Then wait for the advising session's word.
 
 **Resumed on Wed 2 December at 14:49 UTC** under machine A's next account (the advising session started this session; start prompt `START_PROMPTS.md`, section D, "B-S2"). At the start the folder was clean at e7f75d8, as expected, and nothing unexpected was found: `C:\work\wt_b-s2_runs` clean and detached at 3708b9b (its last switch 14:16, the advising session's), no `b-s2_*` folder and no HYSYS marker in `logs\notes_A`, no file of this folder newer than the pause. The session of this stream that was opened by mistake on another stream's folder left nothing here.
@@ -309,6 +327,50 @@ The requests are in 22.12, item 6. A test run on machine A waits while any marke
 3. **The held reviewer change (22.8, item 6):** push after its failing-first check and its tests have run with no marker. The prompt reading gives the changed sentences of `reviewer.md` a second pass before the first run of record (21A.9); that reading is not B-S2's.
 4. **The cold-shot stop test of hint 1.2 (22.9, item 2):** Fri 4 Dec, 10:00. A reactor with two or more cold-shot inlets, or with an interstage cooler, must end at a named stop with a question, never in a silent one-bed form. If no such stop exists, B-S2 adds it before the paid call.
 5. **Row TW-05's range (22.9, item 6):** optional; before Fri 4 Dec, 12:00.
+
+### (b2) What is done of (b), Wed 2 Dec 23:28 UTC
+
+Every change below is committed on a local ref only. None is pushed, because no test may run on machine A while A-S1's marker stands. Ruff is clean on every changed file.
+
+1. **`_MAX_ECHO` 20000: held as 820964d** (local ref `b-s2-held-max-echo`, parent c0c4b15).
+   - `_harness.py:154` now reads 20000.
+   - Two stand-in tests in `test_agents_harness.py`, written to fail at 6000: a rejected answer of 15000 characters is quoted back whole in the next try's prompt, and one of 25000 is cut at exactly 20000.
+   - `HARNESS_VERSION` stays `b-s2-1`. Only the text of a retry prompt changes, not a pinned setting. A new version would refuse every later call in a folder pinned under the old one.
+2. **R36: held as 172cbe8** (local ref `b-s2-held-r36`, parent c0c4b15), in `test_agents_basis.py` only.
+   - **The forced fallback.** `test_until_the_fold_is_built_each_return_found_stops_by_d0s_name` now sets `sys.modules[ba.FOLD_MODULE]` to None, so it tests the detection fallback in a build that has B-S1's fold too.
+   - **Two stage tests through `load_seam()`** on a neutral record: a column Q1 whose distillate W2 runs into a tee Q2, and the tee returns W4 to tray stage 1 beside an onward outlet W5. The record is the fork's script with neutral ids, plus step 7 and step 9 that agree with it.
+     - `test_stage_basis_through_load_seam_folds_a_neutral_return_and_asks_no_tear`: B-S1's fold takes W4, the schema has no `tears`, the prompt says "tears: not asked; the graph has no cycle" and names neither W4 nor N4, and the block has no tear (exit 0).
+     - `test_stage_basis_through_load_seam_stops_on_an_added_answer_that_names_the_return`: an answer under `answers_to_questions` on N4 makes exit 6 at `drawn_reflux_return` (reason `user_added_answer`) with no call, and the fold's one question is passed on.
+   - **Where they run.** Both are skipped where the fold's module is absent, as on this branch. They name the module literally, not through `ba.FOLD_MODULE`, so that a misspelled `FOLD_MODULE` fails the first test instead of skipping it.
+   - **Dry run at 23:24** (a plain Python script in the session's scratch folder: no pytest, no HYSYS, no model call; the same kind of run as the log tool). The bed was a `git archive` of 458b060, with `sketch2sim/optim/spec_loop/` of B-S1's head c1a905d laid over it and this folder's `basis_agent.py`. It showed:
+     - `load_seam()` gives `stage_range` (10, 100) and the fold;
+     - the record folds W4, leaving no cycle;
+     - the stage ends with exit 0 and an empty `tears`;
+     - with the added answer, exit 6 at `drawn_reflux_return` and 0 calls.
+   - **When no marker stands:**
+     - in such a bed, the old test of c0c4b15 fails (the `AttributeError` that the suite runner found at 02ebc53), and the new one passes;
+     - each of the three wrong versions that R36 names fails one of the two stage tests: `fold=None` in `load_seam`, a misspelled `FOLD_MODULE`, and line 1410 without `sheet.answers`;
+     - on this branch, both are skipped.
+3. **An observation for R42 (not a request to B-S2).** The stage's output file does not say whether the fold ran. Its `inputs` hash the fork's own files, and no field names a folded stream, so a reader of a block cannot tell whether a return was removed. B-S2 can add a top-level `fold` entry (the fold's rule and the returned streams) outside `block`, which D0 reads, on the advising session's word.
+
+### (d) The cold-shot stop of hint 1.2 (22.9, item 2): a proposal, not built
+
+**What the stage does today** (read in the code at c0c4b15; not run):
+- **A conversion reactor with three or more inlets and one product.** The instruction says: one bed when no inlet is a cold shot, whatever the number of feeds; two beds only for exactly two inlets, one of them a cold shot, and one product; "in every other case `streams` is null". With two cold shots, the agent can only answer `conversion_reactor_as_pfr`, and every check passes: all inlets go into one bed. This is the silent one-bed form that hint 1.2 names.
+- **A reactor with an interstage cooler**, drawn as a loop from the reactor through a cooler back into it. The reactor then has two outlets. `conversionreactorop` is in `completion.PHASE_OUTLET_TYPES`, so a one-bed member is refused ("gives one product"), and so is the two-bed member (its product must be the one outlet). The call ends after three refused tries at `agent_fallback`, with exit 6 and the substitution's generic question. That is a named stop, but after three paid tries and under no precise name.
+
+**The difficulty.** Code cannot tell a cold shot from a feed by structure: both are inlets. A stop before the call on every reactor with three or more inlets would also stop a reactor with several plain feeds, which R4 (20ad3a6) builds as one bed.
+
+**Proposed, for the advising session's word** (the date, Fri 4 Dec, 10:00, leaves time):
+1. **Before any call, by structure:** the named stop `reactor_form` for a reactor with an outlet that comes back into it through heat-transfer units only (a cooler, heater or exchanger: the interstage cooler). One question: the reactor's form; the chain builds one adiabatic bed, or two beds with one cold shot.
+2. **In the answer:** the agent lists, for each substituted conversion reactor, the inlet stream ids that it reads as cold shots (`cold_shots`, possibly empty). Code checks that each is an inlet of the unit.
+   - 0 cold shots → one bed;
+   - 1 cold shot → the two-bed member with that stream as `cold_shot`, where it fits (two inlets, one product);
+   - 2 or more, or 1 that does not fit → the named stop `reactor_form` with its question, never a bed form.
+   This stop comes after the paid call, because only the model reads which inlet is a cold shot.
+3. **Stand-in tests for each case**, failing first: two cold shots; an interstage-cooler loop; one cold shot; several plain feeds (one bed, no stop).
+
+`basis.md` changes in general words, and the prompt reading reads it again. If the advising session meant a stop before the call for (2) as well, the alternative is: a reactor with three or more inlets stops before the call until the user's answer under `answers_to_questions` says which inlets are cold shots.
 
 ### (c) Kept, with no change by B-S2
 
@@ -624,6 +686,7 @@ Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/spr
   - **22.8:** item 6, the held reviewer change: push after its tests. Item 9, R36: Thu 3 Dec, 18:00.
   - **22.9:** items 1 and 3 keep B-S2's hints as stated limits. Item 2: the cold-shot stop test, Fri 4 Dec, 10:00. Item 4: hint 14.7.2 waits for Haochen. Item 6: TW-05's range, optional.
   - **22.11, item 6:** B-S2's Q3 to Q5 are seen; the advising session puts them to Haochen next.
+- **Disclosure (Wed 2 Dec, about 23:26, for `KNOWLEDGE_FLOW.md`):** while looking for the words of hint 1.2, a search over `progress/PROMPT_READING_C.md` (at ade88f0 on `sprint/c-prompt-reading`) also printed its line 7. That line is the prompt reader's recall of cs4's published design values (temperatures, pressures, flows, the column's trays). Nothing of it is used: no text, test or value of B-S2 changes because of it, and the proposal of (d) is in general words. The hand-written cs4 block, skeleton and bounds were not read.
 
 - **The advising session's message of 22:08** (read at 22:08): received. Its agent read gate NG1 (c) from B-S2's folders and found every piece shown, A3 included. A long search runs on machine A's HYSYS since 21:58 (marker `HYSYS_IN_USE_A-S1.md`, 4 to 10 hours): no pytest on machine A while it stands; model calls without HYSYS are allowed. Its four items are answered in section "The advising session's message of 22:08" and at the top of this note (Q3 to Q5).
 - **The advising session's message of about 21:11** (read at about 21:11): received. Thanks for the basis call (ddd3db9, in the build 02ebc53 of `sprint/int-gen-1`, merge only). Haochen says there is spare usage tonight, so B-S2 goes on with what needs no HYSYS:
