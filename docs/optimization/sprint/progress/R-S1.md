@@ -2,7 +2,7 @@
 
 ## RESUME (a fresh session, under any account, starts here)
 
-**HYSYS IN USE by R-S1 since 07:26 UTC (P1, the fork re-run): marker `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_R-S1.md`, run folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_fork_20261202T072600Z`, wall deadline 45 minutes (about 08:11 UTC), then up to 3 minutes of census.** State at the last update (Wed 2 December, 07:27 UTC): machine A. Tasks 1, 2 (stand-ins) and 8 done; task 3 (P1) started at 07:26 UTC after B-S1's word (probe 20 ended at 07:24 UTC). If this session is gone while the marker stands: read the run folder's `p1_record.json` (`outcome`, `exit_code`, `hysys_running_after`, `marker_removed`); never end a process, never remove the marker by hand; write what you see here and ask the advising session.
+**HYSYS slot free since 07:39 UTC** (R-S1's P1 ended at 07:38:52 UTC: the fork's pipeline exit 0, no HYSYS left, the protected hashes equal, the marker removed). State at the last update (Wed 2 December, about 07:45 UTC): machine A. Done: tasks 1, 2 (stand-ins), 3 (P1, passed alone on cs4) and 8. Next: task 4 (probe 22, D0 on P1's build with the hand block) moves to machine C (its driver is not written; see "Next step"); on machine A R-S1 starts no more HYSYS. For Haochen's copy to machine C: the folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_fork_20261202T072600Z` (34 files; their SHA-256 in its `files_sha256.json`, whose own SHA-256 is `7c9c279acf5033af9482a940849a10c008f0bbf4c0b5fdcef4d1820b861572bd`; more in "HYSYS runs").
 
 1. Where: machine A, worktree folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16`, local branch `claude/r-s1-steps-90ab16`, remote branch `sprint/r-s1-steps`; push only with `git push origin HEAD:sprint/r-s1-steps`. On machine C (from Wed 14:30) the folder is `C:\work\wt_r-s1`; the first session there makes it from machine C's main checkout: `git fetch`, then `git worktree add C:\work\wt_r-s1 -b sprint/r-s1-steps origin/sprint/r-s1-steps`. First, in the folder: `git fetch`; `git status` (clean); `git pull --ff-only`.
 2. Python: always `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`; outside the main checkout every python command runs as `$env:PYTHONPATH = '<your folder>'; <command>` in one command line (RULES.md section 6). Drivers write `sketch2sim.__file__` and their folder's commit into their record at their start.
@@ -28,19 +28,24 @@
 | T1 | Task 1: the map of D1's typed steps as a table with registry ids; the answers on `BED_SET_HANDLES`, the law's read-back and `rate_basis` with the void fraction; the first-volume rule `first_volume_inlet_rate` (for the advising session to confirm). Section "Task 1". | none (no code) | `beca43e` |
 | T3a | Task 3 prepared: the wrapper of the fork re-run, its exact invocation, six stand-in cases passed; one review agent started. Section "Task 3". | six stand-in cases of the wrapper (no HYSYS, no model call) | `81a5574`, `4d6a5b4` |
 | T2 | Task 2 on stand-ins: `sketch2sim/optim/reaction_step.py` and `step_defaults.csv` (new), `tests/optim/r_s1_helpers.py` (a `FakeHysys` subclass with an invented reaction case, the door's block as the step calls it, the stand-in token list) and `tests/optim/test_reaction_step.py`. Section "Task 2". | `$env:PYTHONPATH = '<this folder>'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m pytest tests\optim\test_reaction_step.py -q`: 19 passed (test (a): invented names; test (b): 0 cs4 hits, 2 docstring mentions in `design_basis.py` lines 3 and 4) | `1c6ce68` |
-| T8 | Task 8: the conversion-reactor check: no (built: yes; priced: no). Section "Task 8". | none (no code) | (this commit) |
+| T8 | Task 8: the conversion-reactor check: no (built: yes; priced: no). Section "Task 8". | none (no code) | `9c226f8` |
+| T3 | Task 3, part P1: the fork re-run on `images/cs4.png` from the main checkout, 07:26 to 07:39 UTC: exit 0, passed alone on cs4; `fork/fork_input.json` written (`written_by` `hand`); slot free since 07:39 UTC. Sections "HYSYS runs" and "Proposed PARTS lines". | the wrapper's stand-in cases (see "Task 3") | (this commit) |
 
 ## Next step
 
-1. Task 3: wait for B-S1's word that probe 20 has ended (or no marker and both waiting: R-S1 first); start at the latest by 12:15; a run that cannot end by 13:00 does not start.
-2. Task 2 goes on around the run: a review agent over `reaction_step.py` before its first HYSYS use (task 5, machine C); the `logged_block` signature of B-S1, when it is in B-S1's note, checked against "Task 2" below.
-3. Task 4 (probe 22, D0 on the P1 build with the hand block) only if a HYSYS turn is left before 13:00.
+For the fresh session on machine C (from Wed 14:30), in this order:
+
+1. Make the folder: in machine C's main checkout `git fetch`, then `git worktree add C:\work\wt_r-s1 -b sprint/r-s1-steps origin/sprint/r-s1-steps`; work only there (Python with `$env:PYTHONPATH = 'C:\work\wt_r-s1'` in the same command line). Read the requests to R-S1 in the other notes; B-S1's note should by then hold `logged_block`'s signature (compare it with "Task 2"; align `reaction_step.py` if it differs).
+2. From 15:00: check Haochen's copy of P1's folder on machine C (`runs\cs4_r-s1_fork_20261202T072600Z`, wherever he puts it; every file against its `files_sha256.json`, and that file against the SHA-256 in the RESUME block). Do not run P1 again: the one allowed fork re-run on cs4 is done.
+3. Task 4 (P3, bench half) on machine C: write `tools/hysys_probes/hysys_r_s1_probe22_d0.py` (new; frozen once run) as the brief says (task 4): it copies P1's fork folder into `runs\c_r-s1_d0_<stamp>`, takes the hand block `tests/optim/fixtures/cs4/cs4_completion.json`, `tests/optim/fixtures/cs4_inputs/design_basis.json` and `spec_manifest.d0_arguments` from `tests/optim/fixtures/cs4_inputs/spec_manifest.json` as the frozen run-2 driver `tools/hysys_probes/hysys_cs4_run2_d0.py` does (read it by search: its `CONFIG`, `TIMEOUTS`, step `0.inputs`), calls `completion_run.run_d0` under `HysysSession` with D0's timeouts and a 20-minute wall deadline, has a flag that replaces only the package (for task 5), and writes `sketch2sim.__file__` and its folder's commit into its record at its start. P1's build has 16 units (`step9_topology.json`); if the hand block's ids or names do not fit it, make a copy that changes only ids and names and write the diff here. Stand-in tests first, one review agent, then the light gate with the marker `logs\notes_C\HYSYS_IN_USE_R-S1.md`; agree the HYSYS turn with C-R in the notes (R-S1 has HYSYS priority on machine C until P7 has passed on SRK).
+4. Then task 5 (P7 on HYSYS, probe 23), task 2b (the three string tables of `completion_exec.py`, by Fri 12:00), task 7 (the recycle step on stand-ins), as the brief orders them. Before `reaction_step.py`'s first HYSYS use: one review agent over it.
+5. Open with the advising session: the confirmation of the first-volume rule (section "Task 1").
 
 ## HYSYS runs
 
 | Run | Start (UTC) | Folder | Protected hashes before | After | Outcome |
 |---|---|---|---|---|---|
-| P1, the fork re-run (task 3), wrapper SHA-256 `fc9ec964...afa30` | Wed 2 Dec 07:26 | `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_fork_20261202T072600Z` | probe11 `e53fc107...5b2b60`, probe16 `9d5ee289...36d048` (equal to RULES.md section 5; read 07:25) | (running) | (running) |
+| P1, the fork re-run (task 3), wrapper SHA-256 `fc9ec964...afa30` | Wed 2 Dec 07:26:01 | `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_fork_20261202T072600Z` | probe11 `e53fc107...5b2b60`, probe16 `9d5ee289...36d048` (equal to RULES.md section 5; read 07:25) | equal (the wrapper's `protected_equal` true) | the pipeline's exit 0 at 07:38:52 (12 min 51 s, one HYSYS attempt); census after: no new AspenHysys.exe (the two listed before had 0 threads); marker removed; main checkout `d29c419`, `git status` only the untracked protected `probe16_cs4_oracle.hsc`; `sketch2sim` from the main checkout; the RAG cache unchanged; 6 model calls of the fork (`fork/logs/llm_calls.jsonl`) |
 
 ## Decisions received
 
@@ -54,8 +59,9 @@ Every started HYSYS run, and every model call R-S1 makes, gets a row. After a fa
 
 | Try | Date (UTC) | Part | Commit | Case copy SHA-256 | Cause | Change | Outcome |
 |---|---|---|---|---|---|---|---|
+| P1-1 | Wed 2 Dec 07:26 to 07:39 | P1 | main checkout `d29c419` (the wrapper outside the repository, SHA-256 `fc9ec964...afa30`) | not a case copy: the image `images\cs4.png`, SHA-256 `f57a595a2ccbd01c6acc83fd64823fc641f6a3c193a2c02d220aa558e3cecf14` | the one fork re-run | none | exit 0; passed (see "HYSYS runs") |
 
-Model calls made by R-S1 so far: 0.
+Model calls made by R-S1 so far: 6, all by the fork's pipeline in P1 (its own agents; `fork/logs/llm_calls.jsonl` of P1's folder).
 
 ## Knowledge used
 
@@ -67,6 +73,8 @@ What R-S1 has had in context that bears on cs4, so that a reviewer can judge the
 4. No value of a test case has been seen.
 
 ## Proposed PARTS lines
+
+`P1 | passed alone on cs4 (bench input) | C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_fork_20261202T072600Z | main checkout commit d29c419 (pipeline unchanged); fork_input.json written_by hand | exit 0; step9_topology.json lists 16 units with R-101 (reactor_conversion), H-101 (fired_heater), V-102 and V-103 (separator), C-101A/B (compressor), T-101 (column_distillation) | Wed 07:39` (bench input: none was loaded; the status is the brief's best for P1 before a chain run takes the folder with --fork-from)
 
 `P7 | built on stand-ins | no run folder (stand-ins) | commit: the commit of row T2 | block: the stand-in FakeBlock of r_s1_helpers.py | Wed 06:35`
 
