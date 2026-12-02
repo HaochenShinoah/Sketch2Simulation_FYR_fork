@@ -18,7 +18,10 @@ from typing import Any
 from ..hysys.com_facts import Registry, UnverifiedMember
 from .templates import DefaultRow, Slot
 
-SOURCES = ("drawing", "answer", "DEFAULT", "llm", "repair")
+SOURCES = ("drawing", "answer", "DEFAULT", "rule", "llm", "repair")
+"""Where a written value comes from. ``rule``: computed by a named rule of the code
+(the column's start pair, ``templates.start_pair``), the rule named as the
+reference."""
 FRACTION_TOLERANCE = 1e-6
 
 

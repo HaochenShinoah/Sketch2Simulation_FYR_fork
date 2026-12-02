@@ -502,6 +502,13 @@ class StubPlainBase:
         assert not dest.exists()
         dest.mkdir(parents=True)
         shutil.copyfile(base_hsc, dest / "base.hsc")
+        # as A-S1's writer: manifest, d0_record and gate_record may be paths
+        manifest, d0_record, gate_record = (
+            json.loads(Path(v).read_text(encoding="utf-8"))
+            if isinstance(v, (str, Path))
+            else v
+            for v in (manifest, d0_record, gate_record)
+        )
         data = {
             "gate_inputs": gate_inputs,
             "lookup": lookup,

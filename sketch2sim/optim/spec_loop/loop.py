@@ -5,7 +5,9 @@ proposals under one hold, runs each column once and reads the status. While some
 is unsolved and fewer than ``max_rounds`` repairs were made, the filler's repair chooser
 picks one action of the closed menu (``values_agent.REPAIR_MENU``): change one value
 inside its range, switch the column's specification pair, reset and run the column,
-raise the column's cap once, or stop. The chooser is part of the filler, so that stream
+raise the column's cap once, or stop. A column started on its start pair is switched to
+its ``final_pair`` (purity with the reflux ratio) as soon as the start pair has solved,
+in a round of its own that is not a repair; the result names the pair active at the end. The chooser is part of the filler, so that stream
 A-S3 can pass its own without editing this file. Every round is a line of
 ``rounds.jsonl`` and every proposal a line of ``proposals.jsonl`` in ``out_dir``.
 """
@@ -67,6 +69,7 @@ class SpecLoopResult:
     proposals: list[Proposal] = field(default_factory=list)
     stop_reason: str | None = None
     repairs: list[RepairAction] = field(default_factory=list)
+    active_pair: tuple[str, str] | None = None
 
     def record(self) -> dict[str, Any]:
         return {
@@ -76,6 +79,7 @@ class SpecLoopResult:
             "proposals": len(self.proposals),
             "stop_reason": self.stop_reason,
             "repairs": [r.record() for r in self.repairs],
+            "active_pair": list(self.active_pair) if self.active_pair else None,
         }
 
 
@@ -139,11 +143,17 @@ def run_spec_loop(
     log: Callable[[str, dict], None],
     spec_names: Mapping[str, str] | None = None,
     keep_specs: Sequence[str] = (),
+    start_pair: tuple[str, str] | None = None,
+    final_pair: tuple[str, str] | None = None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> SpecLoopResult:
-    """Fill, check, write held, release, read status; repair at most ``max_rounds``
-    times. ``case_path`` is opened when no case is open."""
+    """Fill, check, write held, release, read status; switch to ``final_pair`` once the
+    start pair (``start_pair``, active when the loop begins) has solved; repair at most
+    ``max_rounds`` times. ``case_path`` is opened when no case is open."""
+    for pair in (start_pair, final_pair):
+        if pair is not None and pair not in SPEC_PAIRS:
+            raise ValueError(f"{pair!r} is not a specification pair of {SPEC_PAIRS}")
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     started = clock()
@@ -155,6 +165,15 @@ def run_spec_loop(
     proposals: list[Proposal] = []
     repairs: list[RepairAction] = []
     cap_raised = False
+    active = start_pair
+    final_pending = final_pair is not None and final_pair != start_pair
+
+    def ended(
+        accepted: bool, rounds: int, report: Any, reason: str | None
+    ) -> SpecLoopResult:
+        return SpecLoopResult(
+            accepted, rounds, report, proposals, reason, repairs, active
+        )
 
     def write(batch: Sequence[Proposal], round_: int) -> None:
         result = write_held(
@@ -200,24 +219,30 @@ def run_spec_loop(
         run_columns(session, lookup, plan, log)
         report = status(0, {"action": "fill", "source": fill.source})
         round_ = 0
-        while not report.solved and round_ < max_rounds:
-            if clock() - started > wall_deadline_s:
-                return SpecLoopResult(
-                    False, round_, report, proposals, "wall deadline", repairs
+        while True:
+            if report.solved and final_pending:
+                final_pending = False
+                for column in plan.columns:
+                    write(
+                        switch_pair(column, final_pair, spec_names, keep_specs), round_
+                    )
+                active = final_pair
+                log("final_pair", {"round": round_, "pair": list(final_pair)})
+                run_columns(session, lookup, plan, log)
+                report = status(
+                    round_, {"action": "final_pair", "pair": list(final_pair)}
                 )
+                continue
+            if report.solved or round_ >= max_rounds:
+                break
+            if clock() - started > wall_deadline_s:
+                return ended(False, round_, report, "wall deadline")
             action = filler.choose_repair(report, round_ + 1, repairs)
             repairs.append(action)
             round_ += 1
             log("repair", {"round": round_, **action.record()})
             if action.kind == "stop":
-                return SpecLoopResult(
-                    False,
-                    round_,
-                    report,
-                    proposals,
-                    f"repair: stop ({action.reason})",
-                    repairs,
-                )
+                return ended(False, round_, report, f"repair: stop ({action.reason})")
             if action.kind == "change_one_value":
                 if len(action.proposals) != 1:
                     raise ValueError("change_one_value changes exactly one value")
@@ -231,6 +256,7 @@ def run_spec_loop(
                     write(
                         switch_pair(column, action.pair, spec_names, keep_specs), round_
                     )
+                active = action.pair
             elif action.kind == "reset_and_run":
                 for column in plan.columns:
                     with session.deadline(COLUMN_RUN_S):
@@ -238,13 +264,8 @@ def run_spec_loop(
                     log("column_reset", {"column": column})
             elif action.kind == "raise_cap_once":
                 if cap_raised:
-                    return SpecLoopResult(
-                        False,
-                        round_,
-                        report,
-                        proposals,
-                        "the cap was raised once already",
-                        repairs,
+                    return ended(
+                        False, round_, report, "the cap was raised once already"
                     )
                 cap_raised = True
                 for column in plan.columns:
@@ -253,17 +274,8 @@ def run_spec_loop(
             run_columns(session, lookup, plan, log)
             report = status(round_, {"action": action.kind})
         if report.solved:
-            return SpecLoopResult(True, round_, report, proposals, None, repairs)
-        return SpecLoopResult(
-            False,
-            round_,
-            report,
-            proposals,
-            f"unsolved after {round_} repair rounds",
-            repairs,
-        )
+            return ended(True, round_, report, None)
+        return ended(False, round_, report, f"unsolved after {round_} repair rounds")
     except SessionTimeout as error:
         log("loop_timeout", {"error": str(error)})
-        return SpecLoopResult(
-            False, len(repairs), None, proposals, f"deadline: {error}", repairs
-        )
+        return ended(False, len(repairs), None, f"deadline: {error}")

@@ -106,9 +106,12 @@ def test_a_fake_run_writes_only_into_its_folder_and_the_marker_is_removed(setup)
     tmp_path, hooks, world, folder, marker, argv = setup
     before = _files(tmp_path)
     code = command.main([*argv, "--stage", "all"], hooks=hooks)
-    assert (
-        code == command.EXIT["not_built"]
-    )  # fork and d0 done; the loop is not built yet
+    # fork and d0 done; the loop stops by name without its stand-in dependencies
+    # (case_basis before merge 1, the property read before probe 20)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stage"] == "loop"
+    assert stop["stop"] in ("case_basis_missing", "properties_unverified")
     new = _files(tmp_path) - before
     assert new and all(f.startswith("runs/new_oracle2/r1/") for f in new)
     assert not marker.exists()

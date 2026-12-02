@@ -1,0 +1,473 @@
+"""Stand-in tests of the command's stage ``loop`` (``spec_loop.stage``; stream B-S1).
+
+``--stage fork`` and ``--stage d0`` run on the crop-shaped stand-in (``b_s1_helpers``);
+the loop stage then runs on :class:`fake_spec_flowsheet.FakeSpecFlowsheet`, seeded from
+D0's record (the crop's units by D0's names, the column wired to its feed and products),
+with a fake harness for the reader and A1 (A1 gives the tee's split, which the sheet does
+not answer), the ``case_basis`` stub, the stand-in's own component reads, a stub gate,
+the accept tests' stub of A-S1's ``plain_base`` and a recorded dry run. Every number but
+the sheet's answers is made up. No HYSYS, no model call.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from sketch2sim.optim.settings import loader
+from sketch2sim.optim.spec_loop import __main__ as command
+from sketch2sim.optim.spec_loop import stage as stg
+from sketch2sim.optim.spec_loop.case import CaseObjects
+from sketch2sim.optim.spec_loop.status import CasePlan
+
+from . import b_s1_helpers as helpers
+from .fake_spec_flowsheet import BOILING_POINTS_C, MOLECULAR_WEIGHTS, FakeSpecFlowsheet
+from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .test_spec_loop_accept import StubPlainBase
+
+ROOT = Path(__file__).resolve().parents[2]
+ORACLE2 = ROOT / "docs" / "optimization" / "sprint" / "oracle2"
+TEE = "TEE_FROM_V-102_OVERHEAD"
+CROP_SPECS = (
+    # name, type, goal, active, unit: the template's pair on, D0's two and the
+    # condenser temperature off, no goal written yet
+    ("Reflux Ratio", "clmrefluxspec", None, True, ""),
+    ("Distillate Rate", "clmdrawspec", None, True, "kgmole/h"),
+    ("Benzene Purity", "clmcompfracspec", None, False, ""),
+    ("Benzene Recovery", "clmcomprecoveryspec", None, False, ""),
+    ("Condenser Temperature", "clmtempspec", None, False, "C"),
+)
+WIRING = {
+    "feed": "Column Feed",
+    "distillate": "Top Product",
+    "bottoms": "Column Bottoms",
+    "vapour": "Drum Gas",
+}
+
+
+@dataclass
+class Outcome:
+    agent: str
+    call_id: str
+    value: Any
+    source: str
+    fallback_reason: str | None
+    tries: int
+
+
+class Harness:
+    """B-S2's ``run_agent`` of the stand-in: the reader reads nothing; A1 gives the
+    fallback's values with the tee's split as its own (source ``llm``, with a reason)."""
+
+    def __init__(self, split=(0.9, 0.1)):
+        self.split, self.calls = list(split), []
+
+    def __call__(
+        self,
+        *,
+        agent,
+        ctx,
+        system_prompt,
+        user_prompt,
+        schema,
+        schema_name,
+        validate,
+        fallback,
+        images_b64=(),
+    ):
+        self.calls.append({"agent": agent, "images": len(images_b64)})
+        if agent == "reader":
+            value, problems = validate({"values": []})
+            assert not problems
+            return Outcome(agent, "reader-1", value, "llm", None, 1)
+        items = [
+            {
+                "slot_id": p.slot,
+                "value": p.value,
+                "unit": p.unit,
+                "source": p.source,
+                "ref": p.ref,
+                "reason": "from the answer sheet or defaults.csv",
+            }
+            for p in fallback("scripted")
+        ]
+        items.append(
+            {
+                "slot_id": f"{TEE}:splits",
+                "value": self.split,
+                "unit": "",
+                "source": "llm",
+                "ref": "A1-2",
+                "reason": "a made-up split of the stand-in",
+            }
+        )
+        value, problems = validate({"proposals": items})
+        assert not problems, problems
+        return Outcome(agent, "A1-2", value, "llm", None, 1)
+
+
+def seed_from(record: dict[str, Any]):
+    """Build D0's operations in the stand-in (the column is the stand-in's own)."""
+
+    def seed(fake: FakeSpecFlowsheet) -> None:
+        for name, op in record["structure_operations"].items():
+            for streams in op["ports"].values():
+                for stream in streams:
+                    fake.streams.setdefault(stream, {})
+            if op["type"] == "distillation":
+                continue
+            puts: dict[str, Any] = {}
+            ports: dict[str, list[str]] = {}
+            for port, streams in op["ports"].items():
+                if port in ("Feeds", "Products"):
+                    ports[port] = list(streams)
+                elif streams:
+                    puts[port] = streams[0]
+            for energy in op.get("energy") or []:
+                fake.energy.setdefault(energy, {})
+                puts["EnergyStream"] = energy
+            fake.units[name] = {"type": op["type"], "puts": puts, "ports": ports}
+
+    return seed
+
+
+@pytest.fixture
+def chain(tmp_path):
+    protected_dir = tmp_path / "protected"
+    protected_dir.mkdir()
+    protected = {}
+    for name in command.PROTECTED:
+        data = f"made-up {name}".encode()
+        (protected_dir / name).write_bytes(data)
+        protected[name] = hashlib.sha256(data).hexdigest()
+    world, factory = helpers.crop_world()
+    hooks = command.Hooks(
+        fork_build=helpers.write_crop_build,
+        session_factory=factory,
+        process_table=world.table,
+        protected_dir=protected_dir,
+        protected=protected,
+        timeouts={k: 60.0 for k in command.D0_TIMEOUTS},
+    )
+    folder = tmp_path / "runs" / "new_oracle2" / "r1"
+    marker = tmp_path / "logs" / "notes_B" / "HYSYS_IN_USE_B-S1.md"
+    argv = [
+        "--case",
+        "oracle2",
+        "--image",
+        str(ORACLE2 / "cs4_separation.png"),
+        "--answers",
+        str(ORACLE2 / "answers.json"),
+        "--settings",
+        str(loader.TEMPLATE_PATH),
+        "--run-folder",
+        str(folder),
+        "--marker",
+        str(marker),
+        "--deadline-min",
+        "40",
+        "--fake",
+    ]
+    for stage in ("fork", "d0"):
+        assert command.main([*argv, "--stage", stage], hooks=hooks) == 0
+    record = json.loads(
+        next((folder / "d0").glob("*/d0_record.json")).read_text(encoding="utf-8")
+    )
+    fake = FakeSpecFlowsheet(
+        components=record["component_order"],
+        column=record["columns"]["T-101"]["hysys_name"],
+        specs=CROP_SPECS,
+        column_streams=WIRING,
+        seed=seed_from(record),
+    )
+    dry = []
+    hooks.loop = {
+        "session_factory": lambda log: fake.session(log=log),
+        "run_agent": Harness(),
+        "case_basis": helpers.STUB_CASE_BASIS,
+        "properties": lambda session, components: {
+            c: {
+                "tb_C": BOILING_POINTS_C[c],
+                "mw": MOLECULAR_WEIGHTS[c],
+                "source": "the stand-in's fixture",
+            }
+            for c in components
+        },
+        "plain_base": StubPlainBase,
+        "run_gate": lambda **kw: (
+            Path(kw["path"]).write_text('{"status": "ok"}', encoding="utf-8")
+            and {"status": "ok", "failure_label": None}
+        ),
+        "dry_run": lambda base, settings, run_folder: (
+            dry.append((base, settings, run_folder))
+            or {"ran": True, "returncode": 0, "stdout": "the stand-in's gaps"}
+        ),
+    }
+    return SimpleNamespace(
+        hooks=hooks,
+        argv=argv,
+        folder=folder,
+        marker=marker,
+        fake=fake,
+        record=record,
+        dry=dry,
+    )
+
+
+def _log(folder: Path) -> list[dict]:
+    return [
+        json.loads(x)
+        for x in (folder / "spec_loop_log.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+
+
+def _jsonl(path: Path) -> list[dict]:
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_the_loop_stage_accepts_the_crop_on_the_stand_in_and_exports_its_base(chain):
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert result["accepted"] and result["active_pair"] == ["purity", "reflux_ratio"]
+    rounds = _jsonl(out / "rounds.jsonl")
+    assert [r.get("action") for r in rounds] == ["fill", "final_pair"]
+    start = json.loads((out / "start_pair.json").read_text(encoding="utf-8"))
+    assert start["keys"] == ["Benzene", "Toluene"] and start["feed"] == "Column Feed"
+    assert start["distillate_kgmole_h"] == pytest.approx(
+        start["flow_kgmole_h"] * start["z_light"] / start["x_distillate"]
+    )
+    accepted = json.loads((out / "accept.json").read_text(encoding="utf-8"))
+    assert accepted["accepted"] and [v["rule"] for v in accepted["verdicts"]] == [
+        "gate_stage_1",
+        "purity",
+        "save_reopen",
+        "sources",
+    ]
+    snapshot = json.loads(
+        (chain.folder / "loop" / "base_snapshot.json").read_text(encoding="utf-8")
+    )
+    product = snapshot["streams"]["Product"]
+    assert product["flows_kgmole_h"]["Benzene"] / product[
+        "F_kgmole_h"
+    ] == pytest.approx(0.996)
+    assert (chain.folder / "base").is_dir()
+    assert chain.dry and chain.dry[0][0] == chain.folder / "base"
+    assert not chain.marker.exists()
+    written = _jsonl(out / "proposals.jsonl")
+    sources = {w["source"] for w in written}
+    assert {"answer", "DEFAULT", "rule", "llm", "repair"} <= sources
+    split = [w for w in written if w["object_name"] == "Tee from V-102 (overhead)"]
+    assert split and split[0]["source"] == "llm"
+    agents = [c["agent"] for c in chain.hooks.loop["run_agent"].calls]
+    assert agents == ["reader", "A1"]
+    assert [c["images"] for c in chain.hooks.loop["run_agent"].calls] == [1, 0]
+
+
+def test_the_pre_round_solves_the_column_feed_before_the_start_pair(chain):
+    command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    events = [e["event"] for e in _log(chain.folder)]
+    first_release = events.index("release", events.index("work_copy"))
+    assert events.index("column_feed") > first_release
+    assert events.index("column_feed") < events.index("round")
+
+
+def test_without_a_property_read_the_stage_stops_and_asks(chain):
+    del chain.hooks.loop["properties"]
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stage"] == "loop" and stop["stop"] == "properties_unverified"
+    assert not list((chain.folder / "loop").glob("*/work.hsc"))  # nothing opened
+
+
+def test_with_the_agents_off_the_tee_stays_open_and_the_loop_ends_unsolved(chain):
+    del chain.hooks.loop["run_agent"]
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert not result["accepted"]
+    assert [r["kind"] for r in result["repairs"]] == [
+        "reset_and_run",
+        "raise_cap_once",
+        "stop",
+    ]
+    fill = [e for e in _log(chain.folder) if e["event"] == "fill"][0]
+    assert [q["slot"] for q in fill["questions"]] == [f"{TEE}:splits"]
+
+
+def test_without_plain_base_the_export_stops_by_name_after_acceptance(chain):
+    del chain.hooks.loop["plain_base"]
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    out = next((chain.folder / "loop").glob("*/accept.json")).parent
+    assert json.loads((out / "accept.json").read_text(encoding="utf-8"))["accepted"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stop"] == "plain_base_missing"
+
+
+def test_the_fork_builds_dropped_writes_are_logged_and_switched_off():
+    dropped, kept = stg.fork_build_writes(
+        [
+            {
+                "member": "GoalValue",
+                "line": 40,
+                "code": 'cf.Specifications.Item("Reflux Ratio").GoalValue = 2.0',
+            },
+            {
+                "member": "SetValue",
+                "line": 41,
+                "code": 'flowsheet.EnergyStreams.Item("Q-1").HeatFlow.SetValue(100.0, "kW")',
+            },
+            {
+                "member": "SetValue",
+                "line": 42,
+                "code": 'flowsheet.MaterialStreams.Item("S9").Temperature.SetValue(40.0, "C")',
+            },
+        ]
+    )
+    assert [(d["class"], d["spec"]) for d in dropped] == [
+        ("reflux", "Reflux Ratio"),
+        ("duty", None),
+    ]
+    assert [k["class"] for k in kept] == ["temperature"]
+    assert all("2.0" not in str(d) and "100.0" not in str(d) for d in dropped)
+
+
+# -- the column's preparation, on a recording stand-in ------------------------------------
+
+
+class _Spec:
+    def __init__(self, name):
+        self.name, self.IsActive, self.SpecifiedStage = name, None, None
+
+
+class _Column:
+    """A column flowsheet that records what is made and written."""
+
+    def __init__(self, names):
+        self.specs = {n: _Spec(n) for n in names}
+        self.added, self.MaximumIterations, self.resets = [], None, 0
+        stage = SimpleNamespace(name="Condenser")
+        self.condenser = SimpleNamespace(SeparationStage=stage, CondenserType=0)
+        self.Operations = SimpleNamespace(
+            Item=lambda n: self.condenser if n == "Condenser" else None
+        )
+        self.Specifications = SimpleNamespace(Add=self._add)
+
+    def _add(self, name, kind):
+        self.added.append((name, kind))
+        self.specs[name] = _Spec(name)
+        return self.specs[name]
+
+    def Reset(self):  # noqa: N802
+        self.resets += 1
+
+
+class _Session:
+    def __init__(self):
+        self.case = SimpleNamespace(Solver=SimpleNamespace(IsSolving=False))
+        self.holds = 0
+
+    def hold(self):
+        self.holds += 1
+
+    def release(self):
+        pass
+
+    @contextmanager
+    def deadline(self, seconds):
+        yield
+
+
+def _prepared(partial, names, **kwargs):
+    column = _Column(names)
+
+    def lookup(word, name):
+        if word == "column_flowsheet":
+            return column
+        if word == "condenser":
+            return column.condenser
+        if word == "column_specification":
+            spec = name.rsplit("/", 1)[1]
+            if spec not in column.specs:
+                raise LookupError(spec)
+            return column.specs[spec]
+        raise LookupError(word)
+
+    case = CaseObjects(
+        CasePlan(()),
+        [],
+        {},
+        column="T-1 Column",
+        column_label="T-1",
+        spec_names={
+            "reflux_ratio": "Reflux Ratio",
+            "distillate_rate": "Distillate Rate",
+            "purity": "A Purity",
+            "recovery": "A Recovery",
+            **({"condenser_temperature": "Condenser Temperature"} if partial else {}),
+        },
+        partial=partial,
+    )
+    events = []
+    stg.prepare_column(
+        _Session(),
+        lookup,
+        case,
+        cap=1000,
+        release_s=60.0,
+        log=lambda e, r: events.append((e, r)),
+        **kwargs,
+    )
+    return column, events
+
+
+def test_a_partial_condenser_gets_its_temperature_spec_made_and_the_start_pair_on():
+    column, events = _prepared(
+        True,
+        ["Reflux Ratio", "Distillate Rate", "A Purity", "A Recovery", "Ovhd Vap Rate"],
+        switch_off=["Ovhd Vap Rate"],
+        reset=True,
+    )
+    assert column.added == [("Condenser Temperature", "clmtempspec")]
+    assert column.specs["Condenser Temperature"].SpecifiedStage.name == "Condenser"
+    active = {n: s.IsActive for n, s in column.specs.items()}
+    assert active == {
+        "Reflux Ratio": True,
+        "Distillate Rate": True,
+        "A Purity": False,
+        "A Recovery": False,
+        "Ovhd Vap Rate": False,
+        "Condenser Temperature": True,
+    }
+    assert column.MaximumIterations == 1000 and column.condenser.CondenserType == 0
+    assert (
+        column.resets == 1
+        and ("column_reset", {"column": "T-1 Column", "reason": "fork_build"}) in events
+    )
+
+
+def test_a_total_condenser_gets_its_type_written_with_the_solver_free():
+    column, events = _prepared(
+        False,
+        ["Reflux Ratio", "Distillate Rate", "A Purity", "A Recovery"],
+        switch_off=[],
+        reset=False,
+    )
+    assert column.condenser.CondenserType == stg.CONDENSER_TOTAL
+    assert column.added == [] and column.resets == 0
+    assert [e for e, _ in events].index("condenser_type") < [
+        e for e, _ in events
+    ].index("hold")

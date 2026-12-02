@@ -550,7 +550,7 @@ class Flowsheet(_Com):
             "Operations",
             add=b.add_unit,
             item=b.get_unit,
-            names=lambda: [COLUMN, *b.units],
+            names=lambda: [b.column_name, *b.units],
         )
 
 
@@ -631,7 +631,24 @@ class FakeSpecFlowsheet:
         stall: str | None = None,
         unserved: Iterable[str] = (),
         running_hysys: bool = False,
+        column: str = COLUMN,
+        specs: Sequence[tuple] = SPECS,
+        column_streams: dict[str, str] | None = None,
+        product_component: str = "Benzene",
+        seed: Callable[[FakeSpecFlowsheet], None] | None = None,
     ) -> None:
+        """``column`` and ``specs`` name the stand-in column and its specifications.
+        ``column_streams`` (keys ``feed``, ``distillate``, ``bottoms``, ``vapour``) wires
+        the column into the flowsheet: once converged it makes its products from its
+        feed, the distillate at the active purity's goal of ``product_component``.
+        ``seed`` builds a case that opens with no saved state (a copy of another
+        stand-in's file)."""
+        self.column_name = column
+        self.spec_rows = tuple(specs)
+        self.column_streams = dict(column_streams or {})
+        self.product_component = product_component
+        self.seed = seed
+        self.tokens = 0
         self.clock = VirtualClock()
         self.table = FakeProcessTable(self.clock)
         self.table.on_kill = self._killed
@@ -663,7 +680,7 @@ class FakeSpecFlowsheet:
         self.units: dict[str, dict] = {}
         self.specs = {
             name: {"type": type_, "goal": goal, "active": active, "unit": unit}
-            for name, type_, goal, active, unit in SPECS
+            for name, type_, goal, active, unit in self.spec_rows
         }
         self.column = {
             "converged": True,
@@ -719,7 +736,9 @@ class FakeSpecFlowsheet:
         import copy as _copy
 
         key = str(Path(path).resolve())
-        self.saved[key] = _copy.deepcopy(
+        self.tokens += 1
+        token = f"{self.tokens:06d}"
+        self.saved[f"token:{token}"] = self.saved[key] = _copy.deepcopy(
             {
                 k: getattr(self, k)
                 for k in (
@@ -734,7 +753,9 @@ class FakeSpecFlowsheet:
                 )
             }
         )
-        Path(path).write_bytes(b"a stand-in case saved by FakeSpecFlowsheet")
+        Path(path).write_bytes(
+            b"a stand-in case saved by FakeSpecFlowsheet " + token.encode()
+        )
 
     def open(self, path: str) -> Case:
         if not Path(path).is_file():
@@ -745,11 +766,19 @@ class FakeSpecFlowsheet:
         self.opened.append(str(Path(path).resolve()))
         self._fresh()
         stored = self.saved.get(str(Path(path).resolve()))
+        if stored is None:  # a copy of a saved case: found by its token
+            data = Path(path).read_bytes()
+            marker = b"saved by FakeSpecFlowsheet "
+            if marker in data:
+                token = data.split(marker, 1)[1][:6].decode("ascii", "replace")
+                stored = self.saved.get(f"token:{token}")
         if stored is not None:
             import copy as _copy
 
             for key, value in _copy.deepcopy(stored).items():
                 setattr(self, key, value)
+        elif self.seed is not None:
+            self.seed(self)
         self.record("SimulationCases.Open", "open", str(path))
         return Case(self, str(path), username="Open", pid=self.pid, gen=self.case_gen)
 
@@ -805,7 +834,7 @@ class FakeSpecFlowsheet:
         return coll._child(cls, name)
 
     def get_unit(self, coll: Named, name: str) -> Any:
-        if name == COLUMN:
+        if name == self.column_name:
             return coll._child(Column, name)
         if name not in self.units:
             raise hysys_error(E_FAIL)
@@ -862,6 +891,7 @@ class FakeSpecFlowsheet:
         if unit != "" or len(values) != len(self.components):
             raise hysys_error(E_FAIL)
         self.fractions[stream] = tuple(float(v) for v in values)
+        self.specified.add((stream, "ComponentMolarFraction"))
         self._after_write()
 
     def erase(self, var: RealVariable) -> None:
@@ -908,7 +938,7 @@ class FakeSpecFlowsheet:
             return MOLECULAR_WEIGHTS.get(var._name, UNKNOWN)
         if var._member == "NormalBoilingPoint":
             return BOILING_POINTS_C.get(var._name, UNKNOWN)
-        if var._name == f"{COLUMN} Distillate" and var._member == "MolarFlow":
+        if var._name == f"{self.column_name} Distillate" and var._member == "MolarFlow":
             return self.column["top"] if self.column["converged"] else UNKNOWN
         return self.values.get((var._name, var._member), UNKNOWN)
 
@@ -959,13 +989,67 @@ class FakeSpecFlowsheet:
         """Drop every calculated value (the solve computes them again)."""
         for key in [k for k in self.values if k not in self.specified]:
             del self.values[key]
+        for stream in [
+            s
+            for s in self.fractions
+            if (s, "ComponentMolarFraction") not in self.specified
+        ]:
+            del self.fractions[stream]
 
     def solve(self) -> None:
         self._spend(TIMES["solve"])
         self._forget()
-        for _ in range(len(self.units) + 1):
+        for _ in range(len(self.units) + 2):
+            self._column_products()
             for name, unit in self.units.items():
                 self._solve_unit(name, unit)
+
+    def _column_feed_flow(self) -> float:
+        feed = self.column_streams.get("feed")
+        if feed and self._known(feed):
+            return self.values[(feed, "MolarFlow")]
+        return COLUMN_FEED_KGMOLE_H
+
+    def _column_products(self) -> None:
+        """A converged, wired column makes its products from its feed (made-up
+        temperatures; the distillate at the purity goal when that is active)."""
+        cs = self.column_streams
+        if not cs or not self.column["converged"] or not self._known(cs["feed"]):
+            return
+        feed = cs["feed"]
+        flow = self.values[(feed, "MolarFlow")]
+        x = list(self.fractions[feed])
+        i = self.components.index(self.product_component)
+        top = min(self.column["top"], 0.9 * flow)
+        vent = 1e-3 * flow
+        purity = next(
+            (
+                s["goal"]
+                for s in self.specs.values()
+                if s["active"] and s["type"] == "clmcompfracspec"
+            ),
+            None,
+        )
+        rest = sum(f for j, f in enumerate(x) if j != i) or 1.0
+        x_top = (
+            [purity if j == i else (1.0 - purity) * f / rest for j, f in enumerate(x)]
+            if purity is not None
+            else x
+        )
+        bottoms = flow - top - vent
+        x_bottom = [max(flow * f - top * t - vent * f, 0.0) for f, t in zip(x, x_top)]
+        total = sum(x_bottom) or 1.0
+        x_bottom = [f / total for f in x_bottom]
+        p = self.values[(feed, "Pressure")]
+        for stream, amount, fractions, t in (
+            (cs["distillate"], top, x_top, 90.0),
+            (cs["bottoms"], bottoms, x_bottom, 140.0),
+            (cs["vapour"], vent, x, 90.0),
+        ):
+            self._set_calc(stream, "Temperature", t)
+            self._set_calc(stream, "Pressure", p)
+            self._set_calc(stream, "MolarFlow", amount)
+            self.fractions[stream] = tuple(fractions)
 
     def _solve_flash_or_tee(self, name: str, unit: dict) -> None:
         puts, ports = unit["puts"], unit["ports"]
@@ -1078,14 +1162,18 @@ class FakeSpecFlowsheet:
                     c["reflux"] = spec["goal"]
                 if spec["type"] == "clmdrawspec":
                     c["top"] = spec["goal"]
+        if self.column_streams:
+            if not feasible:
+                for key in ("distillate", "bottoms", "vapour"):
+                    self.fractions.pop(self.column_streams[key], None)
+            self.solve()
 
-    @staticmethod
-    def _feasible(spec: dict) -> bool:
+    def _feasible(self, spec: dict) -> bool:
         goal = spec["goal"]
         if goal is None:
             return False
         if spec["type"] == "clmdrawspec":
-            return 0.0 < goal < COLUMN_FEED_KGMOLE_H
+            return 0.0 < goal < self._column_feed_flow()
         if spec["type"] == "clmrefluxspec":
             return goal > 0.0
         if spec["type"] == "clmtempspec":

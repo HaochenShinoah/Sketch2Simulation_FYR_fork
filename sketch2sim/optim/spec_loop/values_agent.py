@@ -346,6 +346,8 @@ class FillResult:
     questions: list[dict[str, Any]] = field(default_factory=list)
     source: str = "fallback"
     call_id: str | None = None
+    kept_ids: list[str] = field(default_factory=list)
+    """The reader's kept drawing values a proposal may cite (acceptance's rule 4)."""
 
     def record(self) -> dict[str, Any]:
         return {
@@ -353,6 +355,7 @@ class FillResult:
             "call_id": self.call_id,
             "proposals": [p.record() for p in self.proposals],
             "questions": self.questions,
+            "kept_ids": list(self.kept_ids),
         }
 
 
@@ -677,6 +680,7 @@ def fill(
         [] if outcome.source == "llm" else fallback.questions,
         outcome.source,
         outcome.call_id,
+        sorted(kept_by_id),
     )
     log(
         "filler",

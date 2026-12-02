@@ -366,9 +366,36 @@ def _stub_mass_to_molar_feed(
 
 
 _STUB_CALLS: list[tuple] = []
+
+
+@dataclass(frozen=True)
+class StubReflux:
+    theta: float
+    r_min: float
+    reflux_ratio: float
+    rule: str = "stub.default_reflux"
+
+
+def _stub_default_reflux(
+    alpha: float, x_feed: float, x_distillate: float
+) -> StubReflux:
+    """Made-up arithmetic with C-CB's signature (not Underwood's)."""
+    _STUB_CALLS.append(("default_reflux", alpha, x_feed, x_distillate))
+    r_min = 1.0 / (alpha - 1.0)
+    return StubReflux(alpha / 2.0, r_min, 1.3 * r_min)
+
+
+def _stub_alpha(tb_light: float, tb_heavy: float, pressure: float) -> float:
+    """Made-up arithmetic with C-CB's signature (not the Trouton estimate)."""
+    _STUB_CALLS.append(("alpha_from_boiling_points", tb_light, tb_heavy, pressure))
+    return 1.0 + (tb_heavy - tb_light) / 50.0
+
+
 STUB_CASE_BASIS = SimpleNamespace(
     default_stages=_stub_default_stages,
     mass_to_molar_feed=_stub_mass_to_molar_feed,
+    default_reflux=_stub_default_reflux,
+    alpha_from_boiling_points=_stub_alpha,
     calls=_STUB_CALLS,
 )
 

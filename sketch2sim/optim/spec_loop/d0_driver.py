@@ -841,18 +841,20 @@ def condenser_type(build: ForkBuild, column: str, sheet: AnswerSheet) -> str:
     )
 
 
-def write_questions(folder: Path, stop: D0DriverStop, *, run_id: str) -> Path:
+def write_questions(
+    folder: Path, stop: D0DriverStop, *, run_id: str, stage: str = "d0_driver"
+) -> Path:
     """``questions.json`` at the run folder's root for a named stop of the driver, written
     whole (a temporary file, then a rename); when the folder holds a ``questions.json``
     already (D0's, from an earlier stage), the driver's goes to
     ``questions_d0_driver_<run_id>.json`` instead."""
     path = Path(folder) / "questions.json"
     if path.exists():
-        path = Path(folder) / f"questions_d0_driver_{run_id}.json"
+        path = Path(folder) / f"questions_{stage}_{run_id}.json"
     record = {
         "format": "b-s1-questions-1",
         "run_id": run_id,
-        "stage": "d0_driver",
+        "stage": stage,
         "stop": stop.code,
         "message": str(stop),
         "questions": stop.questions,

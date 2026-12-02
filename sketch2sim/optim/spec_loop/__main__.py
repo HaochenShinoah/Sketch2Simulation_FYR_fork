@@ -22,7 +22,8 @@ drawing is refused (another answer sheet is recorded as such). Stages built so f
   and needs the key file: run it only on Haochen's word.
 - ``d0``: D0 completes the fork's build (:mod:`.d0_driver`); a named stop writes
   ``questions.json``.
-- ``loop``: not built yet (steps 5 to 8); ``all`` runs ``fork`` and ``d0`` and says so.
+- ``loop``: the spec loop on a copy of D0's completed case, acceptance, the export and
+  the dry run (:mod:`.stage`); ``all`` runs the three stages in order.
 
 The light gate around the stages: a marker named ``HYSYS_IN_USE_<stream>.md``, no other
 such marker in its folder, the protected oracle cases' SHA-256 before and after (hashed,
@@ -45,7 +46,9 @@ error or deadline; 5 a protected hash changed; 6 a named stop of the driver
 (``questions.json``); 7 D0's stop (b) (``questions.json`` and ``report.md``); 8 an
 error exit (D0's, or an unexpected error of a stage, logged with its traceback); 9 a
 HYSYS process may be left behind (``hysys_left.json``: by the fork's pipeline, or after a
-failed quit; the marker stays); 10 the stage is not built yet; 11 the wall deadline.
+failed quit; the marker stays); 10 the stage is not built yet; 11 the wall deadline; 12
+the loop ended unsolved (``loop/<run_id>/loop_result.json``); 13 the solved case was not
+accepted (``loop/<run_id>/accept.json``).
 """
 
 from __future__ import annotations
@@ -133,6 +136,8 @@ EXIT = {
     "hysys_left": 9,
     "not_built": 10,
     "wall": 11,
+    "unsolved": 12,
+    "not_accepted": 13,
 }
 SCRIPT_NAME = d0_driver.SCRIPT_NAME
 _CASE_LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
@@ -184,6 +189,8 @@ class Hooks:
     timer: Callable[[float, Callable[[], None]], Any] = _InertTimer
     exit_fn: Callable[[int], Any] = _raise_wall_exit
     kill_tree: Callable[[int], Mapping[str, Any]] | None = None
+    loop: Any = None
+    """The loop stage's ``stage.LoopDeps`` fields a test gives (a dict)."""
 
 
 def sha256_file(path: Path) -> str:
@@ -856,6 +863,49 @@ def stage_d0(
     return code
 
 
+def stage_loop(
+    folder: RunFolder,
+    sheet: answer_sheet.AnswerSheet,
+    args: argparse.Namespace,
+    log: Log,
+    *,
+    run_id: str,
+    hooks: Hooks | None,
+    gate: Gate,
+    watchdog: Watchdog,
+    root: Path,
+    commit: str | None,
+) -> int:
+    from . import stage
+
+    fields = dict(hooks.loop or {}) if hooks is not None else {}
+    fields.setdefault(
+        "session_factory",
+        hooks.session_factory if hooks else (lambda lg: HysysSession(log=lg)),
+    )
+    deps = stage.LoopDeps(
+        image=args.image,
+        settings=args.settings,
+        case_name=args.case,
+        commit=commit,
+        fork_root=fields.pop("fork_root", root),
+        **fields,
+    )
+
+    def on_left(record: Mapping[str, Any], reason: str) -> None:
+        write_hysys_left(folder, record)
+        gate.keep_marker(reason)
+        left.append(reason)
+
+    left: list[str] = []
+    outcome = stage.run_loop_stage(
+        folder, sheet, log, run_id=run_id, deps=deps, watchdog=watchdog, on_left=on_left
+    )
+    if left:
+        return EXIT["hysys_left"]
+    return EXIT[outcome]
+
+
 # -- the command --------------------------------------------------------------------------------
 
 
@@ -1061,14 +1111,18 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
                         watchdog=watchdog,
                     )
                 if code == EXIT["ok"] and args.stage in ("loop", "all"):
-                    log(
-                        "not_built",
-                        {
-                            "stage": "loop",
-                            "note": "the spec loop (steps 5 to 8) is not built yet",
-                        },
+                    code = stage_loop(
+                        folder,
+                        sheet,
+                        args,
+                        log,
+                        run_id=run_id,
+                        hooks=hooks,
+                        gate=gate,
+                        watchdog=watchdog,
+                        root=root,
+                        commit=entry["commit"],
                     )
-                    code = EXIT["not_built"]
             except Refused:
                 raise
             except Exception as error:  # noqa: BLE001 - the error exit, logged
