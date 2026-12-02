@@ -346,11 +346,11 @@ MARK_FIELDS: tuple[str, ...] = (
 )
 """The fields of a mark record, in order (point 7): the hand-over to session E."""
 
-ORACLE_RECORD_PATH = Path("tools/hysys_probes/results/probe16_cs4_oracle.json")
-"""The oracle's record (probe 16, run 1e), which gave cs4's two bed volumes (point 4),
-relative to the fork's root: the one named setting for the oracle's path, which D1 reads
-when it is called (``specification_exec``). This module never opens it; the cs4 file's
-provenance names it, and a test checks the file against it."""
+ORACLE_RECORD_PATH: Path | None = None
+"""A bench override of the path of the record that step D1's match report reads,
+relative to the fork's root: None in this module, which holds no bench path. The bench
+module ``specification_exec`` holds the path itself and reads this attribute first, so
+that a bench run driver can point D1 at a copy of the record."""
 
 UNIT_KINDS: tuple[str, ...] = ("reactor", "column", "tee", "recycle", "unit")
 

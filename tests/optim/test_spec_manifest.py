@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from sketch2sim.optim import spec_manifest as sm
+from sketch2sim.optim import specification_exec as sx
 from sketch2sim.optim.spec_manifest import SpecManifestError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -721,7 +722,7 @@ def test_nothing_waits_in_the_cs4_file_and_the_volumes_name_the_record():
     assert sm.waiting(spec) == []
     for bed in cs4_raw()["units"]["R-101"]["beds"]:
         assert (
-            str(sm.ORACLE_RECORD_PATH.as_posix())
+            str(sx.ORACLE_RECORD_PATH.as_posix())
             in bed["specs"]["volume"]["provenance"]
         )
     assert "R-101" not in {e.unit_id for e in spec.dof_ledger}
@@ -744,7 +745,7 @@ def test_a_missing_ledger_entry_keeps_a_manifest_from_hysys():
 
 
 @pytest.mark.skipif(
-    not (ROOT / sm.ORACLE_RECORD_PATH).exists(),
+    not (ROOT / sx.ORACLE_RECORD_PATH).exists(),
     reason="probe 16 has not written its oracle record yet",
 )
 def test_the_cs4_file_against_the_probe16_record():
@@ -753,7 +754,7 @@ def test_the_cs4_file_against_the_probe16_record():
     # RCY-1 and RCY-2; T-101's 25 stages, the feed at stage 12 and its pressures; V-103's
     # drop of 2110 kPa; each bed's 2.3 m, 20 segments, 50 kPa and void fraction 1, read
     # back; and the oracle's basis and package.
-    record = json.loads((ROOT / sm.ORACLE_RECORD_PATH).read_text(encoding="utf-8"))
+    record = json.loads((ROOT / sx.ORACLE_RECORD_PATH).read_text(encoding="utf-8"))
     raw = cs4_raw()
     beds = raw["units"]["R-101"]["beds"]
     assert [b["hysys_name"] for b in beds] == list(record["bed_volumes_m3"])
@@ -1167,7 +1168,7 @@ def test_the_named_defaults_hold_their_decided_values():
     assert sm.MODES == ("adiabatic",) and sm.SUM_TOLERANCE == 1e-9
     assert sm.HASH_LEFT_OUT == ("manifest_sha256", "component_order")
     assert sm.HASH_LEFT_OUT_EVERYWHERE == ()
-    assert sm.ORACLE_RECORD_PATH.name == "probe16_cs4_oracle.json"
+    assert sx.ORACLE_RECORD_PATH.name == "probe16_cs4_oracle.json"
 
 
 def test_overruling_a_default_is_one_change_of_its_constant(monkeypatch):

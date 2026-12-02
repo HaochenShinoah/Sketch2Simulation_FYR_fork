@@ -3620,12 +3620,15 @@ def match_report(
         verdict = "waits"
     else:
         verdict = "pass"
+    # the bench module holds the record's path (it imports this module, so not at the top)
+    from .specification_exec import oracle_record_path
+
     return {
         "verdict": verdict,
         **({"bed_sets": bed_rows} if expected_bed_sets is not None else {}),
         **({"reason": "; ".join(incomplete)} if incomplete else {}),
         "statistic": MATCH_TOLERANCE_STATISTIC,
-        "oracle_record": str(spec_manifest.ORACLE_RECORD_PATH),
+        "oracle_record": str(oracle_record_path()),
         "record_exists": record_exists,
         "readings": rows,
         "failed": failed,
