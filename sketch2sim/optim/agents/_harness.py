@@ -151,7 +151,7 @@ PIN_KEYS = ("model", "effort", "max_output_tokens", "deadline_s", "harness_versi
 """The pin entry's fields that a later call of the same agent must repeat."""
 
 _AGENT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
-_MAX_ECHO = 6000  # characters of a rejected answer quoted back to the model
+_MAX_ECHO = 20000  # characters of a rejected answer quoted back to the model (amendment 22, 22.4, item 15)
 _MAX_ERROR = 500  # characters of an error text kept in the log
 _SECRET_SHAPES = (
     re.compile(r"sk-[A-Za-z0-9_\-\*\.]{4,}"),
