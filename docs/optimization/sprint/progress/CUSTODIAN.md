@@ -2,7 +2,7 @@
 
 ## RESUME (a fresh session reads this block first, then acts)
 
-You continue as the custodian of the cs4 user sheet (part P0 of the sprint plan) on machine A. The brief has come (2 Dec, see "Decisions received"); the task now is its section 5, steps 1 to 13.
+You continue as the custodian of the cs4 user sheet (part P0 of the sprint plan) on machine A. Where it stands (2 Dec, 07:00 GMT): the brief's section 5, steps 1 to 13, are done; the sheet folder `docs/optimization/sprint/dev_cases/cs4/` is at commit `4888786` with content audit PASS (`answers.json` stays "draft" until Haochen confirms the values). The stream now waits for a message of the advising session: Haochen's answers (at about 13:00) on the two undecided classes and on questions Q1 to Q9, the order for `drawing.json` (brief section 7, task 1), the commit of A-S2's general template for workbook version 2, or any other task of section 7. Start nothing of section 7 without such a message.
 
 1. Working folder: until Wed 2 Dec 13:00 `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\custodian-cs4-sheet-1c6ad8` (a git worktree; local branch `claude/custodian-cs4-sheet-1c6ad8`). From the next account on (about 13:10): the clone `C:\work\custodian_clone` (Haochen makes it once); in it `git fetch`, then `git switch -c claude/custodian-cs4-sheet origin/sprint/custodian-cs4-sheet` (or `git switch claude/custodian-cs4-sheet` and `git pull --ff-only` if that branch exists). Both push as `sprint/custodian-cs4-sheet`.
 2. Read, each with `git show origin/sprint/dec7:docs/optimization/sprint/<name>`: `RULES.md` sections 3, 4, 6, 7 and 9; `briefs/BRIEF_CUSTODIAN_cs4_sheet.md`; `USER_SHEET.md`; `ANSWERS_FORMAT.md`. Then this note in full.
@@ -23,8 +23,10 @@ You continue as the custodian of the cs4 user sheet (part P0 of the sprint plan)
 - 2026-12-02 03:55 to 04:10 GMT, the textbook PDF (copy pinned below), read as text in the terminal (`pdftotext`) or as single rendered pages viewed in the session and then deleted. Full text: PDF pages 1-6 (title), 7 and 11 (contents), 46-48, 50, 55-60, 104-107, 112-113, 176-178 (numeric lines), 250-254, 264-271, 433-436, 450-455, 480-483. Keyword lines only: 38-75, 96-125, 189-198, 828-858, and searches over the whole text. Rendered and viewed: PDF pages 47, 51, 56, 58, 59, 60 (with an enlarged crop of the column), 61, 191, 192, 252, 253, 264, 265, 451, 452, 482, 842; rendered but not viewed: 450, 843.
 - `images/cs4.png`, viewed once.
 - 2 Dec, after the brief's message, from `origin/sprint/dec7` at `d29c419`: `RULES.md` sections 3, 4, 6, 7 and 9; `briefs/BRIEF_CUSTODIAN_cs4_sheet.md`; `USER_SHEET.md`; `ANSWERS_FORMAT.md`. From the worktree (code unchanged between `0a39ad4` and `d29c419`): `sketch2sim/optim/settings/__main__.py`; in `catalogue.py` the sheet list, the spec classes, the keys of `run` and `economics` and the tables of `economics`, `utilities` and `prices` (lines 55-84, 144-440 as key names, 779-1004); in `design_basis.py` lines 134-144 and 213-265 (the type names) and 301-545 (`Constant` to `Reaction`).
+- 2 Dec, 04:30 to 06:55 GMT, writing the sheet: rendered and viewed again PDF pages 56 (Table 1.5, enlarged), 192, 434, 435, 452 (Table 13.2, enlarged), 482, 843; text: 196, 436, 481, 843. The sheet `readme` of the new workbook; of its sheet `run` the rows `run_name` to `notes` (key, unit, source and note cells, and whether each value cell is blank). A scratch copy of `sketch2sim/optim/spec_loop/answers.py` from `origin/sprint/b-s1-spec-loop` at `baf15a4`, for the format check. The content audit's code reads every table of the workbook to count the rows with scope `cs4`; it prints only their sheet rows, not their cells.
+- The reviewer subagent of step 10 read only `USER_SHEET.md`, the sheet's files (of the workbook only the `run` rows), `SOURCES.md`, `content_audit.txt` and the PDF; it reported that no number about the process reached it from outside these.
 - Nothing else: no run folder, no probe file, no `.hsc`, no input of the cs4-only code, no fact file, no part of `FREEZE.md`, no test file, no handover folder, no shared note.
-- Exposure to report: at the start of this session the Claude app placed the index of Claude's auto-memory for this repository into the session's context by itself (this stream did not open it). That index names some results and choices of earlier cs4 work of this project. None of it is used here, and none of it is repeated in this note; every location below comes from the textbook pages named, and the classes come from the task's rule. When the brief's message came, the app placed a newer copy of the same index into the context again; that copy names no cs4 number. `RULES.md` names run folders and oracle files (names and hashes only); none was opened.
+- Exposure to report: at the start of this session the Claude app placed the index of Claude's auto-memory for this repository into the session's context by itself (this stream did not open it). That index names some results and choices of earlier cs4 work of this project. None of it is used here, and none of it is repeated in this note; every location below comes from the textbook pages named, and the classes come from the task's rule. When the brief's message came, the app placed a newer copy of the same index into the context again; that copy names no cs4 number. `RULES.md` names run folders and oracle files (names and hashes only); none was opened. The workbook's `readme` sheet (allowed reading) lists remarks on template rows written for cs4, with their sources (for example a remark on sizing a storage drum that cites Table 1.7); no number of a project run was seen in it, and the middle part of its printout was cut by the terminal's output limit and not seen. None of it is used in the sheet.
 
 ## Source of every location
 
@@ -116,11 +118,50 @@ Quantities printed in more than one place, in short: the two feeds (L1 to L5; th
 - Brief section 5, steps 1 to 5: folder `docs/optimization/sprint/dev_cases/cs4/` with `source.json`, `answers.json` (version 1, draft), `reactions.json` (`18fbbbb`; rewritten with LF line endings in `c9bce53`, because `.gitattributes` checks text out with `eol=lf` and a CRLF file would change its hash on checkout).
 - Step 6: `setting_cs4.xlsx` version 1 from `settings new` (template SHA-256 `7d6eb140...` at the copy), sheet `run` filled in rows `run_name`, `production_target`, `product_name`, `purity_min`; loader check exit 0 (`dd6a486`).
 - Steps 7 and 8: `SOURCES.md` with the page and line of every value and the hashes of version 1 (`ddebeb1`).
-- Step 9: content audit run once before the review: every check clean except "reviewer remarks: pending" (format check: only the expected `property_package` problem; F1 to F11 all 0; 22 template rows with scope `cs4`, expected in version 1). `content_audit.txt` is committed after the review (step 10).
+- Step 9: content audit run once before the review: every check clean except "reviewer remarks: pending" (format check: only the expected `property_package` problem; F1 to F11 all 0; 22 template rows with scope `cs4`, expected in version 1).
+- Step 10: one reviewer subagent (second reading, `USER_SHEET.md` section 5, step 8); 10 remarks, all answered (see "Second reading"); steps 8 and 9 repeated; content audit **PASS**; `source.json`, `answers.json`, `reactions.json`, `SOURCES.md` and `content_audit.txt` committed (`4888786`).
+- Step 11: this note (hashes, verdict, questions, proposed status line for P0).
+
+## Second reading (step 10): the reviewer's remarks and the answers
+
+1. No `source.json` line converts the production target (8.21 t/h to 8210 kg/h). Answer: not changed; `check_source` refuses a second line classed production target, and t/h is a unit of the format, so `p13` stays the one line; the arithmetic stands in `SOURCES.md` row 29 and in the row's source cell; format question Q8.
+2. `kinetics.form` had no row in `SOURCES.md`. Fixed: row 20.
+3. Names fit no class U1 to U8 (`run_name`, `kinetics.nominal`, `parameter_sets[0].id`), and two free-text `note` fields in `reactions.json`. Fixed: the notes are removed; the names are listed in `SOURCES.md` ("Names that are not values of the case") and on their own line of the audit, which no longer counts `run_name` as a value; `SOURCES.md` row 28 now matches the source cell; rule question Q9.
+4. Missing comparison-only lines on cited pages: Table 13.2's recycle estimates (PDF p. 452), Problem 13.7's tray efficiency (p. 481), Example 13.2's column specifications (p. 435). Fixed: added, together with Figure E13.2's tray marks and Table E13.2 (p. 435), the split worked out on p. 436, Table 23.1 (p. 842) and Figure 23.4 with its text (p. 843): 48 more lines, 159 in all. Table 13.2's feed columns are not listed, because they repeat the feed values used and would mark them as leaks (said in `SOURCES.md`).
+5. The purity's reason left out two facts of Example 13.2 (its data come from Table 1.5; on p. 435 the purity is the specification of the book's own column simulation). Fixed: both are in the reason and in Q1; rows 5, 6, 30 and 31 say the text type is provisional until Q1; the line reference reads lines 37-38, the value on line 38.
+6. The feed choice: on the pages, Problem 13.7 names Tables 13.1 and 13.2 as its data. Fixed: `SOURCES.md` says the choice of Table 1.5's feed lines is made by rule (`USER_SHEET.md` section 3, F10; section 4, point 2; the brief's section 4), not by the pages; values unchanged.
+7. The rate-law reason, point 2, did not follow from p. 842 alone. Fixed: it cites p. 843, lines 9-10 (Table 23.1's law sizes a noncatalytic reactor) and the temperature range of Table 23.1 against the highest temperature of Problem 13.11; p. 843's printed values are comparison-only lines. Point 3 (Example 6.5, p. 196: 148.1 kJ/mol, which agrees with 17814 K x 8.314 J/(mol K)) is dropped from `SOURCES.md`, so as not to cite one more page of published-design numbers; it stays here as a check.
+8. The stoichiometry's nuance (equals sign in Table 6.6, arrow in Figure 1.1) and no page for it in `reactions.json`. Fixed in `SOURCES.md`: the direction follows Problem 13.11's law, which has no reverse term; the record has no provenance field for the stoichiometry, so row 18 gives the page (and p. 843 as a third print).
+9. The citation of `source.json` implied that Problem 13.11 prints the equation. Fixed.
+10. The audit's list of pages opened was short. Fixed: it lists 47, 51, 56, 191, 192, 252, 434, 435, 436, 452, 481, 482, 842, 843.
+
+## The sheet folder at `4888786` (version 1)
+
+Content audit: **PASS** (2 Dec, 06:52 UTC). Loader check exit 0; format check: only the expected `property_package` problem (format change pending); F1 to F11 all 0; rows written for a case: 22 (scope `cs4`, in the template's sizing and correlations sheets; expected in version 1, P12b pending); values outside U1 to U8: 0; values without page and line: 0; values from a solved table: 0; reviewer remarks 10, all answered.
+
+```
+620b07de09921bd1829bef180250e8e6966ac227d17a4ba743e9842a9d20c1b8  setting_cs4.xlsx
+ffc8a58b52e63bd048eaaa1f13634b36a836cb7a8cf870bb6b5685077c1f8b52  answers.json
+a26b499047209ce5b4bde57157e0b4750ac789d89e6cdcf26a54969b81263cdf  source.json
+bb2a5eec87a6609d318312533cb1f1213b6b2d673a5e2fc5b609c7b4e48bc1cb  reactions.json
+73dd58629047427ef5e58a13968537f1f84575213144938c7aa654b6e2d05437  SOURCES.md
+8e7b17c665428b86bf3de7a899f9140dc1b5bc03acf963c92d1d9f6e00d6e1d9  content_audit.txt
+```
+
+The JSON and Markdown files are LF on disk, as `.gitattributes` (`eol=lf`) checks them out, so these hashes hold on every checkout; the workbook is binary.
+
+Proposed status line for P0 (first half), for the advising session to copy into `PARTS.md` once checked: "P0, cs4 sheet: `dev_cases/cs4/` written from the textbook (Problem 13.11, Example 13.2, Table 1.5, Table 6.6), version 1 (workbook for part tests only, P12b pending), content audit PASS at `4888786` on `sprint/custodian-cs4-sheet`; `answers.json` draft until Haochen confirms; `drawing.json` not yet written (brief section 7, task 1, on the advising session's message); prices and utilities and the bed-outlet temperature wait for Haochen's word."
 
 ## Next step
 
-Steps 1 to 9 of the brief's section 5 are done (see "Done"). Now step 10: one reviewer subagent (it reads only `USER_SHEET.md`, the sheet's files, `SOURCES.md` and the PDF) comments; fix what it finds, then repeat steps 8 and 9 (hashes, content audit with its remark count), commit `content_audit.txt`, finish this note (step 11: hashes of every file of the folder, the verdict, a proposed status line for P0), push, and tell the advising session the commit and the verdict (step 13). If a fresh session takes over during step 10, it starts a new reviewer with the same limits. Do not start the later tasks of the brief's section 7 until a message of the advising session names one.
+Steps 1 to 13 of the brief's section 5 are done. Wait for a message of the advising session. Expected next, each only when a message names it:
+
+1. Haochen's answers (about 13:00) on the two undecided classes (A and B below) and on Q1 to Q9. For each answer that changes the sheet: a new version of the files concerned (`answers.json` version 2 and so on, hashed before use), the rows entered with their pages, `SOURCES.md`, the hashes, the content audit, a second reading, this note, commit and push.
+2. Brief section 7, task 1: `drawing.json` (case `cs4`; `source_sheet` with `source.json` and its SHA-256; `images` with `images/cs4.png` and its SHA-256, `f57a595a2ccbd01c6acc83fd64823fc641f6a3c193a2c02d220aa558e3cecf14`), in the exact form the message gives.
+3. The commit of A-S2's general template (part P12b): workbook version 2 with `settings new` from that commit, the same four `run` rows entered, steps 7 to 12 again, the new hashes.
+4. Brief section 7, task 2 (`dev_cases/cs4_separation/`), only on a message that cites Haochen's decision of option (a); tasks 3 to 5 only on their messages.
+
+From about 13:10 the stream works in the clone `C:\work\custodian_clone` (RESUME block, point 1), not in this worktree.
 
 ## HYSYS runs
 
@@ -159,29 +200,31 @@ None.
 
 ## Questions for Haochen (through the advising session)
 
-Questions about the sheet (also in `dev_cases/cs4/SOURCES.md`):
+Questions about the sheet, numbered as in `dev_cases/cs4/SOURCES.md` (its wording is the reference):
 
-- Q1. The product purity comes from Example 13.2 (PDF p. 434, line 38), an example rather than a numbered problem; it is the one text found that states the purity wanted for the case's product. Accepted as part of the problem statement?
-- Q2. Problem 13.11 names the reaction but prints no equation; the stoichiometry is taken from Table 6.6 (PDF p. 192), with Figure 1.1 (PDF p. 47) agreeing. Accepted?
-- Q3. Table 1.5 prints pressures in "bar" without saying absolute or gauge; the book writes gauge as "barg" (Table 8.3). The sheet reads them as absolute. Accepted?
-- Q4. The component names Hydrogen, Methane, Benzene, Toluene are written as HYSYS library names from memory of the HYSYS list; this stream starts no HYSYS, so they are not checked in its component list. Please check them before the sheet is confirmed.
-- Q5. Undecided class B (prices and utilities): which of the places listed above may be the source, and for hydrogen, Example 2.1 or Example 8.10?
+- Q1. The purity comes from Example 13.2 (PDF p. 434, lines 37-38), an example, the one text found that states the purity wanted. Two facts for the decision: its stream data come from Table 1.5 (line 39), and on p. 435 it uses the purity as the top specification of the book's own column simulation (a class F10 names). Accepted as part of the problem statement? Until then the text type of the purity and the product is provisional.
+- Q2. Problem 13.11 prints no equation; the stoichiometry is taken from Table 6.6 (PDF p. 192), with Figure 1.1 (p. 47) and p. 843 agreeing, the direction from Problem 13.11's law. Accepted?
+- Q3. Table 1.5's "bar" is read as absolute (the book writes gauge as "barg", Table 8.3). Accepted?
+- Q4. The HYSYS names Hydrogen, Methane, Benzene, Toluene are from memory of the HYSYS list, not checked in HYSYS. Please check them before the sheet is confirmed.
+- Q5. Undecided class B (prices and utilities): which of the places listed under "Undecided classes" may be the source, and for hydrogen, Example 2.1 or Example 8.10?
 - Q6. Undecided class A: the bed-outlet instruction of Problem 13.11; and is the highest temperature (`lim01`) rightly read as U6?
-- Q7. Fuel-gas stream 16: should the sheet carry a value for it once Q5 is decided, and from which place?
+- Q7. Fuel-gas stream 16: a value for it once Q5 is decided, and from which place?
+- Q8. The format allows one production-target line in `source.json`, so the conversion of 8.21 t/h to 8210 kg/h has no line of its own; allow a converted production-target line, or let the workbook take t/h?
+- Q9. The audit's class reading has no place for names that are not values (`run_name`, the record's ids); the audit lists them on their own line. Should `USER_SHEET.md` say so?
 
-Questions kept from the preparation (answered in part by the brief):
+Kept from the preparation (answered in part by the brief):
 
-- Q8. This PDF copy carries no printed page numbers; the sheet gives the PDF page index with the book's own table, figure, example and problem numbers. Enough?
-- Q9. Printed inside problem statements but kept out of the sheet as the brief's section 4 says: the two-bed arrangement with the cold shot (Problem 13.11), the tray efficiency (Problem 13.7), the per-pass conversion (recalled in Problem 13.11). They are comparison-only lines of `source.json` where they stand on a cited page (the tray efficiency's page, PDF p. 481, is not cited).
+- Q10. This PDF copy carries no printed page numbers; the sheet gives the PDF page index with the book's own table, figure, example and problem numbers. Enough?
+- Q11. Printed inside problem statements but kept out of the sheet as the brief's section 4 says: the two-bed arrangement with the cold shot (Problem 13.11), the tray efficiency (Problem 13.7), the per-pass conversion (recalled in Problem 13.11). All three are comparison-only lines of `source.json`.
 
 ## Resume prompt
 
 ```
-You continue the custodian stream (part P0: the cs4 user sheet) on machine A, in the worktree folder that progress/CUSTODIAN.md names.
-Read docs/optimization/sprint/RULES.md and progress/CUSTODIAN.md in full; once the advising session's message has come, also USER_SHEET.md, ANSWERS_FORMAT.md and briefs/BRIEF_CUSTODIAN_cs4_sheet.md.
-git fetch; stay on the folder's branch; git pull --ff-only. Read only what the note's RESUME block allows (the textbook PDF by page ranges, images/cs4.png).
-Do the next step named in the note; edit only progress/CUSTODIAN.md and the files the brief gives the custodian.
-Commit (add files by path) and push after each step: git push origin HEAD:sprint/custodian-cs4-sheet. Never merge, rebase, reset, stash or force-push.
+You continue the custodian stream (part P0: the cs4 user sheet) on machine A, in the folder that progress/CUSTODIAN.md names (from Wed 2 Dec 13:10 the clone C:\work\custodian_clone).
+git fetch; read with git show origin/sprint/dec7:docs/optimization/sprint/<name>: RULES.md (sections 3, 4, 6, 7, 9), briefs/BRIEF_CUSTODIAN_cs4_sheet.md, USER_SHEET.md, ANSWERS_FORMAT.md; then progress/CUSTODIAN.md in full.
+Read nothing that the brief's section 3 does not name; requests come only by a message of the advising session.
+Do the next step named in the note; edit only dev_cases/cs4/ (and later folders the brief names) and progress/CUSTODIAN.md.
+Commit (add files by path) and push after each step: git push origin HEAD:sprint/custodian-cs4-sheet. Never merge, rebase, reset, stash or force-push. No HYSYS, no paid model call.
 Copy no sentence, page image or text extract of the textbook into the repository or a note; a value with its page number is allowed.
 ```
 
