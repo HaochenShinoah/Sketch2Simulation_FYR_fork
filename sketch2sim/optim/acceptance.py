@@ -337,6 +337,30 @@ def _streams(op: Mapping[str, Any], key: str) -> list[str]:
     return [s for s in op.get(key) or () if s not in energy]
 
 
+def _normalized(text: Any) -> str:
+    return "".join(ch for ch in str(text).lower() if ch.isascii() and ch.isalnum())
+
+
+def sheet_stream_key(streams: Mapping[str, Any], label: Any) -> str | None:
+    """The D0 record's stream key for a stream label of the user sheet, by the chain's
+    rule (the builder's ``match_stream``): the key itself; else the key ``S<label>`` (the
+    fork keys a stream that the drawing numbers as ``S`` and its number); else the one key
+    whose HYSYS name equals the label once both are lower-cased and kept to letters and
+    digits. None when nothing, or more than one name, matches."""
+    if label is None:
+        return None
+    for candidate in (str(label), f"S{label}"):
+        if candidate in streams:
+            return candidate
+    want = _normalized(label)
+    named = [
+        key
+        for key, entry in streams.items()
+        if isinstance(entry, Mapping) and _normalized(entry.get("hysys_name", "")) == want
+    ]
+    return named[0] if len(named) == 1 else None
+
+
 def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answers: Mapping[str, Any]) -> Places:
     """The places of the check (ACCEPTANCE.md, section 4, point 3). Feeds and products of
     the flowsheet are the streams that the D0 record's read-back operations feed and never
@@ -381,7 +405,8 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
     product = product if isinstance(product, Mapping) else {}
     label, component = product.get("stream"), product.get("component")
     streams = table.get("streams") or {}
-    stream_entry = streams.get(label) if label is not None else None
+    key = sheet_stream_key(streams, label)
+    stream_entry = streams.get(key) if key is not None else None
     product_stream = stream_entry.get("hysys_name") if isinstance(stream_entry, Mapping) else None
     if product_stream is None:
         problems["B4"].append(f"the sheet's product stream {label!r} has no handle in the D0 record")

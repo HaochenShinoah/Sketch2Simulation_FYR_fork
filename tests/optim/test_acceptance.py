@@ -460,6 +460,32 @@ def test_one_check_writes_the_files_of_accept(tmp_path):
     assert checked["pin"]["value"] == 0.95
 
 
+@pytest.mark.parametrize(
+    ("label", "found"),
+    [
+        ("S-top", "Top"),  # the D0 record's key itself
+        ("-top", "Top"),  # the key S<label>: a drawing's stream number, as the fork keys it
+        ("TOP", "Top"),  # the stream's name, normalized
+        ("nowhere", None),
+    ],
+    ids=["key", "S-label", "name", "none"],
+)
+def test_the_sheets_product_label_is_resolved_as_the_chain_resolves_it(label, found):
+    # P10-1: the cs4 sheet names its product stream by the drawing's number, the D0
+    # record keys it S<number> (the builder's rule: spec_loop.d0_driver.match_stream)
+    answers = {"product": {**ANSWERS["product"], "stream": label}}
+    p = ac.places_from(D0, VIEW, answers)
+    assert p.product_stream == found
+    assert (found is None) == any("has no handle in the D0 record" in x for x in p.problems.get("B4", ()))
+
+
+def test_a_label_that_two_stream_names_match_is_not_resolved():
+    d0 = copy.deepcopy(D0)
+    d0["handle_table"]["streams"]["S-other"] = {"hysys_name": "top"}  # "Top" and "top" both match
+    p = ac.places_from(d0, VIEW, {"product": {**ANSWERS["product"], "stream": "TOP"}})
+    assert p.product_stream is None
+
+
 READ_CLOSE = {"Comp-A": 40.000004, "Comp-B": 60.0}  # Comp-A 1e-7 from the claim: within 1e-6
 READ_FAR = {"Comp-A": 40.0002, "Comp-B": 60.0}  # Comp-A 5e-6 from the claim: beyond 1e-6
 
