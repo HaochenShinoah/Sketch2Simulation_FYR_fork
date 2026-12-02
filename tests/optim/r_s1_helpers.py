@@ -9,11 +9,15 @@ as ``T_in + DT * (1 - exp(-V / V_SCALE))``, so that the trial search can be test
 
 from __future__ import annotations
 
+import importlib.util
 import math
 import re
+import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from sketch2sim.optim.design_basis import Reaction
 from sketch2sim.optim.hysys.com_facts import load_registry
@@ -365,3 +369,23 @@ def fake(beds: list[tuple[str, str, str]], T: float = 300.0) -> StepFakeHysys:
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# -- P-S1's token list (the brief, task 2: once tools/paper/no_cs4_tokens.txt is on sprint/int-gen-1, test (b) reads
+# it; the stand-in list above stays as a second floor, since it also holds numbers of fewer than four digits)
+NO_CS4 = ROOT / "tools" / "paper" / "audit_no_cs4.py"
+NO_CS4_TOKENS = ROOT / "tools" / "paper" / "no_cs4_tokens.txt"
+
+
+def p_s1_matcher(monkeypatch: Any) -> Any:
+    """P-S1's ``Matcher`` over its token list, its module loaded from its file as B-S1's tests load it. Skips on a tree
+    without P-S1's audit (R-S1's own branch holds neither file; the builds of sprint/int-gen-1 hold both)."""
+    if not (NO_CS4.is_file() and NO_CS4_TOKENS.is_file()):
+        pytest.skip("tools/paper/audit_no_cs4.py or its token list is not in this tree")
+    spec = importlib.util.spec_from_file_location("_r_s1_audit_no_cs4", NO_CS4)
+    audit = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "_r_s1_audit_no_cs4", audit)
+    spec.loader.exec_module(audit)
+    if not (hasattr(audit, "read_tokens") and hasattr(audit, "Matcher")):
+        pytest.skip("audit_no_cs4.py has no read_tokens or Matcher in this tree")
+    tokens, _digest = audit.read_tokens(NO_CS4_TOKENS)
+    return audit.Matcher(tokens)
