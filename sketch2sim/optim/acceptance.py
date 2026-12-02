@@ -141,6 +141,28 @@ COOLER_TYPES = ("coolerop",)
 MOVER_TYPES = ("pumpop", "compressor")
 RECYCLE_TYPE = "recycle"
 PURITY_SPEC_TYPE = "clmcompfracspec"
+REACTOR_TYPES = frozenset(
+    {"conversionreactorop", "equilibriumreactorop", "gibbsreactorop", "kineticreactorop", "pfreactorop"}
+)
+"""HYSYS's reactor types (the builder's list of reactor types). A case holding one of them,
+or any type whose name holds "reactor" or begins with "cstr", has a reaction: M1 then
+prints its numbers per component and judges none of them (ACCEPTANCE.md, section 2)."""
+
+EXPECTED_DUTY_SIGN = {"heaterop": 1, "coolerop": 1}
+"""M4's sign part (ACCEPTANCE.md, section 2): the sign that a working unit's duty has, per
+unit type, read in kW through its energy stream's ``HeatFlow.GetValue`` (a heater that
+heats and a cooler that cools both read a duty above zero; :data:`DUTY_SIGN_SOURCE`)."""
+DUTY_SIGN_SOURCE = (
+    "probe P1 (tools/hysys_probes/results/probe_20261029_041746.jsonl; registry entry "
+    "energy_stream.HeatFlow.GetValue.call, verified): step read.A, a heater heating its feed "
+    "to 600 C reads +2226.06 kW and a cooler cooling that stream from 600 to 40 C reads "
+    "+2188.56 kW through their energy streams; step fail.heater_negative_duty, a heater whose "
+    "outlet is set below its inlet (10 C) reads -35.96 kW"
+)
+"""Where :data:`EXPECTED_DUTY_SIGN` comes from: a verified read, with its source."""
+COMPONENT_FLOW_UNIT = "kgmole/h"
+"""M1's per-component flows are printed in this unit; HYSYS's vector reads kgmole/s
+(``material_stream.ComponentMolarFlowValue.get``)."""
 
 LOOP_DIR, D0_DIR, BASIS_DIR, ACCEPT_DIR, FORK_DIR = "loop", "d0", "basis", "accept", "fork"
 UNIT_VIEW = Path("logs") / "step7_unit_view.json"
@@ -330,6 +352,20 @@ class Places:
     removed_units: tuple[str, ...] = ()
     """units of the fork record that D0 removed as a logged change (a substitution's
     ``removed.units`` other than its own unit): B3 does not look for them"""
+    heater_energy: Mapping[str, str | None] = field(default_factory=dict)
+    """each heater's and cooler's one energy stream, as the D0 record's operations name it
+    (None when they name none or several): M4 reads the unit's duty through it"""
+    has_reaction: bool = False
+    """whether an operation of the D0 record is a reactor (:func:`is_reactor_type`): M1
+    then judges no component's balance (ACCEPTANCE.md, section 2)"""
+
+
+def is_reactor_type(kind: Any) -> bool:
+    """A reactor of HYSYS: one of :data:`REACTOR_TYPES`, or a type whose name holds
+    "reactor" or begins with "cstr" (wider than the list, so that a reactor type the list
+    lacks makes M1 print numbers instead of judging them)."""
+    text = str(kind or "").lower()
+    return text in REACTOR_TYPES or "reactor" in text or text.startswith("cstr")
 
 
 def _streams(op: Mapping[str, Any], key: str) -> list[str]:
@@ -452,12 +488,14 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
                 outs[0] if len(outs) == 1 else None,
             )
         )
-    heaters, movers = [], []
+    heaters, movers, heater_energy = [], [], {}
     for name, op in operations.items():
         kind = op.get("type")
         feeds, outs = _streams(op, "feeds"), _streams(op, "products")
         if kind in HEATER_TYPES + COOLER_TYPES and feeds and outs:
             heaters.append((name, kind, feeds[0], outs[0]))
+            own = list(op.get("energy") or ())
+            heater_energy[name] = own[0] if len(own) == 1 else None
         elif kind in MOVER_TYPES and feeds and outs:
             movers.append((name, kind, feeds[0], outs[0]))
     return Places(
@@ -477,6 +515,8 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
         operation_names=tuple(operations),
         problems={k: tuple(v) for k, v in problems.items()},
         removed_units=tuple(removed),
+        heater_energy=heater_energy,
+        has_reaction=any(is_reactor_type(op.get("type")) for op in operations.values()),
     )
 
 
@@ -694,6 +734,10 @@ class Reading:
     package: str | None = None
     product_fraction: float | None = None
     duties: dict[str, float | None] = field(default_factory=dict)
+    """per heater and cooler: its duty in kW, read through its energy stream (M4)."""
+    component_flows: dict[str, list[float] | None] = field(default_factory=dict)
+    """per feed, product and Recycle stream: its component molar flows in
+    :data:`COMPONENT_FLOW_UNIT`, in the D0 record's component order (M1)."""
 
 
 class CaseReader(Protocol):
@@ -864,6 +908,83 @@ def _bench(id_: str, status: str, value: Any, detail: str) -> dict[str, Any]:
     return {"id": id_, "status": status, "value": value, "detail": detail}
 
 
+_RANK = {"pass": 0, "not measured": 1, "fail": 2}
+
+
+def _worst(*statuses: str) -> str:
+    """The status of a line made of parts: ``fail`` over ``not measured`` over ``pass``."""
+    return max(statuses, key=lambda s: _RANK[s])
+
+
+def component_balance(reading: Reading, places: Places) -> dict[str, Any]:
+    """M1's part per component (ACCEPTANCE.md, section 2): for each component, in
+    :data:`COMPONENT_FLOW_UNIT`, the flow in (the feeds) less the flow out (the products),
+    less each Recycle's own mismatch (what enters it less what leaves it; a Recycle whose
+    outlet holds more than its inlet makes that much, which then leaves in the products).
+    For a case with no reaction each component's difference passes when it is at most
+    ``gate.BALANCE_REL_TOL`` times the feeds' whole molar flow; a case with a reaction
+    gets its numbers alone (``numbers only``). ``not measured`` when a stream's flows were
+    not read."""
+    order = list(places.component_order)
+    tear = [s for r in places.recycles for s in (r.inlet, r.outlet)]
+    out: dict[str, Any] = {
+        "reaction": places.has_reaction,
+        "unit": COMPONENT_FLOW_UNIT,
+        "tolerance": gate.BALANCE_REL_TOL,
+    }
+    if not order or None in tear:  # no component order, or a Recycle without its streams
+        out.update(status="not measured", components=None, unread=[])
+        return out
+    needed = [*places.feeds, *places.products, *tear]
+    vectors = {n: reading.component_flows.get(n) for n in needed}
+    unread = sorted({n for n, v in vectors.items() if v is None or len(v) != len(order)})
+    if unread:
+        out.update(status="not measured", components=None, unread=unread)
+        return out
+
+    def total(names: Sequence[str], i: int) -> float:
+        return math.fsum(vectors[n][i] for n in names)
+
+    feed_total = math.fsum(total(places.feeds, i) for i in range(len(order)))
+    components = {}
+    for i, name in enumerate(order):
+        flow_in, flow_out = total(places.feeds, i), total(places.products, i)
+        mismatch = math.fsum(vectors[r.inlet][i] - vectors[r.outlet][i] for r in places.recycles)
+        difference = flow_in - flow_out - mismatch
+        status = None
+        if not places.has_reaction:
+            status = "pass" if abs(difference) <= gate.BALANCE_REL_TOL * feed_total else "fail"
+        components[name] = {
+            "in": flow_in,
+            "out": flow_out,
+            "recycle_mismatch": mismatch,
+            "difference": difference,
+            "status": status,
+        }
+    if places.has_reaction:
+        status = "numbers only"
+    elif not feed_total > 0:
+        status = "not measured"  # nothing enters: no scale for the differences
+    else:
+        status = "fail" if any(c["status"] == "fail" for c in components.values()) else "pass"
+    out.update(status=status, components=components, feed_total=feed_total)
+    return out
+
+
+def duty_signs(reading: Reading, places: Places) -> tuple[str, list[str], list[str]]:
+    """M4's sign part: ``pass`` when every heater's and cooler's duty has the sign of
+    :data:`EXPECTED_DUTY_SIGN` for its type, ``fail`` when one has not (zero included),
+    ``not measured`` when one was not read; with the names of the wrong and the unread."""
+    wrong, unread = [], []
+    for name, kind, _inlet, _outlet in places.heaters:
+        duty, sign = reading.duties.get(name), EXPECTED_DUTY_SIGN.get(kind)
+        if duty is None or sign is None or not math.isfinite(duty):
+            unread.append(name)
+        elif not duty * sign > 0:
+            wrong.append(name)
+    return ("fail" if wrong else ("not measured" if unread else "pass")), wrong, unread
+
+
 def benchmark(
     reading: Reading,
     places: Places,
@@ -873,15 +994,17 @@ def benchmark(
     """M1 to M6 (ACCEPTANCE.md, section 2): each ``pass``, ``fail`` or ``not measured``."""
     hidden = (gate_nopin or {}).get("hidden") or {}
     error = hidden.get("balance_rel_error")
-    if isinstance(error, (int, float)):
-        m1 = _bench(
-            "M1",
-            "pass" if error <= gate.BALANCE_REL_TOL else "fail",
-            error,
-            f"relative error {error:.3g}; gate {gate_nopin.get('status')} {gate_nopin.get('failure_label')}",
-        )
+    if isinstance(error, (int, float)) and not isinstance(error, bool):
+        overall = "pass" if error <= gate.BALANCE_REL_TOL else "fail"
+        detail = f"relative error {error:.3g}; gate {gate_nopin.get('status')} {gate_nopin.get('failure_label')}"
     else:
-        m1 = _bench("M1", "not measured", None, "the gate gave no balance")
+        error, overall, detail = None, "not measured", "the gate gave no balance"
+    per = component_balance(reading, places)
+    failing = [c for c, v in (per.get("components") or {}).items() if v["status"] == "fail"]
+    detail += f"; per component ({COMPONENT_FLOW_UNIT}): {per['status']}" + (f" {failing}" if failing else "")
+    # a case with a reaction: its numbers per component are printed and never judged
+    m1 = _bench("M1", overall if places.has_reaction else _worst(overall, per["status"]), error, detail)
+    m1["per_component"] = per
     m2 = _bench(
         "M2", "not measured", None, "CanModify is not a verified read (ACCEPTANCE.md, M2)"
     )
@@ -904,12 +1027,23 @@ def benchmark(
             missing.append(name)
         elif (kind in HEATER_TYPES and not t_out > t_in) or (kind in COOLER_TYPES and not t_out < t_in):
             wrong.append(name)
-    m4_status = "fail" if wrong else ("not measured" if missing else "pass")
+    temperature = "fail" if wrong else ("not measured" if missing else "pass")
+    sign, wrong_sign, unsigned = duty_signs(reading, places)
+    notes = [
+        f"{text}: {names}"
+        for text, names in (
+            ("wrong direction", wrong),
+            ("temperatures not read", missing),
+            ("duty of the wrong sign", wrong_sign),
+            ("duty not read", unsigned),
+        )
+        if names
+    ]
     m4 = _bench(
         "M4",
-        m4_status,
-        {"temperature": m4_status, "sign": "not measured", "units": temps},
-        f"wrong direction: {wrong}" if wrong else "the sign of the duties: not measured (no verified read)",
+        _worst(temperature, sign),
+        {"temperature": temperature, "sign": sign, "sign_source": DUTY_SIGN_SOURCE, "units": temps},
+        "; ".join(notes) or "every heater heats and every cooler cools, each with the duty's expected sign",
     )
     pressures, low, unread = {}, [], []
     for name, _kind, inlet, outlet in places.movers:
@@ -941,7 +1075,10 @@ def converged_only(accepted: bool, bench: Sequence[Mapping[str, Any]]) -> bool |
     by_id = {b["id"]: b for b in bench}
     if any(by_id[i]["status"] in ("fail", "not measured") for i in ("M1", "M3", "M5", "M6")):
         return True
-    return (by_id["M4"]["value"] or {}).get("temperature") == "fail"
+    # M4 by its parts, each on "fail": the temperatures, and the sign of the duties since
+    # its read is verified (probe P1, DUTY_SIGN_SOURCE); M2 stays outside (no verified read)
+    m4 = by_id["M4"]["value"] or {}
+    return m4.get("temperature") == "fail" or m4.get("sign") == "fail"
 
 
 def _gate_summary(record: Mapping[str, Any] | None, *, balance: bool) -> dict[str, Any]:
@@ -1099,6 +1236,8 @@ READ_MEMBERS: tuple[tuple[str, str, str], ...] = (
     ("material_stream", "Pressure", "get"),
     ("material_stream", "MolarFlow", "get"),
     ("material_stream", "ComponentMolarFractionValue", "get"),
+    ("material_stream", "ComponentMolarFlowValue", "get"),
+    ("energy_stream", "HeatFlow.GetValue", "call"),
     ("real_variable", "IsKnown", "get"),
     ("real_variable", "GetValue", "call"),
     ("recycle", "RecycleConvergence", "get"),
@@ -1179,7 +1318,49 @@ class LiveReader:
             reading.components = list(case_reading.components)
             reading.package = case_reading.property_package
             reading.product_fraction = self.product_fraction(places, reading)
+            reading.duties = self.duties(places)
+            reading.component_flows = self.component_flows(places, reading)
             return reading
+
+    def duties(self, places: Places) -> dict[str, float | None]:
+        """M4: each heater's and cooler's duty in kW, read through its one energy stream of
+        the D0 record (``energy_stream.HeatFlow.GetValue.call``, verified: P1, P2, P4), or
+        None when the record names no single energy stream of the unit, or the duty is not
+        known or no finite number."""
+        out: dict[str, float | None] = {}
+        for name, *_ in places.heaters:
+            energy = places.heater_energy.get(name)
+            if not energy:
+                out[name] = None
+                continue
+            heat = self.lookup("energy_stream", energy).HeatFlow
+            value = float(heat.GetValue("kW")) if bool(heat.IsKnown) else None
+            out[name] = value if value is not None and math.isfinite(value) else None
+        return out
+
+    def component_flows(self, places: Places, reading: Reading) -> dict[str, list[float] | None]:
+        """M1: the component molar flows of each feed, product and Recycle stream, in
+        :data:`COMPONENT_FLOW_UNIT` (``material_stream.ComponentMolarFlowValue.get``,
+        verified: P1, P2; it reads kgmole/s), or None when the stream's flow is not known
+        (its vector then reads HYSYS's empty value, -32767), or the vector is not one finite
+        flow of at least 0 per component of the D0 record's order."""
+        names = {*places.feeds, *places.products}
+        names |= {s for r in places.recycles for s in (r.inlet, r.outlet) if s}
+        out: dict[str, list[float] | None] = {}
+        for name in sorted(names):
+            stream = self.lookup("stream", name)
+            known = ((reading.streams.get(name) or {}).get("MolarFlow") or {}).get("known")
+            if known is None:  # not among the streams read for B1 to B5
+                known = bool(stream.MolarFlow.IsKnown)
+            if not known:
+                out[name] = None
+                continue
+            vector = [float(v) * 3600.0 for v in stream.ComponentMolarFlowValue]
+            good = len(vector) == len(places.component_order) and all(
+                math.isfinite(v) and v >= 0.0 for v in vector
+            )
+            out[name] = vector if good else None
+        return out
 
     def product_fraction(self, places: Places, reading: Reading) -> float | None:
         """The product stream's mole fraction of the product component (M6), or None when the
