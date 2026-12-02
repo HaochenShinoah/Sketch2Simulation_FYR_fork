@@ -793,6 +793,41 @@ def test_the_drawing_to_the_builder_is_refused_without_the_agents_before_any_sta
     assert "--drawing-to-builder" in setup.argv_of("loop")
 
 
+def test_the_account_reaches_the_three_children_of_spec_loop_and_the_command_record(tmp_path):
+    """B-S1's answer to request 2: the chain passes --account to the children of spec_loop,
+    which write it into the marker and into command.jsonl (RULES.md section 5); the other
+    children take no such flag."""
+    setup = Setup(tmp_path)
+    assert setup.main("--account", "machine-Z-account-of-a-stream") == 0
+    given = []
+    for child in setup.children():
+        argv = child["argv"]
+        if child["child"] in ("fork", "d0", "loop"):
+            assert argv[argv.index("--account") + 1] == "machine-Z-account-of-a-stream", child["child"]
+            given.append(child["child"])
+        else:
+            assert "--account" not in argv, child["child"]
+    assert given == ["fork", "d0", "loop"]
+    assert setup.json("run_case_command.json")["account"] == "machine-Z-account-of-a-stream"
+
+
+def test_without_the_account_no_child_gets_one_and_the_record_holds_null(tmp_path):
+    setup = Setup(tmp_path)
+    assert setup.main() == 0
+    assert all("--account" not in child["argv"] for child in setup.children())
+    assert setup.json("run_case_command.json")["account"] is None
+
+
+@pytest.mark.parametrize("account", ["two words", "someone@example.org", "", "_made_up", "a" * 65, "line\nbreak"])
+def test_an_account_that_is_not_a_label_is_refused_before_any_stage(tmp_path, capsys, account):
+    """The marker holds the account on a line of its own: a label of letters, digits, '.',
+    '_' and '-', never an address."""
+    setup = Setup(tmp_path)
+    assert setup.main("--account", account) == run_case.EXIT["refused"]
+    assert "refused: --account is not a label (letters, digits, '.', '_', '-')" in capsys.readouterr().err
+    assert not setup.run.exists()
+
+
 # ---------------------------------------------------------------- task 1, point 7: status and the hash chain
 
 
@@ -1669,7 +1704,7 @@ def test_help_lists_every_stage_flag_file_and_exit_code():
     for stage in run_case.STAGES:
         assert re.search(rf"^  {stage}\b", text, re.MULTILINE), stage
     for flag in ("--kind", "--case", "--image", "--workbook", "--answers", "--source-sheet", "--reactions", "--run-folder",
-                 "--marker", "--deadline-min", "--agents", "--live-llm", "--fork-from", "--remark", "--free-rounds",
+                 "--marker", "--deadline-min", "--agents", "--live-llm", "--fork-from", "--remark", "--account", "--free-rounds",
                  "--drawing-to-builder", "--web", "--stop-after", "--search-only", "--solve-budget", "--morris-r",
                  "--backbone-evals", "--seed", "--variables", "--fake"):
         assert flag in text, flag

@@ -4,9 +4,10 @@ accepted base folder (and, for a test, searches on from it).
     python tools/sprint/run_case.py --kind {development,test} --case LABEL --image PNG
         --workbook XLSX --answers JSON --source-sheet JSON [--reactions JSON]
         --run-folder DIR --marker MD --deadline-min N [--agents {off,on}] [--live-llm]
-        [--fork-from DIR] [--remark TEXT] [--free-rounds {on,off}] [--drawing-to-builder]
-        [--web] [--stop-after STAGE | --search-only] [--solve-budget N] [--morris-r N]
-        [--backbone-evals N] [--seed N] [--variables JSON]
+        [--fork-from DIR] [--remark TEXT] [--account LABEL] [--free-rounds {on,off}]
+        [--drawing-to-builder] [--web] [--stop-after STAGE | --search-only]
+        [--solve-budget N] [--morris-r N] [--backbone-evals N] [--seed N]
+        [--variables JSON]
 
 Stream C-R (BRIEF_C-R_chain.md, task 1; STRUCTURE.md, sections 2 and 3). Run it from the
 repository's root (the folder that holds the key file). Each stage is a child process with
@@ -16,14 +17,15 @@ this order:
   checks   freeze_check.txt and answer_check.txt, with the workbook's own check
            (python -m sketch2sim.optim.settings check WORKBOOK); a failed check starts no
            stage
-  fork     python -m sketch2sim.optim.spec_loop ... --stage fork; with --fork-from the
-           folder is copied into <run folder>/fork/ instead (status line "copied")
+  fork     python -m sketch2sim.optim.spec_loop ... --stage fork [--account LABEL]; with
+           --fork-from the folder is copied into <run folder>/fork/ instead (status line
+           "copied")
   basis    python -m sketch2sim.optim.agents.basis_agent --run-folder DIR --answers JSON
            [--reactions JSON] [--live-llm]
-  d0       python -m sketch2sim.optim.spec_loop ... --stage d0
-  loop     python -m sketch2sim.optim.spec_loop ... --stage loop [--reactions JSON]
-           --agents {off,on} [--live-llm] [--free-rounds {on,off}] [--drawing-to-builder]
-           [--web]  (the build stage)
+  d0       python -m sketch2sim.optim.spec_loop ... --stage d0 [--account LABEL]
+  loop     python -m sketch2sim.optim.spec_loop ... --stage loop [--account LABEL]
+           [--reactions JSON] --agents {off,on} [--live-llm] [--free-rounds {on,off}]
+           [--drawing-to-builder] [--web]  (the build stage)
   accept   python -m sketch2sim.optim.acceptance --run-folder DIR --answers JSON --marker
            MD --deadline-min N; then, whenever accept/<run_id>/acceptance.json exists,
            python -m sketch2sim.optim.agents.reviewer --run-folder DIR [--live-llm]. The
@@ -88,6 +90,11 @@ Flags:
                        its image hash differs from --image or it has no fork_input.json
   --remark             copied into run_case_command.json (export copies it into
                        handover.json)
+  --account            the account that the session running the chain works under, as a
+                       label (letters, digits, '.', '_', '-'; never an address), passed to
+                       fork, d0 and loop, which write it into the marker (RULES.md section
+                       5) and into command.jsonl; without it their marker reads "account:
+                       not given". Copied into run_case_command.json (key "account")
   --free-rounds        on or off, passed to loop
   --drawing-to-builder, --web
                        development only: the open-book switches, passed to loop; either
@@ -152,10 +159,10 @@ ANSWERS_FORMAT.md; the rule of a DEFAULT row is "defaults.csv row <id>" or
 
 Files written into the run folder:
   run_case_command.json    the command line, the commit, git status, the machine, the path of
-                           the sketch2sim package, "book", "remark", "fork_from", the page of
-                           the bench list, and under "inputs" the path and SHA-256 of every
-                           file a flag names (links 1, 2 and 9 of the hash chain,
-                           STRUCTURE.md 3.3)
+                           the sketch2sim package, "book", "remark", "account", "fork_from",
+                           the page of the bench list, and under "inputs" the path and
+                           SHA-256 of every file a flag names (links 1, 2 and 9 of the hash
+                           chain, STRUCTURE.md 3.3)
   freeze_check.txt         one line per file, "<name>: sha256 <hex>: <where found>"; the
                            page read, the commit, git status, the machine, the HYSYS build;
                            "result: pass" or "result: FAILED"
@@ -1641,6 +1648,7 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--live-llm", action="store_true")
     parser.add_argument("--fork-from", type=Path, default=None)
     parser.add_argument("--remark", default=None)
+    parser.add_argument("--account", default=None)
     parser.add_argument("--free-rounds", choices=("on", "off"), default=None)
     parser.add_argument("--drawing-to-builder", action="store_true")
     parser.add_argument("--web", action="store_true")
@@ -1660,6 +1668,9 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
         raise Refused("--fake runs only under the stand-in tests, which hand the chain its stand-ins")
     if not CASE_LABEL.fullmatch(args.case):
         raise Refused("--case is not a label (letters, digits, '.', '_', '-')")
+    if args.account is not None and not CASE_LABEL.fullmatch(args.account):
+        # the marker holds it on a line of its own (RULES.md section 5); never an address
+        raise Refused("--account is not a label (letters, digits, '.', '_', '-')")
     if not MARKER_NAME.fullmatch(args.marker.name):
         raise Refused("--marker is not named HYSYS_IN_USE_<stream>.md")
     if not (math.isfinite(args.deadline_min) and args.deadline_min > RESERVE_MIN):
@@ -1801,6 +1812,8 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
             "--deadline-min", f"{deadline_min:g}",
             "--stage", child,
         ]
+        if args.account is not None:  # B-S1's answer to request 2: into the marker
+            command += ["--account", args.account]
         if child == "loop":
             command += [*reactions, "--agents", args.agents, *live]
             if args.free_rounds is not None:
@@ -2247,6 +2260,7 @@ def command_record(args: argparse.Namespace, argv: Sequence[str] | None, hooks: 
         "case": args.case,
         "book": args.book,
         "remark": args.remark,
+        "account": args.account,
         "fork_from": str(args.fork_from) if args.fork_from is not None else None,
         "agents": args.agents,
         "live_llm": bool(args.live_llm),
