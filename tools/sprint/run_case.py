@@ -258,6 +258,8 @@ FREEZE_TAG = "test-freeze"
 DEV_TABLE_HEADING = re.compile(r"^##\s+Development cases\b", re.MULTILINE)
 BENCH_HEADING = re.compile(r"^##\s+10\b.*bench", re.MULTILINE | re.IGNORECASE)
 HYSYS_EXE_GLOB = ("Program Files/AspenTech", "Aspen HYSYS V*/AspenHysys.exe")
+HYSYS_PROG_ID = "HYSYS.Application"
+"""The COM name of HYSYS: its LocalServer32 names the executable on whichever drive it is."""
 AUDIT_TOOL = Path("tools") / "paper" / "audit_no_cs4.py"
 AUDIT_OPEN_BOOK = Path("tools") / "paper" / "audit_open_book.py"
 DEFAULT_TABLES = ("defaults.csv", "step_defaults.csv")
@@ -470,22 +472,69 @@ def git(args: Sequence[str], hooks: Hooks | None = None) -> str:
     return run_git(args, hooks)[1]
 
 
-def hysys_build(skip: bool) -> str:
-    """The file version of AspenHysys.exe, read without starting it (best effort)."""
+def registry_default(key: str) -> str | None:
+    """The default value of a key under HKEY_CLASSES_ROOT (in the 64-bit view, then the
+    32-bit one), or None; read only, Windows only."""
+    try:
+        import winreg  # noqa: PLC0415 - Windows only
+    except ImportError:
+        return None
+    for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+        try:
+            with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, key, 0, winreg.KEY_READ | view) as handle:
+                value, _kind = winreg.QueryValueEx(handle, "")
+        except OSError:
+            continue
+        if isinstance(value, str) and value.strip():
+            return value
+    return None
+
+
+def server_executable(command: str) -> str:
+    """The program of a LocalServer32 command line: its quoted part, else the text up to and
+    with ".exe" (in any letter case), else the text before its first switch."""
+    text = os.path.expandvars(command.strip())
+    if text.startswith('"'):
+        end = text.find('"', 1)
+        return text[1:end] if end > 0 else text[1:]
+    match = re.search(r"\.exe(?=\s|$)", text, flags=re.IGNORECASE)
+    return text[: match.end()] if match else text.split(" /")[0].strip()
+
+
+def hysys_executable(registry: Callable[[str], str | None] = registry_default, drive: Path | None = None) -> Path | None:
+    """HYSYS's executable, found without starting it: first the program that the COM name
+    HYSYS.Application is registered with, on any drive (on machine C it is on D:); else the
+    newest under Program Files\\AspenTech of the system drive; else None."""
+    clsid = registry(f"{HYSYS_PROG_ID}\\CLSID")
+    if not clsid:
+        current = registry(f"{HYSYS_PROG_ID}\\CurVer")
+        clsid = registry(f"{current.strip()}\\CLSID") if current else None
+    command = registry(f"CLSID\\{clsid.strip()}\\LocalServer32") if clsid else None
+    if command:
+        registered = Path(server_executable(command))
+        if registered.is_file():
+            return registered
+    root = drive if drive is not None else Path(os.environ.get("SystemDrive", "C:") + "/")
+    found = sorted((root / HYSYS_EXE_GLOB[0]).glob(HYSYS_EXE_GLOB[1]))
+    return found[-1] if found else None
+
+
+def hysys_build(skip: bool, find: Callable[[], Path | None] = hysys_executable) -> str:
+    """The file version of HYSYS's executable and its folder, read without starting it
+    (best effort)."""
     if skip:
         return "not read (stand-in run)"
-    drive = Path(os.environ.get("SystemDrive", "C:") + "/")
-    found = sorted((drive / HYSYS_EXE_GLOB[0]).glob(HYSYS_EXE_GLOB[1]))
-    if not found:
+    exe = find()
+    if exe is None:
         return "not found"
     try:
         import win32api  # noqa: PLC0415 - Windows only
 
-        info = win32api.GetFileVersionInfo(str(found[-1]), "\\")
+        info = win32api.GetFileVersionInfo(str(exe), "\\")
         ms, ls = info["FileVersionMS"], info["FileVersionLS"]
-        return f"{found[-1].name} {ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}"
+        return f"{exe.name} {ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}, in {exe.parent}"
     except Exception as error:  # noqa: BLE001 - recorded, never fatal
-        return f"{found[-1].name}: version not read ({type(error).__name__})"
+        return f"{exe.name}, version not read ({type(error).__name__}), in {exe.parent}"
 
 
 def checkout_roots(hooks: Hooks | None = None) -> list[Path]:
@@ -1011,6 +1060,48 @@ def _number_forms(value: float, unit: str) -> set[str]:
     return forms
 
 
+SHEET_MARK = "also a value of the sheet"
+"""The mark of a hit whose text is also a form of a specification value (amendment 16A, 16A.8,
+point 4): the user gives that value, so the prompt may hold it."""
+
+
+def _numbers(value: Any) -> list[float]:
+    """The numbers of a line's value: the value, or each value of a mapping (a composition);
+    never a bool, a text or a number that is not finite."""
+    values = list(value.values()) if isinstance(value, Mapping) else [value]
+    return [float(n) for n in values if isinstance(n, (int, float)) and not isinstance(n, bool) and math.isfinite(n)]
+
+
+def _zero_or_one(number: float, unit: str) -> bool:
+    """0 or 1 in any printed form: 0, 1, 1.0, 1.00, and as a percentage 0 % or 100 %."""
+    return number in (0.0, 1.0) or (_percent_unit(unit) and number in (0.0, 100.0))
+
+
+def _searched_forms(number: float, unit: str) -> set[str]:
+    """The forms that the audit searches for one number: those of ``_number_forms``, except
+    the text 0 or 1 that another number takes in another unit of its family, which cannot
+    show a leak (the reason of amendment 16A, 16A.8, point 4)."""
+    forms = _number_forms(number, unit)
+    return forms if _zero_or_one(number, unit) else forms - {"0", "1"}
+
+
+def _not_searched(line: Mapping[str, Any]) -> bool:
+    """A comparison-only line whose every number is 0 or 1 (amendment 16A, 16A.8, point 4)."""
+    numbers = _numbers(line.get("value"))
+    unit = str(line.get("unit", ""))
+    return line.get("class") == "comparison only" and bool(numbers) and all(_zero_or_one(n, unit) for n in numbers)
+
+
+def _sheet_forms(source: Mapping[str, Any]) -> set[str]:
+    """Every form of every number of the source sheet's specification lines."""
+    forms: set[str] = set()
+    for line in source.get("values") or ():
+        if isinstance(line, Mapping) and line.get("class") == "specification":
+            for number in _numbers(line.get("value")):
+                forms |= _number_forms(number, str(line.get("unit", "")))
+    return forms
+
+
 def _pattern(form: str) -> re.Pattern[str]:
     """The number as a whole token: no digit, and no dot or comma that belongs to a
     longer number, on either side ("2718," and "(2718)" match; "12718", "2718.5" and
@@ -1086,11 +1177,14 @@ def logged_prompt_files(folder: Path) -> list[Path]:
 
 def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[str, Path]) -> list[str]:
     files = logged_prompt_files(folder)
-    targets = [
+    audited = [
         line
         for line in source.get("values") or ()
         if isinstance(line, Mapping) and line.get("class") in AUDITED_CLASSES
     ]
+    left_out = [line for line in audited if _not_searched(line)]
+    targets = [line for line in audited if not _not_searched(line)]
+    sheet_forms = _sheet_forms(source)
     texts_out = sheet_texts(sheet_files)
     lines = [
         "prompt audit (FREEZE.md rule 18; STRUCTURE.md 4.1, point 4): every logged prompt (the strings of each",
@@ -1100,34 +1194,51 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         "number hit is a match of the number's text; it may be another quantity with the same number. A number is",
         "searched with or without final zeros, in the other units of its family, and a fraction also as a percentage",
         "and a percentage as a fraction.",
+        "Amendment 16A, 16A.8, point 4: a hit whose text is also a form of a number of a specification line of the",
+        f"same source sheet is marked \"{SHEET_MARK}\" (the user gives that value, so a prompt may hold it), and",
+        "the result rests on the hits not so marked. A comparison-only line whose number is 0 or 1 (also 0 or 100",
+        "with a percentage unit) is listed and counted, and not searched, since such a number cannot show a leak; for",
+        "the same reason a 0 or 1 beside other numbers of a line is not searched, nor the text 0 or 1 that a number",
+        "takes in another unit of its family.",
         f"written: {utc()}",
         f"files searched: {len(files)}",
     ]
     for path in files:
         lines.append(f"  {path.relative_to(folder).as_posix()} sha256 {sha256_file(path)}")
     lines.append(f"lines searched: {', '.join(str(t.get('id')) for t in targets) or '(none)'}")
+    named = f" ({', '.join(str(t.get('id')) for t in left_out)})" if left_out else ""
+    lines.append(f"comparison-only lines not searched because the number is 0 or 1: {len(left_out)}{named}")
     lines.append(f"texts searched: {', '.join(name for name, _ in texts_out) or '(none)'}")
     content = {path: searched_text(path) for path in files}
-    hits: list[str] = []
+    hits: list[tuple[str, bool]] = []
     for target in targets:
-        value = target.get("value")
-        numbers = list(value.values()) if isinstance(value, Mapping) else [value]
-        patterns = []
-        for number in numbers:
-            if isinstance(number, (int, float)) and not isinstance(number, bool):
-                patterns += [_pattern(form) for form in sorted(_number_forms(number, str(target.get("unit", ""))))]
+        unit = str(target.get("unit", ""))
+        forms: set[str] = set()
+        for number in _numbers(target.get("value")):
+            if not (target.get("class") == "comparison only" and _zero_or_one(number, unit)):
+                forms |= _searched_forms(number, unit)
+        patterns = [(_pattern(form), form in sheet_forms) for form in sorted(forms)]
         for path, text in content.items():
-            count = sum(len(p.findall(text)) for p in patterns)
-            if count:
-                hits.append(f"  {target.get('id')}: {path.relative_to(folder).as_posix()}: {count}")
+            where = f"  {target.get('id')}: {path.relative_to(folder).as_posix()}"
+            other = sum(len(p.findall(text)) for p, of_sheet in patterns if not of_sheet)
+            also = sum(len(p.findall(text)) for p, of_sheet in patterns if of_sheet)
+            if other:
+                hits.append((f"{where}: {other}", False))
+            if also:
+                hits.append((f"{where}: {also} ({SHEET_MARK})", True))
     for name, text in texts_out:
         for path, body in content.items():
             count = body.count(text)
             if count:
-                hits.append(f"  {name}: {path.relative_to(folder).as_posix()}: {count}")
+                hits.append((f"  {name}: {path.relative_to(folder).as_posix()}: {count}", False))
+    counted = sum(1 for _, marked in hits if not marked)
     lines.append(f"hits: {len(hits)}")
-    lines += hits
-    lines.append(f"result: {'no hit' if not hits else 'HITS, listed above'}")
+    lines += [hit for hit, _ in hits]
+    lines.append(f"hits not {SHEET_MARK}: {counted}")
+    if counted:
+        lines.append("result: HITS, listed above")
+    else:
+        lines.append(f"result: no hit{f' that is not {SHEET_MARK}' if hits else ''}")
     return lines
 
 
