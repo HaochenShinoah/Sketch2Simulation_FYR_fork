@@ -19,7 +19,7 @@ from sketch2sim.optim.settings import load_settings
 from .conftest import FIXED_NOW, fill_run
 
 ROOT = Path(__file__).resolve().parents[2]
-BENCH_WORKBOOK = ROOT / "tools" / "bench" / "cs4_settings_bench.xlsx"
+BENCH_WORKBOOK = ROOT / "tools" / "bench" / "cs4_settings" / "optim_settings.xlsx"
 """The cs4 bench workbook (part P12b): the settings template as it stood before the split,
 byte for byte, with the rows written for cs4. The stand-ins of these tests price their feeds
 from its rows, so they do not change when the shipped template becomes the general one."""

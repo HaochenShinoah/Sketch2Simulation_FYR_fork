@@ -3,7 +3,7 @@
 A bench file (STRUCTURE.md, section 10): the chain never imports it, and the template that
 ``python -m sketch2sim.optim.settings new`` copies holds none of these rows. The template
 builder ``tools/optim/build_settings_template.py`` reads them only for its two bench builds:
-``--cs4-bench`` (the bench workbook ``tools/bench/cs4_settings_bench.xlsx``, the template as it
+``--cs4-bench`` (the bench workbook ``tools/bench/cs4_settings/optim_settings.xlsx``, the template as it
 stood before the split, byte for byte) and ``--cs4-full-study``. Moved verbatim from the
 builder on 2 December 2026; nothing here is a general table row.
 

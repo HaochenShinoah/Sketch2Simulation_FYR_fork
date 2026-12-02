@@ -28,7 +28,8 @@ no price or heating-value row of the case's species), and the texts of its gener
 name no case; every value of a general row is unchanged. The rows written for cs4 moved to
 the bench module tools/bench/cs4_settings_rows.py, which only the two bench builds read:
 ``--cs4-bench`` writes the template as it stood before the split (tools/bench/
-cs4_settings_bench.xlsx, byte for byte) and ``--cs4-full-study`` the full-study workbook.
+cs4_settings/optim_settings.xlsx, byte for byte; the M2 bench driver takes a D1 workbook
+only under that file name) and ``--cs4-full-study`` the full-study workbook.
 Until the shipped template is switched to the general one (on the advising session's word,
 with the tests that read cs4 rows redirected to the bench workbook), the default build is
 still the template before the split, so that the shipped template equals a fresh build:
@@ -41,7 +42,7 @@ schema and keeps every data sheet as it is.
 
     python tools/optim/build_settings_template.py [--readme-only] [--out PATH]
     python tools/optim/build_settings_template.py --general --out GENERAL.xlsx
-    python tools/optim/build_settings_template.py --cs4-bench --out tools/bench/cs4_settings_bench.xlsx
+    python tools/optim/build_settings_template.py --cs4-bench --out tools/bench/cs4_settings/optim_settings.xlsx
     python tools/optim/build_settings_template.py --cs4-full-study --out STUDY.xlsx
 """
 
