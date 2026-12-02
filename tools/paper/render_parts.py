@@ -18,8 +18,9 @@ column, "evidence checked". For every evidence entry of a row (the columns "Evid
 - a branch in backticks (``sprint/...``) is looked for among the remote and local branches.
 
 It writes nothing into the repository (``--out`` refuses a path inside it). Exit codes: 0
-every commit and repository path found; 1 one of them missing; 2 refused (PARTS.md cannot
-be read, not a git repository).
+every commit and repository path found; 1 one of them missing; 2 refused or an error (PARTS.md cannot
+be read, not a git repository). Git's output is read as UTF-8 (bad bytes replaced), whatever
+the machine's code page.
 """
 
 from __future__ import annotations
@@ -108,6 +109,8 @@ class Repo:
                 ["git", "--no-optional-locks", "-C", str(self.root), *args],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 check=False,
             )
         except OSError as error:
@@ -198,7 +201,14 @@ def render(tables: Sequence[Table], repo: Repo) -> tuple[str, bool]:
 
 def _toplevel(start: Path) -> Path | None:
     try:
-        done = subprocess.run(["git", "-C", str(start), "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
+        done = subprocess.run(
+            ["git", "-C", str(start), "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
     except OSError:
         return None
     return Path(done.stdout.strip()) if done.returncode == 0 else None
@@ -212,6 +222,8 @@ def _main_checkout(root: Path) -> Path:
             ["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
     except OSError:
@@ -247,8 +259,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not tables:
             raise Refused("PARTS.md holds no table")
         text, ok = render(tables, repo)
-    except Refused as error:
-        print(f"render_parts refused: {error}", file=sys.stderr)
+    except Exception as error:  # noqa: BLE001 - every failure is exit 2
+        kind = "" if isinstance(error, Refused) else f"{type(error).__name__}: "
+        print(f"render_parts refused: {kind}{error}", file=sys.stderr)
         return 2
     title = f"# PARTS.md rendered ({args.ref or 'working tree'}), evidence checked\n"
     sys.stdout.write(title + "\n" + text)

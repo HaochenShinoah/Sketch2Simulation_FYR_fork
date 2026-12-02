@@ -29,11 +29,18 @@ path docs/zork_folder/ except docs/zork_folder/crop_zork.png
 [class: values and species]
 species Unobtainium
 number 12.34567
+[class: names]
+name gate_mod.gate_fn
+path tools/zork_probes/
 """
 # line numbers of the tokens above: 3 zork7, 4 QX-901, 5 oracle_zork.hsc, 6 runs/zork_bench/,
-# 7 zork_bench_mod.py, 8 docs/zork_folder/, 10 Unobtainium, 11 12.34567
-LINE = {"zork7": 3, "QX-901": 4, "hash": 5, "bench_runs": 6, "bench_mod": 7, "folder": 8, "species": 10, "number": 11}
-TEXTS = ("zork7", "QX-901", "Unobtainium", "12.34567", "zork_bench", "oracle_zork")
+# 7 zork_bench_mod.py, 8 docs/zork_folder/, 10 Unobtainium, 11 12.34567, 13 gate_mod.gate_fn,
+# 14 tools/zork_probes/
+LINE = {
+    "zork7": 3, "QX-901": 4, "hash": 5, "bench_runs": 6, "bench_mod": 7, "folder": 8, "species": 10, "number": 11,
+    "function": 13, "probes": 14,
+}
+TEXTS = ("zork7", "QX-901", "Unobtainium", "12.34567", "zork_bench", "oracle_zork", "gate_fn", "zork_probes")
 
 
 def _write(root: Path, rel: str, text: str) -> None:
@@ -155,7 +162,7 @@ def test_dynamic_imports_parsers_child_commands_and_missing_entries_are_listed(t
 def test_input_paths_of_the_run_folder_are_checked(tree, tmp_path, capsys):
     root, tokens = tree
     run = tmp_path / "runs_area" / "c_case_1"
-    run.mkdir(parents=True)
+    (run / "base").mkdir(parents=True)
     (run / "run_case_command.json").write_text(
         json.dumps(
             {
@@ -164,21 +171,52 @@ def test_input_paths_of_the_run_folder_are_checked(tree, tmp_path, capsys):
                     "--answers=runs/zork_bench/answers.json",
                     "--workbook", "dev/setting.xlsx",
                     "--fork-from", "C:\\work\\x\\docs\\zork_folder\\fork",
-                ]
+                    "--reac", "runs/zork_bench/r.json",  # an abbreviated flag
+                    "--some-new-flag=runs/zork_bench/n.json",  # a flag the audit does not know
+                ],
+                "inputs": {"answers": {"path": "runs/zork_bench/i.json"}},
+                "git_status": " M runs/zork_bench/x.json",  # the tree's own state, not an input
+                "python": "python.exe",
             }
         ),
+        encoding="utf-8",
+    )
+    (run / "base" / "handover.json").write_text(
+        json.dumps({"chain": {"fork_source_folder": "runs/zork_bench/fork"}, "values": [{"ref": "runs/zork_bench/v"}]}),
         encoding="utf-8",
     )
     code, printed, _ = _run(capsys, "--root", str(root), "--tokens", str(tokens), "--run-folder", str(run))
     assert code == ac.EXIT_HITS
     result = json.loads((run / "audit" / "no_cs4_audit.json").read_text(encoding="utf-8"))
-    places = {h["place"]: h["module"] for h in result["import_hits"] if h["file"] == "run_case_command.json"}
+    places = {h["place"]: h["module"] for h in result["import_hits"] if h["what"] == "input path"}
     assert places == {
-        "input path --answers": "runs/zork_bench/answers.json",
-        "input path --fork-from": "C:\\work\\x\\docs\\zork_folder\\fork",
-    }  # the crop image is the folder token's own exception; the workbook is no bench path
-    flags = sorted(x["flag"] for x in result["listed"] if x["kind"] == "input path")
-    assert flags == ["--answers", "--fork-from", "--image", "--workbook"]
+        "input path argv[2]": "runs/zork_bench/answers.json",
+        "input path argv[6]": "C:\\work\\x\\docs\\zork_folder\\fork",
+        "input path argv[8]": "runs/zork_bench/r.json",
+        "input path argv[9]": "runs/zork_bench/n.json",
+        "input path inputs.answers.path": "runs/zork_bench/i.json",
+        "input path chain.fork_source_folder": "runs/zork_bench/fork",
+    }  # the crop image is the folder token's own exception; the workbook is no bench path;
+    # git_status is skipped, and of the handover only the chain block is read
+    assert all(h["token"] in (LINE["bench_runs"], LINE["folder"]) for h in result["import_hits"] if h["what"] == "input path")
+    keys = {x["key"] for x in result["listed"] if x["kind"] == "input path"}
+    assert {"argv[1]", "argv[4]", "python"} <= keys and "git_status" not in keys
+    # a search run: the launcher's manifest is read the same way
+    search = tmp_path / "runs_area" / "s_case_1"
+    search.mkdir()
+    (search / "run_manifest.json").write_text(
+        json.dumps({"invocations": [{"launcher": {"args": ["--spec", "runs/zork_bench/spec.json"]}}]}), encoding="utf-8"
+    )
+    _run(capsys, "--root", str(root), "--tokens", str(tokens), "--run-folder", str(search))
+    result = json.loads((search / "audit" / "no_cs4_audit.json").read_text(encoding="utf-8"))
+    assert [h["place"] for h in result["import_hits"] if h["what"] == "input path"] == [
+        "input path invocations[0].launcher.args[1]"
+    ]
+    empty = tmp_path / "runs_area" / "nothing"
+    empty.mkdir()
+    _run(capsys, "--root", str(root), "--tokens", str(tokens), "--run-folder", str(empty))
+    result = json.loads((empty / "audit" / "no_cs4_audit.json").read_text(encoding="utf-8"))
+    assert any(x["kind"].startswith("no run record") for x in result["listed"])
 
 
 def test_a_clean_tree_exits_0_and_the_script_runs_by_its_path(tmp_path):
@@ -213,19 +251,23 @@ def test_refusals_exit_2(tree, tmp_path, capsys):
     assert code == ac.EXIT_REFUSED and "hash-only" in err
     code, _, err = _run(capsys, "--root", str(root), "--tokens", str(tokens), "--out", str(root / "sketch2sim" / "r.json"))
     assert code == ac.EXIT_REFUSED and "audited tree" in err
+    code, _, err = _run(capsys, "--root", str(root), "--tokens", str(tokens), "--out", str(root / "r.json"))
+    assert code == ac.EXIT_REFUSED and "outside runs/" in err and not (root / "r.json").exists()
+    code, _, _ = _run(capsys, "--root", str(root), "--tokens", str(tokens), "--out", str(root / "logs" / "r.json"))
+    assert code == ac.EXIT_HITS and (root / "logs" / "r.json").is_file()
     _write(root, "sketch2sim/optim/helper.py", "def broken(:\n")
     code, _, err = _run(capsys, "--root", str(root), "--tokens", str(tokens))
     assert code == ac.EXIT_REFUSED and "cannot be parsed" in err
 
 
 def test_the_number_rule():
-    assert ac.numbers_equal("31.03807", "31.04")  # four significant digits agree
-    assert ac.numbers_equal("31.03807", "31.0381")
-    assert not ac.numbers_equal("31.03807", "31.0")  # three digits are not enough
-    assert not ac.numbers_equal("31.03807", "31.05")
-    assert ac.numbers_equal("28330000.0", "2.833e7")
+    assert ac.numbers_equal("42.71853", "42.72")  # four significant digits agree
+    assert ac.numbers_equal("42.71853", "42.7185")
+    assert not ac.numbers_equal("42.71853", "42.7")  # three digits are not enough
+    assert not ac.numbers_equal("42.71853", "42.73")
+    assert ac.numbers_equal("57310000.0", "5.731e7")
     assert not ac.numbers_equal("600.0", "600")  # one significant digit: never a token match
-    assert ac.numbers_equal("0.9692", "-0.96920")
+    assert ac.numbers_equal("0.8137", "-0.81370")
 
 
 def test_word_boundaries():
@@ -237,6 +279,11 @@ def test_word_boundaries():
     assert found("zork7_name zork7.x") == [LINE["zork7"]]
     assert found("xzork7 zork77") == []
     assert found("C:\\data\\runs\\zork_bench\\a.json") == [LINE["bench_runs"]]
+    assert found("runs/zork_bench and runs/zork_benchmark") == [LINE["bench_runs"]]  # a folder without its "/"
+    assert found("runs/zork_benchmark") == []
+    assert found("docs/zork_folder/crop_zork.png") == []  # the path that "except" takes out
+    assert found("docs/zork_folder/crop_zork.png.txt docs/zork_folder/other.png") == [LINE["folder"]]
+    assert found("x = 12_34567e-5") == [LINE["number"]]  # digit separators are read
 
 
 def _tokens_file(text: str) -> Path:
@@ -259,3 +306,115 @@ def test_the_walk_stops_at_a_bench_module(tree, tmp_path, capsys):
     assert "sketch2sim/optim/zork_bench_mod.py" in result["modules"]  # reached: an import hit
     assert "sketch2sim/optim/deeper.py" not in result["modules"]  # not walked through
     assert not any(h["file"] == "sketch2sim/optim/zork_bench_mod.py" for h in result["string_hits"])
+
+
+def _result(capsys, root: Path, tokens: Path, tmp_path: Path) -> dict:
+    out_file = tmp_path / "result.json"
+    _run(capsys, "--root", str(root), "--tokens", str(tokens), "--out", str(out_file))
+    return json.loads(out_file.read_text(encoding="utf-8"))
+
+
+def test_a_bench_function_imported_by_name_is_an_import_hit(tree, tmp_path, capsys):
+    root, tokens = tree
+    _write(root, "sketch2sim/optim/spec_loop/gate_mod.py", "def gate_fn():\n    return 1\ndef general():\n    return 2\n")
+    _write(
+        root,
+        "sketch2sim/optim/spec_loop/templates.py",
+        'PROMPT = "fill the slots"\nfrom .gate_mod import (\n    general,\n    gate_fn,\n)\nX = gate_fn()\n',
+    )
+    result = _result(capsys, root, tokens, tmp_path)
+    hits = [(h["file"], h["line"], h["what"], h["token"]) for h in result["import_hits"] if h["what"] == "bench function"]
+    assert hits == [("sketch2sim/optim/spec_loop/templates.py", 2, "bench function", LINE["function"])]
+    # the module itself is no bench path: importing its other function alone is no hit
+    _write(root, "sketch2sim/optim/spec_loop/templates.py", "from .gate_mod import general\n")
+    result = _result(capsys, root, tokens, tmp_path)
+    assert not [h for h in result["import_hits"] if h["what"] == "bench function"]
+
+
+def test_joined_paths_escaped_strings_and_child_commands_inside_longer_strings(tree, tmp_path, capsys):
+    root, tokens = tree
+    _write(
+        root,
+        "sketch2sim/optim/spec_loop/templates.py",
+        "import os\n"
+        "from pathlib import Path\n"
+        "ROOT = Path(__file__).parent\n"
+        'FACTS = ROOT / "tools" / "zork_probes" / "facts.md"\n'
+        'OTHER = os.path.join("docs", "zork_folder", "notes.txt")\n'
+        'ESCAPED = "tools\\\\zork_probes\\\\x.md"\n'
+        'SPLIT = "zo" "rk7"\n'
+        'GLUED = "QX-" + "901"\n'
+        'CROP = Path("docs", "zork_folder", "crop_zork.png")\n',
+    )
+    _write(root, "sketch2sim/optim/child_mod.py", "Y = 'QX-901'\n")
+    _write(root, "sketch2sim/optim/script_child.py", "Z = 1\n")
+    _write(root, "tools/zork_probes/cited.py", "W = 1\n")
+    _write(root, "tools/other/run_me.py", "V = 1\n")
+    _write(
+        root,
+        "tools/sprint/run_case.py",
+        'CHILD = ["-m", "sketch2sim.optim.spec_loop"]\n'
+        'CMD = f"python -m sketch2sim.optim.child_mod --run {CHILD}"\n'
+        'TABLE = """member | seen in tools/zork_probes/cited.py, line 3 | see sketch2sim.optim.script_child"""\n'
+        'SCRIPT = "python.exe tools/other/run_me.py --fast"\n',
+    )
+    result = _result(capsys, root, tokens, tmp_path)
+    # a module or script only cited in a longer text is not followed: no import hit there,
+    # but the string audit reads the text (the bench folder's name is a string hit)
+    assert "tools/zork_probes/cited.py" not in result["modules"]
+    assert "sketch2sim/optim/script_child.py" not in result["modules"]
+    assert not [h for h in result["import_hits"] if h["file"] == "tools/sprint/run_case.py"]
+    assert any(h["file"] == "tools/sprint/run_case.py" and h["line"] == 3 and h["token"] == LINE["probes"] for h in result["string_hits"])
+    assert "tools/other/run_me.py" in result["modules"]  # "python <script>" inside a command line
+    assert ac.run_targets("-m sketch2sim.x.y") == (["sketch2sim.x.y"], [])
+    assert ac.run_targets("py tools\\a\\b.py") == ([], ["tools\\a\\b.py"])
+    assert ac.run_targets("see tools/a/b.py and sketch2sim.x") == ([], [])
+    strings = {(h["line"], h["token"], h["place"]) for h in result["string_hits"] if h["file"].endswith("templates.py")}
+    assert (4, LINE["probes"], "code (a joined path)") in strings
+    assert (5, LINE["folder"], "code (a joined path)") in strings
+    assert (6, LINE["probes"], "code") in strings  # the value of the string, not its escaped source
+    assert (7, LINE["zork7"], "code") in strings  # two strings written side by side
+    assert (8, LINE["QX-901"], "code (joined strings)") in strings
+    assert not any(line == 9 for line, _, _ in strings)  # the folder token's own exception
+    assert "sketch2sim/optim/child_mod.py" in result["modules"]  # named inside a longer f-string
+    assert any(h["file"] == "sketch2sim/optim/child_mod.py" for h in result["string_hits"])
+
+
+def test_the_hash_only_names_are_allowed_only_as_a_string_of_their_own(tree, tmp_path, capsys):
+    root, _ = tree
+    tokens = tmp_path / "tokens_inner.txt"  # one more token, found inside the protected name
+    tokens.write_text(TOKENS + "[class: names]\nname zork\n", encoding="utf-8")
+    inner = len(TOKENS.split("\n")) + 1
+    assert TOKENS.split("\n")[-1] == "" and (TOKENS + "[class: names]\nname zork\n").split("\n")[inner - 1] == "name zork"
+    _write(
+        root,
+        "sketch2sim/optim/helper.py",
+        'NAME = "oracle_zork.hsc"\n'
+        'PATH = "runs/other/oracle_zork.hsc"\n'
+        "# the gate hashes oracle_zork.hsc\n",
+    )
+    _write(root, "sketch2sim/optim/agents/instructions/basis.md", "# Basis\nNever open oracle_zork.hsc.\n")
+    result = _result(capsys, root, tokens, tmp_path)
+    allowed = {(h["file"], h["line"]) for h in result["allowed"]}
+    assert ("sketch2sim/optim/helper.py", 1) in allowed
+    strings = {(h["file"], h["line"], h["token"]) for h in result["string_hits"]}
+    assert ("sketch2sim/optim/helper.py", 2, LINE["hash"]) in strings  # inside a longer string
+    assert ("sketch2sim/optim/agents/instructions/basis.md", 2, LINE["hash"]) in strings  # an agent's text
+    mentions = {(h["file"], h["line"], h["token"]) for h in result["comment_mentions"]}
+    assert ("sketch2sim/optim/helper.py", 3, LINE["hash"]) in mentions  # an older module's comment
+    # the name counts once: a token inside it is not counted again
+    inside = [h for h in result["string_hits"] + result["comment_mentions"] if h["token"] == inner]
+    assert not any(h["file"] == "sketch2sim/optim/helper.py" for h in inside)
+    assert not any(h["file"].endswith("basis.md") for h in inside)
+
+
+def test_comments_and_bare_strings_old_and_new_files(tree, tmp_path, capsys):
+    root, tokens = tree
+    _write(root, "sketch2sim/optim/acceptance.py", "OK = True  # a new file's comment: zork7\n")
+    _write(root, "sketch2sim/optim/helper.py", 'X = 1\n"""An attribute docstring that names QX-901."""\n')
+    result = _result(capsys, root, tokens, tmp_path)
+    strings = {(h["file"], h["line"], h["token"], h["place"]) for h in result["string_hits"]}
+    assert ("sketch2sim/optim/acceptance.py", 1, LINE["zork7"], "comment") in strings
+    mentions = {(h["file"], h["line"], h["token"], h["place"]) for h in result["comment_mentions"]}
+    assert ("sketch2sim/optim/helper.py", 2, LINE["QX-901"], "docstring") in mentions
+    assert not any(h["file"] == "sketch2sim/optim/helper.py" for h in result["string_hits"])

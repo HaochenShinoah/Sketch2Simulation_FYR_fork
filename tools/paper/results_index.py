@@ -33,7 +33,7 @@ evidence, for the levels a search can show (RULES.md section 2.1):
   (from the model, or its labelled fallback);
 - L5 Compared: ``comparison.md`` exists.
 
-A launcher run that starts from an accepted base (cs4's runs from D1's run 6) has no
+A launcher run that starts from an accepted base (the bench's runs from D1's run 6) has no
 evidence of L0 to L2; its level is marked ``*`` (the search levels only). A random or
 Latin-hypercube run is a comparison arm and has no phases: its level is ``-``. When a
 ``level.json`` and the evidence read here disagree, a note says so.

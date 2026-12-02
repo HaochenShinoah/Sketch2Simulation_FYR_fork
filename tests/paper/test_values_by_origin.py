@@ -132,3 +132,14 @@ def test_refusals_exit_2(tmp_path, capsys):
     (run / "base" / "handover.json").unlink()
     assert vo.main([str(run)]) == 2
     assert "handover.json is missing" in capsys.readouterr().err
+
+
+def test_an_entry_of_values_that_is_no_object_fails_and_a_bad_log_is_refused(tmp_path, capsys):
+    counts = {"answer": 2, "llm": 1, "DEFAULT": 1, "drawing": 1, "repair": 1}
+    run = make_run(tmp_path, values=[*_values(LOG), "a stray text"], counts=counts)
+    assert vo.main([str(run)]) == 1
+    assert "values[6] is not an object" in capsys.readouterr().out
+    run2 = make_run(tmp_path / "b")
+    (run2 / "loop" / BUILD / "write_log.jsonl").write_bytes(b"\xff\xfe not UTF-8\n")
+    assert vo.main([str(run2)]) == 2
+    assert "cannot be read (UnicodeDecodeError)" in capsys.readouterr().err

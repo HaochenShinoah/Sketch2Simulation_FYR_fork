@@ -14,7 +14,8 @@ build run that the acceptance record names (``inputs.build_run_id``). It checks:
    ``inputs.write_log_sha256`` when that is given);
 2. for each (``object_kind``, ``object_name``, ``member``), the last write-log line with
    ``ok`` and ``read_back_ok`` true equals the entry of ``values`` (value, unit, source,
-   ref), and every such key of the write log has its entry, and no other;
+   ref), and every such key of the write log has its entry, and no other; an entry of
+   ``values`` that is not an object fails this check;
 3. ``origin_counts`` equals the counts of ``values``;
 4. every ``source`` is on the closed list of STRUCTURE.md section 7.
 
@@ -89,8 +90,12 @@ def _json(path: Path) -> Any:
 def _lines(path: Path) -> list[dict[str, Any]]:
     if not path.is_file():
         raise Refused(f"{path} is missing")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        raise Refused(f"{path} cannot be read ({type(error).__name__})") from None
     out = []
-    for number, raw in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
+    for number, raw in enumerate(text.split("\n"), start=1):
         if not raw.strip():
             continue
         try:
@@ -133,6 +138,7 @@ def check(run_folder: str | Path) -> Report:
     if not isinstance(handover, Mapping) or not isinstance(handover.get("values"), list):
         raise Refused(f"{run / HANDOVER} holds no list 'values'")
     values = [v for v in handover["values"] if isinstance(v, Mapping)]
+    not_objects = [i for i, v in enumerate(handover["values"]) if not isinstance(v, Mapping)]
     acceptance = _acceptance(run)
     inputs = acceptance.get("inputs") if isinstance(acceptance, Mapping) else None
     build = inputs.get("build_run_id") if isinstance(inputs, Mapping) else None
@@ -157,7 +163,7 @@ def check(run_folder: str | Path) -> Report:
     for line in log:
         if line.get("ok") is True and line.get("read_back_ok") is True:
             last[_key(line)] = line
-    problems = []
+    problems = [f"values[{i}] is not an object" for i in not_objects]
     seen: set[tuple[str, str, str]] = set()
     for entry in values:
         key = _key(entry)
@@ -277,8 +283,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.out is not None and _inside(args.out, args.run_folder):
             raise Refused(f"the output folder {args.out} lies inside the run folder")
         report = check(args.run_folder)
-    except Refused as error:
-        print(f"values by origin refused: {error}", file=sys.stderr)
+    except Exception as error:  # noqa: BLE001 - every failure to read is exit 2
+        kind = "" if isinstance(error, Refused) else f"{type(error).__name__}: "
+        print(f"values by origin refused: {kind}{error}", file=sys.stderr)
         return 2
     text = markdown(report)
     sys.stdout.write(text)

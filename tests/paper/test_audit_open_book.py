@@ -127,7 +127,55 @@ def test_the_page_text_rule():
     assert ob.page_holds(text, numbers, [37.25, 1200.5])
     assert not ob.page_holds(text, numbers, [37.25, 5.0])
     assert ob.page_holds(text, numbers, "feed enters")
-    assert not ob.page_holds(text, numbers, 37.3)  # the page prints four digits
+    assert ob.page_holds(text, numbers, 37.3)  # the page's 37.25, rounded half up
+    assert ob.page_holds(text, numbers, 37)  # and to two digits
+    assert not ob.page_holds(text, numbers, 37.4)
+    # a page that prints fewer digits than the written value does not hold it
+    coarse = ob.page_text(b"<p>about 37 C, and 1200 kPa</p>")
+    few = ob.page_numbers(coarse)
+    assert not ob.page_holds(coarse, few, 37.25) and ob.page_holds(coarse, few, 37.0)
+    assert ob.page_holds(coarse, few, 1200) and not ob.page_holds(coarse, few, 1200.5)
+    assert [ob.written_digits(ob.Decimal(x)) for x in ("37.0", "1200", "0.05", "37.25", "1e-05")] == [2, 4, 1, 4, 1]
+    assert ob.equal_at_fewer(few, ob.Decimal("37.25"))  # (c): equal at the page's two digits
+    assert not ob.equal_at_fewer(ob.page_numbers("7"), ob.Decimal("7.25"))  # one digit: too few
+    assert not ob.page_holds(text, numbers, float("nan"))
+
+
+def test_the_log_is_checked_line_by_line_and_calls_need_an_id(tmp_path, capsys):
+    run = make_plant(tmp_path, origin="web")
+    _jsonl(
+        run / "web" / "web_log.jsonl",
+        [
+            {"seq": 1, "time_utc": "t", "call_id": "cw1", "url": "https://example.invalid/a",
+             "page_file": "pages/p1.html", "sha256": SHA, "blocked": False},
+            {"seq": 2, "time_utc": "t", "call_id": "cw1", "url": "https://example.invalid/a",
+             "page_file": "pages/p1.html", "sha256": "f" * 64, "blocked": False},  # a second line, wrong hash
+            {"seq": 3, "time_utc": "t", "call_id": "cw1", "url": "https://example.invalid/b", "blocked": False},  # no page saved
+            {"seq": 4, "time_utc": "t", "query": "made-up query", "blocked": True},  # no call_id
+        ],
+    )
+    assert ob.main(["--run-folder", str(run)]) == ob.EXIT_FAIL
+    result = _result(run)
+    a = result["checks"]["a"]["problems"]
+    assert any(p.startswith("web log seq 2:") and "hashes to" in p for p in a)
+    assert any(p.startswith("web log seq 3:") and "no page_file" in p for p in a)
+    assert not any(p.startswith("web log seq 1:") for p in a)
+    assert result["checks"]["b"]["passed"]  # the line that agrees with the page reads blocked false
+    assert result["checks"]["d"]["problems"] == ["web log seq 4: no call_id"]
+    capsys.readouterr()
+
+
+def test_c_reads_blocked_pages_too_and_e_needs_a_record_of_book(tmp_path, capsys):
+    run = make_plant(tmp_path / "c", origin="llm", blocked=True)
+    ob.main(["--run-folder", str(run)])
+    [other] = _result(run)["web_numbers_with_another_origin"]
+    assert other["page_blocked"] is True and other["value"] == PLANT
+    run = make_plant(tmp_path / "e", origin="web")
+    (run / "run_case_command.json").unlink()
+    (run / "loop" / RUN_ID / "loop_result.json").unlink()
+    assert ob.main(["--run-folder", str(run)]) == ob.EXIT_FAIL
+    assert any("no file records book" in p for p in _result(run)["checks"]["e"]["problems"])
+    capsys.readouterr()
 
 
 def test_a_run_without_web_values_passes_and_the_script_runs_by_its_path(tmp_path):
