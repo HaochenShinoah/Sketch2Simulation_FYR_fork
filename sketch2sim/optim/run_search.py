@@ -3,7 +3,8 @@
 
 ``python -m sketch2sim.optim.run_search --base B --variables V --workbook W --run-folder R
 --arm {engine,random,lhs} --seed N --deadline-min M [--verify-front] [--dry-run]
-[--protected P ...] [--marker M] [--hv-frame F] [--agents {off,on}] [--live-llm]``
+[--protected P ...] [--marker M] [--hv-frame F] [--agents {off,on}] [--live-llm]
+[--try-of-record] [--crash-drill-after K]``
 
 From a plain base folder (``plain_base``), a variables file, a settings workbook and a run
 folder it: checks the base; runs C0 with two overrides (``run.run_name`` from the run
@@ -20,8 +21,16 @@ Exit codes: 0 done; 2 inputs or settings refused; 3 blank required rows; 4 run f
 reached (resumable: the same command again continues the search; also before a cold
 verification); 7 plain base refused; 8 stopped because more than one point in ten could
 not be costed (ask Haochen); 9 the search is stored but F1/F2 failed (the JSON line's
-``front`` says why). A wall deadline is checked between evaluations: one evaluation can
-overrun it by E1's own limits (written into the marker).
+``front`` says why); 10 stopped by A4 (its ``stop``, or the switch for the tries of record
+when the crash trigger got no decision from the model; resumable); 11 a try of record
+ended because A1, A2 or A3 took its fallback. A wall deadline is checked between
+evaluations: one evaluation can overrun it by E1's own limits (written into the marker).
+
+The agents (amendment 6, A-S1 item 3) sit behind two seams: :class:`AgentHooks` (B-S2's A1
+to A3 and ``summarize``) and :class:`A4Hooks` (A-S3's observer, crash drill and A4).
+``--agents on`` uses both; ``--crash-drill-after K`` alone uses the second with the agents
+off (the crash-only smoke). Without either flag the search is exactly the agents-off
+search: no observer, no chooser.
 
 A point the CapEx estimate cannot size or price counts as a failed point (Haochen, 1 Dec
 20:12): the search sees, through :func:`engine_view`, a converged E1 row with a null
@@ -84,6 +93,8 @@ __all__ = [
     "ARMS",
     "LAUNCHER_VERSION",
     "SIZING_FAILED",
+    "A4Hooks",
+    "AgentHooks",
     "DeadlineReached",
     "LightGate",
     "TooManyUnsized",
@@ -657,9 +668,9 @@ class NotOfRecord(e1.EvaluatorStop):
 
 @dataclass(frozen=True)
 class AgentHooks:
-    """The agents behind one seam, so the launcher's wiring is tested with stand-ins and
-    the real modules (B-S2's A1 to A3 and ``summarize``; A-S3's A4 observer) come with
-    the merge. A1's, A2's and A3's outcomes carry ``source``, ``call_id`` and
+    """A1 to A3 behind one seam, so the launcher's wiring is tested with stand-ins and
+    B-S2's modules (A1 to A3, the harness's context and ``summarize``) come with the
+    merge. A1's, A2's and A3's outcomes carry ``source``, ``call_id`` and
     ``fallback_reason``; the launcher writes no prompt and no DEFAULT rule."""
 
     context: Callable[[Path, bool], Any]
@@ -669,12 +680,106 @@ class AgentHooks:
     summarize: Callable[[Path], Mapping[str, Any]]
     llm_timeout_s: float
     pin_deadlines_s: Mapping[str, float]
-    make_observer: Callable[..., Any] | None = None
+
+
+@dataclass(frozen=True)
+class A4Hooks:
+    """A4 behind one seam (stream A-S3): ``make_observer`` takes the keywords of
+    ``monitor.A4Observer``, ``make_drill(after_rows)`` is ``monitor.CrashDrill``,
+    ``make_decider(ctx)`` is ``a4_correction.make_decider``, ``stop_type`` is
+    ``monitor.A4Stop`` (an ``EvaluatorStop`` with ``reason``). The observer goes to
+    ``monitor.guarded_search(..., observer=...)``."""
+
+    make_observer: Callable[..., Any]
+    make_drill: Callable[[int], Any]
+    make_decider: Callable[[Any], Any]
+    stop_type: type
+    events_file: str = "a4_events.jsonl"
+    summary_file: str = "a4_summary.json"
+
+
+A4_COUNTS: tuple[str, ...] = (
+    "triggers",
+    "calls",
+    "a4_wall_s",
+    "decisions_by_source",
+    "decisions_by_action",
+    "fallbacks_by_kind_and_reason",
+    "errors_by_kind",
+    "not_asked",
+    "not_decided",
+    "restarts_by_a4",
+    "restarts_by_g1",
+    "drill",
+)
+"""The counts of ``a4_summary.json`` (format ``a-s3-a4-summary-1``) that
+``paper_summary.json`` carries (A-S3's request 5)."""
+
+
+def default_a4_hooks() -> A4Hooks:
+    """A-S3's observer, crash drill and A4: refused while they are not on this tree (they
+    are not in merge 1; the integration tree holds them)."""
+    names = ("A4Observer", "CrashDrill", "A4Stop")
+    missing = [n for n in names if not hasattr(monitor, n)]
+    if missing:
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"A-S3's A4 observer is not on this tree (monitor lacks {', '.join(missing)}): "
+            "--agents on and --crash-drill-after need it",
+        )
+    try:
+        from sketch2sim.optim.agents import a4_correction
+    except ImportError as error:
+        raise _Refused(
+            EXIT_SETTINGS, f"A-S3's a4_correction is not on this tree ({error})"
+        ) from None
+    return A4Hooks(
+        make_observer=monitor.A4Observer,
+        make_drill=monitor.CrashDrill,
+        make_decider=a4_correction.make_decider,
+        stop_type=monitor.A4Stop,
+        events_file=a4_correction.EVENTS_FILE,
+        summary_file=a4_correction.SUMMARY_FILE,
+    )
+
+
+def a4_counts(search_dir: Path, summary_file: str) -> dict[str, Any] | None:
+    """The counts of ``<search folder>/a4_summary.json`` for ``paper_summary.json``, or
+    None when the run made no A4 summary; an unreadable file is named, never patched."""
+    path = Path(search_dir) / summary_file
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return {"unreadable": f"{type(error).__name__}: {error}"}
+    counts = {k: data.get(k) for k in A4_COUNTS}
+    counts["format"] = data.get("format")
+    counts["file_sha256"] = paper_log.sha256_of(path)
+    return counts
+
+
+def g1_restart_pids(row: Mapping[str, Any]) -> list[int]:
+    """The process ids of G1's restarts in one E1 row (``g1_events``: an event
+    ``restart`` with outcome ``reopened`` and an integer ``pid``)."""
+    events = row.get("g1_events")
+    pids = []
+    for event in events if isinstance(events, list) else ():
+        if not isinstance(event, Mapping):
+            continue
+        pid = event.get("pid")
+        if (
+            event.get("event") == "restart"
+            and event.get("outcome") == "reopened"
+            and isinstance(pid, int)
+            and not isinstance(pid, bool)
+        ):
+            pids.append(pid)
+    return pids
 
 
 def default_agent_hooks() -> AgentHooks:
-    """B-S2's agents and harness (A-S3's observer is added in the A4 part): refused
-    while they are not on this tree."""
+    """B-S2's agents and harness: refused while they are not on this tree."""
     try:
         from sketch2sim.optim.agents import _harness, a1_variables, a2_strategy, a3_tradeoff
     except ImportError as error:
@@ -747,6 +852,8 @@ def run(
     live_llm: bool = False,
     try_of_record: bool = False,
     agent_hooks: AgentHooks | None = None,
+    crash_drill_after: int | None = None,
+    a4_hooks: A4Hooks | None = None,
     stream: str = "A-S1",
     command: str = "run_search.run",
     echo: Callable[[str], Any] = print,
@@ -813,6 +920,8 @@ def run(
             live_llm=live_llm,
             try_of_record=try_of_record,
             agent_hooks=agent_hooks,
+            crash_drill_after=crash_drill_after,
+            a4_hooks=a4_hooks,
             stream=stream,
             command=command,
             echo=echo,
@@ -896,6 +1005,23 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 "--agents on: the engine on this tree takes no e4_chooser (A-S3's hook "
                 "arrives with merge 1)",
             )
+    drill_after = a["crash_drill_after"]
+    if drill_after is not None and (
+        isinstance(drill_after, bool) or not isinstance(drill_after, int) or drill_after < 1
+    ):
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"--crash-drill-after is a whole number of at least 1, not {drill_after!r}",
+        )
+    a4: A4Hooks | None = None
+    if agents or drill_after is not None:  # A4 decides; the drill runs in its observer
+        a4 = a["a4_hooks"] or default_a4_hooks()
+        if "observer" not in inspect.signature(monitor.guarded_search).parameters:
+            raise _Refused(
+                EXIT_SETTINGS,
+                "monitor.guarded_search on this tree takes no observer (A-S3's A4 "
+                "observer is not on this tree)",
+            )
     fork = a["fork"] or fork_root()
     marker = a["marker"] or default_marker(fork)
     held = LightGate(marker, (), stream="", command="", deadline="").foreign_markers()
@@ -908,11 +1034,53 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         image = base.check_image(fork)
     except pb.PlainBaseError as error:
         raise _Refused(EXIT_BASE, f"plain base: {error}") from None
+    if drill_after is not None and base.kind == "test":
+        raise _Refused(
+            EXIT_SETTINGS,
+            "--crash-drill-after: the crash drill is never part of a test's run (the "
+            "plain base is of kind test)",
+        )
     run_folder: Path = a["run_folder"]
     try:
         pb.check_run_name(run_folder.name, "the run folder's name")
     except pb.PlainBaseError as error:
         raise _Refused(EXIT_RUN_FOLDER, str(error)) from None
+
+    # the settings workbook and the launcher's overrides, read and checked before A1 (so
+    # that a refused workbook or drill row costs no model call) and before C0 writes
+    try:
+        loaded = load_settings(a["workbook"])
+    except SettingsError as error:
+        raise _Refused(EXIT_SETTINGS, f"settings: {error}") from None
+    data = copy.deepcopy(loaded.data)
+    overrides = [
+        _override(data, "run", "run_name", run_folder.name, "launcher:--run-folder"),
+        _override(data, "optimizer", "seed", seed, "launcher:--seed"),
+    ]
+    budget = a["solve_budget"]
+    if budget is not None:
+        if isinstance(budget, bool) or not isinstance(budget, int) or budget < 1:
+            raise _Refused(EXIT_SETTINGS, f"--solve-budget is a whole number of at least 1, not {budget!r}")
+        # outside the search identity (settings.loader.SEARCH_IDENTITY_EXCLUDED), as
+        # run.run_name is; C0's row minimum (10) is for searches, not the milestone
+        # checks of one and five evaluations (brief section 5)
+        overrides.append(
+            _override(data, "optimizer", "solve_budget", budget, "launcher:--solve-budget")
+        )
+    for key, text in (a["optimizer"] or {}).items():
+        if key == "solve_budget" and budget is not None:
+            raise _Refused(EXIT_SETTINGS, "solve_budget given by --solve-budget and --optimizer")
+        overrides.append(_optimizer_override(data, loaded.ranges, key, text))
+    try:  # the engine's own checks of the optimizer block, before anything is written
+        early = optimizer_settings(data)
+    except ValueError as error:
+        raise _Refused(EXIT_SETTINGS, f"optimizer settings: {error}") from None
+    if drill_after is not None and drill_after >= early.solve_budget:
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"--crash-drill-after {drill_after}: at or past the solve budget "
+            f"({early.solve_budget}), so the drill would never run",
+        )
 
     # A1, once per run folder, before the variables are parsed: the --variables file is
     # its skeleton; the written <run folder>/variables.json is what the search uses, and
@@ -925,8 +1093,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             state["agents"] = {"A1": {"source": "reused", "file": str(written)}}
         else:
             (run_folder / AGENTS_DIR).mkdir(parents=True, exist_ok=True)
-            data, outcome = hooks.propose_variables(base.folder, a["variables"], ctx)
-            write_json_atomic(written, data)
+            proposed, outcome = hooks.propose_variables(base.folder, a["variables"], ctx)
+            write_json_atomic(written, proposed)
             state["agents"] = {"A1": _outcome_record(outcome)}
             if a["try_of_record"] and getattr(outcome, "source", None) != "llm":
                 raise _Refused(
@@ -962,34 +1130,32 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             + ", ".join(unserved),
         )
 
-    # 2. C0 with the launcher's two overrides
-    try:
-        loaded = load_settings(a["workbook"])
-    except SettingsError as error:
-        raise _Refused(EXIT_SETTINGS, f"settings: {error}") from None
-    data = copy.deepcopy(loaded.data)
-    overrides = [
-        _override(data, "run", "run_name", run_folder.name, "launcher:--run-folder"),
-        _override(data, "optimizer", "seed", seed, "launcher:--seed"),
-    ]
-    budget = a["solve_budget"]
-    if budget is not None:
-        if isinstance(budget, bool) or not isinstance(budget, int) or budget < 1:
-            raise _Refused(EXIT_SETTINGS, f"--solve-budget is a whole number of at least 1, not {budget!r}")
-        # outside the search identity (settings.loader.SEARCH_IDENTITY_EXCLUDED), as
-        # run.run_name is; C0's row minimum (10) is for searches, not the milestone
-        # checks of one and five evaluations (brief section 5)
-        overrides.append(
-            _override(data, "optimizer", "solve_budget", budget, "launcher:--solve-budget")
+    # 2. C0 with the launcher's overrides (read and checked above, before A1)
+    drill_plan = None
+    if drill_after is not None:
+        # the base row, then (engine arm) the Morris rows: r x (d + 1) for d searched
+        morris = early.morris_r * (len(spec.searched) + 1) if arm == "engine" else 0
+        low, high = early.solve_budget // 3, (2 * early.solve_budget) // 3
+        drill_plan = {
+            "after_rows": drill_after,
+            "budget": early.solve_budget,
+            "base_rows": 1,
+            "morris_rows": morris,
+            "after_base_and_morris": drill_after > 1 + morris,
+            "middle_third": [low + 1, high],
+            "in_middle_third": low < drill_after <= high,
+        }
+        echo(
+            f"crash drill: after search row {drill_after} of a budget of "
+            f"{early.solve_budget}; the base row is row 1 and the Morris rows end at row "
+            f"{1 + morris}; A4's check wants the drill after them and in rows "
+            f"{low + 1} to {high}"
         )
-    for key, text in (a["optimizer"] or {}).items():
-        if key == "solve_budget" and budget is not None:
-            raise _Refused(EXIT_SETTINGS, "solve_budget given by --solve-budget and --optimizer")
-        overrides.append(_optimizer_override(data, loaded.ranges, key, text))
-    try:  # the engine's own checks of the optimizer block, before anything is written
-        optimizer_settings(data)
-    except ValueError as error:
-        raise _Refused(EXIT_SETTINGS, f"optimizer settings: {error}") from None
+        if not (drill_plan["after_base_and_morris"] and drill_plan["in_middle_third"]):
+            echo(
+                "note: this drill row fails line 1 of A4's check (fine for a smoke, not "
+                "for a run of record)"
+            )
     state["overrides"] = overrides
     loaded = dataclasses.replace(loaded, data=data)
     folder = RunFolder(run_folder.parent, run_folder.name)
@@ -1046,6 +1212,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "live_llm": bool(a["live_llm"]),
             "try_of_record": bool(a["try_of_record"]),
             "agent_outcomes": state.get("agents"),
+            "a4_observer": a4 is not None,
+            "crash_drill": drill_plan,
         }
     )
 
@@ -1193,6 +1361,14 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         lambda path: copy_session(path, base.base_sha256, work / "session_log.jsonl")
     )
     views: dict[int, Mapping[str, Any]] = {}
+    noted_pids: set[int] = set()
+
+    def note_pid(pid: Any) -> None:
+        """Each process id of the run's own HYSYS goes into the marker once: the first
+        start, G1's restarts after a crash, A4's restarts (the observer's ``on_restart``)."""
+        if isinstance(pid, int) and not isinstance(pid, bool) and pid not in noted_pids:
+            noted_pids.add(pid)
+            light.add(hysys_pid=pid)
 
     def view(row: Mapping[str, Any]) -> Mapping[str, Any]:
         """``engine_view``, once per eval_id (a ledger row never changes)."""
@@ -1266,6 +1442,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 result = evaluate(request)
                 row = view(result.row)
                 if not result.served:
+                    for pid in g1_restart_pids(result.row):
+                        note_pid(pid)
                     paper_ledger().record(row, seen(), wall_s=wall() - t0)
                 if request.origin == "base":
                     after_base(row)
@@ -1310,11 +1488,32 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         session = make_session(copy_path)
         guard.register(session=session)
         session.start()
-        light.add(hysys_pid=getattr(session, "own_pid", None))
+        note_pid(getattr(session, "own_pid", None))
         return session
+
+    def observe(session: Any, evaluator: Any) -> dict[str, Any]:
+        """A4's observer for ``guarded_search`` (A-S3's request 1), or nothing: without
+        ``--agents on`` and ``--crash-drill-after`` no observer is made at all. With the
+        agents off, A4 is not asked (each trigger is logged) and the drill still runs."""
+        if a4 is None:
+            return {}
+        observer = a4.make_observer(
+            session=session,
+            evaluator=evaluator,
+            events_path=search_dir / a4.events_file,
+            decide=a4.make_decider(ctx) if hooks is not None else None,
+            view=view,
+            drill=a4.make_drill(drill_after) if drill_after is not None else None,
+            on_restart=note_pid,
+            stop_on_fallback=bool(a["try_of_record"]),
+            variables=parsed,
+            solve_budget=opts.solve_budget,
+        )
+        return {"observer": observer}
 
     # 6-7. the guard, the session, E1 and the search
     light.write(run_folder=folder.path, run_id=run_id, arm=arm, seed=seed)
+    a4_stop: tuple[type, ...] = (a4.stop_type,) if a4 is not None else ()
     code, message = EXIT_DONE, None
     try:
         try:
@@ -1325,6 +1524,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 paper_ledger()  # E1 holds the folder's lock now
                 if evaluator.search_identity != identity:
                     raise e1.EvaluatorError("E1 verified a different search identity")
+                # A4's observer wraps E1's evaluate inside guarded_search; the paper's
+                # wrapper (with_paper) stays outside it
+                observed = observe(session, evaluator)
                 if arm == "engine":
                     chooser_kwargs: dict[str, Any] = {}
                     if hooks is not None:  # A2 through A-S3's e4_chooser
@@ -1333,6 +1535,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         guard,
                         evaluator,
                         with_paper(engine_search),
+                        **observed,
                         base_case_id=base_case_id,
                         spec=spec,
                         settings=opts,
@@ -1349,6 +1552,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         guard,
                         evaluator,
                         with_paper(baseline_search),
+                        **observed,
                         kind=arm,
                         spec=spec,
                         base_request=evaluator.base_request(),
@@ -1364,6 +1568,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         except NotOfRecord as stopped:
             code, message = EXIT_NOT_OF_RECORD, f"stop: {stopped}"
             folder.update_invocation(ended=f"stop: {stopped}")
+        except a4_stop as stopped:  # A4's stop (A-S3's request 2); () catches nothing
+            reason = getattr(stopped, "reason", None) or str(stopped)
+            code, message = EXIT_A4_STOP, f"stop: A4: {reason}; resumable"
+            folder.update_invocation(ended=message)
         except monitor.ErrorExit as error:
             code, message = EXIT_ERROR, f"error exit: {error.kind}: {error.message}"
         # 9. F1/F2 for the engine arm, with or without a cold verification
@@ -1495,6 +1703,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         counts = hooks.summarize(run_folder / AGENTS_DIR)
         write_json_atomic(run_folder / AGENTS_DIR / SUMMARY_FILE, counts)
         summary["agents"] = {"outcomes": state.get("agents"), "summary": counts}
+    summary["crash_drill"] = drill_plan
+    if a4 is not None:  # the counts of a4_summary.json (A-S3's request 5)
+        summary["a4"] = a4_counts(search_dir, a4.summary_file)
     paper_log.write_summary(search_dir, summary)
     if code == EXIT_DONE:
         folder.update_invocation(ended=f"done: {arm} search, stop {state['stop_rule']}")
@@ -1560,6 +1771,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="end the run at once when A1, A2 or A3 takes its fallback (or A4 at the "
         "crash trigger): no HYSYS time on a run that cannot count",
     )
+    parser.add_argument(
+        "--crash-drill-after",
+        type=int,
+        metavar="K",
+        help="end the run's own HYSYS once, after search row K (cs4 only, never a test; "
+        "also with --agents off: the crash-only smoke)",
+    )
     args = parser.parse_args(argv)
     optimizer: dict[str, str] = {}
     for item in args.optimizer or ():
@@ -1599,6 +1817,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         agents=args.agents == "on",
         live_llm=args.live_llm,
         try_of_record=args.try_of_record,
+        crash_drill_after=args.crash_drill_after,
         command=" ".join(["python -m sketch2sim.optim.run_search", *(argv or sys.argv[1:])]),
     )
 

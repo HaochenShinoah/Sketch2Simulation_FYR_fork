@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import inspect
 import itertools
 import json
 import math
@@ -21,11 +22,11 @@ from pathlib import Path
 
 import pytest
 
-from sketch2sim.optim import gate, paper_log
+from sketch2sim.optim import gate, monitor, paper_log
 from sketch2sim.optim import plain_base as pb
 from sketch2sim.optim import run_search as rs
 from sketch2sim.optim.engine.hypervolume import hypervolume
-from sketch2sim.optim.evaluator import SEARCH_ORIGINS, Ledger
+from sketch2sim.optim.evaluator import SEARCH_ORIGINS, EvaluatorStop, Ledger
 
 from . import a_s1_helpers as h
 from . import fake_hysys as fake
@@ -641,6 +642,149 @@ def types_ns(**kwargs):
     return SimpleNamespace(**kwargs)
 
 
+class StubA4:
+    """Stand-ins with the shapes of A-S3's A4 as pushed on ``origin/sprint/a-s3-correction``
+    at 66fd67d (``monitor.A4Observer``'s keywords, ``CrashDrill(after_rows)``, ``A4Stop``
+    with ``reason``, ``a4_correction.make_decider(ctx)``)."""
+
+    class Stop(EvaluatorStop):
+        def __init__(self, reason):
+            self.reason = str(reason)
+            super().__init__(f"A4: {self.reason}")
+
+    def __init__(self, *, stop_at=None, marker=None):
+        self.stop_at = stop_at  # a stop before the point once this many search rows exist
+        self.marker = marker  # read at close, while the run still holds it
+        self.made = []  # the keywords of each make_observer call
+        self.closed = []  # search_returned of each close
+        self.deciders = []  # the ctx of each make_decider call
+        self.restarts = []  # the process ids given to on_restart
+        self.marker_text = None
+
+    def hooks(self):
+        return rs.A4Hooks(
+            make_observer=self.make_observer,
+            make_drill=lambda after_rows: types_ns(after_rows=after_rows),
+            make_decider=self.make_decider,
+            stop_type=self.Stop,
+        )
+
+    def make_decider(self, ctx):
+        self.deciders.append(ctx)
+        return lambda trigger, state: None
+
+    def make_observer(self, **kwargs):
+        self.made.append(kwargs)
+        return StubObserver(self, **kwargs)
+
+
+class StubObserver:
+    """A-S3's observer reduced to what the launcher relies on: ``wrap`` (the drill once,
+    by the fake's process table; a stop before a point; ``on_restart`` with each process
+    id of G1's restarts) and ``close(search_returned=...)``, which writes
+    ``a4_summary.json``."""
+
+    def __init__(self, stub, **kwargs):
+        self.stub, self.kw = stub, kwargs
+        self.events = Path(kwargs["events_path"])
+
+    def lines(self):
+        if not self.events.is_file():
+            return []
+        text = self.events.read_text(encoding="utf-8")
+        return [json.loads(x) for x in text.splitlines() if x]
+
+    def log(self, **line):
+        with open(self.events, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(line) + "\n")
+
+    def wrap(self, evaluate):
+        def observed(request):
+            ledger = self.kw["evaluator"].ledger
+            rows = ledger.search_row_count()
+            drill, session = self.kw["drill"], self.kw["session"]
+            drilled = any(x["event"] == "crash_drill" for x in self.lines())
+            if drill is not None and not drilled and rows >= drill.after_rows:
+                self.log(
+                    event="crash_drill", pid=session.own_pid, search_rows=rows,
+                    before_eval_id=ledger.next_eval_id(),
+                )
+                session.processes.kill(session.own_pid, session.own_started)
+            if self.stub.stop_at is not None and rows >= self.stub.stop_at:
+                raise self.stub.Stop("stop chosen at the crash trigger: stand-in")
+            result = evaluate(request)
+            if not result.served:
+                for event in result.row.get("g1_events") or []:
+                    if event.get("event") == "restart" and event.get("outcome") == "reopened":
+                        self.stub.restarts.append(event["pid"])
+                        self.kw["on_restart"](event["pid"])
+            return result
+
+        return observed
+
+    def close(self, *, search_returned=True):
+        self.stub.closed.append(search_returned)
+        if self.stub.marker is not None and self.stub.marker.is_file():
+            self.stub.marker_text = self.stub.marker.read_text(encoding="utf-8")
+        drills = [x for x in self.lines() if x["event"] == "crash_drill"]
+        summary = {
+            "format": "a-s3-a4-summary-1",
+            "triggers": {"crash": len(drills)} if drills else {},
+            "calls": 0,
+            "a4_wall_s": 0.0,
+            "decisions_by_source": {},
+            "decisions_by_action": {},
+            "fallbacks_by_kind_and_reason": {},
+            "errors_by_kind": {},
+            "not_asked": {"crash: agents off": len(drills)} if self.kw["decide"] is None else {},
+            "not_decided": {},
+            "restarts_by_a4": 0,
+            "restarts_by_g1": len(self.stub.restarts),
+            "drill": drills[0] if drills else None,
+            "problems": [],
+        }
+        self.events.with_name("a4_summary.json").write_text(
+            json.dumps(summary), encoding="utf-8"
+        )
+
+
+def agents_on(agents, a4=None):
+    """The keywords of a run with the agents on: stand-ins for A1 to A3 and for A4."""
+    return dict(
+        agents=True,
+        variables=None,
+        agent_hooks=agents.hooks(),
+        a4_hooks=(a4 or StubA4()).hooks(),
+    )
+
+
+@pytest.fixture
+def observer_hook(monkeypatch):
+    """A-S3's ``guarded_search(..., observer=)`` (``origin/sprint/a-s3-correction`` at
+    66fd67d) is not on this branch before the integration tree: a test-only shim with its
+    semantics (the observer wraps E1's evaluate; its close runs before E1's, told whether
+    the search returned). Where the real one is on the tree, the real one is used."""
+    if "observer" in inspect.signature(monitor.guarded_search).parameters:
+        return
+
+    def guarded_search(guard, evaluator, search, /, *, observer=None, **kwargs):
+        guard.register(evaluator=evaluator)
+        returned = False
+        try:
+            evaluate = evaluator.evaluate
+            if observer is not None:
+                evaluate = observer.wrap(evaluate)
+            result = search(evaluate, lambda: evaluator.ledger.rows, **kwargs)
+            returned = True
+        finally:
+            if observer is not None:
+                observer.close(search_returned=returned)
+            evaluator.close()
+        return result
+
+    monkeypatch.setattr(monitor, "guarded_search", guarded_search)
+
+
 @pytest.fixture
 def chooser_hook(monkeypatch):
     """A-S3's e4_chooser keyword (sprint/a-s3-hook) is not on this branch before merge 1:
@@ -657,10 +801,10 @@ def chooser_hook(monkeypatch):
     monkeypatch.setattr(rs, "engine_search", run_search)
 
 
-def test_agents_on_through_the_seam(tmp_path, chooser_hook):
+def test_agents_on_through_the_seam(tmp_path, chooser_hook, observer_hook):
     case = Case(tmp_path, budget=12)
-    agents = StubAgents()
-    code = case.run(arm="engine", agents=True, variables=None, agent_hooks=agents.hooks())
+    agents, a4 = StubAgents(), StubA4()
+    code = case.run(arm="engine", **agents_on(agents, a4))
     assert code == 0, case.output
     run = case.runs / "cs4_s1_test"
     written = run / "variables.json"
@@ -669,51 +813,67 @@ def test_agents_on_through_the_seam(tmp_path, chooser_hook):
     assert case.paper()[0]["variables_sha256"] == pb.sha256_file(written)
     record = json.loads((case.search_dir() / "search.json").read_text(encoding="utf-8"))
     assert record["e4"]["source"] == "llm" and record["e4"]["rules"]["kept"].startswith("A2:")
+    # A4: one observer with the decider made from the same context as A1 to A3
+    [made] = a4.made
+    [ctx] = a4.deciders
+    assert ctx.log_dir == run / "agents" and made["decide"] is not None
+    assert made["drill"] is None and made["stop_on_fallback"] is False
+    assert a4.closed == [True]
     summary = case.summary()
     assert summary["agents"]["outcomes"]["A1"]["source"] == "llm"
     assert summary["agents"]["outcomes"]["A3"]["source"] == "llm"
+    assert summary["a4"]["format"] == "a-s3-a4-summary-1" and summary["crash_drill"] is None
     assert json.loads((run / "agents" / "summary.json").read_text(encoding="utf-8"))["A1"] == {"calls": 1}
     launcher = case.manifest()["invocations"][-1]["launcher"]
     assert launcher["agents"] is True and launcher["try_of_record"] is False
+    assert launcher["a4_observer"] is True
 
 
-def test_a1_runs_once_per_run_folder_and_a_resume_reuses_its_file(tmp_path, chooser_hook):
+def test_a1_runs_once_per_run_folder_and_a_resume_reuses_its_file(
+    tmp_path, chooser_hook, observer_hook
+):
     case = Case(tmp_path, budget=10)
     agents = StubAgents()
-    assert case.run(arm="random", agents=True, variables=None, agent_hooks=agents.hooks()) == 0
+    assert case.run(arm="random", **agents_on(agents)) == 0
     first = (case.runs / "cs4_s1_test" / "variables.json").read_bytes()
-    assert case.run(arm="random", seed=2, agents=True, variables=None, agent_hooks=agents.hooks()) == 0
+    assert case.run(arm="random", seed=2, **agents_on(agents)) == 0
     assert agents.calls["A1"] == 1
     assert (case.runs / "cs4_s1_test" / "variables.json").read_bytes() == first
 
 
 @pytest.mark.parametrize("agent", ["A1", "A2", "A3"])
-def test_a_try_of_record_ends_on_a_fallback(tmp_path, chooser_hook, agent):
+def test_a_try_of_record_ends_on_a_fallback(tmp_path, chooser_hook, observer_hook, agent):
     case = Case(tmp_path, budget=12)
     agents = StubAgents(**{agent.lower(): "fallback" if agent != "A2" else "default"})
+    a4 = StubA4()
     standin = h.StandIn()
     code = case.run(
-        arm="engine", agents=True, variables=None, agent_hooks=agents.hooks(),
-        try_of_record=True, standin=standin,
+        arm="engine", **agents_on(agents, a4), try_of_record=True, standin=standin,
     )
     assert code == 11
     assert any(f"{agent} took its fallback" in o for o in case.output)
     if agent == "A1":
-        assert standin.sessions == []  # no HYSYS time on a run that cannot count
+        assert standin.sessions == [] and a4.made == []  # no HYSYS time on such a run
     else:
         assert "try of record" in case.manifest()["invocations"][-1]["ended"]
+        [made] = a4.made
+        assert made["stop_on_fallback"] is True  # A4's part of the switch
 
 
-def test_without_the_switch_a_fallback_is_listed_and_the_run_goes_on(tmp_path, chooser_hook):
+def test_without_the_switch_a_fallback_is_listed_and_the_run_goes_on(
+    tmp_path, chooser_hook, observer_hook
+):
     case = Case(tmp_path, budget=12)
     agents = StubAgents(a1="fallback", a2="default")
-    code = case.run(arm="engine", agents=True, variables=None, agent_hooks=agents.hooks())
+    code = case.run(arm="engine", **agents_on(agents))
     assert code == 0
     outcomes = case.summary()["agents"]["outcomes"]
     assert outcomes["A1"]["source"] == "fallback" and outcomes["A2"]["source"] == "default"
 
 
-def test_live_calls_need_the_agents_and_a_short_client_time_limit(tmp_path, chooser_hook):
+def test_live_calls_need_the_agents_and_a_short_client_time_limit(
+    tmp_path, chooser_hook, observer_hook
+):
     case = Case(tmp_path)
     assert case.run(live_llm=True) == 2
     assert any("--live-llm needs --agents on" in o for o in case.output)
@@ -722,9 +882,9 @@ def test_live_calls_need_the_agents_and_a_short_client_time_limit(tmp_path, choo
     assert case.run(agents=True, live_llm=True, agent_hooks=agents.hooks(timeout=3600.0)) == 2
     assert any("S2S_LLM_TIMEOUT=600" in o for o in case.output)
     assert agents.calls["A1"] == 0  # refused before A1
-    assert case.run(
-        "ok", agents=True, live_llm=True, agent_hooks=agents.hooks(timeout=600.0), dry_run=True
-    ) == 0
+    on = agents_on(agents)
+    on["agent_hooks"] = agents.hooks(timeout=600.0)
+    assert case.run("ok", live_llm=True, dry_run=True, **on) == 0
 
 
 def test_the_agents_need_the_engine_hook_and_b_s2s_modules(tmp_path, monkeypatch):
@@ -741,6 +901,196 @@ def test_the_agents_need_the_engine_hook_and_b_s2s_modules(tmp_path, monkeypatch
     case.output.clear()
     assert case.run(arm="random", agents=True, variables=None) == 2
     assert any("B-S2's agents are not on this tree" in o for o in case.output)
+
+
+# -- step 7, part 2: A4's observer and the crash drill (stand-ins; no model call) ----------
+
+
+def test_without_the_agents_or_a_drill_no_observer_is_made(tmp_path, observer_hook):
+    case = Case(tmp_path, budget=10)
+    a4 = StubA4()
+    assert case.run(arm="random", a4_hooks=a4.hooks()) == 0
+    assert a4.made == [] and a4.closed == []
+    summary = case.summary()
+    assert "a4" not in summary and summary["crash_drill"] is None
+    assert not (case.search_dir() / "a4_events.jsonl").exists()
+    assert case.manifest()["invocations"][-1]["launcher"]["a4_observer"] is False
+
+
+@pytest.mark.parametrize("arm", ["random", "engine"])
+def test_the_drill_alone_runs_the_observer_with_the_agents_off(tmp_path, observer_hook, arm):
+    case = Case(tmp_path, budget=12)
+    a4 = StubA4(marker=case.marker)
+    standin = h.StandIn(fake.FakeHysys(post_kill="unavailable"))
+    code = case.run(arm=arm, crash_drill_after=8, a4_hooks=a4.hooks(), standin=standin)
+    assert code == 0, case.output
+    folder = case.search_dir()
+    # the observer, with A-S3's keywords; with the agents off A4 is never asked
+    [made] = a4.made
+    assert made["events_path"] == folder / "a4_events.jsonl"
+    assert made["decide"] is None and made["stop_on_fallback"] is False
+    assert made["drill"].after_rows == 8 and made["solve_budget"] == 12
+    assert made["session"] is standin.sessions[0]
+    searched = [v.id for v in made["variables"].variables if v.opposed_by]
+    assert searched == [v["id"] for v in h.variables_json(held=HELD)["variables"] if v["opposed_by"]]
+    rows = case.rows()
+    assert made["view"](rows[0]) is rows[0] and a4.closed == [True]
+    # the drill: one crash row, G1's restart reopened, its new process id in the marker
+    crashed = [r for r in rows if any(e.get("event") == "crash" for e in r.get("g1_events") or [])]
+    assert len(crashed) == 1 and len(a4.restarts) == 1
+    assert a4.marker_text.count("- hysys_pid: ") == 2
+    assert f"- hysys_pid: {a4.restarts[0]}" in a4.marker_text
+    assert sum(r["origin"] in SEARCH_ORIGINS for r in rows) == 12  # the budget is reached
+    # the record: the plan of the drill and A4's counts
+    morris = sum(r["origin"] == "screening" for r in rows)
+    plan = case.summary()["crash_drill"]
+    assert plan == {
+        "after_rows": 8,
+        "budget": 12,
+        "base_rows": 1,
+        "morris_rows": morris,
+        "after_base_and_morris": 8 > 1 + morris,
+        "middle_third": [5, 8],
+        "in_middle_third": True,
+    }
+    assert (morris > 0) is (arm == "engine")
+    assert case.manifest()["invocations"][-1]["launcher"]["crash_drill"] == plan
+    counts = case.summary()["a4"]
+    assert counts["drill"]["search_rows"] == 8 and counts["triggers"] == {"crash": 1}
+    assert counts["not_asked"] == {"crash: agents off": 1} and counts["restarts_by_g1"] == 1
+    assert counts["file_sha256"] == hashlib.sha256((folder / "a4_summary.json").read_bytes()).hexdigest()
+    assert any(o.startswith("crash drill: after search row 8 of a budget of 12") for o in case.output)
+
+
+def test_a4s_stop_is_exit_10_and_the_same_command_resumes(tmp_path, observer_hook):
+    case = Case(tmp_path, budget=10)
+    a4 = StubA4(stop_at=4)
+    code = case.run(arm="random", crash_drill_after=8, a4_hooks=a4.hooks())
+    assert code == 10 and case.line()["exit"] == 10
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended == "stop: A4: stop chosen at the crash trigger: stand-in; resumable"
+    assert a4.closed == [False]  # left by a stop: a trigger stays open for the resume
+    assert case.summary()["exit"] == 10
+    before = case.rows()
+    assert sum(r["origin"] in SEARCH_ORIGINS for r in before) == 4
+    assert case.run(arm="random", crash_drill_after=8, a4_hooks=StubA4().hooks()) == 0
+    after = case.rows()
+    assert after[: len(before)] == before
+    assert sum(r["origin"] in SEARCH_ORIGINS for r in after) == 10
+
+
+def test_the_drill_row_is_checked_before_a1_and_c0(tmp_path, observer_hook):
+    case = Case(tmp_path, budget=12)
+    a4 = StubA4()
+    for row in (0, -1, True, 2.5):
+        case.output.clear()
+        assert case.run(crash_drill_after=row, a4_hooks=a4.hooks()) == 2
+        assert any("--crash-drill-after is a whole number" in o for o in case.output)
+    agents = StubAgents()
+    case.output.clear()
+    assert case.run(arm="random", crash_drill_after=12, **agents_on(agents, a4)) == 2
+    assert any("at or past the solve budget (12)" in o for o in case.output)
+    assert agents.calls["A1"] == 0 and not (case.runs / "cs4_s1_test").exists()
+    assert a4.made == []
+    case.output.clear()  # a drill before the Morris rows end, or outside the middle third
+    assert case.run("smoke", crash_drill_after=2, a4_hooks=a4.hooks(), dry_run=True) == 0
+    assert any(o.startswith("note: this drill row fails line 1 of A4's check") for o in case.output)
+
+
+def test_the_drill_never_runs_on_a_test_base(tmp_path, observer_hook):
+    case = Case(tmp_path)
+    image = tmp_path / "frozen" / "drawing.png"
+    image.parent.mkdir()
+    image.write_bytes(b"SYNTHETIC frozen drawing")
+    case.base = h.write_base(tmp_path, "test_kind_base", kind="test", image=image)
+    standin = h.StandIn()
+    assert case.run(crash_drill_after=5, a4_hooks=StubA4().hooks(), standin=standin) == 2
+    assert any("never part of a test's run" in o for o in case.output)
+    assert standin.sessions == []
+
+
+def test_a4_needs_a_s3s_observer_on_this_tree(tmp_path, chooser_hook, monkeypatch):
+    for name in ("A4Observer", "CrashDrill", "A4Stop"):
+        monkeypatch.delattr(monitor, name, raising=False)
+    case = Case(tmp_path)
+    agents = StubAgents()
+    assert case.run(agents=True, variables=None, agent_hooks=agents.hooks()) == 2
+    assert any("A-S3's A4 observer is not on this tree" in o for o in case.output)
+    case.output.clear()
+    assert case.run(arm="random", crash_drill_after=5) == 2
+    assert any("A-S3's A4 observer is not on this tree" in o for o in case.output)
+    # injected A4 hooks, but a guarded_search without the observer keyword
+    def no_observer(guard, evaluator, search, /, **kwargs):
+        raise AssertionError("not reached")
+
+    monkeypatch.setattr(monitor, "guarded_search", no_observer)
+    case.output.clear()
+    assert case.run(arm="random", crash_drill_after=5, a4_hooks=StubA4().hooks()) == 2
+    assert any("takes no observer" in o for o in case.output)
+    assert agents.calls["A1"] == 0
+
+
+def test_each_new_hysys_pid_goes_into_the_marker(tmp_path, monkeypatch):
+    case = Case(tmp_path, budget=10)
+    standin = h.StandIn(fake.FakeHysys(post_kill="unavailable"))
+    real_gate, real_close = gate.run_gate, rs.LightGate.close
+    calls, texts = {"n": 0}, []
+
+    def run_gate(**kwargs):
+        if kwargs.get("outcome") is None:
+            calls["n"] += 1
+            if calls["n"] == 3:  # the gate's read of the third point (SYNTHETIC kill)
+                backend = standin.backend
+                backend.table.kill(backend.pid, backend.table.processes[backend.pid].started)
+        return real_gate(**kwargs)
+
+    def close(self):
+        texts.append(self.marker.read_text(encoding="utf-8"))
+        return real_close(self)
+
+    monkeypatch.setattr(gate, "run_gate", run_gate)
+    monkeypatch.setattr(rs.LightGate, "close", close)
+    assert case.run(arm="random", standin=standin) == 0
+    pids = [line for line in texts[0].splitlines() if line.startswith("- hysys_pid: ")]
+    assert len(pids) == 2 and len(set(pids)) == 2  # the first start, then G1's restart
+
+
+def test_the_command_line_takes_the_drill_row(tmp_path, capsys):
+    case = Case(tmp_path)
+    code = rs.main([
+        "--base", str(case.base), "--variables", str(case.variables),
+        "--workbook", str(case.workbook), "--run-folder", str(case.runs / "cli"),
+        "--arm", "random", "--seed", "1", "--deadline-min", "5",
+        "--crash-drill-after", "0", "--fork-root", str(tmp_path),
+        "--marker", str(case.marker),
+    ])
+    assert code == 2
+    assert "--crash-drill-after is a whole number of at least 1" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(
+    not hasattr(monitor, "A4Observer"),
+    reason="A-S3's observer is not on this tree (it is on the integration tree)",
+)
+@pytest.mark.parametrize("arm", ["random", "engine"])
+def test_the_real_observer_runs_the_drill_on_the_fake(tmp_path, arm):
+    case = Case(tmp_path, budget=12)
+    standin = h.StandIn(fake.FakeHysys(post_kill="unavailable"))
+    code = case.run(arm=arm, crash_drill_after=8, standin=standin)
+    assert code == 0, case.output
+    folder = case.search_dir()
+    text = (folder / "a4_events.jsonl").read_text(encoding="utf-8")
+    events = [json.loads(x) for x in text.splitlines() if x]
+    [drill] = [e for e in events if e["event"] == "crash_drill"]
+    assert drill["search_rows"] == 8
+    rows = case.rows()
+    crashed = [r for r in rows if any(e.get("event") == "crash" for e in r.get("g1_events") or [])]
+    assert [r["eval_id"] for r in crashed] == [drill["before_eval_id"]]
+    assert any(e["event"] == "not_asked" for e in events)  # the agents are off
+    counts = case.summary()["a4"]
+    assert counts["format"] == "a-s3-a4-summary-1" and counts["triggers"].get("crash") == 1
+    assert counts["drill"]["before_eval_id"] == drill["before_eval_id"]
+    assert sum(r["origin"] in SEARCH_ORIGINS for r in rows) == 12
 
 
 # -- the deadline and the resume -------------------------------------------------------------
