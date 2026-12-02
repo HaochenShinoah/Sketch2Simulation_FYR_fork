@@ -64,7 +64,15 @@ from .accept import (
 )
 from .answers import AnswerSheet
 from .case import CONDENSER_TEMPERATURE, CaseObjects, answers_by_slot, case_from_d0
-from .loop import RepairAction, SpecLoopResult, run_spec_loop, switch_pair
+from .loop import (
+    RepairAction,
+    SpecLoopResult,
+    active_specs,
+    every_spec,
+    run_spec_loop,
+    switch_pair,
+    wanted_specs,
+)
 from .proposals import Proposal, check_proposal
 from .status import UnsolvedReport, make_lookup, read_status
 from .templates import (
@@ -304,9 +312,13 @@ def prepare_column(
     reset: bool,
     release_s: float,
     log: Callable[[str, dict], None],
-) -> list[Proposal]:
+) -> tuple[list[Proposal], tuple[str, ...]]:
     """The column before the loop (see the module's text, item 4); returns the switch
-    proposals written."""
+    proposals written and every specification of the column. The switch writes
+    ``IsActive`` on every name of ``Specifications.Names`` (the template's other
+    specifications among them) and reads ``ActiveSpecifications.Names`` back: a
+    difference from the wanted set is a named stop (review 3, blocker 1; as D1's
+    ``activate``)."""
     column = case.column
     keep = [CONDENSER_TEMPERATURE] if case.partial else []
     with session.deadline(COLUMN_S):
@@ -331,23 +343,32 @@ def prepare_column(
                         f"{CONDENSER_TEMPERATURE} is bound to {bound!r}, not the condenser",
                     ) from None
                 log("condenser_temperature_spec", {"column": column, "made": True})
-    switches = switch_pair(column, START_PAIR, case.spec_names, keep)
-    named = {p.object_name for p in switches}
-    for name in switch_off:
-        if f"{column}/{name}" not in named:
-            switches.append(
-                Proposal(
-                    "column_specification",
-                    f"{column}/{name}",
-                    "IsActive",
-                    "put",
-                    False,
-                    "",
-                    "repair",
-                    "fork_build",
-                    "switch",
-                )
-            )
+    every = every_spec(lookup, column)
+    wanted = wanted_specs(START_PAIR, case.spec_names, keep)
+    missing = sorted(wanted - set(every))
+    if missing:
+        raise LoopStop(
+            "spec_missing",
+            f"the column {column!r} has no specification {missing}",
+            [
+                {
+                    "id": "q_specs",
+                    "about": column,
+                    "asked": "the column's specifications",
+                    "every": list(every),
+                }
+            ],
+        )
+    log(
+        "column_specs",
+        {
+            "column": column,
+            "every": list(every),
+            "wanted": sorted(wanted),
+            "fork_build_off": list(switch_off),
+        },
+    )
+    switches = switch_pair(column, START_PAIR, case.spec_names, keep, every)
     result = write_held(
         session, lookup, switches, release_deadline_s=release_s, log=log
     )
@@ -357,11 +378,22 @@ def prepare_column(
             "the start pair could not be switched on: "
             + "; ".join(f"{o.proposal.object_name}: {o.error}" for o in result.failed),
         )
+    back = set(active_specs(lookup, column))
+    log(
+        "active_specs",
+        {"column": column, "read": sorted(back), "wanted": sorted(wanted)},
+    )
+    if back != wanted:
+        raise LoopStop(
+            "spec_switch_mismatch",
+            f"after the switch the active specifications of {column!r} are"
+            f" {sorted(back)}, not {sorted(wanted)}",
+        )
     if reset:
         with session.deadline(COLUMN_S):
             cf.Reset()
         log("column_reset", {"column": column, "reason": "fork_build"})
-    return switches
+    return switches, every
 
 
 def read_feed(
@@ -678,7 +710,7 @@ def run_loop_stage(
         lookup = make_lookup(session, column_energy_streams=column_energy)
         trays = (record.get("columns") or {}).get(case.column_label, {}).get("trays")
         release_s = release_deadline_s(int(trays or 0), defaults)
-        prepare_column(
+        _, every = prepare_column(
             session,
             lookup,
             case,
@@ -813,6 +845,7 @@ def run_loop_stage(
             keep_specs=keep,
             start_pair=START_PAIR,
             final_pair=FINAL_PAIR,
+            every={case.column: every},
         )
         _dump(out / "loop_result.json", result.record())
         if not result.accepted:

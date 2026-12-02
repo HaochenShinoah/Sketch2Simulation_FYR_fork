@@ -103,15 +103,44 @@ def run_columns(
         log("column_run", {"column": column})
 
 
+def as_names(value: Any) -> tuple[str, ...]:
+    """A collection's ``Names`` as a tuple of texts (none when it returns nothing)."""
+    if value is None:
+        return ()
+    if isinstance(value, str):
+        return (value,)
+    return tuple(str(v) for v in value)
+
+
+def every_spec(lookup: Any, column: str) -> tuple[str, ...]:
+    """Every specification of the column (``column_flowsheet.Specifications.Names.get``),
+    the template's own among them."""
+    return as_names(lookup("column_flowsheet", column).Specifications.Names)
+
+
+def active_specs(lookup: Any, column: str) -> tuple[str, ...]:
+    """The active ones (``column_flowsheet.ActiveSpecifications.Names.get``)."""
+    return as_names(lookup("column_flowsheet", column).ActiveSpecifications.Names)
+
+
+def wanted_specs(
+    pair: tuple[str, str], spec_names: Mapping[str, str], keep: Sequence[str] = ()
+) -> set[str]:
+    return {spec_names[role] for role in pair} | set(keep)
+
+
 def switch_pair(
     column: str,
     pair: tuple[str, str],
     spec_names: Mapping[str, str],
     keep: Sequence[str] = (),
+    every: Sequence[str] = (),
 ) -> list[Proposal]:
     """IsActive writes that leave exactly ``pair`` (and ``keep``, the partial condenser's
-    temperature) active among the column's known specifications."""
-    wanted = {spec_names[role] for role in pair} | set(keep)
+    temperature) active: on every specification of the column (``every``, its
+    ``Specifications.Names``, the template's other specifications among them: review 3,
+    blocker 1) and on the known ones."""
+    wanted = wanted_specs(pair, spec_names, keep)
     return [
         Proposal(
             "column_specification",
@@ -124,7 +153,7 @@ def switch_pair(
             f"pair:{'+'.join(pair)}",
             "switch",
         )
-        for name in sorted(set(spec_names.values()) | set(keep))
+        for name in sorted(set(every) | set(spec_names.values()) | set(keep))
     ]
 
 
@@ -145,12 +174,15 @@ def run_spec_loop(
     keep_specs: Sequence[str] = (),
     start_pair: tuple[str, str] | None = None,
     final_pair: tuple[str, str] | None = None,
+    every: Mapping[str, Sequence[str]] | None = None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> SpecLoopResult:
     """Fill, check, write held, release, read status; switch to ``final_pair`` once the
     start pair (``start_pair``, active when the loop begins) has solved; repair at most
-    ``max_rounds`` times. ``case_path`` is opened when no case is open."""
+    ``max_rounds`` times. ``case_path`` is opened when no case is open. ``every`` gives
+    each column's specifications by name: a pair switch writes them all, and the active
+    list read back after it must equal the wanted set, else the loop stops."""
     for pair in (start_pair, final_pair):
         if pair is not None and pair not in SPEC_PAIRS:
             raise ValueError(f"{pair!r} is not a specification pair of {SPEC_PAIRS}")
@@ -174,6 +206,25 @@ def run_spec_loop(
         return SpecLoopResult(
             accepted, rounds, report, proposals, reason, repairs, active
         )
+
+    def switch(pair: tuple[str, str], round_: int) -> str | None:
+        """Write the pair on every column; the problem when an active list differs."""
+        for column in plan.columns:
+            names = (every or {}).get(column, ())
+            write(switch_pair(column, pair, spec_names, keep_specs, names), round_)
+            if names:
+                back = set(active_specs(lookup, column))
+                want = wanted_specs(pair, spec_names, keep_specs)
+                log(
+                    "active_specs",
+                    {"column": column, "read": sorted(back), "wanted": sorted(want)},
+                )
+                if back != want:
+                    return (
+                        f"specification switch on {column}: active {sorted(back)},"
+                        f" wanted {sorted(want)}"
+                    )
+        return None
 
     def write(batch: Sequence[Proposal], round_: int) -> None:
         result = write_held(
@@ -222,10 +273,9 @@ def run_spec_loop(
         while True:
             if report.solved and final_pending:
                 final_pending = False
-                for column in plan.columns:
-                    write(
-                        switch_pair(column, final_pair, spec_names, keep_specs), round_
-                    )
+                problem = switch(final_pair, round_)
+                if problem:
+                    return ended(False, round_, report, problem)
                 active = final_pair
                 log("final_pair", {"round": round_, "pair": list(final_pair)})
                 run_columns(session, lookup, plan, log)
@@ -252,10 +302,9 @@ def run_spec_loop(
                     raise ValueError(
                         f"{action.pair!r} is not a specification pair of {SPEC_PAIRS}"
                     )
-                for column in plan.columns:
-                    write(
-                        switch_pair(column, action.pair, spec_names, keep_specs), round_
-                    )
+                problem = switch(action.pair, round_)
+                if problem:
+                    return ended(False, round_, report, problem)
                 active = action.pair
             elif action.kind == "reset_and_run":
                 for column in plan.columns:

@@ -875,10 +875,17 @@ def stage_loop(
     watchdog: Watchdog,
     root: Path,
     commit: str | None,
+    seam: Mapping[str, Any] | None = None,
 ) -> int:
     from . import stage
 
     fields = dict(hooks.loop or {}) if hooks is not None else {}
+    if hooks is None:
+        # a real run: the fixed repair menu (STRUCTURE.md 6.5) until the free rounds
+        # exist; B-S2's harness with --agents on; the component read once probe 20 has
+        # run; no gate (the stage no longer accepts)
+        fields["chooser"] = stage.PlainChooser()
+        fields.update(dict(seam or {}))
     fields.setdefault(
         "session_factory",
         hooks.session_factory if hooks else (lambda lg: HysysSession(log=lg)),
@@ -941,8 +948,39 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
         help="the wall deadline of this invocation, in minutes",
     )
     parser.add_argument("--stage", choices=STAGES, default="all")
+    parser.add_argument(
+        "--agents",
+        choices=("on", "off"),
+        default="off",
+        help="on: the reader and the values call through B-S2's harness (stage loop)",
+    )
+    parser.add_argument(
+        "--live-llm",
+        action="store_true",
+        help="with --agents on: the harness's calls are live (it also needs its own switch)",
+    )
     parser.add_argument("--fake", action="store_true", help="the stand-in tests only")
     return parser.parse_args(argv)
+
+
+def agent_seam(folder: RunFolder, *, live: bool) -> dict[str, Any]:
+    """B-S2's harness for the reader and the values call (``--agents on``): its
+    ``run_agent`` and one ``AgentContext`` that logs into ``<run folder>/agents``.
+    ``--live-llm`` asks for live calls; the harness makes them only when its own
+    environment switch is on as well. Refused when the harness is not on the branch."""
+    try:
+        from ..agents import _harness
+    except ImportError as error:
+        raise Refused(
+            "--agents on needs B-S2's harness (sketch2sim.optim.agents._harness), which"
+            f" is not on this branch: {error}"
+        ) from error
+    return {
+        "run_agent": _harness.run_agent,
+        "agent_ctx": _harness.AgentContext(
+            log_dir=Path(folder.path) / "agents", live=bool(live)
+        ),
+    }
 
 
 def check_folder_ties(folder: RunFolder, entry: dict[str, Any]) -> None:
@@ -998,6 +1036,9 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             file=sys.stderr,
         )
         return EXIT["refused"]
+    if args.live_llm and args.agents != "on":
+        print("--live-llm needs --agents on", file=sys.stderr)
+        return EXIT["refused"]
     for name in ("image", "answers", "settings", "marker"):
         setattr(args, name, getattr(args, name).resolve())
     run_id = new_run_id()
@@ -1035,6 +1076,12 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
 
         loader.read_workbook(args.settings)
         check_folder_ties(folder, entry)
+        entry["agents"], entry["live_llm"] = args.agents, bool(args.live_llm)
+        seam = (
+            agent_seam(folder, live=args.live_llm)
+            if args.agents == "on" and args.stage in ("loop", "all") and hooks is None
+            else None
+        )
         if args.stage in ("d0", "all"):
             floor = (
                 D0Timeouts(
@@ -1122,6 +1169,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
                         watchdog=watchdog,
                         root=root,
                         commit=entry["commit"],
+                        seam=seam,
                     )
             except Refused:
                 raise

@@ -221,11 +221,11 @@ def test_the_access_is_part_of_what_is_verified(tmp_path):
             "probes is a non-empty list",
         ),
         (
-            lambda d: d["members"][0].update(probes=["P20"]),
+            lambda d: d["members"][0].update(probes=["P100"]),
             "probes is a non-empty list",
         ),
         (
-            lambda d: d["members"][0].update(probes=["P99"]),
+            lambda d: d["members"][0].update(probes=["P999"]),
             "probes is a non-empty list",
         ),
         (  # a trailing line end would split the rendered row
@@ -249,7 +249,7 @@ def test_the_access_is_part_of_what_is_verified(tmp_path):
             "sections is a non-empty list",
         ),
         (
-            lambda d: d["members"][0].update(sections=[31]),
+            lambda d: d["members"][0].update(sections=[61]),
             "sections is a non-empty list",
         ),
         # the ids
@@ -441,7 +441,7 @@ def test_only_the_approved_run_tokens_are_accepted(tmp_path):
         path = tmp_path / "bad.json"
         path.write_text(json.dumps(data), encoding="utf-8")
         with pytest.raises(
-            cf.RegistryError, match="P1 ... P19, R2, R3, R4, R5, R6, E1 or TLB"
+            cf.RegistryError, match="P1 ... P99, R2, R3, R4, R5, R6, E1 or TLB"
         ):
             cf.load_registry(path)
 

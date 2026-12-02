@@ -36,10 +36,14 @@ ROOT = Path(__file__).resolve().parents[2]
 ORACLE2 = ROOT / "docs" / "optimization" / "sprint" / "oracle2"
 TEE = "TEE_FROM_V-102_OVERHEAD"
 CROP_SPECS = (
-    # name, type, goal, active, unit: the template's pair on, D0's two and the
-    # condenser temperature off, no goal written yet
+    # name, type, goal, active, unit: the template's start-up set on (with its
+    # overhead vapour rate, as the partial-condenser template has it: review 3,
+    # blocker 1), D0's two and the condenser temperature off, no goal written yet
     ("Reflux Ratio", "clmrefluxspec", None, True, ""),
     ("Distillate Rate", "clmdrawspec", None, True, "kgmole/h"),
+    ("Ovhd Vap Rate", "clmdrawspec", None, True, "kgmole/h"),
+    ("Reflux Rate", "clmrefluxratespec", None, False, "kgmole/h"),
+    ("Btms Prod Rate", "clmdrawspec", None, False, "kgmole/h"),
     ("Benzene Purity", "clmcompfracspec", None, False, ""),
     ("Benzene Recovery", "clmcomprecoveryspec", None, False, ""),
     ("Condenser Temperature", "clmtempspec", None, False, "C"),
@@ -349,22 +353,53 @@ def test_the_fork_builds_dropped_writes_are_logged_and_switched_off():
 
 
 class _Spec:
-    def __init__(self, name):
-        self.name, self.IsActive, self.SpecifiedStage = name, None, None
+    def __init__(self, name, active=False):
+        self.name, self.IsActive, self.SpecifiedStage = name, active, None
+
+
+class _StuckSpec(_Spec):
+    """A specification whose switch HYSYS does not take: it stays on."""
+
+    @property
+    def IsActive(self):  # noqa: N802
+        return True
+
+    @IsActive.setter
+    def IsActive(self, value):  # noqa: N802
+        pass
+
+
+class _Names:
+    def __init__(self, column, active_only):
+        self.column, self.active_only = column, active_only
+
+    @property
+    def Names(self):  # noqa: N802
+        return tuple(
+            n
+            for n, s in self.column.specs.items()
+            if s.IsActive or not self.active_only
+        )
+
+    def Add(self, name, kind):  # noqa: N802
+        return self.column._add(name, kind)
 
 
 class _Column:
     """A column flowsheet that records what is made and written."""
 
-    def __init__(self, names):
-        self.specs = {n: _Spec(n) for n in names}
+    def __init__(self, names, stuck=()):
+        self.specs = {
+            n: (_StuckSpec(n) if n in stuck else _Spec(n, active=True)) for n in names
+        }
         self.added, self.MaximumIterations, self.resets = [], None, 0
         stage = SimpleNamespace(name="Condenser")
         self.condenser = SimpleNamespace(SeparationStage=stage, CondenserType=0)
         self.Operations = SimpleNamespace(
             Item=lambda n: self.condenser if n == "Condenser" else None
         )
-        self.Specifications = SimpleNamespace(Add=self._add)
+        self.Specifications = _Names(self, active_only=False)
+        self.ActiveSpecifications = _Names(self, active_only=True)
 
     def _add(self, name, kind):
         self.added.append((name, kind))
@@ -391,8 +426,8 @@ class _Session:
         yield
 
 
-def _prepared(partial, names, **kwargs):
-    column = _Column(names)
+def _prepared(partial, names, stuck=(), **kwargs):
+    column = _Column(names, stuck)
 
     def lookup(word, name):
         if word == "column_flowsheet":
@@ -471,3 +506,40 @@ def test_a_total_condenser_gets_its_type_written_with_the_solver_free():
     assert [e for e, _ in events].index("condenser_type") < [
         e for e, _ in events
     ].index("hold")
+
+
+def test_every_specification_of_the_column_is_switched_and_read_back():
+    """Review 3, blocker 1: the template's other specifications, on at the start, end
+    off; the active list read back equals the wanted set."""
+    names = [
+        "Reflux Ratio",
+        "Distillate Rate",
+        "Ovhd Vap Rate",
+        "Reflux Rate",
+        "Btms Prod Rate",
+        "A Purity",
+        "A Recovery",
+        "Condenser Temperature",
+    ]
+    column, events = _prepared(True, names, switch_off=[], reset=False)
+    assert {n for n, s in column.specs.items() if s.IsActive} == {
+        "Reflux Ratio",
+        "Distillate Rate",
+        "Condenser Temperature",
+    }
+    read = [r for e, r in events if e == "active_specs"]
+    assert read and read[-1]["read"] == read[-1]["wanted"]
+
+
+def test_a_switch_that_hysys_does_not_take_is_a_named_stop():
+    names = [
+        "Reflux Ratio",
+        "Distillate Rate",
+        "Ovhd Vap Rate",
+        "A Purity",
+        "A Recovery",
+    ]
+    with pytest.raises(stg.LoopStop) as stop:
+        _prepared(False, names, stuck=("Ovhd Vap Rate",), switch_off=[], reset=False)
+    assert stop.value.code == "spec_switch_mismatch"
+    assert "Ovhd Vap Rate" in str(stop.value)

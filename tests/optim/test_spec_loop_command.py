@@ -452,3 +452,50 @@ def test_a_run_folder_holds_one_case_and_one_drawing(setup):
         (folder / "command.jsonl").read_text(encoding="utf-8").splitlines()[-1]
     )
     assert "image_sha256" in entry["refused"]
+
+
+# -- review 3, blocker 3: the seams of a real run ------------------------------------------
+
+
+def test_agents_on_takes_b_s2s_harness_with_a_context_in_the_run_folder(
+    tmp_path, monkeypatch
+):
+    import sys
+    import types
+    from dataclasses import dataclass
+
+    @dataclass(frozen=True)
+    class AgentContext:
+        log_dir: Path
+        live: bool = False
+
+    def run_agent(**kwargs):
+        return None
+
+    package = types.ModuleType("sketch2sim.optim.agents")
+    harness = types.ModuleType("sketch2sim.optim.agents._harness")
+    harness.AgentContext, harness.run_agent = AgentContext, run_agent
+    package._harness = harness
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", package)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents._harness", harness)
+    folder = command.RunFolder(tmp_path / "runs", "r1")
+    seam = command.agent_seam(folder, live=True)
+    assert seam["run_agent"] is run_agent
+    assert seam["agent_ctx"] == AgentContext(folder.path / "agents", True)
+
+
+def test_agents_on_without_the_harness_is_refused_before_any_stage(setup):
+    tmp_path, hooks, world, folder, marker, argv = setup
+    real = [a for a in argv if a != "--fake"]
+    code = command.main([*real, "--stage", "loop", "--agents", "on"])
+    assert code == command.EXIT["refused"]
+    entry = json.loads(
+        (folder / "command.jsonl").read_text(encoding="utf-8").splitlines()[-1]
+    )
+    assert "harness" in entry["refused"] and not marker.exists()
+
+
+def test_live_llm_needs_agents_on(setup):
+    tmp_path, hooks, world, folder, marker, argv = setup
+    code = command.main([*argv, "--stage", "loop", "--live-llm"], hooks=hooks)
+    assert code == command.EXIT["refused"]
