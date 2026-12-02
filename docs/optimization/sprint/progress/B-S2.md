@@ -1,5 +1,10 @@
 # B-S2 progress (agents A1, A2, A3 and their shared harness)
 
+**PAUSED on 2 December on Haochen's word** (relayed by the advising session in the early morning): no new step, no review agent, no model call until a message says resume or gives a new order. Nothing is cancelled.
+
+- Uncommitted: nothing. The working folder is clean at 886cfb3 and equal to `origin/sprint/b-s2-agents`; no background job of this stream is running.
+- Exact next step on resume: the section "Next step" below, unchanged: L0 (the one command under "L0", once the key file is in the working folder), then step 5b, the stand-in end-to-end test, once A-S1's agent hooks are pushed (A-S3's `e4_chooser` hook is on `origin/sprint/a-s3-hook`); then the brief's one review agent over the B-S2 diff.
+
 ## Working folder and branch
 
 - Machine A (not machine B), by Haochen's decision of 1 December 2026, about 22:45 (amendment 7, item 1; see "Decisions received").
