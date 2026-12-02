@@ -679,6 +679,9 @@ def check(
     for number, item in ITEMS:
         try:
             status, details = item(folder, seams, git)
+        except FileNotFoundError as error:
+            missing = Path(error.filename).name if error.filename else str(error)
+            status, details = FAIL, [f"{missing} is missing"]
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             status, details = FAIL, [f"cannot be checked: {type(error).__name__}: {error}"]
         items.append({"item": number, "name": NAMES[number], "status": status, "details": details})

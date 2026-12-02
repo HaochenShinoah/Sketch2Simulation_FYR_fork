@@ -502,6 +502,13 @@ def test_the_search_rows_and_the_session_log(tmp_path):
     assert "F2: report.md missing" in details(record.check(), 7)
 
 
+def test_a_missing_file_fails_its_item_by_name(tmp_path):
+    record = Record(tmp_path)
+    (record.search / rc.A3_FILE).unlink()  # A3 did not run
+    result = record.check()
+    assert statuses(result)[5] == "fail" and details(result, 5) == "a3_tradeoff.json is missing"
+
+
 def test_a3s_recheck_runs_on_the_stored_answer(tmp_path):
     record = Record(tmp_path)
     seen = {}
