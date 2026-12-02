@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.4 (sketch2sim\optim\agents\a4_correction.py); items 1–13 and 14.1–14.3 done; Reading 1 (c75d50c) done · 2026-12-02 21:44:50 +00:00
+State: Reading 2 · commit 02ebc53 · on item 14 of 14, file 14.5 (sketch2sim\optim\spec_loop\values_agent.py); items 1–13 and 14.1–14.4 done; Reading 1 (c75d50c) done · 2026-12-02 21:45:34 +00:00
 
 # Prompt reading, machine C
 
@@ -515,5 +515,15 @@ Last commit that changed it: b1aba99 (the same as in Reading 1)
 Read: build_user_prompt (441–453); OBJECTIVES, METRICS, MAXIMIZED, DERIVED, SPEARMAN_NOTE (59–63); A3Tables.as_prompt (151–155); SCHEMA (65–110, no descriptions). The same text as in Reading 1.
 
 Looked at, not counted: as in Reading 1 ("Objectives (minimized): ... Also reported: energy_GJ_t (minimized), purity (maximized)." is general).
+
+Verdict: no hint found
+
+#### 14.4 sketch2sim\optim\agents\a4_correction.py
+
+Last commit that changed it: ddae775 (the same as in Reading 1)
+
+Read: build_prompt (483–537); _TRIGGER_TEXT (422–433); _TRIED (435); _row_for_prompt (443–480); available_actions (305–334); MENU and RESET_MODES (62–78); SCHEMA (347–373; its one description: "why, in plain words; at most {MAX_REASON} characters"). The same text as in Reading 1.
+
+Looked at, not counted: as in Reading 1 (run control only, no process value).
 
 Verdict: no hint found
