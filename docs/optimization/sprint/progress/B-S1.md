@@ -2,14 +2,14 @@
 
 HYSYS slot free since 07:24 (UTC, 2 Dec): probe 20 ended at 07:24:05, exit 0, its HYSYS quit, the protected hashes unchanged, the marker removed.
 
-## RESUME (updated 07:54 UTC, 2 Dec)
+## RESUME (updated 07:56 UTC, 2 Dec)
 
 ```
 Machine, folder, branch, last pushed commit: A, C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s1-spec-loop-4de3e3, sprint/b-s1-spec-loop, see git log (this note's commit)
-Task of BRIEF_B-S1_builder.md in progress, and its next action: tasks 1 to 5 done; review 4's items 1 to 7 fixed (rows R4, R4-2), item 8 waits for the free rounds' wiring; stop at about 13:00 for the move to machine B; task 6 and later not before the advising session says so
+Task of BRIEF_B-S1_builder.md in progress, and its next action: tasks 1 to 5 done, probe 20 included; review 4's items 1 to 7 fixed; item 8 open until the free rounds are wired; next: the advising session's answer on task 8's stand-in half, else stop at about 13:00 for the move to machine B (task 6 there)
 HYSYS: none running
 Live calls used in the current builder run: none (no builder run yet; no live call before the key file is in this folder)
-Waiting for: nothing
+Waiting for: the advising session, whether task 8's stand-in half (column_step.py, no HYSYS) may start on machine A before 13:00
 Proposed PARTS lines not yet in PARTS.md: none
 ```
 
@@ -78,12 +78,12 @@ Checked and right, by the review: the answer-to-slot mapping and units on the cr
 
 The tasks of `BRIEF_B-S1_builder.md`, section 5, in the order of the advising session's message of 2 Dec, about 06:10:
 
-1. Task 1: done (row T1). Task 4: done (row T4).
-2. Task 3: done on stand-ins (row T3).
-3. Task 4: done (row T4).
-4. Task 2: done (rows T2 and T2-wire). It was: probe 20, only in machine A's HYSYS turn: after A-S3 or the advising session says that H1 has ended and the slot is free, with no `logs\notes_A\HYSYS_IN_USE_*.md` present, started before 12:00 and finished by 12:30. Then "HYSYS slot free since HH:MM" at the top of this note, pushed, and one line each to R-S1 (session `local_118878d0-9de3-4e69-b385-c24a4ac3ea23`) and the advising session. The command is under "HYSYS runs".
-5. Task 5: done, (a) to (j) (rows T5-c,e,f,h, T5-g,j, T5-d, T5-a,b and T5-i). Not now: task 6 or any later task, any live model call, a fork run on `images/cs4.png`.
-6. At about 13:00 this session stops: probe 20 finished or not started, no marker of B-S1's, everything pushed, the RESUME block written. A fresh session continues on machine B.
+1. Tasks 1, 3 and 4: done (rows T1, T3, T4).
+2. Task 2: done (rows T2 and T2-wire): probe 20 ran 07:23:31 to 07:24:05 UTC on machine A; the P20 registry entries, facts section 31, the `properties` read and the valve's slot are in; the molecular-weight member for A-S1 stands in the section "For A-S1".
+3. Task 5: done, (a) to (j) (rows T5-c,e,f,h, T5-g,j, T5-d, T5-a,b and T5-i); (k) is not B-S1's until the advising session names B-S1.
+4. Review 4 (section "Review 4"): items 1 to 7 fixed (rows R4, R4-2, R4-n) and four of its notes; item 8 (the free rounds) is open until they are wired, with the notes marked open.
+5. Not started, by the advising session's message: task 6 or any later task, any live model call, a fork run on `images/cs4.png`. Asked the advising session at about 07:58 UTC whether task 8's stand-in half (`spec_loop/column_step.py`, no HYSYS) may start on machine A before 13:00.
+6. At about 13:00 this session stops: no marker of B-S1's, everything pushed, the RESUME block written. A fresh session continues on machine B (section "Working folder and branch"; the resume prompt at the end of this note): task 6 there from 13:00, on Haochen's word for the fork's paid calls.
 
 ## Done
 
