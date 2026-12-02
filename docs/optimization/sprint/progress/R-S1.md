@@ -2,7 +2,7 @@
 
 ## RESUME (a fresh session, under any account, starts here)
 
-State at the last update (Wed 2 December, about 06:45 UTC): **machine A. Brief received (`BRIEF_R-S1_steps.md` and amendment 10 at `d29c419` of `origin/sprint/dec7`). Step 0 complete. Task 1 done (the map table and the first-volume rule `first_volume_inlet_rate`, waiting for the advising session's confirmation). Now: the preparation of task 3 (P1, the fork re-run: command, census, 45-minute deadline, one review agent); P1 starts in R-S1's HYSYS turn on machine A, after B-S1's probe 20 (B-S1 tells R-S1), at the latest by 12:15; task 2 on stand-ins around it; task 4 if a turn is left. No HYSYS run is open. No run folder yet.**
+State at the last update (Wed 2 December, about 06:25 UTC): **machine A. Brief received (`BRIEF_R-S1_steps.md` and amendment 10 at `d29c419` of `origin/sprint/dec7`). Step 0 complete. Task 1 done (the map table and the first-volume rule `first_volume_inlet_rate`, waiting for the advising session's confirmation). Task 3 prepared: the wrapper `p1_fork_run.py` (section "Task 3"), its stand-in tests passed, one review agent reading it now. P1 starts in R-S1's HYSYS turn on machine A, after B-S1's probe 20 (B-S1 tells R-S1), at the latest by 12:15; task 2 on stand-ins around it; task 4 if a turn is left. No HYSYS run is open. No run folder yet.**
 
 1. Where: machine A, worktree folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16`, local branch `claude/r-s1-steps-90ab16`, remote branch `sprint/r-s1-steps`; push only with `git push origin HEAD:sprint/r-s1-steps`. On machine C (from Wed 14:30) the folder is `C:\work\wt_r-s1`; the first session there makes it from machine C's main checkout: `git fetch`, then `git worktree add C:\work\wt_r-s1 -b sprint/r-s1-steps origin/sprint/r-s1-steps`. First, in the folder: `git fetch`; `git status` (clean); `git pull --ff-only`.
 2. Python: always `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`; outside the main checkout every python command runs as `$env:PYTHONPATH = '<your folder>'; <command>` in one command line (RULES.md section 6). Drivers write `sketch2sim.__file__` and their folder's commit into their record at their start.
@@ -25,11 +25,12 @@ State at the last update (Wed 2 December, about 06:45 UTC): **machine A. Brief r
 | 0 | Branch cut at `0a39ad4`; this note with the RESUME block. | none (no code) | `d2b6219` |
 | P1 to P4 | Preparation before the brief, reading only: what was read; the map of D1's steps (a) to (d); a proposed interface (superseded where the brief and STRUCTURE.md name things); the fork command (not run). Sections "Preparation 1" to "Preparation 4" below. | none (no code) | `537470c`, `79cb599`, `8c8c5fb`, `73e8791` |
 | 0b | The brief recorded under "Decisions received"; the sections "Tries", "Knowledge used" and "Proposed PARTS lines" added. | none (no code) | `c79daa5` |
-| T1 | Task 1: the map of D1's typed steps as a table with registry ids; the answers on `BED_SET_HANDLES`, the law's read-back and `rate_basis` with the void fraction; the first-volume rule `first_volume_inlet_rate` (for the advising session to confirm). Section "Task 1". | none (no code) | (this commit) |
+| T1 | Task 1: the map of D1's typed steps as a table with registry ids; the answers on `BED_SET_HANDLES`, the law's read-back and `rate_basis` with the void fraction; the first-volume rule `first_volume_inlet_rate` (for the advising session to confirm). Section "Task 1". | none (no code) | `beca43e` |
+| T3a | Task 3 prepared: the wrapper of the fork re-run, its exact invocation, six stand-in cases passed; one review agent started. Section "Task 3". | six stand-in cases of the wrapper (no HYSYS, no model call) | (this commit) |
 
 ## Next step
 
-1. Task 3, preparation: the exact command sequence (environment, census before and after, 45-minute deadline that ends only the pipeline's process tree, the protected hashes, the marker), reviewed by one review agent. Then wait for B-S1's word that probe 20 has ended (or no marker and both waiting: R-S1 first); start at the latest by 12:15; a run that cannot end by 13:00 does not start.
+1. Task 3: the review agent's findings (fix once); then wait for B-S1's word that probe 20 has ended (or no marker and both waiting: R-S1 first); start at the latest by 12:15; a run that cannot end by 13:00 does not start.
 2. Task 2 on stand-ins around the run (`reaction_step.py`, `step_defaults.csv`, tests); the function signatures in this note by 13:00 for B-S1.
 3. Task 4 (probe 22, D0 on the P1 build with the hand block) only if a HYSYS turn is left before 13:00.
 
@@ -104,6 +105,24 @@ Answers to the brief's questions:
 5. A bed whose inlet is not yet known (it lies after another bed) takes the V0 of the bed before it; its own V0 is computed again once the beds before it are sized, and starts its trial bracket.
 6. Named stops (with a question; never a guess): an inlet value that reads unknown (-32767); no reaction with F_j > 0 and r_j > 0; a unit of k0 or E that no named rule converts; a law per catalyst mass or per void volume (no rule yet: the step keeps HYSYS's void fraction, reads it and logs it, and takes the volume as the bed volume).
 7. Use: the labelled fallback when the builder agent gives no first volume for a bed (`source` `rule`, `ref` `first_volume_inlet_rate`), and the start of each bed's trial bracket; the bed's length is then V0 / (pi/4 D^2 N) with D and N as written or read.
+
+## Task 3: P1, the fork re-run (prepared; not run)
+
+The wrapper: `p1_fork_run.py`, kept outside the repository (scratch; no file of R-S1's row fits it) and copied by itself into the run folder at the start, so the run folder holds the exact code that ran. SHA-256 before the review: `36b07698976f2a864587e73ee6d56d5a598b442375b36fa2d197e29c66cc4a25`. What it does, in order: refuses (exit 2, nothing started) when a marker `HYSYS_IN_USE_*.md` stands in `logs
+otes_A`, when the run folder exists, when the image is missing, when the census (`sketch2sim.optim.hysys.processes.census` over `WindowsProcessTable`) lists a running or unreadable AspenHysys.exe or fails, or when a protected hash differs; makes `<run folder>ork\outputs` and `fork\logs`; checks that `sketch2sim` resolves under the main checkout with the run's environment; records the main checkout's commit, `git status --porcelain` and `git diff --stat HEAD` of the fork's files; writes the marker; starts the pipeline as a child process from the main checkout with `S2S_HYSYS_KEEP_OPEN=0`, `S2S_STRICT_CONNECTIONS=1`, `S2S_HSC_DIR=<run folder>ork\outputs`, `PYTHONPATH=C:\work\Sketch2Simulation_FYR_fork`, stdout and stderr to `pipeline.out.txt` and `pipeline.err.txt`; waits at most 45 minutes, then ends only the pipeline's process tree (`taskkill /T /F /PID <its pid>`; HYSYS started through COM is not in that tree); takes the census again; hashes the protected files again; removes the marker only when no new AspenHysys.exe runs and the hashes are equal (else it keeps the marker: exit 9 or 5); writes `p1_record.json` (command, environment, commit, status, image hash, census before and after, start and end UTC, exit code, the output tails), `forkork_input.json` (`format` `s2s-fork-input-1`, `image` with `path` and `sha256`, `command`, `code_commit`, `start_utc`, `end_utc`, `exit_code`, `written_by` `hand`) and `files_sha256.json` (every file of the run folder, for Haochen's copies). Exit codes: 0, 1 (pipeline exit not 0), 2, 5, 9, 11 (deadline).
+
+The invocation (one PowerShell line; `<stamp>` the UTC start, for example `20261202T093000Z`; run in the background):
+
+```powershell
+$env:PYTHONPATH = 'C:\work\Sketch2Simulation_FYR_fork'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe <scratch>\p1\p1_fork_run.py --root C:\work\Sketch2Simulation_FYR_fork --run-folder C:\work\Sketch2Simulation_FYR_forkuns\cs4_r-s1_fork_<stamp> --marker C:\work\Sketch2Simulation_FYR_fork\logs
+otes_A\HYSYS_IN_USE_R-S1.md --image C:\work\Sketch2Simulation_FYR_fork\images\cs4.png --deadline-min 45 --protected <probe11 path>=<its expected SHA-256> <probe16 path>=<its expected SHA-256>
+```
+
+(the two protected files are `tools\hysys_probesesults\probe11_cs4_oracle.hsc` and `probe16_cs4_oracle.hsc` under the main checkout, with the expected hashes of RULES.md section 5).
+
+Stand-in tests (Wed 06:20, `--stand-in-child` instead of the pipeline, run folder and marker in a scratch folder, the main checkout as root; no HYSYS, no model call): a child that exits 0 gives 0 and removes the marker; a child that exits 3 gives 1, with `exit_code` 3 in `fork_input.json`; a child that sleeps past a 3-second deadline gives 11, and `taskkill /T` ended the venv launcher and its child; an existing run folder, a wrong protected hash, or another marker file give 2 before anything starts. The first try of the tests found a fault, fixed before the second: the wrapper counted another stream's running HYSYS (A-S1's search, listed by the census) as "left behind". Now only an AspenHysys.exe that the first census did not list counts; in the real run the first census must list none running.
+
+At 06:20 the census listed three AspenHysys.exe and the marker `HYSYS_IN_USE_A-S1.md` stood: A-S1's search holds machine A's HYSYS, as planned.
 
 ## Preparation 1: what was read (2 December, about 03:55 to 04:00; at commit `0a39ad4`)
 
