@@ -1157,9 +1157,11 @@ def test_an_unsized_point_is_a_failed_point_and_is_reported(tmp_path, arm):
     engine = StandInEngine(unsized=lambda call: call == 4)  # one point of twelve
     code = case.run(arm=arm, engine=engine)
     if arm == "engine":
-        # KNOWN GAP (progress note, Requests): the search runs through, but F1 replays
-        # the Morris report from E1's raw ledger, where the point is converged, while
-        # the engine saw it failed; F1 refuses and the launcher says so with exit 9.
+        # Without E1's own marking (A-S2's 04d7967 marks only for its screening engine,
+        # not for this stand-in engine) the search runs through, but F1 replays the
+        # Morris report from E1's raw ledger, where the point is converged, while the
+        # engine saw it failed; F1 refuses and the launcher says so with exit 9. With
+        # E1's marking F1 passes: the next test.
         assert code == 9 and "Morris report differs" in case.line()["front"]["error"]
     else:
         assert code == 0, case.output
@@ -1175,6 +1177,37 @@ def test_an_unsized_point_is_a_failed_point_and_is_reported(tmp_path, arm):
     summary = case.summary()
     assert summary["sizing_failed"] == 1 and summary["exit"] == code
     assert summary["sizing_failed_share"] == pytest.approx(1 / summary["rows"])
+
+
+@pytest.mark.skipif(
+    not hasattr(rs.e1.Evaluator, "_sizing_outcome"),
+    reason="A-S2's E1 marking (04d7967) is not on this tree: it is on int-e1-1 and after merge 1",
+)
+def test_with_e1s_marking_f1_replays_a_sizing_failure_inside_the_morris_rows(tmp_path, monkeypatch):
+    """Amendment 6, the list "A-S2", item 3: the check A-S1 runs on the merged tree. E1's
+    rule-4 marking runs for A-S2's screening engine only; here it is switched on for the
+    stand-in engine, so that E1 itself stores the unsized point as failed."""
+    real_init = rs.e1.Evaluator.__init__
+
+    def init(self, *args, **kwargs):
+        real_init(self, *args, **kwargs)
+        self._screening = True  # as E1 sets it for A-S2's screening MetricsEngine
+
+    monkeypatch.setattr(rs.e1.Evaluator, "__init__", init)
+    case = Case(tmp_path, budget=12)
+    engine = StandInEngine(unsized=lambda call: call == 4)  # inside the Morris rows
+    code = case.run(arm="engine", engine=engine)
+    assert code == 0, case.output
+    rows = case.rows()
+    [failed] = [r for r in rows if r["gate"].get("failure_label") == "sizing_failed"]
+    assert failed["origin"] == "screening" and failed["gate"]["status"] == "failed"
+    reasons = failed["gate"]["sizing_failure"]["reasons"]
+    assert "missing: E-102: area: a SYNTHETIC sizing gap" in reasons
+    summary = case.summary()
+    assert summary["front"]["verification"] is not None and "error" not in summary["front"]
+    assert summary["sizing_failed"] == 1
+    line = {p["eval_id"]: p for p in case.paper()}[failed["eval_id"]]
+    assert line["failure_class"] == "sizing_failed" and line["failure_reasons"] == reasons
 
 
 def test_the_engine_view_keeps_e1s_row_and_adds_the_reasons():
