@@ -156,7 +156,7 @@ _TOKEN = re.compile(r"^([A-Za-z]+)(?:\^|\*\*)?(-?\d+(?:\.\d+)?)?$")
 def _dimensions(unit: str) -> tuple[tuple[float, float, float, float], float]:
     """A unit text as exponents of (amount, length, time, pressure) and the factor to
     (kmol, m, s, kPa). Raises ReactionStepError for a part no rule knows."""
-    text = unit.replace("·", " ").replace("*", " ").replace("(", " ").replace(")", " ")
+    text = unit.replace("**", "^").replace("·", " ").replace("*", " ").replace("(", " ").replace(")", " ")
     text = text.replace(" ^", "^").replace("^ ", "^")
     num, _, den = text.partition("/")
     dims = [0.0, 0.0, 0.0, 0.0]
@@ -486,23 +486,83 @@ def _known(value: Any) -> float | None:
     return None if number == SENTINEL or not math.isfinite(number) else number
 
 
+_SERVER_GONE = frozenset({-2147023170, -2147023174, -2147417848})
+"""RPC_S_CALL_FAILED, RPC_S_SERVER_UNAVAILABLE, RPC_E_DISCONNECTED: the server is gone."""
+
+
+def _server_gone(error: BaseException) -> bool:
+    info = getattr(error, "excepinfo", None)
+    scode = info[5] if isinstance(info, tuple) and len(info) > 5 else None
+    return getattr(error, "hresult", None) in _SERVER_GONE or scode in _SERVER_GONE
+
+
 class _Steps:
-    """The step's calls, each through ``block.call`` with its registry id."""
+    """The step's calls, each through ``block.call`` with its registry id; the solver held and released only through
+    the block; the state that an error must undo (an open basis change, a held solver) is tracked here."""
 
     def __init__(self, block: Any) -> None:
         self.block = block
         self.case = block.case
+        self.held = False
+        self.in_change = False
+        self.bm: Any = None
+        self.writes = 0
 
     def call(self, label: str, fn: Callable[[], Any], **record: Any) -> Any:
         return self.block.call(label, fn, {"step": STEP, **record})
 
-    def put(self, obj: Any, kind: str, member: str, value: Any, **record: Any) -> Any:
-        self.call(f"{kind}.{member}.put", lambda: setattr(obj, member, value), value=value, **record)
+    def put(self, obj: Any, kind: str, member: str, value: Any, *, source: str, ref: str, unit: str = "",
+            label: str | None = None, **record: Any) -> Any:
+        self.writes += 1
+        self.call(label or f"{kind}.{member}.put", lambda: setattr(obj, member, value), object_kind=kind,
+                  member=member, access="put", value=value, unit=unit, source=source, ref=ref, **record)
         back = self.call(f"{kind}.{member}.get", lambda: getattr(obj, member), **record)
         back = tuple(back) if isinstance(back, list | tuple) else back
         if not _same(back, value):
             raise ReactionStepError(f"{record.get('name', kind)}.{member}: read back {back!r} after {value!r}")
         return back
+
+    def hold(self) -> None:
+        self.block.hold()
+        self.held = True
+
+    def release(self) -> Any:
+        timing = self.block.release()
+        self.held = False
+        return timing
+
+    def managers(self) -> tuple[Any, Any, Any]:
+        """Fresh handles: the basis manager, the reaction package manager, the fluid package."""
+        bm = self.call("simulation_case.BasisManager.get", lambda: self.case.BasisManager)
+        rpm = self.call("simulation_case.BasisManager.ReactionPackageManager.get", lambda: bm.ReactionPackageManager)
+        package = self.call("basis_manager.FluidPackages.Item.get", lambda: bm.FluidPackages.Item(0))
+        self.bm = bm
+        return bm, rpm, package
+
+    def start_change(self, bm: Any) -> None:
+        self.call("basis_manager.StartBasisChange.call", lambda: bm.StartBasisChange())
+        self.in_change = True
+
+    def end_change(self, bm: Any) -> None:
+        self.call("basis_manager.EndBasisChange.call", lambda: bm.EndBasisChange())
+        self.in_change = False
+
+    def undo(self) -> dict[str, Any]:
+        """After an error: end an open basis change and release a held solver; says what happened."""
+        done: dict[str, Any] = {}
+        if self.in_change and self.bm is not None:
+            try:
+                self.end_change(self.bm)
+                done["basis_change_ended"] = True
+            except Exception as error:  # noqa: BLE001
+                done["basis_change_ended"] = f"{type(error).__name__}: {error}"
+        if self.held:
+            try:
+                self.release()
+                done["released"] = True
+            except Exception as error:  # noqa: BLE001
+                done["released"] = f"{type(error).__name__}: {error}"
+        return done
 
     def operation(self, name: str) -> Any:
         fs = self.call("simulation_case.Flowsheet.get", lambda: self.case.Flowsheet)
@@ -541,24 +601,30 @@ def run(
     defaults: Mapping[str, Mapping[str, str]] | None = None,
     clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, Any]:
-    """The step (STRUCTURE.md section 8). Returns the record of STRUCTURE.md 4.6 (``step``,
-    ``params``, ``result``, ``ok``, ``seconds``, ``error``); the caller writes it."""
+    """The step (STRUCTURE.md section 8). Returns the record of STRUCTURE.md 4.6 (``step``, ``params``, ``result``,
+    ``ok``, ``seconds``, ``error``); the caller writes it. After an error the step ends an open basis change and
+    releases a held solver; ``error.case_changed`` says that the case holds writes of the step (reset it to the
+    checkpoint), and ``error.fatal`` that the case cannot be used (HYSYS gone, or the undo failed)."""
     begun = clock()
     record: dict[str, Any] = {"step": STEP, "params": dict(params), "result": None, "ok": False, "seconds": 0.0, "error": None}
     rows = load_defaults() if defaults is None else defaults
     problems = check_params(params, d0_record, reactions, defaults=rows)
     if problems:
-        record["error"] = {"class": "refused", "problems": problems}
+        record["error"] = {"class": "refused", "problems": problems, "fatal": False, "case_changed": False}
         record["seconds"] = round(clock() - begun, 6)
         return record
+    io = _Steps(block)
     try:
-        record["result"] = _execute(_Steps(block), d0_record, reactions, params, limits, rows)
+        record["result"] = _execute(io, d0_record, reactions, params, limits, rows)
         record["ok"] = bool(record["result"]["met"])
-    except ReactionStepError as error:
-        record["error"] = {"class": "stop", "problems": list(error.problems)}
-    except Exception as error:  # noqa: BLE001 - a COM error ends the step; the caller decides
-        fatal = any(c.__name__ in SESSION_ERRORS for c in type(error).__mro__)
-        record["error"] = {"class": type(error).__name__, "text": str(error), "fatal": fatal}
+    except Exception as error:  # noqa: BLE001 - recorded; the caller decides
+        gone = _server_gone(error) or any(c.__name__ in SESSION_ERRORS for c in type(error).__mro__)
+        undo = {} if gone else io.undo()
+        if isinstance(error, ReactionStepError):
+            record["error"] = {"class": "stop", "problems": list(error.problems)}
+        else:
+            record["error"] = {"class": type(error).__name__, "text": str(error)}
+        record["error"].update(fatal=gone or any(v is not True for v in undo.values()), undo=undo, case_changed=io.writes > 0)
     record["seconds"] = round(clock() - begun, 6)
     return record
 
@@ -580,12 +646,16 @@ def _execute(
     target = _target(limits, unit_id)
     density = any(law.basis == "concentration" for law in laws)
     # 1. the start reads, solver free
-    bm = io.call("simulation_case.BasisManager.get", lambda: io.case.BasisManager)
-    rpm = io.call("simulation_case.BasisManager.ReactionPackageManager.get", lambda: bm.ReactionPackageManager)
-    package = io.call("basis_manager.FluidPackages.Item.get", lambda: bm.FluidPackages.Item(0))
-    present = _names(io.call("reaction_package_manager.ReactionSets.Names.get", lambda: rpm.ReactionSets.Names))
-    if set_name in present:
+    bm, rpm, package = io.managers()
+    components = _names(io.call("fluid_package.Components.Names.get", lambda: package.Components.Names))
+    if components != order:
+        raise ReactionStepError(f"the package lists the components {components}, not the D0 record's order {order}")
+    if set_name in _names(io.call("reaction_package_manager.ReactionSets.Names.get", lambda: rpm.ReactionSets.Names)):
         raise ReactionStepError(f"the case already holds a reaction set named {set_name!r}")
+    present = _names(io.call("reaction_package_manager.Reactions.Names.get", lambda: rpm.Reactions.Names))
+    clash = [law.reaction for law in laws if law.reaction in present]
+    if clash:
+        raise ReactionStepError(f"the case already holds reactions named {clash}")
     held = {}
     for bed in beds:
         op = io.operation(bed.name)
@@ -600,31 +670,29 @@ def _execute(
             raise ReactionStepError(f"{bed.name}: the void fraction reads {held[bed.name]['void_fraction']!r}, not 1: the law's volume is not the bed's")
         wanted = (bed_params.get(bed.name) or {}).get("segments")
         if wanted is not None and not _same(held[bed.name]["segments"], wanted):
-            io.call("pfr.NumberOfSegments.put", lambda op=op, w=wanted: setattr(op, "NumberOfSegments", int(w)), name=bed.name, value=int(wanted))
+            io.put(op, "pfr", "NumberOfSegments", int(wanted), source="llm", ref=f"params.beds.{bed.name}.segments", name=bed.name)
             io.block.wait_idle()
-            if not _same(io.call("pfr.NumberOfSegments.get", lambda op=op: op.NumberOfSegments, name=bed.name), wanted):
-                raise ReactionStepError(f"{bed.name}.NumberOfSegments: not read back")
     first = _first_volumes(io, laws, beds, bed_params, order, density)
     # 2. the reaction set, one basis change under the hold
-    io.block.hold()
-    io.call("basis_manager.StartBasisChange.call", bm.StartBasisChange)
+    io.hold()
+    io.start_change(bm)
     rset = io.call("reaction_package_manager.ReactionSets.Add.call", lambda: rpm.ReactionSets.Add(set_name), name=set_name)
-    handles = {}
     for law in laws:
+        sheet = f"reactions.json:{law.reaction}"
         rxn = io.call("reaction_package_manager.Reactions.Add.call", lambda law=law: rpm.Reactions.Add(law.reaction, "kineticrxn"), name=law.reaction)
-        handles[law.reaction] = rxn
         for species in law.reactants:
             io.call("kinetic_reaction.Reactants.Add.call", lambda s=species: rxn.Reactants.Add(s), name=species)
         for member in LAW_MEMBERS[:3]:
-            io.put(rxn, "kinetic_reaction", member, law.written()[member], name=law.reaction)
+            io.put(rxn, "kinetic_reaction", member, law.written()[member], source="answer", ref=sheet, name=law.reaction)
         io.call("reaction_set.ActiveReactions.Add.call", lambda law=law: rset.ActiveReactions.Add(law.reaction), name=law.reaction)
         if law.reaction not in _names(io.call("reaction_set.ActiveReactions.Names.get", lambda: rset.ActiveReactions.Names)):
             raise ReactionStepError(f"{law.reaction}: not active after ActiveReactions.Add")
         for member in LAW_MEMBERS[1:3]:
             again = io.call(f"kinetic_reaction.{member}.get", lambda m=member: getattr(rxn, m), name=law.reaction)
             if not _same(tuple(again or ()), law.written()[member]):
-                io.put(rxn, "kinetic_reaction", member, law.written()[member], name=law.reaction)
-        io.put(rxn, "kinetic_reaction", "Basis", law.basis_code, name=law.reaction)
+                io.put(rxn, "kinetic_reaction", member, law.written()[member], source="answer", ref=sheet, name=law.reaction)
+        io.put(rxn, "kinetic_reaction", "Basis", law.basis_code, source="rule", ref="basis_from_the_unit_of_k0",
+               label="kinetic_reaction.Basis.put" if law.basis_code == 2 else "kinetic_reaction.Basis.put.2", name=law.reaction)
         units = (
             str(io.call("kinetic_reaction.BasisUnits.get", lambda: rxn.BasisUnits, name=law.reaction)),
             str(io.call("kinetic_reaction.RateUnits.get", lambda: rxn.RateUnits, name=law.reaction)),
@@ -632,35 +700,56 @@ def _execute(
         if units != (law.basis_units, law.rate_units):
             raise ReactionStepError(f"{law.reaction}: BasisUnits and RateUnits read {units}, not {(law.basis_units, law.rate_units)}")
         for member, value in law.arrhenius():
-            io.put(rxn, "kinetic_reaction", member, value, name=law.reaction)
-        io.put(rxn, "kinetic_reaction", "ReactionPhase", law.phase, name=law.reaction)
+            io.put(rxn, "kinetic_reaction", member, value, source="answer", ref=sheet, name=law.reaction)
+        io.put(rxn, "kinetic_reaction", "ReactionPhase", law.phase, source="rule", ref="gas_phase_from_the_regime", name=law.reaction)
     io.call("reaction_set.AssociateFluidPackage.call", lambda: rset.AssociateFluidPackage(package), name=set_name)
-    io.call("basis_manager.EndBasisChange.call", bm.EndBasisChange)
+    io.end_change(bm)
+    bm, rpm, package = io.managers()  # fresh handles after EndBasisChange
     for label, fn in (
         ("fluid_package.ReactionPackage.ReactionSets.Names.get", lambda: package.ReactionPackage.ReactionSets.Names),
         ("reaction_package_manager.ReactionSets.Names.get", lambda: rpm.ReactionSets.Names),
     ):
         if set_name not in _names(io.call(label, fn)):
             raise ReactionStepError(f"after EndBasisChange the set {set_name!r} is not listed ({label})")
-    # 3. every bed: the set through the Add handle, then its geometry, still held
+    # 3. every bed, still held: its geometry, then the set through the Add handle (D1's order)
     geometry = {}
     for bed in beds:
         op = io.operation(bed.name)
-        io.call("pfr.ReactionSet.put", lambda op=op: setattr(op, "ReactionSet", rset), name=bed.name)
+        given = (bed_params.get(bed.name) or {}).get("volume_m3") is not None
+        geometry[bed.name] = _geometry(io, op, bed, bed_params.get(bed.name) or {}, held[bed.name], first[bed.name], given)
+        io.writes += 1
+        io.call("pfr.ReactionSet.put", lambda op=op: setattr(op, "ReactionSet", rset), object_kind="pfr", member="ReactionSet",
+                access="put", value=set_name, unit="", source="repair", ref="reaction_set_attach", name=bed.name)
         ref = io.call("pfr.ReactionSet.get", lambda op=op: op.ReactionSet, name=bed.name)
         if str(io.call("reaction_set.name.get", lambda: ref.name, name=bed.name)) != set_name:
             raise ReactionStepError(f"{bed.name}: the reaction set does not read back")
-        geometry[bed.name] = _geometry(io, op, bed, bed_params.get(bed.name) or {}, held[bed.name], first[bed.name])
-    timing = io.block.release()
-    # 4. the law through a fresh handle after the first release (the reading that decides)
+    timing = io.release()
+    # 4. after the first release, through fresh handles: the law, its reactants, base component and units, each bed's set
+    bm, rpm, package = io.managers()
     after = {}
     for law in laws:
         fresh = io.call("reaction_package_manager.Reactions.Item.get", lambda law=law: rpm.Reactions.Item(law.reaction), name=law.reaction)
         seen = {m: io.call(f"kinetic_reaction.{m}.get", lambda m=m: getattr(fresh, m), name=law.reaction) for m in LAW_MEMBERS}
         wrong = [m for m, v in seen.items() if not _same(tuple(v) if isinstance(v, list | tuple) else v, law.written()[m])]
+        reactants = _names(io.call("kinetic_reaction.Reactants.Names.get", lambda: fresh.Reactants.Names, name=law.reaction))
+        base = str(io.call("kinetic_reaction.BaseComponent.get", lambda: fresh.BaseComponent, name=law.reaction))
+        units = (str(io.call("kinetic_reaction.BasisUnits.get", lambda: fresh.BasisUnits, name=law.reaction)),
+                 str(io.call("kinetic_reaction.RateUnits.get", lambda: fresh.RateUnits, name=law.reaction)))
+        if reactants != list(law.reactants):
+            wrong.append(f"Reactants {reactants}")
+        if base != law.base:
+            wrong.append(f"BaseComponent {base!r}")
+        if units != (law.basis_units, law.rate_units):
+            wrong.append(f"units {units}")
         if wrong:
             raise ReactionStepError(f"{law.reaction}: after the release {wrong} do not read as written")
-        after[law.reaction] = {m: (list(v) if isinstance(v, list | tuple) else v) for m, v in seen.items()}
+        after[law.reaction] = {**{m: (list(v) if isinstance(v, list | tuple) else v) for m, v in seen.items()},
+                               "Reactants": reactants, "BaseComponent": base}
+    for bed in beds:
+        op = io.operation(bed.name)
+        ref = io.call("pfr.ReactionSet.get", lambda op=op: op.ReactionSet, name=bed.name)
+        if str(io.call("reaction_set.name.get", lambda: ref.name, name=bed.name)) != set_name:
+            raise ReactionStepError(f"{bed.name}: after the release its reaction set does not read {set_name!r}")
     # 5. each bed sized by trial in flow order
     results = []
     for i, bed in enumerate(beds):
@@ -669,7 +758,7 @@ def _execute(
             if inlet["known"]:
                 first[bed.name] = first_volume(laws, inlet)
                 geometry[bed.name] = _rewrite_volume(io, bed, geometry[bed.name], first[bed.name])
-        results.append(_size(io, bed, laws, order, density, geometry[bed.name], target, tol, budget))
+        results.append(_size(io, bed, laws, order, density, geometry[bed.name], target, tol, budget, held[bed.name]))
     return {
         "set_name": set_name,
         "reactions": [asdict(law) for law in laws],
@@ -677,7 +766,7 @@ def _execute(
         "first_release": timing,
         "target": None if target is None else asdict(target),
         "beds": results,
-        "met": all(r["solved"] and r["met"] for r in results),
+        "met": all(r["met"] for r in results),
     }
 
 
@@ -709,28 +798,30 @@ def _first_volumes(io: _Steps, laws, beds, bed_params, order, density) -> dict[s
     return out
 
 
-def _geometry(io: _Steps, op: Any, bed: Bed, values: Mapping[str, Any], held: Mapping[str, Any], volume: float) -> dict[str, Any]:
-    for key, member in (("pressure_drop_kPa", "PressureDropValue"), ("diameter_m", "TubeDiameterValue")):
+def _geometry(io: _Steps, op: Any, bed: Bed, values: Mapping[str, Any], held: Mapping[str, Any], volume: float,
+              given: bool) -> dict[str, Any]:
+    for key, member, unit in (("pressure_drop_kPa", "PressureDropValue", "kPa"), ("diameter_m", "TubeDiameterValue", "m")):
         if values.get(key) is not None:
-            io.put(op, "pfr", member, float(values[key]), name=bed.name)
+            io.put(op, "pfr", member, float(values[key]), source="llm", ref=f"params.beds.{bed.name}.{key}", unit=unit, name=bed.name)
     diameter = float(values["diameter_m"]) if values.get("diameter_m") is not None else _known(held["diameter_m"])
     tubes = _known(held["tubes"])
     if diameter is None or not diameter > 0 or tubes is None or tubes < 1 or tubes != int(tubes):
         raise ReactionStepError(f"{bed.name}: diameter {held['diameter_m']!r} or tube count {held['tubes']!r} does not allow a length")
     area = math.pi / 4.0 * diameter**2 * tubes
-    io.put(op, "pfr", "TubeLengthValue", volume / area, name=bed.name)
+    source, ref = ("llm", f"params.beds.{bed.name}.volume_m3") if given else ("rule", FIRST_VOLUME_RULE)
+    io.put(op, "pfr", "TubeLengthValue", volume / area, source=source, ref=ref, unit="m", name=bed.name)
     return {"diameter_m": diameter, "tubes": int(tubes), "area_m2": area, "length_m": volume / area}
 
 
 def _rewrite_volume(io: _Steps, bed: Bed, geom: dict[str, Any], volume: float) -> dict[str, Any]:
     op = io.operation(bed.name)
-    io.block.hold()
-    io.put(op, "pfr", "TubeLengthValue", volume / geom["area_m2"], name=bed.name)
-    io.block.release()
+    io.hold()
+    io.put(op, "pfr", "TubeLengthValue", volume / geom["area_m2"], source="rule", ref=FIRST_VOLUME_RULE, unit="m", name=bed.name)
+    io.release()
     return {**geom, "length_m": volume / geom["area_m2"]}
 
 
-def _read_bed(io: _Steps, bed: Bed, order, density) -> dict[str, Any]:
+def _read_bed(io: _Steps, bed: Bed, order) -> dict[str, Any]:
     inlet = io.state(bed.inlet, order, False)
     outlet = io.state(bed.outlet, order, False)
     s = io.stream(bed.outlet)
@@ -738,18 +829,20 @@ def _read_bed(io: _Steps, bed: Bed, order, density) -> dict[str, Any]:
     return {"inlet": inlet, "outlet": outlet, "known": known and outlet["known"] and inlet["known"]}
 
 
-def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None, tol: float, budget: int) -> dict[str, Any]:
+def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None, tol: float, budget: int,
+          held: Mapping[str, Any]) -> dict[str, Any]:
     op = io.operation(bed.name)
     trials: list[dict[str, Any]] = []
+    sign = 1.0 if target is None or target.bound == "max" else -1.0
 
     def trial(length: float | None) -> float | None:
         if length is not None:
-            io.block.hold()
-            io.put(op, "pfr", "TubeLengthValue", length, name=bed.name)
-            io.block.release()
-        read = _read_bed(io, bed, order, density)
-        current = io.call("pfr.TubeLengthValue.get", lambda: op.TubeLengthValue, name=bed.name)
-        row = {"length_m": _known(current), "volume_m3": None if _known(current) is None else _known(current) * geom["area_m2"],
+            io.hold()
+            io.put(op, "pfr", "TubeLengthValue", length, source="rule", ref="bed_sizing_by_trial", unit="m", name=bed.name)
+            io.release()
+        read = _read_bed(io, bed, order)
+        current = _known(io.call("pfr.TubeLengthValue.get", lambda: op.TubeLengthValue, name=bed.name))
+        row = {"length_m": current, "volume_m3": None if current is None else current * geom["area_m2"],
                "outlet_temperature_C": read["outlet"]["T_C"], "known": read["known"]}
         base = laws[0].base
         if read["known"] and read["inlet"]["flows"].get(base):
@@ -757,7 +850,6 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         trials.append(row)
         if not read["known"] or target is None:
             return None
-        sign = 1.0 if target.bound == "max" else -1.0
         return sign * (read["outlet"]["T_C"] - (target.value - sign * tol))
 
     f0 = trial(None)
@@ -765,15 +857,15 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         _search(trial, geom["length_m"], f0, tol, budget)
     usable = [t for t in trials if t["known"]]
     if target is not None and usable:
-        sign = 1.0 if target.bound == "max" else -1.0
         inside = [t for t in usable if sign * (t["outlet_temperature_C"] - target.value) <= 0]
         best = max(inside, key=lambda t: sign * t["outlet_temperature_C"]) if inside else None
-        if best is not None and best is not usable[-1]:
+        if best is not None and best is not trials[-1]:
             trial(best["length_m"])
     last = trials[-1]
     solved = bool(last["known"])
-    met = solved and (target is None or (
-        (1.0 if target.bound == "max" else -1.0) * (last["outlet_temperature_C"] - target.value) <= 0
+    reacted = (last.get("conversion") or 0.0) > 0.0
+    met = solved and reacted and (target is None or (
+        sign * (last["outlet_temperature_C"] - target.value) <= 0
         and abs(last["outlet_temperature_C"] - target.value) <= 2 * tol))
     tubes = _known(io.call("pfr.NumberOfTubes.get", lambda: op.NumberOfTubes, name=bed.name))
     diameter = _known(io.call("pfr.TubeDiameterValue.get", lambda: op.TubeDiameterValue, name=bed.name))
@@ -785,43 +877,57 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         "volume_m3": volume, "diameter_m": diameter, "tubes": tubes, "void_fraction": void,
         "outlet_temperature_C": last["outlet_temperature_C"], "conversion": last.get("conversion"),
         "first_volume_m3": geom["length_m"] * geom["area_m2"], "trials": trials,
+        "hysys_read_at_start": {k: (v if isinstance(v, int | float | str) or v is None else str(v)) for k, v in held.items()},
     }
 
 
 def _search(trial: Callable[[float | None], float | None], start: float, f_start: float, tol: float, budget: int) -> None:
-    """Bracket from the start length by doubling or halving, then the Illinois rule; a
-    trial whose exit reads unknown is bisected back towards the last known length."""
-    lo, f_lo = start, f_start
+    """f < 0: the exit is short of its target, and a longer bed moves it closer. Bracket from the start length by
+    doubling or halving (a length that read unknown bounds the next step; two steps in a row that move the exit away
+    from its target end the search: the limit lies on the other side); then the Illinois rule, its stop test on the
+    true value of the last trial; a trial that reads unknown inside the bracket is bisected towards the known end."""
+    lo, f_lo, used = start, f_start, 0
     hi, f_hi = None, None
-    used = 0
     step = 2.0 if f_lo < 0 else 0.5
+    cap = None
+    away = 0
     while used < budget and abs(f_lo) > tol:
         x = lo * step
+        if cap is not None and (x >= cap if step > 1 else x <= cap):
+            x = (lo + cap) / 2.0
         f = trial(x)
         used += 1
         if f is None:
-            step = math.sqrt(step)
+            cap = x
             continue
         if (f < 0) == (f_lo < 0):
+            away = away + 1 if abs(f) >= abs(f_lo) else 0
             lo, f_lo = x, f
+            if away >= 2:
+                return
             continue
         hi, f_hi = x, f
         break
-    side = 0
-    while hi is not None and used < budget and min(abs(f_lo), abs(f_hi)) > tol:
-        x = (lo * f_hi - hi * f_lo) / (f_hi - f_lo)
+    g_lo, g_hi, side = f_lo, f_hi, 0
+    while hi is not None and used < budget:
+        x = (lo * g_hi - hi * g_lo) / (g_hi - g_lo)
         f = trial(x)
         used += 1
         if f is None:
-            hi, f_hi = (lo + hi) / 2.0, f_hi
-            continue
-        if (f < 0) == (f_hi < 0):
-            hi, f_hi = x, f
+            x = (lo + x) / 2.0
+            f = trial(x)
+            used += 1
+            if f is None:
+                return
+        if abs(f) <= tol:
+            return
+        if (f < 0) == (g_hi < 0):
+            hi, g_hi = x, f
             if side == 1:
-                f_lo /= 2.0
+                g_lo /= 2.0
             side = 1
         else:
-            lo, f_lo = x, f
+            lo, g_lo = x, f
             if side == -1:
-                f_hi /= 2.0
+                g_hi /= 2.0
             side = -1

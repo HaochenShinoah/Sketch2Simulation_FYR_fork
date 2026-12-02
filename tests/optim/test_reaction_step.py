@@ -229,3 +229,67 @@ def test_b_no_cs4_token_on_the_code_path() -> None:
                     mentions.append(f"{module.relative_to(h.ROOT)}:{n}")
     print("docstring or comment mentions in imported modules:", len(mentions), mentions[:20])
     assert hits == []
+
+
+# -- the review of 2 Dec (before the first HYSYS use): the state after an error, the entry checks, the search --------------
+
+
+def test_an_error_after_the_hold_ends_the_basis_change_and_releases(monkeypatch) -> None:
+    monkeypatch.setattr(h.KineticReaction, "RateUnits", property(lambda self: "other-units"))
+    hysys = h.fake(ONE_BED)
+    record = rs.run(h.FakeBlock(hysys), h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),))
+    error = record["error"]
+    assert error["class"] == "stop" and error["case_changed"] is True and error["fatal"] is False
+    assert error["undo"] == {"basis_change_ended": True, "released": True}
+    assert hysys.step_case.BasisManager.in_change is False and hysys.step_held is False
+
+
+def test_a_component_order_other_than_the_d0_records_stops_before_any_write() -> None:
+    hysys = h.fake(ONE_BED)
+    d0 = h.d0_record(ONE_BED)
+    d0["component_order"] = list(reversed(d0["component_order"]))
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, d0, [h.reaction()], {})
+    assert record["error"]["class"] == "stop" and record["error"]["case_changed"] is False
+    assert not [e for e in block.log if str(e.get("label", "")).endswith(".put")]
+
+
+def test_a_reaction_name_the_case_holds_stops_before_the_basis_change() -> None:
+    hysys = h.fake(ONE_BED)
+    hysys.step_case.BasisManager.ReactionPackageManager.Reactions.Add("Rxn-1", "kineticrxn")
+    block = h.FakeBlock(hysys)
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {})
+    assert record["error"]["class"] == "stop" and "Rxn-1" in record["error"]["problems"][0]
+    assert "basis_manager.StartBasisChange.call" not in [e.get("label") for e in block.log]
+
+
+class _Gone(Exception):
+    hresult = -2147023174
+
+
+def test_hysys_gone_is_fatal_and_nothing_is_undone() -> None:
+    hysys = h.fake(ONE_BED)
+    block = h.FakeBlock(hysys)
+    original = block.call
+
+    def call(label, fn, record):
+        if label == "reaction_package_manager.Reactions.Add.call":
+            raise _Gone("server unavailable")
+        return original(label, fn, record)
+
+    block.call = call
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {})
+    assert record["error"]["fatal"] is True and record["error"]["undo"] == {}
+
+
+def test_a_limit_on_the_other_side_ends_the_search_early() -> None:
+    hysys = h.fake(ONE_BED)
+    record = rs.run(h.FakeBlock(hysys), h.d0_record(ONE_BED), [h.reaction()], {},
+                    limits=(rs.Limit("lim-1", "temperature", "RX-9", "min", 330.0, "C"),))
+    bed = record["result"]["beds"][0]
+    assert len(bed["trials"]) <= 4 and record["error"] is None
+
+
+def test_units_written_with_double_stars_parse() -> None:
+    law = rs.build_law(h.reaction(k0_unit="m**3 kmol**-1 s**-1"))
+    assert law.basis == "concentration"

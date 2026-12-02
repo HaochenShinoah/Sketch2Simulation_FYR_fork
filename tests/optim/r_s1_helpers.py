@@ -150,6 +150,10 @@ class KineticReaction:
     def RateUnits(self) -> str:  # noqa: N802
         return "kgmole/m3-s"
 
+    @property
+    def BaseComponent(self) -> str:  # noqa: N802
+        return self.Reactants[0]
+
 
 class ReactionSet:
     def __init__(self, name: str) -> None:
