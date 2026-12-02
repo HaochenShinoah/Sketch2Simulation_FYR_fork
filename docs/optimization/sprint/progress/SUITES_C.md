@@ -1,6 +1,6 @@
 # SUITES_C: the suite runner on machine C
 
-STATE (2026-12-02 22:45 UTC): last commit tested: 02ebc53 (run 2, with `-rfE --tb=line` and without `--basetemp`: 9598 passed, 123 failed, 4 skipped, 6 errors; ended 22:41:05 UTC); suite running: no; next round: about 23:18 UTC, with `-rfE --tb=line` and without `--basetemp`.
+STATE (2026-12-02 23:23 UTC): last commit tested: 02ebc53 (run 2, with `-rfE --tb=line` and without `--basetemp`: 9598 passed, 123 failed, 4 skipped, 6 errors; ended 22:41:05 UTC); suite running: yes (458b060, with `-rfE --tb=line`, started 23:17:05 UTC, as amendment 22, 22.10, item 2, says; log and clock file `logs\suites_458b060.*` in `C:\work\wt_c_suites_run`); next round: after this run ends (about 23:57 UTC) and the 30-minute wait, about 00:35 UTC on 3 Dec.
 
 The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on each new head of `sprint/int-gen-1` and writes only this note. It starts no HYSYS, makes no model call, installs nothing and judges nothing: a failed test is a line here.
 
@@ -13,7 +13,60 @@ The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on ea
 - With that `PYTHONPATH`, `sketch2sim` resolves to `C:\work\wt_c_suites_run\sketch2sim\__init__.py` (checked with `importlib.util.find_spec`, without importing the package, on 2 Dec at 17:57 UTC). Python 3.13.17.
 - This session was opened on `C:\work\Sketch2Simulation_FYR_fork` (C-R's checkout), not on `C:\work\wt_c_suites` as the startup file says. It works there only by absolute paths into the two folders above and the temp folder, edits, switches and commits nothing in C-R's checkout, and reads and writes no auto-memory.
 
+## Second pass on the pages at ea83504 (amendment 22)
+
+Haochen's word in this session (2 Dec, about 23:15 UTC): "Amendment 22 is pushed (ea83504). Make your second pass on the pages at that commit." ea83504 is the head of `origin/sprint/dec7` (fetched at 23:16 UTC). The pages of the startup prompt's first reading were read again at that commit:
+- `RULES.md`, sections 3, 5, 6, 7 and 9, and the runner's row of section 4;
+- `TIMELINE.md`, section 5;
+- `PARTS.md`, section 5;
+- amendment 22: 22.10 to 22.13 in full, and in 22.1 to 22.9 the lines that name the suite runner, machine C, pytest, the suites or 458b060.
+
+Nothing of `FREEZE.md` and no older version of a page was read.
+
+- What the pages now ask of the suite runner:
+  - 22.10, item 2, and 22.12, item 10: after 02ebc53 run 2, run 458b060 with `-rfE --tb=line` and no `--basetemp`; write for 458b060 against 02ebc53 run 2 the new failures and the ones gone; run nothing else; change nothing on machine C. Started at 23:17:05 UTC (entry "458b060" below).
+  - 22.7, item 8: 458b060 becomes the build for part tests once that run shows no new failure against 02ebc53 run 2. Its entry will say whether it shows one.
+  - 22.10, item 1: `--basetemp` is not used again. This runner has not used it since 02ebc53 run 2.
+  - 22.10, item 3: long paths on machine C may be turned on, by Haochen himself; no session changes it. This runner changes nothing.
+  - `RULES.md`: the runner's row of section 4 is unchanged (this note and its temporary test folder). The new rule of section 6 (no pytest while a marker stands; 22.7, item 1) is for machine A; on machine C the runner keeps amendment 16C's rule on C-R's marker. Sections 3, 5, 7 and 9 and `TIMELINE.md`, section 5, change nothing in its round.
+- The counts that the pages quote from this note, checked against the runner's own lists (`logs\suites_*.fails.tsv`):
+  - `PARTS.md`, section 5, row 7446ff5: all match.
+    - 180 failed and 6 errors, all in `tests\optim`.
+    - 24 failed in five `test_m2_*` files.
+    - `test_run_search.py` 51, `test_a4_correction.py` 7, `test_agents_e2e.py` 1.
+    - 97 failed and 6 errors in the five files named; 99 of these 103 are `FileNotFoundError`, on paths of 251 to 568 characters.
+    - 4 `AssertionError` in `test_scenario_run.py`.
+  - Row 5da8789 and 22.10: all match.
+    - 65 gone (33, 15, 12, 3, 1 and 1 in the files named).
+    - 192 new, 185 of them in seven `test_m2_*` files, all 192 with the text "M2 test reached a protected original".
+    - 212 tests with that text in run 2.
+    - 37 `FileNotFoundError`, 36 of them naming a path of 272 to 554 characters.
+  - Row 02ebc53 and 22.10's table: run 1 matches. Both give run 2 as running (they quote 9613b10); its result is in this note since ecdc988: 9598 passed, 123 failed, 4 skipped, 6 errors (22:01:39 to 22:41:05 UTC).
+  - 22.10's table, 458b060 "none yet": running since 23:17:05 UTC.
+- Facts of the runs that the pages do not hold (data only):
+  - `tests/optim/test_run_search.py::test_a_flat_plain_base_end_to_end_through_f1_and_f2[True]` is the one test of group (b) that failed in 5da8789 run 1 and passed in its run 2 (22.2, item 6, and the row of 5da8789). It failed in every run without `--basetemp`: 7446ff5, 5da8789 run 1, and 02ebc53 run 2, where its text names a path under pytest's default temp folder (Q6 of that entry). It passed in the two runs with `--basetemp`: 5da8789 run 2 and 02ebc53 run 1.
+  - `tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[study-catalogue-study-capex-first_e1]`: the row of c75d50c names it as one more known failure that comes with A-S2's b03957b. On machine C it failed already on 7446ff5 and on 5da8789 run 1 (`MissingSource`), and neither holds b03957b (`git merge-base --is-ancestor`). It failed or erred in every later run.
+  - 02ebc53 run 2 has 24 failures in `test_m2_*` files, in five files: `test_m2_deferred_run3.py` 3, `test_m2_first_e1_attempt3.py` 1, `test_m2_first_e1_attestation.py` 5, `test_m2_first_e1_driver.py` 7, `test_m2_run6_evidence.py` 8. That is the count of the 24 known M2 failures of machine A (`TIMELINE.md`, section 5, point 5; 22.10, item 1). Whether they are the same tests was not compared.
+- Requests to the suite runner (`RULES.md`, section 7). They were looked for in the progress notes of the other branches and in `REHEARSALS.md`, at their heads after the fetch of 23:16 UTC: every line that names the suite runner or this note, 52 lines.
+  - `REVIEW_C.md` on `sprint/c-review` at 182f17f, line 284 (finding R36): "The suite runner of machine C (21A.2): run `test_agents_basis.py` on 02ebc53 and record the result." Done without a run of its own:
+    - The file ran on 02ebc53 in both full runs (the entries at 9613b10 and ecdc988).
+    - In each run, one of its tests failed, `test_until_the_fold_is_built_each_return_found_stops_by_d0s_name` (`AttributeError` at `sketch2sim\optim\spec_loop\reflux_fold.py:335`), and no other test of the file failed or erred.
+    - Nothing was run for it alone (22.10, item 2: run nothing else).
+  - `A-S1.md` on `sprint/a-s1-launcher` at 2b376b6, row WB, asks for a run on the next build that holds df2065f, by the suite runner or by A-S1: `test_run_search.py` and `test_record_check.py`, and, for their own failures of 7446ff5 if any, `test_plain_base.py`, `test_plain_base_bench.py` and `test_base_lookup.py`. Done by the full runs:
+    - 5da8789, 02ebc53 and 458b060 hold df2065f; 7446ff5 does not.
+    - `test_record_check.py` has no failure or error in any run.
+    - `test_run_search.py` has 51 failures on 7446ff5. Since then it has one, the test `[True]` above, in the runs without `--basetemp`, and none in the runs with it.
+    - The three other files had no failure on 7446ff5 and have had none since.
+  - No other of those lines asks the suite runner for anything.
+
 ## Results (newest first)
+
+### 458b060 (with `-rfE --tb=line`): running
+
+- Commit: 458b060f9aa2525c77c67952351dc68a36911f67, the head of `sprint/int-gen-1` at 23:16 UTC (the build of Wed 2 Dec, 22:07). It holds 02ebc53 (`git merge-base --is-ancestor`). It runs as amendment 22, 22.10, item 2, says: with `-rfE --tb=line` and no `--basetemp`. Its new failures and the ones gone will be written against 02ebc53 run 2. `git status` of the run folder before the run: detached at that commit, working tree clean.
+- C-R's marker `logs\notes_C\HYSYS_IN_USE_C-R.md`: absent at 23:16 UTC. No other Python process was running on machine C when the run started.
+- `tools\bench\cs4_settings\optim_settings.xlsx`: it exists in the run folder, and git tracks it at this commit (checked at 23:16 UTC).
+- Start: 2026-12-02 23:17:05 UTC. End: running.
 
 ### 02ebc53, run 2 (with `-rfE --tb=line`, without `--basetemp`): 9598 passed, 123 failed, 4 skipped, 6 errors
 
@@ -1257,7 +1310,13 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_
 - The advising session, through Haochen (received on 2 Dec at about 20:06 UTC; amendment 21A is to carry it): from the next round on, run pytest with `-rfE --tb=line` and with `--basetemp` set to a short folder made for it, so the test paths stay short (made: `C:\work\t_c`); quote the first 200 characters of each `AssertionError`; say whether `tools\bench\cs4_settings\optim_settings.xlsx` exists in the run folder; run 5da8789 once more with these flags if its first run still shows the failures on long paths. Its run 1 still shows them, so run 2 started at 20:07 UTC, in place of the rest of the 30-minute wait that followed run 1.
 - Amendments 20, 21, 21A and 21B (on `origin/sprint/dec7` at 987666a; read at 21:21 UTC, and found unchanged at 22:05 UTC): none tells the suite runner to stop. 21A.2, point 7, holds the full text of the request above. It adds that the folder must be checked with `Test-Path` before the first run with the flag, and that `--basetemp` never names a folder the runner did not make for this, a folder inside a checkout or worktree, a run folder or anything under `C:\work\test sets`. Both were met (see "Working folder and branch"). `RULES.md`, section 4, the runner's row, now names its temporary test folder; the runner still writes only this note in the repository. 21B.5: the advising session waits for the counts on c75d50c; the head tested next, 02ebc53, holds c75d50c.
 - The advising session, through Haochen (received on 2 Dec shortly before 21:35 UTC; dated by it "about 21:30"): the run with `--basetemp` gave 135 errors, so its request was wrong or incomplete. Write five of those errors here, with exception class, first line and test file (done: the entry of 5da8789, run 2). After the run on 02ebc53 has ended, run 02ebc53 once more with `-rfE --tb=line` but without `--basetemp`, so that the two flags can be told apart. Keep `-rfE --tb=line` from now on. Use `--basetemp` only if that second run shows it is not the cause.
+- Amendment 22 (on `origin/sprint/dec7` at ea83504, committed 23:12:03 UTC; read at about 23:16 UTC): it does not tell the suite runner to stop.
+  - 22.10, item 2 (with 22.12, item 10), to the suite runner through Haochen: after 02ebc53 run 2, run 458b060 with `-rfE --tb=line` and no `--basetemp`, and write for 458b060 against 02ebc53 run 2 the new failures and the ones gone; run nothing else; change nothing on machine C; from the next round.
+  - 22.10, item 1: `--basetemp` is not used again.
+  - 22.7, item 8: 458b060 becomes the build for part tests once the suite runner's run on it shows no new failure against 02ebc53 run 2.
+  - The rest of what the pages now say for this runner is in the section "Second pass on the pages at ea83504".
+- Haochen, in this session (2 Dec, about 23:15 UTC): "Amendment 22 is pushed (ea83504). Make your second pass on the pages at that commit." Done: the section "Second pass on the pages at ea83504".
 
 ## Resume
 
-Continue with the prompt of `docs/optimization/sprint/startup/6_PROMPTS_extra_laptop_C.md`, section 1, with the changes of "Decisions received": end the pytest command with `-rfE --tb=line`, and give it no `--basetemp`. The run of 02ebc53 without it (22:01 to 22:41 UTC) had 6 errors, against 135 with it, and so did not show that `--basetemp` is not the cause; the condition of the advising session's word of about 21:30 for using it is not met (see that run's entry). Use `--basetemp` again only on a new word of the advising session. Before such a run, check that `C:\work\t_c` holds only the test folders of this runner's last run. Quote the first 200 characters of each `AssertionError`, and say whether `tools\bench\cs4_settings\optim_settings.xlsx` exists in the run folder. If the state line says a suite is running, look first at its clock file in `C:\work\wt_c_suites_run\logs\`: an END line means it has ended and its log holds the counts. Without an END line it may still be running: start no second run beside it, and end no process that this account did not start.
+Continue with the prompt of `docs/optimization/sprint/startup/6_PROMPTS_extra_laptop_C.md`, section 1, with the changes of "Decisions received": end the pytest command with `-rfE --tb=line`, and give it no `--basetemp`. The run of 02ebc53 without it (22:01 to 22:41 UTC) had 6 errors, against 135 with it, and so did not show that `--basetemp` is not the cause; the condition of the advising session's word of about 21:30 for using it is not met (see that run's entry). Use `--basetemp` again only on a new word of the advising session. Before such a run, check that `C:\work\t_c` holds only the test folders of this runner's last run. Write each head's new failures and the ones gone against the last result. For 458b060 that is 02ebc53 run 2 (amendment 22, 22.10, item 2); say whether 458b060 shows a new failure (22.7, item 8). Run nothing but the suites on the heads of `sprint/int-gen-1`, and change nothing on machine C (22.10, item 2). Quote the first 200 characters of each `AssertionError`, and say whether `tools\bench\cs4_settings\optim_settings.xlsx` exists in the run folder. If the state line says a suite is running, look first at its clock file in `C:\work\wt_c_suites_run\logs\`: an END line means it has ended and its log holds the counts. Without an END line it may still be running: start no second run beside it, and end no process that this account did not start.
