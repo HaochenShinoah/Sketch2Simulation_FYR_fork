@@ -4,7 +4,11 @@ Brief: `docs/optimization/sprint/briefs/BRIEF_C-R_rehearsal.md`, read with `RULE
 
 ## Questions for Haochen
 
-1. **Oracle 3: approve the source sheet and both images** (brief, section 12, question 1). Step 3 (the fork's record of both renderings, without HYSYS) and step 5 (the fork build of the clean rendering) wait for this, and for Oracle 3's row in FREEZE.md's table "Development cases" with the drawing hashes. Step 3 also needs the key file in the folder it runs from; only you copy it. Steps 4, 6 and 7 do not wait. The files to look at are not written yet (step 1 and step 2 come next); this line will name them.
+1. **Oracle 3: approve the source sheet and both images** (brief, section 12, question 1). Step 3 (the fork's record of both renderings, without HYSYS) and step 5 (the fork build of the clean rendering) wait for this, and for Oracle 3's row in FREEZE.md's table "Development cases" with the drawing hashes. Step 3 also needs the key file in the folder it runs from; only you copy it (on machine A this worktree folder, or on machine C the main checkout). Steps 4, 6 and 7 do not wait. Files to look at, all in `docs/optimization/sprint/dev_cases/oracle3/`:
+   - `source.md`: the source sheet, every value CHOSEN with its reason, and the hand check (sections 2 and 6);
+   - `answers.json`: the answer sheet, version 1, status draft; its four component names (`n-Pentane`, `2-Mpentane`, `n-Hexane`, `n-Heptane`) are still to be checked by hand in the HYSYS component list before it is confirmed;
+   - `setting_oracle3.xlsx`: only the sheet `run` filled;
+   - `oracle3_clean.png` and `oracle3_degraded.png`: the two renderings (step 2; not yet drawn at this commit).
 2. **Live agent calls on Oracle 3** (brief, section 12, question 2). The approval of the fork's paid calls covers the fork. May the agents' live model calls (`--live-llm`) in steps 10 and 11 also run without asking each time? Without it those runs use the agents' fallbacks, and the rehearsal of record differs from the test command in that flag. Needed by Friday 4 December, 19:00.
 
 ## Working folder and branch
@@ -16,11 +20,12 @@ Brief: `docs/optimization/sprint/briefs/BRIEF_C-R_rehearsal.md`, read with `RULE
 
 | Step | What | Tests | Commit |
 |---|---|---|---|
-| 0 | Branch `sprint/c-r-rehearsal` cut at 0a39ad4 and pushed; this note | none | (this commit) |
+| 0 | Branch `sprint/c-r-rehearsal` cut at 0a39ad4 and pushed; this note | none | 9074efc |
+| 1 | Oracle 3 designed: `source.md` (choices and hand check), `source.json` (with the block `drawing` that the drawing script reads), `answers.json` (version 1, draft), `setting_oracle3.xlsx` (sheet `run` only; `settings check` exit 0). Paraffins n-pentane, 2-methylpentane (branched, the heavy key), n-hexane, n-heptane; Peng-Robinson; product n-pentane at 99.0 mol % in the distillate; feed 10 t/h on a mass basis; the DEFAULT stage rule of `case_basis` gives 25 to 27 stages on these development values. Both sheets also pass B-S1's own format checks and `check_against_source` (run from a scratch copy of its `answers.py`, not imported) | `test_draw_oracle3.py`: 12 passed | (this commit) |
 
 ## Next step
 
-Step 1: Oracle 3's source sheet (`source.md`, `source.json`), answer sheet (`answers.json`) and workbook (`setting_oracle3.xlsx`) in `docs/optimization/sprint/dev_cases/oracle3/`, with `tests/optim/test_draw_oracle3.py`.
+Step 2: `tools/sprint/draw_oracle3.py` (Pillow, deterministic, no model call), `oracle3_clean.png`, `oracle3_degraded.png` and `drawing.json`, with the drawing tests in `tests/optim/test_draw_oracle3.py`.
 
 Tonight and Wednesday morning on machine A only the steps that need no HYSYS and no live model call: 0, 1, 2, 7, and probes 21a and 21b written, green on the stand-in and reviewed by one review agent, but not run.
 
