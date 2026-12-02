@@ -14,13 +14,32 @@ function was run on any case. Molecular weights and boiling points are
 arguments: the file holds no species list. No purity is converted here: the
 settings workbook holds a mole fraction.
 
-The column rules (:func:`default_stages`, :func:`default_reflux`) treat the
+The column rules (:func:`default_stages`, :func:`default_reflux`) see the
 column as a binary of its two key components: every ``x`` is the light key's
-mole fraction, and the heavy key's is ``1 - x``.
+mole fraction, and the heavy key's is ``1 - x``. For a stream with more
+components this is an approximation: the distillate-to-bottoms ratio of the
+Kirkbride equation and the Underwood root are then those of the two keys
+alone, and the non-key components are not counted.
+
+Books, each read in place by stream C-CB on 1 December 2026:
+
+- Perry's 8e: Green and Perry (eds.), Perry's Chemical Engineers' Handbook,
+  8th ed., McGraw-Hill, 2008.
+- Seider 4e: Seider, Lewin, Seader, Widagdo, Gani and Ng, Product and Process
+  Design Principles: Synthesis, Analysis and Evaluation, 4th ed., Wiley, 2017.
+- Towler and Sinnott 2008: Towler and Sinnott, Chemical Engineering Design:
+  Principles, Practice and Economics of Plant and Process Design, Elsevier,
+  2008.
+- Turton 4e: Turton, Bailie, Whiting, Shaeiwitz and Bhattacharyya, Analysis,
+  Synthesis, and Design of Chemical Processes, 4th ed., Prentice Hall, 2012.
+  Its PDF prints no page numbers; the pages named are physical PDF pages.
+- Couper 2e: Couper, Penney, Fair and Walas, Chemical Process Equipment:
+  Selection and Design, 2nd ed., Elsevier, 2005.
 """
 
 from __future__ import annotations
 
+import decimal
 import math
 import numbers
 from collections.abc import Mapping
@@ -49,10 +68,6 @@ __all__ = [
     "to_kpa_abs",
 ]
 
-
-# --------------------------------------------------------------------------
-# Books (each read in place by stream C-CB on 1 December 2026)
-
 PERRY_8E = (
     "Green and Perry (eds.), Perry's Chemical Engineers' Handbook, 8th ed., "
     "McGraw-Hill, 2008"
@@ -64,15 +79,6 @@ SEIDER_4E = (
 TOWLER_2008 = (
     "Towler and Sinnott, Chemical Engineering Design: Principles, Practice and "
     "Economics of Plant and Process Design, Elsevier, 2008"
-)
-TURTON_4E = (
-    "Turton, Bailie, Whiting, Shaeiwitz and Bhattacharyya, Analysis, Synthesis, "
-    "and Design of Chemical Processes, 4th ed., Prentice Hall, 2012 (the PDF "
-    "prints no page numbers; pages are physical PDF pages)"
-)
-COUPER_2E = (
-    "Couper, Penney, Fair and Walas, Chemical Process Equipment: Selection and "
-    "Design, 2nd ed., Elsevier, 2005"
 )
 
 
@@ -86,7 +92,7 @@ class Constant:
 
     ``kind`` is ``"DEFAULT"`` for a constant chosen by hand (a handbook value,
     RULES.md rule 19), ``"equation"`` for a constant of a cited equation, and
-    ``"unit"`` for the definition of a unit.
+    ``"unit"`` for the definition of a unit or of a reference state.
     """
 
     name: str
@@ -160,26 +166,34 @@ REFLUX_FACTOR = _constant(
 )
 
 # DEFAULT: the declared range of the stage count (both ends included).
-STAGE_RANGE_MIN = int(_constant(
-    "STAGE_RANGE_MIN",
-    10,
-    "equilibrium stages",
-    "DEFAULT",
-    "the lower end of the declared range of the stage count",
-    SEIDER_4E,
-    "Section 13.2, Step 4, p. 388: the bound of the easy separations, fewer "
-    "than 10 equilibrium stages",
-))
-STAGE_RANGE_MAX = int(_constant(
-    "STAGE_RANGE_MAX",
-    100,
-    "equilibrium stages",
-    "DEFAULT",
-    "the upper end of the declared range of the stage count",
-    SEIDER_4E,
-    "Section 13.2, Step 4, p. 388: the bound of the difficult separations, more "
-    "than 100 equilibrium stages",
-))
+STAGE_RANGE_MIN = int(
+    _constant(
+        "STAGE_RANGE_MIN",
+        10,
+        "equilibrium stages",
+        "DEFAULT",
+        "the lower end of the declared range of the stage count. The book names "
+        "the number as the bound of the easy separations when it chooses R/Rmin; "
+        "using it as the end of a range is this file's choice",
+        SEIDER_4E,
+        "Section 13.2, Step 4, p. 388: easy separations, fewer than 10 equilibrium "
+        "stages",
+    )
+)
+STAGE_RANGE_MAX = int(
+    _constant(
+        "STAGE_RANGE_MAX",
+        100,
+        "equilibrium stages",
+        "DEFAULT",
+        "the upper end of the declared range of the stage count. The book names "
+        "the number as the bound of the difficult separations when it chooses "
+        "R/Rmin; using it as the end of a range is this file's choice",
+        SEIDER_4E,
+        "Section 13.2, Step 4, p. 388: difficult separations, more than 100 "
+        "equilibrium stages",
+    )
+)
 
 # Equation constant: the exponent of the Kirkbride equation.
 KIRKBRIDE_EXPONENT = _constant(
@@ -190,6 +204,18 @@ KIRKBRIDE_EXPONENT = _constant(
     "the exponent of the Kirkbride equation for the feed-stage location",
     TOWLER_2008,
     "Section 11.7, Eq. (11.62), p. 676",
+)
+
+# Reference state: the pressure at which a normal boiling point is measured.
+NORMAL_BOILING_PRESSURE_KPA = _constant(
+    "NORMAL_BOILING_PRESSURE_KPA",
+    101.325,
+    "kPa",
+    "unit",
+    "the vapour pressure of a liquid at its normal boiling point",
+    PERRY_8E,
+    "Section 2, p. 2-471: the normal boiling temperature, at which the vapor "
+    "pressure equals 101.325 kPa",
 )
 
 # Unit definitions.
@@ -230,11 +256,15 @@ KELVIN_AT_0C = _constant(
     "Table 1-11 (Temperature conversion formulas), p. 1-18: K = C + 273.15",
 )
 
-#: The DEFAULT rules of this file and the DEFAULT constants each one uses. A
+#: The DEFAULT rules of this file and the DEFAULT constants each one reads. A
 #: value that one of them fills is logged as DEFAULT under the rule's name.
 DEFAULT_RULES: dict[str, tuple[str, ...]] = {
     "case_basis.to_kpa_abs": ("ATMOSPHERE_KPA",),
-    "case_basis.default_stages": ("STAGE_MULTIPLE", "STAGE_RANGE_MIN", "STAGE_RANGE_MAX"),
+    "case_basis.default_stages": (
+        "STAGE_MULTIPLE",
+        "STAGE_RANGE_MIN",
+        "STAGE_RANGE_MAX",
+    ),
     "case_basis.default_reflux": ("REFLUX_FACTOR",),
     "case_basis.alpha_from_boiling_points": ("TROUTON_RATIO",),
 }
@@ -261,8 +291,9 @@ class UnknownUnitError(CaseBasisError):
 
 
 class FractionError(CaseBasisError):
-    """A mole or mass fraction outside 0 to 1, or at 0 or 1 where a rule needs
-    a value strictly between them."""
+    """A mole or mass fraction outside 0 to 1, at 0 or 1 where a rule needs a
+    value strictly between them, or a composition that does not add up to one
+    within the rounding of its own digits."""
 
 
 class VolatilityError(CaseBasisError):
@@ -272,12 +303,14 @@ class VolatilityError(CaseBasisError):
 class SeparationError(CaseBasisError):
     """A separation that a column rule cannot serve: fractions out of the order
     x_bottoms < x_feed < x_distillate, an Underwood minimum reflux that is not
-    positive, or a Fenske minimum at or beyond the declared stage range."""
+    a positive number, or a Fenske minimum at or beyond the declared stage
+    range."""
 
 
 class InputValueError(CaseBasisError):
     """A flow, composition, molecular weight, pressure or temperature that is
-    missing or is not a finite number in its range."""
+    missing, is not a finite number in its range, or gives a result beyond the
+    range of a float."""
 
 
 # --------------------------------------------------------------------------
@@ -367,7 +400,9 @@ def _fraction(value: object, what: str) -> float:
 def _inner_fraction(value: object, what: str) -> float:
     x = _fraction(value, what)
     if x in (0.0, 1.0):
-        raise FractionError(f"{what} = {x!r}: the rule needs a value strictly between 0 and 1")
+        raise FractionError(
+            f"{what} = {x!r}: the rule needs a value strictly between 0 and 1"
+        )
     return x
 
 
@@ -378,6 +413,26 @@ def _alpha(value: object) -> float:
             f"the relative volatility alpha = {alpha!r} must be above 1 (light key over heavy key)"
         )
     return alpha
+
+
+def _rounding_of(value: object) -> float:
+    """Half a unit in the last decimal place of a fraction as given.
+
+    A fraction written with three decimals, 0.333, may be off by 0.0005. The
+    digits are those of the shortest decimal that gives the float back (its
+    repr), which are the digits the number was written with when it was read
+    from text. An int fraction (0 or 1) is exact.
+    """
+    if isinstance(value, int):
+        return 0.0
+    exponent = decimal.Decimal(repr(float(value))).as_tuple().exponent
+    return 0.5 * 10.0**exponent
+
+
+def _finite_positive(value: float, what: str) -> float:
+    if not (math.isfinite(value) and value > 0.0):
+        raise InputValueError(f"{what} = {value!r} lies beyond the range of a float")
+    return value
 
 
 # --------------------------------------------------------------------------
@@ -399,12 +454,17 @@ def mass_to_molar_feed(
     ``molecular_weights`` maps every component of ``composition`` to its
     molecular weight in kg/kmol; further entries are not used.
 
-    The fractions are divided by their sum, so that they add up to one; the
-    sum as given is returned as ``composition_sum`` for the caller's log. On a
-    mass basis the mole fraction of component i is (w_i / M_i) / sum_j (w_j / M_j).
-    The mean molecular weight is sum_i x_i M_i, and a mass flow divided by it
-    is the molar flow. A flow given in kmol/h keeps its value; only its
-    fractions are converted.
+    The fractions must add up to one within the rounding of their own digits:
+    the sum may miss one by at most half a unit in the last decimal place of
+    each fraction as given (0.333 + 0.333 + 0.333 passes; 0.2 + 0.3 does not),
+    plus the rounding of the floats. Beyond that the composition raises
+    FractionError. Within it, the fractions are divided by their sum, and the
+    sum as given is returned as ``composition_sum`` for the caller's log.
+
+    On a mass basis the mole fraction of component i is
+    (w_i / M_i) / sum_j (w_j / M_j). The mean molecular weight is
+    sum_i x_i M_i, and a mass flow divided by it is the molar flow. A flow
+    given in kmol/h keeps its value; only its fractions are converted.
     """
     unit = _choice(unit, FLOW_UNITS, "the flow unit")
     basis = _choice(basis, COMPOSITION_BASES, "the composition basis")
@@ -412,40 +472,62 @@ def mass_to_molar_feed(
     if not flow > 0.0:
         raise InputValueError(f"the feed flow = {flow!r} must be above zero")
     if not isinstance(composition, Mapping) or not composition:
-        raise InputValueError("the composition must be a non-empty mapping of component to fraction")
+        raise InputValueError(
+            "the composition must be a non-empty mapping of component to fraction"
+        )
     if not isinstance(molecular_weights, Mapping):
-        raise InputValueError("the molecular weights must be a mapping of component to kg/kmol")
+        raise InputValueError(
+            "the molecular weights must be a mapping of component to kg/kmol"
+        )
 
     fractions: dict[str, float] = {}
     weights: dict[str, float] = {}
     for name, value in composition.items():
         if not isinstance(name, str) or not name:
-            raise InputValueError(f"a component name must be a non-empty string, got {name!r}")
+            raise InputValueError(
+                f"a component name must be a non-empty string, got {name!r}"
+            )
         fractions[name] = _fraction(value, f"the fraction of {name}")
         if name not in molecular_weights:
             raise InputValueError(f"no molecular weight for the component {name}")
-        weight = _number(molecular_weights[name], f"the molecular weight of {name}", InputValueError)
+        weight = _number(
+            molecular_weights[name], f"the molecular weight of {name}", InputValueError
+        )
         if not weight > 0.0:
-            raise InputValueError(f"the molecular weight of {name} = {weight!r} must be above zero")
+            raise InputValueError(
+                f"the molecular weight of {name} = {weight!r} must be above zero"
+            )
         weights[name] = weight
 
     total = math.fsum(fractions.values())
     if not total > 0.0:
         raise InputValueError("the fractions of the composition are all zero")
+    rounding = math.fsum(_rounding_of(value) for value in composition.values())
+    rounding += len(fractions) * math.ulp(1.0)
+    if abs(total - 1.0) > rounding:
+        raise FractionError(
+            f"the fractions add up to {total!r}, which misses one by more than the "
+            f"rounding of their digits ({rounding:.3g})"
+        )
     given = {name: value / total for name, value in fractions.items()}
 
     if basis == "mole":
         mole_fractions = given
         mean_weight = math.fsum(given[n] * weights[n] for n in given)
     else:
-        kmol_per_kg = math.fsum(given[n] / weights[n] for n in given)
+        kmol_per_kg = _finite_positive(
+            math.fsum(given[n] / weights[n] for n in given), "the moles per kilogram"
+        )
         mean_weight = 1.0 / kmol_per_kg
         mole_fractions = {n: given[n] / weights[n] * mean_weight for n in given}
+    _finite_positive(mean_weight, "the mean molecular weight")
 
     if unit == "kmol/h":
         flow_kmol_h = flow
     else:
-        flow_kmol_h = flow * _KG_H_PER_UNIT[unit] / mean_weight
+        flow_kmol_h = _finite_positive(
+            flow * _KG_H_PER_UNIT[unit] / mean_weight, "the molar flow"
+        )
     return MolarFeed(
         flow_kmol_h=flow_kmol_h,
         mole_fractions=mole_fractions,
@@ -479,7 +561,7 @@ def to_kpa_abs(value: float, unit: str, gauge: bool | str) -> float:
         kpa += ATMOSPHERE_KPA
     if not kpa > 0.0:
         raise InputValueError(f"the absolute pressure {kpa!r} kPa must be above zero")
-    return kpa
+    return _finite_positive(kpa, "the absolute pressure in kPa")
 
 
 # --------------------------------------------------------------------------
@@ -503,16 +585,25 @@ def default_stages(
        stage, then clipped to the declared range STAGE_RANGE_MIN to
        STAGE_RANGE_MAX (DEFAULT). A separation whose n_min reaches
        STAGE_RANGE_MAX cannot be met in the range at any reflux: it raises
-       SeparationError.
+       SeparationError. When n_from_multiple lies within the rounding of a
+       float of a whole number, the count may be one more than exact
+       arithmetic gives. A count clipped at the high end is less than
+       STAGE_MULTIPLE times n_min, so the start reflux of default_reflux, which
+       goes with that multiple, is low for it.
     3. The feed stage by Kirkbride (Towler and Sinnott 2008, Eq. (11.62), p.
-       676): N_r/N_s = [(B/D) (x_F,HK/x_F,LK) (x_B,LK/x_D,HK)^2]^0.206, with
-       N_r the stages above the feed and N_s the stages below it, the reboiler
-       included. For a binary, x_F,HK = 1-x_F, x_F,LK = x_F, x_B,LK = x_B and
+       676): N_r/N_s = [(B/D) (x_F,HK/x_F,LK) (x_B,LK/x_D,HK)^2]^0.206, where
+       N_r counts the stages above the feed and N_s the stages below it, the
+       reboiler included; every stage lies above or below the feed, so
+       N_r + N_s = n_stages, and the feed enters the top stage of the lower
+       section, stage N_r + 1. (The book's Example 11.8, p. 681, splits the
+       stages without the reboiler instead; the definition is followed here.)
+       For a binary, x_F,HK = 1-x_F, x_F,LK = x_F, x_B,LK = x_B and
        x_D,HK = 1-x_D, and the light key's balance gives
-       B/D = (x_D-x_F)/(x_F-x_B). The stages above the feed are
-       n_stages * r/(1+r), rounded to the nearest whole stage (halves up) and
-       kept between 1 and n_stages - 2, so that the feed stage (the stage below
-       them) lies between the top stage and the reboiler.
+       B/D = (x_D-x_F)/(x_F-x_B). N_r = n_stages * r/(1+r) is rounded to the
+       nearest whole stage (a tie within the rounding of a float may go either
+       way) and kept between 1 and n_stages - 2, so that the feed stage lies
+       between the top stage and the reboiler. The logarithms are summed, so
+       that no product overflows.
     """
     alpha = _alpha(alpha)
     x_d = _inner_fraction(x_distillate, "x_distillate")
@@ -524,8 +615,11 @@ def default_stages(
             f"got {x_b!r}, {x_f!r}, {x_d!r}"
         )
 
-    n_min = math.log((x_d / (1.0 - x_d)) * ((1.0 - x_b) / x_b)) / math.log(alpha)
-    if n_min >= STAGE_RANGE_MAX:
+    ln_separation = (
+        math.log(x_d) - math.log(1.0 - x_d) + math.log(1.0 - x_b) - math.log(x_b)
+    )
+    n_min = ln_separation / math.log(alpha)
+    if not n_min < STAGE_RANGE_MAX:
         raise SeparationError(
             f"the Fenske minimum is {n_min:.1f} stages, at or beyond the declared range's "
             f"end of {STAGE_RANGE_MAX}: no column in the range meets the separation"
@@ -538,16 +632,19 @@ def default_stages(
     elif n_stages > STAGE_RANGE_MAX:
         n_stages, clipped = STAGE_RANGE_MAX, "high"
 
-    b_over_d = (x_d - x_f) / (x_f - x_b)
-    ratio = (b_over_d * ((1.0 - x_f) / x_f) * (x_b / (1.0 - x_d)) ** 2) ** KIRKBRIDE_EXPONENT
-    n_above = math.floor(n_stages * ratio / (1.0 + ratio) + 0.5)
+    ln_b_over_d = math.log(x_d - x_f) - math.log(x_f - x_b)
+    ln_feed_keys = math.log(1.0 - x_f) - math.log(x_f)  # x_F,HK / x_F,LK
+    ln_end_keys = math.log(x_b) - math.log(1.0 - x_d)  # x_B,LK / x_D,HK
+    ln_ratio = KIRKBRIDE_EXPONENT * (ln_b_over_d + ln_feed_keys + 2.0 * ln_end_keys)
+    share_above = 1.0 / (1.0 + math.exp(-ln_ratio))  # r / (1 + r)
+    n_above = math.floor(n_stages * share_above + 0.5)
     n_above = min(max(n_above, 1), n_stages - 2)
     return StageEstimate(
         n_min=n_min,
         n_from_multiple=n_from_multiple,
         n_stages=n_stages,
         clipped=clipped,
-        kirkbride_ratio=ratio,
+        kirkbride_ratio=math.exp(ln_ratio),
         n_above_feed=n_above,
         feed_stage=n_above + 1,
     )
@@ -565,12 +662,16 @@ def default_reflux(alpha: float, x_feed: float, x_distillate: float) -> RefluxEs
     The Underwood equations (Towler and Sinnott 2008, Eqs. (11.60) and (11.61),
     pp. 675-676), with the heavy key as the reference (alpha_HK = 1):
     sum_i alpha_i x_F,i / (alpha_i - theta) = 1 - q = 0 gives, for the binary,
-    theta = alpha / (1 + (alpha - 1) x_F), between 1 and alpha; then
-    r_min = alpha x_D / (alpha - theta) + (1 - x_D) / (1 - theta) - 1.
-    The start reflux ratio is REFLUX_FACTOR * r_min (DEFAULT).
+    theta = alpha / s with s = 1 + (alpha - 1) x_F, between 1 and alpha; and
+    r_min = alpha x_D / (alpha - theta) + (1 - x_D) / (1 - theta) - 1, which
+    simplifies to r_min = (x_D s - alpha x_F) / ((alpha - 1) x_F (1 - x_F)).
+    The simplified form is computed, as it has no difference of two close
+    numbers in a denominator. The start reflux ratio is REFLUX_FACTOR * r_min
+    (DEFAULT).
 
     When the distillate is no richer than the vapour in equilibrium with the
     feed, r_min is not positive and the rule gives no start: SeparationError.
+    So it does when r_min lies beyond the range of a float.
     """
     alpha = _alpha(alpha)
     x_f = _inner_fraction(x_feed, "x_feed")
@@ -580,17 +681,32 @@ def default_reflux(alpha: float, x_feed: float, x_distillate: float) -> RefluxEs
             f"the light key's fraction must be higher in the distillate than in the feed, "
             f"got x_feed = {x_f!r}, x_distillate = {x_d!r}"
         )
-    theta = alpha / (1.0 + (alpha - 1.0) * x_f)
-    r_min = alpha * x_d / (alpha - theta) + (1.0 - x_d) / (1.0 - theta) - 1.0
+    s = 1.0 + (alpha - 1.0) * x_f
+    theta = alpha / s
+    denominator = (alpha - 1.0) * x_f * (1.0 - x_f)
+    if not denominator > 0.0:
+        raise SeparationError(
+            "the Underwood minimum reflux ratio lies beyond the range of a float: alpha is "
+            "too close to 1 for this feed"
+        )
+    r_min = (x_d * s - alpha * x_f) / denominator
     if not r_min > 0.0:
         raise SeparationError(
             f"the Underwood minimum reflux ratio is {r_min:.4g}, not positive: the distillate "
             "is no richer than the vapour in equilibrium with the feed"
         )
-    return RefluxEstimate(theta=theta, r_min=r_min, reflux_ratio=REFLUX_FACTOR * r_min)
+    reflux_ratio = REFLUX_FACTOR * r_min
+    if not math.isfinite(reflux_ratio):
+        raise SeparationError(
+            "the Underwood minimum reflux ratio lies beyond the range of a float: alpha is "
+            "too close to 1 for this feed"
+        )
+    return RefluxEstimate(theta=theta, r_min=r_min, reflux_ratio=reflux_ratio)
 
 
-def alpha_from_boiling_points(tb_light: float, tb_heavy: float, pressure: float) -> float:
+def alpha_from_boiling_points(
+    tb_light: float, tb_heavy: float, pressure: float
+) -> float:
     """A DEFAULT estimate of the relative volatility (rule case_basis.alpha_from_boiling_points).
 
     For use when no better value is at hand. ``tb_light`` and ``tb_heavy`` are
@@ -601,17 +717,20 @@ def alpha_from_boiling_points(tb_light: float, tb_heavy: float, pressure: float)
 
     1. Vapour pressure: ln P = A - B/T (Perry's 8e, Eq. (4-141), p. 4-13),
        with B = dH/R and dH = TROUTON_RATIO * R * Tb (Trouton's rule, DEFAULT),
-       and A such that P(Tb) is one standard atmosphere (the normal boiling
-       point, Perry's 8e, Section 2, p. 2-471). So
-       ln(P_i / P_atm) = TROUTON_RATIO (1 - Tb_i / T), and
+       and A such that P(Tb) is NORMAL_BOILING_PRESSURE_KPA, the pressure of a
+       normal boiling point (Perry's 8e, Section 2, p. 2-471). So
+       ln(P_i / P_nb) = TROUTON_RATIO (1 - Tb_i / T), and
        ln alpha(T) = TROUTON_RATIO (Tb_heavy - Tb_light) / T.
     2. The top of the column is at the light key's boiling point at the column
        pressure and the bottom at the heavy key's:
-       T_i = Tb_i / (1 - ln(P / P_atm) / TROUTON_RATIO).
+       T_i = Tb_i / (1 - ln(P / P_nb) / TROUTON_RATIO).
     3. alpha is the geometric mean of its values at the top and the bottom
        (Towler and Sinnott 2008, Section 11.7, p. 675):
-       ln alpha = (TROUTON_RATIO - ln(P / P_atm)) (Tb_heavy - Tb_light)
+       ln alpha = (TROUTON_RATIO - ln(P / P_nb)) (Tb_heavy - Tb_light)
        (1/Tb_light + 1/Tb_heavy) / 2, with the boiling points in kelvin.
+
+    An estimate that is not above 1 in floating point raises VolatilityError;
+    one beyond the range of a float raises InputValueError.
     """
     t_light = _number(tb_light, "tb_light", InputValueError) + KELVIN_AT_0C
     t_heavy = _number(tb_heavy, "tb_heavy", InputValueError) + KELVIN_AT_0C
@@ -623,11 +742,23 @@ def alpha_from_boiling_points(tb_light: float, tb_heavy: float, pressure: float)
         )
     pressure = _number(pressure, "the pressure", InputValueError)
     if not pressure > 0.0:
-        raise InputValueError(f"the pressure {pressure!r} kPa absolute must be above zero")
-    slope = TROUTON_RATIO - math.log(pressure / ATMOSPHERE_KPA)
+        raise InputValueError(
+            f"the pressure {pressure!r} kPa absolute must be above zero"
+        )
+    slope = TROUTON_RATIO - math.log(pressure / NORMAL_BOILING_PRESSURE_KPA)
     if not slope > 0.0:
         raise InputValueError(
             f"the pressure {pressure!r} kPa lies beyond the reach of the Trouton estimate"
         )
     ln_alpha = slope * (t_heavy - t_light) * (1.0 / t_light + 1.0 / t_heavy) / 2.0
-    return math.exp(ln_alpha)
+    try:
+        alpha = math.exp(ln_alpha)
+    except OverflowError:
+        alpha = math.inf
+    if not math.isfinite(alpha):
+        raise InputValueError("the estimate of alpha lies beyond the range of a float")
+    if not alpha > 1.0:
+        raise VolatilityError(
+            "the boiling points are too close at this pressure: the estimate of alpha is 1"
+        )
+    return alpha

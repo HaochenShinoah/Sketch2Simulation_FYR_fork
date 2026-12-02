@@ -84,7 +84,9 @@ def test_mass_composition_with_a_molar_flow():
 
 
 def test_molar_flow_and_mole_composition_pass_through():
-    feed = mass_to_molar_feed(10.0, "kmol/h", {"A": 0.2, "B": 0.3, "C": 0.5}, "mole", MW)
+    feed = mass_to_molar_feed(
+        10.0, "kmol/h", {"A": 0.2, "B": 0.3, "C": 0.5}, "mole", MW
+    )
     assert feed.flow_kmol_h == pytest.approx(10.0)
     assert feed.mole_fractions == pytest.approx({"A": 0.2, "B": 0.3, "C": 0.5})
     # Mean MW = 0.2 * 20 + 0.3 * 50 + 0.5 * 80 = 4 + 15 + 40 = 59.
@@ -95,7 +97,9 @@ def test_three_component_mass_feed():
     # 2000 kg/h at 10 % A, 40 % B, 50 % C by mass:
     # A 200 / 20 = 10, B 800 / 50 = 16, C 1000 / 80 = 12.5; total 38.5 kmol/h;
     # x = 10 / 38.5, 16 / 38.5, 12.5 / 38.5.
-    feed = mass_to_molar_feed(2000.0, "kg/h", {"A": 0.1, "B": 0.4, "C": 0.5}, "mass", MW)
+    feed = mass_to_molar_feed(
+        2000.0, "kg/h", {"A": 0.1, "B": 0.4, "C": 0.5}, "mass", MW
+    )
     assert feed.flow_kmol_h == pytest.approx(38.5)
     assert feed.mole_fractions == pytest.approx(
         {"A": 10.0 / 38.5, "B": 16.0 / 38.5, "C": 12.5 / 38.5}
@@ -103,23 +107,58 @@ def test_three_component_mass_feed():
     assert list(feed.mole_fractions) == ["A", "B", "C"]
 
 
-def test_fractions_are_divided_by_their_sum_and_the_sum_is_reported():
-    # 0.2 and 0.3 sum to 0.5; divided by it they are 0.4 and 0.6, as in the
-    # first test, so 1000 kg/h gives 32 kmol/h. The sum as given is returned.
-    feed = mass_to_molar_feed(1000.0, "kg/h", {"A": 0.2, "B": 0.3}, "mass", MW)
-    assert feed.composition_sum == pytest.approx(0.5)
-    assert feed.flow_kmol_h == pytest.approx(32.0)
-    assert feed.mole_fractions == pytest.approx({"A": 0.625, "B": 0.375})
+def test_a_rounded_composition_is_divided_by_its_sum():
+    # 0.333 three times adds up to 0.999; each fraction may be off by 0.0005,
+    # so the sum may miss one by 0.0015: accepted, and divided by 0.999 to
+    # 1/3 each. 1000 kg/h: A 333.333 / 20 = 16.6667, B 333.333 / 50 = 6.6667,
+    # C 333.333 / 80 = 4.1667; total 27.5 kmol/h; x_A = 16.6667 / 27.5 = 0.606061,
+    # x_B = 0.242424, x_C = 0.151515; mean MW = 1000 / 27.5 = 36.3636.
+    feed = mass_to_molar_feed(
+        1000.0, "kg/h", {"A": 0.333, "B": 0.333, "C": 0.333}, "mass", MW
+    )
+    assert feed.composition_sum == pytest.approx(0.999)
+    assert feed.flow_kmol_h == pytest.approx(27.5)
+    assert feed.mole_fractions == pytest.approx(
+        {"A": 0.606061, "B": 0.242424, "C": 0.151515}, rel=1e-5
+    )
+    assert feed.mean_molecular_weight == pytest.approx(36.3636, rel=1e-5)
+
+
+def test_computed_fractions_pass_within_float_rounding():
+    # 1/3 three times, as a computation gives it: the sum is one to the last bit.
+    feed = mass_to_molar_feed(
+        30.0, "kmol/h", {"A": 1 / 3, "B": 1 / 3, "C": 1 / 3}, "mole", MW
+    )
+    assert feed.mole_fractions == pytest.approx({"A": 1 / 3, "B": 1 / 3, "C": 1 / 3})
+    # Whole-number fractions are exact: a pure feed.
+    pure = mass_to_molar_feed(30.0, "kmol/h", {"A": 1, "B": 0}, "mole", MW)
+    assert pure.mole_fractions == {"A": 1.0, "B": 0.0}
+
+
+@pytest.mark.parametrize(
+    "composition",
+    [
+        {"A": 0.2, "B": 0.3},  # sums to 0.5; one decimal each allows 0.1
+        {"A": 0.9, "B": 0.9},  # sums to 1.8
+        {"A": 0.48, "B": 0.49},  # sums to 0.97; two decimals each allow 0.01
+        {"A": 1, "B": 1},  # whole numbers are exact: sums to 2
+    ],
+)
+def test_a_composition_that_misses_one_beyond_its_rounding(composition):
+    with pytest.raises(FractionError, match="misses one"):
+        mass_to_molar_feed(1000.0, "kg/h", composition, "mass", MW)
 
 
 def test_a_zero_fraction_stays_zero_and_extra_weights_are_not_used():
-    feed = mass_to_molar_feed(1000.0, "kg/h", {"A": 0.4, "B": 0.6, "C": 0.0}, "mass", MW)
+    feed = mass_to_molar_feed(
+        1000.0, "kg/h", {"A": 0.4, "B": 0.6, "C": 0.0}, "mass", MW
+    )
     assert feed.mole_fractions["C"] == 0.0
     assert feed.flow_kmol_h == pytest.approx(32.0)
     more = dict(MW, D=999.0)
-    assert mass_to_molar_feed(1000.0, "kg/h", {"A": 0.4, "B": 0.6}, "mass", more).flow_kmol_h == (
-        pytest.approx(32.0)
-    )
+    assert mass_to_molar_feed(
+        1000.0, "kg/h", {"A": 0.4, "B": 0.6}, "mass", more
+    ).flow_kmol_h == (pytest.approx(32.0))
 
 
 @pytest.mark.parametrize("unit", ["lb/h", "kmol/s", "KG/H", "kg/hr", "", None, 5])
@@ -154,10 +193,21 @@ def test_a_missing_or_bad_molecular_weight():
             mass_to_molar_feed(1000.0, "kg/h", {"A": 1.0}, "mass", {"A": weight})
 
 
-@pytest.mark.parametrize("composition", [{}, {"A": 0.0, "B": 0.0}, [("A", 1.0)], None, {"": 1.0}])
+@pytest.mark.parametrize(
+    "composition", [{}, {"A": 0.0, "B": 0.0}, [("A", 1.0)], None, {"": 1.0}]
+)
 def test_a_composition_that_is_empty_zero_or_not_a_mapping(composition):
     with pytest.raises(InputValueError):
         mass_to_molar_feed(1000.0, "kg/h", composition, "mass", MW)
+
+
+def test_results_beyond_the_range_of_a_float_are_refused():
+    # 1e306 t/h of a component of 1e-5 kg/kmol is 1e314 kmol/h: beyond a float.
+    with pytest.raises(InputValueError, match="range of a float"):
+        mass_to_molar_feed(1e306, "t/h", {"A": 1.0}, "mass", {"A": 1e-5})
+    # A molecular weight of 1e-320 kg/kmol: 1 / 1e-320 moles per kg overflows.
+    with pytest.raises(InputValueError, match="range of a float"):
+        mass_to_molar_feed(1000.0, "kg/h", {"A": 1.0}, "mass", {"A": 1e-320})
 
 
 # --------------------------------------------------------------------------
@@ -207,11 +257,19 @@ def test_gauge_flag_that_is_not_a_bool_or_a_basis(gauge):
 
 @pytest.mark.parametrize(
     ("value", "unit", "gauge"),
-    [(0.0, "kPa", False), (-1.0, "bar", False), (-2.0, "bar", True), (math.nan, "kPa", False),
-     (math.inf, "kPa", True), ("5", "bar", False)],
+    [
+        (0.0, "kPa", False),
+        (-1.0, "bar", False),
+        (-2.0, "bar", True),
+        (math.nan, "kPa", False),
+        (math.inf, "kPa", True),
+        ("5", "bar", False),
+        (1e308, "MPa", False),
+    ],
 )
-def test_a_pressure_that_is_not_above_zero_absolute(value, unit, gauge):
+def test_a_pressure_that_is_not_a_positive_finite_number_absolute(value, unit, gauge):
     # -2 bar gauge = -200 + 101.325 = -98.675 kPa absolute: refused.
+    # 1e308 MPa = 1e311 kPa: beyond a float, refused.
     with pytest.raises(InputValueError):
         to_kpa_abs(value, unit, gauge)
 
@@ -221,16 +279,16 @@ def test_a_pressure_that_is_not_above_zero_absolute(value, unit, gauge):
 
 
 def test_fenske_multiple_and_kirkbride_on_a_symmetric_split():
-    # alpha 2.5, x_D 0.95, x_B 0.05, x_F 0.5.
-    # Fenske: ln[(0.95/0.05)(0.95/0.05)] / ln 2.5 = ln 361 / ln 2.5
-    #       = 5.888878 / 0.916291 = 6.426866; times 2 = 12.853732 -> 13 stages.
+    # alpha 2.4, x_D 0.95, x_B 0.05, x_F 0.5.
+    # Fenske: ln[(0.95/0.05)(0.95/0.05)] / ln 2.4 = ln 361 / ln 2.4
+    #       = 5.888878 / 0.875469 = 6.726543; times 2 = 13.453086 -> 14 stages.
     # Kirkbride: B/D = (0.95-0.5)/(0.5-0.05) = 1; (1-x_F)/x_F = 1;
     # (x_B/(1-x_D))^2 = (0.05/0.05)^2 = 1; ratio = 1^0.206 = 1;
-    # above the feed 13 * 1/2 = 6.5 -> 7 (halves up); feed stage 8.
-    est = default_stages(2.5, 0.95, 0.05, 0.5)
-    assert est.n_min == pytest.approx(6.426866, rel=1e-6)
-    assert est.n_from_multiple == pytest.approx(12.853732, rel=1e-6)
-    assert est.n_stages == 13
+    # above the feed 14 * 1/2 = 7; feed stage 8.
+    est = default_stages(2.4, 0.95, 0.05, 0.5)
+    assert est.n_min == pytest.approx(6.726543, rel=1e-6)
+    assert est.n_from_multiple == pytest.approx(13.453086, rel=1e-6)
+    assert est.n_stages == 14
     assert est.clipped is None
     assert est.kirkbride_ratio == pytest.approx(1.0)
     assert est.n_above_feed == 7
@@ -291,11 +349,23 @@ def test_the_ends_of_the_range_are_inside_it():
     assert (high.n_stages, high.clipped) == (100, None)
 
 
-def test_a_minimum_beyond_the_range_is_refused():
+def test_a_minimum_just_below_the_range_end_is_clipped():
+    # x_D 0.99, x_B 0.01: (0.99/0.01)^2 = 9801. With alpha = 9801^(1/99.5),
+    # n_min = ln 9801 / ln alpha = 99.5 (by construction): kept, clipped to 100.
+    est = default_stages(9801 ** (1 / 99.5), 0.99, 0.01, 0.5)
+    assert est.n_min == pytest.approx(99.5)
+    assert (est.n_stages, est.clipped) == (100, "high")
+    assert est.feed_stage == 51
+
+
+def test_a_minimum_at_or_beyond_the_range_end_is_refused():
     # alpha 1.05, x_D 0.99, x_B 0.01: ln 9801 / ln 1.05 = 9.190240 / 0.048790
     # = 188.36 stages at total reflux, beyond 100.
     with pytest.raises(SeparationError, match="Fenske minimum"):
         default_stages(1.05, 0.99, 0.01, 0.5)
+    # With alpha = 9801^(1/100.5), n_min = 100.5 (by construction): refused.
+    with pytest.raises(SeparationError, match="Fenske minimum"):
+        default_stages(9801 ** (1 / 100.5), 0.99, 0.01, 0.5)
 
 
 def test_feed_stage_kept_below_the_top_stage():
@@ -325,7 +395,19 @@ def test_feed_stage_kept_above_the_reboiler():
     assert est.feed_stage == 19
 
 
-@pytest.mark.parametrize("alpha", [1.0, 0.8, -2.0, math.nan, math.inf, True, "2.5", None])
+def test_extreme_fractions_give_a_result_or_a_named_error():
+    # Products that would overflow are summed as logarithms.
+    est = default_stages(1e300, 0.9, 1e-300, 2e-300)
+    assert est.clipped == "low"
+    assert 2 <= est.feed_stage <= est.n_stages - 1
+    # A distillate of 1 - 1e-16 and a bottoms of 1e-300 need about 1050 stages.
+    with pytest.raises(SeparationError):
+        default_stages(2.0, 1.0 - 1e-16, 1e-300, 0.5)
+
+
+@pytest.mark.parametrize(
+    "alpha", [1.0, 0.8, -2.0, math.nan, math.inf, True, "2.5", None]
+)
 def test_stages_refuse_a_relative_volatility_of_1_or_less(alpha):
     with pytest.raises(VolatilityError):
         default_stages(alpha, 0.95, 0.05, 0.5)
@@ -333,8 +415,15 @@ def test_stages_refuse_a_relative_volatility_of_1_or_less(alpha):
 
 @pytest.mark.parametrize(
     ("x_d", "x_b", "x_f"),
-    [(1.0, 0.05, 0.5), (0.95, 0.0, 0.5), (1.2, 0.05, 0.5), (0.95, -0.1, 0.5),
-     (0.95, 0.05, 1.5), (math.nan, 0.05, 0.5), ("0.95", 0.05, 0.5)],
+    [
+        (1.0, 0.05, 0.5),
+        (0.95, 0.0, 0.5),
+        (1.2, 0.05, 0.5),
+        (0.95, -0.1, 0.5),
+        (0.95, 0.05, 1.5),
+        (math.nan, 0.05, 0.5),
+        ("0.95", 0.05, 0.5),
+    ],
 )
 def test_stages_refuse_a_fraction_outside_0_to_1(x_d, x_b, x_f):
     with pytest.raises(FractionError):
@@ -343,7 +432,13 @@ def test_stages_refuse_a_fraction_outside_0_to_1(x_d, x_b, x_f):
 
 @pytest.mark.parametrize(
     ("x_d", "x_b", "x_f"),
-    [(0.95, 0.5, 0.5), (0.5, 0.05, 0.5), (0.05, 0.95, 0.5), (0.9, 0.2, 0.1), (0.4, 0.05, 0.6)],
+    [
+        (0.95, 0.5, 0.5),
+        (0.5, 0.05, 0.5),
+        (0.05, 0.95, 0.5),
+        (0.9, 0.2, 0.1),
+        (0.4, 0.05, 0.6),
+    ],
 )
 def test_stages_refuse_fractions_out_of_order(x_d, x_b, x_f):
     with pytest.raises(SeparationError):
@@ -388,6 +483,18 @@ def test_no_positive_minimum_reflux_is_refused():
         default_reflux(4.0, 0.5, 0.75)
 
 
+def test_reflux_with_alpha_just_above_1():
+    # alpha one bit above 1: no division by zero; a very large, finite start.
+    est = default_reflux(math.nextafter(1.0, 2.0), 0.5, 0.95)
+    assert math.isfinite(est.reflux_ratio) and est.r_min > 1e10
+    # With a feed of 1e-300 the minimum reflux is beyond a float: refused.
+    with pytest.raises(SeparationError, match="range of a float"):
+        default_reflux(math.nextafter(1.0, 2.0), 1e-300, 0.5)
+    # With the smallest float as the feed, (alpha - 1) x_F (1 - x_F) is zero.
+    with pytest.raises(SeparationError, match="range of a float"):
+        default_reflux(math.nextafter(1.0, 2.0), 5e-324, 0.5)
+
+
 @pytest.mark.parametrize(("x_f", "x_d"), [(0.5, 0.5), (0.6, 0.5)])
 def test_reflux_refuses_a_distillate_no_richer_than_the_feed(x_f, x_d):
     with pytest.raises(SeparationError):
@@ -400,7 +507,9 @@ def test_reflux_refuses_a_relative_volatility_of_1_or_less(alpha):
         default_reflux(alpha, 0.5, 0.95)
 
 
-@pytest.mark.parametrize(("x_f", "x_d"), [(0.0, 0.9), (0.5, 1.0), (-0.1, 0.9), (0.5, 1.1)])
+@pytest.mark.parametrize(
+    ("x_f", "x_d"), [(0.0, 0.9), (0.5, 1.0), (-0.1, 0.9), (0.5, 1.1)]
+)
 def test_reflux_refuses_a_fraction_outside_0_to_1(x_f, x_d):
     with pytest.raises(FractionError):
         default_reflux(2.5, x_f, x_d)
@@ -411,18 +520,24 @@ def test_reflux_refuses_a_fraction_outside_0_to_1(x_f, x_d):
 
 
 def test_alpha_at_one_atmosphere():
-    # Boiling points 50 C and 100 C: 323.15 K and 373.15 K.
-    # Mean of 1/T: (1/323.15 + 1/373.15)/2 = (0.00309454 + 0.00267989)/2
-    #             = 0.00288721 1/K.
-    # ln alpha = 10 * (373.15 - 323.15) * 0.00288721 = 1.443606; alpha = 4.235945.
-    assert alpha_from_boiling_points(50.0, 100.0, 101.325) == pytest.approx(4.235945, rel=1e-6)
+    # Boiling points 50 C and 100 C: 323.15 K and 373.15 K. At one atmosphere
+    # the top and bottom temperatures are the boiling points themselves:
+    # ln alpha_top = 10 * 50 / 323.15 = 1.547269; ln alpha_bottom = 10 * 50 /
+    # 373.15 = 1.339944; geometric mean: ln alpha = 1.443606; alpha = 4.235945.
+    assert alpha_from_boiling_points(50.0, 100.0, 101.325) == pytest.approx(
+        4.235945, rel=1e-6
+    )
 
 
 def test_alpha_falls_with_the_pressure():
-    # At 10 atm (1013.25 kPa): 10 - ln 10 = 7.697415;
-    # ln alpha = 7.697415 * 50 * 0.00288721 = 1.111204; alpha = 3.038013.
-    # At 0.5 atm (50.6625 kPa): 10 - ln 0.5 = 10.693147;
-    # ln alpha = 10.693147 * 50 * 0.00288721 = 1.543670; alpha = 4.681739.
+    # At 10 atm (1013.25 kPa) each boiling point is divided by
+    # 1 - ln 10 / 10 = 0.76974149: top 323.15 / 0.76974149 = 419.8163 K,
+    # bottom 373.15 / 0.76974149 = 484.7731 K; ln alpha_top = 10 * 50 / 419.8163
+    # = 1.190997, ln alpha_bottom = 10 * 50 / 484.7731 = 1.031410; mean 1.111204;
+    # alpha = 3.038013.
+    # At 0.5 atm (50.6625 kPa): 1 - ln 0.5 / 10 = 1.06931472; top 302.2029 K,
+    # bottom 348.9618 K; ln alpha_top = 1.654518, ln alpha_bottom = 1.432822;
+    # mean 1.543670; alpha = 4.681739.
     high = alpha_from_boiling_points(50.0, 100.0, 1013.25)
     low = alpha_from_boiling_points(50.0, 100.0, 50.6625)
     assert high == pytest.approx(3.038013, rel=1e-6)
@@ -443,15 +558,31 @@ def test_alpha_refuses_a_light_key_that_does_not_boil_first(light, heavy):
         alpha_from_boiling_points(light, heavy, 101.325)
 
 
+def test_alpha_that_rounds_to_1_is_refused():
+    # Near the reach of the estimate the slope 10 - ln(P/P_atm) is 1e-6; with
+    # boiling points 1e-9 K apart, ln alpha is about 3e-18 and alpha is 1.0.
+    with pytest.raises(VolatilityError):
+        alpha_from_boiling_points(100.0, 100.0 + 1e-9, 101.325 * math.exp(9.999999))
+
+
 @pytest.mark.parametrize(
     ("light", "heavy", "pressure"),
-    [(-300.0, 100.0, 101.325), (-273.15, 100.0, 101.325), (50.0, 100.0, 0.0),
-     (50.0, 100.0, -10.0), (math.nan, 100.0, 101.325), (50.0, 100.0, math.inf),
-     ("50", 100.0, 101.325), (50.0, 100.0, 3.0e6)],
+    [
+        (-300.0, 100.0, 101.325),
+        (-273.15, 100.0, 101.325),
+        (50.0, 100.0, 0.0),
+        (50.0, 100.0, -10.0),
+        (math.nan, 100.0, 101.325),
+        (50.0, 100.0, math.inf),
+        ("50", 100.0, 101.325),
+        (50.0, 100.0, 3.0e6),
+        (-270.0, 726.85, 101.325),
+    ],
 )
 def test_alpha_refuses_bad_temperatures_and_pressures(light, heavy, pressure):
     # 3.0e6 kPa is beyond 101.325 * e^10 = 2.23e6 kPa, where the slope
-    # 10 - ln(P/P_atm) of the estimate reaches zero.
+    # 10 - ln(P/P_atm) of the estimate reaches zero. Boiling points of 3.15 K
+    # and 1000 K give ln alpha of about 1600: beyond a float.
     with pytest.raises(InputValueError):
         alpha_from_boiling_points(light, heavy, pressure)
 
@@ -461,7 +592,13 @@ def test_alpha_refuses_bad_temperatures_and_pressures(light, heavy, pressure):
 
 
 def test_every_error_is_a_named_case_basis_error():
-    for error in (UnknownUnitError, FractionError, VolatilityError, SeparationError, InputValueError):
+    for error in (
+        UnknownUnitError,
+        FractionError,
+        VolatilityError,
+        SeparationError,
+        InputValueError,
+    ):
         assert issubclass(error, CaseBasisError)
         assert issubclass(error, ValueError)
 
@@ -485,21 +622,30 @@ def test_every_constant_has_a_book_and_a_locator():
     for name, constant in CONSTANTS.items():
         assert constant.name == name
         assert constant.kind in ("DEFAULT", "equation", "unit")
-        assert constant.book.strip() and constant.locator.strip() and constant.meaning.strip()
+        assert (
+            constant.book.strip()
+            and constant.locator.strip()
+            and constant.meaning.strip()
+        )
         assert "p. " in constant.locator  # a page is named
         assert getattr(case_basis, name) == constant.value
 
 
-def test_default_rules_name_real_functions_and_defaults():
+def test_default_rules_name_every_default_each_rule_reads():
+    # Each rule's entry in DEFAULT_RULES equals the DEFAULT constants that its
+    # function's code names; together they cover every DEFAULT of the file.
+    defaults = {n for n, c in CONSTANTS.items() if c.kind == "DEFAULT"}
     used = set()
     for rule, names in DEFAULT_RULES.items():
         module, function = rule.split(".")
         assert module == "case_basis"
-        assert callable(getattr(case_basis, function))
-        for name in names:
-            assert CONSTANTS[name].kind == "DEFAULT"
-            used.add(name)
-    assert used == {n for n, c in CONSTANTS.items() if c.kind == "DEFAULT"}
+        tree = ast.parse(inspect.getsource(getattr(case_basis, function)))
+        read = {
+            node.id for node in ast.walk(tree) if isinstance(node, ast.Name)
+        } & defaults
+        assert read == set(names), rule
+        used |= read
+    assert used == defaults
 
 
 def test_the_file_is_pure():
@@ -514,4 +660,11 @@ def test_the_file_is_pure():
             imported.add(node.module)
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             assert node.func.id not in ("open", "exec", "eval", "__import__")
-    assert imported <= {"__future__", "math", "numbers", "collections.abc", "dataclasses"}
+    assert imported <= {
+        "__future__",
+        "decimal",
+        "math",
+        "numbers",
+        "collections.abc",
+        "dataclasses",
+    }
