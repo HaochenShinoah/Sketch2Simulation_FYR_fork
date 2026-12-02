@@ -3605,3 +3605,160 @@ def write_report(
         folder / PLOT,
         renderer,
     )
+
+
+# -- F2 for a base made by the chain (brief A-S1, intake, task 5; additive) -------------------
+
+CHAIN_LEFT_OUT: tuple[tuple[str, str], ...] = (
+    (
+        "Reactor shell costing comparison",
+        "Left out: it reads the modelling register's shell entries, and a base made by the "
+        "chain carries no modelling register.",
+    ),
+    (
+        "Register entries of the basis",
+        "Left out: a base made by the chain carries no modelling register; the agents' "
+        "choices are in the base folder's hand-over note (handover.json).",
+    ),
+    (
+        "Scenario sections",
+        "Left out: they read a case's hand-written register and its scenario study, which "
+        "a base made by the chain does not have.",
+    ),
+)
+"""The sections of :func:`write_report` that only a case's hand-written files can give,
+each with the one line that says why it is left out of :func:`write_chain_report`."""
+
+
+def chain_basis_section(basis: Mapping, variables: Mapping) -> str:
+    """The basis of a chain run, from its base folder (the hand-over note and the gate
+    inputs): the label, the package and the components, the values by origin, the agents'
+    choices, and the searched variables with their bounds."""
+    choices = [c for c in basis.get("choices") or () if isinstance(c, Mapping)]
+    rows = [
+        (v.get("id"), v.get("lower"), v.get("initial"), v.get("upper"), "held" if v.get("opposed_by") == [] else "searched")
+        for v in variables.get("variables") or ()
+        if isinstance(v, Mapping)
+    ]
+    return _section(
+        "Process basis",
+        _kv(
+            {
+                "label": basis.get("label"),
+                "remark": basis.get("remark"),
+                "book": basis.get("book"),
+                "property package": basis.get("package"),
+                "components": ", ".join(map(str, basis.get("components") or ())),
+            }
+        ),
+        "### Values by origin\n\n"
+        + _table(
+            ["Origin", "Values"],
+            sorted((k, v) for k, v in (basis.get("origin_counts") or {}).items()),
+        ),
+        "### Choices of the agents\n\n"
+        + _table(
+            ["Choice", "Value", "Reason", "Call"],
+            [(c.get("what"), c.get("value"), c.get("reason"), c.get("call_id")) for c in choices],
+        ),
+        "### Variables\n\n"
+        + _table(["Variable", "Lower", "Base", "Upper", "Searched"], rows),
+    )
+
+
+def write_chain_report(
+    search_folder: str | os.PathLike,
+    verification: VerificationResult,
+    delivery: FrontDelivery,
+    *,
+    settings: Mapping,
+    variables: Mapping,
+    basis: Mapping,
+    screening: Mapping | None = None,
+    search_record: Mapping | SearchRecord | None = None,
+) -> ReportFiles:
+    """F2's four views for a run on a base made by the chain, without
+    ``design_basis.json`` and ``modelling_register.json``: ``report.md``,
+    ``basis_sheet.md``, ``hv_history.csv`` and the plots. The basis section takes the
+    package, the components and the agents' choices from the base folder (``basis``, made
+    by the caller from ``handover.json`` and the gate inputs); the sections of
+    :data:`CHAIN_LEFT_OUT` are left out, each with one line that says why. The front, the
+    verification, the flags, the engineering and design sections and the hypervolume
+    history are :func:`write_report`'s own. Nothing is solved."""
+    from sketch2sim.optim.pareto_delivery import (
+        finance_sensitivities,
+        plausibility_findings,
+        presentation_lock,
+    )
+    from sketch2sim.optim.pareto_verification import assert_verification_current
+
+    folder = Path(search_folder)
+    _ordinary(folder, directory=True)
+    settings, variables = map(_mapping, (settings, variables))
+    with presentation_lock(folder, expected=delivery, verification=verification, evaluator=None):
+        _rollback(folder)
+        for file in ("search.json", LEDGER_NAME, "screening.json"):
+            _ordinary(folder / file, missing=(file != "search.json"))
+        record, screening = _source_records(
+            verification, delivery, folder, settings, variables, search_record, screening
+        )
+        front_file = ordinary_path(folder / "pareto_front.json")
+        front_pin = _digest_file(front_file)
+
+        def validate_sources():
+            assert_verification_current(folder, verification)
+            if _digest_file(ordinary_path(front_file)) != front_pin:
+                raise ReportError("the F1 front changed during publication")
+
+        validate_sources()
+        required = [v["id"] for v in variables.get("constraints", ()) if v.get("kind") == "outcome"]
+        hv_csv = _hv_history(
+            verification.rows, verification.base_case_id, record.get("reference_point"), required
+        )
+        diagnosis = design_diagnostics(verification.rows, verification.base_case_id)
+        opening = chain_basis_section(basis, variables)
+        findings = plausibility_findings(verification, variables, screening)
+        flags = _flags_section(findings)
+        chart, renderer = _plots(delivery.points, status=verification.status)
+        diagnostic = _verification_section(verification, delivery, record)
+        results = _front_section(
+            delivery, settings, finance_sensitivities(delivery, settings), variables
+        )
+        left_out = _section(
+            "Sections left out for a base made by the chain",
+            "\n".join(f"- {title}. {why}" for title, why in CHAIN_LEFT_OUT),
+        )
+        pieces = ["# Nominal process optimization", opening]
+        pieces.extend([results, diagnostic] if delivery.points else [diagnostic, results])
+        pieces.extend(
+            (
+                flags,
+                _engineering_section(verification),
+                _design_section(diagnosis),
+                _section(
+                    "Hypervolume and plots",
+                    "The CSV has one row per paid search evaluation. Each value uses the "
+                    "feasible archive and the frozen reference in native objective units. "
+                    "A missing reference leaves the value blank. Frozen reference and rule.\n\n"
+                    + _kv(record.get("reference_point")),
+                    "[Hypervolume history](hv_history.csv) · [Verified-front plots](plots/fronts.html)\n\nRenderer. "
+                    + renderer
+                    + ".",
+                ),
+                left_out,
+            )
+        )
+        contents = {
+            PLOT: chart,
+            "hv_history.csv": hv_csv,
+            "basis_sheet.md": "# Process design basis\n\n" + opening + "\n\n" + flags,
+            "report.md": "\n\n".join(pieces),
+        }
+        _publish(folder, contents, validate=validate_sources)
+    return ReportFiles(
+        folder / "report.md",
+        folder / "basis_sheet.md",
+        folder / "hv_history.csv",
+        folder / PLOT,
+        renderer,
+    )

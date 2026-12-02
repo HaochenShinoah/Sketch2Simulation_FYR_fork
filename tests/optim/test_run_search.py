@@ -552,6 +552,28 @@ def test_the_default_engine_rebuilds_with_the_stored_material_classes(tmp_path, 
     assert "material_classes" not in calls["engine"]
 
 
+def test_a_chain_base_gets_f2s_report_without_the_two_hand_written_files(tmp_path):
+    """Brief A-S1 (intake), task 5: F2 for a base made by the chain writes its four views
+    from the base folder's hand-over note, and names each section it leaves out."""
+    case = Case(tmp_path, budget=12)
+    case.base = h.write_base(tmp_path, "chain_base", stage="spec_loop")
+    code = case.run(arm="engine")
+    assert code == 0, case.output
+    front = case.summary()["front"]
+    assert front["report"] == "chain", front
+    assert any("F2 requires design_basis.json" in n for n in front["notes"])  # the full F2's note
+    folder = case.search_dir()
+    for name in ("report.md", "basis_sheet.md", "hv_history.csv", "plots/fronts.html"):
+        assert (folder / name).is_file(), name
+    text = (folder / "report.md").read_text(encoding="utf-8")
+    assert "Sections left out for a base made by the chain" in text
+    for title in ("Reactor shell costing comparison", "Register entries of the basis", "Scenario sections"):
+        assert f"{title}. Left out" in text
+    assert "case study developed with access" in text and "Pkg" in text  # label, package
+    assert "Benzene" in (folder / "basis_sheet.md").read_text(encoding="utf-8")  # components
+    assert not (case.runs / "cs4_s1_test" / "design_basis.json").exists()
+
+
 @pytest.mark.parametrize("with_report_sources", [False, True])
 def test_a_flat_plain_base_end_to_end_through_f1_and_f2(tmp_path, with_report_sources):
     """Amendment 3, item 4: a plain base with no reactor and no recycle, through the

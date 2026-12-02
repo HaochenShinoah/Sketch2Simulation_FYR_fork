@@ -66,7 +66,7 @@ from typing import Any
 import numpy as np
 
 from sketch2sim.optim import evaluator as e1
-from sketch2sim.optim import metrics_engine, monitor, paper_log, recovery
+from sketch2sim.optim import metrics_engine, monitor, nominal_report, paper_log, recovery
 from sketch2sim.optim import plain_base as pb
 from sketch2sim.optim import base_lookup
 from sketch2sim.optim.constraints import Read
@@ -639,6 +639,23 @@ def _check_engine(engine: Any) -> None:
     for name in ("read_plan", "missing_by_objective"):
         if not hasattr(engine, name):
             raise _Refused(EXIT_SETTINGS, f"the metrics engine has no {name}")
+
+
+def chain_basis(base: pb.PlainBase) -> dict[str, Any]:
+    """The basis of F2's report for a base made by the chain (brief A-S1, intake, task 5):
+    from its hand-over note and its gate inputs, never from a hand-written file."""
+    note = base.handover or {}
+    choices = [c for c in note.get("choices") or () if isinstance(c, Mapping)]
+    package = next((c.get("value") for c in choices if c.get("what") == "package"), None)
+    return {
+        "label": note.get("label"),
+        "remark": note.get("remark"),
+        "book": note.get("book"),
+        "package": package,
+        "components": list(base.gate_inputs.component_order),
+        "origin_counts": dict(note.get("origin_counts") or {}),
+        "choices": choices,
+    }
 
 
 def science_reads(engine: Any, base: pb.PlainBase) -> dict[str, dict[str, Read]]:
@@ -1622,6 +1639,27 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 code, message = EXIT_ERROR, f"error exit in F1: {error.kind}: {error.message}"
             except (ValueError, OSError, RunFolderError) as error:
                 f1_error = error
+            chain_report = chain_error = None
+            if (
+                outcome is not None
+                and outcome.report is None
+                and outcome.delivery is not None
+                and base.handover is not None
+            ):  # F2 on a base made by the chain, without the two hand-written files
+                try:
+                    chain_report = nominal_report.write_chain_report(
+                        search_dir,
+                        outcome.verification,
+                        outcome.delivery,
+                        settings=settings,
+                        variables=json.loads(
+                            (search_dir / "variables.json").read_text(encoding="utf-8")
+                        ),
+                        basis=chain_basis(base),
+                    )
+                    outcome = dataclasses.replace(outcome, report=chain_report)
+                except (ValueError, OSError) as error:  # named in the JSON line
+                    chain_error = f"{type(error).__name__}: {error}"
             if outcome is not None:
                 state["front"] = {
                     "verification": outcome.verification.status,
@@ -1629,6 +1667,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     "finished": outcome.finished,
                     "notes": list(outcome.source_notes),
                 }
+                if chain_report is not None or chain_error is not None:
+                    state["front"]["report"] = (
+                        "chain" if chain_report is not None else f"chain report failed: {chain_error}"
+                    )
             if f1_error is not None:
                 state["front"] = {"verification": None, "error": str(f1_error)}
                 code = EXIT_F1
