@@ -236,12 +236,16 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
     assert result["solved"] and result["active_pair"] == ["purity", "reflux_ratio"]
     assert "accepted" not in result
     assert result["free_rounds"] == "off" and result["book"] == "closed"
-    assert result["call_ids"] == ["A1-2"] and result["calls_used"] == 1
+    # the reader's call and the builder's (review 4, item 7)
+    assert result["call_ids"] == ["reader-1", "A1-2"] and result["calls_used"] == 2
     assert result["seconds"] >= 0
     d0_record = next((chain.folder / "d0").glob("*/d0_record.json"))
+    run_id = chain.record.get("run_id") or d0_record.parent.name
+    driver = chain.folder / f"d0_driver_{run_id}.json"
     assert result["inputs"]["d0"] == {
-        "run_id": chain.record.get("run_id") or d0_record.parent.name,
+        "run_id": run_id,
         "sha256": hashlib.sha256(d0_record.read_bytes()).hexdigest(),
+        "driver_sha256": hashlib.sha256(driver.read_bytes()).hexdigest(),
     }
     assert (
         result["inputs"]["answers_sha256"]
@@ -287,6 +291,13 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
         f"column_spec|{column_name}/Benzene Purity|GoalValue|-"
     ] == pytest.approx(0.996)
     assert base_reads["operation|Tee from V-102 (overhead)|SplitsValue[0]|-"] == 0.9
+    # the stage count in B-S2's key (review 4, item 6)
+    assert (
+        base_reads[f"tray_section|{column_name}/Main Tower|NumberOfTrays|stages"] == 23
+    )
+    # built.hsc is saved before the export is read (review 4, item 4)
+    names = [e["event"] for e in _log(chain.folder)]
+    assert names.index("save_as") < names.index("export_parts") < names.index("built")
     assert all(key.count("|") == 3 for key in base_reads)
     # acceptance, the base folder and the dry run are later stages of the chain
     assert not list(chain.folder.rglob("accept.json"))
@@ -944,6 +955,101 @@ def test_a_mass_feed_is_converted_with_the_weights_read():
     assert flow["value"] == pytest.approx(100.0 * 0.5 / 10.0 + 100.0 * 0.5 / 40.0)
     assert (comp["id"], comp["basis"]) == ("c1", "mole")
     assert comp["value"] == pytest.approx({"A": 0.8, "B": 0.2})
-    assert ("feeds_converted", {"feeds": ["F-1"]}) in events
+    assert events == [
+        (
+            "feeds_converted",
+            {
+                "feeds": ["F-1"],
+                "entries": {
+                    "F-1:molar_flow": {"value": flow["value"], "unit": "kmol/h"},
+                    "F-1:composition": {"value": comp["value"], "unit": "fraction"},
+                },
+            },
+        )
+    ]
     molar = {"F-1:molar_flow": {"id": "f1", "value": 5.0, "unit": "kmol/h"}}
     assert stg.molar_feeds(case, molar, {}, helpers.STUB_CASE_BASIS, print) == []
+
+
+# -- review 4 ----------------------------------------------------------------------------
+
+
+def test_a_pre_round_value_that_does_not_land_is_a_named_stop(chain, monkeypatch):
+    """Review 4, item 3: a failed write of the pre-round stops the stage by name."""
+    from sketch2sim.optim.spec_loop import writer
+
+    real = writer.Door.read_back
+
+    def differs(self, proposal):
+        record, ok = real(self, proposal)
+        if proposal.slot.endswith(":splits"):
+            return record, False  # the tee's split reads back different
+        return record, ok
+
+    monkeypatch.setattr(writer.Door, "read_back", differs)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
+    assert stop["stop"] == "pre_round_write"
+    assert [q["about"] for q in stop["questions"]] == [
+        "Tee from V-102 (overhead) SplitsValue"
+    ]
+    assert not list((chain.folder / "loop").glob("*/built.hsc"))
+
+
+def test_the_converted_answers_are_recorded_and_citable():
+    from sketch2sim.optim.spec_loop.case import SlotAnswers
+
+    mapped = SlotAnswers(
+        by_slot={
+            "F-1:molar_flow": {
+                "id": "f1",
+                "value": 6.25,
+                "unit": "kmol/h",
+                "converted": "case_basis.mass_to_molar_feed",
+            },
+            "F-1:temperature": {"id": "t1", "value": 50.0, "unit": "C"},
+        },
+        converted={
+            "p1": {
+                "id": "p1",
+                "value": 1101.3,
+                "unit": "kPa",
+                "converted": "case_basis.to_kpa_abs",
+            }
+        },
+    )
+    assert sorted(mapped.converted_entries()) == ["f1", "p1"]
+    assert mapped.record()["converted"] == {
+        "f1": {
+            "value": 6.25,
+            "unit": "kmol/h",
+            "converted": "case_basis.mass_to_molar_feed",
+        },
+        "p1": {"value": 1101.3, "unit": "kPa", "converted": "case_basis.to_kpa_abs"},
+    }
+
+
+def test_a_round_0_value_that_does_not_land_ends_the_loop_unsolved(chain, monkeypatch):
+    """Review 4, item 3: the loop's round 0 fails its pass test when a write fails."""
+    from sketch2sim.optim.spec_loop import writer
+
+    real, calls = writer.Door.write, []
+
+    def write(self, items, **kw):
+        result = real(self, items, **kw)
+        if kw.get("part") == "round0":
+            calls.append(kw)
+            if len(calls) == 2:  # the loop's round 0, after the stage's pre-round
+                line = dict(result.lines[0], ok=False, error={"class": "Injected"})
+                result.lines[0] = line
+        return result
+
+    monkeypatch.setattr(writer.Door, "write", write)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert not result["solved"] and result["rounds"] == 0
+    assert result["stop_reason"] == "round 0: 1 write(s) failed and 0 were refused"
+    assert not (out / "built.hsc").exists()

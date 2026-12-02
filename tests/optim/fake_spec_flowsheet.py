@@ -286,6 +286,7 @@ UNIT_TYPES: dict[str, type[Unit]] = {
     "teeop": Tee,
 }
 FLASH_VAPOUR_SHARE = 0.5  # a fixture: the stand-in's flash sends half the feed overhead
+STANDIN_TRAYS = 23  # a fixture: the stand-in column's tray count
 
 
 class ColumnSpec(_Com):
@@ -366,6 +367,11 @@ class TraySection(_Com):
     @property
     def BottomStagePressure(self) -> SpecVariable:  # noqa: N802
         return _var(self, "BottomStagePressure", "kPa")
+
+    @property
+    def NumberOfTrays(self) -> int:  # noqa: N802
+        self._enter("NumberOfTrays")
+        return self._got("NumberOfTrays", STANDIN_TRAYS)
 
 
 class Condenser(_Com):

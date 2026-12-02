@@ -353,6 +353,13 @@ class FillResult:
     call_id: str | None = None
     kept_ids: list[str] = field(default_factory=list)
     """The reader's kept drawing values a proposal may cite (acceptance's rule 4)."""
+    reader_call_id: str | None = None
+    """The reader's harness call, when the fill made one (counted in ``calls_used``)."""
+
+    @property
+    def call_ids(self) -> list[str]:
+        """The harness calls of this fill: the reader's, then the builder's."""
+        return [c for c in (self.reader_call_id, self.call_id) if c]
 
     def record(self) -> dict[str, Any]:
         return {
@@ -644,6 +651,7 @@ def fill(
     filler's fallback is :func:`fallback_fill`. ``extra_answers`` are entries derived by
     arithmetic on answers (``case.answers_by_slot``), shown and citable like answers."""
     kept: list[dict] = []
+    reader_call_id: str | None = None
     if image_b64 is not None:
         reader = run_agent(
             agent=READER,
@@ -657,6 +665,7 @@ def fill(
             fallback=lambda reason: [],
             images_b64=(image_b64,),
         )
+        reader_call_id = reader.call_id
         kept, dropped = filter_values(reader.value or [], reader.call_id)
         write_dropped(run_folder, dropped)
         log(
@@ -701,6 +710,7 @@ def fill(
         outcome.source,
         outcome.call_id,
         sorted(kept_by_id),
+        reader_call_id,
     )
     log(
         "filler",

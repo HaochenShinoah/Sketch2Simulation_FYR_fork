@@ -824,3 +824,41 @@ def test_a_read_back_without_a_recorded_failure_that_raises_is_a_failed_write(tm
     result = door.write([item], part="round0", round_=0, by="builder")
     (line,) = result.lines
     assert line["read_back_ok"] is False and result.failed == [line]
+
+
+class _TimeoutSession(_FreeSession):
+    """A session whose deadline fires at its n-th use (review 4, item 1)."""
+
+    def __init__(self, fire_at, *, at_entry=False):
+        super().__init__()
+        self.uses, self.fire_at, self.at_entry = 0, fire_at, at_entry
+
+    @contextmanager
+    def deadline(self, seconds):
+        self.uses += 1
+        if self.uses == self.fire_at and self.at_entry:
+            raise TimeoutError("the stand-in's deadline, before the block")
+        yield
+        if self.uses == self.fire_at:
+            raise TimeoutError("the stand-in's deadline")
+
+
+def test_a_deadline_on_free_writes_still_leaves_a_line_per_attempt(tmp_path):
+    stream = SimpleNamespace(Temperature=_Var(50.0))
+    door = _door(tmp_path, _TimeoutSession(fire_at=1), lambda word, name: stream)
+    with pytest.raises(TimeoutError):
+        door.write(_feed_items()[:1], part="column", round_=0, by="rule", held=False)
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    proposals = _jsonl(tmp_path / "loop" / "r1" / "proposals.jsonl")
+    assert [x["seq"] for x in lines] == [p["written_seq"] for p in proposals] == [1]
+    assert lines[0]["ok"] is True and lines[0]["read_back"] is None
+
+
+def test_a_deadline_on_the_read_back_still_leaves_a_line_per_attempt(tmp_path):
+    stream = SimpleNamespace(Temperature=_Var(50.0))
+    session = _TimeoutSession(fire_at=2, at_entry=True)  # the read-back's deadline
+    door = _door(tmp_path, session, lambda word, name: stream)
+    with pytest.raises(TimeoutError):
+        door.write(_feed_items()[:1], part="column", round_=0, by="rule", held=False)
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert [x["seq"] for x in lines] == [1] and lines[0]["read_back_ok"] is None

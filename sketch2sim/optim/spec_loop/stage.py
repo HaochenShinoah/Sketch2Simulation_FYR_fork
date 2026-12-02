@@ -123,8 +123,8 @@ template."""
 OPEN_S = 120.0
 COLUMN_S = 120.0
 END_RESERVE_S = 420.0
-"""Kept from the wall deadline after the loop: acceptance (its gate and its save and
-reopen), the export and the quit."""
+"""Kept from the wall deadline after the loop: the save of ``built.hsc``, the export
+parts, the close and the quit."""
 CONDENSER_TOTAL = 1
 
 
@@ -375,7 +375,7 @@ def prepare_column(
             "cap",
         )
     )
-    door.write(
+    prepared = door.write(
         [
             DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
             for p in free
@@ -385,6 +385,7 @@ def prepare_column(
         by="rule",
         held=False,
     )
+    stop_on_failed(prepared, "column_prepare", "the column's cap or condenser type")
     log("column_cap", {"column": column, "cap": int(cap)})
     if not case.partial:
         log("condenser_type", {"column": column, "type": "total"})
@@ -527,6 +528,48 @@ def prepare_column(
             f" {sorted(back)}, not none",
         )
     return offs, every
+
+
+def stop_on_failed(result: Any, code: str, what: str) -> None:
+    """A named stop when a write of the door failed (raised or read back different) or
+    was refused (review 4, item 3): the run never goes on past a value that did not
+    land."""
+    if not (result.failed or result.refused):
+        return
+    raise LoopStop(
+        code,
+        f"{what}: {len(result.failed)} write(s) failed and {len(result.refused)} were"
+        " refused",
+        [
+            {
+                "id": f"q_{code}_{x['seq']}",
+                "about": f"{x['object_name']} {x['member']}",
+                "asked": "why the write did not land",
+                "error": x.get("error"),
+                "read_back_ok": x.get("read_back_ok"),
+            }
+            for x in result.failed
+        ]
+        + [
+            {
+                "id": f"q_{code}_refused_{n}",
+                "about": f"{i.proposal.object_name} {i.proposal.member}",
+                "asked": "a value that passes its checks",
+                "problems": list(problems),
+            }
+            for n, (i, problems) in enumerate(result.refused, start=1)
+        ],
+    )
+
+
+def _gate_inputs(model: Any, **fields: Any) -> Any:
+    """The gate inputs' model, its validation error a named stop (review 4, item 4)."""
+    try:
+        return model(**fields)
+    except ValueError as error:
+        raise LoopStop(
+            "gate_inputs_invalid", f"the gate inputs do not validate: {error}"
+        ) from error
 
 
 def start_column(
@@ -712,7 +755,18 @@ def molar_feeds(
         }
         done.append(label)
     if done:
-        log("feeds_converted", {"feeds": done})
+        log(
+            "feeds_converted",
+            {
+                "feeds": done,
+                "entries": {
+                    key: {"value": by_slot[key]["value"], "unit": by_slot[key]["unit"]}
+                    for label in done
+                    for key in (f"{label}:molar_flow", f"{label}:composition")
+                    if key in by_slot
+                },
+            },
+        )
     return done
 
 
@@ -1036,7 +1090,8 @@ def run_loop_stage(
                 defaults=defaults,
                 composition_order=case.component_order,
                 log=log,
-                extra_answers=mapped.derived,
+                # derived and converted entries, citable by their ids (review 4)
+                extra_answers={**mapped.converted_entries(), **mapped.derived},
             )
         else:
             first = fallback_fill(
@@ -1050,7 +1105,7 @@ def run_loop_stage(
                 {"source": "fallback", "agents": "off", "questions": first.questions},
             )
         pre = [p for p in first.proposals if p.object_kind != "column_specification"]
-        door.write(
+        pre_round = door.write(
             [
                 DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
                 for p in pre
@@ -1060,6 +1115,7 @@ def run_loop_stage(
             by="builder" if first.source == "llm" else "fallback",
             call_id=first.call_id,
         )
+        stop_on_failed(pre_round, "pre_round_write", "the pre-round's values")
         feed = case.plan.unit(case.column).feeds
         flow, z = (
             read_feed(lookup, feed[0], component, case.component_order)
@@ -1175,7 +1231,7 @@ def run_loop_stage(
             door=door,
         )
         solved = bool(result.accepted)
-        call_ids = [first.call_id] if first.call_id else []
+        call_ids = list(first.call_ids)
         kept = result.record()
         kept.pop("accepted")
         loop_result = {
@@ -1193,6 +1249,11 @@ def run_loop_stage(
             _dump(out / "loop_result.json", loop_result)
             log("loop_unsolved", {"stop_reason": result.stop_reason})
             return "unsolved"
+        built = out / "built.hsc"
+        with session.deadline(OPEN_S):
+            session.save_as(
+                built
+            )  # with the solver free: the session refuses a held save
         lookup = make_lookup(session, column_energy_streams=column_energy)
         export_parts(
             out / "export",
@@ -1214,9 +1275,6 @@ def run_loop_stage(
             trays=trays,
             log=log,
         )
-        built = out / "built.hsc"
-        with session.deadline(OPEN_S):
-            session.save_as(built)
         with session.deadline(OPEN_S):
             session.close()
         log(
@@ -1279,6 +1337,7 @@ def stage_inputs(
         "d0": {
             "run_id": record.get("run_id") or record_path.parent.name,
             "sha256": sha(record_path),
+            "driver_sha256": sha(d0_driver_record(folder, record, record_path)),
         },
         "fork": {
             "fork_input_sha256": sha(fork / "fork_input.json"),
@@ -1290,6 +1349,21 @@ def stage_inputs(
         "reactions_sha256": sha(deps.reactions),
         "workbook_sha256": sha(deps.settings),
     }
+
+
+def d0_driver_record(
+    folder: Any, record: Mapping[str, Any], record_path: Path | None = None
+) -> Path | None:
+    """The command's ``d0_driver_<run_id>.json`` of the run that made this D0 record (the
+    same run id as its folder ``d0/<run_id>/``; review 4), never the newest by name."""
+    run_id = record.get("run_id") or (
+        record_path.parent.name if record_path is not None else None
+    )
+    if not run_id:
+        found = sorted(Path(folder.path).glob("d0/*/d0_record.json"))
+        run_id = found[-1].parent.name if found else None
+    path = Path(folder.path) / f"d0_driver_{run_id}.json"
+    return path if run_id and path.is_file() else None
 
 
 def recycles_of(record: Mapping[str, Any]) -> list[dict[str, str]]:
@@ -1362,6 +1436,8 @@ def base_reads_for(
     lookup: Callable[[str, str], Any],
     proposals: Sequence[Proposal],
     registry: Any,
+    *,
+    tray_section: str | None = None,
 ) -> tuple[dict[str, float], list[dict[str, str]]]:
     """``base_reads.json``: the base values of the written slots in B-S2's keys (A1's
     ``base_read_keys``: ``<object>|<name>|<member>|<unit>``, a column specification's goal
@@ -1445,6 +1521,14 @@ def base_reads_for(
                     "kPa"
                 ),
             )
+    if tray_section is not None:
+        # the stage count, which A1 reads first from base_reads.json (B-S2's
+        # a1_slots: "tray_section|<section>|NumberOfTrays|stages")
+        read(
+            base_reads_key("tray_section", tray_section, "NumberOfTrays", "stages"),
+            registry.is_verified("tray_section", "NumberOfTrays", "get"),
+            lambda: lookup("tray_section", tray_section).NumberOfTrays,
+        )
     return out, left
 
 
@@ -1479,7 +1563,8 @@ def export_parts(
     recycles = recycles_of(record)
     column_unit = case.plan.unit(case.column)
     energy = [u.energy for u in case.units if u.energy]
-    gate_inputs = GateInputs(
+    gate_inputs = _gate_inputs(
+        GateInputs,
         columns=[
             Column(
                 name=case.column,
@@ -1514,10 +1599,12 @@ def export_parts(
         },
     )
     physical["beds"] = beds_from_steps(dest.parent, record)
-    driver = {}
-    records = sorted(Path(folder.path).glob("d0_driver_*.json"))
-    if records:
-        driver = json.loads(records[-1].read_text(encoding="utf-8"))
+    driver_path = d0_driver_record(folder, record)
+    driver = (
+        json.loads(driver_path.read_text(encoding="utf-8"))
+        if driver_path is not None
+        else {}
+    )
     reads = read_streams(lookup, sorted({*column_unit.products, *case.feeds}))
     units: dict[str, dict[str, Any]] = {}
     for unit in case.units:
@@ -1567,7 +1654,9 @@ def export_parts(
             "composition": dict(zip(case.component_order, x)),
         }
     streams[product_key or product_stream] = {"hysys_name": product_stream}
-    base_reads, left = base_reads_for(lookup, proposals, registry)
+    base_reads, left = base_reads_for(
+        lookup, proposals, registry, tray_section=f"{case.column}/Main Tower"
+    )
     files = {
         "gate_inputs": (dest / "gate_inputs.json", gate_inputs.model_dump(mode="json")),
         "lookup": (dest / "lookup.json", lookup_json),

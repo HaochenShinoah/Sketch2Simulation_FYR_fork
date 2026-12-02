@@ -488,18 +488,26 @@ class Door:
         else:
             hold = 0
             written = WriteResult()
-            with self.session.deadline(self.release_deadline_s):
-                for proposal in proposals:
-                    self.log("write_begin", proposal.record())
-                    began = _utc()
-                    try:
-                        apply(target(self.lookup, proposal), proposal)
-                    except Exception as error:  # noqa: BLE001 - one failed write does not stop the others
-                        outcome = WriteOutcome(proposal, False, _error(error), began)
-                    else:
-                        outcome = WriteOutcome(proposal, True, None, began)
-                    written.outcomes.append(outcome)
-                    self.log("write", outcome.record())
+            try:
+                with self.session.deadline(self.release_deadline_s):
+                    for proposal in proposals:
+                        self.log("write_begin", proposal.record())
+                        began = _utc()
+                        try:
+                            apply(target(self.lookup, proposal), proposal)
+                        except Exception as error:  # noqa: BLE001 - one failed write does not stop the others
+                            outcome = WriteOutcome(
+                                proposal, False, _error(error), began
+                            )
+                        else:
+                            outcome = WriteOutcome(proposal, True, None, began)
+                        written.outcomes.append(outcome)
+                        self.log("write", outcome.record())
+            except BaseException:  # a deadline: a line for every attempt, then raise
+                self._log_lines(
+                    result, passed, written, hold, part, round_, by, call_id, read=False
+                )
+                raise
         result.write = written
         self._log_lines(
             result, passed, written, hold, part, round_, by, call_id, read=True
@@ -521,11 +529,15 @@ class Door:
     ) -> None:
         outcomes = list(written.outcomes) if written is not None else []
         reads: dict[int, tuple[Any, bool | None]] = {}
+        failure: BaseException | None = None
         if read:
-            with self.session.deadline(self.read_back_s):
-                for (item, seq), outcome in zip(passed, outcomes):
-                    if outcome.ok:
-                        reads[seq] = self.read_back(item.proposal)
+            try:
+                with self.session.deadline(self.read_back_s):
+                    for (item, seq), outcome in zip(passed, outcomes):
+                        if outcome.ok:
+                            reads[seq] = self.read_back(item.proposal)
+            except BaseException as error:  # a deadline: the lines first (review 4)
+                failure = error
         for index, (item, seq) in enumerate(passed):
             outcome = outcomes[index] if index < len(outcomes) else None
             back, back_ok = reads.get(seq, (None, None))
@@ -552,6 +564,8 @@ class Door:
             }
             self._append(WRITE_LOG, line)
             result.lines.append(line)
+        if failure is not None:
+            raise failure
 
     # -- a step's sequence of calls ----------------------------------------------------
     @contextmanager

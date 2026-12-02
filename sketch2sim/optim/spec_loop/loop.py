@@ -253,8 +253,9 @@ def run_spec_loop(
         by: str,
         call_id: str | None = None,
         held: bool = True,
-    ) -> None:
-        """Through the door: code's values (sources rule and repair) are by rule."""
+    ) -> Any:
+        """Through the door: code's values (sources rule and repair) are by rule. Returns
+        the door's result."""
         items = [
             DoorItem(
                 p,
@@ -267,6 +268,7 @@ def run_spec_loop(
             items, part=part, round_=round_, by=by, call_id=call_id, held=held
         )
         proposals.extend(result.written)
+        return result
 
     def status(round_: int, extra: Mapping[str, Any]) -> UnsolvedReport:
         report = read_status(lookup, plan)
@@ -294,13 +296,32 @@ def run_spec_loop(
         _append(out_dir / "fill.jsonl", {"round": 0, **fill.record()})
         if fill.questions:
             log("open_questions", {"questions": fill.questions})
-        write(
+        first = write(
             fill.proposals,
             0,
             part="round0",
             by="builder" if fill.source == "llm" else "fallback",
             call_id=fill.call_id,
         )
+        if first.failed or first.refused:
+            # a value of round 0 did not land: the round fails its pass test
+            # (STRUCTURE.md 6.1; review 4, item 3), and the loop ends unsolved
+            report = status(
+                0,
+                {
+                    "action": "fill",
+                    "source": fill.source,
+                    "failed": [x["seq"] for x in first.failed],
+                    "refused": [i.proposal.slot for i, _ in first.refused],
+                },
+            )
+            return ended(
+                False,
+                0,
+                report,
+                f"round 0: {len(first.failed)} write(s) failed and"
+                f" {len(first.refused)} were refused",
+            )
         run_columns(session, lookup, plan, log)
         report = status(0, {"action": "fill", "source": fill.source})
         round_ = 0

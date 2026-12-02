@@ -89,6 +89,18 @@ class SlotAnswers:
     by_slot: dict[str, dict] = field(default_factory=dict)
     derived: dict[str, dict] = field(default_factory=dict)
     unmapped: list[dict[str, str]] = field(default_factory=list)
+    converted: dict[str, dict] = field(default_factory=dict)
+    """Answers made absolute or molar by ``case_basis``, by their own ids."""
+
+    def converted_entries(self) -> dict[str, dict]:
+        """Every converted answer by its id: the gauge pressures made absolute, and an
+        entry of ``by_slot`` converted later (a mass feed made molar), so that a value
+        citing the answer is checked against what is written (review 4, item 5)."""
+        out = {k: dict(v) for k, v in self.converted.items()}
+        for entry in self.by_slot.values():
+            if entry.get("converted") and entry.get("id"):
+                out[str(entry["id"])] = dict(entry)
+        return out
 
     def record(self) -> dict[str, Any]:
         return {
@@ -96,6 +108,10 @@ class SlotAnswers:
             "derived": {
                 k: {"value": v["value"], "unit": v["unit"], "derived": v["derived"]}
                 for k, v in sorted(self.derived.items())
+            },
+            "converted": {
+                k: {"value": v["value"], "unit": v["unit"], "converted": v["converted"]}
+                for k, v in sorted(self.converted_entries().items())
             },
             "unmapped": list(self.unmapped),
         }
@@ -302,6 +318,7 @@ def answers_by_slot(
     neither fills a slot nor enters a derivation."""
     out = SlotAnswers()
     converted, left = absolute_pressures(sheet, to_kpa_abs)
+    out.converted = {k: dict(v) for k, v in converted.items()}
     sheet = _AbsoluteSheet(sheet, converted)  # type: ignore[assignment]
     gauge_left = {x["id"]: x["why"] for x in left}
     by_slot, derived = out.by_slot, out.derived
