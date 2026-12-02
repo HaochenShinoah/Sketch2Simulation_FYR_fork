@@ -1,0 +1,11 @@
+{
+  "case": "cs4",
+  "source_sheet": {
+    "file": "source.json",
+    "sha256": "a26b499047209ce5b4bde57157e0b4750ac789d89e6cdcf26a54969b81263cdf"
+  },
+  "images": {
+    "file": "images/cs4.png",
+    "sha256": "f57a595a2ccbd01c6acc83fd64823fc641f6a3c193a2c02d220aa558e3cecf14"
+  }
+}
