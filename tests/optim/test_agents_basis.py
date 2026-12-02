@@ -522,11 +522,13 @@ def test_a_return_that_the_fold_does_not_fold_is_a_named_stop_before_any_call(tm
     assert not (folder / "basis" / result.run_id / "basis_block.json").exists()
 
 
-def test_until_the_fold_is_built_each_return_found_stops_by_d0s_name():
+def test_until_the_fold_is_built_each_return_found_stops_by_d0s_name(monkeypatch):
+    # the fallback is forced (R36): in a build that holds B-S1's fold its module imports
+    monkeypatch.setitem(sys.modules, ba.FOLD_MODULE, None)
     found = [SimpleNamespace(column="CO1", returned="S55", tee="TS1")]
     view, topo, build = {"units_unit_view": []}, {"units": {}}, object()
     d0 = SimpleNamespace(reflux_returns=lambda b: found if b is build else [])
-    fold = ba.fold_from_spec_loop(d0)  # the module of the fold is not in this checkout
+    fold = ba.fold_from_spec_loop(d0)  # the module of the fold cannot be imported
     folded = fold(view, topo, build)
     assert folded.unit_view is view and folded.topology is topo and folded.build is build and folded.folded == ()
     (stop,) = folded.stops
@@ -577,6 +579,154 @@ def test_a_fold_that_finds_no_return_changes_nothing(tmp_path):
     _, _, without = run(tmp_path / "without", GOOD)
     a, b = (json.loads(r.path.read_text(encoding="utf-8")) for r in (with_fold, without))
     assert (a["block"], a["required"], a["columns"], a["inputs"]) == (b["block"], b["required"], b["columns"], b["inputs"])
+
+
+# -- stage basis through load_seam() and B-S1's fold, on a neutral record (R36) ---------------
+#
+# The tests above give the stage a made-up fold. These two give it the chain's own seam,
+# load_seam(), with B-S1's fold function, on a neutral record: a column Q1 whose distillate
+# W2 runs into a tee Q2 that returns W4 to tray stage 1 beside an onward outlet W5. They run
+# where B-S1's spec_loop and C-CB's case_basis are in the checkout (sprint/int-gen-1) and are
+# skipped on this stream's own branch. The module is named here, not through ba.FOLD_MODULE,
+# so that a misspelled FOLD_MODULE fails the first test instead of skipping it.
+
+REAL_FOLD_MODULE = "sketch2sim.optim.spec_loop.reflux_fold"
+NEUTRAL_SCRIPT = '''"""A neutral record of the fork's generated script (its helpers left out)."""
+TYPES = {"distillation": ["distillation"], "teeop": ["teeop"]}
+add_unit("Q1", "U1", TYPES["distillation"])
+add_unit("Q2", "U2", TYPES["teeop"])
+add_stream("W1", "N1")
+add_stream("W2", "N2")
+add_stream("W3", "N3")
+add_stream("W4", "N4")
+add_stream("W5", "N5")
+connect("Q2", "W2", "tee_in")
+connect("Q2", "W4", "tee_out")
+connect("Q2", "W5", "tee_out")
+connect_column_feed("Q1", "W1", stage=5)
+connect_column_feed("Q1", "W4", stage=1)
+connect_column_product("Q1", "W2", "distillate")
+connect_column_product("Q1", "W3", "bottoms")
+'''
+NEUTRAL_UNITS = [("Q1", "U1"), ("Q2", "U2")]
+NEUTRAL_STREAMS = [  # id, name, from unit, to unit, role in step 7
+    ("W1", "N1", None, "Q1", "feed"),
+    ("W2", "N2", "Q1", "Q2", "intermediate"),
+    ("W3", "N3", "Q1", None, "product"),
+    ("W4", "N4", "Q2", "Q1", "intermediate"),  # the drawn return to tray stage 1
+    ("W5", "N5", "Q2", None, "product"),  # the tee's onward outlet
+]
+NEUTRAL_GOOD = {
+    "package": {"name": "Peng-Robinson", "reason": "two light components"},
+    "column": {"unit_id": "Q1", "stages": 20, "stages_basis": "theoretical", "feed_stage": 10, "reason": "about twice the minimum"},
+    "add_species": [],
+}
+ADDED_ON_THE_RETURN = {
+    "id": "a1",
+    "quantity": "temperature",
+    "location": {"kind": "stream", "label": "N4", "role": "internal"},
+    "value": 40.0,
+}
+
+
+def real_seam() -> ba.Seam:
+    """The chain's seam, with B-S1's fold; skipped where the fold's module is absent."""
+    pytest.importorskip(REAL_FOLD_MODULE, reason="B-S1's fold meets stage basis on sprint/int-gen-1")
+    return ba.load_seam()
+
+
+def neutral_run(tmp_path, added=()):
+    """The neutral record in a run folder (the fork's script, step 7 and step 9 that agree
+    with it, fork_input.json) and its answer sheet, with ``added`` under
+    ``answers_to_questions``."""
+    folder = tmp_path / "run"
+    (folder / "fork" / "logs").mkdir(parents=True)
+    (folder / "fork" / "outputs").mkdir(parents=True)
+    (folder / ba.BUILD_SCRIPT).write_text(NEUTRAL_SCRIPT, encoding="utf-8")
+    view = {
+        "units_unit_view": [
+            {
+                "unit_id": unit,
+                "unit_name": name,
+                "tags": [unit],
+                "streams_in": [
+                    {"id": s, "name": n, "role": r, "from_unit": f, "connect_point": "unknown"}
+                    for s, n, f, t, r in NEUTRAL_STREAMS
+                    if t == unit
+                ],
+                "streams_out": [
+                    {"id": s, "name": n, "role": r, "to_unit": t, "connect_point": "unknown"}
+                    for s, n, f, t, r in NEUTRAL_STREAMS
+                    if f == unit
+                ],
+            }
+            for unit, name in NEUTRAL_UNITS
+        ]
+    }
+    topo = {
+        "units": {
+            unit: {
+                "name": name,
+                "feeds": [n for s, n, f, t, r in NEUTRAL_STREAMS if t == unit],
+                "products": [n for s, n, f, t, r in NEUTRAL_STREAMS if f == unit],
+            }
+            for unit, name in NEUTRAL_UNITS
+        },
+        "failed": [],
+        "notes": [],
+        "energy": [],
+    }
+    (folder / ba.UNIT_VIEW).write_text(json.dumps(view), encoding="utf-8")
+    (folder / ba.TOPOLOGY).write_text(json.dumps(topo), encoding="utf-8")
+    (folder / ba.FORK_INPUT).write_text(json.dumps({"format": "s2s-fork-input-1", "written_by": "stage"}), encoding="utf-8")
+    feed = {"kind": "stream", "label": "N1", "role": "feed"}
+    sheet = answers(
+        case="neutral",
+        components=[entry("a01", "component_name", "Comp-A"), entry("a02", "component_name", "Comp-B")],
+        product={
+            "stream": "N5",
+            "component": "Comp-A",
+            "purity": entry("a03", "purity", 0.9, {"kind": "stream", "label": "N5", "role": "product"}, basis="mole"),
+        },
+        values=[
+            entry("a04", "flow", 100, feed),
+            entry("a05", "composition", {"Comp-A": 0.5, "Comp-B": 0.5}, feed, basis="mole"),
+        ],
+        columns=[{"label": "U1", "stages": "not given", "feed_stage": "not given", "condenser_type": "not given"}],
+        answers_to_questions=[{"question": f"q{i}", "answer": a} for i, a in enumerate(added)],
+    )
+    path = tmp_path / "answers.json"
+    path.write_text(json.dumps(sheet), encoding="utf-8")
+    return folder, path
+
+
+def test_stage_basis_through_load_seam_folds_a_neutral_return_and_asks_no_tear(tmp_path):
+    seam = real_seam()
+    assert seam.fold is not None
+    folder, sheet = neutral_run(tmp_path)
+    assert ba.load_fork_record(folder, seam).folded == ("W4",)  # B-S1's fold took the return
+    fake = ScriptedModel(NEUTRAL_GOOD)
+    result = ba.run_basis(folder, sheet, ctx=AgentContext(log_dir=folder / "agents", call=fake), seam=seam)
+    assert result.exit_code == 0, result
+    (sent,) = fake.calls
+    assert "tears" not in sent["json_schema"]["properties"]  # no tear is asked
+    assert "tears: not asked; the graph has no cycle" in sent["user_prompt"]
+    assert "W4" not in sent["user_prompt"] and "N4" not in sent["user_prompt"]
+    block = json.loads(result.path.read_text(encoding="utf-8"))["block"]
+    assert block["tears"] == [] and block["substitute_units"] == []
+
+
+def test_stage_basis_through_load_seam_stops_on_an_added_answer_that_names_the_return(tmp_path):
+    seam = real_seam()
+    folder, sheet = neutral_run(tmp_path, added=[ADDED_ON_THE_RETURN])
+    fake = ScriptedModel(NEUTRAL_GOOD)
+    result = ba.run_basis(folder, sheet, ctx=AgentContext(log_dir=folder / "agents", call=fake), seam=seam)
+    assert result.exit_code == 6 and result.stop == ba.STOP_DRAWN_RETURN and fake.calls == []
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert record["stop"] == ba.STOP_DRAWN_RETURN and "user_added_answer" in record["message"]
+    (question,) = record["questions"]
+    assert "W4" in json.dumps(question)  # the fold's own question, passed on
+    assert not (folder / "basis" / result.run_id / "basis_block.json").exists()
 
 
 # -- refused once for each check of STRUCTURE.md 4.3, then accepted --------------------------
