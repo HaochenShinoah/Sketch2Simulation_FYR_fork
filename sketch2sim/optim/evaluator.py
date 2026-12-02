@@ -1908,7 +1908,7 @@ class Evaluator:
                 or metrics_engine.costing_manifest_sha256 != self.manifest_sha256
             ):
                 raise EvaluatorError(
-                    "scoped physical reads require the authenticated cs4 costing plan"
+                    "scoped physical reads require an authenticated study costing plan"
                 )
             expected = _check_raw_reads(
                 [

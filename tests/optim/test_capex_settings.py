@@ -490,7 +490,7 @@ def test_missing_one_of_three_tables_fails(tmp_path, missing):
         settings.load_settings(file)
 
 
-def test_table_row_order_is_irrelevant(tmp_path, loaded):
+def test_table_row_order_is_irrelevant(tmp_path, bench_loaded):
     def swap(book):
         for name in GROUP:
             ws, tbl = table(book, name)
@@ -499,11 +499,13 @@ def test_table_row_order_is_irrelevant(tmp_path, loaded):
                 a, b = ws.cell(r0 + 1, c), ws.cell(r1, c)
                 a.value, b.value = b.value, a.value
 
-    obj = settings.load_settings(fill(TEMPLATE_PATH, tmp_path / "reverse.xlsx", swap))
+    obj = settings.load_settings(fill(BENCH_WORKBOOK, tmp_path / "reverse.xlsx", swap))
     assert settings.settings_identity_sha256(
         obj.data
-    ) == settings.settings_identity_sha256(loaded.data)
-    assert settings.settings_sha256(obj.data) == settings.settings_sha256(loaded.data)
+    ) == settings.settings_identity_sha256(bench_loaded.data)
+    assert settings.settings_sha256(obj.data) == settings.settings_sha256(
+        bench_loaded.data
+    )
 
 
 def test_physical_edit_carries_through_search_identity(tmp_path, bench_loaded):
