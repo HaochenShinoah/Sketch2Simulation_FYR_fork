@@ -1,4 +1,4 @@
-State: Reading 1 · commit c75d50c · on item 1 of 14 (sketch2sim\optim\agents\instructions\basis.md) · 2026-12-02 20:26:10 +00:00
+State: Reading 1 · commit c75d50c · on item 2 of 14 (sketch2sim\optim\spec_loop\instructions\builder.md); item 1 done · 2026-12-02 20:29:08 +00:00
 
 # Prompt reading, machine C
 
@@ -11,3 +11,28 @@ cs4 values the readings are judged against, from recall (rounding may be off): r
 Commit of sprint/int-gen-1 read: c75d50c (the brief gave paths at the build 5da8789; every item exists at c75d50c at the same path).
 
 How the files were read: the Markdown and CSV files were read whole, by full path. In the Python files only the text that reaches the model was read (prompt text, user-message template, answer-schema descriptions), the names those texts put in from the same file, and the lines that assemble them.
+
+A rule that computes its value from the drawing's own data (for example "about twice the minimum number of stages") is not counted as a hint even when it would reproduce cs4's number on cs4: it gives each drawing its own value. A fixed number, range, choice or shape that lands on cs4's is counted.
+
+### Item 1. sketch2sim\optim\agents\instructions\basis.md
+
+Last commit that changed it: 20ad3a6
+
+Hint 1.1
+- Quote: "A conversion reactor becomes adiabatic plug-flow reactor beds that the user's kinetics drive."
+- Why: cs4's reactor R-101 is an adiabatic packed bed (feed about 600 °C, outlet about 654 °C, no coolant). The sentence makes every conversion reactor adiabatic, which is cs4's choice. A drawing whose reactor has a heating or cooling medium (a multitubular reactor with a coolant, a jacketed or isothermal reactor, a cooled CSTR) needs another thermal model, and the wording leaves the model no room to say so.
+- General wording: "A conversion reactor becomes plug-flow reactor beds that the user's kinetics drive. Make them adiabatic only when the drawing shows no heating or cooling medium on the reactor; otherwise give the medium or duty that the drawing shows."
+
+Hint 1.2
+- Quote: "Choose two beds with a cold-shot mixer between them only when the reactor has exactly two inlets, one of which is a cold shot (a cooler stream fed between the beds to limit the temperature), and one product."
+- Why: the only multi-bed form the text allows is exactly cs4's reactor as I recall it: a hot feed from the fired heater plus one small cold stream of recycle gas (Turton's stream 7, about 43 kmol/h at 41 °C, split off the compressor outlet), and one effluent. A reactor with two or more cold shots (multi-bed ammonia or methanol converters) or with interstage coolers has no form, so the wording fits cs4's layout better than the general case. My recall of where stream 7 enters (into the reactor, or into its feed just ahead of it) is not certain: check against the cs4 drawing.
+- General wording: "When a reactor has cold-shot inlets, use one bed more than the number of cold shots, with a mixer ahead of each bed after the first; name the feed to the first bed, each cold shot in order, and the product."
+
+Hint 1.3 (layout, weak)
+- Quote: "4. **The column**: its number of stages, the basis of that number, and its feed stage, where the sheet does not give them."
+- Why: written for a flowsheet with one column, as cs4 has one (the benzene column T-101); the column paragraph then sizes it from "the product purity", again one product for one column. A drawing with a second column (a by-product or recycle column) is not covered by the wording.
+- General wording: "4. **Each column**: for every column whose stages the sheet does not give, its number of stages, the basis of that number, and its feed stage."
+
+Looked at, not counted: the property-package sentence (cubic equation of state for hydrocarbons and light gases, activity model for polar liquids at low pressure) fits cs4's H2, CH4, benzene and toluene, but it states both standard branches. "A fired heater is modelled by its process side only, as a heater": cs4 has a fired heater (H-101), but fired heaters are common and the rule is a modelling rule. The tear preference ("the recycle stream that closes the loop just before the mixer where it joins the fresh feed") is the usual general tear rule. "Take about twice that minimum" is a general rule computed from each drawing's own purity and volatility; on cs4 it gives about 20 theoretical stages, near T-101's 42 trays at an efficiency of about 50 %, but it does not carry that number to other drawings.
+
+Verdict: 3 hints
