@@ -1,9 +1,9 @@
-CONTENT AUDIT  case cs4  2026-12-02 15:11 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
+CONTENT AUDIT  case cs4  2026-12-02 18:37 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
 file setting_cs4.xlsx  sha256 f69b4058293dcf9ff94ffe2231f3f9e40d4e43f926e863ec6c2dda6eee9ae38c
-file answers.json  sha256 ffc8a58b52e63bd048eaaa1f13634b36a836cb7a8cf870bb6b5685077c1f8b52
-file source.json  sha256 a26b499047209ce5b4bde57157e0b4750ac789d89e6cdcf26a54969b81263cdf
+file answers.json  sha256 8cc1478c91e93d8648c2dae094acca89e6237653c7b03c10c9d06fc693113406
+file source.json  sha256 4c0c7aceeba378522a1a4a11273e336eb71f7437abd7b1ad373c6d22e4cc54f9
 file reactions.json  sha256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658
-file drawing.json  sha256 208203e19460869c30d69b17d8e77ea4d6a09b5fb4a3dd42f67a1cb66257e907
+file drawing.json  sha256 403c2b5bcb3f127fe15fe6a67d087d6c18414d5fc9ebddfad4937b1265e4a71b
 values checked 44  (workbook rows changed 8, value cells 11, of which 1 a name, not a value; answers.json entries 13 plus product.stream and product.component; reactions.json values 19)
 loader check: exit 0
   loader remark: Prices dated outside the cost year: prices.hydrogen, prices.toluene
@@ -52,6 +52,6 @@ source cells of the changed workbook rows that cite the book (source cells, not 
 assisted answers: 0
 values without page and line: 0
 values from a solved table: 0  (Table 1.5 is used only for its feed lines and the production target, the two uses that USER_SHEET.md section 4, point 2 allows)
-reviewer remarks: 22 (second reading of the second issue by one reviewer subagent on 2 December, 14:17 to 15:00 UTC; it found no wrong value; the answers are in progress/CUSTODIAN.md); all answered: yes
-pages opened and compared by the custodian (PDF p.): 47, 51 (the drawing), 56, 191, 192, 252, 253, 264, 265, 266, 386, 392, 400, 434, 435, 436, 452, 481, 482, 842, 843, 1129, 1130, 1132, 1142; seen but not cited by source.json: 58, 59, 60, 61, 450, 451 (read for task D)
+reviewer remarks: 56 (three readings of version 2 and a last check of the answers, each by one reviewer subagent per sheet: 19, 16, 19 and 2 remarks; no wrong value); all answered: yes
+pages opened and compared by the custodian (PDF p.): 47, 51 (the drawing), 56, 57, 58, 59, 60, 61, 62, 191, 192, 252, 253, 264, 265, 266, 267, 268, 269, 270, 271, 386, 392, 400, 434, 435, 436, 450, 451, 452, 481, 482, 842, 843, 1129, 1130, 1132 to 1156 (57 to 62, 266 to 271, 450, 451 and 1132 to 1156 for version 2 of source.json); only in part, as text: 196 (the first lines of Example 6.5), 249 and 250 (the result of Example 8.2), 453 (lines 1 to 3), 1131 (the lines of its supposed conclusion) and 1157 to 1162 (first lines and captions, to find where the example reports end)
 VERDICT: PASS

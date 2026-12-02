@@ -1,8 +1,8 @@
-CONTENT AUDIT  case cs4_separation  2026-12-02 14:12 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
+CONTENT AUDIT  case cs4_separation  2026-12-02 18:37 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
 file setting_cs4_separation.xlsx  sha256 225cf3cc489983a19220da1d42fc414c1b6c4901a4094dfcaf48baebf96a068c
-file answers.json  sha256 9d4ee293e70ef474da44506c864d76c5119ea6bc8e09343496ebc5198142e86f
-file source.json  sha256 6149394e9429b1f341eb200d84be0240ad159d7f059a376b6c59cef82ac5e887
-file drawing.json  sha256 701889c3e06c2af2a2165bce2de0de92a03a1f6dbbc7b2ae727065306aa3ac78
+file answers.json  sha256 3e731d5c96819c10be0b3cd25fa52f5cc78b0b950608498110a4a5aae68aefc8
+file source.json  sha256 81a934cfb8434f9cb7911bba4f721a8924d1811a12a3283cf40333e902300f63
+file drawing.json  sha256 8963305251f197ad7597eebb688869f9a83a42b8248fafea011c7a07de1ecc18
 values checked 14  (workbook rows changed 4, value cells 4, of which 1 a name, not a value; answers.json entries 9 plus product.stream and product.component; reactions.json values 0)
 loader check: exit 0
   loader remark: Prices dated outside the cost year: prices.hydrogen, prices.toluene
@@ -50,6 +50,6 @@ assisted answers: 0
 values without page and line: 0
 values from a solved table: 0  (Table 1.5 is used for the line of the section's feed, counted on the next line, and for the production target, the two uses that USER_SHEET.md section 7, point 6 and section 4, point 2 allow)
 section feed (solved result): 4  (a06, a07, a08, a09: the flow, composition, temperature and pressure of the section's feed, USER_SHEET.md section 7, point 6, option (a); read from the same line of the stream table: the component names a01, a02, a03, a04)
-reviewer remarks: 20 (second reading by one reviewer subagent on 2 December, 13:44 to 14:06 UTC; it found no wrong value; the answers are in progress/CUSTODIAN.md); all answered: yes
-pages opened and compared by the custodian (PDF p.): 47, 51 (Figure 1.3, of which the crop is a part), 56, 252, 434, 435, 436, 452, 481, 482, 843; seen but not cited: 60 (to locate Figure 1.5)
+reviewer remarks: 53 (three readings of version 2 and a last check of the answers, each by one reviewer subagent per sheet: 14, 15, 18 and 6 remarks; no wrong value); all answered: yes
+pages opened and compared by the custodian (PDF p.): 47, 51 (Figure 1.3, of which the crop is a part), 56, 57, 58, 59, 60, 61, 62, 252, 266, 267, 268, 269, 270, 271, 434, 435, 436, 450, 451, 452, 481, 482, 843, 1130, 1132 to 1156 (57 to 62, 266 to 271, 450, 451, 1130 and 1132 to 1156 for version 2 of source.json); only in part, as text: 249 and 250 (the result of Example 8.2), 453 (lines 1 to 3) and 1131 (the lines of its supposed conclusion); opened for the cs4 sheet and cited here for a reason: 400 and 1129; named from the reading for the cs4 sheet: 4
 VERDICT: PASS
