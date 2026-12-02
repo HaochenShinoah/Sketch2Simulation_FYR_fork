@@ -172,6 +172,12 @@ class BaseUnsized(AskHaochen):
 
 
 SCREENING_BASIS = "screening_basis.json"
+"""The run's screening basis (the material classes), written once after the base row by
+A-S2's ``screening_sizing.write_screening_basis`` (amendment 1, rule 1)."""
+A1_RECORD_FILE = "a1_outcome.json"
+"""A1's outcome (source, call id, fallback reason, tries) with the SHA-256 of the
+``variables.json`` it wrote, in the run folder's ``agents`` folder: a resume reuses that
+file only with this record, and judges it by the switch for tries of record."""
 AUDIT_TOOL = Path("tools") / "paper" / "audit_no_cs4.py"
 """The no-cs4 audit (P-S1's; RULES.md rule 21), run by its path from the launcher's own tree."""
 AUDIT_FILE = Path("audit") / "no_cs4_audit.json"
@@ -182,8 +188,13 @@ CODE_TREE = Path(__file__).resolve().parents[2]
 """The tree whose code runs (the folder that holds this ``sketch2sim``)."""
 WATCHDOG_FILE = "watchdog.txt"
 WATCH_TAIL_MIN = 120.0
-"""The run's limit beyond the wall deadline and one evaluation's overrun: F1's cold
-verification, F2 and A3 after the search (A3 at most three tries of the client limit)."""
+"""The run's limit beyond the wall deadline and one evaluation's overrun, for the search;
+F1's cold verification gets its own limit from its start (:data:`WATCH_F1_MIN`), and the
+watchdog ends with the light gate, before F2's report and A3, which use no HYSYS."""
+WATCH_F1_MIN = 240.0
+"""F1's cold verification, counted from its start: each of its re-solves is one
+evaluation under E1's own limits, and each HYSYS start under its tight bound; this limit
+only ends a hang that neither bounds (review of the launcher, S2)."""
 WATCH_START_MARGIN_S = 120.0
 """A HYSYS start is bounded by the session's own start limit and its wait for the process
 id, plus this margin; past it the watchdog ends the launcher (a ``DispatchEx`` that never
@@ -274,37 +285,40 @@ def run_audit(
     ``record_check`` judges the audit file."""
     tool = Path(tree) / AUDIT_TOOL
     record: dict[str, Any] = {"tool": str(tool), "limit_s": limit_s}
-    if not tool.is_file():
-        return {**record, "ran": False, "note": "no audit tool on this tree"}
-    record["tool_sha256"] = _sha256(tool)
-    env = {**os.environ, "PYTHONPATH": str(tree)}
-    begun = time.monotonic()
     try:
-        done = runner(
-            [sys.executable, str(tool), "--run-folder", str(run_folder)],
-            cwd=str(tree), env=env, capture_output=True, text=True, timeout=limit_s,
-        )
-    except subprocess.TimeoutExpired:
-        return {**record, "ran": True, "exit": None, "note": f"no result within {limit_s} s"}
-    except OSError as error:
-        return {**record, "ran": False, "note": f"not started: {type(error).__name__}: {error}"}
-    if output is not None:
+        if not tool.is_file():
+            return {**record, "ran": False, "note": "no audit tool on this tree"}
+        record["tool_sha256"] = _sha256(tool)
+        env = {**os.environ, "PYTHONPATH": str(tree)}
+        begun = time.monotonic()
         try:
-            Path(output).write_text(f"{done.stdout or ''}{done.stderr or ''}", encoding="utf-8")
-        except OSError:
-            pass
-    audit = Path(run_folder) / AUDIT_FILE
-    return {
-        **record,
-        "ran": True,
-        "exit": done.returncode,
-        "seconds": round(time.monotonic() - begun, 1),
-        "file": str(audit) if audit.is_file() else None,
-        "sha256": _sha256(audit) if audit.is_file() else None,
-        "output": str(output) if output is not None else None,
-    }
-"""The run's screening basis (material classes and the like), written once after the
-base row by A-S2's ``screening_sizing.write_screening_basis`` (amendment 1, rule 1)."""
+            done = runner(
+                [sys.executable, str(tool), "--run-folder", str(run_folder)],
+                cwd=str(tree), env=env, capture_output=True, text=True,
+                encoding="utf-8", errors="replace", timeout=limit_s,
+            )
+        except subprocess.TimeoutExpired:
+            return {**record, "ran": True, "exit": None, "note": f"no result within {limit_s} s"}
+        except OSError as error:
+            return {**record, "ran": False, "note": f"not started: {type(error).__name__}: {error}"}
+        if output is not None:
+            try:
+                Path(output).write_text(f"{done.stdout or ''}{done.stderr or ''}", encoding="utf-8")
+            except OSError:
+                pass
+        audit = Path(run_folder) / AUDIT_FILE
+        return {
+            **record,
+            "ran": True,
+            "exit": done.returncode,
+            "seconds": round(time.monotonic() - begun, 1),
+            "file": str(audit) if audit.is_file() else None,
+            "sha256": _sha256(audit) if audit.is_file() else None,
+            "output": str(output) if output is not None else None,
+        }
+    except Exception as error:  # noqa: BLE001 - it never raises (review of the launcher, S3)
+        return {**record, "note": f"audit failed: {type(error).__name__}: {error}"}
+
 
 FRAME_FILE = "hv_frame.json"
 """The fixed hypervolume frame the launcher writes into the run folder from the base row
@@ -631,11 +645,23 @@ class LightGate:
                 for k, v in extra.items():
                     handle.write(f"- {k}: {v}\n")
 
-    def close(self) -> list[str]:
+    def close(self, left_behind: Sequence[Any] = ()) -> list[str]:
         """Hash the protected files again, print the comparison, write a STOP line on a
-        change, and remove the marker whatever happens; returns the changed paths. A file
-        that cannot be read now counts as CHANGED (fail-safe)."""
+        change, and remove the marker whatever happens, unless a HYSYS of the run is left
+        behind (``left_behind``: its process ids): then the marker stays, with a line that
+        says so (RULES.md section 5: a HYSYS left behind keeps the marker); returns the
+        changed paths. A file that cannot be read now counts as CHANGED (fail-safe)."""
         changed: list[str] = []
+        if left_behind and self.written:
+            line = (
+                f"HYSYS LEFT BEHIND ({_now()}, launcher): {list(left_behind)}; the marker "
+                "stays: end that HYSYS in the Task Manager, then remove this marker"
+            )
+            try:
+                self.add(left_behind=line)
+            except OSError as error:
+                self.echo(f"the left-behind line could not be written: {error}")
+            self.echo(line)
         try:
             after = {}
             for p in self.before:
@@ -660,14 +686,65 @@ class LightGate:
                     except OSError as error:
                         self.echo(f"the STOP line could not be written: {error}")
         finally:
-            if self.written:
+            if self.written and not left_behind:
                 try:
                     self.marker.unlink()
                 except FileNotFoundError:
                     pass
                 self.written = False
                 self.echo(f"marker removed: {self.marker}")
+            elif self.written:
+                self.echo(f"marker kept: {self.marker}")
         return changed
+
+
+def screening_basis_step(
+    *, costing: str, basis_path: Path, served: bool, failed: bool, write: Callable[[], Any]
+) -> None:
+    """The screening basis at the run's first base row (review of the launcher, S4): with
+    the screening estimate and no basis in the run folder, it is written now, before any
+    stop at that row (an unsized base row may decide no basis: then nothing is written and
+    the stop that follows names the row); a base row served from the ledger with no basis
+    is the named stop :class:`AskHaochen`, since this process's engine priced no row."""
+    if costing != "screening" or Path(basis_path).exists():
+        return
+    if served:
+        raise AskHaochen(
+            f"the base row is stored, but this run folder has no {SCREENING_BASIS}: the "
+            "screening estimate cannot be rebuilt from a stored row; start a new run "
+            "folder, or ask Haochen"
+        )
+    try:
+        write()
+    except Exception:  # noqa: BLE001 - only an unsized base row may decide no basis
+        if not failed:
+            raise
+
+
+def left_behind(table: Any, before: frozenset[int] | None, sessions: Sequence[Any]) -> list[Any]:
+    """The HYSYS processes of this run that still run at its end (review of the launcher,
+    finding B1): each session's own process id that the session kept because it could not
+    end it, and every AspenHysys.exe that runs now (or whose thread count cannot be read)
+    and did not run before the run's first start (a start that returned late, with its
+    ownership unverified, holds no id of its own). A census that cannot be read now counts
+    as a HYSYS left behind (fail-safe: the marker stays)."""
+    found: set[Any] = {
+        s.own_pid for s in sessions if isinstance(getattr(s, "own_pid", None), int)
+    }
+    if table is not None:
+        from sketch2sim.optim.hysys.processes import census
+
+        try:
+            now = census(table)
+        except Exception as error:  # noqa: BLE001 - fail-safe, named
+            now, problem = None, f"the HYSYS processes could not be listed ({type(error).__name__})"
+        else:
+            problem = None if now.error is None else f"the HYSYS processes could not be listed ({now.error})"
+        if problem is not None:
+            found.add(problem)
+        elif before is not None:
+            found |= set((now.running | now.unreadable) - before)
+    return sorted(found, key=str)
 
 
 # -- the run -------------------------------------------------------------------------------
@@ -892,6 +969,9 @@ class AgentHooks:
     summarize: Callable[[Path], Mapping[str, Any]]
     llm_timeout_s: float
     pin_deadlines_s: Mapping[str, float]
+    a3_input_error: type[BaseException] = ValueError
+    """A3's own refusal of its inputs (B-S2's ``A3InputError``): recorded as not run; any
+    other error of A3 is recorded as an error, which a try of record does not pass."""
 
 
 @dataclass(frozen=True)
@@ -1018,6 +1098,7 @@ def default_agent_hooks() -> AgentHooks:
         summarize=_harness.summarize,
         llm_timeout_s=float(config.LLM_TIMEOUT),
         pin_deadlines_s={k: float(v.deadline_s) for k, v in _harness.AGENT_PIN.items()},
+        a3_input_error=getattr(a3_tradeoff, "A3InputError", ValueError),
     )
 
 
@@ -1066,6 +1147,7 @@ def run(
     agent_hooks: AgentHooks | None = None,
     crash_drill_after: int | None = None,
     a4_hooks: A4Hooks | None = None,
+    processes: Any = None,
     audit: Callable[[Path], Mapping[str, Any]] | None = None,
     watchdog: Watchdog | None = None,
     stream: str = "A-S1",
@@ -1138,6 +1220,7 @@ def run(
             agent_hooks=agent_hooks,
             crash_drill_after=crash_drill_after,
             a4_hooks=a4_hooks,
+            processes=processes,
             audit=audit,
             watchdog=watchdog,
             stream=stream,
@@ -1173,7 +1256,9 @@ def _handle_problems(parsed: Any, plan: pb.LookupPlan) -> list[str]:
         handle = variable.hysys_handle
         word, name = handle.object, handle.name
         if word in plan.lookup_names:
-            served = name in plan.lookup_names[word]
+            # only the words the lookup itself serves (review of the launcher, N3: the
+            # plan's column_energy_stream is no word of base_lookup.GATE_WORDS)
+            served = word in base_lookup.GATE_WORDS and name in plan.lookup_names[word]
         elif word == "tray_section":
             served = plan.column is not None and name.split("/", 1)[0] == plan.column
         elif word == "column_spec":
@@ -1307,8 +1392,27 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     if hooks is not None:
         ctx = hooks.context(run_folder / AGENTS_DIR, bool(a["live_llm"]))
         written = run_folder / "variables.json"
+        a1_file = run_folder / AGENTS_DIR / A1_RECORD_FILE
         if written.exists():
-            state["agents"] = {"A1": {"source": "reused", "file": str(written)}}
+            # a resume: A1's stored answer, read back with the file's hash and judged by
+            # the switch for tries of record as a new answer is (review of the launcher, S1)
+            try:
+                kept = json.loads(a1_file.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                kept = None
+            if not isinstance(kept, Mapping) or kept.get("variables_sha256") != _sha256(written):
+                raise _Refused(
+                    EXIT_SETTINGS,
+                    f"{written} has no record of A1 that matches it ({a1_file}): it was not "
+                    "written by A1 through this launcher; start a new run folder",
+                )
+            state["agents"] = {"A1": {**kept, "reused": True, "file": str(written)}}
+            if a["try_of_record"] and kept.get("source") != "llm":
+                raise _Refused(
+                    EXIT_NOT_OF_RECORD,
+                    "try of record: A1's stored answer is not from the model "
+                    f"({kept.get('fallback_reason')}); the run is a step",
+                )
         else:
             (run_folder / AGENTS_DIR).mkdir(parents=True, exist_ok=True)
             try:
@@ -1317,13 +1421,14 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 raise _Refused(EXIT_SETTINGS, f"A1: {error}") from None
             write_json_atomic(written, proposed)
             skeleton = a["variables"]
-            state["agents"] = {
-                "A1": {
-                    **_outcome_record(outcome),
-                    "skeleton": None if skeleton is None else str(skeleton),
-                    "skeleton_sha256": None if skeleton is None else _sha256(skeleton),
-                }
+            a1_record = {
+                **_outcome_record(outcome),
+                "skeleton": None if skeleton is None else str(skeleton),
+                "skeleton_sha256": None if skeleton is None else _sha256(skeleton),
+                "variables_sha256": _sha256(written),
             }
+            write_json_atomic(a1_file, a1_record)
+            state["agents"] = {"A1": a1_record}
             if a["try_of_record"] and getattr(outcome, "source", None) != "llm":
                 raise _Refused(
                     EXIT_NOT_OF_RECORD,
@@ -1511,6 +1616,28 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             )
     else:
         write_json_atomic(pinned, pin)
+    if hooks is not None and arm == "engine":
+        # a resume: the engine reuses the stored e4 and asks A2 no more, so A2's stored
+        # choice is read back and judged by the switch for tries of record before HYSYS
+        # starts, as a new choice is (review of the launcher, S1)
+        try:
+            record_data = json.loads((search_dir / "search.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            record_data = None
+        stored_e4 = record_data.get("e4") if isinstance(record_data, Mapping) else None
+        if isinstance(stored_e4, Mapping):
+            source = stored_e4.get("source")
+            state.setdefault("agents", {})["A2"] = {
+                "stored": True,
+                "source": source,
+                "rules": dict(stored_e4.get("rules") or {}),
+            }
+            if a["try_of_record"] and source != "llm":
+                return stop(
+                    EXIT_NOT_OF_RECORD,
+                    f"try of record: A2's stored choice is not from the model (source {source!r}); "
+                    "the run is a step",
+                )
     base_case_id = f"{base.case_name}-{base.base_sha256[:16]}"
     folder.update_invocation(
         base_case_id=base_case_id,
@@ -1601,8 +1728,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         """Each process id of the run's own HYSYS goes into the marker once: the first
         start, G1's restarts after a crash, A4's restarts (the observer's ``on_restart``)."""
         if isinstance(pid, int) and not isinstance(pid, bool) and pid not in noted_pids:
-            noted_pids.add(pid)
             light.add(hysys_pid=pid)
+            noted_pids.add(pid)  # only once the line is written: a failed write is tried again
 
     def view(row: Mapping[str, Any]) -> Mapping[str, Any]:
         """``engine_view``, once per eval_id (a ledger row never changes)."""
@@ -1617,24 +1744,32 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     basis_path = folder.path / SCREENING_BASIS
     based: dict[str, bool] = {}
 
-    def after_base(row: Mapping[str, Any]) -> None:
+    def after_base(row: Mapping[str, Any], *, served: bool = False) -> None:
         """Once per run, at the first base row (paid or served): the screening basis is
-        written once; without ``--hv-frame`` the frame file is made from this row."""
+        written once, before any stop (review of the launcher, S4); without
+        ``--hv-frame`` the frame file is made from this row. A base row served from the
+        ledger with no basis in the run folder is a named stop: the engine of this
+        process priced no row, so the basis cannot be written now."""
         if based:
             return
         based["done"] = True
         failed = isinstance(row.get("gate"), Mapping) and (
             row["gate"].get("failure_label") == SIZING_FAILED
         )
+        def write_basis() -> None:
+            from sketch2sim.optim import screening_sizing  # A-S2's (the engine needs it)
+
+            screening_sizing.write_screening_basis(basis_path, engine)
+
+        screening_basis_step(
+            costing=a["costing"], basis_path=basis_path, served=served, failed=failed,
+            write=write_basis,
+        )
         if a["hv_frame"] is None and failed:
             raise BaseUnsized(
                 "the base row could not be costed, so no hypervolume frame can be made "
                 "from it: ask Haochen"
             )
-        if a["costing"] == "screening" and not basis_path.exists():
-            from sketch2sim.optim import screening_sizing  # A-S2's (the engine needs it)
-
-            screening_sizing.write_screening_basis(basis_path, engine)
         if a["hv_frame"] is None and not frame_path.exists() and module is not None:
             try:
                 module.write_frame(frame_path, module.fixed_frame(row["metrics"]))
@@ -1680,7 +1815,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         note_pid(pid)
                     paper_ledger().record(row, seen(), wall_s=wall() - t0)
                 if request.origin == "base":
-                    after_base(row)
+                    after_base(row, served=bool(result.served))
                 failed, total = unsized_share(seen())
                 if total >= SIZING_STOP_MIN_ROWS and failed > SIZING_STOP_SHARE * total:
                     raise TooManyUnsized(
@@ -1718,8 +1853,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             sleep=a["sleep"],
         )
 
+    sessions: list[Any] = []
+
     def start(guard: monitor.Guard) -> Any:
         session = make_session(copy_path)
+        sessions.append(session)  # each one is asked at the end whether its HYSYS ended
         guard.register(session=session)
         session.start()
         note_pid(getattr(session, "own_pid", None))
@@ -1745,11 +1883,71 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         )
         return {"observer": observer}
 
+    def a3_step(code: int, message: str | None) -> tuple[int, str | None]:
+        """A3 after F1, with no HYSYS running. A stored ``a3_tradeoff.json`` is read back
+        and judged by the switch for tries of record as a new answer is (review of the
+        launcher, S1); A3's own refusal of its inputs is recorded as not run; any other
+        error is recorded, and in a try of record it ends the try as a step (S3)."""
+        stored = search_dir / "a3_tradeoff.json"
+        record: dict[str, Any]
+        if stored.exists():
+            try:
+                kept = json.loads(stored.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as error:
+                kept = {"error": f"unreadable: {type(error).__name__}: {error}"}
+            record = {
+                "stored": True,
+                "source": kept.get("source") if isinstance(kept, Mapping) else None,
+                "call_id": kept.get("call_id") if isinstance(kept, Mapping) else None,
+                "fallback_reason": kept.get("fallback_reason") if isinstance(kept, Mapping) else None,
+            }
+        else:
+            try:
+                a3 = hooks.write_tradeoff(search_dir, e1.Ledger(search_dir).rows, base_case_id, ctx)
+            except getattr(hooks, "a3_input_error", ValueError) as error:  # A3's own refusal
+                state.setdefault("agents", {})["A3"] = {"not_run": str(error)}
+                return code, message
+            except Exception as error:  # noqa: BLE001 - recorded, never an error exit
+                record = {"source": None, "error": f"{type(error).__name__}: {error}"}
+            else:
+                record = _outcome_record(a3)
+        state.setdefault("agents", {})["A3"] = record
+        if a["try_of_record"] and record.get("source") != "llm":
+            why = (
+                f"A3 failed ({record['error']})"
+                if record.get("error")
+                else f"A3 took its fallback ({record.get('fallback_reason')}"
+                + ("; stored" if record.get("stored") else "")
+                + ")"
+            )
+            message = f"stop: try of record: {why}; the run is a step"
+            folder.update_invocation(ended=message)
+            return EXIT_NOT_OF_RECORD, message
+        return code, message
+
     # 6-7. the guard, the session, E1 and the search
+    table = a["processes"]
+    if table is None and a["make_session"] is None:  # the real run: machine A's table
+        from sketch2sim.optim.hysys.processes import WindowsProcessTable
+
+        table = WindowsProcessTable()
+    before_start: frozenset[int] | None = None
+    if table is not None:  # the census before the run's first start (review, B1)
+        from sketch2sim.optim.hysys.processes import census
+
+        try:
+            first = census(table)
+            if first.error is None:
+                before_start = frozenset(first.running | first.unreadable)
+        except Exception:  # noqa: BLE001 - then only the sessions' own ids are checked
+            before_start = None
     light.write(run_folder=folder.path, run_id=run_id, arm=arm, seed=seed)
     a4_stop: tuple[type, ...] = (a4.stop_type,) if a4 is not None else ()
     code, message = EXIT_DONE, None
     watch = a["watchdog"] or Watchdog(work / WATCHDOG_FILE)
+    f1_ran, f1_error, outcome = False, None, None
+    behind: list[Any] = []
+    changed: list[str] = []
     try:
         watch.arm(60.0 * (deadline_min + overrun_min + WATCH_TAIL_MIN))  # A-S3's point 1
         try:
@@ -1810,12 +2008,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             folder.update_invocation(ended=message)
         except monitor.ErrorExit as error:
             code, message = EXIT_ERROR, f"error exit: {error.kind}: {error.message}"
-        # 9. F1/F2 for the engine arm, with or without a cold verification
+        # 9. F1 for the engine arm, with or without a cold verification (the last HYSYS)
         if code == EXIT_DONE and arm == "engine":
             from sketch2sim.optim.pareto_run import finish_nominal_search
 
-            f1_error: Exception | None = None
-            outcome = None
+            f1_ran = True
             try:
                 if a["verify_front"] and wall() >= deadline_at:
                     # no second HYSYS after the deadline: rerun with --verify-front
@@ -1828,6 +2025,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         ended="stop: wall deadline reached before the cold verification; resumable"
                     )
                 elif a["verify_front"]:
+                    # F1's own limit, counted from its start (review of the launcher, S2)
+                    watch.arm(60.0 * WATCH_F1_MIN, "F1's cold verification")
                     with monitor.error_exit(folder) as guard:
                         checker = build(start(guard))
                         guard.register(evaluator=checker)
@@ -1843,70 +2042,71 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 code, message = EXIT_ERROR, f"error exit in F1: {error.kind}: {error.message}"
             except (ValueError, OSError, RunFolderError) as error:
                 f1_error = error
-            chain_report = chain_error = None
-            if (
-                outcome is not None
-                and outcome.report is None
-                and outcome.delivery is not None
-                and base.handover is not None
-            ):  # F2 on a base made by the chain, without the two hand-written files
-                try:
-                    chain_report = nominal_report.write_chain_report(
-                        search_dir,
-                        outcome.verification,
-                        outcome.delivery,
-                        settings=settings,
-                        variables=json.loads(
-                            (search_dir / "variables.json").read_text(encoding="utf-8")
-                        ),
-                        basis=chain_basis(base),
-                    )
-                    outcome = dataclasses.replace(outcome, report=chain_report)
-                except (ValueError, OSError) as error:  # named in the JSON line
-                    chain_error = f"{type(error).__name__}: {error}"
-            if outcome is not None:
-                state["front"] = {
-                    "verification": outcome.verification.status,
-                    "verified_points": len(outcome.verification.front),
-                    "finished": outcome.finished,
-                    "notes": list(outcome.source_notes),
-                }
-                if chain_report is not None or chain_error is not None:
-                    state["front"]["report"] = (
-                        "chain" if chain_report is not None else f"chain report failed: {chain_error}"
-                    )
-            if f1_error is not None:
-                state["front"] = {"verification": None, "error": str(f1_error)}
-                code = EXIT_F1
-                message = f"the search is stored; F1/F2 did not finish: {f1_error}"
-                folder.update_invocation(ended=f"stop: F1/F2 failed: {f1_error}")
-            # A3 after F1, once per search folder (also when the same command runs again
-            # on a finished folder that holds no A3 record)
-            if hooks is not None and outcome is not None and code == EXIT_DONE:
-                if (search_dir / "a3_tradeoff.json").exists():
-                    state.setdefault("agents", {})["A3"] = {"source": "stored"}
-                else:
-                    try:
-                        a3 = hooks.write_tradeoff(
-                            search_dir, e1.Ledger(search_dir).rows, base_case_id, ctx
-                        )
-                    except ValueError as error:  # A3's own refusal (no verified point)
-                        state.setdefault("agents", {})["A3"] = {"not_run": str(error)}
-                    else:
-                        state.setdefault("agents", {})["A3"] = _outcome_record(a3)
-                        if a["try_of_record"] and getattr(a3, "source", None) != "llm":
-                            code, message = (
-                                EXIT_NOT_OF_RECORD,
-                                "stop: try of record: A3 took its fallback; the run is a step",
-                            )
-                            folder.update_invocation(ended=message)
     finally:
-        changed = light.close()
-        watch.cancel()  # HYSYS has ended and the marker is gone: no slot left to hold
+        # the last HYSYS session has ended: the census, then the gate, then the watchdog
+        # (review of the launcher, B1, S2 and N2), before F2's report and A3, which use no
+        # HYSYS and so hold no slot
+        try:
+            behind = left_behind(table, before_start, sessions)
+            changed = light.close(left_behind=behind)
+        finally:
+            watch.cancel()
+    if behind:
+        code = EXIT_ERROR
+        message = (
+            f"error exit: a HYSYS of this run is left behind ({behind}); the marker stays: "
+            "end that HYSYS in the Task Manager, then remove the marker"
+        )
+        folder.update_invocation(ended=message)
     if changed:
         code, message = EXIT_ERROR, f"STOP: protected file hash changed: {changed}"
         folder.update_invocation(ended=message)  # the run's own record says why it stopped
+    if f1_ran and not changed and not behind:
+        chain_report = chain_error = None
+        if (
+            outcome is not None
+            and outcome.report is None
+            and outcome.delivery is not None
+            and base.handover is not None
+        ):  # F2 on a base made by the chain, without the two hand-written files
+            try:
+                chain_report = nominal_report.write_chain_report(
+                    search_dir,
+                    outcome.verification,
+                    outcome.delivery,
+                    settings=settings,
+                    variables=json.loads(
+                        (search_dir / "variables.json").read_text(encoding="utf-8")
+                    ),
+                    basis=chain_basis(base),
+                )
+                outcome = dataclasses.replace(outcome, report=chain_report)
+            except Exception as error:  # noqa: BLE001 - named in the JSON line (review, S3)
+                chain_error = f"{type(error).__name__}: {error}"
+        if outcome is not None:
+            state["front"] = {
+                "verification": outcome.verification.status,
+                "verified_points": len(outcome.verification.front),
+                "finished": outcome.finished,
+                "notes": list(outcome.source_notes),
+            }
+            if chain_report is not None or chain_error is not None:
+                state["front"]["report"] = (
+                    "chain" if chain_report is not None else f"chain report failed: {chain_error}"
+                )
+        if f1_error is not None:
+            state["front"] = {"verification": None, "error": str(f1_error)}
+            code = EXIT_F1
+            message = f"the search is stored; F1/F2 did not finish: {f1_error}"
+            folder.update_invocation(ended=f"stop: F1/F2 failed: {f1_error}")
+        # A3 after F1, once per search folder (also when the same command runs again
+        # on a finished folder that holds no A3 record), with no HYSYS running
+        if hooks is not None and outcome is not None and code == EXIT_DONE:
+            code, message = a3_step(code, message)
+    if changed:
         audit = {"ran": False, "note": "not run: a protected file changed (STOP)"}
+    elif behind:
+        audit = {"ran": False, "note": "not run: a HYSYS of this run is left behind"}
     else:  # HYSYS has ended and the marker is gone: the audit of this run folder
         audit = (a["audit"] or (lambda path: run_audit(path, output=work / "audit_output.txt")))(
             folder.path
@@ -1971,8 +2171,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "code_dirty": dirty,
     }
     if hooks is not None:  # the counts of every agent call (B-S2's summarize)
-        counts = hooks.summarize(run_folder / AGENTS_DIR)
-        write_json_atomic(run_folder / AGENTS_DIR / SUMMARY_FILE, counts)
+        try:
+            counts = hooks.summarize(run_folder / AGENTS_DIR)
+            write_json_atomic(run_folder / AGENTS_DIR / SUMMARY_FILE, counts)
+        except Exception as error:  # noqa: BLE001 - recorded; the exit code stays (review, S3)
+            counts = {"error": f"{type(error).__name__}: {error}"}
         summary["agents"] = {"outcomes": state.get("agents"), "summary": counts}
     summary["crash_drill"] = drill_plan
     summary["light_gate"] = {  # for the check command's item 7
