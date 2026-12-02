@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · on item 10 of 14 (sketch2sim\optim\agents\handbook_heuristics.csv); items 1–9 done; Reading 1 (c75d50c) done · 2026-12-02 21:38:19 +00:00
+State: Reading 2 · commit 02ebc53 · on item 11 of 14 (sketch2sim\optim\spec_loop\instructions\web_search.md); items 1–10 done; Reading 1 (c75d50c) done · 2026-12-02 21:38:35 +00:00
 
 # Prompt reading, machine C
 
@@ -438,3 +438,18 @@ The file at 02ebc53 is, row for row, the header and 13 rows that Reading 1 read.
 Looked at, not counted: as in Reading 1 (PFR-DIAMETER and PFR-PRESSURE-DROP conventions; the bed-sizing rows that size each bed to an exit-temperature limit, a method that fits cs4's adiabatic bed(s) but carries no cs4 value; the run limits).
 
 Verdict: no hint found
+
+### Item 10. sketch2sim\optim\agents\handbook_heuristics.csv
+
+Last commit that changed it: fd2a1dd (the same as in Reading 1)
+
+The file at 02ebc53 is, row for row, the header and 27 rows that Reading 1 read.
+
+Hint 10.1 (general citation that lands on cs4's value; low weight; still there, same row)
+- Row: `TW-05,column,top_pressure,pressure_drop_per_tray,kPa,,,0.7,Turton et al. (2012) Analysis Synthesis and Design of Chemical Processes 4th ed. (adapted from Walas 1988),Table 11.14 rule 3 (0.007 bar); PDF p. 388,DEFAULT`
+- Why: the handbook's single typical value is exactly cs4's column (about 0.3 bar over T-101's 42 trays, 0.0071 bar a tray); as one fixed value it fits a moderate-pressure sieve-tray column like T-101 better than a vacuum or packed column.
+- General wording: give the drop a tray as a range by service, for example "0.3 to 1.0 kPa a tray (lower under vacuum or with packing; the handbook's typical 0.7 kPa)", with low 0.3 and high 1.0 instead of the single typical value.
+
+Looked at, not counted: as in Reading 1 (HX-07, UT-02, UT-04 on cs4's utilities; UT-10's 600 °C and the missing direct-firing row; the relative column rules; the other general rows).
+
+Verdict: 1 hint
