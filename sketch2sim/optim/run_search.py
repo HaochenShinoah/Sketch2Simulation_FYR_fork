@@ -848,8 +848,9 @@ BENCH_HOOK_REFUSAL = (
 )
 """The refusal (exit 2, right after the base is loaded and the costing checked, before any
 HYSYS start) of a run on a bench base without ``finish_bench``, or with one that cannot be
-called (A-S1's review of proposal 2, finding 2). As for :data:`BENCH_BASE_REFUSAL`, no arm
-is named: every run on a bench base starts from the bench module, which hands them over."""
+called (A-S1's review of proposal 2, finding 2) or cannot take step 9's call (A-S3's review
+of proposal 2, nit 1). As for :data:`BENCH_BASE_REFUSAL`, no arm is named: every run on a
+bench base starts from the bench module, which hands them over."""
 F1_NO_OUTCOME = (
     "F1 and F2 returned no outcome, so there is no front and no report (for a bench base, the "
     "finish_bench handed over is not F1 and F2 of a bench base)"
@@ -865,6 +866,21 @@ def _require_outcome(outcome: Any) -> None:
     as F1's error, exit 9) when F1 returned None."""
     if outcome is None:
         raise ValueError(F1_NO_OUTCOME)
+
+
+def _takes_step_9s_call(hook: Any, verify_front: bool) -> bool:
+    """Step 1: whether ``hook``, F1 and F2 of a bench base, can be called and takes step 9's
+    call, ``(search_dir, run_id=..., evaluator=..., bench_report=True)``, the evaluator only
+    with the cold verification (A-S3's review of proposal 2, nit 1). A hook whose signature
+    cannot be read does not."""
+    if not callable(hook):
+        return False
+    evaluator = {"evaluator": None} if verify_front else {}
+    try:
+        inspect.signature(hook).bind(Path(), run_id="", **evaluator, bench_report=True)
+    except (TypeError, ValueError):
+        return False
+    return True
 
 COSTINGS: tuple[str, ...] = ("screening",)
 """``--costing``: A-S2's screening estimate by equipment class, priced by the chain's
@@ -1482,8 +1498,9 @@ def run(
     report included, called at the engine arm as ``pareto_run.finish_nominal_search`` is
     (``search_dir, run_id=..., evaluator=..., bench_report=True``); the bench module hands it
     over (:data:`BENCH_MODULE`), as the launcher imports no module of the bench report
-    (amendment 28, 28.2, item 2 (iii)). None, or anything that cannot be called: a bench base
-    is refused (exit 2, before HYSYS); a base made by the chain never uses it. If it returns
+    (amendment 28, 28.2, item 2 (iii)). None, anything that cannot be called, or a callable
+    that cannot take that call (the evaluator only with ``verify_front``): a bench base is
+    refused (exit 2, before HYSYS); a base made by the chain never uses it. If it returns
     None, that is F1's failure (:data:`F1_NO_OUTCOME`, exit 9)."""
     clock = clock or time.monotonic
     sleep = sleep or time.sleep
@@ -1721,7 +1738,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         raise _Refused(EXIT_BASE, f"plain base: {error}") from None
     if base.handover is None and not _bench_costing_registered():
         raise _Refused(EXIT_SETTINGS, BENCH_BASE_REFUSAL)
-    if base.handover is None and not callable(a["finish_bench"]):
+    if base.handover is None and not _takes_step_9s_call(a["finish_bench"], a["verify_front"]):
         raise _Refused(EXIT_SETTINGS, BENCH_HOOK_REFUSAL)
     if drill_after is not None and base.kind == "test":
         raise _Refused(
