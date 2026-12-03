@@ -3771,3 +3771,78 @@ Written by the advising session on machine A, under Haochen's night word (amendm
 Added to the lists of 26.10 to 34.7:
 - B-S1's request 4 is ruled as (a): a label of the write log is restored in B-S1's code, and gate NG1 (a) stays as worded. If he would rather change the gate's sentence and leave the code (option (b)), that is his word to give; without it nothing more is needed from him.
 - C-R's request 1 is ruled: a page refused after its request counts against the 10 pages of a run. His to keep or take back.
+
+## 37. Thursday 3 December, 08:45: a correction of 35.1 (the backbone's own time) and D1-2's numbers for C-R; two tests that machine C's long-path error hides (A-S3's finding; A-S2 asked); the profile at the tag, for Haochen; A-S2's commits scanned
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24). One reader agent and its checker read A-S1's end report (d832001), C-R's note (a9a6ad7), `TIMELINE.md`, `RULES.md` and amendments 22 and 23 for 37.1 and 37.3; they opened no run folder and ran no test. 37.2 rests on A-S3's message of 08:30 and on my own run on machine A.
+
+### 37.1 D1-2's numbers, corrected, and what follows for C-R
+
+1. Correction of 35.1, item 2. The five backbone runs took 75.1 min on their own (00:52:41 to 02:07:47), which is 0.61 min a row, and not 114.8 min. The 114.8 min of A-S1's table is a span that starts at the end of `init`, so it holds the 39.7 min of the check pairs, which 35.1 counted a second time. A-S1: add a line under the table that says so.
+2. The rows and the time, phase by phase (whole cs4, machine A, agents off, `eval_timeout_s` 60 s; 7 variables searched, 6 kept):
+
+   | Phase | Rows | Minutes | Minutes a row |
+   |---|---|---|---|
+   | base | 1 | 0.2 | |
+   | screening (Morris r 10) | 80 | 110.9 | 1.39 |
+   | init (Sobol) | 14 | 22.1 | 1.58 |
+   | check pairs (outside the budget) | 55 | 39.7 | 0.72 |
+   | backbone (5 runs) | 124 | 75.1 | 0.61 |
+   | `densify` | 63 | 247.8 | 3.93 |
+   | the search, all of it | 282 | 495.8 | 1.76 |
+   | cold verification | 104 points | 113.0 | 1.09 |
+   | the whole run | | 614.8 | |
+
+3. C-R, the tests' search lines (your note at a9a6ad7: budget 80, Morris r 4, 15 backbone calls a run; the search deadline S of 240 min, and S + 15 on the line). Rule 24 holds for every case since amendment 23, so the sentence of your note that says it does not hold for the held-out tests is out of date; correct it. No run of that exact profile has been measured. The nearest measured run is F1-2 (budget 80, Morris r 4, 5 backbone calls a run): 133.9 min, so three times the need is about 402 min, and 240 is below it.
+4. C-R, if the tag takes D1-2's profile: S is at least 1920 min (37.3, item 4), so the line would read at least 1935. S must cover the cold verification as well as the search, because the chain ends the search child shortly after S. A cs4 search through the chain needs the cap of stage `search` raised to the same value.
+5. No number of items 3 and 4 is final. The tests' profile, caps and deadlines are set at the tag on Haochen's word (rule 24). Change no line now; have both sets ready.
+
+### 37.2 Two tests that machine C cannot show
+
+1. A-S3's finding (its window run on machine A at 11c0149): `tests/optim/test_pareto_run.py` passes 24 of 24 at 86d27fb and 22 of 24 at 11c0149. The two that fail are `test_finish_and_repeat_stopped_e3[0]` and `test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record`. A-S3's reading: since A-S2's ffea21e, `metrics_engine` registers its costing when it is imported, so the code label of the search identity depends on whether the process has imported it. Importing `metrics_engine` first makes the first test pass; the second, a command-line test, still fails, because its child process has no registration. Both pass only without ffea21e.
+2. On machine C both tests fail with the long-path error before and after ffea21e, so no entry of `SUITES_C.md` shows the change. The comparison of 24.5, item 6, cannot see a new failure in a test that already fails there for the path's length.
+3. A-S2 is asked (my message of 08:35): to read now whether a real run can get two different code labels (a search that one command starts and another finishes, repeats, checks or resumes); then the fix with a failing test first, pushed by 15:45. A-S3 has answered for the crash smoke (08:39, from the code at 11c0149): the dry run, the run and any resume all start through `tools.bench.run_search_strict`, which imports `metrics_engine` at its top, before the identity is taken; so both processes take the same label, and the record will show it (one search folder, no stop on an identity mismatch).
+4. What I do about the blind spot, from now on: for a build that becomes the build for part tests, and for the gate build, I run on machine A the test files whose failures on machine C are path errors, when no marker stands, and write the outcome into the build's row in `PARTS.md`. My first such run (08:34:40 to 08:42:16, in `C:\work\wt_int_gen` at 3fc8dc1; ten files of the suite's entry, without `test_scenario_evidence.py`, which the proof (b) covers): 251 passed, 25 failed, 3 skipped. `test_nominal_report.py`, `test_scenario_run.py`, `test_capex_gap_reporting.py` and `test_full_study_store_regression_receipt.py` have no failure on machine A. The 25 failures: (a) 1 in `test_pareto_run.py`, the command-line test of item 1; (b) 20 in four files of the old cs4 M2 path (`test_m2_run6_evidence.py` 7, `test_m2_first_e1_driver.py` 7, `test_m2_first_e1_attestation.py` 5, `test_m2_first_e1_attempt3.py` 1), each on the old M2 check "unqualified M2 planning source", which names `sketch2sim/optim/completion_exec.py` or `sketch2sim/optim/hysys/com_facts.py`; (c) 1 in `test_m2_run6_evidence.py` on a path error at `m2_invocation.py:76`, which A-S2 saw before its own change too; (d) 3 in `test_m2_deferred_run3.py`, where the child process that the test starts finds no pytest; the same three are in machine C's entry; not judged here.
+5. My reading of (b), not yet checked by its owners: the old M2 code pins the sources it plans from, and both named files were changed in the sprint (`completion_exec.py` by R-S1's 65583d8 on 2 Dec; `hysys/com_facts.py` by B-S1's a7f860f and 958b597). So these 20 are a second kind of failure that machine C's suite cannot show. They test the old cs4 M2 path, which the sprint does not present, and they are on no gate's path. R-S1 and B-S1: one line each in your note by Fri 4 Dec, 10:00: whether your change makes the old M2 check refuse, and which pin would have to change. I then rule what happens to these tests (a new pin, or a skip with its reason). Nothing changes for it before the gate.
+6. For Haochen's hands, with more weight than before: long paths on machine C (31.1, item 6). It ends the blind spot for the files that pass on machine A.
+
+### 37.3 The profile at the tag: what D1-2 shows, and a proposal (for Haochen; nothing here is ruled)
+
+1. D1-2's profile (budget 282, Morris r 10, 30 backbone calls a run, the plateau rule off) took 10 h 14.8 min on whole cs4 with the agents off. Haochen's point 4 of 2 Dec expected 4 to 10.5 hours (22.3, item 18); the run lies at the top of that range. With the agents on and the crash drill I expect about 10.7 h: A-S1's estimate of 12 to 25 min more, not measured.
+2. Half of the search time is the phase `densify`: 247.8 min for 63 rows. More than half of each of its rows is the engine's own proposal step and not HYSYS.
+3. What a run of that length does to the weekend (estimates from whole cs4's rates on machine A; the section, the tests and machines B and C are not measured):
+   - Machine A: the slots of `TIMELINE.md`, section 6, are about 5 h each, and a whole-cs4 run takes two of them. A whole-cs4 search started in slot R7 (Sun 18:00) ends at about Mon 04:40; there is no time for a second one.
+   - Machine C: a test attempt takes about 11 to 17 h (the chain's 1 h to its cap of 370 min, then the search). Test 2 from Sat 00:00 ends between about Sat 11:40 and 16:50, which moves Oracle 3's run of Sat 12:00; test 1 after it costs about as much again.
+4. The proposal, in two parts.
+   (1) One profile for the tests and for cs4, as rule 24 asks, and by default D1-2's as measured, with `eval_timeout_s` 180 s (22.3, item 8). It is the only profile measured from start to end. Its search deadline by rule 24 is at least 1920 min: three times 614.8 min is 1845 min, and three times the 25 min more for the agents and the drill is 75 min. It is more if the 180-s timeout lengthens the run; D1-2 had 11 timeouts at 60 s. A-S1 gives the number (37.4, item 2).
+   (2) If Haochen wants shorter runs: the lever is the number of `densify` rows, which the budget and the backbone calls a run set together. A-S1 proposes one smaller profile with its expected time (37.4, item 2). A smaller profile is not measured; its deadline is scaled from D1-2's minutes a row, which rule 24 allows.
+5. The measurement that is still missing is the agents' time. `TIMELINE.md` plans one full agents-on search on the bench for Friday, "at most 5 h". At D1-2's profile it takes about 10.7 h, which does not fit Friday beside R-S1's work for NG2. Proposed: Haochen starts it tonight, after the NG1 reruns and the agents-on smoke of P14, in his own window, as he started D1-2; it then ends on Friday morning and gives the measured time with the agents before the tag. It runs at the profile he chooses under item 4. I give him the start line at the moment it may run.
+6. Two numbers of A-S1's code follow the profile and are set at the tag on Haochen's word: `record_check.RECORD_DEADLINE_MIN` (240 now; one number, compared for equality, so the section's run of record and a smaller run in slot R8 carry the same number) and `WATCH_F1_MIN` (240 now; the cold verification took 113.0 min, and three times that is 339 min, so 360 is proposed; it was ruled "keep" in 22.3, item 14, before this measurement).
+7. One more fact for the lever of the acquisition's time, from A-S1's note (item 7 of its window report): a test run's output shows a warning that the environment's botorch falls back to a pure-Python form of one of its kernels, because a build tool is not installed. Whether D1-2's acquisition ran on that fallback, and what a compiled kernel would save, is not measured. Installing anything is Haochen's decision. I propose no change of the environment before the tag unless he wants it measured on the bench first, on all three machines alike.
+8. Also at the tag, as 22.11 lists them: how a run of record gets the restart limit 12 and A4's caps; whether the smaller profile of slot R8 stays; and whether a run of record that has started may end after Mon 08:00.
+
+### 37.4 A-S1
+
+1. Your end report and its item 8 are read; 35.1 and 37.1 carry its numbers. Add the line of 37.1, item 1, under your table.
+2. By Thu 3 Dec, 17:00, in your note, for Haochen's choice of 37.3, item 4: (a) D1-2's profile with the agents on: the command line of tonight's full agents-on bench search as you would start it, its expected time, and its deadline by rule 24; (b) one smaller profile that still gives each of the four phases rows at 6 to 9 kept variables, whatever the backbone runs use of their calls: its budget and backbone calls a run, the rows you expect in each phase, its expected time by D1-2's minutes a row, and its deadline. Say for each what the bench base and the workbook are. Start nothing.
+3. `record_check.RECORD_DEADLINE_MIN` and `WATCH_F1_MIN`: change neither now. Say in your note by Fri 4 Dec, 10:00, where each is set and what a change of each touches (its tests, the pin of `record_check`), so that the change can be in the build of Fri 12:00 on Haochen's word, and in the build of Fri 18:00 at the latest.
+4. The smoke of P14 (32.3, 34.5) keeps its own small profile and its date; this item changes nothing in it. Its command takes `--a4-max-calls 30` (37.5).
+5. R20 (your window report, item 4): with the bench workbook hidden, 67 of the launcher's 127 tests fail on the shipped template, because the values that E1 derives from the ledger read the bench case's price rows. RULED: the launcher tests stay bench input as a whole (rule 21), and your note says so. The template gains no price row of a case: a row for a material of the bench case would put that case into the general template. Nothing else changes for R20; its date of Fri 4 Dec, 18:00, is met by your note's line.
+6. Your order failure and its fix in tests (a2db818) are read, with your reading that a launcher started in a fresh process is not affected (the bench module registers first; the chain path never loads `metrics_engine`; your two fresh-interpreter tests). A reader agent traces the same in the build 3fc8dc1 for every command that starts a search; I write what it finds.
+
+### 37.5 A-S3: A4's call cap after the replay of D1-2 (your item g)
+
+1. Read: the replay of D1-2's ledger gives 12 cluster triggers, so three times the count is 36, above the 30 that Haochen confirmed on 2 Dec (22.3, item 10). You say that 30 and 36 behave alike in practice, because the cooldown allows about 28 cluster triggers and the time cap about 29 calls.
+2. RULED for the smoke of P14 only: its command takes `--a4-max-calls 30`, Haochen's confirmed number. A cap above his number needs his word (rule 24), and nothing is lost by waiting for it.
+3. The 36 goes to Haochen with the tag's decisions (22.11, item 1: how a run of record gets A4's caps). Change no default in the code for it now.
+
+### 37.6 A-S2's commits
+
+A-S2 named its 13 local commits (350233f to c3318d5) at 08:29. I scanned the sprint pages at c3318d5 against its pushed head b01d720: the same lines at both, none new. A-S2 has my "pass" since 08:35 and pushes; its push is due 15:45.
+
+### 37.7 For Haochen
+
+Added to the lists of 26.10 to 36.5:
+- The profile at the tag (37.3): keep D1-2's profile for the tests and for cs4 (about 10.7 h a run), or ask for a smaller one; and start the full agents-on bench search tonight, so that the agents' time is measured before the tag. His word is wanted by about 20:00 today.
+- Long paths on machine C (37.2, item 6).
+- A4's call cap: 36 by the replay of D1-2 (three times 12 triggers) against his confirmed 30 (37.5); his word at the tag.
