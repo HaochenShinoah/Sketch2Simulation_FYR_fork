@@ -99,7 +99,7 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
-**09:10 UTC, Thu 3 Dec: AMENDMENT 38 (`7035057`) READ AFTER THE SLOT, AS ASKED. ITS TWO LINES WERE SENT TO THE ADVISING SESSION AT ABOUT 09:12.**
+**09:10 UTC, Thu 3 Dec: AMENDMENT 38 (`7035057`) READ AFTER THE SLOT, AS ASKED. ITS TWO LINES WERE SENT TO THE ADVISING SESSION BETWEEN 09:07:45 AND 09:10:14 (the fetch and this block's commit; the message itself says 09:12, a time written without reading the clock, corrected here).**
 - **38.4, item 6: NG2 needs no more HYSYS from R-S1, and no Friday seat.**
   - NG2 (a)'s evidence, as `TIMELINE.md`'s row NG2 words it, already stands: NG2a-2 (Peng-Robinson; `runs\cs4_r-s1_p7_20261203T090129Z`; 38 s of HYSYS). Its `steps/1_reaction.json` holds both beds `solved` true and met. It ran from `11c0149`, whose `reaction_step.py` equals R-S1's head. NG2a-1 (SRK) is the same.
   - `TIMELINE.md`'s Friday line also plans the recycle step's bench try on a passed P7 case (probe 24: mode `seed`, then `close`). That ran on Wed 2 Dec: probes 24 to 30c, and P31-1, the whole long order with both modes, which passed at 16:18.
@@ -714,8 +714,8 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 ## Decisions received
 
 - **Amendment 38** (`7035057` on `sprint/dec7`; the advising session's message of 09:08 asked R-S1 to read it after its slot; read at 09:07 to 09:10 UTC, Thu 3 Dec, after the slot had ended):
-  - (1) 38.4, item 6: one line on the minutes of HYSYS that R-S1's work for NG2 needs, by when its code is ready, and whether any of it can run today. Sent at about 09:12: none needed; the RESUME block of 09:10.
-  - (2) 38.1, item 8: the ruling on the old M2 tests waits for R-S1's line of 37.2, item 5. Sent at about 09:12.
+  - (1) 38.4, item 6: one line on the minutes of HYSYS that R-S1's work for NG2 needs, by when its code is ready, and whether any of it can run today. Sent by 09:10:14 (the message says 09:12, not read from the clock): none needed; the RESUME block of 09:10.
+  - (2) 38.1, item 8: the ruling on the old M2 tests waits for R-S1's line of 37.2, item 5. Sent by 09:10:14.
   - (3) 38.1, item 9: the runs on machine A that were reviewed for `11c0149` stay on it, R-S1's rehearsal among them. 38.4, items 2 to 4: this evening the gate build comes at about 18:10, then the reruns of NG1 (b) and (c), then one agents-on bench search.
 - **Amendments 35 (`f172760`), 36 and 37 (`a668338`)** on `sprint/dec7`. Amendment 35 was read at 08:27 UTC, Thu 3 Dec; 36 and 37 at 08:55, before the slot.
   - (1) 35.3: the test window ran from 08:13 to 08:55, and R-S1's slot began at 08:55 on the advising session's word of 08:14. No pytest runs on machine A while R-S1's marker stands. A-S3's crash smoke and then A-S2's evaluation follow, each on the advising session's line. Done: the slot, in the RESUME block of 09:04.
