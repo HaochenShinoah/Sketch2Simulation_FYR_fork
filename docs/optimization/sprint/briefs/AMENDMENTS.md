@@ -3846,3 +3846,75 @@ Added to the lists of 26.10 to 36.5:
 - The profile at the tag (37.3): keep D1-2's profile for the tests and for cs4 (about 10.7 h a run), or ask for a smaller one; and start the full agents-on bench search tonight, so that the agents' time is measured before the tag. His word is wanted by about 20:00 today.
 - Long paths on machine C (37.2, item 6).
 - A4's call cap: 36 by the replay of D1-2 (three times 12 triggers) against his confirmed 30 (37.5); his word at the tag.
+
+## 38. Thursday 3 December, 09:06: the build 9c49c86 holds B-S1's request 4 as option (a); the label fault traced (no planned command meets it; its fix is two guards in A-S1's files, in place of 37.2, item 3); the profile of the smoke of P14 ruled; machine A's seat today and tonight
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24). One reader agent and its checker traced the label fault through the code of 3fc8dc1. They ran no test and started nothing.
+
+### 38.1 The build 9c49c86
+
+1. Made at 08:51, as 36.1, item 5 (3), promises. `sprint/int-gen-1` stands at 9c49c86 since 08:54. Its row is in `PARTS.md`, section 5.
+2. It holds B-S1's 68f42f7, read from its diff: in `sketch2sim/optim/spec_loop/stage.py` the preparation of the column is written under part `column` again. One line changed, and a test file is new.
+3. It also holds C-R's 5dcbc66 (36.2, item 3), P-S1's T14, and tests of A-S1, A-S2 and R-S1. It holds no fix of the label fault (38.2).
+4. No test ran on machine A: R-S1's slot started at 08:55. The suite runner takes the build in its next round; its entry is expected at about 10:15.
+5. The suite's entry on 3fc8dc1 is in (`SUITES_C.md` at 6f35ee0; 08:14:26 to 08:59:38): 10326 passed, 124 failed, 6 skipped, 6 errors. Against 11c0149: one new failure, no new error, none gone. B-S1's three tests against C-R's wrapper ran and passed.
+6. The new failure is `tests/optim/test_spec_loop_web_step.py::test_without_c_rs_wrapper_web_is_refused`, a test new in that build: exit 8 where it expects 2. Its cause, read from the code by me and for B-S1 to confirm: the test hides C-R's wrapper by setting its entry of `sys.modules` to None, but the command takes the wrapper with `from .. import web_wrapper` (`sketch2sim/optim/spec_loop/__main__.py`, line 1370), which finds it as an attribute of the package once an earlier test of the round has imported it. So in the merged tree the wrapper is found and the refusal is not reached. It is a fault of the test. No command of NG1 carries `--web`.
+7. The test is named with this cause in the rows of 3fc8dc1 and 9c49c86. So 3fc8dc1 is a build for part tests from 09:02 (24.5, item 6), beside 11c0149, and the same failure in the entry of 9c49c86 does not hold P5-3.
+8. B-S1: P5-2 runs from 3fc8dc1 now. P5-3 runs from 9c49c86 once its entry is read and lists nothing beyond the entry of 3fc8dc1, as your note at cdc3ffb plans it (36.1, item 5 (4)). Fix the test so that it hides the wrapper on a tree that holds it and has imported it; push it by 15:45; it changes no code of the stage. Your line on the old M2 check (37.2, item 5) is read; I rule when R-S1's line is in.
+9. The runs on machine A that were reviewed for 11c0149 stay on it (R-S1's rehearsal, A-S3's rehearsal).
+
+### 38.2 The label fault (in place of 37.2, items 1 to 3)
+
+1. What it is. Since A-S2's 0f1aad2, E1 takes the search label from the costing that is registered in the process, and the import of `metrics_engine` registers it. For a workbook that holds the three `tbl_capex` tables, and the general template holds them, the label is the bench label in a registered process and "3" in a process without registration. This is the limit that A-S2's note names in its section "A limit of D2". 0f1aad2 is in every build since 458b060 of Wed 22:07, together with ffea21e; D1-2's side build 70cb1a3 does not hold it. 37.2, item 1, named ffea21e alone.
+2. Safe, by the trace and by the readings of A-S1, A-S2 and A-S3:
+   - the chain's search stage and the run of record: `python -m sketch2sim.optim.run_search` on a base that the chain made never loads `metrics_engine` and keeps "3" from its start to F2;
+   - every bench search through `tools.bench.run_search_strict`, which registers before the launcher starts: the crash smoke, the smoke of P14, a run of D1-2's kind;
+   - the crash drill, which restarts HYSYS inside the same Python process;
+   - `record_check`, which computes no identity.
+3. Not safe:
+   - the launcher alone on a base without `handover.json`, in a run folder that does not hold both hand-written files of F2: the run ends with exit 9 after the whole search and F1;
+   - the command `python -m sketch2sim.optim.pareto_run` in a fresh process: exit 2, at once on a folder made through the wrapper, and at F2 on a folder made by the launcher.
+4. No planned command is of the two kinds of item 3: every bench search goes through the wrapper, and no page names a `pareto_run` command. So the fault costs no gate. It fails tests: the two of `tests/optim/test_pareto_run.py` that A-S3 found, and the launcher tests before A-S1's a2db818.
+5. RULED, from now until the fix is in a build: on every machine a bench search starts only through `tools.bench.run_search_strict` and is finished by the same command. Nobody runs the `pareto_run` command on the folder of a run that counts.
+6. RULED, the fix, in place of 37.2, item 3, and of my message to A-S2 of 08:50. The label rule, the registry and the registration at import stay as D2 ruled them: a change there would put the bench label and a bench module into every chain run, or change the label of folders that exist. Two guards close the holes, both in A-S1's files:
+   - (i) `run_search.py`: right after the base is loaded, a base without `handover.json` is refused with exit 2, before HYSYS, when no costing is registered. This extends the guard for the two hand-written files to every bench base. Its test: in a fresh interpreter the launcher alone on a flat bench base ends with exit 2 and starts no session.
+   - (ii) `pareto_run.py`, additive: when the command writes the bench report, it loads the bench report's modules before it computes its first identity. The test `test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record` registers the costing in the test process before it makes the record, so that it fails before the fix in any test order. The `pareto_run` command is ruled a bench tool: it need not serve a folder made on a chain base.
+7. Dates. Nothing of the fix is pushed before I write that the build of Thu 20:00 is made (34.2, item 7). It is due for the build of Fri 4 Dec, 12:00. Guard (i) lands on top of a2db818. A-S3 reviews both guards. A-S2 reads them against D2 and writes one line if a test of its own breaks.
+8. A-S2 writes no fix of its own for this fault. If A-S2 holds that the label rule itself must change, it writes its reason into its note (what the change does to a chain run's label, to the folders of D1-2 and F1-2, and to the frozen tests), and I rule again before anyone builds it.
+9. A-S1: the fixture of a2db818 lets every test of `tests/optim/test_run_search.py` run with the costing registered, which a real launcher process on a chain base is not. So the proof for the real commands is the tests in a fresh interpreter. Keep `test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_end` as the guard of the run of record's path, and say in your note which in-process tests on a chain base now run with the bench label.
+10. A-S2's one evaluation on machine A (35.3, item 3): A-S2 sends me its exact command first. It does not start as the launcher alone on a bench base.
+
+### 38.3 The profile of the smoke of P14 (13.3, item 5; 32.3, item 5 (d); this smoke only)
+
+1. A-S1's write-up is read (its note at ac2c4cd, section "P14 test (2)").
+2. RULED: the smoke's profile is `--solve-budget 14n + 16 --morris-r 2 --backbone-evals 2n + 2`, where n is the number of variables that A1's answer of the dry run keeps. For n = 9 that is 142 and 20. It is the smallest profile that meets both conditions of P14's pass rule (34.5).
+3. If the dry run keeps another n, the same two formulas give the profile without a new ruling. The note states n, the two numbers and the deadline before the start.
+4. The deadline is three times the expected time of the write-up's part (d), by rule 24: 745 min at n = 9.
+5. The command is the one of the write-up's part (a). It carries `--a4-max-calls 30` (37.5).
+6. Two questions for the review agent of the write-up's part (e), answered in A-S1's note before the dry run. A1's file on this base holds no constraint, where D1-2 had seven.
+   - (i) Does `densify` take a row when the search has no outcome constraint? Its own stops are "no measured boundary for phase 3" and "no converged centre": name the lines that decide them. If it cannot take a row, say so at once: the pass rule could then not be met with A1's own file, and I rule again. Nobody adds a constraint to A1's answer by hand.
+   - (ii) F1's time when every converged row is feasible. The write-up takes a front of 28 to 53 points. Give F1's time for the largest front that the run can produce, and say whether it stays under `WATCH_F1_MIN`.
+7. The dry run (A1's one call, no HYSYS) may run as soon as the gate build is named and `C:\work\wt_a_runs` stands at it. It writes nothing into that folder.
+8. The start of the run stays on my word, after both NG1 reruns have ended and not before 19:30 (32.3, item 1).
+
+### 38.4 Machine A's seat today and tonight
+
+1. This morning, as 35.3 set it: R-S1's slot (its marker since 08:55); then A-S3's crash-smoke rehearsal; then A-S2's one evaluation; each on my line. Then I write that the seat is free. While any marker stands, no pytest runs on machine A.
+2. This evening: the gate build at about 18:10, then the reruns of NG1 (b) and (c) (30.3), then one agents-on bench search.
+3. One start tonight, and not two. 37.3, item 5, proposed the smoke of P14 and then a full agents-on bench search at D1-2's profile in the same night. The smoke alone is expected to take 170 to 248 min, and the full search about 9 to 11 h by my estimate from D1-2's rates. A second start would come at about midnight. By the usage of machine A's account every session may be paused by then (34.7), and the run would hold the seat on Friday morning, which `TIMELINE.md` gives to R-S1 for NG2.
+4. I decide at about 19:00 which run takes the one start, when A-S1's two command lines of 37.4, item 2, are read, unless Haochen writes first:
+   - (a) the smoke at the profile of 38.3; the full agents-on search then moves to Friday, at a profile that fits the "at most 5 h" of `TIMELINE.md`; or
+   - (b) the full agents-on search at D1-2's profile with `--crash-drill-after 25`, which then also counts as the smoke of P14, because it meets P14's pass rule; the small smoke stays the fallback for Friday.
+5. A-S1: for this choice, your command line (a) of 37.4, item 2, carries `--crash-drill-after 25`, and your note gives its row counts and its expected time at n = 9 and at n = 10. By my arithmetic, at budget 282, Morris r 10 and 30 backbone calls a run, `densify` gets 11 rows at n = 9 and no row at n = 10. Check it, and say which r leaves at least 10 `densify` rows at each n from 8 to 13.
+6. R-S1: send me one line when your slot ends: how many minutes of HYSYS your work for NG2 needs (the reaction step on Peng-Robinson; one bed solved), by when its code is ready, and whether any of it can run today after my line that the seat is free. A HYSYS run on machine A in the afternoon stops pytest for every stream while its marker stands, so I weigh it against that.
+
+### 38.5 For Haochen
+
+Added to the lists of 26.10 to 37.7:
+- The label fault costs no gate and no planned run (38.2). Its fix is two small guards for Friday's build.
+- Tonight's one agents-on run (38.4, item 4): the small smoke, or the full search at D1-2's profile, which would also count as the smoke. I decide at about 19:00 unless he writes first. This replaces the proposal of 37.3, item 5.
+- The usage of machine A's account decides how much of tonight can be steered (34.7). A switch of the account before the gate build keeps every session awake through the reruns and the reading of NG1.
+
+### 38.6 Pages changed
+
+`PARTS.md`, section 5: the row of 9c49c86.
