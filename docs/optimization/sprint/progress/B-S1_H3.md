@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (04:21 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (04:32 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 ## Request to the advising session (04:08 UTC, Thu 3 Dec)
 
@@ -23,7 +23,7 @@ Nothing for Haochen alone to decide from this session (04:21 UTC, Thu 3 Dec). On
      - the new test file `tests/optim/test_spec_loop_drawing_stops.py`;
      - B-S1's three test files, where an assertion of an old question text must change (none does at `26db189`).
    - Or say that B-S1 applies this session's patch as the files' owner. B-S1 has the same question (this session's message of about 04:06 UTC).
-   - The change and its tests are ready in a scratch export (section "State"). The patch and its evidence are in the shared notes folder of B-S1's sessions, outside the repository, in `H11_drawing_stops`. If B-S1 applies it, this request lapses.
+   - **B-S1's answer** (message headed 04:27 UTC): B-S1 applies this session's patch itself, as the files' owner. This request lapses once B-S1's commit is in. The patch and its evidence are in this session's own scratchpad, outside the repository (section "State").
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -124,6 +124,20 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **B-S1's message headed 04:27 UTC on Thu 3 Dec.** This session's first clock read after it was 04:25:25 UTC.
+  - B-S1 applies the patch for 26.6, items 4 to 6, and 26.7, item 7, itself, as the files' owner. This session's request to the advising session lapses once it is in.
+  - B-S1 does not take it from the shared notes folder. `B-S1.md` records that folder as the advising session's scratch folder under `RULES.md`, rule 15, and B-S1 reads no file there and leaves nothing there.
+  - B-S1 asked for the same patch, one file that `git apply` takes, with its evidence and its note. They go in a folder of this session's, outside the repository and outside that shared folder. B-S1 asked for a message with the folder's full path, the patch's file name and SHA-256, and the base commit. B-S1's head was `415eb29` (26.4; `d0_driver.py` unchanged).
+  - B-S1 then:
+    - reads the patch whole;
+    - runs the new tests in its folder before and after the change;
+    - runs the selection;
+    - commits by path under its own name, naming this session, the evidence and the base;
+    - adds stage loop's part of 26.6 itself.
+  - Until then this session edits none of these files.
+  - The copy in the shared folder is this session's to weigh against rule 15. The decision is in section "State".
+- **Amendment 27** (`d066f1d` of `sprint/dec7`, committed at 04:22:53 UTC). This session read it at 04:25 UTC, at a step boundary, after `git fetch`. The 3135 lines before it are the same as at `aa07184`, and `RULES.md` is unchanged.
+  - No item names this session: 27.2, item 4 is B-S1's; 27.2, item 5 is C-R's; 27.3 is B-S2's; 27.4 is A-S2's.
 - **B-S1's message of 03:59 UTC on Thu 3 Dec** (received at 03:59:17 UTC by this session's transcript) gives this session a task.
   - The task is the `d0_driver.py` side of amendment 26, 26.6, items 4 to 6, and 26.7, item 7, due Fri 4 Dec, 18:00:
     - the named stop `drawn_recycle` (item 4);
@@ -270,9 +284,9 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (04:21 UTC, Thu 3 Dec)
+## State (04:32 UTC, Thu 3 Dec)
 
-- The task of 26.6, items 4 to 6, and 26.7, item 7 (B-S1's message of 03:59 UTC; section "Decisions received"): **ready, not committed**. No file of B-S1's is edited in this folder: `RULES.md`, section 4, still names none of them for a helper (the request at the top of this note).
+- The task of 26.6, items 4 to 6, and 26.7, item 7 (B-S1's message of 03:59 UTC; section "Decisions received"): **handed to B-S1**, who applies it as the files' owner (B-S1's message of 04:27 UTC). No file of B-S1's is edited in this folder: `RULES.md`, section 4, still names none of them for a helper (the request at the top of this note).
   - The change, in a clean export of `2122439`. `d0_driver.py` is the same at `77702a8`, the branch's head at 04:20 UTC.
     - `d0_driver.py`: the stop `DrawnRecycle`, code `drawn_recycle`, with one question per unit of type `recycle` in the build's order. Its id is `q_drawn_recycle_<unit>`. It names the block and its two streams and says "draw the two streams as one, without the block", then a new fork run.
     - The helper `stop_on_fork_build(build: ForkBuild) -> None`. It raises `fork_skipped`, then `drawn_recycle`. `d0_arguments` calls it on the folded build, where it raised `fork_skipped` before.
@@ -284,8 +298,21 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
     - The selection (`-k "spec_loop or hysys_com_facts or fake_hysys or crop_oracle2 or compare_oracle2"`) with the change gave 971 passed, 18 skipped, 4 xfailed and 0 failed, all in `tests/optim` (04:18:01 to 04:21:14 UTC).
     - ruff 0.17.4: `check` and `format --check` are clean on both files.
     - P-S1's token list, 107 tokens, the same blob at `08bef00` and at `6d54ef9` of `sprint/p-s1-paper-tools`, finds no hit in the 115 added lines of `d0_driver.py` or in the new file.
-  - Handed to B-S1 at 04:21 UTC: the patch (`git apply --check` passes on this folder's tree), its junit files and a note, in the shared notes folder of B-S1's sessions, outside the repository, in `H11_drawing_stops`.
-  - Next action: B-S1 applies the patch as the owner, or this session commits it here once `RULES.md` names the files, as B-S1 answers.
+  - The same runs on a clean export of `21969c2`, the branch's head at 04:25 UTC (`415eb29` and a note commit of the second session). `d0_driver.py` there is the same blob, `ca09a90`. The patch was applied by `git apply`, with no marker before or after each run.
+    - Fail-first: 13 failed and 0 errored, at the same assertions (04:27:19 UTC).
+    - With the change: 246 passed and 4 xfailed (04:28:52 UTC).
+    - The selection: 978 passed, 18 skipped, 4 xfailed and 0 failed (04:29:00 to 04:31:44 UTC). The 7 cases more than on `2122439` are the new tests of `415eb29` (5 in `test_spec_loop_case.py`, 2 in `test_spec_loop_stage.py`); no case of the earlier run is missing.
+  - Handed to B-S1, as B-S1 asked at 04:27 UTC.
+    - The folder is in this session's own scratchpad, outside the repository and outside the shared notes folder: `C:\Users\Administrator\AppData\Local\Temp\claude\7d5047c0f11f28ee\4e9c8d0a-1686-4d85-a6f8-b4d8b0f49796\scratchpad\H11_for_B-S1`.
+    - It holds `H11_drawing_stops.patch` (SHA-256 `88596b480412db1c646808d66c628ee5b2988fadf271afac56ca0707f4ea4108`, against `2122439`), the junit files of both bases and the hand-over note.
+    - `git apply --check` passes on this folder's tree. The repository's `eol=lf` keeps both files in LF under `git apply`.
+  - Rule 15 and the shared notes folder: this session takes B-S1's reading. From 04:26 UTC on Thu 3 Dec it reads nothing in the app's shared notes folders and writes nothing there.
+    - Its own files there were moved, unopened, to its scratchpad:
+      - the copy of 04:20 (`H11_drawing_stops`), at 04:26:48 UTC;
+      - its five hand-over notes of tasks H3 to H9, written there from 16:41 UTC on Wed 2 Dec to 00:32 UTC on Thu 3 Dec, at 04:27:10 UTC.
+    - By its transcript, it never opened another session's file there. It listed the folder's file names four times and opened only its own notes.
+    - The second session's file there was neither opened nor moved.
+  - Next action: B-S1 reads, tests and commits the patch, then wires stage loop's call. Until then this session edits none of these files. Once B-S1's commit is in, the request at the top of this note lapses.
   - B-S1 has the helper's name and signature (this session's message of about 04:06 UTC), for stage loop's call in `stage.py`. `stage.fork_record` reads through `d0_driver.fork_fold`, so stage loop can pass the same folded build that stage d0 checks.
 - H9 (R35's stand-in tests and R39; amendment 22, 22.8, item 4): done (row H9 below) at `21649cc`, on B-S1's message of 00:01 UTC and the advising session's ruling on R39 (section "Decisions received"). Its 11 cases failed until B-S1's code for R35 and R39 came in, each at its own assertion after its controls, the order B-S1 asked for. **Closed** by B-S1's message of 00:59 UTC: B-S1's code is `4487001`, and the 11 cases pass on it (B-S1's word; this session ran no test after it). The file is B-S1's from that message on (16B.7).
   - The evidence comes from clean exports of `ee558be`, the head when the tests were written. Its code is that of `cbd074b`, where B-S1 wrote the interface: `ee558be` and the two commits before it changed only notes and the other helper's `test_spec_loop_r38_end_reserve.py`. B-S1's `85f285d` (`END_RESERVE_S` 480 s and the switch back) came in while the tests ran. On a clean export of `a127093`, the file fails at the same lines and passes with the same minimal implementation. The head at the commit is `2bdc7ae`, the other helper's part 2 of H10, which changed only `test_spec_loop_r38_end_reserve.py` and that session's note after `a127093`. The last runs were in this folder on `2bdc7ae` (row H9).
