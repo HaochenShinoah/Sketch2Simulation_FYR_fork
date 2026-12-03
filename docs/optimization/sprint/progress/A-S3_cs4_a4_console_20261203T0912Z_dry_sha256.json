@@ -1,0 +1,12 @@
+{
+ "format": "a-s3-run-folder-sha256-1",
+ "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\cs4_a4_console_20261203T0912Z_dry",
+ "files": {
+  "command.json": "0a0b498f4f2003fe857200194ee8fcb118efb39ba01cf64c6d2e1dd28153dba3",
+  "exit_code.json": "ecf9f0e11f3c91cda77d72297654af352d83019a17fd7080d76873717fe19176",
+  "launcher_pid.json": "9dedd8a03e860a305e9cdf47dfbc324e61993c7e54f7c16ab2aac06bbf247d3c",
+  "start_smoke.py": "845f8bca5fce72750dabbc7c1fc60e5fe6e3bde4c06a28c533a07709e7ab8d0a",
+  "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout.txt": "9df5b0ae2c5b734091a4af8599c95aefe72fa44f361942797c0cfdad54be62bd"
+ }
+}
