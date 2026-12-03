@@ -6,7 +6,7 @@ Written by A-S3 on 3 December 2026 (UTC, each time read from a command), from ab
 
 **The version's rise (`b62be8b`): no changed line beyond the four pins of Haochen's word. It must not go into a build as it stands: a fifth frozen test pins the search id at the current version and fails with the rise (A-S2's own STOP of 18:52, open). Once that one line is ruled, A-S3 re-reads the amended commit.**
 
-**Re-read at about 19:08: `72a19b0` replaces `b62be8b` and adds that one line only. NO BLOCKER if Haochen's word covers it (the last section of this file).**
+**Re-read at about 19:08: `72a19b0` replaces `b62be8b` and adds that one line only. NO BLOCKER: Haochen's word covers it (SETTLED at about 19:21; the last section of this file). A-S2 reports it run and green, and the nit is closed.**
 
 ## What was read, and how
 
@@ -124,6 +124,10 @@ The test of the bound being off passes with no bound at all, by design. The test
    - Delivery copies a case only for a point with a successful verify row (`pareto_delivery.py`), so the file is a leftover, not a fault.
    - If wanted: say so in the note. Or apply the bound to the check origins in `_attempt`, right after `_cost_attempt` and before the save. The ladder runs for search origins only, so it would not see that call.
    - The advising session (about 19:09): the nit is A-S2's to take or leave with its push, and it holds nothing back.
+   - CLOSED at about 19:21. A-S2 states it in its note with no code change (`bde3a9d`, then `d19c511`, bullet "A-S3's review"; read by A-S3 from git) as a leftover, not a fault. It names the readers at `b8e6c0f` that meet such a file:
+     - F1's verification pins a saved case only for a successful verify row, and asks for a new verify only for a subject with no verify row;
+     - delivery copies only front points;
+     - the scenario observation lists such a file in its inventory and does not refuse it.
 
 ## Re-read of `72a19b0`, the rise with the fifth pin (A-S2's message of about 19:06; read from git at about 19:07)
 
@@ -134,3 +138,9 @@ The test of the bound being off passes with no bound at all, by design. The test
 - Only a run checks the new digest's value: A-S2's, at the first window without a marker, and the suite on the build that takes the rise. A-S3 ran nothing, because R-S1's marker stands.
 - `90b4bd2` goes only with `72a19b0`: its test asserts that `EVALUATION_CODE_VERSION` is "4". The bound's two commits, `a89539b` and `2bad324`, stand without both.
 - The advising session's later message (about 19:09): it has Haochen's yes on line 1472 only through A-S2's report so far, checks it at its source, and writes A-S3 one line when it is settled. Until that line, this verdict stays conditional.
+- SETTLED at about 19:21 (the advising session's message). It read A-S2's session record, in which Haochen allowed line 1472 only, at about 19:01. So `72a19b0` has NO BLOCKER as far as the frozen files go. What stays open is the run: `72a19b0` goes into a build only after A-S2's four files are green on it, and `90b4bd2` only together with it.
+- The run, reported GREEN by A-S2 (its message of about 19:20; A-S3 ran nothing). Each file ran alone on an export of `72a19b0`'s tree, from 19:13:27 to 19:15:02, after A-S3's marker was gone:
+  - `test_evaluator.py`: 577 passed, so the new digest's value is checked;
+  - `test_screening_engine.py`: 113 passed, 2 skipped (the same two as before);
+  - `test_recovery.py`: 234 passed;
+  - `test_capex_evaluator_integration.py`: 22 passed.
