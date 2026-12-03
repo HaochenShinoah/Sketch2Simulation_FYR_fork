@@ -34,7 +34,8 @@ amendment 20, 20.2.2, point 10), the basis block,
 D0's case, the write log, the chain run's call log and pin, the search's workbook), the run
 ids of the stage results against ``status.jsonl``, link 2 against the record (the table of
 the custodian's inputs in ``FREEZE.md`` at the run's commit, the only part of that file it
-reads), the input paths against the bench list and the workbook's rows, the chain run as a
+reads), the input paths (the chain's and the search's own) against the bench list and the
+workbook's rows, the chain run as a
 run of record (both commits on the first-parent history of ``origin/sprint/dec7``, else
 "not a commit of sprint/dec7"), and the two audits; then the lines of point 6. The bench
 list, the folder rule and the audit's file names are read from ``STRUCTURE.md`` as it
@@ -735,6 +736,10 @@ own commit, so this module names no case, no bench path and no audit file."""
 CHAIN_AGENTS = ("basis", "builder")
 """The chain's agents whose fallback fails a run of record (STRUCTURE.md 3.3, point 4); a
 fallback of the reviewer is printed and does not fail."""
+SEARCH_INPUTS = (("workbook", "--workbook"), ("variables", "--variables"), ("plain_base", "--base"))
+"""The search's own input paths, as each invocation's launcher record keeps them (its key and
+the flag that gave it): held against the bench list as the chain's inputs are (amendment 22,
+22.8, item 9, R37)."""
 SHEET_FILES = ("answers", "reactions", "workbook")
 SHEET_INPUTS = ("answers", "reactions", "source sheet", "workbook")
 WORKBOOK_KEYS = ("scope", "item", "item_or_service")
@@ -1364,7 +1369,7 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
     ] if audit.is_file() else []
     problems = [] if found else [f"{PROMPT_AUDIT}: " + ("no result line" if audit.is_file() else "missing")]
     out.append(_link("prompt audit", "the chain run's prompt audit", problems, found[-1:]))
-    out.append(_record_line(chain, git, structure))
+    out.append(_record_line(chain, git, structure, _search_inputs(f)))
     out.append(_chain_record_line(f, chain, git))
     out.append(_audit_line(f, chain, git, structure))
     return out
@@ -1382,9 +1387,24 @@ def _run_ids(inputs: Any, where: str = "") -> list[tuple[str, Any]]:
     return found
 
 
-def _record_line(chain: ChainRun, git: Any, structure: str) -> dict[str, Any]:
-    """Link 2 against the record, the input paths against the bench list, and the
-    workbook's rows (STRUCTURE.md 3.3, point 3, its last sentences)."""
+def _search_inputs(f: Folder) -> list[tuple[str, str]]:
+    """Each path that an invocation of the search took as input (:data:`SEARCH_INPUTS`), named
+    by its flag and invocation."""
+    found = []
+    for n, record in enumerate(f.launchers, 1):
+        for key, flag in SEARCH_INPUTS:
+            value = record.get(key)
+            if isinstance(value, str) and value.strip():
+                found.append((f"search {flag} (invocation {n})", value))
+    return found
+
+
+def _record_line(
+    chain: ChainRun, git: Any, structure: str, search_inputs: Sequence[tuple[str, str]] = ()
+) -> dict[str, Any]:
+    """Link 2 against the record, the input paths against the bench list (the chain's, and
+    the search's own: R37), and the workbook's rows (STRUCTURE.md 3.3, point 3, its last
+    sentences)."""
     problems = []
     commit, kind = chain.commit, chain.command.get("kind")
     given = [(name, chain.input_path(name)) for name in SHEET_INPUTS]
@@ -1411,6 +1431,7 @@ def _record_line(chain: ChainRun, git: Any, structure: str) -> dict[str, Any]:
     paths = [(name, str((entry or {}).get("path") or "")) for name, entry in (chain.command.get("inputs") or {}).items()]
     if chain.command.get("fork_from"):
         paths.append(("fork_from", str(chain.command["fork_from"])))
+    paths.extend(search_inputs)
     for name, path in paths:
         hits = [b for b in bench if _under(path, b)]
         if hits:
