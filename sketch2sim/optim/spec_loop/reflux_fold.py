@@ -24,10 +24,10 @@ The stops, each with its reason, are checked in this order: ``drawn_boilup_retur
 (``bottoms_loop``) first; then ``drawn_reflux_return`` with the reasons of
 :data:`REASONS`, in their order. A return that passes them all is folded: it enters the
 column on tray stage 1; a tee with one inlet makes it directly; the tee's inlet comes from
-the same column's distillate, directly or through pumps and valves with one inlet and one
-outlet each; the tee has another outlet; no answer with origin ``user_added`` names the
-returned stream or the tee's split; and step 7 and step 9 hold the returned stream where
-the build has it.
+the same column's distillate, directly or through units that are each a pump, a valve
+or a mixer, with one inlet and one outlet (amendment 24, 24.2, item 4); the tee has
+another outlet; no answer with origin ``user_added`` names the returned stream or the
+tee's split; and step 7 and step 9 hold the returned stream where the build has it.
 
 :func:`fold_returns` is pure: no HYSYS, no model call, no file written, and its inputs stay
 unchanged. The same input gives the same output, and :func:`dump_json` gives the same
@@ -60,8 +60,9 @@ from .d0_driver import (
     match_unit,
 )
 
-RULE = {"id": "reflux_fold", "version": 1}
-"""The rule's id and version, in every fold record."""
+RULE = {"id": "reflux_fold", "version": 2}
+"""The rule's id and version, in every fold record. Version 2 (amendment 24, 24.2): a
+mixer with one inlet and one outlet passes on the way, as a pump or a valve does."""
 
 REFLUX_CODE = DrawnRefluxReturn.code
 BOILUP_CODE = "drawn_boilup_return"
@@ -82,8 +83,10 @@ REASONS = (
 TOP_ROLES = ("distillate", "overhead_vapour")
 BOTTOM_ROLES = ("bottoms",)
 FOLDED_ROLE = "distillate"
-WAY_TYPES = frozenset({"pumpop", "valveop"})
-"""The units that may lie between the column's distillate and the tee of a folded return."""
+WAY_TYPES = frozenset({"pumpop", "valveop", "mixerop"})
+"""The types of unit that may lie between the column's distillate and the tee of a folded
+return: a pump, a valve or a mixer (amendment 24, 24.2, item 4). Each such unit has one
+inlet and one outlet, since :func:`_trace` follows no unit with another count."""
 HEATER_TYPES = frozenset({"heaterop"})
 """A way from the bottoms through one of these, without a tee, is a boil-up return too."""
 FOLD_STAGE = 1
@@ -97,8 +100,8 @@ WHY = {
     "overhead_vapour": "the traced product is the column's overhead vapour, not its"
     " distillate",
     "unit_after_tee": "a unit lies between the tee and the column",
-    "unit_on_the_way": "a unit that is not a pump or a valve lies between the column and"
-    " the tee",
+    "unit_on_the_way": "a unit that is not a pump, a valve or a mixer with one inlet and"
+    " one outlet lies between the column and the tee",
     "enters_by_position": "it enters by a position: the template attaches such a feed"
     " another way, and its removal is not verified",
     "not_stage_1": "it enters on another stage than tray stage 1, or names no place",
@@ -111,8 +114,9 @@ WHY = {
 }
 ASKED = {
     REFLUX_CODE: "how a drawn reflux return of a column is handled: the fold takes only a"
-    " distillate that a tee with one inlet returns to tray stage 1, through pumps or"
-    " valves only, beside an onward outlet (amendment 20, 20.2.2)",
+    " distillate that a tee with one inlet returns to tray stage 1, through pumps, valves"
+    " or mixers with one inlet and one outlet only, beside an onward outlet (amendment"
+    " 20, 20.2.2; amendment 24, 24.2)",
     BOILUP_CODE: "how a drawn boil-up return of a column is handled: a return from the"
     " bottoms is not folded this week (amendment 20, 20.2.2, point 3)",
 }

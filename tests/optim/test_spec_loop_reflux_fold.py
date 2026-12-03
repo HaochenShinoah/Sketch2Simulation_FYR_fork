@@ -1,5 +1,6 @@
 """Stand-in tests of ``spec_loop.reflux_fold``: the fold of a drawn reflux return (amendment
-20, 20.2.2; helper tasks H5, H7 and H7b).
+20, 20.2.2; helper tasks H5, H7 and H7b; a mixer with one inlet and one outlet on the way,
+amendment 24, 24.2, item 8).
 
 The fork's build is a small script written here in the form the fork's template gives it,
 with neutral ids (units Q1, Q2, ...; streams W1, W2, ...; HYSYS names U1, ... and N1, ...;
@@ -50,6 +51,7 @@ TYPES = {
     "teeop": ["teeop"],
     "pumpop": ["pumpop"],
     "valveop": ["valveop"],
+    "mixerop": ["mixerop"],
     "heaterop": ["heaterop"],
     "coolerop": ["coolerop"],
     "tankop": ["tankop"],
@@ -664,6 +666,122 @@ def test_every_return_that_todays_detection_finds_is_folded_or_stopped(
     }
     for found in drv.reflux_returns(build):
         assert (found.column, found.returned) in taken
+
+
+# -- amendment 24, 24.2: a mixer with one inlet and one outlet on the way (item 8) ----------
+
+
+def mixer_record(tmp_path, inlets: int = 1):
+    """The pattern of amendment 24, 24.2, fact 1, in neutral ids: the distillate W2 runs
+    through the mixer Q3 (outlet W6) into the tee Q2, whose outlet W4 returns to Q1 on
+    stage 1 while W5 goes on. The mixer is connected by the roles that the fork's template
+    gives a mixer (``multi_in``, ``mixer_out``); with ``inlets`` 2, a feed of the flowsheet,
+    W7, enters it as well."""
+    spec = shape(way=("mixerop",))
+    roles = {"single_in": "multi_in", "single_out": "mixer_out"}
+    spec["connections"] = [
+        (unit, stream, roles[role] if unit == "Q3" else role)
+        for unit, stream, role in spec["connections"]
+    ]
+    for _ in range(inlets - 1):
+        spec["streams"].append(f"W{len(spec['streams']) + 1}")
+        spec["connections"].append(("Q3", spec["streams"][-1], "multi_in"))
+    path = tmp_path / drv.SCRIPT_NAME
+    path.write_text(script(spec), encoding="utf-8")
+    build = drv.read_fork_build(path)
+    view, topology = ir_of(build)
+    return spec, build, view, topology
+
+
+def test_a_mixer_with_one_inlet_and_one_outlet_before_the_tee_is_folded(tmp_path):
+    """24.2, items 4 and 8 (i): the distillate, a mixer with one inlet and one outlet, a
+    tee, the return to stage 1 and an onward stream fold as with a pump or a valve. The
+    fold record names the mixer among the units on the way, with its type, under the
+    rule's version 2. Only the returned stream goes: the mixer and the tee stay."""
+    spec, build, view, topology = mixer_record(tmp_path)
+    assert (build.inlets("Q3"), build.outlets("Q3")) == (["W2"], ["W6"])
+    result = rf.fold_returns(view, topology, build)
+    assert result.not_folded == ()
+    (fold,) = result.folds
+    assert (fold.column, fold.product, fold.role, fold.via, fold.tee) == (
+        "Q1",
+        "W2",
+        "distillate",
+        (("Q3", "mixerop"),),
+        "Q2",
+    )
+    assert (fold.returned, fold.stage, fold.onward) == ("W4", 1, ("W5",))
+    assert fold.names["Q3"] == "U3" and fold.names["W6"] == "N6"
+    assert_unchanged(result, *without(view, topology, build, "W4"))
+    assert result.build.units == build.units
+    assert result.cycles == {"before": [["Q1", "Q3", "Q2"]], "after": []}
+    folded = result.record()
+    assert folded["rule"] == {"id": "reflux_fold", "version": 2}
+    assert folded["folds"][0]["via"] == [{"unit": "Q3", "type": "mixerop"}]
+
+
+def test_p1_the_tear_check_and_d0_pass_once_the_mixers_way_is_folded(tmp_path):
+    """24.2, item 8 (i), on stage d0's path. Before the fold, the drawn loop through the
+    mixer fails P1 (a mixer is one of its loop types), has no tear, and the driver's own
+    check stops it. After the fold, P1 and the tear check pass and D0's arguments are made,
+    with the onward stream as the sheet's product."""
+    spec, build, view, topology = mixer_record(tmp_path)
+    types = {key: unit.type for key, unit in build.units.items()}
+    before = ir_graph(view)
+    assert check_column_units(before, types).passed is False
+    assert check_tears(before, []).uncut
+    sheet = sheet_of(product="W5")
+    basis = basis_of([])
+    with pytest.raises(drv.DrawnRefluxReturn):
+        drv.d0_arguments(build, sheet, basis=basis, utilities={}, dT_min=10.0)
+    result = rf.fold_returns(view, topology, build, sheet=sheet)
+    after = ir_graph(result.unit_view)
+    assert check_column_units(after, types).passed is True
+    tears = check_tears(after, [])
+    assert tears.cycles == () and tears.uncut == ()
+    arguments = drv.d0_arguments(
+        result.build, sheet, basis=basis, utilities={}, dT_min=10.0
+    )
+    assert [s["draw"] for s in arguments.columns["Q1"]["specs"]] == ["N2", "N2"]
+
+
+def test_a_mixer_with_a_second_inlet_on_the_way_is_not_folded(tmp_path):
+    """24.2, items 5 and 8 (ii): something is mixed in, so nothing folds and the case stays
+    a named stop. The fold's trace asks one inlet of every unit of a way (fact 3), so it
+    finds no return through this mixer: the fold changes nothing and gives no stop of its
+    own, and the driver's check of the column's feeds stops with ``two_column_feeds``, as
+    before the fold. Item 8 (ii) names the stop ``unit_on_the_way``; this trace does not
+    give it."""
+    live(tmp_path)
+    spec, build, view, topology = mixer_record(tmp_path, inlets=2)
+    assert (build.inlets("Q3"), build.outlets("Q3")) == (["W2", "W7"], ["W6"])
+    result = rf.fold_returns(view, topology, build)
+    assert result.folds == () and result.not_folded == ()
+    assert_unchanged(result, view, topology, build)
+    assert drv.reflux_returns(build) == []
+    result.stop()  # the fold gives no stop of its own
+    with pytest.raises(drv.TwoColumnFeeds) as stop:
+        drv.d0_arguments(
+            result.build,
+            sheet_of(product="W5"),
+            basis=basis_of([]),
+            utilities={},
+            dT_min=10.0,
+        )
+    assert stop.value.questions[0]["feeds"] == ["N1", "N4"]
+
+
+def test_the_stop_of_a_unit_on_the_way_reads_as_24_2_item_4_says(tmp_path):
+    """24.2, items 4 and 8: the stop's text names the pump, the valve and the mixer with
+    one inlet and one outlet, and the question asks about the same rule."""
+    spec, build, view, topology = record(tmp_path, way=("coolerop",))
+    (item,) = rf.fold_returns(view, topology, build).not_folded
+    assert item.reason == "unit_on_the_way"
+    assert item.question["why"].endswith(
+        ": a unit that is not a pump, a valve or a mixer with one inlet and one outlet"
+        " lies between the column and the tee"
+    )
+    assert "mixers with one inlet and one outlet" in item.question["asked"]
 
 
 # -- the guard: the gates' fork records -----------------------------------------------------

@@ -888,8 +888,10 @@ def test_kept_values_are_held_by_p_s1s_audit_when_the_tree_has_it(monkeypatch):
 
 def test_gather_and_values_with_c_rs_wrapper_when_the_tree_has_it(tmp_path):
     web_wrapper = pytest.importorskip("sketch2sim.optim.web_wrapper")
-    block_list = tmp_path / "block_list.txt"
-    block_list.write_text("blocked.example\n", encoding="utf-8")
+    general = tmp_path / "block_general.txt"
+    general.write_text("# s2s-web-block-1 general\ncache.example\n", encoding="utf-8")
+    case = tmp_path / "block_case.txt"
+    case.write_text("# s2s-web-block-1 case\nblocked.example\n", encoding="utf-8")
 
     class Transport:
         def search(self, query):
@@ -902,7 +904,9 @@ def test_gather_and_values_with_c_rs_wrapper_when_the_tree_has_it(tmp_path):
             return VALVE, "text/html; charset=utf-8", url
 
     run = tmp_path / "run"
-    wrapper = web_wrapper.WebWrapper(run, block_list=block_list, transport=Transport())
+    wrapper = web_wrapper.WebWrapper(
+        run, block_case=case, block_general=general, transport=Transport()
+    )
     searches = wv.CallResult(
         [{"query": "control valve pressure drop", "slots": ["U1:pressure_drop"]}],
         call_id="c01",

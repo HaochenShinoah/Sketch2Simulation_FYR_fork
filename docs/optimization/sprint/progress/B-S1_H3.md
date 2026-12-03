@@ -1,5 +1,9 @@
 # B-S1's helper session for H3, H6, H8, H8b and H9 (machine B)
 
+## For Haochen
+
+Nothing for Haochen to decide from this session, and no request to the advising session (03:34 UTC, Thu 3 Dec). The session has no task. `RULES.md`, section 4, names no new file for the third helper session, and amendments 24 and 25 give it none (section "Decisions received"). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
 Since amendment 20 it takes H6: the start rule for a product at the bottom (20.3, R1 (b); 20.8, item 3; `RULES.md` section 4, the row of B-S1's helper sessions; all read on `sprint/dec7` at `4c2bd19`, its head when read). It builds to the interface that B-S1 wrote in `B-S1.md`, section "H6" (at `d39f08b`). Its files: `sketch2sim/optim/spec_loop/start_rule.py` and `tests/optim/test_spec_loop_start_rule.py`.
@@ -99,6 +103,35 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 25**: `17245ba` of `sprint/dec7`, committed at 03:23:26 UTC on Thu 3 Dec, and the branch's head when read.
+  - This session's timer found it at 03:32:54 UTC and read it from 03:33 UTC. The 2964 lines before it are the same as at `10beff7` (`cmp`).
+  - Nothing in it is for this session:
+    - 25.1, item 9 (the export's `extra_reads`, with tests first) is B-S1's. Items 10 and 11 are A-S1's.
+    - 25.2 adds B-S1's correction to the conditions of the build for Oracle 3. C-R answers its question there.
+    - 25.3: Haochen pasted the block of 24.1, item 4, on machines B and C (his words of about 02:57). The `backbone_runs` ruling goes to A-S1 and A-S3. Item 4 is P-S1's request to B-S1. Night build 3, `efd0b15`, holds neither `f7d54e2` nor the two corrections of 24.5.
+- **Amendment 24** (`d28e8b4` of `sprint/dec7`, committed at 02:45:30 UTC on Thu 3 Dec). It was read at `10beff7`, the branch's head (committed at 02:49:22 UTC), from 02:58 UTC. What holds for this session follows the message.
+  - Haochen's message, headed "Thu 3 Dec, about 02:35 UTC", was pasted into this session. This session's transcript received it at 02:57:18 UTC. It says:
+    - keep working through the night;
+    - a step that needs the advising session's word or Haochen's goes at the top of this note, and the next step that does not depend on it goes on;
+    - set a timer of about 30 minutes; at each timer and at each step boundary, fetch and read the end of `AMENDMENTS.md` on `origin/sprint/dec7`;
+    - every rule of the prompt and of `RULES.md` stays;
+    - what only Haochen can decide goes under "For Haochen" (top of this note).
+  - 24.1: Haochen's word for the night, of about 02:29.
+    - The advising session decides the plan's working points by itself and logs each one. It starts no HYSYS itself.
+    - A merge into `sprint/dec7`, a tag and a row of `FREEZE.md` still need Haochen's word.
+    - Item 4 is the text of the message above.
+  - 24.2: a mixer with one inlet and one outlet passes on the way of a folded return (C-R's request 8 (a)).
+    - Item 8 goes to B-S1, in `reflux_fold.py`: "B-S1 takes it itself or gives it to the helper session of H5".
+    - By `RULES.md`, section 4, that helper is the second helper session, not this one.
+  - 24.5, item 3: night build 2's new failure 2 is in H3's file. The test is `test_spec_loop_web_values.py::test_gather_and_values_with_c_rs_wrapper_when_the_tree_has_it`.
+    - This session wrote its call at line 905 in `c25ca2a`: `web_wrapper.WebWrapper(run, block_list=block_list, transport=Transport())`. It was written to C-R's wrapper as read at `0172814`.
+    - Since C-R's `de0550b` (01:24 UTC on Thu 3 Dec), the argument is `block_case` (24.5, item 3). The constructor at `4db99e1` of `sprint/c-r-rehearsal` and at `efd0b15` of `sprint/int-gen-1` is `WebWrapper(run_folder, *, block_case, transport, block_general=GENERAL_PART, clock=None, max_searches=MAX_SEARCHES, max_fetches=MAX_FETCHES)`.
+    - The test starts with `pytest.importorskip("sketch2sim.optim.web_wrapper")`. This branch has no wrapper, so the test skips here and runs only in a build. No other call on this branch passes `block_list=` (`git grep`, 03:00 UTC).
+    - The file has been B-S1's since H3 ended (16B.7). The amendment gives the change to B-S1, and this session does not edit it.
+    - B-S1 made the change in `36ea6f4` (03:03:26 UTC). The call now passes `block_case` and `block_general`. Each part is a file that starts with its header line.
+    - The sketch in "How B-S1 wires `--web`", point 3, used the old keyword too. It now reads `block_case`.
+  - 24.6, item 4 (whether `read_back_ok` null is the designed value) and 24.8 (B-S1's two open points of "Budgets and caps", for the build of Fri 4 Dec, 12:00) are B-S1's.
+  - 24.3, 24.4, 24.7, 24.9 (the advising session's list for Haochen), 24.10, and 24.5 apart from item 3: nothing for this session.
 - **Amendment 23** (the advising session's message from computer A, 3 Dec, about 00:58 UTC, pasted by Haochen and received at 01:01:59 UTC by this session's transcript). The amendment is `5a671df` of `sprint/dec7` (committed at 00:56:55 UTC), the branch's head when this session read it, from 01:02 UTC. The message asks each stream to read 23.1, 23.4, 23.5, 23.8 (its own list) and 23.11, and to record the amendment here. What holds for this session:
   - 23.1: Haochen accepted the ten points on 3 Dec at about 00:01 ("Yes, accept 1 to 10"). In short:
     - the web block list also keeps out this repository, the one it was forked from, their raw-file hosts and their copies;
@@ -194,12 +227,15 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (01:04 UTC, Thu 3 Dec)
+## State (03:34 UTC, Thu 3 Dec)
 
 - H9 (R35's stand-in tests and R39; amendment 22, 22.8, item 4): done (row H9 below) at `21649cc`, on B-S1's message of 00:01 UTC and the advising session's ruling on R39 (section "Decisions received"). Its 11 cases failed until B-S1's code for R35 and R39 came in, each at its own assertion after its controls, the order B-S1 asked for. **Closed** by B-S1's message of 00:59 UTC: B-S1's code is `4487001`, and the 11 cases pass on it (B-S1's word; this session ran no test after it). The file is B-S1's from that message on (16B.7).
   - The evidence comes from clean exports of `ee558be`, the head when the tests were written. Its code is that of `cbd074b`, where B-S1 wrote the interface: `ee558be` and the two commits before it changed only notes and the other helper's `test_spec_loop_r38_end_reserve.py`. B-S1's `85f285d` (`END_RESERVE_S` 480 s and the switch back) came in while the tests ran. On a clean export of `a127093`, the file fails at the same lines and passes with the same minimal implementation. The head at the commit is `2bdc7ae`, the other helper's part 2 of H10, which changed only `test_spec_loop_r38_end_reserve.py` and that session's note after `a127093`. The last runs were in this folder on `2bdc7ae` (row H9).
   - For B-S1's code: with that minimal implementation, 18 tests of the selection fail that pass today, all from R39 on a branch without the harness. 17 tests of `test_spec_loop_stage.py` run stage `loop` with the agents on (the chain's stand-in `run_agent`) and no try length in the deps. Each run ends at the error exit, and its log's `stage_error` names `HarnessMissing`. The 18th, `test_spec_loop_command.py::test_agents_on_takes_b_s2s_harness_with_a_context_in_the_run_folder`, puts a stand-in harness without `pin_entry_for` in `sys.modules`, and an `agent_seam` that reads the pin raises `AttributeError` there. These are B-S1's files to settle. The ruling's `importorskip` is for a test that needs the real pin; a test with stand-ins can give a try length in the deps instead. R35 alone changes no test of the selection: with only its part of that implementation, the selection's only failures are this file's six cases of R39. B-S1 settled the 18 in B-S1's own files (`4487001`; section "Decisions received").
-  - Next action: none. This session has no task until `RULES.md`, section 4, names the file of a new one (B-S1's message of 00:59 UTC). Amendment 23 (`5a671df`) gives it none (section "Decisions received").
+  - Next action: none. This session has no task until `RULES.md`, section 4, names the file of a new one (B-S1's message of 00:59 UTC).
+    - Amendments 23 (`5a671df`), 24 (`d28e8b4`) and 25 (`17245ba`) give it none.
+    - `RULES.md` at `17245ba` (last changed at `5a671df`) names no new file for the third helper session.
+    - On Haochen's message of about 02:35 UTC, it fetches and reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7` about every 30 minutes, on a timer of its own (section "Decisions received").
 - Question 7: answered by B-S1 (section "Decisions received").
 - Tests on machine B: no pytest while any `logs\notes_B\HYSYS_IN_USE_*.md` exists (question 7, (d); rule 9 in B-S1's message of 00:01 UTC). A commit made while a marker stands stays local until its tests have run with no marker. None stood before each of H9's test runs, from 00:12:25 to 00:27:33 UTC, nor at 00:30:02 UTC, before the commit.
 - H8b (the R24 and R26 tests, called H9 in B-S1's message of 22:58): done (row H8b below) at `c1a905d`. The task has ended, and its file is B-S1's from that commit on: this session does not edit it again (question 7, (b)). Its 17 cases fail until B-S1's code for R24 and R26 is in, each at its own assertion. That is the order B-S1 asked for.
@@ -258,7 +294,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
        )
        wrapper = WebWrapper(
            folder.path,
-           block_list=<the custodian's block list>,
+           block_case=<the case's part of the block list>,
            transport=EndpointTransport(model=<the run's pinned model>),
        )
        pages = web_values.gather(wrapper, searches, Path(folder.path) / "web", log=log)
@@ -283,6 +319,9 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
    - The pre-round then writes its own items plus `web_items`.
    - The door writes each web item under its own `by` and `call_id`: `writer.py` lines 611 to 612 and 761 to 762 take `item.by` and `item.call_id` when `item.by` is set.
    - The door already refuses `web` in a closed-book run and an empty `ref`.
+   - The wrapper's keyword is `block_case`, as in C-R's constructor at `efd0b15` of `sprint/int-gen-1`, read at 03:00 UTC on Thu 3 Dec. Its general part defaults to `GENERAL_PART`, the shipped `web_block_general.txt`.
+     - Until amendment 24 (24.5, item 3), this sketch had `block_list=`, the name before C-R's `de0550b`.
+     - The form of the two parts is in C-R's note, section "The web wrapper's functions". This session did not read it.
 4. **Which slots are open.**
    - In a fallback fill, `first.questions` holds them, each with `slot`, `object`, `quantity` and `unit`. `plan` and `values` take these mappings too.
    - In an LLM fill, `first.questions` is empty (`values_agent.py` line 709). Take the instances that no proposal names.
@@ -298,6 +337,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 6. **Deadline (optional).** Pass `deadline_at=time.monotonic() + <seconds>` to bound the searches and fetches within the stage's own deadline.
 7. **Before a live run.**
    - Until amendment 17 and the block list, `EndpointTransport` refuses without the live switch, and `WebWrapper` without a block list raises `BlockListMissing`.
+     - At `efd0b15`, it raises `BlockListMissing` for either part that is not given, is not a file, is not UTF-8 or holds no entry.
    - The stage's tests can use `StandInWrapper` and `StandInHarness` from `tests/optim/test_spec_loop_web_values.py`.
 
 ## How B-S1 wires H6 (the start rule for a product at the bottom)
@@ -418,6 +458,23 @@ H3:
     - `RULES.md`: the lines found by a search for "helper", "marker" and "HYSYS_IN_USE". These are, in section 4, the rows of A-S2, the helpers, C-R and R-S1, and the line on progress notes; in section 5, the marker's boxes; in section 6, the bullets on tests while HYSYS runs and on the working folder, and item 9; in section 8, the line on sessions per account.
   - at `4521c93` (committed at 23:56:05 UTC; read at 00:01 UTC on Thu 3 Dec), for H9: `RULES.md`, the lines that a search for "helper", `r35_r39`, `named_stops`, "H8b" and the section headings finds, and section 4's row of the helpers in full. Amendment 23 was not read.
   - at `5a671df` (committed at 00:56:55 UTC on Thu 3 Dec; read from 01:02 UTC), on the advising session's message of about 00:58 UTC: amendment 23's opening paragraph, the headings of its sections, 23.1, 23.4, 23.5, 23.8 (its opening paragraph, B-S1's list and the list of B-S1's two helper sessions) and 23.11. Not read: 23.2, 23.3, 23.6, 23.7, 23.9 and 23.10. Of 23.8's lists of the other streams, only the first 110 characters of some of A-S3's and B-S2's lines, printed by the search for B-S1's list.
+  - at `10beff7` (committed at 02:49:22 UTC on Thu 3 Dec; read from 02:58 UTC), on Haochen's message of about 02:35 UTC:
+    - the headings of `briefs/AMENDMENTS.md`, and amendment 24 in full (24.1 to 24.10; it came in `d28e8b4`);
+    - `RULES.md`: its section headings and section 4 in full (it last changed at `5a671df`).
+  - at `17245ba` (committed at 03:23:26 UTC on Thu 3 Dec; read from 03:33 UTC), on this session's timer:
+    - amendment 25 in full (25.1 to 25.3);
+    - by `cmp`, that the lines before it are the same as at `10beff7`;
+    - by blob, that `RULES.md` is unchanged since `10beff7`.
+- **Read on `sprint/c-r-rehearsal` at `4db99e1` and on `sprint/int-gen-1` at `efd0b15`** (their heads at 03:00 UTC on Thu 3 Dec), for amendment 24, 24.5, item 3. Read by `git show` and a search, in C-R's `web_wrapper.py`:
+  - `WebWrapper.__init__`;
+  - the lines that name `BlockListMissing`;
+  - `BlockList.from_files`;
+  - `GENERAL_PART`.
+- **Read on this branch for amendment 24**:
+  - H3's `test_spec_loop_web_values.py`, from line 886 to 911;
+  - the commits that `git log -S block_list` finds for that file;
+  - the lines that a `git grep` for `WebWrapper` and `block_list=` finds under `sketch2sim`, `tools` and `tests`;
+  - at 03:33 UTC: the commits from `2f4fc17` to `e73dd38`, their messages and the names of the files they changed; `36ea6f4`'s diff of `test_spec_loop_web_values.py`.
 - **Read on `sprint/int-gen-1` at `0f76395`** (its head at 00:28 UTC on Thu 3 Dec), for H9: P-S1's `tools/paper/audit_no_cs4.py` and `no_cs4_tokens.txt`, in a scratch export of those two files only, through the audit's own `Matcher`. The list's tokens were not printed.
 - **Read on `sprint/int-gen-1` at `5da8789`** (its head when read), by `git show` and a scratch export, for H6:
   - C-CB's `case_basis.py`: `default_reflux`, `alpha_from_boiling_points` and `REFLUX_FACTOR`. It is the same file as on `origin/sprint/c-cb-case-basis`.

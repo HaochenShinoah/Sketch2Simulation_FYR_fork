@@ -1927,3 +1927,230 @@ def test_a_product_at_the_bottom_stops_the_loop_stage_before_hysys(chain, tmp_pa
     assert (question["about"], question["role"]) == ("T-101", "bottoms")
     assert question["component"] == "Toluene"
     assert not list((chain.folder / "loop").glob("*/work.hsc"))  # nothing opened
+
+
+# -- the D0 record's read terms in the claim (amendment 25, 25.1, item 9) --------------------
+
+
+def _read(object_: str, name: str, member: str, unit: str, **more: Any) -> dict:
+    return {"object": object_, "name": name, "member": member, "unit": unit, **more}
+
+
+DUTY = _read("operation", "Feed Heater", "DutyValue", "kW")
+BED = _read("operation", "Bed 1", "HeatFlow", "kW")
+INLET = _read("stream", "Bed Inlet", "MolarFlow", "kgmole/h")
+OUTLET = _read("stream", "Bed Outlet", "MolarFlow", "kgmole/h")
+VENT = _read("stream", "Vent", "MolarFlow", "kgmole/h")
+SIDE = _read(
+    "stream",
+    "Side Draw",
+    "ComponentMolarFlowValue",
+    "kgmole/h",
+    components=["Light", "Heavy"],
+    note="a made-up note",
+)
+SIDE_LIGHT = _read(
+    "stream", "Side Draw", "ComponentMolarFlowValue", "kgmole/h", components=["Light"]
+)
+WHEN = ["base_case"]
+STRUCTURE_ONLY = {
+    "id": "made-up-connections",
+    "kind": "structure",
+    "form": "connections",
+    "when": WHEN,
+}
+READ_TERMS = {
+    "substitute_units": [
+        {
+            "unit_id": "H-1",
+            "invariant": [
+                STRUCTURE_ONLY,
+                {
+                    "id": "t-duty",
+                    "kind": "read",
+                    "form": "positive",
+                    "read": DUTY,
+                    "when": WHEN,
+                },
+                {
+                    "id": "t-bed",
+                    "kind": "read",
+                    "form": "zero",
+                    "read": BED,
+                    "tolerance": {"rule": "absolute", "value": 0.5},
+                    "when": WHEN,
+                },
+                {
+                    "id": "t-balance",
+                    "kind": "read",
+                    "form": "balance",
+                    "total": INLET,
+                    "parts": [OUTLET, VENT],
+                    "tolerance": {"rule": "relative", "factor": 1e-6, "of": INLET},
+                    "when": WHEN,
+                },
+            ],
+        }
+    ],
+    "add_outlets": [
+        {
+            "unit_id": "D-1",
+            "invariant": [
+                {
+                    "id": "t-side",
+                    "kind": "read",
+                    "form": "zero",
+                    "read": SIDE,
+                    "tolerance": {
+                        "rule": "relative",
+                        "factor": 1e-6,
+                        "of": SIDE_LIGHT,
+                    },
+                    "when": WHEN,
+                },
+                {
+                    "id": "t-duty-again",
+                    "kind": "read",
+                    "form": "positive",
+                    "read": DUTY,
+                    "when": WHEN,
+                },
+            ],
+        }
+    ],
+}
+"""A stand-in completion block with a term of each kind that holds reads: a positive read,
+a zero read with an absolute tolerance (no ``of``), a balance (its total, its parts, and a
+relative tolerance whose ``of`` repeats the total), a zero read with components and a note
+whose relative ``of`` names other components, a read named twice, and a structure term with
+no read. The names are made up; the loop stage reads none of them."""
+EXPECTED_READS = [DUTY, BED, INLET, OUTLET, VENT, SIDE, SIDE_LIGHT]
+
+
+def _as_claimed(read: dict) -> dict:
+    """A read in the claim's format: the gate's ``Read`` dumped as JSON."""
+    return {"components": None, "note": None, **read}
+
+
+def _record_with(chain, completion: dict) -> dict:
+    """The stand-in's D0 record with ``completion``'s blocks in place of its own, written
+    back before the loop stage reads it."""
+    path = next((chain.folder / "d0").glob("*/d0_record.json"))
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["completion"] = {**(record.get("completion") or {}), **completion}
+    path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    return record
+
+
+def _exported_claim(chain) -> dict:
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    return json.loads((out / "export" / "gate_inputs.json").read_text(encoding="utf-8"))
+
+
+def test_the_d0_records_read_terms_each_once_in_the_records_order():
+    record = {"completion": READ_TERMS}
+    assert stg.d0_read_terms(record) == EXPECTED_READS
+    # copies: the claim shares no list with the record
+    assert stg.d0_read_terms(record)[5]["components"] is not SIDE["components"]
+
+
+def test_a_record_with_no_read_terms_gives_an_empty_list():
+    assert stg.d0_read_terms({}) == []
+    assert stg.d0_read_terms({"completion": None}) == []
+    only_structure = {"substitute_units": [{"invariant": [STRUCTURE_ONLY]}]}
+    assert stg.d0_read_terms({"completion": only_structure}) == []
+    # what is not a block, an item, a term or a read is passed over, as the checker does
+    odd = [None, {"invariant": [None, {"read": "S1"}, {"parts": {"a": DUTY}}]}]
+    completion = {"substitute_units": {"x": 1}, "add_outlets": odd}
+    assert stg.d0_read_terms({"completion": completion}) == []
+    # an absolute tolerance's ``of`` is no read term
+    term = {"read": BED, "tolerance": {"rule": "absolute", "value": 1.0, "of": VENT}}
+    assert stg.d0_read_terms(
+        {"completion": {"add_outlets": [{"invariant": [term]}]}}
+    ) == [BED]
+
+
+def test_the_exported_claim_carries_the_d0_records_read_terms(chain):
+    _record_with(chain, READ_TERMS)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    claim = _exported_claim(chain)
+    assert claim["extra_reads"] == [_as_claimed(r) for r in EXPECTED_READS]
+    assert len(GateInputs.model_validate(claim).extra_reads) == len(EXPECTED_READS)
+    (logged,) = [e for e in _log(chain.folder) if e["event"] == "export_parts"]
+    assert logged["extra_reads"] == len(EXPECTED_READS)
+
+
+def test_on_a_record_with_no_read_terms_the_claim_has_none(chain):
+    only_structure = [{"unit_id": "H-1", "invariant": [STRUCTURE_ONLY]}]
+    _record_with(chain, {"substitute_units": only_structure, "add_outlets": []})
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    assert _exported_claim(chain)["extra_reads"] == []
+
+
+def test_the_exported_claim_passes_the_checkers_rules_a_to_c_when_the_tree_has_it(
+    chain,
+):
+    """25.1, item 9 (ii): the seam with A-S1's checker. The claim that the real export
+    writes passes rules (a) to (c) of R6 (the main flowsheet's energy streams, the names
+    beyond them, the extra reads) on the same D0 record, when the tree has the checker
+    with rule (c) (A-S1's f7d54e2; not on this branch: the test runs in the builds)."""
+    acceptance = pytest.importorskip("sketch2sim.optim.acceptance")
+    if not hasattr(acceptance, "d0_reads"):
+        pytest.skip("the tree's checker has no rule (c) of R6 (A-S1's f7d54e2)")
+    record = _record_with(chain, READ_TERMS)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    claim = GateInputs.model_validate(_exported_claim(chain))
+    places = acceptance.places_from(record, {}, {})
+    assert len(places.reads) == len(EXPECTED_READS)
+    problems = acceptance.claim_problems(claim, places)
+    rules_a_to_c = ("energy streams", "extra reads")
+    assert [p for p in problems if p.startswith(rules_a_to_c)] == []
+
+
+# -- R-S1's step modules by their names written out (P-S1's request; amendment 25, 25.3) --
+
+
+def test_r_s1s_step_modules_are_imported_by_their_names_written_out():
+    """P-S1's request (its note at 08bef00 of ``sprint/p-s1-paper-tools``; amendment 25,
+    25.3, item 4): P-S1's audit of imports follows only a module name written in
+    the code, so ``_import_step`` names R-S1's two step modules in its imports and
+    computes no module name."""
+    import ast
+    import inspect
+
+    tree = ast.parse(inspect.getsource(stg._import_step))
+    named = {
+        (node.level, node.module, alias.name)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+    }
+    assert named == {(2, None, "reaction_step"), (2, None, "recycle_step")}
+    computed = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "attr", getattr(node.func, "id", None))
+        in ("import_module", "__import__")
+    ]
+    assert computed == []
+
+
+def test_a_step_module_on_the_tree_is_found_and_one_off_it_is_none(monkeypatch):
+    import sys
+    import types
+
+    import sketch2sim.optim as optim
+
+    stand_in = types.ModuleType("sketch2sim.optim.reaction_step")
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.reaction_step", stand_in)
+    monkeypatch.setattr(optim, "reaction_step", stand_in, raising=False)
+    assert stg._import_step("reaction_step") is stand_in
+    # a module that this tree lacks (None in sys.modules: its import fails) is None
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.recycle_step", None)
+    monkeypatch.delattr(optim, "recycle_step", raising=False)
+    assert stg._import_step("recycle_step") is None
+    assert stg._import_step("no_such_step") is None

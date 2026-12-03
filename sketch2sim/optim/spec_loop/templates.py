@@ -14,13 +14,21 @@ the feed and the purity target, the reflux ratio from ``case_basis.default_reflu
 condenser is total when the fork's record shows no overhead vapour product
 (:func:`condenser_proposal`). The release deadline and the column's iteration cap come
 from ``defaults.csv`` by stage count (:func:`release_deadline_s`, :func:`column_cap`).
+
+An exchanger's pressure drop goes by service (amendment 22, 22.9, item 5): its slot
+takes the row ``HX-DP``, the middle of the handbook's range, and on a unit whose side
+boils or condenses the row ``HX-DP-PHASE``, the handbook's lower value. Code reads the
+service from the connections only: an exchanger whose product goes straight into a
+vapour-liquid separator changes the phase of its stream there (:func:`by_service`).
+Either row may be cited on any exchanger (:attr:`Slot.default_rows`), so a value
+that knows the service better than this rule stays possible.
 """
 
 from __future__ import annotations
 
 import csv
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -58,10 +66,20 @@ class Slot:
     """A unit with fewer products gets no instance of this slot: a tee with one outlet
     has no split to write, so it gets no open slot and no search variable (amendment 20,
     20.2.2, point 4; probe 33: such a tee reads the split (1.0,) unwritten and solves)."""
+    service_defaults: tuple[str, ...] = ()
+    """The other rows of ``defaults.csv`` that this slot takes by the unit's service
+    (amendment 22, 22.9, item 5): a unit's instance may take one of them as its
+    ``default`` (:func:`by_service`)."""
 
     @property
     def id(self) -> str:
         return self.name
+
+    @property
+    def default_rows(self) -> tuple[str, ...]:
+        """Every row that a DEFAULT value of this slot may cite, its ``default`` first."""
+        rows = (self.default, *self.service_defaults) if self.default else ()
+        return tuple(dict.fromkeys(rows))
 
 
 T_RANGE = (-200.0, 1200.0)
@@ -114,6 +132,26 @@ FEED_SLOTS = (
 )
 
 
+PHASE_CHANGE_DP = "HX-DP-PHASE"
+"""The row of an exchanger's pressure drop where its side boils or condenses."""
+
+SEPARATOR_TYPES = frozenset({"flashtank"})
+"""The types of a vapour-liquid separator: an exchanger whose product goes straight
+into one changes the phase of its stream there (a heater boils part of it, a cooler
+condenses part of it)."""
+
+
+def by_service(slot: Slot, *, phase_change: bool) -> Slot:
+    """The slot of one unit, with the row of its service as its ``default``: the row
+    for a change of phase where the unit's side boils or condenses and the slot has
+    such a row, else the slot as it is. Every row stays citable
+    (:attr:`Slot.default_rows`)."""
+    if not phase_change or PHASE_CHANGE_DP not in slot.service_defaults:
+        return slot
+    others = tuple(r for r in slot.default_rows if r != PHASE_CHANGE_DP)
+    return replace(slot, default=PHASE_CHANGE_DP, service_defaults=others)
+
+
 def _exchanger(kind: str) -> tuple[Slot, ...]:
     return (
         Slot(
@@ -126,6 +164,7 @@ def _exchanger(kind: str) -> tuple[Slot, ...]:
             "pressure_drop",
             *DP_RANGE,
             default="HX-DP",
+            service_defaults=(PHASE_CHANGE_DP,),
         ),
         Slot(
             "outlet_temperature",

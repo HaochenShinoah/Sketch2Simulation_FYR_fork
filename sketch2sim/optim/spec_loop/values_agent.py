@@ -43,12 +43,14 @@ from .templates import (
     FEED,
     PRODUCT,
     REBOILER,
+    SEPARATOR_TYPES,
     SPEC,
     TEMPLATES,
     TRAY,
     UNIT,
     DefaultRow,
     Slot,
+    by_service,
 )
 
 READER, FILLER = "reader", "builder"
@@ -265,8 +267,18 @@ def instances_for(
 ) -> list[SlotInstance]:
     """Every slot of the case. ``feeds`` maps a feed stream's HYSYS name to its label;
     ``spec_names`` maps a spec role (``reflux_ratio``, ``distillate_rate``, ``purity``,
-    ``recovery``, ``condenser_temperature``) to the column's specification name."""
+    ``recovery``, ``condenser_temperature``) to the column's specification name.
+
+    A unit whose product goes straight into a vapour-liquid separator changes the
+    phase of its stream: its slots take the row of that service where they have
+    one (an exchanger's pressure drop: ``templates.by_service``)."""
     out: list[SlotInstance] = []
+    separator_feeds = {
+        stream
+        for unit in units
+        if unit.hysys_type in SEPARATOR_TYPES
+        for stream in unit.feeds
+    }
     for stream, label in feeds.items():
         for slot in TEMPLATES["feed"]:
             out.append(
@@ -280,7 +292,9 @@ def instances_for(
                 )
             )
     for unit in units:
-        for slot in TEMPLATES.get(unit.hysys_type, ()):
+        phase_change = not separator_feeds.isdisjoint(unit.products)
+        template = TEMPLATES.get(unit.hysys_type, ())
+        for slot in (by_service(s, phase_change=phase_change) for s in template):
             if slot.partial_only and not partial_condenser:
                 continue
             if len(unit.products) < slot.min_products:

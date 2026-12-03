@@ -911,3 +911,56 @@ def test_the_guard_the_gates_records_go_to_d0_as_they_are(tmp_path, monkeypatch,
     assert got_view == json.loads(
         (folder.fork_log_dir / IR_FILES[0]).read_text("utf-8")
     )
+
+
+# -- the floor that stage d0 logs (amendment 24, 24.8, item 2) --------------------------------
+
+FOLD_ENTRIES = (
+    "open_s",
+    "structure_s",
+    "structure_release_s",
+    "read_s",
+    "save_s",
+    "save_wait_s",
+    "close_s",
+)
+
+
+def test_the_folds_deadlines_are_seven_entries_of_d0s_table():
+    assert drv.FOLD_DEADLINES == FOLD_ENTRIES
+    assert drv.fold_floor_s(D0Timeouts(**command.D0_TIMEOUTS)) == 960.0
+    assert drv.fold_floor_s(D0Timeouts(**{k: 1.0 for k in command.D0_TIMEOUTS})) == 7.0
+
+
+def test_stage_d0_logs_its_floor_with_the_folds_deadlines(tmp_path, monkeypatch):
+    folder, spec, build = fork_run(tmp_path)
+    exit_code, calls = run_stage_d0(folder, monkeypatch, FoldSession("both"))
+    assert exit_code == command.EXIT["ok"] and len(calls) == 1  # nothing is refused
+    logged = events(folder)
+    names = [e["event"] for e in logged]
+    floor = next(e for e in logged if e["event"] == "d0_floor")
+    timeouts = D0Timeouts(**{k: 60.0 for k in command.D0_TIMEOUTS})  # the stand-in's
+    assert floor["fold_s"] == 7 * 60.0
+    assert floor["d0_steps_s"] == timeouts.total()
+    assert floor["session_s"] == command.SESSION_START_AND_END_S
+    assert floor["floor_s"] == (
+        timeouts.total() + command.SESSION_START_AND_END_S + 7 * 60.0
+    )
+    # above the stand-in's wall of 600 s: the line says so, and refuses nothing
+    assert floor["wall_left_s"] <= 600.0
+    assert "not a forecast" in floor["above_wall"]
+    assert names.index("d0_arguments") < names.index("d0_floor")
+    assert names.index("d0_floor") < names.index("fold_open")
+
+
+def test_stage_d0_logs_its_floor_without_a_fold(tmp_path, monkeypatch):
+    folder, spec, build = fork_run(tmp_path, returns=0)
+    exit_code, calls = run_stage_d0(
+        folder, monkeypatch, FoldSession("both"), sheet=sheet_of(product="W4")
+    )
+    assert exit_code == command.EXIT["ok"] and len(calls) == 1
+    assert fold_folders(folder) == []
+    floor = next(e for e in events(folder) if e["event"] == "d0_floor")
+    timeouts = D0Timeouts(**{k: 60.0 for k in command.D0_TIMEOUTS})
+    assert floor["fold_s"] == 0.0
+    assert floor["floor_s"] == timeouts.total() + command.SESSION_START_AND_END_S

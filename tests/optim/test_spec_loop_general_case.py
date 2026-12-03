@@ -654,9 +654,9 @@ def test_round_0_fills_the_slots_from_the_sheet_and_defaults_csv(chain):
         "W1:molar_flow": (100.0, "answer", "a13"),
         # in the order of D0's components, Alpha then Beta
         "W1:composition": ([0.38, 0.62], "answer", "a14"),
-        # the heater: its pressure drop not answered, so the row HX-DP (20 kPa); its
+        # the heater: its pressure drop not answered, so the row HX-DP (41 kPa); its
         # outlet temperature answered, so the duty of its group is left
-        "Q2:pressure_drop": (20.0, "DEFAULT", "HX-DP"),
+        "Q2:pressure_drop": (41.0, "DEFAULT", "HX-DP"),
         "Q2:outlet_temperature": (85.0, "answer", "a17"),
         # the column: the top from the overhead vapour's pressure; the bottom derived,
         # top + the column's drop = 250 + 15 = 265 kPa; the condenser's and the
