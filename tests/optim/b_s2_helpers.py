@@ -29,9 +29,12 @@ _DECODER = json.JSONDecoder()
 
 
 def _json_after(text: str, header: str) -> Any:
-    """The JSON value that starts on the line after ``header``."""
+    """The JSON value on the first line after ``header`` that starts one (A3's format 2 puts
+    two lines of text between the line of its tables and the tables)."""
     start = text.index(header)
     start = text.index("\n", start) + 1
+    while not text.startswith(("{", "["), start):
+        start = text.index("\n", start) + 1
     value, _ = _DECODER.raw_decode(text, start)
     return value
 
