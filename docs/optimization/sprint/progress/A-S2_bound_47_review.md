@@ -5,7 +5,7 @@ This note sits beside A-S2's progress note, as the advising session's message of
 - a89539b: the tests, written first (`tests/optim/test_screening_engine.py`, 285 lines added at its end, no line of the file changed);
 - 2bad324: the code (`sketch2sim/optim/evaluator.py`, 149 lines added, 3 changed);
 - 90b4bd2: the version's test, written first (`test_screening_engine.py`, one test added at its end);
-- b62be8b: the version's rise and the four pins of Haochen's word, in one commit. It is HELD: a fifth pin fails (section "The version's rise").
+- 72a19b0: the version's rise and its five pins of Haochen's word, in one commit (b62be8b amended at 19:02 with the fifth pin). Not yet run with the fifth pin (section "The version's rise").
 
 `evaluator.py`, `test_screening_engine.py` and the three frozen test files at 37971fa are byte-equal to the gate build b8e6c0f's, so the commits apply to b8e6c0f as they are (`git apply --check` of the first two on an export of b8e6c0f: clean). They are pushed by Fri 4 Dec, 10:00, for the build of Fri 12:00 (47.3). That happens after A-S3's verdict, and after the advising session writes that the build of Thu 20:00 is made: then they are cherry-picked onto `sprint/a-s2-screening-capex`.
 
@@ -35,23 +35,24 @@ This note sits beside A-S2's progress note, as the advising session's message of
 
 Outside these commits: `run_search.py` gets one line in its summary, a request to A-S1 (A-S2's note, "Requests to other streams"). POINT 2 is ruled with no code change: a search begun on a build without the bound is not resumed on a build with it, bench or chain (amendment 48 records it).
 
-## The version's rise (90b4bd2, b62be8b)
+## The version's rise (90b4bd2, 72a19b0)
 
 - 90b4bd2, the test first: `test_the_bound_raises_e1s_own_version_so_a_chain_search_gets_a_new_id`.
   - It checks that E1's own version is "4", that a workbook no registered costing labels takes it, and that the search id differs from the id at "3".
   - It failed before the rise (18:48:30 to 18:48:33).
-- b62be8b, `EVALUATION_CODE_VERSION` "3" to "4", with the four pins Haochen allowed (his word of about 18:29, relayed by the advising session at 18:30):
+- 72a19b0, `EVALUATION_CODE_VERSION` "3" to "4", with the five pins Haochen allowed (four by his word of about 18:29, relayed by the advising session at 18:30; the fifth by his answer in A-S2's session at about 19:01):
   1. `test_evaluator.py`, line 1519 (`TestSearchIdentity::test_verified_result_identifies_which_constituent_changed`): "3" to "4";
   2. `test_evaluator.py`, line 4273 (`TestPortR4Construction::test_k24_the_code_version_is_pinned_and_moves_the_id`): "3" to "4";
   3. `test_capex_evaluator_integration.py`, line 90 (`test_bound_costing_changes_only_the_scoped_identity`): "3" to "4";
-  4. `test_recovery.py`, `PINS`, the new entry ("1", "4") with the digest of the three entries before it.
+  4. `test_recovery.py`, `PINS`, the new entry ("1", "4") with the digest of the three entries before it;
+  5. `test_evaluator.py`, line 1472 (`TestSearchIdentity::test_verified_components_match_the_preexisting_search_id`): the search id at the current version on the fake input, changed to the value measured at "4".
 
-  No other line of those files changes: 5 lines in 4 files.
-- **HELD, the fifth pin.** The rise fails one more test in a frozen file, `TestSearchIdentity::test_verified_components_match_the_preexisting_search_id` of `test_evaluator.py`.
+  No other line of those files changes: 6 lines added and 5 removed in 4 files.
+- **The fifth pin, allowed at about 19:01.** Before it, the rise failed one more test in a frozen file, `TestSearchIdentity::test_verified_components_match_the_preexisting_search_id` of `test_evaluator.py`.
   - Its assert begins on line 1470. The digest it pins, the search id at the current version on the fake input, is on line 1472.
   - That digest last changed at 5162cde, with the rise to "3", and it occurs nowhere else in the tree.
-  - A-S2 asked the advising session at 18:52 (the line number corrected at 18:56) whether that one string may change in the same commit. Until the answer, b62be8b is not cherry-picked.
-  - If the line is allowed, b62be8b is amended with it while still local, and `test_evaluator.py` runs again at the first window without a marker.
+  - A-S2 asked the advising session at 18:52 (the line number corrected at 18:56) whether that one string may change in the same commit. Haochen allowed that line only, by his answer in A-S2's session at about 19:01.
+  - b62be8b was amended with it at 19:02 and is now 72a19b0. It is NOT YET RUN with the fifth pin (A-S2's permission check refused a run at 19:01). The four files run at the first window without a marker, and their outcome goes into A-S2's note.
 
 ## Points for A-S3
 
@@ -88,7 +89,7 @@ Outside these commits: `run_search.py` gets one line in its summary, a request t
     - `test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record`: the A11b search identity.
 
     These are this file's failures when it runs alone on a build without A-S1's fixture and guards (A-S1's local commits 565f060 and 192474a). The bound adds no failure.
-- **With the rise** (b62be8b's tree):
+- **With the rise before the fifth pin** (b62be8b's tree):
   - On A-S2's worktree, each file alone, 18:49:15 to 18:50:41:
     - `test_screening_engine.py`: 113 passed, 2 skipped (the same two);
     - `test_evaluator.py`: 1 failed (the fifth pin), 576 passed, run again at 18:50:46 to 18:51:18 to name the failure;
