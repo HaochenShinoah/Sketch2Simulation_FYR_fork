@@ -4669,3 +4669,96 @@ Written by the advising session on machine A.
 ### 50.3 Pages changed
 
 `PARTS.md`, section 5: the row of the build of Thu 20:16.
+
+## 51. Thursday 3 December, 21:26: GATE NG1 IS MET, read on the build of Thu 20:00 (d9b1d79) from the files, by the advising session and again by three reader agents: (a) round 0 written and read back on the section, 18 of 18 lines; (b) D0 exit 0 from the basis agent's block on whole cs4; (c) the crash smoke, and one accepted live answer each of A1, A2 and A3; what the files do not show; the lines copied into `PARTS.md`, with no status change
+
+Written by the advising session on machine A. Sources: the files that `TIMELINE.md`, section 2, names for NG1, read by my own scripts at about 20:10 and checked again against their lists at 21:25; three reader agents at about 20:20 (one for parts (a) and (b), one for the crash smoke, one for the live calls), each told to look for a reason why its part is not met and to test every sentence of the streams' proposed lines against the files. `RULES.md` wins over this amendment.
+
+### 51.1 The result
+
+1. Gate NG1 is met. Each part meets its sentence in `TIMELINE.md`, section 2, on the build of Thu 20:00, d9b1d79.
+2. The reruns ran from the gate build b8e6c0f. The check of 30.2, item 3: `git diff --stat b8e6c0f d9b1d79` is empty outside `docs/` and empty under `docs/optimization/sprint/oracle2/` (28 files differ in all; each lies under `docs/optimization/sprint/progress/` or `briefs/`, or is `PARTS.md`). So each rerun counts as a rerun from the build of Thu 20:00 (30.2, item 4).
+3. Every rerun ended between 19:04 and 19:14 (the last, the crash smoke, at 19:13:34), so the word of 45.4, item 1, on a late part is not used.
+4. The two readings agree: every reader found its part met. The readers tested 79 sentences: 74 from the streams' notes and proposed lines (61 proven from the files, 8 in part, 5 not checkable from the files at hand) and 5 questions of my own (4 proven, 1 in part). None is contradicted. The readers' reasons against are limits of the record: they say what the files do not show. They are set out in 51.2, item 7, 51.3, items 7 and 9, 51.4, items 4 and 6, and 51.5, item 6. None contradicts the gate's sentence.
+5. No status of `PARTS.md` changes by this reading (51.7).
+6. The gate's time is Thu 22:00. This reading is published before it: every rerun had ended by 19:14, the files have not changed since (my check of 21:25), and Haochen's word of about 21:23 is to bring work forward where it is ready (amendment 52 gives his words).
+7. Where 51.2 to 51.5 give the change of a part's named modules, it is the summary line of `git diff --stat` over the list of 30.1, item 3, from the part's Wednesday commit to d9b1d79.
+
+### 51.2 Part (a) is met: the door wrote round 0 on HYSYS and read it back, on the separation section (B-S1, machine B)
+
+1. Read from the five byte copies that B-S1 committed at 5db244f (19:21) under `progress/B-S1_new_ng1a-rerun_20261203T1903Z/` on `sprint/b-s1-spec-loop`, as 45.4, item 7, rules: no copy of the folder was in `C:\work\from_machine_B` at 21:25.
+2. Each copy's SHA-256 equals its line in the committed list `progress/B-S1_new_ng1a-rerun_20261203T1903Z_sha256.json` (69 entries, listed on machine B at 19:10; the list's own SHA-256 begins da4a7fc5). No copy holds a CR byte, and none has changed since 5db244f.
+3. The lines the gate reads: `loop/20261203T190637Z-8f6a83/write_log.jsonl` has 145 lines. 18 have part `round0` (seq 12 to 29, written 19:08:11 to 19:08:12, by builder). All 18 read `ok` true and `read_back_ok` true, with no error. Every line whose `read_back_ok` is null has part `column`: a call that writes no value (36.1).
+4. The run: `runs\new_ng1a-rerun_20261203T1903Z` on machine B. Both commands name case `cs4_separation`, `fake` false, and commit b8e6c0f in `C:\work\wt_b_runs`. Stage `d0` (`--deadline-min 50`): 19:05:15 to 19:06:17, exit 0. Stage `loop` (`--deadline-min 90 --agents on --live-llm`, free rounds on): 19:06:37 to 19:09:59, exit 0. `loop_result.json` reads solved, 4 rounds, 6 calls of the 40.
+5. The sheet: `command.jsonl` names answers 3e731d5c and workbook 225cf3cc, the SHA-256 of `dev_cases/cs4_separation/answers.json` and `setting_cs4_separation.xlsx` as b8e6c0f holds them.
+6. The named modules of (a) (30.1, item 3) from Wednesday's 5da8789 to d9b1d79: 21 files changed, 6337 insertions, 595 deletions.
+7. What the five files do not show. The other 64 files of the folder are on machine B: the agents' records, `model_pin.json`, `agents/llm_calls.jsonl` and the cases. That the calls were live is read from `command.jsonl` (`live_llm` true, `fake` false) and from the call ids in the write log, not from the agents' records. The records hold the commit b8e6c0f and no field on a clean tree: that `C:\work\wt_b_runs` was clean rests on B-S1's note. Haochen's copy of the folder stays wanted (45.4, item 8; 51.8).
+
+### 51.3 Part (b) is met: D0 ended with exit 0 from the basis agent's block, on whole cs4 (R-S1, machine A)
+
+1. Run folder `runs\cs4_r-s1_chain_20261203T190356Z`: its 48 files equal the committed list `progress/R-S1_chain_20261203T190356Z_sha256.json` on `sprint/r-s1-steps` (48 entries; added at 3e62d0c, 19:10; its own SHA-256 begins a004ef60), and the folder holds no other file.
+2. The block: `basis\20261203T190435Z-8459ba\basis_block.json`, 6478 bytes, SHA-256 077a6d30...bcaa, package Peng-Robinson. No fallback: the agent's record `agents\basis_20261203T190435Z-6f4083.json` reads source `llm`, `fallback_reason` null, one try, accepted on try 1, live, `gpt-6.2-astra`, code commit b8e6c0f. `agents\llm_calls.jsonl` holds that one call, accepted (19:04:35 to 19:05:04).
+3. D0 read that block: `d0_driver_20261203T190529Z-37f710.json` names its path and its SHA-256, and the driver's block, required list and package equal the block's.
+4. The command: case `cs4`, stage `d0`, `fake` false, commit b8e6c0f in `C:\work\wt_r-s1_runs`, `--deadline-min 50`; 19:05:29 to 19:07:04. The `end` line of `spec_loop_log.jsonl` reads exit 0 (t 95.174). `d0\20261203T190529Z-37f710\d0_record.json`: 38869 bytes, SHA-256 begins 5210c121; D0's checks P1 to P4 passed.
+5. The sheet: answers 8cc1478c, reactions a48658bd and workbook f69b4058, the SHA-256 of the files of `dev_cases/cs4/` as b8e6c0f holds them.
+6. The named modules of (b) from Wednesday's c75d50c to d9b1d79: 21 files changed, 4418 insertions, 493 deletions.
+7. Two lines of `d0_record.json` that a reader of the raw record may take for a fault. The gate asks about neither.
+   - `basis_change.writes.package` reads `com_error`, while `package_before` and `package_after` both read Peng-Robinson, the block's package. HYSYS refuses the write of a package that the case already holds (R-S1's fact F3). R-S1's 7d0fbec says this in plain words in a field of its own, `package_write_outcome`; it is in the build edd73ed and not in the gate build.
+   - `basis_change.reaction_sets` is empty although the command carries `--reactions`. R-S1: write one line in your note on what that field lists and why it is empty here.
+8. The new block against P2's block of record 86983cb0: one chosen value differs, the column's stages (24 for 22, and so `hysys_stages` 22 for 20), besides the call ids, the reasons and the new key `fold`. The new block serves the gate only; P2's block of record stays 86983cb0 (30.3, item 3).
+9. The records hold the commit b8e6c0f and no field on a clean tree: that `C:\work\wt_r-s1_runs` was clean rests on R-S1's note. Of the four reruns only the crash smoke's manifest records it (`code_dirty` false).
+
+### 51.4 Part (c) is met for the crash smoke (A-S3, machine A)
+
+1. Run folder `runs\cs4_a4_smoke_20261203T1910Z` (30 files) and the console folders `runs\cs4_a4_console_20261203T1910Z` and `runs\cs4_a4_console_20261203T1910Z_dry` (6 files each): every file equals its committed list on `sprint/a-s3-correction` (added at 07cdd0f, 19:19; the lists' own SHA-256 begin fcf6f606, 758bd43c and c2700da2).
+2. From the gate build in `C:\work\wt_a_runs`: both invocations in `run_manifest.json` name b8e6c0f; agents on, `gpt-6.2-astra`. The dry run, with A1's call: exit 0 at 19:10:59. The run: 19:11:22 to 19:13:34, exit 0, 12 rows, the random arm, stop rule `solve_budget`.
+3. Read as 40.1, item 5, asks, from `a4_events.jsonl`, `a4_summary.json` and the ledger:
+   - the drill ended the run's own HYSYS after search row 5; the crash row is eval_id 6, `com_error`;
+   - one crash trigger, at eval_id 6; A4's decision is `continue`, from the model, on a live try accepted at once; it was applied before eval_id 7, and its `applied` and `outcome` lines stand;
+   - rows 7 to 12 converged: six rows after the crash;
+   - no fallback, no error, no trigger not asked and none not decided; G1 restarted HYSYS once and the case reopened.
+4. The check `a4_correction --check`: by A-S3's note, lines 1 to 5 PASS and line 6 FAIL by design (40.1, item 4). No file keeps the check's output, so that sentence is A-S3's alone; the reader found the facts behind lines 1 to 5 in the files. A-S3: from now on keep the check's output as a file beside the console's record.
+5. The named modules of the crash smoke from Wednesday's bc1d5d7 to d9b1d79: 5 files changed, 815 insertions, 102 deletions.
+6. Pytest and HYSYS (22.7, item 1). A-S2's pytest run of 19:13:27 (49.5, item 4) started after this run's HYSYS had ended. The last row and the last A4 event were written at 19:13:18. The session log's last event is the exit of the run's HYSYS at 19:13:25 (quit, not killed). The launcher removes the marker only after its own count of HYSYS processes finds none of the run's; it did so between 19:13:25 and 19:13:26. From then to its exit at 19:13:34 it ran the no-cs4 audit and wrote its reports. So about 8 seconds of the launcher's own closing work overlapped the pytest run, and by the launcher's own count no HYSYS of the run did. The pytest's start time is A-S2's report (49.5, item 4); it is in no file of the run. By that report the pytest started after the marker was gone, so the rule of 22.7, item 1, was kept.
+7. Two remarks that P15's rule does not ask about. The run's own no-cs4 audit ended with 24 hits at b8e6c0f (14 imports, 10 strings), recorded in the manifest; the count over the tree is P17's matter (48.5, item 4), and a run's own audit also reads the run's input paths, so the two counts differ. The build edd73ed is the first that holds proposals 1 and 2 together (50.1, item 1). A-S3's note gives two starter PIDs (55404 and 41444) that differ from `command.json` (51408 and 41696); the launcher PIDs agree. A-S3: correct the note.
+
+### 51.5 Part (c) is met for the live calls: A1, A2 and A3 each gave one accepted live answer on the bench (B-S2, machine A)
+
+1. Folders `logs\notes_A\b-s2_a1_3`, `b-s2_a2_3` and `b-s2_a3_2` (5, 3 and 7 files): every file equals its committed list on `sprint/b-s2-agents` (added at 1803951, 19:08; the lists' own SHA-256 begin e7a09069, 218b75ec and bb6b8401).
+2. Each folder's `agents/llm_calls.jsonl` holds one line: A1 (call 20261203T190436Z-2899c8), A2 (20261203T190436Z-452945) and A3 (20261203T190437Z-5bd7ac). Each reads `outcome` accepted on try 1, `live` true, no validation error, code commit b8e6c0f and the pinned model `gpt-6.2-astra`. Each agent's record reads source `llm`, with no fallback.
+3. The answers: A1 kept 11 of its 13 variables, both reactor variables among them. A2: 7 searched, 7 kept, 1 log scale. A3: 4 trade-offs and 6 relations on the 22 points of A-S1's front F1-2.
+4. The model was sent Wednesday's input: for each agent the SHA-256 of the schema, of the system prompt and of the user prompt equal those of Wednesday's call. So the prompt reading that stands covers these three calls.
+5. The named modules of the live calls to d9b1d79: for A1 and A2 from Wednesday's bc1d5d7, 5 files changed, 142 insertions, 53 deletions; for A3 from b2e48e4, 2 files changed, 95 insertions, 7 deletions.
+6. Remarks that the gate does not ask about:
+   - A1 does not repeat its answer. On the same input it kept 9 of the 13 variables on Wednesday and 11 tonight. In A-S1's two dry runs for the smoke it kept 10 (49.4). So the smoke's profile is rightly a rule of A1's n (38.3). The profile at the tag is Haochen's (34.5, item 4); my brief of about 09:00 will propose the same form. P-S1: note for the paper that A1's choice varies from call to call.
+   - A2's answer keeps exactly the screening's list and adds one log scale.
+   - A3 answered on Wednesday's front, not on a front made by the gate build.
+   - The records name the model that was asked for and pinned. They store no model name returned by the server and no response id, and no field says whether the tree was clean. The worktree `C:\work\wt_b-s2_runs` stands at b8e6c0f, and its tracked files under `sketch2sim` equal the commit's now. B-S2: say in your note what it would cost to store the returned model name and the response id in `llm_calls.jsonl` as added fields. Build nothing for it before my word.
+   - Two sentences of B-S2's lines are not stored in the folders: that A1's file passes the four file checks, and that A3's recheck found 0 problems. What is stored is the acceptance at call time with no error. At b8e6c0f that acceptance runs the same checks (`check_answer`).
+
+### 51.6 The cs4 sheets (30.4, item 4)
+
+1. The reruns read the sheets as the gate build holds them (51.2, item 5; 51.3, item 5).
+2. Haochen's own check of the sheets is done ("confirm all"; 45.5, item 3). Version 3 of the sheets (46.4) is in none of the builds b8e6c0f, d9b1d79 and edd73ed. It enters with his rows of `FREEZE.md`, planned for the build of Fri 12:00.
+
+### 51.7 `PARTS.md`: the lines copied, and no status change
+
+1. The proposed lines of R-S1 (gate NG1 (b)), A-S3 (P15) and B-S2 (P13, P14 the A2 half, P16 the A3 half) are proven as far as the files go and stand in the rows as lines of this amendment: rows P2, P3, P13, P14, P15 and P16. They are in my words where a reader could not check a sentence: the count of D0's read terms is left out (it needs the project's code), `hysys_stages` is added to the block's differences, and the two sentences of 51.5, item 6, last point, and the check's lines of 51.4, item 4, are marked as their stream's own.
+2. Row P5 gets the reading of part (a) from the five copies. P5's and P8's own lines are copied when the rerun's folder is on machine A and equals its list (42.1, item 3).
+3. No status changes. Every rerun ran on bench input or serves the gate only: P13 and P15 stay `passed alone on cs4 (bench input)`; P14 waits for the agents-on smoke, which runs since 19:30; P16 waits for F1 and F2; P2 keeps its block of record.
+
+### 51.8 For Haochen
+
+1. Nothing to decide. NG1 is met; the next gate is NG2, Fri 4 Dec, 12:00.
+2. Wanted when you can, and not a condition of any gate: the copy of machine B's folder `C:\work\Sketch2Simulation_FYR_fork\runs\new_ng1a-rerun_20261203T1903Z` into `C:\work\from_machine_B` on machine A. Rows P5 and P8 rise only from that copy.
+3. Still yours on Friday: the rows of `FREEZE.md` for version 3 of the sheets and for Oracle 3's workbook, before the build of Fri 12:00 (46.4; 48.6); your word on the profile at the tag by 15:00 (my brief comes at about 09:00). Both may come earlier (amendment 52).
+
+### 51.9 What follows
+
+1. With this reading my pushes are no longer held to this file and `PARTS.md` (49.2).
+2. Gate NG2 is read on Friday at 12:00, not now. Tonight's rerun of part (a) may be offered at that reading for its part (b): `loop_result.json` reads `free_rounds` on, `rounds.jsonl` holds four rounds by `llm`, and the exit code is 0. Round 3 holds one refused try (an unknown parameter name) before its accepted try; that reading weighs it.
+3. The night's next build follows as soon as machine C's entry on edd73ed is read; the amendment that names it says what it holds (50.2, item 3, planned it for about 22:15).
+
+### 51.10 Pages changed
+
+`PARTS.md`, section 3: one line of this amendment in the status cell and one in the evidence cell of rows P2, P3, P5, P13, P14, P15 and P16.
