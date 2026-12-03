@@ -22,7 +22,8 @@ from sketch2sim.optim import settings
 from sketch2sim.optim.settings import TEMPLATE_PATH
 from sketch2sim.optim.settings.catalogue import CAPEX_U_UNIT
 
-TIME = dt.datetime(2026, 12, 3, 12, 0, tzinfo=dt.timezone.utc)
+# The time at which test_capex_settings.py loads the template.
+TIME = dt.datetime(2026, 11, 30, 12, 0, tzinfo=dt.timezone.utc)
 TABLES = ("tbl_capex_items", "tbl_capex_pressure", "tbl_capex_sizing")
 RUN = {
     "run_name": "row_order",
