@@ -1,6 +1,6 @@
 # SUITES_C: the suite runner on machine C
 
-STATE (2026-12-02 23:59 UTC): last commit tested: 458b060 (with `-rfE --tb=line`: 9639 passed, 123 failed, 5 skipped, 6 errors; ended 23:57:54 UTC; against 02ebc53 run 2 no new failure or error and none gone); suite running: no; next round: about 00:32 UTC on 3 Dec, with `-rfE --tb=line` and without `--basetemp`.
+STATE (2026-12-03 00:32 UTC): last commit tested: 458b060 (with `-rfE --tb=line`: 9639 passed, 123 failed, 5 skipped, 6 errors; ended 2 Dec 23:57:54 UTC; against 02ebc53 run 2 no new failure or error and none gone); suite running: yes (0f76395, with `-rfE --tb=line` and without `--basetemp`, started 3 Dec 00:30:22 UTC; log and clock file `logs\suites_0f76395.*` in `C:\work\wt_c_suites_run`); next round: after this run ends (about 01:11 UTC) and the 30-minute wait, about 01:50 UTC.
 
 The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on each new head of `sprint/int-gen-1` and writes only this note. It starts no HYSYS, makes no model call, installs nothing and judges nothing: a failed test is a line here.
 
@@ -60,6 +60,14 @@ Nothing of `FREEZE.md` and no older version of a page was read.
   - No other of those lines asks the suite runner for anything.
 
 ## Results (newest first)
+
+### 0f76395 (with `-rfE --tb=line`): running
+
+- Commit: 0f76395a2937f4f299e548ab5bc95de3b121c592, the head of `sprint/int-gen-1` at 00:29 UTC on 3 Dec (the night build of Wed 2 Dec, 23:43; its merge message says the suites of this build run on machine C). It holds 458b060 (`git merge-base --is-ancestor`). Its new failures and the ones gone will be written against 458b060. `git status` of the run folder before the run: detached at that commit, working tree clean.
+- Read before the run (fetch at 00:29 UTC): `sprint/dec7` at 4521c93. Its one new commit since ea83504 changes three rows of `RULES.md`, section 4: A-S2's, B-S1's helper sessions' and R-S1's. The suite runner's row is unchanged, and `briefs/AMENDMENTS.md` still ends with amendment 22. No amendment tells the suite runner to stop.
+- C-R's marker `logs\notes_C\HYSYS_IN_USE_C-R.md`: absent at 00:30 UTC. No other Python process was running on machine C when the run started.
+- `tools\bench\cs4_settings\optim_settings.xlsx`: it exists in the run folder, and git tracks it at this commit (checked at 00:30 UTC).
+- Start: 2026-12-03 00:30:22 UTC. End: running.
 
 ### 458b060 (with `-rfE --tb=line`): 9639 passed, 123 failed, 5 skipped, 6 errors
 
