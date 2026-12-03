@@ -3575,3 +3575,274 @@ What the pages say, as a reader agent and its checker read them. `TIMELINE.md`, 
    - R-S1 stays on machine A from Fri 20:00 (32.2): ruled, his to take back by Fri 4 Dec, 18:00. His hands, already ruled in amendment 22 (22.8, item 5 (4)) and now in his list in `TIMELINE.md`, section 7: after each whole-cs4 run on machine B, from Sat to Mon, copy the run folder to `C:\work\from_machine_B` on machine A. If he would rather not, R-S1 reads its step records from B-S1's note only.
    - His word, point 16 (`STRUCTURE.md`, section 12). When D0 adds a vent to a drawn vessel, that vent should carry no flow, but today nothing in the chain refuses a base case or a design point whose vent does carry flow. Should acceptance line B3 refuse a base whose added vent carries more than one millionth of the drawn outlet's flow, and should the search count such a design point as infeasible? In the search D1-2, A-S1 found 20 such points among 288 rows (read at 05:59), the worst at about 97 kgmole/h through the feed drum's vent; whether the base itself passes is asked of A-S1 by Thu 12:00 (32.5). The choices: yes to both (A-S1 writes the failing tests first and then both halves, for the build of Fri 4 Dec, 12:00, at the latest 18:00; `ACCEPTANCE.md`, row B3, changes with a dated entry); yes for the base case only (the search half becomes a stated limit); no (no code; `STRUCTURE.md`, section 11, states the limit).
    - The agents-on smoke of P14 does not run before the NG1 reruns, and it may move to Friday (32.3). Part P14 stays below "passed" until it has run.
+
+## 33. Thursday 3 December, 07:32: the build of Thu 08:00 (3fc8dc1) holds B-S1's fix of the column step, so the rehearsal P5-2 runs from it; B-S1's web step, row COND and row LIMIT; C-R's guard; A-S1's two facts on point 16; the day's list as a reader checked it
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24). Three reader agents, each with a checker, read for it: B-S1's 41e88dd and 2a8c9a0 with its note at e8878ad; C-R's 1a196cb with its note at 7554e82; and one list of everything that amendments 24 to 32 date for today and for Friday morning, against each stream's note.
+
+### 33.1 The build of Thu 08:00 is 3fc8dc1
+
+1. Made at 07:27:49 as a night build, because the marker of D1-2 still stood: merges only, 469 Python files compile in memory, no conflict, no test on machine A. `sprint/int-gen-1` stands at it since 07:28. Its row is in `PARTS.md`, section 5.
+2. Merged: `sprint/dec7` 94b212d, A-S1 3cd43eb, B-S1 ff8e30c, P-S1 66c068c, C-R a9a6ad7, R-S1 f2c3ae0. New code against night build 6: B-S1's 41e88dd (the web step), 2a8c9a0 (row COND) and ff8e30c (row LIMIT); C-R's 1a196cb (the guard of 31.3, item 3) and f17fa8f (the chain refuses `--web` without `--agents on` at its free checks).
+3. It holds dde14ce, both halves of 26.8 (eb83f5d and f3c8c35) and, for the first time, C-R's guard together with B-S1's command `check`. The suite runner takes it in its next round; its entry is expected at about 09:00.
+4. P-S1: this is the newest build to count.
+
+### 33.2 B-S1: the rehearsal P5-2 runs from 3fc8dc1
+
+Your notice of 07:06 is read: night builds 5 and 6 do not hold 2a8c9a0, so P5-2 from them is expected to stop at its column step unless a free round writes the temperature. Your plan was one more run from the build of about 16:00. The build of Thu 08:00 holds the fix eight hours earlier. So, RULED:
+
+1. The rehearsal of NG1 (a) that counts runs from 3fc8dc1 or from a later build, once that build's suite entry is read and compares as 31.1, item 4, says. You compare it yourself, as before. It stays due Thu 3 Dec, 15:00. It then shows the column step's new write on HYSYS while a fix can still reach the gate build.
+2. You may run a first pass from night build 6 as soon as its entry is read and compares clean. It shows the two commands, the lookup of dde14ce and round 0 an hour earlier. A stop at the column step there is the expected finding: write it into your note and send no alarm for it. It does not take the place of the pass of item 1.
+3. This takes the place of your plan for the build of about 16:00. A run from that build is made only if no pass from a build that holds 2a8c9a0 has ended by 15:00; it must then end early enough that a fix can be pushed by 18:00 (30.2, item 1).
+4. Before the first HYSYS run from a build that holds them, one review agent reads 2a8c9a0, the lines of 41e88dd that a run without `--web` takes (round 0 and the count of calls), and ff8e30c. `RULES.md`, section 9, asks for it: a piece that touches HYSYS gets a review before its first HYSYS use. Its outcome goes into your note.
+5. Before P5-2 starts, write the rehearsal's two command lines out in full under "NG1 (a): task 7's two command lines" (30.7, item 4 (f)): the run folder's name filled in, `--free-rounds on` written out, the build named. Your table and Wednesday's two lines are read. The rerun takes the rehearsal's lines, with the gate build and its own folder.
+6. What part (a) reads does not change: 30.3, item 1, reads round 0's lines of `write_log.jsonl`. A later stop of stage `loop` is recorded beside them at the reading.
+7. Your table pairs version 2 of the section sheet with B-S2's section basis block, which was made from version 1. Say in the rehearsal's line whether any stage or check refused that pairing or warned about it. If one did, tell me at once: B-S2 then makes the block again from version 2, on my word.
+8. Before the rerun from the gate build, read the diff of `optim/spec_loop/` between the rehearsal's build and the gate build (30.3, item 7).
+9. The order of 30.7, item 4 (e), stands for what is left: P5-2 comes before the pressure record and H6.
+
+### 33.3 B-S1: the web step (41e88dd), row COND (2a8c9a0), row LIMIT (ff8e30c)
+
+A reader agent and its checker read 41e88dd and 2a8c9a0 from the code at e8878ad. They ran no test, so every count below is your own report.
+
+1. 41e88dd, a day before its date. `--web` needs `--web-block-case`, `--agents on` and stage `loop`; each is refused with exit 2 before the run folder. The command builds C-R's `WebWrapper` with both parts of the block list as the last check before the marker and records the case part's SHA-256 in `command.jsonl`. The step runs after the fill and before round 0: one builder call plans the searches, the wrapper searches and fetches, one builder call reads the saved pages. No call is made when no slot is open, and no values call when no page was saved. A value is kept only when it stands inside its quoted words and passes the door's check and the rule of one value per group. It is then written in round 0 in place of the model's estimate, with the source web, the page's SHA-256 as its reference, by the builder under the values call's id. Without `--web` nothing changes in a run. It meets 22.6, task 9's flag `--web` and 30.7, item 4 (e).
+2. RULED as built, your rule for the slots: the web step may fill the one-number slots that the fill left open or gave as the model's own estimate. It never fills a slot that an answer, a kept drawing value, a DEFAULT row or a rule fills, nor a column's specification, nor a list. A web value takes the place of the model's estimate. `STRUCTURE.md`, section 9, gains that sentence with the next amendment. It shapes what an open-book run reports, so it is on Haochen's list as one he may keep or take back.
+3. The calls. The step's builder calls, up to two, count among the 40 calls of `RULES.md`, section 9. Write that term into `loop_result.json` with the others of 31.5. The wrapper's searches are endpoint calls outside the harness, at most 5 in a build run. Their use against the caps of rule 24 (5 searches, 10 pages) is read from `web/web_log.jsonl`; no new field is asked for.
+4. Still to be shown for the web step: (a) the three tests that run against C-R's wrapper skip on your branch; their first run is the suite's round on 3fc8dc1. (b) One review agent on the web step before its first HYSYS use, which is C-R's open-book run of Oracle 3 from the build of Fri 4 Dec, 12:00, or the mechanics run of part P18 on the section; its outcome into your note. (c) The step on the web itself: no run has made one search yet.
+5. 2a8c9a0 closes a gap that 48a12e3 (26.5, item 6 (a)) opened. Before it, a partial condenser's temperature that the fill gave as the model's estimate was written at the column step under no call; the door refused it and the step stopped. Now it is written under the fill's call, as round 0's values are. The reader found no number and no unit name of one process in the code or its tests. Still to be shown: the column step with this write on HYSYS, which the rehearsal of 33.2 does.
+6. ff8e30c (07:25) is pushed a day before its date and is in 3fc8dc1. I have read its subject only; the review agent of 33.2, item 4, reads it, and a reader agent of mine at the next look.
+7. `PARTS.md`, row P18, says "B-S1's two switches are not built". That is out of date for both: `--drawing-to-builder` is in `spec_loop` since 2eafb5f, and `--web` since 41e88dd. The row is reworded with the next amendment; its status stays.
+8. From C-R's 1a196cb on, stage `checks` first runs `python -m sketch2sim.optim.spec_loop.answers check --help` and runs your check only when that ends with exit 0 and prints a line that begins with `usage:` and names `check`. Your eb83f5d does this, and your helper's run of 06:50 shows it. NG1's reruns do not go through the chain, so nothing changes for the gate. From now until the tag, keep the subcommand `check`, its argparse parser and its prog in every build. If one must change, tell C-R and me before you push: the change would stop every chain run at `checks`.
+
+### 33.4 C-R: the guard (1a196cb), and corrections to 32.4
+
+1. The guard is built at 1a196cb, a day before its date, and it meets 31.3, item 3: the check runs, and its exit 0 counts as "the sheet loads", only when the ask did not time out, ended with exit 0 and printed a usage line that names `check`. Otherwise the chain ends with exit 3 at `checks`, before any stage that spends. Your counts (24 failed first, then 275 passed) are your own report.
+2. What it shows and what stays open. Read from the code, B-S1's command answers the ask with exit 0 and a usage line that names `check`; a tree without the command, as night build 5, prints nothing, and the guard stops it. The committed tests use a stand-in that prints a copy of B-S1's usage line. The real module's answer has run in two scratch copies (yours and B-S1's helper's) and on no build. The guard is not on NG1's path; the first chain runs it gates are your Oracle 3 runs from the build of Fri 4 Dec, 12:00.
+3. For the build of Fri 4 Dec, 12:00, tests first: (a) one test that runs the real `python -m sketch2sim.optim.spec_loop.answers check --help` and asserts that the guard accepts it, skipped when the file is not in the tree, so that each build's suite shows the seam; (b) a Python whose argparse colours its output would break the test for `usage:` at the line's start: say in your note which Python machine C runs and whether the ask's child sets the environment against it; (c) the wrapper counts a page that is refused after its request (a redirect, a text entry) against its cap of 10, and `STRUCTURE.md`, section 9, item 7, says "A refusal uses no cap": make the two agree, or tell me which should change; (d) before the open-book run, which model id the endpoint's search takes under the run's model variables (`web_wrapper.default_model`), because rule 14 pins the model.
+4. f17fa8f (the chain refuses `--web` without `--agents on` at its free checks) answers B-S1's point of its row WEB. I have read its subject only; a reader agent reads it at the next look.
+5. Corrections to 32.4. Item 3: for "the guard of 31.3, item 3, is planned, tests first" read "is built at 1a196cb, pushed at about 07:02, before amendment 32". Item 4: the second half was already done at 1a196cb (the docstring names the ask), so that request is withdrawn; the first half is done at a9a6ad7 by your note. Item 1: beside paths, sizes and SHA-256 values the list holds a header, each run folder's path and a block of five named files.
+
+### 33.5 A-S1
+
+1. Point 16: your two facts are in your note at 3cd43eb (07:13), before their date. (a) The base of D1-2 passes the term: the one outlet that D0 added, the vent of V-101, reads 0.0 kgmole/h in the base row, in its re-solve and in F1's cold verification, against a limit of 1.3818e-4 kgmole/h. (b) A drawn outlet whose base flow is 0 or unknown fails B3, and the case is not accepted. Both go to Haochen with the question of 32.7. No code before his word.
+2. Your note still describes the freeze in the words of 30.2. 31.4 replaced them: from the gate build until NG1 is read, only commits whose files all lie under `docs/optimization/sprint/progress/` or `docs/optimization/sprint/briefs/`, or are `PARTS.md`, are merged.
+3. The write-up that 32.3, item 4, asks for the smoke must be pushed by Thu 19:30. If it is not complete then, the smoke does not start on Thursday.
+
+### 33.6 The day's list: what the reader and its checker found
+
+1. Order of machine A's seat after the test window (32.1, item 2, changed 30.3, item 7): R-S1's first pass, then NG2a-1 and NG2a-2, then A-S3's crash-smoke rehearsal, then A-S2's one evaluation, then R-S1's second pass. A-S3's note still places its rehearsal right after R-S1's first pass: it comes after NG2a-2, on my line.
+2. A-S3 and R-S1: your notes still name 748bc54 as the rehearsal's build. It is 325d136 for the first passes (31.1, item 4). A-S3's list of modules for the diff before the rerun gains `tools/bench/run_search_strict.py` and `sketch2sim/optim/metrics_engine.py` (31.2, item 3).
+3. A-S3: item g of your note is due at D1-2's end (D1-2's backbone written into "Phase 3 after an unresolved backbone run", and the ledger replayed for A4's call cap). It needs no HYSYS; it may use the test window.
+4. The second passes of 31.2, item 2, need a build that holds dde14ce and is the build for part tests. There are now two candidates with an entry before 15:00: night build 6 and 3fc8dc1. If neither is the build for part tests by 14:00, the second passes move to the build of about 16:00 and their date becomes Thu 18:00.
+5. `TIMELINE.md`, section 2, dates one more check for today: at Thu 20:00, is `sprint/int-gen-1` green; if not, no whole-cs4 run starts on machine B. I read it on the entry of the build of 20:00. No whole-cs4 run is planned before Fri 20:00.
+6. A-S1's proposal 2 is not due in the build of Fri 4 Dec, 12:00. Its list of names is due in A-S1's note after proposal 1; the code waits for my line and for Haochen's choice (29.7, items 4 and 5).
+7. My own duties that the amendments name without a time, both before 17:00: the scan of A-S2's diff before its push (24.7, item 5), when A-S2 names its commits; the list for Haochen's own check of the cs4 sheet and the custodian's three questions (24.9), when he writes. His confirmation reaches the reruns only if the custodian pushes it by 18:00 (31.4, item 3).
+8. The reader found six places where a page of mine disagrees with a later amendment: four in `TIMELINE.md` (sections 4, 5 and 7), one in `PARTS.md` (section 4) and one in `STRUCTURE.md` (section 12, point 16). No stream's work today depends on them. I correct the pages with the next amendment, before the gate build. One place is corrected here: 30.4, item 1, reads with the check of 31.4, item 2, in place of "the check of 30.2, item 3".
+9. Two sentences of `RULES.md` are out of date in their wording only: section 1 and section 6 call the build of Thu 08:00 the first build, and section 6 names the drill's run folder but not the folder `runs\cs4_a4_smoke_*` of the crash smoke with A4's live call (30.3, item 5). No rule changes with either. They wait for the next change of `RULES.md`, so that no session reads the rules again for them.
+
+### 33.7 Pages changed; for Haochen
+
+1. Changed with this amendment: `PARTS.md`, section 5 (the row of 3fc8dc1).
+2. For Haochen, added to the lists of 26.10 to 32.7:
+   - The web step's rule for its slots (33.3, item 2): ruled as built, his to keep or take back.
+   - Point 16 (32.7), with A-S1's two facts (33.5, item 1): the bases we have pass the term, so a blocking line in B3 would refuse none of them.
+   - His answer to question 1 of 30.9 (may a part of NG1 whose rerun did not fit be read later on the same build) is wanted by Thu 21:30, because the reading at 22:00 depends on it.
+   - When he writes: the list for his own check of the cs4 sheet. His confirmation reaches the gate's reruns only if the custodian pushes it by Thu 18:00.
+
+## 34. Thursday 3 December, 07:54: night build 6 (11c0149) is the build for part tests; the proof at 748bc54 holds the ruling of 31.1; B-S1's call limit read from the code; C-R's f17fa8f; R-S1's test; the profile of the P14 smoke; the pages corrected
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24). One reader agent and its checker read B-S1's ff8e30c, C-R's f17fa8f and the notes of B-S1 (ca20685), C-R (a9a6ad7), R-S1 (ef71318) and A-S1 (7f49b2c). They ran no test.
+
+### 34.1 The suites on night build 6, and the proof of 31.1, item 5 (a)
+
+1. The entry (`SUITES_C.md` at 841823a; machine C, 06:50:10 to 07:33:47, with `-rfEs --no-fold-skipped --tb=line`): 10282 passed, 123 failed, 6 skipped, 6 errors. Against 325d136: no new failure, no new error, none gone. Against the entry of 458b060: two failed tests beyond it, the two that 31.1, item 4, names, each ending in `FileNotFoundError` [Errno 2] on a path of 260 characters under pytest's temp folder; no other.
+2. So night build 6, 11c0149, is the build for part tests (24.5, item 6; 31.1, item 4). It is written into its row in `PARTS.md`, section 5. It holds dde14ce, so a pass from it meets 31.2, item 2.
+3. The proof (a) is done by the suite runner (07:39:53 to 07:41:53; `SUITES_C.md` at 5f17bdf): `tests/optim/test_scenario_evidence.py` alone at 748bc54, under a temp folder with a three-digit number, 70 passed and 10 failed, and both named tests failed there with the same error on a path of 260 characters. In the full round of 748bc54, under a two-digit number, the two had not failed. So the two failures come with the temp folder's number and not with a change of night build 5: the ruling of 31.1, item 4, stands. The proof (b), my own run of the file on machine A, follows in the test window. Machine A has long paths on, so a pass there fits the cause.
+4. C-R's half of 26.8 (f3c8c35) now counts as tested beyond `test_run_case.py` (32.4, item 2): the entry on the first build that holds it shows no new failure.
+5. The suite runner's next round, at about 08:14, takes 3fc8dc1; its entry is expected at about 09:00.
+
+### 34.2 B-S1
+
+1. Row LIMIT (ff8e30c), read from the code at ca20685. The stage reads the row `CALLS_PER_PART` (13) of `defaults.csv` before its session; a missing or bad row ends the stage with exit 8 before HYSYS and before any model call. After the fill, and after the web step when `--web` is given, the limit is the smaller of 40 and the form: the calls made so far plus 13 times the number of parts of the run's order. `loop_result.json` records it under `call_limit` with its terms. The engine checks the limit only before a round of a part that has failed its pass test; when it is reached, the stage ends unsolved with exit 12. This meets 31.5, item 2.
+2. The rehearsal and the rerun of NG1 (a). With Wednesday's short order of 3 parts and the fill's 2 calls, the form is 41 and the limit 40, the same number as before ff8e30c. The limit cannot act before round 0 is written. So the new limit cannot end either run earlier than the old one did. It is one call lower only if the fill records no call id.
+3. The web step's calls (33.3, item 3): they are part of the term `fill_calls` and count among the 40, and the stage's log names both call ids in its event `web_step`. That is accepted; no term of their own is asked for. This takes the place of the sentence "Write that term into `loop_result.json` with the others of 31.5" in 33.3, item 3.
+4. A side effect that your note does not name: the fill's prompt lists every row of `defaults.csv`, so from ff8e30c on it also shows the row `CALLS_PER_PART`, which is no value of a flowsheet. RULED: keep that row out of the fill's prompt, with a failing test first, for the build of Fri 4 Dec, 12:00. Commit it to your branch only after I write that the build of Thu 20:00 is made, so that the rehearsal from 3fc8dc1 and the rerun from the gate build show the builder the same prompt.
+5. The review agent of 33.2, item 4, reads ff8e30c with the rest, and notes the side effect of item 4. The review of P5-2's exact lines that you started at about 07:09 read lines that name night build 6 or 325d136: say in your note whether its verdict covers the lines written for 3fc8dc1.
+6. H6 (your answer to the helper's question 8): accepted as you plan it, as a patch applied after the gate build and not in it. Commit it to your branch only after I write that the build of Thu 20:00 is made.
+7. For every stream, the reason of items 4 and 6: by 31.4, item 2, a head that holds a code commit made after the gate build stays at its commit of the gate build in the build of 20:00, and its later notes with it. So from the gate build, at about 18:10, until I write that the build of Thu 20:00 is made, push notes only and keep new code unpushed.
+
+### 34.3 C-R
+
+1. f17fa8f, read from the code at a9a6ad7: the chain refuses `--web` without `--agents on` in its argument checks, before the run folder is made, with exit 2. A run without `--web` does not change. It meets B-S1's line "For C-R" of its row WEB.
+2. One correction to your note at a9a6ad7: B-S1's 41e88dd is in the build of Thu 08:00, 3fc8dc1 (33.1); the build of about 16:00 is not the first build that holds it. The three tests against your wrapper run first in the suite's round on 3fc8dc1.
+
+### 34.4 R-S1
+
+1. R18's test (32.2, item 8): keeping `tests/optim/test_r_s1_logged_block.py` uncommitted until it has run once in a test window is accepted. It stays due Fri 4 Dec, 12:00. Write its skip message into your note.
+2. Your note gives the time 07:55 UTC in a commit made at 07:28. Correct it, and read the clock with a command in the step that writes a time.
+3. RULED, in place of the two passes of 31.2, item 2: your rehearsal of NG1 (b) runs once, from night build 6, 11c0149. It is now the build for part tests and it holds dde14ce, so that one pass meets 30.3, item 7, and 31.2, item 2; no pass from 325d136 is needed. NG2a-1 and NG2a-2 run from the same build. Before your slot, in the test window: detach your run folder at 11c0149, read the diff of your part's modules between 325d136 and 11c0149, and repeat your light gate. If that needs more time than the window gives, say so in one line and run the first pass from 325d136 as planned; the second then follows on my line.
+4. Your point (e): `RULES.md`, section 5, names a line number of `hysys\session.py` for the start check. At the next change of `RULES.md` (33.6, item 9) it names the function instead.
+
+### 34.5 A-S1: the profile of the agents-on smoke of P14
+
+1. Your draft finds that at budget 50, Morris r 2 and the bench workbook's 15 backbone calls a run, the phase `densify` gets no row.
+2. P14's pass rule needs rows in all four phases and a model-based step in at least one backbone run. That step needs more than 2n + 1 calls in the run, which is 19 at 9 kept variables, so 15 backbone calls a run cannot give it either. A budget alone does not solve both.
+3. Put into the write-up the smallest profile that meets both conditions: the budget and the backbone calls a run, as a function of n and for n = 9, with its expected time and its bound for a start at 19:30.
+4. I rule on the smoke's profile under 13.3, item 5, and 32.3, item 5 (d), when the write-up is pushed. That ruling covers this smoke only. The profile of the tests and of the searches of record stays Haochen's at the tag (rule 24).
+
+### 34.6 The pages corrected (33.6, item 8)
+
+1. `TIMELINE.md`: section 5, item 4 (the builds of Thu 3 Dec as amendments 30 and 31 set them; A-S2's evaluation runs from the build for part tests of its slot); section 4, machine A's row of Thu 12:00 to 24:00 (the agents-on smoke is not part of NG1, 32.3); section 5, item 7 (Oracle 3 ran into `runs\c_oracle3_3` already; its next run waits for the build of Fri 12:00); section 7 (the copy of F62-1 to machine B is needed by Fri 20:00).
+2. `PARTS.md`: section 4, item 2 (what NG1 reads of part (a)); row P18 (B-S1's two switches, 33.3, item 7; no status change); section 5 (the entry on night build 6 in its row; the proof (a) in the row of night build 5).
+3. `STRUCTURE.md`: section 12, point 16 (A-S1's request line and its two facts are read; the question is with Haochen); section 9 (the web step's rule for its slots, 33.3, item 2); section 4.6 (`loop_result.json` also holds `answers_unused` and `call_limit`); section 6.4 (the call limit as built, capped at 40 until Haochen's word).
+
+### 34.7 For Haochen
+
+Added to the lists of 26.10 to 33.7:
+- Usage of machine A's account: 32 % of the week at 07:37, after 9 % at 02:04, which is about 4 points an hour. At that pace the pause line of 88 % comes at about 21:00 today, in the middle of the reruns for NG1. His choice: switch the account at a quiet moment before the gate build, with a pause first, or tell me to cut the reader agents. Until he writes I keep them to what could cost a gate.
+- The working value 13 calls a part stands in `defaults.csv` (34.2, item 1). It changes nothing while the cap is 40; it comes with his choice of 31.5, item 3.
+
+## 35. Thursday 3 December, 08:19: D1-2 ended complete at 08:13 (its measured time, for C-R); `C:\work\wt_a_runs` is free; the proof (b) of 31.1 passed; machine A's seat this morning
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24).
+
+### 35.1 D1-2
+
+1. The rehearsal search D1-2 ended complete at 08:13:14 with exit 0 (A-S1's end report, its note at d832001; my own look at 08:13: no marker, the launcher gone, `paper_summary.json` written, 104 cases in the folder `verified`). It stopped on its own rule `solve_budget` at 282 of 282 search rows. The cold verification re-solved 104 points and verified 103. Nothing was restarted by hand.
+2. The measured time, all from A-S1's end report. The whole run: 10 h 14.8 min. The search: 8 h 15.8 min for 282 search rows and 62 check rows, which is 1.76 min a search row with everything in it; 11 HYSYS restarts by the session lie inside it. The cold verification: 113.0 min for 104 points, 65.2 s a point, with no restart. By phase: screening 80 rows in 110.9 min; init 14 rows in 22.1 min; 55 check pairs in 39.7 min; the five backbone runs 124 rows in 114.8 min; `densify` 63 rows in 247.8 min, which is 3.93 min a row, of which the acquisition takes about 133 s a row at the median.
+3. C-R: take these numbers for the deadlines of your own search runs, by rule 24 (a deadline is at least three times the measured need). A reader agent drafts the profile proposal for Haochen from the same numbers; it comes with the next amendment.
+4. `C:\work\wt_a_runs` is free from this line on: D1-2 ended complete and A-S1's end report is pushed (30.3, item 5). Whoever detaches it at another commit first checks that `git -C C:\work\wt_a_runs status --short` prints nothing and that no process runs from it. A-S3 uses it for its crash-smoke rehearsal on my line; A-S1 uses it for the smoke of P14 on my word (32.3).
+
+### 35.2 The proof (b) of 31.1, item 5
+
+1. My own run on machine A, 08:14:59 to 08:16:46, in `C:\work\wt_int_gen` at 3fc8dc1, where the module and the test file do not differ from 325d136: `tests/optim/test_scenario_evidence.py` whole, 80 passed, exit 0. Machine A has long paths on, and its temp folders for pytest have four-digit numbers. The ten tests of this file that fail on machine C with an error on a long path all passed here.
+2. With the proof (a) (34.1, item 3), both proofs hold the ruling of 31.1, item 4. It is written into the row of 325d136 in `PARTS.md`.
+3. Long paths on machine C stay on Haochen's list (31.1, item 6).
+
+### 35.3 Machine A's seat this morning
+
+1. The test window runs from 08:13 to 08:55. No test run starts after 08:50.
+2. 08:55: R-S1's slot, on my word of 08:14: the rehearsal of NG1 (b) once, from 11c0149 (34.4, item 3), then NG2a-1 and NG2a-2. While its marker stands, no pytest runs on machine A.
+3. Then, each on my line: A-S3's crash-smoke rehearsal, in `C:\work\wt_a_runs`; then A-S2's one evaluation.
+4. Then I write that the seat is free. No marker is planned from then until about 18:30, so pytest may run on machine A through the day. Whoever needs HYSYS on machine A before 18:30 asks me first.
+
+### 35.4 Pages changed
+
+`PARTS.md`, section 5: the row of 325d136 (the proof (b)).
+
+## 36. Thursday 3 December, 08:29: B-S1's request 4 ruled (the column's preparation carries part `column` again; gate NG1 (a) is not changed; push it now, and one more rehearsal pass from the build that holds it); C-R's request 1 ruled (the web cap: the page changes); the notes of 08:17 to 08:21 answered
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24). Read for it: B-S1's note at 2fffe2a, C-R's at 4abf563, R-S1's at 5f1565a, A-S1's at f1d4b4c, B-S2's at 239399c; amendment 12 (12.2); `TIMELINE.md`, section 2; `STRUCTURE.md`, sections 6.1, 8 and 9; `stage.py` and `writer.py` at 3fc8dc1. No reader agent and no test.
+
+### 36.1 B-S1's request 4: the label of the column's preparation in the write log
+
+1. The facts, from your note and from the code at 3fc8dc1. Since 2eafb5f and a10539a (2 Dec) the column's preparation runs inside round 0's action, and its 11 lines of the write log carry part `round0`. One of them is the add of a specification, a call that writes no value; the writer gives such a line `read_back` null and `read_back_ok` null. On Wednesday's run the same 11 lines carried part `column`. Every build from 325d136 on holds both commits. So the rerun's log would hold one line of part `round0` whose `read_back_ok` is null, and the gate's sentence (every `round0` line `ok` and `read_back_ok` true) would not be met, although every value of round 0 is written and read back.
+2. RULED: option (a), your own proposal. The column's preparation is written under part `column` again (round 0, by rule, no call id), so that the lines of part `round0` are round 0's values alone. Gate NG1 (a) is not changed: a change of a gate needs Haochen's word (30.4, item 3), and none is needed here.
+3. Why (a) fits the pages. `STRUCTURE.md`, section 8, gives the column's preparation to the step `column` (`column_step.py` is made from `stage.prepare_column`). Section 6.1, row 1, gives part `round0` the slot values, with the pass test "every write reads `ok` and `read_back_ok` true". The evidence of P4 in `PARTS.md` counts the preparation's lines under part `column`. So the label `round0` on these 11 lines is a side effect of the two commits, and (a) corrects it. Keep the comment in `stage.py` that says so, for a reader who knows finding 5 of row T9-r.
+4. Options (b) and (c) are not taken. (b) would change the gate's sentence on the day of the gate. (c) is a larger change of `writer.py`; it is not asked.
+5. Push (a) with its tests now, not at 15:45, so that a rehearsal runs the same code as the rerun. In this order:
+   (1) Apply the patch, run your selection, commit and push. Do this before any HYSYS on machine B.
+   (2) Then start P5-2 from 3fc8dc1 as 33.2 says, once you have read its suite entry and it compares as 31.1, item 4, says. It shows row COND's change on HYSYS early. Its write log will hold the one null line under part `round0`; that is expected there and is no failure of the rehearsal.
+   (3) I make a build as soon as your head holds (a), and write its row into `PARTS.md`, section 5. The suite runner takes it in its next round.
+   (4) When that build's entry is read and compares as 31.1, item 4, says: run the two lines once more from that build, in a new folder (P5-3). P5-3 is the rehearsal that counts for 30.3, item 7; it is due at 15:00. This takes the place of 33.2, item 1, for the pass that counts.
+   (5) If P5-2 shows a failure that needs a fix, the fix goes into the same build as (a) or into the one after it, and P5-3 runs from the build that holds both.
+6. After P5-3, and after the rerun, write into your note under "NG1 (a)": the number of lines of part `round0` and the number of them that read `read_back_ok` true; and the preparation's lines with their `seq` and their part. I read the same from the file when the folder is on machine A (30.4, item 1). Say there also which part the preparation's lines carry in the long order, where no part is named `column`.
+7. Nothing else of yours lands before the gate build: the three other held patches wait for my line that the build of Thu 20:00 is made (34.2, items 4, 6 and 7), as your note says. The dropped patch (the web step's calls as a term of their own) is dropped rightly (34.2, item 3).
+
+### 36.2 C-R's request 1: the wrapper's cap of 10 pages
+
+1. RULED: the page changes, as you propose; the wrapper stays as built. `STRUCTURE.md`, section 9, the web block list, item 7, now reads: "A refusal before the request uses no cap; a page refused after its request (a redirect, or a `text:` entry found in its text) uses one of the 10 pages, because the request was made."
+2. Why: the cap of rule 24 bounds the requests that reach the web, and a page refused after its request was fetched. That B-S1's `gather` counts such a page in none of its own `max_pages` is consistent with it: B-S1's number bounds the useful pages, the wrapper's 10 bound every request.
+3. Your answers to 33.4, item 3 (b) and (d), are read, and 5dcbc66 with the test of item 3 (a). 5dcbc66 goes into the next build. Nothing more is asked under 33.4.
+
+### 36.3 The other notes
+
+1. R-S1 (5f1565a). Your diff read of part (b)'s modules from 325d136 to 11c0149 and the light gate repeated for 11c0149 are read. By your reading, of the four changed files only `d0_driver.py` lies on stage `d0`'s path, its change moves a test that runs before HYSYS into a function of its own, and nothing new touches HYSYS. On that reading no new review agent is needed (34.4, item 3, asked for the diff read and the light gate, and both are done). Your slot stands as I wrote at 08:14: from 08:55.
+2. A-S1 (f1d4b4c). Item 8 of your end report, the two levers, is read. Neither is built now: (a) is code in the frozen `hysys/session.py` or in E1; (b) is the number of `densify` rows, which the budget and the backbone calls a run set together. Both go to Haochen with the profile proposal.
+3. B-S2 (239399c). Your line for the agents-on smoke is read: A1 takes its slot path on `runs\cs4_base_run6b`, with `--agents on` and without `--variables`. A-S1 takes it into its write-up (32.3, item 5). Nothing switches to the skeleton path without my word. Your count of the live calls (6 of 24 used) is read.
+4. The profile proposal that 35.1, item 3, promised with this amendment is not in it: its reader agent has not reported yet. It comes with the next one.
+
+### 36.4 Pages changed
+
+`STRUCTURE.md`, section 9, the web block list, item 7 (36.2). `TIMELINE.md`, section 2, row NG1, is not changed.
+
+### 36.5 For Haochen
+
+Added to the lists of 26.10 to 34.7:
+- B-S1's request 4 is ruled as (a): a label of the write log is restored in B-S1's code, and gate NG1 (a) stays as worded. If he would rather change the gate's sentence and leave the code (option (b)), that is his word to give; without it nothing more is needed from him.
+- C-R's request 1 is ruled: a page refused after its request counts against the 10 pages of a run. His to keep or take back.
+
+## 37. Thursday 3 December, 08:45: a correction of 35.1 (the backbone's own time) and D1-2's numbers for C-R; two tests that machine C's long-path error hides (A-S3's finding; A-S2 asked); the profile at the tag, for Haochen; A-S2's commits scanned
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24). One reader agent and its checker read A-S1's end report (d832001), C-R's note (a9a6ad7), `TIMELINE.md`, `RULES.md` and amendments 22 and 23 for 37.1 and 37.3; they opened no run folder and ran no test. 37.2 rests on A-S3's message of 08:30 and on my own run on machine A.
+
+### 37.1 D1-2's numbers, corrected, and what follows for C-R
+
+1. Correction of 35.1, item 2. The five backbone runs took 75.1 min on their own (00:52:41 to 02:07:47), which is 0.61 min a row, and not 114.8 min. The 114.8 min of A-S1's table is a span that starts at the end of `init`, so it holds the 39.7 min of the check pairs, which 35.1 counted a second time. A-S1: add a line under the table that says so.
+2. The rows and the time, phase by phase (whole cs4, machine A, agents off, `eval_timeout_s` 60 s; 7 variables searched, 6 kept):
+
+   | Phase | Rows | Minutes | Minutes a row |
+   |---|---|---|---|
+   | base | 1 | 0.2 | |
+   | screening (Morris r 10) | 80 | 110.9 | 1.39 |
+   | init (Sobol) | 14 | 22.1 | 1.58 |
+   | check pairs (outside the budget) | 55 | 39.7 | 0.72 |
+   | backbone (5 runs) | 124 | 75.1 | 0.61 |
+   | `densify` | 63 | 247.8 | 3.93 |
+   | the search, all of it | 282 | 495.8 | 1.76 |
+   | cold verification | 104 points | 113.0 | 1.09 |
+   | the whole run | | 614.8 | |
+
+3. C-R, the tests' search lines (your note at a9a6ad7: budget 80, Morris r 4, 15 backbone calls a run; the search deadline S of 240 min, and S + 15 on the line). Rule 24 holds for every case since amendment 23, so the sentence of your note that says it does not hold for the held-out tests is out of date; correct it. No run of that exact profile has been measured. The nearest measured run is F1-2 (budget 80, Morris r 4, 5 backbone calls a run): 133.9 min, so three times the need is about 402 min, and 240 is below it.
+4. C-R, if the tag takes D1-2's profile: S is at least 1920 min (37.3, item 4), so the line would read at least 1935. S must cover the cold verification as well as the search, because the chain ends the search child shortly after S. A cs4 search through the chain needs the cap of stage `search` raised to the same value.
+5. No number of items 3 and 4 is final. The tests' profile, caps and deadlines are set at the tag on Haochen's word (rule 24). Change no line now; have both sets ready.
+
+### 37.2 Two tests that machine C cannot show
+
+1. A-S3's finding (its window run on machine A at 11c0149): `tests/optim/test_pareto_run.py` passes 24 of 24 at 86d27fb and 22 of 24 at 11c0149. The two that fail are `test_finish_and_repeat_stopped_e3[0]` and `test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record`. A-S3's reading: since A-S2's ffea21e, `metrics_engine` registers its costing when it is imported, so the code label of the search identity depends on whether the process has imported it. Importing `metrics_engine` first makes the first test pass; the second, a command-line test, still fails, because its child process has no registration. Both pass only without ffea21e.
+2. On machine C both tests fail with the long-path error before and after ffea21e, so no entry of `SUITES_C.md` shows the change. The comparison of 24.5, item 6, cannot see a new failure in a test that already fails there for the path's length.
+3. A-S2 is asked (my message of 08:35): to read now whether a real run can get two different code labels (a search that one command starts and another finishes, repeats, checks or resumes); then the fix with a failing test first, pushed by 15:45. A-S3 has answered for the crash smoke (08:39, from the code at 11c0149): the dry run, the run and any resume all start through `tools.bench.run_search_strict`, which imports `metrics_engine` at its top, before the identity is taken; so both processes take the same label, and the record will show it (one search folder, no stop on an identity mismatch).
+4. What I do about the blind spot, from now on: for a build that becomes the build for part tests, and for the gate build, I run on machine A the test files whose failures on machine C are path errors, when no marker stands, and write the outcome into the build's row in `PARTS.md`. My first such run (08:34:40 to 08:42:16, in `C:\work\wt_int_gen` at 3fc8dc1; ten files of the suite's entry, without `test_scenario_evidence.py`, which the proof (b) covers): 251 passed, 25 failed, 3 skipped. `test_nominal_report.py`, `test_scenario_run.py`, `test_capex_gap_reporting.py` and `test_full_study_store_regression_receipt.py` have no failure on machine A. The 25 failures: (a) 1 in `test_pareto_run.py`, the command-line test of item 1; (b) 20 in four files of the old cs4 M2 path (`test_m2_run6_evidence.py` 7, `test_m2_first_e1_driver.py` 7, `test_m2_first_e1_attestation.py` 5, `test_m2_first_e1_attempt3.py` 1), each on the old M2 check "unqualified M2 planning source", which names `sketch2sim/optim/completion_exec.py` or `sketch2sim/optim/hysys/com_facts.py`; (c) 1 in `test_m2_run6_evidence.py` on a path error at `m2_invocation.py:76`, which A-S2 saw before its own change too; (d) 3 in `test_m2_deferred_run3.py`, where the child process that the test starts finds no pytest; the same three are in machine C's entry; not judged here.
+5. My reading of (b), not yet checked by its owners: the old M2 code pins the sources it plans from, and both named files were changed in the sprint (`completion_exec.py` by R-S1's 65583d8 on 2 Dec; `hysys/com_facts.py` by B-S1's a7f860f and 958b597). So these 20 are a second kind of failure that machine C's suite cannot show. They test the old cs4 M2 path, which the sprint does not present, and they are on no gate's path. R-S1 and B-S1: one line each in your note by Fri 4 Dec, 10:00: whether your change makes the old M2 check refuse, and which pin would have to change. I then rule what happens to these tests (a new pin, or a skip with its reason). Nothing changes for it before the gate.
+6. For Haochen's hands, with more weight than before: long paths on machine C (31.1, item 6). It ends the blind spot for the files that pass on machine A.
+
+### 37.3 The profile at the tag: what D1-2 shows, and a proposal (for Haochen; nothing here is ruled)
+
+1. D1-2's profile (budget 282, Morris r 10, 30 backbone calls a run, the plateau rule off) took 10 h 14.8 min on whole cs4 with the agents off. Haochen's point 4 of 2 Dec expected 4 to 10.5 hours (22.3, item 18); the run lies at the top of that range. With the agents on and the crash drill I expect about 10.7 h: A-S1's estimate of 12 to 25 min more, not measured.
+2. Half of the search time is the phase `densify`: 247.8 min for 63 rows. More than half of each of its rows is the engine's own proposal step and not HYSYS.
+3. What a run of that length does to the weekend (estimates from whole cs4's rates on machine A; the section, the tests and machines B and C are not measured):
+   - Machine A: the slots of `TIMELINE.md`, section 6, are about 5 h each, and a whole-cs4 run takes two of them. A whole-cs4 search started in slot R7 (Sun 18:00) ends at about Mon 04:40; there is no time for a second one.
+   - Machine C: a test attempt takes about 11 to 17 h (the chain's 1 h to its cap of 370 min, then the search). Test 2 from Sat 00:00 ends between about Sat 11:40 and 16:50, which moves Oracle 3's run of Sat 12:00; test 1 after it costs about as much again.
+4. The proposal, in two parts.
+   (1) One profile for the tests and for cs4, as rule 24 asks, and by default D1-2's as measured, with `eval_timeout_s` 180 s (22.3, item 8). It is the only profile measured from start to end. Its search deadline by rule 24 is at least 1920 min: three times 614.8 min is 1845 min, and three times the 25 min more for the agents and the drill is 75 min. It is more if the 180-s timeout lengthens the run; D1-2 had 11 timeouts at 60 s. A-S1 gives the number (37.4, item 2).
+   (2) If Haochen wants shorter runs: the lever is the number of `densify` rows, which the budget and the backbone calls a run set together. A-S1 proposes one smaller profile with its expected time (37.4, item 2). A smaller profile is not measured; its deadline is scaled from D1-2's minutes a row, which rule 24 allows.
+5. The measurement that is still missing is the agents' time. `TIMELINE.md` plans one full agents-on search on the bench for Friday, "at most 5 h". At D1-2's profile it takes about 10.7 h, which does not fit Friday beside R-S1's work for NG2. Proposed: Haochen starts it tonight, after the NG1 reruns and the agents-on smoke of P14, in his own window, as he started D1-2; it then ends on Friday morning and gives the measured time with the agents before the tag. It runs at the profile he chooses under item 4. I give him the start line at the moment it may run.
+6. Two numbers of A-S1's code follow the profile and are set at the tag on Haochen's word: `record_check.RECORD_DEADLINE_MIN` (240 now; one number, compared for equality, so the section's run of record and a smaller run in slot R8 carry the same number) and `WATCH_F1_MIN` (240 now; the cold verification took 113.0 min, and three times that is 339 min, so 360 is proposed; it was ruled "keep" in 22.3, item 14, before this measurement).
+7. One more fact for the lever of the acquisition's time, from A-S1's note (item 7 of its window report): a test run's output shows a warning that the environment's botorch falls back to a pure-Python form of one of its kernels, because a build tool is not installed. Whether D1-2's acquisition ran on that fallback, and what a compiled kernel would save, is not measured. Installing anything is Haochen's decision. I propose no change of the environment before the tag unless he wants it measured on the bench first, on all three machines alike.
+8. Also at the tag, as 22.11 lists them: how a run of record gets the restart limit 12 and A4's caps; whether the smaller profile of slot R8 stays; and whether a run of record that has started may end after Mon 08:00.
+
+### 37.4 A-S1
+
+1. Your end report and its item 8 are read; 35.1 and 37.1 carry its numbers. Add the line of 37.1, item 1, under your table.
+2. By Thu 3 Dec, 17:00, in your note, for Haochen's choice of 37.3, item 4: (a) D1-2's profile with the agents on: the command line of tonight's full agents-on bench search as you would start it, its expected time, and its deadline by rule 24; (b) one smaller profile that still gives each of the four phases rows at 6 to 9 kept variables, whatever the backbone runs use of their calls: its budget and backbone calls a run, the rows you expect in each phase, its expected time by D1-2's minutes a row, and its deadline. Say for each what the bench base and the workbook are. Start nothing.
+3. `record_check.RECORD_DEADLINE_MIN` and `WATCH_F1_MIN`: change neither now. Say in your note by Fri 4 Dec, 10:00, where each is set and what a change of each touches (its tests, the pin of `record_check`), so that the change can be in the build of Fri 12:00 on Haochen's word, and in the build of Fri 18:00 at the latest.
+4. The smoke of P14 (32.3, 34.5) keeps its own small profile and its date; this item changes nothing in it. Its command takes `--a4-max-calls 30` (37.5).
+5. R20 (your window report, item 4): with the bench workbook hidden, 67 of the launcher's 127 tests fail on the shipped template, because the values that E1 derives from the ledger read the bench case's price rows. RULED: the launcher tests stay bench input as a whole (rule 21), and your note says so. The template gains no price row of a case: a row for a material of the bench case would put that case into the general template. Nothing else changes for R20; its date of Fri 4 Dec, 18:00, is met by your note's line.
+6. Your order failure and its fix in tests (a2db818) are read, with your reading that a launcher started in a fresh process is not affected (the bench module registers first; the chain path never loads `metrics_engine`; your two fresh-interpreter tests). A reader agent traces the same in the build 3fc8dc1 for every command that starts a search; I write what it finds.
+
+### 37.5 A-S3: A4's call cap after the replay of D1-2 (your item g)
+
+1. Read: the replay of D1-2's ledger gives 12 cluster triggers, so three times the count is 36, above the 30 that Haochen confirmed on 2 Dec (22.3, item 10). You say that 30 and 36 behave alike in practice, because the cooldown allows about 28 cluster triggers and the time cap about 29 calls.
+2. RULED for the smoke of P14 only: its command takes `--a4-max-calls 30`, Haochen's confirmed number. A cap above his number needs his word (rule 24), and nothing is lost by waiting for it.
+3. The 36 goes to Haochen with the tag's decisions (22.11, item 1: how a run of record gets A4's caps). Change no default in the code for it now.
+
+### 37.6 A-S2's commits
+
+A-S2 named its 13 local commits (350233f to c3318d5) at 08:29. I scanned the sprint pages at c3318d5 against its pushed head b01d720: the same lines at both, none new. A-S2 has my "pass" since 08:35 and pushes; its push is due 15:45.
+
+### 37.7 For Haochen
+
+Added to the lists of 26.10 to 36.5:
+- The profile at the tag (37.3): keep D1-2's profile for the tests and for cs4 (about 10.7 h a run), or ask for a smaller one; and start the full agents-on bench search tonight, so that the agents' time is measured before the tag. His word is wanted by about 20:00 today.
+- Long paths on machine C (37.2, item 6).
+- A4's call cap: 36 by the replay of D1-2 (three times 12 triggers) against his confirmed 30 (37.5); his word at the tag.
