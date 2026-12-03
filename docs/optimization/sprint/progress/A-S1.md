@@ -38,7 +38,7 @@
 - A-S1's count agrees with C-R's at every n from 6 to 9, every variable kept. Before the backbone come 43, 49, 55 and 61 rows. The backbone gets 37, 31, 25 and 19 of its 75 calls, in runs of 15 + 15 + 7, 15 + 15 + 1, 15 + 10 and 15 + 4. `densify` gets no row at any n. A backbone run takes a model-based step only above 2k + 1 calls: two in each whole run at k = 6, none from k = 7.
 - It differs from C-R's count nowhere. One case beside C-R's: at n = 9 with k = 6 kept, 55 rows come before the backbone, and its whole first run takes two model-based steps. That fits C-R's rule, which counts by k.
 
-## Proposal 2, way (a): built locally, not pushed; A-S3's review: no blocker, its two nits fixed (Haochen's word in the advising session's message of about 15:52, with its corrections of about 16:30; built 3 Dec, 15:55 to 16:50:21, the nits fixed 17:36:32 to 17:37:37 by the clock; tests on exports of the build 2ee713c, no HYSYS)
+## Proposal 2, way (a): COMPLETE, built locally, not pushed; A-S3's review: no blocker, its two nits fixed; round 2 passed (Haochen's word in the advising session's message of about 15:52, with its corrections of about 16:30; built 3 Dec, 15:55 to 16:50:21, the nits fixed 17:36:32 to 17:37:37 by the clock; tests on exports of the build 2ee713c, no HYSYS)
 
 **THE WORD (amendment 45 will carry it): proposal 2 goes, way (a) of 29.7, item 5.**
 - Proposal 2 takes no line out of `pareto_run.py` or `nominal_report.py` and changes none there. Guard (ii) of 38.2, an additive change of `pareto_run.py`, stands as its own commit.
@@ -57,7 +57,7 @@
 - So the chain module holds two sets of copies, each held equal to its original by the `ast` test:
   - 44 names of `nominal_report.py` (1493 lines): `CHAIN_LEFT_OUT`, `chain_basis_section`, `_removals_section`, `write_chain_report` and the 40 they reach;
   - 19 names of `pareto_run.py` (534 lines): F1's part of `finish_nominal_search` and the names it reaches.
-- DEAD SINCE PROPOSAL 2: the four originals in `nominal_report.py` (`CHAIN_LEFT_OUT`, `chain_basis_section`, `_removals_section`, `write_chain_report`; its lines 3621 to 3798, the file's end). No module calls them any more; only `tests/optim/test_chain_report.py` reads them, to hold the copies equal. Their removal can be put to Haochen later as a cleanup of its own.
+- DEAD SINCE PROPOSAL 2: the four originals in `nominal_report.py` (`CHAIN_LEFT_OUT`, `chain_basis_section`, `_removals_section`, `write_chain_report`; its lines 3621 to 3798, the file's end). No module calls them any more; only `tests/optim/test_chain_report.py` reads them, to hold the copies equal. Their removal can be put to Haochen later as a cleanup of its own, together with A-S3's nit 3 on that test (below).
 
 **THE CHANGE OF THE BENCH MODULE `tools/bench/run_search_strict.py` FOR THE HOOK (part (iii)): named before it is built, as the advising session's correction of about 16:30 asks. It is additive only.**
 - (a) One paragraph is added to the module's docstring: the launcher imports neither module of F2's bench report, and this module hands it F1 and F2 of a bench base.
@@ -201,11 +201,34 @@
   - neither original nor the chain module binds a builtin's name at its top today. Checked at 17:37 in this worktree by calling the second test and the new one directly, without pytest.
 - Checked before the round: no existing test hands over a hook that the new check refuses. The fakes in `test_run_search.py` take any arguments, and the two tests that hand `finish(...)` or `print` replace the launcher's `run` or `main`, so step 1 is never reached.
 
-**TEST ROUND 2: RUNNING from about 17:40 by the clock, before the seat goes to the advising session.** The 17:14 message allows it once A-S3's review and the fixes are done, and the advising session was told first. The trees are as in rounds 1 and 1b; the script is `A-S1_p2_round2.py` in the notes folder. No step starts at or after 18:04 or while a marker stands, and every step ends by 18:08. The results follow here.
+**A-S3'S RE-READ OF THE THREE COMMITS: NO BLOCKER, NO SHOULD-FIX; NITS 1 AND 2 CLOSED; ONE NEW NIT FOR LATER.** The record is at 4361344, the head of `origin/sprint/a-s3-correction`, section "Re-read of A-S1's fixes of the two nits", written about 17:49 from `git diff 81d3226 bf3cfee` with `ast` scripts only and no test run. Its line came in at about 17:50.
+- Nit 1, closed: the bind matches step 9's two calls exactly, and every hook that the tree and the tests hand over or patch in still binds. By reading, the new test fails on fe4dbef.
+- Nit 2, closed: `_top_bound` misses no top binding in either original (no `match`, no star import, no walrus in a comprehension, a default or a decorator). By reading, the new test fails on fe4dbef's rule.
+- Nit 3, optional, FOR LATER; nothing is needed before the build.
+  - `_unknown_uses` subtracts the copies of both originals from each copy's free names. Suppose a copy from `pareto_run.py` came to use a name copied from `nominal_report.py`, while `pareto_run.py` binds that name to something else: no test would hold it.
+  - Today no copy uses a name copied from the other original (0 of 63).
+  - The fix, if wanted: subtract only the same original's copies, and the names that original imports from the other one.
+  - A-S1 leaves it for the cleanup of the dead originals (the line DEAD SINCE PROPOSAL 2 above), so that the tip round 2 tests stays bf3cfee.
+
+**TEST ROUND 2: AS EXPECTED, 17:38:59 TO 17:58:19 BY THE CLOCK.** It ran before the seat went to the advising session, as its messages of 17:14 and about 17:45 allow, and the advising session was told first. No HYSYS was used, no step was skipped, and no marker stood. The script is `A-S1_p2_round2.py` and its log `A-S1_p2_round2_log.json`, both in the advising session's notes folder. The log is also beside this note in the repository, `docs/optimization/sprint/progress/A-S1_p2_round2_log.json`, with the scratch folder written `<scratch>`. The trees are exports of 2ee713c with the files of one local commit laid over, as in rounds 1 and 1b.
+- Failing first:
+  - fe4dbef's tree (the new tests on 81d3226's code): 2 failed and 4 passed. The two failures are nit 1's test and nit 2's test on two written files. The four passes are the second test of `test_chain_report.py` in its new form, finding 2's refusal test, and its None test in both modes.
+  - e97f98d's tree (nit 1's fix): 1 failed (nit 2's test) and 5 passed.
+- bf3cfee's tree, THE TIP:
+  - the six nodes passed;
+  - each file that loads the launcher, alone, all passed: `test_run_search.py` 133; `test_chain_report.py` 5; `test_run_search_strict.py` 7; A-S3's `test_a4_correction.py` 172; B-S2's `test_agents_e2e.py` 1; `test_pareto_run.py` 24; `test_record_check.py` 103; `test_acceptance.py` 146; C-R's `test_run_case.py` 291;
+  - the touched files together: 256 passed;
+  - P-S1's audit of the tip: exit 0, 0 hits (0 import, 0 string), 119 modules. It reaches `chain_report` and none of `nominal_report`, `pareto_run` and `scenario_run`. Its own allowances are 30 (4 hash only, 26 the audit's own name), and no list of allowed lines is used.
+
+**PROPOSAL 2 IS COMPLETE (17:58 by the clock): round 2 passed, and A-S3's re-read found nothing to change before the build.**
+- THE FINAL TIP is bf3cfee on the local branch `sprint/a-s1-p2-local`: 16 commits over 4340473, namely proposal 1's 2, the guards' 5 and proposal 2's 9.
+- THE AUDIT'S COUNT ON THE TIP: 0 hits, 119 modules.
+- It waits for the advising session's line that the build of Thu 20:00 is made. Then the 16 commits are cherry-picked onto this branch and pushed by 22:05 for the build of about 22:15. The cherry-picks get new ids, which this note gives at the push.
 
 **NEXT.**
-- A-S3 re-reads the three nit commits and sends A-S1 one line; the advising session asked for it at about 17:45.
-- If round 2 passes and the re-read finds nothing, proposal 2 is complete. The advising session's line that the build of Thu 20:00 is made releases it with the guards and proposal 1. Then A-S1 cherry-picks the 16 commits onto this branch (proposal 1's 2, the guards' 5, proposal 2's 9) and PUSHES BY 22:05 for the build of about 22:15. The note gives the final tip, round 2's result and the audit's count on the tip.
+- DONE at about 17:50: A-S3's re-read of the three nit commits found nothing to change before the build.
+- DONE at 17:58: round 2 passed, so proposal 2 is complete.
+- The advising session's line that the build of Thu 20:00 is made releases proposal 2 with the guards and proposal 1. Then A-S1 cherry-picks the 16 commits onto this branch (proposal 1's 2, the guards' 5, proposal 2's 9) and PUSHES BY 22:05 for the build of about 22:15. The note then names the new ids and the pushed tip.
 
 ## Proposal 2: how long ways (a) and (b) take, and by when Haochen's word is needed for the build of Fri 18:00 (amendment 41, 41.3, item 4; 3 Dec, 10:23 to 10:32 by the clock; read only, nothing of proposal 2 built)
 
@@ -924,22 +947,21 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, about 17:50 by the clock; read this first, then the block of 17:12 below, which still holds where this one says nothing).**
+**RESUME (3 Dec, about 18:00 by the clock; read this first, then the block of 17:12 below, which still holds where this one says nothing).**
 
-- A-S3'S REVIEW OF PROPOSAL 2 came in at about 17:30: no blocker, no should-fix, two optional nits. Both are fixed on `sprint/a-s1-p2-local` (section "Proposal 2, way (a)" at the top):
-  - fe4dbef, the tests, failing first;
-  - e97f98d, nit 1;
-  - bf3cfee, nit 2.
-- A-S3's answers to A-S1's four points (about 17:41) keep the verdict at no blocker. The advising session RULED at about 17:45 that the bench module's one changed line is inside the condition of 45.2, item 1.
-- The local branch holds 16 commits over 4340473: proposal 1's 2, the guards' 5 and proposal 2's 9, tip bf3cfee. Nothing of it is pushed.
-- TEST ROUND 2 runs from about 17:40, before 18:05, as the advising session agreed. Its results follow in the section at the top.
+- PROPOSAL 2 IS COMPLETE (section "Proposal 2, way (a)" at the top).
+  - A-S3's review (about 17:30): no blocker, no should-fix, two optional nits. Both are fixed on `sprint/a-s1-p2-local`: fe4dbef (the tests, failing first), e97f98d (nit 1) and bf3cfee (nit 2).
+  - A-S3's answers to A-S1's four points (about 17:41) keep the verdict at no blocker.
+  - A-S3's re-read (about 17:50) closes nits 1 and 2. Its nit 3 is optional and waits for the cleanup of the dead originals.
+  - The advising session RULED at about 17:45 that the bench module's one changed line is inside the condition of 45.2, item 1.
+  - Round 2 (17:38:59 to 17:58:19) is as expected: failing first, then every file that loads the launcher passes on the tip, and the touched files together 256 passed. P-S1's audit of the tip gives 0 hits, 119 modules.
+  - THE FINAL TIP is bf3cfee, 16 commits over 4340473 (proposal 1's 2, the guards' 5, proposal 2's 9). Nothing of it is pushed.
 - SET (A)'S NUMBERS (45.6, item 4) ARE WRITTEN, with the two lines against C-R's count (section "Set (A)'s numbers" at the top): 193 to 237 min at n = 6 to 9, `--deadline-min 715`. The rows agree with C-R's at every n.
 - NEXT, in this order:
-  - (1) After round 2: its results in this note. A-S3 sends one line on its re-read of the three nit commits; the advising session asked it to.
-  - (2) No pytest from 18:05. The advising session's suite run holds the seat from 18:11 to about 18:55; then the markers of the reruns and of the smoke stand.
-  - (3) Tonight: item (4) of the block of 17:12, unchanged.
-  - (4) If round 2 passes and the re-read finds nothing: after the advising session's line that the build of Thu 20:00 is made, cherry-pick proposal 1, the guards and proposal 2 (16 commits) onto this branch and PUSH BY 22:05 for the build of about 22:15. The note then gives the final tip, round 2's result and the audit's count on the tip. A part of round 2 that did not run before 18:05 runs after the smoke.
-  - (5) Point 16: no code before Haochen's word on `ACCEPTANCE.md`.
+  - (1) No pytest from 18:05. The advising session's suite run holds the seat from 18:11 to about 18:55; then the markers of the reruns and of the smoke stand.
+  - (2) Tonight: item (4) of the block of 17:12, unchanged. The dry run comes after A-S3's crash smoke has ended, and the smoke of P14 starts on the advising session's word, not before 19:30.
+  - (3) After the advising session's line that the build of Thu 20:00 is made: cherry-pick the 16 commits onto this branch, in their order, and PUSH BY 22:05 for the build of about 22:15. Then name the new ids and the pushed tip in this note.
+  - (4) Point 16: no code before Haochen's word on `ACCEPTANCE.md`.
 
 **RESUME (3 Dec, about 17:12 by the clock; read this first, then the block of 12:20 below, which still holds where this one says nothing).**
 
