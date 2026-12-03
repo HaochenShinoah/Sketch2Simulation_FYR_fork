@@ -73,7 +73,9 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    ``step:<name>``, its whole record kept under the step record's ``result`` (H4,
    question 2). A part that fails gets the builder's free rounds (6.3; the drawing goes
    with them only with ``--drawing-to-builder``), or the fixed menu (6.5: the agents
-   off, ``--free-rounds off``, or three refused tries): reset to the last checkpoint
+   off, ``--free-rounds off``, or, for the rest of the run, a builder's call that ends
+   in the harness's fallback, whatever its reason: ``rejected_3``, ``deadline``,
+   ``llm_error``, ``pin_not_kept`` or ``llm_disabled``): reset to the last checkpoint
    and run again, the cap raised once (a column part: its step again at
    ``COLUMN-CAP-FINAL``; a Recycle's part: its close again from the last checkpoint at
    R-S1's RECYCLE-CAP-MAX), stop. A passed part saves ``checkpoints/<part>.hsc``
@@ -118,7 +120,13 @@ from .accept import (
     read_streams,
 )
 from .answers import AnswerSheet
-from .case import CONDENSER_TEMPERATURE, CaseObjects, answers_by_slot, case_from_d0
+from .case import (
+    CONDENSER_TEMPERATURE,
+    CaseObjects,
+    answers_by_slot,
+    case_from_d0,
+    ids_of,
+)
 from .free_rounds import (
     FreeRounds,
     Part,
@@ -156,7 +164,7 @@ from .values_agent import (
     instances_for,
     write_dropped,
 )
-from .writer import Door, DoorItem, solver_free
+from .writer import READ_BACK_S, Door, DoorItem, solver_free
 
 START_PAIR = ("reflux_ratio", "distillate_rate")
 FINAL_PAIR = ("purity", "reflux_ratio")
@@ -184,15 +192,79 @@ B-S1's task 7 (``B-S1.md``, section "Budgets and caps"): 0.311 s from the event
 20261202T234216Z-9b8344 in ``runs/new_p5_20261202T2313Z/spec_loop_log.jsonl`` (machine
 B). The span holds the lookup, the export parts, the done read, the close and the hash of
 ``built.hsc``; the close is counted again under its own deadline, on the safe side."""
-END_RESERVE_S = 480.0
+END_RESERVE_S = 900.0
 """Kept from the wall deadline after the loop (amendment 22, 22.4, item 5): at least the
 deadlines it covers plus :data:`EXPORT_MEASURED_S`. They are the save of ``built.hsc``
-and the close, each under :data:`OPEN_S` (120 s), and a worst quit of the session (210 s:
-``Quit`` up to ``quit_wait_s``, 90 s, then up to 90 s more for the process to leave, then a
-kill and ``kill_wait_s``, 30 s); 450.311 s in all. The 29.7 s above that are for the
-process table's commands inside the quit (up to 60 s each) and a larger flowsheet's
-export."""
+and the close, each under :data:`OPEN_S` (120 s), and the worst quit of the session with
+each command of the process table at its timeout (60 s; amendment 26, 26.9, item 4):
+634 s. That quit runs ``Quit`` for up to ``quit_wait_s`` (90 s); its watchdog's kill
+(``Get-Process``, ``taskkill``); a wait of up to ``kill_wait_s`` (30 s) for the process to
+leave, whose last look (``tasklist``, ``Get-Process``) starts up to ``poll_s`` (2 s) after
+the wait; then a second kill and a second such wait. That is 874.311 s in all. The 25.7 s
+above it are for a larger flowsheet's export. A stated limit: when the watchdog's kill
+fails while ``Quit`` does not return, nothing bounds the quit, and the wall ends the run
+(exit 11)."""
 CONDENSER_TOTAL = 1
+
+
+# -- a round's own HYSYS deadlines (amendment 24, 24.8, item 1) ----------------------------
+
+ROUND0_WRITES = 5
+"""The door's writes and blocks of round 0's action, at most: the erase of the dropped
+specifications (a block), the column's preparation (two writes), the values (one write,
+with the Recycles' seeds under its hold in the long order) and the values written with the
+solver free (a tee's split)."""
+COLUMN_HALF_WRITES = {"both": 4, "start": 3, "final": 2}
+"""The door's writes of one call of the column step, by half (``column_step``): the start
+half prepares the column (two writes) and, after the column's reset, switches the start
+pair on (one write); the final half writes the cap and switches to the final pair (a write
+each); half ``both`` makes the start half's writes and the switch."""
+COLUMN_HALF_RUNS = {"both": 2, "start": 1, "final": 1}
+"""The column's ``Run`` calls of one call of the column step, by half."""
+
+
+def column_call_s(half: str, write_s: float) -> float:
+    """The HYSYS deadlines of one call of the column step on ``half``: each write
+    (``write_s``: its release and its read-backs), the column's reset (:data:`COLUMN_S`) in
+    a half that starts the column, and each ``Run`` (``column_step.RUN_S``)."""
+    reset = COLUMN_S if half in ("both", "start") else 0.0
+    return (
+        COLUMN_HALF_WRITES[half] * write_s
+        + reset
+        + COLUMN_HALF_RUNS[half] * column_step.RUN_S
+    )
+
+
+@dataclass(frozen=True)
+class RoundDeadlines:
+    """The HYSYS deadlines of one round of the free-round engine, by part and kind: the
+    engine's ``round_hysys_s`` (amendment 24, 24.8, item 1). Read from the constants that
+    the round's calls run under: ``write_s``, one write or block of the door (the release,
+    ``release_deadline_s``, then the read-backs, ``writer.READ_BACK_S``); ``io_s``, one save,
+    close or open (:data:`OPEN_S`); ``steps``, the longest step that a free round may call
+    in each part; ``actions``, each part's own action. A free round makes one action (a
+    write, a cap, a step or a reset); the fixed menu resets and runs the part's action, or
+    raises a cap (a write, or the part's own raise, which is no longer than a reset and the
+    action); a passed part then saves its checkpoint. A sum of the deadlines of single
+    calls, not a forecast; no cap and no deadline changes. Stated limits: the reads between
+    the calls have no deadline and are not counted; R-S1's steps count as one block of the
+    door each, since their own deadlines inside a step are R-S1's."""
+
+    write_s: float
+    io_s: float
+    steps: Mapping[str, float]
+    actions: Mapping[str, float]
+
+    def __call__(self, part: str, kind: str) -> float:
+        reset = 2 * self.io_s  # a reset's close and open
+        action = self.actions.get(part, 0.0)
+        if kind == "reset_and_run":
+            work = reset + action
+        elif kind == "raise_cap_once":
+            work = max(self.write_s, reset + action)
+        else:  # a free round
+            work = max(self.write_s, reset, self.steps.get(part, 0.0))
+        return work + self.io_s  # the checkpoint's save after a pass
 
 
 class LoopStop(d0_driver.D0DriverStop):
@@ -203,6 +275,23 @@ class LoopStop(d0_driver.D0DriverStop):
     ):
         super().__init__(message, questions)
         self.code = code
+
+
+def answers_unused(
+    unmapped: Sequence[Mapping[str, Any]], proposals: Sequence[Proposal]
+) -> list[dict[str, str]]:
+    """``loop_result.json``'s ``answers_unused`` (amendment 26, 26.4, item 7): one
+    ``{"id", "reason"}`` for each answer of the sheet that no slot holds and no derived
+    entry names (:attr:`case.SlotAnswers.unmapped`, with its reason) and that no
+    accepted proposal cites (the fill's values and every value the door wrote, by the
+    ids their refs name). It stops nothing: an answer that a run does not use is never
+    silent."""
+    cited = {ident for p in proposals for ident in ids_of(str(p.ref))}
+    return [
+        {"id": str(u["id"]), "reason": str(u["reason"])}
+        for u in unmapped
+        if str(u["id"]) not in cited
+    ]
 
 
 @dataclass
@@ -1690,12 +1779,14 @@ def run_loop_stage(
             if i.slot.name not in LOOP_OWNED
         ]
         dp = defaults["CONDENSER-DP"]
+        tolerance = defaults["CONDENSER-P-TOL"]  # 26.4, item 5
         mapped = answers_by_slot(
             case,
             sheet,
             build,
             slot_ids={i.id for i in instances},
             condenser_drop=(dp.id, float(dp.value or 0.0)),
+            condenser_tolerance=(tolerance.id, float(tolerance.value or 0.0)),
             to_kpa_abs=getattr(case_basis, "to_kpa_abs", None),
         )
         _dump(
@@ -1784,6 +1875,9 @@ def run_loop_stage(
     session = deps.session_factory(log)
     watchdog.session = session
     calls_made: list[str] = []  # this run's harness calls so far
+    # the accepted values: the fill's, and every value the door writes (26.4, item 7)
+    accepted: list[Proposal] = []
+    written: list[Proposal] = []
     looping = False  # the loop handles its own deadlines (STRUCTURE.md 6.4)
     try:
         watchdog.starting = True
@@ -1847,6 +1941,7 @@ def run_loop_stage(
             book=deps.book,
             release_deadline_s=release_s,
         )
+        written = door.written
         image_b64 = base64.b64encode(Path(deps.image).read_bytes()).decode("ascii")
         if deps.run_agent is not None:
             first = fill(
@@ -1878,6 +1973,7 @@ def run_loop_stage(
                 {"source": "fallback", "agents": "off", "questions": first.questions},
             )
         calls_made = list(first.call_ids)
+        accepted.extend(first.proposals)
         label = case.column_label
         # round 0 writes every value but the column's specifications (STRUCTURE.md 6.1);
         # those are the column step's first call (6.2): its condenser temperature and
@@ -2411,6 +2507,28 @@ def run_loop_stage(
             part_steps["column_final"] = column_table("final", "column_final")
         both = column_table("both", "column")
         default = StepTable({}) if long else both
+        # each round's own HYSYS deadlines, by the same tables (24.8, item 1)
+        write_s = release_s + READ_BACK_S
+        halves = {"column_start": "start", "column_final": "final"}
+
+        def step_s(name: str) -> float:
+            if name in halves:
+                return column_call_s(halves[name], write_s)
+            if name in part_steps:  # R-S1's step: one block of the door
+                return write_s
+            return 0.0 if long else column_call_s("both", write_s)
+
+        def action_s(name: str) -> float:
+            if name == "round0":
+                return ROUND0_WRITES * write_s
+            if name == "column":
+                return column_call_s("both", write_s)
+            if name in halves:
+                return column_call_s(halves[name], write_s)
+            if name == "open_loop":
+                return 0.0
+            return write_s  # R-S1's parts: one block of the door
+
         rounds = FreeRounds(
             session=session,
             door=door,
@@ -2452,6 +2570,12 @@ def run_loop_stage(
             fixed_order=PlainChooser().order,
             io_s=OPEN_S,
             try_s=try_s,
+            round_hysys_s=RoundDeadlines(
+                write_s=write_s,
+                io_s=OPEN_S,
+                steps={name: step_s(name) for name in order},
+                actions={name: action_s(name) for name in order},
+            ),
         )
         parts = [part_of(name) for name in order]
         looping = True
@@ -2470,6 +2594,7 @@ def run_loop_stage(
             "free_rounds": free.free_rounds,
             "book": deps.book,
             "inputs": stage_inputs(folder, record_path, record, sheet, deps),
+            "answers_unused": answers_unused(mapped.unmapped, [*accepted, *written]),
         }
         # the last part and the checkpoints go to the event log: loop_result.json holds
         # only the fields that STRUCTURE.md 4.6 names (review T9-r, finding 5)
@@ -2586,6 +2711,9 @@ def run_loop_stage(
                 else "off",
                 "book": deps.book,
                 "inputs": stage_inputs(folder, record_path, record, sheet, deps),
+                "answers_unused": answers_unused(
+                    mapped.unmapped, [*accepted, *written]
+                ),
             },
         )
         return "unsolved"

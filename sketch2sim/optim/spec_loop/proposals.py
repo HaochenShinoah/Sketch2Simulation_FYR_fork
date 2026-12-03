@@ -5,7 +5,9 @@ problems of one proposal: the member must be verified in the COM registry for th
 of object and access (or the slot names the probe it waits for), the unit must be the
 slot's, the value must lie inside the slot's physical range, the source must be one of
 ``drawing``, ``answer``, ``DEFAULT``, ``llm`` and ``repair``, and a DEFAULT must name a
-row of ``defaults.csv`` whose value it carries.
+row of ``defaults.csv`` whose value it carries. Given the call id of the model call that
+gives the value, a value of source ``llm`` must name exactly that id as its reference
+(amendment 26, 26.5, item 6 (a)): the code sets it, never the model.
 """
 
 from __future__ import annotations
@@ -35,6 +37,10 @@ id as the reference), ``repair`` (a switch, an activation, a cap: not a physical
 value), ``web`` (a saved page: open-book runs only), ``user_added`` (an answer added
 after a failure, fallback A)."""
 FRACTION_TOLERANCE = 1e-6
+_NO_CALL_GIVEN: Any = object()
+"""``check_proposal``'s ``call_id`` left out: an llm value's reference is held against no
+call id (a check made inside the call, before its id is known; the door holds it against
+its write's call id)."""
 
 
 @dataclass(frozen=True)
@@ -106,8 +112,16 @@ def check_proposal(
     registry: Registry,
     slot: Slot,
     defaults: Mapping[str, DefaultRow],
+    *,
+    call_id: Any = _NO_CALL_GIVEN,
 ) -> list[str]:
-    """The problems of one proposal for ``slot`` (empty: it may be written)."""
+    """The problems of one proposal for ``slot`` (empty: it may be written).
+
+    ``call_id``: the harness's call id of the model call that gives the value, or None
+    when no model call gives it (amendment 26, 26.5, item 6 (a)). A value of source
+    ``llm`` names exactly that id as its reference, which the code sets and the model
+    never chooses: any other reference is refused, and so is an llm value that no call
+    gives. Left out, the reference of an llm value is held against no call id."""
     problems: list[str] = []
     if (proposal.object_kind, proposal.member, proposal.access) != (
         slot.object_kind,
@@ -159,6 +173,17 @@ def check_proposal(
         problems.append(
             "the proposal names no reference (answer id, defaults row or call id)"
         )
+    if proposal.source == "llm" and call_id is not _NO_CALL_GIVEN:
+        if call_id is None:
+            problems.append(
+                "an llm value's reference is the call id of its model call, and this"
+                f" write names no model call (its reference is {proposal.ref!r})"
+            )
+        elif proposal.ref != call_id:
+            problems.append(
+                f"an llm value's reference is its call id {call_id!r}, set by the code,"
+                f" not {proposal.ref!r}"
+            )
     problems += _range_problems(slot, proposal.value)
     return problems
 

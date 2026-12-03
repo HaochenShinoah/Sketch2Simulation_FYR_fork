@@ -15,9 +15,11 @@ D0's arguments for a new case:
   full;
 - ``columns``: per column, D0's two specifications (``clmcompfracspec`` and
   ``clmcomprecoveryspec``, on the answer sheet's product component, drawn on the column
-  product that the product stream comes from), and the stage count and feed stage of the
-  answer sheet; a count answered "not given" takes ``case_basis.default_stages``, logged
-  DEFAULT; a column with more than one feed is the named stop :class:`TwoColumnFeeds`;
+  product that the product stream comes from), and each column's stage count and feed
+  stage from the basis block (``hysys_stages`` and ``hysys_feed_stage``, the tray
+  section's numbers, which stage ``basis`` chose or copied from the sheet); a basis
+  block with no entry for a column is the named stop :class:`StageInputsMissing`; a
+  column with more than one feed is the named stop :class:`TwoColumnFeeds`;
 - ``energy_streams``: per unit of the basis block's ``energy_streams`` (code's part of
   the block, made from the unit types after substitution), its utility by the DEFAULT
   rule :func:`utility_for` (``utility_by_temperature``) from an answered outlet
@@ -35,7 +37,10 @@ D0's arguments for a new case:
   the build's must agree (:class:`EnergyUnitsDiffer`).
 
 A named stop writes ``questions.json`` at the run folder's root (:func:`write_questions`)
-and raises :class:`D0DriverStop`; nothing is written into HYSYS.
+and raises :class:`D0DriverStop`; nothing is written into HYSYS. Two named stops come from
+the fork's build itself, which no answer of the sheet changes (:func:`stop_on_fork_build`,
+which stage ``loop`` calls too): a stream that the fork's script left unconnected
+(:class:`ForkSkipped`) and a Recycle block that the drawing holds (:class:`DrawnRecycle`).
 """
 
 from __future__ import annotations
@@ -166,8 +171,11 @@ class ForkSkipped(D0DriverStop):
     """The fork's script left a listed stream unconnected (its call ``skip(unit, stream,
     reason)``, read into ``ForkBuild.skips``), so D0 would build the case without that
     connection (REVIEW_C's R24; amendment 21A). One question per distinct skip, in the
-    order of ``skips`` (:func:`skip_questions`); raised after the fold and the check of a
-    drawn reflux return, before every other check of :func:`d0_arguments`."""
+    order of ``skips`` (:func:`skip_questions`). No code reads an answer to it: the way on
+    is a drawing in which the stream has its place, then a new fork run (amendment 26,
+    26.6, item 6; ``STRUCTURE.md``, section 11, limit 20). Raised by
+    :func:`stop_on_fork_build`, before :class:`DrawnRecycle`: in :func:`d0_arguments` after
+    the fold and the check of a drawn reflux return, before every other check."""
 
     code = "fork_skipped"
 
@@ -182,8 +190,10 @@ def skip_question(
         "id": f"q_skip_{unit}_{stream}",
         "about": unit,
         "asked": (
-            f"the fork's script left stream {stream} unconnected at unit {unit} ({reason}):"
-            " where does this stream connect, or may it leave the drawing?"
+            f"the fork's script left stream {stream} unconnected at unit {unit} ({reason})."
+            " No answer to this question is read: the way on is a drawing in which the"
+            " stream has its place (for a fired heater: one burner feed, or none), then a"
+            " new fork run"
         ),
         "unit": unit,
         "unit_name": found.name if found is not None else None,
@@ -207,6 +217,98 @@ def skip_questions(build: ForkBuild) -> list[dict[str, Any]]:
             question["id"] = f"{question['id']}_{count}"
         questions.append(question)
     return questions
+
+
+RECYCLE_TYPES = frozenset({"recycle"})
+"""The HYSYS type of a Recycle block, as the fork's ``TYPES`` holds it (``"recycle":
+["recycle"]``). In the fork's build such a unit is a block that the drawing itself holds:
+D0 places its own Recycles later, in its record (``recycles``), never in the fork's
+build."""
+
+
+class DrawnRecycle(D0DriverStop):
+    """The fork's build holds a unit of type ``recycle``: a Recycle block that the drawing
+    itself holds (amendment 26, 26.6, item 4; ``STRUCTURE.md``, section 11, limit 19). D0
+    places its own Recycle on every loop that it tears, so such a loop would hold two, and
+    no order of the chain closes or reads the drawn one. One question per such unit, in
+    the build's order (:func:`recycle_questions`); raised by :func:`stop_on_fork_build`
+    after :class:`ForkSkipped`. Its code is not ``long_order``, whose question asks for
+    R-S1's step."""
+
+    code = "drawn_recycle"
+
+
+def _named_streams(build: ForkBuild, streams: Sequence[str]) -> str:
+    return (
+        " and ".join(f"{build.streams.get(s) or s} ({s})" for s in streams)
+        or "no stream"
+    )
+
+
+def recycle_question(build: ForkBuild, unit: str) -> dict[str, Any]:
+    """The question of one Recycle block of the drawing: the block's key and HYSYS name,
+    its inlets and outlets (stream keys, in the build's order) with their HYSYS names (None
+    where the build declares no such stream), and what to change in the drawing."""
+    inlets, outlets = build.inlets(unit), build.outlets(unit)
+    name = build.units[unit].name
+    return {
+        "id": f"q_drawn_recycle_{unit}",
+        "about": unit,
+        "asked": (
+            f"the drawing holds a Recycle block {name} ({unit}) from"
+            f" {_named_streams(build, inlets)} to {_named_streams(build, outlets)}. D0"
+            " places its own Recycle on each loop that it tears, so no order of this"
+            " chain closes or reads a drawn one, and no answer to this question is read:"
+            " draw the two streams as one, without the block, then a new fork run"
+        ),
+        "unit": unit,
+        "unit_name": name,
+        "inlets": inlets,
+        "outlets": outlets,
+        "stream_names": {s: build.streams.get(s) for s in (*inlets, *outlets)},
+    }
+
+
+def recycle_questions(build: ForkBuild) -> list[dict[str, Any]]:
+    """The questions of :class:`DrawnRecycle`: one per unit of a type of
+    :data:`RECYCLE_TYPES`, in the order of the build's units (the script's ``add_unit``
+    calls)."""
+    return [
+        recycle_question(build, key)
+        for key, unit in build.units.items()
+        if unit.type in RECYCLE_TYPES
+    ]
+
+
+def stop_on_fork_build(build: ForkBuild) -> None:
+    """The named stops of the fork's build itself, which no answer of the sheet changes: a
+    stream that the fork's script left unconnected (:class:`ForkSkipped`; REVIEW_C's R24),
+    then a Recycle block that the drawing holds (:class:`DrawnRecycle`; amendment 26, 26.6,
+    item 4). One helper for both (26.6, item 5): stage ``d0`` calls it in
+    :func:`d0_arguments` on the folded build, after the fold and the check of a drawn
+    reflux return and before every other check; stage ``loop`` calls it after it has read
+    the fork record and before its session. It reads the build only and writes nothing."""
+    if build.skips:
+        raise ForkSkipped(
+            "the fork's build leaves streams unconnected that its script lists: "
+            + "; ".join(
+                f"{stream} at {unit} ({reason})"
+                for unit, stream, reason in dict.fromkeys(
+                    tuple(skip) for skip in build.skips
+                )
+            )
+            + ". D0 would build the case without these connections",
+            skip_questions(build),
+        )
+    questions = recycle_questions(build)
+    if questions:
+        raise DrawnRecycle(
+            "the fork's build holds Recycle blocks that the drawing itself holds: "
+            + "; ".join(f"{q['unit']} ({q['unit_name']})" for q in questions)
+            + ". D0 places its own Recycle on each loop that it tears, and no order of"
+            " the chain closes or reads a drawn one",
+            questions,
+        )
 
 
 class UnsupportedUnit(D0DriverStop):
@@ -1210,8 +1312,11 @@ def d0_arguments(
     below runs on the folded build, and the result's ``fold`` holds the fold. Without
     ``ir``, nothing is folded. Either way a drawn reflux return left in the build
     (:func:`reflux_returns`) is the named stop :class:`DrawnRefluxReturn`, before any other
-    check; then a stream that the fork's script left unconnected (``build.skips``) is the
-    named stop :class:`ForkSkipped`, before every check that follows (REVIEW_C's R24)."""
+    check; then the stops of the fork's build itself, through :func:`stop_on_fork_build`
+    (amendment 26, 26.6, item 5): a stream that the fork's script left unconnected
+    (``build.skips``) is the named stop :class:`ForkSkipped` (REVIEW_C's R24), and a unit of
+    type ``recycle`` the named stop :class:`DrawnRecycle` (26.6, item 4), before every check
+    that follows."""
     fold = None
     if ir is not None:
         fold = fork_fold(build, sheet, ir.unit_view, ir.topology)
@@ -1224,18 +1329,7 @@ def d0_arguments(
             "column feed and a loop that the column's own condenser already makes",
             [r.question(build) for r in returns],
         )
-    if build.skips:
-        raise ForkSkipped(
-            "the fork's build leaves streams unconnected that its script lists: "
-            + "; ".join(
-                f"{stream} at {unit} ({reason})"
-                for unit, stream, reason in dict.fromkeys(
-                    tuple(skip) for skip in build.skips
-                )
-            )
-            + ". D0 would build the case without these connections",
-            skip_questions(build),
-        )
+    stop_on_fork_build(build)
     block = json.loads(json.dumps(basis.block))
     substituted = {
         str(e.get("unit_id"))
@@ -1308,7 +1402,10 @@ def d0_arguments(
                     {
                         "id": f"q_column_feeds_{key}",
                         "about": key,
-                        "asked": "which single stream feeds the column",
+                        "asked": "which single stream feeds the column. A stream"
+                        " that comes back from the column's own overhead is a reflux"
+                        " return, and the fold takes a return out only when its way"
+                        " holds pumps, valves and mixers with one inlet",
                         "feeds": [build.streams.get(f, f) for f in feeds],
                     }
                 ],

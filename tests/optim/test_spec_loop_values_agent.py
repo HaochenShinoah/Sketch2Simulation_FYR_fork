@@ -625,3 +625,21 @@ def test_an_open_book_fill_gives_the_values_call_the_drawing(
         ("reader", ("aW1hZ2U=",)),
         ("builder", ("aW1hZ2U=",)),
     ]
+
+
+@pytest.mark.parametrize("label", ["estimate-1", ""])
+def test_a26_an_llm_values_ref_is_set_by_the_code_to_the_call_id(
+    tmp_path, registry, defaults, label
+):
+    """Amendment 26, 26.5, item 6 (a) (part P5's finding: the ref of its llm values was
+    the model's own label). The ref of a value of source ``llm`` is the harness's call
+    id, set by the code: whatever ref the model gives (a label of its own, or none), the
+    fill's value names the call id of the call that gave it."""
+    answer = _good_answer()
+    estimate = answer["proposals"][5]  # H-1's outlet temperature
+    estimate.update(source="llm", ref=label, reason="an engineering choice")
+    harness = FakeHarness({"builder": [answer]})
+    result = _fill(tmp_path, harness, registry, defaults, image=None)
+    assert result.source == "llm" and result.call_id == "builder-1"
+    (value,) = [p for p in result.proposals if p.source == "llm"]
+    assert value.slot == "H-1:outlet_temperature" and value.ref == "builder-1"

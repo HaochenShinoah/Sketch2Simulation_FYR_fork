@@ -307,6 +307,7 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
         "free_rounds",
         "book",
         "inputs",
+        "answers_unused",  # amendment 26, 26.4, item 7
     }
     # the reader's call and the builder's (review 4, item 7)
     assert result["call_ids"] == ["reader-1", "A1-2"] and result["calls_used"] == 2
@@ -1290,6 +1291,8 @@ def test_a_deadline_ends_the_stage_unsolved(
     assert _loop_end(chain)["last_part"] == part
     assert result["call_ids"] == calls and result["calls_used"] == len(calls)
     assert result["inputs"]["d0"]["sha256"]
+    # amendment 26, 26.4, item 7: the answers that the run does not use, here too
+    assert [u["id"] for u in result["answers_unused"]] == ["a17", "a20", "a22"]
 
 
 def test_without_case_basis_round_0_is_written_and_read_back_then_it_stops(
@@ -2092,22 +2095,31 @@ def test_on_a_record_with_no_read_terms_the_claim_has_none(chain):
 def test_the_exported_claim_passes_the_checkers_rules_a_to_c_when_the_tree_has_it(
     chain,
 ):
-    """25.1, item 9 (ii): the seam with A-S1's checker. The claim that the real export
-    writes passes rules (a) to (c) of R6 (the main flowsheet's energy streams, the names
-    beyond them, the extra reads) on the same D0 record, when the tree has the checker
-    with rule (c) (A-S1's f7d54e2; not on this branch: the test runs in the builds)."""
-    acceptance = pytest.importorskip("sketch2sim.optim.acceptance")
-    if not hasattr(acceptance, "d0_reads"):
-        pytest.skip("the tree's checker has no rule (c) of R6 (A-S1's f7d54e2)")
+    """25.1, item 9 (ii), on A-S1's seam (amendment 26, 26.2, item 2; A-S1's note at
+    e31e5a8): the claim that the real export writes, parsed by ``acceptance.check_claim``
+    against the places of the same run folder (its D0 record, the fork record's unit view,
+    the answers file), gives no problem line: rules (a) to (c) of R6 (the main
+    flowsheet's energy streams, the names beyond them, the extra reads) with the columns,
+    Recycles, feeds, products, component order and pin. Runs where the tree has the
+    checker with its seam (A-S1's f7d54e2 and after; not on this branch: the test runs in
+    the builds)."""
+    ac = pytest.importorskip("sketch2sim.optim.acceptance")
+    if not hasattr(ac, "check_claim") or not hasattr(ac, "d0_reads"):
+        pytest.skip("the tree's checker has no seam check_claim with rule (c) of R6")
     record = _record_with(chain, READ_TERMS)
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
     assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
-    claim = GateInputs.model_validate(_exported_claim(chain))
-    places = acceptance.places_from(record, {}, {})
-    assert len(places.reads) == len(EXPECTED_READS)
-    problems = acceptance.claim_problems(claim, places)
-    rules_a_to_c = ("energy streams", "extra reads")
-    assert [p for p in problems if p.startswith(rules_a_to_c)] == []
+    export = next((chain.folder / "loop").glob("*/loop_result.json")).parent / "export"
+    unit_view = json.loads(
+        (chain.folder / "fork" / "logs" / "step7_unit_view.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    answers = json.loads((ORACLE2 / "answers.json").read_text(encoding="utf-8"))
+    places = ac.places_from(record, unit_view, answers)
+    assert len(places.reads) == len(EXPECTED_READS)  # rule (c) has terms to hold
+    _, problems = ac.check_claim(export / "gate_inputs.json", places)
+    assert problems == []
 
 
 # -- R-S1's step modules by their names written out (P-S1's request; amendment 25, 25.3) --
@@ -2154,3 +2166,196 @@ def test_a_step_module_on_the_tree_is_found_and_one_off_it_is_none(monkeypatch):
     monkeypatch.delattr(optim, "recycle_step", raising=False)
     assert stg._import_step("recycle_step") is None
     assert stg._import_step("no_such_step") is None
+
+
+# -- a round's own HYSYS deadlines (amendment 24, 24.8, item 1) --------------------------
+
+
+def test_a_column_calls_hysys_deadlines_come_from_the_step_and_the_door():
+    from sketch2sim.optim.spec_loop import column_step
+
+    w = 7.0
+    run, reset = column_step.RUN_S, stg.COLUMN_S
+    assert stg.column_call_s("both", w) == 4 * w + reset + 2 * run
+    assert stg.column_call_s("start", w) == 3 * w + reset + run
+    assert stg.column_call_s("final", w) == 2 * w + run
+
+
+def test_a_rounds_hysys_deadlines_by_its_kind():
+    bound = stg.RoundDeadlines(
+        write_s=10.0,
+        io_s=100.0,
+        steps={"P": 500.0, "Q": 0.0},
+        actions={"P": 300.0, "Q": 0.0},
+    )
+    reset, save = 200.0, 100.0  # a reset's close and open; the checkpoint after a pass
+    # a free round: the longest of its actions (a write or a cap, a reset, the step)
+    assert bound("P", "free") == 500.0 + save
+    assert bound("Q", "free") == reset + save
+    # the fixed menu: a reset and the part's action; a cap's write, or the part's raise
+    assert bound("P", "reset_and_run") == reset + 300.0 + save
+    assert bound("Q", "reset_and_run") == reset + save
+    assert bound("P", "raise_cap_once") == reset + 300.0 + save
+    assert bound("unknown", "free") == reset + save
+
+
+def round_deadlines_seen(monkeypatch) -> list:
+    """The ``round_hysys_s`` that the stage gives each engine it makes."""
+    import inspect
+
+    seen = []
+    real = stg.FreeRounds
+    signature = inspect.signature(real)
+
+    class Seen(real):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            seen.append(signature.bind(*args, **kwargs).arguments["round_hysys_s"])
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(stg, "FreeRounds", Seen)
+    return seen
+
+
+def test_the_short_order_gives_the_engine_each_rounds_hysys_deadlines(
+    chain, monkeypatch
+):
+    from sketch2sim.optim.spec_loop import templates, writer
+
+    seen = round_deadlines_seen(monkeypatch)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    (deadlines,) = seen
+    (column,) = chain.record["columns"].values()  # the stand-in's one column
+    trays = column.get("trays")
+    release_s = templates.release_deadline_s(int(trays or 0), templates.load_defaults())
+    w = release_s + writer.READ_BACK_S
+    assert deadlines.write_s == w and deadlines.io_s == stg.OPEN_S
+    both = stg.column_call_s("both", w)
+    assert deadlines.actions == {
+        "round0": stg.ROUND0_WRITES * w,
+        "column": both,
+        "open_loop": 0.0,
+    }
+    # the short order offers the column step, both halves, in each of its parts
+    assert deadlines.steps == {"round0": both, "column": both, "open_loop": both}
+
+
+# -- the answers a run does not use (amendment 26, 26.4, items 7 and 8) --------------------
+
+
+def test_with_the_agents_off_each_answer_that_fills_no_slot_is_listed_unused(chain):
+    """26.4, item 7: ``loop_result.json`` gains ``answers_unused``, one ``{"id",
+    "reason"}`` for each answer of the sheet that no slot holds, no derived entry names
+    and no accepted proposal cites. With the agents off the fallback cites only the
+    answers that fill slots, so it lists every answer of ``slots.json``'s ``unmapped``
+    (on the stand-in: three pressures of streams that fill no slot). It stops nothing."""
+    del chain.hooks.loop["run_agent"]
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"]  # the tee stays open, as before
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    slots = json.loads((out / "slots.json").read_text(encoding="utf-8"))
+    assert result["answers_unused"] == [
+        {"id": u["id"], "reason": u["reason"]} for u in slots["unmapped"]
+    ]
+    assert [u["id"] for u in result["answers_unused"]] == ["a17", "a20", "a22"]
+
+
+class Recite(Harness):
+    """The stand-in's A1 cites the answer a17 (a stream's pressure that fills no slot)
+    for the column's top pressure, which it equals (2.5 bar): a value may cite any answer
+    of the sheet that it equals."""
+
+    def __call__(self, **kwargs):
+        if kwargs["agent"] != "reader" and kwargs["schema_name"] != "free_round_action":
+            import dataclasses
+
+            given = kwargs["fallback"]
+
+            def fallback(reason):
+                return [
+                    dataclasses.replace(p, ref="a17")
+                    if p.slot.endswith(":top_pressure")
+                    else p
+                    for p in given(reason)
+                ]
+
+            kwargs = {**kwargs, "fallback": fallback}
+        return super().__call__(**kwargs)
+
+
+def test_with_the_agents_on_an_answer_that_an_accepted_value_cites_is_used(chain):
+    """26.4, item 7, with the agents on: the values agent gets the whole sheet and may
+    cite an answer that fills no slot; once its value is accepted the answer is used."""
+    chain.hooks.loop["run_agent"] = Recite()
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert [u["id"] for u in result["answers_unused"]] == ["a20", "a22"]
+    lines = _jsonl(out / "write_log.jsonl")
+    assert [x["ok"] for x in lines if x["ref"] == "a17"] == [True]
+
+
+class Labels(Harness):
+    """The stand-in's A1 gives the tee's split as its own estimate under a ref of its
+    own choosing (part P5's model gave a label of its own), or with none."""
+
+    def __init__(self, label):
+        super().__init__()
+        self.label = label
+
+    def __call__(self, **kwargs):
+        if kwargs["agent"] != "reader" and kwargs["schema_name"] != "free_round_action":
+            validate = kwargs["validate"]
+
+            def labelled(parsed):
+                items = [
+                    {**i, "ref": self.label} if i.get("source") == "llm" else i
+                    for i in parsed["proposals"]
+                ]
+                return validate({**parsed, "proposals": items})
+
+            kwargs = {**kwargs, "validate": labelled}
+        return super().__call__(**kwargs)
+
+
+@pytest.mark.parametrize("label", ["estimate-1", ""])
+def test_a26_an_llm_value_is_written_under_its_calls_id_not_the_models_ref(
+    chain, label
+):
+    """Amendment 26, 26.5, item 6 (a) (part P5's finding, PARTS.md row P5): whatever
+    ref A1 gives its own estimate, the tee's split is written under the harness's call
+    id of A1's call, which the code sets, and the write log names that call."""
+    chain.hooks.loop["run_agent"] = Labels(label)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    lines = [x for x in _jsonl(out / "write_log.jsonl") if x.get("source") == "llm"]
+    assert [x["slot"] for x in lines] == [f"{TEE}:splits"]
+    assert all(x["ref"] == x["call_id"] == "A1-2" and x["ok"] for x in lines)
+
+
+def test_a26_round_0_writes_each_value_once_and_the_column_step_none_again(chain):
+    """Amendment 26, 26.5, item 6 (b) (part P5's second fault): in a run that solves
+    with no repair round, each slot whose value round 0 writes is written once, and no
+    later part writes one of them again. P5 ran at 5da8789, whose column step wrote
+    round 0's values again (its hold 4). This branch has had the column step's own
+    writes only since T9 (2eafb5f) and T9-r (a10539a), so the test guards the fault: it
+    passes before 26.5's change and after it."""
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    lines = _jsonl(out / "write_log.jsonl")
+    values = [
+        x["slot"]
+        for x in lines
+        if x["part"] == "round0"
+        and x.get("source") != "repair"
+        and not str(x.get("by")).startswith("step:")
+    ]
+    assert values and len(values) == len(set(values))
+    again = [
+        x["seq"] for x in lines if x["part"] != "round0" and x.get("slot") in values
+    ]
+    assert again == []

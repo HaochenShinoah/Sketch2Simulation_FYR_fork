@@ -222,7 +222,8 @@ class Filler:
         self.proposals, self.repairs, self.asked = list(proposals), list(repairs), []
 
     def fill(self, report):
-        return FillResult(list(self.proposals), [], "llm", "call-0")
+        # the call id that its llm values name as their ref (26.5, item 6 (a))
+        return FillResult(list(self.proposals), [], "llm", "c1")
 
     def choose_repair(self, report, round_, history):
         self.asked.append((round_, report.unknown_streams))

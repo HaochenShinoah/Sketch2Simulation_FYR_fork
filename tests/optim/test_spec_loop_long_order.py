@@ -878,3 +878,48 @@ def test_the_standins_have_r_s1s_signatures(standin, module, names):
     if module == "recycle_step":
         assert standin.COLD_SEED == real.COLD_SEED == step_calls.COLD_SEED_ANSWER
         assert standin.STATES == real.STATES
+
+
+# -- a round's own HYSYS deadlines (amendment 24, 24.8, item 1) --------------------------
+
+
+def test_the_long_order_gives_the_engine_each_rounds_hysys_deadlines(
+    long_chain, monkeypatch
+):
+    from sketch2sim.optim.spec_loop import templates, writer
+
+    seen = stage_tests.round_deadlines_seen(monkeypatch)
+    code, out = _run(long_chain)
+    assert code == command.EXIT["ok"]
+    (deadlines,) = seen
+    (column,) = long_chain.record["columns"].values()  # the stand-in's one column
+    trays = column.get("trays")
+    release_s = templates.release_deadline_s(int(trays or 0), templates.load_defaults())
+    w = release_s + writer.READ_BACK_S
+    assert deadlines.write_s == w and deadlines.io_s == stage.OPEN_S
+    start, final = stage.column_call_s("start", w), stage.column_call_s("final", w)
+    # R-S1's parts: one block of the door per step call (their own deadlines inside a
+    # step are R-S1's, not on this branch: a stated limit)
+    assert deadlines.actions == {
+        "round0": stage.ROUND0_WRITES * w,
+        "reaction": w,
+        "column_start": start,
+        "open_loop": 0.0,
+        "recycle:RCY-1": w,
+        "reaction_resize": w,
+        "column_final": final,
+        "recycle:RCY-2": w,
+        "reaction_closed": w,
+    }
+    # round 0 and open_loop of the long order offer no step
+    assert deadlines.steps == {
+        "round0": 0.0,
+        "reaction": w,
+        "column_start": start,
+        "open_loop": 0.0,
+        "recycle:RCY-1": w,
+        "reaction_resize": w,
+        "column_final": final,
+        "recycle:RCY-2": w,
+        "reaction_closed": w,
+    }

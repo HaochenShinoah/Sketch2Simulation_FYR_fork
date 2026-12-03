@@ -30,7 +30,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -96,6 +96,10 @@ REPAIR_MENU = (
 """The closed repair menu of brief step 7. Amendment 4, item 8: an item joins it only when
 a stand-in test or a development run has fired it before the tag."""
 DROPPED_FILE = "dropped_drawing_values.json"
+CALL_REF = "the call's id"
+"""The reference of an llm value inside the filler's check, before the call's id is
+known: :func:`fill` sets it to the harness's call id after the call (amendment 26, 26.5,
+item 6 (a)). The model's own ``ref`` of an llm value is never taken."""
 PRESSURE_TO_KPA = {"kPa": 1.0, "bar": 100.0, "MPa": 1000.0}
 
 
@@ -588,7 +592,9 @@ def validate_filler(
             value,
             item.get("unit", ""),
             item.get("source", ""),
-            item.get("ref", ""),
+            # an llm value's reference is its call's id, set by the code (fill), never
+            # the model's (amendment 26, 26.5, item 6 (a))
+            CALL_REF if item.get("source") == "llm" else item.get("ref", ""),
             inst.id,
         )
         problems += [
@@ -761,8 +767,15 @@ def fill(
         fallback=lambda reason: fallback.proposals,
         images_b64=(image_b64,) if drawing_to_builder and image_b64 else (),
     )
+    # the reference of each llm value is the harness's call id of this call
+    proposals = [
+        replace(p, ref=outcome.call_id)
+        if outcome.source == "llm" and p.source == "llm" and outcome.call_id
+        else p
+        for p in outcome.value or []
+    ]
     result = FillResult(
-        list(outcome.value or []),
+        proposals,
         [] if outcome.source == "llm" else fallback.questions,
         outcome.source,
         outcome.call_id,

@@ -371,6 +371,15 @@ class FreeRounds:
     ``deadline_s`` for ``builder``; the harness bounds only the tries after the first). A
     free round starts only when one try fits before the deadline less the end reserve;
     0 where no harness pin is known (a stand-in)."""
+    round_hysys_s: Callable[[str, str], float] = lambda part, kind: 0.0
+    """The HYSYS deadlines of one round of ``part`` by its kind (amendment 24, 24.8,
+    item 1): ``free`` (one action of a free round), ``reset_and_run`` or
+    ``raise_cap_once`` (the fixed menu's): the sum of the deadlines of the calls the
+    round may make, with the checkpoint's save after a pass. A round starts only when
+    the time left before :attr:`deadline_at` also holds them (beside one try of the
+    builder in a free round), so the build ends by its own end, unsolved with the
+    reason, and not by the wall. The stage gives ``stage.RoundDeadlines``, read from
+    the constants the calls run under; 0 for a stand-in."""
     images_b64: tuple[str, ...] = ()
     """The drawing for the builder's calls: only in an open-book run with
     ``--drawing-to-builder`` (``STRUCTURE.md`` section 9; the harness refuses an image for
@@ -934,6 +943,32 @@ class FreeRounds:
                             "wall deadline (less the end reserve): "
                             f"{max(left, 0.0):.0f} s left, less than one try of the"
                             f" builder ({self.try_s:g} s)"
+                        )
+                    # the round's own HYSYS deadlines must end before the
+                    # reserve too (24.8, item 1); the menu's stop makes none
+                    kind = (
+                        "free"
+                        if self.mode == "on"
+                        else self.fixed_order[
+                            min(fixed_rounds, len(self.fixed_order) - 1)
+                        ]
+                    )
+                    need = (
+                        0.0 if kind == "stop" else self.round_hysys_s(part.name, kind)
+                    )
+                    tries = self.try_s if self.mode == "on" else 0.0
+                    if need and left < tries + need:
+                        if self.mode == "on":
+                            raise Stop(
+                                "wall deadline (less the end reserve): "
+                                f"{max(left, 0.0):.0f} s left, less than one round:"
+                                f" one try of the builder ({self.try_s:g} s) and the"
+                                f" round's HYSYS deadlines ({need:g} s)"
+                            )
+                        raise Stop(
+                            "wall deadline (less the end reserve): "
+                            f"{max(left, 0.0):.0f} s left, less than the HYSYS"
+                            f" deadlines of the fixed menu's {kind} ({need:g} s)"
                         )
                     self.round_ += 1
                     if self.mode == "on":

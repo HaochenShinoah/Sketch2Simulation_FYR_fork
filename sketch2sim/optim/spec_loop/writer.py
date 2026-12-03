@@ -433,7 +433,11 @@ class Door:
             )
 
     # -- the checks -------------------------------------------------------------------
-    def problems(self, item: DoorItem) -> list[str]:
+    def problems(self, item: DoorItem, call_id: str | None = None) -> list[str]:
+        """The problems of one item: ``check_proposal`` with the call id of the write
+        (``call_id``), or the item's own when it names who gives it (``by``), so a value
+        of source ``llm`` is written only under its call's id (amendment 26, 26.5, item
+        6 (a))."""
         from .proposals import SOURCES, check_proposal
 
         p = item.proposal
@@ -455,7 +459,13 @@ class Door:
                     f"{p.object_kind}.{p.member} ({p.access}) is not verified in the registry"
                 )
             return problems
-        return problems + check_proposal(p, self.registry, item.slot, self.defaults)
+        return problems + check_proposal(
+            p,
+            self.registry,
+            item.slot,
+            self.defaults,
+            call_id=item.call_id if item.by else call_id,
+        )
 
     # -- the logs ---------------------------------------------------------------------
     def _append(self, name: str, record: Mapping[str, Any]) -> None:
@@ -621,7 +631,7 @@ class Door:
         self._no_open_block("a write")
         result = DoorResult()
         passed: list[tuple[DoorItem, int]] = []
-        checked = [(item, self.problems(item)) for item in items]
+        checked = [(item, self.problems(item, call_id)) for item in items]
         # a member written with the solver free (SOLVER_FREE) goes after the held ones;
         # the write-log lines and their seq keep the order of the writes
         clean = [n for n, (_, problems) in enumerate(checked) if not problems]
