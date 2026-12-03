@@ -107,7 +107,9 @@ Flags:
   --drawing-to-builder, --web
                        development only: the open-book switches, passed to loop; either
                        one makes the book "open" (run_case_command.json, key "book");
-                       --drawing-to-builder needs --agents on (the builder), as loop does
+                       each needs --agents on, as loop does: --drawing-to-builder for the
+                       builder, --web for the builder's plan and values calls (loop's web
+                       step, B-S1's 41e88dd)
   --web-block-case     with --web, and only with it: the case part of the web block list
                        (amendment 22, 22.6; format s2s-web-block-1), such as the file
                        web_block.txt of a development case's folder. Before any stage the
@@ -1855,6 +1857,11 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
         raise Refused("--web needs --web-block-case PATH, the case part of the web block list (amendment 22, 22.6)")
     if args.web_block_case is not None and not args.web:
         raise Refused("--web-block-case is the case part of the web block list: it goes with --web only")
+    if args.web and args.agents != "on":
+        # stage loop refuses it too (B-S1's 41e88dd, row WEB), but only after the fork, basis
+        # and d0; its other refusal, --web outside stage loop, cannot be met: --web goes to the
+        # loop child only, which runs with --stage loop
+        raise Refused("--web needs --agents on (the builder's plan and values calls)")
     for name in ("image", "workbook", "answers", "source_sheet", "reactions", "variables", "web_block_case"):
         path = getattr(args, name)
         if path is None:

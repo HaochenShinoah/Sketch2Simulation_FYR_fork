@@ -2185,6 +2185,25 @@ def test_web_needs_its_case_part_and_the_case_part_needs_web(tmp_path, capsys):
     assert not setup.run.exists()
 
 
+@pytest.mark.parametrize("agents", [("--agents", "off"), ()])
+def test_web_is_refused_without_the_agents_before_any_stage(tmp_path, capsys, agents):
+    """Stage loop refuses --web without --agents on (B-S1's 41e88dd, row WEB: its web step is
+    the builder's plan and values calls); the chain refuses it at its free checks, before the
+    fork and before the reader of the two parts, and not hours later at stage loop. (Its other
+    refusal, --web outside stage loop, cannot be met: the chain gives --web to its loop child
+    only, which runs with --stage loop.)"""
+    setup = Setup(tmp_path)
+    part = str(setup.case_part())
+    assert setup.main("--web", "--web-block-case", part, *agents) == run_case.EXIT["refused"]
+    assert "refused: --web needs --agents on (the builder's plan and values calls)" in capsys.readouterr().err
+    assert not setup.run.exists()
+    assert setup.main("--web", "--web-block-case", part, agents=True) == 0
+    loop = setup.argv_of("loop")
+    assert loop[loop.index("--stage") + 1] == "loop"
+    assert loop[loop.index("--agents") + 1] == "on"
+    assert "--web" in loop
+
+
 @pytest.mark.parametrize(("lines", "line"), [
     (["press.example.net", "made-up words of a title"], 3),
     (["none", "press.example.net"], 2),
