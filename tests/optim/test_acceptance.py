@@ -629,14 +629,23 @@ def gate_record(status="ok", label=None, balance=1e-7):
 
 class StandInReader:
     """The checker's HYSYS side, given: two readings (before, after the reopen), the gate
-    records by pin, and the weights."""
+    records by pin, the weights, and (R6 (b)) the columns whose own flowsheet holds each
+    claimed energy stream beyond the D0 record's set (``found``; None: each in the first
+    column of the D0 record)."""
 
-    def __init__(self, *, before=None, after=None, weights=WEIGHTS, pin_gate=None, reopen_error=None):
+    def __init__(self, *, before=None, after=None, weights=WEIGHTS, pin_gate=None, reopen_error=None, found=None):
         self.before = before or good_reading()
         self.after = after if after is not None else copy.deepcopy(self.before)
         self.weights, self.pin_gate, self.reopen_error = weights, pin_gate, reopen_error
         self.reads, self.gates, self.saved, self.gate_inputs = 0, [], [], []
         self.benchmark_reads: list[bool] = []
+        self.found, self.energy_asked = found, []
+
+    def column_energy(self, places, names):
+        self.energy_asked.append(list(names))
+        if self.found is None:
+            return {name: [places.columns[0].name] for name in names}
+        return {name: list(self.found.get(name, ())) for name in names}
 
     def read(self, places, *, benchmark_reads=True):
         self.reads += 1
@@ -1532,3 +1541,209 @@ def test_a_column_or_a_recycle_that_the_case_lacks_reads_as_absent(monkeypatch):
     p = places()
     assert not ac.line_b1(reading, p).passed and not ac.line_b2(reading, p).passed
     assert "'Column' is not in the case" in ac.line_b3(reading, p).detail
+
+
+# -- R6: the claim's energy streams and extra reads against the D0 record -------------------------
+# (amendment 23, 23.1, point 3: Haochen's point 3 of 3 Dec, about 00:01, the outside reviewer's
+# R6; the three rules as the advising session ruled them at about 00:30, 23.11, item 3;
+# ACCEPTANCE.md, section 4, point 3)
+
+
+def d0_as_stage_d0_writes_it():
+    """The D0 record as stage D0 writes it: the column's operation names no condenser or
+    reboiler energy stream, because D0 runs before the column is built (23.11, item 3)."""
+    d0 = copy.deepcopy(D0)
+    d0["structure_operations"]["Column"]["energy"] = []
+    return d0
+
+
+def energy_lines(problems):
+    return [p for p in problems if p.startswith("energy streams:")]
+
+
+def test_r6_a_the_main_flowsheets_energy_streams_are_the_d0_records_set():
+    """Rule (a): a main-flowsheet energy stream of the D0 record that the claim leaves out
+    is gate_inputs_mismatch. Failing first: the checker compared no energy stream, so the
+    claim passed and the gate never read that stream."""
+    left_out = ac.claim_problems(claim(energy_streams=["Q-pump", "Q-c", "Q-r"]), places())
+    assert left_out == ["energy streams: the claim leaves out ['Q-heat'] of the D0 record"], left_out
+    result = verdict(problems=left_out)
+    assert result["accepted"] is False and result["reasons"] == ["gate_inputs_mismatch"]
+    assert ac.claim_problems(claim(), places()) == []
+
+
+def test_r6_b_beyond_the_set_at_most_two_names_for_each_column_and_none_without_a_column():
+    """Rule (b), its count (no HYSYS): beyond the main flowsheet's set, at most two names
+    for each column of the D0 record (a column's condenser and reboiler, which stage D0
+    cannot name), and none when the D0 record has no column; which column holds each name
+    is shown by the read (the next tests). Failing first: no count."""
+    p = ac.places_from(d0_as_stage_d0_writes_it(), VIEW, ANSWERS)
+    assert p.energy_streams == ("Q-heat", "Q-pump") and len(p.columns) == 1
+    assert ac.claim_problems(claim(), p) == []  # Q-c and Q-r: the one column's two
+    three = claim(energy_streams=["Q-pump", "Q-heat", "Q-c", "Q-r", "Q-x"])
+    assert energy_lines(ac.claim_problems(three, p)) == [
+        "energy streams: the claim names ['Q-c', 'Q-r', 'Q-x'] beyond the D0 record's set, "
+        "more than two for each of its 1 column(s)"
+    ]
+    no_column = d0_as_stage_d0_writes_it()
+    no_column["columns"] = {}
+    q = ac.places_from(no_column, VIEW, ANSWERS)
+    assert energy_lines(ac.claim_problems(claim(), q)) == [
+        "energy streams: the claim names ['Q-c', 'Q-r'], which no operation of the D0 record "
+        "holds, and the D0 record has no column"
+    ]
+    assert energy_lines(ac.claim_problems(claim(energy_streams=["Q-pump", "Q-heat"]), q)) == []
+
+
+def test_r6_b_each_name_beyond_the_set_is_in_one_columns_own_flowsheet_two_at_most():
+    """Rule (b), after the read: each name beyond the set must be in exactly one column's
+    own flowsheet, and no column may hold a third. Failing first: no such check."""
+    assert ac.column_energy_problems({"Q-c": ["Column"], "Q-r": ["Column"]}) == []
+    assert ac.column_energy_problems({"Q-c": ["C1"], "Q-r": ["C1"], "Q-c2": ["C2"], "Q-r2": ["C2"]}) == []
+    assert ac.column_energy_problems({"Q-c": ["Column"], "Q-x": []}) == [
+        "energy streams: the read finds ['Q-x'] in no column's flowsheet"
+    ]
+    assert ac.column_energy_problems({"Q-c": ["C1", "C2"]}) == [
+        "energy streams: the read finds {'Q-c': ['C1', 'C2']} in more than one column's flowsheet"
+    ]
+    assert ac.column_energy_problems({"Q-a": ["C1"], "Q-b": ["C1"], "Q-c": ["C1"], "Q-d": ["C2"]}) == [
+        "energy streams: the read finds ['Q-a', 'Q-b', 'Q-c'] in the flowsheet of column 'C1', more than two"
+    ]
+    result = verdict(problems=ac.column_energy_problems({"Q-x": []}))
+    assert result["accepted"] is False and result["reasons"] == ["gate_inputs_mismatch"]
+
+
+class FakeColumnSession(FakeWeightSession):
+    """``case.Flowsheet.Operations.Item(column).ColumnFlowsheet.EnergyStreams.Item(name)``,
+    as the lookup reaches a column's energy stream: ``held`` gives each column's energy
+    streams; a name that a column's flowsheet lacks, and a column that the case lacks, are
+    refused as HYSYS refuses a name it lacks (a plain COM error); ``errors`` gives the
+    error that ``Item`` raises for a name."""
+
+    def __init__(self, held, *, errors=None):
+        import types
+
+        super().__init__(dict(WEIGHTS))
+        self.held, self.errors, self.asked_energy = dict(held), dict(errors or {}), []
+        self.case.Flowsheet = types.SimpleNamespace(Operations=types.SimpleNamespace(Item=self._operation))
+
+    def _operation(self, name):
+        import types
+
+        if name not in self.held:
+            raise fake.FakeComError(fake.E_INVALIDARG)
+        streams = types.SimpleNamespace(Item=lambda energy: self._energy(name, energy))
+        return types.SimpleNamespace(ColumnFlowsheet=types.SimpleNamespace(EnergyStreams=streams))
+
+    def _energy(self, column, name):
+        assert self.inside, "a column flowsheet read outside the session's deadline"
+        self.asked_energy.append((column, name))
+        if name in self.errors:
+            raise self.errors[name]
+        if name not in self.held[column]:
+            raise fake.FakeComError(fake.E_INVALIDARG)
+        return ("energy stream", column, name)
+
+
+def two_columns():
+    p = places()
+    return dataclasses.replace(
+        p, columns=(p.columns[0], dataclasses.replace(p.columns[0], unit_id="C-2", name="Column2"))
+    )
+
+
+def test_r6_b_the_live_reader_reads_each_columns_flowsheet_and_the_gate_reaches_each_name_there():
+    """Rule (b), the read: for each name beyond the set, the columns whose own flowsheet
+    holds it, through the verified member ``column_flowsheet.EnergyStreams.Item`` inside
+    the session's deadline; a name that a flowsheet lacks, and a column that the case
+    lacks, are "not there"; afterwards the lookup reaches each name found in one column
+    through that column, as the gate reads it. Failing first: no such read."""
+    assert ("column_flowsheet", "EnergyStreams.Item", "get") in ac.READ_MEMBERS
+    two = two_columns()
+    names = ["Q-cond", "Q-reb", "Q-cond2", "Q-x"]
+    session = FakeColumnSession({"Column": ("Q-cond", "Q-reb"), "Column2": ("Q-cond2",)})
+    reader = ac.LiveReader(session, two, ac.lookup_plan_for(two, names), read_s=5.0)
+    found = reader.column_energy(two, names)
+    assert found == {"Q-cond": ["Column"], "Q-reb": ["Column"], "Q-cond2": ["Column2"], "Q-x": []}
+    assert session.deadlines == [5.0]
+    assert ac.column_energy_problems(found) == ["energy streams: the read finds ['Q-x'] in no column's flowsheet"]
+    with session.deadline(1.0):
+        assert reader.lookup("energy_stream", "Q-cond2") == ("energy stream", "Column2", "Q-cond2")
+        assert reader.lookup("energy_stream", "Q-reb") == ("energy stream", "Column", "Q-reb")
+    lacking = FakeColumnSession({"Column": ("Q-cond", "Q-reb")})  # the case lacks Column2: B1 fails on it
+    reader = ac.LiveReader(lacking, two, ac.lookup_plan_for(two, []), read_s=5.0)
+    assert reader.column_energy(two, ["Q-cond"]) == {"Q-cond": ["Column"]}
+    assert lacking.asked_energy == [("Column", "Q-cond")]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [fake.FakeComError(fake.RPC_S_CALL_FAILED), AttributeError("EnergyStreams.Item")],
+    ids=["lost", "attribute"],
+)
+def test_r6_b_a_lost_server_at_the_column_read_ends_the_check_with_no_verdict(error):
+    session = FakeColumnSession({"Column": ("Q-cond",)}, errors={"Q-reb": error})
+    reader = ac.LiveReader(session, places(), ac.lookup_plan_for(places(), []), read_s=5.0)
+    with pytest.raises(type(error)):
+        reader.column_energy(places(), ["Q-cond", "Q-reb"])
+    assert session.asked_energy == [("Column", "Q-cond"), ("Column", "Q-reb")]
+
+
+def test_r6_b_one_check_reads_the_column_and_a_name_it_lacks_is_a_mismatch_with_no_gate(tmp_path):
+    """Rule (b) through one check: the D0 record names no condenser or reboiler; the
+    claim's two names beyond its set are read in the one column's flowsheet before any
+    gate; a name the read does not find there is gate_inputs_mismatch (13), its gates
+    recorded as not run (amendment 21A, 21A.6, R7). Failing first: the check read no
+    column flowsheet and accepted the claim."""
+
+    def check_with(found, folder):
+        folder.mkdir(parents=True, exist_ok=True)
+        run, answers = chain_folder(folder)
+        write(run / "d0" / "20261202T000000Z-d" / "d0_record.json", d0_as_stage_d0_writes_it())
+        reader = StandInReader(found=found)
+        out = run / "accept" / "20261203T030000Z-r"
+        code = ac.run_check(
+            inputs=ac.find_inputs(run, answers), reader=reader, out_dir=out,
+            run_id=out.name, bench=False, code_commit=None, echo=lambda line: None,
+        )
+        return code, json.loads((out / "acceptance.json").read_text(encoding="utf-8")), reader
+
+    code, record, reader = check_with({"Q-c": ["Column"], "Q-r": ["Column"]}, tmp_path / "found")
+    assert code == ac.EXIT_ACCEPTED and record["inputs"]["inputs_check"] == "ok"
+    assert reader.energy_asked == [["Q-c", "Q-r"]] and len(reader.gates) == 2
+    code, record, reader = check_with({"Q-c": ["Column"]}, tmp_path / "lacking")
+    assert code == ac.EXIT_NOT_ACCEPTED and record["accepted"] is False and reader.gates == []
+    assert record["inputs"]["inputs_check"] == ["energy streams: the read finds ['Q-r'] in no column's flowsheet"]
+
+
+def test_r6_c_the_claims_extra_reads_are_the_d0_records_read_terms():
+    """Rule (c): the claim's extra reads are the D0 record's read terms (each ``read``,
+    ``total``, ``parts`` item and relative ``tolerance.of`` of the invariants of
+    ``completion.substitute_units`` and ``completion.add_outlets``, each once), compared by
+    object, name, member, unit and components. Failing first: no comparison."""
+    read = {"object": "operation", "name": "Heater", "member": "DutyValue", "unit": "kW"}
+    d0 = copy.deepcopy(D0)
+    d0["completion"] = {"substitute_units": [{"invariant": [{"kind": "read", "read": read}]}]}
+    found = ac.places_from(d0, VIEW, ANSWERS)
+    missing = ac.claim_problems(claim(), found)
+    assert len(missing) == 1 and missing[0].startswith("extra reads:"), missing
+    assert ac.claim_problems(claim(extra_reads=[read]), found) == []
+    beyond = ac.claim_problems(claim(extra_reads=[read]), places())
+    assert len(beyond) == 1 and beyond[0].startswith("extra reads:"), beyond
+    other_unit = ac.claim_problems(claim(extra_reads=[dict(read, unit="MW")]), found)
+    assert len(other_unit) == 1 and other_unit[0].startswith("extra reads:"), other_unit
+    term = {
+        "total": dict(read, name="Total"),
+        "parts": [dict(read, name="Part"), read],
+        "tolerance": {"rule": "relative", "of": dict(read, name="Scale")},
+    }
+    d0["completion"] = {
+        "substitute_units": [{"invariant": [term, {"read": read}]}],
+        "add_outlets": [{"invariant": [{"read": dict(read, name="Outlet", components=["Comp-A"])}]}],
+    }
+    assert [(r[1], r[4]) for r in ac.d0_reads(d0)] == [
+        ("Total", None), ("Part", None), ("Heater", None), ("Scale", None), ("Outlet", ("Comp-A",))
+    ]
+    absolute = dict(term, tolerance={"rule": "absolute", "of": dict(read, name="Scale")})
+    d0["completion"] = {"substitute_units": [{"invariant": [absolute]}]}
+    assert [r[1] for r in ac.d0_reads(d0)] == ["Total", "Part", "Heater"]

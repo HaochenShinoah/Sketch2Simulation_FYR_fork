@@ -130,6 +130,32 @@ def test_column_energy_streams_need_a_column():
         bl.case_lookup(Session(), {"stream": frozenset()})
 
 
+def test_a_column_energy_stream_with_its_own_column_is_reached_through_that_column():
+    """Amendment 23, 23.11, item 3, R6 (b): the checker's plan after its read of each
+    column's flowsheet names each column energy stream's own column (``energy_columns``),
+    so that with several columns each is reached through its own; a column energy stream
+    with neither its own column nor ``column`` is refused before any read. Failing first:
+    the plan had no such field."""
+    session = Session()
+    own_energy = Node("col2.ColumnFlowsheet.EnergyStreams", items={"Q-top2": Node("column2-energy:Q-top2")})
+    second = Node("op:COL2", {"ColumnFlowsheet": Node("col2.ColumnFlowsheet", {"EnergyStreams": own_energy})})
+    session.case.Flowsheet.Operations._items["COL2"] = second
+    names = dict(plan().lookup_names)
+    names.update(
+        energy_stream=frozenset({"Q-unit", "Q-top", "Q-top2"}),
+        column_energy_stream=frozenset({"Q-top", "Q-top2"}),
+        column_flowsheet=frozenset({"COL", "COL2"}),
+    )
+    both = pb.LookupPlan(lookup_names=names, column=None, energy_columns={"Q-top": "COL", "Q-top2": "COL2"})
+    lookup = bl.case_lookup(session, both)
+    assert lookup("energy_stream", "Q-top").path == "column-energy:Q-top"
+    assert lookup("energy_stream", "Q-top2").path == "column2-energy:Q-top2"
+    assert lookup("energy_stream", "Q-unit").path == "energy:Q-unit"
+    one = pb.LookupPlan(lookup_names=names, column=None, energy_columns={"Q-top": "COL"})
+    with pytest.raises(ValueError, match="names no column"):
+        bl.case_lookup(session, one)
+
+
 def test_every_step_is_a_verified_registry_entry():
     registry = load_registry()
     assert all(registry.is_verified(*member) for member in bl.REGISTRY_MEMBERS)
