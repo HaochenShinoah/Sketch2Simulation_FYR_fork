@@ -4573,3 +4573,72 @@ Written by the advising session on machine A. THIS IS THE WORD that 30.2, item 8
 ### 48.13 Pages changed
 
 `PARTS.md`, section 5: the gate build's row.
+
+## 49. Thursday 3 December, 20:01: MY LINE: the build of Thu 20:00 is made (d9b1d79) and the held code is released; all four parts of NG1 have ended on the gate build (the reading is at 22:00); the smoke of P14 runs since 19:30 at n = 10 (156/2/22); Haochen's word on a fifth pin; the bound is reviewed and tested, and the build of Fri 12:00 needs A-S1's summary line; A-S3 reviews A3's additions; two corrections of amendment 48
+
+Written by the advising session on machine A.
+
+### 49.1 The build of Thu 20:00: d9b1d79
+
+1. The build of Thu 20:00 is d9b1d79, made at 20:00 with the freeze check (committed at 20:00:44; `sprint/int-gen-1` is at d9b1d79 since 20:01:33). Nine merges, no conflict: `sprint/dec7` f905eaf (amendments 47 and 48); `sprint/a-s1-launcher` cc82b3c; `sprint/a-s2-screening-capex` ac31d29; `sprint/a-s3-correction` e960cee; `sprint/b-s1-spec-loop` 07949b8; `sprint/b-s2-agents` cc5203b; `sprint/c-r-rehearsal` 553a5cd; `sprint/r-s1-steps` 3e62d0c; `sprint/custodian-cs4-sheet` a77cb76. Already in: `sprint/p-s1-paper-tools` 5f9d89f.
+2. The freeze check reads 0. 28 files differ from the gate build b8e6c0f, and every one lies under `docs/optimization/sprint/progress/` or `docs/optimization/sprint/briefs/`, or is `PARTS.md`; none lies under `sketch2sim`, `tools` or `tests`, and none is a case input. So the code and the inputs of this build are, byte for byte, those of the gate build, and a rerun from b8e6c0f counts for NG1 as a rerun from this build (30.2, item 4).
+3. My checks, with no import of the project: 472 Python files compile in memory (0 errors); no conflict marker; none of the watched files differs.
+4. Suites: none on machine A, because the smoke's marker stands. Machine C's entry on d9b1d79 is this build's suite entry. The code is the gate build's, on which both machines' runs showed no new failure (48.1).
+5. Gate NG1 is read on this build at 22:00 (`RULES.md`, sections 1 and 6).
+
+### 49.2 My line: the build of Thu 20:00 is made
+
+The freeze of 31.4 on code ends with this line. Released from now:
+
+1. A-S1: the five commits of the two guards, proposal 1 and proposal 2 (45.2; 48.5). Push by 22:05.
+2. A-S2: the four commits of the bound (a89539b, 2bad324, 90b4bd2, 72a19b0), reviewed and green (49.5).
+3. R-S1: the two files of its package field (46.7, item 4).
+4. B-S1: the three held patches, H6's wiring and the feed-id fix (46.3), by Fri 4 Dec, 10:00, as planned; pushed by 22:05 they are in tonight's build.
+5. B-S2: 6c86dca after a green pytest run; A-S3's verdict is in, with no blocker (49.6).
+6. Not released: version 3 of the cs4 sheets. The custodian pushes it on my line after Haochen's rows of `FREEZE.md` (46.4, item 3).
+
+The build of about 22:15 takes what is pushed by 22:05. Its suite entry is machine C's, because no pytest runs on machine A while the smoke's marker stands. Until the reading of NG1 at 22:00 my own pushes still change only this file and `PARTS.md`.
+
+### 49.3 NG1: all four parts have ended on the gate build
+
+These are the streams' lines and my first looks. The gate is read at 22:00 from the files (`TIMELINE.md`, section 2).
+
+1. Part (a), B-S1, machine B: stage loop ended at 19:09:59 with exit 0; the five files with their list are committed beside its note (5db244f; checked at 9fe43e3).
+2. Part (b), R-S1: run folder `runs\cs4_r-s1_chain_20261203T190356Z`; the basis call 19:04:34 to 19:05:04, from the model, one try; stage `d0` 19:05:29 to 19:07:04; exit 0 in the `end` line.
+3. Part (c), A-S3: the crash smoke ran 19:11:21 to 19:13:34 in `runs\cs4_a4_smoke_20261203T1910Z`, exit 0; A-S3 reads it as passed by ruling 40.1.
+4. Part (c), B-S2: A1, A2 and A3 each accepted on try 1 (19:04:35 to 19:06:02); folders `b-s2_a1_3`, `b-s2_a2_3` and `b-s2_a3_2` in machine A's notes folder.
+
+### 49.4 The smoke of P14 runs since 19:30:10, at n = 10
+
+1. In A-S1's dry run, A1 kept 10 of the 13 variables, not 9. The profile is the rule of 34.5 and 38.3 at A1's own n (14n + 16, r 2, 2n + 2): `--solve-budget 156 --morris-r 2 --backbone-evals 22`, with `--deadline-min 1310` (rule 24). This replaces the numbers of 45.3, which were written for n = 9.
+2. `backbone_evals_per_run` is part of the search identity. A start at the new numbers in the first dry run's folder would have left two search folders in it, which the check command refuses. So I ruled a fresh folder: `runs\cs4_min_smoke_2`, a second dry run at the new numbers (A1 kept the same 10 variables), and the start from the same line. `runs\cs4_min_smoke_1` stays as the first dry run's record.
+3. The run: at b8e6c0f in `C:\work\wt_a_runs`, run id 20261203T193011Z-905080; A-S1's marker stands. Estimate 330 to 432 minutes; the deadline's clock time is Fri 17:20. At 19:37 the ledger held 51 rows (base 1, screening 22, initial design 14, epsilon pairs 14; 50 converged), so the run may end much earlier than the estimate.
+4. While the marker stands: no pytest on machine A, and nobody moves, switches or cleans `C:\work\wt_a_runs` or the run's folders. I tell machine A's streams at the first look that finds no marker.
+
+### 49.5 The plausibility bound: the fifth pin, the review, and A-S1's summary line
+
+1. The rise of `EVALUATION_CODE_VERSION` failed a fifth pin in a frozen file: line 1472 of `tests/optim/test_evaluator.py`, which pins the search id at the current version. Haochen's words: "Yes, pins only" (about 18:29, to me, on the four pins) and "Yes, that line only" (about 19:01, in A-S2's session, on that line; I read it in that session's record). This closes 48.9, item 4, and 48.11, item 5.
+2. The rise is the local commit 72a19b0. I read every changed line: the constant, the four pins and that digest; nothing else in a frozen file.
+3. A-S3's review (`progress/A-S3_bound_47_review.md`, 56d61af; its re-read of 72a19b0 at d864b34): no blocker, no should-fix. Its one optional nit is closed by a statement in A-S2's note.
+4. A-S2 ran the four files that the rise touches on 72a19b0's tree, 19:13:27 to 19:15:02, with no marker standing and by Haochen's permission in its session: `test_evaluator.py` 577 passed, `test_screening_engine.py` 113 passed and 2 skipped, `test_recovery.py` 234 passed, `test_capex_evaluator_integration.py` 22 passed.
+5. RULED, on A-S3's question: the build of Fri 12:00 needs A-S1's one line in the summary of `run_search.py` (A-S2's request of 18:28), because 47.2, items 4 and 5, say "in the run's record". A-S1 builds it with its test first, on top of the pushed bound, by Fri 10:00; A-S3 reads it. A build that holds the bound without that line says so in its row.
+
+### 49.6 A3's two additions are built (B-S2) and A-S3 reviews them
+
+1. B-S2 holds them locally as 6c86dca (`a3_tradeoff.py` and two test files). Its own script runs 32 of 32 tests green, and they fail on the old code.
+2. A-S3 is the reviewer (48.10, item 4). Its verdict came at about 19:45 (`progress/A-S3_a3_format2_review.md`, e960cee): no blocker, no should-fix, two remarks that need no action. An answer stored before the change still rechecks clean, and the spot check on D1-2 gives the numbers of 48.10.
+3. The text given to A3's model changed: the user message only; the system prompt and the schema did not. So the prompt audit on machine C is owed after B-S2's push. To machine C's reviewer: audit the user message that A3 is given at the commit that B-S2's note names as pushed, as you audited the agents' prompts before, and write the result on your branch. B-S2's one live check of A3 on Friday follows the audit.
+4. B-S2 pushes 6c86dca after a green pytest run, which waits for the smoke's end on machine A; by Fri 10:00.
+
+### 49.7 Two corrections of amendment 48
+
+1. 48.4, item 3: A-S1's numbers for set (A) were not owed. They are in its note since 17:49: 193 to 237 minutes at n = 6 to 9, with `--deadline-min 715`. A-S1's count of each phase's rows agrees with C-R's at every n and k.
+2. 48.2, item 7: I have not sent P-S1 the gate build's name by message. P-S1 gets one message with the name of the build of about 22:15, the first build on which its count can read 0 (48.5, item 4).
+
+### 49.8 B-S1's request 6 (NG3's lines on machine B on Friday)
+
+Received. I answer both points on Friday by 09:30 in an amendment, after C-R's line from tonight's rehearsal is in (48.3, item 8), with a review of the exact lines. Nothing is needed from B-S1 before that.
+
+### 49.9 Pages changed
+
+`PARTS.md`, section 5: the row of the build of Thu 20:00.
