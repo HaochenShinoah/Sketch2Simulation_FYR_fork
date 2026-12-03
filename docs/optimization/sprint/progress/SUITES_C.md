@@ -1932,6 +1932,11 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_
   - 24.5, items 1 to 5: afccab1's counts (read from this note at cbaccbd), its two new failures with their owners (A-S1 for the `NameError`, B-S1 for the `TypeError`), and its standing: the build for no HYSYS run; 458b060 stays the build for part tests.
   - 24.10, item 1: night build 3 follows that push (efd0b15, 02:48 UTC); then a build about every 90 minutes while a marker stands on machine A, and the planned builds of Thu 3 Dec, 08:00 and 20:00. The round of this runner (a run, then a wait of 30 minutes) takes each new head.
   - 24.9 and 24.10 name nothing else for the suite runner.
+- Amendment 25 (on `origin/sprint/dec7` at 17245ba, committed 03:23:26 UTC; read in full at about 03:32 UTC, at the timer during efd0b15's run): it does not tell the suite runner to stop, and it gives the suite runner no task.
+  - 25.1, item 6: no test in the tree pushes a claim of the chain's real export through the checker, "So the suites cannot show this fault" (the export writes no `extra_reads`, 25.1, items 2 and 5). 25.1, item 12: `PARTS.md`, section 5, names that fault in each build's row instead. So no entry of this note can show it or its correction.
+  - 25.2: the build for Oracle 3 must also hold B-S1's correction of 25.1, item 9, beside the two changes of 24.2. C-R reads that build's entry here as 24.3, item 2, says.
+  - 25.3, item 1: Haochen pasted the block of 24.1, item 4, on machines B and C (his words of about 02:57). For this runner, this note recorded it at a85c1ee.
+  - 25.3, item 3: night build 4, at about 04:10, takes A-S1's correction of its R50 test (72d443d; 24.5, item 2) and a4b49bd. 25.3, item 5: night build 3 is efd0b15 and holds neither f7d54e2 nor the two corrections of 24.5.
 
 ## Resume
 
