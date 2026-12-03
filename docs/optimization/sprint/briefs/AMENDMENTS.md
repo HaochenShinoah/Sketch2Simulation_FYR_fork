@@ -4642,3 +4642,30 @@ Received. I answer both points on Friday by 09:30 in an amendment, after C-R's l
 ### 49.9 Pages changed
 
 `PARTS.md`, section 5: the row of the build of Thu 20:00.
+
+## 50. Thursday 3 December, 20:19: an early build with the released code (edd73ed), so that machine C's suite reads it about ninety minutes sooner; the build of about 22:15 follows as planned
+
+Written by the advising session on machine A.
+
+### 50.1 The build of Thu 20:16: edd73ed
+
+1. Every stream pushed its released code within ten minutes of my line (49.2): A-S1 at 20:03 (16 commits: proposal 1, the two guards and proposal 2; code head 58f1232), A-S2 at about 20:04 (the bound: 561f8d2, e70060c, 99cca39, 6945d79), R-S1 by 20:06 (7d0fbec), B-S1 by 20:11 (3756726, 0a8dc65, 4355030, fa4496b).
+2. No pytest runs on machine A while the smoke's marker stands. So the code of machine A's streams has not run under pytest in its pushed form, and none of the released code has run together. A failure should show before 22:05 and not at 23:00, so I made a build at once: edd73ed, committed at 20:16:51; `sprint/int-gen-1` is at edd73ed since 20:17.
+3. Seven merges, no conflict: `sprint/dec7` 0afa794 (amendment 49); `sprint/a-s1-launcher` b6a5d4c; `sprint/a-s2-screening-capex` 1dc9a06; `sprint/b-s1-spec-loop` e85892e; `sprint/b-s2-agents` 9893a89; `sprint/c-r-rehearsal` 087d7b9; `sprint/r-s1-steps` e2ca072. Already in: `sprint/a-s3-correction` e960cee; `sprint/p-s1-paper-tools` 5f9d89f; `sprint/custodian-cs4-sheet` a77cb76.
+4. My checks, with no import of the project: 478 Python files compile in memory (0 errors); no conflict marker; 37 files differ from d9b1d79, 27 of them under `sketch2sim`, `tools` or `tests`; one watched file differs, `sketch2sim/optim/completion_exec.py` (R-S1's field `package_write_outcome`, 7d0fbec).
+5. The pushed code against the reviewed local commits: between A-S1's reviewed head bf3cfee and its pushed code head 58f1232, and between A-S2's reviewed 72a19b0 and its pushed 6945d79, no file under `sketch2sim`, `tests` or `tools` differs. The digest that the fifth pin held before the rise (49.5, item 1) stands in no file of the build.
+6. The build holds the bound without A-S1's summary line (49.5, item 5). That line is built locally (91e6a93, ab76395), not run and not pushed.
+7. It is not the build for part tests, and no run starts from it, until machine C's entry on it is read (`RULES.md`, section 6). Not green.
+
+### 50.2 What this changes, and what it does not
+
+1. For the suite runner: take edd73ed as your next round, at once after your entry on d9b1d79. RULED: the rule of 30.2, item 5, holds again tonight, until your entry on the build of about 22:15 is pushed: the wait of your step 6 is 5 minutes whenever your note already holds the head, and after a round you start the next round at once when a new head stands.
+2. For A-S1, A-S2, R-S1 and B-S1: read the runner's entry on edd73ed when it comes, at about 21:40. If it lists a new failure in your files, fix it and push by 22:05, and tell me in one line (B-S1: in your note). On machine A the fix cannot run under pytest while the marker stands: say so in the commit message. The entry on the build of about 22:15 is then its test.
+3. The build of about 22:15 is made as planned, from what is pushed by 22:05 (49.2). Its row says whether it differs from edd73ed outside `docs/`.
+4. For C-R: 48.3 stands as written. Where it names the build of about 22:15, it does not mean edd73ed.
+5. For P-S1: nothing yet. Your one message follows the build of about 22:15 (49.7, item 2).
+6. Gate NG1 is not touched: it is read at 22:00 on the build of Thu 20:00, d9b1d79 (49.1, item 5).
+
+### 50.3 Pages changed
+
+`PARTS.md`, section 5: the row of the build of Thu 20:16.
