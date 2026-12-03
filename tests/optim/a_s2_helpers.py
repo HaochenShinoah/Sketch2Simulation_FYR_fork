@@ -16,7 +16,7 @@ from pathlib import Path
 
 from sketch2sim.optim.settings import load_settings
 
-from .conftest import FIXED_NOW, fill_run
+from .conftest import FIXED_NOW, WorkbookEditor, fill_run
 
 ROOT = Path(__file__).resolve().parents[2]
 BENCH_WORKBOOK = ROOT / "tools" / "bench" / "cs4_settings" / "optim_settings.xlsx"
@@ -25,12 +25,24 @@ byte for byte, with the rows written for cs4. The stand-ins of these tests price
 from its rows, so they do not change when the shipped template becomes the general one."""
 
 
-def loaded_template(folder: Path, source: Path = BENCH_WORKBOOK) -> dict:
+def loaded_template(
+    folder: Path,
+    source: Path = BENCH_WORKBOOK,
+    *,
+    run: dict | None = None,
+    rows: dict[str, list[dict]] | None = None,
+) -> dict:
     """A settings workbook (the bench workbook by default) with a named run, loaded
-    through C0 (its ``data``)."""
+    through C0 (its ``data``). ``run`` replaces run inputs of ``conftest.CS4_RUN`` and
+    ``rows`` appends rows to named tables, both in the copy in ``folder`` only."""
     path = folder / "optim_settings.xlsx"
     shutil.copyfile(source, path)
-    fill_run(path)
+    fill_run(path, **(run or {}))
+    if rows:
+        with WorkbookEditor(path) as book:
+            for table, values in rows.items():
+                for row in values:
+                    book.add_row(table, row)
     return load_settings(path, now=FIXED_NOW).data
 
 
