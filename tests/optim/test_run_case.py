@@ -2374,9 +2374,10 @@ def test_the_open_book_audit_stands_after_the_audit(tmp_path):
 
 def test_a_search_only_command_adds_its_entries_to_the_attempt_s(tmp_path):
     """--search-only: the attempt's record is kept as attempt_use_beside_limits.json; the
-    new record holds the attempt's entries, then the search (beside the whole --deadline-min,
-    as the search of a finished attempt is not cut to the stage's cap), the audit and the
-    command's own minutes, "chain_search_only"."""
+    new record holds the attempt's entries, each "what" marked "attempt " (P-S1's request of
+    3 December, about 08:28 UTC: no "what" stands twice in one run folder's record), then the
+    search (beside the whole --deadline-min, as the search of a finished attempt is not cut
+    to the stage's cap), the audit and the command's own minutes, "chain_search_only"."""
     setup = _attempt(tmp_path)
     attempt = (setup.run / "use_beside_limits.json").read_bytes()
     whats = [use["what"] for use in json.loads(attempt)]
@@ -2384,8 +2385,10 @@ def test_a_search_only_command_adds_its_entries_to_the_attempt_s(tmp_path):
     assert _search_only(setup) == 0
     assert (setup.run / "attempt_use_beside_limits.json").read_bytes() == attempt
     uses = _uses(setup)
-    assert uses[:len(whats)] == json.loads(attempt)
+    assert uses[:len(whats)] == [{**use, "what": "attempt " + use["what"]} for use in json.loads(attempt)]
+    assert [list(use) for use in uses[:len(whats)]] == [["what", "use", "limit", "unit", "given"]] * len(whats)
     assert [use["what"] for use in uses[len(whats):]] == ["search", "audit", "chain_search_only"]
+    assert len({use["what"] for use in uses}) == len(uses)  # "audit" and "attempt audit"
     search = uses[len(whats)]
     assert search["limit"] == 700.0 and 600.0 < search["given"] < 700.0
 
