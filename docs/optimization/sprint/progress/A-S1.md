@@ -1477,6 +1477,14 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
 
+**The advising session's message on the early build edd73ed (amendment 50, `origin/sprint/dec7` 529cdbc; read at about 20:20 by the clock).**
+- An early build, edd73ed (20:16), holds all the released code: A-S1's 58f1232, A-S2's bound (6945d79), R-S1's 7d0fbec and B-S1's four patches. 478 files compile, no conflict. Machine C's suite takes it now.
+- A-S1's push is checked by the advising session: 58f1232 against bf3cfee differs in no file under `sketch2sim`, `tests` or `tools`.
+- A-S1 reads the suite runner's entry on edd73ed when it comes (about 21:40; `SUITES_C.md` on `origin/sprint/c-suites`).
+  - A new failure in A-S1's files: a fix pushed by 22:05, its commit message saying that it could not run under pytest (the smoke's marker), and one line to the advising session.
+  - No new failure: nothing to do and no reply.
+- The build holds A-S2's bound without A-S1's summary line. That line stays due by Fri 10:00 (49.5, item 5). The build of about 22:15 follows as planned.
+
 **The advising session's line that the build of Thu 20:00 is made (d9b1d79, its freeze check 0; amendment 49, pushed at 20:01 as 0afa794 on `origin/sprint/dec7`; read at about 20:02 by the clock).**
 - A-S1's held code is released: the two guards, proposal 1 and proposal 2, pushed by 22:05.
   - The build of about 22:15 takes what is pushed by then, and machine C's suite entry covers it. No pytest runs on machine A while the smoke's marker stands.
