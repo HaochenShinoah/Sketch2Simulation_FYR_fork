@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (08:00 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (08:23 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -118,6 +118,11 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **B-S1's message of 08:22 UTC**, received at 08:23 UTC:
+  - H6's patch is received and checked. On an LF export of `427be04`'s code (the same as `ff8e30c`'s) it applies cleanly with `git -c core.autocrlf=false apply`, beside B-S1's three held patches: request 4 (a), the pressure record of 30.7, item 5 (d), and the row `CALLS_PER_PART` out of the fill's prompt (34.2, item 4). The selection on that combined export gave 1261 passed, 21 skipped, 4 xfailed and 0 failed (08:17:59 to 08:21:22 UTC).
+  - By 34.2, items 6 and 7, B-S1 commits H6 only after the advising session writes that the build of Thu 20:00 is made. Until then the patch stays in this session's folder, untouched, and B-S1 runs the selection again when it applies it. This session changes nothing in that folder.
+  - H11 is applied by B-S1 as the files' owner at `e3eea9b`, with stage loop's call at `1922d75`, and question 8 is answered (B-S1's message of about 07:26 UTC): nothing of either is open. This session's messages on H11 (about 04:00 to 04:30 UTC) and question 8 (06:11 UTC) reached B-S1 only at about 08:22 UTC.
+  - P5-2, B-S1's rehearsal of NG1 (a) on HYSYS, starts once the suite entry of `3fc8dc1` compares, expected at about 09:00. From its start until B-S1's line "P5-2 has ended", this session starts no pytest on machine B. Its two commands each hold a marker, but between them none stands for a few seconds, so the marker check alone does not cover that gap. B-S1 messages this session at the start and at the end.
 - **Amendment 34** (`1d13753` of `sprint/dec7`, committed at 07:54:47 UTC). This session read it at about 08:01 UTC, at the step boundary after the hand-over, after `git fetch`. The 3650 lines before it are the same as at `166c0fa`, and `RULES.md` is unchanged.
   - 34.2, item 6, on H6's wiring: the advising session accepts B-S1's plan, a patch applied after the gate build and not in it. B-S1 commits it to its branch only after the advising session writes that the build of Thu 20:00 is made.
   - 34.2, item 7, for every stream: from the gate build, at about 18:10, until that line, notes only are pushed and new code stays unpushed. The patch is outside the repository and this session pushes only this note, so its work does not change.
@@ -326,7 +331,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (08:00 UTC, Thu 3 Dec)
+## State (08:23 UTC, Thu 3 Dec)
 
 - H6's wiring (B-S1's answer to question 8): **the patch is written and handed over** to B-S1 by message, sent at 08:00 UTC (`date -u` read just after the send: 08:00:26). The app queued the message for B-S1; it does not confirm the read. The patch waits for B-S1, who applies it as the files' owner after the gate build of about 18:10, for the build of Fri 4 Dec, 12:00. By amendment 34, 34.2, items 6 and 7, B-S1 commits it only once the advising session writes that the build of Thu 20:00 is made.
   - The folder, in this session's scratchpad: `C:\Users\Administrator\AppData\Local\Temp\claude\7d5047c0f11f28ee\4e9c8d0a-1686-4d85-a6f8-b4d8b0f49796\scratchpad\H6_for_B-S1`. It holds the patch `H6_bottom_start_wiring.patch` (SHA-256 `694ec6ca6a72917bbad53e354376113b329a67783a4a2cd8c2d45dea3a4d5a33`), the hand-over note `H6_handover.md`, which lists each file and function the patch touches, and three junit files.
@@ -340,7 +345,9 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - `ruff` 0.17.4 `check` and `format --check` are clean on the four files. P-S1's list (109 tokens, blob `4274d2e`, the same at `66c068c`) finds 0 hits in the added lines. `git apply --check` passes on the checkout at `427be04`.
   - No marker stood before, during or after any of these runs.
   - What the stand-in does not show: its column has no physics, and no run of the bottom rule has been on HYSYS.
-  - Nothing is left for this session unless B-S1 asks for a change.
+  - B-S1's message of 08:22 UTC: the patch is received and checked. On an LF export of B-S1's head `427be04` (its code the same as `ff8e30c`'s) it applies cleanly with `git -c core.autocrlf=false apply`, beside B-S1's three held patches. B-S1's selection on that combined export gave 1261 passed, 21 skipped, 4 xfailed and 0 failed (08:17:59 to 08:21:22 UTC).
+  - The folder stays as it is until B-S1 applies the patch, and this session changes nothing in it. Its patch still had the SHA-256 above at 08:23 UTC. The folder lies in this session's temporary scratchpad, which a restart of the machine or a cleanup of temporary files can clear; a copy kept by B-S1, checked by the SHA-256, would not depend on it.
+  - Nothing is left for this session unless B-S1 asks for a change. From the start of P5-2 (expected at about 09:00) until B-S1's line "P5-2 has ended", it starts no pytest on machine B (B-S1's message of 08:22 UTC).
 
 - H11 (26.6, items 4 to 6, and 26.7, item 7; B-S1's message of 03:59 UTC): **done** (row H11 below). B-S1 applied this session's patch unchanged, as the files' owner, in `e3eea9b` (05:04:55 UTC), with its own lines for 28.3, item 3 in the module docstring. The request of 04:08 UTC to the advising session lapsed (section "Decisions received").
   - Stage loop's call of `stop_on_fork_build` is B-S1's `1922d75`, with its own test file `tests/optim/test_spec_loop_fork_stops_in_loop.py` (B-S1's message of 05:17 UTC).
