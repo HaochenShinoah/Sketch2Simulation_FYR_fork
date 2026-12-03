@@ -118,6 +118,8 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 42** (`c0d8b68` of `sprint/dec7`, committed at 11:46:25 UTC). This session read it at 11:47 UTC on its timer, after `git fetch`. The 4101 lines before it are the same as in this session's copy of the file at `1cfab82`, and `RULES.md` is unchanged.
+  - No item names this session. 42.1: P5-3 passed, so every part of NG1 has passed its rehearsal; each part's rerun takes the gate build of about 18:10. The other items cover the suite's entry on `8503fe8` and the midday build `0b94350`, proposal 2's dates and reviewer, the two guards of 38.2, the smoke of P14 and the usage.
 - **B-S1's message of 10:25 UTC**: P5-3 has ended (10:25:37 UTC; stage d0 10:22:06 to 10:22:37, exit 0; stage loop 10:22:51 to 10:25:37, exit 0). No marker stands on machine B and HYSYS has quit, so pytest there is free again under the light gate; this session saw no marker at 10:26:01 UTC. B-S1's next HYSYS run is the rerun from the gate build (about 18:10), with the same kind of message before it.
 - **Amendment 41** (`1cfab82` of `sprint/dec7`, committed at 10:22:31 UTC). This session read it at 10:26 UTC, at B-S1's message of 10:25, after `git fetch`. The 4042 lines before it are the same as in this session's copy of the file at `d1715cc`, and `RULES.md` is unchanged.
   - No item names this session. It covers the old M2 check (41.1: three pins match only CRLF copies, a correction of 39.2, item 1), the suite's entry on `9c49c86` and the build `8503fe8` (41.2), the audit's exit on a run folder and proposal 2 (41.3), and R-S1's package field (41.4).
