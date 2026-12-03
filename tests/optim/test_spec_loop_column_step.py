@@ -549,6 +549,21 @@ def test_the_flat_form_leaves_its_faults_to_the_check():
         assert part in text
 
 
+def test_the_column_that_the_prompt_shows_may_come_back_as_a_parameter():
+    """The prompt's ``step_params`` show the column's name under ``column``
+    (:func:`flat_help`). A builder that gives it back names this step's column: in the
+    rerun of NG1 (a), round 3's first try did so and was refused as an unknown parameter
+    (amendment 51, 51.9, item 2). It passes now; any other column is refused by name."""
+    column, lookup, case, door, events, out = _setup()
+    kw = {"case": case, "registry": door.registry, "defaults": door.defaults}
+    params, problems = cs.from_flat({**FLAT, "column": case.column})
+    assert problems == [] and cs.check_params(params, purity=0.99, **kw) == []
+    params, _ = cs.from_flat({**FLAT, "column": "T-2 Column"})
+    assert cs.check_params(params, purity=0.99, **kw) == [
+        "column is 'T-1 Column', the column of this step: give it or leave it out"
+    ]
+
+
 def test_the_prompt_shows_the_columns_own_pairs_goals_and_ranges():
     column, lookup, case, door, events, out = _setup()
     shown = cs.flat_help(case, door.defaults)
