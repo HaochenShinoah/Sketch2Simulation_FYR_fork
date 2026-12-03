@@ -1223,15 +1223,44 @@ def test_a_stage_basis_under_answers_to_questions_is_checked_as_well(tmp_path):
     assert _problems(sheet, source) == ["check 6: answers_to_questions[0] (a9): a stage basis outside the list"]
 
 
-def test_a_stage_basis_on_an_entry_of_another_quantity_is_checked_for_its_value_only(tmp_path):
-    """Check 6: every stage_basis is "trays" or "theoretical". The page adds no check of the
-    key on an entry of another quantity (amendment 23, 23.7, item 5), so a right value there
-    passes, as a basis or a pressure basis on another quantity does in this check."""
+@pytest.mark.parametrize("value", ["trays", "theoretical", "trayz", None])
+def test_a_stage_basis_on_an_entry_of_another_quantity_fails_check_6(tmp_path, value):
+    """Check 6: the key stage_basis stands only on an entry of quantity stage_count or
+    feed_stage; on an entry of another quantity it fails, whatever its value, with one problem
+    (amendment 24, 24.4, items 1 and 2; ANSWERS_FORMAT.md at d28e8b4, the row stage_basis and
+    check 6). values[0] is the feed's flow."""
     sheet, source = _sheets(tmp_path)
+    sheet["values"][0]["stage_basis"] = value
+    assert _problems(sheet, source) == [
+        "check 6: values[0] (a5): a stage basis on a quantity other than stage_count or feed_stage"
+    ]
+
+
+def test_a_stage_basis_on_another_quantity_under_answers_to_questions_fails_as_well(tmp_path):
+    """Check 8 applies check 6 to every entry under answers_to_questions (amendment 24, 24.4)."""
+    sheet, source = _sheets(tmp_path)
+    answer = dict(sheet["values"][0], id="a9", stage_basis="theoretical")
+    sheet["answers_to_questions"] = [{"id": "q_made_up", "answer": answer}]
+    assert _problems(sheet, source) == [
+        "check 6: answers_to_questions[0] (a9): a stage basis on a quantity other than stage_count or feed_stage"
+    ]
+
+
+def test_the_chain_refuses_a_stage_basis_on_a_flow_before_any_stage(tmp_path):
+    """Amendment 24, 24.4: the chain's free stage checks refuses the sheet, so no stage that
+    spends starts (with --fork-from, stage basis would make its paid calls before the first
+    stage that loads the sheet with B-S1's loader)."""
+    setup = Setup(tmp_path)
+    sheet = json.loads(setup.case["answers"].read_text(encoding="utf-8"))
     sheet["values"][0]["stage_basis"] = "trays"
-    assert _problems(sheet, source) == []
-    sheet["values"][0]["stage_basis"] = "trayz"
-    assert _problems(sheet, source) == ["check 6: values[0] (a5): a stage basis outside the list"]
+    setup.case["answers"].write_text(json.dumps(sheet, indent=1), encoding="utf-8")
+    helpers.reseal(setup.case)
+    assert setup.main() == run_case.EXIT["checks"]
+    assert [c["child"] for c in setup.children()] == ["checks", "audit"]
+    assert (
+        "problem: check 6: values[0] (a5): a stage basis on a quantity other than stage_count or feed_stage"
+        in setup.text("answer_check.txt")
+    )
 
 
 def test_a_given_count_with_a_stage_basis_is_compared_with_its_line_as_before(tmp_path):
@@ -2188,3 +2217,126 @@ def test_the_parts_are_read_by_the_wrappers_own_reader_in_a_child_process(tmp_pa
         run_case.read_block_parts(tmp_path / "no_general.txt", case, 120.0)
     assert "the general part" in str(caught.value) and "BlockListMissing" in str(caught.value)
     assert "PIN_SCRIPT" not in run_case.BLOCK_SCRIPT and "read_block_part" in run_case.BLOCK_SCRIPT
+
+
+# ---------------------------------------------------------------- amendment 23, point 6: use beside limits
+
+
+def _uses(setup: Setup) -> list[dict]:
+    uses = json.loads((setup.run / "use_beside_limits.json").read_text(encoding="utf-8"))
+    assert isinstance(uses, list)
+    return uses
+
+
+def _by_what(uses: list[dict]) -> dict[str, dict]:
+    return {use["what"]: use for use in uses}
+
+
+def test_the_record_holds_each_stage_s_minutes_beside_its_cap(tmp_path):
+    """Amendment 23, 23.1, point 6, and 23.8, item 8 (Haochen's point 6; rule 24): the chain
+    writes use_beside_limits.json into its run folder, a list of {"what", "use", "limit",
+    "unit"} in the form of A-S1's key in paper_summary.json, which P-S1's table "use beside
+    limits" reads (its CHAIN_USE_FILE): one entry per line of status.jsonl, the stage's
+    minutes beside its cap; the reviewer after the stage accept that ran it; last, the
+    command's minutes beside --deadline-min. "given" is the deadline the child got."""
+    setup = Setup(tmp_path)
+    assert setup.main() == 0
+    uses = _uses(setup)
+    assert [use["what"] for use in uses] == [*DEVELOPMENT[:6], "reviewer", *DEVELOPMENT[6:], "chain"]
+    caps = {**run_case.STAGE_CAP_MIN, "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 700.0}
+    for use in uses:
+        assert list(use) == ["what", "use", "limit", "unit", "given"], use
+        assert use["unit"] == "min" and use["limit"] == caps[use["what"]] == use["given"], use
+        assert isinstance(use["use"], float) and 0.0 <= use["use"] < 2.0, use
+    assert [use["what"] for use in uses if use["what"] in run_case.STAGES] == [line["stage"] for line in setup.status()]
+    assert uses[-1]["use"] >= max(use["use"] for use in uses[:-1])
+    assert run_case.USE_FILE == "use_beside_limits.json" and run_case.USE_FILE in (run_case.__doc__ or "")
+
+
+def test_the_use_is_the_child_s_minutes_from_its_start_to_its_end():
+    entry = run_case.use_entry("loop", "2026-12-03T03:00:00.000000Z", "2026-12-03T03:01:30.600000Z", 5400.0, 5100.0)
+    assert entry == {"what": "loop", "use": 1.51, "limit": 90.0, "unit": "min", "given": 85.0}
+    assert run_case.use_entry("fork", "2026-12-03T03:00:00.000000Z", "2026-12-03T03:00:00.000000Z", None, None) == {
+        "what": "fork", "use": 0.0, "limit": None, "unit": "min", "given": None}
+
+
+def test_the_record_is_written_on_a_stop_too_with_the_cap_in_force(tmp_path):
+    """A stage past its deadline: its use stands beside the cap it had (a stand-in cap of
+    1 s here; the chain ends it after its grace). A sheet that fails the checks: the checks,
+    the audit and the command. The record is written on every end."""
+    setup = Setup(tmp_path, {"loop": {"sleep_s": 60}}, stage_caps_s={"loop": 1.0})
+    assert setup.main() == run_case.EXIT["stopped"]
+    uses = _uses(setup)
+    assert [use["what"] for use in uses] == ["checks", "fork", "basis", "d0", "loop", "audit", "chain"]
+    loop = _by_what(uses)["loop"]
+    assert loop["limit"] == loop["given"] == round(1.0 / 60, 4)
+    assert loop["use"] >= loop["limit"]
+    failed = Setup(tmp_path / "failed")
+    edit_json(failed.case["answers"], lambda sheet: sheet["values"][0].update(stage_basis="trays"))
+    helpers.reseal(failed.case)
+    assert failed.main() == run_case.EXIT["checks"]
+    assert [use["what"] for use in _uses(failed)] == ["checks", "audit", "chain"]
+
+
+def test_a_stage_cut_by_the_deadline_shows_the_deadline_it_was_given(tmp_path):
+    """"limit" is the stage's cap; "given" is less when --deadline-min left less (what is
+    left after the audit's reserve)."""
+    setup = Setup(tmp_path)
+    setup.test_kind()
+    argv = setup.argv("--stop-after", "dry_run", kind="test")
+    argv[argv.index("--deadline-min") + 1] = "21"
+    assert run_case.main(argv, hooks=setup.hooks) == 0
+    uses = _by_what(_uses(setup))
+    assert uses["checks"]["limit"] == uses["checks"]["given"] == 5.0
+    caps = {**run_case.STAGE_CAP_MIN, "reviewer": run_case.REVIEWER_CAP_MIN}
+    for stage in ("fork", "basis", "d0", "loop", "accept", "reviewer", "export", "dry_run"):
+        assert uses[stage]["limit"] == caps[stage], stage
+        assert 0.0 < uses[stage]["given"] < 6.0, stage
+    assert uses["audit"]["limit"] == uses["audit"]["given"] == 15.0
+    assert uses["chain"]["limit"] == uses["chain"]["given"] == 21.0
+
+
+def test_a_stage_with_no_time_left_shows_no_deadline_given(tmp_path, monkeypatch):
+    clock = {"left_s": 10_000.0}
+    monkeypatch.setattr(run_case.Chain, "left_s", lambda self: clock["left_s"])
+    setup = Setup(tmp_path)
+    setup.hooks.after_child = lambda child: clock.update(left_s=10.0) if child == "checks" else None
+    assert setup.main() == run_case.EXIT["stopped"]
+    uses = _uses(setup)
+    assert [use["what"] for use in uses] == ["checks", "fork", "audit", "chain"]
+    assert _by_what(uses)["fork"] == {"what": "fork", "use": 0.0, "limit": 95.0, "unit": "min", "given": 0.0}
+
+
+def test_a_copied_fork_has_no_cap(tmp_path):
+    setup = Setup(tmp_path)
+    source = helpers.write_fork_folder(tmp_path / "earlier" / "fork", setup.case["image"])
+    assert setup.main("--fork-from", str(source)) == 0
+    fork = _by_what(_uses(setup))["fork"]
+    assert fork["limit"] is None and fork["given"] is None and fork["unit"] == "min"
+
+
+def test_the_open_book_audit_stands_after_the_audit(tmp_path):
+    setup = Setup(tmp_path)
+    part = setup.case_part()
+    assert setup.main("--web", "--web-block-case", str(part), agents=True) == 0
+    uses = _uses(setup)
+    assert [use["what"] for use in uses][-3:] == ["audit", "audit_open_book", "chain"]
+    assert _by_what(uses)["audit_open_book"]["limit"] == run_case.STAGE_CAP_MIN["audit"]
+
+
+def test_a_search_only_command_adds_its_entries_to_the_attempt_s(tmp_path):
+    """--search-only: the attempt's record is kept as attempt_use_beside_limits.json; the
+    new record holds the attempt's entries, then the search (beside the whole --deadline-min,
+    as the search of a finished attempt is not cut to the stage's cap), the audit and the
+    command's own minutes, "chain_search_only"."""
+    setup = _attempt(tmp_path)
+    attempt = (setup.run / "use_beside_limits.json").read_bytes()
+    whats = [use["what"] for use in json.loads(attempt)]
+    assert whats == [*TEST_KIND[:6], "reviewer", *TEST_KIND[6:8], "audit", "chain"]
+    assert _search_only(setup) == 0
+    assert (setup.run / "attempt_use_beside_limits.json").read_bytes() == attempt
+    uses = _uses(setup)
+    assert uses[:len(whats)] == json.loads(attempt)
+    assert [use["what"] for use in uses[len(whats):]] == ["search", "audit", "chain_search_only"]
+    search = uses[len(whats)]
+    assert search["limit"] == 700.0 and 600.0 < search["given"] < 700.0
