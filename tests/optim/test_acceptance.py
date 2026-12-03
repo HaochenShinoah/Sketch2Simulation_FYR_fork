@@ -1747,3 +1747,30 @@ def test_r6_c_the_claims_extra_reads_are_the_d0_records_read_terms():
     absolute = dict(term, tolerance={"rule": "absolute", "of": dict(read, name="Scale")})
     d0["completion"] = {"substitute_units": [{"invariant": [absolute]}]}
     assert [r[1] for r in ac.d0_reads(d0)] == ["Total", "Part", "Heater"]
+
+
+def test_d0_reads_holds_the_bench_paths_invariant_reads_on_the_same_records():
+    """The advising session's ruling of 3 Dec, about 03:27 (R6 (c), item 3 (b)): the checker's
+    ``acceptance.d0_reads`` (on the raw D0 record) and the bench path's
+    ``specification.invariant_reads`` (on the record as ``specification.read_d0_record`` reads
+    it) give the same read terms in the same order, on the same records: cs4's tracked sample
+    with its terms (two substitutions and one added outlet, 8 reads) and the same record with
+    no invariant term, so that the two derivations cannot drift apart. A guard of present
+    code, not a failing-first test. A PART TEST ON BENCH INPUT (RULES.md rule 21):
+    ``specification`` is the bench module of D1 and the sample is cs4's; the chain's builder
+    works its terms out with a walk of its own (amendment 25)."""
+    from sketch2sim.optim import specification as spec
+
+    path = Path(__file__).parent / "fixtures" / "cs4" / "d0_record_sample.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+
+    def bench(raw):
+        return tuple(ac.read_key(r) for r in spec.invariant_reads(spec.read_d0_record(raw)))
+
+    with_terms = ac.d0_reads(record)
+    assert len(with_terms) == 8 and with_terms == bench(record)
+    bare = copy.deepcopy(record)
+    for block in ("substitute_units", "add_outlets"):
+        for item in bare["completion"][block]:
+            item["invariant"] = []
+    assert ac.d0_reads(bare) == () == bench(bare)
