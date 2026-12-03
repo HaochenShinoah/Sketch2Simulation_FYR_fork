@@ -1,12 +1,12 @@
 # SUITES_C: the suite runner on machine C
 
-STATE (2026-12-03 03:44 UTC): last commit tested: efd0b15, night build 3 (with `-rfE --tb=line`: 10101 passed, 123 failed, 6 skipped, 6 errors; ended 03:41:16 UTC; against afccab1: no new failure, no new error, 2 gone; against 458b060's entry: 2 failed tests beyond it, afccab1's `NameError` and `TypeError`); suite running: no; next round: about 04:17 UTC, with `-rfE --tb=line` and without `--basetemp` (night build 4 is due at about 04:10, 25.3, item 3).
+STATE (2026-12-03 04:16 UTC): last commit tested: efd0b15, night build 3 (with `-rfE --tb=line`: 10101 passed, 123 failed, 6 skipped, 6 errors; ended 03:41:16 UTC; against afccab1: no new failure, no new error, 2 gone; against 458b060's entry: 2 failed tests beyond it, afccab1's `NameError` and `TypeError`); suite running: yes, on 748bc54 (night build 4, the head of `sprint/int-gen-1` since 03:52 UTC), since 04:15:23 UTC, with `-rfE --tb=line` and without `--basetemp`; its entry is expected at about 05:00 UTC (26.2, item 3); next round: when this run has ended and its entry is pushed, then a wait of 30 minutes: about 05:35 UTC.
 
 ## For Haochen
 
-Requests that wait for a word of the advising session or of Haochen: none (3 Dec, 03:44 UTC).
+Requests that wait for a word of the advising session or of Haochen: none (3 Dec, 04:16 UTC).
 
-1. Long paths on machine C are still off: `LongPathsEnabled` under `HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem` read 0 at 02:58 and at 03:43 UTC on 3 Dec (read only; this runner changes nothing on machine C, 22.10, item 2). Amendment 22, 22.10, item 3: "long paths on laptop C may be turned on. It is an admin setting and his own action; no session changes it." On efd0b15, as on afccab1, the same 103 failed or erring tests (of 129 there, 131 on afccab1) end in an error that names a path of 251 to 568 characters (`FileNotFoundError`, or an `AssertionError` that quotes WinError 3): 37 in `test_nominal_report.py`, 29 in `test_scenario_run.py`, 17 in `test_pareto_run.py`, 11 in `test_capex_gap_reporting.py`, 8 in `test_scenario_evidence.py`, 1 in `test_m2_run6_evidence.py`. No run has shown whether they pass with long paths on. All 103 stand in the entry of 458b060, against which 24.3, item 2, and 24.5, item 6, read a build, so no step of this runner waits on it. If the setting changes, the next entry says so and compares as before.
+1. Long paths on machine C are still off: `LongPathsEnabled` under `HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem` read 0 at 02:58 and at 03:43 UTC on 3 Dec (read only; this runner changes nothing on machine C, 22.10, item 2). Amendment 22, 22.10, item 3: "long paths on laptop C may be turned on. It is an admin setting and his own action; no session changes it." On efd0b15, as on afccab1, the same 103 failed or erring tests (of 129 there, 131 on afccab1) end in an error that names a path of 251 to 568 characters (`FileNotFoundError`, or an `AssertionError` that quotes WinError 3): 37 in `test_nominal_report.py`, 29 in `test_scenario_run.py`, 17 in `test_pareto_run.py`, 11 in `test_capex_gap_reporting.py`, 8 in `test_scenario_evidence.py`, 1 in `test_m2_run6_evidence.py`. No run has shown whether they pass with long paths on. All 103 stand in the entry of 458b060, against which 24.3, item 2, and 24.5, item 6, read a build, so no step of this runner waits on it. If the setting changes, the next entry says so and compares as before. Amendment 26, 26.10, item 4, carries this line into the advising session's list for him.
 
 The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on each new head of `sprint/int-gen-1` and writes only this note. It starts no HYSYS, makes no model call, installs nothing and judges nothing: a failed test is a line here.
 
@@ -66,6 +66,14 @@ Nothing of `FREEZE.md` and no older version of a page was read.
   - No other of those lines asks the suite runner for anything.
 
 ## Results (newest first)
+
+### 748bc54 (with `-rfE --tb=line`): running
+
+- Commit: 748bc54e11951a8f8ec6b00979adb93f25325562, the head of `sprint/int-gen-1` at 04:14 UTC on 3 Dec: night build 4 of 26.2, item 3 (the night build of Thu 3 Dec, about 03:51). It is seven merges, committed 03:51:55 to 03:51:59 UTC, of `sprint/dec7` at daa0637 and of `sprint/a-s1-launcher` at e31e5a8, `sprint/a-s3-correction` at 9d03518, `sprint/b-s1-spec-loop` at 05d4b92, `sprint/b-s2-agents` at 70ad4d3, `sprint/p-s1-paper-tools` at 08bef00 and `sprint/c-r-rehearsal` at 3b87f74; their messages say the suites of this build run on machine C. It holds efd0b15 (`git merge-base --is-ancestor`), with 49 commits since then that are not merges. It holds each of the six commits that 26.2, item 3, names (`git merge-base --is-ancestor`, one by one): 2dda1f4 (the export's read terms; it adds 5 tests to `tests/optim/test_spec_loop_stage.py`), 77ddf80 and a4b49bd (24.2), 72d443d (`tests/optim/test_record_check.py`) and 36ea6f4 (`tests/optim/test_spec_loop_web_values.py`), the two test corrections of 24.5, and f7d54e2. `git status` of the run folder before the run: detached at that commit and clean.
+- Read before the run (fetch at 04:14 UTC): `sprint/dec7` at aa07184, with amendment 26 (daa0637). It does not tell the suite runner to stop (see "Decisions received").
+- C-R's marker `logs\notes_C\HYSYS_IN_USE_C-R.md`: absent at 04:15 UTC. No other Python process was running on machine C when the run started.
+- `tools\bench\cs4_settings\optim_settings.xlsx`: it exists in the run folder, and git tracks it at this commit (checked at 04:15 UTC).
+- Start: 2026-12-03 04:15:23 UTC, read from the clock by the command line. End: running.
 
 ### efd0b15 (with `-rfE --tb=line`): 10101 passed, 123 failed, 6 skipped, 6 errors
 
@@ -2119,10 +2127,16 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_
   - 24.10, item 1: night build 3 follows that push (efd0b15, 02:48 UTC); then a build about every 90 minutes while a marker stands on machine A, and the planned builds of Thu 3 Dec, 08:00 and 20:00. The round of this runner (a run, then a wait of 30 minutes) takes each new head.
   - 24.9 and 24.10 name nothing else for the suite runner.
 - Amendment 25 (on `origin/sprint/dec7` at 17245ba, committed 03:23:26 UTC; read in full at about 03:32 UTC, at the timer during efd0b15's run): it does not tell the suite runner to stop, and it gives the suite runner no task.
-  - 25.1, item 6: no test in the tree pushes a claim of the chain's real export through the checker, "So the suites cannot show this fault" (the export writes no `extra_reads`, 25.1, items 2 and 5). 25.1, item 12: `PARTS.md`, section 5, names that fault in each build's row instead. So no entry of this note can show it or its correction.
+  - 25.1, item 6: no test in the tree pushes a claim of the chain's real export through the checker, "So the suites cannot show this fault" (the export writes no `extra_reads`, 25.1, items 2 and 5). 25.1, item 12: `PARTS.md`, section 5, names that fault in each build's row instead. So no entry of this note can show the fault itself on a real export. B-S1's correction (2dda1f4) comes with tests of its own, and the suites run them (26.2, item 1).
   - 25.2: the build for Oracle 3 must also hold B-S1's correction of 25.1, item 9, beside the two changes of 24.2. C-R reads that build's entry here as 24.3, item 2, says.
   - 25.3, item 1: Haochen pasted the block of 24.1, item 4, on machines B and C (his words of about 02:57). For this runner, this note recorded it at a85c1ee.
   - 25.3, item 3: night build 4, at about 04:10, takes A-S1's correction of its R50 test (72d443d; 24.5, item 2) and a4b49bd. 25.3, item 5: night build 3 is efd0b15 and holds neither f7d54e2 nor the two corrections of 24.5.
+- Amendment 26 (on `origin/sprint/dec7` at daa0637, committed 03:50:14 UTC; `sprint/dec7` at aa07184 since 03:56:28 UTC, with `PARTS.md`, section 5, for night build 4; read at about 04:15 UTC): it does not tell the suite runner to stop, and it gives the suite runner no new task. Read: its headings; 26.1, 26.2, 26.10 and 26.11 in full; its lines that name the suite runner, `SUITES_C.md`, machine C, a stop or the suites.
+  - 26.2, item 1: for B-S1's correction of the export (2dda1f4), "the suite on machine C is its test run". 2dda1f4 adds 5 tests to `tests/optim/test_spec_loop_stage.py`; the entry on 748bc54, the first build that holds it, says how they end.
+  - 26.2, item 3: night build 4 (748bc54) is the first build whose content meets 24.3 and 25.2. C-R decides on its suite entry by the rule of 24.3, item 2 (expected at about 05:00).
+  - 26.2, item 4: by 24.5, item 6, efd0b15 is the build for part tests from amendment 26 on, until the entry on night build 4 is read. So the entry on 748bc54 compares with efd0b15, the build before, which is also the last build for part tests. It also lists its tests against 458b060's entry, the list that 24.3, item 2, names for Oracle 3.
+  - 26.2, item 5: D1-2 ends later; the marker on machine A goes at about 07:45 or later, and "The build of Thu 3 Dec, 08:00, is then a night build like the others."
+  - 26.10, item 4: the long paths of machine C ("the suite runner's line") are in the advising session's list for Haochen.
 
 ## Resume
 
