@@ -139,7 +139,7 @@ One owner per file. A file not listed here is frozen for the sprint (this includ
 ## 6 Branches
 
 - Your branch is the one named in section 4, cut from sprint/dec7 (for example git switch -c sprint/a-s1-launcher origin/sprint/dec7). Push it with upstream on the first push.
-- Commit and push after every step. Add files by path; never git add -A. Never commit .env, runs\, logs\, *.hsc or PDFs.
+- Commit and push after every step. Add files by path; never git add -A. Never commit .env, runs\, logs\, *.hsc or PDFs. One exception, by Haochen's word of Thu 3 Dec, about 15:52 (`briefs/AMENDMENTS.md`, amendment 45, 45.4, item 5): B-S1 commits, beside its note, byte copies of five files of the run folder of its NG1 (a) rerun (`write_log.jsonl`, `loop_result.json`, `rounds.jsonl`, `spec_loop_log.jsonl`, `command.jsonl`), and nothing else of a run folder.
 - Never merge, rebase, reset or force-push. git pull --ff-only on your own branch is allowed (another account may have pushed it).
 - To read another stream's work, use git fetch and git show origin/<its branch>:<path>. Do not merge it.
 - Merges into sprint/dec7:
