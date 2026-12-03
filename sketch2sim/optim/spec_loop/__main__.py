@@ -28,7 +28,10 @@ drawing is refused (another answer sheet is recorded as such). Stages built so f
 The light gate around the stages: a marker named ``HYSYS_IN_USE_<stream>.md``, no other
 such marker in its folder, the two protected cases' SHA-256 before and after (hashed,
 never opened), the marker written and removed (it stays, with a note, while a HYSYS of
-the run may be left). ``--fake`` runs the stages on a stand-in and is accepted only when
+the run may be left). With ``all``, the hashes are taken again after the fork and after
+D0 when they end ``ok``: a change ends the command there with exit 5, before the next
+stage takes what that stage wrote (RULES.md section 5: before and after every HYSYS
+stage; REVIEW_C's R17). ``--fake`` runs the stages on a stand-in and is accepted only when
 a test hands the command its stand-in (``main(argv, hooks=...)``).
 
 The wall deadline (``--deadline-min``; RULES.md: "A wall deadline is set in the command";
@@ -1477,6 +1480,17 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             gate.watchdog = watchdog
             watchdog.arm()
             log("wall_deadline_armed", {"seconds": deadline_s})
+
+            def changed_before_next(code: int, stage: str) -> int:
+                # RULES.md section 5: hashed after every HYSYS stage; with --stage all a
+                # change ends the command before the next stage starts (REVIEW_C's R17)
+                if code != EXIT["ok"] or args.stage != "all":
+                    return code
+                if not gate.hashes_after():
+                    return code
+                log("protected_changed", {"after": stage, "next_stage": "not started"})
+                return EXIT["hash_after"]
+
             try:
                 if args.stage in ("fork", "all"):
                     code = stage_fork(
@@ -1489,6 +1503,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
                         root=root,
                         fork_root=args.fork_root,
                     )
+                    code = changed_before_next(code, "fork")
                 if code == EXIT["ok"] and args.stage in ("d0", "all"):
                     code = stage_d0(
                         folder,
@@ -1500,6 +1515,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
                         gate=gate,
                         watchdog=watchdog,
                     )
+                    code = changed_before_next(code, "d0")
                 if code == EXIT["ok"] and args.stage in ("loop", "all"):
                     code = stage_loop(
                         folder,
