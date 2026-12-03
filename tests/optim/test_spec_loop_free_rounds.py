@@ -1039,3 +1039,407 @@ def test_no_free_round_starts_that_one_builder_try_cannot_end_before_the_reserve
         "wall deadline (less the end reserve): 100 s left, less than one try of the"
         " builder (300 s)"
     )
+
+
+# -- task 11: the long order's parts on the engine (STRUCTURE.md 6.1; R-S1's lines 1 to 5) --
+
+
+def _r_s1_error(*, fatal=False, case_changed=False, cls="stop", **more):
+    """An error of R-S1's records in their own words (R-S1's request, line 4)."""
+    return {
+        "class": cls,
+        "problems": ["a bed did not solve"],
+        "fatal": fatal,
+        "case_changed": case_changed,
+        **more,
+    }
+
+
+def test_each_part_offers_its_own_steps_with_their_checks_forms_and_help(tmp_path):
+    """In the long order a step of R-S1 is another call in each part: step ``recycle``
+    in part ``recycle:<id>`` closes that Recycle, step ``reaction`` takes the part's
+    mode (``step_calls.make_steps``), step ``column`` its half. So a part may have its
+    own steps, checks, forms and help; a part without its own has the engine's."""
+    harness = Harness([])
+    world = _make(tmp_path, agent=harness)
+    ran = []
+
+    def close(params):
+        ran.append(dict(params))
+        return {"recycle": "R1", "state": "converged"}, True
+
+    world.engine.part_steps = {
+        "recycle:R1": fr.StepTable(
+            steps={"recycle": close},
+            checks={
+                "recycle": lambda p: (
+                    []
+                    if p.get("max_iterations", 30) >= 10
+                    else ["max_iterations below its range"]
+                )
+            },
+            forms={"recycle": lambda p: ({**p, "formed": True}, [])},
+            help={"recycle": {"max_iterations": "a whole number in its range"}},
+        )
+    }
+    cap = [{"name": "max_iterations", "value": 40}]
+    checked, problems = world.engine.check(
+        _answer("call_step", step="recycle", params=cap), "recycle:R1", "builder-1"
+    )
+    assert problems == [] and checked["params"] == {
+        "max_iterations": 40,
+        "formed": True,
+    }
+    low = _answer(
+        "call_step", step="recycle", params=[{"name": "max_iterations", "value": 5}]
+    )
+    assert world.engine.check(low, "recycle:R1", "builder-1")[1] == [
+        "max_iterations below its range"
+    ]
+    pair = [{"name": "start_pair", "value": "reflux_ratio+distillate_rate"}]
+    column = _answer("call_step", step="column", params=pair)
+    checked, problems = world.engine.check(column, "recycle:R1", "builder-1")
+    assert checked is None
+    assert problems == ["step 'column' is not available here (['recycle'])"]
+    assert world.engine.check(column, "heater", "builder-1")[1] == []
+    world.engine.ask("recycle:R1", {"state": "unconverged"}, {"solved": False})
+    prompt = harness.made[-1]["prompt"]
+    assert prompt["steps"] == ["recycle"]
+    assert prompt["step_params"] == {
+        "recycle": {"max_iterations": "a whole number in its range"}
+    }
+    world.engine.ask("heater", {}, {"solved": False})
+    assert harness.made[-1]["prompt"]["steps"] == ["column"]
+    record = world.engine.call_step(
+        "recycle", {"max_iterations": 40}, "recycle:R1", by="builder", call_id="b-1"
+    )
+    assert ran == [{"max_iterations": 40}] and record["ok"] is True
+    assert (world.out / "steps" / "1_recycle.json").is_file()
+
+
+def test_a_recycle_parts_checkpoint_file_uses_the_recycles_name(tmp_path):
+    """6.1: a passed part saves ``checkpoints/<part>.hsc``; for a part
+    ``recycle:<name>`` the file name uses the Recycle's name (a Windows file name holds
+    no colon). The checkpoint keeps the part's name: rounds.jsonl and a reset name it."""
+    assert fr.checkpoint_stem("column_start") == "column_start"
+    assert fr.checkpoint_stem("recycle:RCY-1") == "recycle_RCY-1"
+    odd = 'recycle:a<b>c"d/e\\f|g?h*i'
+    assert fr.checkpoint_stem(odd) == "recycle_a_b_c_d_e_f_g_h_i"
+    harness = Harness([[_answer("reset", checkpoint="recycle:R1")], [_answer("stop")]])
+    world = _make(tmp_path, agent=harness)
+    parts = [
+        fr.Part("recycle:R1", None, lambda last: (True, {})),
+        fr.Part("heater", None, lambda last: (False, {})),
+    ]
+    result = world.engine.run(parts)
+    assert not result.solved
+    path = world.out / "checkpoints" / "recycle_R1.hsc"
+    assert path.is_file() and result.checkpoints["recycle:R1"] == str(path)
+    passed = [r for r in _rounds(world) if r["action"] == "passed"]
+    assert [r["checkpoint"] for r in passed] == ["recycle:R1"]
+    assert [r for e, r in world.events if e == "reset"] == [
+        {"checkpoint": "recycle:R1"}
+    ]
+    assert "recycle:R1" in harness.made[0]["prompt"]["checkpoints"]
+    # two names that a file name cannot tell apart get two files
+    first = world.engine.checkpoint("recycle:R?1")
+    second = world.engine.checkpoint("recycle:R*1")
+    assert (first.name, second.name) == ("recycle_R_1.hsc", "recycle_R_1_2.hsc")
+    assert world.engine.checkpoint("recycle:R?1") == first  # saved again in place
+
+
+def test_a_step_run_outside_call_step_gets_its_record_in_the_same_numbering(tmp_path):
+    """Round 0's seed runs inside the door's write, under round 0's own hold (6.1, part
+    1), not through ``call_step``; its record ``steps/<n>_recycle.json`` (4.6) is
+    numbered with the other steps' records and keeps R-S1's record whole."""
+    world = _make(tmp_path, agent=None)
+    seed = {
+        "step": "recycle",
+        "mode": "seed",
+        "params": {"estimates": {"R1": "cold_seed"}},
+        "result": {"held": True, "held_by_caller": True, "recycles": {"R1": "seeded"}},
+        "ok": True,
+        "seconds": 0.2,
+        "error": None,
+    }
+    record = world.engine.note_step(
+        "recycle",
+        {"estimates": {"R1": "cold_seed"}},
+        (seed, True, None),
+        by="rule",
+        call_id=None,
+        write_seq=[3, 9],
+        seconds=0.25,
+    )
+    assert record == {
+        "step": "recycle",
+        "n": 1,
+        "round": 0,
+        "params": {"estimates": {"R1": "cold_seed"}},
+        "by": "rule",
+        "call_id": None,
+        "write_seq": [3, 9],
+        "result": seed,
+        "ok": True,
+        "seconds": 0.25,
+        "error": None,
+    }
+    saved = json.loads(
+        (world.out / "steps" / "1_recycle.json").read_text(encoding="utf-8")
+    )
+    assert saved == record
+    world.engine.call_step(
+        "column",
+        {"start_pair": "reflux_ratio+distillate_rate"},
+        "heater",
+        by="rule",
+        call_id=None,
+    )
+    assert (world.out / "steps" / "2_column.json").is_file()
+
+
+@pytest.mark.parametrize(
+    "cls, raised",
+    [
+        ("SessionError", SessionError),
+        ("SessionTimeout", SessionTimeout),
+        ("com_error", SessionError),
+    ],
+)
+def test_a_steps_own_fatal_error_is_recorded_whole_then_ends_the_stage(
+    tmp_path, cls, raised
+):
+    """R-S1's request, lines 4 and 5: ``fatal`` means the case cannot be used (HYSYS
+    gone, a session error, a failed undo): the record is written whole, then the stage
+    ends; a deadline ends the build unsolved with its reason (6.4)."""
+    world = _make(tmp_path, agent=None)
+    error = _r_s1_error(fatal=True, case_changed=True, cls=cls, text="the undo failed")
+    own = {"step": "recycle", "result": None, "ok": False, "error": error}
+    world.engine.steps = {"recycle": lambda params: (own, False, error)}
+    with pytest.raises(SessionError, match="the undo failed") as caught:
+        world.engine.call_step("recycle", {}, "recycle:R1", by="rule", call_id=None)
+    assert type(caught.value) is raised
+    saved = json.loads(
+        (world.out / "steps" / "1_recycle.json").read_text(encoding="utf-8")
+    )
+    assert saved["result"] == own and saved["error"] == error
+    assert world.engine.changed is None  # the stage ends: no reset is owed
+    if raised is SessionTimeout:
+        again = _make(tmp_path / "run", agent=None)
+        again.engine.steps = {"recycle": lambda params: (own, False, error)}
+        result = again.engine.run(
+            [
+                fr.Part(
+                    "recycle:R1",
+                    lambda: again.engine.call_step(
+                        "recycle", {}, "recycle:R1", by="rule", call_id=None
+                    ),
+                    lambda last: (False, {}),
+                )
+            ]
+        )
+        assert not result.solved
+        assert result.stop_reason == "a deadline: SessionTimeout: the undo failed"
+
+
+def _changing_step(world, calls):
+    """A step of R-S1 whose first call fails with ``case_changed`` and whose second
+    passes; each call notes which events the session saw before it."""
+
+    def step(params):
+        calls.append(list(world.session.events))
+        if len(calls) == 1:
+            error = _r_s1_error(case_changed=True)
+            return (
+                {"step": "reaction", "result": None, "ok": False, "error": error},
+                False,
+                error,
+            )
+        return {"step": "reaction", "result": {"met": True}, "ok": True}, True
+
+    return step
+
+
+def _reaction_part(world):
+    return fr.Part(
+        "reaction",
+        lambda: world.engine.call_step(
+            "reaction", {}, "reaction", by="rule", call_id=None
+        ),
+        lambda last: (bool(isinstance(last, dict) and last.get("ok")), {}),
+        raise_cap=lambda: world.engine.call_step(
+            "reaction", {}, "reaction", by="fallback", call_id=None
+        ),
+    )
+
+
+def test_a_step_that_changed_the_case_is_reset_to_the_parts_checkpoint_first(
+    tmp_path,
+):
+    """R-S1's request, lines 4 and 5: ``case_changed`` means the step wrote to the case:
+    code goes back to the part's checkpoint before another try, here before the
+    builder's next call, which sees the step's error and that the case was reset."""
+    calls = []
+    again = _answer(
+        "call_step", step="reaction", params=[{"name": "trial_budget", "value": 20}]
+    )
+    harness = Harness([[again]])
+    world = _make(tmp_path, agent=harness)
+    world.engine.part_steps = {
+        "reaction": fr.StepTable({"reaction": _changing_step(world, calls)})
+    }
+    result = world.engine.run([_reaction_part(world)])
+    assert result.solved and len(calls) == 2
+    assert ("open", "work.hsc") not in calls[0] and ("open", "work.hsc") in calls[1]
+    resets = [r for e, r in world.events if e == "reset"]
+    assert resets == [
+        {"checkpoint": "d0", "why": "case_changed: steps/1_reaction.json"}
+    ]
+    seen = harness.made[0]["prompt"]["last_result"]
+    assert seen["step"] == "reaction" and seen["ok"] is False
+    assert seen["error"] == _r_s1_error(case_changed=True)
+    assert seen["reset_to"] == "d0"
+    assert world.engine.changed is None
+
+
+def test_the_fixed_menu_resets_a_changed_case_once(tmp_path):
+    """With the fixed menu, ``reset_and_run`` makes the one reset; a raise of the cap
+    gets the reset for ``case_changed`` first."""
+    calls = []
+    world = _make(tmp_path, agent=None)
+    world.engine.part_steps = {
+        "reaction": fr.StepTable({"reaction": _changing_step(world, calls)})
+    }
+    assert world.engine.run([_reaction_part(world)]).solved
+    assert [r for e, r in world.events if e == "reset"] == [{"checkpoint": "d0"}]
+    calls.clear()
+    capped = _make(tmp_path / "cap", agent=None)
+    capped.engine.fixed_order = ("raise_cap_once", "stop")
+    capped.engine.part_steps = {
+        "reaction": fr.StepTable({"reaction": _changing_step(capped, calls)})
+    }
+    assert capped.engine.run([_reaction_part(capped)]).solved
+    assert [r for e, r in capped.events if e == "reset"] == [
+        {"checkpoint": "d0", "why": "case_changed: steps/1_reaction.json"}
+    ]
+
+
+def test_the_builder_sees_the_words_of_the_last_result():
+    """R-S1's request, line 5, and the builder's inputs of STRUCTURE.md section 5 ("the
+    result of the last action, the failed writes"): a step's error with its class,
+    problems and flags; each bed's volume, outlet temperature, conversion and met; a
+    Recycle's state, iterations and cap; a write's failed and refused values. R-S1's
+    record is read whole under ``result`` (no merge; H4, question 2)."""
+    assert fr.last_result(None) is None
+    bed = {
+        "name": "BED-1",
+        "inlet": "s1",
+        "outlet": "s2",
+        "solved": True,
+        "met": False,
+        "volume_m3": 2.5,
+        "diameter_m": 0.05,
+        "tubes": 100,
+        "void_fraction": 0.4,
+        "outlet_temperature_C": 310.0,
+        "conversion": 0.42,
+        "first_volume_m3": 1.0,
+        "trials": [{"volume_m3": 1.0}],
+        "hysys_read_at_start": {},
+    }
+    own = _rs1_reaction([bed], met=False)
+    record = {
+        "step": "reaction",
+        "n": 2,
+        "round": 1,
+        "params": {},
+        "by": "rule",
+        "call_id": None,
+        "write_seq": [1, 9],
+        "result": own,
+        "ok": False,
+        "seconds": 3.0,
+        "error": None,
+    }
+    assert fr.last_result(record) == {
+        "step": "reaction",
+        "n": 2,
+        "ok": False,
+        "error": None,
+        "result": {
+            "met": False,
+            "beds": [
+                {
+                    "name": "BED-1",
+                    "solved": True,
+                    "met": False,
+                    "volume_m3": 2.5,
+                    "outlet_temperature_C": 310.0,
+                    "conversion": 0.42,
+                }
+            ],
+        },
+    }
+    close = _rs1_close(state="max_iterations")
+    close["result"].update(
+        hysys_name="RCY-2", code=3, iterations=30, max_iterations=30, start={}
+    )
+    close["error"] = _r_s1_error(case_changed=True, undo={"written": []}, released=True)
+    seen = fr.last_result({**record, "step": "recycle", "result": close})
+    assert seen["result"] == {
+        "recycle": "RCY-2",
+        "state": "max_iterations",
+        "iterations": 30,
+        "max_iterations": 30,
+        "others": {"RCY-1": "converged"},
+        "columns_converged": {"COL-1": True},
+    }
+    assert seen["error"] == _r_s1_error(case_changed=True)
+    column = {"converged": False, "degrees_of_freedom": 0, "active_pair": None}
+    shown = fr.last_result({**record, "step": "column", "result": column})
+    assert shown["result"] == column
+    write = _door_result([("H-1:outlet_temperature", False, None)], refused=["H-1:dp"])
+    write.lines[0].update(
+        object_name="Hot A", member="Temperature", value=80.0, error={"class": "X"}
+    )
+    assert fr.last_result(write) == {
+        "writes": 1,
+        "failed": [
+            {
+                "seq": 1,
+                "object_name": "Hot A",
+                "member": "Temperature",
+                "value": 80.0,
+                "ok": False,
+                "error": {"class": "X"},
+                "read_back_ok": None,
+            }
+        ],
+        "refused": [{"slot": "H-1:dp", "problems": ["a made-up problem"]}],
+    }
+
+
+def test_the_column_start_pass_test_reads_the_start_pair():
+    """Part ``column_start`` (6.1, part 3): converged on the start pair, 0 degrees of
+    freedom, products known; the final pair active is part 7's, not part 3's."""
+    start = ["reflux_ratio", "distillate_rate"]
+    good = {
+        "converged": True,
+        "degrees_of_freedom": 0,
+        "products_known": {"D": True, "B": True},
+        "active_pair": ["distillate_rate", "reflux_ratio"],
+        "final_pair_active": False,
+    }
+    ok, detail = fr.pass_column_start(good, start)
+    assert ok and detail["active_pair"] == ["distillate_rate", "reflux_ratio"]
+    assert detail["start_pair"] == start
+    assert fr.pass_column_start({"step": "column", "result": good}, start)[0]
+    for change in (
+        {"converged": False},
+        {"degrees_of_freedom": 1},
+        {"products_known": {"D": True, "B": False}},
+        {"active_pair": ["purity", "reflux_ratio"], "final_pair_active": True},
+        {"active_pair": None},
+    ):
+        assert not fr.pass_column_start({**good, **change}, start)[0], change
+    assert not fr.pass_column_start(None, start)[0]

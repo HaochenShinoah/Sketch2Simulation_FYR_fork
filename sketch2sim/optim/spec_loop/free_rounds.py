@@ -8,7 +8,17 @@ it): the answer is one action of the closed menu (:data:`MENU`), each with its `
 and ``expect``. A refused answer costs a try, not a round. Code checks the action, does
 it through the door (``writer.Door``) or a step, reads the status, runs the part's pass
 test again and writes a line of ``rounds.jsonl``. A checkpoint
-``checkpoints/<part>.hsc`` is saved each time a part passes (``d0`` at the start).
+``checkpoints/<part>.hsc`` is saved each time a part passes (``d0`` at the start; for a
+part ``recycle:<name>`` the file uses the Recycle's name: :func:`checkpoint_stem`).
+
+The long order (``STRUCTURE.md`` 6.1; task 11): a part may offer steps of its own
+(:class:`StepTable`), since a step of R-S1 is another call in each part. R-S1's record
+stays whole under the step record's ``result`` (no merge; H4, question 2), and the flags
+of its ``error`` act (R-S1's request, lines 4 and 5): ``fatal`` ends the stage once the
+record is written; ``case_changed`` sends the case back to the part's checkpoint before
+another try. A step that runs outside ``call_step`` (round 0's seed) gets its record
+through :meth:`FreeRounds.note_step`. The builder sees the last action's result
+(:func:`last_result`).
 
 The limits (6.4): the wall deadline of the stage, less the end reserve; at most
 :data:`CALL_LIMIT` model calls of ``reader`` and ``builder`` in this run, counted by the
@@ -33,6 +43,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import shutil
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -135,6 +146,40 @@ class Part:
     action: Callable[[], Any] | None
     passed: Callable[[Any], tuple[bool, dict[str, Any]]]
     raise_cap: Callable[[], Any] | None = None
+
+
+StepFn = Callable[[Mapping[str, Any]], Sequence[Any]]
+"""A step: ``fn(params) -> (result, ok)`` or ``(result, ok, error)``."""
+
+
+@dataclass
+class StepTable:
+    """The steps of one part (``STRUCTURE.md`` 6.1, the long order): what ``call_step``
+    runs in it, each step's check, the step's form of the builder's flat ``params`` and
+    what the prompt shows of them. A step of the same name is another call in another
+    part: step ``reaction`` takes the part's mode, step ``recycle`` in part
+    ``recycle:<id>`` closes that Recycle (``step_calls.make_steps``), and step ``column``
+    runs its start half in part ``column_start`` and its final half in ``column_final``."""
+
+    steps: Mapping[str, StepFn]
+    checks: Mapping[str, Callable[[Mapping[str, Any]], list[str]]] = field(
+        default_factory=dict
+    )
+    forms: Mapping[
+        str, Callable[[Mapping[str, Any]], tuple[dict[str, Any], list[str]]]
+    ] = field(default_factory=dict)
+    help: Mapping[str, Any] = field(default_factory=dict)
+
+
+_NOT_IN_A_FILE_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def checkpoint_stem(name: str) -> str:
+    """The file name, without ``.hsc``, of a part's checkpoint (``STRUCTURE.md`` 6.1):
+    the part's name; for a part ``recycle:<name>``, ``recycle_<name>``, which uses the
+    Recycle's name. Each character that a Windows file name cannot hold (the colon among
+    them) becomes ``_``."""
+    return _NOT_IN_A_FILE_NAME.sub("_", str(name))
 
 
 @dataclass
@@ -307,6 +352,9 @@ class FreeRounds:
     The converted form is what the step's check gets and what the records hold."""
     step_help: Mapping[str, Any] = field(default_factory=dict)
     """Per step, what the builder's prompt shows of its parameters (``step_params``)."""
+    part_steps: Mapping[str, StepTable] = field(default_factory=dict)
+    """Per part, its own steps (the long order: :class:`StepTable`); a part without them
+    has ``steps``, ``step_checks``, ``step_forms`` and ``step_help``."""
     read_recycles: Callable[[], Sequence[Mapping[str, Any]]] = lambda: ()
     io_s: float = 120.0
     """The deadline of each save, close and open of a checkpoint or a reset (the stage
@@ -331,6 +379,13 @@ class FreeRounds:
     resets: int = 0
     """How many times the working case was replaced by a checkpoint (a part's tally of
     writes starts again after each)."""
+    changed: str | None = None
+    """The record of the last step whose error says ``case_changed`` (R-S1's word: the
+    step wrote to the case), until the case goes back to a checkpoint: :meth:`run` resets
+    it to the part's checkpoint before another try (R-S1's request, lines 4 and 5)."""
+    undone: str | None = None
+    """The checkpoint that this round's reset for ``case_changed`` went back to; the
+    builder's prompt says so (``last_result``, ``reset_to``)."""
     started: float = field(default=0.0)
 
     def __post_init__(self) -> None:
@@ -397,25 +452,63 @@ class FreeRounds:
 
     # -- checkpoints ------------------------------------------------------------------
     def checkpoint(self, name: str) -> Path:
-        """Save the working case (solver free) and copy it to ``checkpoints/<name>.hsc``."""
+        """Save the working case (solver free) and copy it to
+        ``checkpoints/<file>.hsc``, the file named by :func:`checkpoint_stem` (``_2``,
+        ``_3`` and so on added when another checkpoint's file has that name). The
+        checkpoint keeps ``name``: a reset names it so. The case saved is accepted as it
+        is: no reset for ``case_changed`` is owed after it."""
         with self.session.deadline(self.io_s):
             self.session.save_as(self.work_case)
-        path = self.out_dir / "checkpoints" / f"{name}.hsc"
+        path = self.checkpoints.get(name)
+        if path is None:
+            folder, stem = self.out_dir / "checkpoints", checkpoint_stem(name)
+            taken = {Path(p) for p in self.checkpoints.values()}
+            path, n = folder / f"{stem}.hsc", 1
+            while path in taken:
+                n += 1
+                path = folder / f"{stem}_{n}.hsc"
         shutil.copy2(self.work_case, path)
         self.checkpoints[name] = path
+        self.changed = None
         self.log("checkpoint", {"name": name, "path": str(path)})
-        return path
+        return Path(path)
 
-    def reset(self, name: str) -> None:
+    def reset(self, name: str, *, why: str | None = None) -> None:
         """The working case becomes a copy of the checkpoint: close, copy, open, each
-        under its deadline (a timeout ends the build unsolved: :meth:`run`)."""
+        under its deadline (a timeout ends the build unsolved: :meth:`run`). ``why``,
+        when given, goes into the event (a reset for ``case_changed``)."""
         with self.session.deadline(self.io_s):
             self.session.close()
         shutil.copy2(self.checkpoints[name], self.work_case)
         with self.session.deadline(self.io_s):
             self.session.open(self.work_case)
         self.resets += 1
-        self.log("reset", {"checkpoint": name})
+        self.changed = None
+        self.log("reset", {"checkpoint": name, **({"why": why} if why else {})})
+
+    def _undo_changed(self, fixed_rounds: int) -> bool:
+        """R-S1's ``case_changed`` (its request, lines 4 and 5): the last step wrote to the
+        case, so the case goes back to the part's checkpoint (the last one saved) before
+        another try. The fixed menu's ``reset_and_run`` makes that reset itself, and its
+        ``stop`` needs none. True when it reset."""
+        if self.changed is None:
+            return False
+        if self.mode != "on":
+            kind = self.fixed_order[min(fixed_rounds, len(self.fixed_order) - 1)]
+            if kind in ("reset_and_run", "stop"):
+                return False
+        self.undone = list(self.checkpoints)[-1]
+        self.reset(self.undone, why=f"case_changed: {self.changed}")
+        return True
+
+    # -- the steps of a part ------------------------------------------------------------
+    def table(self, part: str) -> StepTable:
+        """The steps of ``part``: its own :class:`StepTable` (``part_steps``), else the
+        engine's ``steps``, ``step_checks``, ``step_forms`` and ``step_help``."""
+        own = self.part_steps.get(part)
+        if own is not None:
+            return own
+        return StepTable(self.steps, self.step_checks, self.step_forms, self.step_help)
 
     # -- limits -----------------------------------------------------------------------
     def limit(self) -> str | None:
@@ -466,10 +559,11 @@ class FreeRounds:
                     items.append(item)
             checked["items"] = items
         elif action == "call_step":
+            table = self.table(part)
             step = parsed.get("step")
-            if step not in self.steps:
+            if step not in table.steps:
                 problems.append(
-                    f"step {step!r} is not available here ({sorted(self.steps)})"
+                    f"step {step!r} is not available here ({sorted(table.steps)})"
                 )
             else:
                 entries = [
@@ -482,11 +576,11 @@ class FreeRounds:
                 params: dict[str, Any] = {
                     str(p.get("name")): p.get("value") for p in entries
                 }
-                form = self.step_forms.get(step)
+                form = table.forms.get(step)
                 if form is not None:  # the builder's scalars to the step's own form
                     params, more = form(params)
                     problems += more
-                problems += self.step_checks.get(step, lambda _p: [])(params)
+                problems += table.checks.get(step, lambda _p: [])(params)
                 checked.update(step=step, params=params)
         elif action == "reset":
             name = parsed.get("checkpoint")
@@ -515,19 +609,28 @@ class FreeRounds:
     def ask(
         self, part: str, detail: Mapping[str, Any], report: Any
     ) -> tuple[dict[str, Any] | None, str | None, list[str]]:
-        """One model call; (the checked answer, the call id, the refused tries' problems)."""
+        """One model call; (the checked answer, the call id, the refused tries' problems).
+        The prompt holds the part's steps (:meth:`table`), the status with its Recycles
+        (4.6) and the result of the last action (:func:`last_result`; R-S1's request,
+        line 5), with the checkpoint that a reset for ``case_changed`` went back to."""
         minutes = max(0.0, (self.deadline_at - self.clock()) / 60.0)
+        table = self.table(part)
+        status = report.record() if hasattr(report, "record") else report
+        if isinstance(status, Mapping) and "recycles" not in status:
+            status = {**status, "recycles": list(self.read_recycles())}
+        shown = last_result(self.last)
+        if self.undone is not None:
+            shown = {**(shown or {}), "reset_to": self.undone}
         prompt = json.dumps(
             {
                 "part": part,
                 "pass_test": dict(detail),
-                "status": report.record() if hasattr(report, "record") else report,
+                "status": status,
+                "last_result": shown,
                 "checkpoints": sorted(self.checkpoints),
-                "steps": sorted(self.steps),
+                "steps": sorted(table.steps),
                 "step_params": {
-                    s: self.step_help[s]
-                    for s in sorted(self.steps)
-                    if s in self.step_help
+                    s: table.help[s] for s in sorted(table.steps) if s in table.help
                 },
                 "slots": sorted(self.slots.by_id),
                 "minutes_left": round(minutes, 1),
@@ -634,27 +737,103 @@ class FreeRounds:
         by: str,
         call_id: str | None,
     ) -> dict[str, Any]:
-        """Run a step and write its record ``steps/<n>_<step>.json`` (4.6). The step
-        returns ``(result, ok)``, or ``(result, ok, error)`` with its own error record. A
-        session error (HYSYS gone, or a call past its deadline) is recorded and then
-        raised: it ends the stage."""
-        self.step_count += 1
+        """Run a step of the part (:meth:`table`) and write its record
+        ``steps/<n>_<step>.json`` (4.6). The step returns ``(result, ok)``, or ``(result,
+        ok, error)`` with its own error record (R-S1's steps: their whole record as the
+        result, no merge, and its ``error``). A session error (HYSYS gone, or a call past
+        its deadline) is recorded and then raised: it ends the stage. So does a returned
+        error that says ``fatal``; one that says ``case_changed`` sends the case back to
+        the part's checkpoint before another try (:meth:`note_step`)."""
         first = self.door.seq + 1
         began = self.clock()
-        error = None
-        result: dict[str, Any] = {}
-        ok = False
+        out: Sequence[Any] = ({}, False)
         fatal: BaseException | None = None
         self.calling = {"by": by, "call_id": call_id}
         try:
-            out = self.steps[step](params)
-            result, ok = out[0], out[1]
-            error = out[2] if len(out) > 2 else None
+            out = self.table(part).steps[step](params)
         except SessionError as exc:
             fatal = exc
             error = {"class": type(exc).__name__, "text": str(exc)[:300], "fatal": True}
+            out = ({}, False, error)
         except Exception as exc:  # noqa: BLE001 - recorded; the part's pass test decides
-            error = {"class": type(exc).__name__, "text": str(exc)[:300]}
+            out = ({}, False, {"class": type(exc).__name__, "text": str(exc)[:300]})
+        if fatal is not None:
+            self._step_file(
+                step,
+                params,
+                out,
+                by=by,
+                call_id=call_id,
+                write_seq=[first, self.door.seq] if self.door.seq >= first else None,
+                seconds=self.clock() - began,
+            )
+            raise fatal
+        return self.note_step(
+            step,
+            params,
+            out,
+            by=by,
+            call_id=call_id,
+            write_seq=[first, self.door.seq] if self.door.seq >= first else None,
+            seconds=self.clock() - began,
+        )
+
+    def note_step(
+        self,
+        step: str,
+        params: Mapping[str, Any],
+        out: Sequence[Any],
+        *,
+        by: str,
+        call_id: str | None,
+        write_seq: Sequence[int] | None,
+        seconds: float,
+    ) -> dict[str, Any]:
+        """The record ``steps/<n>_<step>.json`` (4.6) of a step's call: ``out`` is what
+        the step returned, ``(result, ok)`` or ``(result, ok, error)``. :meth:`call_step`
+        writes it so; the stage writes so a step that runs outside it, round 0's seed
+        inside the door's write under round 0's own hold (``STRUCTURE.md`` 6.1, part 1),
+        numbered with the others. R-S1's flags in ``error`` (its request, lines 4 and
+        5): ``fatal`` (the case cannot be used) raises :class:`SessionError`, or
+        :class:`SessionTimeout` for a deadline, once the record is written: it ends the
+        stage, a deadline the build unsolved. ``case_changed`` (the step wrote to the
+        case) sends the case back to the part's checkpoint before another try
+        (:meth:`run`)."""
+        record = self._step_file(
+            step,
+            params,
+            out,
+            by=by,
+            call_id=call_id,
+            write_seq=write_seq,
+            seconds=seconds,
+        )
+        error = record["error"]
+        if isinstance(error, Mapping) and error.get("fatal"):
+            problems = "; ".join(str(p) for p in error.get("problems") or ())
+            text = str(error.get("text") or problems or error.get("class"))
+            timeout = error.get("class") == SessionTimeout.__name__
+            raise (SessionTimeout if timeout else SessionError)(text)
+        if isinstance(error, Mapping) and error.get("case_changed"):
+            self.changed = f"steps/{record['n']}_{step}.json"
+            self.log(
+                "case_changed",
+                {"step": step, "n": record["n"], "round": record["round"]},
+            )
+        return record
+
+    def _step_file(
+        self,
+        step: str,
+        params: Mapping[str, Any],
+        out: Sequence[Any],
+        *,
+        by: str,
+        call_id: str | None,
+        write_seq: Sequence[int] | None,
+        seconds: float,
+    ) -> dict[str, Any]:
+        self.step_count += 1
         record = {
             "step": step,
             "n": self.step_count,
@@ -662,11 +841,11 @@ class FreeRounds:
             "params": dict(params),
             "by": by,
             "call_id": call_id,
-            "write_seq": [first, self.door.seq] if self.door.seq >= first else None,
-            "result": result,
-            "ok": bool(ok),
-            "seconds": round(self.clock() - began, 3),
-            "error": error,
+            "write_seq": list(write_seq) if write_seq else None,
+            "result": out[0],
+            "ok": bool(out[1]),
+            "seconds": round(seconds, 3),
+            "error": out[2] if len(out) > 2 else None,
         }
         path = self.out_dir / "steps" / f"{self.step_count}_{step}.json"
         path.write_text(
@@ -674,8 +853,6 @@ class FreeRounds:
             encoding="utf-8",
             newline="\n",
         )
-        if fatal is not None:
-            raise fatal
         return record
 
     # -- the fixed menu (6.5) -----------------------------------------------------------
@@ -737,7 +914,10 @@ class FreeRounds:
                 )
                 fixed_rounds = 0
                 while not ok:
+                    self.undone = None
                     reason = self.limit()
+                    if reason is None and self._undo_changed(fixed_rounds):
+                        reason = self.limit()  # the reset took its time
                     if reason:
                         raise Stop(reason)
                     left = self.deadline_at - self.clock()
@@ -824,9 +1004,13 @@ class FreeRounds:
                             passed=ok,
                             detail=detail,
                         )
-                name = self.checkpoint(part.name).stem
+                self.checkpoint(part.name)  # rounds.jsonl names it as a reset does
                 self._round_line(
-                    part.name, "passed", "code", self.read_status(), checkpoint=name
+                    part.name,
+                    "passed",
+                    "code",
+                    self.read_status(),
+                    checkpoint=part.name,
                 )
         except Stop as stop:
             self.log("free_rounds_stop", {"reason": str(stop), "part": last_part})
@@ -882,23 +1066,31 @@ def pass_round0(result: Any) -> tuple[bool, dict[str, Any]]:
     }
 
 
+def _column_reads(result: Any) -> dict[str, Any]:
+    """The column's reads, or a step record's ``result``."""
+    r = dict(result or {}) if isinstance(result, Mapping) else {}
+    if "step" in r and "result" in r:
+        r = dict(r.get("result") or {})
+    return r
+
+
+def _products_known(known: Any) -> bool:
+    """Every product reads known: a mapping of product to True, or True itself."""
+    if isinstance(known, Mapping):
+        return bool(known) and all(v is True for v in known.values())
+    return known is True
+
+
 def pass_column(result: Mapping[str, Any] | None) -> tuple[bool, dict[str, Any]]:
     """Converged; 0 degrees of freedom; products known; the final pair active. Takes the
     column's reads, or a step record (its ``result``). ``products_known`` is true when
     every product reads known: a mapping of product to True, or True itself."""
-    r = dict(result or {}) if isinstance(result, Mapping) else {}
-    if "step" in r and "result" in r:
-        r = dict(r.get("result") or {})
+    r = _column_reads(result)
     known = r.get("products_known")
-    products_known = (
-        bool(known) and all(v is True for v in known.values())
-        if isinstance(known, Mapping)
-        else known is True
-    )
     ok = (
         bool(r.get("converged"))
         and r.get("degrees_of_freedom") == 0
-        and products_known
+        and _products_known(known)
         and r.get("final_pair_active") is True
     )
     return ok, {
@@ -906,6 +1098,32 @@ def pass_column(result: Mapping[str, Any] | None) -> tuple[bool, dict[str, Any]]
         "degrees_of_freedom": r.get("degrees_of_freedom"),
         "products_known": known,
         "final_pair_active": r.get("final_pair_active"),
+    }
+
+
+def pass_column_start(
+    result: Mapping[str, Any] | None, start: Sequence[str]
+) -> tuple[bool, dict[str, Any]]:
+    """Part ``column_start`` of the long order (``STRUCTURE.md`` 6.1, part 3): converged
+    on the start pair; 0 degrees of freedom; products known. ``start`` is the start pair
+    of the step's call (its roles), which must be the active pair (``active_pair``, in
+    any order): the final pair is part 7's. Takes the column's reads, or a step record
+    (its ``result``)."""
+    r = _column_reads(result)
+    known, pair = r.get("products_known"), r.get("active_pair")
+    on_start = isinstance(pair, (list, tuple)) and sorted(pair) == sorted(start)
+    ok = (
+        bool(r.get("converged"))
+        and r.get("degrees_of_freedom") == 0
+        and _products_known(known)
+        and on_start
+    )
+    return ok, {
+        "converged": r.get("converged"),
+        "degrees_of_freedom": r.get("degrees_of_freedom"),
+        "products_known": known,
+        "active_pair": pair,
+        "start_pair": list(start),
     }
 
 
@@ -959,6 +1177,113 @@ def pass_recycle(
     if not isinstance(record, Mapping):
         return _no_step_record(part, record)
     return step_ok(part, record, closed=closed)
+
+
+# -- what the builder sees of the last action -----------------------------------------------
+
+ERROR_VIEW = ("class", "code", "problems", "text", "fatal", "case_changed")
+"""The keys of a step's error that the builder sees (R-S1's request, line 5)."""
+BED_VIEW = (
+    "name",
+    "solved",
+    "met",
+    "sizing_met",
+    "volume_m3",
+    "outlet_temperature_C",
+    "conversion",
+)
+"""The keys of each bed of a reaction step's result that the builder sees."""
+RECYCLE_VIEW = (
+    "recycle",
+    "state",
+    "iterations",
+    "max_iterations",
+    "others",
+    "columns_converged",
+    "recycles",
+)
+"""The keys of a recycle step's result that the builder sees (``recycles``: the
+seed's)."""
+LINE_VIEW = (
+    "seq",
+    "slot",
+    "object_name",
+    "member",
+    "value",
+    "unit",
+    "ok",
+    "error",
+    "read_back",
+    "read_back_ok",
+)
+"""The keys of a failed write's line that the builder sees."""
+
+
+def last_result(last: Any) -> Any:
+    """What the builder sees of the last action's result (``STRUCTURE.md`` section 5:
+    "the result of the last action, the failed writes"; R-S1's request, line 5). A
+    step's record: ``step``, ``n``, ``ok``, its error (:data:`ERROR_VIEW`: the class,
+    the problems that name the next parameters, ``fatal`` and ``case_changed``) and its
+    result: R-S1's record read whole under ``result`` (no merge; H4, question 2), the
+    reaction step's ``met``, ``sizings_met`` and each bed's :data:`BED_VIEW`, the
+    recycle step's :data:`RECYCLE_VIEW`, any other step's result as it is. A write's
+    door result: the number of writes, the failed lines (:data:`LINE_VIEW`) and the
+    refused values with their problems. None before any action and for a reset."""
+    if isinstance(last, Mapping) and "step" in last and "n" in last:
+        result = last.get("result")
+        own = (
+            result
+            if isinstance(result, Mapping) and "step" in result and "result" in result
+            else None
+        )
+        error = last.get("error")
+        if error is None and own is not None:
+            error = own.get("error")
+        return {
+            "step": last.get("step"),
+            "n": last.get("n"),
+            "ok": last.get("ok"),
+            "error": _view(error, ERROR_VIEW) if isinstance(error, Mapping) else error,
+            "result": _result_view(
+                last.get("step"), own.get("result") if own is not None else result
+            ),
+        }
+    if hasattr(last, "lines"):
+        lines = list(last.lines or [])
+        return {
+            "writes": len(lines),
+            "failed": [
+                _view(line, LINE_VIEW)
+                for line in lines
+                if not line.get("ok") or line.get("read_back_ok") is False
+            ],
+            "refused": [
+                {"slot": item.proposal.slot, "problems": list(problems)}
+                for item, problems in getattr(last, "refused", []) or []
+            ],
+        }
+    return None
+
+
+def _view(entry: Mapping[str, Any], keys: Sequence[str]) -> dict[str, Any]:
+    return {k: entry[k] for k in keys if k in entry}
+
+
+def _result_view(step: Any, result: Any) -> Any:
+    if not isinstance(result, Mapping):
+        return result
+    if step == "reaction":
+        shown = _view(result, ("met", "sizings_met"))
+        beds = result.get("beds")
+        if isinstance(beds, Sequence) and not isinstance(beds, str):
+            shown["beds"] = [
+                _view(bed, BED_VIEW) if isinstance(bed, Mapping) else bed
+                for bed in beds
+            ]
+        return shown
+    if step == "recycle":
+        return _view(result, RECYCLE_VIEW)
+    return dict(result)
 
 
 def finite(value: Any) -> bool:
