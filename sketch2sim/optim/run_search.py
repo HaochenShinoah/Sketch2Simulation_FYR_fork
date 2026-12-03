@@ -847,9 +847,24 @@ BENCH_HOOK_REFUSAL = (
     "which hands them over (amendment 28, 28.2, item 2 (iii))"
 )
 """The refusal (exit 2, right after the base is loaded and the costing checked, before any
-HYSYS start) of a run on a bench base without ``finish_bench``. As for
-:data:`BENCH_BASE_REFUSAL`, no arm is named: every run on a bench base starts from the bench
-module, which hands them over."""
+HYSYS start) of a run on a bench base without ``finish_bench``, or with one that cannot be
+called (A-S1's review of proposal 2, finding 2). As for :data:`BENCH_BASE_REFUSAL`, no arm
+is named: every run on a bench base starts from the bench module, which hands them over."""
+F1_NO_OUTCOME = (
+    "F1 and F2 returned no outcome, so there is no front and no report (for a bench base, the "
+    "finish_bench handed over is not F1 and F2 of a bench base)"
+)
+"""F1's failure (exit 9, the search stored) when step 9's F1 returns None: a ``finish_bench``
+that is not ``pareto_run.finish_nominal_search``, such as the chain module's copy of F1
+called with ``bench_report=True``, which runs off the end of its cut (A-S1's review of
+proposal 2, finding 2). Neither F1 that the launcher uses returns None."""
+
+
+def _require_outcome(outcome: Any) -> None:
+    """Step 9: F1's failure (a ``ValueError`` with :data:`F1_NO_OUTCOME`, which step 9 takes
+    as F1's error, exit 9) when F1 returned None."""
+    if outcome is None:
+        raise ValueError(F1_NO_OUTCOME)
 
 COSTINGS: tuple[str, ...] = ("screening",)
 """``--costing``: A-S2's screening estimate by equipment class, priced by the chain's
@@ -1467,8 +1482,9 @@ def run(
     report included, called at the engine arm as ``pareto_run.finish_nominal_search`` is
     (``search_dir, run_id=..., evaluator=..., bench_report=True``); the bench module hands it
     over (:data:`BENCH_MODULE`), as the launcher imports no module of the bench report
-    (amendment 28, 28.2, item 2 (iii)). None: a bench base is refused (exit 2, before HYSYS);
-    a base made by the chain never uses it."""
+    (amendment 28, 28.2, item 2 (iii)). None, or anything that cannot be called: a bench base
+    is refused (exit 2, before HYSYS); a base made by the chain never uses it. If it returns
+    None, that is F1's failure (:data:`F1_NO_OUTCOME`, exit 9)."""
     clock = clock or time.monotonic
     sleep = sleep or time.sleep
     wall = wall or time.monotonic
@@ -1705,7 +1721,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         raise _Refused(EXIT_BASE, f"plain base: {error}") from None
     if base.handover is None and not _bench_costing_registered():
         raise _Refused(EXIT_SETTINGS, BENCH_BASE_REFUSAL)
-    if base.handover is None and a["finish_bench"] is None:
+    if base.handover is None and not callable(a["finish_bench"]):
         raise _Refused(EXIT_SETTINGS, BENCH_HOOK_REFUSAL)
     if drill_after is not None and base.kind == "test":
         raise _Refused(
@@ -2441,6 +2457,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                                 search_dir, run_id=run_id, evaluator=checker,
                                 bench_report=base.handover is None,
                             )
+                            _require_outcome(outcome)
                         except (ValueError, OSError, RunFolderError) as error:
                             f1_error = error  # not a HYSYS error: the guard ends normally
                 else:
@@ -2449,6 +2466,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     outcome = finish_nominal_search(
                         search_dir, run_id=run_id, bench_report=base.handover is None
                     )
+                    _require_outcome(outcome)
             except monitor.ErrorExit as error:
                 code, message = EXIT_ERROR, f"error exit in F1: {error.kind}: {error.message}"
             except (ValueError, OSError, RunFolderError) as error:
