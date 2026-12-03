@@ -215,7 +215,7 @@ In the example the package and the component names are the user's own reading: t
 
 ## Checks (`answer_check.txt`)
 
-Before the first stage of a run, the chain command checks the answer sheet against the source sheet and writes the result to `answer_check.txt`. A run with a failed check does not start.
+Before the first stage of a run, the chain command checks the answer sheet against the source sheet and writes the result to `answer_check.txt`. A run with a failed check does not start. (amendment 26, 26.8) From C-R's and B-S1's changes of that amendment on, the chain command also loads the answer sheet with the builder's own loader (`spec_loop/answers.py`) and lists what the loader refuses, by code and place and without a value of the sheet. Until then the loader refuses such a sheet only at the start of the builder's first stage, which in a run with `--fork-from` comes after stage `basis`.
 
 1. `source_sheet_sha256` equals the SHA-256 of the `source.json` given to the command.
 2. Every entry with source `"drawing"` names, in `source_ref`, a line of `source.json` classed specification, with the same quantity, place, value, unit and bases (or the converted line of that value).
