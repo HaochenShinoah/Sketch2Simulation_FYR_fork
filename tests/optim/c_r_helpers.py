@@ -26,12 +26,15 @@ Imported by the tests (``from tests.optim import c_r_helpers``): :func:`make_cas
 ``FakeProcessTable`` that can start an AspenHysys.exe during a stage, extended by
 subclassing as RULES.md section 4 asks; ``fake_hysys.py`` is not edited),
 :func:`write_freeze_md`, :func:`freeze_sections_of` and :func:`write_structure_md`
-(stand-in pages for the checks of a test and for the bench list), :func:`reseal` and
-:func:`harness_record`.
+(stand-in pages for the checks of a test and for the bench list), :func:`reseal`,
+:func:`harness_record`, and :func:`read_parser` with :func:`command_problems` (a real child's
+argparse parser read from its module's text, and what it would refuse of the chain's command
+line; nothing of the child runs).
 """
 
 from __future__ import annotations
 
+import ast
 import datetime as dt
 import hashlib
 import importlib.util
@@ -621,6 +624,142 @@ def make_table():
             return False if self.kill_fails else super().kill(pid, started)
 
     return StartingTable(VirtualClock())
+
+
+# --------------------------------------------------------------------------- the real children's parsers
+
+NO_VALUE_ACTIONS = ("store_true", "store_false", "store_const", "append_const", "count", "help", "version")
+KEPT_EACH_TIME = ("append", "extend", "count", "append_const")
+
+
+def read_parser(source: str) -> dict[str, dict[str, dict[str, Any]]]:
+    """The options of the argparse parser in a module's text, read with ``ast``; nothing of
+    the module runs. ``{scope: {name: spec}}``: the scope is a subcommand's name (a variable
+    bound to ``<...>.add_parser("<name>", ...)``, or such a call itself) or ``"main"``; the spec
+    holds ``required``, ``choices`` (a literal or a module-level constant, else None),
+    ``action`` (None when it is not a literal), ``nargs`` and ``positional``. Names added in a
+    ``for`` loop over a literal tuple are read too; what cannot be read is left out."""
+    tree = ast.parse(source)
+    constants: dict[str, ast.expr] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            constants.update({t.id: node.value for t in node.targets if isinstance(t, ast.Name)})
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
+            constants[node.target.id] = node.value
+
+    def literal(node: ast.expr) -> Any:
+        if isinstance(node, ast.Name) and node.id in constants:
+            node = constants[node.id]
+        try:
+            return ast.literal_eval(node)
+        except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+            return None
+
+    def subcommand(node: ast.expr) -> str | None:
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "add_parser" and node.args:
+            name = literal(node.args[0])
+            return name if isinstance(name, str) else None
+        return None
+
+    scope_of: dict[str, str] = {}
+    loops: dict[int, dict[str, list[str]]] = {}
+    parser: dict[str, dict[str, dict[str, Any]]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and subcommand(node.value) is not None:
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    scope_of[target.id] = subcommand(node.value)
+        elif isinstance(node, ast.For) and isinstance(node.target, ast.Name):
+            values = literal(node.iter)
+            if isinstance(values, (list, tuple)) and all(isinstance(v, str) for v in values):
+                for inner in ast.walk(node):
+                    loops.setdefault(id(inner), {})[node.target.id] = list(values)
+        if subcommand(node) is not None:
+            parser.setdefault(subcommand(node), {})
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "add_argument"):
+            continue
+        owner = node.func.value
+        if isinstance(owner, ast.Name):
+            scope = scope_of.get(owner.id, "main")
+        else:
+            scope = subcommand(owner) or "main"
+        names: list[str] = []
+        for arg in node.args:
+            if isinstance(arg, ast.Name) and arg.id in loops.get(id(node), {}):
+                names += loops[id(node)][arg.id]
+            elif isinstance(literal(arg), str):
+                names.append(literal(arg))
+        keywords = {k.arg: k.value for k in node.keywords if k.arg}
+        choices = literal(keywords["choices"]) if "choices" in keywords else None
+        nargs = literal(keywords["nargs"]) if "nargs" in keywords else None
+        action = literal(keywords["action"]) if "action" in keywords else "store"
+        required = "required" in keywords and literal(keywords["required"]) is True
+        for name in names:
+            positional = not name.startswith("-")
+            parser.setdefault(scope, {})[name] = {
+                "required": required or (positional and nargs not in ("?", "*")),
+                "choices": set(choices) if isinstance(choices, (list, tuple, set, frozenset, dict)) else None,
+                "action": action if isinstance(action, str) else None,
+                "nargs": nargs,
+                "positional": positional,
+            }
+    return parser
+
+
+def command_problems(parser: dict[str, dict[str, dict[str, Any]]], command: list[str], leanest: list[str]) -> list[str]:
+    """What the parser of :func:`read_parser` would refuse of ``command`` (a child's command line
+    as the chain builds it: ``python -m <module> ...`` or ``python <script> ...``): a subcommand
+    it does not have, a flag it does not take, a value outside its choices, a flag given twice
+    that it keeps once, too few or too many positional arguments; and each option it requires
+    that ``leanest`` (the chain's leanest command line of the same child) leaves out."""
+    rest = command[3:] if command[1] == "-m" else command[2:]
+    subcommands = {scope for scope in parser if scope != "main"}
+    sub = None
+    if subcommands:
+        if not rest or rest[0] not in subcommands:
+            return [f"no subcommand {rest[:1]} among {sorted(subcommands)}"]
+        sub, rest = rest[0], rest[1:]
+    known = {**parser.get("main", {}), **(parser.get(sub, {}) if sub else {})}
+    options = {name: spec for name, spec in known.items() if not spec["positional"]}
+    positionals = [spec for spec in parser.get(sub or "main", {}).values() if spec["positional"]]
+    problems: list[str] = []
+    given: dict[str, int] = {}
+    loose = 0
+    at = 0
+    while at < len(rest):
+        token = rest[at]
+        at += 1
+        if not token.startswith("--"):
+            loose += 1
+            continue
+        given[token] = given.get(token, 0) + 1
+        spec = options.get(token)
+        if spec is not None and spec["action"] is not None:
+            takes_value = spec["action"] not in NO_VALUE_ACTIONS
+        else:
+            takes_value = at < len(rest) and not rest[at].startswith("--")
+        value = None
+        if takes_value and at < len(rest):
+            value, at = rest[at], at + 1
+        if spec is None:
+            if given[token] == 1:
+                problems.append(f"the chain passes {token}, which the parser does not take")
+        elif value is not None and spec["choices"] is not None and value not in spec["choices"]:
+            problems.append(f"{token} {value}: not among the parser's choices {sorted(spec['choices'])}")
+    for token, count in given.items():
+        spec = options.get(token)
+        if count > 1 and spec is not None and spec["action"] not in KEPT_EACH_TIME:
+            problems.append(f"the chain passes {token} {count} times; the parser keeps the last only")
+    required = sum(1 for spec in positionals if spec["required"])
+    open_ended = any(spec["nargs"] in ("*", "+", "...") for spec in positionals)
+    if loose < required or (loose > len(positionals) and not open_ended):
+        problems.append(f"{loose} positional arguments; the parser takes {len(positionals)}, {required} of them required")
+    lean = {token for token in leanest if token.startswith("--")}
+    for name, spec in options.items():
+        if spec["required"] and name.startswith("--") and name not in lean:
+            problems.append(f"the parser requires {name}, which the chain's leanest command line leaves out")
+    return problems
 
 
 if __name__ == "__main__":
