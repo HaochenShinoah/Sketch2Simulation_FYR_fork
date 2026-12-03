@@ -145,9 +145,21 @@ COLUMN_ENERGY_NAMES = ("Q-Condenser", "Q-Reboiler")
 template."""
 OPEN_S = 120.0
 COLUMN_S = 120.0
-END_RESERVE_S = 420.0
-"""Kept from the wall deadline after the loop: the save of ``built.hsc``, the export
-parts, the close and the quit."""
+EXPORT_MEASURED_S = 0.311
+"""What runs after the save of ``built.hsc`` with no deadline of its own, as measured in
+B-S1's task 7 (``B-S1.md``, section "Budgets and caps"): 0.311 s from the event
+``save_as`` (t 107.597 s) to the event ``built`` (t 107.908 s) of loop run
+20261202T234216Z-9b8344 in ``runs/new_p5_20261202T2313Z/spec_loop_log.jsonl`` (machine
+B). The span holds the lookup, the export parts, the done read, the close and the hash of
+``built.hsc``; the close is counted again under its own deadline, on the safe side."""
+END_RESERVE_S = 480.0
+"""Kept from the wall deadline after the loop (amendment 22, 22.4, item 5): at least the
+deadlines it covers plus :data:`EXPORT_MEASURED_S`. They are the save of ``built.hsc``
+and the close, each under :data:`OPEN_S` (120 s), and a worst quit of the session (210 s:
+``Quit`` up to ``quit_wait_s``, 90 s, then up to 90 s more for the process to leave, then a
+kill and ``kill_wait_s``, 30 s); 450.311 s in all. The 29.7 s above that are for the
+process table's commands inside the quit (up to 60 s each) and a larger flowsheet's
+export."""
 CONDENSER_TOTAL = 1
 
 
