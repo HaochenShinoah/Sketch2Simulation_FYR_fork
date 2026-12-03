@@ -87,8 +87,10 @@ Flags:
                        --live-llm and the switch only with --agents on, since they have
                        no agent without it (spec_loop refuses --live-llm alone). A chain
                        run with --agents off is a part test; a test needs --agents on
-                       --live-llm
-  --fork-from          development only: a fork folder of an earlier run, with its
+                       --live-llm. --agents on needs --live-llm: without it no child gets
+                       the switch and every agent call ends in llm_disabled, so the chain
+                       refuses it before any stage (amendment 27, 27.2, item 5)
+  --fork-from         development only: a fork folder of an earlier run, with its
                        fork_input.json; copied instead of running the fork; refused when
                        its image hash differs from --image or it has no fork_input.json
   --remark             copied into run_case_command.json (export copies it into
@@ -1821,6 +1823,10 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
                 raise Refused(f"{flag} is for a development case only")
         if args.agents != "on" or not args.live_llm:
             raise Refused("a test runs with its four agents on: give --agents on --live-llm")
+    if args.agents == "on" and not args.live_llm:
+        # without --live-llm no child gets the harness's switch (runs_live), every agent call
+        # ends in llm_disabled and the run is no run of record (STRUCTURE.md 3.3, step 4)
+        raise Refused("--agents on needs --live-llm: without it every agent call ends in llm_disabled (amendment 27, 27.2, item 5)")
     if args.drawing_to_builder and args.agents != "on":
         # stage loop refuses it too (B-S1's 2eafb5f), but only after the fork, basis and d0
         raise Refused("--drawing-to-builder needs --agents on (the builder)")
