@@ -12,8 +12,9 @@ is given to ``Case.run`` by name, as ``Case.run`` without a launcher registers t
 costing for a bench base. It prints one JSON line: the exit, the launcher's last lines, the
 strict cost modules loaded and whether a costing was registered at the start, after the set-up
 and at the end, the HYSYS sessions started, whether the run folder exists after the run, whether
-F2 wrote report.md, and the front's report. The fake backend only: no HYSYS, no model call. Not
-a test file.
+F2 wrote report.md, the front's report, and the modules of F2's bench report loaded at the end
+(amendment 28, 28.2, item 2 (iii): the launcher imports neither). The fake backend only: no
+HYSYS, no model call. Not a test file.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import sys
 from pathlib import Path
 
 STRICT = ("metrics_engine", "sizing", "capex_costing", "column_hydraulics")
+BENCH_REPORT = ("nominal_report", "pareto_run")
 FIXTURES = Path(__file__).parent / "fixtures" / "cs4_inputs"
 
 
@@ -75,6 +77,7 @@ def main(argv: list[str]) -> int:
         "run_folder": (case.runs / "cs4_s1_test").exists(),
         "report": bool(folders) and (folders[0] / "report.md").is_file(),
         "front_report": (front or {}).get("report"),
+        "bench_report_loaded": sorted(m for m in BENCH_REPORT if f"sketch2sim.optim.{m}" in sys.modules),
     }, default=str))
     return 0
 

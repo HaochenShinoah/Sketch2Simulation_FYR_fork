@@ -48,15 +48,40 @@ def full_study_bases(tmp_path) -> dict:
 
 
 def test_the_bench_module_gives_the_launcher_its_engine_and_names_itself(tmp_path, monkeypatch):
+    # and F1 and F2 of a bench base (amendment 28, 28.2, item 2 (iii)): failing first, the
+    # bench module handed the launcher's command nothing for them
+    from sketch2sim.optim import pareto_run
+
     seen = {}
     monkeypatch.setattr(
-        rs, "main", lambda argv=None, *, make_engine=None, prog=None: seen.update(argv=argv, make=make_engine, prog=prog) or 0
+        rs,
+        "main",
+        lambda argv=None, *, make_engine=None, finish_bench=None, prog=None: seen.update(
+            argv=argv, make=make_engine, finish=finish_bench, prog=prog
+        ) or 0,
     )
     argv = ["--base", str(tmp_path / "base"), "--run-folder", str(tmp_path / "runs" / "cs4_s1_e1"), *REST]
+    finish = pareto_run.finish_nominal_search
     assert strict.main(argv) == 0  # the screening engine by default
-    assert seen == {"argv": argv, "make": None, "prog": strict.PROG + " --bench-engine screening"}
+    assert seen == {"argv": argv, "make": None, "finish": finish, "prog": strict.PROG + " --bench-engine screening"}
     assert strict.main(["--bench-engine", "strict", *argv]) == 0
-    assert seen == {"argv": argv, "make": strict.strict_engine, "prog": strict.PROG + " --bench-engine strict"}
+    assert seen == {"argv": argv, "make": strict.strict_engine, "finish": finish, "prog": strict.PROG + " --bench-engine strict"}
+
+
+def test_the_bench_module_hands_the_launcher_f1_and_f2_of_a_bench_base(tmp_path, monkeypatch):
+    """Amendment 28, 28.2, item 2 (iii): the launcher imports neither module of F2's bench
+    report, and the bench module's ``run`` hands it ``pareto_run.finish_nominal_search``, F1
+    and F2 with the bench report (its command does the same: the test above); a caller's own
+    ``finish_bench`` is kept. Failing first: the bench module handed over nothing."""
+    from sketch2sim.optim import pareto_run
+
+    calls = stand_in_launcher(monkeypatch)
+    base, folder = h.write_base(tmp_path, "plain"), tmp_path / "runs" / "cs4_s1_e1"
+    assert strict.run(base=base, run_folder=folder, arm="engine", seed=1) == 0
+    assert strict.run(base=base, run_folder=folder, arm="engine", seed=1, finish_bench=print) == 0
+    assert [(entry, kwargs.get("finish_bench")) for entry, kwargs in calls] == [
+        ("run", pareto_run.finish_nominal_search), ("run", print),
+    ]
 
 
 def test_the_bench_module_registers_the_bench_costing():

@@ -12,6 +12,7 @@ version set and three SYNTHETIC objectives from the fake's duties) and ``FrameSt
 
 from __future__ import annotations
 
+import ast
 import dataclasses
 import functools
 import hashlib
@@ -271,9 +272,15 @@ class Case:
         arguments.update(changes)
         if launcher is None and not (Path(arguments["base"]) / "handover.json").is_file():
             # a bench base: the state that the bench launcher gives the launcher, the bench
-            # costing registered (amendment 38, 38.2 (i)); the files of other streams run
-            # their stand-in runs through this method, also alone
+            # costing registered (amendment 38, 38.2 (i)) and F1 and F2 of a bench base handed
+            # over, as the launcher imports no module of F2's bench report (amendment 28, 28.2,
+            # item 2 (iii)); the files of other streams run their stand-in runs through this
+            # method, also alone. A test that patches pareto_run.finish_nominal_search before
+            # this call hands over its patch; finish_bench=None hands over nothing
             from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
+            from sketch2sim.optim import pareto_run
+
+            arguments.setdefault("finish_bench", pareto_run.finish_nominal_search)
         self.last_standin = standin
         return (launcher or rs.run)(**arguments)
 
@@ -2374,12 +2381,19 @@ def test_the_command_line_takes_the_engine_of_a_bench_module(monkeypatch):
     def engine(settings, plan, base):
         return None
 
-    assert rs.main(argv, make_engine=engine, prog="python -m SYNTHETIC.bench") == 0
+    def finish(search_dir, *, run_id, evaluator=None, bench_report=True):
+        return None
+
+    # F1 and F2 of a bench base, handed over by a bench module (amendment 28, 28.2, item 2 (iii));
+    # failing first: main took no finish_bench
+    assert rs.main(argv, make_engine=engine, finish_bench=finish, prog="python -m SYNTHETIC.bench") == 0
     assert seen["make_engine"] is engine and seen["costing"] == "injected"
+    assert seen["finish_bench"] is finish
     assert seen["command"].startswith("python -m SYNTHETIC.bench --base b ")  # the bench's own
     seen.clear()
     assert rs.main(argv) == 0
     assert seen["make_engine"] is None and seen["costing"] == "screening"
+    assert seen["finish_bench"] is None
     assert seen["command"].startswith("python -m sketch2sim.optim.run_search --base b ")
 
 
@@ -2430,6 +2444,8 @@ def test_a_bench_run_through_the_bench_module_keeps_one_label_to_f2(short_tmp_pa
     result = _fresh(short_tmp_path, "bench-module")
     assert result["start"]["registered"] is False and result["after_setup"]["registered"] is True, result
     assert result["exit"] == 0 and result["report"] is True, result  # F2 took the search's identity
+    # F1 and F2 of the bench base came from the bench module, which loads the bench report
+    assert result["bench_report_loaded"] == ["nominal_report", "pareto_run"], result
 
 
 def test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_end(short_tmp_path):
@@ -2439,6 +2455,47 @@ def test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_en
     result = _fresh(short_tmp_path, "chain")
     assert result["exit"] == 0 and result["front_report"] == "chain", result
     assert result["end"] == {"strict_loaded": [], "registered": False}, result
+    # amendment 28, 28.2, item 2 (iii), and 29.7, item 5 (a), failing first: the launcher
+    # imported nominal_report at its top and pareto_run for F1, so a chain run loaded both; it
+    # now takes F1 and the chain report from the chain module's copies
+    assert result["bench_report_loaded"] == [], result
+
+
+def test_the_launcher_imports_neither_module_of_the_bench_report():
+    """Amendment 28, 28.2, item 2 (iii), and 29.7, item 5 (a): ``run_search.py`` imports neither
+    ``nominal_report`` nor ``pareto_run``: at its top, inside a function or by a written name
+    (read with ``ast`` from its file). Failing first: it imported ``nominal_report`` at its top
+    for the chain report, and ``pareto_run`` inside ``_run`` for F1."""
+    found = []
+    for node in ast.walk(ast.parse(Path(rs.__file__).read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            modules = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            modules = [node.module or "", *(a.name for a in node.names)]
+        elif isinstance(node, ast.Call) and (
+            getattr(node.func, "id", None) == "__import__" or getattr(node.func, "attr", None) == "import_module"
+        ):
+            modules = [a.value for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+        else:
+            continue
+        found += [(node.lineno, m) for m in modules if {"nominal_report", "pareto_run"} & set(m.split("."))]
+    assert found == []
+
+
+def test_a_bench_base_without_f1_and_f2_from_the_bench_module_is_refused_before_hysys(tmp_path):
+    """Amendment 28, 28.2, item 2 (iii): the launcher loads no module of F2's bench report, so a
+    bench base (no handover.json) runs only with F1 and F2 handed over by the bench module
+    (``finish_bench``). Without them it is refused, exit 2, before C0 writes and before HYSYS,
+    at any arm and in a dry run, as guard (i) of 38.2 is, even with the bench costing
+    registered (this file's fixture). Failing first: the launcher took no such hook."""
+    assert "finish_bench" in inspect.signature(rs.run).parameters, "the launcher takes no F1 and F2 of a bench base"
+    for arm, dry_run in (("engine", False), ("random", False), ("engine", True)):
+        case = Case(tmp_path / f"{arm}_{dry_run}")
+        standin = h.StandIn()
+        assert case.run(arm=arm, standin=standin, dry_run=dry_run, finish_bench=None) == rs.EXIT_SETTINGS
+        assert f"refused: {rs.BENCH_HOOK_REFUSAL}" in case.output, case.output
+        assert rs.BENCH_MODULE in rs.BENCH_HOOK_REFUSAL
+        assert standin.sessions == [] and not (case.runs / "cs4_s1_test").exists()
 
 
 # -- amendment 19, 19.2, point 4: the screening table takes the manifest's utility -----------
