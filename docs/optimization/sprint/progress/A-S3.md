@@ -1,5 +1,45 @@
 # A-S3 progress: self-correction, agent A4 (machine A)
 
+**The review of B-S2's two additions to A3's tables: DONE (3 December, about 19:33 to about 19:48; the advising session's message of about 19:32, amendment 48, 48.10; item p).** The object is commit `6c86dca` (parent `1803951`) on B-S2's local branch `sprint/b-s2-a3-format2-held`, read with git. B-S2's note was read at its tip, `7731339`. The verdict: NO BLOCKER, no should-fix, two remarks (no action needed). Points (1) to (5) of the message hold.
+- Point (6), plainly:
+  - The text given to A3's model CHANGED, in the user message only; `SYSTEM_PROMPT` and `SCHEMA` do not change. So the change goes through the prompt audit on machine C after the push.
+  - The allowed-cells check's code did not change. What it admits grows with the new cells.
+  - `record_check.py` did not change. The A3 function it calls, `recheck`, now reads the stored record's format, so an answer stored before the change (tonight's among them) still rechecks clean.
+- The spot check of D1-2 equals the advising session's numbers. By the note rules they are not written here.
+- No pytest ran, and no test function was called: A-S1's smoke marker has stood since 19:30.
+  - A3's module of both commits ran read only, on copies of three search folders.
+  - A second script computed the strict points and the hull another way.
+  - Tonight's accepted answer was only read, from a copy.
+- The record is the file `A-S3_a3_format2_review.md` beside this note. It holds the three files' blob hashes, so that the pushed commit (another hash) can be matched.
+- A-S3 read and wrote nothing in the shared notes folder (rule 15). The lines go to B-S2 and to the advising session after this commit.
+
+**The crash smoke of NG1 (c) has ENDED (3 December): the run ended at 19:13:34 with exit 0, and step 4j was done at 19:14:18. HYSYS slot free since 19:13:34.** A-S1's dry run of the smoke of P14 may use `C:\work\wt_a_runs` now (45.3), one run at a time there.
+- After the run: `C:\work\wt_a_runs` is at `b8e6c0f`, detached and clean, and no process runs from it. No marker stands. The census lists only 16716 and 24848. The protected hashes are unchanged.
+- PASSED by the reading of 40.1. `--check` lines 1 to 5 pass; line 6 fails by design, and the check's exit 1 is expected.
+  - The crash row is eval_id 6 (`com_error`, restart `reopened`).
+  - The model's decision `continue` (`llm`, 1 try) was applied before eval_id 7, with its `applied` and `outcome` lines.
+  - 6 converged rows follow the crash.
+  - No fallback, no error, and nothing not asked or not decided.
+- The run folder is `runs\cs4_a4_smoke_20261203T1910Z`, run_id `20261203T191122Z-be8659`, from `b8e6c0f`. The record (steps 4k and 4l) is in "HYSYS runs", "Gate NG1 (c)", "The rerun", and the SHA-256 lists are beside this note.
+
+**The rerun of NG1 (c), item j: the word came at about 19:05 (amendment 48, `f905eaf`; the gate build `b8e6c0f`; 48.2, item 4).** Steps 4a to 4c DONE, 19:06:47 to 19:07:03:
+- `C:\work\wt_a_runs` was clean and no process ran from it.
+- It moved from `11c0149` to `b8e6c0f` (detached), and it is clean.
+- The tree imports from it, and the build's help lists all 18 options.
+- `git diff 2ee713c b8e6c0f -- sketch2sim tools` is empty.
+
+R-S1's end line came at about 19:09, and the crash smoke ran from 19:11:21 to 19:13:34 (the line above).
+
+**The review of A-S2's plausibility bound: DONE (3 December, about 18:50 to about 19:04; the advising session's message of about 18:50, amendment 47, 47.3; item o).** The bound (`a89539b` the tests, `2bad324` the code, `90b4bd2` the version's test, on A-S2's local branch `sprint/a-s2-bound-local`, read with git): NO BLOCKER, no should-fix, one nit (optional). All eight points of the message hold. A-S3 confirmed the change of `evaluator.py` its own way, by an `ast` comparison against the gate build `b8e6c0f`: nine new definitions, one added statement in `_solve`, one widened test in `_row`, and the crash path unchanged.
+- The nit: a verify re-solve that the bound fails has already saved its case. It is a leftover, not a fault, since delivery copies a case only for a successful verify row.
+- One dependency lies outside A-S2's file: the count and the off reason reach the run's record only with A-S1's line in `run_search.py`'s summary (A-S2's request of about 18:28, open). Whether the build of Fri 12:00 needs it is the advising session's to rule.
+- The version's rise (`b62be8b`) changes no line beyond the four pins of Haochen's word. It must not go into a build as it stands: a fifth frozen test pins the search id at the current version (`test_evaluator.py`, line 1472) and fails with the rise (A-S2's own STOP of 18:52, open). A-S3 re-reads the amended commit once that line is ruled.
+- A-S2's seven points for A-S3 (its review file at `8821a24`, read from git at about 19:01) are answered in the review file; none changes the verdict.
+- Re-read at about 19:08 (A-S2's message of about 19:06): `72a19b0` replaces `b62be8b` and adds line 1472 only. It has NO BLOCKER if Haochen's word covers that line; A-S3 has that word from A-S2 only, and the advising session's word on the rise is still to come. `90b4bd2` goes only with `72a19b0`. SETTLED at about 19:21: the advising session read A-S2's session record, and Haochen's word covers line 1472. So `72a19b0` has NO BLOCKER. A-S2 reports `72a19b0` run and GREEN: its four files, each alone, from 19:13:27 to 19:15:02. The nit is CLOSED: A-S2 states it in its note with no code change (`d19c511`).
+- A disclosure, written at about 19:48. A-S3 read A-S2's note at `d19c511`, the commit that A-S2 named. A-S2's branch tip was by then already `ac31d29`, a note commit about two minutes newer. Rule 15 asks that no sprint file be read at an older commit, so from now on A-S3 reads every sprint file at its branch tip (B-S2's note, for item p, at `7731339`).
+
+The record is the file `A-S3_bound_47_review.md` beside this note. No test was run. A-S3 read and wrote nothing in the shared notes folder (rule 15). The lines go to A-S2 and to the advising session after this commit.
+
 **Proposal 2's review: DONE (3 December, 17:15 to about 17:30; the advising session's message of 17:14; item n).** NO BLOCKER, no should-fix, two nits (optional). The record is the file `A-S3_p2_way_a_review.md` beside this note. Addendum at about 17:35: A-S1 committed its review file at `c1147bc`, at the advising session's request, and A-S3 read it from git. Its four points for A-S3 are answered in the review file, and its account of the audit matches A-S3's. The verdict is unchanged. Re-read at about 17:49 of A-S1's fixes (`fe4dbef`, `e97f98d` and `bf3cfee`, the advising session's message of about 17:45): both nits are closed, with no blocker, and one new nit is optional and for later (nit 3). The bench module's changed line was ruled inside the condition (amendment 47 will carry the ruling).
 - Both bench files are untouched.
 - A-S1's `ast` test handled all ten of A-S3's mutations as expected.
@@ -24,8 +64,10 @@ The start line went to the advising session at about 09:15 and the end line at a
 The reading of NG1 (c) was RULED on A-S3's proposal (the advising session's message headed 09:30, received at about 09:27) ("Gate NG1 (c)", "The reading of NG1 (c)"): it reads check lines 1 to 5, and on the crash smoke line 6 and the check's exit 1 are expected and not read.
 
 **PARKED again at about 09:23, at about 12:28 after the review of A-S1's guards, and at about 16:37 after recording amendments 43 to 45.** A-S3 waits for:
-- the word of about 19:00 for the rerun (item j), after R-S1's stage d0 (45.3);
+- the word of about 19:00 for the rerun (item j), after R-S1's stage d0 (45.3): DONE, the rerun PASSED (19:11:21 to 19:13:34);
 - the re-read of A-S1's fixes of proposal 2: DONE at about 17:49 (item n);
+- the re-read of A-S2's version's rise once the fifth pin is ruled and the commit amended: DONE at about 19:08 (`72a19b0`); SETTLED at about 19:21, no blocker (item o);
+- A-S1's summary line for the bound, read as a short addendum to the review when A-S1 names its commit (item o; A-S1 pushes it by Fri 10:00);
 - the suite entries of later builds: machine C's in `SUITES_C.md` and the advising session's runs on machine A (43.2, item 3).
 
 **PARKED on 3 December from about 08:40 to 09:10** (no step could be taken). Items f and g are DONE: f in machine A's test window, 08:16:47 to 08:24:55 (RESUME, TESTS); g read only, 08:27 to 08:31 ("Phase 3 after an unresolved backbone run"; the Done row "replay of D1-2"). D1-2's replay gives 12 cluster triggers, and three times that is 36 (22.3, item 10). RULED at 08:39: the smoke of P14 keeps Haochen's 30; the 36 goes to Haochen with the tag's decisions, and no default in the code changes. The advising session's question of 08:35 is answered: the crash smoke's processes take the identity's code label after the same imports (yes from the code; "Gate NG1 (c)", step 3), and A-S2 has the reproduction of the two pareto failures. Amendment 38 (09:06): the label fault's fix is two guards in A-S1's files for the build of Fri 4 Dec, 12:00, which A-S3 reviews when they are written (item k). Until then a bench search starts only through the wrapper and is finished by the same command. The crash smoke's rehearsal comes on the advising session's line after R-S1's NG2a-2. It runs from night build 6, `11c0149`, the build for part tests since amendment 34; its diff against `325d136`, which the review read, leaves every module of the part unchanged ("HYSYS runs", "Gate NG1 (c)", step 2). A-S3 waits for: that line; the word of about 19:00 for the rerun; the entries in `SUITES_C.md` of later builds; a second test window before Thu 15:45 (nothing is owed for it now). Nothing of A-S3 runs on HYSYS, nothing is local, and A-S3 holds no HYSYS. A-S3 is restarted by a message to this session.
@@ -64,7 +106,7 @@ When the marker is gone: the test files, then the push. A read-only watch of the
 
 ## RESUME (a fresh session, under any account, starts here)
 
-Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (3 December, about 17:30): **PARKED under machine A's account of about 01:00** (no step can be taken now; the top of this note; item i, the rehearsal of NG1 (c), DONE, PASSED, 09:11:39 to 09:17:26; item k DONE; item n DONE (proposal 2's review: no blocker); amendments 43 to 45 recorded; no marker stands, and none is set from 18:10 until the advising session's word of about 19:00, 43.2, item 4) (started by the advising session's message of about 02:05; the session of the last account is retired). D1-2 has ended: its marker was gone at 08:13. The test window on machine A ran from 08:13 to 08:55, with pytest only, in A-S3's own folders, and no HYSYS. At 08:55 R-S1 sets its marker; from then no pytest runs on machine A until the advising session writes that the seat is free. Nobody moves, switches or cleans `C:\work\wt_a_runs` but A-S3, which moves it to the gate build at the rerun's step 4b on the advising session's word of about 19:00 (45.3). Tonight's order (45.3): the gate build at about 18:10; the advising session's suite run on machine A in `C:\work\wt_int_gen`, from about 18:11 to about 18:55 (no pytest of A-S3 then); its word of about 19:00; R-S1's stage d0; A-S3's crash smoke (item j); A-S1's dry run of the smoke of P14 in `C:\work\wt_a_runs`, after this note's line that the crash smoke has ended; the smoke itself on the advising session's word, not before 19:30. While the smoke's marker stands, no pytest runs on machine A (item n). From the gate build (about 18:10) until the advising session writes that the build of Thu 20:00 is made, A-S3 pushes notes only and keeps new code unpushed (34.2, item 7). Complete code is pushed without a test run, listed in the block "Pushed without a test run on machine A" (RULES.md section 6, night builds).
+Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (3 December, about 19:48): **PARKED under machine A's account of about 01:00** (no step can be taken now; the top of this note; item i, the rehearsal of NG1 (c), DONE, PASSED, 09:11:39 to 09:17:26; item j DONE (the rerun of NG1 (c), PASSED, 19:11:21 to 19:13:34, from `b8e6c0f`); item k DONE; item n DONE (proposal 2's review: no blocker); item o DONE (the review of A-S2's plausibility bound: no blocker; the rise `72a19b0` SETTLED, no blocker; the nit closed); item p DONE (the review of B-S2's two additions to A3's tables, `6c86dca`: no blocker; the prompt audit on machine C is owed after the push); amendments 43 to 45 and 48 recorded; A-S1's smoke marker has stood since 19:30, with its end expected on Fri 4 Dec between 01:00 and 02:45, so no pytest runs on machine A until it is gone) (started by the advising session's message of about 02:05; the session of the last account is retired). D1-2 has ended: its marker was gone at 08:13. The test window on machine A ran from 08:13 to 08:55, with pytest only, in A-S3's own folders, and no HYSYS. At 08:55 R-S1 sets its marker; from then no pytest runs on machine A until the advising session writes that the seat is free. Nobody moves, switches or cleans `C:\work\wt_a_runs` but A-S3, which moves it to the gate build at the rerun's step 4b on the advising session's word of about 19:00 (45.3). Tonight's order (45.3): the gate build at about 18:10; the advising session's suite run on machine A in `C:\work\wt_int_gen`, from about 18:11 to about 18:55 (no pytest of A-S3 then); its word of about 19:00; R-S1's stage d0; A-S3's crash smoke (item j); A-S1's dry run of the smoke of P14 in `C:\work\wt_a_runs`, after this note's line that the crash smoke has ended; the smoke itself on the advising session's word, not before 19:30. While the smoke's marker stands, no pytest runs on machine A (item n). From the gate build (about 18:10) until the advising session writes that the build of Thu 20:00 is made, A-S3 pushes notes only and keeps new code unpushed (34.2, item 7). Complete code is pushed without a test run, listed in the block "Pushed without a test run on machine A" (RULES.md section 6, night builds).
 
 DONE AND PUSHED (`sprint/a-s3-correction`; each code commit without a test run on machine A, its owed tests in that block):
 - `2fb561d`, `e89899a`: the reviewer's two follow-ups of the opt-in;
@@ -104,7 +146,7 @@ OWED BY A-S3 (the advising session's message of 02:05, items e to h):
 - g. DONE (3 December, 08:27 to 08:31, read only, after D1-2's end at 08:13:14). The backbone as it ran is written into "Phase 3 after an unresolved backbone run": complete, no run ended unresolved, none unstarted, 282 search rows of which 63 Bayesian; the path is shown by the stand-in tests only. Each run's calls are not in the record; A-S1 infers a total of 129. `paper_summary.json`'s two keys are as expected (`true`, `null`), so no line was needed for them. The replay (Done row "replay of D1-2") gives 12 cluster triggers, and three times that is 36 (22.3, item 10). RULED at 08:39: the smoke of P14 keeps Haochen's 30, and the 36 goes to Haochen with the tag's decisions (22.11, item 1). The run neither hung nor died on restarts (11, each alone). Changed and restarted nothing. The task as it was given: after D1-2 has ended (the advising session says when; expected between about 06:00 and 06:45 on Thu 3 Dec): write its backbone as it ran into "Phase 3 after an unresolved backbone run", from its records (the advising session's message of 02:18, point 3): complete, no run ended on `numerical_identity_unresolved`, none never started, its rows in all and its Bayesian rows; say there that the path is shown by the stand-in tests only, not by D1-2. Each run's calls are NOT in D1-2's records ("Decisions received", 3 December, about 02:35): write the total and say in this note that the record cannot show them; no replay (the advising session, 03:24; 25.3, item 2). Later runs carry them in `search.json`'s key `backbone_runs`. Check `paper_summary.json`'s keys `densify_after_unresolved` (expected `true`) and `densify_after_unresolved_backbone` (expected `null`) against the advising session's reading; one line to it only if they disagree. Replay its ledger (`--replay`) for A4's call cap (22.3, item 10); if it ended, hung or died on restarts, read its `g1` records and `session_log.jsonl`. Change and restart nothing; open no file of the run folder while the search runs (an open file can block the engine's atomic replace of `search.json` on Windows).
 - h. DONE: `1074b4c`, `15adb11` and the request line to A-S1; the review's fix, `0bde930` and `86d27fb`.
 - i. DONE, PASSED (3 December, 09:11:39 to 09:17:26, on the advising session's line of 09:10; the record under "HYSYS runs", "Gate NG1 (c)", "The rehearsal"; the three SHA-256 lists beside this note; both lines sent). Gate NG1 (c), the rehearsal (amendment 30, 30.3, items 5 and 7; 32.1, item 2; the advising session's message of 08:13): Wednesday's crash smoke again, into a new run folder, by Thu 3 Dec, 15:00. It runs from night build 6, `11c0149`, the build for part tests; between `325d136`, which the review read, and `11c0149` none of the part's modules changed. It starts on the advising session's line, which names the seat and the folder; the line comes after R-S1's NG2a-2 and before A-S2's one evaluation. Procedure and exact commands: "HYSYS runs", "Gate NG1 (c): the crash smoke again". The outcome here and one line to the advising session; a failure to it at once, with the named stop or the error. An exit 8 or 5 goes at once, with the launcher's line, to A-S1 and A-S2 as its owners and to the advising session (32.6, item 1).
-- j. Gate NG1 (c), the rerun (30.3, item 5; 30.2): the same commands from the gate build of Thu 3 Dec, about 18:10, on the advising session's word of about 19:00 that names it, after R-S1's stage d0. Before it, read only: the diff of the part's modules between the rehearsal's build and the gate build (30.1, item 3; 31.2, item 3 adds `tools/bench/run_search_strict.py` and `sketch2sim/optim/metrics_engine.py`). After it: the folder's list of SHA-256 values committed beside this note, the outcome here, one line to the advising session. From the gate build until the build of Thu 20:00 is made, A-S3 pushes notes only (34.2, item 7); the list and the record are notes. The reading at 22:00 is RULED (the message headed 09:30; "Gate NG1 (c)", "The reading of NG1 (c)"): the rerun must show the crash row eval_id 6, the decision from the model applied before eval_id 7 with its `applied` and `outcome` lines, at least one converged row after the crash, and no fallback, no error and no trigger not asked or not decided; a decision `stop` goes to the advising session at once, and it rules on a second start. Amendment 45 (recorded at about 16:37): A-S3 moves `C:\work\wt_a_runs` to the gate build at step 4b, and A-S1 does not move it (45.3, item 2). The moment the crash smoke has ended (step 4j done: the exit, `--check` from the folder, the census, the hashes, no marker, the folder clean at the gate build), one line at the top of this note says so, with the time and the folder's commit, and is committed and pushed at once (a note), before steps 4k and 4l; those two read only the run folders under `runs\`, with scripts that import nothing of the tree. A-S1's dry run of the smoke of P14 runs in that folder only after that line, one run at a time there. Step 4d is LEFT OUT at the rerun: the advising session's suite run on machine A at the gate build (43.2, item 3; 45.7, item 4) runs `test_a4_correction.py` under machine A's Python, and the file alone fails one test on every build before the guards (43.3, item 3; RESUME, TESTS), so step d could not read green there. So A-S3 needs no pytest between the end of the reruns and the smoke's start, and owes no line by 19:15 (45.3, item 2). 45.4: a part whose rerun has not ended at 22:00 is read later that night on the same build, with the time of the rerun's end and of the reading; it is a net for a late end, not more time for a fix, and a failed rerun is read as failed. The diff of step 6 was read ahead: between `11c0149` and `2ee713c` none of the part's files changed, so at the word only `2ee713c` to the gate build is read.
+- j. DONE, PASSED (3 December, 19:06:47 to 19:15:30; the run 19:11:21 to 19:13:34; "HYSYS runs", "Gate NG1 (c)", "The rerun"). Gate NG1 (c), the rerun (30.3, item 5; 30.2): the same commands from the gate build of Thu 3 Dec, about 18:10, on the advising session's word of about 19:00 that names it, after R-S1's stage d0. Before it, read only: the diff of the part's modules between the rehearsal's build and the gate build (30.1, item 3; 31.2, item 3 adds `tools/bench/run_search_strict.py` and `sketch2sim/optim/metrics_engine.py`). After it: the folder's list of SHA-256 values committed beside this note, the outcome here, one line to the advising session. From the gate build until the build of Thu 20:00 is made, A-S3 pushes notes only (34.2, item 7); the list and the record are notes. The reading at 22:00 is RULED (the message headed 09:30; "Gate NG1 (c)", "The reading of NG1 (c)"): the rerun must show the crash row eval_id 6, the decision from the model applied before eval_id 7 with its `applied` and `outcome` lines, at least one converged row after the crash, and no fallback, no error and no trigger not asked or not decided; a decision `stop` goes to the advising session at once, and it rules on a second start. Amendment 45 (recorded at about 16:37): A-S3 moves `C:\work\wt_a_runs` to the gate build at step 4b, and A-S1 does not move it (45.3, item 2). The moment the crash smoke has ended (step 4j done: the exit, `--check` from the folder, the census, the hashes, no marker, the folder clean at the gate build), one line at the top of this note says so, with the time and the folder's commit, and is committed and pushed at once (a note), before steps 4k and 4l; those two read only the run folders under `runs\`, with scripts that import nothing of the tree. A-S1's dry run of the smoke of P14 runs in that folder only after that line, one run at a time there. Step 4d is LEFT OUT at the rerun: the advising session's suite run on machine A at the gate build (43.2, item 3; 45.7, item 4) runs `test_a4_correction.py` under machine A's Python, and the file alone fails one test on every build before the guards (43.3, item 3; RESUME, TESTS), so step d could not read green there. So A-S3 needs no pytest between the end of the reruns and the smoke's start, and owes no line by 19:15 (45.3, item 2). 45.4: a part whose rerun has not ended at 22:00 is read later that night on the same build, with the time of the rerun's end and of the reading; it is a net for a late end, not more time for a fix, and a failed rerun is read as failed. The diff of step 6 was read ahead: between `11c0149` and `2ee713c` none of the part's files changed, so at the word only `2ee713c` to the gate build is read.
 - k. DONE (3 December, 11:47 to about 12:28; amendment 42, 42.4, item 2; the record at the end of this item): no blocker, no should-fix, two nits, sent to A-S1 at about 12:08, fixed by A-S1 and CLOSED at about 12:20. The review of A-S1's two guards for the label fault (amendment 38, 38.2, items 6 and 7), when A-S1 has written them. They are due for the build of Fri 4 Dec, 12:00, and nothing of the fix is pushed before the build of Thu 20:00 is made:
   - (i) `run_search.py`, on top of A-S1's `a2db818`: right after the base is loaded, a base without `handover.json` is refused with exit 2, before HYSYS, when no costing is registered. Its test: in a fresh interpreter the launcher alone on a flat bench base ends with exit 2 and starts no session.
   - (ii) `pareto_run.py`, additive: when the command writes the bench report, it loads the bench report's modules before it computes its first identity. The test `test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record` registers the costing in the test process before it makes the record, so that it fails before the fix in any test order.
@@ -146,7 +188,7 @@ NEXT STEP, in this order:
 1. `git fetch`; read each build's suite entry: machine C's in `SUITES_C.md` (`origin/sprint/c-suites`) and, while machine C's runner is silent, the advising session's run on machine A in its amendment (43.2, item 3; both when both come). Read so far with no failure of A-S3: `3fc8dc1` at about 09:04, `9c49c86` at about 10:20, `8503fe8` at about 11:40, and `0b94350` and `2ee713c` (machine A) at about 16:37. The next builds: the gate build at about 18:10 (the advising session's run from about 18:11 to about 18:55, and machine C's entry), the build of Thu 20:00 and the build of about 22:15 (45.6, item 2). `PARTS.md`, section 5, names the build for part tests. A failure of A-S3 there is fixed locally first, then pushed; from the gate build until the build of Thu 20:00 is made, the fix stays unpushed (34.2, item 7).
 2. DONE (06:30): the review agent of the crash smoke ("HYSYS runs", "Gate NG1 (c)", step 3): no blocker; its three should-fix points taken in the scratch folder's starter and operator check (no code of the tree changes).
 3. DONE: the owed tests of item f (08:16:47 to 08:24:55, in the test window) and item g (08:27 to 08:31, read only).
-4. DONE: item i, the rehearsal (09:11:39 to 09:17:26, PASSED). On the advising session's word of about 19:00: item j, after R-S1's stage d0 (45.3: A-S3 moves `C:\work\wt_a_runs`; the line that the crash smoke has ended goes into this note at once). Item k DONE (the review of A-S1's two guards, 3 December, 11:47 to about 12:28: no blocker, no should-fix, two nits, both fixed by A-S1 and closed). Item n DONE (proposal 2's review, 17:15 to about 17:30: no blocker, no should-fix, two nits).
+4. DONE: item i, the rehearsal (09:11:39 to 09:17:26, PASSED). On the advising session's word of about 19:00: item j, after R-S1's stage d0 (45.3: A-S3 moves `C:\work\wt_a_runs`; the line that the crash smoke has ended goes into this note at once). Item k DONE (the review of A-S1's two guards, 3 December, 11:47 to about 12:28: no blocker, no should-fix, two nits, both fixed by A-S1 and closed). Item n DONE (proposal 2's review, 17:15 to about 17:30: no blocker, no should-fix, two nits). Item o DONE (the review of A-S2's plausibility bound, about 18:50 to about 19:04: no blocker for the bound, no should-fix, one optional nit; the version's rise `b62be8b` waits on the ruling of the fifth pin, and A-S3 re-reads the amended commit). THE WORD for item j came at about 19:05 (amendment 48, the gate build `b8e6c0f`). Item j DONE: the rerun of NG1 (c) PASSED (3 December, 19:11:21 to 19:13:34, from `b8e6c0f`; "Gate NG1 (c)", "The rerun"). Open for item o: A-S1's summary line, read as a short addendum when A-S1 names its commit (pushed by Fri 10:00). The rise `72a19b0` is SETTLED (no blocker, about 19:21), and A-S2 reports it run and green; the nit is closed. Item p DONE (the review of B-S2's two additions to A3's tables, `6c86dca`, about 19:33 to about 19:48): no blocker, no should-fix, two remarks. The text given to A3's model changed, so the prompt audit on machine C is owed after the push.
 5. When A-S1 runs the agents-on smoke or a full agents-on search: `--check` on its search folder; each failed A4 line traced and fixed on this branch with a stand-in test first (section "Next step", item 4).
 6. With no step left: PARKED at the top of this note.
 
@@ -433,7 +475,7 @@ A-S3's other limits end nothing: `outcome_window` (10 rows; when an outcome line
 
 ## HYSYS runs
 
-### Gate NG1 (c): the crash smoke again (amendment 30, 30.3, items 5 to 7): a rehearsal by Thu 3 Dec, 15:00, then the rerun from the gate build. The rehearsal DONE, PASSED (3 December, 09:11:39 to 09:17:26, from `11c0149`); the rerun waits for the advising session's word of about 19:00
+### Gate NG1 (c): the crash smoke again (amendment 30, 30.3, items 5 to 7): a rehearsal by Thu 3 Dec, 15:00, then the rerun from the gate build. The rehearsal DONE, PASSED (3 December, 09:11:39 to 09:17:26, from `11c0149`); the rerun DONE, PASSED (3 December, 19:11:21 to 19:13:34, from `b8e6c0f`)
 
 Written on 3 December at about 06:10, read only so far (no HYSYS, no pytest and no import while D1-2's marker stands). A part test on bench input, never a result. It is Wednesday's crash smoke (the section below, `runs\cs4_a4_smoke_20261202T1707Z`) with the same options and the same inputs, from a newer build, into a new run folder: the dry run with A1's live call, then the run, in which the drill ends the run's own HYSYS once after search row 5 of 12, G1 restarts it, and A4 is asked live at the crash trigger. The gate reads `<search folder>\a4_events.jsonl`. It runs twice:
 - the rehearsal: by Thu 3 Dec, 15:00, from night build 6, `11c0149` (step 2), on the advising session's line, which names the seat and the folder, after R-S1's NG2a-2 (32.1, item 2, which changed 30.3, item 7);
@@ -452,6 +494,95 @@ The reading of NG1 (c). RULED by the advising session on A-S3's proposal (its me
    - no fallback, no error, and no trigger not asked or not decided.
    A decision `stop` would leave no row after the crash and would fail P15's rule. If the model decides so tonight, A-S3 tells the advising session at once, and it rules on a second start within the reruns' time.
 Amendment 40 holds the same sentences (40.1, items 4 to 6). The reading is on Haochen's list, his to keep or take back before 22:00 (40.8).
+
+The rerun for NG1 (c) (3 December, on the advising session's word of about 19:05, amendment 48, 48.2, item 4; after R-S1's end line): DONE, PASSED. It is a part test on bench input, never a result. Each time below was read from the clock by a command (UTC).
+- a. The folder at 19:06:47, the seat at 19:09:59.
+  - At 19:06:47 R-S1's marker stood (its part (b)). `git -C C:\work\wt_a_runs status --short` printed nothing. No process ran from the folder: the filter of step 4a listed none, with the checking shell left out. The folder was at `11c0149`, detached.
+  - R-S1's end line came at about 19:09, from R-S1 and passed on by the advising session: R-S1's run ended with exit 0 at 19:07:04.
+  - At 19:09:59: no `HYSYS_IN_USE_*.md`; the folder clean at `b8e6c0f`; no process from it.
+- b. 19:06:52 to 19:07:00. The word allowed the move at once, since no run used the folder (45.3).
+  - The status was clean again, and `git fetch` gave exit 0.
+  - `switch --detach b8e6c0f` from `11c0149`; `log -1` gave `b8e6c0feeb7dd26c1dfb490e012e8d1cf73b8fe9`, the gate build.
+  - From the folder, with PYTHONPATH set to it, `sketch2sim.__file__` = `C:\work\wt_a_runs\sketch2sim\__init__.py`.
+  - The diff of step 6: `git diff --stat 2ee713c b8e6c0f -- sketch2sim tools` prints nothing, so no file of the part changed since the build read ahead.
+- c. 19:07:00 to 19:07:03: the build's help (exit 0) lists every option of the command, the same 18 as at the rehearsal, none missing. The folder's status was still empty after it.
+- d. Left out (step 4d; item j).
+- e. 19:09:59, the light gate:
+  - no marker;
+  - the SHA-256 of `probe11_cs4_oracle.hsc` is `e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60`, and of `probe16_cs4_oracle.hsc` `9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048`, both equal to RULES.md's;
+  - the census lists only 16716 and 24848 (no thread).
+- f. The dry run:
+  - 19:10:16: started detached, stamp `20261203T1910Z`, starter PID 55404, launcher PID 37512. The starter's SHA-256 is `845f8bca5fce72750dabbc7c1fc60e5fe6e3bde4c06a28c533a07709e7ab8d0a`, as reviewed. Just before: the run folder and the console folder absent, no marker.
+  - Run folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_a4_smoke_20261203T1910Z`; console folder `runs\cs4_a4_console_20261203T1910Z_dry`.
+  - A1 was asked live once in it.
+  - 19:10:59: exit 0, "dry run: every check passed; no HYSYS started", stderr empty. The marker was written and removed, and the protected hashes are unchanged. Run_id `20261203T191059Z-34a5b1`; search_id `a8fb1abeee0940cc8d65819d4fa30ea3a9c809cf246fc24f1ede6bcd8af13cfc`.
+- g and h. 19:11:09 to 19:11:11: the operator check (`operator_check.py`, SHA-256 `4a2730aa399debb3a0fe6076b024f73c2d12b97107ae8d3703577c180e4da908`, as reviewed), from the folder, exit 0:
+  - line 0 PASS: the code is from the tree;
+  - line 1 PASS: the last invocation is the dry run, with `code_commit` the build's full SHA, `code_dirty` false and `launcher_version` `a-s1-2`;
+  - line 2 PASS: `plain_base_sha256`, `base_sha256`, `workbook_sha256` and A1's `skeleton_sha256` equal Wednesday's;
+  - line 3 PASS: A1's source is `llm`, 1 try, no fallback;
+  - line 4 PASS: of the 11 seeded points over A1's file, none lies at or below the cooling-water supply (at most one is allowed).
+  The folder's status was empty after it.
+- i. The run:
+  - 19:11:21: started detached, starter PID 41444, launcher PID 13372. The same command without `--dry-run`, into the same run folder (A1's file reused).
+  - Console folder `runs\cs4_a4_console_20261203T1910Z`; deadline 30 minutes (19:41:21).
+  - Just before the start (19:11:20): no marker; the census lists only 16716 and 24848; the console folder is absent; the starter's hash is unchanged.
+  - The start line (the command, the run folder, the deadline) went to the advising session at about 19:11.
+- j. 19:13:34: the run ended with exit 0 (the console's `exit_code.json`), stderr empty.
+  - The launcher's line: run_id `20261203T191122Z-be8659`, arm random, seed 1, the dry run's search_id, stop rule `solve_budget`, 12 rows, no front.
+  - Wall time: 2 minutes 13 seconds (the rehearsal: 3 minutes 9 seconds; Wednesday: 2 minutes 48 seconds).
+  - The run's invocation in `run_manifest.json` reads "done: random search, stop solve_budget", with the build's full SHA, `code_dirty` false and `launcher_version` `a-s1-2`.
+  - (a) The restart.
+    - Session log:
+      - 19:11:24: the census at the start (16716 and 24848 listed and left out).
+      - 19:11:42: HYSYS PID 20080 started (17.6 s); 19:11:49: it opened the base copy.
+      - 19:12:08.6: the drill's `crash_drill` line, after search row 5 and before eval_id 6.
+      - 19:12:11.8: `crash_drill_ended`; the process was gone 2.4 s after the kill.
+      - 19:12:12: G1's `restart` of PID 20080. `killed` is false because the process was already gone. Its quit of the ended application raised an AttributeError, which the restart absorbs, as on Wednesday and at the rehearsal.
+      - 19:12:31: the new HYSYS PID 55248 started (18.2 s); 19:12:38: it reopened the copy.
+      - 19:13:25: at the end, `exit` of PID 55248 (quit true, killed false).
+    - In the ledger, eval_id 6 is the one crash row: label `com_error`, with `g1_events` crash (PID 20080, evidence `rpc_disconnect`) and restart (outcome `reopened`, PID 55248). Eval_ids 7 to 12 all converged; 11 of 12 rows converged.
+    - `paper_summary.json`: 1 restart; `sizing_failed` 0.
+    - No licence message in the run folder or the two console folders.
+  - (b) A4's action from the model.
+    - `a4_events.jsonl`:
+      - 19:12:38.7: the trigger of kind `crash` (eval_ids 1 to 6, at eval_id 6, in the initial design).
+      - 19:12:53.3: the decision, action `continue` (no argument), source `llm`, 1 try, call `20261203T191238Z-05197c`.
+      - 19:12:53.3: `applied`, before eval_id 7.
+      - 19:13:18.9: the `outcome` line (6 rows after, no failure after, at the end).
+    - `a4_summary.json`:
+      - triggers: crash 1; calls 1; decisions: llm 1, `continue`;
+      - A4's time 14.6 s. The caps are 6 calls and 600 s, and the restart limit is 3, from the session;
+      - restarts: G1's 1, A4's 0;
+      - no fallback, no error, no problem, and nothing not asked or not decided; `menu_tier` 1.
+    - There was no cluster trigger, since only one row failed.
+    - A1, in the dry run: source `llm`, 1 try, accepted.
+  - (c) The identity's code label (step 3): one search folder under `<run folder>\search`, the dry run's `a8fb1abe...`. No stop at `run_search.py`, line 1928 (exit 4) or line 2308: the run ended with exit 0.
+  - `--check`, from the folder at `b8e6c0f`, read only.
+    - The first call, at 19:13:43, read nothing. A-S3's shell quoting dropped the search folder's name from the path (`search$SID`), so all six lines read "cannot be read".
+    - The second call, at 19:14:01, wrote the path out (PowerShell, as at the rehearsal). It ended with exit 1, as expected:
+    - Line 1 PASS: search row 5 of a budget of 12, the middle third. The base and Morris rows end at row 1. The drill's pid, start time, next eval_id and UTC are recorded.
+    - Line 2 PASS: one crash row, eval_id 6, `com_error`, restart `reopened`, the drill's crash.
+    - Line 3 PASS: 8 session events. The old PID ended and the new PID started; the drill saw the end after 2.386 s.
+    - Line 4 PASS: one crash trigger on the crash row; the decision `continue` from `llm`; applied; outcome; a live accepted try with the pinned model.
+    - Line 5 PASS: no fallback, no error, nothing not asked and nothing not decided; `a4_summary.json` agrees.
+    - Line 6 FAIL by design: 6 converged search rows after the crash row, and stop rule None (a random arm has no engine stop rule).
+  - The pricing beside the rehearsal's (step 3, should-fix 3), read only with `pricing_compare.py`:
+    - Both runs have 12 rows, 11 `ok` and 1 `failed` (`com_error`). `sizing_failed` is 0 in `paper_summary.json` and appears in no row.
+    - `screening_basis.json` is byte-identical to the rehearsal's (SHA-256 `bcbd1b5808c2554a093fb1de6046a194e2105e5c6bc62f983b2ca0f6c5bf9a4f`): format `s2s-screening-basis-1`, engine version `e2-6-screening`, the same defaults hash.
+    - The rows have the same keys, and the E2 flags are of the same kinds for every unit, `purge_combustion` included.
+  - After (19:14:18):
+    - no `HYSYS_IN_USE_*.md` (the launcher's "marker removed");
+    - the census lists only 16716 and 24848 (no thread);
+    - the SHA-256 of probe11 is `e53fc107...b2b60` and of probe16 `9d5ee289...d048`, unchanged (the launcher's comparison too);
+    - `C:\work\wt_a_runs` is at `b8e6c0f`, detached; `git status --short` prints nothing, and no process runs from it.
+  - The line that the crash smoke has ended went to the top of this note, pushed at `b799ec7` (19:14:46). One line each went to the advising session and to A-S1 at about 19:15.
+- k. The lists of SHA-256 values, beside this note, in format `a-s3-run-folder-sha256-1`. They were written from 19:15:29 to 19:15:30 by `sha_list.py` in A-S3's scratch folder (SHA-256 `4b39e8b75c3fde1805ce7b47c308a324a301ae5d33eb00a92abf0e0a80073116`):
+  - `A-S3_cs4_a4_smoke_20261203T1910Z_sha256.json`: 30 files; the list's SHA-256 `fcf6f606d6afbb1d08ab704a5359f3eb350b56f19bcd046da32d61816ab8fdff`.
+  - `A-S3_cs4_a4_console_20261203T1910Z_sha256.json`: 6 files; `758bd43c86ee6352c00f58ffa92cf196f8e58ce3dd55ba1f436a771f554cc42d`.
+  - `A-S3_cs4_a4_console_20261203T1910Z_dry_sha256.json`: 6 files; `c2700da2d50d4f0065104e445d8b2004313703d5a97d46b4d3573aebac4c1b6b`.
+  Each console folder holds the starter's own copy, `start_smoke.py`, with SHA-256 `845f8bca...`.
+- l. The record here. A line is proposed to the advising session for `PARTS.md`, row P15; taking it is the advising session's to decide: `PARTS P15 (NG1 (c), rerun): from b8e6c0f in C:\work\wt_a_runs, run folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_a4_smoke_20261203T1910Z (agents on, gpt-6.2-astra; its SHA-256 lists beside A-S3's note); dry run and run exit 0; the drill ended the run's own HYSYS once after search row 5 of 12, G1's restart read reopened, A4 decided continue from the model at the crash trigger (accepted on try 1), the action was applied before eval_id 7 and its outcome written, and six converged rows followed; check_a4 lines 1 to 5 pass, line 6 fails by design (40.1).`
 
 The rehearsal (3 December, on the advising session's line of 09:10; amendment 39, 39.4): DONE, PASSED. It is a part test on bench input, never a result, and no gate reading: NG1 (c) is read from the rerun. Each time below was read from the clock by a command (UTC).
 - a. 09:11:39: no `HYSYS_IN_USE_*.md`. `git -C C:\work\wt_a_runs status --short` printed nothing. No process ran from the folder: the filter of step 4a listed none, with the checking shell left out. The folder was at D1-2's `70cb1a3`, detached.
@@ -667,13 +798,69 @@ None before 17:06 (no key file on Wednesday morning; the hold of amendment 16 fr
    - 1 call of A4 at the crash trigger in its run: `20261203T091549Z-799064`; 1 try, accepted; effort low; 45.3 s, which is 45.4 s of A4's 600 s and 1 of its 6 calls.
    - `agents\model_pin.json`: A1 and A4 on `gpt-6.2-astra`, live, code `11c0149`.
    - Each call omitted `temperature`, and nothing was stripped.
+2. 19:10 to 19:13, the rerun of the crash smoke for NG1 (c), `runs\cs4_a4_smoke_20261203T1910Z`:
+   - 1 call of A1 in its dry run: `20261203T191017Z-09492f`; 1 try, accepted; effort high; 41.7 s.
+   - 1 call of A4 at the crash trigger in its run: `20261203T191238Z-05197c`; 1 try, accepted; effort low; 14.5 s, which is 14.6 s of A4's 600 s and 1 of its 6 calls.
+   - `agents\model_pin.json`: A1 and A4 on `gpt-6.2-astra`, live, code `b8e6c0f`.
+   - Each call omitted `temperature`, and nothing was stripped.
 
-In all, 2 calls today: A1 1, A4 1.
+In all, 4 calls today: A1 2, A4 2.
 
-Still planned (amendment 30, 30.3, item 8): the rerun of the crash smoke, with 1 call of A1 (in the dry run) and 1 call of A4 (at the crash trigger). These fall under the standing permission of `RULES.md`, section 9 (cs4 runs). They do not count against the total of 24 of the agent checks without HYSYS.
+Planned and done (amendment 30, 30.3, item 8): the rerun of the crash smoke, with 1 call of A1 (in the dry run) and 1 call of A4 (at the crash trigger), item 2 above. These fall under the standing permission of `RULES.md`, section 9 (cs4 runs). They do not count against the total of 24 of the agent checks without HYSYS.
 
 ## Decisions received
 
+- **3 December, the advising session's message of about 19:32: A-S3 reviews B-S2's two additions to A3's tables (amendment 48, 48.10).** For A-S3:
+  - The review of the bound is closed. The advising session copies A-S3's line for row P15 after its own check of the files at the reading of 22:00.
+  - What to read: B-S2's local commit `6c86dca`, and B-S2's note in its two sections on A3's format 2.
+  - What to check against 48.10:
+    - a mark on each strictly non-dominated point, and a range table over those points only;
+    - the switch prices along the lower convex hull of TAC against CO2e (both per tonne of product), as table cells;
+    - a recheck in A3's own file that knows the format, so that an answer stored before the change still passes item 5 of `record_check.py`. Tonight's accepted answer is only read: its files are read, and nothing changes;
+    - additive: format 1's cells and behaviour unchanged, and nothing outside A3's own files changes;
+    - the tests fail on the old code;
+    - and a plain statement of whether the text given to A3's model, the allowed-cells check or the judge changed. A change goes through the prompt audit on machine C after the push.
+  - A spot check of D1-2 against the numbers in the message. The numbers are not written in notes.
+  - Reading needs no pytest. A-S1's smoke marker has stood since 19:30, with its end expected on Fri 4 Dec between 01:00 and 02:45. No pytest runs on machine A until it is gone.
+  - The verdict is due by Fri 09:00, earlier if possible: a review file under progress/ on this branch, and one line each to B-S2 and to the advising session.
+  - DONE at about 19:48 (item p, at the top of this note).
+- **3 December, the advising session's message of about 19:21: the fifth pin is settled, as far as the frozen file goes.** For A-S3:
+  - It read A-S2's session record. Haochen allowed line 1472 only, at about 19:01, so his word covers that line, and A-S3's re-read of `72a19b0` stands as no blocker.
+  - What stays open is the run, not the permission:
+    - `72a19b0` goes into a build only after A-S2's four files are green on it, and `90b4bd2` only together with it.
+    - A-S2's run waits for a window without a marker and for Haochen's OK in A-S2's own session.
+  - Nothing changes in tonight's order. The crash smoke had already ended at 19:13:34 when this message came, and its lines had gone out.
+  - A-S2's message of about 19:20 adds two facts. `72a19b0` is run and GREEN: its four files, each alone on an export, from 19:13:27 to 19:15:02. The nit is stated in A-S2's note with no code change (`bde3a9d`, `d19c511`), so it is CLOSED.
+  - Recorded in the review file and under item o (at the top of this note).
+- **3 December, R-S1's line and the advising session's two messages of about 19:09.** For A-S3:
+  - R-S1's rerun of NG1 (b) ended with exit 0 at 19:07:04: run folder `runs\cs4_r-s1_chain_20261203T190356Z`, stage d0 run from `b8e6c0f`. No marker stood, and HYSYS showed only 16716 and 24848.
+  - R-S1 sent that line directly. The advising session passed it on after checking it at 19:07:31, and said to start the crash smoke now. DONE, from 19:10:16 to 19:15:30 (item j).
+  - RULED: the build of Fri 12:00 needs A-S1's one line in `run_search.py`'s summary, since 47.2, items 4 and 5, are met only when the run's record holds the count and the off reason.
+    - A-S1 builds it, tests first, on top of A-S2's pushed bound, and pushes it by Fri 10:00.
+    - A-S3 reads it as a short addendum to its review when A-S1 names its commit.
+    - A build that takes the bound before that line (tonight's build of about 22:15 may) is marked so in its row.
+  - The fifth pin:
+    - A-S2 reports Haochen's yes on line 1472 only, at about 19:01; `b62be8b` is amended as `72a19b0`. The advising session read every changed line of `72a19b0`.
+    - Its later message says that it has that yes only through A-S2's report so far. It checks it at its source and writes A-S3 one line when it is settled.
+    - A-S3's re-read of `72a19b0` is noted, and A-S3 adds one line on it to the review file after the crash smoke. That is done: the review file's last section.
+  - The optional nit is A-S2's to take or leave with its push. It holds nothing back.
+- **3 December, the advising session's message headed about 19:05: THE WORD for the reruns of NG1 (amendment 48, pushed at 19:01 as `f905eaf` on `origin/sprint/dec7`).** For A-S3:
+  - The gate build is `b8e6c0f`. A-S3 moves `C:\work\wt_a_runs` to it now (DONE at 19:06:52), and starts the crash smoke of part (c) when R-S1's line says its run has ended. A-S3's item is 48.2, item 4.
+  - Both suite runs on `b8e6c0f` are read, with no new failure: machine A, 18:10:35 to 18:51:18, the same 25 failed as at `2ee713c`; machine C's entry at `23b25a9`.
+  - R-S1 starts part (b) now and comes first on the seat (30.3, item 6). It sends its end line to A-S3 and to the advising session.
+  - When the crash smoke has ended: a line in this note, and one line to the advising session and to A-S1. A-S1's dry run and tonight's smoke wait for it. The gate reads part (c) as ruling 40.1 has it.
+  - No marker stood on machine A at 19:01:44. No run used `C:\work\wt_a_runs` (R-S1 runs in `C:\work\wt_r-s1_runs`), so the move was free.
+  - A-S2's rise `b62be8b` is HELD: the fifth pin is not covered by Haochen's word on four pins, and the question is with him (48.11, item 5). A-S3 reviews the bound's two commits `a89539b` and `2bad324` as they stand. The advising session tells A-S3 when the rise is settled.
+  - No pytest on machine A while a marker stands.
+- **3 December, the advising session's message headed about 18:50 (amendment 47, 47.3; not the word for the reruns, which comes as amendment 48 at about 19:05).** For A-S3:
+  - A-S3 reviews A-S2's plausibility bound of 47.2: A-S2's local commits `a89539b`, `2bad324`, `90b4bd2` and `b62be8b`, read from git.
+  - Haochen's word on the frozen files: the four pins of the version's rise only. Any other changed line of a frozen file is a blocker.
+  - Eight points to check (the review file, "The advising session's eight points").
+  - A bench search takes `metrics_engine.SCOPED_VERSION` as its label, so the rise leaves bench search ids as they are. A search begun on a build without the bound is not resumed on a build with it. Nothing changes in the label rule or in `metrics_engine`.
+  - Reading needs no pytest and may go on while R-S1's stage d0 runs. The crash smoke comes first when its turn comes. No pytest while a marker stands.
+  - The verdict by Fri 09:00, earlier if possible, so that A-S2 can fix and push by Fri 10:00 for the build of Fri 12:00.
+  - The report: a review file under `progress/` on A-S3's branch, and one line each to A-S2 and to the advising session.
+  - DONE at about 19:04 (no test run; item o).
 - **3 December, the advising session's message headed about 17:45.** For A-S3:
   - A-S1 fixed nits 1 and 2 on its local branch, tests first: `fe4dbef`, `e97f98d` and `bf3cfee`. A-S3 re-reads them from git (`git diff 81d3226 bf3cfee`), with one line to A-S1, one to the advising session and one in the review file.
   - A-S1's round 2 runs until about 18:01. No test of A-S3's starts after 18:04, and a re-read without a test is better. The advising session's suite on the gate build starts at 18:11.
@@ -874,6 +1061,26 @@ Still planned (amendment 30, 30.3, item 8): the rerun of the crash smoke, with 1
 - **Reading record (RULES.md rule 15).** The sprint documents were first read at `36cbc4d`, the commit the app's worktree was made at, before this session saw that `origin/sprint/dec7` had moved to `d68d9a9`; the only change between the two is amendment 7, read at the head. A grep of FREEZE.md's headings showed the headings of the tests' sections; those sections, the tables of answer sheets and source sheets and the Disclosures were not read. The files of the shared notes folder of this group of sessions were not opened (rule 15: the advising session's folders). No value of a test was seen.
 
 ## Requests to other streams
+
+**3 December, about 19:48 (item p, the review of `6c86dca`). Sent to B-S2 and to the advising session by message.**
+- The verdict: no blocker, no should-fix, two remarks (no action needed).
+- The text given to A3's model changed (the user message), so the prompt audit on machine C is owed after the push.
+- The check's code and `record_check.py` did not change. `recheck` reads the stored record's format.
+- The pushed commit is the review's object when its three files equal `6c86dca`'s. The blob hashes are in the review file.
+
+**3 December, about 19:15 (item j, the crash smoke has ended). Sent to the advising session and to A-S1 by message.**
+- The crash smoke ended at 19:13:34 with exit 0 and passed by the reading of 40.1.
+- `C:\work\wt_a_runs` is free for A-S1's dry run of the smoke of P14: at `b8e6c0f`, clean, with no marker. A-S3 does not touch the folder again tonight.
+- The proposed line for `PARTS.md`, row P15, goes to the advising session ("Gate NG1 (c)", "The rerun", step l).
+
+**3 December, about 19:08 (item o, the re-read of `72a19b0`). Sent to A-S2 and to the advising session by message.** `72a19b0` changes exactly the four pins and line 1472. It has no blocker if Haochen's word covers that line. Only a run checks the new digest. `90b4bd2` goes only with `72a19b0`. Nothing of A-S3 changes.
+
+**3 December, about 19:04 (item o, the review of A-S2's plausibility bound). Sent to A-S2 and to the advising session by message.**
+- The bound: no blocker, no should-fix.
+- One optional nit: a verify re-solve that the bound fails has already saved its case. A-S2 can say so in its note, or apply the bound to the check origins in `_attempt`, before the save.
+- The rise `b62be8b`: only the four pins, but it waits on the ruling of the fifth pin (A-S2's STOP of 18:52). A-S3 re-reads the amended commit.
+- The open dependency for 47.2, items 4 and 5: A-S1's line in `run_search.py`'s summary (A-S2's request of about 18:28).
+- Nothing of A-S3 changes.
 
 **3 December, about 17:49 (item n, the re-read of A-S1's fixes). Sent to A-S1 by message.** Nits 1 and 2 are closed, with no blocker and no should-fix. Nit 3 is new, optional and for later: `_unknown_uses` could subtract only the names copied from the same original (the review file).
 
