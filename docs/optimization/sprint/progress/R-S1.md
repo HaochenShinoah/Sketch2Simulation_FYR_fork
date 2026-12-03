@@ -99,6 +99,23 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**16:36 UTC, Thu 3 Dec: THE TEST WINDOW (until 18:10; amendment 45, 45.3, item 2) IS USED. THE PACKAGE FIELD AND R18's TEST PASS AT THE LATEST BUILD `2ee713c`: 905 PASSED. R-S1 NEEDS NO PYTEST AFTER THE RERUNS. The waiting list of the 09:47 block stands, in the order of 45.3, item 2.**
+- **The run**, 16:33:37 to 16:35:44 UTC, exit 0. No marker stood at 16:33:37, and A-S1's own pytest ran at the same time.
+  - It ran in a scratch export of `2ee713c`: a `git archive` of `sketch2sim`, `tests`, `tools` and `pyproject.toml`, with the two held files laid on top (`d0aa5514...` and `90d82703...`, read again after the copy).
+  - The import check printed the export's `completion_exec.py`, `spec_loop/writer.py` and `reaction_step.py`.
+  - **905 passed**, none skipped and none failed, in ten files:
+    - the 4 new tests;
+    - R18's 2 tests through the real `LoggedBlock` (they skip only on R-S1's branch, which has no `spec_loop`);
+    - `test_completion_exec.py`, `test_completion_run.py` (its whole-record comparison with `d0_record_sample.json` among them) and `test_scenario_observation.py`;
+    - `test_acceptance.py`, `test_completion.py`, `test_reaction_step.py`, `test_spec_loop_writer_status.py` and `test_specification_exec.py`.
+- **Why this build:** the field goes into the build of Thu 20:00, on top of the gate build.
+  - At `2ee713c` these files are equal to R-S1's HEAD (`git diff --stat`: empty): `completion_exec.py`, `completion_run.py`, `scenario_observation.py`, `standin_fork_build.py`, `standin_completed_case.py`, `d0_record_sample.json` and the three test files of 09:40.
+  - The readers of `basis_change` at `2ee713c` are those of the 09:34 block, plus C-R's `tools/sprint/run_case.py` line 1733. It reads `components_after` and `package_after` by name.
+  - Its test file `test_run_case.py` was not run in the export, since it reads sprint pages under `docs/`.
+- **Held code:** only the package field's two files. R18's test (`79b214f`, 08:26 UTC) and R33 (`0a1d30a`, 00:00 UTC) were committed on Thu 3 Dec and are in every build since.
+  - At the gate build, R-S1 reads, without pytest, whether the files above changed against `2ee713c`. If any did, R-S1 tells the advising session before the line that the build of Thu 20:00 is made.
+- **F62-1's source on machine A** matches R-S1's list at 16:34:04: 41 of 41 equal ("Decisions received").
+
 **09:47 UTC, Thu 3 Dec: NOTHING IS OWED BY R-S1 BEFORE THE ADVISING SESSION'S WORD OF ABOUT 19:00 THAT NAMES THE GATE BUILD (its message of about 09:46; amendment 40, `d1715cc`). THE PACKAGE FIELD'S ONE CHOICE IS CONFIRMED (the RESUME block of 09:34).**
 - R-S1 waits for two lines of the advising session, in this order:
   1. **The word of about 19:00 that names the gate build** (made at about 18:10). Then comes the rerun of NG1 (b) from that build, as the RESUME block of 06:00 has it (items 3 and 4, and the rehearsal's two exact commands):
@@ -848,6 +865,27 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message of about 16:30 UTC, Thu 3 Dec, and amendments 41 to 45** (`1cfab82`, `c0d8b68`, `d70d2e6`, `f3e67bc` and `efe7088` on `sprint/dec7`; read at 16:30 to 16:33 from `origin/sprint/dec7` at `efe7088`). No answer is needed unless something does not fit.
+  - (1) The test window is now, until 18:10 (45.3, item 2): no marker stands, so pytest may run for R-S1's held code.
+    - From 18:11 to about 18:55 the advising session's suite run on the gate build is in `C:\work\wt_int_gen`; R-S1 keeps pytest out of that time (43.2, item 4).
+    - Then the reruns' markers and the smoke's marker stand until about Fri 00:30 to 02:00. A stream that still needs pytest between the reruns' end and the smoke's start writes one line by 19:15.
+    - Done: the RESUME block of 16:36. R-S1 needs no pytest after the reruns.
+  - (2) Tonight is unchanged for R-S1 (45.3, item 2):
+    - the gate build at about 18:10, and the advising session's word of about 19:00 that names it;
+    - on that word, R-S1's stage d0 first on the seat, then A-S3's crash smoke, with B-S2's three calls beside them (30.3, items 3 and 6);
+    - A-S3 moves `C:\work\wt_a_runs` to the gate build for its crash smoke;
+    - the held code stays local until the line that the build of Thu 20:00 is made.
+  - (3) 45.4, Haochen's word: a part of NG1 whose rerun has not ended at Thu 22:00 is read later that night, on the same build, with the time of the rerun's end and of the reading written.
+    - It is a net for a late end, not more time for a fix: a rerun that fails is read as failed (30.4, item 2).
+    - A rerun from another build than the gate build is not covered.
+  - (4) 45.8, item 1: Haochen copies F62-1 (`runs\cs4_r-s1_fork62_20261202T200722Z`, 41 files) to the same path on machine B today. B-S1 checks the copy against R-S1's list `progress/R-S1_fork62_20261202T200722Z_sha256.json` (`cac3c7d6...`).
+    - R-S1's read-only check of the source on machine A at 16:34:04 (scratch `check_f62.py`): 41 files in the list and 41 on disk, all equal; none missing and none extra.
+  - (5) The rest that touches R-S1:
+    - 41.4: the package field's one choice is confirmed, its tests ran (R-S1's note at `079c7cf`), and the two files stay local until the line that the build of Thu 20:00 is made.
+    - 41.5: nobody needs HYSYS before the word of about 19:00.
+    - 42.1, item 4: the three rehearsals of NG1 have passed, part (b) at 09:02 (R-S1). Each part's rerun takes the gate build.
+    - 45.1: Haochen is back and the night word has ended. The rulings of amendments 24 to 44 stand until he takes one back.
+    - Amendments 43 and 44 hold no item for R-S1.
 - **The advising session's message of about 09:46 UTC, Thu 3 Dec, and amendment 40** (`d1715cc` on `sprint/dec7`, pushed 09:43; read at 09:45 from `origin/sprint/dec7`). No answer was asked.
   - (1) CONFIRMED: `package_write_outcome` stands only beside an error text in `writes.package`, so a record whose write returned `ok` stays byte-identical to the old one.
     - The reason holds: the shared fixture `d0_record_sample.json` stays as it is, and no reader walks `basis_change`'s keys.
