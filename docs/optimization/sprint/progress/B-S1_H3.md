@@ -118,6 +118,8 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 35** (`f172760` of `sprint/dec7`, committed at 08:22:38 UTC). This session read it at about 08:24 UTC, at the step boundary after B-S1's message of 08:22, after `git fetch`. The 3703 lines before it are the same as in this session's copy of the file at `1d13753`, and `RULES.md` is unchanged.
+  - No item names this session or machine B. It covers D1-2's end and its measured time (for C-R's deadlines), `C:\work\wt_a_runs` free again, the proof (b) of 31.1 on machine A, and machine A's seat this morning.
 - **B-S1's message of 08:22 UTC**, received at 08:23 UTC:
   - H6's patch is received and checked. On an LF export of `427be04`'s code (the same as `ff8e30c`'s) it applies cleanly with `git -c core.autocrlf=false apply`, beside B-S1's three held patches: request 4 (a), the pressure record of 30.7, item 5 (d), and the row `CALLS_PER_PART` out of the fill's prompt (34.2, item 4). The selection on that combined export gave 1261 passed, 21 skipped, 4 xfailed and 0 failed (08:17:59 to 08:21:22 UTC).
   - By 34.2, items 6 and 7, B-S1 commits H6 only after the advising session writes that the build of Thu 20:00 is made. Until then the patch stays in this session's folder, untouched, and B-S1 runs the selection again when it applies it. This session changes nothing in that folder.
