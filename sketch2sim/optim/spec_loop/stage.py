@@ -3519,8 +3519,9 @@ def column_pressures(
     ``TopStagePressure``, in kPa); a product's pressure is the export's own read of the
     product (``read_streams``: ``material_stream`` ``Pressure.GetValue``), else read
     here. Each entry gives the registry's word on its read (``verified``). A value that
-    cannot be read, or HYSYS's empty value, is null, with ``why``. The record changes
-    nothing in the case."""
+    cannot be read, or HYSYS's empty value, is null, with ``why``; so is a top product
+    that the case does not hold (its lookup's error), and the record never stops the
+    export. The record changes nothing in the case."""
     try:
         value: float | None = float(
             lookup("tray_section", tray_section).TopStagePressure.GetValue("kPa")
@@ -3538,8 +3539,13 @@ def column_pressures(
     if top["value"] is None:
         top["why"] = why
     out: dict[str, dict[str, Any]] = {"top_stage": top}
-    missing = sorted({s for s in top_products.values() if s not in reads})
-    read = {**reads, **(read_streams(lookup, missing) if missing else {})}
+    read = dict(reads)
+    lost: dict[str, str] = {}
+    for stream in sorted({s for s in top_products.values() if s not in reads}):
+        try:
+            read.update(read_streams(lookup, [stream]))
+        except Exception as error:  # noqa: BLE001 - recorded with why
+            lost[stream] = f"{type(error).__name__}: {error}"
     verified = registry.is_verified("material_stream", "Pressure.GetValue", "call")
     for role, stream in sorted(top_products.items()):
         got = read.get(stream, {}).get("Pressure")
@@ -3551,7 +3557,9 @@ def column_pressures(
             "verified": verified,
         }
         if entry["value"] is None:
-            entry["why"] = "not read" if got is None else "unknown"
+            entry["why"] = lost.get(stream) or (
+                "not read" if got is None else "unknown"
+            )
         out[role] = entry
     return out
 
