@@ -162,3 +162,10 @@ path tools/bench/p12b_price_sheet.py
 [class: names]
 path tests/optim/fixtures/fork_records/cs4_p1/
 path tests/optim/fixtures/fork_records/cs4_section/
+
+# Added on 3 Dec 2026 on the advising session's word (amendment 28, 28.2, item 6): the two folder
+# rows of STRUCTURE.md section 10 added by amendment 23 (23.1, point 4), each folder whole; they
+# can only raise a count. Written at the end so that no earlier token line moves.
+[class: names]
+path tools/bench/
+path tests/optim/fixtures/fork_records/
