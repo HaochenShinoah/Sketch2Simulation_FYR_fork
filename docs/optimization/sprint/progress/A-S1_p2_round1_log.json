@@ -1,0 +1,258 @@
+{
+ "export": {
+  "build": "2ee713c",
+  "done": "16:28:19"
+ },
+ "t1_nodes": {
+  "code": 1,
+  "summary": "10 failed in 7.55s",
+  "failed": [
+   "FAILED tests/optim/test_chain_report.py::test_each_copy_equals_its_original_by_ast_and_by_its_text",
+   "FAILED tests/optim/test_chain_report.py::test_the_chain_module_holds_the_copies_and_their_imports_only",
+   "FAILED tests/optim/test_chain_report.py::test_each_name_the_copies_import_is_the_object_their_originals_use",
+   "FAILED tests/optim/test_chain_report.py::test_both_copies_of_f1_and_of_the_chain_report_write_the_same_files",
+   "FAILED tests/optim/test_run_search.py::test_the_launcher_imports_neither_module_of_the_bench_report",
+   "FAILED tests/optim/test_run_search.py::test_a_bench_base_without_f1_and_f2_from_the_bench_module_is_refused_before_hysys",
+   "FAILED tests/optim/test_run_search.py::test_the_command_line_takes_the_engine_of_a_bench_module",
+   "FAILED tests/optim/test_run_search.py::test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_end",
+   "FAILED tests/optim/test_run_search_strict.py::test_the_bench_module_gives_the_launcher_its_engine_and_names_itself",
+   "FAILED tests/optim/test_run_search_strict.py::test_the_bench_module_hands_the_launcher_f1_and_f2_of_a_bench_base"
+  ],
+  "started": "16:28:22",
+  "seconds": 9.9
+ },
+ "t2_chain": {
+  "code": 1,
+  "summary": "1 failed, 3 passed in 2.51s",
+  "failed": [
+   "FAILED tests/optim/test_chain_report.py::test_both_copies_of_f1_and_of_the_chain_report_write_the_same_files"
+  ],
+  "started": "16:28:34",
+  "seconds": 4.9
+ },
+ "t3_nodes": {
+  "code": 0,
+  "summary": "10 passed in 11.60s",
+  "failed": [],
+  "started": "16:28:41",
+  "seconds": 14.1
+ },
+ "t3_test_chain_report": {
+  "code": 0,
+  "summary": "4 passed in 4.77s",
+  "failed": [],
+  "started": "16:28:55",
+  "seconds": 7.0
+ },
+ "t3_test_run_search": {
+  "code": 1,
+  "summary": "3 failed, 127 passed in 138.67s (0:02:18)",
+  "failed": [
+   "FAILED tests/optim/test_run_search.py::test_the_command_line_takes_optimizer_overrides",
+   "FAILED tests/optim/test_run_search.py::test_the_short_flags_record_the_same_override_and_check_the_range",
+   "FAILED tests/optim/test_run_search.py::test_the_command_line_dry_run - Assert..."
+  ],
+  "started": "16:29:02",
+  "seconds": 141.0
+ },
+ "t3_test_run_search_strict": {
+  "code": 0,
+  "summary": "7 passed in 1.24s",
+  "failed": [],
+  "started": "16:31:23",
+  "seconds": 3.2
+ },
+ "t3_test_pareto_run": {
+  "code": 0,
+  "summary": "24 passed, 18 warnings in 59.36s",
+  "failed": [],
+  "started": "16:31:27",
+  "seconds": 62.0
+ },
+ "t3_test_plain_base": {
+  "code": 0,
+  "summary": "87 passed in 7.09s",
+  "failed": [],
+  "started": "16:32:29",
+  "seconds": 9.2
+ },
+ "t3_touched_together": {
+  "code": 1,
+  "summary": "3 failed, 249 passed, 18 warnings in 195.76s (0:03:15)",
+  "failed": [
+   "FAILED tests/optim/test_run_search.py::test_the_command_line_takes_optimizer_overrides",
+   "FAILED tests/optim/test_run_search.py::test_the_short_flags_record_the_same_override_and_check_the_range",
+   "FAILED tests/optim/test_run_search.py::test_the_command_line_dry_run - Assert..."
+  ],
+  "started": "16:32:38",
+  "seconds": 198.4
+ },
+ "t3_test_a4_correction": {
+  "code": 0,
+  "summary": "172 passed, 96 warnings in 131.99s (0:02:11)",
+  "failed": [],
+  "started": "16:35:57",
+  "seconds": 134.8
+ },
+ "t3_test_agents_e2e": {
+  "code": 0,
+  "summary": "1 passed in 4.54s",
+  "failed": [],
+  "started": "16:38:12",
+  "seconds": 6.8
+ },
+ "t3_test_nominal_report": {
+  "code": 0,
+  "summary": "65 passed, 2 skipped, 51 warnings in 119.54s (0:01:59)",
+  "failed": [],
+  "started": "16:38:19",
+  "seconds": 122.2
+ },
+ "t3_test_nominal_report_cost_engine": {
+  "code": 0,
+  "summary": "3 passed in 0.70s",
+  "failed": [],
+  "started": "16:40:21",
+  "seconds": 2.7
+ },
+ "t3_test_capex_gap_reporting": {
+  "code": 0,
+  "summary": "28 passed, 14 warnings in 43.09s",
+  "failed": [],
+  "started": "16:40:24",
+  "seconds": 46.1
+ },
+ "t3_test_scenario_run": {
+  "code": 0,
+  "summary": "30 passed, 51 warnings in 154.24s (0:02:34)",
+  "failed": [],
+  "started": "16:41:10",
+  "seconds": 157.0
+ },
+ "t3_test_agents_a3": {
+  "code": 0,
+  "summary": "19 passed in 2.16s",
+  "failed": [],
+  "started": "16:43:47",
+  "seconds": 4.5
+ },
+ "t3_test_agents_a1_note": {
+  "code": 0,
+  "summary": "30 passed in 1.60s",
+  "failed": [],
+  "started": "16:43:52",
+  "seconds": 3.8
+ },
+ "t3_test_stored_files": {
+  "code": 0,
+  "summary": "5 passed in 0.68s",
+  "failed": [],
+  "started": "16:43:56",
+  "seconds": 2.7
+ },
+ "t3_test_record_check": {
+  "code": 0,
+  "summary": "103 passed in 21.95s",
+  "failed": [],
+  "started": "16:43:59",
+  "seconds": 24.1
+ },
+ "audit_t3": {
+  "exit": 0,
+  "hits": 0,
+  "by_file": {},
+  "reached": {
+   "chain_report": true,
+   "nominal_report": false,
+   "pareto_run": false,
+   "scenario_run": false
+  },
+  "modules": 119,
+  "comment_mention_files": [
+   "sketch2sim/coupling_normalizer.py",
+   "sketch2sim/mixing_points_normalizer.py",
+   "sketch2sim/optim/__init__.py",
+   "sketch2sim/optim/basis_check.py",
+   "sketch2sim/optim/completion.py",
+   "sketch2sim/optim/completion_exec.py",
+   "sketch2sim/optim/completion_run.py",
+   "sketch2sim/optim/design_basis.py",
+   "sketch2sim/optim/energy_co2e.py",
+   "sketch2sim/optim/evaluator.py",
+   "sketch2sim/optim/gate.py",
+   "sketch2sim/optim/hysys/__init__.py",
+   "sketch2sim/optim/hysys/com_facts.py",
+   "sketch2sim/optim/hysys/processes.py",
+   "sketch2sim/optim/metrics.py",
+   "sketch2sim/optim/monitor.py",
+   "sketch2sim/optim/opex.py",
+   "sketch2sim/optim/plain_base.py",
+   "sketch2sim/optim/register.py",
+   "sketch2sim/optim/run_search.py",
+   "sketch2sim/optim/spec_loop/stage.py",
+   "sketch2sim/optim/spec_manifest.py",
+   "sketch2sim/optim/variables.py",
+   "sketch2sim/utils/normalization_utils.py",
+   "tools/sprint/run_case.py"
+  ],
+  "stdout_tail": [
+   "audit_no_cs4 of <scratch>/t3 at None: 0 hit(s) (0 import, 0 string), 88 comment mention(s), 58 listed, 30 allowed; 119 module(s); token list sha256 5cb0f1b2964a852f6750af763a8ba235c6c7e1251e6ad70bc9072ef389ae3622",
+   "allowed: 4 hash only, 26 the audit's own name; listed, not hits: 706 registry mention(s), 148 fork text mention(s)",
+   "written: <scratch>/p2_audit_t3.json"
+  ],
+  "stderr_tail": [],
+  "started": "16:44:23",
+  "seconds": 8.0
+ },
+ "audit_build": {
+  "exit": 1,
+  "hits": 16,
+  "by_file": {
+   "sketch2sim/optim/nominal_report.py": 15,
+   "sketch2sim/optim/plain_base.py": 1
+  },
+  "reached": {
+   "chain_report": false,
+   "nominal_report": true,
+   "pareto_run": true,
+   "scenario_run": true
+  },
+  "modules": 123,
+  "comment_mention_files": [
+   "sketch2sim/coupling_normalizer.py",
+   "sketch2sim/mixing_points_normalizer.py",
+   "sketch2sim/optim/__init__.py",
+   "sketch2sim/optim/basis_check.py",
+   "sketch2sim/optim/completion.py",
+   "sketch2sim/optim/completion_exec.py",
+   "sketch2sim/optim/completion_run.py",
+   "sketch2sim/optim/design_basis.py",
+   "sketch2sim/optim/energy_co2e.py",
+   "sketch2sim/optim/evaluator.py",
+   "sketch2sim/optim/gate.py",
+   "sketch2sim/optim/hysys/__init__.py",
+   "sketch2sim/optim/hysys/com_facts.py",
+   "sketch2sim/optim/hysys/processes.py",
+   "sketch2sim/optim/metrics.py",
+   "sketch2sim/optim/monitor.py",
+   "sketch2sim/optim/nominal_report.py",
+   "sketch2sim/optim/opex.py",
+   "sketch2sim/optim/plain_base.py",
+   "sketch2sim/optim/register.py",
+   "sketch2sim/optim/run_search.py",
+   "sketch2sim/optim/spec_loop/stage.py",
+   "sketch2sim/optim/spec_manifest.py",
+   "sketch2sim/optim/variables.py",
+   "sketch2sim/utils/normalization_utils.py",
+   "tools/sprint/run_case.py"
+  ],
+  "stdout_tail": [
+   "string hit: sketch2sim/optim/nominal_report.py:1299: token line 53 (names), code",
+   "string hit: sketch2sim/optim/plain_base.py:203: token line 40 (names), code",
+   "written: <scratch>/p2_audit_build.json"
+  ],
+  "stderr_tail": [],
+  "started": "16:44:31",
+  "seconds": 6.6
+ }
+}
