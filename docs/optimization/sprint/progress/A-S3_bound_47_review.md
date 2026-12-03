@@ -39,7 +39,7 @@ Written by A-S3 on 3 December 2026 (UTC, each time read from a command), from ab
 - The stop, `run_search.unsized_share`, counts only `failure_label == SIZING_FAILED` (read at the gate build). `engine_view` leaves a row that is not `ok` as it is.
 - A point that is both unpriceable and above the bound takes the bound's label and keeps its `sizing_failure` block, so the stop does not count it.
 - The count is the pure function `energy_bound_record(rows, base_case_id)`: K, the label, the quantity, the base row, on or off with the reason, and the failed rows (all of them, and the search rows among them) with their eval ids.
-- DEPENDENCY: the count and the off reason reach the run's record only with A-S1's one line in `run_search.py`'s summary. A-S2 requested it at about 18:28, and the request is still open. Until that line is in a build, the count can be derived from the ledger but is written nowhere. 47.2, items 4 and 5, say "in the run's record". Whether the build of Fri 12:00 needs A-S1's line is the advising session's to rule.
+- DEPENDENCY: the count and the off reason reach the run's record only with A-S1's one line in `run_search.py`'s summary. A-S2 requested it at about 18:28, and the request is still open. Until that line is in a build, the count can be derived from the ledger but is written nowhere. 47.2, items 4 and 5, say "in the run's record". Whether the build of Fri 12:00 needs A-S1's line is the advising session's to rule. RULED at about 19:09: the build of Fri 12:00 needs it. A-S1 builds it, tests first, and pushes it by Fri 10:00. A-S3 reads it as a short addendum here when A-S1 names its commit. A build that takes the bound before that line is marked so in its row.
 
 **(4) The base row is exempt, and the bound is off when the base has no energy use.** HOLDS.
 - The base row is exempt by its origin.
@@ -123,6 +123,7 @@ The test of the bound being off passes with no bound at all, by design. The test
    - `_attempt` saves `verified/<eval_id>.hsc` once the record is `ok` after the costing. `_solve` applies the bound afterwards.
    - Delivery copies a case only for a point with a successful verify row (`pareto_delivery.py`), so the file is a leftover, not a fault.
    - If wanted: say so in the note. Or apply the bound to the check origins in `_attempt`, right after `_cost_attempt` and before the save. The ladder runs for search origins only, so it would not see that call.
+   - The advising session (about 19:09): the nit is A-S2's to take or leave with its push, and it holds nothing back.
 
 ## Re-read of `72a19b0`, the rise with the fifth pin (A-S2's message of about 19:06; read from git at about 19:07)
 
@@ -132,3 +133,4 @@ The test of the bound being off passes with no bound at all, by design. The test
 - Verdict: NO BLOCKER if Haochen's word covers line 1472. A-S3 has that word only from A-S2's message (about 19:01). The advising session's word on the rise is still to come: its message of about 19:05 says it will tell A-S3 when the rise is settled.
 - Only a run checks the new digest's value: A-S2's, at the first window without a marker, and the suite on the build that takes the rise. A-S3 ran nothing, because R-S1's marker stands.
 - `90b4bd2` goes only with `72a19b0`: its test asserts that `EVALUATION_CODE_VERSION` is "4". The bound's two commits, `a89539b` and `2bad324`, stand without both.
+- The advising session's later message (about 19:09): it has Haochen's yes on line 1472 only through A-S2's report so far, checks it at its source, and writes A-S3 one line when it is settled. Until that line, this verdict stays conditional.
