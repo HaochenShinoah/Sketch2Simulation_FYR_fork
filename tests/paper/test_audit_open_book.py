@@ -165,6 +165,66 @@ def test_the_log_is_checked_line_by_line_and_calls_need_an_id(tmp_path, capsys):
     capsys.readouterr()
 
 
+def test_a_ref_to_a_searchs_result_list_fails_b_and_c_reads_a_list_by_its_hits(tmp_path, capsys):
+    """C-R's request of 2 Dec, 15:51: a value's ref names a fetched page (its log line has url),
+    never a search's result list (its line has query), even when the list prints the value.
+    (c) reads a result list by its hits' titles and snippets only: the query is the model's
+    words and via is the wrapper's own record of the search, neither a page of the web."""
+    run = make_plant(tmp_path, origin="web")
+    listing = json.dumps(
+        {
+            "query": "made-up table 55.75",
+            "hits": [{"url": "https://example.invalid/t", "title": "Made-up table: 12.5 kPa and 66.5 C", "snippet": ""}],
+            "via": {"transport": "made-up", "usage": {"input_tokens": 8742}, "web_search_calls": 1},
+        }
+    ).encode("utf-8")
+    list_sha = hashlib.sha256(listing).hexdigest()
+    _add_log(
+        run,
+        [{"seq": 2, "time_utc": "t", "call_id": "cw1", "query": "made-up table 55.75", "page_file": "pages/list.json",
+          "sha256": list_sha, "blocked": False, "dropped": [], "error": None}],
+        pages=[("list.json", listing)],
+    )
+    _jsonl(
+        run / "loop" / RUN_ID / "write_log.jsonl",
+        [
+            _write(1, PLANT, "web", SHA),  # a fetched page: traced
+            _write(2, 12.5, "web", list_sha, member="Pressure"),  # the list prints it, and is no fetched page
+            _write(3, 66.5, "llm", "cb1", member="T2"),  # a hit's title prints it: listed under (c)
+            _write(4, 8742, "llm", "cb1", member="N"),  # only in via: not a web number
+            _write(5, 55.75, "llm", "cb1", member="T3"),  # only in the query: not a web number
+        ],
+    )
+    assert ob.main(["--run-folder", str(run)]) == ob.EXIT_FAIL
+    result = _result(run)
+    [problem] = result["checks"]["b"]["problems"]
+    assert problem.startswith(f"{RUN_ID} seq 2 ") and "result list list.json of a search" in problem
+    assert [(o["value"], o["page_file"]) for o in result["web_numbers_with_another_origin"]] == [(66.5, "list.json")]
+    assert all(result["checks"][k]["passed"] for k in ("a", "d", "e"))
+    capsys.readouterr()
+
+
+def test_a_request_that_failed_saved_no_page_and_needs_none(tmp_path, capsys):
+    """The wrapper's lines of a fetch that failed, of a fetch its cap refused and of a search
+    that failed (C-R's web_wrapper.py at afccab1): url or query, blocked false, no page, an
+    error. Check (a) asks a page only of a fetch line without an error."""
+    run = make_plant(tmp_path, origin="web")
+    none = {"final_url": None, "page_file": None, "sha256": None, "blocked": False, "block_reason": None}
+    _add_log(
+        run,
+        [
+            {"seq": 2, "time_utc": "t", "call_id": "cw1", "url": "https://example.invalid/fail", **none, "error": "OSError: made up"},
+            {"seq": 3, "time_utc": "t", "call_id": "cw1", "url": "https://example.invalid/u", **none,
+             "error": "WebCapReached: at most 10 pages per build run"},
+            {"seq": 4, "time_utc": "t", "call_id": "cw1", "query": "made-up", "page_file": None, "sha256": None, "blocked": False,
+             "dropped": None, "error": "WebUnavailable: the search failed: OSError"},
+        ],
+    )
+    assert ob.main(["--run-folder", str(run)]) == ob.EXIT_PASS
+    assert _result(run)["checks"]["a"] == {"passed": True, "problems": []}
+    capsys.readouterr()
+
+
 def test_c_reads_blocked_pages_too_and_e_needs_a_record_of_book(tmp_path, capsys):
     run = make_plant(tmp_path / "c", origin="llm", blocked=True)
     ob.main(["--run-folder", str(run)])
