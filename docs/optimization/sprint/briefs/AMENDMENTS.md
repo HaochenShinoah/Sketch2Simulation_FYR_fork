@@ -4926,3 +4926,60 @@ Two checker agents read the published amendment 52: one against `RULES.md`, `TIM
 ### 53.8 Pages changed
 
 `PARTS.md`, section 5: the row of the build of Thu 21:49.
+
+## 54. Thursday 3 December, 22:20: HAOCHEN'S WORD of about 22:06 on both questions of 53.7 ("I agree to do both now, you can go ahead"): (1) THE TRY OF 52.4 IS RELEASED: on Thu 3 and Fri 4 Dec a development run of whole cs4 on machine B may start from a build that is not green by the letter, when machine C's entry on that build shows no new failure and no new error, without a full suite on machine A; the sentence stands in `RULES.md`, section 6, and in `TIMELINE.md`; the try's build is 1552ec5; the five conditions that must hold before B-S1 starts it; (2) part (b) of NG2 is read from B-S1's five committed copies; the reading of NG2 follows as amendment 55
+
+Written by the advising session on machine A. Sources: my two messages to Haochen of about 21:47 and about 22:00, and his answer of about 22:06, each quoted below; `RULES.md`, section 6; `TIMELINE.md`, sections 1, 2 and 5; amendments 16C, 32, 45, 52 and 53; `SUITES_C.md` on `sprint/c-suites` at 2751ef5; `tools/sprint/run_case.py` at 1552ec5; B-S1's note at b41cb38 and its helpers' notes at efe1d55 and 273390d; two checker agents on the draft of this amendment, whose corrections are in it. Nobody started HYSYS or pytest for it. `RULES.md` wins over this amendment; the one sentence that this amendment adds to `RULES.md` is Haochen's word.
+
+### 54.1 His words
+
+1. Question 1, at about 21:47 (52.4, item 3): "May the whole-cs4 try on machine B start from tonight's build once machine C's test run shows no new failure, without a full test run on machine A?" In the same message I wrote: "I would also apply your answer to Friday's whole-cs4 runs unless you say otherwise." At about 22:00 I asked it again (53.7, item 1): "May the whole-cs4 try on machine B start once machine C's test run on the new build shows no new failure, without a full test run on machine A?"
+2. Question 2, in the message of about 21:47 (53.4, item 3; 53.7, item 2): "May I read part (b) from the five committed copies, as you allowed for NG1 (a)? Otherwise it waits for your copy of `runs\new_ng1a-rerun_20261203T1903Z` into `C:\work\from_machine_B` on machine A."
+3. His word, Thu 3 Dec, at about 22:06: "I agree to do both now, you can go ahead, thank you".
+4. So both answers are yes, each as the question was worded. My message of 21:47 said that I would apply his answer to Friday's whole-cs4 runs unless he said otherwise; he did not, so his yes to question 1 also covers the whole-cs4 runs on machine B on Fri 4 Dec. It covers no later day.
+
+### 54.2 Question 1: one exception to the rule of the green build
+
+1. The rule stays. `RULES.md`, section 6: "Whole cs4 runs only once it is green." `TIMELINE.md`, section 5, point 5, says what green means, and no build is green by that letter (52.4, item 2).
+2. The exception, by his word: on Thu 3 Dec and Fri 4 Dec a development run of whole cs4 on machine B may start from a build that is not green by point 5, when machine C's entry on that build shows no new failure and no new error, without a full suite on machine A.
+3. "No new failure" is read as for every run since 32.2, item 4, and as `RULES.md`, section 6, "Night builds while a marker stands", point (4), words it: the suite runner's entry on the build, in `SUITES_C.md` on `sprint/c-suites`, lists no failed test and no error that its entry on the last tested build does not list, and that former entry was itself read so. An error counts as a failure here; the runner lists the two apart. Tonight the chain is: the entry on edd73ed (no new failure and no new error against d9b1d79; 52.6, item 7), then the entry on 0e9d433, then the entry on 1552ec5.
+4. What the exception does not change:
+   - point 5 itself. The rows of `PARTS.md`, section 5, are still read by its letter;
+   - a HYSYS run from `sprint/int-gen-1` is a part test, never a run of record (`RULES.md`, section 6);
+   - a merge into `sprint/dec7` still needs Haochen's word and the full suite on machine A on the merged tree (`RULES.md`, section 6, "Merges into sprint/dec7", point 1);
+   - the build that a run starts from is named by an amendment (53.2, item 1), and the run's lines get their review before the first HYSYS use.
+5. The exception ends with Friday. When the smoke's marker on machine A is gone, I run the full suite there at the newest build and write the reading into the build's row; a build that is green by the letter needs no exception. If no build is green by the letter when a whole-cs4 run is due on Saturday, I ask Haochen again.
+6. The pages carry it, each sentence marked with this amendment's number:
+   - `RULES.md`, section 6, "Integration branch", after "Whole cs4 runs only once it is green.": "One exception, by Haochen's word of Thu 3 Dec, about 22:06 (`briefs/AMENDMENTS.md`, amendment 54, 54.2): on Thu 3 and Fri 4 Dec a development run of whole cs4 on machine B may start from a build that is not green, when machine C's suite entry on that build shows no new failure and no new error, without a full suite on machine A.";
+   - `TIMELINE.md`, section 5, point 6, at its end: the same exception in full, and that the start time of Fri 20:00 is no longer a limit (52.2, item 1; 52.4, item 2);
+   - `TIMELINE.md`, section 1, row "Integration", and section 2, the check of Thu 20:00: one sentence each that points to section 5, point 6.
+7. Not edited: the rows of the briefs that say "No whole-cs4 run until green" (`BRIEF_B-S1_builder.md` and `BRIEF_A-S1_intake.md`, each in its table of gates) and the lines of the briefs and prompts that give Fri 20:00 as the start of whole cs4 on machine B. They are read with this amendment and with 52.2, item 1; an amendment wins over a brief.
+
+### 54.3 THE TRY OF 52.4 IS RELEASED
+
+1. This is the amendment that 52.4, item 3, and 53.6, item 5, name. B-S1 starts the first try of whole cs4 through the long order when all five of these hold, and needs no further word of mine:
+   - (a) the rehearsal of 52.3 has ended and its result is in B-S1's note (52.4, item 6, first bullet; its exception for a fault of the machine itself stands);
+   - (b) in `docs/optimization/sprint/progress/SUITES_C.md` on `origin/sprint/c-suites`, the entry on 1552ec5 shows, under its comparison with the last result, 0e9d433, no new failure and no new error (the runner's lines "New failures: none." and "New errors: none."), and the entry on 0e9d433 shows the same against edd73ed (54.2, item 3). B-S1 reads both entries itself. The entry on 0e9d433 was expected at about 22:20 and was not yet in at 22:20; the entry on 1552ec5 follows about 45 minutes after it (53.1, item 4), and later if C-R's marker names a search when the runner's round is due (amendment 16C, item 4);
+   - (c) a new review agent of B-S1's has read the exact lines against 1552ec5 and found them ready (52.4, item 5, third bullet). If it does not, B-S1 writes why; it may correct the lines (never the code, the inputs or the build) and have a new review agent read them again, and the try starts only on a verdict of ready;
+   - (d) the checks of 52.4, item 6, second bullet: the light gate; the copy of F62-1 checked again against `docs/optimization/sprint/progress/R-S1_fork62_20261202T200722Z_sha256.json` as 1552ec5 holds it (41 files for the whole folder; its 39 `fork/` entries for a copy of the `fork` subfolder alone, which `--fork-from` takes); `C:\work\wt_b_runs` detached at 1552ec5, its `git status` in the record; and B-S1's message to its two helper sessions that no pytest starts on machine B until its line that the try has ended;
+   - (e) the time: the start time plus the run's `--deadline-min` plus 10 minutes is no later than Fri 11:00 UTC (item 4). With the least deadline of this command, 270 minutes, the latest start is Fri 06:20.
+2. The build is 1552ec5 (53.2, item 2). If one of the two entries shows a new failure or a new error, no try starts from 1552ec5: the stream that owns the file mends it and says so at the top of its note, I build again at once, and I name the new build for the try in an amendment. The try never takes b8e6c0f (52.6, item 6) or 0e9d433 (53.2, item 2). If machine C's runner writes no entry on 1552ec5, because `sprint/int-gen-1` moved on before its round, no try starts until an amendment names a build for it; I make no new build before the runner has begun its round on 1552ec5. If the entry on 1552ec5 is not on `origin/sprint/c-suites` in time for (e) to hold, no try starts tonight, and B-S1 writes so at the top of its note.
+3. The lines are those of 52.4, item 4, as 53.6, item 3, corrects them. The frame is that of 52.4, items 5 to 7, with the cap's sentence as 53.6, item 4, words it.
+4. The time. B-S1's message of about 22:07, recorded in both helpers' notes, expects the rehearsal to end by about 00:30. Machine B's seat must be free by Fri 11:00 for the run for NG3 (52.4, item 6, last bullet). So a whole-cs4 run before that run starts only under (e); its `--deadline-min` is set by rule 24 and is never shortened to fit. The 10 minutes cover the grace of 5 minutes that the chain gives a stage whose child keeps its own deadline, and the quitting of HYSYS. If my answer to request 6 names a start of the run for NG3 before Fri 11:00, that start takes the place of Fri 11:00 for every whole-cs4 run that has not yet started; a run already going is left to end, and B-S1 writes its expected end at the top of its note.
+5. Further runs of whole cs4 tonight and on Friday morning: 52.4, item 8, stands. Each starts from 1552ec5, or from a later build that an amendment names for it and whose entry on machine C shows no new failure and no new error; each starts only when the former run's result is in B-S1's note; (d) and (e) hold for each, and (c) for lines that have changed or that run from another build. A further run is started only when something has changed since the former run: a build that an amendment names for it, or lines corrected after a stop on the command line before HYSYS started (52.4, item 6). After a stop in one of R-S1's steps, task 11 of B-S1's brief stands: the next run follows R-S1's request line and the build that holds its fix. A whole-cs4 run on Friday after the run for NG3 and its evaluation have ended also stands under the exception of 54.2; I name its build and its start in an amendment.
+6. The order of work stays: what the run for NG3 needs comes before a further try (52.2, item 2). A finding of a try is written down; work on it must not delay the run for NG3.
+7. If part `open_loop` passes in a try, B-S1 says so at the top of its note (52.4, item 7). The folder is on machine B, so a reading of NG4 from it needs Haochen's copy of the folder, or his word as for NG1 (a) and NG2 (b).
+
+### 54.4 Question 2: part (b) of NG2 is read from the five committed copies
+
+1. By his word, part (b) of NG2 is read from the byte copies of five files of B-S1's folder `runs\new_ng1a-rerun_20261203T1903Z`, committed beside B-S1's note at 5db244f, each checked against the folder's committed list of SHA-256 values, as part (a) of NG1 was (45.4, item 7), without his copy of the folder on machine A. `TIMELINE.md`, section 2, carries the sentence.
+2. The reading of NG2 follows as amendment 55. Its draft has been read by two checker agents against the files, and their corrections are applied. Until it is published, NG2 is not read (53.4, item 2).
+3. His copy of that folder to `C:\work\from_machine_B` on machine A stays wanted for the rows P5 and P8 of `PARTS.md` (51.8, item 2), and his copy of `runs\new_p4b_20261202T1814Z` as 45.4, item 8, says. Neither is a condition of anything tonight.
+
+### 54.5 For Haochen
+
+Nothing to decide. Both questions of 53.7 are answered.
+
+### 54.6 Pages changed
+
+`RULES.md`, section 6, "Integration branch": one sentence. `TIMELINE.md`: section 1, row "Integration"; section 2, the paragraph under the table of gates (two sentences); section 5, point 6.
