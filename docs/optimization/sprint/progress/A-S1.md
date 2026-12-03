@@ -642,7 +642,17 @@ Beyond the tests: `nominal_report.py` is additive only for A-S1 (`RULES.md`, sec
 
 A part test on bench input, never a result. It takes machine A's HYSYS seat only on the advising session's word, after both NG1 reruns of 30.3 (R-S1's stage d0, then A-S3's crash smoke), not before about 19:30 on Thu 3 Dec (32.3, item 1). Build: the gate build of about 18:10, once named for part tests; B-S2 confirms in one line that its agents' commit is in it (32.3, item 2). Folder: `C:\work\wt_a_runs` (D1-2's worktree, free since 35.1, item 4; A-S3's crash-smoke rehearsal uses it first), detached at that build only after `git -C C:\work\wt_a_runs status --short` prints nothing and no process runs from it, and edited and committed in nothing. Run folder: `runs\cs4_min_smoke_1` (32.3, item 3). F = `C:\work\Sketch2Simulation_FYR_fork`.
 
-**THE DRY RUN (3 Dec, 19:16:34 to 19:18:01 by the clock, at b8e6c0f, on the advising session's line of about 19:16; no HYSYS): EXIT 0, AND A1 KEPT n = 10, NOT 9. THE START WAITS FOR THE ADVISING SESSION'S CHOICE (A) OR (B) BELOW.**
+**THE SECOND DRY RUN, WAY (B) (3 Dec, 19:24:41 to 19:26:14 by the clock, at b8e6c0f; RULED at about 19:24, "Decisions received"; no HYSYS): EXIT 0, A1 KEPT n = 10 AGAIN, EVERY CONDITION OF THE WORD HELD.**
+- Before it, at 19:24:35: no marker; only the two old HYSYS processes, 16716 and 24848; no python process; `C:\work\wt_a_runs` clean at b8e6c0f; no folder `cs4_min_smoke_2` yet.
+- The command: `A-S1_smoke_dry.ps1 -Build b8e6c0f -RunName cs4_min_smoke_2 -Budget 156 -BackboneEvals 22 -DeadlineMin 1310`.
+- The four checks of 32.3, item 2, passed as in the first dry run, and both F2 sources were copied with the same SHA-256 values.
+- The launcher's dry run: every check passed, no HYSYS started, exit 0. Its light gate wrote and removed A-S1's marker, and both protected files were unchanged. run_id 20261203T192613Z-46b1e8, search id 35d24374....
+- A1 answered from the model, on try 1, with no fallback (call 20261203T192443Z-cc1374; `variables.json` SHA-256 fedd97f9...).
+  - It keeps the same 10 variables as the first answer and holds the same three. Its file differs from the first in bytes (11239 against 11434).
+  - With the build's own code, every d from 1 to 10 fits 156/2/22.
+- The launcher's note on the drill: row 25 comes after the Morris rows (which end at row 23). For a run of record, A4's check wants the drill in rows 53 to 104, so this row fails line 1 of that check. The launcher calls that fine for a smoke. It is the planned `--crash-drill-after 25` of PARTS row P14, test (2).
+
+**THE DRY RUN (3 Dec, 19:16:34 to 19:18:01 by the clock, at b8e6c0f, on the advising session's line of about 19:16; no HYSYS): EXIT 0, AND A1 KEPT n = 10, NOT 9. THE START WAITED FOR THE ADVISING SESSION'S CHOICE (A) OR (B) BELOW, WHICH RULED (B).**
 - Before it, at 19:16:28: no pytest process and no marker on machine A, and no search folder in the run folder.
 - The four checks of 32.3, item 2, passed:
   - `C:\work\wt_a_runs` clean;
@@ -1383,6 +1393,27 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's ruling on the choice of 19:22, and its word for the smoke (read at about 19:24 by the clock).**
+- RULED: way (B).
+  - A fresh run folder, `runs\cs4_min_smoke_2`. The second dry run runs there at budget 156, Morris r 2 and 22 backbone calls a run, with a deadline of 1310 min. The smoke then starts from the same line.
+  - So the run folder holds one search folder, every invocation is the same command, and the check command can read it.
+  - The profile is the rule of 34.5 and 38.3 at A1's own n (14n + 16, r 2, 2n + 2). So n = 10 changes the numbers and not the plan. The deadline is three times A-S1's estimate (rule 24).
+  - `runs\cs4_min_smoke_1` stays as it is, as the record of the first dry run. Nothing is deleted.
+- THE WORD FOR THE SMOKE: after the second dry run, A-S1 starts the smoke from the same line with no further line, not before 19:30. All of these must hold:
+  - the second dry run ends with exit 0;
+  - A1 answers from the model and keeps 9 or 10;
+  - machine A's run worktree is clean at b8e6c0f;
+  - no marker stands but A-S1's;
+  - HYSYS shows only the two old processes, 16716 and 24848.
+- If A1 keeps another n, or a file problem, a fallback or anything else differs from the plan: no start, and one line to the advising session.
+- After the start:
+  - one line to the advising session with the start time, the run folder, n, the exact command line, the expected end and the deadline's clock time;
+  - A-S1's marker stands for the whole run, and no pytest runs on machine A until it is gone;
+  - A-S1 looks at the run no more often than its prompt says (48.8, item 3);
+  - when the run ends, one line with the exit code and the folder.
+- The change of A-S1's own start script (a check for a ledger in place of a check for a search folder) is A-S1's own and is not in the repository. This note says so (section "P14 test (2)", the block "THE DRY RUN").
+- The advising session's own check at 19:23:09: no marker, no pytest, no python process, only those two HYSYS processes, and no folder `cs4_min_smoke_2` yet. Both reruns on machine A had ended (R-S1's at 19:07:04, A-S3's at 19:13:34), and A-S2's four test files ended at 19:15:02.
 
 **The advising session's change of tonight's order (read at about 19:13 by the clock; it replaces item 4 of its message of about 19:07, the entry below).**
 - A-S1's dry run starts only on the advising session's line, not on A-S3's note alone.
