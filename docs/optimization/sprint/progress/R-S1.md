@@ -99,6 +99,35 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**08:17 UTC, Thu 3 Dec: D1-2's MARKER IS GONE (the waiter over `logs\notes_A` saw no marker at 08:13:17 UTC; census at 08:13: only the two old idle `AspenHysys.exe`, 16716 and 24848). AMENDMENTS 33 (`166c0fa`) AND 34 (`1d13753`) READ. R-S1 WAITS FOR THE ADVISING SESSION'S WORD THAT OPENS THE TEST WINDOW: NO PYTEST AND NO HYSYS BEFORE IT.**
+- **One pass, from `11c0149`** (34.4, item 3, RULED): the rehearsal of NG1 (b) runs once from night build 6, `11c0149eef91ad84bdcb2a7a06f6838d4360102f`, in the chain folder `runs\cs4_r-s1_chain_20261203T060204Z` (made at 06:02:04; no run in it yet). NG2a-1 and NG2a-2 then run from the same build. No pass from `325d136`. The two commands of the 06:00 block below are unchanged, and only the build in `C:\work\wt_r-s1_runs` changes.
+- **In the test window, before the slot:**
+  - (1) R-S1's owed tests: the failing-first check of `2d001f3`, the stand-in set and ruff.
+  - (2) R18's test, here and against the build's `writer.py`.
+  - (3) `git -C C:\work\wt_r-s1_runs switch --detach 11c0149eef91ad84bdcb2a7a06f6838d4360102f`, written in this note. By 08:17 it stood at `c75d50c`, clean.
+  - (4) The light gate's last checks.
+- **The diff of part (b)'s modules** (30.1, item 3: `agents/basis_agent.py`, `agents/instructions/basis.md`, `agents/_harness.py`, `spec_loop/`, the three `completion` modules, `hysys/session.py`), `325d136` to `11c0149`, read with `git diff`. Four files changed, all in `spec_loop/`:
+  - `__main__.py` (`dde14ce`, `e676834`). The protected cases' folder is found before the marker by `protected_folder(main_checkout(root), PROTECTED)`: the one folder `tools\*\results` of the main checkout that holds each case exactly once. Otherwise the command refuses with exit 2 before the marker. Listed by 08:17 (case-insensitive `find`, the files not opened): each case is found once, both in `tools\hysys_probes\results`, the folder the command hashed on Wednesday. The new hash check between stages runs only with `--stage all`, so stage `d0` does not take it.
+  - `d0_driver.py` (`5c817c5`): D0's test of the columns' feeds moves into the public `check_column_feeds(build)`. The test is the same, and `d0_arguments` now runs it once for all columns before the loop. `fork_fold` is unchanged, so F62-1's folded build gives the same one feed as on Wednesday and in the review of 06:03 to 06:19.
+  - `stage.py` (`1922d75`): stage `loop` only (`stop_on_fork_build` before its session). Not on stage `d0`'s path.
+  - `answers.py` (`eb83f5d`): additions only (the command `check`); nothing that stage `d0` calls changed.
+  - Unchanged: `basis_agent.py`, `basis.md` (so the system prompt is the same as at `325d136`), `_harness.py`, the three `completion` modules, `hysys/session.py`. The basis call runs the same code as at `325d136`.
+  - So the review's GO for the two commands (row NG1bR-r) carries over to `11c0149`. The one new piece before the marker is the lookup, which ends with exit 2 and no HYSYS if it fails. No new review agent: nothing new touches HYSYS (RULES.md, section 9).
+- **The light gate, repeated for `11c0149`.** Box 1, the stand-in tests, read in `11c0149`'s entry (`SUITES_C.md` at `841823a`):
+  - no test of R-S1 and no test of stage `d0`'s path (`test_spec_loop_*`, `test_agents_basis.py`, the HYSYS session's tests) failed, erred or was skipped;
+  - the failing files are the same ten as on `325d136`;
+  - the six skips are elsewhere, except `test_spec_loop_command.py`'s known one: the harness is on the tree;
+  - B-S2's three tests at `test_agents_basis.py:1020`, skipped on `325d136`, ran and passed.
+  The other boxes are checked at the start, as in the 06:00 block: no marker, the oracle hashes, the census, the deadline, the start check.
+- **Gate NG2 (a)'s conditions at `11c0149`** (read at 08:16:20 UTC, the clock of that command):
+  - Condition 2: the entry shows no new failure against `325d136`, and `test_r_s1_probe23c.py` and `test_reaction_step.py` pass. `git diff 11c0149 3408d82 -- reaction_step.py step_defaults.csv` is empty.
+  - Condition 4: the driver is `de390ecd...`, the manifest `814c500f...`, `reactions.json` `a48658bd...`, all equal.
+  - Condition 5: the step files and the driver are unchanged since `0f76395`. Under `hysys/`, only `com_facts.py` changed (`958b597`): the render command's `--facts` is now required and `FACTS_PATH` is gone. `load_registry`, `Registry` and `hysys_com_facts.json` are unchanged, and no module of the path or driver names `FACTS_PATH`.
+  - NG2a-1 and NG2a-2's lines are filled for `11c0149`.
+- **R18's test, its skip messages** (34.4, item 1), from `real_writer()` of `tests/optim/test_r_s1_logged_block.py`:
+  - where the file is absent: `B-S1's sketch2sim/optim/spec_loop/writer.py (writer.LoggedBlock) is not in this checkout`;
+  - where the module lacks the classes: `B-S1's writer.py in this checkout has no Door or LoggedBlock`.
+
 **07:15 UTC, Thu 3 Dec: AMENDMENTS 31 (`4177a04`) AND 32 (`94b212d`) AND THE ADVISING SESSION'S MESSAGE OF ABOUT 07:10 READ.**
 - **The build is `325d136`** (31.1, item 4). It holds the first pass of the rehearsal and NG2a-1 and NG2a-2. The second pass repeats the two commands once, in a new chain folder, from night build 6 (`11c0149`) or a later build, on the advising session's line that its entry is read (31.2, item 2). That build holds B-S1's `dde14ce`: the `spec_loop` command looks for the protected cases under `tools\*\results` of the main checkout and ends with exit 2 before the marker unless each is found exactly once. This will be that lookup's first run on machine A.
 - **D1-2:** its budget was reached at 06:15:23, and F1's cold verification has run since 06:19. Its marker goes at about 10:20 at the latest (32.1, item 1). Until then: no pytest and no HYSYS of R-S1; code and tests may be written, not run.
@@ -110,7 +139,7 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
   - R-S1's second pass;
   - a second test window before 15:45.
 - **R18's open point, RULED (32.2, item 8):** R-S1 writes the test through the real `writer.LoggedBlock` in a test file of its own row. It skips, with the reason in its skip message, when the module is not in the checkout, so it skips on this branch and runs in each build's suite on machine C. Due with R33, Fri 4 Dec, 12:00. If it needs a change inside `writer.py`, a request line goes to B-S1 and the advising session is told. Written now; pushed only after it has run once against the real module.
-  - **Written, not run (07:55 UTC):** `tests/optim/test_r_s1_logged_block.py`, a test file of R-S1's row ("the other tests its note names", `RULES.md` section 4), untracked in this folder until it has run once.
+  - **Written, not run (the file at 07:25:14 UTC, committed in the note at 07:28:40; this line said 07:55 until it was corrected at 08:17, 34.4, item 2):** `tests/optim/test_r_s1_logged_block.py`, a test file of R-S1's row ("the other tests its note names", `RULES.md` section 4), untracked in this folder until it has run once.
     - Test 1: the reaction step in part `reaction` (mode `build`) and in part `reaction_closed` (mode `closed_loop`), one block of a real `writer.Door` each, as `stage.opener` opens it (`by` `step:reaction`).
     - Test 2: the recycle step's seed inside round 0's `Door.write([], under_hold=...)`, as the stage's round 0 runs it (`_HeldBlock`), then `close` in part `recycle:LOOP-1`.
     - Each run is compared with the same calls through `FakeBlock` on a fresh fake: the same calls in the same order, the same holds and releases, the same result. The write log: one line per write in seq order, each written and read back equal.
@@ -623,6 +652,13 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **Amendment 34** (`1d13753` on `sprint/dec7`; read by 08:17 UTC, Thu 3 Dec, after `git fetch`), 34.4 for R-S1:
+  - (1) Keeping `tests/optim/test_r_s1_logged_block.py` uncommitted until it has run once in a test window is accepted; due Fri 4 Dec, 12:00. Its skip message goes into this note. Done: the RESUME block of 08:17.
+  - (2) The note gave 07:55 UTC for a commit made at 07:28. Corrected: the file was written at 07:25:14 UTC and committed at 07:28:40 (`ef71318`). From now on, each time in this note is read from the clock by a command in the step that writes it.
+  - (3) RULED, in place of the two passes of 31.2, item 2: the rehearsal of NG1 (b) runs once, from night build 6, `11c0149`, which is now the build for part tests (34.1) and holds `dde14ce`. That one pass meets 30.3, item 7, and 31.2, item 2. NG2a-1 and NG2a-2 run from the same build. Before the slot, in the test window: detach `C:\work\wt_r-s1_runs` at `11c0149`, read the diff of part (b)'s modules between `325d136` and `11c0149`, repeat the light gate. If that needs more time than the window gives: one line, then the first pass from `325d136` as planned, and the second on the advising session's line.
+  - (4) Point (e): at the next change of `RULES.md`, section 5 names the function instead of a line number of `hysys\session.py`.
+  - Also read: 34.1 (`11c0149`'s entry: 10282 passed, 123 failed, 6 skipped, 6 errors; no new failure against `325d136`; the build for part tests); 34.2, item 7: from the gate build (about 18:10) until the advising session writes that the build of Thu 20:00 is made, every stream pushes notes only and keeps new code unpushed.
+- **Amendment 33** (`166c0fa`; read by 08:17 UTC, Thu 3 Dec). For R-S1: 33.6, item 1, the order of machine A's seat after the test window: R-S1's first pass, NG2a-1 and NG2a-2, A-S3's crash-smoke rehearsal, A-S2's one evaluation, then R-S1's second pass (34.4, item 3, has since replaced the two passes by one pass from `11c0149`). 33.6, item 2: the rehearsal's build is not `748bc54` (this note named `325d136` since `f2c3ae0`; now `11c0149`, 34.4). 33.1: the build of Thu 08:00 is `3fc8dc1`, which holds R-S1 at `f2c3ae0`; its entry is expected at about 09:00.
 - **The advising session's message of about 07:10 UTC, Thu 3 Dec** (received at about 07:10; "No answer needed unless something in 32.2 does not fit what you have": everything fits).
   - (1) RULED: R-S1's session stays on machine A from Fri 4 Dec, 20:00, in its worktree. Its steps run inside B-S1's whole-cs4 runs on machine B, and R-S1 reads the step records from B-S1's note and from Haochen's copies in `C:\work\from_machine_B`. HYSYS on machine A after Fri 20:00 only on the advising session's word, which names the run and the slot. No model call after Fri 20:00.
   - (2) RULED, R18's open point: the test through the real `LoggedBlock`, in a test file of R-S1's row. It skips, with the reason in its skip message, when `writer` is not in the checkout. Due with R33, Fri 4 Dec, 12:00. If it needs a change inside `writer.py`: a request line to B-S1, and tell the advising session.
