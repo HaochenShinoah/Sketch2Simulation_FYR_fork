@@ -1,6 +1,20 @@
 # A-S3 progress: self-correction, agent A4 (machine A)
 
-**PARKED on 3 December at about 08:40** (no step can be taken now). Items f and g are DONE: f in machine A's test window, 08:16:47 to 08:24:55 (RESUME, TESTS); g read only, 08:27 to 08:31 ("Phase 3 after an unresolved backbone run"; the Done row "replay of D1-2"). D1-2's replay gives 12 cluster triggers, and three times that is 36 (22.3, item 10). RULED at 08:39: the smoke of P14 keeps Haochen's 30; the 36 goes to Haochen with the tag's decisions, and no default in the code changes. The advising session's question of 08:35 is answered: the crash smoke's processes take the identity's code label after the same imports (yes from the code; "Gate NG1 (c)", step 3), and A-S2 has the reproduction of the two pareto failures. Amendment 38 (09:06): the label fault's fix is two guards in A-S1's files for the build of Fri 4 Dec, 12:00, which A-S3 reviews when they are written (item k). Until then a bench search starts only through the wrapper and is finished by the same command. The crash smoke's rehearsal comes on the advising session's line after R-S1's NG2a-2. It runs from night build 6, `11c0149`, the build for part tests since amendment 34; its diff against `325d136`, which the review read, leaves every module of the part unchanged ("HYSYS runs", "Gate NG1 (c)", step 2). A-S3 waits for: that line; the word of about 19:00 for the rerun; the entries in `SUITES_C.md` of later builds; a second test window before Thu 15:45 (nothing is owed for it now). Nothing of A-S3 runs on HYSYS, nothing is local, and A-S3 holds no HYSYS. A-S3 is restarted by a message to this session.
+**HYSYS slot free since 09:17:26** (3 December). A-S3's crash-smoke rehearsal for gate NG1 (c) ran on the advising session's line of 09:10, from 09:11:39 to 09:17:26, and PASSED:
+- From `11c0149` in `C:\work\wt_a_runs`, the dry run and the run each ended with exit 0.
+- `--check` lines 1 to 5 pass, and line 6 fails by design; there is one search folder.
+- The launcher quit the run's own HYSYS and removed the marker. The protected hashes are unchanged, and only the two old entries 16716 and 24848 are listed.
+- `C:\work\wt_a_runs` is left detached at `11c0149`, clean.
+- The record is in "HYSYS runs", "Gate NG1 (c)", "The rehearsal"; the SHA-256 lists are beside this note.
+
+The start line went to the advising session at about 09:15 and the end line at about 09:18. The seat goes to A-S2's one evaluation on the advising session's line. No pytest runs on machine A until the advising session writes that the seat is free.
+
+**PARKED again at about 09:23.** A-S3 waits for:
+- the word of about 19:00 for the rerun (item j);
+- A-S1's two guards (item k);
+- the entries in `SUITES_C.md` of later builds.
+
+**PARKED on 3 December from about 08:40 to 09:10** (no step could be taken). Items f and g are DONE: f in machine A's test window, 08:16:47 to 08:24:55 (RESUME, TESTS); g read only, 08:27 to 08:31 ("Phase 3 after an unresolved backbone run"; the Done row "replay of D1-2"). D1-2's replay gives 12 cluster triggers, and three times that is 36 (22.3, item 10). RULED at 08:39: the smoke of P14 keeps Haochen's 30; the 36 goes to Haochen with the tag's decisions, and no default in the code changes. The advising session's question of 08:35 is answered: the crash smoke's processes take the identity's code label after the same imports (yes from the code; "Gate NG1 (c)", step 3), and A-S2 has the reproduction of the two pareto failures. Amendment 38 (09:06): the label fault's fix is two guards in A-S1's files for the build of Fri 4 Dec, 12:00, which A-S3 reviews when they are written (item k). Until then a bench search starts only through the wrapper and is finished by the same command. The crash smoke's rehearsal comes on the advising session's line after R-S1's NG2a-2. It runs from night build 6, `11c0149`, the build for part tests since amendment 34; its diff against `325d136`, which the review read, leaves every module of the part unchanged ("HYSYS runs", "Gate NG1 (c)", step 2). A-S3 waits for: that line; the word of about 19:00 for the rerun; the entries in `SUITES_C.md` of later builds; a second test window before Thu 15:45 (nothing is owed for it now). Nothing of A-S3 runs on HYSYS, nothing is local, and A-S3 holds no HYSYS. A-S3 is restarted by a message to this session.
 
 **PARKED on 3 December from about 06:10 to 08:13** (no step could be taken). Amendment 30 (the advising session's message of 05:52; read at about 05:55) gives A-S3 gate NG1 (c)'s crash smoke: a rehearsal by Thu 3 Dec, 15:00, on the advising session's line for machine A's HYSYS seat and `C:\work\wt_a_runs` (after R-S1's rehearsal), then the rerun from the gate build of about 18:10, on the advising session's word of about 19:00 that names it ("HYSYS runs", "Gate NG1 (c): the crash smoke again"). Its option check is done from the source, and the review agent on the exact commands found no blocker (06:30); its three should-fix points are taken (the operator check's reader, one more model variable in the starter, and the pricing by `cost_engine`, new on HYSYS: a stop there is a failed rehearsal). A-S3 waits for: that line; the advising session's word that D1-2 has ended, with the test window for the owed tests (items f and g); the entries in `SUITES_C.md` of later night builds. Nothing of A-S3 runs on HYSYS, nothing is local, and A-S3 holds no HYSYS. A-S3 is restarted by a message to this session.
 
@@ -36,7 +50,7 @@ When the marker is gone: the test files, then the push. A read-only watch of the
 
 ## RESUME (a fresh session, under any account, starts here)
 
-Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (3 December, about 08:40): **PARKED under machine A's account of about 01:00** (no step can be taken now; the top of this note) (started by the advising session's message of about 02:05; the session of the last account is retired). D1-2 has ended: its marker was gone at 08:13. The test window on machine A ran from 08:13 to 08:55, with pytest only, in A-S3's own folders, and no HYSYS. At 08:55 R-S1 sets its marker; from then no pytest runs on machine A until the advising session writes that the seat is free. Nobody moves, switches or cleans `C:\work\wt_a_runs` until the advising session frees it by a line. After this morning's HYSYS runs no marker is planned until about 18:30. From the gate build (about 18:10) until the advising session writes that the build of Thu 20:00 is made, A-S3 pushes notes only and keeps new code unpushed (34.2, item 7). Complete code is pushed without a test run, listed in the block "Pushed without a test run on machine A" (RULES.md section 6, night builds).
+Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (3 December, about 09:23): **PARKED under machine A's account of about 01:00** (no step can be taken now; the top of this note; item i, the rehearsal of NG1 (c), DONE, PASSED, 09:11:39 to 09:17:26) (started by the advising session's message of about 02:05; the session of the last account is retired). D1-2 has ended: its marker was gone at 08:13. The test window on machine A ran from 08:13 to 08:55, with pytest only, in A-S3's own folders, and no HYSYS. At 08:55 R-S1 sets its marker; from then no pytest runs on machine A until the advising session writes that the seat is free. Nobody moves, switches or cleans `C:\work\wt_a_runs` until the advising session frees it by a line. After this morning's HYSYS runs no marker is planned until about 18:30. From the gate build (about 18:10) until the advising session writes that the build of Thu 20:00 is made, A-S3 pushes notes only and keeps new code unpushed (34.2, item 7). Complete code is pushed without a test run, listed in the block "Pushed without a test run on machine A" (RULES.md section 6, night builds).
 
 DONE AND PUSHED (`sprint/a-s3-correction`; each code commit without a test run on machine A, its owed tests in that block):
 - `2fb561d`, `e89899a`: the reviewer's two follow-ups of the opt-in;
@@ -69,7 +83,7 @@ OWED BY A-S3 (the advising session's message of 02:05, items e to h):
 - f. DONE (3 December, in the test window, 08:16:47 to 08:24:55; TESTS above): the test run of `cdeb7c2`, `2fb561d` and `e89899a`, and of `1074b4c`, `15adb11`, `0bde930` and `86d27fb`. Machine C's runs of `0f76395`, `afccab1`, `efd0b15`, `748bc54`, `325d136` and `11c0149` passed every test of these commits that they ran. On machine A, `test_pareto_run.py` whole: 24 passed at `86d27fb`, and 22 of 24 at `11c0149`. Its two failures there come with A-S2's costing registry (`0f1aad2` and `ffea21e`), not with A-S3's code. The failing-first checks each gave the expected result, and the bench point test passes; the other skipped tests close by reading. No fix of A-S3 is asked for.
 - g. DONE (3 December, 08:27 to 08:31, read only, after D1-2's end at 08:13:14). The backbone as it ran is written into "Phase 3 after an unresolved backbone run": complete, no run ended unresolved, none unstarted, 282 search rows of which 63 Bayesian; the path is shown by the stand-in tests only. Each run's calls are not in the record; A-S1 infers a total of 129. `paper_summary.json`'s two keys are as expected (`true`, `null`), so no line was needed for them. The replay (Done row "replay of D1-2") gives 12 cluster triggers, and three times that is 36 (22.3, item 10). RULED at 08:39: the smoke of P14 keeps Haochen's 30, and the 36 goes to Haochen with the tag's decisions (22.11, item 1). The run neither hung nor died on restarts (11, each alone). Changed and restarted nothing. The task as it was given: after D1-2 has ended (the advising session says when; expected between about 06:00 and 06:45 on Thu 3 Dec): write its backbone as it ran into "Phase 3 after an unresolved backbone run", from its records (the advising session's message of 02:18, point 3): complete, no run ended on `numerical_identity_unresolved`, none never started, its rows in all and its Bayesian rows; say there that the path is shown by the stand-in tests only, not by D1-2. Each run's calls are NOT in D1-2's records ("Decisions received", 3 December, about 02:35): write the total and say in this note that the record cannot show them; no replay (the advising session, 03:24; 25.3, item 2). Later runs carry them in `search.json`'s key `backbone_runs`. Check `paper_summary.json`'s keys `densify_after_unresolved` (expected `true`) and `densify_after_unresolved_backbone` (expected `null`) against the advising session's reading; one line to it only if they disagree. Replay its ledger (`--replay`) for A4's call cap (22.3, item 10); if it ended, hung or died on restarts, read its `g1` records and `session_log.jsonl`. Change and restart nothing; open no file of the run folder while the search runs (an open file can block the engine's atomic replace of `search.json` on Windows).
 - h. DONE: `1074b4c`, `15adb11` and the request line to A-S1; the review's fix, `0bde930` and `86d27fb`.
-- i. Gate NG1 (c), the rehearsal (amendment 30, 30.3, items 5 and 7; 32.1, item 2; the advising session's message of 08:13): Wednesday's crash smoke again, into a new run folder, by Thu 3 Dec, 15:00. It runs from night build 6, `11c0149`, the build for part tests; between `325d136`, which the review read, and `11c0149` none of the part's modules changed. It starts on the advising session's line, which names the seat and the folder; the line comes after R-S1's NG2a-2 and before A-S2's one evaluation. Procedure and exact commands: "HYSYS runs", "Gate NG1 (c): the crash smoke again". The outcome here and one line to the advising session; a failure to it at once, with the named stop or the error. An exit 8 or 5 goes at once, with the launcher's line, to A-S1 and A-S2 as its owners and to the advising session (32.6, item 1).
+- i. DONE, PASSED (3 December, 09:11:39 to 09:17:26, on the advising session's line of 09:10; the record under "HYSYS runs", "Gate NG1 (c)", "The rehearsal"; the three SHA-256 lists beside this note; both lines sent). Gate NG1 (c), the rehearsal (amendment 30, 30.3, items 5 and 7; 32.1, item 2; the advising session's message of 08:13): Wednesday's crash smoke again, into a new run folder, by Thu 3 Dec, 15:00. It runs from night build 6, `11c0149`, the build for part tests; between `325d136`, which the review read, and `11c0149` none of the part's modules changed. It starts on the advising session's line, which names the seat and the folder; the line comes after R-S1's NG2a-2 and before A-S2's one evaluation. Procedure and exact commands: "HYSYS runs", "Gate NG1 (c): the crash smoke again". The outcome here and one line to the advising session; a failure to it at once, with the named stop or the error. An exit 8 or 5 goes at once, with the launcher's line, to A-S1 and A-S2 as its owners and to the advising session (32.6, item 1).
 - j. Gate NG1 (c), the rerun (30.3, item 5; 30.2): the same commands from the gate build of Thu 3 Dec, about 18:10, on the advising session's word of about 19:00 that names it, after R-S1's stage d0. Before it, read only: the diff of the part's modules between the rehearsal's build and the gate build (30.1, item 3; 31.2, item 3 adds `tools/bench/run_search_strict.py` and `sketch2sim/optim/metrics_engine.py`). After it: the folder's list of SHA-256 values committed beside this note, the outcome here, one line to the advising session. From the gate build until the build of Thu 20:00 is made, A-S3 pushes notes only (34.2, item 7); the list and the record are notes.
 - k. The review of A-S1's two guards for the label fault (amendment 38, 38.2, items 6 and 7), when A-S1 has written them. They are due for the build of Fri 4 Dec, 12:00, and nothing of the fix is pushed before the build of Thu 20:00 is made:
   - (i) `run_search.py`, on top of A-S1's `a2db818`: right after the base is loaded, a base without `handover.json` is refused with exit 2, before HYSYS, when no costing is registered. Its test: in a fresh interpreter the launcher alone on a flat bench base ends with exit 2 and starts no session.
@@ -85,7 +99,7 @@ NEXT STEP, in this order:
 1. `git fetch`; read `SUITES_C.md` (`origin/sprint/c-suites`) for the builds after `3fc8dc1` (read at about 09:04: no failure of A-S3; the next round, from about 09:33, on `9c49c86`), and `PARTS.md`, section 5, for the build for part tests. A failure of A-S3 there is fixed locally first, then pushed; from the gate build until the build of Thu 20:00 is made, the fix stays unpushed (34.2, item 7).
 2. DONE (06:30): the review agent of the crash smoke ("HYSYS runs", "Gate NG1 (c)", step 3): no blocker; its three should-fix points taken in the scratch folder's starter and operator check (no code of the tree changes).
 3. DONE: the owed tests of item f (08:16:47 to 08:24:55, in the test window) and item g (08:27 to 08:31, read only).
-4. On the advising session's line for the seat and the folder (after R-S1's NG2a-2; by Thu 15:00): item i, from `11c0149`. On its word of about 19:00: item j. A second test window on machine A comes before Thu 15:45 (32.6, item 5). When A-S1 has written the two guards of 38.2, item 6 (due for the build of Fri 4 Dec, 12:00): item k.
+4. DONE: item i, the rehearsal (09:11:39 to 09:17:26, PASSED). On the advising session's word of about 19:00: item j. A second test window on machine A comes before Thu 15:45 (32.6, item 5). When A-S1 has written the two guards of 38.2, item 6 (due for the build of Fri 4 Dec, 12:00): item k.
 5. When A-S1 runs the agents-on smoke or a full agents-on search: `--check` on its search folder; each failed A4 line traced and fixed on this branch with a stand-in test first (section "Next step", item 4).
 6. With no step left: PARKED at the top of this note.
 
@@ -372,11 +386,100 @@ A-S3's other limits end nothing: `outcome_window` (10 rows; when an outcome line
 
 ## HYSYS runs
 
-### Gate NG1 (c): the crash smoke again (amendment 30, 30.3, items 5 to 7): a rehearsal by Thu 3 Dec, 15:00, then the rerun from the gate build. PLANNED; waits for the advising session's line
+### Gate NG1 (c): the crash smoke again (amendment 30, 30.3, items 5 to 7): a rehearsal by Thu 3 Dec, 15:00, then the rerun from the gate build. The rehearsal DONE, PASSED (3 December, 09:11:39 to 09:17:26, from `11c0149`); the rerun waits for the advising session's word of about 19:00
 
 Written on 3 December at about 06:10, read only so far (no HYSYS, no pytest and no import while D1-2's marker stands). A part test on bench input, never a result. It is Wednesday's crash smoke (the section below, `runs\cs4_a4_smoke_20261202T1707Z`) with the same options and the same inputs, from a newer build, into a new run folder: the dry run with A1's live call, then the run, in which the drill ends the run's own HYSYS once after search row 5 of 12, G1 restarts it, and A4 is asked live at the crash trigger. The gate reads `<search folder>\a4_events.jsonl`. It runs twice:
 - the rehearsal: by Thu 3 Dec, 15:00, from night build 6, `11c0149` (step 2), on the advising session's line, which names the seat and the folder, after R-S1's NG2a-2 (32.1, item 2, which changed 30.3, item 7);
 - the rerun for NG1 (c): from the gate build of about 18:10, on the advising session's word of about 19:00 that names it, after R-S1's stage d0 (30.3, item 6).
+
+The rehearsal (3 December, on the advising session's line of 09:10; amendment 39, 39.4): DONE, PASSED. It is a part test on bench input, never a result, and no gate reading: NG1 (c) is read from the rerun. Each time below was read from the clock by a command (UTC).
+- a. 09:11:39: no `HYSYS_IN_USE_*.md`. `git -C C:\work\wt_a_runs status --short` printed nothing. No process ran from the folder: the filter of step 4a listed none, with the checking shell left out. The folder was at D1-2's `70cb1a3`, detached.
+- b. 09:11:58 to 09:12:00:
+  - the status was clean again; `git fetch` exit 0;
+  - `switch --detach 11c0149` from `70cb1a3`; `log -1` gave `11c0149eef91ad84bdcb2a7a06f6838d4360102f`, night build 6;
+  - from the folder, with PYTHONPATH set to it, `sketch2sim.__file__` = `C:\work\wt_a_runs\sketch2sim\__init__.py`.
+- c. The build's help (`... -m tools.bench.run_search_strict --bench-engine screening --help`, exit 0) lists every option of the command, none missing: `--bench-engine`, `--base`, `--variables`, `--workbook`, `--costing`, `--seed`, `--hv-frame`, `--fork-root`, `--marker`, `--stream`, `--run-folder`, `--arm`, `--solve-budget`, `--crash-drill-after`, `--deadline-min`, `--agents`, `--live-llm`, `--dry-run`. The folder's status was still empty after it.
+- d. Left out (step 4d): no pytest on machine A while the seat is held.
+- e. 09:12:28, the light gate:
+  - no marker;
+  - the SHA-256 of `tools\hysys_probes\results\probe11_cs4_oracle.hsc` is `e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60`, and of `probe16_cs4_oracle.hsc` `9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048`, both equal to RULES.md's;
+  - the census lists only 16716 and 24848 (no thread, no start time).
+- f. The dry run:
+  - 09:12:43: started detached, stamp `20261203T0912Z`, starter PID 52296, launcher PID 21324. The starter's SHA-256 is `845f8bca5fce72750dabbc7c1fc60e5fe6e3bde4c06a28c533a07709e7ab8d0a`, as reviewed.
+  - Run folder `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_a4_smoke_20261203T0912Z`; console folder `runs\cs4_a4_console_20261203T0912Z_dry`.
+  - A1 was asked live once in it.
+  - 09:13:48: exit 0, "dry run: every check passed; no HYSYS started". The marker was written and removed, and the protected hashes are unchanged. Run_id `20261203T091348Z-9dd292`; search_id `acd5e35a4623acb7339b2b7ab619eb90d60ce562cad3919169fd664d072cd4ac`.
+- g and h. 09:13:59 to 09:14:01: the operator check (`operator_check.py`, SHA-256 `4a2730aa399debb3a0fe6076b024f73c2d12b97107ae8d3703577c180e4da908`, as reviewed), from the folder, exit 0:
+  - line 0 PASS: the code is from the tree;
+  - line 1 PASS: the last invocation is the dry run, with `code_commit` the build's full SHA, `code_dirty` false and `launcher_version` `a-s1-2`;
+  - line 2 PASS: `plain_base_sha256`, `base_sha256`, `workbook_sha256` and A1's `skeleton_sha256` equal Wednesday's;
+  - line 3 PASS: A1's source is `llm`, 1 try, no fallback;
+  - line 4 PASS: of the 11 seeded points over A1's file, none lies at or below the cooling-water supply (at most one is allowed).
+  The folder's status was empty after it.
+- i. The run:
+  - 09:14:17: started detached, starter PID 56828, launcher PID 36884. The same command without `--dry-run`, into the same run folder (A1's file reused).
+  - Console folder `runs\cs4_a4_console_20261203T0912Z`; deadline 30 minutes (09:44:17).
+  - Just before the start: no marker; the census lists only 16716 and 24848; the console folder is absent; the starter's hash is unchanged.
+  - The start line (the command, the run folder, the deadline) went to the advising session at about 09:15.
+- j. 09:17:26: the run ended with exit 0 (the console's `exit_code.json`), stderr empty.
+  - The launcher's line: run_id `20261203T091418Z-24ee0c`, arm random, seed 1, the dry run's search_id, stop rule `solve_budget`, 12 rows, no front.
+  - Wall time: 3 minutes 9 seconds (Wednesday: 2 minutes 48 seconds).
+  - The run's invocation in `run_manifest.json` reads "done: random search, stop solve_budget", with the build's full SHA and `code_dirty` false.
+  - (a) The restart.
+    - Session log:
+      - 09:14:20: the census at the start (16716 and 24848 listed and left out).
+      - 09:14:41: HYSYS PID 54768 started (21.2 s); 09:14:47: it opened the base copy.
+      - 09:15:08.1: the drill's `crash_drill` line, after search row 5 and before eval_id 6.
+      - 09:15:11.3: `crash_drill_ended`; the process was gone 2.5 s after the kill.
+      - 09:15:12: G1's `restart` of PID 54768. `killed` is false because the process was already gone. Its quit of the ended application raised an AttributeError, which the restart absorbs, as on Wednesday.
+      - 09:15:43: the new HYSYS PID 29156 started (30.5 s; 31 s after the restart event); 09:15:49: it reopened the copy.
+      - 09:17:17: at the end, `exit` of PID 29156 (quit true, killed false).
+    - In the ledger, eval_id 6 is the one crash row: label `com_error`, with `g1_events` crash (PID 54768, the write step, evidence `rpc_disconnect`) and restart (trigger `crash`, outcome `reopened`, PID 29156). Eval_ids 7 to 12 all converged; 11 of 12 rows converged.
+    - `paper_summary.json`: 1 restart; at most 1 in a row, against the limit of 3.
+    - No licence message in the run folder or the two console folders.
+  - (b) A4's action from the model.
+    - `a4_events.jsonl`:
+      - 09:15:49.8: the trigger of kind `crash` (eval_ids 1 to 6, at eval_id 6, in the initial design).
+      - 09:16:35.2: the decision, action `continue` (no argument), source `llm`, 1 try, call `20261203T091549Z-799064`.
+      - 09:16:35.2: `applied`, before eval_id 7 ("nothing: the G2 ladder alone").
+      - 09:16:59.4: the `outcome` line (6 rows after, no failure after, at the end).
+    - `a4_summary.json`:
+      - triggers: crash 1; calls 1; decisions: llm 1;
+      - A4's time 45.4 s. The caps are 6 calls and 600 s, as on Wednesday, and the restart limit is 3, from the session;
+      - restarts: G1's 1, A4's 0;
+      - no fallback, no error, no problem, and nothing not asked or not decided; `menu_tier` 1.
+    - There was no cluster trigger, since only one row failed.
+    - The call took 45.3 s (44.4 s of the model). Wednesday's A4 time was 15.0 s, so this is longer, but still well inside the try deadline of 120 s.
+    - A1, in the dry run: source `llm`, 1 try, accepted.
+  - (c) The identity's code label (step 3): one search folder under `<run folder>\search`, the dry run's `acd5e35a…`. No stop at `run_search.py`, line 1928 (exit 4) or line 2308.
+  - `--check`, 09:17:36, exit 1 as expected. The command was `... -m sketch2sim.optim.agents.a4_correction --check <search folder> --run-folder <run folder>`, from the folder at `11c0149`, read only.
+    - Line 1 PASS: search row 5 of a budget of 12, the middle third. The base and Morris rows end at row 1. The drill's pid, start time, next eval_id and UTC are recorded.
+    - Line 2 PASS: one crash row, eval_id 6, `com_error`, restart `reopened`, the drill's crash.
+    - Line 3 PASS: 8 session events. The old PID ended and the new PID started; the drill saw the end after 2.483 s.
+    - Line 4 PASS: one crash trigger on the crash row; the decision `continue` from `llm`; applied; outcome; a live accepted try with the pinned model.
+    - Line 5 PASS: no fallback, no error, nothing not asked and nothing not decided; `a4_summary.json` agrees.
+    - Line 6 FAIL by design: 6 converged search rows after the crash row, and stop rule None (a random arm has no engine stop rule).
+  - The pricing beside Wednesday's (step 3, should-fix 3). It was read only, with `pricing_compare.py` in A-S3's scratch folder, every number in a flag's text masked. This is the first search on HYSYS priced by `cost_engine`.
+    - Both runs have 12 rows, 11 `ok` and 1 `failed` (`com_error`).
+    - `sizing_failed` is 0 in `paper_summary.json` and appears in no row.
+    - `screening_basis.json` is byte-identical to Wednesday's: SHA-256 `bcbd1b5808c2554a093fb1de6046a194e2105e5c6bc62f983b2ca0f6c5bf9a4f`, format `s2s-screening-basis-1`, engine version `e2-6-screening`, the same defaults hash.
+    - The rows have the same keys.
+    - The E2 flags are of the same kinds for every unit but one, `purge_combustion`:
+      - today it reads that a purge's combustion potential is not computed: it needs a named purge stream and each component's carbon atoms, which the chain takes from no source;
+      - Wednesday's `metrics_engine` named cs4's purge;
+      - both texts say that the scope excludes this potential.
+    - The new text cites the amendment that rules it, so this is by design. It is information for A-S2, not a fault.
+  - After (09:17:36 to 09:17:37):
+    - no `HYSYS_IN_USE_*.md` (the launcher's "marker removed");
+    - the census lists only 16716 and 24848 (no thread);
+    - the SHA-256 of probe11 is `e53fc107…b2b60` and of probe16 `9d5ee289…d048`, unchanged (the launcher's comparison too);
+    - `C:\work\wt_a_runs` is at `11c0149`, detached, and `git status --short` prints nothing.
+- k. The lists of SHA-256 values, beside this note, in format `a-s3-run-folder-sha256-1`:
+  - `A-S3_cs4_a4_smoke_20261203T0912Z_sha256.json`: 30 files; the list's SHA-256 `950ee908b146223db4123ce3b0fb7ff450f76895e9535e404e87da9551dcc7ca`.
+  - `A-S3_cs4_a4_console_20261203T0912Z_sha256.json`: 6 files; `920ded64bde5a20332b1d35e5c43ca99e0cc13f992ca88d6f38b048d2f79dcea`.
+  - `A-S3_cs4_a4_console_20261203T0912Z_dry_sha256.json`: 6 files; `7089f58ed41a98bb1e7de2fc8d3a77f8892dc1338dfdbfe6c9be75ec23fdf0b2`.
+  They were written by `sha_list.py` in A-S3's scratch folder, which reproduces Wednesday's two lists byte for byte. Each console folder holds the starter's own copy, `start_smoke.py`, with SHA-256 `845f8bca…`.
+- l. The end line went to the advising session at about 09:18. It gave each start's exit code, the pass rule, the census, the folder clean and the pricing. A line is proposed to the advising session; a rehearsal changes no status: `PARTS P15 (NG1 (c), rehearsal): from 11c0149 in C:\work\wt_a_runs, run folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_a4_smoke_20261203T0912Z (agents on, gpt-6.2-astra; its SHA-256 lists beside A-S3's note); dry run and run exit 0; the drill ended the run's own HYSYS once after search row 5 of 12, G1's restart read reopened, A4 decided continue from the model at the crash trigger (accepted on try 1), the action was applied and its outcome written, and six converged rows followed; check_a4 lines 1 to 5 pass, line 6 fails by design.`
 
 1. The options (checked on 3 December at about 05:58 from the source, read only: every `add_argument` call of `run_search.py` and `tools/bench/run_search_strict.py` read with Python's `ast`, no import; the build's own `--help` follows at the slot, step 4c). Every option of Wednesday's command is defined at `748bc54` and at `325d136` (the two have the same options) and takes the value Wednesday gave it: `--costing` now allows `screening` only (Wednesday's value; `strict` is gone), `--arm` still `engine`, `random` or `lhs`, `--agents` still `off` or `on`. The required options (`--base`, `--workbook`, `--run-folder`, `--arm`, `--seed`, `--deadline-min`) are all in the command. New since `bc1d5d7`, all optional, and left out on purpose so that the command stays Wednesday's: `--a4-max-calls` and `--a4-wall-cap-s` (without them A4 keeps its defaults, 6 calls and 600 s, Wednesday's caps), `--restart-limit` and `--restart-wait-step-s` (the session's defaults, a limit of 3 and no wait, as Wednesday's session had). The bench wrapper of D3, `tools.bench.run_search_strict`, takes `--bench-engine` (`screening` by default) and hands every other argument to `run_search.main`; since D3 a bench search starts through it (its docstring: the launcher alone refuses a bench run folder, exit 2).
 2. The build. The rehearsal takes the build for part tests at the hour of the line, as `PARTS.md`, section 5, names it: night build 4 (`748bc54`), night build 5 (`325d136`) once its entry is read, or a later build whose entry is read. Night build 5's entry (06:14) lists 2 failures beyond 458b060's (two cases of `test_scenario_evidence.py`, a 260-character temp path; RESUME, TESTS), so `748bc54` is the build unless the advising session rules otherwise. Both hold `86d27fb` (A-S3's last code commit) and `9d03518`. Between them the crash smoke's modules and A1's files differ only in `run_search.py` (20 lines: the record `use_beside_limits` names A4's restarts beside their cap, 26.3, item 1) and in `a3_tradeoff.py` (A3 does not run here: no `--verify-front`). From Wednesday's `bc1d5d7` to `325d136` (`git diff --stat`): `a4_correction.py` 59 lines, `evaluator.py` 264, `hysys/session.py` 51, `monitor.py` 38, `run_search.py` 505, the wrapper `tools/bench/run_search_strict.py` 71 (new); A1's files `a1_variables.py` 77, `_harness.py` 2, `handbook_heuristics.csv` 1, `config.py` 15. If the build of the hour is one the review did not read (step 3), the diff of these files between the two is read first and written here. Since amendment 34 and the advising session's message of 08:13, night build 6, `11c0149`, is the build for part tests and the rehearsal's build. Its diff against `325d136` was read on 3 December at about 08:17 (`git diff --stat 325d136 11c0149`, then the full diff of the one file on the path that changed). None of the part's modules changed: `agents/a4_correction.py`, `monitor.py`, `hysys/session.py`, `run_search.py`, `evaluator.py`, `tools/bench/run_search_strict.py`, `metrics_engine.py`, and `cost_engine.py`, which prices the rows. Nothing under `agents/` (A1's files, `_harness.py`, `live_check.py`) or `engine/` changed, nor `settings.py`, `variables.py` or the registry `hysys_com_facts.json`. The build's other code is B-S1's and C-R's, and none of it changes the crash smoke's path, so the review of step 3 covers `11c0149` and the rehearsal runs from it with no more reading:
@@ -479,10 +582,30 @@ In all 3 calls today: A4 2, A1 1.
 
 None before 17:06 (no key file on Wednesday morning; the hold of amendment 16 from 15:34 to 16:52).
 
-3 December: none yet. Planned (amendment 30, 30.3, item 8): the rehearsal and the rerun of the crash smoke, each with 1 call of A1 (in the dry run) and 1 call of A4 (at the crash trigger). They fall under the standing permission of `RULES.md`, section 9 (cs4 runs), and do not count against the total of 24 of the agent checks without HYSYS.
+3 December, all on `gpt-6.2-astra`, with the six model variables and `S2S_FIXER_MODEL` set by the starter:
+
+1. 09:12 to 09:17, the rehearsal of the crash smoke, `runs\cs4_a4_smoke_20261203T0912Z`:
+   - 1 call of A1 in its dry run: `20261203T091245Z-da360b`; 1 try, accepted; effort high; 62.6 s.
+   - 1 call of A4 at the crash trigger in its run: `20261203T091549Z-799064`; 1 try, accepted; effort low; 45.3 s, which is 45.4 s of A4's 600 s and 1 of its 6 calls.
+   - `agents\model_pin.json`: A1 and A4 on `gpt-6.2-astra`, live, code `11c0149`.
+   - Each call omitted `temperature`, and nothing was stripped.
+
+In all, 2 calls today: A1 1, A4 1.
+
+Still planned (amendment 30, 30.3, item 8): the rerun of the crash smoke, with 1 call of A1 (in the dry run) and 1 call of A4 (at the crash trigger). These fall under the standing permission of `RULES.md`, section 9 (cs4 runs). They do not count against the total of 24 of the agent checks without HYSYS.
 
 ## Decisions received
 
+- **3 December, 09:10, the advising session (by message); amendment 39 (09:14; `sprint/dec7` at `3ecf4b7`, read for its lines on A-S3 at about 09:18).** For A-S3:
+  - The message: machine A's HYSYS seat is A-S3's now for the crash-smoke rehearsal (35.3, item 3).
+    - R-S1's slot ended at 09:02:07. At 09:09 no marker stood and no live HYSYS ran; only the old entries 16716 and 24848 were listed, with no thread.
+    - The rehearsal runs from `11c0149`, in `C:\work\wt_a_runs`, through `tools.bench.run_search_strict`, as reviewed. Before the folder is detached, its status prints nothing and no process runs from it.
+    - The marker stands for the whole run. While it stands, no pytest runs on machine A.
+    - One line goes at the start: the command, the run folder, the deadline. One line goes at the end: each start's exit code, what the pass rule of NG1 (c) shows, the census after, and whether the folder is clean.
+    - After the end line, the seat goes to A-S2's one evaluation on the advising session's line. Then the advising session writes that the seat is free.
+    - If the run cannot start within about 20 minutes, A-S3 says so in one line, and another use goes first.
+    - DONE: the run started at 09:14:17 and ended at 09:17:26, and both lines were sent ("HYSYS runs", "Gate NG1 (c)", "The rehearsal").
+  - Amendment 39, 39.4: A-S3 holds the seat since 09:10 for the rehearsal. After it comes A-S2's one evaluation, once its exact command is with the advising session. The rest of amendment 39 holds nothing for A-S3.
 - **3 December, 09:08, the advising session (by message; amendments 37 and 38, `sprint/dec7` at `7035057`, read for their lines on A-S3 at about 09:08).** For A-S3:
   - 37.2 records A-S3's finding and its answer on the crash smoke. 37.5 carries the ruling of 08:39 on A4's call cap: the smoke of P14 takes 30; the 36 goes to Haochen with the tag's decisions; no default in the code changes.
   - 38.2, item 1: the label rule came with A-S2's `0f1aad2` (2 December, 21:41), together with `ffea21e`. Both are in every build since 458b060; D1-2's side build `70cb1a3` does not hold `0f1aad2`. 37.2, item 1, had named `ffea21e` alone, as A-S3's note did; the note now names both (`git blame` of `evaluator.py`, lines 804 to 810, at `11c0149`; `86d27fb` lacks both).
