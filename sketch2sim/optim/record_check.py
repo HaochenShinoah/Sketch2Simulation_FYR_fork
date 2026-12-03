@@ -816,6 +816,11 @@ STAGE_RESULTS = (
     ("accept", "acceptance.json"),
 )
 """Each stage's result file: "complete" means that it exists (STRUCTURE.md, 3.1)."""
+UNUSED_KEY = "answers_unused"
+"""The key of the judged build's ``loop_result.json`` that B-S1's loop writes (amendment 26,
+26.4, item 7): one entry ``{"id", "reason"}`` for each answer of the sheet that no slot holds,
+no derived entry names and no accepted proposal cites. It stops nothing; record_check prints
+it after the links (:func:`_unused_line`)."""
 FORK_CASES = Path("fork") / "outputs"
 UNIT_VIEW = Path("fork") / "logs" / "step7_unit_view.json"
 TOPOLOGY = Path("fork") / "logs" / "step9_topology.json"
@@ -1703,7 +1708,27 @@ def chain_info(chain: ChainRun) -> list[str]:
             else "M7 (review.json): not available"
         ),
         f"values with origin user_added: {user_added}",
+        _unused_line(chain),
     ]
+
+
+def _unused_line(chain: ChainRun) -> str:
+    """The answers of the sheet that the judged build did not use, on one line (amendment 26,
+    26.4, item 7): "answers of the sheet not used: <n>: <ids>" from its ``loop_result.json``'s
+    key ``answers_unused`` ("0: none" for an empty list). A record without the key (one
+    written before it), a judged build without the file and another value under the key are
+    named. Information only: it changes no link."""
+    head = "answers of the sheet not used: "
+    record = _json_or(chain._file("loop", "loop_result.json"))
+    if not isinstance(record, Mapping):
+        return head + "no loop_result.json of the build the checker judged"
+    if UNUSED_KEY not in record:
+        return head + f"loop_result.json has no key {UNUSED_KEY} (a record written before the key)"
+    value = record[UNUSED_KEY]
+    if not isinstance(value, list):
+        return head + f"{UNUSED_KEY} is not a list: {value!r}"
+    ids = [str(e.get("id")) if isinstance(e, Mapping) else f"not an entry: {e!r}" for e in value]
+    return head + f"{len(ids)}: " + (", ".join(ids) if ids else "none")
 
 
 # -- the check and its record -----------------------------------------------------------------

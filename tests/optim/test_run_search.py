@@ -2641,7 +2641,9 @@ def test_use_beside_limits_gives_each_use_beside_its_limit():
     in all beside the solve budget, the minutes beside the deadline, the restarts in all and
     the most in a row beside the restart limit (the session log's restart events count
     their place in a row), A4's calls and seconds beside its caps, each backbone run's calls
-    beside the calls per run. Failing first: the launcher had no such function."""
+    beside the calls per run. Failing first: the launcher had no such function. Amendment 26,
+    26.3, item 1: A4's restarts beside their cap ``max_restarts_by_a4``, only where A4's
+    observer ran (failing first: no such entry)."""
     rows = [{"origin": o} for o in ["base"] + ["screening"] * 3 + ["init"] * 2 + ["backbone"] * 4 + ["eps_pair"] * 2]
     events = [
         {"event": "start", "pid": 1},
@@ -2652,7 +2654,8 @@ def test_use_beside_limits_gives_each_use_beside_its_limit():
     ]
     use = rs.use_beside_limits(
         rows=rows, budget=20, wall_s=600.0, deadline_min=30.0, session_events=events, restart_limit=12,
-        a4={"calls": 2, "a4_wall_s": 95.5}, a4_caps={"max_calls": 30, "a4_wall_cap_s": 1000.0},
+        a4={"calls": 2, "a4_wall_s": 95.5, "restarts_by_a4": 1},
+        a4_caps={"max_calls": 30, "a4_wall_cap_s": 1000.0, "max_restarts_by_a4": 2},
         backbone_runs=[{"backbone_run": 1, "objective_calls": 5}, {"backbone_run": 2, "objective_calls": 3}],
         calls_per_run=5,
     )
@@ -2672,6 +2675,7 @@ def test_use_beside_limits_gives_each_use_beside_its_limit():
         entry("most HYSYS restarts in a row", 2, 12, "restarts"),
         entry("A4 calls", 2, 30, "calls"),
         entry("A4 seconds", 95.5, 1000.0, "s"),
+        entry("A4 restarts", 1, 2, "restarts"),
         entry("backbone run 1: calls", 5, 5, "calls"),
         entry("backbone run 2: calls", 3, 5, "calls"),
     ]
@@ -2727,6 +2731,10 @@ def test_a4s_caps_reach_the_observer_and_need_one(tmp_path, observer_hook):
     assert made["settings"] == monitor.A4Settings(max_calls=30, a4_wall_cap_s=1000.0)
     launcher = case.manifest()["invocations"][-1]["launcher"]
     assert (launcher["a4_max_calls"], launcher["a4_wall_cap_s"]) == (30, 1000.0)
+    # amendment 26, 26.3, item 1 (failing first): A4's restarts beside their cap in R41's list
+    use = {e["what"]: e for e in case.summary()[paper_log.USE_KEY]}
+    cap = getattr(made["settings"], "max_restarts_by_a4", None)
+    assert use["A4 restarts"] == {"what": "A4 restarts", "use": 0, "limit": cap, "unit": "restarts"}
     # without A4's observer (the agents off, no drill) the caps are refused before any HYSYS start
     other = Case(tmp_path / "plain", budget=10)
     assert other.run(arm="random", a4_max_calls=30) == rs.EXIT_SETTINGS
