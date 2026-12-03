@@ -3306,6 +3306,37 @@ def base_reads_for(
     return out, left
 
 
+_NOT_IN_MATERIAL_ID = re.compile(r"[^a-z0-9_]")
+
+
+def feed_material_ids(labels: Sequence[str]) -> dict[str, str]:
+    """``physical.json``'s ``feed_materials`` (amendment 46, 46.3; Haochen's word, 46.1,
+    item 2): each purchased feed's label to its material id, ``feed_`` and the label in
+    lower case with every character other than ``a`` to ``z``, ``0`` to ``9`` and ``_``
+    replaced by ``_`` (``1`` -> ``feed_1``, as before the change; ``F-1`` ->
+    ``feed_f_1``; ``Fresh feed`` -> ``feed_fresh_feed``). So the id fits the sheet
+    catalogue's pattern for a ``material`` cell
+    (``settings.catalogue.MATERIAL_PATTERN``) whatever the label, and a row of
+    ``prices`` can price the feed (46.2). The keys stay the labels, in their order. Two
+    feeds whose labels give one id stop the export (``feed_id_shared``), naming both
+    labels."""
+    ids: dict[str, str] = {}
+    label_of: dict[str, str] = {}
+    for label in labels:
+        ident = "feed_" + _NOT_IN_MATERIAL_ID.sub("_", str(label).lower())
+        if ident in label_of:
+            raise LoopStop(
+                "feed_id_shared",
+                f"the feeds {label_of[ident]!r} and {label!r} get one material id"
+                f" {ident!r} (feed_ and the label in lower case, every character other"
+                " than a to z, 0 to 9 and _ replaced by _), so no row of the sheet's"
+                " prices can tell them apart",
+            )
+        label_of[ident] = label
+        ids[label] = ident
+    return ids
+
+
 def energy_stream_entry(
     hysys_name: str,
     given: Mapping[str, Any],
@@ -3497,7 +3528,7 @@ def export_parts(
     defaults = load_defaults()
     physical = physical_for(
         case.plan,
-        feed_materials={label: f"feed_{label}" for label in case.feeds.values()},
+        feed_materials=feed_material_ids(list(case.feeds.values())),
         caps=(column_cap(defaults), column_cap(defaults, final=True)),
         sources={
             "molecular_weights": "; ".join(
