@@ -11,8 +11,9 @@ costing first) or ``chain`` (a base made by the chain, the launcher alone). The 
 is given to ``Case.run`` by name, as ``Case.run`` without a launcher registers the bench
 costing for a bench base. It prints one JSON line: the exit, the launcher's last lines, the
 strict cost modules loaded and whether a costing was registered at the start, after the set-up
-and at the end, the HYSYS sessions started, whether F2 wrote report.md, and the front's report.
-The fake backend only: no HYSYS, no model call. Not a test file.
+and at the end, the HYSYS sessions started, whether the run folder exists after the run, whether
+F2 wrote report.md, and the front's report. The fake backend only: no HYSYS, no model call. Not
+a test file.
 """
 
 from __future__ import annotations
@@ -71,6 +72,7 @@ def main(argv: list[str]) -> int:
         "after_setup": after_setup,
         "end": _state(),
         "sessions": len(case.last_standin.sessions),
+        "run_folder": (case.runs / "cs4_s1_test").exists(),
         "report": bool(folders) and (folders[0] / "report.md").is_file(),
         "front_report": (front or {}).get("report"),
     }, default=str))

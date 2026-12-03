@@ -2422,6 +2422,8 @@ def test_a_bench_base_through_the_launcher_alone_is_refused_before_hysys(short_t
     assert result["exit"] == rs.EXIT_SETTINGS and result["sessions"] == 0, result
     assert rs.BENCH_MODULE in " ".join(result["output"]), result
     assert result["end"] == {"strict_loaded": [], "registered": False}, result
+    # refused before C0 writes anything: the run folder is never made (A-S3's review, nit 1)
+    assert result["run_folder"] is False, result
 
 
 def test_a_bench_run_through_the_bench_module_keeps_one_label_to_f2(short_tmp_path):
