@@ -31,6 +31,19 @@ SOURCE_FILES = (
 )
 
 
+@pytest.fixture(autouse=True)
+def bench_costing_registered():
+    """Each test of this file starts with the bench costing registered, the state that the
+    whole suite gives it (its collection imports `metrics_engine` through other files) and that
+    a bench search has before its first row (amendment 40, 40.3, item 4, A-S2's point). E1's
+    search label comes from the costing registered in the process (amendment 19, 19.3, D2), and
+    F2's bench report imports `scenario_run`, which imports `metrics_engine` and registers it.
+    A search made in the test's own process (`test_finish_and_repeat_stopped_e3`) would
+    otherwise take its label before the registration and F2's check after it when this file
+    runs alone. The command's own process starts with nothing registered: guard (ii) of 38.2."""
+    from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
+
+
 @pytest.fixture
 def stored(tmp_path, monkeypatch, cs4_workbook):
     """Actual frozen C0 snapshot and real E3 loop; SaveAs writes inert test bytes."""
@@ -286,7 +299,8 @@ def test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record(stored, monkey
     # bench search registers it before its first row, so that the command, whose fresh process
     # starts with no costing registered, must load the bench report's modules before its first
     # identity, in any order of the tests (E1's search label comes from the costing registered
-    # in the process: amendment 19, 19.3, D2)
+    # in the process: amendment 19, 19.3, D2). The file's fixture registers it too; this line
+    # keeps the test's own point wherever the test runs.
     from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
 
     case = stored(count=2)
