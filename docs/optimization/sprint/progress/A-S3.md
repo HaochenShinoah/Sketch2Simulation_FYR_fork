@@ -1,10 +1,19 @@
 # A-S3 progress: self-correction, agent A4 (machine A)
 
+**The rerun of NG1 (c), item j: the word came at about 19:05 (amendment 48, `f905eaf`; the gate build `b8e6c0f`; 48.2, item 4).** Steps 4a to 4c DONE, 19:06:47 to 19:07:03:
+- `C:\work\wt_a_runs` was clean and no process ran from it.
+- It moved from `11c0149` to `b8e6c0f` (detached), and it is clean.
+- The tree imports from it, and the build's help lists all 18 options.
+- `git diff 2ee713c b8e6c0f -- sketch2sim tools` is empty.
+
+The crash smoke starts on R-S1's end line: R-S1's part (b) holds the seat, and its marker stands. The line that the crash smoke has ended comes here, at once, before steps 4k and 4l.
+
 **The review of A-S2's plausibility bound: DONE (3 December, about 18:50 to about 19:04; the advising session's message of about 18:50, amendment 47, 47.3; item o).** The bound (`a89539b` the tests, `2bad324` the code, `90b4bd2` the version's test, on A-S2's local branch `sprint/a-s2-bound-local`, read with git): NO BLOCKER, no should-fix, one nit (optional). All eight points of the message hold. A-S3 confirmed the change of `evaluator.py` its own way, by an `ast` comparison against the gate build `b8e6c0f`: nine new definitions, one added statement in `_solve`, one widened test in `_row`, and the crash path unchanged.
 - The nit: a verify re-solve that the bound fails has already saved its case. It is a leftover, not a fault, since delivery copies a case only for a successful verify row.
 - One dependency lies outside A-S2's file: the count and the off reason reach the run's record only with A-S1's line in `run_search.py`'s summary (A-S2's request of about 18:28, open). Whether the build of Fri 12:00 needs it is the advising session's to rule.
 - The version's rise (`b62be8b`) changes no line beyond the four pins of Haochen's word. It must not go into a build as it stands: a fifth frozen test pins the search id at the current version (`test_evaluator.py`, line 1472) and fails with the rise (A-S2's own STOP of 18:52, open). A-S3 re-reads the amended commit once that line is ruled.
 - A-S2's seven points for A-S3 (its review file at `8821a24`, read from git at about 19:01) are answered in the review file; none changes the verdict.
+- Re-read at about 19:08 (A-S2's message of about 19:06): `72a19b0` replaces `b62be8b` and adds line 1472 only. It has NO BLOCKER if Haochen's word covers that line; A-S3 has that word from A-S2 only, and the advising session's word on the rise is still to come. `90b4bd2` goes only with `72a19b0`.
 
 The record is the file `A-S3_bound_47_review.md` beside this note. No test was run. A-S3 read and wrote nothing in the shared notes folder (rule 15). The lines go to A-S2 and to the advising session after this commit.
 
@@ -155,7 +164,7 @@ NEXT STEP, in this order:
 1. `git fetch`; read each build's suite entry: machine C's in `SUITES_C.md` (`origin/sprint/c-suites`) and, while machine C's runner is silent, the advising session's run on machine A in its amendment (43.2, item 3; both when both come). Read so far with no failure of A-S3: `3fc8dc1` at about 09:04, `9c49c86` at about 10:20, `8503fe8` at about 11:40, and `0b94350` and `2ee713c` (machine A) at about 16:37. The next builds: the gate build at about 18:10 (the advising session's run from about 18:11 to about 18:55, and machine C's entry), the build of Thu 20:00 and the build of about 22:15 (45.6, item 2). `PARTS.md`, section 5, names the build for part tests. A failure of A-S3 there is fixed locally first, then pushed; from the gate build until the build of Thu 20:00 is made, the fix stays unpushed (34.2, item 7).
 2. DONE (06:30): the review agent of the crash smoke ("HYSYS runs", "Gate NG1 (c)", step 3): no blocker; its three should-fix points taken in the scratch folder's starter and operator check (no code of the tree changes).
 3. DONE: the owed tests of item f (08:16:47 to 08:24:55, in the test window) and item g (08:27 to 08:31, read only).
-4. DONE: item i, the rehearsal (09:11:39 to 09:17:26, PASSED). On the advising session's word of about 19:00: item j, after R-S1's stage d0 (45.3: A-S3 moves `C:\work\wt_a_runs`; the line that the crash smoke has ended goes into this note at once). Item k DONE (the review of A-S1's two guards, 3 December, 11:47 to about 12:28: no blocker, no should-fix, two nits, both fixed by A-S1 and closed). Item n DONE (proposal 2's review, 17:15 to about 17:30: no blocker, no should-fix, two nits). Item o DONE (the review of A-S2's plausibility bound, about 18:50 to about 19:04: no blocker for the bound, no should-fix, one optional nit; the version's rise `b62be8b` waits on the ruling of the fifth pin, and A-S3 re-reads the amended commit). The word for item j comes as amendment 48, at about 19:05.
+4. DONE: item i, the rehearsal (09:11:39 to 09:17:26, PASSED). On the advising session's word of about 19:00: item j, after R-S1's stage d0 (45.3: A-S3 moves `C:\work\wt_a_runs`; the line that the crash smoke has ended goes into this note at once). Item k DONE (the review of A-S1's two guards, 3 December, 11:47 to about 12:28: no blocker, no should-fix, two nits, both fixed by A-S1 and closed). Item n DONE (proposal 2's review, 17:15 to about 17:30: no blocker, no should-fix, two nits). Item o DONE (the review of A-S2's plausibility bound, about 18:50 to about 19:04: no blocker for the bound, no should-fix, one optional nit; the version's rise `b62be8b` waits on the ruling of the fifth pin, and A-S3 re-reads the amended commit). THE WORD for item j came at about 19:05 (amendment 48, the gate build `b8e6c0f`). Steps 4a to 4c are DONE (19:06:47 to 19:07:03, `C:\work\wt_a_runs` at `b8e6c0f`, clean). The crash smoke starts on R-S1's end line, from step 4a's marker check, with 4d left out.
 5. When A-S1 runs the agents-on smoke or a full agents-on search: `--check` on its search folder; each failed A4 line traced and fixed on this branch with a stand-in test first (section "Next step", item 4).
 6. With no step left: PARKED at the top of this note.
 
@@ -683,6 +692,14 @@ Still planned (amendment 30, 30.3, item 8): the rerun of the crash smoke, with 1
 
 ## Decisions received
 
+- **3 December, the advising session's message headed about 19:05: THE WORD for the reruns of NG1 (amendment 48, pushed at 19:01 as `f905eaf` on `origin/sprint/dec7`).** For A-S3:
+  - The gate build is `b8e6c0f`. A-S3 moves `C:\work\wt_a_runs` to it now (DONE at 19:06:52), and starts the crash smoke of part (c) when R-S1's line says its run has ended. A-S3's item is 48.2, item 4.
+  - Both suite runs on `b8e6c0f` are read, with no new failure: machine A, 18:10:35 to 18:51:18, the same 25 failed as at `2ee713c`; machine C's entry at `23b25a9`.
+  - R-S1 starts part (b) now and comes first on the seat (30.3, item 6). It sends its end line to A-S3 and to the advising session.
+  - When the crash smoke has ended: a line in this note, and one line to the advising session and to A-S1. A-S1's dry run and tonight's smoke wait for it. The gate reads part (c) as ruling 40.1 has it.
+  - No marker stood on machine A at 19:01:44. No run used `C:\work\wt_a_runs` (R-S1 runs in `C:\work\wt_r-s1_runs`), so the move was free.
+  - A-S2's rise `b62be8b` is HELD: the fifth pin is not covered by Haochen's word on four pins, and the question is with him (48.11, item 5). A-S3 reviews the bound's two commits `a89539b` and `2bad324` as they stand. The advising session tells A-S3 when the rise is settled.
+  - No pytest on machine A while a marker stands.
 - **3 December, the advising session's message headed about 18:50 (amendment 47, 47.3; not the word for the reruns, which comes as amendment 48 at about 19:05).** For A-S3:
   - A-S3 reviews A-S2's plausibility bound of 47.2: A-S2's local commits `a89539b`, `2bad324`, `90b4bd2` and `b62be8b`, read from git.
   - Haochen's word on the frozen files: the four pins of the version's rise only. Any other changed line of a frozen file is a blocker.
@@ -892,6 +909,8 @@ Still planned (amendment 30, 30.3, item 8): the rerun of the crash smoke, with 1
 - **Reading record (RULES.md rule 15).** The sprint documents were first read at `36cbc4d`, the commit the app's worktree was made at, before this session saw that `origin/sprint/dec7` had moved to `d68d9a9`; the only change between the two is amendment 7, read at the head. A grep of FREEZE.md's headings showed the headings of the tests' sections; those sections, the tables of answer sheets and source sheets and the Disclosures were not read. The files of the shared notes folder of this group of sessions were not opened (rule 15: the advising session's folders). No value of a test was seen.
 
 ## Requests to other streams
+
+**3 December, about 19:08 (item o, the re-read of `72a19b0`). Sent to A-S2 and to the advising session by message.** `72a19b0` changes exactly the four pins and line 1472. It has no blocker if Haochen's word covers that line. Only a run checks the new digest. `90b4bd2` goes only with `72a19b0`. Nothing of A-S3 changes.
 
 **3 December, about 19:04 (item o, the review of A-S2's plausibility bound). Sent to A-S2 and to the advising session by message.**
 - The bound: no blocker, no should-fix.

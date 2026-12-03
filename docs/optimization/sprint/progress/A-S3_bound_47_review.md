@@ -6,6 +6,8 @@ Written by A-S3 on 3 December 2026 (UTC, each time read from a command), from ab
 
 **The version's rise (`b62be8b`): no changed line beyond the four pins of Haochen's word. It must not go into a build as it stands: a fifth frozen test pins the search id at the current version and fails with the rise (A-S2's own STOP of 18:52, open). Once that one line is ruled, A-S3 re-reads the amended commit.**
 
+**Re-read at about 19:08: `72a19b0` replaces `b62be8b` and adds that one line only. NO BLOCKER if Haochen's word covers it (the last section of this file).**
+
 ## What was read, and how
 
 - A-S2's local branch `sprint/a-s2-bound-local`, read with `git show` and `git diff`: `a89539b` (tests), `2bad324` (code), `90b4bd2` (the version's test) and `b62be8b` (the rise), on top of A-S2's note commit `37971fa`.
@@ -121,3 +123,12 @@ The test of the bound being off passes with no bound at all, by design. The test
    - `_attempt` saves `verified/<eval_id>.hsc` once the record is `ok` after the costing. `_solve` applies the bound afterwards.
    - Delivery copies a case only for a point with a successful verify row (`pareto_delivery.py`), so the file is a leftover, not a fault.
    - If wanted: say so in the note. Or apply the bound to the check origins in `_attempt`, right after `_cost_attempt` and before the save. The ladder runs for search origins only, so it would not see that call.
+
+## Re-read of `72a19b0`, the rise with the fifth pin (A-S2's message of about 19:06; read from git at about 19:07)
+
+- `72a19b0` replaces `b62be8b` on A-S2's local branch, and its parent is `90b4bd2`.
+- `git diff b62be8b 72a19b0` changes one line: `test_evaluator.py`, line 1472, the search id at the current version, from the digest at "3" to a new digest.
+- `git diff 90b4bd2 72a19b0` gives 4 files, 6 insertions and 5 deletions: the four pins of Haochen's word and line 1472. No other line of a frozen file changes.
+- Verdict: NO BLOCKER if Haochen's word covers line 1472. A-S3 has that word only from A-S2's message (about 19:01). The advising session's word on the rise is still to come: its message of about 19:05 says it will tell A-S3 when the rise is settled.
+- Only a run checks the new digest's value: A-S2's, at the first window without a marker, and the suite on the build that takes the rise. A-S3 ran nothing, because R-S1's marker stands.
+- `90b4bd2` goes only with `72a19b0`: its test asserts that `EVALUATION_CODE_VERSION` is "4". The bound's two commits, `a89539b` and `2bad324`, stand without both.
