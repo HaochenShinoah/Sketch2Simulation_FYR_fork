@@ -118,8 +118,17 @@ def check_params(
     defaults: Mapping[str, Any],
     purity: float | None,
 ) -> list[str]:
-    """The problems of the agent's parameters (empty: the step may run)."""
-    problems = [f"unknown parameter {k!r}" for k in params if k not in PARAM_KEYS]
+    """The problems of the agent's parameters (empty: the step may run). ``column``, the
+    name that the prompt shows beside the parameters (:func:`flat_help`), may come back:
+    it must name this step's column, and the step does not use it (amendment 51, 51.9,
+    item 2: round 3's refused try in the rerun of NG1 (a))."""
+    problems = [
+        f"unknown parameter {k!r}" for k in params if k not in (*PARAM_KEYS, "column")
+    ]
+    if "column" in params and params["column"] != case.column:
+        problems.append(
+            f"column is {case.column!r}, the column of this step: give it or leave it out"
+        )
     start, final = _pair(params.get("start_pair")), _pair(params.get("final_pair"))
     if start is None:
         problems.append(f"start_pair is one of {list(SPEC_PAIRS)}")
