@@ -263,20 +263,25 @@ def development_engine(frozen, module=metrics_engine):
 
 
 DEV_T = {
-    "Mixed": 100.0, "Warm": 220.0, "Effluent": 600.0, "Cooled": 45.0,
-    "LP Liquid": 40.0, "Column In": 100.0, "Top Product": 80.0, "Top Gas": 80.0,
-    "Product": 45.0, "Bottoms": 150.0, "Flash Vapour": 45.0, "LP Gas": 40.0,
+    "Mixed": 100.0, "Warm": 220.0, "Effluent": 587.0, "Cooled": 45.0,
+    "LP Liquid": 43.0, "Column In": 100.0, "Top Product": 80.0, "Top Gas": 80.0,
+    "Product": 45.0, "Bottoms": 143.0, "Flash Vapour": 45.0, "LP Gas": 43.0,
     "Drum Vent": 30.0,
+    "Bed 1 Out": 27.0, "Bed 2 In": 27.0, "Bottoms Return": 27.0, "Compressed": 27.0,
+    "Drum Out": 27.0, "Flash Liquid": 27.0, "Fresh Liquid": 27.0, "Gas Loop In": 27.0,
+    "Hot": 27.0, "Pumped": 27.0,
 }  # fmt: skip
 DEV_FLOWS = {
-    "Drum Out": {"Toluene": 100.0, "Hydrogen": 0.0, "Methane": 0.0, "Benzene": 1.0},
-    "Drum Vent": {"Toluene": 0.0, "Hydrogen": 0.0, "Methane": 0.0, "Benzene": 0.0},
-    "Flash Liquid": {"Toluene": 30.0, "Hydrogen": 1.0, "Methane": 5.0, "Benzene": 90.0},
+    "Drum Out": {"Toluene": 100.0, "Hydrogen": 0.01, "Methane": 0.07, "Benzene": 1.3},
+    "Drum Vent": {"Toluene": 0.01, "Hydrogen": 0.09, "Methane": 0.11, "Benzene": 0.07},
+    "Flash Liquid": {"Toluene": 31.0, "Hydrogen": 1.3, "Methane": 5.0, "Benzene": 90.0},
     "Flash Vapour": {"Toluene": 2.0, "Hydrogen": 1000.0, "Methane": 1000.0, "Benzene": 5.0},
-    "LP Liquid": {"Toluene": 30.0, "Hydrogen": 0.0, "Methane": 1.0, "Benzene": 88.0},
-    "LP Gas": {"Toluene": 0.1, "Hydrogen": 1.0, "Methane": 4.0, "Benzene": 2.0},
-    "Top Product": {"Toluene": 0.2, "Hydrogen": 0.0, "Methane": 0.1, "Benzene": 87.0},
-    "Top Gas": {"Toluene": 0.0, "Hydrogen": 0.0, "Methane": 0.5, "Benzene": 0.5},
+    "LP Liquid": {"Toluene": 31.0, "Hydrogen": 0.01, "Methane": 1.3, "Benzene": 88.0},
+    "LP Gas": {"Toluene": 0.1, "Hydrogen": 1.3, "Methane": 4.0, "Benzene": 2.0},
+    "Top Product": {"Toluene": 0.2, "Hydrogen": 0.01, "Methane": 0.1, "Benzene": 87.0},
+    "Top Gas": {"Toluene": 0.01, "Hydrogen": 0.01, "Methane": 0.5, "Benzene": 0.5},
+    "Toluene": {"Toluene": 0.01},
+    "Hydrogen": {"Hydrogen": 0.01, "Methane": 0.01},
 }  # fmt: skip
 DEV_DUTIES = {"E-101": 3000.0, "H-101": 5000.0, "E-102": -8000.0, "E-103": 600.0,
               "E-105": -150.0, "T-101/cond": -2000.0, "T-101/reb": 2200.0}  # fmt: skip
@@ -289,11 +294,11 @@ def development_raw(engine):
     return raw_for(
         engine,
         temperatures=DEV_T,
-        pressures=lambda name: 2500.0 if name in high else 280.0,
+        pressures=lambda name: 2500.0 if name in high else 283.0,
         flows=DEV_FLOWS,
         duties=DEV_DUTIES,
         powers={"P-101A/B": 15.0, "C-101A/B": 60.0},
-        product={"benzene_mass_flow_kg_h": 6000.0, "x_benzene": 0.995},
+        product={"benzene_mass_flow_kg_h": 6000.0, "x_benzene": 0.997},
         beds={"Bed 1": 20.0, "Bed 2": 10.0},
     )
 
@@ -472,7 +477,7 @@ def test_the_material_class_is_decided_once_at_the_first_point_and_kept(frozen):
     first = engine(results=development_raw(engine), utilities=None, settings=frozen)
     classes = first["e2_breakdown"]["screening_material_classes"]
     assert first["e2_breakdown"]["screening_material_basis"] == "decided at this point"
-    # The cooler and the reactor see the 600 C stand-in effluent: stainless steel.
+    # The cooler and the reactor see the 587 C stand-in effluent: stainless steel.
     assert classes["E-102"] == classes["R-101"] == ss.STAINLESS_STEEL
     assert classes["E-105"] == classes["V-103"] == ss.CARBON_STEEL
     items = first["e2_breakdown"]["capex_screening_items"]
@@ -523,8 +528,9 @@ def test_given_material_classes_are_used_and_written_once(frozen, tmp_path):
 # -- amendment 3 (Haochen, 1 Dec 2026) ------------------------------------------------
 
 # The development-shaped screening outputs at commit 8d1be05 (before amendment 3),
-# on the invented reads of development_raw: version, hash, read plan, gaps, two rows.
-DEVELOPMENT_GOLDEN = "51d893af70133b280f7ce17dce67dd04f0470f6f4800386e9ae0aa70ac2695a9"
+# on the invented reads of development_raw: version, hash, read plan, gaps, two rows;
+# re-pinned for R55 on new invented readings (the digest run on an extract of 8d1be05).
+DEVELOPMENT_GOLDEN = "00a0795ecea4ec3641fd5f84f1eb01e579ed0f3b9a4355817f77d4ccd18348c0"
 
 
 def development_digest(settings) -> str:
@@ -2107,3 +2113,398 @@ def test_the_general_scope_is_the_loaders_constant_and_the_templates_value():
         sheet, region = table(book, "tbl_capex_sizing")
         rows = values(sheet, region.ref)
     assert {row["scope"] for row in rows} == {capex_inputs.GENERIC_SCOPE}
+
+
+# -- review R54 and R55 (amendment 23, 23.4 items 21 and 22, and 23.8, A-S2 items 3 and
+# 4; the advising session's ruling of 3 Dec 2026, about 02:35): E1 on an empty registry
+# with the chain's engine, and the two engines compared off cs4's shape, tags and bench
+# workbook ------------------------------------------------------------------------------
+
+R54_CHILD = r'''
+import json
+import math
+import shutil
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+from sketch2sim.optim import cost_engine, metrics, specification
+from sketch2sim.optim import evaluator as e1
+from sketch2sim.optim import screening_sizing as ss
+from sketch2sim.optim.settings import TEMPLATE_PATH, load_settings, settings_sha256
+from tests.optim import fake_hysys as fake
+from tests.optim import test_evaluator as plant
+from tests.optim.conftest import FIXED_NOW, fill_run
+from tests.optim.test_specification import make_plan
+
+# The autouse guard of the test modules does not reach this process: it enters the guard
+# itself before E1 is built and closes it at its end.
+guard = fake.guard_real_hysys()
+next(guard)
+try:
+    folder, study_run_name = Path(sys.argv[1]), sys.argv[2]
+    (folder / "plan").mkdir()
+    plant_plan = make_plan(folder / "plan", run3_acceptance=True)
+
+    # The shipped general template, its run named as the study by the bench engine's
+    # rule; a made-up purity floor in place of conftest's.
+    workbook = folder / "optim_settings.xlsx"
+    shutil.copyfile(TEMPLATE_PATH, workbook)
+    fill_run(workbook, run_name=study_run_name, purity_min=0.991)
+    settings = load_settings(workbook, now=FIXED_NOW).data
+    settings["sha256"] = settings_sha256(settings)
+
+    energy = cost_engine.plan_from_manifest(
+        specification._thaw(plant_plan.manifest),
+        product="Benzene",
+        components=plant_plan.gate_inputs.component_order,
+        molecular_weights=plant_plan.gate_inputs.molecular_weights,
+        feeds={"S1": "toluene", "S3": "hydrogen"},
+        credited_streams=("S16", "S17", "S19"),
+    )
+    engine = cost_engine.MetricsEngine(
+        settings=settings,
+        plan=energy,
+        cost_table=ss.build_cost_table(ss.units_from_d0(plant_plan.d0.record)),
+        costing_scope="screening",
+    )
+
+    class Reading:
+        def __init__(self, value, unit):
+            self.value, self.unit, self.IsKnown = value, unit, True
+
+        def GetValue(self, unit):
+            assert unit == self.unit
+            return self.value
+
+    class WithRead:
+        def __init__(self, original, **readings):
+            object.__setattr__(self, "original", original)
+            object.__setattr__(self, "readings", readings)
+
+        def __getattr__(self, name):
+            if name in self.readings:
+                return self.readings[name]
+            return getattr(self.original, name)
+
+        def __setattr__(self, name, value):
+            setattr(self.original, name, value)
+
+    def lookup_for(world):
+        # The shape of test_capex_evaluator_integration.standin_lookup (that module loads
+        # the bench engine, so this process does not import it), with made-up readings.
+        original = plant.stand_in(world)
+
+        def lookup(word, name):
+            if word == "column_flowsheet":
+                column = original(word, name)
+
+                def tray(key):
+                    assert key == "Main Tower"
+                    return WithRead(
+                        column.Operations.Item(key),
+                        TopStageTemperature=Reading(118.0, "C"),
+                    )
+
+                return WithRead(
+                    column,
+                    Operations=SimpleNamespace(Item=tray),
+                    EnergyStreams=SimpleNamespace(
+                        Item=lambda n: world.lookup("energy_stream", n)
+                    ),
+                )
+            if word == "energy_stream" and name not in fake.ENERGY_STREAMS:
+                return SimpleNamespace(HeatFlow=Reading(0.0, "kW"))
+            if word != "stream":
+                return original(word, name)
+            assert name in plant_plan.lookup_names["stream"]
+            if name in fake.STREAMS:
+                stream = original(word, name)
+            else:
+                stream = SimpleNamespace(
+                    MolarFlow=Reading(0.0, "kgmole/h"),
+                    Temperature=Reading(27.0, "C"),
+                    ComponentMolarFlowValue=(0.0,) * 4,
+                    ComponentMolarFractionValue=(0.0,) * 4,
+                )
+            reads = {
+                "Pressure": Reading(253.0, "kPa")
+                if name == "Liquid Feed"
+                else Reading(100.0, "kPa")
+            }
+            temperatures = {
+                "Liquid Feed": 65.0,
+                "Column Feed": 92.0,
+                "Benzene Product": 80.0,
+                "Benzene": 44.0,
+            }
+            if name in temperatures:
+                reads["Temperature"] = Reading(temperatures[name], "C")
+            return WithRead(stream, **reads)
+
+        return lookup
+
+    _, evaluator = plant.build(
+        folder / "e1",
+        metrics_engine=engine,
+        settings_data=settings,
+        raw_reads=engine.read_plan(),
+        utilities={row.key: row.utility for row in energy.energy_streams},
+        lookup=lookup_for,
+    )
+    with evaluator:
+        row = evaluator.evaluate(evaluator.base_request()).row
+    out = {
+        "bench_modules": sorted(m for m in sys.modules if m.endswith("metrics_engine")),
+        "registered": metrics.registered_costing() is not None,
+        "full_study": evaluator._full_study,
+        "status": row["gate"]["status"],
+        "capex_basis": row["e2_breakdown"]["capex_basis"],
+        "capex": row["metrics"]["capex_MUSD"],
+        "label": evaluator.search_identity.evaluation_code_version,
+        "own": e1.EVALUATION_CODE_VERSION,
+    }
+    print(json.dumps(out))
+    assert out["bench_modules"] == [], out
+    assert metrics.registered_costing() is None, out
+    assert out["full_study"] is False, out
+    assert out["status"] == "ok", out
+    assert out["capex_basis"] == "screening_estimate", out
+    capex = out["capex"]
+    assert isinstance(capex, float) and math.isfinite(capex) and capex > 0, out
+    assert out["label"] == out["own"], out
+finally:
+    guard.close()
+'''
+
+
+def test_e1_in_a_chain_process_takes_the_chain_engine_and_no_study(tmp_path):
+    """Review R54. In a fresh interpreter that never loads the bench engine, so that no
+    costing is registered (how the chain runs once the bench engine leaves the search),
+    E1 takes the chain's own engine, ``cost_engine.MetricsEngine``, costs the base row
+    with the screening estimate, and takes a workbook named as the study for no study:
+    the search keeps E1's own label. The child asserts this itself. An E1 whose screening
+    admission required a registered costing refuses that engine here, so this test fails
+    on it.
+
+    A part test on bench input (the ruling of 3 Dec, about 02:35, point 2): E1 runs on
+    the one E1 stand-in world, ``test_evaluator``'s cs4-shaped fake HYSYS plant (cs4's
+    unit and component names; ``build`` reads the fixture
+    ``tests/optim/fixtures/cs4_inputs/variables.json``; the D0 record is the tracked cs4
+    sample). The small plant of ``a_s2_helpers.py`` has no E1 world. The full-study run
+    name is the bench engine's rule, which the test shows to be without effect in a chain
+    process."""
+    import subprocess
+    import sys
+
+    study_name = STUDY_WORKBOOK["run"]["run_name"]["value"]
+    # In a bench process this workbook is the study's, by the bench engine's rule.
+    assert metrics_engine.full_study_selected(STUDY_WORKBOOK)
+    done = subprocess.run(
+        [sys.executable, "-c", R54_CHILD, str(tmp_path), study_name],
+        capture_output=True, text=True, cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )  # fmt: skip
+    assert done.returncode == 0, done.stderr[-4000:]
+    out = json.loads(done.stdout.strip().splitlines()[-1])
+    assert out["bench_modules"] == [] and out["registered"] is False, out
+    assert out["full_study"] is False and out["status"] == "ok", out
+    assert out["capex_basis"] == "screening_estimate" and out["capex"] > 0, out
+    assert out["label"] == out["own"], out
+
+
+SMALL_ENERGY = (
+    ("PUMP", "PUMP", "Q-P", "Electricity", "power_kW", "pumpop"),
+    ("HEATER", "HEATER", "Q-H", "LP Steam", "duties_kW"),
+    ("COMP", "COMP", "Q-K", "Electricity", "power_kW", "compressor"),
+    ("COOLER", "COOLER", "Q-C", "Cooling Water", "duties_kW"),
+    ("COLUMN/cond", "COLUMN", "Q-Cond", "Cooling Water", "duties_kW"),
+    ("COLUMN/reb", "COLUMN", "Q-Reb", "LP Steam", "duties_kW"),
+)
+REACTOR_ENERGY = (
+    ("PUMP", "PUMP", "Q-CP", "Electricity", "power_kW", "pumpop"),
+    ("HEATER", "HEATER", "Q-CH", "LP Steam", "duties_kW"),
+    ("CHILLER", "CHILLER", "Q-PC", "Cooling Water", "duties_kW"),
+)
+MADE_UP_HEATING_VALUES = (("Light", 800.0), ("Heavy", 1500.0))
+"""Made-up molar heating values (kJ/mol, on HHV, the basis of the template's fuel price) of
+the small plants' two made-up components; the general template holds no heating value."""
+R55_RUN = {
+    "run_name": "small_plants",
+    "production_target": 20_000,
+    "product_name": "Light",
+    "purity_min": 0.93,
+}
+"""R55's made-up run inputs (all four, so that none of conftest's is left)."""
+R55_STAND_IN_T_C = 27.0
+R55_STAND_IN_FLOW_KMOL_H = 0.13
+"""R55's own stand-ins for a stream that its readings do not name, in place of the
+defaults of ``raw_for``."""
+
+
+def general_settings(folder):
+    """The shipped general template, passed to ``loaded_template`` explicitly (its default
+    is the cs4 bench workbook), with R55's made-up run inputs and heating values in the
+    temporary copy only, loaded through C0: the engines' frozen settings."""
+    from sketch2sim.optim.settings import TEMPLATE_PATH
+
+    rows = [
+        {"component": component, "value": value, "unit": "kJ/mol", "basis": "HHV",
+         "source": "Made-up value of a test.", "source_year": 2026}
+        for component, value in MADE_UP_HEATING_VALUES
+    ]  # fmt: skip
+    data = h.loaded_template(
+        folder, TEMPLATE_PATH, run=R55_RUN, rows={"tbl_heating_values": rows}
+    )
+    data["sha256"] = settings_sha256(data)
+    assert set(data["heating_values"]) == {"Light", "Heavy"}
+    return data
+
+
+def small_plan_of(module, *, credited=True):
+    gas = module.StreamPlan("GAS", "Gas product", ("Light", "Heavy"))
+    return module.EnginePlan(
+        product="Light",
+        components=("Light", "Heavy"),
+        molecular_weights=dict(h.SMALL_WEIGHTS),
+        energy_streams=tuple(module.EnergyStreamPlan(*row) for row in SMALL_ENERGY),
+        feeds=(module.StreamPlan("FEED", "Feed", ("Heavy", "Light"), "made_up_feed"),),
+        credited_streams=(gas,) if credited else (),
+        units=("COLUMN", "COMP", "COOLER", "FLASH", "HEATER", "PUMP", "VALVE"),
+        columns={"COLUMN": (21, True)},
+        compressor_efficiency={"COMP": 0.73},
+    )
+
+
+def reactor_plan_of(module):
+    return module.EnginePlan(
+        product="Heavy",
+        components=("Light", "Heavy"),
+        molecular_weights=dict(h.SMALL_WEIGHTS),
+        energy_streams=tuple(module.EnergyStreamPlan(*row) for row in REACTOR_ENERGY),
+        feeds=(module.StreamPlan("FEED", "Charge", ("Heavy", "Light"), "made_up_feed"),),
+        credited_streams=(),
+        units=("CHILLER", "CONVERTER", "HEATER", "KNOCKOUT", "PUMP"),
+    )
+
+
+def r55_point(engine, *, temperatures, pressures, default_kPa, flows, duties, powers, product):
+    """A point of R55: every read of the engine's plan from R55's own readings, and R55's
+    stand-ins where they name no stream (no default reading of ``raw_for`` is used)."""
+    reads = list(engine.read_plan())
+    stand_in_t = {
+        e["name"]: R55_STAND_IN_T_C
+        for e in reads
+        if e["group"] in ("stream_T_C", "costing_stream_T_C")
+    }
+    every_flow: dict[str, dict[str, float]] = {}
+    for e in reads:
+        if e["group"] == "component_flows_kgmole_h":
+            every_flow.setdefault(e["name"], {})[e["components"][0]] = R55_STAND_IN_FLOW_KMOL_H
+    for stream, components in flows.items():
+        every_flow.setdefault(stream, {}).update(components)
+    return raw_for(
+        engine, temperatures={**stand_in_t, **temperatures},
+        pressures=lambda name: pressures.get(name, default_kPa), flows=every_flow,
+        duties=duties, powers=powers, product=product,
+    )  # fmt: skip
+
+
+def small_point(engine):
+    """The small plant's readings (``a_s2_helpers``' SMALL_* constants), with R55's own
+    made-up values where the match check of the ruling's point 12 named a constant."""
+    return r55_point(
+        engine,
+        temperatures={**h.SMALL_T, "Gas out": 151.0, "Gas product": 49.0},
+        pressures={**h.SMALL_P, "Feed P": 1101.0}, default_kPa=320.0,
+        flows={**h.SMALL_FLOWS, "Light": {"Light": 49.0, "Heavy": 1.3},
+               "Feed": {"Light": 90.0, "Heavy": 50.0},
+               "Gas product": {"Light": 38.0, "Heavy": 2.0}},
+        duties=h.SMALL_DUTIES, powers=h.SMALL_POWERS,
+        product={"light_mass_flow_kg_h": 2000.0, "x_light": 0.97},
+    )  # fmt: skip
+
+
+def reactor_point(engine):
+    """The small reactor plant's readings (REACTOR_* constants), with R55's own made-up
+    values where the match check named a constant."""
+    return r55_point(
+        engine,
+        temperatures={**h.REACTOR_T, "Converted": 153.0},
+        pressures=dict(h.REACTOR_P), default_kPa=800.0,
+        flows={**h.REACTOR_FLOWS, "Crude": {"Light": 37.0, "Heavy": 60.0},
+               "Charge": {"Light": 40.0, "Heavy": 60.0}},
+        duties=h.REACTOR_DUTIES, powers={"PUMP": 4.3},
+        product={"heavy_mass_flow_kg_h": 6000.0, "x_heavy": 0.97},
+    )  # fmt: skip
+
+
+def test_the_chain_engine_equals_the_bench_engine_off_cs4s_shape_and_workbook(tmp_path):
+    """Review R55: D1's one comparison also off cs4's shape, tags and bench workbook, on
+    the two invented plants (the small plant has no bed, and a held bed needs one). On the
+    shipped general template (with made-up run inputs and heating values), the chain's
+    engine gives the bench engine's outputs, but for the purge potential (D6) and the
+    strict path beside: on the small plant with the utilities given, a credited stream and
+    given material classes, and on the small reactor plant with a bed held at the base
+    folder's volume and a scale factor, at two points each. The credit is taken off the
+    small plant's OpEx. The comparison fails when the copied branch of ``cost_engine.py``
+    for any of these four inputs is changed."""
+    from sketch2sim.optim import cost_engine
+
+    settings = general_settings(tmp_path)
+    small = ss.build_cost_table(ss.units_from_d0(h.small_plant_record()))
+    given = {u: ss.STAINLESS_STEEL for u, specs in small.items() if not isinstance(specs, str)}
+    reactor = ss.build_cost_table(ss.units_from_d0(h.small_reactor_record()))
+    held = ss.base_bed_volumes(
+        h.stand_in_physical(
+            [{"hysys_name": h.REACTOR_BED, "outlet": "Converted", "area_m2": 0.8,
+              "void_fraction": 0.47, "volume_m3": h.REACTOR_BED_VOLUME_M3}]
+        )
+    )  # fmt: skip
+    cases = (
+        (small_plan_of, small_point, small, {"material_classes": given}, (None, None)),
+        (reactor_plan_of, reactor_point, reactor, {"base_bed_volumes_m3": held}, (1.25, 0.8)),
+    )
+    first_small = None
+    for plan_of, point, table, keywords, scales in cases:
+        bench, chain = (
+            module.MetricsEngine(
+                settings=settings, plan=plan_of(module), cost_table=table,
+                costing_scope="screening", **keywords,
+            )
+            for module in (metrics_engine, cost_engine)
+        )  # fmt: skip
+        utilities = {s.key: s.utility for s in plan_of(cost_engine).energy_streams}
+        for k, scale in enumerate(scales):
+            raw = point(bench)
+            if k:
+                raw["duties_kW"] = {key: v * 1.3 for key, v in raw["duties_kW"].items()}
+            b_out, c_out = (
+                engine(results=raw, utilities=utilities, settings=settings,
+                       scale_factor=scale)
+                for engine in (bench, chain)
+            )  # fmt: skip
+            assert_the_chain_engine_equals_the_bench_engine(chain, bench, b_out, c_out)
+            assert "plan" not in c_out["flags"]  # the utilities were given
+            if plan_of is small_plan_of:
+                assert c_out["e2_breakdown"]["screening_material_basis"] == "given"
+                assert c_out["metrics"]["opex_MUSD_y"] is not None, c_out["flags"]
+                if not k:
+                    first_small = c_out
+            else:
+                item = c_out["e2_breakdown"]["capex_screening_items"]["CONVERTER"]
+                assert item["size"] == pytest.approx(h.REACTOR_BED_VOLUME_M3 * scale)
+    # The credited stream's heating value at the fuel price is taken off the small plant's
+    # OpEx: the same point without the credited stream costs that credit more.
+    credit = first_small["e2_breakdown"]["credit_MUSD_y"]
+    assert set(credit) == {"GAS"} and credit["GAS"] > 0, credit
+    plain = cost_engine.MetricsEngine(
+        settings=settings, plan=small_plan_of(cost_engine, credited=False),
+        cost_table=small, costing_scope="screening", material_classes=given,
+    )  # fmt: skip
+    utilities = {s.key: s.utility for s in small_plan_of(cost_engine).energy_streams}
+    without = plain(results=small_point(plain), utilities=utilities, settings=settings)
+    assert without["e2_breakdown"]["credit_MUSD_y"] == {}
+    assert first_small["metrics"]["opex_MUSD_y"] == pytest.approx(
+        without["metrics"]["opex_MUSD_y"] - credit["GAS"], rel=1e-9
+    )
