@@ -153,6 +153,7 @@ GOOD = {
         {
             "unit_id": "FH1",
             "from": "dynamicfiredheaterop",
+            "cold_shots": [],
             "to": ["heaterop"],
             "streams": None,
             "reason": "a fired heater is modelled by its process side",
@@ -160,6 +161,7 @@ GOOD = {
         {
             "unit_id": "RX1",
             "from": "conversionreactorop",
+            "cold_shots": ["Q1"],
             "to": ["pfreactorop", "mixerop", "pfreactorop"],
             "streams": {"feed": "S3", "cold_shot": "Q1", "product": "S4"},
             "reason": "a cold shot enters the reactor",
@@ -297,7 +299,9 @@ def test_accepted_on_try_one_writes_the_block_of_structure_4_3(tmp_path):
     assert result.exit_code == 0 and result.stop is None
     assert result.path == folder / "basis" / result.run_id / "basis_block.json"
     block = json.loads(result.path.read_text(encoding="utf-8"))
-    assert set(block) == {"format", "package", "block", "required", "columns", "choices", "call_id", "inputs"}
+    assert set(block) == {"format", "package", "block", "required", "columns", "choices", "call_id", "inputs", "fold"}
+    # the stand-in seam holds no fold function: the record says so (R42)
+    assert block["fold"] == {"ran": False, "rule": None, "returned": [], "stops": [], "result": "not run"}
     assert block["format"] == "s2s-basis-block-1"
     assert block["package"] == block["block"]["property_package"]["to"] == "Package-X"
     inner = block["block"]
@@ -413,6 +417,7 @@ def test_one_plug_flow_bed_needs_no_streams(tmp_path):
     answer["substitutions"][1] = {
         "unit_id": "RX1",
         "from": "conversionreactorop",
+        "cold_shots": [],
         "to": ["pfreactorop"],
         "streams": None,
         "reason": "one feed",
@@ -439,6 +444,7 @@ def test_a_reactor_with_two_feeds_and_no_cold_shot_takes_one_bed(tmp_path):
     answer["substitutions"][1] = {
         "unit_id": "RX1",
         "from": "conversionreactorop",
+        "cold_shots": [],
         "to": ["pfreactorop"],
         "streams": None,
         "reason": "two feeds and no cold shot: one bed that both feeds enter",
@@ -450,6 +456,95 @@ def test_a_reactor_with_two_feeds_and_no_cold_shot_takes_one_bed(tmp_path):
     assert pfr == {"unit_id": "RX1", "from": "conversionreactorop", "to": ["pfreactorop"]}
     assert completion.member_for(pfr).id == "conversion_reactor_as_pfr"
     assert next(c for c in block["choices"] if c["what"] == "reactor_beds.RX1")["value"] == 1
+
+
+# -- the cold shots that the agent reads (amendment 22, 22.9, item 2) ---------------------------
+
+
+def reactor_answer(cold_shots, to=("pfreactorop",), streams=None):
+    """GOOD with the reactor's entry replaced: its cold shots as the agent reads them."""
+    answer = with_(GOOD)
+    answer["substitutions"][1] = {
+        "unit_id": "RX1",
+        "from": "conversionreactorop",
+        "cold_shots": list(cold_shots),
+        "to": list(to),
+        "streams": streams,
+        "reason": "as the agent reads the reactor's inlets",
+    }
+    return answer
+
+
+TWO_BEDS = ("pfreactorop", "mixerop", "pfreactorop")
+BED_STREAMS = {"feed": "S3", "cold_shot": "Q1", "product": "S4"}
+
+
+@pytest.mark.parametrize(
+    "extra, cold, expected",
+    [
+        (("Q2", "Quench B", None, "RX1"), ["Q1", "Q2"], "reads 2 cold shots ['Q1', 'Q2'] at the reactor 'RX1'"),
+        (("F2", "Fresh B", None, "RX1"), ["Q1"], "reads the cold shot 'Q1' at the reactor 'RX1', whose inlets are"),
+    ],
+    ids=["two cold shots", "one cold shot beside two other inlets"],
+)
+def test_cold_shots_that_fit_no_member_are_the_named_stop_reactor_form_after_the_call(tmp_path, extra, cold, expected):
+    folder, fake, result = run(tmp_path, reactor_answer(cold), streams=[*STREAMS, extra])
+    assert result.exit_code == 6 and result.stop == "reactor_form"
+    assert len(fake.calls) == 1 and result.outcome.tries == 1 and result.outcome.source == "llm"
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert record["stop"] == "reactor_form" and record["call_id"] == result.outcome.call_id
+    assert expected in record["message"] and ba.FORM_LIMIT in record["message"]
+    (question,) = record["questions"]
+    assert question["id"] == "basis.reactor_form.RX1" and question["about"] == "RX1"
+    assert set(question["candidates"]) == {"conversion_reactor_as_two_beds", "conversion_reactor_as_pfr"}
+    assert record["problems"] == []
+    assert not (folder / "basis" / result.run_id / "basis_block.json").exists()
+
+
+@pytest.mark.parametrize(
+    "bad, expected",
+    [
+        (
+            reactor_answer([], to=TWO_BEDS, streams=BED_STREAMS),
+            "with no cold shot the reactor becomes one bed, not 'conversion_reactor_as_two_beds'",
+        ),
+        (reactor_answer(["Q1"]), "with the cold shot 'Q1' the reactor becomes two beds, not 'conversion_reactor_as_pfr'"),
+        (
+            reactor_answer(["S3"], to=TWO_BEDS, streams=BED_STREAMS),
+            "'streams' must name as 'cold_shot' the stream 'S3' of 'cold_shots'",
+        ),
+        (reactor_answer(["S4"]), "'cold_shots' ['S4'] must name distinct inlets of the unit"),
+        (reactor_answer(["Q1", "Q1"]), "'cold_shots' ['Q1', 'Q1'] must name distinct inlets of the unit"),
+    ],
+    ids=["two beds with no cold shot", "one bed with a cold shot", "another cold shot", "an outlet", "twice"],
+)
+def test_the_cold_shots_must_agree_with_the_member_and_the_inlets(tmp_path, bad, expected):
+    refused_then_accepted(tmp_path, bad, expected)
+
+
+def test_cold_shots_of_a_unit_that_does_not_become_beds_are_refused(tmp_path):
+    bad = with_(GOOD)
+    bad["substitutions"][0]["cold_shots"] = ["S2"]
+    refused_then_accepted(tmp_path, bad, "'cold_shots' must be empty for a unit that does not become beds")
+
+
+def test_the_schema_and_the_prompt_ask_the_cold_shots_of_each_substitution(tmp_path):
+    folder, fake, result = run(tmp_path, GOOD)
+    items = fake.calls[0]["json_schema"]["properties"]["substitutions"]["items"]
+    assert "cold_shots" in items["required"]
+    assert set(items["properties"]["cold_shots"]["items"]["enum"]) == {s[0] for s in STREAMS}
+    assert "'cold_shots' lists the ids of a conversion reactor's inlets that are cold shots" in fake.calls[0]["user_prompt"]
+    assert result.exit_code == 0
+
+
+def test_the_instructions_ask_the_cold_shots_and_stop_a_reactor_with_no_form():
+    text = ba.INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "First list in `cold_shots` the ids of the reactor's inlets that are cold shots" in text
+    assert (
+        "A reactor with two or more cold shots, or with one cold shot beside two or more other inlets,"
+        " has no form in the closed list" in text
+    )
+    assert "Choose two beds with a cold-shot mixer between them only when" not in text  # the old line
 
 
 # -- a drawn reflux return, folded into its column (amendment 20, 20.2.2, point 11) ------------
@@ -581,6 +676,48 @@ def test_a_fold_that_finds_no_return_changes_nothing(tmp_path):
     assert (a["block"], a["required"], a["columns"], a["inputs"]) == (b["block"], b["required"], b["columns"], b["inputs"])
 
 
+# -- every record of the stage says whether the fold ran (R42 (a); the advising session, 2 Dec, about 23:58)
+
+
+def test_every_record_of_the_stage_says_whether_the_fold_ran_and_what_it_did(tmp_path):
+    def nothing(unit_view, topology, build, answers=None):
+        return ba.Folded(unit_view=unit_view, topology=topology, build=build, rule={"id": "made_up", "version": 3})
+
+    def reports(unit_view, topology, build, answers=None):
+        stop = ba.FoldStop("drawn_boilup_return", "a made-up return the fold does not fold", ({"id": "q"},))
+        return ba.Folded(unit_view=unit_view, topology=topology, build=build, stops=(stop,))
+
+    no_return = dataclasses.replace(standin_seam()[0], fold=nothing)
+    _, _, found_none = run(tmp_path / "none", GOOD, seam=no_return)
+    _, _, folded = run(tmp_path / "folded", GOOD, units=RETURN_UNITS, streams=RETURN_STREAMS, seam=return_seam(fold_away("S55")))
+    _, _, stopped = run(tmp_path / "stopped", GOOD, units=RETURN_UNITS, streams=RETURN_STREAMS, seam=return_seam(reports))
+    entries = [json.loads(r.path.read_text(encoding="utf-8"))["fold"] for r in (found_none, folded, stopped)]
+    assert [r.exit_code for r in (found_none, folded, stopped)] == [0, 0, 6]
+    assert entries[0] == {
+        "ran": True, "rule": {"id": "made_up", "version": 3}, "returned": [], "stops": [], "result": "no return found"
+    }
+    assert entries[1] == {"ran": True, "rule": None, "returned": ["S55"], "stops": [], "result": "folded"}
+    assert entries[2] == {"ran": True, "rule": None, "returned": [], "stops": ["drawn_boilup_return"], "result": "stopped"}
+    # a stop before the call that is not the fold's carries the entry too
+    units = [*UNITS, ("CO2", "Second Still", "distillation")]
+    _, _, two_columns = run(tmp_path / "two", units=units, seam=standin_seam(units)[0])
+    assert json.loads(two_columns.path.read_text(encoding="utf-8"))["fold"]["result"] == "not run"
+
+
+def test_the_seam_passes_the_rule_of_b_s1s_fold_and_the_detection_names_its_own(monkeypatch):
+    view, topo, build = {"units_unit_view": []}, {"units": {}}, object()
+
+    def fold_returns(unit_view, topology, b, *, sheet=None):
+        return SimpleNamespace(unit_view=unit_view, topology=topology, build=b, folds=(), not_folded=())
+
+    module = SimpleNamespace(fold_returns=fold_returns, RULE={"id": "made_up_fold", "version": 7})
+    monkeypatch.setitem(sys.modules, ba.FOLD_MODULE, module)
+    assert ba.fold_from_spec_loop(SimpleNamespace())(view, topo, build).rule == {"id": "made_up_fold", "version": 7}
+    monkeypatch.setitem(sys.modules, ba.FOLD_MODULE, None)
+    detect = ba.fold_from_spec_loop(SimpleNamespace(reflux_returns=lambda b: []))
+    assert detect(view, topo, build).rule == ba.DETECTION_RULE
+
+
 # -- stage basis through load_seam() and B-S1's fold, on a neutral record (R36) ---------------
 #
 # The tests above give the stage a made-up fold. These two give it the chain's own seam,
@@ -621,6 +758,30 @@ NEUTRAL_GOOD = {
     "column": {"unit_id": "Q1", "stages": 20, "stages_basis": "theoretical", "feed_stage": 10, "reason": "about twice the minimum"},
     "add_species": [],
 }
+BOTTOMS_SCRIPT = '''"""A neutral record with a return from the column's bottoms (its helpers left out)."""
+TYPES = {"distillation": ["distillation"], "teeop": ["teeop"]}
+add_unit("Q1", "U1", TYPES["distillation"])
+add_unit("Q2", "U2", TYPES["teeop"])
+add_stream("W1", "N1")
+add_stream("W2", "N2")
+add_stream("W3", "N3")
+add_stream("W4", "N4")
+add_stream("W5", "N5")
+connect("Q2", "W3", "tee_in")
+connect("Q2", "W4", "tee_out")
+connect("Q2", "W5", "tee_out")
+connect_column_feed("Q1", "W1", stage=5)
+connect_column_feed("Q1", "W4", stage=10)
+connect_column_product("Q1", "W2", "distillate")
+connect_column_product("Q1", "W3", "bottoms")
+'''
+BOTTOMS_STREAMS = [  # the bottoms W3 runs into the tee Q2, which returns W4 to the column
+    ("W1", "N1", None, "Q1", "feed"),
+    ("W2", "N2", "Q1", None, "product"),
+    ("W3", "N3", "Q1", "Q2", "intermediate"),
+    ("W4", "N4", "Q2", "Q1", "intermediate"),
+    ("W5", "N5", "Q2", None, "product"),
+]
 ADDED_ON_THE_RETURN = {
     "id": "a1",
     "quantity": "temperature",
@@ -635,14 +796,14 @@ def real_seam() -> ba.Seam:
     return ba.load_seam()
 
 
-def neutral_run(tmp_path, added=()):
-    """The neutral record in a run folder (the fork's script, step 7 and step 9 that agree
+def neutral_run(tmp_path, added=(), *, script=NEUTRAL_SCRIPT, streams=NEUTRAL_STREAMS):
+    """A neutral record in a run folder (the fork's script, step 7 and step 9 that agree
     with it, fork_input.json) and its answer sheet, with ``added`` under
     ``answers_to_questions``."""
     folder = tmp_path / "run"
     (folder / "fork" / "logs").mkdir(parents=True)
     (folder / "fork" / "outputs").mkdir(parents=True)
-    (folder / ba.BUILD_SCRIPT).write_text(NEUTRAL_SCRIPT, encoding="utf-8")
+    (folder / ba.BUILD_SCRIPT).write_text(script, encoding="utf-8")
     view = {
         "units_unit_view": [
             {
@@ -651,12 +812,12 @@ def neutral_run(tmp_path, added=()):
                 "tags": [unit],
                 "streams_in": [
                     {"id": s, "name": n, "role": r, "from_unit": f, "connect_point": "unknown"}
-                    for s, n, f, t, r in NEUTRAL_STREAMS
+                    for s, n, f, t, r in streams
                     if t == unit
                 ],
                 "streams_out": [
                     {"id": s, "name": n, "role": r, "to_unit": t, "connect_point": "unknown"}
-                    for s, n, f, t, r in NEUTRAL_STREAMS
+                    for s, n, f, t, r in streams
                     if f == unit
                 ],
             }
@@ -667,8 +828,8 @@ def neutral_run(tmp_path, added=()):
         "units": {
             unit: {
                 "name": name,
-                "feeds": [n for s, n, f, t, r in NEUTRAL_STREAMS if t == unit],
-                "products": [n for s, n, f, t, r in NEUTRAL_STREAMS if f == unit],
+                "feeds": [n for s, n, f, t, r in streams if t == unit],
+                "products": [n for s, n, f, t, r in streams if f == unit],
             }
             for unit, name in NEUTRAL_UNITS
         },
@@ -712,8 +873,11 @@ def test_stage_basis_through_load_seam_folds_a_neutral_return_and_asks_no_tear(t
     assert "tears" not in sent["json_schema"]["properties"]  # no tear is asked
     assert "tears: not asked; the graph has no cycle" in sent["user_prompt"]
     assert "W4" not in sent["user_prompt"] and "N4" not in sent["user_prompt"]
-    block = json.loads(result.path.read_text(encoding="utf-8"))["block"]
+    written = json.loads(result.path.read_text(encoding="utf-8"))
+    block = written["block"]
     assert block["tears"] == [] and block["substitute_units"] == []
+    rule = pytest.importorskip(REAL_FOLD_MODULE).RULE
+    assert written["fold"] == {"ran": True, "rule": dict(rule), "returned": ["W4"], "stops": [], "result": "folded"}
 
 
 def test_stage_basis_through_load_seam_stops_on_an_added_answer_that_names_the_return(tmp_path):
@@ -727,6 +891,26 @@ def test_stage_basis_through_load_seam_stops_on_an_added_answer_that_names_the_r
     (question,) = record["questions"]
     assert "W4" in json.dumps(question)  # the fold's own question, passed on
     assert not (folder / "basis" / result.run_id / "basis_block.json").exists()
+
+
+def test_stage_basis_and_stage_d0_give_one_stop_name_for_a_neutral_bottoms_return(tmp_path):
+    # R42 (b): one fold function in both stages is the rule, so one record stops both by one name
+    seam = real_seam()
+    from sketch2sim.optim.spec_loop import d0_driver
+    from sketch2sim.optim.spec_loop.answers import AnswerSheet
+
+    folder, sheet = neutral_run(tmp_path, script=BOTTOMS_SCRIPT, streams=BOTTOMS_STREAMS)
+    fake = ScriptedModel(NEUTRAL_GOOD)
+    result = ba.run_basis(folder, sheet, ctx=AgentContext(log_dir=folder / "agents", call=fake), seam=seam)
+    assert result.exit_code == 6 and fake.calls == []
+    build = d0_driver.read_fork_build(folder / ba.BUILD_SCRIPT)
+    view = json.loads((folder / ba.UNIT_VIEW).read_text(encoding="utf-8"))
+    topo = json.loads((folder / ba.TOPOLOGY).read_text(encoding="utf-8"))
+    answers = AnswerSheet(path=sheet, sha256="", data=json.loads(sheet.read_text(encoding="utf-8")))
+    with pytest.raises(d0_driver.D0DriverStop) as stopped:
+        d0_driver.fork_fold(build, answers, view, topo)
+    assert result.stop == stopped.value.code
+    assert result.stop == pytest.importorskip(REAL_FOLD_MODULE).BOILUP_CODE  # the bottoms' own name
 
 
 # -- refused once for each check of STRUCTURE.md 4.3, then accepted --------------------------
@@ -940,6 +1124,87 @@ def test_a_sheet_count_outside_the_rules_is_a_refused_input_before_any_call(tmp_
     column = {"label": "Still", "stages": given(stages, "a31"), "feed_stage": given(feed, "a32")}
     folder = make_folder(tmp_path)
     a, r = write_sheet(tmp_path, answers(columns=[column]))
+    fake = ScriptedModel()
+    with pytest.raises(ba.BasisInputError, match=match):
+        ba.run_basis(folder, a, r, ctx=AgentContext(log_dir=folder / "agents", call=fake), seam=standin_seam()[0])
+    assert fake.calls == []
+
+
+# -- the basis of a count that the sheet gives (hint 14.7.2; Haochen's word of 3 Dec, about 00:01,
+# point 10; amendment 23): an entry may state "stage_basis"; without it the count is trays
+
+
+def basis_sheet(stage_basis=None, *, feed=None, feed_basis=None):
+    """A sheet whose column gives 24 stages, with ``stage_basis`` on that entry when given,
+    and the feed stage ``feed`` (with ``feed_basis`` on its entry when given)."""
+    more = {} if stage_basis is None else {"stage_basis": stage_basis}
+    stages = entry("a31", "stage_count", 24, {"kind": "column", "label": "Still"}, **more)
+    feed_entry: object = "not given"
+    if feed is not None:
+        extra = {} if feed_basis is None else {"stage_basis": feed_basis}
+        feed_entry = entry("a32", "feed_stage", feed, {"kind": "column", "label": "Still"}, **extra)
+    column = {"label": "Still", "stages": stages, "feed_stage": feed_entry, "condenser_type": "not given"}
+    return answers(columns=[column])
+
+
+FEED_ONLY = {"unit_id": "CO1", "feed_stage": 11, "reason": "near the middle"}
+
+
+def test_a_sheet_count_with_the_theoretical_basis_gives_the_agent_that_basis(tmp_path):
+    folder, fake, result = run(tmp_path, with_(GOOD, column=FEED_ONLY), sheet=basis_sheet("theoretical"))
+    assert result.exit_code == 0, result
+    prompt = fake.calls[0]["user_prompt"]
+    assert "The sheet gives stages = 24 (theoretical stages); your stages_basis is then 'theoretical'." in prompt
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    column = block["columns"]["CO1"]
+    assert column["stages_basis"] == "theoretical"
+    assert (column["hysys_stages"], column["hysys_feed_stage"]) == (22, 10)  # converted by the seam
+    choice = {c["what"]: c for c in block["choices"]}["column.CO1.stages_basis"]
+    assert (choice["value"], choice["source"]) == ("theoretical", "answer")
+
+
+def test_a_sheet_count_without_stage_basis_is_read_as_trays_as_before(tmp_path):
+    for i, sheet in enumerate((basis_sheet(), basis_sheet("trays"))):
+        folder, fake, result = run(tmp_path / str(i), with_(GOOD, column=FEED_ONLY), sheet=sheet)
+        assert result.exit_code == 0, result
+        prompt = fake.calls[0]["user_prompt"]
+        assert "The sheet gives stages = 24 (the tray section's count); your stages_basis is then 'trays'." in prompt
+        column = json.loads(result.path.read_text(encoding="utf-8"))["columns"]["CO1"]
+        assert (column["stages_basis"], column["hysys_stages"], column["hysys_feed_stage"]) == ("trays", 24, 11)
+
+
+def test_an_added_answer_states_its_own_basis(tmp_path):
+    added = entry("a40", "stage_count", 24, {"kind": "column", "label": "Still"}, stage_basis="theoretical")
+    sheet = answers(answers_to_questions=[{"id": "basis.column.CO1.stages", "answer": added}])
+    folder, fake, result = run(tmp_path, with_(GOOD, column=FEED_ONLY), sheet=sheet)
+    assert result.exit_code == 0, result
+    column = json.loads(result.path.read_text(encoding="utf-8"))["columns"]["CO1"]
+    assert (column["stages_basis"], column["hysys_stages"]) == ("theoretical", 22)
+
+
+def test_a_feed_stage_of_the_sheet_fixes_the_basis_of_the_agents_count(tmp_path):
+    feed = entry("a32", "feed_stage", 11, {"kind": "column", "label": "Still"}, stage_basis="theoretical")
+    column = {"label": "Still", "stages": "not given", "feed_stage": feed, "condenser_type": "not given"}
+    answer = with_(GOOD, column={"unit_id": "CO1", "stages": 24, "stages_basis": "theoretical", "reason": "twice the minimum"})
+    folder, fake, result = run(tmp_path, answer, sheet=answers(columns=[column]))
+    assert result.exit_code == 0, result
+    column_schema = fake.calls[0]["json_schema"]["properties"]["column"]
+    assert column_schema["properties"]["stages_basis"]["enum"] == ["theoretical"]
+    written = json.loads(result.path.read_text(encoding="utf-8"))["columns"]["CO1"]
+    assert (written["stages_basis"], written["hysys_stages"], written["hysys_feed_stage"]) == ("theoretical", 22, 10)
+
+
+@pytest.mark.parametrize(
+    "sheet, match",
+    [
+        (basis_sheet("equilibrium"), "states the stage_basis 'equilibrium'"),
+        (basis_sheet("theoretical", feed=11, feed_basis="trays"), "one basis for both"),
+    ],
+    ids=["another value", "two bases"],
+)
+def test_a_stage_basis_that_cannot_stand_is_refused_before_the_call(tmp_path, sheet, match):
+    folder = make_folder(tmp_path)
+    a, r = write_sheet(tmp_path, sheet)
     fake = ScriptedModel()
     with pytest.raises(ba.BasisInputError, match=match):
         ba.run_basis(folder, a, r, ctx=AgentContext(log_dir=folder / "agents", call=fake), seam=standin_seam()[0])

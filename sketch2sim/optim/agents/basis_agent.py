@@ -22,8 +22,12 @@ inlet and one outlet only, as an interstage cooler does (``reactor_form``; amend
 stage count that the sheet gives outside the range of stage counts (``stage_range``; the
 outside review's R28): its question is the column's stage count, and the user's answer
 to it under ``answers_to_questions`` replaces the sheet's count outside the range. The
-stage reads the fork record through the fold: the cycles, the units, the streams and the
-tears are those of the folded record, so a folded loop asks no tear.
+stop ``reactor_form`` also comes after the call, when the cold shots that the agent reads
+at a reactor (``cold_shots``, which only the model can tell from feeds) fit no member of
+the closed list: two or more, or one beside more than one other inlet or with more than
+one product (:class:`ReactorForms`). The stage reads the fork record through the fold: the
+cycles, the units, the streams and the tears are those of the folded record, so a folded
+loop asks no tear.
 
 What the agent sees (``RULES.md`` rule 16; ``STRUCTURE.md`` 4.1, item 4): the units'
 ids, labels and HYSYS types; the streams' ids, labels and ends; the cycles of the graph;
@@ -43,9 +47,10 @@ the checkout, ``d0_driver.reflux_returns``, which folds nothing), and C-CB's
 ``case_basis.default_stages``. On ``sprint/int-gen-1`` :func:`load_seam` imports them;
 the stand-in tests pass made-up functions. Nothing of that code is copied here.
 
-Three choices of this module are proposals that ``STRUCTURE.md`` does not fix yet, each
-in one named place: the Recycles' names are made by code (:data:`RECYCLE_NAME`); a stage
-count copied from the sheet is taken as the tray section's count (:data:`SHEET_BASIS`);
+Two choices of this module are proposals that ``STRUCTURE.md`` does not fix yet, each in
+one named place, and one is decided: the Recycles' names are made by code
+(:data:`RECYCLE_NAME`); a stage count copied from the sheet is taken in the basis that its
+entry states, else as the tray section's count (:data:`SHEET_BASIS`; decided, amendment 23);
 D0's own refusals of a tear (a unit that a substitution replaces, a port that takes no
 Recycle) are checked here too (:func:`tear_problems`).
 
@@ -118,9 +123,13 @@ NOT_GIVEN = "not given"
 
 STAGE_BASES = ("theoretical", "trays")
 SHEET_BASIS = "trays"
-"""Proposed: a stage count or feed stage that the sheet gives is taken as the tray
-section's count (as stage ``d0`` takes an answered count today), so it is not converted.
-A sheet that gives one of the two fixes the basis of the other to it as well."""
+"""The basis of a stage count or feed stage that the sheet gives when its entry states none:
+the tray section's count (as stage ``d0`` takes an answered count), so it is not converted.
+An entry may state its own, ``"stage_basis": "trays"`` or ``"theoretical"`` (hint 14.7.2;
+Haochen's word of 3 Dec, about 00:01, point 10; amendment 23, ``ANSWERS_FORMAT.md``). A
+sheet that gives one of the two counts fixes the basis of the other to its own as well."""
+COUNTED = {"trays": "the tray section's count", "theoretical": "theoretical stages"}
+"""How the user prompt names a count that the sheet gives, by its basis."""
 
 RECYCLE_NAME = "RCY-{n}"
 """Proposed: code names each tear's Recycle, the first free ``RCY-<n>`` (compared
@@ -218,6 +227,12 @@ class Folded:
     build: Any
     folded: tuple[str, ...] = ()
     stops: tuple[FoldStop, ...] = ()
+    rule: Mapping[str, Any] | None = None  # the fold's rule (B-S1's ``RULE``), when it names one
+
+
+DETECTION_RULE = {"id": "detection_only", "version": None}
+"""The rule of the fallback before B-S1's fold is in the checkout: today's detection, which
+folds nothing and stops on each return it finds."""
 
 
 @dataclass(frozen=True)
@@ -320,7 +335,7 @@ def fold_from_spec_loop(
 
         def fold(unit_view, topology, build, answers=None):
             sheet = answer_sheet(answers) if answer_sheet is not None and answers is not None else None
-            return folded_from(function(unit_view, topology, build, sheet=sheet))
+            return folded_from(function(unit_view, topology, build, sheet=sheet), rule=getattr(module, "RULE", None))
 
         return fold
     detect = getattr(d0_driver, "reflux_returns", None)
@@ -335,7 +350,7 @@ def _field(value: Any, key: str, default: Any = None) -> Any:
     return getattr(value, key, default)
 
 
-def folded_from(result: Any) -> Folded:
+def folded_from(result: Any, rule: Mapping[str, Any] | None = None) -> Folded:
     """B-S1's ``FoldResult`` as the stage reads it: ``unit_view``, ``topology`` and ``build``
     (the three folded), ``folds`` (each with its ``returned`` stream) and ``not_folded``
     (each with its stop's ``code``, its ``reason``, ``column``, ``returned`` and one
@@ -359,6 +374,7 @@ def folded_from(result: Any) -> Folded:
         build=_field(result, "build"),
         folded=folded,
         stops=stops,
+        rule=dict(rule) if isinstance(rule, Mapping) else None,
     )
 
 
@@ -387,7 +403,7 @@ def detection_only(found: Sequence[Any], unit_view: Mapping[str, Any], topology:
                 ),
             )
         )
-    return Folded(unit_view=unit_view, topology=topology, build=build, stops=tuple(stops))
+    return Folded(unit_view=unit_view, topology=topology, build=build, stops=tuple(stops), rule=DETECTION_RULE)
 
 
 # -- the user sheet ----------------------------------------------------------------------
@@ -565,6 +581,8 @@ class ForkRecord:
     hashes: Mapping[str, str | None]
     folded: tuple[str, ...] = ()  # the returned streams that the fold removed
     fold_stops: tuple[FoldStop, ...] = ()  # the returns that the fold reports and does not fold
+    fold_ran: bool = False  # the record was read through the seam's fold function
+    fold_rule: Mapping[str, Any] | None = None  # that function's rule, when it names one
 
     def inlets(self, unit: str) -> list[str]:
         return [s.id for s in self.graph.streams.values() if s.to_unit == unit]
@@ -609,11 +627,13 @@ def load_fork_record(run_folder: Path, seam: Seam, answers: Mapping[str, Any] | 
         raise BasisInputError(f"the build script cannot be read: {_short(error)}") from error
     folded_streams: tuple[str, ...] = ()
     fold_stops: tuple[FoldStop, ...] = ()
+    fold_ran, fold_rule = False, None
     if seam.fold is not None:
         try:
             folded = seam.fold(unit_view, topology, build, answers)
         except Exception as error:  # the fold cannot read this record: the input is refused
             raise BasisInputError(f"the fold of the fork record: {_short(error)}") from error
+        fold_ran, fold_rule = True, getattr(folded, "rule", None)
         fold_stops = tuple(folded.stops)
         if not fold_stops:  # with a stop the record stays as read; the stage stops before any call
             unit_view, topology, build = folded.unit_view, folded.topology, folded.build
@@ -642,8 +662,40 @@ def load_fork_record(run_folder: Path, seam: Seam, answers: Mapping[str, Any] | 
         "build_script": _sha256_file(script),
     }
     return ForkRecord(
-        graph, types, built_names, cycles, build, hashes, folded=folded_streams, fold_stops=fold_stops
+        graph,
+        types,
+        built_names,
+        cycles,
+        build,
+        hashes,
+        folded=folded_streams,
+        fold_stops=fold_stops,
+        fold_ran=fold_ran,
+        fold_rule=fold_rule,
     )
+
+
+def fold_entry(record: ForkRecord) -> dict[str, Any]:
+    """The stage's top-level ``fold`` entry, outside ``block`` (the outside review's R42,
+    ruled by the advising session on 2 Dec, about 23:58): whether the fork record was read
+    through the seam's fold function, by which rule, the returned streams that it removed
+    and the stops that it reported. ``result`` says it in words: ``folded``, ``stopped``,
+    ``no return found``, or ``not run`` (the seam holds no fold function)."""
+    if not record.fold_ran:
+        result = "not run"
+    elif record.fold_stops:
+        result = "stopped"
+    elif record.folded:
+        result = "folded"
+    else:
+        result = "no return found"
+    return {
+        "ran": record.fold_ran,
+        "rule": dict(record.fold_rule) if record.fold_rule is not None else None,
+        "returned": list(record.folded),
+        "stops": [stop.name for stop in record.fold_stops],
+        "result": result,
+    }
 
 
 # -- what the sheet answers, and what the agent is asked ---------------------------------
@@ -688,6 +740,7 @@ class Copied:
     package: dict[str, Any] | None
     stages: dict[str, Any] | None
     feed_stage: dict[str, Any] | None
+    basis: str = SHEET_BASIS  # the basis that the sheet's counts state (trays when none)
 
 
 def _outside(value: Any, low: int, high: int) -> bool:
@@ -708,22 +761,28 @@ def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -
     asked = _answered_questions(answers)
     low, high = seam.stage_range
 
-    def given(entry: Any, question: str) -> tuple[Any, str, str] | None:
+    def given(entry: Any, question: str) -> tuple[Any, str, str, Mapping[str, Any]] | None:
         if isinstance(entry, Mapping) and entry.get("value") is not None:
-            return entry["value"], "answer", f"given by the sheet (answers.json, entry {entry.get('id', '?')})"
+            return (
+                entry["value"],
+                "answer",
+                f"given by the sheet (answers.json, entry {entry.get('id', '?')})",
+                entry,
+            )
         if question in asked:
             entry = asked[question]
             return (
                 entry["value"],
                 "user_added",
                 f"added by the user after a stop (answers_to_questions, {question})",
+                entry,
             )
         return None
 
     package = None
     found = given(answers.get("property_package"), QUESTION_PACKAGE)
     if found is not None:
-        value, source, reason = found
+        value, source, reason, _ = found
         try:
             name = seam.resolve_package(str(value))
         except Exception as error:
@@ -735,23 +794,38 @@ def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -
 
     entry = sheet_column(answers, record, column) or {}
     counts: dict[str, dict[str, Any] | None] = {}
+    bases: dict[str, str] = {}
     for key, template in (("stages", QUESTION_STAGES), ("feed_stage", QUESTION_FEED_STAGE)):
         question = template.format(unit=column)
         found = given(entry.get(key), question)
         if found is None:
             counts[key] = None
             continue
-        value, source, reason = found
+        value, source, reason, stated = found
         if key == "stages" and source == "answer" and question in asked and _outside(value, low, high):
             # the user's answer to the stop's question replaces the sheet's count (R28)
-            value, source = asked[question]["value"], "user_added"
+            stated = asked[question]
+            value, source = stated["value"], "user_added"
             reason = (
                 f"added by the user after the stop {STOP_STAGE_RANGE} (answers_to_questions,"
                 f" {question}), in place of the sheet's count outside the range {low} to {high}"
             )
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise BasisInputError(f"the sheet's {key} of the column {column!r} is not a whole number from 1: {value!r}")
+        basis = stated.get("stage_basis", SHEET_BASIS) if isinstance(stated, Mapping) else SHEET_BASIS
+        if basis not in STAGE_BASES:  # hint 14.7.2: the entry's basis is trays or theoretical
+            raise BasisInputError(
+                f"the sheet's {key} of the column {column!r} states the stage_basis {basis!r};"
+                f" it must be one of {list(STAGE_BASES)}"
+            )
+        bases[key] = basis
         counts[key] = _choice(f"column.{column}.{key}", value, reason, source)
+    if len(set(bases.values())) > 1:
+        raise BasisInputError(
+            f"the sheet gives the column {column!r} its stages in {bases['stages']} and its feed"
+            f" stage in {bases['feed_stage']}: one basis for both"
+        )
+    basis = next(iter(bases.values()), SHEET_BASIS)
     stages, feed = counts["stages"], counts["feed_stage"]
     if stages is not None and _outside(stages["value"], low, high):
         who = "the sheet's" if stages["source"] == "answer" else "the added answer's"
@@ -765,7 +839,7 @@ def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -
                     "about": column,
                     "quantity": "stage_count",
                     "asked": (
-                        f"the column's stage count, as the tray section counts it, from {low} to"
+                        f"the column's stage count ({COUNTED[basis]}), from {low} to"
                         f" {high}: {who} {stages['value']} lies outside this range"
                     ),
                     "candidates": [],
@@ -778,7 +852,7 @@ def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -
             f"the sheet's feed stage {feed['value']} of the column {column!r} lies above its"
             f" {stages['value'] if stages is not None else high} stages"
         )
-    return Copied(package, stages, feed)
+    return Copied(package, stages, feed, basis)
 
 
 @dataclass(frozen=True)
@@ -793,6 +867,7 @@ class Asks:
     column: str
     stages: bool
     feed_stage: bool
+    sheet_basis: str = SHEET_BASIS  # the basis of the counts that the sheet gives
 
     @property
     def column_asked(self) -> bool:
@@ -801,7 +876,7 @@ class Asks:
     @property
     def bases(self) -> tuple[str, ...]:
         """The bases the agent may give: the sheet's basis once it gives one count."""
-        return STAGE_BASES if self.stages and self.feed_stage else (SHEET_BASIS,)
+        return STAGE_BASES if self.stages and self.feed_stage else (self.sheet_basis,)
 
 
 def asks_for(record: ForkRecord, copied: Copied, column: str) -> Asks:
@@ -812,6 +887,7 @@ def asks_for(record: ForkRecord, copied: Copied, column: str) -> Asks:
         column=column,
         stages=copied.stages is None,
         feed_stage=copied.feed_stage is None,
+        sheet_basis=copied.basis,
     )
 
 
@@ -911,8 +987,10 @@ def user_prompt(plan: Plan) -> str:
         units = ", ".join(f"{u} ({record.types[u]})" for u in asks.substitutions)
         lines.append(
             f"- substitutions: one entry for each of these units and for no other: {units}."
-            " 'streams' names the feed, cold shot and product stream ids for a member of"
-            " several objects, and is null for any other member."
+            " 'cold_shots' lists the ids of a conversion reactor's inlets that are cold shots,"
+            " and is empty when none is and for every other unit. 'streams' names the feed,"
+            " cold shot and product stream ids for a member of several objects, and is null"
+            " for any other member."
         )
     else:
         lines.append("- substitutions: not asked; no unit needs one.")
@@ -924,7 +1002,7 @@ def user_prompt(plan: Plan) -> str:
     if asks.column_asked:
         parts = [p for p, on in (("stages", asks.stages), ("feed_stage", asks.feed_stage)) if on]
         given = [
-            f"{c['what'].rsplit('.', 1)[-1]} = {c['value']} (the tray section's count)"
+            f"{c['what'].rsplit('.', 1)[-1]} = {c['value']} ({COUNTED[plan.copied.basis]})"
             for c in (plan.copied.stages, plan.copied.feed_stage)
             if c is not None
         ]
@@ -933,7 +1011,7 @@ def user_prompt(plan: Plan) -> str:
             text += ", stages_basis"
         text += ", with a reason."
         if given:
-            text += f" The sheet gives {', '.join(given)}; your stages_basis is then {SHEET_BASIS!r}."
+            text += f" The sheet gives {', '.join(given)}; your stages_basis is then {plan.copied.basis!r}."
         lines.append(text)
     else:
         lines.append(f"- column {column}: not asked; the sheet gives its stages and feed stage.")
@@ -972,6 +1050,7 @@ def answer_schema(plan: Plan) -> dict[str, Any]:
                 {
                     "unit_id": {"type": "string", "enum": list(asks.substitutions)},
                     "from": text,
+                    "cold_shots": {"type": "array", "items": {"type": "string", "enum": stream_ids}},
                     "to": {"type": "array", "items": text},
                     "streams": streams,
                     "reason": text,
@@ -1029,6 +1108,55 @@ def _object_names(unit: str, member: completion.Member, taken: set[str]) -> list
         taken.add(name.casefold())
         names.append(name)
     return names
+
+
+FORM_LIMIT = (
+    "the closed list builds a conversion reactor as one adiabatic bed when no inlet is a cold"
+    " shot, or as two beds with one cold shot between them when the reactor has exactly two"
+    " inlets and one product; no member builds this form"
+)
+"""The stated limit behind the stop ``reactor_form`` (amendment 22, 22.9, items 1 and 2)."""
+
+
+@dataclass(frozen=True)
+class ReactorForms:
+    """An accepted answer whose cold shots give a reactor no member of the closed list
+    (amendment 22, 22.9, item 2): the stage stops by the name ``reactor_form`` after the
+    call, because only the model reads which inlet of a reactor is a cold shot. One
+    question per reactor; ``problems`` are the answer's other problems, kept for the
+    record (no block is built, so they end nothing)."""
+
+    message: str
+    questions: tuple[dict[str, Any], ...]
+    problems: tuple[str, ...] = ()
+
+
+def reactor_form_question(record: ForkRecord, unit: str, asked: str) -> dict[str, Any]:
+    """The question of the stop ``reactor_form`` for one reactor: its candidates are the
+    reactor's members of the closed list."""
+    return {
+        "id": QUESTION_REACTOR_FORM.format(unit=unit),
+        "about": unit,
+        "quantity": None,
+        "asked": asked,
+        "candidates": [m.id for m in CLOSED_LIST.values() if m.build and m.from_type == record.types[unit]],
+    }
+
+
+def cold_shot_misfit(record: ForkRecord, unit: str, cold: Sequence[str]) -> str | None:
+    """Why no member of the closed list builds the reactor ``unit`` with the cold shots
+    ``cold`` that the agent reads (amendment 22, 22.9, item 2), or None when one does: no
+    cold shot gives one bed, whatever the number of feeds; one cold shot gives two beds,
+    only between the reactor's two inlets and its one product."""
+    inlets, outlets = record.inlets(unit), record.outlets(unit)
+    if len(cold) >= 2:
+        return f"the basis agent reads {len(cold)} cold shots {list(cold)} at the reactor {unit!r}"
+    if len(cold) == 1 and (len(inlets) != 2 or len(outlets) != 1):
+        return (
+            f"the basis agent reads the cold shot {cold[0]!r} at the reactor {unit!r}, whose"
+            f" inlets are {inlets} and whose outlets are {outlets}"
+        )
+    return None
 
 
 def reactor_loops(record: ForkRecord) -> dict[str, list[str]]:
@@ -1105,9 +1233,13 @@ def tear_problems(record: ForkRecord, stream_id: str, replaced: Mapping[str, com
     return []
 
 
-def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] | None, list[str]]:
+def check_answer(
+    answer: Mapping[str, Any], plan: Plan
+) -> tuple[dict[str, Any] | ReactorForms | None, list[str]]:
     """Build the basis block from the answer and the copied choices, and check it
-    (``STRUCTURE.md`` 4.3). Returns the draft (``call_id`` still null) or the problems."""
+    (``STRUCTURE.md`` 4.3). Returns the draft (``call_id`` still null) or the problems; or,
+    when the cold shots that the agent reads give a reactor no member of the closed list,
+    :class:`ReactorForms`, on which the stage stops by name (amendment 22, 22.9, item 2)."""
     record, asks, seam = plan.record, plan.asks, plan.seam
     problems: list[str] = []
     choices: list[dict[str, Any]] = []
@@ -1133,6 +1265,7 @@ def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] 
 
     # the substitutions: completion.member_for on each entry
     substitute_units: list[dict[str, Any]] = []
+    form_stops: dict[str, tuple[str, list[str]]] = {}  # reactors whose cold shots fit no member
     replaced: dict[str, completion.Member] = {}
     seen: set[str] = set()
     taken = record.taken_names()
@@ -1151,6 +1284,24 @@ def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] 
         if given_from != record.types[unit]:
             problems.append(f"{where}: 'from' must be the unit's HYSYS type {record.types[unit]!r}, not {given_from!r}")
             continue
+        # the cold shots that the agent reads (amendment 22, 22.9, item 2)
+        cold = item.get("cold_shots")
+        if not isinstance(cold, list) or not all(isinstance(s, str) for s in cold):
+            problems.append(f"{where}: 'cold_shots' must be a list of stream ids")
+            continue
+        if given_from not in BED_FROM_TYPES:
+            if cold:
+                problems.append(f"{where}: 'cold_shots' must be empty for a unit that does not become beds")
+                continue
+        else:
+            inlets = record.inlets(unit)
+            if len(set(cold)) != len(cold) or any(s not in inlets for s in cold):
+                problems.append(f"{where}: 'cold_shots' {cold} must name distinct inlets of the unit, of {inlets}")
+                continue
+            misfit = cold_shot_misfit(record, unit, cold)
+            if misfit is not None:  # no member builds it: the stage stops by name after the call
+                form_stops[unit] = (misfit, list(cold))
+                continue
         entry: dict[str, Any] = {
             "unit_id": unit,
             "from": given_from,
@@ -1161,11 +1312,21 @@ def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] 
         except CompletionError as error:
             problems.append(f"{where}: {_short(error)}")
             continue
+        beds = sum(1 for t in member.to_types if t == PLUG_FLOW_TYPE)
+        if member.from_type in BED_FROM_TYPES and beds != (2 if cold else 1):
+            problems.append(
+                f"{where}: with {'the cold shot ' + repr(cold[0]) if cold else 'no cold shot'} the reactor"
+                f" becomes {'two beds' if cold else 'one bed'}, not {member.id!r}"
+            )
+            continue
         streams = item.get("streams")
         if len(member.to_types) > 1:
             found = member_stream_problems(record, unit, streams)
             if found:
                 problems.extend(f"{where}: {p}" for p in found)
+                continue
+            if cold and str(streams["cold_shot"]) != cold[0]:
+                problems.append(f"{where}: 'streams' must name as 'cold_shot' the stream {cold[0]!r} of 'cold_shots'")
                 continue
             entry["hysys_names"] = _object_names(unit, member, taken)
             entry["streams"] = {role: str(streams[role]) for role in STREAM_ROLES}
@@ -1181,7 +1342,6 @@ def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] 
         replaced[unit] = member
         substitute_units.append(entry)
         choices.append(_choice(f"substitution.{unit}", member.id, reason, "llm"))
-        beds = sum(1 for t in member.to_types if t == PLUG_FLOW_TYPE)
         if beds:
             choices.append(_choice(f"reactor_beds.{unit}", beds, reason, "llm"))
     missing = [u for u in asks.substitutions if u not in seen]
@@ -1213,7 +1373,7 @@ def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] 
     reason = _reason(item, f"column {column}", problems) if asks.column_asked else ""
     stages = plan.copied.stages["value"] if plan.copied.stages else item.get("stages")
     feed = plan.copied.feed_stage["value"] if plan.copied.feed_stage else item.get("feed_stage")
-    basis = item.get("stages_basis") if asks.stages else SHEET_BASIS
+    basis = item.get("stages_basis") if asks.stages else plan.copied.basis
     if asks.stages and basis not in asks.bases:
         problems.append(f"column {column}: stages_basis must be one of {list(asks.bases)}, not {basis!r}")
     low, high = seam.stage_range
@@ -1293,6 +1453,24 @@ def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] 
             read_block(block)
         except CompletionError as error:
             problems.append(f"the completion block: {_short(error)}")
+    if form_stops:  # amendment 22, 22.9, item 2: the answer stands, and the stage stops by name
+        return (
+            ReactorForms(
+                message="; ".join(misfit for misfit, _ in form_stops.values()) + "; " + FORM_LIMIT,
+                questions=tuple(
+                    reactor_form_question(
+                        record,
+                        unit,
+                        f"the reactor's form with the cold shots {cold} that the basis agent reads:"
+                        " one adiabatic bed with no cold shot, or two beds with one cold shot between"
+                        " the reactor's two inlets and its one product",
+                    )
+                    for unit, (_, cold) in form_stops.items()
+                ),
+                problems=tuple(problems),
+            ),
+            [],
+        )
     if problems:
         return None, problems
     return (
@@ -1305,6 +1483,7 @@ def check_answer(answer: Mapping[str, Any], plan: Plan) -> tuple[dict[str, Any] 
             "choices": choices,
             "call_id": None,
             "inputs": dict(plan.inputs),
+            "fold": fold_entry(record),
         },
         [],
     )
@@ -1387,6 +1566,7 @@ def _questions_file(
     call_id: str | None = None,
     fallback_reason: str | None = None,
     problems: Sequence[str] = (),
+    fold: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     return {
         "format": QUESTIONS_FORMAT,
@@ -1399,6 +1579,7 @@ def _questions_file(
         "problems": list(problems),
         "questions": questions,
         "inputs": dict(inputs),
+        "fold": dict(fold) if fold is not None else None,
     }
 
 
@@ -1448,6 +1629,7 @@ def run_basis(
     sheet = load_sheet(answers_path, reactions_path)
     record = load_fork_record(folder, seam, sheet.answers)
     inputs = _inputs(sheet, record)
+    fold = fold_entry(record)
 
     if record.fold_stops:  # amendment 20, 20.2.2, point 11: a return that the fold does not fold
         first = record.fold_stops[0]
@@ -1457,6 +1639,7 @@ def run_basis(
             message="; ".join(stop.message for stop in record.fold_stops),
             questions=[dict(q) for stop in record.fold_stops for q in stop.questions],
             inputs=inputs,
+            fold=fold,
         )
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
@@ -1483,6 +1666,7 @@ def run_basis(
                 }
             ],
             inputs=inputs,
+            fold=fold,
         )
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
@@ -1507,6 +1691,7 @@ def run_basis(
                 }
             ],
             inputs=inputs,
+            fold=fold,
         )
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
@@ -1525,21 +1710,16 @@ def run_basis(
                 for unit, streams in loops.items()
             ),
             questions=[
-                {
-                    "id": QUESTION_REACTOR_FORM.format(unit=unit),
-                    "about": unit,
-                    "quantity": None,
-                    "asked": (
-                        "the reactor's form without a loop through it: one adiabatic bed, or two"
-                        " beds with one cold shot between them"
-                    ),
-                    "candidates": [
-                        m.id for m in CLOSED_LIST.values() if m.build and m.from_type == record.types[unit]
-                    ],
-                }
+                reactor_form_question(
+                    record,
+                    unit,
+                    "the reactor's form without a loop through it: one adiabatic bed, or two beds"
+                    " with one cold shot between them",
+                )
                 for unit in loops
             ],
             inputs=inputs,
+            fold=fold,
         )
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
@@ -1555,6 +1735,7 @@ def run_basis(
             message=stop.message,
             questions=stop.questions,
             inputs=inputs,
+            fold=fold,
         )
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
@@ -1593,6 +1774,7 @@ def run_basis(
             ),
             questions=open_questions(plan),
             inputs=inputs,
+            fold=fold,
             call_id=outcome.call_id,
             fallback_reason=outcome.fallback_reason,
             problems=last,
@@ -1600,6 +1782,21 @@ def run_basis(
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
         return BasisResult(EXIT["named_stop"], run_id, path, STOP_AGENT, outcome)
+
+    if isinstance(outcome.value, ReactorForms):  # amendment 22, 22.9, item 2: after the call
+        record_file = _questions_file(
+            run_id=run_id,
+            stop=STOP_REACTOR_FORM,
+            message=outcome.value.message,
+            questions=[dict(q) for q in outcome.value.questions],
+            inputs=inputs,
+            fold=fold,
+            call_id=outcome.call_id,
+            problems=outcome.value.problems,
+        )
+        path = out_dir / QUESTIONS_FILE
+        write_json_atomic(path, record_file)
+        return BasisResult(EXIT["named_stop"], run_id, path, STOP_REACTOR_FORM, outcome)
 
     path = out_dir / BLOCK_FILE
     write_json_atomic(path, finalize(outcome.value, outcome.call_id))
