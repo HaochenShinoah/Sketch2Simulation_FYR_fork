@@ -15,8 +15,10 @@ its deadline; the chain stops at the first exit code that is not zero. The stage
 this order:
 
   checks   freeze_check.txt and answer_check.txt, with the workbook's own check
-           (python -m sketch2sim.optim.settings check WORKBOOK); a failed check starts no
-           stage
+           (python -m sketch2sim.optim.settings check WORKBOOK), then B-S1's loader on
+           the answer sheet (python -m sketch2sim.optim.spec_loop.answers check ANSWERS;
+           amendment 26, 26.8) with what is left of the stage's deadline; a failed
+           check starts no stage
   fork     python -m sketch2sim.optim.spec_loop ... --stage fork [--account LABEL]; with
            --fork-from the folder is copied into <run folder>/fork/ instead (status line
            "copied")
@@ -185,8 +187,10 @@ workbook's in the one section above the table "Development cases" whose heading 
 --case as a word, the other files' anywhere above that table. A development case:
 drawing.json beside the source sheet must hold the drawing's SHA-256 under "images" and
 the source sheet's under "source_sheet", "sha256". answer_check.txt: checks 1 to 8 of
-ANSWERS_FORMAT.md; the rule of a DEFAULT row is "defaults.csv row <id>" or
-"step_defaults.csv row <id>" (an id of such a table under sketch2sim), or
+ANSWERS_FORMAT.md, and each problem of B-S1's loader as "format (loader): <code>,
+<where>" (its code and its place only, never a value of the sheet); the rule of a
+DEFAULT row is "defaults.csv row <id>" or "step_defaults.csv row <id>" (an id of such a
+table under sketch2sim), or
 "<module>.<function>" (a function of a module under sketch2sim/optim).
 
 Files written into the run folder:
@@ -200,12 +204,12 @@ Files written into the run folder:
   freeze_check.txt         one line per file, "<name>: sha256 <hex>: <where found>"; the
                            page read, the commit, git status, the machine, the HYSYS build;
                            "result: pass" or "result: FAILED"
-  answer_check.txt         checks 1 to 8 of ANSWERS_FORMAT.md
+  answer_check.txt         checks 1 to 8 of ANSWERS_FORMAT.md, and B-S1's loader (26.8)
   status.jsonl             one line per stage: stage, start, end, exit_code, deadline_s,
                            timed_out, run_id (the newest run-id folder the stage made under
                            <stage>/, or null), mode ("run" or "copied"), and the exit code of
-                           a second child (reviewer_exit, open_book_audit_exit) where there
-                           is one
+                           a second child (loader_exit, reviewer_exit, open_book_audit_exit)
+                           where there is one
   run_case_log.jsonl       the census before and after each HYSYS stage, every process the
                            chain ended (id and start time) and every new one it did not end,
                            with the reason, the deadline rule of each stage, the source
@@ -237,9 +241,9 @@ Files written into the run folder:
   use_beside_limits.json   each child's minutes beside its cap (amendment 23, 23.1, point 6;
                            rule 24), written on every end, a stop included: a list of
                            {"what", "use", "limit", "unit": "min", "given"}, one entry per
-                           line of status.jsonl ("what" its stage), the reviewer and the
-                           open-book audit after their stage's entry where they ran, and
-                           last "chain" (with --search-only "chain_search_only"): the
+                           line of status.jsonl ("what" its stage), the loader, the reviewer
+                           and the open-book audit after their stage's entry where they ran,
+                           and last "chain" (with --search-only "chain_search_only"): the
                            command's minutes beside --deadline-min. "use" is the child's
                            minutes from its start to its end (to 0.01 min); "limit" the cap
                            it had (null for a copied fork); "given" the deadline it got,
@@ -467,6 +471,13 @@ RUN_SEARCH_EXITS = {
     11: "not_of_record",
 }
 PLAIN_BASE_EXITS = {2: "refused", 7: "base_refused"}
+LOADER_MODULE = "sketch2sim.optim.spec_loop.answers"
+LOADER_REFUSED = 3
+"""B-S1's check of an answer sheet (amendment 26, 26.8, item 7): ``python -m LOADER_MODULE
+check PATH`` loads the sheet with B-S1's loader and the path alone; exit 0 when it loads,
+LOADER_REFUSED when it does not, with one JSON line {"code", "where"} per problem on its
+output and never a value of the sheet. Any other end is a failed check of its own."""
+LOADER_LABEL = "format (loader)"
 SETTINGS_EXITS = {2: "workbook_refused", 3: "blank_rows", 4: "run_folder"}
 EXIT_NAMES = {
     "checks": SETTINGS_EXITS,
@@ -481,6 +492,7 @@ EXIT_NAMES = {
 }
 CHILD_MODULE = {
     "checks": "sketch2sim/optim/settings/__main__.py",
+    "loader": "sketch2sim/optim/spec_loop/answers.py",
     "fork": "sketch2sim/optim/spec_loop/__main__.py",
     "basis": "sketch2sim/optim/agents/basis_agent.py",
     "d0": "sketch2sim/optim/spec_loop/__main__.py",
@@ -1942,6 +1954,8 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
     reactions = ["--reactions", str(args.reactions)] if args.reactions is not None else []
     if child == "checks":
         return [python, "-m", "sketch2sim.optim.settings", "check", str(args.workbook)]
+    if child == "loader":
+        return [python, "-m", LOADER_MODULE, "check", str(args.answers)]
     if child in ("fork", "d0", "loop"):
         command = [
             python, "-m", "sketch2sim.optim.spec_loop",
@@ -2238,7 +2252,8 @@ class Chain:
         self.later_uses.clear()
 
     def later_use(self, what: str, result: ChildResult) -> None:
-        """The entry of a second child of a stage (the reviewer, the open-book audit)."""
+        """The entry of a second child of a stage (the loader, the reviewer, the open-book
+        audit)."""
         cap_s, given_s = self.limits.get(what, (None, None))
         self.later_uses.append(use_entry(what, result.started, result.ended, cap_s, given_s))
 
@@ -2406,6 +2421,27 @@ class Chain:
         attempt_uses = _json(self.folder / KEPT_AS[USE_FILE])
         self.attempt_uses = list(attempt_uses) if isinstance(attempt_uses, list) else []
         self.log("search_only", {"attempt_exit_codes": dict(self.codes), "kept": kept})
+
+    def loader(self, deadline_s: float) -> tuple[bool, int | None, list[str]]:
+        """Stage checks' second child (amendment 26, 26.8): B-S1's loader on the answer
+        sheet, with what is left of the deadline of checks. Whether the sheet loads, the
+        child's exit code (None when it did not start) and the problems for
+        answer_check.txt."""
+        cap_s = self.limits.get("checks", (STAGE_CAP_MIN["checks"] * 60.0, 0.0))[0]
+        given_s = max(deadline_s, 0.0)
+        self.limits["loader"] = (cap_s, given_s)
+        self.log("stage_deadline", {"stage": "loader", "deadline_s": given_s, "rule": "what is left of the deadline of checks (amendment 26, 26.8)"})
+        if given_s <= 0:
+            self.log("child_not_started", {"stage": "loader", "reason": "no time left"})
+            return False, None, [f"{LOADER_LABEL}: not run, no time was left of the deadline of checks"]
+        try:
+            result = self.child("loader", given_s, False)
+        except ChainError as error:
+            self.log("child_not_started", {"stage": "loader", "reason": str(error)})
+            return False, None, [f"{LOADER_LABEL}: not run ({error})"]
+        self.later_use("loader", result)
+        loads, lines = loader_outcome(result, self.folder / "stage_loader.out.txt")
+        return loads, result.exit_code, lines
 
     def reviewer(self) -> int | None:
         """The reviewer after the checker, with what is left (up to 15 minutes); skipped
@@ -2591,9 +2627,45 @@ def chain_error_location(error: BaseException) -> str:
     return f"{_relative(frames[-1].filename)}:{frames[-1].lineno}" if frames else RUN_CASE
 
 
+def loader_problems(path: Path) -> list[tuple[str, str]]:
+    """The problems that B-S1's loader printed: each line of its output that is a JSON
+    object with a text "code" and a text "where", those two only (never another key, so
+    never a value of the sheet)."""
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    found = []
+    for line in lines:
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(item, dict) and isinstance(item.get("code"), str) and isinstance(item.get("where"), str):
+            found.append((item["code"], item["where"]))
+    return found
+
+
+def loader_outcome(result: ChildResult, out_path: Path) -> tuple[bool, list[str]]:
+    """Whether B-S1's loader passed the sheet, and the problems for answer_check.txt: exit
+    0 loads; LOADER_REFUSED names each problem "format (loader): <code>, <where>"; any
+    other end is one problem of its own."""
+    if result.timed_out:
+        return False, [f"{LOADER_LABEL}: the check did not end within its deadline"]
+    if result.exit_code == 0:
+        return True, []
+    if result.exit_code == LOADER_REFUSED:
+        found = loader_problems(out_path)
+        if not found:
+            return False, [f"{LOADER_LABEL}: the loader refuses the sheet and names no problem"]
+        return False, [f"{LOADER_LABEL}: {code}, {where}" for code, where in found]
+    return False, [f"{LOADER_LABEL}: the check ended with exit {result.exit_code}, neither 0 nor {LOADER_REFUSED}"]
+
+
 def run_checks(args: argparse.Namespace, chain: Chain, hooks: Hooks | None) -> tuple[bool, Mapping[str, Any]]:
     """Stage checks: freeze_check.txt and answer_check.txt; returns whether both passed,
-    and the source sheet."""
+    and the source sheet. Its children: the workbook's check, then B-S1's loader on the
+    answer sheet with what is left of the stage's deadline (amendment 26, 26.8)."""
     folder = args.run_folder
     frozen_ok, freeze_lines = freeze_check(args, hooks)
     write_text(folder / "freeze_check.txt", "\n".join(freeze_lines) + "\n")
@@ -2602,20 +2674,24 @@ def run_checks(args: argparse.Namespace, chain: Chain, hooks: Hooks | None) -> t
     problems = answer_problems(sheet, source, sha256_file(args.source_sheet), args.case)
     deadline_s, rule = chain.stage_deadline_s("checks")
     chain.log("stage_deadline", {"stage": "checks", "deadline_s": deadline_s, "rule": rule})
+    began = time.monotonic()
     workbook = None
     if deadline_s > 0:
         try:
             workbook = chain.child("checks", deadline_s, False)
         except ChainError as error:
             chain.log("child_not_started", {"stage": "checks", "reason": str(error)})
-    chain.status("checks", workbook)
+    sheet_loads, loader_exit, loader_lines = chain.loader(deadline_s - (time.monotonic() - began))
+    chain.status("checks", workbook, loader_exit=loader_exit)
     loads = workbook is not None and workbook.exit_code == 0
     if not loads:
         problems.append("check 7: the settings workbook does not load (its check command's exit code is not 0, or no time was left)")
+    problems.extend(loader_lines)
     answer_lines = [
         f"answer check (ANSWERS_FORMAT.md, checks 1 to 8), {utc()}",
         f"answer sheet sha256 {sha256_file(args.answers)}; source sheet sha256 {sha256_file(args.source_sheet)}",
         f"check 7, the workbook loads: {'yes' if loads else 'NO'}",
+        f"B-S1's loader, the answer sheet loads: {'yes' if sheet_loads else 'NO'}",
         *(f"problem: {p}" for p in problems),
         f"result: {'pass' if not problems else 'FAILED'}",
     ]
