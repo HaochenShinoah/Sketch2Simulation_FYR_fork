@@ -34,6 +34,20 @@ from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
 
 rs = h.launcher()  # the whole file skips where the tree has no A-S2's cost_engine.py (D3)
 
+
+@pytest.fixture(autouse=True)
+def bench_costing_registered():
+    """Each test of this process starts with the bench costing registered, the state that the
+    whole suite gives it (its collection imports `metrics_engine` through other files) and the
+    order that `tools/bench/run_search_strict.py` keeps before the launcher runs. E1's search
+    label comes from the costing registered in the process (amendment 19, 19.3, D2), and F2's
+    report imports `scenario_run`, which imports `metrics_engine` and registers it. Without
+    this, the first engine run of a process that ran this file alone took its label before the
+    registration and F2's check after it, and ended with exit 9 (A-S1's test window of 3 Dec,
+    night build 6). A fixture, not an import: `a_s1_fresh_run.py` imports `Case` from this file
+    in a fresh interpreter, whose tests need the launcher's own state at the start."""
+    from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
+
 OBJECTIVES = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 HELD = ("purge", "H2_to_tol_fresh", "T101_rec", "T101_P", "R101_V1", "R101_V2")
 """Held at initial in most runs (empty opposed_by): the search moves H101_Tout and
