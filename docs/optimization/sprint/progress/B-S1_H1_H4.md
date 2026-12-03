@@ -6,11 +6,11 @@ A helper session of B-S1 on machine B. It takes H1 and H4 of `B-S1.md`, section 
 
 Nothing for Haochen to decide from this session (his message of 3 Dec, about 02:35 UTC, item 4). Two points to know:
 - Item 8 of amendment 24, 24.2 (row 24.2-8, `77ddf80`) rests on a ruling made under his night word (24.9, item 1). If he takes 24.2 back, the code and the tests of row 24.2-8 go back before any run of record. 26.7 (way (a)) is also such a ruling, and it keeps row 24.2-8's test (ii) as written.
-- Item 7 of amendment 26, 26.8, this session's task now, rests on 26.8, also a ruling under his night word (26.10, item 1). If he takes 26.8 back, its command and its tests go back before any run of record.
+- Item 7 of amendment 26, 26.8 (this session's patch, which B-S1 applies as the file's owner) rests on 26.8, also a ruling under his night word (26.10, item 1). If he takes 26.8 back, its command and its tests go back before any run of record.
 
-## Request to the advising session (04:11 UTC, Thu 3 Dec)
+## Request to the advising session (04:11 UTC, Thu 3 Dec): lapses with B-S1's commit
 
-Written here by Haochen's message of about 02:35 UTC, item 1.
+Written here by Haochen's message of about 02:35 UTC, item 1. **B-S1 answered at 04:27 UTC:** it applies this session's patch itself, as the file's owner, and this request lapses once that commit is in (section "Decisions received"). Nothing is asked of the advising session unless that commit does not come.
 
 1. **The files of the task that B-S1 gave this session at about 04:00 UTC**: amendment 26, 26.8, item 7, the command that checks an answer sheet, pushed by Fri 4 Dec, 08:00 (section "Decisions received").
    - B-S1's message gives this session:
@@ -23,15 +23,15 @@ Written here by Haochen's message of about 02:35 UTC, item 1.
      - `answers.py`, for the command `check` and the functions that it alone calls, added after the loader. `load_answers`, `check_answers`, `raise_problems`, `ERRORS` and the problem pairs stay as their callers get them now;
      - the new test file `tests/optim/test_spec_loop_answers_check.py`.
    - Or say that B-S1 applies this session's patch as the file's owner. B-S1 has the same question (this session's message of about 04:00 UTC; section "Questions for B-S1").
-   - Meanwhile this session has written the command and its tests outside the repository, where they pass (section "State"). They go in as soon as the files are entered.
+   - This session handed B-S1 the patch at 04:32 UTC (section "State"). It edits neither file.
 
 The request of 3 Dec, 03:13 UTC (24.2, item 8 (ii): the stop of a mixer with a second inlet on the way) is answered: 26.7 rules way (a), and test (ii) of row 24.2-8 stays as written (section "Decisions received").
 
 ## Questions for B-S1
 
-One open (task 26.8-7):
+None open.
 
-- **Start on B-S1's word, or wait for `RULES.md`?** Asked by message at about 04:00 UTC, before any edit of `answers.py`: (a) this session starts now on B-S1's word as the file's owner, and B-S1 has the files entered; or (b) B-S1 names the files in `B-S1.md`, as for H10 (`6dc82c8`), and this session waits for the advising session to enter them (22.8, item 4). No answer yet. Until one comes, this session keeps to (b) and edits neither file (the request at the top).
+- **Start on B-S1's word, or wait for `RULES.md`?** (task 26.8-7; asked by message at about 04:00 UTC, before any edit of `answers.py`): (a) this session starts now on B-S1's word as the file's owner, and B-S1 has the files entered; or (b) B-S1 names the files in `B-S1.md`, as for H10 (`6dc82c8`), and this session waits for the advising session to enter them (22.8, item 4). **Answered** at 04:27 UTC, a third way: B-S1 applies this session's patch itself, as the file's owner (section "Decisions received").
 
 Answered earlier: B-S1 answered H5's four points yes (row H5 lists them). H4's two questions were about B-S1's own files (`free_rounds.py` and the stage), which this session does not edit. B-S1 answered both in `aaba2ea` (22:49 UTC; its message of 22:50 UTC):
 
@@ -43,7 +43,7 @@ Answered earlier: B-S1 answered H5's four points yes (row H5 lists them). H4's t
 - From 6fb0890, the records name `<Member>.SetValue` and `ComponentMolarFraction.SetValues`, access `call`. The registry verifies these.
 - The test `test_the_real_seed_under_the_callers_hold_writes_through_verified_members` shows this on an integrated tree. It passes with 0172814 and fails with a411009.
 
-## State (04:23 UTC, Thu 3 Dec)
+## State (04:32 UTC, Thu 3 Dec)
 
 - H1: done (row H1, `77a371f`).
 - H4: done (row H4, `b66c31b`). Both of its questions are answered (B-S1's `aaba2ea`; section "Questions for B-S1").
@@ -52,12 +52,16 @@ Answered earlier: B-S1 answered H5's four points yes (row H5 lists them). H4's t
 - H7b: done (row H7b, `3e87af0`): the chain folder of the `record_check` tests is written by stage `d0`'s own functions at `dd9d194`.
 - H10 (amendment 22, 22.4, item 5, and 22.8, items 4 and 9; `B-S1.md`, section H10, at `cbd074b`): started at about 00:01 UTC on B-S1's message, after `RULES.md`, section 4, named its file at `4521c93` of `sprint/dec7`. Its file: `tests/optim/test_spec_loop_r38_end_reserve.py` (new). Part 1, the stand-in test of `END_RESERVE_S`: done (row H10, `39dc29d`). It passes since B-S1's `85f285d` (`END_RESERVE_S` 480 s, `EXPORT_MEASURED_S` 0.311 s; pushed 00:18:07 UTC). Part 2, R38 (wanted by Fri 4 Dec, 10:00): cases (a) and (b) in `2bdc7ae`; case (c) in `a9aed50`, after B-S1 chose option (A) and made it in `41fb06a` (row H10b). Case (c) failed on the code before `41fb06a` and passes on it. It fails with the ends check (`reflux_fold.py:413`) taken out of an in-memory copy of it. H10 is done (B-S1's message of 00:36 UTC).
 - Item 8 of amendment 24, 24.2 (B-S1's word of 3 Dec, about 03:00 UTC): done in this commit (row 24.2-8). A mixer with one inlet and one outlet passes on the way of a folded return: `reflux_fold.py`, with the rule's version 2, and four stand-in tests in `tests/optim/test_spec_loop_reflux_fold.py`. Fact 3 is answered in section "Fact 3". The stop of test (ii): 26.7 rules way (a), and the test stays as written (section "Decisions received").
-- Item 7 of amendment 26, 26.8 (B-S1's message of about 04:00 UTC): the command `python -m sketch2sim.optim.spec_loop.answers check PATH`, due Fri 4 Dec, 08:00. Held before its first edit: `RULES.md`, section 4, names no file of it for a helper (the request at the top). The command and its 39 stand-in tests are written outside the repository, on a scratch copy of the package at `77702a8`. There, on the loader as it stands, every test failed except the two that check what does not change (04:17:38 UTC, with 37 of the 39 written). With the command all 39 pass, and each of 11 mutants of the command fails at least one of them. No file of the repository is changed for the task yet. Once the files are entered, the failing run is made again in this folder, with its time, before the change.
+- Item 7 of amendment 26, 26.8 (B-S1's message of about 04:00 UTC): the command `python -m sketch2sim.optim.spec_loop.answers check PATH`, due Fri 4 Dec, 08:00. B-S1 applies it itself, as the file's owner (its message of 04:27 UTC), so this session edits neither file.
+  - The patch went to B-S1 by message at 04:32 UTC: `answers_check_26.8-7.patch`, SHA-256 `e5e9b77d8efd27d8a1c2e832aa4b650f5c462e195a4ef2a9e601f9e90e6a7583`. It is in a folder of this session's scratchpad, outside the repository, beside `EVIDENCE.txt` and `mutants.txt`; the message gives the path.
+  - Its base is `7d7cfd6`, where `git apply --check` is clean. `answers.py` goes from blob `e55c015` (unchanged since `d8f044f`) to `f7cfd82`; the new test file `tests/optim/test_spec_loop_answers_check.py` is blob `ef292ab` (14 test functions, 39 cases).
+  - Evidence, in a fresh export of `7d7cfd6`'s files with no marker standing: on the loader as it stands, 37 of the 39 tests failed, and the 2 that check what does not change passed (04:29:28 to 04:29:34 UTC). With the command all 39 passed (04:29:34 to 04:29:37). Each of 11 mutants of the command failed at least one test (04:29:38 to 04:30:19). Ruff is clean, and P-S1's token list has no hit in the 417 added lines. An earlier draft of 37 tests had given 35 failed, 2 passed at 04:17:38.
+  - Not run by this session: the selection, which needs the change in this folder.
 - Amendments 21, 21A, 21B, 22, 23, 24, 25, 26 and 27: read at the head of `sprint/dec7` as each came (`cbbfdaa`, `987666a`, `ea83504`, `5a671df`, `10beff7` (the head that held 24, which `d28e8b4` wrote), `17245ba`, `aa07184` (the head that held 26, which `daa0637` wrote), then `d066f1d`).
 - Timer (Haochen's message of about 02:35 UTC, item 2): at minutes 13 and 43 of each hour, for as long as this session runs, and at each step boundary: `git fetch`, then the end of `AMENDMENTS.md` on `origin/sprint/dec7`.
 - Tests: no pytest on machine B while any file `logs\notes_B\HYSYS_IN_USE_*.md` exists (B-S1's rule 9, since its message of 2 Dec, 23:25 UTC: amendment 22, 22.7, item 1, applied to machine B). A commit made while a marker stands stays local; its tests run once the marker is gone, and then it is pushed. None stood at any pytest run of row 24.2-8 (03:07 to 03:12 UTC).
-- Next action: task 26.8-7, once `RULES.md`, section 4, names the files (or B-S1 says it applies the patch): the failing tests first in this folder, with the time, then the command, the checks, a commit by path and a message to B-S1. The timer goes on.
-- Waits on: the entry of task 26.8-7's files in `RULES.md`, section 4 (the request at the top), or B-S1's answer to the question in section "Questions for B-S1".
+- Next action: none for task 26.8-7 unless B-S1 asks. B-S1 reads the patch whole, runs the new tests in this folder failing first and then with the command, runs the selection and commits by path under its own name. After that commit, this session adds row 26.8-7 to "Done" and takes the request at the top away. The timer goes on.
+- Waits on: B-S1's commit of the patch.
 
 ## Fact 3: what the fold's trace asks of a unit on the way (amendment 24, 24.2)
 
@@ -201,6 +205,11 @@ A mixer with a second inlet on the way is therefore no way at all. On the stand-
   - 27.3: R28 ruled: the range of a column's stage count stays 10 to 100, a stated limit (limit 23). Item 6 adds one sentence on `stage_count` to `ANSWERS_FORMAT.md` and asks no change of the loader. Item 7 is B-S2's.
   - 27.4: rows P12b and P12, A-S2's.
   - 27.5 and 27.6: Haochen's list and the advising session's own pages.
+- **B-S1's message of 3 Dec, 04:27 UTC** (its answer to this session's question of about 04:00 UTC on task 26.8-7): received. B-S1 applies this session's patch itself, as the file's owner. The request to the advising session lapses once that commit is in.
+  - Asked: one patch, as `git apply` takes it, covering the command in `answers.py` and the new test file. It goes in a folder of this session's outside the repository. That folder is not the session group's shared notes folder, which is the advising session's scratch folder under `RULES.md`, rule 15, and B-S1 reads no file there.
+  - Then, by message: the folder's full path, the patch's name and SHA-256, its base, and one line of evidence (the failing-first run, and the 11 mutants with the test that kills each). Until then this session edits neither file.
+  - B-S1 then reads the patch whole, runs the new test file in this folder against the loader as it stands and then with the command, runs the selection, and commits by path under its own name, naming this session and its evidence.
+  - Done: the message of 04:32 UTC (section "State").
 
 ## Budgets and caps (amendment 21, 21.3, point 1)
 
