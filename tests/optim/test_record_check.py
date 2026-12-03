@@ -1078,6 +1078,30 @@ def test_the_bayesian_phase_after_an_incomplete_backbone_is_named(tmp_path):
     assert "search.json's densify_after_unresolved_backbone is not a record of runs" in details(result, 7)
 
 
+def test_item_7_prints_each_backbone_run_from_search_json_or_says_the_key_is_missing(tmp_path):
+    """The advising session's ruling of 3 Dec, 02:51: item 7 prints search.json's key
+    ``backbone_runs`` when it is there and says so when it is not (the records before the
+    key lack it); no status changes by it. Failing first: record_check printed no such line."""
+    assert rc.BACKBONE_RUNS_KEY == "backbone_runs"
+    record = Record(tmp_path)
+    runs = [
+        {"backbone_run": 1, "name": "SYNTHETIC A", "reason": "allowance_spent", "objective_calls": 30, "n": 7, "model_steps": 15},
+        {"backbone_run": 2, "name": "SYNTHETIC B", "reason": "solver_finished", "objective_calls": 12, "n": 7, "model_steps": 0},
+    ]
+    record.edit("search/" + "s" * 64 + "/search.json", lambda d: d.update({rc.BACKBONE_RUNS_KEY: runs}))
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        "backbone runs (search.json's backbone_runs): run 1 (SYNTHETIC A) ended on allowance_spent after 30 calls, "
+        "n 7, 15 model steps; run 2 (SYNTHETIC B) ended on solver_finished after 12 calls, n 7, 0 model steps"
+    ) in details(result, 7)
+    record.edit("search/" + "s" * 64 + "/search.json", lambda d: d.update({rc.BACKBONE_RUNS_KEY: []}))
+    assert "backbone runs (search.json's backbone_runs): none ran" in details(record.check(), 7)
+    plain = Record(tmp_path / "plain").check()
+    assert "backbone runs: search.json has no key backbone_runs (a record written before the key)" in details(plain, 7)
+    assert statuses(plain)[7] == "pass"
+
+
 def test_item_7_prints_the_use_beside_limits_on_one_line(tmp_path):
     """Amendment 23, 23.8, A-S1, item 5 (R41): item 7 prints paper_summary.json's key
     ``use_beside_limits`` on one line, whether item 7 passes or fails; a summary without the

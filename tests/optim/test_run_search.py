@@ -13,6 +13,7 @@ version set and three SYNTHETIC objectives from the fake's duties) and ``FrameSt
 from __future__ import annotations
 
 import dataclasses
+import functools
 import hashlib
 import inspect
 import itertools
@@ -2553,6 +2554,58 @@ def test_f1s_own_limit_follows_the_restart_limit(tmp_path, monkeypatch):
         pytest.approx(60.0 * (60.0 + overrun + rs.WATCH_TAIL_MIN)),
         pytest.approx(60.0 * (rs.WATCH_F1_MIN + overrun)),
     ], arms
+
+
+def test_backbone_runs_gives_each_runs_report_with_n_and_its_model_steps():
+    """The advising session's ruling of 3 Dec, 02:51 (A-S1's proposal under R45): the key
+    ``backbone_runs`` of search.json holds each backbone run's report as the engine gives it,
+    with ``n`` (the variables the run searched: its first point in unit coordinates, else
+    its selected start) and ``model_steps`` = max(0, objective_calls - (2n + 1)), in a form
+    that search.json takes (no numpy scalar, no non-finite number). Failing first: the
+    launcher had no such function."""
+    import numpy as np
+
+    events = [
+        {"densify": "no converged centre"},
+        {"backbone_run": 1, "name": "A", "objective_calls": 30, "first_unit": [0.1] * 7, "selected_start_unit": [0.2] * 7},
+        {"backbone_run": 2, "name": "B", "objective_calls": 9, "first_unit": None, "selected_start_unit": [0.5] * 3},
+        {"subproblem": 1, "drift_check": 40},
+        {"backbone_run": 3, "name": "C", "objective_calls": 0, "first_unit": None, "selected_start_unit": None},
+        {"backbone_run": 4, "name": "D", "objective_calls": np.int64(16), "first_unit": [np.float64(0.25)] * 7,
+         "caps": {"capex": float("inf")}},
+    ]
+    runs = rs.backbone_runs(events)
+    assert [(r["backbone_run"], r["n"], r["model_steps"]) for r in runs] == [(1, 7, 15), (2, 3, 2), (3, None, None), (4, 7, 1)]
+    assert runs[0]["name"] == "A" and runs[0]["selected_start_unit"] == [0.2] * 7  # the report as given
+    assert runs[3]["objective_calls"] == 16 and runs[3]["caps"] == {"capex": "inf"}
+    assert json.loads(json.dumps(runs, allow_nan=False)) == runs  # as search.json takes it
+    assert rs.backbone_runs(None) == [] and rs.backbone_runs([{"densify": "x"}]) == []
+    assert rs.BACKBONE_RUNS_KEY == "backbone_runs"
+
+
+def test_an_engine_search_writes_its_backbone_runs_into_search_json(tmp_path, monkeypatch):
+    """The ruling of 3 Dec, 02:51: after an engine search returns, search.json holds the key
+    ``backbone_runs``, the same runs whose calls paper_summary.json's use beside limits gives
+    (R41); a list also when no backbone run ran. Failing first: search.json had no such key."""
+    real = rs.engine_search
+
+    @functools.wraps(real)  # the launcher reads the engine's keywords from its signature
+    def with_a_run(*args, **kwargs):
+        result = real(*args, **kwargs)
+        result.events.append({"backbone_run": 99, "name": "SYNTHETIC", "objective_calls": 4, "first_unit": [0.5, 0.5]})
+        return result
+
+    monkeypatch.setattr(rs, "engine_search", with_a_run)
+    case = Case(tmp_path, budget=12)
+    assert case.run(arm="engine") == 0, case.output
+    record = json.loads((case.search_dir() / "search.json").read_text(encoding="utf-8"))
+    runs = record[rs.BACKBONE_RUNS_KEY]
+    assert runs and runs[-1]["backbone_run"] == 99 and (runs[-1]["n"], runs[-1]["model_steps"]) == (2, 0)
+    for run in runs:
+        steps = None if run["n"] is None else max(0, run["objective_calls"] - (2 * run["n"] + 1))
+        assert run["model_steps"] == steps, run
+    use = {e["what"]: e["use"] for e in case.summary()[paper_log.USE_KEY]}
+    assert [use[f"backbone run {r['backbone_run']}: calls"] for r in runs] == [r["objective_calls"] for r in runs]
 
 
 def test_use_beside_limits_gives_each_use_beside_its_limit():
