@@ -99,6 +99,33 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**09:26 UTC, Thu 3 Dec: THE REPEAT OF P31-1 FROM `11c0149` IS REVIEWED AND READY (the advising session's message of 09:18, point 2). NOTHING STOPS IT. It runs only on the advising session's line, after A-S2's evaluation and before the seat is written free. The package write's record gets a plain-words field (its message of 09:25, RULED); that work is local until the line that the build of Thu 20:00 is made.**
+- **The driver** `tools/hysys_probes/hysys_r_s1_probe31_long_order.py` is byte-identical at `71ad002` (P31-1), at `11c0149` and at R-S1's head (SHA-256 `016b798e...`).
+- **What changed on its path since P31-1** (`6fb0890` to `11c0149`, read in the diffs):
+  - `reaction_step.py` (`a6fdd26`): `_Steps.release` marks the hold given up before the block's release. This matters only when a release raises.
+  - `recycle_step.py` (`1865ab2`): mode `close` writes the row RECYCLE-CAP-DEFAULT (30) only when the call gives no cap. The driver gives every close the cap 50 and sensitivity 1, and `check_params` keeps 50 inside RECYCLE-CAP-MIN and RECYCLE-CAP-MAX (10 to 50).
+  - `step_defaults.csv` (`1865ab2`): BED-TRIALS 10 to 30, BED-TRIALS-MAX 20 to 60, BED-PASSES-MAX 4 to 12, and the new row RECYCLE-CAP-DEFAULT.
+    - The bed search `_search` reads the budget only as its stop (`while used < budget`). P31-1's beds needed at most 10 trials (bed 2 of part 6 met on its 10th), so parts 2 and 6 take the same path.
+    - Part 9 gives no pass cap, so its cap is now 12, not 4. P31-1 settled in its fourth pass, and the part's pass test reads `met`, the column and the Recycles, not the count of passes.
+  - `hysys/session.py`: three new keyword parameters. Their defaults keep the old behaviour (3 restarts, no wait), and the driver calls `HysysSession(log=log)`.
+  - The registry `hysys_com_facts.json`: 678 entries became 723, and none was removed. All 124 labels that P31-1's block called (2366 calls) are `verified` at `11c0149`; the driver's minimal block accepts `verified` or `recorded`.
+  - `design_basis.py`, `hysys/processes.py` and `hysys/__init__.py` are unchanged.
+- **Expected:** the same numbers as P31-1, with part 9 settling again in its fourth pass (now of 12). A difference is a finding and is recorded as it is.
+- **Inputs, P31-1's own:**
+  - P3-3's D0 case (SRK, `27128a14...`); its folder equals its list `2fbecbda...`;
+  - the bench manifest `90383d70...`, the build's file and equal to P31-1's;
+  - the build's `reactions.json` `a48658bd...` (P31-1 read a scratch copy with the same SHA-256);
+  - the two references (P9R's `probe26_record.json` and P7's `1_reaction.json`).
+  - Only the build differs, and `--deadline-min` is 15 in place of 30, so that the seat stays bounded (P31-1 took 2 min 35 s).
+- **Ready:** the one-line command and its preflight (scratch `p31r_commands.txt` and `preflight_p31r.py`). The preflight gates the run; tested at 09:25:48, all its checks held, and no marker stood at that moment.
+  - After the run: the comparison with P31-1 (scratch `compare_p31.py`), the folder's SHA-256 list beside this note, rows in "Tries" and "HYSYS runs", a proposed PARTS line, and one line to the advising session at each end.
+- **The package write's record (RULED, 09:25; it goes into the next amendment).** R-S1 makes the change in `completion_exec.py`'s `BasisChange`.
+  - Additive only: `writes['package']` keeps its raw text, and a new field beside it says in plain words what happened: the package was already set, HYSYS refused the write of the same name, and the read-back equals the choice.
+  - No reader of the record changes. The note will name the readers of `d0_record.json` that were checked (`acceptance.d0_reads`, the checker, stage loop's reads).
+  - A failing test comes first, on the stand-in. Tests run only when no marker stands and the advising session has written that the seat is free.
+  - Not pushed before the advising session's line that the build of Thu 20:00 is made. Due for the build of Fri 4 Dec, 18:00, behind R-S1's tasks due Fri 12:00.
+  - Writing the package every time stays (decision 15 (5)).
+
 **09:19 UTC, Thu 3 Dec: AMENDMENT 39 (`3ecf4b7`) READ. 39.1, ITEM 4 IS ANSWERED HERE. NO CODE WAS CHANGED, AS ASKED.**
 - **The question:** in the D0 records of Wednesday and today, `basis_change.writes.package` holds a COM error text, while `package_before`, `package_written` and `package_after` all read Peng-Robinson.
 - **Yes, it is the write of a package that is already set.**
@@ -737,6 +764,12 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's messages of 09:18 and 09:25 UTC, Thu 3 Dec** (their rulings go into the next amendment):
+  - (1) 09:18, point 1: NG2 needs no Friday seat from R-S1; this is taken into tonight's choice of 38.4.
+  - (2) 09:18, point 2: the repeat of P31-1 from a build: yes, today, from `11c0149` as `C:\work\wt_r-s1_runs` stands. It runs on the advising session's line after A-S2's evaluation, before it writes that the seat is free. If R-S1's review of the driver against `11c0149` is not done by then, R-S1 says so and the run moves to another free moment; it is not needed for NG2. Done: the review, in the RESUME block of 09:26.
+  - (3) 09:18, point 3: R-S1's point on the M2 check (three files differed from their pins before the sprint) is noted for the advising session's own run of the four test files at the sprint's base (39.2, item 4).
+  - (4) 09:25, RULED: the package write's record gets a field in plain words, made by R-S1: additive, with a failing test first, not pushed before the line that the build of Thu 20:00 is made, and due for the build of Fri 4 Dec, 18:00. The RESUME block of 09:26 holds it.
+  - (5) 09:25: A-S2 holds the seat now. The repeat of P31-1 follows on the advising session's line.
 - **Amendment 39** (`3ecf4b7` on `sprint/dec7`; with the advising session's message of 09:15; read again at 09:18 UTC, Thu 3 Dec, from `origin/sprint/dec7` at `3ecf4b7`):
   - (1) 39.1, items 1 to 3: R-S1's three tries of 08:55 to 09:02 were checked from the files. Their lines are in `PARTS.md`, rows P2, P3 and P7. The rehearsal of 30.3, item 7, is done for part (b). No status changes: NG1 (b) is read from the rerun from the gate build, and NG2 on Fri 4 Dec, 12:00.
   - (2) 39.1, item 4: one question on `basis_change.writes.package`, with no code change for it before the gate. Answered in the RESUME block of 09:19.
