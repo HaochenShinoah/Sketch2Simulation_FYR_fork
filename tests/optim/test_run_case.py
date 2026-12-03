@@ -115,7 +115,7 @@ def test_a_development_run_goes_through_its_stages_in_order(tmp_path):
     assert setup.main() == 0
     assert [line["stage"] for line in setup.status()] == DEVELOPMENT
     assert all(line["exit_code"] == 0 for line in setup.status())
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "fork", "basis", "d0", "loop", "accept", "reviewer", "export", "dry_run", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "fork", "basis", "d0", "loop", "accept", "reviewer", "export", "dry_run", "audit"]
     assert setup.json("level.json")["level"] == "L2"
 
 
@@ -293,7 +293,7 @@ def test_a_stage_with_no_time_left_is_not_started(tmp_path, monkeypatch):
     setup = Setup(tmp_path)
     setup.hooks.after_child = lambda child: clock.update(left_s=10.0) if child == "checks" else None
     assert setup.main() == run_case.EXIT["stopped"]
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "audit"]
     fork = next(line for line in setup.status() if line["stage"] == "fork")
     assert fork["exit_code"] is None and fork["deadline_s"] == 0.0
     assert setup.json("stop_record_public.json") == {"stage": "fork", "error_class": "deadline", "code_file": "tools/sprint/run_case.py", "line": None}
@@ -382,7 +382,7 @@ def test_basis_and_the_reviewer_get_the_client_limit_from_the_harness_pin(tmp_pa
     assert setup.main("--agents", "on", "--live-llm", "--stop-after", "search") == 0
     limits = {c["child"]: c["client_timeout_env"] for c in setup.children()}
     assert limits.pop("basis") == "432.0" and limits.pop("reviewer") == "123.0"
-    assert set(limits) == {"checks", "loader", "fork", "d0", "loop", "accept", "export", "dry_run", "search", "audit"}
+    assert set(limits) == {"checks", "loader_ask", "loader", "fork", "d0", "loop", "accept", "export", "dry_run", "search", "audit"}
     assert set(limits.values()) == {"3600"}
     assert asked == [(["basis"], 1800.0), (["reviewer"], 900.0)]  # each read within its stage's deadline
     logged = [(e["child"], e["agent"], e["value_s"]) for e in setup.log() if e["event"] == "client_timeout"]
@@ -395,7 +395,7 @@ def test_basis_is_not_started_when_its_pin_cannot_be_read(tmp_path):
 
     setup = Setup(tmp_path, pin_reader=pin)
     assert setup.main() == run_case.EXIT["stopped"]
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "fork", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "fork", "audit"]
     assert setup.json("stop_record_public.json") == {"stage": "basis", "error_class": "child_not_started", "code_file": "tools/sprint/run_case.py", "line": None}
     assert "ModuleNotFoundError" in setup.json("stop_record.json")["note"]
 
@@ -541,7 +541,7 @@ def test_only_the_live_children_get_the_live_switch(tmp_path, monkeypatch):
     live = Setup(tmp_path / "live")
     assert live.main("--agents", "on", "--live-llm", "--stop-after", "search") == 0
     assert {c["child"] for c in live.children() if c["live_env"] == "1"} == {"basis", "loop", "reviewer", "search"}
-    assert {c["child"] for c in live.children() if c["live_env"] is None} == {"checks", "loader", "fork", "d0", "accept", "export", "dry_run", "audit"}
+    assert {c["child"] for c in live.children() if c["live_env"] is None} == {"checks", "loader_ask", "loader", "fork", "d0", "accept", "export", "dry_run", "audit"}
 
 
 def test_with_agents_off_the_loop_and_the_search_run_without_the_live_switch(tmp_path):
@@ -1175,7 +1175,7 @@ def test_an_answer_that_repeats_a_comparison_value_fails_the_answer_check(tmp_pa
     assert setup.main() == run_case.EXIT["checks"]
     text = setup.text("answer_check.txt")
     assert "check 3" in text and "result: FAILED" in text
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "audit"]
 
 
 def test_a_product_purity_on_a_mass_basis_fails_check_6(tmp_path):
@@ -1282,7 +1282,7 @@ def test_the_chain_refuses_a_stage_basis_on_a_flow_before_any_stage(tmp_path):
     setup.case["answers"].write_text(json.dumps(sheet, indent=1), encoding="utf-8")
     helpers.reseal(setup.case)
     assert setup.main() == run_case.EXIT["checks"]
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "audit"]
     assert (
         "problem: check 6: values[0] (a5): a stage basis on a quantity other than stage_count or feed_stage"
         in setup.text("answer_check.txt")
@@ -1314,7 +1314,7 @@ def test_the_chain_checks_the_stage_basis_before_any_stage(tmp_path, basis, pass
         assert code == run_case.EXIT["checks"]
         assert "problem: check 6: columns[0].stages (a7): a stage basis outside the list" in text
         assert text.count("problem:") == 1
-        assert [c["child"] for c in setup.children()] == ["checks", "loader", "audit"]
+        assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "audit"]
 
 
 def test_a_default_row_needs_a_rule_of_the_code(tmp_path):
@@ -1773,7 +1773,7 @@ def test_the_census_ends_only_a_process_new_in_its_second_census(tmp_path):
     setup.table.start_hysys(555, started=42)  # runs before the chain: no HYSYS stage starts
     assert setup.main() == run_case.EXIT["hysys_start"]
     assert setup.json("stop_record_public.json")["error_class"] == "hysys_running"
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "audit"]
     assert setup.table.killed == []
 
 
@@ -1810,7 +1810,7 @@ def test_a_census_that_fails_before_a_stage_starts_nothing(tmp_path):
     setup.table.listing_fails = True
     assert setup.main() == run_case.EXIT["hysys_start"]
     assert setup.json("stop_record_public.json")["error_class"] == "census_failed"
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "audit"]
 
 
 def test_a_census_that_fails_after_a_stage_ends_nothing(tmp_path):
@@ -1949,7 +1949,7 @@ def test_a_marker_present_starts_no_hysys_stage(tmp_path):
     (setup.marker_dir / "HYSYS_IN_USE_other.md").write_text("in use", encoding="utf-8")
     assert setup.main() == run_case.EXIT["hysys_start"]
     assert setup.json("stop_record_public.json")["error_class"] == "marker_present"
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "audit"]
 
 
 def test_a_test_run_with_a_hash_mismatch_never_starts_a_stage(tmp_path):
@@ -1958,7 +1958,7 @@ def test_a_test_run_with_a_hash_mismatch_never_starts_a_stage(tmp_path):
     assert setup.main(kind="test") == run_case.EXIT["checks"]
     text = setup.text("freeze_check.txt")
     assert "NOT FOUND" in text and "result: FAILED" in text
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "audit"]
 
 
 def test_a_tests_drawing_and_workbook_must_be_in_the_section_of_its_case(tmp_path):
@@ -1983,7 +1983,7 @@ def test_a_development_run_with_a_changed_drawing_never_starts_a_stage(tmp_path)
     setup = Setup(tmp_path)
     setup.case["image"].write_bytes(b"\x89PNG another drawing")
     assert setup.main() == run_case.EXIT["checks"]
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "audit"]
 
 
 def test_a_development_case_needs_its_drawing_record(tmp_path):
@@ -2183,6 +2183,25 @@ def test_web_needs_its_case_part_and_the_case_part_needs_web(tmp_path, capsys):
     assert setup.main("--web", "--web-block-case", str(tmp_path / "no_such_part.txt"), agents=True) == run_case.EXIT["refused"]
     assert "refused: --web-block-case is not a file" in capsys.readouterr().err
     assert not setup.run.exists()
+
+
+@pytest.mark.parametrize("agents", [("--agents", "off"), ()])
+def test_web_is_refused_without_the_agents_before_any_stage(tmp_path, capsys, agents):
+    """Stage loop refuses --web without --agents on (B-S1's 41e88dd, row WEB: its web step is
+    the builder's plan and values calls); the chain refuses it at its free checks, before the
+    fork and before the reader of the two parts, and not hours later at stage loop. (Its other
+    refusal, --web outside stage loop, cannot be met: the chain gives --web to its loop child
+    only, which runs with --stage loop.)"""
+    setup = Setup(tmp_path)
+    part = str(setup.case_part())
+    assert setup.main("--web", "--web-block-case", part, *agents) == run_case.EXIT["refused"]
+    assert "refused: --web needs --agents on (the builder's plan and values calls)" in capsys.readouterr().err
+    assert not setup.run.exists()
+    assert setup.main("--web", "--web-block-case", part, agents=True) == 0
+    loop = setup.argv_of("loop")
+    assert loop[loop.index("--stage") + 1] == "loop"
+    assert loop[loop.index("--agents") + 1] == "on"
+    assert "--web" in loop
 
 
 @pytest.mark.parametrize(("lines", "line"), [
@@ -2392,7 +2411,7 @@ def test_stage_checks_runs_b_s1_s_loader_on_the_answer_sheet_after_the_workbook_
     gets the source sheet (item 10)."""
     setup = Setup(tmp_path)
     assert setup.main() == 0
-    assert [c["child"] for c in setup.children()][:3] == ["checks", "loader", "fork"]
+    assert [c["child"] for c in setup.children()][:4] == ["checks", "loader_ask", "loader", "fork"]
     argv = setup.argv_of("loader")
     assert argv == [sys.executable, "-m", run_case.LOADER_MODULE, "check", str(setup.case["answers"])]
     assert str(setup.case["source"]) not in argv
@@ -2411,7 +2430,7 @@ def test_a_sheet_that_only_the_loader_refuses_stops_at_checks_and_basis_never_st
     setup = Setup(tmp_path, {"loader": _refusing_loader()})
     source = helpers.write_fork_folder(tmp_path / "earlier" / "fork", setup.case["image"])
     assert setup.main("--fork-from", str(source), agents=True) == run_case.EXIT["checks"]
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "audit"]
     assert [line["stage"] for line in setup.status()] == ["checks", "audit"]
     assert setup.status()[0]["loader_exit"] == run_case.LOADER_REFUSED
     text = setup.text("answer_check.txt")
@@ -2437,10 +2456,10 @@ def test_the_loader_s_other_keys_never_reach_the_chain_s_records(tmp_path):
 
 def test_a_loader_that_ends_with_another_code_fails_the_check(tmp_path):
     """26.8, item 7: exit 0 loads and the fixed code refuses; any other end is a failed check
-    of its own (a build without the command, a crash)."""
+    of its own (a crash; a build without the command is found by the ask before, 31.3, item 3)."""
     setup = Setup(tmp_path, {"loader": {"exit": 1, "standard": False, "stderr": "Traceback (most recent call last):\nModuleNotFoundError: made up\n"}})
     assert setup.main() == run_case.EXIT["checks"]
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "audit"]
     text = setup.text("answer_check.txt")
     assert f"problem: format (loader): the check ended with exit 1, neither 0 nor {run_case.LOADER_REFUSED}" in text
     assert "ModuleNotFoundError" not in text
@@ -2479,7 +2498,7 @@ def test_a_test_kind_command_runs_the_loader_too(tmp_path):
     setup = Setup(tmp_path, {"loader": _refusing_loader()})
     setup.test_kind()
     assert setup.main(kind="test") == run_case.EXIT["checks"]
-    assert [c["child"] for c in setup.children()] == ["checks", "loader", "audit"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "loader", "audit"]
     assert "problem: format (loader): basis, values[2]" in setup.text("answer_check.txt")
 
 
@@ -2492,3 +2511,104 @@ def test_the_loader_s_minutes_stand_after_the_entry_of_checks(tmp_path):
     assert [use["what"] for use in uses][:3] == ["checks", "loader", "fork"]
     loader = _by_what(uses)["loader"]
     assert loader["limit"] == run_case.STAGE_CAP_MIN["checks"] and 0.0 < loader["given"] <= loader["limit"]
+
+
+# ---------------------------------------------------------------- amendment 31, 31.3, item 3: the loader's exit 0 counts only when the check ran
+
+B_S1_CHECK_USAGE = (
+    "usage: python -m sketch2sim.optim.spec_loop.answers check [-h] PATH\n"
+    "\n"
+    "positional arguments:\n"
+    "  PATH        the answer sheet, a JSON file\n"
+)
+NOT_SHOWN = f"problem: {run_case.LOADER_LABEL}: not run, the module shows no command check (asked with check --help: "
+
+
+def test_stage_checks_asks_the_module_for_the_command_before_the_check(tmp_path):
+    """Amendment 31, 31.3, item 3: before B-S1's check, stage checks asks the module for the
+    command (``check --help``), with what is left of the deadline of checks. The check's
+    exit 0 counts as "the sheet loads" because the ask showed the command."""
+    setup = Setup(tmp_path)
+    assert setup.main() == 0
+    assert [c["child"] for c in setup.children()][:4] == ["checks", "loader_ask", "loader", "fork"]
+    assert setup.argv_of("loader_ask") == [sys.executable, "-m", run_case.LOADER_MODULE, "check", "--help"]
+    assert setup.status()[0]["loader_exit"] == 0
+    text = setup.text("answer_check.txt")
+    assert "B-S1's loader, the answer sheet loads: yes" in text and text.rstrip().endswith("result: pass")
+    asked = [e for e in setup.log() if e["event"] == "loader_ask"]
+    assert len(asked) == 1 and asked[0]["exit_code"] == 0 and asked[0]["command_shown"] is True
+    assert run_case.CHILD_MODULE["loader_ask"] == run_case.CHILD_MODULE["loader"]
+
+
+def test_a_module_without_the_command_does_not_pass_the_sheet(tmp_path):
+    """31.3, item 3: a tree that holds the chain's call and not B-S1's command (a tree before
+    eb83f5d): the module ends with exit 0 and prints nothing, to the ask as to the check.
+    That exit 0 is not "the sheet loads": the check is not run, the loader's check fails and
+    says why, and with --fork-from stage basis never starts."""
+    setup = Setup(tmp_path, {"loader_ask": {"stdout": "", "standard": False}, "loader": {"standard": False}})
+    source = helpers.write_fork_folder(tmp_path / "earlier" / "fork", setup.case["image"])
+    assert setup.main("--fork-from", str(source), agents=True) == run_case.EXIT["checks"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "audit"]
+    assert [line["stage"] for line in setup.status()] == ["checks", "audit"]
+    assert setup.status()[0]["loader_exit"] is None
+    text = setup.text("answer_check.txt")
+    assert "B-S1's loader, the answer sheet loads: NO" in text
+    assert NOT_SHOWN + "exit 0, no usage line naming check)" in text
+    assert text.rstrip().endswith("result: FAILED")
+    asked = [e for e in setup.log() if e["event"] == "loader_ask"]
+    assert len(asked) == 1 and asked[0]["exit_code"] == 0 and asked[0]["command_shown"] is False
+
+
+def test_a_usage_line_that_names_no_check_does_not_show_the_command(tmp_path):
+    setup = Setup(tmp_path, {"loader_ask": {"stdout": "usage: python -m made.up.module [-h] {run} ...\n", "standard": False}})
+    assert setup.main() == run_case.EXIT["checks"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "audit"]
+    assert NOT_SHOWN + "exit 0, no usage line naming check)" in setup.text("answer_check.txt")
+
+
+def test_an_ask_that_ends_with_another_code_fails_and_the_check_is_not_run(tmp_path):
+    """A tree without the module: Python ends with exit 1. A usage line does not help an ask
+    that does not end with exit 0; the error's text is not copied."""
+    setup = Setup(
+        tmp_path,
+        {"loader_ask": {"exit": 1, "stdout": B_S1_CHECK_USAGE, "standard": False, "stderr": "Traceback (most recent call last):\nModuleNotFoundError: made up\n"}},
+    )
+    assert setup.main() == run_case.EXIT["checks"]
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "audit"]
+    text = setup.text("answer_check.txt")
+    assert NOT_SHOWN + "exit 1)" in text
+    assert "ModuleNotFoundError" not in text
+    assert setup.status()[0]["loader_exit"] is None
+
+
+def test_the_ask_runs_inside_what_is_left_of_the_deadline_of_checks(tmp_path):
+    """26.8, item 6, with 31.3, item 3: an ask that outlives what is left of the deadline of
+    checks is ended, and the check is not run."""
+    setup = Setup(tmp_path, {"checks": {"sleep_s": 1.0}, "loader_ask": {"sleep_s": 30.0, "standard": False}}, stage_caps_s={"checks": 4.0})
+    began = time.monotonic()
+    assert setup.main() == run_case.EXIT["checks"]
+    assert time.monotonic() - began < 20.0
+    assert [c["child"] for c in setup.children()] == ["checks", "loader_ask", "audit"]
+    assert NOT_SHOWN + "no answer within the deadline of checks)" in setup.text("answer_check.txt")
+    loader = _by_what(_uses(setup))["loader"]
+    assert loader["limit"] == round(4.0 / 60.0, 4) and loader["given"] < loader["limit"]
+
+
+def test_the_loader_s_minutes_run_from_the_ask_s_start_to_the_check_s_end(tmp_path):
+    """Rule 24 (23.1, point 6): one entry "loader" for the ask and the check together."""
+    setup = Setup(tmp_path, {"loader_ask": {"sleep_s": 2.4}})
+    assert setup.main() == 0
+    uses = _uses(setup)
+    assert [use["what"] for use in uses][:3] == ["checks", "loader", "fork"]
+    assert _by_what(uses)["loader"]["use"] >= 0.04
+
+
+def test_the_command_is_shown_only_by_a_usage_line_that_names_check():
+    shown = run_case.check_command_shown
+    assert shown(B_S1_CHECK_USAGE)
+    assert shown("usage: python -m sketch2sim.optim.spec_loop.answers [-h] {check} ...\n")
+    assert not shown("")
+    assert not shown("usage: python -m made.up.module [-h] {run} ...\n")
+    assert not shown("usage: python -m made.up.module checks [-h]\n")
+    assert not shown("check\n")
+    assert not shown("the check ran\nusage\n")
