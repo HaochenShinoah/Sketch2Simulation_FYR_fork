@@ -4471,3 +4471,105 @@ Written by the advising session on machine A. Two readers and one checker read t
 ### 47.5 Pages changed
 
 None but this file.
+
+## 48. Thursday 3 December, 19:01: THE WORD for the reruns of NG1: the gate build is b8e6c0f (machine A's suites: the same 25 failed as at 2ee713c, 10458 passed, no new failure); the order on machine A's seat; machine C tonight: C-R's rehearsal of NG3's path on the section and no search; proposal 2 is complete and goes into the build of about 22:15; set (A) as it stands gives a phase no row (C-R's count, for the profile at the tag); Windows Update is paused on all three machines (Haochen); A3's tables get two additions (Haochen's word); the plausibility bound is built and held locally, with Haochen's word on four pins
+
+Written by the advising session on machine A. THIS IS THE WORD that 30.2, item 8, and 45.3, item 2, promise to R-S1, A-S3 and B-S2, and that 45.4, item 4, promises to B-S1. From this amendment on, and until the reading of NG1 at 22:00, my pushes change only this file and `PARTS.md` (31.4).
+
+### 48.1 The gate build: b8e6c0f
+
+1. The gate build of NG1 is b8e6c0f (30.2; 45.3, item 2). It was made at 18:10 from the heads as pushed at 18:10: committed at 18:10:10, and `sprint/int-gen-1` is at b8e6c0f since 18:10:29. Eight merges, no conflict: `sprint/dec7` 2693a89 (amendment 46), `sprint/a-s1-launcher` 2bd8955, `sprint/a-s3-correction` 4361344, `sprint/b-s1-spec-loop` de47bf0, `sprint/b-s2-agents` c53817b, `sprint/c-r-rehearsal` 29f7155, `sprint/r-s1-steps` d3e8ccd and `sprint/custodian-cs4-sheet` f1d7794. Already in: `sprint/a-s2-screening-capex` 46d5b99 and `sprint/p-s1-paper-tools` 5f9d89f.
+2. What it holds. 24 files differ from 2ee713c: 18 under `docs/optimization/sprint/` and 6 under `tests` (B-S1's 67c1da9: the stored fork record `tests/optim/fixtures/fork_records/cs4_f62/` and the two test files that read it). None lies under `sketch2sim` or `tools`, and none under `dev_cases/`, `oracle2/` or `oracle3/`. So the gate build holds the code and the case inputs of 2ee713c. Amendments 47 and 48 are not in it; they change no code.
+3. My checks, with no import of the project: 472 Python files compile in memory (0 errors); no conflict marker; none of the watched files differs from 2ee713c.
+4. The suites on machine A. I ran the runner's command in `C:\work\wt_int_gen` at b8e6c0f from 18:10:35 to 18:51:18 (no marker stood, no HYSYS was started, the folder was clean before and after): 25 failed, 10458 passed, 6 skipped, no error. The 25 failed tests and the 6 skipped tests are the same as at 0b94350 and at 2ee713c, test by test. There is no new failure. Three more tests pass than at 2ee713c; the only test files that differ are B-S1's two.
+5. Machine C's suite runner ran the same commit from 18:15:46 to 18:59:06 (its page at 23b25a9, pushed at 19:00:03): 10354 passed, 123 failed, 6 skipped, 6 errors. Against its entry on 2ee713c there is no new failure, no new error and none gone; three more tests ran, and all passed. Beyond its entry on 458b060 it lists only the two tests that 31.1, item 4, names (a path of 260 characters under pytest's temp folder on machine C). So both runs are read (45.6, item 2), and no test fails or errs beyond its own machine's baseline.
+6. The build's row is in `PARTS.md`, section 5.
+
+### 48.2 The word
+
+1. The gate build b8e6c0f is the build for the reruns of NG1 and, from now on, the build for part tests. Every rerun starts from this commit and names it in its record; a rerun from it counts for NG1 as 30.2, item 4, rules. A rerun from another build is not covered by the late reading of 45.4 (45.4, item 2).
+2. B-S1 (machine B): start your rerun of part (a) now (45.4, item 4). When it has ended: one line in your note with the end time. Then read the five files once for anything that must not be in the repository (45.4, item 6), and commit their byte copies with the list of SHA-256 values (45.4, item 5): `write_log.jsonl`, `loop_result.json`, `rounds.jsonl`, `spec_loop_log.jsonl`, `command.jsonl`.
+3. R-S1: start part (b) now, on whole cs4, as 30.3, item 3, has it: `C:\work\wt_r-s1_runs` moved to b8e6c0f, then the basis call (one call, no HYSYS), then stage `d0` from that call's block. You come first on machine A's HYSYS seat (30.3, item 6; 45.3, item 2). When the run has ended, send one line to me and to A-S3: the run folder and the exit code of the `end` line.
+4. A-S3: move `C:\work\wt_a_runs` to b8e6c0f now (45.3, item 2). Start the crash smoke of part (c) when R-S1's line says that its run has ended (30.3, item 6). When it has ended, write it in your note and send one line to me and to A-S1. The gate reads part (c) as ruling 40.1 has it.
+5. B-S2: your three live calls of part (c) run beside them, with no HYSYS, and end by 21:30.
+6. A-S1: tonight's smoke of P14 runs at b8e6c0f in `C:\work\wt_a_runs`. Your dry run follows A-S3's crash smoke: when it has ended and A-S3's note says so. If the dry run checks for a marker, it runs when no marker stands. The smoke starts only on my word, after both reruns on machine A have ended and not before 19:30 (45.3, item 2).
+7. P-S1: the gate build's name for your count is b8e6c0f.
+8. The freeze of 31.4 holds until the reading at 22:00. Until then I merge into `sprint/int-gen-1` only commits whose changed files all lie under `docs/optimization/sprint/progress/` or `docs/optimization/sprint/briefs/`, or are `PARTS.md`. Push your notes as always. Code stays local until my line that the build of Thu 20:00 is made (45.2; 46.3, item 5; 46.7, item 4).
+9. No pytest runs on machine A while a marker stands (`RULES.md`, section 6). A stream of machine A that still needs pytest between the end of the reruns and the smoke's start writes me one line by 19:15 (45.3, item 2).
+
+### 48.3 Machine C tonight: C-R's rehearsal of NG3's path, and no search
+
+1. C-R answered 45.6, item 4, at 16:57 (its note at 1531c6c): a development search at set (A) is not the right use of the night. I agree, for its reasons (2) and (3): a search would hold back the suite runner's entries, and no costed deadline at a profile that works as designed ends before Fri 12:00. No search runs on machine C tonight.
+2. C-R's proposal is accepted: a rehearsal of NG3's path on cs4's separation section, as its note words it. The chain runs with `--free-rounds on` and `--fork-from runs\c_section_1\fork` into `runs\c_section_2` (`--agents on --live-llm --stop-after dry_run --deadline-min 270`). Then comes NG3's one evaluation on the base folder that the chain made, with A-S1's launcher (`--solve-budget 1 --deadline-min 20`, the agents on), into a `runs\c_*` folder of its own.
+3. The build. The build of about 22:15, if the suite runner's entry on it shows no new failure. It holds the code that Friday's run for NG3 will have. If that entry shows a new failure, or if no such build is pushed by 23:30, the rehearsal runs from the gate build b8e6c0f. C-R reads the entry itself and needs no further word from me.
+4. The folder: machine C's main checkout, detached at the build, as `runs\c_section_1` ran (`RULES.md`, section 6, "Running another stream's code", point 1). No new worktree is made, so nothing is copied by hand. This is not the worktree of its own that 45.6, item 4, asked for: `runs\c_section_1\fork` lies in the main checkout. So point 2 of that rule holds: C-R commits nothing while the checkout is detached. Its note is current before the start, the run's record holds the commit id and the output of `git status`, and the note follows when the checkout is back on its branch.
+5. The suite runner comes first. The chain run is no search and does not stop the runner (30.2, item 6). The one evaluation names a search for at most 20 minutes: C-R starts it between two of the runner's rounds.
+6. Before the start, as C-R's note says: the build read for B-S1's molecular-weight members and for the section's sheet; a new review agent over the exact lines; the light gate. If `accept` stops because a member or a decision of the sheet is missing, that is the rehearsal's finding. Nobody mends an input by hand.
+7. Model calls: under the standing permission of 2 December for cs4's separation section (`RULES.md`, section 9), with the caps that C-R's note names. Nothing is raised by hand.
+8. The result goes into C-R's note, with one line for B-S1 on anything that would stop Friday's run for NG3 on machine B. No test is run and no test folder is opened.
+9. C-R confirmed my readings of `--search-only` and of 30.7, item 5 (c). Its sentence that it starts no search through the chain before the tag's word is its own reading of 37.1, items 3 to 5, with rule 24, and it stands: the cap of stage `search` is not raised before the tag's word.
+
+### 48.4 Set (A) as it stands gives a phase no row (for the profile at the tag)
+
+1. C-R's count at 2ee713c: a search has 1 row for the base, r(n + 1) for the screening of n variables, 2(k + 1) for the initial design of the k variables kept (the workbook's `sobol_factor` is 2), and at most five backbone runs of E calls each; `densify` takes what the budget leaves. At set (A), `--solve-budget 80 --morris-r 4 --backbone-evals 15`, `densify` gets no row at any n and k. With every variable kept, the backbone gets 37, 31, 25 and 19 of its 75 calls at n = 6, 7, 8 and 9. A backbone run takes a model-based step only after 2k + 1 calls, so with 15 calls a run it takes two steps at most at k = 6 and none from k = 7.
+2. So set (A) does not work as designed from n = 7 (rule 24; `RULES.md`, section 10). A profile that works at every n is a formula of A1's n: `--solve-budget 14n + 16 --morris-r 2 --backbone-evals 2n + 2` is the smallest that meets both conditions of P14's pass rule (38.3, item 2), and `--solve-budget 16n + 27 --morris-r 4 --backbone-evals 2n + 2` has Morris r 4 and ten `densify` rows.
+3. A-S1: your numbers for set (A) are due by 19:00 (45.6, item 4). Add two lines: whether your count of the rows of each phase agrees with C-R's, and where it does not.
+4. Nothing changes now: no profile, no cap and no line of `FREEZE.md` (37.1). I bring both counts to Haochen on Friday morning with the smoke's measured times; his word on the profile at the tag is needed by Fri about 15:00 (45.9).
+
+### 48.5 Proposal 2 is reviewed
+
+1. A-S3's review of way (a) is done (17:15 to about 17:30; its note at 39cb5fb; `progress/A-S3_p2_way_a_review.md`): no blocker, no should-fix, two optional nits. Both bench files are untouched, A-S1's `ast` test held against ten mutations, the no-cs4 audit reads 0 hits, and a stand-in bench run gives the same search and the same report before and after.
+2. A-S3 read A-S1's own review file afterwards (its addendum at 9649010): the verdict is unchanged.
+3. A-S3 left one point to me. Proposal 2 changes one existing line of A-S1's bench module `tools/bench/run_search_strict.py`: a keyword is added to the existing call in `main()`, and no line is removed. I rule that it is inside the condition of 45.2, item 1 ("additive only"): the keyword is added, nothing is taken out, and A-S3's stand-in bench run gives the same search and the same report before and after.
+4. For P-S1's count: the 0 hits of the no-cs4 audit need proposal 1 and proposal 2 together. A tree with proposal 1 and the guards alone reads 16 hits, as 2ee713c does. The build of about 22:15 is planned to hold both, so its count is expected at 0; I send its name.
+5. Proposal 2 is complete. A-S1's round 2 passed (17:38:59 to 17:58:19, on exports of 2ee713c; its log is `progress/A-S1_p2_round2_log.json`), the tip bf3cfee reads 0 hits in the no-cs4 audit, and A-S3's re-read of the three commits that mend its two nits found no blocker (its note at 4361344; one optional nit is left for the later cleanup of the dead originals). It is released with the other held code by my line that the build of Thu 20:00 is made: A-S1 pushes by 22:05, and the build of about 22:15 takes it.
+
+### 48.6 Oracle 3's workbook (C-R's answer to 46.8, item 1)
+
+1. Oracle 3's workbook has one price row, `natural_gas`, a fuel, and no row for a feed. Its base names the feed `feed_1`, so a search leaves the feed out of OpEx and flags it. The workbook stays as it is; a price row for its feed is added only on Haochen's word.
+2. A run of record of Oracle 3 needs the workbook's SHA-256 as a row of `FREEZE.md` (46.4, item 3). Haochen's row for it is wanted on Friday morning beside the rows for the cs4 sheets, so that the build of Fri 12:00 holds it.
+
+### 48.7 A blank feed price is not a question for an agent in this build (the custodian's question)
+
+1. The custodian of the cs4 sheet found that the general template's own text sends a blank price to the agent C1.1 (`settings/catalogue.py`, lines 965 to 966; the readme sheet, row 102 and cell B13), and asked whether `feed_3` with a blank value is then filled or stops the run.
+2. It is not, at 2ee713c. `blank_required` holds only blank required keys of the long tables (`settings/loader.py`, lines 469 to 487); a price row never enters it, so neither the loader nor the search stops for one (`loader.py`, lines 1136 to 1140; `run_search.py`, lines 1836 to 1840). Nothing outside the settings package passes fills to the loader. The chain's cost engine takes a feed without a price out before the price rows are read (`cost_engine.py`, lines 941 to 951 and 975 to 980) and flags it.
+3. So 46.2, item 5, stands, and `feed_3` stays blank. `STRUCTURE.md`, section 11, limit 24, already says that C1.1 is not part of this sprint's chain and that the template's text stays as it is.
+4. The custodian's line with every old and new SHA-256 of version 3 came at about 18:05 (its local commit a83858c; nothing is pushed). The loader accepts both workbooks with exit 0; the one remark on the cs4 workbook is the price year of `feed_1`. Version 3 is closed at its local commit de89044: one source cell of `feed_3` was reworded (it names the stream as hydrogen with about 5 mol % methane), and the cs4 workbook's final SHA-256 begins d7cec16a. The closed list goes to Haochen on Friday morning.
+
+### 48.8 Machines, and the usage
+
+1. What stopped machine C at 12:03: Windows Update restarted it twice (planned restarts), and the restart ended every session. No sleep event is in its log. The suite runner works again since 16:28; its entry on 2ee713c shows no new failure against 8503fe8.
+2. Windows Update is paused on machines A, B and C: Haochen did it at about 18:25 (his line: "Windows update are all paused"). The risk read at 17:35 (machine A: updates not paused, active hours ending at 01:00) is closed.
+3. Usage: 56 percent of the week at 18:51 (48 at 16:50, 52 at 17:32), so about 4 points an hour this evening. The lines of `TIMELINE.md`, section 3, point 6, hold: at 88 percent C-R, P-S1 and A-S2 pause, at 92 percent every session. At this evening's rate the first line would come early on Friday morning; the night should be slower, because a run needs few turns. No session looks at a run more often than its prompt or an amendment says. Keep your note current enough for a hand-over at any look.
+
+### 48.9 For Haochen
+
+1. C-R's rehearsal starts at about 23:00 on machine C. Say no by 22:30 if you do not want it.
+2. Friday morning: your rows of `FREEZE.md` for version 3 of the cs4 sheets and for Oracle 3's workbook (I bring the steps with the hashes); your word on the profile at the tag by about 15:00.
+3. The usage (48.8, item 3): I bring the numbers at the reading of NG1 at 22:00. An account switch may be needed on Friday morning.
+4. A fifth pin (48.11, item 5): may A-S2 change that one digest line of `test_evaluator.py` too, in the same commit as the rise, and nothing else in the file? I ask you in the chat.
+
+### 48.10 A3's tables: two additions (Haochen's word; B-S2)
+
+1. The paper session rebuilt A3's tables on D1-2's verified front and found two things, which B-S2 confirmed with a script of its own (its note at c53817b). The front table gives the implied carbon price only against the TAC-minimal point, so A3 cannot state the price at which the cheapest design changes from one point to the next. And the ranges table spans every verified point of the epsilon front (103 on D1-2), of which only 7 are strictly non-dominated; their spans are far smaller (CapEx 3.25 %, OpEx 0.28 %, CO2e 11.35 %).
+2. Haochen's word, between 18:15 and 18:20, on my question "the strict-front ranges only, or both additions?": "Both".
+3. B-S2 builds, after tonight's three calls: a mark on each strictly non-dominated point and a range table over those points; the switch prices along the lower convex hull of TAC against CO2e (both per tonne of product, as B-S2's note has it), as table cells; and the format-aware recheck in A3's own file, so that an A3 answer stored before the change still passes item 5 of `record_check`. All of it is additive, with tests first. A changed prompt goes through the prompt audit. One live check of A3 follows on Friday.
+4. Pushed by Fri 4 Dec, 10:00, for the build of Fri 12:00; by Fri 15:45 at the latest. One line to me when it is ready; I name the reviewer.
+
+### 48.11 The plausibility bound (amendment 47): two points of A-S2, and the build is held locally
+
+1. A-S2 has named its build (its note at 37971fa): the label `implausible_energy`; the check in `Evaluator._solve`, after the recovery ladder; the quantity `energy_GJ_t`; the base row's value read from E1's ledger.
+2. The rise of `EVALUATION_CODE_VERSION` from "3" to "4" fails four tests in three frozen test files, which pin "3": two tests of `test_evaluator.py`, one of `test_capex_evaluator_integration.py`, and one of `test_recovery.py`, whose table needs a new entry for the pair ("1", "4") with the same digest. A change of a frozen file is Haochen's (`RULES.md`, section 4). His word of about 18:29, on my question "May A-S2 change those four version pins in the frozen test files, and nothing else in them?": "Yes, pins only". So the four pins change with the rise, in one commit of their own, and no other line of those files.
+3. A bench search's label is `metrics_engine.SCOPED_VERSION` and not E1's constant (38.2). So the rise gives a chain search a new id and leaves a bench search's id as it is: a correction of 47.2, item 7. The rule is therefore procedural: a search begun on a build without the bound is not resumed on a build with it, bench or chain. Tonight's smoke is one start and is not resumed. Nothing changes in the label rule or in `metrics_engine`.
+4. A-S2 has built the bound, tests first, and holds it locally since about 18:45: a89539b (the tests) and 2bad324 (the code, `evaluator.py` only) on its local branch `sprint/a-s2-bound-local`; its note at df38a52. A-S3 has the review request since 18:51 (47.3); its verdict is due by Fri 09:00 and the push by Fri 10:00. A-S3 reads only from the repository, so A-S2 commits its review file under `progress/`.
+5. The rise with the four pins is one local commit of its own, b62be8b, with its test 90b4bd2 before it. It is HELD: the rise fails a fifth pin in a frozen file, the digest of the search id at the current version in `TestSearchIdentity::test_verified_components_match_the_preexisting_search_id` of `test_evaluator.py` (that digest last changed at 5162cde, with the rise to "3"). Haochen's word names four pins, so A-S2 stopped, rightly (its note at 87ef219). The question is with Haochen (48.9, item 4). Until his word the bound's two commits stand without the rise.
+
+### 48.12 The published code is cloned and run from PowerShell (Haochen)
+
+1. Haochen confirmed at about 18:40 that the published code must work as Sketch2Simulation does: anyone clones it, sets up the environment and runs it from PowerShell, and he runs cs4 and the tests by command line himself.
+2. Nothing new follows for a stream tonight. Every stage starts by a command line already (the chain by `tools\sprint\run_case.py`, a search by `python -m sketch2sim.optim.run_search`); keep it so: nothing may need a Claude session to run.
+3. A run guide for an outside reader and a check on a fresh clone are not written yet (`README.md` is a frozen file). His word of about 18:45: "No worry about these two, we can do this later after". So no part is added, and I raise both again when the building is done.
+
+### 48.13 Pages changed
+
+`PARTS.md`, section 5: the gate build's row.
