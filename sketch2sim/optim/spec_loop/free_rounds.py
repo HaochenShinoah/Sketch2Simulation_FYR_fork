@@ -356,6 +356,13 @@ class FreeRounds:
     """Per part, its own steps (the long order: :class:`StepTable`); a part without them
     has ``steps``, ``step_checks``, ``step_forms`` and ``step_help``."""
     read_recycles: Callable[[], Sequence[Mapping[str, Any]]] = lambda: ()
+    """Per Recycle, ``state``, ``ignored`` and ``iterations``: the ``recycles`` of each
+    line's ``report`` (4.6). The short order has no Recycle: none."""
+    recycles: Sequence[str] = ()
+    """The Recycles by HYSYS name: a ``set_cap`` that names one writes its
+    ``MaximumIterationsValue`` (in ``cap_range``'s range: R-S1's rows) under a hold of
+    its own, then releases, as the registry verifies it; any other object of ``set_cap``
+    is a column, whose ``MaximumIterations`` it writes with the solver free."""
     io_s: float = 120.0
     """The deadline of each save, close and open of a checkpoint or a reset (the stage
     gives ``stage.OPEN_S``)."""
@@ -364,8 +371,6 @@ class FreeRounds:
     ``deadline_s`` for ``builder``; the harness bounds only the tries after the first). A
     free round starts only when one try fits before the deadline less the end reserve;
     0 where no harness pin is known (a stand-in)."""
-    """Per Recycle, ``state``, ``ignored`` and ``iterations``: the ``recycles`` of each
-    line's ``report`` (4.6). The short order has no Recycle: none."""
     images_b64: tuple[str, ...] = ()
     """The drawing for the builder's calls: only in an open-book run with
     ``--drawing-to-builder`` (``STRUCTURE.md`` section 9; the harness refuses an image for
@@ -703,10 +708,13 @@ class FreeRounds:
             self.reset(answer["checkpoint"])
             return None
         if action == "set_cap":
+            # a Recycle's cap is verified written under the hold only (registry
+            # recycle.MaximumIterationsValue.put); a column's either way, free as before
+            recycle = answer["object"] in self.recycles
             cap = Proposal(
-                "column_flowsheet",
+                "recycle" if recycle else "column_flowsheet",
                 answer["object"],
-                "MaximumIterations",
+                "MaximumIterationsValue" if recycle else "MaximumIterations",
                 "put",
                 int(answer["value"]),
                 "",
@@ -724,7 +732,7 @@ class FreeRounds:
                 round_=self.round_,
                 by=BUILDER,
                 call_id=call_id,
-                held=False,
+                held=recycle,
             )
         raise Stop(f"the builder stopped: {answer.get('reason')}")
 

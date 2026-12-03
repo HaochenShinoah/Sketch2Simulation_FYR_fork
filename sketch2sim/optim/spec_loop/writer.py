@@ -239,7 +239,7 @@ def write_held(
     return result
 
 
-def _solver_free(proposal: Proposal) -> bool:
+def solver_free(proposal: Proposal) -> bool:
     """Whether the door writes this member with the solver free (:data:`SOLVER_FREE`)."""
     return proposal.member.split(".")[-1] in SOLVER_FREE
 
@@ -633,7 +633,7 @@ class Door:
             free = [
                 checked[n][0].proposal.slot
                 for n in clean
-                if _solver_free(checked[n][0].proposal)
+                if solver_free(checked[n][0].proposal)
             ]
             if free:
                 raise ValueError(
@@ -641,8 +641,8 @@ class Door:
                     " of its own after the one with a step under its hold"
                 )
         seqs: dict[int, int] = {}
-        for n in [n for n in clean if not _solver_free(checked[n][0].proposal)] + [
-            n for n in clean if _solver_free(checked[n][0].proposal)
+        for n in [n for n in clean if not solver_free(checked[n][0].proposal)] + [
+            n for n in clean if solver_free(checked[n][0].proposal)
         ]:
             self.seq += 1
             seqs[n] = self.seq
@@ -679,10 +679,8 @@ class Door:
             )
         if not passed:
             return result
-        held_items = [
-            (i, q) for i, q in passed if held and not _solver_free(i.proposal)
-        ]
-        free_items = [(i, q) for i, q in passed if not held or _solver_free(i.proposal)]
+        held_items = [(i, q) for i, q in passed if held and not solver_free(i.proposal)]
+        free_items = [(i, q) for i, q in passed if not held or solver_free(i.proposal)]
         written, hold, holds = WriteResult(), 0, {}
         if held_items:
             self.holds += 1
@@ -741,14 +739,14 @@ class Door:
                             outcome = WriteOutcome(proposal, True, None, began)
                         written.outcomes.append(outcome)
                         self.log("write", outcome.record())
-                if any(_solver_free(i.proposal) for i, _ in free_items):
+                if any(solver_free(i.proposal) for i, _ in free_items):
                     # wait until the solver is idle before the read-back (fact F1)
                     timing = _settle(self, release=False)
                     self.log(
                         "solver_free_writes",
                         {
                             "count": sum(
-                                1 for i, _ in free_items if _solver_free(i.proposal)
+                                1 for i, _ in free_items if solver_free(i.proposal)
                             ),
                             **timing,
                         },
