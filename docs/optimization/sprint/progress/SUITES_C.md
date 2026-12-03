@@ -4712,6 +4712,7 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_
   - 54.3, item 1 (b): B-S1's try of whole cs4 starts from 1552ec5 only when this runner's entry on 1552ec5 shows, against 0e9d433, "New failures: none." and "New errors: none.", and its entry on 0e9d433 the same against edd73ed. Item 2: "If machine C's runner writes no entry on 1552ec5, because `sprint/int-gen-1` moved on before its round, no try starts until an amendment names a build for it; I make no new build before the runner has begun its round on 1552ec5." This runner's round on 1552ec5 began at 22:22:00 UTC.
   - 54.1 and 54.4 to 54.6 give the suite runner no task. The changed lines of `RULES.md` (section 6, "Integration branch") and `TIMELINE.md` (sections 1, 2 and 5) carry the exception of 54.2 and the reading of NG2 (b) from B-S1's copies; they change nothing in the round.
 - Amendment 55 (on `origin/sprint/dec7` at 11c43b5, committed 22:29:50 UTC; read at about 22:52 UTC, at the timer's look during the run on 1552ec5): it does not tell the suite runner to stop, and it gives the suite runner no task. Gate NG2 is met, read early (52.2, item 3). The amendment changes `PARTS.md` (section 3: rows P6 and P7) and no other page.
+- Amendment 56 (on `origin/sprint/dec7` at 6120fb4, committed 23:04:00 UTC; read at about 23:08 UTC, after the entry on 1552ec5 was pushed): it does not tell the suite runner to stop, and it gives the suite runner no task. It asks C-R two questions on the case label of test 2. "Pages changed: None."
 
 ## Resume
 
