@@ -647,7 +647,33 @@ def _item7(f: Folder, seams: Seams, git: Any) -> Result:
         (always if line else problems).append(
             line or f"search.json's {DENSIFY_RECORD_KEY} is not a record of runs"
         )
+    always.append(_use_line(f.summary))  # R41: information, never a problem
     return (FAIL, problems + always) if problems else (PASS, notes + always)
+
+
+def _use_line(summary: Any) -> str:
+    """``paper_summary.json``'s use beside limits on one line (amendment 23, 23.8, A-S1,
+    item 5; R41): "<what> <use> of <limit> <unit>" for each entry, "<what> <use> <unit>"
+    where no limit applies, "<what> not known" where the use is null; a summary without the
+    key, or with another value under it, is named."""
+    if not isinstance(summary, Mapping) or paper_log.USE_KEY not in summary:
+        return f"use beside limits: {paper_log.PAPER_SUMMARY} has no key {paper_log.USE_KEY}"
+    value = summary[paper_log.USE_KEY]
+    if not isinstance(value, list):
+        return f"use beside limits: {paper_log.USE_KEY} is not a list: {value!r}"
+    parts = []
+    for entry in value:
+        if not isinstance(entry, Mapping):
+            parts.append(f"not an entry: {entry!r}")
+            continue
+        what, use, limit, unit = (entry.get(k) for k in ("what", "use", "limit", "unit"))
+        if use is None:
+            parts.append(f"{what} not known" + (f" (limit {limit} {unit})" if limit is not None else ""))
+        elif limit is None:
+            parts.append(f"{what} {use} {unit}")
+        else:
+            parts.append(f"{what} {use} of {limit} {unit}")
+    return "use beside limits: " + "; ".join(parts)
 
 
 def _after_unresolved(value: Any, rows: Sequence[Mapping[str, Any]]) -> str | None:

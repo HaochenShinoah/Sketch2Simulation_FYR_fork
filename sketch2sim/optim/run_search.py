@@ -1170,6 +1170,79 @@ def a4_counts(search_dir: Path, summary_file: str) -> dict[str, Any] | None:
     return counts
 
 
+def session_log_events(path: Path) -> list[dict[str, Any]]:
+    """The events of one session log (``work/<run id>/session_log.jsonl``), in order; a
+    line that is not a JSON object is left out; no file: none."""
+    path = Path(path)
+    if not path.is_file():
+        return []
+    events = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            value = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(value, dict):
+            events.append(value)
+    return events
+
+
+def use_beside_limits(
+    *,
+    rows: Sequence[Mapping[str, Any]],
+    budget: Any,
+    wall_s: float,
+    deadline_min: float,
+    session_events: Sequence[Mapping[str, Any]],
+    restart_limit: Any,
+    a4: Mapping[str, Any] | None,
+    a4_caps: Mapping[str, Any] | None,
+    backbone_runs: Sequence[Mapping[str, Any]] | None,
+    calls_per_run: Any,
+) -> list[dict[str, Any]]:
+    """Each use of the run beside its limit, for ``paper_summary.json``'s key
+    :data:`paper_log.USE_KEY` (amendment 23, 23.8, A-S1, item 5; R41; Haochen's point 6), in
+    this order: the search rows of each phase (E1's search origins; no limit) and in all
+    beside the solve budget; this invocation's wall minutes beside its deadline; this
+    invocation's HYSYS restarts in all (no limit) and the most in a row beside the restart
+    limit (the session log's ``restart`` events, whose ``count`` is the restart's place in a
+    row with no completed solve; F1's session logs into the same file); A4's calls and
+    seconds beside its caps, only where A4's observer ran (``a4``: the counts of
+    ``a4_summary.json``); each backbone run's calls beside the calls per run, only where
+    this invocation's search returned its events (a resumed search replays its earlier
+    runs, so the last invocation's events hold every run). A use that is not known is
+    null."""
+
+    def entry(what: str, use: Any, limit: Any, unit: str) -> dict[str, Any]:
+        return {"what": what, "use": use, "limit": limit, "unit": unit}
+
+    origins: dict[str, int] = {}
+    for row in rows:
+        origin = row.get("origin")
+        if origin in e1.SEARCH_ORIGINS:
+            origins[origin] = origins.get(origin, 0) + 1
+    out = [entry(f"search rows: {o}", origins.get(o, 0), None, "rows") for o in e1.SEARCH_ORIGINS]
+    out.append(entry("search rows in all", sum(origins.values()), budget, "rows"))
+    out.append(entry("minutes of this invocation", round(wall_s / 60.0, 1), deadline_min, "min"))
+    restarts = [e for e in session_events if e.get("event") == "restart"]
+    places = [
+        e["count"]
+        for e in restarts
+        if isinstance(e.get("count"), int) and not isinstance(e.get("count"), bool)
+    ]
+    out.append(entry("HYSYS restarts of this invocation", len(restarts), None, "restarts"))
+    out.append(entry("most HYSYS restarts in a row", max(places, default=0), restart_limit, "restarts"))
+    if a4 is not None:
+        caps = a4_caps or {}
+        out.append(entry("A4 calls", a4.get("calls"), caps.get("max_calls"), "calls"))
+        out.append(entry("A4 seconds", a4.get("a4_wall_s"), caps.get("a4_wall_cap_s"), "s"))
+    for run in backbone_runs or ():
+        out.append(
+            entry(f"backbone run {run.get('backbone_run')}: calls", run.get("objective_calls"), calls_per_run, "calls")
+        )
+    return out
+
+
 def g1_restart_pids(row: Mapping[str, Any]) -> list[int]:
     """The process ids of G1's restarts in one E1 row (``g1_events``: an event
     ``restart`` with outcome ``reopened`` and an integer ``pid``)."""
@@ -2203,6 +2276,12 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         **chooser_kwargs,
                     )
                     state["stop_rule"] = result.stop_rule
+                    # each backbone run's report, for the use beside limits (R41)
+                    state["backbone_runs"] = [
+                        dict(event)
+                        for event in getattr(result, "events", None) or ()
+                        if isinstance(event, Mapping) and "backbone_run" in event
+                    ]
                 else:
                     state["stop_rule"] = monitor.guarded_search(
                         guard,
@@ -2417,6 +2496,24 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     }
     if a4 is not None:  # the counts of a4_summary.json (A-S3's request 5)
         summary["a4"] = a4_counts(search_dir, a4.summary_file)
+    # R41: each use beside its limit; A4's caps are the run's flags or monitor's defaults
+    caps_from = a4_settings
+    if caps_from is None and a4 is not None and getattr(monitor, "A4Settings", None) is not None:
+        caps_from = monitor.A4Settings()
+    summary[paper_log.USE_KEY] = use_beside_limits(
+        rows=rows,
+        budget=opts.solve_budget,
+        wall_s=summary["wall_s"],
+        deadline_min=deadline_min,
+        session_events=session_log_events(work / "session_log.jsonl"),
+        restart_limit=restart_n,
+        a4=summary.get("a4"),
+        a4_caps=None
+        if caps_from is None
+        else {"max_calls": caps_from.max_calls, "a4_wall_cap_s": caps_from.a4_wall_cap_s},
+        backbone_runs=state.get("backbone_runs"),
+        calls_per_run=getattr(opts, "backbone_evals_per_run", None),
+    )
     paper_log.write_summary(search_dir, summary)
     if code == EXIT_DONE:
         folder.update_invocation(ended=f"done: {arm} search, stop {state['stop_rule']}")
