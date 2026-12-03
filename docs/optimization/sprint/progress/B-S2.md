@@ -6,7 +6,7 @@
   - B-S1's question on the fold function (21A.12, item 5): its interface as built, with no change;
   - C-R and B-S1: the pin's `deadline_s` and the agent names `basis` and `reviewer` stay;
   - A-S3's question on an exchanger's outlet bound.
-- No test of B-S2 failed on night build 1 (0f76395).
+- No test of B-S2 failed on night build 1 (0f76395) or on night build 2 (afccab1, which holds every commit of B-S2).
 - Owed while D1-2's marker stands: R36's mutated copies (due Thu 18:00) and the failing-first checks.
 
 **B-S2's questions 3 to 5: CONFIRMED as built at fd2a1dd** (Haochen's word of Thu 3 Dec, about 00:01, point 8, "Yes, accept 1 to 10", through the advising session's message of about 00:05):
@@ -48,7 +48,14 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   - B-S2's test files skip in two places only. `test_agents_e2e.py` skips as a whole when the tree has no `run_search` or no A-S1 agent seam (`default_agent_hooks`). The tests of `test_agents_basis.py` that need B-S1's fold skip on `pytest.importorskip` of `sketch2sim.optim.spec_loop.reflux_fold`: R36's two stage tests and 6faff8e's real-fold tests.
   - Both conditions are met in 0f76395 and afccab1 (`git show` and `git cat-file`: A-S1's seam and B-S1's `reflux_fold.py` are in both). So, by reading the code, none of B-S2's tests skips there. Machine C's entry cannot prove it.
   - Until a run names its skips, one run of `test_agents_basis.py` and `test_agents_e2e.py` in a copy of a night build stays owed on machine A, to show that these tests run and pass. It comes with R36's check.
-- **afccab1, night build 2 (running since 01:45:06; its entry is expected at about 02:30).** It holds c302eea, so 903f59d, 6faff8e and 7e17d32 as well. Its counts go here when they are read.
+- **afccab1, night build 2 (01:45:06 to 02:27:01; `SUITES_C.md` at cbaccbd, read at 02:29): 10039 passed, 125 failed, 6 skipped, 6 errors.** It holds c302eea, so 903f59d, 6faff8e and 7e17d32 as well as the four commits above.
+  - No test of B-S2 failed or erred. Its table of failures holds no `test_agents_*` file.
+  - The two new failures against 0f76395 are other streams':
+    - `test_record_check.py`'s new R50 test, a `NameError` on `GENERIC_SCOPE` at `capex_inputs.py:256` (A-S1's 12ea471, A-S2's 85477ec);
+    - `test_spec_loop_web_values.py`'s wrapper test, a `TypeError` on the keyword `block_list` (C-R's de0550b).
+  - The 17 failures of `test_spec_loop_named_stops.py` are gone.
+  - **Skipped: 6, as in 0f76395, while 205 more tests were counted.** So none of the tests that came with this build skipped, B-S2's included: the one-name test of 6faff8e and the changed real-fold test. This is read from the counts; the names stay unproven until a run lists its skips.
+  - So, by 23.2, item 1, point 3, machine C's run is the test run of 903f59d, 6faff8e and 7e17d32 for every test that it ran. Their failing-first checks stay owed on machine A.
 
 **Wed 2 Dec 23:16 UTC, amendment 22 (ea83504) and the advising session's message of about 23:15** (section "Amendment 22: what it asks of B-S2"):
 - **P2's diff (22.2, item 5; due Thu 3 Dec, 12:00): done.**
@@ -121,9 +128,11 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   3. The failing-first checks: f420529 against 94f61b9; d7907ed against c0c4b15; e27086b against 17c6724; 903f59d against 00b6110; 6faff8e against 7980b01; 7e17d32 against ce113b4.
   4. `test_agents_*.py` with `tests/test_config_env.py` and `tests/test_llm_layer.py`, on this folder.
   - **The beds.** For items 1 and 2: `git archive afccab1 sketch2sim tests` into the session's scratch folder (night build 2 holds B-S1's fold and c302eea). Make each mutation in its own copy, and run from that copy with `$env:PYTHONPATH = '<copy>'`. For item 3: `git archive <the parent commit> sketch2sim tests`, with only that commit's test file laid over it. Archive no `docs` path (rule 15).
-  5. Row TW-05's range: optional, before Fri 4 Dec, 12:00; not started.
+    - Built at 02:16 in this session's scratch folder: 11 beds, each mutation applied exactly once, with a runner script that refuses to start, and stops between beds, while a marker stands. No pytest has run in them. A restart may not have them; then build them again as above.
+    - The code bases that the block names equal the commits' real parents for the code under test: 94f61b9 has the same `sketch2sim` and `tests` as c8dff8d, f420529's parent; c0c4b15 has the same `_harness.py` and `test_agents_harness.py` as f420529, d7907ed's parent (`git diff`).
+  5. Row TW-05's range: optional, before Fri 4 Dec, 12:00; not started. It would change a row that A1's prompt shows, before reading 3, so it waits for a free hour and the advising session's interest.
+- **Machine C's entries are read:** 0f76395 and afccab1 hold every commit of B-S2, and no test of B-S2 failed in either (block "Pushed without a test run on machine A").
 - **Waiting on others:**
-  - machine C's entry on afccab1 (due at about 02:30): the test run of 903f59d, 6faff8e and 7e17d32;
   - from the advising session: the status of P16 (the A3 half); its ruling on the stage range's lower bound (21A.6, item 24); its ruling on `stage_basis` on an entry of another quantity (row P10, B-S1 against C-R);
   - reading 3 of the prompt reading, on Haochen's word.
 - **State of the folders.** `C:\work\wt_b-s2_runs` is detached at c75d50c, clean, and not moved since Wed 22:10. There are 16 live model calls, none since Wed 21:17.
