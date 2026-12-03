@@ -3246,3 +3246,94 @@ def test_a4s_prompt_names_the_sessions_limit_and_keeps_todays_words():
     assert "(the session refuses restart number 13 in a row)" in user(
         max_restarts_without_solve=12
     )
+
+
+# -- the review of the restart proposal: the points left for their owners (Haochen's yes,
+# amendment 22, point 1; the advising session's list of 3 December, item h) --------------
+
+
+def test_the_model_check_shows_a4_the_restart_limit_it_is_given(tmp_path, capsys):
+    """The model check L4 (``--live-check``) showed A4 the session's default limit of
+    restarts in a row (3) whatever the run's limit was. ``--restart-limit N`` gives it the
+    run's limit (12 on cs4, as A-S1's launcher flag of that name gives the session): the
+    plan names the limit, and the prompt says that the session refuses restart number
+    N + 1. Without the option the plan names 3 and the prompt keeps today's words."""
+    folder = _stored(tmp_path, FAILURES)
+    args = ["--live-check", str(folder), "--windows", "1"]
+    run = ["--run-folder", str(tmp_path / "run")]
+    assert a4.main([*args, *run, "--restart-limit", "12"]) == 0
+    assert json.loads(capsys.readouterr().out)["restart_limit"] == 12
+    harness = FakeHarness(answer("continue"))
+    code = a4.main(
+        [*args, *run, "--live", "--restart-limit", "12"], run_agent=harness.run_agent
+    )
+    (call,) = harness.calls
+    assert code == 0
+    assert "(the session refuses restart number 13 in a row)" in call["prompts"][0]
+    capsys.readouterr()
+    other = ["--run-folder", str(tmp_path / "run_default")]
+    assert a4.main([*args, *other]) == 0
+    assert json.loads(capsys.readouterr().out)["restart_limit"] == 3
+    harness = FakeHarness(answer("continue"))
+    assert a4.main([*args, *other, "--live"], run_agent=harness.run_agent) == 0
+    (call,) = harness.calls
+    assert "(the session refuses a fourth in a row)" in call["prompts"][0]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--restart-limit", "0"],
+        ["--restart-limit", "-2"],
+        ["--restart-limit", "12.5"],
+        ["--restart-limit", "twelve"],
+    ],
+)
+def test_the_model_check_refuses_a_restart_limit_the_session_would_refuse(
+    tmp_path, extra
+):
+    """The session takes a whole number of at least 1 (``hysys/session.py``), and so
+    does the model check; the option belongs to ``--live-check`` alone."""
+    folder = _stored(tmp_path, FAILURES)
+    run = ["--run-folder", str(tmp_path / "run")]
+    with pytest.raises(SystemExit):
+        a4.main(["--live-check", str(folder), *run, *extra])
+    with pytest.raises(SystemExit):
+        a4.main(["--replay", str(folder), "--restart-limit", "12"])
+    with pytest.raises(SystemExit):
+        a4.main(["--check", str(folder), "--restart-limit", "12"])
+
+
+@pytest.mark.parametrize(
+    "limit, shown, source",
+    [
+        (None, 3, "default: the session names no limit"),
+        (12, 12, "session"),
+    ],
+    ids=["no-attribute", "cs4"],
+)
+def test_a4s_summary_names_the_restart_limit_it_is_shown_and_where_it_came_from(
+    tmp_path, limit, shown, source
+):
+    """The observer fell back to 3 without a word when the session named no limit of
+    restarts in a row (an older session or a stand-in). The fallback stays, because it
+    keeps the menu stricter, never looser; ``a4_summary.json`` now names the limit that
+    A4 is shown and where it came from, so that a run's record says which one held."""
+    session = FakeSession()
+    if limit is not None:
+        session.max_restarts_without_solve = limit
+    evaluator = FakeEvaluator(
+        [row(1, "base")],
+        script=[row(2, ok=False), row(3, ok=False), row(4, ok=False), row(5)],
+    )
+    decider = ScriptedDecider(decision("continue"))
+    observer = _observer(tmp_path, evaluator, decide=decider, session=session)
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(4):
+        evaluate(request())
+    observer.close()
+    ((trigger, state),) = decider.asked
+    assert trigger.kind == "cluster" and state.max_restarts_without_solve == shown
+    summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
+    assert summary["restart_limit"] == {"value": shown, "source": source}
+    assert summary["format"] == monitor.SUMMARY_FORMAT  # an added key; the format stays
