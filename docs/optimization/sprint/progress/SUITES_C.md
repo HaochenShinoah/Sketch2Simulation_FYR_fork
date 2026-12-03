@@ -2137,6 +2137,10 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_
   - 26.2, item 4: by 24.5, item 6, efd0b15 is the build for part tests from amendment 26 on, until the entry on night build 4 is read. So the entry on 748bc54 compares with efd0b15, the build before, which is also the last build for part tests. It also lists its tests against 458b060's entry, the list that 24.3, item 2, names for Oracle 3.
   - 26.2, item 5: D1-2 ends later; the marker on machine A goes at about 07:45 or later, and "The build of Thu 3 Dec, 08:00, is then a night build like the others."
   - 26.10, item 4: the long paths of machine C ("the suite runner's line") are in the advising session's list for Haochen.
+- Amendment 27 (on `origin/sprint/dec7` at d066f1d, committed 04:22:53 UTC; read at about 04:48 UTC, at the timer during 748bc54's run): it does not tell the suite runner to stop, and it gives the suite runner no task. Read: its headings; 27.1, 27.4, 27.5 and 27.6 in full; its lines that name the suite runner, `SUITES_C.md`, machine C, a stop, the suites or 748bc54.
+  - 27.1, item 1: night build 4 is 748bc54 (pushed 03:52:32); it holds f7d54e2 together with 2dda1f4; "The suite runner started on it at 04:15. 26.2, item 3, stands for C-R."
+  - 27.1, item 2: D1-2 reaches its budget between about 06:20 and 07:25; the word to machine A's streams comes when the marker there is gone.
+  - 27.4, item 5, reads this page: the six tests of `tests/optim/test_screening_engine.py` that A-S2 reports as passing, and "the suite runner's page (`SUITES_C.md` at 5f664ff) does not name that file among its failures". A note to that reading, as under amendment 23 above: a test that this note does not name either passed or was skipped, because `-rfE` names no skipped test (6 skipped on efd0b15). This runner cannot tell the two apart from its log.
 
 ## Resume
 
