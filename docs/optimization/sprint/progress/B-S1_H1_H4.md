@@ -43,7 +43,7 @@ Answered earlier: B-S1 answered H5's four points yes (row H5 lists them). H4's t
 - From 6fb0890, the records name `<Member>.SetValue` and `ComponentMolarFraction.SetValues`, access `call`. The registry verifies these.
 - The test `test_the_real_seed_under_the_callers_hold_writes_through_verified_members` shows this on an integrated tree. It passes with 0172814 and fails with a411009.
 
-## State (04:32 UTC, Thu 3 Dec)
+## State (04:50 UTC, Thu 3 Dec)
 
 - H1: done (row H1, `77a371f`).
 - H4: done (row H4, `b66c31b`). Both of its questions are answered (B-S1's `aaba2ea`; section "Questions for B-S1").
@@ -57,7 +57,7 @@ Answered earlier: B-S1 answered H5's four points yes (row H5 lists them). H4's t
   - Its base is `7d7cfd6`, where `git apply --check` is clean. `answers.py` goes from blob `e55c015` (unchanged since `d8f044f`) to `f7cfd82`; the new test file `tests/optim/test_spec_loop_answers_check.py` is blob `ef292ab` (14 test functions, 39 cases).
   - Evidence, in a fresh export of `7d7cfd6`'s files with no marker standing: on the loader as it stands, 37 of the 39 tests failed, and the 2 that check what does not change passed (04:29:28 to 04:29:34 UTC). With the command all 39 passed (04:29:34 to 04:29:37). Each of 11 mutants of the command failed at least one test (04:29:38 to 04:30:19). Ruff is clean, and P-S1's token list has no hit in the 417 added lines. An earlier draft of 37 tests had given 35 failed, 2 passed at 04:17:38.
   - Not run by this session: the selection, which needs the change in this folder.
-- Amendments 21, 21A, 21B, 22, 23, 24, 25, 26 and 27: read at the head of `sprint/dec7` as each came (`cbbfdaa`, `987666a`, `ea83504`, `5a671df`, `10beff7` (the head that held 24, which `d28e8b4` wrote), `17245ba`, `aa07184` (the head that held 26, which `daa0637` wrote), then `d066f1d`).
+- Amendments 21, 21A, 21B, 22, 23, 24, 25, 26, 27 and 28: read at the head of `sprint/dec7` as each came (`cbbfdaa`, `987666a`, `ea83504`, `5a671df`, `10beff7` (the head that held 24, which `d28e8b4` wrote), `17245ba`, `aa07184` (the head that held 26, which `daa0637` wrote), `d066f1d`, then `7e3878b`).
 - Timer (Haochen's message of about 02:35 UTC, item 2): at minutes 13 and 43 of each hour, for as long as this session runs, and at each step boundary: `git fetch`, then the end of `AMENDMENTS.md` on `origin/sprint/dec7`.
 - Tests: no pytest on machine B while any file `logs\notes_B\HYSYS_IN_USE_*.md` exists (B-S1's rule 9, since its message of 2 Dec, 23:25 UTC: amendment 22, 22.7, item 1, applied to machine B). A commit made while a marker stands stays local; its tests run once the marker is gone, and then it is pushed. None stood at any pytest run of row 24.2-8 (03:07 to 03:12 UTC).
 - Next action: none for task 26.8-7 unless B-S1 asks. B-S1 reads the patch whole, runs the new tests in this folder failing first and then with the command, runs the selection and commits by path under its own name. After that commit, this session adds row 26.8-7 to "Done" and takes the request at the top away. The timer goes on.
@@ -210,6 +210,12 @@ A mixer with a second inlet on the way is therefore no way at all. On the stand-
   - Then, by message: the folder's full path, the patch's name and SHA-256, its base, and one line of evidence (the failing-first run, and the 11 mutants with the test that kills each). Until then this session edits neither file.
   - B-S1 then reads the patch whole, runs the new test file in this folder against the loader as it stands and then with the command, runs the selection, and commits by path under its own name, naming this session and its evidence.
   - Done: the message of 04:32 UTC (section "State").
+- **Amendment 28** (the night of 3 Dec, fifth part; written by the advising session at about 04:48, `7e3878b` of `sprint/dec7`; read at `7e3878b`, its head, at 04:50 UTC, on this session's timer, after `git fetch`): received. No item names this session, and `RULES.md` is unchanged.
+  - 28.1: corrections of the advising session's own messages.
+  - 28.2: A-S1's two proposals for P-S1's audit are ruled, and B-S2's A3 gets its own copy of `design_diagnostics`. Item 6: P-S1's two folder tokens join its token list. This session's token check takes the new list once P-S1 commits it; at `6d54ef9` of P-S1's branch the list is unchanged (107 tokens).
+  - 28.3: B-S2's answer on a stage count given as "not given": it is the basis agent's own choice. Item 3 is B-S1's (the docstring of `d0_driver.py`). Item 4 rules that stage `basis` stops with D0's `two_column_feeds` before its paid call, the stop that 26.7 kept for test (ii) of row 24.2-8. No line of it names this session or `reflux_fold.py`.
+  - 28.4 and 28.5: A-S2's answers, and the wording of entry 8 of `ACCEPTANCE.md`.
+  - 28.6: night build 5 at about 05:30; the pages changed; Haochen's list.
 
 ## Budgets and caps (amendment 21, 21.3, point 1)
 
