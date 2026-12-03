@@ -13,7 +13,10 @@ How an object is reached, on the main flowsheet of the session's open case:
 - ``stream``: ``Flowsheet.MaterialStreams.Item(name)``;
 - ``energy_stream``: ``Flowsheet.EnergyStreams.Item(name)``, except a name listed under
   ``column_energy_stream``, which lives in the column's own flowsheet and is reached as
-  ``Flowsheet.Operations.Item(<column>).ColumnFlowsheet.EnergyStreams.Item(name)``;
+  ``Flowsheet.Operations.Item(<column>).ColumnFlowsheet.EnergyStreams.Item(name)``, the
+  column being the name's own (``LookupPlan.energy_columns``: the acceptance checker's
+  plan after its read of each column's flowsheet, amendment 23, R6 (b)) or else the
+  plan's one ``column``;
 - ``column_flowsheet``: ``Flowsheet.Operations.Item(name).ColumnFlowsheet``;
 - ``recycle`` and ``operation``: ``Flowsheet.Operations.Item(name)``.
 
@@ -62,7 +65,8 @@ def case_lookup(session: Any, plan: pb.LookupPlan) -> Any:
         raise TypeError(f"plan must be a plain_base.LookupPlan, not {type(plan).__name__}")
     names: Mapping[str, frozenset[str]] = plan.lookup_names
     column_energy = names.get("column_energy_stream", frozenset())
-    if column_energy and not plan.column:
+    own = plan.energy_columns
+    if any(not (own.get(name) or plan.column) for name in column_energy):
         raise ValueError(
             "lookup.json lists column energy streams but names no column to reach them"
         )
@@ -83,7 +87,7 @@ def case_lookup(session: Any, plan: pb.LookupPlan) -> Any:
             return flowsheet.MaterialStreams.Item(name)
         if word == "energy_stream":
             if name in column_energy:
-                column = flowsheet.Operations.Item(plan.column)
+                column = flowsheet.Operations.Item(own.get(name) or plan.column)
                 return column.ColumnFlowsheet.EnergyStreams.Item(name)
             return flowsheet.EnergyStreams.Item(name)
         operation = flowsheet.Operations.Item(name)
