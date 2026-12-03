@@ -99,6 +99,25 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**09:42 UTC, Thu 3 Dec: THE PACKAGE WRITE'S FIELD PASSED ITS TESTS ON MACHINE A. THE SEAT IS FREE (the advising session's line of 09:39). The code stays local and uncommitted until the advising session's line that the build of Thu 20:00 is made (its ruling of 09:25, confirmed at 09:39); it is due for the build of Fri 4 Dec, 18:00.**
+- **The failing-first check** (09:40:13 to 09:40:16, in R-S1's worktree):
+  - The scratch copy and the working file both read `d0aa5514...` first. Then HEAD's `completion_exec.py` was put back (on disk `35a20c9f...`).
+  - `tests/optim/test_r_s1_package_write.py` then gave **3 failed, 1 passed**, as planned:
+    - `test_a_refused_write_of_the_package_already_set_is_said_in_plain_words` failed with KeyError `package_write_outcome`;
+    - `test_the_field_is_added_beside_writes_and_nothing_else_changes` failed: the key after `writes` is `components_after`, not `package_write_outcome`;
+    - `test_the_other_outcomes_are_read_from_the_record_alone` failed: it read "absent";
+    - `test_a_record_whose_package_write_returned_ok_is_unchanged` passed, since an `ok` record is the old one.
+  - The new file was copied back and read `d0aa5514...` again.
+- **With the change** (09:40:24 to 09:42:11): **347 passed**, exit 0. The run covered the 4 new tests, `test_completion_exec.py`, `test_completion_run.py` (its whole-record comparison with `d0_record_sample.json` at line 1327 among them) and `test_scenario_observation.py`.
+- **The leaf-by-leaf diff of P31-2's records against P31-1's** (09:39:45; sent to the advising session) finds no difference outside what is expected:
+  - the args and paths;
+  - the steps' code SHA-256;
+  - the PID;
+  - the saved case's SHA-256;
+  - step 7's `result.max_passes` 12, not 4;
+  - time fields.
+- `git status`: ` M sketch2sim/optim/completion_exec.py` and `?? tests/optim/test_r_s1_package_write.py`. Nothing else is uncommitted.
+
 **09:38 UTC, Thu 3 Dec: R-S1's HYSYS SLOT FOR THE REPEAT OF P31-1 ENDED AT 09:36:58 UTC (the seat is free on the advising session's line). The repeat from `11c0149` passed: exit 0, every part, and every number of P31-1 again (try P31-2).**
 - **The seat** was R-S1's on the advising session's line of 09:27; A-S2's run had ended at 09:24:44.
   - The checks at 09:34:59: amendment 39 was still the last; no marker; no python process; HYSYS only 16716 and 24848 (32 K each).
@@ -141,7 +160,7 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
   - Only `change_basis` builds a `BasisChange`.
   - The tests that pin the record still hold by reading: `test_completion_exec.py` lines 768 to 789 (`writes` compared exactly; it gains no key), `test_completion_run.py` lines 1294 to 1313 (the record's top-level keys; unchanged) and line 1327 (unchanged: an `ok` write).
   - P-S1's no-cs4 token list (`tools/paper/no_cs4_tokens.txt`) holds none of the new words.
-- **Owed, when the seat is free:**
+- **Owed, when the seat is free:** done at 09:40 to 09:42, after the advising session's line of 09:39 that the seat is free; the block of 09:42 above holds the results.
   - (1) The failing-first check: with HEAD's `completion_exec.py`, the new file fails 3 tests and passes 1 (an `ok` record is unchanged); with the change, all 4 pass.
   - (2) `test_completion_exec.py`, `test_completion_run.py` and `test_scenario_observation.py` with the change.
 
@@ -811,6 +830,12 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message of 09:39 UTC, Thu 3 Dec ("THE SEAT IS FREE"):**
+  - (1) The repeat of P31-1 is read as ended. The advising session read the record and writes row P9 from R-S1's end line, its proposed PARTS lines and the list. Any difference from Wednesday's record that it did not name goes into a line: sent at 09:39:45 (none beyond the expected ones; the RESUME block of 09:42).
+  - (2) pytest may run again in R-S1's own folders. Done: the package field's tests, 09:40 to 09:42.
+  - (3) No marker is planned until about 18:30. Whoever needs HYSYS before 18:30 asks the advising session first and waits for its line. Tonight's rerun of NG1 (b) starts on its word of about 19:00 that names the gate build.
+  - (4) The package field: as R-S1 has it, local, a failing test first; not pushed before the line that the build of Thu 20:00 is made; due for the build of Fri 4 Dec, 18:00.
+  - (5) Standing: pushes for the build of about 16:00 are due by 15:45. From the gate build (about 18:10) until the line that the build of Thu 20:00 is made, notes only (34.2, item 7).
 - **The advising session's message of 09:27 UTC, Thu 3 Dec:** the seat was R-S1's for the repeat of P31-1 from `11c0149` (about 10 minutes). A-S2's run had ended at 09:24:44, and at 09:26:30 no marker stood and no live HYSYS ran. The usual checks came first, then one line at the start and one at the end: the run folder, the exit code, what the record reads against P31-1, the census after, no marker left. If the run could not start within about 15 minutes, R-S1 would say so and the seat would be freed. Done: started 09:35:12, ended 09:36:58 (the RESUME block of 09:38).
 - **The advising session's messages of 09:18 and 09:25 UTC, Thu 3 Dec** (their rulings go into the next amendment):
   - (1) 09:18, point 1: NG2 needs no Friday seat from R-S1; this is taken into tonight's choice of 38.4.
