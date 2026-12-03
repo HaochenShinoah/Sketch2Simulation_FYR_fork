@@ -161,7 +161,7 @@ An answer entry:
 | `value` | a number, a text, or for a composition an object of component to fraction; `null` on a DEFAULT row |
 | `unit` | one of the units of this page |
 | `basis`, `pressure_basis` | where the quantity needs them |
-| `stage_basis` | optional, on an entry of quantity `stage_count` or `feed_stage`: `"trays"` or `"theoretical"`, the basis on which the sheet gives the count; an entry without the key is read as trays, as before; any other value fails check 6 (Haochen's word of 3 December, about 00:01, point 10; amendment 23) |
+| `stage_basis` | optional, on an entry of quantity `stage_count` or `feed_stage`: `"trays"` or `"theoretical"`, the basis on which the sheet gives the count; an entry without the key is read as trays, as before; any other value fails check 6 (Haochen's word of 3 December, about 00:01, point 10; amendment 23); the key on an entry of another quantity fails check 6 too (amendment 24, 24.4) |
 | `source` | `"drawing"` (printed on the drawing), `"answer"` (given by the user from the source, or the user's own reading recorded in the source sheet) or `"DEFAULT"` |
 | `source_ref` | for `"drawing"` and `"answer"`: the id of the `source.json` line it comes from |
 | `rule` | for `"DEFAULT"`: the name of a DEFAULT rule that exists in the code before the tag |
@@ -222,7 +222,7 @@ Before the first stage of a run, the chain command checks the answer sheet again
 3. No entry carries a quantity class that is comparison only, and no entry repeats a line of `source.json` classed comparison only or production target.
 4. Every entry with source `"answer"` names, in `source_ref`, a line of `source.json` classed specification (a printed line, or a line marked `"reading": "user"`) and matches it as in check 2. A package name and a component name are no exception (FREEZE.md rule 4).
 5. Every DEFAULT row has `value` null and names a rule that exists in the code at the tag.
-6. Every unit and basis is one of this page's, and every `stage_basis` is `"trays"` or `"theoretical"` (amendment 23).
+6. Every unit and basis is one of this page's, and every `stage_basis` is `"trays"` or `"theoretical"` (amendment 23) and stands on an entry of quantity `stage_count` or `feed_stage` (amendment 24, 24.4).
 7. The settings workbook loads.
 8. Checks 2 to 6 apply to every entry under `answers_to_questions`.
 
