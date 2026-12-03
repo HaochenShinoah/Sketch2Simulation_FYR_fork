@@ -513,7 +513,7 @@ def run(
     params: Mapping[str, Any],
     *,
     purity: float | None,
-    source: str = "llm",
+    source: str = "rule",
     ref: str = "",
     purity_ref: str = "product.purity",
     condenser_origin: tuple[str, str] | None = None,
@@ -527,7 +527,11 @@ def run(
     log: Callable[[str, dict], None] = lambda e, r: None,
     clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, Any]:
-    """The step (see the module's text); returns its record. ``condenser_origin`` is the
+    """The step (see the module's text); returns its record. ``source`` and ``ref`` are
+    the origin of the step's own values: ``rule`` by default (a call by the rule or the
+    fixed menu, with no call id), or ``llm`` with the builder's call id as ``ref`` and
+    ``call_id`` (the door refuses an llm value under any other ref: amendment 26, 26.5,
+    item 6 (a)). ``condenser_origin`` is the
     (source, ref) of ``condenser_temperature_C`` when it came from elsewhere than the
     step's own ``source`` (the user sheet's answer in round 0's fill); ``goal_refs``
     gives a start goal's own ``ref`` by its role (the rule that made it); ``reset``

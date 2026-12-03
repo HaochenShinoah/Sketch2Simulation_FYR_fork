@@ -126,8 +126,17 @@ PARAMS = {
 
 def test_the_step_runs_the_start_pair_then_the_final_pair():
     column, lookup, case, door, events, out = _setup()
-    record = cs.run(
-        door, door.session, lookup, case, PARAMS, purity=0.99, ref="c-1", log=door.log
+    record = cs.run(  # the builder's call c-1 gave the parameters (26.5, item 6 (a))
+        door,
+        door.session,
+        lookup,
+        case,
+        PARAMS,
+        purity=0.99,
+        source="llm",
+        ref="c-1",
+        call_id="c-1",
+        log=door.log,
     )
     assert record["error"] is None and record["ok"] is True
     result = record["result"]
@@ -346,8 +355,17 @@ def test_purity_with_the_distillate_rate_held_is_a_pair_of_the_step():
 
 def test_the_column_state_names_the_active_pair():
     column, lookup, case, door, events, out = _setup()
-    record = cs.run(
-        door, door.session, lookup, case, PARAMS, purity=0.99, ref="c-1", log=door.log
+    record = cs.run(  # the builder's call c-1 gave the parameters (26.5, item 6 (a))
+        door,
+        door.session,
+        lookup,
+        case,
+        PARAMS,
+        purity=0.99,
+        source="llm",
+        ref="c-1",
+        call_id="c-1",
+        log=door.log,
     )
     assert record["result"]["active_pair"] == ["purity", "reflux_ratio"]
     assert record["result"]["final_pair_active"] is True

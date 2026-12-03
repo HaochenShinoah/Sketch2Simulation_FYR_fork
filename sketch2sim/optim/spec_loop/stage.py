@@ -73,7 +73,9 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    ``step:<name>``, its whole record kept under the step record's ``result`` (H4,
    question 2). A part that fails gets the builder's free rounds (6.3; the drawing goes
    with them only with ``--drawing-to-builder``), or the fixed menu (6.5: the agents
-   off, ``--free-rounds off``, or three refused tries): reset to the last checkpoint
+   off, ``--free-rounds off``, or, for the rest of the run, a builder's call that ends
+   in the harness's fallback, whatever its reason: ``rejected_3``, ``deadline``,
+   ``llm_error``, ``pin_not_kept`` or ``llm_disabled``): reset to the last checkpoint
    and run again, the cap raised once (a column part: its step again at
    ``COLUMN-CAP-FINAL``; a Recycle's part: its close again from the last checkpoint at
    R-S1's RECYCLE-CAP-MAX), stop. A passed part saves ``checkpoints/<part>.hsc``

@@ -2295,3 +2295,67 @@ def test_with_the_agents_on_an_answer_that_an_accepted_value_cites_is_used(chain
     assert [u["id"] for u in result["answers_unused"]] == ["a20", "a22"]
     lines = _jsonl(out / "write_log.jsonl")
     assert [x["ok"] for x in lines if x["ref"] == "a17"] == [True]
+
+
+class Labels(Harness):
+    """The stand-in's A1 gives the tee's split as its own estimate under a ref of its
+    own choosing (part P5's model gave a label of its own), or with none."""
+
+    def __init__(self, label):
+        super().__init__()
+        self.label = label
+
+    def __call__(self, **kwargs):
+        if kwargs["agent"] != "reader" and kwargs["schema_name"] != "free_round_action":
+            validate = kwargs["validate"]
+
+            def labelled(parsed):
+                items = [
+                    {**i, "ref": self.label} if i.get("source") == "llm" else i
+                    for i in parsed["proposals"]
+                ]
+                return validate({**parsed, "proposals": items})
+
+            kwargs = {**kwargs, "validate": labelled}
+        return super().__call__(**kwargs)
+
+
+@pytest.mark.parametrize("label", ["estimate-1", ""])
+def test_a26_an_llm_value_is_written_under_its_calls_id_not_the_models_ref(
+    chain, label
+):
+    """Amendment 26, 26.5, item 6 (a) (part P5's finding, PARTS.md row P5): whatever
+    ref A1 gives its own estimate, the tee's split is written under the harness's call
+    id of A1's call, which the code sets, and the write log names that call."""
+    chain.hooks.loop["run_agent"] = Labels(label)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    lines = [x for x in _jsonl(out / "write_log.jsonl") if x.get("source") == "llm"]
+    assert [x["slot"] for x in lines] == [f"{TEE}:splits"]
+    assert all(x["ref"] == x["call_id"] == "A1-2" and x["ok"] for x in lines)
+
+
+def test_a26_round_0_writes_each_value_once_and_the_column_step_none_again(chain):
+    """Amendment 26, 26.5, item 6 (b) (part P5's second fault): in a run that solves
+    with no repair round, each slot whose value round 0 writes is written once, and no
+    later part writes one of them again. P5 ran at 5da8789, whose column step wrote
+    round 0's values again (its hold 4). This branch has had the column step's own
+    writes only since T9 (2eafb5f) and T9-r (a10539a), so the test guards the fault: it
+    passes before 26.5's change and after it."""
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    lines = _jsonl(out / "write_log.jsonl")
+    values = [
+        x["slot"]
+        for x in lines
+        if x["part"] == "round0"
+        and x.get("source") != "repair"
+        and not str(x.get("by")).startswith("step:")
+    ]
+    assert values and len(values) == len(set(values))
+    again = [
+        x["seq"] for x in lines if x["part"] != "round0" and x.get("slot") in values
+    ]
+    assert again == []

@@ -364,3 +364,25 @@ def test_the_check_takes_either_row_of_an_exchanger_drop_and_neither_elsewhere(
         "takes DEFAULT 'VESSEL-DP', not 'HX-DP-PHASE'" in p
         for p in check_proposal(elsewhere, registry, vessel, defaults)
     )
+
+
+def test_a26_an_llm_values_ref_is_held_against_its_call_id(registry, defaults):
+    """Amendment 26, 26.5, item 6 (a) (part P5's finding): the reference of a value of
+    source ``llm`` is the harness's call id, which the code sets. Given the call id of
+    the call that gave the value, the check refuses any other reference (the model's own
+    label among them), and an llm value in a write that names no call (None). Left out,
+    as before the call's id is known, the reference is held against no call id."""
+    slot = tpl.slot("heaterop", "outlet_temperature")
+    own = _proposal(slot, 120.0, source="llm", ref="A1-2")
+    assert check_proposal(own, registry, slot, defaults, call_id="A1-2") == []
+    label = _proposal(slot, 120.0, source="llm", ref="estimate-1")
+    (problem,) = check_proposal(label, registry, slot, defaults, call_id="A1-2")
+    assert "'A1-2'" in problem and "'estimate-1'" in problem
+    assert any(
+        "no model call" in p
+        for p in check_proposal(own, registry, slot, defaults, call_id=None)
+    )
+    assert check_proposal(label, registry, slot, defaults) == []
+    answer = _proposal(slot, 120.0, ref="a01")  # another source keeps its own ref
+    assert check_proposal(answer, registry, slot, defaults, call_id="A1-2") == []
+    assert check_proposal(answer, registry, slot, defaults, call_id=None) == []

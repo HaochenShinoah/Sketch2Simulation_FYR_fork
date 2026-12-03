@@ -867,7 +867,7 @@ def test_a_read_back_without_a_recorded_failure_that_raises_is_a_failed_write(tm
         "TEE-1:splits",
     )
     item = wr.DoorItem(split, tpl.slot("teeop", "splits"), "a made-up split")
-    result = door.write([item], part="round0", round_=0, by="builder")
+    result = door.write([item], part="round0", round_=0, by="builder", call_id="c3")
     (line,) = result.lines
     assert line["read_back_ok"] is False and result.failed == [line]
 
@@ -1112,7 +1112,9 @@ def test_a_tees_split_is_written_with_the_solver_free_after_the_held_batch(tmp_p
         lambda word, name: tee if name == "TEE-1" else stream,
         events=events,
     )
-    result = door.write(_split_items(stream), part="round0", round_=0, by="builder")
+    result = door.write(
+        _split_items(stream), part="round0", round_=0, by="builder", call_id="c-1"
+    )
     assert tee.writes == [("free", (0.9, 0.1))] and tee.split == [0.9, 0.1]
     lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
     assert [x["member"] for x in lines] == ["Temperature.SetValue", "SplitsValue"]
@@ -1132,7 +1134,9 @@ def test_a_split_that_reads_back_empty_is_a_failed_write(tmp_path):
     door = _door(
         tmp_path, session, lambda word, name: tee if name == "TEE-1" else stream
     )
-    result = door.write(_split_items(stream), part="round0", round_=0, by="builder")
+    result = door.write(
+        _split_items(stream), part="round0", round_=0, by="builder", call_id="c-1"
+    )
     (failed,) = result.failed
     assert failed["member"] == "SplitsValue" and failed["ok"] is True
     assert (
@@ -1185,12 +1189,12 @@ def test_a_refused_item_between_others_keeps_the_seqs_and_the_free_writes_need_a
     )
     split, good = _split_items(stream)
     bad = wr.DoorItem(replace(good.proposal, source="guess"), good.slot, "no origin")
-    door.write([split, bad, good], part="round0", round_=0, by="builder")
+    door.write([split, bad, good], part="round0", round_=0, by="builder", call_id="c-1")
     proposals = _jsonl(tmp_path / "loop" / "r1" / "proposals.jsonl")
     assert [p["written_seq"] for p in proposals] == [2, None, 1]
     session.held_now, session.held = True, True  # a caller inside a held block
     with pytest.raises(SessionError, match="with the solver free"):
-        door.write([split], part="round0", round_=1, by="builder")
+        door.write([split], part="round0", round_=1, by="builder", call_id="c-1")
 
 
 # -- the read-back of a block's writes (amendment 12, 12.2, item 1) -----------------------
@@ -1877,6 +1881,7 @@ def test_a_write_with_a_step_under_its_hold_takes_no_free_value(tmp_path):
             part="round0",
             round_=0,
             by="fallback",
+            call_id="c-1",
             under_hold=hook,
         )
     with pytest.raises(ValueError, match="hold"):
@@ -1890,3 +1895,40 @@ def test_a_write_with_a_step_under_its_hold_takes_no_free_value(tmp_path):
         )
     assert seen == [] and (session.holds, session.releases) == (0, 0)
     assert not (tmp_path / "loop" / "r1" / "write_log.jsonl").exists()
+
+
+def test_a26_the_door_holds_an_llm_values_ref_against_its_writes_call_id(tmp_path):
+    """Amendment 26, 26.5, item 6 (a): the door gives the check the call id of each
+    write (an item's own when it names who gives it). A value of source ``llm`` is
+    written only under the ref that is that call id; under the model's own label, or in
+    a write that names no call, it is refused and not written."""
+    stream = SimpleNamespace(Temperature=_Var(50.0))
+    good = _feed_items()[0]
+
+    def llm(ref, **who):
+        return wr.DoorItem(
+            replace(good.proposal, source="llm", ref=ref),
+            good.slot,
+            "an estimate",
+            **who,
+        )
+
+    door = _door(tmp_path, _FreeSession(), lambda w, n: stream)
+    labels = {"part": "round0", "round_": 0, "by": "builder"}
+    label = door.write([llm("estimate-1")], call_id="A1-2", **labels)
+    assert label.lines == [] and any(
+        "'A1-2'" in p and "'estimate-1'" in p for p in label.refused[0][1]
+    )
+    no_call = door.write([llm("A1-2")], **labels)
+    assert no_call.lines == [] and any(
+        "no model call" in p for p in no_call.refused[0][1]
+    )
+    taken = door.write([llm("A1-2")], call_id="A1-2", **labels)
+    own = door.write(
+        [llm("builder-3", by="builder", call_id="builder-3")], call_id="A1-2", **labels
+    )
+    assert not taken.refused and not own.refused
+    assert [(x["ref"], x["call_id"]) for x in (*taken.lines, *own.lines)] == [
+        ("A1-2", "A1-2"),
+        ("builder-3", "builder-3"),
+    ]
