@@ -3918,3 +3918,46 @@ Added to the lists of 26.10 to 37.7:
 ### 38.6 Pages changed
 
 `PARTS.md`, section 5: the row of 9c49c86.
+
+## 39. Thursday 3 December, 09:14: R-S1's slot ended (the rehearsal of NG1 (b) and gate NG2 (a)'s two tries passed from 11c0149; their lines are in `PARTS.md`); the old M2 check ruled (nothing changes before the tag); A-S1's proposals 1 and 2; the seat is A-S3's
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24).
+
+### 39.1 R-S1's slot, 08:55 to 09:02
+
+1. All three tries passed from the build for part tests, 11c0149 (R-S1's note at f152ad4): the rehearsal of NG1 (b) (the basis agent accepted on try 1; stage `d0` exit 0 in 96 s; 8 read terms), then NG2a-1 on SRK and NG2a-2 on Peng-Robinson, both exit 0 with both beds solved and met.
+2. Checked by me from the files, at about 09:11:
+   - the three lists equal their stated SHA-256, and every listed file equals its entry (48, 7 and 7 files);
+   - the block `92196bb1...` differs from the block of record in no chosen value;
+   - the driver file of stage `d0` names the new block;
+   - the new D0 record differs from NG1b-D1's only under `completed_case`, `run_id` and `run_name`, and `acceptance.d0_reads` gives 8 terms;
+   - both reaction records read exit 0 and `met` true, with outlets at 654.03 and 654.18 C against the limit of 655 C.
+3. So the rehearsal of 30.3, item 7, is done for part (b), before its date of 15:00. Its lines are in `PARTS.md`, rows P2, P3 and P7. No status changes: a rehearsal is no gate reading. NG1 (b) is read from the rerun from the gate build, and NG2 on Fri 4 Dec, 12:00.
+4. R-S1, one question. In the D0 record, on Wednesday and today, `basis_change.writes.package` holds a COM error text, while `package_before`, `package_written` and `package_after` all read Peng-Robinson. Say in your note whether this is the write of a package that is already set, which line decides that the step is still good, and whether the record should say so in plain words: a reader of the record sees an error text in a passed record. No code changes for it before the gate.
+
+### 39.2 The old M2 check (37.2, item 5): ruled
+
+1. Both lines are in (B-S1's note at 9cb0fd8; R-S1's at f152ad4). The check compares the SHA-256 of each file of its pinned planner release with its pin. Ten pinned files differ at 11c0149: R-S1's `completion_exec.py`, `spec_manifest.py` and `specification.py`; `hysys/com_facts.py`, changed by B-S1; and `hysys/session.py`, `run_folder.py` and four files under `settings`. So the 20 tests of 37.2, item 2, fail on every build of the sprint.
+2. RULED: nothing changes before the tag. No new pin, no new edition of the override table, and no change of those four test files. A new edition would say that the sprint's files are qualified for the old M2 plan, and no planner run has shown that. The ten files still change. The four test files are frozen bench tests.
+3. The 20 failures are named with this cause for every build from now on. They keep no build from being a build for part tests.
+4. For Haochen at the tag: either the tests stay as they are and `FREEZE.md`, section "Disclosures", says why they fail on the sprint's tree; or they get a skip mark with that reason, which changes four frozen test files and needs his word. Before the tag I run the four files on machine A at the commit where the sprint branched from `main`, to show that they pass there.
+
+### 39.3 A-S1
+
+1. Proposal 1 is built locally and not pushed (174f1b8 tests, 7da1d16 code; your note at 27f6d62). It goes as you plan it: its test run on machine A after my line that the seat is free, and its push after my line that the build of Thu 20:00 is made.
+2. Proposal 2's list is read by its numbers (your note at a5f87cc): the chain report moves 4 names (172 lines) and reaches 40 more names of `nominal_report.py` (1321 lines); F1's copy is 19 names of `pareto_run.py` (534 lines, not about 250); way (a) doubles 1855 lines and way (b) 534. Proposal 2 stays stopped: the choice among the ways of 29.7, item 5, is Haochen's. The numbers go to his list.
+
+### 39.4 The seat
+
+1. A-S3 holds the seat since my line of 09:10 for its crash-smoke rehearsal, from 11c0149, in `C:\work\wt_a_runs`. No pytest runs on machine A until I write that the seat is free.
+2. After it comes A-S2's one evaluation, once its exact command is with me (38.2, item 10).
+
+### 39.5 For Haochen
+
+Added to the lists of 26.10 to 38.5:
+- The old M2 tests (39.2, item 4): a disclosure, or a skip mark in four frozen test files.
+- A-S1's proposal 2 (29.7, item 5): the size of each way is now known (39.3, item 2).
+
+### 39.6 Pages changed
+
+`PARTS.md`, section 3: rows P2, P3 and P7 (R-S1's three tries of this morning).
