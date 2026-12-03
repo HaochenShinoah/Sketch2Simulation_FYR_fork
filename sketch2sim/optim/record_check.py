@@ -934,9 +934,11 @@ D0_DRIVER = "d0_driver_{run_id}.json"
 FOLD_COLUMNS = frozenset({"distillation"})
 """The fork template's column type (``TYPES[...][0]`` of the build script)."""
 FOLD_TEES = frozenset({"teeop"})
-FOLD_WAY = frozenset({"pumpop", "valveop"})
-"""The only units that may lie between a column's distillate and the tee of a folded return
-(20.2.2, point 2 (c))."""
+FOLD_WAY = frozenset({"pumpop", "valveop", "mixerop"})
+"""The only units that may lie between a column's distillate and the tee of a folded return,
+each with one inlet and one outlet (:func:`_return_of` traces no other): a pump, a valve or
+a mixer (20.2.2, point 2 (c), as amendment 24, 24.2, item 4, reads it; the fork renders a
+drawn junction that splits as such a mixer followed by its normaliser's tee)."""
 FOLD_STAGE = 1
 TOP_ROLES = ("distillate", "overhead_vapour")
 FOLDED_ROLE = "distillate"
@@ -1078,7 +1080,8 @@ def refold(build: FoldBuild, unit_view: Any, topology: Any) -> tuple[Any, Any, l
     folds (column, returned stream) and every return found that the rule does not fold, with
     its reason. A folded return enters its column on tray stage 1 (no position); a tee with
     one inlet makes it directly; the tee's inlet comes from the same column's distillate,
-    directly or through pumps and valves with one inlet and one outlet; the tee has another
+    directly or through pumps, valves and mixers, each with one inlet and one outlet
+    (amendment 24, 24.2, item 4); the tee has another
     outlet and makes no other return. Not worked out again: the stop on an answer with origin
     ``user_added`` (a stage d0 that met it wrote no fold)."""
     ways = [
@@ -1100,7 +1103,7 @@ def refold(build: FoldBuild, unit_view: Any, topology: Any) -> tuple[Any, Any, l
         elif way["after"]:
             reason = "a unit between the tee and the column"
         elif any(build.types[u] not in FOLD_WAY for u in way["via"]):
-            reason = "a unit that is not a pump or a valve on the way"
+            reason = "a unit on the way that is not a pump or a valve, or a mixer with one inlet and one outlet"
         elif way["place"].get("position") is not None:
             reason = "it enters by a position"
         elif way["place"].get("stage") != FOLD_STAGE:
