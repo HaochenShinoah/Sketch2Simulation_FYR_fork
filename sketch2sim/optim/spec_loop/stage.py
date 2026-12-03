@@ -2904,6 +2904,7 @@ def run_loop_stage(
                     "drawing": dict(first.kept),
                 },
                 composition_order=case.component_order,
+                answers_by_slot=dict(mapped.by_slot),
             ),
             read_status=lambda: read_status(lookup, case.plan),
             steps=default.steps,

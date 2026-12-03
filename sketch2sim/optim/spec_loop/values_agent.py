@@ -466,8 +466,10 @@ FILLER_SYSTEM = (
     "You fill the degrees of freedom of a process simulation. For each slot, give one value in "
     "the slot's unit with its source: 'answer' (cite the answer id), 'drawing' (cite the kept "
     "drawing value id), 'DEFAULT' (cite the defaults row id), or 'llm' (your own engineering "
-    "choice, with a reason). Of the slots of one group fill exactly one. Use only the numbers "
-    "given to you or your own engineering judgement; never invent a printed value."
+    "choice, with a reason). Of the slots of one group fill exactly one. A composition slot "
+    "takes `values`: one fraction for each component, in the order of the slot's "
+    "`components`. Use only the numbers given to you or your own engineering judgement; never "
+    "invent a printed value."
 )
 
 FILLER_SCHEMA = {
@@ -512,21 +514,28 @@ def filler_prompt(
     defaults: Mapping[str, DefaultRow],
     *,
     report: Mapping[str, Any] | None = None,
+    composition_order: Sequence[str] = (),
 ) -> str:
-    """The filler's user prompt: only its inputs, as JSON (no image, no fork record)."""
+    """The filler's user prompt: only its inputs, as JSON (no image, no fork record). A
+    composition slot names the case's component order (``components``), the order of its
+    ``values``: a vector carries no names (the first try of the whole case, 3 Dec: the
+    model wrote two feeds' fractions in the answers' own order, which was not the case's)."""
+    slots: list[dict[str, Any]] = []
+    for i in instances:
+        shown: dict[str, Any] = {
+            "slot_id": i.id,
+            "object": i.object_name,
+            "quantity": i.slot.quantity,
+            "unit": i.slot.unit,
+            "range": [i.slot.lo, i.slot.hi],
+            "group": i.slot.group,
+            "default_row": i.slot.default,
+        }
+        if i.slot.name == "composition" and composition_order:
+            shown["components"] = list(composition_order)
+        slots.append(shown)
     payload: dict[str, Any] = {
-        "slots": [
-            {
-                "slot_id": i.id,
-                "object": i.object_name,
-                "quantity": i.slot.quantity,
-                "unit": i.slot.unit,
-                "range": [i.slot.lo, i.slot.hi],
-                "group": i.slot.group,
-                "default_row": i.slot.default,
-            }
-            for i in instances
-        ],
+        "slots": slots,
         "answers": [
             {
                 k: a.get(k)
@@ -568,10 +577,12 @@ def validate_filler(
     kept: Mapping[str, Mapping[str, Any]],
     *,
     composition_order: Sequence[str] = (),
+    answers_by_slot: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> tuple[list[Proposal] | None, list[str]]:
     """``check_proposal`` on each item, every slot filled once (one of each group, the
-    slots whose DEFAULT keeps HYSYS's value excepted), and cited values equal to their
-    lines."""
+    slots whose DEFAULT keeps HYSYS's value excepted), cited values equal to their lines,
+    and a composition of the model's own equal to its slot's answer
+    (:func:`answer_conflict`; ``answers_by_slot``: slot id -> answer entry)."""
     items = parsed.get("proposals") if isinstance(parsed, Mapping) else None
     if not isinstance(items, list):
         return None, ["proposals must be a list"]
@@ -609,6 +620,13 @@ def validate_filler(
             proposal,
             inst.slot,
             {"answer": answers, "drawing": kept},
+            composition_order=composition_order,
+            label=inst.id,
+        )
+        problems += answer_conflict(
+            proposal,
+            inst.slot,
+            (answers_by_slot or {}).get(inst.id),
             composition_order=composition_order,
             label=inst.id,
         )
@@ -670,12 +688,58 @@ def citation_problems(
             word = "answer" if proposal.source == "answer" else "the added answer"
             return [
                 f"{at}the value does not equal {word} {proposal.ref!r} in {slot.unit!r}"
+                + _order_note(slot, composition_order)
             ]
         return []
     if entry is None or not _same(entry.get("value"), proposal.value):
         what = "kept drawing value" if proposal.source == "drawing" else "web value"
         return [f"{at}the value does not equal the {what} {proposal.ref!r}"]
     return []
+
+
+def _order_note(slot: Slot, composition_order: Sequence[str]) -> str:
+    """For a composition slot, the order that its values follow, named in each refusal; for
+    any other slot nothing."""
+    if slot.name != "composition" or not composition_order:
+        return ""
+    return f"; a composition's values follow the case's component order {list(composition_order)}"
+
+
+OWN_SOURCES = ("llm", "repair")
+"""The origins of a value that the model gives as its own, citing no line."""
+
+
+def answer_conflict(
+    proposal: Proposal,
+    slot: Slot,
+    answer: Mapping[str, Any] | None,
+    *,
+    composition_order: Sequence[str] = (),
+    label: str = "",
+) -> list[str]:
+    """A composition that the model gives as its own (:data:`OWN_SOURCES`) for a slot that
+    an answer fills equals that answer in the case's component order, or it is refused: a
+    vector carries no names, and one in another order writes other components (the first
+    try of the whole case, 3 Dec: its fill's first try cited the answers with vectors in
+    their own order and was refused, and its second gave the same vectors as its own and
+    wrote a pure feed as another component). An answer that arithmetic cannot bring to the
+    slot's unit or basis is not compared here; other slots and sources are not either."""
+    if (
+        slot.name != "composition"
+        or proposal.source not in OWN_SOURCES
+        or answer is None
+    ):
+        return []
+    want = to_slot_unit(answer, slot)
+    if isinstance(want, Mapping):
+        want = [float(want.get(c, 0.0)) for c in composition_order]
+    if want is None or _same(want, proposal.value):
+        return []
+    at = f"{label or proposal.slot}: "
+    return [
+        f"{at}answer {answer.get('id')!r} gives this slot's composition: cite it (source"
+        " 'answer') or give the same values" + _order_note(slot, composition_order)
+    ]
 
 
 def _same(a: Any, b: Any) -> bool:
@@ -747,7 +811,12 @@ def fill(
     entries.update({k: dict(v) for k, v in (extra_answers or {}).items()})
     kept_by_id = {k["id"]: k for k in kept}
     prompt = filler_prompt(
-        instances, list(entries.values()), kept, defaults, report=report
+        instances,
+        list(entries.values()),
+        kept,
+        defaults,
+        report=report,
+        composition_order=composition_order,
     )
     fallback = fallback_fill(
         instances, answers_by_slot, defaults, composition_order=composition_order
@@ -767,6 +836,7 @@ def fill(
             entries,
             kept_by_id,
             composition_order=composition_order,
+            answers_by_slot=answers_by_slot,
         ),
         fallback=lambda reason: fallback.proposals,
         images_b64=(image_b64,) if drawing_to_builder and image_b64 else (),

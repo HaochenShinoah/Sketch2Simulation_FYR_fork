@@ -643,3 +643,122 @@ def test_a26_an_llm_values_ref_is_set_by_the_code_to_the_call_id(
     assert result.source == "llm" and result.call_id == "builder-1"
     (value,) = [p for p in result.proposals if p.source == "llm"]
     assert value.slot == "H-1:outlet_temperature" and value.ref == "builder-1"
+
+
+ORDER_NOTE = (
+    "; a composition's values follow the case's component order ['Comp-A', 'Comp-B']"
+)
+
+
+def _composition(source, ref, values):
+    from sketch2sim.optim.spec_loop.proposals import Proposal
+
+    inst = next(i for i in _instances() if i.id == "F-1:composition")
+    proposal = Proposal(
+        inst.object_kind,
+        inst.object_name,
+        inst.slot.member,
+        inst.slot.access,
+        values,
+        "",
+        source,
+        ref,
+        inst.id,
+    )
+    return inst, proposal
+
+
+def test_a_composition_slot_names_the_order_of_its_values(tmp_path, registry, defaults):
+    """The first try of the whole case (3 Dec): a composition's values carry no names,
+    and the prompt named the case's component order nowhere, so the model wrote two
+    feeds' fractions in the answers' own order. Each composition slot now names that
+    order (``components``); no other slot does, and no order is named when none is
+    given."""
+    harness = FakeHarness({"builder": [_good_answer()]})
+    _fill(tmp_path, harness, registry, defaults, image=None)
+    slots = json.loads(harness.calls[-1]["user"])["slots"]
+    named = {s["slot_id"]: s["components"] for s in slots if "components" in s}
+    assert named == {"F-1:composition": ["Comp-A", "Comp-B"]}
+    assert "`components`" in va.FILLER_SYSTEM
+    bare = json.loads(va.filler_prompt(_instances(), [], [], defaults))["slots"]
+    assert all("components" not in s for s in bare)
+
+
+def test_a_refused_composition_names_the_order_of_its_values():
+    """A composition that does not equal the answer it cites is refused with the order
+    that its values follow; the refusal of any other slot is as before (the test above,
+    ``test_a_citation_equals_its_line``)."""
+    cited = {"answer": ANSWERS}
+    inst, good = _composition("answer", "a4", [0.25, 0.75])
+    assert (
+        va.citation_problems(
+            good, inst.slot, cited, composition_order=ORDER, label=inst.id
+        )
+        == []
+    )
+    inst, swapped = _composition("answer", "a4", [0.75, 0.25])
+    assert va.citation_problems(
+        swapped, inst.slot, cited, composition_order=ORDER, label=inst.id
+    ) == ["F-1:composition: the value does not equal answer 'a4' in ''" + ORDER_NOTE]
+
+
+def test_a_composition_of_its_own_for_an_answered_slot_equals_the_answer(
+    registry, defaults
+):
+    """The first try of the whole case: refused when it cited the answers, the model gave
+    the same vectors as its own (source ``llm``), which nothing compared with the
+    answers, and a pure feed was written as another component. A composition of the
+    model's own (``llm`` or ``repair``) for a slot that an answer fills now equals that
+    answer in the case's order; a slot that no answer fills takes the model's own."""
+    answer = _good_answer()
+    answer["proposals"][3].update(
+        source="llm", ref="", values=[0.75, 0.25], reason="the sheet's feed"
+    )
+
+    def problems(by_slot):
+        return va.validate_filler(
+            answer,
+            _instances(),
+            registry,
+            defaults,
+            ANSWERS,
+            {},
+            composition_order=ORDER,
+            answers_by_slot=by_slot,
+        )[1]
+
+    assert problems(BY_SLOT) == [
+        "F-1:composition: answer 'a4' gives this slot's composition: cite it (source"
+        " 'answer') or give the same values" + ORDER_NOTE
+    ]
+    assert problems(None) == [] and problems({}) == []
+    answer["proposals"][3]["values"] = [0.25, 0.75]
+    assert problems(BY_SLOT) == []
+    inst, other = _composition("DEFAULT", "x", [0.75, 0.25])
+    assert (
+        va.answer_conflict(other, inst.slot, ANSWERS["a4"], composition_order=ORDER)
+        == []
+    )
+    inst, mass = _composition("llm", "c-1", [0.75, 0.25])
+    on_mass = {**ANSWERS["a4"], "basis": "mass"}  # the stage converts it first
+    assert va.answer_conflict(mass, inst.slot, on_mass, composition_order=ORDER) == []
+
+
+def test_the_fill_takes_the_try_that_gives_the_answer_in_the_case_order(
+    tmp_path, registry, defaults
+):
+    """The try's two refused answers, then a right one: the answer cited with its
+    fractions out of the case's order, the same fractions as the model's own, and at
+    last the answer in the case's order. The fill takes the third, whose value cites
+    the answer."""
+    cited_swapped, own_swapped = _good_answer(), _good_answer()
+    cited_swapped["proposals"][3]["values"] = [0.75, 0.25]
+    own_swapped["proposals"][3].update(
+        source="llm", ref="", values=[0.75, 0.25], reason="the sheet's feed"
+    )
+    harness = FakeHarness({"builder": [cited_swapped, own_swapped, _good_answer()]})
+    result = _fill(tmp_path, harness, registry, defaults, image=None)
+    assert result.source == "llm"
+    (composition,) = [p for p in result.proposals if p.slot == "F-1:composition"]
+    assert composition.source == "answer" and composition.ref == "a4"
+    assert composition.value == [0.25, 0.75]
