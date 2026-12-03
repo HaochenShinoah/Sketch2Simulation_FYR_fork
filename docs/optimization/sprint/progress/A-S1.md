@@ -301,6 +301,16 @@ A fresh session under another account (the laptop's account changes at about Wed
      - 47040, F1's, quit at 08:13:05.
    - The protected hashes after the run: `probe11_cs4_oracle.hsc` e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60 and `probe16_cs4_oracle.hsc` 9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048. Both are unchanged, as the launcher's own lines say too.
    - No marker under `logs\notes_A`. `C:\work\wt_a_runs` is clean at 70cb1a3; nothing moves it without the advising session's word.
+8. THE TWO LEVERS FOR THE PROFILE, on the final numbers (to weigh; nothing is changed). Phase 3 took 247.8 min for 63 rows. Its time splits into 157.9 min of acquisition, 77.4 min of E1 beyond the solve and 8.3 min of solves.
+   - (a) A HYSYS RESTART AFTER A NUMBER OF REOPENS.
+     - Since the drift check eval_id 202 (`warm_start_noise` true), E1 at 70cb1a3 starts every later point cold and reopens `base.hsc` for each row: 365 opens in the run.
+     - E1's time beyond the solve grows with the reopens in one HYSYS process and falls back after each restart. Its median was 104.7 s for the 18 rows before 03:36:49, 29.3 s between the restarts and 16.9 s after 05:21:23.
+     - Held at 17 to 29 s a row, phase 3 would have been 52 to 61 min shorter at most. This is less in fact, because the ladders of the nine `column_unconverged` rows (163 to 220 s beyond the solve) do not come from the reopens.
+     - The lever is a restart of the session's own HYSYS after a fixed number of opens. That is code in the frozen `hysys/session.py` or in E1: A-S3's and the advising session's word, not a flag of the launcher.
+   - (b) THE ACQUISITION'S OWN TIME.
+     - 157.9 min, 64 % of phase 3: a median of 133.0 s a row (40.3 to 370.4 s), larger than the HYSYS time of a row after the restarts.
+     - It is Python time of the engine's proposal step (qLogNEHVI with its model fit and the feasibility classifier), with no HYSYS call in it, and it does not fall after a restart (item 5).
+     - At a given archive the lever is the number of `densify` rows. In the profile that is the budget left after the backbone (base 1 + Morris r (k + 1) + Sobol 2 (d + 1) + up to 5 x `backbone_evals_per_run`), so it is set by `solve_budget` and `backbone_evals_per_run` together (34.5). A cheaper proposal step is A-S3's engine setting, not the launcher's.
 
 ## D1-2's end report, part 1: each backbone run, what the record shows and what it cannot show (read only, 3 Dec from 04:53, from the run's ledger and the code of 70cb1a3; the backbone ended at 02:07:47, so this part is final; the rest of the report follows at the run's end)
 
