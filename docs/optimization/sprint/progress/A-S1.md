@@ -35,7 +35,7 @@
 - The launcher's watch can run past the deadline: the search's bound is deadline + overrun + `WATCH_TAIL_MIN` = 964 min (Fri 15:04), and with an F1 started just before the deadline 1084 min (Fri 17:04).
 
 **THE ROWS AGAINST C-R'S COUNT** (C-R's note read at its head 020c555, one commit after 1531c6c; its section "Answers to the advising session", 45.6, item 4, (1)):
-- A-S1's count agrees with C-R's at every n from 6 to 9, every variable kept. Before the backbone come 43, 49, 55 and 61 rows. The backbone gets 37, 31, 25 and 19 of its 75 calls, in runs of 15 + 15 + 7, 15 + 15 + 1, 15 + 10 and 15 + 4. `densify` gets no row at any n. A backbone run takes a model-based step only above 2k + 1 calls: two in each whole run at k = 6, none from k = 7.
+- A-S1's count agrees with C-R's at every n from 6 to 9, every variable kept. Before the backbone come 43, 49, 55 and 61 rows. The backbone gets 37, 31, 25 and 19 of its 75 calls, in runs of 15 + 15 + 7, 15 + 15 + 1, 15 + 10 and 15 + 4. `densify` gets no row at any n and k: 1 + 4(n + 1) + 2(k + 1) + 75 is above 80 for every n and k from 1, unless a backbone run ends before its calls. A backbone run takes a model-based step only above 2k + 1 calls: two in each whole run at k = 6, none from k = 7.
 - It differs from C-R's count nowhere. One case beside C-R's: at n = 9 with k = 6 kept, 55 rows come before the backbone, and its whole first run takes two model-based steps. That fits C-R's rule, which counts by k.
 
 ## Proposal 2, way (a): COMPLETE, built locally, not pushed; A-S3's review: no blocker, its two nits fixed; round 2 passed (Haochen's word in the advising session's message of about 15:52, with its corrections of about 16:30; built 3 Dec, 15:55 to 16:50:21, the nits fixed 17:36:32 to 17:37:37 by the clock; tests on exports of the build 2ee713c, no HYSYS)
@@ -947,6 +947,16 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
+**RESUME (3 Dec, about 19:05 by the clock; read this first, then the block of about 18:00 just below, which still holds where this one says nothing).**
+
+- THE WORD OF 19:01 (amendment 48; "Decisions received"): the gate build is b8e6c0f, and the smoke of P14 runs at it.
+- NOW: wait. A-S3 moves machine A's run worktree to b8e6c0f (A-S1 does not). The seat goes first to R-S1's stage d0, then to A-S3's crash smoke.
+- NEXT, in this order:
+  - (1) When A-S3's crash smoke has ended and its note says so (A-S3 also sends one line): the dry run, `A-S1_smoke_dry.ps1 -Build b8e6c0f` (notes folder). It checks the marker, the four checks of 32.3, item 2, and the F2 sources itself, then asks A1 live once, with no HYSYS.
+  - (2) Read A1's source and n (`A-S1_p14_rows.py`, with the worktree's code). Then write n, the profile 14n + 16 and 2n + 2, the deadline (1180 at n = 9, else three times the upper end), the expected end and the bound into section "P14 test (2)". Then one line to the advising session.
+  - (3) The smoke only on the advising session's word, after both reruns and not before 19:30: `A-S1_smoke_start.ps1 -Build b8e6c0f -StartNow` (with another n: its budget, backbone calls and deadline). Never stop it by hand.
+  - (4) After the line that the build of Thu 20:00 is made: cherry-pick the 16 commits and push by 22:05 (block of about 18:00, item (3)). A marker standing then does not stop the push: no pytest is needed for it.
+
 **RESUME (3 Dec, about 18:00 by the clock; read this first, then the block of 17:12 below, which still holds where this one says nothing).**
 
 - PROPOSAL 2 IS COMPLETE (section "Proposal 2, way (a)" at the top).
@@ -1334,6 +1344,18 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's word of 19:01 for the reruns of NG1 (amendment 48, f905eaf on `origin/sprint/dec7`; read at 19:02 by the clock).**
+- The gate build is b8e6c0f. From now on it is the build for the reruns of NG1 and for part tests. Both suite runs on it are read, with no new failure (machine A: the same 25 failed as at 2ee713c).
+- 48.2, item 6, A-S1's item: tonight's smoke of P14 runs at b8e6c0f in machine A's run worktree.
+  - A-S3 moves that worktree to b8e6c0f; A-S1 does not move it.
+  - The order on the seat: R-S1's stage d0, then A-S3's crash smoke, then A-S1's dry run. The dry run starts when the crash smoke has ended and A-S3's note says so; A-S3 also sends A-S1 one line. The dry run checks for a marker itself and runs only when none stands.
+  - After the dry run, one line to the advising session, which gives the word for the smoke: after both reruns on machine A, not before 19:30.
+- 48.4, item 3: set (A)'s numbers by 19:00, with two lines against C-R's count.
+  - They were pushed at 17:49 (c3122f7; in the gate build through 2bd8955), in section "Set (A)'s numbers" at the top, and the advising session was told so in one line.
+  - By 48.4, nothing changes now: no profile, no cap and no line of `FREEZE.md`. Both counts go to Haochen on Friday morning with the smoke's measured times.
+- 48.5: proposal 2 is complete, and the bench module's changed line is ruled inside 45.2, item 1. It is released with the other held code by the line that the build of Thu 20:00 is made. A-S1 pushes by 22:05 for the build of about 22:15; until that line, notes only (48.2, item 8: the freeze holds until the reading at 22:00).
+- 48.2, item 9: no pytest on machine A while a marker stands. A-S1 needs no pytest between the reruns and the smoke, so it writes no line by 19:15.
 
 **The advising session's message of about 17:45 (read at about 17:45 by the clock).**
 - Round 2 on exports of 2ee713c, every step ended by 18:08: agreed. Its suite run on the gate build starts at 18:11.
