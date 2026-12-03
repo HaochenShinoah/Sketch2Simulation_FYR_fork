@@ -99,6 +99,25 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**07:15 UTC, Thu 3 Dec: AMENDMENTS 31 (`4177a04`) AND 32 (`94b212d`) AND THE ADVISING SESSION'S MESSAGE OF ABOUT 07:10 READ.**
+- **The build is `325d136`** (31.1, item 4). It holds the first pass of the rehearsal and NG2a-1 and NG2a-2. The second pass repeats the two commands once, in a new chain folder, from night build 6 (`11c0149`) or a later build, on the advising session's line that its entry is read (31.2, item 2). That build holds B-S1's `dde14ce`: the `spec_loop` command looks for the protected cases under `tools\*\results` of the main checkout and ends with exit 2 before the marker unless each is found exactly once. This will be that lookup's first run on machine A.
+- **D1-2:** its budget was reached at 06:15:23, and F1's cold verification has run since 06:19. Its marker goes at about 10:20 at the latest (32.1, item 1). Until then: no pytest and no HYSYS of R-S1; code and tests may be written, not run.
+- **The order when the marker is gone** (32.1, item 2), each step on the advising session's message:
+  - a test window of 40 minutes (R-S1's owed tests, and R18's new test, run against the real `writer.py` in a scratch export of the build);
+  - R-S1's slot: the first pass of the rehearsal, then NG2a-1 and NG2a-2;
+  - A-S3's crash-smoke rehearsal;
+  - A-S2's one evaluation;
+  - R-S1's second pass;
+  - a second test window before 15:45.
+- **R18's open point, RULED (32.2, item 8):** R-S1 writes the test through the real `writer.LoggedBlock` in a test file of its own row. It skips, with the reason in its skip message, when the module is not in the checkout, so it skips on this branch and runs in each build's suite on machine C. Due with R33, Fri 4 Dec, 12:00. If it needs a change inside `writer.py`, a request line goes to B-S1 and the advising session is told. Written now; pushed only after it has run once against the real module.
+- **From Fri 4 Dec, 20:00 (32.2, RULED):** R-S1's session stays on machine A in this folder until Mon 7 Dec, 08:00.
+  - R-S1's steps run inside B-S1's whole-cs4 runs on machine B, and inside C-R's help runs if NG4 is missed.
+  - After each run, R-S1 reads its step records: `steps/<n>_reaction.json`, `steps/<n>_recycle.json`, and the `rounds.jsonl` lines of the parts `reaction`, `reaction_resize`, `reaction_closed` and `recycle:<id>`. Each request line to B-S1 names all four parts. The records come from B-S1's note, or from Haochen's copy in `C:\work\from_machine_B` once that copy is checked against B-S1's committed list.
+  - HYSYS on machine A only on the advising session's word, which names the run and its slot. R-S1's own drivers then run from this worktree, and `C:\work\wt_r-s1_runs` holds only other streams' code.
+  - No model call after Fri 20:00.
+  - While a marker stands, R-S1 pushes complete code without a test run; the suite runner on machine C counts as the test run.
+- **The review's point (f)** is closed by 31.4: the freeze now also covers `dev_cases/`. Its point (e), the line number in `RULES.md`, section 5, stays for the advising session's next line.
+
 **06:20 UTC, Thu 3 Dec: THE REVIEW OF THE REHEARSAL'S TWO COMMANDS SAYS GO FOR BOTH BUILDS (row NG1bR-r of "Done"). NIGHT BUILD 5's SUITE ENTRY IS IN. D1-2's MARKER STILL STANDS (06:20:18): NOTHING RUNS.**
 - `325d136`'s entry (`SUITES_C.md` at `3d1a977`; `-rfEs`; 05:32:17 to 06:14:29 UTC): 10204 passed, 123 failed, 9 skipped, 6 errors.
   - Against 748bc54 and against 458b060's list it has 2 failures more, both in `tests/optim/test_scenario_evidence.py` (`test_scoped_tray_receipt_replays_the_verified_e1_configuration[C0-0.2]` and `[C0-0.3]`). Both end in `FileNotFoundError` on a temporary path of 260 characters. No commit since 748bc54 touches that file.
@@ -111,7 +130,7 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
   - (e) `RULES.md`, section 5, names `session.py:417` for the start check; at both builds the check is at `session.py:446-468`.
   - (f) The freeze of 30.2 protects `oracle2/`, but both commands read `dev_cases/cs4/` (`answers.json`, `reactions.json`, `setting_cs4.xlsx`). A merge of `docs/` alone after 18:10 could change them unseen by 30.2, item 3's diff. R-S1 will hash the three files at the gate build and at the build of 20:00.
 
-**06:00 UTC, Thu 3 Dec: AMENDMENT 30 (`4c786fb`) AND THE ADVISING SESSION'S MESSAGE OF 05:52 READ. R-S1's HYSYS SLOT AFTER D1-2 NOW BEGINS WITH THE REHEARSAL OF GATE NG1 (b)'s RERUN; NG2a-1 AND NG2a-2 FOLLOW IT. D1-2's MARKER STILL STANDS (seen at 05:59:38): NO PYTEST AND NO HYSYS OF R-S1.** The waiter over `logs\notes_A` runs until about 07:11. This block replaces the list "Next, in order" of the block of 02:14 below.
+**06:00 UTC, Thu 3 Dec: AMENDMENT 30 (`4c786fb`) AND THE ADVISING SESSION'S MESSAGE OF 05:52 READ. R-S1's HYSYS SLOT AFTER D1-2 NOW BEGINS WITH THE REHEARSAL OF GATE NG1 (b)'s RERUN; NG2a-1 AND NG2a-2 FOLLOW IT. D1-2's MARKER STILL STANDS (seen at 05:59:38): NO PYTEST AND NO HYSYS OF R-S1.** The waiter over `logs\notes_A` ran until 07:11:43, when it timed out with the marker still standing; it was armed again at 07:12 and runs until about 12:12. This block replaces the list "Next, in order" of the block of 02:14 below.
 
 **The order on machine A** (24.1, item 2; 27.1, item 2; 29.8, item 2; 30.3, items 6 and 7):
 1. The advising session's word that D1-2's marker is gone opens a test window of about 40 minutes for the owed tests. R-S1's owed tests are the failing-first check of `2d001f3`, R-S1's stand-in set and ruff (the block "Owed" of 00:39 below, with its commands). R-S1 starts no HYSYS in the window.
@@ -129,7 +148,7 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
    - (b) NG2a-1 (SRK), then NG2a-2 (Peng-Robinson), from the same build (section "Gate NG2 (a)"; `<BUILD>` is that build's full SHA). Both end before Thu 18:30, or start after on the advising session's word (30.3, item 6).
 3. **The rerun of NG1 (b)**, from the gate build of Thu 18:10, on the advising session's word of about 19:00 that names it (30.2, item 8). The same two commands run in a new chain folder. R-S1's stage d0 goes first on the seat, then A-S3's crash smoke. The folder's list of SHA-256 values is committed beside this note. The new block serves the gate only: P2's block of record stays `86983cb0` (30.3, item 3). Before the rerun, R-S1 reads only the diff of part (b)'s modules (30.1, item 3) between the rehearsal's build and the gate build.
 4. From Thu 18:30, no run of R-S1 holds machine A's HYSYS seat past 18:55, until both reruns have ended (30.3, item 6).
-5. Still owed by the advising session: where R-S1's session sits from Fri 4 Dec, 20:00 (by Thu 3 Dec, 20:00; 24.10, item 3), and R18's open point.
+5. R18's open point is ruled by 32.2, item 8: a test through the real `LoggedBlock`, due Fri 4 Dec, 12:00 (the RESUME block of 07:15).
 
 **Prepared, 05:53 to 06:00 (no run of the project, no pytest, no HYSYS):**
 - F62-1's folder `runs\cs4_r-s1_fork62_20261202T200722Z` was checked against its committed list `progress\R-S1_fork62_20261202T200722Z_sha256.json` (SHA-256 `cac3c7d6...`): 41 files on disk and 41 in the list, every hash equal, 39 of them under `fork\`.
@@ -185,7 +204,7 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 2. When D1-2's marker is gone (the waiter fires; the advising session also says so; **expected between about 06:00 and 06:45 UTC**, by the advising session's correction of its message headed 02:18: at 02:15, 61 of the search's 282 rows were left, and a row of the last phase takes 200 to 240 s; then the front's verification and the end steps): read A-S1's note and the marker folder, take the census. Then gate NG2 (a)'s two tries (section "Gate NG2 (a)", conditions 1 to 7), from `C:\work\wt_r-s1_runs` moved to the build that `PARTS.md`, section 5, names for part tests at that time (today `458b060`). `458b060`'s step rows are the old ones (`1865ab2` is not in it): the review of 00:05 to 00:19 read every change of the two step files from `6f365bd` to `0f76395`, and `458b060` lacks only `1865ab2`'s rows, so it covers that build; R-S1 reads `git diff 458b060 0f76395` of the two step files and the driver before the start to confirm. NG2a-1 (SRK) first, NG2a-2 (Peng-Robinson) after it.
 3. After each try: the rows in "Tries" and "HYSYS runs", the folder's SHA-256 list beside this note, a proposed PARTS line, "HYSYS slot free since HH:MM" at the top of this note, and one line to the advising session.
 4. Then, still with no marker standing: the tests owed on machine A (the failing-first check of `2d001f3`, R-S1's stand-in set, any test that machine C skipped, ruff on the changed files), the "Done" rows (their date Thu 3 Dec, 18:00; if a marker still stands then, this note says so), push.
-5. Whatever the advising session sends: where R-S1's session sits from Fri 4 Dec, 20:00 (by Thu 3 Dec, 20:00); R18's open point (it settles with B-S1 who writes the test through the real `LoggedBlock`).
+5. Whatever the advising session sends. (R18's open point: ruled by amendment 32, 32.2, item 8; R-S1 writes the test itself.)
 
 **00:39 UTC, Thu 3 Dec: PAUSED ON THE ADVISING SESSION'S WORD (00:39; machine A's account at 88 %, it switches at about 01:00). R-S1 STOPPED BETWEEN STEPS: NOTHING RUNS, NOTHING IS LOCAL. The waiters were stopped (a new session arms its own).** Machine A; this worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16`, local branch `claude/r-s1-steps-90ab16`, pushed to `sprint/r-s1-steps` (head: the commit of this block, after `2c0a7d5`). D1-2's marker `logs\notes_A\HYSYS_IN_USE_A-S1.md` still stood at 00:39:02: no pytest and no HYSYS of R-S1 on machine A while any marker stands (22.7, item 1).
 
@@ -358,7 +377,7 @@ P7's pass rule: every bed's outlet known, `result.met` true, toluene's conversio
 ## Working folder and branch
 
 - Machine A, from Wed 2 December, about 03:50, on (R-S1 stays on machine A after Haochen's message of about 14:25 UTC): `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16`, local branch `claude/r-s1-steps-90ab16`, cut at `0a39ad4`; remote branch `sprint/r-s1-steps`. The folder `C:\work\wt_r-s1` of machine C is not made. Task 6 runs from the detached folder `C:\work\wt_r-s1_runs` (at `3708b9b` of `sprint/int-gen-1`).
-- Machine B from Fri 20:00: R-S1's steps run inside the whole-cs4 runs that B-S1 starts; R-S1 starts no HYSYS there. Where R-S1's session sits from Fri 20:00: by message of the advising session by Thu 20:00 (amendment 12, 12.3).
+- Machine B from Fri 20:00: R-S1's steps run inside the whole-cs4 runs that B-S1 starts; R-S1 starts no HYSYS there. R-S1's session stays on machine A from Fri 4 Dec, 20:00, until Mon 7 Dec, 08:00, in this worktree folder, pushing as before (amendment 32, 32.2, RULED; "Decisions received").
 - Run folders (`RULES.md` section 4): `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_*` (machine A; task 6: `cs4_r-s1_chain_<stamp>`); `runs\new_r-s1_*` (B, unused); `runs\c_r-s1_*` (C, unused).
 - Test files of R-S1 (named here as `RULES.md` section 4 asks): `tests\optim\test_reaction_step.py`, `tests\optim\test_recycle_step.py`, `tests\optim\r_s1_helpers.py`, the drivers' stand-in tests `tests\optim\test_r_s1_probe*.py`; for task 2b the pinning lines of `tests\optim\test_completion_exec.py` and `tests\optim\test_completion_run.py`.
 
@@ -596,6 +615,29 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message of about 07:10 UTC, Thu 3 Dec** (received at about 07:10; "No answer needed unless something in 32.2 does not fit what you have": everything fits).
+  - (1) RULED: R-S1's session stays on machine A from Fri 4 Dec, 20:00, in its worktree. Its steps run inside B-S1's whole-cs4 runs on machine B, and R-S1 reads the step records from B-S1's note and from Haochen's copies in `C:\work\from_machine_B`. HYSYS on machine A after Fri 20:00 only on the advising session's word, which names the run and the slot. No model call after Fri 20:00.
+  - (2) RULED, R18's open point: the test through the real `LoggedBlock`, in a test file of R-S1's row. It skips, with the reason in its skip message, when `writer` is not in the checkout. Due with R33, Fri 4 Dec, 12:00. If it needs a change inside `writer.py`: a request line to B-S1, and tell the advising session.
+  - (3) D1-2's marker still stands. The budget was reached at 06:15, and F1's cold verification runs from 06:19 until about 10:20. No pytest and no HYSYS on machine A yet; code and tests may be written without running them.
+  - (4) R-S1's slot comes on the advising session's word after a test window of 40 minutes. It holds the first pass of the rehearsal of NG1 (b) from `325d136`, then NG2a-1 and NG2a-2. The second pass comes on a second line, after the suite's entry on night build 6 (`11c0149`) or a later build is read.
+  - Done by 07:15: the RESUME block of 07:15; the open item "where R-S1's session sits from Fri 4 Dec, 20:00" removed from the RESUME blocks of 06:00 and 02:14 and from "Working folder and branch" (32.2, item 7).
+- **Amendment 32** (`94b212d`, pushed at about 07:05; read 07:10 to 07:12; 32.1 and 32.2 in full, the rest searched for R-S1, NG1 (b), NG2 and the test windows):
+  - 32.1: D1-2's marker goes at about 10:20 at the latest. The order when it is gone, each step on the advising session's message:
+    - a test window of 40 minutes;
+    - R-S1's slot (the first pass from `325d136`, then NG2a-1 and NG2a-2);
+    - A-S3's crash-smoke rehearsal from `325d136`;
+    - A-S2's one evaluation;
+    - R-S1's second pass after night build 6's entry, or a later build's, is read.
+    The window and machine A's rehearsals fit before 15:00 even with the marker standing until 10:20.
+  - 32.2, RULED: items 1 to 9, as the message says. R-S1's own drivers run from its worktree, and `C:\work\wt_r-s1_runs` is only for other streams' code (item 3). The tests owed, the failing-first check of `2d001f3` among them, run in the first hour in which no marker stands (item 5). The test through `LoggedBlock` is due Fri 4 Dec, 12:00 (item 8). The pages that said "not decided" now say this: `TIMELINE.md`, `START_PROMPTS.md`, `startup/2_PROMPTS_laptop_A.md`, R-S1's brief and `setup/MACHINE_SETUP.md` (item 9; the changed sentences of the prompt and of the brief were read).
+  - 32.3, item 1: the agents-on smoke of P14 takes machine A's seat only after both NG1 reruns, not before about 19:30. If R-S1's reaction tries wait at that hour, they go first. If the smoke's expected end leaves no room for R-S1's NG2 work on Friday morning, it does not start on Thursday.
+  - 32.6, item 5: a second test window on machine A before Thu 15:45, for the pushes to the build of about 16:00.
+- **Amendment 31** (`4177a04`, pushed at about 06:38; read 07:10 to 07:12, in full):
+  - 31.1: night build 5's two new failures (`test_scenario_evidence.py`, `[C0-0.2]` and `[C0-0.3]`) are machine C's temp folder (the name's number reached three digits, so the paths reach 260 characters), not the build. RULED: `325d136` is the build for part tests. Every later build is compared against 458b060's entry plus these two tests, while each ends in an error naming a path of 260 characters or more. Two proofs are asked, of the suite runner and of the advising session. If either goes against the ruling, the advising session tells every stream.
+  - 31.2, item 2: R-S1's first pass from `325d136`; the second pass from night build 6 or a later build that holds `dde14ce` (the protected cases' lookup in the `spec_loop` command), in a new chain folder, on the advising session's line.
+  - 31.2, item 4: Wednesday's stops in the newer builds. Stage `d0` raises `fork_skipped` and `two_column_feeds` already at `748bc54`. `325d136` adds `drawn_recycle` and the order of `stop_on_fork_build`. From night build 6, B-S2's stop of `8283bea` acts in stage `basis`.
+  - 31.3: night build 6 is `11c0149` (06:34). It holds R-S1 at `37732fb` (notes only), B-S1's `1922d75`, `eb83f5d`, `e676834`, `8c996b9`, `5c817c5`, `958b597` and `dde14ce`, and C-R's `f3c8c35`. Its entry is expected at about 07:35.
+  - 31.4, RULED: from the gate build until NG1 is read, only commits under `docs/optimization/sprint/progress/`, under `briefs/`, or to `PARTS.md` are merged. This closes the review's point (f): R-S1's two commands read `dev_cases/cs4/` from the build.
 - **The advising session's message of 05:52 UTC, Thu 3 Dec** (received at about 05:53; "No answer needed beyond your note"). Amendment 30 is pushed (`4c786fb`). Gate NG1 (b) takes a rerun, and R-S1's HYSYS slot after D1-2 now begins with its rehearsal (30.3, items 3, 6 and 7; 30.7, item 6).
   - (1) The rehearsal comes first in the slot, before NG2a-1, by Thu 15:00 at the latest. `C:\work\wt_r-s1_runs` is moved to the build for part tests: night build 4 (`748bc54`), or night build 5 (`325d136`) once its entry is read; the advising session says which. The run goes into a new chain folder with a byte copy of F62-1's fork, checked by SHA-256. It is the basis call (one call, no HYSYS), then the review agent of `RULES.md`, section 9, on the two exact commands, then stage d0 with `--deadline-min 50`. The outcome goes into this note, with the fields in which the new block differs from `86983cb0`. The read terms of the new `d0_record.json` are counted as C-R counted them for Oracle 3 (`acceptance.d0_reads`; C-R's note at `958980c`), read only. A stop that the newer code adds on whole cs4 goes to the advising session at once, with its name: `reactor_form`, the cold shots, `stage_range`, `two_column_feeds`, `fork_skipped` or `drawn_recycle`.
   - (2) The rerun is made from the gate build of Thu 18:10, on the advising session's word of about 19:00 that names it. The same two commands run in a new chain folder. R-S1's stage d0 goes first on the seat, then A-S3's crash smoke. The folder's list of SHA-256 values is committed beside this note. The new block serves the gate only; P2's block of record stays `86983cb0`.
