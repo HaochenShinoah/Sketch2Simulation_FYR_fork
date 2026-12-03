@@ -263,20 +263,20 @@ def development_engine(frozen, module=metrics_engine):
 
 
 DEV_T = {
-    "Mixed": 100.0, "Warm": 220.0, "Effluent": 600.0, "Cooled": 45.0,
-    "LP Liquid": 40.0, "Column In": 100.0, "Top Product": 80.0, "Top Gas": 80.0,
-    "Product": 45.0, "Bottoms": 150.0, "Flash Vapour": 45.0, "LP Gas": 40.0,
+    "Mixed": 100.0, "Warm": 220.0, "Effluent": 587.0, "Cooled": 45.0,
+    "LP Liquid": 43.0, "Column In": 100.0, "Top Product": 80.0, "Top Gas": 80.0,
+    "Product": 45.0, "Bottoms": 143.0, "Flash Vapour": 45.0, "LP Gas": 43.0,
     "Drum Vent": 30.0,
 }  # fmt: skip
 DEV_FLOWS = {
-    "Drum Out": {"Toluene": 100.0, "Hydrogen": 0.0, "Methane": 0.0, "Benzene": 1.0},
-    "Drum Vent": {"Toluene": 0.0, "Hydrogen": 0.0, "Methane": 0.0, "Benzene": 0.0},
-    "Flash Liquid": {"Toluene": 30.0, "Hydrogen": 1.0, "Methane": 5.0, "Benzene": 90.0},
+    "Drum Out": {"Toluene": 100.0, "Hydrogen": 0.01, "Methane": 0.07, "Benzene": 1.3},
+    "Drum Vent": {"Toluene": 0.01, "Hydrogen": 0.09, "Methane": 0.11, "Benzene": 0.07},
+    "Flash Liquid": {"Toluene": 31.0, "Hydrogen": 1.3, "Methane": 5.0, "Benzene": 90.0},
     "Flash Vapour": {"Toluene": 2.0, "Hydrogen": 1000.0, "Methane": 1000.0, "Benzene": 5.0},
-    "LP Liquid": {"Toluene": 30.0, "Hydrogen": 0.0, "Methane": 1.0, "Benzene": 88.0},
-    "LP Gas": {"Toluene": 0.1, "Hydrogen": 1.0, "Methane": 4.0, "Benzene": 2.0},
-    "Top Product": {"Toluene": 0.2, "Hydrogen": 0.0, "Methane": 0.1, "Benzene": 87.0},
-    "Top Gas": {"Toluene": 0.0, "Hydrogen": 0.0, "Methane": 0.5, "Benzene": 0.5},
+    "LP Liquid": {"Toluene": 31.0, "Hydrogen": 0.01, "Methane": 1.3, "Benzene": 88.0},
+    "LP Gas": {"Toluene": 0.1, "Hydrogen": 1.3, "Methane": 4.0, "Benzene": 2.0},
+    "Top Product": {"Toluene": 0.2, "Hydrogen": 0.01, "Methane": 0.1, "Benzene": 87.0},
+    "Top Gas": {"Toluene": 0.01, "Hydrogen": 0.01, "Methane": 0.5, "Benzene": 0.5},
 }  # fmt: skip
 DEV_DUTIES = {"E-101": 3000.0, "H-101": 5000.0, "E-102": -8000.0, "E-103": 600.0,
               "E-105": -150.0, "T-101/cond": -2000.0, "T-101/reb": 2200.0}  # fmt: skip
@@ -289,11 +289,11 @@ def development_raw(engine):
     return raw_for(
         engine,
         temperatures=DEV_T,
-        pressures=lambda name: 2500.0 if name in high else 280.0,
+        pressures=lambda name: 2500.0 if name in high else 283.0,
         flows=DEV_FLOWS,
         duties=DEV_DUTIES,
         powers={"P-101A/B": 15.0, "C-101A/B": 60.0},
-        product={"benzene_mass_flow_kg_h": 6000.0, "x_benzene": 0.995},
+        product={"benzene_mass_flow_kg_h": 6000.0, "x_benzene": 0.997},
         beds={"Bed 1": 20.0, "Bed 2": 10.0},
     )
 
@@ -472,7 +472,7 @@ def test_the_material_class_is_decided_once_at_the_first_point_and_kept(frozen):
     first = engine(results=development_raw(engine), utilities=None, settings=frozen)
     classes = first["e2_breakdown"]["screening_material_classes"]
     assert first["e2_breakdown"]["screening_material_basis"] == "decided at this point"
-    # The cooler and the reactor see the 600 C stand-in effluent: stainless steel.
+    # The cooler and the reactor see the 587 C stand-in effluent: stainless steel.
     assert classes["E-102"] == classes["R-101"] == ss.STAINLESS_STEEL
     assert classes["E-105"] == classes["V-103"] == ss.CARBON_STEEL
     items = first["e2_breakdown"]["capex_screening_items"]
