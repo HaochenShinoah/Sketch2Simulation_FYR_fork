@@ -865,6 +865,13 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message of about 17:20 UTC, Thu 3 Dec** (one fact from R-S1's records, no run and no test): which labels the chain holds for the two fresh feeds of whole cs4 from F62-1, as `case.feeds` gives them and as the D0 record names them. The reason: Haochen decided that the price rows of the cs4 workbook carry the feed's id as the chain writes it, `feed_` plus the label (`spec_loop/stage.py`, line 3427). Nothing changes for tonight.
+  - Answered at about 17:20 (read only; the rehearsal's folder equals its list, 48 of 48): **toluene `1`, hydrogen `3`, so `feed_1` and `feed_3`.**
+  - The rehearsal's D0 record (`runs\cs4_r-s1_chain_20261203T060204Z\d0\20261203T085701Z-5866ff\d0_record.json`) has exactly two streams that are fed and not produced in `structure_operations`. Wednesday's record of NG1b-D1 (`cs4_r-s1_chain_20261202T204220Z`) reads the same.
+    - `handle_table.streams` names them `S1` = "Fresh toluene" (into "Toluene storage drum", a `tankop`) and `S3` = "Fresh hydrogen to the mixed-feed line" (into "Mixer to E-101", a `mixerop`).
+    - F62-1's script `fork\outputs\hysys_combined_latest.py` adds them so, at lines 835 and 836 (`add_stream("S1", ...)`, `add_stream("S3", ...)`). `d0_driver.py` line 694 turns those calls into `build.streams`.
+  - `case.feeds` itself is in no record of R-S1, since all three of R-S1's chain runs were stage d0 only. From the inputs above, `case.py` line 261 (`_label`, lines 167 to 170) gives `{"Fresh toluene": "1", "Fresh hydrogen to the mixed-feed line": "3"}`.
+  - `case.py` and `d0_driver.py` are unchanged from `11c0149` to `2ee713c`. At `2ee713c`, `stage.py` writes `feed_materials={label: f"feed_{label}" ...}`.
 - **The advising session's message of about 16:30 UTC, Thu 3 Dec, and amendments 41 to 45** (`1cfab82`, `c0d8b68`, `d70d2e6`, `f3e67bc` and `efe7088` on `sprint/dec7`; read at 16:30 to 16:33 from `origin/sprint/dec7` at `efe7088`). No answer is needed unless something does not fit.
   - (1) The test window is now, until 18:10 (45.3, item 2): no marker stands, so pytest may run for R-S1's held code.
     - From 18:11 to about 18:55 the advising session's suite run on the gate build is in `C:\work\wt_int_gen`; R-S1 keeps pytest out of that time (43.2, item 4).
