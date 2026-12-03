@@ -1,5 +1,14 @@
 # A-S3 progress: self-correction, agent A4 (machine A)
 
+**The crash smoke of NG1 (c) has ENDED (3 December): the run ended at 19:13:34 with exit 0, and step 4j was done at 19:14:18. HYSYS slot free since 19:13:34.** A-S1's dry run of the smoke of P14 may use `C:\work\wt_a_runs` now (45.3), one run at a time there.
+- After the run: `C:\work\wt_a_runs` is at `b8e6c0f`, detached and clean, and no process runs from it. No marker stands. The census lists only 16716 and 24848. The protected hashes are unchanged.
+- PASSED by the reading of 40.1. `--check` lines 1 to 5 pass; line 6 fails by design, and the check's exit 1 is expected.
+  - The crash row is eval_id 6 (`com_error`, restart `reopened`).
+  - The model's decision `continue` (`llm`, 1 try) was applied before eval_id 7, with its `applied` and `outcome` lines.
+  - 6 converged rows follow the crash.
+  - No fallback, no error, and nothing not asked or not decided.
+- The run folder is `runs\cs4_a4_smoke_20261203T1910Z`, run_id `20261203T191122Z-be8659`, from `b8e6c0f`. The record (steps 4k and 4l) follows below.
+
 **The rerun of NG1 (c), item j: the word came at about 19:05 (amendment 48, `f905eaf`; the gate build `b8e6c0f`; 48.2, item 4).** Steps 4a to 4c DONE, 19:06:47 to 19:07:03:
 - `C:\work\wt_a_runs` was clean and no process ran from it.
 - It moved from `11c0149` to `b8e6c0f` (detached), and it is clean.
