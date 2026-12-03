@@ -136,6 +136,7 @@ from .free_rounds import (
     Slots,
     StepTable,
     WriteTally,
+    call_limit,
     pass_column,
     pass_column_start,
     pass_open_loop,
@@ -153,6 +154,7 @@ from .proposals import Proposal, check_proposal
 from .status import UnsolvedReport, make_lookup, read_status
 from .templates import (
     TEMPLATES,
+    calls_per_part,
     column_cap,
     load_defaults,
     release_deadline_s,
@@ -1960,6 +1962,9 @@ def run_loop_stage(
         )
         plan = long_order_plan(record, deps, reaction_mod, recycle_mod)
         defaults = load_defaults()
+        # the calls of each part for the call limit (29.3): a bad row ends the stage
+        # here, before its session
+        per_part = calls_per_part(defaults)
         registry = load_registry()
         case_basis = deps.case_basis
         if case_basis is None:
@@ -2094,6 +2099,7 @@ def run_loop_stage(
     session = deps.session_factory(log)
     watchdog.session = session
     calls_made: list[str] = []  # this run's harness calls so far
+    limit_terms: dict[str, int] | None = None  # the run's call limit, once known
     # the accepted values: the fill's, and every value the door writes (26.4, item 7)
     accepted: list[Proposal] = []
     written: list[Proposal] = []
@@ -2215,6 +2221,9 @@ def run_loop_stage(
             )
             accepted.extend(i.proposal for i in web_items)
         web_slots = {i.proposal.slot for i in web_items}
+        # the run's call limit (29.3, capped at 40 by 31.5): the calls made so far (the
+        # fill's and the web step's) and CALLS_PER_PART for each part of the order
+        limit_terms = call_limit(len(calls_made), len(plan.parts), per_part)
         label = case.column_label
         # round 0 writes every value but the column's specifications (STRUCTURE.md 6.1);
         # those are the column step's first call (6.2): its condenser temperature and
@@ -2818,6 +2827,7 @@ def run_loop_stage(
             agent_ctx=deps.agent_ctx,
             mode=mode,
             call_ids=list(calls_made),  # the fill's calls and the web step's
+            call_limit=limit_terms["limit"],
             checkpoints={"d0": d0_checkpoint},
             columns=(case.column,),
             images_b64=(image_b64,) if deps.drawing_to_builder else (),
@@ -2844,6 +2854,7 @@ def run_loop_stage(
             "active_pair": state.get("active_pair"),
             "calls_used": len(calls_made),
             "call_ids": calls_made,
+            "call_limit": limit_terms,
             "seconds": None,
             "free_rounds": free.free_rounds,
             "book": deps.book,
@@ -2959,6 +2970,7 @@ def run_loop_stage(
                 "active_pair": None,
                 "calls_used": len(calls_made),
                 "call_ids": calls_made,
+                "call_limit": limit_terms,
                 "seconds": round(time.monotonic() - started, 3),
                 "free_rounds": "on"
                 if deps.free_rounds == "on" and deps.run_agent is not None

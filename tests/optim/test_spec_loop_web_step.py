@@ -487,6 +487,8 @@ def test_a_web_value_takes_the_place_of_the_models_estimate_in_round_0(chain, tm
     assert result["book"] == "open"
     assert result["call_ids"][:4] == [c["call_id"] for c in harness.calls[:4]]
     assert result["calls_used"] == len(harness.calls)
+    # the web step's two calls count with the fill's before the first round (29.3)
+    assert result["call_limit"]["fill_calls"] == 4
     [step] = _events(chain.folder, "web_step")
     assert step["open_slots"] == [SLOT] and step["replaced"] == [SLOT]
     assert [w["slot"] for w in step["written"]] == [SLOT] and step["refused"] == []
