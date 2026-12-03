@@ -1,5 +1,17 @@
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Thu 3 Dec, about 19:31 UTC: A3's two additions (48.10; Haochen's word "Both") are built, tests first, and held locally as 6c86dca on the local branch `sprint/b-s2-a3-format2-held` (made at 19:28:37). Nothing of it is pushed: code waits for the advising session's line that the build of Thu 20:00 is made.** Section "A3's format 2 as built".
+- **Built as written** in section "Both additions to A3's tables: the exact changes", with three changes that the build needed: a third file (the obedient stand-in reads the tables' JSON after the two new lines), one changed line in one existing test (the table 'counts' gains the two new counts), and the format-1 pin by two SHA-256 and the Spearman values instead of one SHA-256. `SYSTEM_PROMPT` does not change. The user-message template changes word for word as section 3 there gives it.
+- **Checked without pytest, because markers stand.** A plain script called each test function: 32 of 32 pass. Against 1803951's A3 file, the 11 new cases and the one changed line fail, and the other 19 pass. ruff is clean.
+- **The two recorded checks pass.**
+  - D1-2 gives the strict points 204, 209, 210, 213, 216, 217 and 219, and the steps at 14.36, 168.58 and 472.65 USD/tCO2e.
+  - `recheck` finds no problem in tonight's or Wednesday's stored answer (both format 1).
+- **Owed:**
+  - pytest, at the advising session's line that no marker stands;
+  - the review, by the reviewer that the advising session names;
+  - the push by Fri 10:00, after its line on the build of Thu 20:00;
+  - Friday's live check (10 of 24).
+
 **Thu 3 Dec, about 19:08 UTC: NG1 (c) on the gate build b8e6c0f is done. A1, A2 and A3 were each accepted on try 1, from 19:04:35 to 19:06:02.** The calls ran from `C:\work\wt_b-s2_runs`, detached at b8e6c0f and clean before and after, and every record names b8e6c0f and `gpt-6.2-astra`. Section "NG1 (c) on the gate build b8e6c0f"; the lines for P13, P14 (the A2 half) and P16 (the A3 half) are at the top of "Proposed PARTS lines".
 - **The folders**, in `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A`:
   - `b-s2_a1_3`: A1, call `20261203T190436Z-2899c8`; 13 variables, 11 kept, both reactor variables kept, file problems 0;
@@ -102,6 +114,94 @@ Section "Questions for Haochen".
 - **Without the key** it is read as trays, as before.
 - **Any other value, or two bases for one column,** is refused before the call.
 - **Pushed without a test run on machine A**, like 903f59d and 6faff8e. Section "The sheet's stage basis (hint 14.7.2)".
+
+## A3's format 2 as built (6c86dca, held locally; Thu 3 Dec, 19:10 to 19:29 UTC)
+
+**Where it is.**
+- Commit 6c86dca (parent 1803951) on the local branch `sprint/b-s2-a3-format2-held`. It is not pushed.
+- It changes three files: `sketch2sim/optim/agents/a3_tradeoff.py`, `tests/optim/test_agents_a3.py` and `tests/optim/b_s2_helpers.py`. In all, 502 lines are added and 35 removed.
+- The working folder holds the same three files, uncommitted, on `sprint/b-s2-agents`. So a note can be pushed without the code.
+- A reviewer on machine A reads the commit with `git -C C:\work\Sketch2Simulation_FYR_fork show 6c86dca`: the worktrees share one object store.
+
+**As written** (section "Both additions to A3's tables: the exact changes"):
+- **The formats.** `FORMAT_1` = "b-s2-a3-1" and `OUTPUT_FORMAT` = "b-s2-a3-2"; `build_tables(..., *, table_format=OUTPUT_FORMAT)`; `A3Tables.table_format`, with a default.
+- **Format 2's cells**, after every cell of format 1:
+  - `strict_front/ids.<i>`;
+  - `ranges_strict/...`, for the five metrics and `tac_MUSD_y`;
+  - `counts/strict_front_points`;
+  - `carbon_steps/start_eval_id`, and the five cells of each step;
+  - `counts/carbon_steps`, only when there is a step.
+
+  Each point's flags gain `strict`.
+- **The prompt.** The flags line and the two lines are word for word (`STRICT_NOTE`, `STEPS_NOTE`, and `NO_STEP_NOTE` when there is no step). `SYSTEM_PROMPT` does not change; a test pins it by its SHA-256, 758bf7d34650be4790e16674efd404aaacede42cca92f131cb16bf0f6649cf42.
+- **The check and the judge.**
+  - `check_answer`, `text_problems` and `record_check.py` do not change.
+  - `recheck` builds the tables of the record's format. A record without a format is format 1. An unknown format is the one problem `a3_tradeoff.json: format <x> is not one that A3 knows`.
+- **The fallback.** It gives the ranges of the strict points, and otherwise today's sentence. With at least one step it adds one statement that cites each step's `from_eval_id`, `to_eval_id` and switch price: "Along the lower convex hull of TAC per tonne against CO2e per tonne, the cheapest design changes from point <a> to point <b> at a carbon price of <p> USD/tCO2e; then from point <b> to point <c> at ...".
+
+**Three changes that the build needed** (the written section said otherwise):
+1. **A third file.** The obedient stand-in in `tests/optim/b_s2_helpers.py` read the tables' JSON from the line right after the line "Tables (table -> key -> value)...". In format 2 the two new lines come between them.
+   - So `_json_after` now takes the first line after the header that starts a JSON value.
+   - Without this change, the A3 test of `test_agents_helpers.py` fails.
+   - Nothing changes for A1's prompts, where the next line is already JSON.
+2. **One line of one existing test.** `test_the_tables_hold_the_front_the_ranges_the_ids_the_correlations_and_the_counts` compares the whole table 'counts'.
+   - In format 2 that table gains `strict_front_points` (4) and `carbon_steps` (2) on the test front, so the expected dict gains these two entries.
+   - Every other test of the file is unchanged. Section 5, item 8, said that every test stays unchanged; this one line could not.
+3. **The format-1 pin.** The pin is not the tables' whole SHA-256 (8dc8a6be478f2eba29c63a2959e73cdd0cec5628f71ba49c0bc8d38d90326e91 on the test front at 2ee713c): the Spearman values come from numpy, and their last digit could differ on machine C.
+   - Instead the pin is two SHA-256, both computed by the code at 2ee713c before any line changed:
+     - of the 82 cells' (table, key, is_id), in order: bf5b7c71afbdd382dbf49953e4269d0f1d64d213fb5498e44db9fa1627344003;
+     - of the (table, key, value) of the 75 cells outside the table 'spearman': 7f4cd5a57b399d9dfad3d8d2416c91953f21dcac7b48cc8eebe9a9402f62433c.
+   - The 7 Spearman values are pinned with approx.
+   - The user prompt of format 1 is pinned line by line.
+
+**Also in the build** (not in the written list):
+- `build_tables` refuses an unknown format (`A3InputError`).
+- The record's `format` is the format of its tables.
+- `counts/strict_front_points` is written even when it is 0, because section 2 sets no condition on it.
+- `carbon_steps/start_eval_id` is written whenever a verified point holds both TAC per tonne and CO2e, with or without a step.
+
+**Checks, Thu 3 Dec, 19:20 to 19:28 UTC.** No pytest ran, because markers stand.
+- **Lint:** `ruff check` on the three files is clean.
+- **The self-check** (scratch script `a3_selfcheck.py`, 19:25:35): **32 of 32 pass.**
+  - It imports `test_agents_a3.py` and calls each test function in-process, with its parameters, a fresh temporary folder, the body of the `folder` fixture, and pytest's `MonkeyPatch` class. It also calls the A3 test of `test_agents_helpers.py`.
+  - A second script (19:28:13) calls the A3 test of `test_agents_live_check.py`, with a stand-in for `capsys`.
+  - The 32 are the 30 cases of `test_agents_a3.py` (19 old and 11 new), the helpers' A3 test and the live check's A3 test.
+  - The pytest runner did not run.
+- **Failing first** (19:25:51): the same calls, with 1803951's `a3_tradeoff.py` (equal to 2ee713c's) loaded in place of the new one.
+  - The 11 new cases fail, and so does the one changed line (the counts, line 140).
+  - The other 19 pass, the helpers' A3 test among them.
+- **D1-2, item 4 of the message of 18:20** (scratch script `a3_checks.py`, 19:26:46). It ran on a copy of `pareto_front.json` and `hv_history.csv` of `runs\cs4_s1_design_2\search\da532379...`, with the 448 rows of its `evaluations.jsonl`.
+  - 103 verified points: 991 cells in format 1 and 1040 in format 2. Format 2 begins with format 1's cells.
+  - **The strict points: 204, 209, 210, 213, 216, 217 and 219** (count 7).
+  - The start is 204, which is also F1's `tac_minimal_ids`.
+  - **The steps:**
+    - 204 to 210 at **14.36** USD/tCO2e (TAC per tonne +0.4336, CO2e per tonne −30.2);
+    - 210 to 213 at **168.58** (+2.339, −13.87);
+    - 213 to 217 at **472.65** (+0.1456, −0.3081).
+  - The first price equals F1's price of 210 (14.36). F1's prices of 213 and 217, both against 204, are 62.91 and 65.76: this is the reader's finding.
+  - The spans over the strict points, in percent of the min, are the estimate's: CapEx 3.254, OpEx 0.2774, CO2e 11.35 and TAC 0.2149.
+  - The format-2 fallback passes `check_answer`.
+- **The stored answers, item 3** (same script). The new code's `recheck` ran on copies of the four files of each search folder, with the 138 rows of `runs\cs4_s1_fresh_2\search\71416180...\evaluations.jsonl`:
+  - `b-s2_a3_2`: tonight's answer, call `20261203T190437Z-5bd7ac`;
+  - `b-s2_a3_1`: Wednesday's answer, call `20261202T200600Z-a7b85c`.
+
+  Both records name format "b-s2-a3-1", and both fronts equal A3's input. **`recheck` finds no problem in either.**
+- **Tonight's front in format 2**, which Friday's live check will meet:
+  - 22 verified points: 259 cells in format 1 and 299 in format 2;
+  - the strict points 104, 105, 108, 111, 112, 113, 114 and 115;
+  - one step, 104 to 113, at 133.35 USD/tCO2e (equal to F1's price of 113);
+  - spans over the strict points: CapEx 2.736 %, OpEx 0.7459 %, CO2e 7.263 % and TAC 0.6838 %.
+
+**Owed:**
+1. **pytest** of `test_agents_*.py`, with `tests/test_config_env.py` and `tests/test_llm_layer.py`, on this folder, at the advising session's line that no marker stands. With it, the failing-first check under pytest, on a bed of 1803951 with the two test files laid over it.
+2. **The review**, by the reviewer that the advising session names, and the prompt audit of the changed lines (`PROMPT_READING.md`, item 14).
+3. **The push**, after the advising session's line that the build of Thu 20:00 is made, by Fri 4 Dec, 10:00 (15:45 at the latest):
+   - on `sprint/b-s2-agents`, add the three files by path and commit;
+   - `git diff --quiet 6c86dca HEAD -- <the three files>` must hold;
+   - push.
+
+   The pushed commit has another hash, but its three files equal 6c86dca's.
+4. **Friday's live check** of A3 on format 2, on the advising session's word: from the build that holds it, into `b-s2_a3_3`, with a dry run first. It is 1 of the 24 calls, so 10 are used.
 
 ## Both additions to A3's tables: the exact changes, written before the build (Haochen's word "Both", about 18:17)
 
@@ -614,9 +714,13 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   - The commit is B-S2's newest code commit pushed before the gate build: now 8283bea, with A1, A2 and A3 last changed at 5f597b8. Both are in 11c0149, in 3fc8dc1 and in 2ee713c (the build of about 16:00; checked at 16:32).
   - The check is `git merge-base --is-ancestor <commit> <gate build>`.
   - The line goes at the top of this note, before the calls, so that A-S1 can quote it for the smoke.
-- **Owed after the three calls are accepted: both additions to A3's tables** (Haochen's word "Both"; the advising session's message of 18:20; section "Both additions to A3's tables: the exact changes", whose section 6 gives the order).
+- **BUILT and held at 19:28 (6c86dca, local branch `sprint/b-s2-a3-format2-held`; section "A3's format 2 as built").** **Owed after the three calls are accepted: both additions to A3's tables** (Haochen's word "Both"; the advising session's message of 18:20; section "Both additions to A3's tables: the exact changes", whose section 6 gives the order).
   - The steps: the pin of format 1 from today's code; the tests, failing first; the code; pytest when the advising session says that no marker stands; the D1-2 check and the recheck of tonight's and Wednesday's stored answers; one line to the advising session, which names the reviewer.
+    - **Done:** the pin, the tests, the code, the D1-2 check and the recheck. The failing-first check and the tests were run by a plain script, not by pytest.
+    - **Owed:** pytest, the review and the push.
   - The commits are held until the advising session's line that the build of Thu 20:00 is made, and pushed by Fri 4 Dec, 10:00 (15:45 at the latest).
+    - **How:** the three files lie uncommitted in this folder, equal to 6c86dca's. On `sprint/b-s2-agents`, add them by path and commit. `git diff --quiet 6c86dca HEAD -- sketch2sim/optim/agents/a3_tradeoff.py tests/optim/test_agents_a3.py tests/optim/b_s2_helpers.py` must hold. Then push.
+    - Until then, a note commit adds only this note (by path), so the code stays out of every push.
   - Then, on the advising session's word on Friday, the live check of A3 on the new tables, from the build that holds them: 1 of the 24 (10 used).
 - **Items 1 to 4 below are DONE** (Thu 3 Dec, 08:23 to 08:28, in the test window; section "The test window of Thu 3 Dec, 08:22 to 08:55 UTC"). Item 5 stays optional. The list as planned:
 - **Owed, in this order, each when no marker stands, in the window of about 40 minutes that the advising session's word names (24.10, item 6; 27.1, item 2; 32.1, item 2: R-S1's HYSYS slot follows it, and a second window comes before 15:45, 32.6, item 5). What the window leaves undone waits for the next one:**
@@ -641,9 +745,9 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   - from A-S1: its one line after the agents-on smoke (32.3, item 6);
   - reading 3 of the prompt reading, on Haochen's word;
   - ~~Haochen's word on the two additions to A3's tables~~: it came at about 18:17, "Both" (the message of 18:20). The build is owed after the calls (item "Owed after the three calls are accepted" above);
-  - from the advising session: its line that no marker stands, for the pytest of A3's additions (item 7 of the message of 18:20); the name of the reviewer, after B-S2's line that the build is ready (item 8).
-- **State of the folders.** `C:\work\wt_b-s2_runs` is detached at b8e6c0f, the gate build (moved at 19:03:34 from c75d50c), and clean. There are 19 live model calls, the last at 19:04:37 (NG1 (c)).
-- **At the next start:** `git fetch`; read every amendment after 48 and this block; read the clock with a command before writing a time. `git status` must show a clean folder, or only the files of the change in hand. Then the first owed item that the marker allows.
+  - from the advising session: its line that no marker stands, for the pytest of A3's additions (item 7 of the message of 18:20); the name of the reviewer, after B-S2's line that the build is ready (item 8); its line that the build of Thu 20:00 is made, before the push.
+- **State of the folders.** `C:\work\wt_b-s2_runs` is detached at b8e6c0f, the gate build (moved at 19:03:34 from c75d50c), and clean. There are 19 live model calls, the last at 19:04:37 (NG1 (c)). This folder holds A3's format 2 uncommitted (three files, equal to 6c86dca on the local branch `sprint/b-s2-a3-format2-held`).
+- **At the next start:** `git fetch`; read every amendment after 48 and this block; read the clock with a command before writing a time. `git status` must show only the three files of A3's format 2 as modified (equal to 6c86dca), or a clean folder once they are pushed. Then the first owed item that the marker allows.
 
 **Resumed on Wed 2 December at 14:49 UTC** under machine A's next account (the advising session started this session; start prompt `START_PROMPTS.md`, section D, "B-S2"). At the start the folder was clean at e7f75d8, as expected, and nothing unexpected was found: `C:\work\wt_b-s2_runs` clean and detached at 3708b9b (its last switch 14:16, the advising session's), no `b-s2_*` folder and no HYSYS marker in `logs\notes_A`, no file of this folder newer than the pause. The session of this stream that was opened by mistake on another stream's folder left nothing here.
 
@@ -730,11 +834,12 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 | RS11 | Amendments 35 to 45 recorded (the advising session's line of 09:39 and its message of about 16:30); tonight's three calls made ready: their inputs equal their SHA-256, the runs folder clean at c75d50c, 8283bea in 2ee713c, part (c)'s modules changed since Wednesday only by B-S2's four commits; the count checked against the other notes (6 of 24); the window section corrected on the control's end-to-end test (43.3, item 3) | none (no code; no test owed in the window until 18:10) | 38339ef |
 | RS12 | The estimate on two additions to A3's tables (the advising session's request of about 17:47): (a) to (d) in section "Estimate: two additions to A3's tables"; the reader's numbers checked on D1-2's front, and the same check run on tonight's A3 input; amendment 46 read | none (no code; scratch scripts on two front files' bytes) | c53817b |
 | RS13 | Haochen's word "Both" on A3's tables (the message of 18:20) recorded; the exact changes written before the build: the formats, the new cells, the prompt word for word for the prompt audit, no change to the check or to `record_check.py`, the tests, the checks and the order (section "Both additions to A3's tables: the exact changes"); amendment 47 read | none (no code; the start point and the equal product amount checked on both fronts' bytes) | b25a4f3 (times set to the clock in 6bb406a) |
-| RS14 | At the word (amendment 48): the one line of 32.3, item 2 (a6761ad); the three calls of NG1 (c) from the gate build b8e6c0f, each accepted on try 1, with their SHA-256 lists and PARTS lines (section "NG1 (c) on the gate build b8e6c0f"); the count at 9 of 24 | none (no code; the inputs equal their SHA-256 at 19:03; the runs folder clean at b8e6c0f before and after) | the commit that adds this row |
+| RS14 | At the word (amendment 48): the one line of 32.3, item 2 (a6761ad); the three calls of NG1 (c) from the gate build b8e6c0f, each accepted on try 1, with their SHA-256 lists and PARTS lines (section "NG1 (c) on the gate build b8e6c0f"); the count at 9 of 24 | none (no code; the inputs equal their SHA-256 at 19:03; the runs folder clean at b8e6c0f before and after) | 1803951 |
+| RS15 | A3's two additions (48.10; Haochen's word "Both"): format 2 of A3's tables (the strict front, its ranges and the carbon steps), the prompt's two lines and new flags line, the format-aware `recheck`, the fallback; tests first; the D1-2 check and the recheck of tonight's and Wednesday's answers (section "A3's format 2 as built") | not by pytest (markers stand): each test function called by a plain script, 32 of 32 pass; failing first against 1803951's A3 file, 12 fail as expected and 19 pass; ruff clean; pytest owed | 6c86dca, held locally (not pushed); this note: the commit that adds this row |
 
 ## Next step
 
-The order of amendment 13, 13.4, is done, the basis agent on whole cs4 on R-S1's new fork record included (20:43, from c75d50c, with the request line to R-S1). The list "Budgets and caps", R22, R28, R29 and R31 are done (61d686a, 64870f1, 50efec0). The reviewer's first live call is done too (21:12, from 5da8789), and the reviewer on P10-3's three refused cases (21:17). Next (Thu 3 Dec, 08:20): the owed list of the RESUME block, in the test window of 40 minutes that the advising session's message opens now that D1-2's marker is gone (32.1, item 2). **Done at 08:23 to 08:28** (section "The test window of Thu 3 Dec, 08:22 to 08:55 UTC"): R36's copies (due Thu 18:00), the one-name copy, the failing-first checks and this folder's tests, each as expected. No fix is owed. The second window before 15:45 has nothing owed of B-S2 but the optional TW-05. From the gate build until the build of Thu 20:00 is made, B-S2 pushes notes only (34.2, item 7). At the gate build's word: the one-line confirmation of 32.3, item 2, then, from about 19:00 to 21:30 UTC, the rerun of NG1 (c) (RESUME block; 30.3, item 4). 27.3, item 7, is answered and in the pages (28.3, item 2). Amendment 28's two tasks are built (5f597b8, 8283bea), and the stop of 8283bea runs on the real seam from night build 6. **Thu 3 Dec, about 16:40:** amendments 35 to 45 are recorded; the window until 18:10 needs no run of B-S2; the three calls are ready (inputs, folder, commit and count checked; RESUME block). **Thu 3 Dec, about 17:55:** the estimate on two additions to A3's tables is written (section "Estimate: two additions to A3's tables"). Haochen decides, and nothing is built before his word; tonight's three calls come first. **About 18:25:** his word is "Both" (the message of 18:20). The exact changes are written before the build (section "Both additions to A3's tables: the exact changes"). The build follows the accepted calls, with the push by Fri 10:00. **About 19:08:** NG1 (c) is done on the gate build b8e6c0f: all three calls were accepted on try 1, and the line with the folders went to the advising session. Next come A3's two additions (48.10). Requests are read at every step (`git fetch`, the other notes).
+The order of amendment 13, 13.4, is done, the basis agent on whole cs4 on R-S1's new fork record included (20:43, from c75d50c, with the request line to R-S1). The list "Budgets and caps", R22, R28, R29 and R31 are done (61d686a, 64870f1, 50efec0). The reviewer's first live call is done too (21:12, from 5da8789), and the reviewer on P10-3's three refused cases (21:17). Next (Thu 3 Dec, 08:20): the owed list of the RESUME block, in the test window of 40 minutes that the advising session's message opens now that D1-2's marker is gone (32.1, item 2). **Done at 08:23 to 08:28** (section "The test window of Thu 3 Dec, 08:22 to 08:55 UTC"): R36's copies (due Thu 18:00), the one-name copy, the failing-first checks and this folder's tests, each as expected. No fix is owed. The second window before 15:45 has nothing owed of B-S2 but the optional TW-05. From the gate build until the build of Thu 20:00 is made, B-S2 pushes notes only (34.2, item 7). At the gate build's word: the one-line confirmation of 32.3, item 2, then, from about 19:00 to 21:30 UTC, the rerun of NG1 (c) (RESUME block; 30.3, item 4). 27.3, item 7, is answered and in the pages (28.3, item 2). Amendment 28's two tasks are built (5f597b8, 8283bea), and the stop of 8283bea runs on the real seam from night build 6. **Thu 3 Dec, about 16:40:** amendments 35 to 45 are recorded; the window until 18:10 needs no run of B-S2; the three calls are ready (inputs, folder, commit and count checked; RESUME block). **Thu 3 Dec, about 17:55:** the estimate on two additions to A3's tables is written (section "Estimate: two additions to A3's tables"). Haochen decides, and nothing is built before his word; tonight's three calls come first. **About 18:25:** his word is "Both" (the message of 18:20). The exact changes are written before the build (section "Both additions to A3's tables: the exact changes"). The build follows the accepted calls, with the push by Fri 10:00. **About 19:08:** NG1 (c) is done on the gate build b8e6c0f: all three calls were accepted on try 1, and the line with the folders went to the advising session. Next come A3's two additions (48.10). **About 19:31:** they are built and held locally as 6c86dca (section "A3's format 2 as built"); a plain script, not pytest, ran their tests, and the two recorded checks pass. Next: pytest at the advising session's line that no marker stands; the review by the reviewer it names; the push by Fri 10:00 after its line on the build of Thu 20:00; Friday's live check. Requests are read at every step (`git fetch`, the other notes).
 
 What the stand-in cannot show (for A-S1 and the advising session): no stand-in run reaches A3's answer, because F1 verifies no point there. A3 first meets a verified front in A-S1's model check without HYSYS on milestone 4's front (`live_check a3`, Thursday 14:00 to 19:00), so that check is worth running early in its slot.
 
