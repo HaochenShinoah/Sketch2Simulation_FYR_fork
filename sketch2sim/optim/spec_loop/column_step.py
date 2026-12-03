@@ -416,6 +416,7 @@ def _start_half(
     source: str,
     ref: str,
     condenser_origin: tuple[str, str] | None,
+    condenser_call: tuple[str, str | None] | None,
     goal_refs: Mapping[str, str] | None,
     reset: bool,
     log: Callable[[str, dict], None],
@@ -439,7 +440,7 @@ def _start_half(
         pair=start,
         **labels,
     )
-    goals = [
+    goals: list[Proposal | DoorItem] = [
         goal_proposal(
             case,
             role,
@@ -467,18 +468,23 @@ def _start_half(
     if params.get("condenser_temperature_C") is not None:
         tmpl = slot("distillation", "condenser_temperature")
         t_source, t_ref = condenser_origin or (source, ref)
+        goal = Proposal(
+            tmpl.object_kind,
+            f"{case.column}/{CONDENSER_TEMPERATURE}",
+            tmpl.member,
+            tmpl.access,
+            float(params["condenser_temperature_C"]),
+            tmpl.unit,
+            t_source,
+            t_ref,
+            f"{case.column_label}:{tmpl.name}",
+        )
+        # the fill's model estimate goes under the fill's call, the one call under
+        # which the door takes that llm value (amendment 26, 26.5, item 6 (a))
         goals.append(
-            Proposal(
-                tmpl.object_kind,
-                f"{case.column}/{CONDENSER_TEMPERATURE}",
-                tmpl.member,
-                tmpl.access,
-                float(params["condenser_temperature_C"]),
-                tmpl.unit,
-                t_source,
-                t_ref,
-                f"{case.column_label}:{tmpl.name}",
-            )
+            DoorItem(goal, by=condenser_call[0], call_id=condenser_call[1])
+            if condenser_call is not None
+            else goal
         )
     start_column(
         session,
@@ -517,6 +523,7 @@ def run(
     ref: str = "",
     purity_ref: str = "product.purity",
     condenser_origin: tuple[str, str] | None = None,
+    condenser_call: tuple[str, str | None] | None = None,
     goal_refs: Mapping[str, str] | None = None,
     reset: bool = False,
     half: str = "both",
@@ -533,7 +540,10 @@ def run(
     ``call_id`` (the door refuses an llm value under any other ref: amendment 26, 26.5,
     item 6 (a)). ``condenser_origin`` is the
     (source, ref) of ``condenser_temperature_C`` when it came from elsewhere than the
-    step's own ``source`` (the user sheet's answer in round 0's fill); ``goal_refs``
+    step's own ``source`` (the user sheet's answer or the model's estimate in round 0's
+    fill), and ``condenser_call`` the (by, call id) that its write names when that call
+    is not the step's caller (the fill's model call for its own estimate: the door takes
+    an llm value only under its own call); ``goal_refs``
     gives a start goal's own ``ref`` by its role (the rule that made it); ``reset``
     resets the column through the door's block before the start pair (the stage's
     call after round 0: review 3, should-fix 8 (c)). ``part``, ``round_``, ``by`` and
@@ -616,6 +626,7 @@ def run(
                 source=source,
                 ref=ref,
                 condenser_origin=condenser_origin,
+                condenser_call=condenser_call,
                 goal_refs=goal_refs,
                 reset=reset,
                 log=log,

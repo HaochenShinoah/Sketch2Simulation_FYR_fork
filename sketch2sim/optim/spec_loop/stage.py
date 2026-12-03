@@ -112,7 +112,7 @@ from typing import Any
 
 from ..hysys import SessionError, SessionTimeout, StartRefused
 from ..hysys.com_facts import load_registry
-from . import column_step, d0_driver, step_calls
+from . import column_step, d0_driver, step_calls, web_values
 from .accept import (
     MissingMolecularWeight,
     base_reads_key,
@@ -136,6 +136,7 @@ from .free_rounds import (
     Slots,
     StepTable,
     WriteTally,
+    call_limit,
     pass_column,
     pass_column_start,
     pass_open_loop,
@@ -149,10 +150,11 @@ from .loop import (
     switch_pair,
     wanted_specs,
 )
-from .proposals import Proposal
+from .proposals import Proposal, check_proposal
 from .status import UnsolvedReport, make_lookup, read_status
 from .templates import (
     TEMPLATES,
+    calls_per_part,
     column_cap,
     load_defaults,
     release_deadline_s,
@@ -161,6 +163,7 @@ from .templates import (
 )
 from .values_agent import (
     SPEC_CLASSES,
+    SlotInstance,
     answer_entries,
     fallback_fill,
     fill,
@@ -329,6 +332,14 @@ class LoopDeps:
     """The free rounds' try length (s), when given (``__main__.agent_seam`` gives the
     harness pin's with ``--agents on``). None: the stage asks :func:`builder_try_s` when
     the agents are on (R39; :func:`loop_try_s`)."""
+    web: Any = None
+    """``--web``: C-R's web wrapper over the run folder, built by the command with both
+    parts of the web block list (``__main__.web_seam``); the stage's web step runs
+    through it (:func:`web_step`). None: no web step. It needs ``run_agent``."""
+
+    def __post_init__(self) -> None:
+        if self.web is not None and self.run_agent is None:
+            raise ValueError("the web step (--web) needs the builder: run_agent")
 
 
 @dataclass
@@ -851,12 +862,22 @@ def _gate_inputs(model: Any, **fields: Any) -> Any:
         ) from error
 
 
+def _start_item(start: Proposal | DoorItem) -> DoorItem:
+    """A start goal as the door takes it, with its template slot; one given as a
+    :class:`DoorItem` keeps the caller that it names (``by``, ``call_id``)."""
+    p = start.proposal if isinstance(start, DoorItem) else start
+    item = DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
+    if isinstance(start, DoorItem):
+        item.reason, item.by, item.call_id = start.reason, start.by, start.call_id
+    return item
+
+
 def start_column(
     session: Any,
     lookup: Callable[[str, str], Any],
     case: CaseObjects,
     *,
-    starts: Sequence[Proposal],
+    starts: Sequence[Proposal | DoorItem],
     every: Sequence[str],
     door: Door,
     log: Callable[[str, dict], None],
@@ -871,7 +892,9 @@ def start_column(
     door's block (``column_flowsheet.Reset``), then, under one hold, the start pair (and a
     partial condenser's temperature) switched on with the start goals and every other
     specification off; ``ActiveSpecifications.Names`` read back must equal the wanted
-    set, else a named stop."""
+    set, else a named stop. A start goal given as a :class:`DoorItem` is written under
+    the caller that it names (the fill's model call for its estimate of a partial
+    condenser's temperature: ``column_step.run``'s ``condenser_call``)."""
     column = case.column
     keep = [CONDENSER_TEMPERATURE] if case.partial else []
     cf = lookup("column_flowsheet", column)
@@ -899,11 +922,7 @@ def start_column(
         log("column_reset", {"column": column, "reason": "after the pre-round"})
     switches = switch_pair(column, pair, case.spec_names, keep, every)
     result = door.write(
-        [DoorItem(p) for p in switches]
-        + [
-            DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
-            for p in starts
-        ],
+        [DoorItem(p) for p in switches] + [_start_item(s) for s in starts],
         part=part,
         round_=round_,
         by=by,
@@ -1712,6 +1731,202 @@ def _dump(path: Path, data: Any) -> None:
     )
 
 
+# -- an open-book run's web step (--web) ----------------------------------------------
+
+
+WEB_LIST_SLOTS = frozenset({"composition", "splits"})
+"""Slots that take a list (a feed's composition, a tee's splits): the web step leaves
+them out, since no page prints the case's own list in its slot's order (H3's note,
+"How B-S1 wires ``--web``", point 4)."""
+
+
+def web_open_slots(
+    instances: Sequence[SlotInstance],
+    proposals: Sequence[Proposal],
+    defaults: Mapping[str, Any],
+) -> list[SlotInstance]:
+    """The slots that the web step may fill (``--web``; ``STRUCTURE.md`` section 9), in
+    the instances' order: round 0's slots of one number that the fill left open or
+    filled with the model's own estimate (origin ``llm``). Never a slot that an answer,
+    a kept drawing value, a DEFAULT row or a rule fills; never a column's specification
+    (the column step's, not round 0's); never a list (:data:`WEB_LIST_SLOTS`); never an
+    open slot that its DEFAULT row leaves to HYSYS (``keep_hysys_default``) or whose
+    group another slot of the fill fills. Two open slots of one group are both open:
+    :func:`web_door_items` writes one."""
+    named = {p.slot: p for p in proposals}
+    filled = {
+        (i.unit, i.slot.group) for i in instances if i.slot.group and i.id in named
+    }
+    out: list[SlotInstance] = []
+    for inst in instances:
+        if inst.object_kind == "column_specification":
+            continue
+        if inst.slot.name in WEB_LIST_SLOTS:
+            continue
+        proposal = named.get(inst.id)
+        if proposal is not None:
+            if proposal.source == "llm":
+                out.append(inst)
+            continue
+        row = defaults.get(inst.slot.default) if inst.slot.default else None
+        if row is not None and getattr(row, "rule", None) == "keep_hysys_default":
+            continue
+        if inst.slot.group and (inst.unit, inst.slot.group) in filled:
+            continue
+        out.append(inst)
+    return out
+
+
+def web_door_items(
+    kept: Sequence[Mapping[str, Any]],
+    open_slots: Sequence[SlotInstance],
+    proposals: Sequence[Proposal],
+    *,
+    registry: Any,
+    defaults: Mapping[str, Any],
+) -> tuple[list[DoorItem], list[dict[str, Any]]]:
+    """The door items of the values that the web step kept (``web_values.values``), in
+    their order: each one of origin ``web`` with the page's SHA-256 as its ``ref``, by
+    ``builder`` under the values call's id (``kept.call_id``). Refused, with why: a
+    value that fails the door's own check of a proposal (``check_proposal``: its range,
+    its unit), and a value for a group that another value fills, the fill's (other
+    than the slot's own) or one kept before it."""
+    slots = {i.id: i for i in open_slots}
+    groups: dict[tuple[str, str], str] = {}
+    for proposal in proposals:
+        inst = slots.get(proposal.slot)
+        if inst is None:
+            continue
+        if inst.slot.group:
+            groups[(inst.unit, inst.slot.group)] = inst.id
+    call_id = getattr(kept, "call_id", None)
+    items: list[DoorItem] = []
+    refused: list[dict[str, Any]] = []
+    for answer in kept:
+        inst = slots.get(str(answer.get("slot")))
+        if inst is None:
+            refused.append({"slot": answer.get("slot"), "refused": "no open slot"})
+            continue
+        proposal = inst.proposal(answer.get("value"), "web", str(answer.get("ref")))
+        key = (inst.unit, inst.slot.group) if inst.slot.group else None
+        holder = groups.get(key) if key else None
+        if holder is not None and holder != inst.id:
+            refused.append(
+                {
+                    "slot": inst.id,
+                    "refused": f"another slot of its group ({holder}) has a value",
+                }
+            )
+            continue
+        problems = check_proposal(proposal, registry, inst.slot, defaults)
+        if problems:
+            refused.append({"slot": inst.id, "refused": "; ".join(problems)})
+            continue
+        if key:
+            groups[key] = inst.id
+        items.append(
+            DoorItem(
+                proposal,
+                slot_for(
+                    proposal.object_kind,
+                    proposal.member,
+                    proposal.access,
+                    proposal.slot,
+                ),
+                str(answer.get("reason") or ""),
+                by=web_values.BUILDER,
+                call_id=call_id,
+            )
+        )
+    return items, refused
+
+
+def web_step(
+    deps: LoopDeps,
+    run_folder: Path,
+    instances: Sequence[SlotInstance],
+    proposals: Sequence[Proposal],
+    *,
+    registry: Any,
+    defaults: Mapping[str, Any],
+    calls_made: list[str],
+    log: Callable[[str, dict], None],
+    context: Mapping[str, Any] | None = None,
+    deadline_at: float | None = None,
+) -> list[DoorItem]:
+    """An open-book run's web step (``--web``; ``STRUCTURE.md`` section 9; H3's
+    ``web_values``), after the fill and before round 0's write: the plan (one
+    ``builder`` call) over :func:`web_open_slots`, the searches and the fetches of their
+    hits through ``deps.web`` (C-R's wrapper, which logs, saves, blocks and caps them;
+    no request after ``deadline_at``), and the values call (one ``builder`` call) over
+    the saved pages. Both calls go to ``calls_made``, the build run's calls. Returns the
+    door items of :func:`web_door_items`: each takes its slot's place in round 0. Every
+    answer refused, by ``web_values`` or here, is logged with why; the fill's value then
+    stands."""
+    started = time.monotonic()
+    open_slots = web_open_slots(instances, proposals, defaults)
+    searches = web_values.plan(
+        deps.run_agent,
+        open_slots,
+        call_id=calls_made,
+        ctx=deps.agent_ctx,
+        context=context,
+    )
+    log(
+        "web_plan",
+        {
+            "call_id": searches.call_id,
+            "source": searches.source,
+            "open_slots": [i.id for i in open_slots],
+            "searches": [s.get("query") for s in searches],
+        },
+    )
+    pages = web_values.gather(
+        deps.web, searches, run_folder / "web", log=log, deadline_at=deadline_at
+    )
+    kept, turned_down = web_values.values(
+        deps.run_agent,
+        open_slots,
+        pages,
+        call_id=calls_made,
+        ctx=deps.agent_ctx,
+        context=context,
+        log=log,
+    )
+    items, refused = web_door_items(
+        kept, open_slots, proposals, registry=registry, defaults=defaults
+    )
+    named = {p.slot for p in proposals}
+    log(
+        "web_step",
+        {
+            "open_slots": [i.id for i in open_slots],
+            "plan_call_id": searches.call_id,
+            "values_call_id": kept.call_id,
+            "pages": [p.sha256 for p in pages],
+            "written": [
+                {
+                    "slot": i.proposal.slot,
+                    "value": i.proposal.value,
+                    "unit": i.proposal.unit,
+                    "ref": i.proposal.ref,
+                }
+                for i in items
+            ],
+            "replaced": [i.proposal.slot for i in items if i.proposal.slot in named],
+            "refused": [
+                *(
+                    {"slot": r.get("slot"), "refused": r.get("refused")}
+                    for r in turned_down
+                ),
+                *refused,
+            ],
+            "seconds": round(time.monotonic() - started, 3),
+        },
+    )
+    return items
+
+
 # -- the stage ----------------------------------------------------------------------------------
 
 
@@ -1747,6 +1962,9 @@ def run_loop_stage(
         )
         plan = long_order_plan(record, deps, reaction_mod, recycle_mod)
         defaults = load_defaults()
+        # the calls of each part for the call limit (29.3): a bad row ends the stage
+        # here, before its session
+        per_part = calls_per_part(defaults)
         registry = load_registry()
         case_basis = deps.case_basis
         if case_basis is None:
@@ -1881,6 +2099,7 @@ def run_loop_stage(
     session = deps.session_factory(log)
     watchdog.session = session
     calls_made: list[str] = []  # this run's harness calls so far
+    limit_terms: dict[str, int] | None = None  # the run's call limit, once known
     # the accepted values: the fill's, and every value the door writes (26.4, item 7)
     accepted: list[Proposal] = []
     written: list[Proposal] = []
@@ -1980,11 +2199,40 @@ def run_loop_stage(
             )
         calls_made = list(first.call_ids)
         accepted.extend(first.proposals)
+        # who gave the fill's values: its model call (the builder) or the fallback; they
+        # are written under it, in round 0 and (a partial condenser's temperature) at
+        # the column step
+        fill_by = "builder" if first.source == "llm" else "fallback"
+        # an open-book run's web step (--web; STRUCTURE.md section 9): after the fill,
+        # before round 0; each value it keeps takes its slot's place in round 0
+        web_items: list[DoorItem] = []
+        if deps.web is not None:
+            web_items = web_step(
+                deps,
+                Path(folder.path),
+                instances,
+                first.proposals,
+                registry=registry,
+                defaults=defaults,
+                calls_made=calls_made,
+                log=log,
+                context={"components": list(case.component_order)},
+                deadline_at=time.monotonic() + watchdog.remaining() - END_RESERVE_S,
+            )
+            accepted.extend(i.proposal for i in web_items)
+        web_slots = {i.proposal.slot for i in web_items}
+        # the run's call limit (29.3, capped at 40 by 31.5): the calls made so far (the
+        # fill's and the web step's) and CALLS_PER_PART for each part of the order
+        limit_terms = call_limit(len(calls_made), len(plan.parts), per_part)
         label = case.column_label
         # round 0 writes every value but the column's specifications (STRUCTURE.md 6.1);
         # those are the column step's first call (6.2): its condenser temperature and
         # its purity, each with the origin the fill gave it
-        pre = [p for p in first.proposals if p.object_kind != "column_specification"]
+        pre = [
+            p
+            for p in first.proposals
+            if p.object_kind != "column_specification" and p.slot not in web_slots
+        ]
         given = {
             p.slot: p
             for p in first.proposals
@@ -1994,7 +2242,7 @@ def run_loop_stage(
         purity_given = given.get(f"{label}:final_purity")
         # round 0's pass test counts its own slots only: after a reset to d0 each one
         # needs its write again (review T9-r, finding 2)
-        tally = WriteTally(frozenset(p.slot for p in pre))
+        tally = WriteTally(frozenset([*(p.slot for p in pre), *web_slots]))
         column_params: dict[str, Any] = {}
         rule_refs: dict[str, str] = {}
         mode = "on" if deps.free_rounds == "on" else "off"
@@ -2023,11 +2271,11 @@ def run_loop_stage(
             items = [
                 DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
                 for p in pre
-            ]
+            ] + web_items  # each under its own call (the web step's values call)
             labels = {
                 "part": "round0",
                 "round_": rounds.round_,
-                "by": "builder" if first.source == "llm" else "fallback",
+                "by": fill_by,
                 "call_id": first.call_id,
             }
             if not long:
@@ -2224,6 +2472,15 @@ def run_loop_stage(
                     condenser_origin=(
                         (condenser_t.source, condenser_t.ref)
                         if by_rule and condenser_t is not None
+                        else None
+                    ),
+                    # the fill's model estimate of it goes under the fill's call, as
+                    # round 0's values do (amendment 26, 26.5, item 6 (a))
+                    condenser_call=(
+                        (fill_by, first.call_id)
+                        if by_rule
+                        and condenser_t is not None
+                        and condenser_t.source == "llm"
                         else None
                     ),
                     goal_refs=dict(rule_refs) if by_rule else None,
@@ -2569,7 +2826,8 @@ def run_loop_stage(
             run_agent=deps.run_agent if mode == "on" else None,
             agent_ctx=deps.agent_ctx,
             mode=mode,
-            call_ids=list(first.call_ids),
+            call_ids=list(calls_made),  # the fill's calls and the web step's
+            call_limit=limit_terms["limit"],
             checkpoints={"d0": d0_checkpoint},
             columns=(case.column,),
             images_b64=(image_b64,) if deps.drawing_to_builder else (),
@@ -2596,6 +2854,7 @@ def run_loop_stage(
             "active_pair": state.get("active_pair"),
             "calls_used": len(calls_made),
             "call_ids": calls_made,
+            "call_limit": limit_terms,
             "seconds": None,
             "free_rounds": free.free_rounds,
             "book": deps.book,
@@ -2711,6 +2970,7 @@ def run_loop_stage(
                 "active_pair": None,
                 "calls_used": len(calls_made),
                 "call_ids": calls_made,
+                "call_limit": limit_terms,
                 "seconds": round(time.monotonic() - started, 3),
                 "free_rounds": "on"
                 if deps.free_rounds == "on" and deps.run_agent is not None

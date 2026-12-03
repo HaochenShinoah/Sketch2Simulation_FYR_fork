@@ -21,8 +21,10 @@ through :meth:`FreeRounds.note_step`. The builder sees the last action's result
 (:func:`last_result`).
 
 The limits (6.4): the wall deadline of the stage, less the end reserve; at most
-:data:`CALL_LIMIT` model calls of ``reader`` and ``builder`` in this run, counted by the
-run's own call ids. A limit reached ends the stage unsolved, with its reason.
+the run's call limit of model calls of ``reader`` and ``builder``, counted by the run's
+own call ids (:func:`call_limit`: the calls before the first round and
+``CALLS_PER_PART`` for each part of the run's order, never above :data:`CALL_LIMIT`). A
+limit reached ends the stage unsolved, with its reason.
 
 The switch back to the fixed menu (6.5): with the agents off, with free rounds off, or
 when a free round's call ends without an accepted answer, whatever the harness's reason
@@ -62,7 +64,31 @@ STEPS = ("reaction", "column", "recycle")
 BUILDER = "builder"
 CALL_LIMIT = 40
 """At most this many model calls of ``reader`` and ``builder`` per run of the build
-stage (amendment 10, item 9.1)."""
+stage (amendment 10, item 9.1; ``RULES.md``, section 9): the cap of :func:`call_limit`
+until Haochen's word (amendment 31, 31.5)."""
+
+
+def call_limit(
+    fill_calls: int, parts: int, calls_per_part: int, *, cap: int = CALL_LIMIT
+) -> dict[str, int]:
+    """The call limit of one run of stage ``loop`` (amendment 29, 29.3; capped by
+    amendment 31, 31.5): the calls made before the first round (the fill's, and the web
+    step's with ``--web``) plus ``calls_per_part`` (``templates.calls_per_part``) times
+    the parts of the run's order; one pool for the run; never above ``cap``. Returns the
+    limit with its terms, as ``loop_result.json`` gives them: ``limit``, ``form`` (the
+    form's value before the cap), ``fill_calls``, ``parts``, ``calls_per_part`` and
+    ``cap``."""
+    form = fill_calls + calls_per_part * parts
+    return {
+        "limit": min(form, cap),
+        "form": form,
+        "fill_calls": fill_calls,
+        "parts": parts,
+        "calls_per_part": calls_per_part,
+        "cap": cap,
+    }
+
+
 FIXED_ORDER = ("reset_and_run", "raise_cap_once", "stop")
 """The fixed menu's order (6.5) when no other is given; the stage gives
 ``stage.PlainChooser().order``, the same."""

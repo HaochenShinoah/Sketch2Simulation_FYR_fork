@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (06:11 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (07:13 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -116,6 +116,13 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 32** (`94b212d` of `sprint/dec7`, committed at 07:05:52 UTC). This session read it at 07:12 UTC on its timer, after `git fetch`. The 3474 lines before it are the same as at `4177a04`, and `RULES.md` is unchanged.
+  - 32.6, item 4 tells B-S1 that question 8 of this session (H6's wiring as a patch) is B-S1's to answer, and that 30.7, item 4 (e) allows the patch.
+  - No other item names this session. B-S1's `41e88dd` (`--web-block-case` and stage loop's web step) is B-S1's.
+- **Amendment 31** (`4177a04` of `sprint/dec7`, committed at 06:38:12 UTC). This session read it at 06:42 UTC on its timer, after `git fetch`. The 3415 lines before it are the same as at `4c786fb`, and `RULES.md` is unchanged.
+  - No item names this session.
+  - 31.2, item 4 reads `drawn_recycle` and the order of `stop_on_fork_build` as new in `325d136`, and `1922d75` as repeating that test in stage loop.
+  - Question 8 to B-S1 (H6's wiring as a patch) has no answer yet.
 - **Amendment 30** (`4c786fb` of `sprint/dec7`, committed at 05:51:54 UTC). This session read it at 06:10 UTC on its timer, after `git fetch`. The 3317 lines before it are the same as at `ab80398`, and `RULES.md` is unchanged. For this session:
   - 30.7, item 4 (b): `1922d75` meets 26.6, item 5. The call of `stop_on_fork_build` stands in `run_loop_stage` right after `fork_record` and before the session, and a refused fork ends with exit 6, `fork_skipped` first, else `drawn_recycle`.
   - 30.7, item 4 (e): the order of B-S1's work puts H6's wiring last, for the build of Fri 4 Dec, 12:00 if the rest is in, else Fri 18:00. A helper session may write the wiring as a patch with its tests first, which B-S1 applies as the files' owner, as for H11. This session offers it (question 8 to B-S1).
@@ -298,7 +305,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (06:11 UTC, Thu 3 Dec)
+## State (07:13 UTC, Thu 3 Dec)
 
 - H11 (26.6, items 4 to 6, and 26.7, item 7; B-S1's message of 03:59 UTC): **done** (row H11 below). B-S1 applied this session's patch unchanged, as the files' owner, in `e3eea9b` (05:04:55 UTC), with its own lines for 28.3, item 3 in the module docstring. The request of 04:08 UTC to the advising session lapsed (section "Decisions received").
   - Stage loop's call of `stop_on_fork_build` is B-S1's `1922d75`, with its own test file `tests/optim/test_spec_loop_fork_stops_in_loop.py` (B-S1's message of 05:17 UTC).

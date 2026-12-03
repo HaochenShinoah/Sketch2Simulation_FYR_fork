@@ -554,3 +554,27 @@ def release_deadline_s(stages: int, defaults: Mapping[str, DefaultRow]) -> float
 
 def column_cap(defaults: Mapping[str, DefaultRow], *, final: bool = False) -> int:
     return int(defaults["COLUMN-CAP-FINAL" if final else "COLUMN-CAP-START"].value)
+
+
+CALLS_PER_PART = "CALLS_PER_PART"
+"""The row of ``defaults.csv`` that gives the calls each part of the run's order adds to
+the call limit (amendment 29, 29.3, item 2; ``free_rounds.call_limit``)."""
+
+
+def calls_per_part(defaults: Mapping[str, DefaultRow]) -> int:
+    """The row ``CALLS_PER_PART``: a whole number of at least 1. Any other value, or no
+    row, is :class:`ValueError`; the stage reads it with ``defaults.csv``, before its
+    session (amendment 29, 29.3)."""
+    row = defaults.get(CALLS_PER_PART)
+    if row is None:
+        raise ValueError(
+            f"defaults.csv has no row {CALLS_PER_PART}: it must be a whole number of at"
+            " least 1"
+        )
+    value = row.value
+    if value is None or not float(value).is_integer() or value < 1:
+        raise ValueError(
+            f"defaults.csv row {CALLS_PER_PART} must be a whole number of at least 1,"
+            f" not {value!r}"
+        )
+    return int(value)

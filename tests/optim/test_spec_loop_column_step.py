@@ -437,6 +437,68 @@ def test_the_step_keeps_each_goals_own_origin():
     assert origin("Distillate Rate") == ("rule", "column step")
 
 
+def test_the_fills_estimate_of_the_condenser_temperature_goes_under_the_fills_call():
+    """A partial condenser's temperature that the fill gave as the model's own estimate
+    (origin ``llm``, its ref the fill's call id) is written under the fill's call
+    (``condenser_call``) when the rule calls the step: the door takes an llm value only
+    under its own model call (amendment 26, 26.5, item 6 (a)). The step's other goals
+    stay the rule's, with no call id."""
+    column, lookup, case, door, events, out = _setup()
+    record = cs.run(
+        door,
+        door.session,
+        lookup,
+        case,
+        PARAMS,
+        purity=0.99,
+        ref="column step",
+        source="rule",
+        log=door.log,
+        condenser_origin=("llm", "c-7"),
+        condenser_call=("builder", "c-7"),
+    )
+    assert record["ok"] is True, record["error"]
+    lines = [
+        json.loads(x)
+        for x in (out / "write_log.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    goals = [
+        (
+            x["object_name"].rsplit("/", 1)[1],
+            x["source"],
+            x["ref"],
+            x["by"],
+            x["call_id"],
+        )
+        for x in lines
+        if x["member"] in ("Goal.SetValue", "GoalValue") and x["ok"]
+    ]
+    assert ("Condenser Temperature", "llm", "c-7", "builder", "c-7") in goals
+    others = [g for g in goals if g[0] != "Condenser Temperature"]
+    assert others and all(g[3:] == ("rule", None) for g in others)
+
+
+def test_without_its_call_the_fills_estimate_of_the_condenser_is_refused():
+    """The door's rule that makes ``condenser_call`` needed: an llm value written under
+    no model call is refused, and the step stops before its run."""
+    column, lookup, case, door, events, out = _setup()
+    record = cs.run(
+        door,
+        door.session,
+        lookup,
+        case,
+        PARAMS,
+        purity=0.99,
+        ref="column step",
+        source="rule",
+        log=door.log,
+        condenser_origin=("llm", "c-7"),
+    )
+    assert record["ok"] is False
+    assert record["error"]["code"] == "start_pair_switch"
+    assert "names no model call" in record["error"]["problems"][0]
+
+
 # -- review T9-r, finding 1: the builder's flat form ----------------------------------------
 
 FLAT = {

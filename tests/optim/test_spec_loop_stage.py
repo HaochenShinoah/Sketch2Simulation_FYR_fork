@@ -308,6 +308,7 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
         "book",
         "inputs",
         "answers_unused",  # amendment 26, 26.4, item 7
+        "call_limit",  # amendment 29, 29.3, capped at 40 by amendment 31, 31.5
     }
     # the reader's call and the builder's (review 4, item 7)
     assert result["call_ids"] == ["reader-1", "A1-2"] and result["calls_used"] == 2
