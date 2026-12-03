@@ -642,6 +642,18 @@ Beyond the tests: `nominal_report.py` is additive only for A-S1 (`RULES.md`, sec
 
 A part test on bench input, never a result. It takes machine A's HYSYS seat only on the advising session's word, after both NG1 reruns of 30.3 (R-S1's stage d0, then A-S3's crash smoke), not before about 19:30 on Thu 3 Dec (32.3, item 1). Build: the gate build of about 18:10, once named for part tests; B-S2 confirms in one line that its agents' commit is in it (32.3, item 2). Folder: `C:\work\wt_a_runs` (D1-2's worktree, free since 35.1, item 4; A-S3's crash-smoke rehearsal uses it first), detached at that build only after `git -C C:\work\wt_a_runs status --short` prints nothing and no process runs from it, and edited and committed in nothing. Run folder: `runs\cs4_min_smoke_1` (32.3, item 3). F = `C:\work\Sketch2Simulation_FYR_fork`.
 
+**THE SMOKE STARTED ON 3 DEC AT 19:30:10 BY THE CLOCK (the advising session's word of about 19:24; run_id 20261203T193011Z-905080; `runs\cs4_min_smoke_2`; n = 10; at b8e6c0f). IT RUNS NOW: NEVER STOP IT BY HAND.**
+- The conditions of the word held at 19:30:09: no marker; HYSYS 16716 and 24848 only; `C:\work\wt_a_runs` clean at b8e6c0f; the second dry run's log and A1's answer in place, and no ledger yet.
+- The line is (a)'s, with three changes for n = 10 and way (B): `--solve-budget 156 --morris-r 2 --backbone-evals 22`, `--run-folder F\runs\cs4_min_smoke_2` and `--deadline-min 1310`. The marker holds the whole line.
+- It was started by `A-S1_smoke_start.ps1 -Build b8e6c0f -StartNow -RunName cs4_min_smoke_2 -Budget 156 -BackboneEvals 22 -DeadlineMin 1310`: detached and hidden, from `C:\work\wt_a_runs`.
+  - The launcher's PID is 6296 (the venv's `python.exe`). Its interpreter is 19728, the marker's launcher pid.
+  - Output goes to `runs\cs4_min_smoke_2_logs\run.out.txt` and `run.err.txt`.
+- The marker was written at 19:30:12. The deadline is Fri 4 Dec, 17:20:11. The bounds are Fri 21:29 for the search and Fri 23:29 with F1.
+- Expected end: Fri 01:00 to 02:42 (330 to 432 min at n = 10).
+- The line to the advising session went at about 19:31, with the start time, the folder, n, the exact line, the expected end and the deadline.
+- While the marker stands, no pytest runs on machine A.
+- A-S1 looks at the run only when it is woken (48.8, item 3). A waiter on PID 6296 wakes A-S1 at the run's end. Then one line to the advising session with the exit code and the folder.
+
 **THE SECOND DRY RUN, WAY (B) (3 Dec, 19:24:41 to 19:26:14 by the clock, at b8e6c0f; RULED at about 19:24, "Decisions received"; no HYSYS): EXIT 0, A1 KEPT n = 10 AGAIN, EVERY CONDITION OF THE WORD HELD.**
 - Before it, at 19:24:35: no marker; only the two old HYSYS processes, 16716 and 24848; no python process; `C:\work\wt_a_runs` clean at b8e6c0f; no folder `cs4_min_smoke_2` yet.
 - The command: `A-S1_smoke_dry.ps1 -Build b8e6c0f -RunName cs4_min_smoke_2 -Budget 156 -BackboneEvals 22 -DeadlineMin 1310`.
@@ -989,6 +1001,21 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 | ee92f8c | `record_check` prints "answers of the sheet not used: <n>: <ids>" among the information lines after the links, from the key `answers_unused` of the judged build's `loop_result.json`; a record without the key, a missing record and a value that is not a list are each named; information only, no status changes | the test of 790966f |
 
 ## RESUME (read first; kept current)
+
+**RESUME (3 Dec, about 19:32 by the clock; read this first, then the blocks of about 19:05 and about 18:00 below, which still hold where this one says nothing).**
+
+- THE SMOKE OF P14 RUNS since 19:30:10 (section "P14 test (2)", the block "THE SMOKE STARTED").
+  - Run folder `runs\cs4_min_smoke_2`; n = 10; profile 156/2/22; `--deadline-min 1310`; run_id 20261203T193011Z-905080.
+  - Expected end Fri 01:00 to 02:42; the deadline is Fri 17:20:11.
+  - A-S1's marker stands, so no pytest runs on machine A. Never stop the run by hand.
+- A waiter on the launcher's PID 6296 wakes A-S1 at the run's end. Then:
+  - one line to the advising session with the exit code and the folder;
+  - the end report in section "P14 test (2)".
+  - Look at the run only when woken (48.8, item 3).
+  - After a restart of A-S1's session the waiter is gone: read the marker and `run.out.txt` to know whether the run goes on.
+- NEXT: items (4) and (5) of the block of about 19:05.
+  - (4) After the line that the build of Thu 20:00 is made: cherry-pick the 16 commits and push by 22:05.
+  - (5) A-S2's `energy_bound` line, tests first. Its tests run only after the smoke has ended or in a window on Friday morning. Push by Fri 10:00.
 
 **RESUME (3 Dec, about 19:05 by the clock; read this first, then the block of about 18:00 just below, which still holds where this one says nothing).**
 
