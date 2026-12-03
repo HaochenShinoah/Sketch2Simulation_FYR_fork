@@ -8,9 +8,10 @@ picks a point; code checks every number.
   (each verified point's objectives, energy, purity and derived costs; the selection's
   ideal, nadir and ids), the front's range per metric (min, max, span, span in percent
   of the min), ``hv_history.csv`` when present (the last hypervolume, the paid rows),
-  the Spearman correlations of ``nominal_report.design_diagnostics`` (on the screening
-  and initial-design rows, not on the front: so labelled), and the counts a text may
-  state (front points, objectives, variables, ledger rows, converged rows).
+  the Spearman correlations of ``_design_diagnostics``, A3's own copy of the F2
+  report's ``design_diagnostics`` (on the screening and initial-design rows, not on the
+  front: so labelled), and the counts a text may state (front points, objectives,
+  variables, ledger rows, converged rows).
 - **The answer**: trade-off statements, each with its cites; relations between metric
   pairs (``conflict`` or ``agree``); ``recommended_eval_id``; a reason.
 - **The checks in code**: each cite names a numeric cell and matches it (exact for an
@@ -32,9 +33,12 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import itertools
 import json
 import math
+import numbers
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -190,11 +194,95 @@ def _hv_rows(folder: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def _diagnostics(rows: Sequence[Mapping], base_case_id: str) -> dict[str, Any]:
-    from sketch2sim.optim.nominal_report import design_diagnostics
+class _DiagnosticsError(ValueError):
+    """What :func:`_design_diagnostics` raises where the report's own function raises its
+    ``ReportError``."""
 
+
+def _objective_value(row: Mapping[str, Any], objective_id: str) -> float | None:
+    """A row's value of one objective from its ``metrics`` block, or ``None``: a copy of
+    ``engine.reference.objective_value``, for :func:`_design_diagnostics`."""
+    metrics = row.get("metrics") if isinstance(row, Mapping) else None
+    if not isinstance(metrics, Mapping):
+        return None
+    value = metrics.get(objective_id)
+    if value is None or isinstance(value, bool) or not isinstance(value, numbers.Real):
+        return None
     try:
-        return design_diagnostics(rows, base_case_id)
+        value = float(value)
+    except (OverflowError, ValueError):  # an int too large for a float
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _relation(a, b):
+    """How two tuples compare, each value smaller being better: a copy of the F2 report's
+    private helper of the same name, for :func:`_design_diagnostics`."""
+    if a == b:
+        return "equal"
+    if all(x <= y for x, y in zip(a, b, strict=True)):
+        return "left"
+    if all(x >= y for x, y in zip(a, b, strict=True)):
+        return "right"
+    return "incomparable"
+
+
+def _design_diagnostics(rows: Sequence[Mapping], base_case_id: str) -> dict:
+    """Correlations and the five-to-three dominance relation on the same measured cohort.
+
+    A3's own copy of the F2 report's ``design_diagnostics`` (amendment 28, 28.2, item 3), so
+    that no module that the chain reaches imports the report. It is the original (the
+    report module's lines 214 to 259 at 748bc54) line for line; only the helpers' names
+    differ (:func:`_converged`, :func:`_objective_value`, :func:`_relation`,
+    :data:`METRICS`, which equals ``pareto_verification.PRESENTATION_METRICS``, and
+    :class:`_DiagnosticsError`). A stand-in test holds the two equal on the same rows."""
+    import numpy as np
+    from scipy.stats import rankdata
+
+    cohort, ids, counts = [], [], Counter()
+    for row in rows:
+        if row.get("base_case_id") != base_case_id or row.get("origin") not in (
+            "screening",
+            "init",
+        ):
+            continue
+        counts["eligible_origins"] += 1
+        if not _converged(row):
+            counts["stage1_failed"] += 1
+            continue
+        values = tuple(_objective_value(row, k) for k in METRICS)
+        invalid_purity = values[-1] is not None and not 0 <= values[-1] <= 1
+        missing = None in values
+        counts["invalid_purity"] += int(invalid_purity)
+        counts["missing_metric"] += int(missing)
+        if invalid_purity and missing:
+            counts["overlap"] += 1
+        if invalid_purity or missing:
+            continue
+        cohort.append(values)
+        ids.append(row["eval_id"])
+    ranks = [rankdata(column, method="average") for column in zip(*cohort)]
+    correlations = {}
+    for i, j in itertools.combinations(range(len(METRICS)), 2):
+        defined = len(cohort) > 1 and np.ptp(ranks[i]) and np.ptp(ranks[j])
+        correlations[METRICS[i], METRICS[j]] = (
+            float(np.corrcoef(ranks[i], ranks[j])[0, 1]) if defined else None
+        )
+    ties = Counter()
+    for a, b in itertools.combinations(cohort, 2):
+        full = _relation((*a[:-1], -a[-1]), (*b[:-1], -b[-1]))
+        small = _relation(a[:3], b[:3])
+        if {full, small} == {"left", "right"}:
+            raise _DiagnosticsError(
+                "opposite directions under a subset of the same objectives"
+            )
+        ties[full, small] += 1
+    return {"ids": ids, "counts": counts, "spearman": correlations, "relations": ties}
+
+
+def _diagnostics(rows: Sequence[Mapping], base_case_id: str) -> dict[str, Any]:
+    try:
+        return _design_diagnostics(rows, base_case_id)
     except Exception as error:  # no cohort: the tables then hold no Spearman value
         return {"ids": [], "spearman": {}, "error": f"{type(error).__name__}: {error}"}
 
