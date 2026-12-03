@@ -744,6 +744,11 @@ SHEET_FILES = ("answers", "reactions", "workbook")
 SHEET_INPUTS = ("answers", "reactions", "source sheet", "workbook")
 WORKBOOK_KEYS = ("scope", "item", "item_or_service")
 """The key columns of the workbook's tables (USER_SHEET.md, section 1, rule 3)."""
+GENERAL_SCOPE_NAME = "GENERIC_SCOPE"
+"""The settings loader's constant that holds the general scope's value
+(``settings.capex_inputs``, A-S2's; amendment 23, R50). In every run of record, whatever
+its case, a workbook row of any other scope fails link 2; where the loader names no such
+constant, every scoped row fails."""
 STAGE_RESULTS = (
     ("basis", "basis_block.json"),
     ("d0", "d0_record.json"),
@@ -1404,7 +1409,8 @@ def _record_line(
 ) -> dict[str, Any]:
     """Link 2 against the record, the input paths against the bench list (the chain's, and
     the search's own: R37), and the workbook's rows (STRUCTURE.md 3.3, point 3, its last
-    sentences)."""
+    sentences): a row of a scope other than the general one (R50), a key that is the case
+    or a unit tag of the drawing."""
     problems = []
     commit, kind = chain.commit, chain.command.get("kind")
     given = [(name, chain.input_path(name)) for name in SHEET_INPUTS]
@@ -1442,7 +1448,9 @@ def _record_line(
                 problems.append(f"{name}: {path} lies under {rule.group(1)}")
     case = str(chain.command.get("case") or "").strip().casefold()
     tags = _drawing_tags(chain)
-    for where, value in _workbook_keys(chain.input_path("workbook")):
+    keys = _workbook_keys(chain.input_path("workbook"))
+    problems.extend(_scope_problems(keys))
+    for where, value in keys:
         key = value.strip().casefold()
         same_case = bool(case) and (key == case or any(case.startswith(key + s) or key.startswith(case + s) for s in "_- "))
         if same_case or key in tags:
@@ -1462,6 +1470,39 @@ def _drawing_tags(chain: ChainRun) -> set[str]:
     for uid, unit in (topology.get("units") or {}).items():
         names |= {str(uid), str((unit or {}).get("name") or "") if isinstance(unit, Mapping) else ""}
     return {n.strip().casefold() for n in names if n.strip() and _tag_like(n)}
+
+
+def general_scope() -> str | None:
+    """The general scope's value, from the settings loader's own constant
+    (:data:`GENERAL_SCOPE_NAME`); None where the loader names none."""
+    from sketch2sim.optim.settings import capex_inputs
+
+    value = getattr(capex_inputs, GENERAL_SCOPE_NAME, None)
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def _scope_problems(keys: Sequence[tuple[str, str]]) -> list[str]:
+    """R50: each scope of the workbook's rows other than the general scope, with its
+    number of rows and the first of them; a loader that names no general scope fails every
+    scoped row."""
+    scoped = [(where, value) for where, value in keys if where.endswith(".scope")]
+    if not scoped:
+        return []
+    general = general_scope()
+    if general is None:
+        return [
+            "workbook: the settings loader names no general scope "
+            f"(settings.capex_inputs.{GENERAL_SCOPE_NAME}), so its {len(scoped)} scoped rows fail"
+        ]
+    others: dict[str, list[str]] = {}
+    for where, value in scoped:
+        if value.strip().casefold() != general.strip().casefold():
+            others.setdefault(value, []).append(where)
+    return [
+        f"workbook: {len(wheres)} {'row' if len(wheres) == 1 else 'rows'} of scope {value!r}, "
+        f"not the general scope {general!r} (the first: {wheres[0]})"
+        for value, wheres in others.items()
+    ]
 
 
 def _workbook_keys(path: Path | None) -> list[tuple[str, str]]:
