@@ -118,6 +118,8 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 47** (`0041fd94` of `sprint/dec7`, committed at 18:12:37 UTC). This session read it at 18:23 UTC on its timer, after `git fetch`. The 4425 lines before it are the same as in this session's copy of the file at `2693a89`, and `RULES.md` is unchanged.
+  - No item names this session, and it is not the word for the reruns. By Haochen's word, E1 records a point whose energy use per tonne of product is more than 100 times the base row's as failed (47.2); A-S2 builds it and A-S3 reviews it, for the build of Fri 12:00. 47.4, item 5: a search from a build that holds the bound has a new search id; nothing changes for tonight.
 - **Amendment 46** (`2693a89` of `sprint/dec7`, committed at 17:25:20 UTC). This session read it at 17:52 UTC on its timer, after `git fetch`. The 4358 lines before it are the same as in this session's copy of the file at `efe7088`, and `RULES.md` is unchanged.
   - No item names this session. It is not the word for the reruns; that comes with the next amendment.
   - 46.3, by Haochen's word: B-S1 makes the feed's id in `feed_materials` safe for any stream label (lower case, every other character turned to `_`, a named stop when two feeds share an id), tests first, held until the line that the build of Thu 20:00 is made and pushed by Fri 4 Dec, 10:00. None of this session's test files (H3, H6's patch, H8, H8b, H9) asserts a feed's id or `feed_materials`; their `feed_` words are `feed_stage` and `feed_z`. So the change touches none of them.
