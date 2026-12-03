@@ -118,6 +118,8 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 43** (`d70d2e6` of `sprint/dec7`, committed at 13:29:29 UTC). This session read it at 13:48 UTC on its timer, after `git fetch`. The 4173 lines before it are the same as in this session's copy of the file at `c0d8b68`, and `RULES.md` is unchanged.
+  - No item names this session or machine B. It covers machine C's silent suite runner and the advising session's suite runs on machine A in its place (43.1, 43.2; the 45 minutes after the builds of about 16:00 and 18:10 are asked of machine A's streams), and A-S3's review of A-S1's two guards (43.3).
 - **Amendment 42** (`c0d8b68` of `sprint/dec7`, committed at 11:46:25 UTC). This session read it at 11:47 UTC on its timer, after `git fetch`. The 4101 lines before it are the same as in this session's copy of the file at `1cfab82`, and `RULES.md` is unchanged.
   - No item names this session. 42.1: P5-3 passed, so every part of NG1 has passed its rehearsal; each part's rerun takes the gate build of about 18:10. The other items cover the suite's entry on `8503fe8` and the midday build `0b94350`, proposal 2's dates and reviewer, the two guards of 38.2, the smoke of P14 and the usage.
 - **B-S1's message of 10:25 UTC**: P5-3 has ended (10:25:37 UTC; stage d0 10:22:06 to 10:22:37, exit 0; stage loop 10:22:51 to 10:25:37, exit 0). No marker stands on machine B and HYSYS has quit, so pytest there is free again under the light gate; this session saw no marker at 10:26:01 UTC. B-S1's next HYSYS run is the rerun from the gate build (about 18:10), with the same kind of message before it.
