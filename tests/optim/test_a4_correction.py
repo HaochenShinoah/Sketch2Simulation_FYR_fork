@@ -3255,7 +3255,7 @@ def test_a4s_prompt_names_the_sessions_limit_and_keeps_todays_words():
 def test_the_model_check_shows_a4_the_restart_limit_it_is_given(tmp_path, capsys):
     """The model check L4 (``--live-check``) showed A4 the session's default limit of
     restarts in a row (3) whatever the run's limit was. ``--restart-limit N`` gives it the
-    run's limit (12 on cs4, as A-S1's launcher flag of that name gives the session): the
+    run's limit (as A-S1's launcher flag of that name gives it to the session): the
     plan names the limit, and the prompt says that the session refuses restart number
     N + 1. Without the option the plan names 3 and the prompt keeps today's words."""
     folder = _stored(tmp_path, FAILURES)
