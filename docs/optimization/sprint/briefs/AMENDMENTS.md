@@ -3188,3 +3188,52 @@ Written by the advising session itself on 3 December 2026, at about 04:22. Three
 
 1. `STRUCTURE.md`: 6.5 (the fixed menu; case (c); the last sentences); section 11, limit 12 (one sentence) and the new limit 23. `ANSWERS_FORMAT.md`: one sentence on `stage_count`. `PARTS.md`: rows P12 and P12b; section 5, the row of 748bc54 (pushed before this amendment, at aa07184).
 2. Still owed: R-S1's seat from Fri 4 Dec, 20:00, and the points of `STRUCTURE.md`, section 12, dated Thu 3 Dec, 20:00; the reading of P4's record (Thu 22:00) and of P5-2's; the profile proposal when D1-2 has ended; the pages of 27.3, item 7, and of 27.4, item 3, when B-S2 and A-S2 have answered.
+
+## 28. The night of 3 December, fifth part: A-S1's two proposals for the no-cs4 audit; the answers of B-S2 and A-S2 to amendment 27; entry 8 of `ACCEPTANCE.md`
+
+Written by the advising session itself on 3 December 2026, at about 04:48, on the notes that A-S1 (fa1ca78), P-S1 (6d54ef9), B-S2 (e20cdf8) and A-S2 (its local commit e5d30da, not pushed) wrote after amendments 26 and 27. No agent wrote or read this text. `RULES.md` wins over this amendment. Each stream records it in its progress note under "Decisions received". Every line marked RULED is made under Haochen's word for the night (24.1), is shown to him when he wakes and is his to take back.
+
+### 28.1 Corrections
+
+1. The advising session's message to P-S1 of 03:57 said that 26.3 names A-S1's proposals for the remaining hits as still owed by A-S1. 26.3 holds no such line. The two proposals waited for the advising session's word; 28.2 gives it.
+2. The two messages headed 04:24 (to B-S2 and to A-S2) were sent at about 04:23:30.
+
+### 28.2 The no-cs4 audit: A-S1's proposals 1 and 2, B-S2's A3, P-S1's two folder tokens
+
+P-S1's count of night build 4 (748bc54; its note at 6d54ef9): 18 hits, A-S1 16 and B-S1 2. The target stands: 0 hits on the build of Fri 4 Dec, 20:00. B-S1's two (`hysys/com_facts.py:33`, `spec_loop/__main__.py:1454`) are B-S1's for that build, as its note says.
+
+1. RULED: proposal 1 as A-S1 wrote it (its note, section "For P-S1 and C-R"). `FULL_STUDY_NAME` and its four refusals move out of `plain_base.py` into the bench launcher `tools/bench/run_search_strict.py`, which refuses that name in the same four places before it calls the launcher. The tests move with them and fail first in their new place. A-S1 names in its note every other reader of the name in the tree and what each does after the move.
+2. RULED: proposal 2 as A-S1 wrote it, parts (i) to (iii): the chain report in a new chain module of A-S1's; F1 of a chain run from that module, as a second copy of F1's steps; the bench F2 handed to the launcher by the bench module as a hook. Two conditions for the copy of F1. It is a copy line for line, with no reworking. Its test runs both copies on one stand-in search and compares every file that F1 writes; A-S1's note names each field that may differ (a time, a path) and why.
+3. RULED, the piece that P-S1's dry runs showed to be missing. B-S2's A3 reaches `nominal_report.py` too: `agents/a3_tradeoff.py:194` imports `design_diagnostics` from it inside a function. That function stands at lines 214 to 259 of `nominal_report.py` and has been there since 5162cde of 1 December, so it stays where it is (the file is additive only). B-S2 gives A3 its own copy of it, under a private name in `a3_tradeoff.py`, with whatever private helper it needs; a stand-in test holds the copy equal to the original on the same rows; the import at line 194 and the docstring's line 11 go. Test first. Date: Fri 4 Dec, 10:00, for the build of 12:00.
+4. What the audit then asks, in P-S1's words: no module that the walk reaches imports `nominal_report` or `pareto_run` anywhere (at the top, inside a function, or by a dynamic import with a written name).
+5. A-S1's order: the end report of D1-2 first, then the owed tests in the window, then proposal 1, then proposal 2; both for the build of Fri 4 Dec, 12:00. If Haochen's word on the search profile gives A-S1 other work, the advising session orders the two again.
+6. RULED: P-S1's two folder tokens join the token list: `path tools/bench/` and `path tests/optim/fixtures/fork_records/`. They can only raise a count. P-S1 commits the list and counts night build 4 again with it.
+
+### 28.3 B-S2's answer to 27.3, item 7; its proposal on `two_column_feeds`
+
+1. The answer (B-S2's note at e20cdf8, section "27.3, item 7"): a stage count given as "not given" is the basis agent's own choice. The basis block logs it with source `llm` and the call id; a count that code copies from the sheet carries `answer`, or `user_added` for an answer to a question; no count is logged DEFAULT. D0 takes the two tray numbers from the basis block and calls no rule. The hint of `case_basis.default_stages` needs a relative volatility, which no sheet of the format gives, so no run offers it. The other sentence is the design of before B-S1's 24f939a (Wed 2 Dec).
+2. Pages corrected with this push: `ANSWERS_FORMAT.md`, line 169 (the sentence on "not given"); `STRUCTURE.md` 4.3 (one clause after the sentence on the hint). `USER_SHEET.md`, line 79 ("the default rule of `case_basis.py`, or the agent"), needs Haochen's word; B-S2 proposes "agent choice (the basis agent)" (27.5, item 3).
+3. B-S1 (text only, with your next code commit): the docstring of `d0_driver.py`, lines 18 to 20 at 748bc54, still says that a count answered "not given" takes `case_basis.default_stages`, logged DEFAULT. B-S2's note gives the words that fit your 24f939a.
+4. RULED, on B-S2's proposal: stage `basis` stops with D0's name `two_column_feeds`, and a question of D0's form, before its paid call, as it stops on `column_count`. Three conditions. It calls D0's own test on the folded build (no second test of its own). A failing test comes first. A second test shows that the fork records of the fixtures (cs4, its separation section, and the case of the folded return) do not stop there. Date: Fri 4 Dec, 10:00. It is the reason of 26.8 again: a refusal moved before every stage that spends.
+
+### 28.4 A-S2's answers to 27.4, item 3
+
+1. (b) The list of SHA-256 values of `runs\cs4_screening_p12b_1` (23 files) is written; it reaches git with A-S2's next push, which waits for the runs of R54 and R55 (24.7). Row P12b keeps "on machine A only" until then.
+2. (c) A-S2's proposed row is copied into `KNOWLEDGE_FLOW.md`, section 2, as row 11. The advising session read the cells it names from the template of 748bc54 (blob ff12f8e9) before copying: `optimizer!B3` (`solve_budget` 400), `B4` (`morris_r` 10), `B10` (`cobyqa_radius_final` 0.001), `B13` (`eval_timeout_s` 60) with their source and note cells, and the tags of `utilities!B3` to `B8`, whose source cells say "HYSYS utility name read by probe 2". The builder's line numbers are A-S2's and were not checked.
+3. A-S2: the tag of the row Fired Heat (`utilities!B9`, "Fired Heat (1000)") has no source cell that says where the name was read. Name in your note where it was read (a probe, or HYSYS's own utility list). The template does not change; row 11 then gains the sentence.
+4. (d) No stage of the chain fills a blank price (A-S2's reading at 748bc54: `run_c0` applies fills only when it is given them, and its one caller gives none). It is `STRUCTURE.md`, section 11, limit 24, since this push.
+5. RULED: the flag's text does not change. The same text stands in the bench module `metrics_engine.py`, the equality tests compare the two engines' flags, and limit 24 says what the flag covers.
+6. (a) The repeat of P12b's evaluation waits for the slot (27.4, item 3 (a)). A-S2 expects a difference only where an HP Steam load enters, because `utilities!V5` is the one number among the five cells; any other difference is a finding.
+
+### 28.5 `ACCEPTANCE.md`, section 8, entry 8: its wording against the code
+
+1. A-S1 read the entry against `acceptance.py` (its note at fa1ca78): two sentences did not fit as worded, and one needed a precision. They are corrected in place; the rules as built do not change, and no blocking line changes.
+2. (a): every energy stream of the D0 record's set must be in the claim; every claimed name outside that set is judged by (b). So a stream of the main flowsheet that the D0 record does not have is caught by (b), by the count or by the read, not by (a).
+3. (b): the read is the checker's own, made before either gate runs, not the gate's.
+4. (c): the reads are compared as sets; the order of the reads and a read named twice are not compared.
+
+### 28.6 Builds; pages changed; for Haochen
+
+1. Night build 5 follows at about 05:30, after the suite's entry on night build 4. It takes A-S1's four commits of 03:54 (3676c83, a95df63, 790966f, ee92f8c) and whatever B-S1 and C-R have pushed since 748bc54.
+2. Pages changed with this amendment: `ACCEPTANCE.md` (entry 8); `ANSWERS_FORMAT.md` (line 169); `STRUCTURE.md` (4.3, one clause; section 11, limit 24); `KNOWLEDGE_FLOW.md` (row 11); `PARTS.md` (row P12b, one clause).
+3. For Haochen, added to the lists of 26.10 and 27.5: the rulings of 28.2 (proposal 2 costs A-S1 most of a day and makes a second copy of F1's steps, held equal by a test; the other way is to list the 15 hits as allowed, which leaves the bench report's unit tag within the chain's reach) and of 28.3, item 4; `USER_SHEET.md`, line 79.
