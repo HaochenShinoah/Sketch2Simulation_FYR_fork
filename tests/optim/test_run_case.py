@@ -831,15 +831,18 @@ HEAD_BENCH = [
     "tests/optim/fixtures/cs4_inputs", "tests/optim/fixtures/cs4_inputs/design_basis.json", "tests/optim/fixtures/cs4_inputs/modelling_register.json",
     "tests/optim/fixtures/cs4_inputs/spec_manifest.json", "tests/optim/fixtures/cs4_inputs/variables.json",
     "tests/optim/fixtures/cs4", "tests/optim/fixtures/cs4/cs4_completion.json", "tests/optim/fixtures/cs4/completion_block.json",
-    # row 3: the probes' folder "with" two oracle files inside it, then "their `.json` records"
+    # row 3: the probes' folder, then the four oracle paths, each in full since amendment 23
     "tools/hysys_probes", "tools/hysys_probes/results/probe11_cs4_oracle.hsc", "tools/hysys_probes/results/probe16_cs4_oracle.hsc",
     "tools/hysys_probes/results/probe11_cs4_oracle.json", "tools/hysys_probes/results/probe16_cs4_oracle.json",
     # row 4: the hand sheet and its source sheet beside it; "(on `sprint/b-s1-spec-loop`)" names a branch, not a path
     "docs/optimization/sprint/oracle2/answers.json", "docs/optimization/sprint/oracle2/source.json",
     # row 5: two facts files
     "docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md", "docs/optimization/sprint/FACTS.md",
+    # rows 6 to 8 (amendment 23; R37): the bench tools, the bench exporter of run 6, the stored cs4 fork records
+    "tools/bench", "sketch2sim/optim/plain_base_bench.py", "tests/optim/fixtures/fork_records",
 ]
-"""Every path of the first table of section 10 at cbbfdaa, as a reader of the page reads it."""
+"""Every path of the first table of section 10 at ad08096 (the page changed at 5a671df,
+amendment 23), as a reader of the page reads it."""
 
 
 def test_the_bench_list_reads_each_path_of_section_10_as_it_stands_at_the_head(tmp_path):
@@ -871,6 +874,9 @@ def _copy(source: Path, target: Path) -> Path:
     ("answers", "--answers lies under a path of the bench list (STRUCTURE.md, section 10)"),
     ("source", "--source-sheet lies under a path of the bench list (STRUCTURE.md, section 10)"),
     ("fork", "--fork-from lies under a path of the bench list (STRUCTURE.md, section 10)"),
+    # R37 (amendment 23, point 4): the rows of tools/bench/ and of the stored cs4 fork records
+    ("workbook", "--workbook lies under a path of the bench list (STRUCTURE.md, section 10)"),
+    ("fork record", "--fork-from lies under a path of the bench list (STRUCTURE.md, section 10)"),
 ])
 def test_the_bench_list_of_section_10_at_the_head_refuses_with_its_texts(tmp_path, monkeypatch, capsys, place, reason):
     monkeypatch.setattr(run_case, "REPO", tmp_path)
@@ -882,11 +888,28 @@ def test_the_bench_list_of_section_10_at_the_head_refuses_with_its_texts(tmp_pat
         setup.case["answers"] = _copy(setup.case["answers"], tmp_path / "docs" / "optimization" / "sprint" / "oracle2" / "answers.json")
     elif place == "source":
         setup.case["source"] = _copy(setup.case["source"], tmp_path / "docs" / "optimization" / "sprint" / "oracle2" / "source.json")
+    elif place == "workbook":  # the bench workbook of part P12b (amendment 19), made up here
+        setup.case["workbook"] = _copy(setup.case["workbook"], tmp_path / "tools" / "bench" / "cs4_settings" / "optim_settings.xlsx")
+    elif place == "fork record":
+        fork = tmp_path / "tests" / "optim" / "fixtures" / "fork_records" / "cs4_section" / "fork"
+        extra = ["--fork-from", str(helpers.write_fork_folder(fork, setup.case["image"]))]
     else:
         extra = ["--fork-from", str(helpers.write_fork_folder(tmp_path / "tests" / "optim" / "fixtures" / "cs4" / "fork", setup.case["image"]))]
     assert setup.main(*extra) == run_case.EXIT["refused"]
     assert reason in capsys.readouterr().err
     assert not setup.run.exists()
+
+
+def test_the_page_that_the_chain_reads_puts_the_bench_workbook_on_the_bench_list():
+    """R37 (amendment 22, 22.8, item 9; amendment 23, point 4): the page that a run reads
+    (this checkout's STRUCTURE.md, else its copy at origin/sprint/dec7) names `tools/bench/`
+    in the first table of section 10, so `--workbook tools/bench/cs4_settings/optim_settings.xlsx`
+    is refused; so are the stored cs4 fork records and the bench exporter of run 6."""
+    text, name = run_case.sprint_page(run_case.STRUCTURE_MD)
+    bench = run_case.bench_list(text, name)
+    for rel in ("tools/bench/cs4_settings/optim_settings.xlsx", "tests/optim/fixtures/fork_records/cs4_section/fork",
+                "sketch2sim/optim/plain_base_bench.py"):
+        assert run_case.under(run_case.REPO / rel, bench), (rel, name)
 
 
 def test_the_texts_of_the_refusals_of_a_page_that_cannot_be_read(tmp_path, monkeypatch):
@@ -1143,6 +1166,100 @@ def test_a_product_purity_on_a_mass_basis_fails_check_6(tmp_path):
     assert "problem: check 6: product.purity is not an entry with the basis mole" in text
     assert text.count("problem:") == 1
     assert "result: pass" in setup.text("freeze_check.txt")
+
+
+# ---------------------------------------------------------------- amendment 23, point 10: stage_basis
+
+COLUMN = {"kind": "column", "label": "K9"}
+
+
+def _give_the_column(sheet: dict, source: dict, stages: dict | None = None, feed: dict | None = None) -> None:
+    """Column K9's stage count (12) and feed stage (6), given by the user from two lines of
+    the source sheet; ``stages`` and ``feed`` are keys added to the two entries (Haochen's
+    point 10 of 3 December, about 00:01: ``stage_basis``; ANSWERS_FORMAT.md, check 6)."""
+    for line_id, quantity, value in (("k_stages", "stage_count", 12), ("k_feed", "feed_stage", 6)):
+        source["values"].append({"id": line_id, "quantity": quantity, "place": COLUMN, "class": "specification",
+                                 "value": value, "unit": "", "reading": "user"})
+    sheet["columns"][0]["stages"] = {"id": "a7", "quantity": "stage_count", "location": COLUMN, "value": 12, "unit": "",
+                                     "source": "answer", "source_ref": "k_stages", **(stages or {})}
+    sheet["columns"][0]["feed_stage"] = {"id": "a8", "quantity": "feed_stage", "location": COLUMN, "value": 6, "unit": "",
+                                         "source": "answer", "source_ref": "k_feed", **(feed or {})}
+
+
+def _sheets(tmp_path: Path, stages: dict | None = None, feed: dict | None = None) -> tuple[dict, dict]:
+    files = helpers.make_case(tmp_path / "case")
+    sheet = json.loads(files["answers"].read_text(encoding="utf-8"))
+    source = json.loads(files["source"].read_text(encoding="utf-8"))
+    _give_the_column(sheet, source, stages, feed)
+    return sheet, source
+
+
+def _problems(sheet: dict, source: dict) -> list[str]:
+    return run_case.answer_problems(sheet, source, sheet["source_sheet_sha256"], "madeup")
+
+
+@pytest.mark.parametrize("basis", [None, "trays", "theoretical"])
+def test_a_given_stage_count_and_feed_stage_may_carry_stage_basis_trays_or_theoretical(tmp_path, basis):
+    keys = {} if basis is None else {"stage_basis": basis}
+    sheet, source = _sheets(tmp_path, stages=keys, feed=keys)
+    assert _problems(sheet, source) == []
+
+
+@pytest.mark.parametrize("value", ["tray", "Trays", "theoretical stages", "", None, 12, ["trays"]])
+def test_any_other_stage_basis_on_a_stage_count_or_a_feed_stage_fails_check_6(tmp_path, value):
+    sheet, source = _sheets(tmp_path / "count", stages={"stage_basis": value}, feed={"stage_basis": "trays"})
+    assert _problems(sheet, source) == ["check 6: columns[0].stages (a7): a stage basis outside the list"]
+    sheet, source = _sheets(tmp_path / "feed", stages={"stage_basis": "theoretical"}, feed={"stage_basis": value})
+    assert _problems(sheet, source) == ["check 6: columns[0].feed_stage (a8): a stage basis outside the list"]
+
+
+def test_a_stage_basis_under_answers_to_questions_is_checked_as_well(tmp_path):
+    """Check 8: checks 2 to 6 apply to every entry under answers_to_questions."""
+    sheet, source = _sheets(tmp_path)
+    answer = dict(sheet["columns"][0]["stages"], id="a9", stage_basis="theoretical")
+    sheet["answers_to_questions"] = [{"id": "q_made_up", "answer": answer}]
+    assert _problems(sheet, source) == []
+    answer["stage_basis"] = "plates"
+    assert _problems(sheet, source) == ["check 6: answers_to_questions[0] (a9): a stage basis outside the list"]
+
+
+def test_a_stage_basis_on_an_entry_of_another_quantity_is_checked_for_its_value_only(tmp_path):
+    """Check 6: every stage_basis is "trays" or "theoretical". The page adds no check of the
+    key on an entry of another quantity (amendment 23, 23.7, item 5), so a right value there
+    passes, as a basis or a pressure basis on another quantity does in this check."""
+    sheet, source = _sheets(tmp_path)
+    sheet["values"][0]["stage_basis"] = "trays"
+    assert _problems(sheet, source) == []
+    sheet["values"][0]["stage_basis"] = "trayz"
+    assert _problems(sheet, source) == ["check 6: values[0] (a5): a stage basis outside the list"]
+
+
+def test_a_given_count_with_a_stage_basis_is_compared_with_its_line_as_before(tmp_path):
+    """The source sheet's lines carry no stage_basis, so checks 2 and 4 do not compare it; they
+    compare the value, the unit and the place as before."""
+    sheet, source = _sheets(tmp_path, stages={"stage_basis": "theoretical"})
+    sheet["columns"][0]["stages"]["value"] = 13
+    assert _problems(sheet, source) == ["check 4: columns[0].stages (a7): value differs from line k_stages"]
+
+
+@pytest.mark.parametrize(("basis", "passes"), [("theoretical", True), ("plates", False)])
+def test_the_chain_checks_the_stage_basis_before_any_stage(tmp_path, basis, passes):
+    setup = Setup(tmp_path)
+    sheet = json.loads(setup.case["answers"].read_text(encoding="utf-8"))
+    source = json.loads(setup.case["source"].read_text(encoding="utf-8"))
+    _give_the_column(sheet, source, stages={"stage_basis": basis})
+    setup.case["answers"].write_text(json.dumps(sheet, indent=1), encoding="utf-8")
+    setup.case["source"].write_text(json.dumps(source, indent=1), encoding="utf-8")
+    helpers.reseal(setup.case)
+    code = setup.main()
+    text = setup.text("answer_check.txt")
+    if passes:
+        assert code == 0 and "result: pass" in text
+    else:
+        assert code == run_case.EXIT["checks"]
+        assert "problem: check 6: columns[0].stages (a7): a stage basis outside the list" in text
+        assert text.count("problem:") == 1
+        assert [c["child"] for c in setup.children()] == ["checks", "audit"]
 
 
 def test_a_default_row_needs_a_rule_of_the_code(tmp_path):

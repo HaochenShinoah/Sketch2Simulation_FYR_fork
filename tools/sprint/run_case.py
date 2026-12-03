@@ -505,6 +505,9 @@ UNITS = {
 }
 BASES = ("mole", "mass")
 PRESSURE_BASES = ("absolute", "gauge")
+STAGE_BASES = ("trays", "theoretical")
+"""The values of `stage_basis` on an answer entry (amendment 23, point 10; ANSWERS_FORMAT.md,
+check 6); an entry without the key is read as trays."""
 NOT_GIVEN = "not given"
 AUDITED_CLASSES = ("comparison only", "production target")
 TEXT_KEYS = ("provenance", "citation")
@@ -721,7 +724,8 @@ _BENCH_MARK = re.compile(r"\bwith\b|[();]")
 
 def bench_list(text: str, name: str, roots: Sequence[Path] | None = None) -> list[Path]:
     """The paths of the first table of the bench list, read from the tokens in back quotes
-    in its first column (STRUCTURE.md section 10 as it stood at cbbfdaa; R19). A token that
+    in its first column (STRUCTURE.md section 10: its forms at cbbfdaa, R19, and at ad08096,
+    amendment 23, with the rows of R37). A token that
     holds a "/" is a path from the checkout root, and the folder of the cell's next names
     (the path itself if it ends in "/", else its file's folder). After "with", or inside
     parentheses, a token is a name inside that folder, until the next ")" or ";" (before
@@ -956,7 +960,10 @@ def iter_entries(sheet: Mapping[str, Any]) -> Iterable[tuple[str, Any]]:
 
 def answer_problems(sheet: Any, source: Any, source_sha256: str, case: str) -> list[str]:
     """Checks 1 to 6 and 8 of ANSWERS_FORMAT.md; check 7 is the workbook's own command. The
-    package may be the literal "not given" (USER_SHEET.md, section 3)."""
+    package may be the literal "not given" (USER_SHEET.md, section 3). Every `stage_basis`
+    on an entry is "trays" or "theoretical" (check 6, amendment 23); the page adds no check
+    of the key on an entry of another quantity (23.7, item 5), and the source sheet's lines
+    carry none, so checks 2 and 4 do not compare it."""
     problems: list[str] = []
     if not isinstance(sheet, Mapping) or not isinstance(source, Mapping):
         return ["the answer sheet or the source sheet is not a JSON object"]
@@ -998,6 +1005,8 @@ def answer_problems(sheet: Any, source: Any, source_sha256: str, case: str) -> l
             problems.append(f"check 6: {label}: a basis outside the list")
         if quantity == "pressure" and entry.get("pressure_basis") not in PRESSURE_BASES:
             problems.append(f"check 6: {label}: a pressure basis outside the list")
+        if "stage_basis" in entry and entry["stage_basis"] not in STAGE_BASES:
+            problems.append(f"check 6: {label}: a stage basis outside the list")
         location = entry.get("location") if isinstance(entry.get("location"), Mapping) else {}
         if quantity in ("flow", "composition") and not (
             location.get("kind") == "stream" and location.get("role") == "feed"
