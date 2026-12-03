@@ -3961,3 +3961,82 @@ Added to the lists of 26.10 to 38.5:
 ### 39.6 Pages changed
 
 `PARTS.md`, section 3: rows P2, P3 and P7 (R-S1's three tries of this morning).
+
+## 40. Thursday 3 December, 09:43: the rehearsals of NG1 (b) and (c) are done and P5-2 passed; the reading of NG1 (c) ruled (lines 1 to 5 of the check); P12b and P31-1 repeated from 11c0149; the package write's field; two details of the guards; the seat is free
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24).
+
+### 40.1 Gate NG1 (c): A-S3's rehearsal, and how the gate's part (c) is read
+
+1. The rehearsal passed (A-S3's note at 8f51022): the crash smoke from 11c0149 in `C:\work\wt_a_runs`, through the wrapper; the dry run exit 0; the run 09:14:17 to 09:17:26, exit 0, 12 rows.
+2. Checked by me from the files, at about 09:34:
+   - the three lists equal their folders (30, 6 and 6 files);
+   - the drill ended the run's own HYSYS before eval_id 6, and the crash trigger stands at eval_id 6;
+   - A4's decision is `continue`, from the model, accepted on try 1, applied before eval_id 7;
+   - 6 rows follow the crash and none failed; no fallback and no error; A1 was accepted on try 1;
+   - the manifest names 11c0149.
+3. So the rehearsal of 30.3, item 7, is done for part (c). Its line is in `PARTS.md`, row P15. No status changes.
+4. The check `a4_correction --check` gave lines 1 to 5 PASS and line 6 FAIL, and ended with exit 1, as on Wednesday. No page said how NG1 (c) reads that. RULED, on A-S3's proposal (by message at about 09:27; the same sentences are in A-S3's note):
+   - For gate NG1 (c), "the crash smoke ran" is read as the pass rule of `PARTS.md`, row P15, on the crash smoke: the restart reopened, rows follow after the crash, and A4's action came from the model. Lines 1 to 5 of the check test exactly that, so the reading takes lines 1 to 5.
+   - Line 6 (at least 10 converged rows after the crash row, and an engine stop rule from `search.json`) is a line of the run of record. On the crash smoke it cannot hold: the random arm at budget 12, with the drill after search row 5, leaves at most six rows after the crash and writes no `search.json`. Its FAIL and the check's exit 1 are expected there and are not read for NG1 (c).
+   - This changes no gate: the gate's sentence names no line of the check.
+5. Tonight's rerun must show again, read by me from `a4_events.jsonl` and the ledger at 22:00:
+   - the crash row eval_id 6;
+   - the crash trigger's decision from the model on a live accepted try, applied before eval_id 7, with its `applied` and `outcome` lines;
+   - at least one converged row after the crash;
+   - no fallback, no error, and no trigger not asked or not decided.
+6. A decision `stop` at the crash trigger would leave no row after the crash and would fail P15's rule. If the model decides so tonight, A-S3 tells me at once, and I rule on a second start within the reruns' time.
+
+### 40.2 Gate NG1 (a): P5-2 passed on machine B; P5-3 waits for the suite's entry on 9c49c86
+
+1. P5-2 ran from 3fc8dc1 on machine B (B-S1's note at 7fe2e0e): stage `d0` 09:12:18 to 09:13:18, exit 0; stage `loop` 09:13:44 to 09:18:10, exit 0, solved in 2 free rounds with 4 calls of the 40.
+2. Part `round0` of its write log has 29 lines; 28 read `ok` and read back true. The other one is the call `Specifications.Add` of the column's preparation, which 3fc8dc1 still writes under part `round0` (36.1, item 5 (2)). The list is pushed (66 files). I have not read the folder: it is on machine B.
+3. P5-3, the rehearsal that counts, runs from 9c49c86 once its suite entry is in (about 10:15) and lists nothing beyond 3fc8dc1's entry (38.1, item 8).
+4. B-S1's fix of its own test is pushed (1a6c72b, tests only). It is in the next build.
+5. B-S1's line for P8 from P5-2 is not copied: P5-3's record replaces it if P5-3 passes, as B-S1 writes.
+
+### 40.3 A-S2: P12b repeated; two details of the guards
+
+1. P12b ran again from 11c0149 through the wrapper (09:23:35 to 09:24:44, exit 0; A-S2's note at aa1b0de).
+2. Checked by me from the files, at about 09:29: the list equals the folder's 23 files; the base row's CapEx, OpEx, CO2e and scale factor equal task 5's to the last digit; the manifest names 11c0149. Its line is in `PARTS.md`, row P12b. The status does not change.
+3. A-S2 accepts 38.2 and pushes no change of the label rule.
+4. Its two points on the guards of 38.2, items 6 and 7, are RULED in, for A-S1 and A-S3:
+   - guard (ii) loads the bench report's modules in the function `main()` of `pareto_run.py`, never at its import: the launcher imports `pareto_run` lazily in a chain run, and a registration at import would reach that run's process;
+   - `tests/optim/test_pareto_run.py` needs a registration like the fixture of a2db818, because `test_finish_and_repeat_stopped_e3` makes its search in the test's own process.
+
+### 40.4 A-S1
+
+1. A-S1 follows 38.2, items 6 and 7: both guards are built locally on top of a2db818, and nothing of them is pushed before my line that the build of Thu 20:00 is made. The date "by 15:45" of 37.2, item 3, no longer holds for them.
+2. 38.3, item 6 (i), is answered: densify takes rows without an outcome constraint, since every converged row is feasible. Item 6 (ii), F1's time for the largest front against `WATCH_F1_MIN`, is owed in its note before the dry run.
+3. One question, one line in its note. In both bench runs of this morning (`runs\cs4_a4_smoke_20261203T0912Z` and `runs\cs4_screening_p12b_2`) `run_manifest.json` reads `invocations[1].audit.exit` 1 for `tools\paper\audit_no_cs4.py`, while the run's exit is 0. Say what the audit's exit 1 means on a cs4 bench run, and what it must read on a chain run of record.
+
+### 40.5 R-S1
+
+1. The repeat of P31-1 passed from 11c0149 (try P31-2; R-S1's note at 585d967): the frozen probe 31 from `C:\work\wt_r-s1_runs`, 09:35:13 to 09:36:57, exit 0, every part passed.
+2. Checked by me from the files, at about 09:41: the list equals the folder's 14 files; the driver, the reactions and the case copy equal Wednesday's by SHA-256; in the seven step records one leaf differs from P31-1's outside the times, `max_passes` (4 then, 12 now, the default at 11c0149). Its lines are in `PARTS.md`, rows P7 and P9. No status changes.
+3. NG2 needs no more HYSYS and no Friday seat (R-S1's line of 09:12): NG2 (a)'s evidence stands from this morning, and the recycle step's bench try ran on Wednesday and again today. Tonight's rerun of NG1 (b) takes about 3 min of HYSYS. So Friday's seat is no reason any more for one start tonight (38.4); the usage pause remains.
+4. The package write (39.1, item 4) is answered, and RULED (by message at 09:25). HYSYS refuses a write of the package name that it already holds, with the COM error E_INVALIDARG, and `completion_exec.py` decides by the read-back (line 1275 at 11c0149). R-S1 adds a field in plain words beside the raw text: additive only, a failing test first. It is not pushed before my line that the build of Thu 20:00 is made. It is due for the build of Fri 18:00. R-S1 has it written locally (`package_write_outcome`; its note at 9aab53d).
+5. The old M2 check: a correction of 39.2, item 4. The four test files were added by 5162cde on 1 December. The commit where the sprint's branch left `main` is of 8 November and does not hold them. So I run the four files at 5162cde and at 0a39ad4, the base of R-S1, C-R and P-S1. R-S1 found that `run_folder.py`, `settings/loader.py` and `settings/workbook.py` already differed from their pins at 0a39ad4. The runs started at 09:40 on machine A; their outcome goes into the next amendment.
+
+### 40.6 C-R
+
+1. Request 2 is read (C-R's note at 1014179): the form of the chain's cap of stage `search`, a formula of the command's `--solve-budget` or one number. It stays open for the tag: the numbers of the caps are set there on Haochen's word (`RULES.md`, rule 24), and the form goes to him with them. I would take the formula, option (a), because the cap then follows whichever profile the command carries. C-R keeps both ready and changes no line now (37.1, item 5).
+2. C-R's 6c05efb (`tools/sprint/run_case.py`: the mark of an attempt's entries under `--search-only`, for P-S1) is in the next build.
+
+### 40.7 The seat, the next build and the usage
+
+1. The seat is free since my line of 09:39 to the six streams of machine A: no marker stands, and pytest may run there. No marker is planned until about 18:30. Whoever needs HYSYS before 18:30 asks me first and waits for my line. `C:\work\wt_a_runs` stays at 11c0149.
+2. My own pytest runs on machine A started at 09:40, with no HYSYS: the ten files that machine C cannot run, at 9c49c86, and the four old M2 files of 40.5, item 5.
+3. One more build is made once the suite's entry on 9c49c86 is read, at about 10:20. It takes B-S1's test fix and C-R's 6c05efb, so that the suite shows them before the pushes of 15:45. The builds of about 16:00 and of 18:10, the gate build, stay as planned.
+4. The usage of machine A's account at 09:36: 40 percent of the week on all models and 41 percent on Fable, about 4 points an hour since 07:37. At this pace the line of 88 percent comes at about 21:30 and the line of 92 percent at about 22:30, around the reading of NG1.
+
+### 40.8 For Haochen
+
+Added to the lists of 26.10 to 39.5:
+- The reading of NG1 (c) (40.1, item 4): lines 1 to 5 of the check. His to keep or take back before 22:00.
+- The cap of stage `search` at the tag (40.6, item 1): a formula of the command's budget, or one number.
+- The usage pace (40.7, item 4): a switch of the account before the gate build of 18:10 keeps every session awake through the reruns and the reading of NG1.
+
+### 40.9 Pages changed
+
+`PARTS.md`, section 3: rows P7 and P9 (R-S1's try P31-2), P12b (A-S2's repeat) and P15 (A-S3's rehearsal and the reading of NG1 (c)).
