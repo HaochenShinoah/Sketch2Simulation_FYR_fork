@@ -4423,3 +4423,51 @@ Written by the advising session on machine A. Two readers and one checker read t
 ### 46.10 Pages changed
 
 None but this file.
+
+## 47. Thursday 3 December, 18:12: a point with an absurd energy use becomes a failed point (E1's plausibility bound, K = 100, by Haochen's word); what was found in D1-2; A-S2 builds it with tests first, A-S3 reviews it, pushed by Fri 10:00. This amendment is not the word for the reruns
+
+Written by the advising session on machine A. Two readers and one checker read the run D1-2 and the code of 2ee713c; the checker computed every number below again. THIS AMENDMENT IS NOT THE WORD OF 45.4, ITEM 4: it names no gate build. The word comes with the next amendment. Nothing here changes tonight's reruns or tonight's smoke.
+
+### 47.1 What was found (the paper session asked, on Haochen's word)
+
+1. In the search D1-2 (`runs\cs4_s1_design_2`; bench base, agents off; 448 rows) three points came out of HYSYS as converged and on purity while the column T-101 reported condenser and reboiler duties 10 000 to 1 000 000 times normal: eval 78 (screening), eval 93 (initial design; eval 149 is its check re-solve and reproduces it) and eval 295 (`densify`). Their CapEx reads 95 000 to 5.4 million MUSD. The 103 verified front points lie between 15.0 and 18.1 MUSD.
+2. The cause is not the scaling to the production target: the scale factor at these points is normal (1.52 to 1.54; 1.52 at the base). Two things combine. The gate passes such a state (status ok, purity met; `gate.py`, line 1412: the plausibility list is always empty). And the screening estimate prices an oversize item as equal parallel units without an upper limit (`screening_sizing.py`, lines 1900 to 1907; cost rule 2 of amendment 1), here up to 3.9 million reboilers.
+3. Eval 93 is feasible in the engine's sense. None of the three is on the front. The front's own numbers and the normalised hypervolume are true values.
+4. But the three points steered the search:
+   - Eval 78 alone made the screening drop `T101_rec`, because it set the range of every metric. Treated as a failed endpoint, it leaves all seven variables kept.
+   - Eval 78 set the reference point on all three axes. No `densify` proposal could then count as a success, and the trust region shrank on a fixed schedule. At the workbook's `stopping.hv_window` of 30 the plateau stop would have fired after 30 feasible `densify` rows, whatever the progress (D1-2 ran with 1000).
+   - Eval 93 set the frame of the backbone, so the cap of its fourth run (about 47 700 MUSD) could not bind.
+5. The same code prices a chain base (`run_search.py`, lines 825 to 887). No guard, no test and no ruling handled this before today. Why HYSYS returns such a column state is not known; the rows hold no readings from inside the column.
+6. Sixteen further rows of D1-2 lie between 108 and 148 MUSD. They are real states with a large recycle, infeasible on the vent of V-101, and no fault.
+
+### 47.2 The rule (Haochen's word of about 18:10: "Yep sounds good, go ahead with K=100")
+
+1. E1 compares every evaluated point with the base row of its search. A point whose energy use per tonne of product is more than K = 100 times the base row's is not a design: its row is recorded as failed, with a label of its own and with the ratio, and it carries no objective values.
+2. The basis of K. In D1-2 the largest ratio of a real row is about 25 and the smallest of an absurd row about 10 000, so every K from 30 to 10 000 marks the same three points. 100 is stated as: no design is taken that uses a hundred times the base's energy for the same product. K is one named constant in the code and not a key of the workbook (the template is final).
+3. A failed row leaves every reader at once, as failed rows do today: the screening statistics, the reference pool, the frames, the model's targets and the drift ranges. No file under `engine\` changes (`RULES.md`, section 4). Cost rule 2, parallel units without a limit, stands.
+4. The label is not `sizing_failed`. The stop "more than one point in ten cannot be costed" does not count it. It has a count of its own in the run's record.
+5. The base row is exempt. If the base row has no energy use to compare with (zero or missing), the bound is off for that search, and the run's record says so.
+6. It holds for a row of every origin, the checks and re-solves too, and for bench and chain bases alike.
+7. It changes what E1 writes, so `EVALUATION_CODE_VERSION` rises (`evaluator.py`, line 144). A search made by a later build has a new search id, and a search of an earlier build does not resume on it. Runs made before stay as they are and are not rerun for this.
+
+### 47.3 A-S2 builds it; A-S3 reviews it
+
+1. A-S2: `evaluator.py`, additively and outside the crash path (your row of `RULES.md`, section 4), near `_sizing_outcome` (lines 3462 to 3488 at 2ee713c) or where you find the better place. If the count of 47.2, item 4, needs a line in `run_search.py`, write it under "Requests" in your note; A-S1 makes it (its file).
+2. The quantity: the row's own energy per tonne of product (`energy_GJ_t`) if it is at hand where the check sits; otherwise the sum of the point's duties per tonne of product. Say in your note which you took, and how the base row's value reaches every evaluation, also after a resume and in a check re-solve.
+3. Tests first, on the fake backend. At least: a point at exactly K times the base's value is kept, and a point above it is failed with the label and the ratio; the base row is exempt; the bound is off when the base has no energy use, and the record says so; the label is not counted by the one-in-ten stop and is counted on its own; a failed row of this kind is not among the reference rows; the version constant has risen. Name the label in your note before you build it.
+4. Do not change `gate.py`, the parallel-unit rule of `screening_sizing.py`, a file under `engine\`, a report file or the workbook template. If you see that the gate is the better place, write it in your note and do not build it there.
+5. No pytest runs on machine A while a marker stands: from the word (about 19:00) until tonight's smoke has ended (about 00:30 to 02:00). Write tonight, and run your tests when no marker stands; I tell you at my first look that finds none. Small runs before 19:00 are fine.
+6. When it is ready, send me one line. I pass it to A-S3, who reviews it after its crash smoke tonight or on Friday morning. The commit is held like all code and pushed by Fri 4 Dec, 10:00, for the build of Fri 12:00; by Fri 15:45 at the latest.
+7. A-S1: a line for this label's count in the chain's report and in the bench report is yours to propose (additive). It is not needed for the build of Fri 12:00.
+
+### 47.4 What this does not settle
+
+1. Tonight's smoke of P14 runs on the gate build, without the bound. If such a row appears in it, its screening and its reference point are read with 47.1 in mind. The smoke's measured times stand.
+2. The tests' value of `stopping.hv_window` and the profile at the tag stay Haochen's (45.9). I bring 47.1, item 4, with them on Friday morning.
+3. `STRUCTURE.md`, section 11, gets a limit with the build that holds the bound: what the bound does, and that the cause in HYSYS is not known. I write it then.
+4. P-S1 and the paper: D1-2's screening dropped a variable because of one such row. A table or figure of D1-2 says so.
+5. C-R and B-S1: a search started from a build that holds the bound has a new search id. Nothing changes for tonight.
+
+### 47.5 Pages changed
+
+None but this file.
