@@ -699,6 +699,33 @@ def link_text(result, link_id):
     return " | ".join(links(result)[link_id]["details"])
 
 
+def test_the_chain_info_names_the_answers_of_the_sheet_that_the_build_did_not_use(tmp_path):
+    """Amendment 26, 26.4, item 7: after the links, record_check prints "answers of the sheet
+    not used: <n>: <ids>" from the judged build's loop_result.json (B-S1's key
+    answers_unused), "0: none" for an empty list, and says so when the record has no such
+    key; it stops nothing. Failing first: record_check printed no such line."""
+    from .test_plain_base import Chain
+
+    assert rc.UNUSED_KEY == "answers_unused"
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    result = record.check(git=ChainGit(chain))
+    assert (
+        "answers of the sheet not used: loop_result.json has no key answers_unused (a record written before the key)"
+        in result["chain_info"]
+    )
+    assert result["passed"] is True
+    path = chain.run / "loop" / Chain.LOOP / "loop_result.json"
+    unused = [{"id": "A-7", "reason": "no slot holds it"}, {"id": "A-9", "reason": "no slot holds it"}]
+    write_json(path, {"solved": True, rc.UNUSED_KEY: unused})
+    result = record.check(git=ChainGit(chain))
+    assert "answers of the sheet not used: 2: A-7, A-9" in result["chain_info"]
+    assert "answers of the sheet not used: 2: A-7, A-9" in rc.render(result)
+    assert result["passed"] is True
+    write_json(path, {"solved": True, rc.UNUSED_KEY: []})
+    assert "answers of the sheet not used: 0: none" in record.check(git=ChainGit(chain))["chain_info"]
+
+
 def test_a_run_of_record_passes_along_the_hash_chain(tmp_path):
     record = Record(tmp_path)
     chain = chain_for(record, tmp_path)
