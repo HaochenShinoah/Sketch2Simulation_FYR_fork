@@ -9,6 +9,13 @@ degrees of freedom are written; until then their products read ``UNKNOWN`` (-327
 consistency error there). One column, ``T-101 Benzene Column``, sits in every case the
 fake opens; its active specifications decide whether ``Run`` converges.
 
+A Recycle (``recycle``) reads ignored until ``IsIgnored`` is put false; active, it writes
+its inlet into its outlet (the estimate stream) at each solve, and reads converged once
+its inlet is known and the iterations it needs (``recycle_needs``, by name; default
+:data:`RECYCLE_ITERATIONS`) fit within its cap (``MaximumIterationsValue``, default
+:data:`RECYCLE_CAP`), else it reads the cap reached. It has no physics: it never iterates
+the loop. A plug-flow bed (``pfreactorop``) passes its feed on to its product unchanged.
+
 Members are strict as in ``fake_hysys``: a member this module does not serve raises
 pywin32's ``AttributeError`` (a kind the registry does not know, such as the valve) or
 ``UnverifiedMember``. ``unserved`` names members (``"heater.DutyValue"``) that refuse a
@@ -276,6 +283,67 @@ class Tee(Unit):
         self._backend._after_write()
 
 
+RECYCLE_ITERATIONS = 3  # a fixture: the iterations a stand-in Recycle needs by default
+RECYCLE_CAP = 10  # a fixture: a stand-in Recycle's cap before any write
+
+
+class Recycle(Unit):
+    """A Recycle (``recycle``): its inlet (``FeedStream``) and its estimate stream
+    (``ProductStream``). ``IsIgnored`` reads True until a put makes it False (D0 inserts
+    its Recycles ignored). While ignored the estimate stream keeps what was written to
+    it; once active, the solve copies the inlet into it. ``RecycleConvergence`` reads 2
+    (Ignored) while ignored, else 1 (Converged) when the inlet is known and 0
+    (Unconverged) when it is not; ``IterationNumberValue`` reads
+    :data:`RECYCLE_ITERATIONS` once converged, else 0; ``MaximumIterationsValue`` is put
+    and read. Numbers as HYSYS gives them (floats); no physics."""
+
+    _kind = "recycle"
+
+    def _puts(self) -> dict:
+        return self._backend.units[self._name]["puts"]
+
+    @property
+    def IsIgnored(self) -> bool:  # noqa: N802
+        self._enter("IsIgnored")
+        return self._got("IsIgnored", bool(self._puts().get("IsIgnored", True)))
+
+    def _put_IsIgnored(self, value: Any) -> None:  # noqa: N802
+        self._puts()["IsIgnored"] = bool(value)
+        self._backend._after_write()
+
+    @property
+    def RecycleConvergence(self) -> int:  # noqa: N802
+        self._enter("RecycleConvergence")
+        return self._got("RecycleConvergence", self._backend.recycle_state(self._name))
+
+    @property
+    def IterationNumberValue(self) -> float:  # noqa: N802
+        self._enter("IterationNumberValue")
+        return self._got(
+            "IterationNumberValue", self._backend.recycle_iterations(self._name)
+        )
+
+    @property
+    def MaximumIterationsValue(self) -> float:  # noqa: N802
+        self._enter("MaximumIterationsValue")
+        return self._got(
+            "MaximumIterationsValue",
+            float(self._puts().get("MaximumIterationsValue", RECYCLE_CAP)),
+        )
+
+    def _put_MaximumIterationsValue(self, value: Any) -> None:  # noqa: N802
+        self._puts()["MaximumIterationsValue"] = float(value)
+        self._backend._after_write()
+
+
+class PlugFlow(Unit):
+    """A plug-flow bed (``pfreactorop``) of the stand-in: no kinetics, it passes its
+    known feed to its product unchanged (the reaction step's stand-in reports the
+    bed)."""
+
+    _kind = "pfreactor"
+
+
 UNIT_TYPES: dict[str, type[Unit]] = {
     "valveop": Valve,
     "heaterop": Heater,
@@ -284,6 +352,8 @@ UNIT_TYPES: dict[str, type[Unit]] = {
     "compressor": Compressor,
     "flashtank": Flash,
     "teeop": Tee,
+    "recycle": Recycle,
+    "pfreactorop": PlugFlow,
 }
 FLASH_VAPOUR_SHARE = 0.5  # a fixture: the stand-in's flash sends half the feed overhead
 STANDIN_TRAYS = 23  # a fixture: the stand-in column's tray count
@@ -682,6 +752,9 @@ class FakeSpecFlowsheet:
         cannot meet together (a purity goal at a held reflux ratio, say): with both active
         it does not converge."""
         self.out_of_reach = [tuple(pair) for pair in out_of_reach]
+        self.recycle_needs: dict[str, int] = {}
+        """Per stand-in Recycle, the made-up iterations it needs to converge (default
+        :data:`RECYCLE_ITERATIONS`): a cap below them reads MaxIterations."""
         self.column_name = column
         self.spec_rows = tuple(specs)
         self.column_streams = dict(column_streams or {})
@@ -995,6 +1068,32 @@ class FakeSpecFlowsheet:
         energy = self.units[unit]["puts"].get("EnergyStream")
         return self.values.get((energy, "HeatFlow"), UNKNOWN) if energy else UNKNOWN
 
+    def recycle_state(self, name: str) -> int:
+        """``RecycleConvergence`` of a stand-in Recycle (:class:`Recycle`): 2 while
+        ignored; 0 while its inlet is unknown; else 1, or 3 (MaxIterations) when the
+        iterations it needs (``recycle_needs``, default :data:`RECYCLE_ITERATIONS`) are
+        more than its cap."""
+        puts = self.units[name]["puts"]
+        if puts.get("IsIgnored", True):
+            return 2
+        inlet = puts.get("FeedStream")
+        if inlet is None or not self._known(inlet):
+            return 0
+        cap = puts.get("MaximumIterationsValue", RECYCLE_CAP)
+        return 1 if self.recycle_needs.get(name, RECYCLE_ITERATIONS) <= cap else 3
+
+    def recycle_iterations(self, name: str) -> float:
+        """``IterationNumberValue``: the iterations it needed once converged, its cap at
+        MaxIterations, else 0."""
+        state = self.recycle_state(name)
+        if state == 1:
+            return float(self.recycle_needs.get(name, RECYCLE_ITERATIONS))
+        if state == 3:
+            return float(
+                self.units[name]["puts"].get("MaximumIterationsValue", RECYCLE_CAP)
+            )
+        return 0.0
+
     def column_read(self, member: str) -> Any:
         c = self.column
         if member == "CfsConverged":
@@ -1129,6 +1228,17 @@ class FakeSpecFlowsheet:
         puts = unit["puts"]
         feed, out = puts.get("FeedStream"), puts.get("ProductStream")
         if feed is None or out is None or not self._known(feed):
+            return
+        if unit["type"] == "recycle":
+            if not puts.get("IsIgnored", True):  # active: its inlet into the estimate
+                for member in ("Temperature", "Pressure", "MolarFlow"):
+                    self.values[(out, member)] = self.values[(feed, member)]
+                self.fractions[out] = self.fractions[feed]
+            return
+        if unit["type"] == "pfreactorop":  # the stand-in's bed passes its feed on
+            for member in ("Temperature", "Pressure", "MolarFlow"):
+                self._set_calc(out, member, self.values[(feed, member)])
+            self.fractions.setdefault(out, self.fractions[feed])
             return
         t_in = self.values[(feed, "Temperature")]
         p_in = self.values[(feed, "Pressure")]

@@ -776,22 +776,40 @@ def test_the_recycles_come_from_the_d0_record_with_their_two_streams():
     assert stop.value.code == "recycle_ports"
 
 
+def _reaction_file(steps, n, beds, *, error=None):
+    """``steps/<n>_reaction.json`` as ``FreeRounds`` writes it: R-S1's whole record under
+    ``result`` (H4, question 2: no merge), its ``error`` on both."""
+    own = {"step": "reaction", "result": {"beds": beds, "met": True}, "error": error}
+    (steps / f"{n}_reaction.json").write_text(
+        json.dumps(
+            {"step": "reaction", "n": n, "result": own, "ok": True, "error": error}
+        ),
+        encoding="utf-8",
+    )
+
+
+def _bed(**values):
+    """A bed with every key of R-S1's request 11 (``step_calls.BED_KEYS``)."""
+    return {
+        "name": "Bed A",
+        "volume_m3": 1.0,
+        "diameter_m": 0.05,
+        "tubes": 400,
+        "void_fraction": 1.0,
+        "outlet_temperature_C": 300.0,
+        "solved": True,
+        "met": True,
+        **values,
+    }
+
+
 def test_the_beds_come_from_the_last_reaction_step_with_the_d0_outlet(tmp_path):
     steps = tmp_path / "steps"
     steps.mkdir()
     for n, volume in ((1, 2.0), (2, 3.5), (10, 4.25)):
-        bed = {
-            "name": "Bed A",
-            "outlet": "the step's outlet",
-            "volume_m3": volume,
-            "diameter_m": 0.05,
-            "tubes": 400,
-            "void_fraction": 1.0,
-        }
-        (steps / f"{n}_reaction.json").write_text(
-            json.dumps({"step": "reaction", "n": n, "result": {"beds": [bed]}}),
-            encoding="utf-8",
-        )
+        _reaction_file(steps, n, [_bed(outlet="the step's outlet", volume_m3=volume)])
+    # a refused call after it holds no result: passed over (step_calls.last_beds)
+    _reaction_file(steps, 12, [], error={"class": "refused", "problems": ["x"]})
     (steps / "11_column.json").write_text("{}", encoding="utf-8")
     record = {"structure_operations": {"Bed A": {"feeds": ["In"], "products": ["Out"]}}}
     assert stg.beds_from_steps(tmp_path, record) == [
@@ -806,6 +824,18 @@ def test_the_beds_come_from_the_last_reaction_step_with_the_d0_outlet(tmp_path):
     assert stg.beds_from_steps(tmp_path / "no steps", record) == []
 
 
+def test_a_bed_without_a_key_of_r_s1s_request_11_is_a_named_stop(tmp_path):
+    steps = tmp_path / "steps"
+    steps.mkdir()
+    bed = _bed()
+    del bed["outlet_temperature_C"]
+    _reaction_file(steps, 3, [bed])
+    with pytest.raises(stg.LoopStop) as stop:
+        stg.beds_from_steps(tmp_path, {"structure_operations": {}})
+    assert stop.value.code == "reaction_beds"
+    assert "outlet_temperature_C" in str(stop.value)
+
+
 @pytest.mark.parametrize(
     "volume", [None, 0.0, -1.0, float("nan"), float("inf"), True, "4"]
 )
@@ -817,11 +847,7 @@ def test_a_bed_volume_that_is_not_a_finite_number_above_zero_is_left_out(
     key); a bed whose read-back gave no volume keeps its other keys and loses this one."""
     steps = tmp_path / "steps"
     steps.mkdir()
-    bed = {"name": "Bed A", "volume_m3": volume, "diameter_m": 0.05, "tubes": 400}
-    (steps / "3_reaction.json").write_text(
-        json.dumps({"step": "reaction", "n": 3, "result": {"beds": [bed]}}),
-        encoding="utf-8",
-    )
+    _reaction_file(steps, 3, [_bed(volume_m3=volume)])
     record = {"structure_operations": {"Bed A": {"feeds": ["In"], "products": ["Out"]}}}
     (entry,) = stg.beds_from_steps(tmp_path, record)
     assert "volume_m3" not in entry
@@ -1775,7 +1801,10 @@ def test_the_orders_the_stage_does_not_build_are_named_stops(change, code):
     assert stop.value.code == code
 
 
-def test_a_d0_record_with_a_recycle_stops_before_hysys(chain):
+def test_a_d0_record_with_a_recycle_stops_before_hysys(chain, monkeypatch):
+    # R-S1's recycle_step is not on this tree; where it is (a merge), it stays out here:
+    # this test is the stop on a missing module (test_spec_loop_long_order.py builds it)
+    monkeypatch.setattr(stg, "_import_step", lambda name: None)
     path = next((chain.folder / "d0").glob("*/d0_record.json"))
     record = json.loads(path.read_text(encoding="utf-8"))
     record["recycles"] = [{"name": "RCY-1"}]

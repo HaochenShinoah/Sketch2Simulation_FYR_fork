@@ -25,33 +25,60 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    the pre-round (review 3, should-fix 8 (c)).
 5. The fill (the reader and A1 when a ``run_agent`` is given; else the fallback from the
    answers and ``defaults.csv``). A D0 record with a Recycle (the long order) or a
-   plug-flow bed (the reaction part) is a named stop before HYSYS: neither is wired
-   into the stage yet (:func:`stop_on_other_order`); so is a unit of a type the chain
-   does not build (``no_template``, REVIEW_C's R26). So is a product that does not
-   leave the column at the top (:func:`overhead_draw`, ``product_not_overhead``): the
-   start rule below holds for a product at the top only. The working case as opened is
-   the checkpoint ``d0``.
-6. The parts of ``STRUCTURE.md`` 6.1, short order, on :class:`.free_rounds.FreeRounds`:
-   ``round0`` writes every filled value but the column's specifications under one hold
-   and one release, so that the column feed is solved (its pass test: each of its
-   slots has a write since the last reset and its latest write reads ok,
-   :class:`.free_rounds.WriteTally`); ``column`` reads the
-   feed's flow and mole fractions for the start pair (``templates.start_pair``: D = F z
-   / x_D, with z the light key's fraction, the reflux ratio from
+   plug-flow bed (the reaction part) needs R-S1's step modules (``recycle_step``,
+   ``reaction_step``: ``LoopDeps``' own, else imported) and, for a bed, the reactions
+   file (``--reactions``); a missing one is a named stop before HYSYS (``long_order``,
+   ``reaction_part``: :func:`stop_on_other_order`), and so are a reactions file that
+   R-S1's ``read_reactions`` refuses (``reactions_file``), a listed Recycle without its
+   place in the handle table (``recycle_places``) and a closing order that refuses the
+   record or leaves out a Recycle (``closing_order``: :func:`long_order_plan`); so is a
+   unit of a type the chain does not build (``no_template``, REVIEW_C's R26). So is a
+   product that does not leave the column at the top (:func:`overhead_draw`,
+   ``product_not_overhead``): the start rule below holds for a product at the top only.
+   The working case as opened is the checkpoint ``d0``.
+6. The parts of ``STRUCTURE.md`` 6.1 (:func:`order_of_parts`) on
+   :class:`.free_rounds.FreeRounds`. The short order, with no Recycle: ``round0``,
+   [``reaction``], ``column``, ``open_loop``. The long order: ``round0``,
+   [``reaction``], ``column_start``, ``open_loop``, ``recycle:<id>`` for each Recycle
+   whose loop holds no column, [``reaction_resize``], ``column_final``,
+   ``recycle:<id>`` for each loop through a column, [``reaction_closed``] (R-S1's
+   closing order; the parts in brackets with a plug-flow bed). ``round0`` writes every
+   filled value but the column's specifications under one hold and one release, so
+   that the column feed is solved (its pass test: each of its slots has a write since
+   the last reset and its latest write reads ok, :class:`.free_rounds.WriteTally`); in
+   the long order every Recycle's seed (R-S1's ``seed``, the cold seed for each: the
+   values agent gives no tear estimate yet) goes under that same hold after the slot
+   values, by ``step:recycle``, a tee's split in a write of its own with the solver
+   free, and the part also needs the seed of the case as it stands. ``column`` reads
+   the feed's flow and mole fractions for the start pair (``templates.start_pair``: D
+   = F z / x_D, with z the light key's fraction, the reflux ratio from
    ``case_basis.default_reflux`` on ``case_basis.alpha_from_boiling_points``; the
    heavy key is the component that boils next above the light key among the components
-   present in the column's feed, R35 (:func:`keys_of`); an error of
-   ``case_basis`` is a named stop) and runs the column step (:func:`.column_step.run`:
-   the column reset through the door, the start pair, then the final pair, purity with
-   the reflux ratio, once the start pair has solved), passed when
-   :func:`.column_step.column_state` reads it converged with the final pair active;
-   ``open_loop`` has no action and passes when the status reads solved. A part that
-   fails gets the builder's free rounds (6.3; the drawing goes with them only with
-   ``--drawing-to-builder``), or the fixed menu (6.5: the agents off, ``--free-rounds
-   off``, or three refused tries): reset to the last checkpoint and run again, the cap
-   raised once (the column part: its step again at ``COLUMN-CAP-MAX``), stop. A passed
-   part saves ``checkpoints/<part>.hsc``; a limit of 6.4 (the wall deadline less the end
-   reserve, 40 calls, a release past its own deadline) ends the build unsolved.
+   present in the column's feed, R35 (:func:`keys_of`); an error of ``case_basis`` is a
+   named stop) and runs the column step (:func:`.column_step.run`: the column reset
+   through the door, the start pair, then the final pair, purity with the reflux ratio,
+   once the start pair has solved), passed when :func:`.column_step.column_state` reads
+   it converged with the final pair active; in the long order ``column_start`` runs the
+   start half alone (passed converged on its pair:
+   :func:`.free_rounds.pass_column_start`) and ``column_final`` the final half on the
+   start half's last parameters (passed as ``column``). ``open_loop`` has no action and passes when the
+   status reads solved with every Recycle ignored. A part ``recycle:<id>`` closes its
+   Recycle (R-S1's ``close`` with its cap row) and passes when HYSYS reads it and each
+   Recycle closed before it converged and the column converged (the state as read
+   after any action: a write or a cap closes a loop too; the step's own verdict,
+   ``pass_recycle``, goes with the detail). A reaction part runs R-S1's ``reaction``
+   step in the part's mode (``step_calls.REACTION_PARTS``) and passes on its record
+   (``pass_reaction``); ``reaction_closed`` also needs the column and every Recycle
+   converged. Each of R-S1's steps runs in a door block of its own by
+   ``step:<name>``, its whole record kept under the step record's ``result`` (H4,
+   question 2). A part that fails gets the builder's free rounds (6.3; the drawing goes
+   with them only with ``--drawing-to-builder``), or the fixed menu (6.5: the agents
+   off, ``--free-rounds off``, or three refused tries): reset to the last checkpoint
+   and run again, the cap raised once (a column part: its step again at
+   ``COLUMN-CAP-FINAL``; a Recycle's part: its close again from the last checkpoint at
+   R-S1's RECYCLE-CAP-MAX), stop. A passed part saves ``checkpoints/<part>.hsc``
+   (``recycle_<id>.hsc`` for a Recycle's part); a limit of 6.4 (the wall deadline less
+   the end reserve, 40 calls, a release past its own deadline) ends the build unsolved.
 7. When the build has solved: the export parts in ``loop/<run_id>/export/``
    (``gate_inputs.json``, ``lookup.json``, ``physical.json``, ``spec_manifest.json`` and
    ``base_reads.json``: ``STRUCTURE.md`` 4.6, the forms of ``BASE_FOLDER.md``), read from
@@ -68,6 +95,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import importlib
 import json
 import math
 import re
@@ -80,7 +108,7 @@ from typing import Any
 
 from ..hysys import SessionError, SessionTimeout, StartRefused
 from ..hysys.com_facts import load_registry
-from . import column_step, d0_driver
+from . import column_step, d0_driver, step_calls
 from .accept import (
     MissingMolecularWeight,
     base_reads_key,
@@ -96,9 +124,13 @@ from .free_rounds import (
     FreeRounds,
     Part,
     Slots,
+    StepTable,
     WriteTally,
     pass_column,
+    pass_column_start,
     pass_open_loop,
+    pass_reaction,
+    pass_recycle,
 )
 from .loop import (
     RepairAction,
@@ -125,7 +157,7 @@ from .values_agent import (
     instances_for,
     write_dropped,
 )
-from .writer import Door, DoorItem
+from .writer import Door, DoorItem, solver_free
 
 START_PAIR = ("reflux_ratio", "distillate_rate")
 FINAL_PAIR = ("purity", "reflux_ratio")
@@ -189,6 +221,12 @@ class LoopDeps:
     ) = None
     reactions: Path | None = None
     """The user sheet's ``reactions.json`` (``--reactions``), for the reaction step."""
+    reaction_step: Any = None
+    """R-S1's ``reaction_step`` (a test gives a stand-in with its signatures); None: it is
+    imported when the D0 record holds a plug-flow bed (:func:`r_s1_steps`)."""
+    recycle_step: Any = None
+    """R-S1's ``recycle_step``, as ``reaction_step``: imported when the D0 record holds a
+    Recycle."""
     free_rounds: str = "on"
     """``--free-rounds``: ``"on"``, the builder's free rounds when a part fails its pass
     test (with ``run_agent``); ``"off"``, the fixed menu (``STRUCTURE.md`` 6.5)."""
@@ -1107,12 +1145,12 @@ PLUG_FLOW_TYPES = frozenset({"pfreactorop"})
 
 WIRED_TYPES = frozenset({"recycle"})
 """Unit types of a D0 record that need no template of their own. A Recycle that D0
-inserted is listed in the record's ``recycles`` and stops ``long_order`` first; once the
-long order is wired, its step (R-S1's ``recycle_step``) closes it. So this set decides
-only for a Recycle that the fork's build made itself (the fork's ``TYPES`` hold one) and
-D0 did not list: the short order gives it no slot and closes nothing, and HYSYS's own
-iteration is left to converge it. Whether such a Recycle should stop ``long_order`` too
-is open (``B-S1.md``, row R24-26)."""
+inserted is listed in the record's ``recycles``: the long order closes it with R-S1's
+``recycle_step``, and without that module it stops ``long_order`` first. So this set
+decides only for a Recycle that the fork's build made itself (the fork's ``TYPES`` hold
+one) and D0 did not list: no order gives it a slot or closes it, and HYSYS's own
+iteration is left to converge it. Whether such a Recycle should go into the long order
+too is open (``B-S1.md``, row R24-26)."""
 
 
 def built_type(type_: Any) -> bool:
@@ -1126,30 +1164,134 @@ def built_type(type_: Any) -> bool:
     )
 
 
-def stop_on_other_order(record: Mapping[str, Any]) -> None:
-    """The stage builds the short order of ``STRUCTURE.md`` 6.1 without its reaction part:
-    ``round0``, ``column``, ``open_loop``, ``done``. A D0 record with a Recycle needs the
-    long order, and one with a plug-flow bed needs the reaction part (R-S1's step through
-    ``step_calls``); neither is wired into the stage yet, so each is a named stop before
-    HYSYS. Then a unit whose type the chain does not build (``built_type``) is the named
-    stop ``no_template``, with one question per such unit, sorted by the unit's name
-    (REVIEW_C's R26; amendment 21A)."""
-    if record.get("recycles"):
-        raise LoopStop(
-            "long_order",
-            "the D0 record holds a Recycle: the long order of STRUCTURE.md 6.1 is not"
-            " wired into the stage yet",
-        )
-    beds = sorted(
-        name
+def plug_flow_beds(record: Mapping[str, Any]) -> list[str]:
+    """The plug-flow beds of the D0 record (its ``structure_operations`` of a type of
+    :data:`PLUG_FLOW_TYPES`), sorted by name."""
+    return sorted(
+        str(name)
         for name, op in (record.get("structure_operations") or {}).items()
         if (op or {}).get("type") in PLUG_FLOW_TYPES
     )
-    if beds:
+
+
+def listed_recycles(record: Mapping[str, Any]) -> list[str]:
+    """The HYSYS names of the Recycles that D0 lists in its record's ``recycles`` (a
+    mapping by name, each with its ``hysys_name``; a list of entries with ``name`` is
+    read too), in the record's order."""
+    listed = record.get("recycles") or {}
+    if isinstance(listed, Mapping):
+        return [str((e or {}).get("hysys_name") or n) for n, e in listed.items()]
+    return [
+        str(e.get("hysys_name") or e.get("name"))
+        for e in listed
+        if isinstance(e, Mapping) and (e.get("hysys_name") or e.get("name"))
+    ]
+
+
+def _import_step(name: str) -> Any:
+    try:
+        return importlib.import_module(f"..{name}", __package__)
+    except ImportError:
+        return None
+
+
+def r_s1_steps(deps: LoopDeps, record: Mapping[str, Any]) -> tuple[Any, Any]:
+    """R-S1's two step modules for this record, ``(reaction_step, recycle_step)``: the
+    deps' own when given (a test's stand-ins), else imported when the record needs one
+    (a plug-flow bed: ``reaction_step``; a Recycle in ``recycles``: ``recycle_step``). A
+    module that this tree lacks is None, and :func:`stop_on_other_order` names the stop."""
+    reaction, recycle = deps.reaction_step, deps.recycle_step
+    if reaction is None and plug_flow_beds(record):
+        reaction = _import_step("reaction_step")
+    if recycle is None and record.get("recycles"):
+        recycle = _import_step("recycle_step")
+    return reaction, recycle
+
+
+def order_of_parts(
+    *, beds: bool, without: Sequence[str] = (), through: Sequence[str] = ()
+) -> list[str]:
+    """The parts of ``STRUCTURE.md`` 6.1 before ``done``. With no Recycle to close
+    (``without`` and ``through`` empty), the short order: ``round0``, ``reaction`` (with
+    a plug-flow bed), ``column``, ``open_loop``. Else the long order: ``round0``,
+    ``reaction``, ``column_start``, ``open_loop``, a part ``recycle:<id>`` for each loop
+    without a column (``without``, in closing order), ``reaction_resize``,
+    ``column_final``, a part ``recycle:<id>`` for each loop through a column
+    (``through``), ``reaction_closed``; each ``reaction`` part only with a bed."""
+    bed = ["reaction"] if beds else []
+    if not without and not through:
+        return ["round0", *bed, "column", "open_loop"]
+    return [
+        "round0",
+        *bed,
+        "column_start",
+        "open_loop",
+        *(f"{step_calls.RECYCLE_PART}{uid}" for uid in without),
+        *(["reaction_resize"] if beds else []),
+        "column_final",
+        *(f"{step_calls.RECYCLE_PART}{uid}" for uid in through),
+        *(["reaction_closed"] if beds else []),
+    ]
+
+
+def stop_on_other_order(
+    record: Mapping[str, Any],
+    *,
+    reaction: Any = None,
+    recycle: Any = None,
+    reactions: Path | None = None,
+) -> None:
+    """The stage builds both orders of ``STRUCTURE.md`` 6.1 (:func:`order_of_parts`), each
+    with R-S1's steps through ``step_calls``: a D0 record with a Recycle (its
+    ``recycles``) needs ``recycle`` (R-S1's ``recycle_step``) for the long order, and one
+    with a plug-flow bed needs ``reaction`` (R-S1's ``reaction_step``) and the user
+    sheet's reactions file (``--reactions``) for its reaction parts. Where one is
+    missing, the named stop ``long_order`` or ``reaction_part`` before HYSYS, in that
+    order. Then a unit whose type the chain does not build (``built_type``) is the named
+    stop ``no_template``, with one question per such unit, sorted by the unit's name
+    (REVIEW_C's R26; amendment 21A)."""
+    if record.get("recycles") and recycle is None:
+        raise LoopStop(
+            "long_order",
+            "the D0 record holds a Recycle, and R-S1's recycle_step is not on this tree:"
+            " the long order of STRUCTURE.md 6.1 closes each Recycle with it",
+            [
+                {
+                    "id": "q_recycle_step",
+                    "about": "recycle_step",
+                    "asked": "a build of the chain with R-S1's recycle_step",
+                    "recycles": listed_recycles(record),
+                }
+            ],
+        )
+    beds = plug_flow_beds(record)
+    if beds and reaction is None:
         raise LoopStop(
             "reaction_part",
-            f"the D0 record holds plug-flow beds {beds}: the reaction part of STRUCTURE.md"
-            " 6.1 is not wired into the stage yet",
+            f"the D0 record holds plug-flow beds {beds}, and R-S1's reaction_step is not"
+            " on this tree: the reaction parts of STRUCTURE.md 6.1 size the beds with it",
+            [
+                {
+                    "id": "q_reaction_step",
+                    "about": "reaction_step",
+                    "asked": "a build of the chain with R-S1's reaction_step",
+                    "beds": beds,
+                }
+            ],
+        )
+    if beds and reactions is None:
+        raise LoopStop(
+            "reaction_part",
+            f"the D0 record holds plug-flow beds {beds}, and the run names no reactions"
+            " file (--reactions): the reaction step needs the user sheet's reactions",
+            [
+                {
+                    "id": "q_reactions",
+                    "about": "reactions",
+                    "asked": "the user sheet's reactions.json, given with --reactions",
+                    "beds": beds,
+                }
+            ],
         )
     others = sorted(
         (str(name), (op or {}).get("type"))
@@ -1175,6 +1317,290 @@ def stop_on_other_order(record: Mapping[str, Any]) -> None:
                 for name, type_ in others
             ],
         )
+
+
+@dataclass
+class OrderPlan:
+    """What the parts of :func:`order_of_parts` take of the D0 record before HYSYS: the
+    plug-flow beds, the reactions and limits that R-S1's ``read_reactions`` gives, each
+    Recycle's place by its id (R-S1's ``recycles``) and the closing order (``without``,
+    then ``through``: ``step_calls.closing_order``)."""
+
+    beds: list[str] = field(default_factory=list)
+    reactions: Sequence[Any] = ()
+    limits: Sequence[Any] = ()
+    places: dict[str, dict[str, Any]] = field(default_factory=dict)
+    without: list[str] = field(default_factory=list)
+    through: list[str] = field(default_factory=list)
+
+    @property
+    def parts(self) -> list[str]:
+        return order_of_parts(
+            beds=bool(self.beds), without=self.without, through=self.through
+        )
+
+    def earlier(self, uid: str) -> list[str]:
+        """The Recycles that close before ``uid``."""
+        order = [*self.without, *self.through]
+        return order[: order.index(uid)]
+
+
+def long_order_plan(
+    record: Mapping[str, Any], deps: LoopDeps, reaction: Any, recycle: Any
+) -> OrderPlan:
+    """The :class:`OrderPlan` of the record, each failure a named stop before HYSYS:
+    ``reactions_file`` (R-S1's ``read_reactions`` refuses the file), ``recycle_places``
+    (a Recycle that D0 lists has no place, with its estimate stream, in R-S1's
+    ``recycles``), ``closing_order`` (R-S1's order refuses the record, or leaves out a
+    Recycle: each closes in a part of its own)."""
+    plan = OrderPlan(beds=plug_flow_beds(record))
+    if plan.beds:
+        try:
+            plan.reactions, plan.limits = reaction.read_reactions(deps.reactions)
+        except (OSError, ValueError) as error:
+            raise LoopStop(
+                "reactions_file",
+                f"the reactions file cannot be read: {type(error).__name__}: {error}",
+                [
+                    {
+                        "id": "q_reactions_file",
+                        "about": "reactions",
+                        "asked": "a reactions file in the user sheet's form",
+                        "file": str(deps.reactions),
+                    }
+                ],
+            ) from error
+    if not record.get("recycles"):
+        return plan
+    try:
+        plan.places = {
+            str(uid): dict(place) for uid, place in recycle.recycles(record).items()
+        }
+        placed = {str(p.get("hysys_name")) for p in plan.places.values()}
+        missing = [n for n in listed_recycles(record) if n not in placed]
+        if missing or not plan.places:
+            raise LoopStop(
+                "recycle_places",
+                f"the D0 record lists Recycles {missing} that its handle table gives no"
+                " place with an estimate stream: the long order cannot close them",
+                [
+                    {
+                        "id": "q_recycle_places",
+                        "about": "recycles",
+                        "asked": "a D0 record whose handle table names each Recycle"
+                        " with its estimate stream",
+                        "recycles": missing,
+                    }
+                ],
+            )
+        plan.without, plan.through = step_calls.closing_order(
+            record, None, recycle=recycle
+        )
+    except (step_calls.StepCallError, ValueError) as error:  # R-S1's RecycleStepError
+        raise LoopStop(
+            "closing_order",
+            f"R-S1's closing order refuses the D0 record: {error}",
+        ) from error
+    left = [u for u in plan.places if u not in (*plan.without, *plan.through)]
+    if left:
+        raise LoopStop(
+            "closing_order",
+            f"the closing order leaves out the Recycles {left}: each closes in a part of"
+            " its own",
+            [
+                {
+                    "id": "q_closing_order",
+                    "about": "recycles",
+                    "asked": "a closing order that names each Recycle once",
+                    "recycles": left,
+                }
+            ],
+        )
+    return plan
+
+
+RECYCLE_CAP_ROWS = ("RECYCLE-CAP-MIN", "RECYCLE-CAP-MAX")
+"""The rows of R-S1's ``step_defaults.csv`` that bound a Recycle's cap (6.3 ``set_cap``;
+R-S1's ``check_params`` takes ``max_iterations`` inside them)."""
+
+
+def recycle_cap_range(recycle: Any) -> tuple[int, int] | None:
+    """A Recycle's cap range for ``set_cap``: R-S1's rows :data:`RECYCLE_CAP_ROWS`, read
+    through its module's ``load_defaults``; None when they do not read as two whole
+    numbers, low to high (a ``set_cap`` on a Recycle is then refused)."""
+    try:
+        rows = recycle.load_defaults()
+        low, high = (float(rows[row]["value"]) for row in RECYCLE_CAP_ROWS)
+    except Exception:  # noqa: BLE001 - no range: set_cap names no Recycle
+        return None
+    whole = all(math.isfinite(v) and v == int(v) for v in (low, high))
+    return (int(low), int(high)) if whole and low <= high else None
+
+
+def _one(value: Any) -> Any:
+    """A one-element tuple or list as its element (HYSYS gave one for a Recycle's
+    iteration count: R-S1's try P9-1)."""
+    return value[0] if isinstance(value, (list, tuple)) and len(value) == 1 else value
+
+
+def recycle_reads(
+    lookup: Callable[[str, str], Any],
+    places: Mapping[str, Mapping[str, Any]],
+    states: Mapping[int, str],
+) -> list[dict[str, Any]]:
+    """Each Recycle of the long order as the status shows it (``STRUCTURE.md`` 4.6: the
+    ``recycles`` of a report): its id (``recycle``), HYSYS name, ``state`` (R-S1's word
+    for ``RecycleConvergence``, ``states``), ``ignored`` (``IsIgnored``) and
+    ``iterations`` (``IterationNumberValue``), each a verified read; a read that fails is
+    None, with its error under ``read_errors``."""
+    out = []
+    for uid, place in places.items():
+        name = str(place.get("hysys_name") or uid)
+        entry: dict[str, Any] = {
+            "recycle": uid,
+            "name": name,
+            "state": None,
+            "ignored": None,
+            "iterations": None,
+        }
+        errors: dict[str, str] = {}
+        try:
+            op = lookup("recycle", name)
+        except Exception as error:  # noqa: BLE001 - unread: the pass tests fail on it
+            op, errors["object"] = None, f"{type(error).__name__}: {error}"
+        for key, member in (
+            ("state", "RecycleConvergence"),
+            ("ignored", "IsIgnored"),
+            ("iterations", "IterationNumberValue"),
+        ):
+            if op is None:
+                break
+            try:
+                value = _one(getattr(op, member))
+            except Exception as error:  # noqa: BLE001 - unread, as above
+                errors[member] = f"{type(error).__name__}: {error}"
+                continue
+            if key == "state":
+                number = value if isinstance(value, (int, float)) else None
+                entry[key] = (
+                    states.get(int(number), f"code {number}")
+                    if number is not None and math.isfinite(number)
+                    else None
+                )
+            elif key == "ignored":
+                entry[key] = bool(value)
+            elif isinstance(value, (int, float)) and math.isfinite(value):
+                entry[key] = int(value)
+        if errors:
+            entry["read_errors"] = errors
+        out.append(entry)
+    return out
+
+
+@dataclass
+class Round0Writes:
+    """Round 0 of the long order (``STRUCTURE.md`` 6.1, part 1): the door's write that
+    holds the solver, with every Recycle's seed under its hold, then the write of the
+    values that go with the solver free (a tee's split), and the seed's step record.
+    It reads as one door result (``lines``, ``passed``, ``refused``), for the part's
+    tally and for what the builder sees."""
+
+    writes: tuple[Any, ...]
+    seed: Mapping[str, Any]
+
+    @property
+    def lines(self) -> list[dict[str, Any]]:
+        return [line for w in self.writes for line in (w.lines or [])]
+
+    @property
+    def passed(self) -> list[Any]:
+        return [item for w in self.writes for item in (w.passed or [])]
+
+    @property
+    def refused(self) -> list[Any]:
+        return [item for w in self.writes for item in (w.refused or [])]
+
+
+def _whole(value: Any) -> Any:
+    """A whole float as an int (the builder's numbers come as JSON numbers)."""
+    if isinstance(value, float) and math.isfinite(value) and value == int(value):
+        return int(value)
+    return value
+
+
+def reaction_form(params: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """The builder's flat parameters of step ``reaction`` in R-S1's form:
+    ``trial_budget`` as it is (a whole number), and ``beds.<bed>.<key>`` (``volume_m3``,
+    ``diameter_m``, ``pressure_drop_kPa``, ``segments``) gathered into ``beds``, a bed
+    name to its values. R-S1's check judges each name and value."""
+    out: dict[str, Any] = {}
+    problems: list[str] = []
+    for name, value in params.items():
+        if name.startswith("beds."):
+            bed, sep, key = name[len("beds.") :].rpartition(".")
+            if not sep or not bed or not key:
+                problems.append(f"{name}: name a bed's value as beds.<bed>.<key>")
+                continue
+            out.setdefault("beds", {}).setdefault(bed, {})[key] = _whole(value)
+        else:
+            out[name] = _whole(value)
+    return out, problems
+
+
+def recycle_form(params: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """The builder's flat parameters of step ``recycle`` (part ``recycle:<id>``) in
+    R-S1's form: ``max_iterations`` (a whole number) and ``sensitivity`` (one number for
+    all six) as they are, and ``sensitivity.<name>`` gathered into ``sensitivity``, a
+    name to its number. R-S1's check judges each name and value."""
+    out: dict[str, Any] = {}
+    problems: list[str] = []
+    for name, value in params.items():
+        if name.startswith("sensitivity."):
+            if not isinstance(out.get("sensitivity", {}), Mapping):
+                problems.append(f"{name}: sensitivity is given as one number already")
+                continue
+            out.setdefault("sensitivity", {})[name[len("sensitivity.") :]] = value
+        elif name == "sensitivity" and isinstance(out.get("sensitivity"), Mapping):
+            problems.append("sensitivity: given by name already")
+        else:
+            out[name] = _whole(value)
+    return out, problems
+
+
+def reaction_help(part: str, beds: Sequence[str]) -> dict[str, Any]:
+    """What the builder's prompt shows of step ``reaction``'s parameters in ``part``."""
+    help_ = {
+        "trial_budget": "the trials of one bed's sizing: a whole number from 1 to the"
+        " row BED-TRIALS-MAX of R-S1's step_defaults.csv (left out: the row's default)",
+    }
+    if step_calls.REACTION_PARTS.get(part, ("build",))[0] == "build":
+        for bed in beds:
+            help_[f"beds.{bed}.volume_m3"] = (
+                "the bed's volume, m3, above 0 (left out: the first-volume rule)"
+            )
+            help_[f"beds.{bed}.diameter_m"] = "the tube diameter, m, above 0"
+            help_[f"beds.{bed}.pressure_drop_kPa"] = "the bed's pressure drop, kPa"
+            help_[f"beds.{bed}.segments"] = (
+                "a whole number from 1 to the row PFR-SEGMENTS-MAX"
+            )
+    return help_
+
+
+def recycle_help(caps: tuple[int, int] | None) -> dict[str, Any]:
+    """What the builder's prompt shows of step ``recycle``'s parameters (a close)."""
+    cap = (
+        f"a whole number from {caps[0]} to {caps[1]}"
+        if caps is not None
+        else "a whole number inside the rows RECYCLE-CAP-MIN and RECYCLE-CAP-MAX"
+    )
+    return {
+        "max_iterations": f"the Recycle's cap: {cap} (left out: the row"
+        " RECYCLE-CAP-DEFAULT)",
+        "sensitivity": "one number above 0 for all six sensitivities (left out:"
+        " HYSYS's own)",
+        "sensitivity.<name>": "one sensitivity by name (flow, temperature, pressure,"
+        " composition, enthalpy, vapour_fraction), a number above 0",
+    }
 
 
 def _dump(path: Path, data: Any) -> None:
@@ -1210,7 +1636,11 @@ def run_loop_stage(
         case = case_from_d0(record, build, sheet, unit_view=view)
         if case.column is None:
             raise LoopStop("no_column", "D0's record holds no column for the spec loop")
-        stop_on_other_order(record)
+        reaction_mod, recycle_mod = r_s1_steps(deps, record)
+        stop_on_other_order(
+            record, reaction=reaction_mod, recycle=recycle_mod, reactions=deps.reactions
+        )
+        plan = long_order_plan(record, deps, reaction_mod, recycle_mod)
         defaults = load_defaults()
         registry = load_registry()
         case_basis = deps.case_basis
@@ -1456,6 +1886,12 @@ def run_loop_stage(
         column_params: dict[str, Any] = {}
         rule_refs: dict[str, str] = {}
         mode = "on" if deps.free_rounds == "on" else "off"
+        long = bool(plan.places)
+        # every Recycle takes R-S1's cold seed: the values agent gives no estimate of a
+        # tear yet (a stated limit of task 11)
+        estimates = {uid: step_calls.COLD_SEED_ANSWER for uid in plan.places}
+        seeded: dict[str, Any] = {}  # round 0's last seed: its record and reset count
+        start_call: dict[str, Any] = {}  # the last call of the column's start half
 
         def round0_action() -> Any:
             # the case is D0's (at the start, or after a reset to the checkpoint d0)
@@ -1472,18 +1908,75 @@ def run_loop_stage(
                 part="round0",
                 round_=rounds.round_,
             )
-            return door.write(
-                [
-                    DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
-                    for p in pre
-                ],
-                part="round0",
-                round_=rounds.round_,
-                by="builder" if first.source == "llm" else "fallback",
-                call_id=first.call_id,
-            )
+            items = [
+                DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
+                for p in pre
+            ]
+            labels = {
+                "part": "round0",
+                "round_": rounds.round_,
+                "by": "builder" if first.source == "llm" else "fallback",
+                "call_id": first.call_id,
+            }
+            if not long:
+                return door.write(items, **labels)
+            # the long order: every Recycle's seed under round 0's own hold, after the
+            # slot values, before its one release (STRUCTURE.md 6.1, part 1); the values
+            # written with the solver free (a tee's split) in a write of their own after
+            ran: dict[str, Any] = {}
 
-        def column_action() -> Any:
+            def seed(block: Any) -> Any:
+                ran.update(first=door.seq + 1, began=time.monotonic())
+                try:
+                    ran["record"] = step_calls.seed_round0(
+                        block, record, estimates, recycle=recycle_mod
+                    )
+                finally:
+                    ran.update(last=door.seq, seconds=time.monotonic() - ran["began"])
+                return ran["record"]
+
+            held = door.write(
+                [i for i in items if not solver_free(i.proposal)],
+                **labels,
+                under_hold=seed,
+                under_hold_label=step_calls.RECYCLE,
+                under_hold_by=f"step:{step_calls.RECYCLE}",
+            )
+            free = [i for i in items if solver_free(i.proposal)]
+            writes = (held, door.write(free, **labels)) if free else (held,)
+            own = ran.get("record") or {}
+            step = rounds.note_step(
+                step_calls.RECYCLE,
+                {"estimates": dict(estimates)},
+                (own, bool(own.get("ok")), own.get("error")),
+                by="rule",
+                call_id=None,
+                write_seq=(
+                    [ran["first"], ran["last"]]
+                    if ran.get("last", 0) >= ran.get("first", 1)
+                    else None
+                ),
+                seconds=float(ran.get("seconds") or 0.0),
+            )
+            seeded.update(step=step, resets=rounds.resets)
+            return Round0Writes(writes, step)
+
+        def round0_passed(last: Any) -> tuple[bool, dict[str, Any]]:
+            ok, detail = tally.test(last, rounds.resets)
+            if not long:
+                return ok, detail
+            # the seed of the case as it stands: none after a reset to d0
+            step = seeded.get("step") if seeded.get("resets") == rounds.resets else None
+            seed_ok = (
+                step is not None and bool(step.get("ok")) and step.get("error") is None
+            )
+            detail = {
+                **detail,
+                "seed": {"ok": seed_ok, "step": None if step is None else step["n"]},
+            }
+            return ok and seed_ok, detail
+
+        def column_action(part: str = "column") -> Any:
             feed = case.plan.unit(case.column).feeds
             flow, z, feed_z = (
                 read_feed(lookup, feed[0], component, case.component_order)
@@ -1584,77 +2077,330 @@ def run_loop_stage(
             column_params.update(params)
             rule_refs.clear()
             rule_refs.update({k: str(v) for k, v in pair["rules"].items()})
-            return rounds.call_step("column", params, "column", by="rule", call_id=None)
+            return rounds.call_step("column", params, part, by="rule", call_id=None)
 
-        def column_call(params: Mapping[str, Any]) -> tuple[dict[str, Any], bool, Any]:
-            # the step's writes take the origin of who calls it: the rule (the part's
-            # fixed action, the fixed menu) or the builder's call (a free round)
-            by_rule = rounds.calling.get("by") in ("rule", "fallback")
-            call_id = rounds.calling.get("call_id")
-            record = column_step.run(
-                door,
-                session,
-                lookup,
-                case,
-                params,
-                purity=purity,
-                source="rule" if by_rule else "llm",
-                ref="column step" if by_rule else str(call_id or ""),
-                purity_ref=(
-                    purity_given.ref if purity_given is not None else "product.purity"
-                ),
-                condenser_origin=(
-                    (condenser_t.source, condenser_t.ref)
-                    if by_rule and condenser_t is not None
-                    else None
-                ),
-                goal_refs=dict(rule_refs) if by_rule else None,
-                by=str(rounds.calling.get("by") or "rule"),
-                call_id=call_id,
-                # the column's estimates from D0 cleared after round 0, as before the
-                # column step (review 3, should-fix 8 (c); P8's first run)
-                reset=True,
-                round_=rounds.round_,
-                log=log,
-            )
-            error = record.get("error")
-            if isinstance(error, Mapping) and error.get("fatal"):
-                timeout = error.get("class") == SessionTimeout.__name__
-                raise (SessionTimeout if timeout else SessionError)(
-                    str(error.get("text"))
+        def column_call(
+            half: str = "both", part: str = "column"
+        ) -> Callable[[Mapping[str, Any]], tuple[dict[str, Any], bool, Any]]:
+            """Step ``column`` in ``part``: both halves in the short order; the start
+            half in ``column_start`` and the final half in ``column_final`` (6.1)."""
+
+            def call(params: Mapping[str, Any]) -> tuple[dict[str, Any], bool, Any]:
+                # the step's writes take the origin of who calls it: the rule (the
+                # part's fixed action, the fixed menu) or the builder's call (a free
+                # round)
+                by_rule = rounds.calling.get("by") in ("rule", "fallback")
+                call_id = rounds.calling.get("call_id")
+                if half == "start":  # part column_final runs on what this call gives
+                    start_call.update(
+                        params=dict(params), pair=list(params.get("start_pair") or [])
+                    )
+                record = column_step.run(
+                    door,
+                    session,
+                    lookup,
+                    case,
+                    params,
+                    purity=purity,
+                    source="rule" if by_rule else "llm",
+                    ref="column step" if by_rule else str(call_id or ""),
+                    purity_ref=(
+                        purity_given.ref
+                        if purity_given is not None
+                        else "product.purity"
+                    ),
+                    condenser_origin=(
+                        (condenser_t.source, condenser_t.ref)
+                        if by_rule and condenser_t is not None
+                        else None
+                    ),
+                    goal_refs=dict(rule_refs) if by_rule else None,
+                    by=str(rounds.calling.get("by") or "rule"),
+                    call_id=call_id,
+                    # the column's estimates from D0 cleared after round 0, as before
+                    # the column step (review 3, should-fix 8 (c); P8's first run); the
+                    # final half runs on the column as the start half left it
+                    reset=half != "final",
+                    half=half,
+                    part=part,
+                    round_=rounds.round_,
+                    log=log,
                 )
-            return dict(record.get("result") or {}), bool(record.get("ok")), error
+                error = record.get("error")
+                if isinstance(error, Mapping) and error.get("fatal"):
+                    timeout = error.get("class") == SessionTimeout.__name__
+                    raise (SessionTimeout if timeout else SessionError)(
+                        str(error.get("text"))
+                    )
+                return dict(record.get("result") or {}), bool(record.get("ok")), error
+
+            return call
 
         def column_check(params: Mapping[str, Any]) -> list[str]:
             return column_step.check_params(
                 params, case=case, registry=registry, defaults=defaults, purity=purity
             )
 
-        def column_raise_cap() -> Any:
-            # the fixed menu's one raise: the step again, the cap at COLUMN-CAP-FINAL
-            if not column_params:
-                return None
-            raised = {
-                **column_params,
-                "iteration_cap": column_cap(defaults, final=True),
-            }
-            return rounds.call_step(
-                "column", raised, "column", by="fallback", call_id=None
+        def column_table(half: str, part: str) -> StepTable:
+            return StepTable(
+                {"column": column_call(half, part)},
+                {"column": column_check},
+                # the builder's call_step gives scalars: column_step's flat form
+                {"column": column_step.from_flat},
+                {"column": column_step.flat_help(case, defaults)},
             )
+
+        def column_final_action() -> Any:
+            # the final half on the parameters of the start half's last call
+            params = dict(start_call.get("params") or column_params)
+            return rounds.call_step(
+                "column", params, "column_final", by="rule", call_id=None
+            )
+
+        def column_raise_cap(part: str = "column") -> Callable[[], Any]:
+            def raise_cap() -> Any:
+                # the fixed menu's one raise: the step again, the cap at COLUMN-CAP-FINAL
+                given = start_call.get("params") if part == "column_final" else None
+                if not (given or column_params):
+                    return None
+                raised = {
+                    **(given or column_params),
+                    "iteration_cap": column_cap(defaults, final=True),
+                }
+                return rounds.call_step(
+                    "column", raised, part, by="fallback", call_id=None
+                )
+
+            return raise_cap
 
         def column_passed(last: Any) -> tuple[bool, dict[str, Any]]:
             # read from HYSYS after any action: a write or a reset changes the column too
             return pass_column(column_step.column_state(lookup, case))
 
+        def column_start_passed(last: Any) -> tuple[bool, dict[str, Any]]:
+            # converged on the pair the start half's last call put on (6.1, part 3)
+            return pass_column_start(
+                column_step.column_state(lookup, case),
+                start_call.get("pair") or list(START_PAIR),
+            )
+
+        def read_recycles() -> list[dict[str, Any]]:
+            if not plan.places:
+                return []
+            return recycle_reads(
+                lookup, plan.places, getattr(recycle_mod, "STATES", {})
+            )
+
         def open_loop_passed(last: Any) -> tuple[bool, dict[str, Any]]:
-            return pass_open_loop(read_status(lookup, case.plan), [])
+            # solved with every Recycle still ignored (6.1, part 4)
+            return pass_open_loop(read_status(lookup, case.plan), read_recycles())
+
+        # -- R-S1's steps in their parts (step_calls; STRUCTURE.md 6.1) ---------------------
+        def opener(part: str) -> Callable[[str], Any]:
+            # one block of the door per call: by step:<name> (STRUCTURE.md 4.5), the
+            # builder's call id when a free round calls it
+            def open_block(step: str) -> Any:
+                return door.block(
+                    step,
+                    part=part,
+                    round_=rounds.round_,
+                    by=f"step:{step}",
+                    call_id=rounds.calling.get("call_id"),
+                )
+
+            return open_block
+
+        def with_error(fn: Callable[[Mapping[str, Any]], Any]) -> Any:
+            # R-S1's whole record as the result, its verdict, and its error with R-S1's
+            # flags (fatal, case_changed) for FreeRounds (H4, question 2: no merge)
+            def step(params: Mapping[str, Any]) -> tuple[Any, bool, Any]:
+                own, ok = fn(params)
+                return (
+                    own,
+                    bool(ok),
+                    own.get("error") if isinstance(own, Mapping) else None,
+                )
+
+            return step
+
+        recycle_caps = recycle_cap_range(recycle_mod) if long else None
+
+        def r_s1_table(part: str) -> StepTable:
+            uid = (
+                part[len(step_calls.RECYCLE_PART) :]
+                if part.startswith(step_calls.RECYCLE_PART)
+                else None
+            )
+            made = step_calls.make_steps(
+                opener(part),
+                record,
+                plan.reactions,
+                plan.limits,
+                reaction=reaction_mod,
+                recycle=recycle_mod,
+                part=part,
+                closed=plan.earlier(uid) if uid is not None else None,
+            )
+            checks = step_calls.make_checks(
+                record,
+                plan.reactions,
+                reaction=reaction_mod,
+                recycle=recycle_mod,
+                part=part,
+            )
+            if uid is None:
+                forms = {step_calls.REACTION: reaction_form}
+                shown = {step_calls.REACTION: reaction_help(part, plan.beds)}
+            else:
+                forms = {step_calls.RECYCLE: recycle_form}
+                shown = {step_calls.RECYCLE: recycle_help(recycle_caps)}
+            return StepTable(
+                {name: with_error(fn) for name, fn in made.items()},
+                checks,
+                forms,
+                shown,
+            )
+
+        def reaction_action(part: str) -> Callable[[], Any]:
+            # the part's fixed action: the step with no parameter (R-S1's rules)
+            return lambda: rounds.call_step(
+                step_calls.REACTION, {}, part, by="rule", call_id=None
+            )
+
+        def reaction_passed(part: str) -> Callable[[Any], tuple[bool, dict[str, Any]]]:
+            def passed(last: Any) -> tuple[bool, dict[str, Any]]:
+                ok, detail = pass_reaction(last, part=part)
+                if part != "reaction_closed":
+                    return ok, detail
+                # part 9 also reads the column and every Recycle converged (6.1)
+                column = column_step.column_state(lookup, case)
+                states = {r["recycle"]: r["state"] for r in read_recycles()}
+                detail = {
+                    **detail,
+                    "column_converged": column.get("converged"),
+                    "recycles": states,
+                }
+                closed = column.get("converged") is True and all(
+                    s == step_calls.CONVERGED for s in states.values()
+                )
+                return ok and closed, detail
+
+            return passed
+
+        def recycle_action(uid: str, part: str) -> Callable[[], Any]:
+            # the part's fixed action: the close with R-S1's cap row
+            return lambda: rounds.call_step(
+                step_calls.RECYCLE, {"recycle": uid}, part, by="rule", call_id=None
+            )
+
+        def recycle_passed(uid: str) -> Callable[[Any], tuple[bool, dict[str, Any]]]:
+            def passed(last: Any) -> tuple[bool, dict[str, Any]]:
+                # what HYSYS reads after any action (a write, a cap or a reset changes
+                # the loop too): this Recycle and each one closed before it converged,
+                # the column still converged (6.1, parts 5 and 8); the step's own
+                # verdict on its record goes with it
+                earlier = plan.earlier(uid)
+                now = {r["recycle"]: r for r in read_recycles()}
+                states = {u: (now.get(u) or {}).get("state") for u in [*earlier, uid]}
+                column = column_step.column_state(lookup, case)
+                ok = column.get("converged") is True and all(
+                    s == step_calls.CONVERGED for s in states.values()
+                )
+                detail: dict[str, Any] = {
+                    "part": f"{step_calls.RECYCLE_PART}{uid}",
+                    "recycles": states,
+                    "column_converged": column.get("converged"),
+                }
+                if isinstance(last, Mapping) and last.get("step") == step_calls.RECYCLE:
+                    step_ok, step_detail = pass_recycle(uid, last, closed=earlier)
+                    detail["step"] = {
+                        "ok": step_ok,
+                        "state": step_detail.get("state"),
+                        "error": step_detail.get("error"),
+                    }
+                return ok, detail
+
+            return passed
+
+        def recycle_raise_cap(uid: str, part: str) -> Callable[[], Any]:
+            def raise_cap() -> Any:
+                # the fixed menu's one raise: the close again at RECYCLE-CAP-MAX, from
+                # the last checkpoint (R-S1's close takes an ignored Recycle only)
+                if recycle_caps is None:
+                    return rounds.last
+                rounds.reset(
+                    list(rounds.checkpoints)[-1],
+                    why=f"the fixed menu closes {uid} again with its cap raised",
+                )
+                return rounds.call_step(
+                    step_calls.RECYCLE,
+                    {"recycle": uid, "max_iterations": recycle_caps[1]},
+                    part,
+                    by="fallback",
+                    call_id=None,
+                )
+
+            return raise_cap
 
         cap_lo = int(defaults["COLUMN-CAP-MIN"].value)
         cap_hi = int(defaults["COLUMN-CAP-MAX"].value)
+        recycle_names = {
+            str(p.get("hysys_name") or u): u for u, p in plan.places.items()
+        }
 
         def cap_range(obj: str) -> tuple[int, int] | None:
-            return (cap_lo, cap_hi) if obj == case.column else None
+            if obj == case.column:
+                return (cap_lo, cap_hi)
+            return recycle_caps if obj in recycle_names else None
 
+        def part_of(name: str) -> Part:
+            if name == "round0":
+                return Part(name, round0_action, round0_passed)
+            if name in step_calls.REACTION_PARTS:
+                return Part(name, reaction_action(name), reaction_passed(name))
+            if name == "column":
+                return Part(
+                    name, column_action, column_passed, raise_cap=column_raise_cap()
+                )
+            if name == "column_start":
+                return Part(
+                    name,
+                    lambda: column_action(name),
+                    column_start_passed,
+                    raise_cap=column_raise_cap(name),
+                )
+            if name == "column_final":
+                return Part(
+                    name,
+                    column_final_action,
+                    column_passed,
+                    raise_cap=column_raise_cap(name),
+                )
+            if name == "open_loop":
+                return Part(name, None, open_loop_passed)
+            uid = name[len(step_calls.RECYCLE_PART) :]
+            return Part(
+                name,
+                recycle_action(uid, name),
+                recycle_passed(uid),
+                raise_cap=recycle_raise_cap(uid, name),
+            )
+
+        order = plan.parts
+        # each part's own steps: R-S1's in theirs, the column's halves in the long
+        # order; round 0 and open_loop of the long order offer none (the short order
+        # offers step column, both halves, in each part of its own)
+        part_steps = {
+            name: r_s1_table(name)
+            for name in order
+            if name in step_calls.REACTION_PARTS
+            or name.startswith(step_calls.RECYCLE_PART)
+        }
+        if long:
+            part_steps["column_start"] = column_table("start", "column_start")
+            part_steps["column_final"] = column_table("final", "column_final")
+        both = column_table("both", "column")
+        default = StepTable({}) if long else both
         rounds = FreeRounds(
             session=session,
             door=door,
@@ -1676,11 +2422,13 @@ def run_loop_stage(
                 composition_order=case.component_order,
             ),
             read_status=lambda: read_status(lookup, case.plan),
-            steps={"column": column_call},
-            step_checks={"column": column_check},
-            # the builder's call_step gives scalars: column_step's flat form
-            step_forms={"column": column_step.from_flat},
-            step_help={"column": column_step.flat_help(case, defaults)},
+            steps=default.steps,
+            step_checks=default.checks,
+            step_forms=default.forms,
+            step_help=default.help,
+            part_steps=part_steps,
+            read_recycles=read_recycles,
+            recycles=tuple(recycle_names),
             cap_range=cap_range,
             deadline_at=time.monotonic() + watchdog.remaining() - END_RESERVE_S,
             log=log,
@@ -1695,11 +2443,7 @@ def run_loop_stage(
             io_s=OPEN_S,
             try_s=try_s,
         )
-        parts = [
-            Part("round0", round0_action, lambda last: tally.test(last, rounds.resets)),
-            Part("column", column_action, column_passed, raise_cap=column_raise_cap),
-            Part("open_loop", None, open_loop_passed),
-        ]
+        parts = [part_of(name) for name in order]
         looping = True
         free = rounds.run(parts)
         calls_made = list(rounds.call_ids)
@@ -1926,24 +2670,32 @@ def recycles_of(record: Mapping[str, Any]) -> list[dict[str, str]]:
 
 
 def beds_from_steps(out: Path, record: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """The beds of the last reaction step's record (``steps/<n>_reaction.json``), in the
-    form of ``physical.json``: ``hysys_name``, ``outlet`` (the bed's product in the D0
-    record, else the step record's), ``area_m2`` (the flow area from the tube diameter and
-    the tube count as read back), ``void_fraction``, and ``volume_m3`` (the volume of the
-    read-back geometry, as the step records it) only when it is a finite number above 0:
+    """The beds of the last reaction step that holds a result (``steps/<n>_reaction.json``
+    by number, R-S1's whole record under its ``result``: ``step_calls.last_beds``; a
+    refused or failed call is passed over), in the form of ``physical.json``:
+    ``hysys_name``, ``outlet`` (the bed's product in the D0 record, else the step
+    record's), ``area_m2`` (the flow area from the tube diameter and the tube count as
+    read back), ``void_fraction``, and ``volume_m3`` (the volume of the read-back
+    geometry, as the step records it) only when it is a finite number above 0:
     ``plain_base``'s folder check refuses any other value of that optional key, and a bed
     without it is unsized in the cost estimate unless a search variable moves it (A-S2's
-    request of 2 Dec, 15:03)."""
+    request of 2 Dec, 15:03). A bed that lacks a key of R-S1's request 11
+    (``step_calls.BED_KEYS``) is the named stop ``reaction_beds``."""
     operations = record.get("structure_operations") or {}
-    records = sorted(
+    paths = sorted(
         Path(out, "steps").glob("*_reaction.json"),
         key=lambda path: int(path.name.split("_", 1)[0]),
     )
-    if not records:
-        return []
-    result = json.loads(records[-1].read_text(encoding="utf-8")).get("result") or {}
+    records = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+    try:
+        found = step_calls.last_beds(records)
+    except step_calls.StepCallError as error:
+        raise LoopStop(
+            "reaction_beds",
+            f"the last reaction step's beds cannot go to physical.json: {error}",
+        ) from error
     beds = []
-    for bed in result.get("beds") or []:
+    for bed in found:
         name = bed.get("hysys_name") or bed.get("name")
         products = (operations.get(name) or {}).get("products") or []
         d, tubes = bed.get("diameter_m"), bed.get("tubes")

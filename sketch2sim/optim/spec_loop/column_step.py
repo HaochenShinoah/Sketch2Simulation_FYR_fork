@@ -43,12 +43,15 @@ from typing import Any
 
 from ..hysys import SessionError
 from .case import CONDENSER_TEMPERATURE, CaseObjects
-from .loop import active_specs, switch_pair, wanted_specs
+from .loop import active_specs, every_spec, switch_pair, wanted_specs
 from .proposals import Proposal, check_proposal
 from .templates import SPEC_PAIRS, column_cap, slot
 from .writer import Door, DoorItem
 
 STEP = "column"
+HALVES = ("both", "start", "final")
+"""The step in one call (the short order) or in two halves (the long order, parts
+``column_start`` and ``column_final`` of ``STRUCTURE.md`` 6.1; section 8)."""
 PARAM_KEYS = (
     "start_pair",
     "final_pair",
@@ -401,6 +404,107 @@ def _run(
             )
 
 
+def _start_half(
+    session: Any,
+    door: Door,
+    lookup: Callable[[str, str], Any],
+    case: CaseObjects,
+    params: Mapping[str, Any],
+    cf: Any,
+    start: tuple[str, str],
+    *,
+    source: str,
+    ref: str,
+    condenser_origin: tuple[str, str] | None,
+    goal_refs: Mapping[str, str] | None,
+    reset: bool,
+    log: Callable[[str, dict], None],
+    labels: Mapping[str, Any],
+) -> tuple[dict[str, Any], int, tuple[str, ...]]:
+    """The step up to its first run, on the start pair (halves ``both`` and
+    ``start``): the column prepared, the start goals, the start pair on, one run.
+    Returns the column's state, the runs made (1) and every specification of the
+    column."""
+    from .stage import LoopStop, prepare_column, start_column
+
+    _, every = prepare_column(
+        session,
+        lookup,
+        case,
+        cap=int(params["iteration_cap"]),
+        switch_off=[],
+        release_s=door.release_deadline_s,
+        log=log,
+        door=door,
+        pair=start,
+        **labels,
+    )
+    goals = [
+        goal_proposal(
+            case,
+            role,
+            params["start_goals"][role],
+            which="start",
+            source=source,
+            ref=(goal_refs or {}).get(role, ref),
+        )
+        for role in start
+    ]
+    if case.partial and params.get("condenser_temperature_C") is None:
+        # keep_hysys_default (STRUCTURE.md section 8): HYSYS's own goal, read and
+        # logged; a goal it does not know is a named stop
+        kept = _read_goal(lookup, f"{case.column}/{CONDENSER_TEMPERATURE}", "C")
+        log(
+            "keep_hysys_default",
+            {"spec": CONDENSER_TEMPERATURE, "goal_C": kept},
+        )
+        if kept is None:
+            raise LoopStop(
+                "condenser_temperature_unknown",
+                "the condenser temperature specification has no goal and the step"
+                " was given none",
+            )
+    if params.get("condenser_temperature_C") is not None:
+        tmpl = slot("distillation", "condenser_temperature")
+        t_source, t_ref = condenser_origin or (source, ref)
+        goals.append(
+            Proposal(
+                tmpl.object_kind,
+                f"{case.column}/{CONDENSER_TEMPERATURE}",
+                tmpl.member,
+                tmpl.access,
+                float(params["condenser_temperature_C"]),
+                tmpl.unit,
+                t_source,
+                t_ref,
+                f"{case.column_label}:{tmpl.name}",
+            )
+        )
+    start_column(
+        session,
+        lookup,
+        case,
+        starts=goals,
+        every=every,
+        door=door,
+        log=log,
+        pair=start,
+        reset=reset,
+        **labels,
+    )
+    _run(
+        session,
+        door,
+        cf,
+        case.column,
+        labels["round_"],
+        part=labels["part"],
+        by=labels["by"],
+        call_id=labels["call_id"],
+    )
+    return column_state(lookup, case), 1, every
+
+
 def run(
     door: Door,
     session: Any,
@@ -415,6 +519,7 @@ def run(
     condenser_origin: tuple[str, str] | None = None,
     goal_refs: Mapping[str, str] | None = None,
     reset: bool = False,
+    half: str = "both",
     round_: int = 0,
     part: str = STEP,
     by: str = "rule",
@@ -429,8 +534,19 @@ def run(
     resets the column through the door's block before the start pair (the stage's
     call after round 0: review 3, should-fix 8 (c)). ``part``, ``round_``, ``by`` and
     ``call_id`` label every write and call of the step in the write log: who called it
-    (the rule, the fixed menu or the builder's call; review T9-r, finding 5)."""
-    from .stage import LoopStop, prepare_column, start_column
+    (the rule, the fixed menu or the builder's call; review T9-r, finding 5).
+
+    ``half`` (:data:`HALVES`): ``both``, the step in one call (the short order);
+    ``start``, the start pair and one run, never the switch (part ``column_start`` of
+    the long order); ``final``, on the column as part ``column_start`` left it: the
+    call's cap with the solver free, the switch to the final pair with the sheet's
+    purity, one run (part ``column_final``); no reset and no start goal written again.
+    ``result.runs`` counts this call's runs. Another value raises :class:`ValueError`
+    before any call."""
+    from .stage import LoopStop, stop_on_failed
+
+    if half not in HALVES:
+        raise ValueError(f"half {half!r} is not one of {HALVES}")
 
     labels = {"part": part, "round_": round_, "by": by, "call_id": call_id}
 
@@ -458,77 +574,53 @@ def run(
     assert start is not None and final is not None  # checked above
     ref = ref or "column step"
     try:
-        _, every = prepare_column(
-            session,
-            lookup,
-            case,
-            cap=int(params["iteration_cap"]),
-            switch_off=[],
-            release_s=door.release_deadline_s,
-            log=log,
-            door=door,
-            pair=start,
-            **labels,
-        )
-        goals = [
-            goal_proposal(
-                case,
-                role,
-                params["start_goals"][role],
-                which="start",
-                source=source,
-                ref=(goal_refs or {}).get(role, ref),
-            )
-            for role in start
-        ]
-        if case.partial and params.get("condenser_temperature_C") is None:
-            # keep_hysys_default (STRUCTURE.md section 8): HYSYS's own goal, read and
-            # logged; a goal it does not know is a named stop
-            kept = _read_goal(lookup, f"{case.column}/{CONDENSER_TEMPERATURE}", "C")
-            log(
-                "keep_hysys_default",
-                {"spec": CONDENSER_TEMPERATURE, "goal_C": kept},
-            )
-            if kept is None:
-                raise LoopStop(
-                    "condenser_temperature_unknown",
-                    "the condenser temperature specification has no goal and the step"
-                    " was given none",
-                )
-        if params.get("condenser_temperature_C") is not None:
-            tmpl = slot("distillation", "condenser_temperature")
-            t_source, t_ref = condenser_origin or (source, ref)
-            goals.append(
-                Proposal(
-                    tmpl.object_kind,
-                    f"{case.column}/{CONDENSER_TEMPERATURE}",
-                    tmpl.member,
-                    tmpl.access,
-                    float(params["condenser_temperature_C"]),
-                    tmpl.unit,
-                    t_source,
-                    t_ref,
-                    f"{case.column_label}:{tmpl.name}",
-                )
-            )
-        start_column(
-            session,
-            lookup,
-            case,
-            starts=goals,
-            every=every,
-            door=door,
-            log=log,
-            pair=start,
-            reset=reset,
-            **labels,
-        )
         cf = lookup("column_flowsheet", case.column)
-        _run(session, door, cf, case.column, round_, part=part, by=by, call_id=call_id)
-        state = column_state(lookup, case)
-        runs = 1
-        record["result"] = {**state, "runs": runs}  # kept if a later call stops
-        if state["converged"] and final != start:
+        if half == "final":
+            # the column as part column_start left it: the call's cap, solver free
+            capped = door.write(
+                [
+                    DoorItem(
+                        Proposal(
+                            "column_flowsheet",
+                            case.column,
+                            "MaximumIterations",
+                            "put",
+                            int(params["iteration_cap"]),
+                            "",
+                            "repair",
+                            ref,
+                            "cap",
+                        )
+                    )
+                ],
+                held=False,
+                **labels,
+            )
+            stop_on_failed(capped, "column_prepare", "the column's cap")
+            every = every_spec(lookup, case.column)
+            state: dict[str, Any] = {}
+            runs = 0
+        else:
+            state, runs, every = _start_half(
+                session,
+                door,
+                lookup,
+                case,
+                params,
+                cf,
+                start,
+                source=source,
+                ref=ref,
+                condenser_origin=condenser_origin,
+                goal_refs=goal_refs,
+                reset=reset,
+                log=log,
+                labels=labels,
+            )
+            record["result"] = {**state, "runs": runs}  # kept if a later call stops
+        if half == "final" or (
+            half == "both" and state["converged"] and final != start
+        ):
             keep = [CONDENSER_TEMPERATURE] if case.partial else []
             finals = [
                 goal_proposal(
@@ -576,7 +668,7 @@ def run(
                 call_id=call_id,
             )
             state = column_state(lookup, case)
-            runs = 2
+            runs += 1
         state["runs"] = runs
         record.update(result=state, ok=bool(state["converged"]))
     except LoopStop as stop:
