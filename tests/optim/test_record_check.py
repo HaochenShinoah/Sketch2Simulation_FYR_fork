@@ -1028,8 +1028,11 @@ def test_a_workbook_row_of_a_case_scope_fails_whatever_the_case(tmp_path, monkey
         noun = "row" if n == 1 else "rows"
         assert f"workbook: {n} {noun} of scope {value!r}, not the general scope {general!r} (the first: {first})" in text
     assert f"of scope {general!r}" not in text  # the general rows pass
-    # a loader that names no general scope: every scoped row fails, none passes
-    monkeypatch.delattr(capex_inputs, "GENERIC_SCOPE", raising=False)
+    # a loader that names no general scope: every scoped row fails, none passes. The check is
+    # pointed at a constant the loader does not have; the loader's own constant stays, since
+    # the loader reads it too (its sizing check; deleting it would break the load itself,
+    # A-S1's review of 3 Dec, point 1)
+    monkeypatch.setattr(rc, "GENERAL_SCOPE_NAME", "NO_SUCH_GENERAL_SCOPE")
     assert "workbook: the settings loader names no general scope" in link_text(record.check(git=ChainGit(chain)), "record")
 
 
