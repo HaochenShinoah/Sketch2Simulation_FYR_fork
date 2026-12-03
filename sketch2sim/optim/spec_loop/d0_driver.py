@@ -19,7 +19,9 @@ D0's arguments for a new case:
   stage from the basis block (``hysys_stages`` and ``hysys_feed_stage``, the tray
   section's numbers, which stage ``basis`` chose or copied from the sheet); a basis
   block with no entry for a column is the named stop :class:`StageInputsMissing`; a
-  column with more than one feed is the named stop :class:`TwoColumnFeeds`;
+  column without exactly one feed is the named stop :class:`TwoColumnFeeds`, through
+  :func:`check_column_feeds`, which stage ``basis`` also calls (amendment 29, 29.4,
+  item 2);
 - ``energy_streams``: per unit of the basis block's ``energy_streams`` (code's part of
   the block, made from the unit types after substitution), its utility by the DEFAULT
   rule :func:`utility_for` (``utility_by_temperature``) from an answered outlet
@@ -1288,6 +1290,38 @@ def fork_fold(
     return fold
 
 
+def check_column_feeds(build: ForkBuild) -> None:
+    """D0's own test of the columns' feeds (amendment 29, 29.4, item 2): each column of
+    the fork's build has exactly one feed in ``build.column_feeds``; else the named stop
+    :class:`TwoColumnFeeds`, with one question for the first column, in the order of
+    ``build.units``, that has not. Returns None when every column has one feed.
+    :func:`d0_arguments` calls it on the build it checks (the folded build), after its
+    checks of the build's units and before each column's stage inputs; stage ``basis``
+    calls it on the folded build before its paid call (B-S2's
+    ``basis_agent.COLUMN_FEEDS_FUNCTION`` finds it by its name), so the two stages run
+    one test."""
+    for key, unit in build.units.items():
+        if unit.type not in COLUMN_TYPES:
+            continue
+        feeds = build.column_feeds.get(key, [])
+        if len(feeds) != 1:
+            raise TwoColumnFeeds(
+                f"the column {key!r} has {len(feeds)} feeds in the fork's build;"
+                " D0 takes one",
+                [
+                    {
+                        "id": f"q_column_feeds_{key}",
+                        "about": key,
+                        "asked": "which single stream feeds the column. A stream"
+                        " that comes back from the column's own overhead is a reflux"
+                        " return, and the fold takes a return out only when its way"
+                        " holds pumps, valves and mixers with one inlet",
+                        "feeds": [build.streams.get(f, f) for f in feeds],
+                    }
+                ],
+            )
+
+
 def d0_arguments(
     build: ForkBuild,
     sheet: AnswerSheet,
@@ -1391,25 +1425,13 @@ def d0_arguments(
     columns: dict[str, dict[str, Any]] = {}
     product = sheet.product
     product_stream = match_stream(build, product["stream"])
+    # D0's own test of the columns' feeds, in the place of the lines it holds (amendment
+    # 29, 29.4, item 2): one column at most comes here (TooManyColumns above), so the
+    # test runs before that column's stage inputs, as those lines did
+    check_column_feeds(build)
     for key, unit in build.units.items():
         if unit.type not in COLUMN_TYPES:
             continue
-        feeds = build.column_feeds.get(key, [])
-        if len(feeds) != 1:
-            raise TwoColumnFeeds(
-                f"the column {key!r} has {len(feeds)} feeds in the fork's build; D0 takes one",
-                [
-                    {
-                        "id": f"q_column_feeds_{key}",
-                        "about": key,
-                        "asked": "which single stream feeds the column. A stream"
-                        " that comes back from the column's own overhead is a reflux"
-                        " return, and the fold takes a return out only when its way"
-                        " holds pumps, valves and mixers with one inlet",
-                        "feeds": [build.streams.get(f, f) for f in feeds],
-                    }
-                ],
-            )
         given = basis.columns.get(key)
         if given is None:
             raise StageInputsMissing(
