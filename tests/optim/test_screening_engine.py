@@ -2508,3 +2508,309 @@ def test_the_chain_engine_equals_the_bench_engine_off_cs4s_shape_and_workbook(tm
     assert first_small["metrics"]["opex_MUSD_y"] == pytest.approx(
         without["metrics"]["opex_MUSD_y"] - credit["GAS"], rel=1e-9
     )
+
+
+# -- E1's plausibility bound, K = 100 (amendment 47; Haochen's word of 3 Dec 2026) ------
+#
+# On the fake plant of `test_evaluator` with its stub cost engine, whose energy per tonne
+# is set before each evaluation. Every number is made up.
+
+
+def energy_engine():
+    """The stub cost engine of `test_evaluator`, its ``energy_GJ_t`` set by the test."""
+    from . import test_evaluator as plant
+
+    class Engine(plant.StubEngine):
+        version = "a-s2-energy-bound-1"
+        energy = 5.9
+
+        def __call__(self, **kwargs):
+            out = super().__call__(**kwargs)
+            out["metrics"]["energy_GJ_t"] = self.energy
+            return out
+
+    return Engine()
+
+
+def bound_plant(tmp_path, *, base_energy=2.0, **kw):
+    """E1 on the fake plant with the energy stand-in, and its base row evaluated with
+    ``base_energy`` (None: the engine gives no energy for it)."""
+    from . import test_evaluator as plant
+
+    engine = energy_engine()
+    backend, e = plant.build(tmp_path, metrics_engine=engine, **kw)
+    engine.energy = base_energy
+    base = e.evaluate(e.base_request()).row
+    return backend, e, engine, base
+
+
+def at(e, engine, energy, *, origin="screening", **x):
+    """One row at a moved x (H101_Tout 630 when no variable is named) with ``energy``."""
+    from . import test_evaluator as plant
+
+    engine.energy = energy
+    return e.evaluate(plant.moved(e, origin=origin, **(x or {"H101_Tout": 630.0}))).row
+
+
+def check(e, engine, energy, origin, verifies):
+    """One check row of ``verifies`` with ``energy``."""
+    engine.energy = energy
+    return e.evaluate(e.check_request(origin, verifies)).row
+
+
+def test_the_bound_keeps_k_times_the_base_and_fails_a_point_above_it(tmp_path):
+    import math
+
+    from sketch2sim.optim import evaluator as ev
+
+    assert ev.ENERGY_PLAUSIBILITY_K == 100.0
+    above = math.nextafter(200.0, math.inf)
+    _, e, engine, base = bound_plant(tmp_path, base_energy=2.0)
+    with e:
+        kept = at(e, engine, 200.0, H101_Tout=630.0)
+        failed = at(e, engine, above, H101_Tout=620.0)
+    assert base["gate"]["status"] == "ok" and "energy_bound" not in base["gate"]
+    assert kept["gate"]["status"] == "ok" and "energy_bound" not in kept["gate"]
+    assert kept["metrics"]["energy_GJ_t"] == 200.0 and kept["derived"] is not None
+    gate = failed["gate"]
+    assert gate["status"] == "failed"
+    assert gate["failure_label"] == ev.IMPLAUSIBLE_ENERGY == "implausible_energy"
+    assert ev.IMPLAUSIBLE_ENERGY != ev.SIZING_FAILED
+    assert gate["energy_bound"] == {
+        "K": 100.0,
+        "quantity": "energy_GJ_t",
+        "energy_GJ_t": above,
+        "base_energy_GJ_t": 2.0,
+        "base_eval_id": base["eval_id"],
+        "ratio": above / 2.0,
+    }
+    assert gate["energy_bound"]["ratio"] > 100.0
+    # the rest of the gate record stays as the gate wrote it
+    assert isinstance(gate["slacks"], dict) and isinstance(gate["hidden"], dict)
+    # no objective value; the reads, the scale factor and E2's breakdown kept as evidence
+    assert failed["metrics"] is None and failed["derived"] is None
+    assert isinstance(failed["raw"], dict) and failed["raw"]["duties_kW"]
+    assert failed["scale_factor"] > 0 and failed["e2_breakdown"] is not None
+
+
+def test_the_base_row_is_exempt_and_a_check_of_it_is_compared(tmp_path, monkeypatch):
+    from sketch2sim.optim import evaluator as ev
+
+    # A stored base value far below the base row's own: only the origin exempts it.
+    real = ev._energy_bound_base
+    monkeypatch.setattr(ev, "_energy_bound_base", lambda rows, case: ({"eval_id": 0}, 1e-9))
+    _, e, engine, base = bound_plant(tmp_path, base_energy=1e6)
+    monkeypatch.setattr(ev, "_energy_bound_base", real)
+    with e:
+        same = at(e, engine, 1e6)
+        verify = check(e, engine, 1.5e8, "verify", base["eval_id"])
+    assert base["origin"] == "base" and base["gate"]["status"] == "ok"
+    assert base["metrics"]["energy_GJ_t"] == 1e6 and "energy_bound" not in base["gate"]
+    assert same["gate"]["status"] == "ok"
+    assert verify["verifies"] == base["eval_id"]
+    assert verify["gate"]["failure_label"] == ev.IMPLAUSIBLE_ENERGY
+    assert verify["gate"]["energy_bound"]["ratio"] == 150.0
+
+
+@pytest.mark.parametrize("base_energy", [0.0, None, -1.0])
+def test_the_bound_is_off_when_the_base_row_has_no_energy_use(tmp_path, base_energy):
+    from sketch2sim.optim import evaluator as ev
+
+    _, e, engine, base = bound_plant(tmp_path, base_energy=base_energy)
+    with e:
+        far = at(e, engine, 1e9)
+        rows = list(e.ledger.rows)
+    assert far["gate"]["status"] == "ok" and far["metrics"]["energy_GJ_t"] == 1e9
+    record = ev.energy_bound_record(rows, "bc-test")
+    assert record["on"] is False and record["off_reason"] == ev.ENERGY_BOUND_OFF_NO_ENERGY
+    assert record["base_eval_id"] == base["eval_id"] and record["base_energy_GJ_t"] is None
+    assert record["failed"] == 0 and record["failed_eval_ids"] == []
+
+
+def test_the_record_of_a_search_without_its_base_row_says_the_bound_is_off():
+    from sketch2sim.optim import evaluator as ev
+
+    assert ev.energy_bound_record([], "bc-test") == {
+        "K": 100.0,
+        "label": "implausible_energy",
+        "quantity": "energy_GJ_t",
+        "on": False,
+        "off_reason": ev.ENERGY_BOUND_OFF_NO_BASE,
+        "base_eval_id": None,
+        "base_energy_GJ_t": None,
+        "failed": 0,
+        "failed_search_rows": 0,
+        "failed_eval_ids": [],
+    }
+    other = [{"eval_id": 1, "origin": "base", "base_case_id": "other",
+              "metrics": {"energy_GJ_t": 2.0}, "gate": {"status": "ok"}}]  # fmt: skip
+    assert ev.energy_bound_record(other, "bc-test")["off_reason"] == ev.ENERGY_BOUND_OFF_NO_BASE
+
+
+def test_the_label_has_a_count_of_its_own_in_the_record(tmp_path):
+    from sketch2sim.optim import evaluator as ev
+
+    _, e, engine, base = bound_plant(tmp_path, base_energy=2.0)
+    with e:
+        at(e, engine, 3.0, H101_Tout=630.0)
+        failed = at(e, engine, 900.0, H101_Tout=620.0)
+        verify = check(e, engine, 300.0, "verify", base["eval_id"])
+        rows = list(e.ledger.rows)
+    record = ev.energy_bound_record(rows, "bc-test")
+    assert record["on"] is True and record["off_reason"] is None
+    assert record["base_eval_id"] == base["eval_id"] and record["base_energy_GJ_t"] == 2.0
+    assert record["failed"] == 2 and record["failed_search_rows"] == 1
+    assert record["failed_eval_ids"] == [failed["eval_id"], verify["eval_id"]]
+    assert record["K"] == 100.0 and record["label"] == ev.IMPLAUSIBLE_ENERGY
+
+
+def test_the_one_in_ten_stop_does_not_count_the_label(tmp_path):
+    run_search = pytest.importorskip(
+        "sketch2sim.optim.run_search", reason="the launcher is A-S1's file, in the builds"
+    )
+    _, e, engine, base = bound_plant(tmp_path, base_energy=2.0)
+    with e:
+        at(e, engine, 3.0, H101_Tout=630.0)
+        failed = at(e, engine, 900.0, H101_Tout=620.0)
+        rows = list(e.ledger.rows)
+    assert run_search.unsized_share(rows) == (0, 3)
+    assert run_search.engine_view(failed) is failed
+
+
+def test_the_bounds_label_replaces_sizing_failed_and_leaves_other_failures():
+    """A point the estimate could not price and whose energy is above K takes the bound's
+    label (so the one-in-ten stop does not count it), with its sizing reasons kept; a row
+    that failed stage 1 is left as it is."""
+    from types import SimpleNamespace
+
+    from sketch2sim.optim import evaluator as ev
+
+    base_row = {"eval_id": 1, "origin": "base", "base_case_id": "bc",
+                "metrics": {"energy_GJ_t": 2.0}, "gate": {"status": "ok"}}  # fmt: skip
+    host = SimpleNamespace(ledger=SimpleNamespace(rows=[base_row]), base_case_id="bc")
+    sizing = {"objective": "capex_MUSD", "reasons": ["missing: X: a stand-in gap"]}
+    e2 = {"metrics": {"capex_MUSD": None, "energy_GJ_t": 900.0}, "e2_breakdown": {},
+          "derived": None, "e2_flags": {}}  # fmt: skip
+    unsized = ev._Attempt(
+        {"status": "failed", "failure_label": ev.SIZING_FAILED, "sizing_failure": sizing},
+        False, s=1.5, raw={}, e2=dict(e2),
+    )  # fmt: skip
+    ev.Evaluator._energy_bound(host, SimpleNamespace(origin="screening"), unsized)
+    assert unsized.record["failure_label"] == ev.IMPLAUSIBLE_ENERGY
+    assert unsized.record["sizing_failure"] == sizing
+    assert unsized.record["energy_bound"]["ratio"] == 450.0
+    assert unsized.e2["metrics"] is None and unsized.e2["e2_breakdown"] == {}
+    balance = ev._Attempt(
+        {"status": "failed", "failure_label": "balance"}, False, s=1.5, raw={}, e2=dict(e2)
+    )
+    ev.Evaluator._energy_bound(host, SimpleNamespace(origin="screening"), balance)
+    assert balance.record == {"status": "failed", "failure_label": "balance"}
+    assert balance.e2["metrics"]["energy_GJ_t"] == 900.0
+
+
+def test_a_row_the_bound_fails_leaves_the_reference_rows_and_the_ranges(tmp_path):
+    from sketch2sim.optim import evaluator as ev
+    from sketch2sim.optim.engine import rows as engine_rows
+
+    _, e, engine, base = bound_plant(tmp_path, base_energy=2.0)
+    with e:
+        kept = at(e, engine, 3.0, H101_Tout=630.0)
+        failed = at(e, engine, 900.0, H101_Tout=620.0)
+        stored = list(e.ledger.rows)
+    pool = ev.reference_rows(stored, "bc-test")
+    assert {r["eval_id"] for r in pool} == {base["eval_id"], kept["eval_id"]}
+    assert ev.metric_ranges(pool)["energy_GJ_t"] == 1.0
+    assert not ev.converged(failed) and not ev.is_feasible(failed)
+    assert not engine_rows.converged(failed)
+    assert engine_rows.failure_label(failed) == ev.IMPLAUSIBLE_ENERGY
+
+
+def test_the_ladder_never_runs_on_such_a_point_and_the_next_point_reopens_the_base(tmp_path):
+    from sketch2sim.optim import evaluator as ev
+
+    from . import test_evaluator as plant
+
+    class NoLadder:
+        version = "test"
+
+        def __call__(self, context):
+            raise AssertionError("the ladder must not run on a point the bound fails")
+
+    backend, e, engine, base = bound_plant(tmp_path, base_energy=2.0, ladder=NoLadder())
+    with e:
+        at(e, engine, 3.0, H101_Tout=630.0)
+        assert e._state == "warm"
+        warm = plant.opens(backend)
+        failed = at(e, engine, 900.0, H101_Tout=620.0)
+        assert failed["gate"]["failure_label"] == ev.IMPLAUSIBLE_ENERGY
+        assert e._state == "dirty" and plant.opens(backend) == warm
+        after = at(e, engine, 3.0, H101_Tout=610.0)
+        assert after["gate"]["status"] == "ok" and plant.opens(backend) == warm + 1
+
+
+@pytest.mark.parametrize("origin", ["screening", "init", "backbone", "densify"])
+def test_the_bound_holds_for_every_search_origin(tmp_path, origin):
+    from sketch2sim.optim import evaluator as ev
+
+    _, e, engine, _ = bound_plant(tmp_path, base_energy=2.0)
+    with e:
+        row = at(e, engine, 201.0, origin=origin, H101_Tout=630.0)
+    assert row["origin"] == origin and row["gate"]["failure_label"] == ev.IMPLAUSIBLE_ENERGY
+
+
+@pytest.mark.parametrize("origin", ["verify", "eps_pair", "drift_check"])
+def test_the_bound_holds_for_every_check_origin(tmp_path, origin):
+    from sketch2sim.optim import evaluator as ev
+
+    _, e, engine, base = bound_plant(tmp_path, base_energy=2.0)
+    with e:
+        row = check(e, engine, 201.0, origin, base["eval_id"])
+    assert row["origin"] == origin and row["gate"]["failure_label"] == ev.IMPLAUSIBLE_ENERGY
+    if origin == "drift_check":
+        assert row["warm_start_noise"] is True
+
+
+def test_a_resumed_e1_and_its_checks_take_the_base_value_from_the_stored_base_row(tmp_path):
+    from sketch2sim.optim import evaluator as ev
+
+    from . import test_evaluator as plant
+
+    folder = tmp_path / "search"
+    _, e, engine, base = bound_plant(tmp_path, base_energy=2.0, folder=folder)
+    with e:
+        kept = at(e, engine, 150.0, H101_Tout=630.0)
+    engine = energy_engine()  # a new E1 on the same search folder: the resume
+    _, again = plant.build(tmp_path, metrics_engine=engine, folder=folder)
+    with again:
+        engine.energy = 7.0
+        served = again.evaluate(again.base_request())
+        failed = at(again, engine, 201.0, H101_Tout=620.0)
+        verify = check(again, engine, 250.0, "verify", kept["eval_id"])
+        eps = check(again, engine, 190.0, "eps_pair", kept["eval_id"])
+    assert served.served and served.row["metrics"]["energy_GJ_t"] == 2.0
+    for row in (failed, verify):
+        assert row["gate"]["failure_label"] == ev.IMPLAUSIBLE_ENERGY
+        assert row["gate"]["energy_bound"]["base_eval_id"] == base["eval_id"]
+        assert row["gate"]["energy_bound"]["base_energy_GJ_t"] == 2.0
+    assert eps["gate"]["status"] == "ok" and eps["metrics"]["energy_GJ_t"] == 190.0
+
+
+def test_the_bound_raises_e1s_own_version_so_a_chain_search_gets_a_new_id(monkeypatch):
+    """47.2, item 7, with Haochen's word on the pins (3 Dec 2026, about 18:29): the bound
+    can change a row, so E1's own ``EVALUATION_CODE_VERSION`` rises from "3" to "4". A
+    workbook that no registered costing labels, as a chain search's, takes it, and its
+    search id moves: a search begun on a build without the bound is not resumed on a build
+    with it."""
+    from sketch2sim.optim import evaluator as ev
+
+    from . import test_evaluator as plant
+
+    data, workbook = plant.cs4_json(), plant.settings()
+    assert ev.EVALUATION_CODE_VERSION == "4"
+    assert ev._evaluation_code_version(workbook) == "4"
+    now = ev.search_identity(plant.SHA, data, workbook)
+    assert now.evaluation_code_version == "4"
+    monkeypatch.setattr(ev, "EVALUATION_CODE_VERSION", "3")
+    before = ev.search_identity(plant.SHA, data, workbook)
+    assert before.evaluation_code_version == "3"
+    assert before.search_id != now.search_id
