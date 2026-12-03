@@ -222,6 +222,12 @@ class Folded:
     build: Any
     folded: tuple[str, ...] = ()
     stops: tuple[FoldStop, ...] = ()
+    rule: Mapping[str, Any] | None = None  # the fold's rule (B-S1's ``RULE``), when it names one
+
+
+DETECTION_RULE = {"id": "detection_only", "version": None}
+"""The rule of the fallback before B-S1's fold is in the checkout: today's detection, which
+folds nothing and stops on each return it finds."""
 
 
 @dataclass(frozen=True)
@@ -324,7 +330,7 @@ def fold_from_spec_loop(
 
         def fold(unit_view, topology, build, answers=None):
             sheet = answer_sheet(answers) if answer_sheet is not None and answers is not None else None
-            return folded_from(function(unit_view, topology, build, sheet=sheet))
+            return folded_from(function(unit_view, topology, build, sheet=sheet), rule=getattr(module, "RULE", None))
 
         return fold
     detect = getattr(d0_driver, "reflux_returns", None)
@@ -339,7 +345,7 @@ def _field(value: Any, key: str, default: Any = None) -> Any:
     return getattr(value, key, default)
 
 
-def folded_from(result: Any) -> Folded:
+def folded_from(result: Any, rule: Mapping[str, Any] | None = None) -> Folded:
     """B-S1's ``FoldResult`` as the stage reads it: ``unit_view``, ``topology`` and ``build``
     (the three folded), ``folds`` (each with its ``returned`` stream) and ``not_folded``
     (each with its stop's ``code``, its ``reason``, ``column``, ``returned`` and one
@@ -363,6 +369,7 @@ def folded_from(result: Any) -> Folded:
         build=_field(result, "build"),
         folded=folded,
         stops=stops,
+        rule=dict(rule) if isinstance(rule, Mapping) else None,
     )
 
 
@@ -391,7 +398,7 @@ def detection_only(found: Sequence[Any], unit_view: Mapping[str, Any], topology:
                 ),
             )
         )
-    return Folded(unit_view=unit_view, topology=topology, build=build, stops=tuple(stops))
+    return Folded(unit_view=unit_view, topology=topology, build=build, stops=tuple(stops), rule=DETECTION_RULE)
 
 
 # -- the user sheet ----------------------------------------------------------------------
@@ -569,6 +576,8 @@ class ForkRecord:
     hashes: Mapping[str, str | None]
     folded: tuple[str, ...] = ()  # the returned streams that the fold removed
     fold_stops: tuple[FoldStop, ...] = ()  # the returns that the fold reports and does not fold
+    fold_ran: bool = False  # the record was read through the seam's fold function
+    fold_rule: Mapping[str, Any] | None = None  # that function's rule, when it names one
 
     def inlets(self, unit: str) -> list[str]:
         return [s.id for s in self.graph.streams.values() if s.to_unit == unit]
@@ -613,11 +622,13 @@ def load_fork_record(run_folder: Path, seam: Seam, answers: Mapping[str, Any] | 
         raise BasisInputError(f"the build script cannot be read: {_short(error)}") from error
     folded_streams: tuple[str, ...] = ()
     fold_stops: tuple[FoldStop, ...] = ()
+    fold_ran, fold_rule = False, None
     if seam.fold is not None:
         try:
             folded = seam.fold(unit_view, topology, build, answers)
         except Exception as error:  # the fold cannot read this record: the input is refused
             raise BasisInputError(f"the fold of the fork record: {_short(error)}") from error
+        fold_ran, fold_rule = True, getattr(folded, "rule", None)
         fold_stops = tuple(folded.stops)
         if not fold_stops:  # with a stop the record stays as read; the stage stops before any call
             unit_view, topology, build = folded.unit_view, folded.topology, folded.build
@@ -646,8 +657,40 @@ def load_fork_record(run_folder: Path, seam: Seam, answers: Mapping[str, Any] | 
         "build_script": _sha256_file(script),
     }
     return ForkRecord(
-        graph, types, built_names, cycles, build, hashes, folded=folded_streams, fold_stops=fold_stops
+        graph,
+        types,
+        built_names,
+        cycles,
+        build,
+        hashes,
+        folded=folded_streams,
+        fold_stops=fold_stops,
+        fold_ran=fold_ran,
+        fold_rule=fold_rule,
     )
+
+
+def fold_entry(record: ForkRecord) -> dict[str, Any]:
+    """The stage's top-level ``fold`` entry, outside ``block`` (the outside review's R42,
+    ruled by the advising session on 2 Dec, about 23:58): whether the fork record was read
+    through the seam's fold function, by which rule, the returned streams that it removed
+    and the stops that it reported. ``result`` says it in words: ``folded``, ``stopped``,
+    ``no return found``, or ``not run`` (the seam holds no fold function)."""
+    if not record.fold_ran:
+        result = "not run"
+    elif record.fold_stops:
+        result = "stopped"
+    elif record.folded:
+        result = "folded"
+    else:
+        result = "no return found"
+    return {
+        "ran": record.fold_ran,
+        "rule": dict(record.fold_rule) if record.fold_rule is not None else None,
+        "returned": list(record.folded),
+        "stops": [stop.name for stop in record.fold_stops],
+        "result": result,
+    }
 
 
 # -- what the sheet answers, and what the agent is asked ---------------------------------
@@ -1411,6 +1454,7 @@ def check_answer(
             "choices": choices,
             "call_id": None,
             "inputs": dict(plan.inputs),
+            "fold": fold_entry(record),
         },
         [],
     )
@@ -1493,6 +1537,7 @@ def _questions_file(
     call_id: str | None = None,
     fallback_reason: str | None = None,
     problems: Sequence[str] = (),
+    fold: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     return {
         "format": QUESTIONS_FORMAT,
@@ -1505,6 +1550,7 @@ def _questions_file(
         "problems": list(problems),
         "questions": questions,
         "inputs": dict(inputs),
+        "fold": dict(fold) if fold is not None else None,
     }
 
 
@@ -1554,6 +1600,7 @@ def run_basis(
     sheet = load_sheet(answers_path, reactions_path)
     record = load_fork_record(folder, seam, sheet.answers)
     inputs = _inputs(sheet, record)
+    fold = fold_entry(record)
 
     if record.fold_stops:  # amendment 20, 20.2.2, point 11: a return that the fold does not fold
         first = record.fold_stops[0]
@@ -1563,6 +1610,7 @@ def run_basis(
             message="; ".join(stop.message for stop in record.fold_stops),
             questions=[dict(q) for stop in record.fold_stops for q in stop.questions],
             inputs=inputs,
+            fold=fold,
         )
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
@@ -1589,6 +1637,7 @@ def run_basis(
                 }
             ],
             inputs=inputs,
+            fold=fold,
         )
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
@@ -1613,6 +1662,7 @@ def run_basis(
                 }
             ],
             inputs=inputs,
+            fold=fold,
         )
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
@@ -1640,6 +1690,7 @@ def run_basis(
                 for unit in loops
             ],
             inputs=inputs,
+            fold=fold,
         )
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
@@ -1655,6 +1706,7 @@ def run_basis(
             message=stop.message,
             questions=stop.questions,
             inputs=inputs,
+            fold=fold,
         )
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
@@ -1693,6 +1745,7 @@ def run_basis(
             ),
             questions=open_questions(plan),
             inputs=inputs,
+            fold=fold,
             call_id=outcome.call_id,
             fallback_reason=outcome.fallback_reason,
             problems=last,
@@ -1708,6 +1761,7 @@ def run_basis(
             message=outcome.value.message,
             questions=[dict(q) for q in outcome.value.questions],
             inputs=inputs,
+            fold=fold,
             call_id=outcome.call_id,
             problems=outcome.value.problems,
         )

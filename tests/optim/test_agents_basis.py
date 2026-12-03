@@ -299,7 +299,9 @@ def test_accepted_on_try_one_writes_the_block_of_structure_4_3(tmp_path):
     assert result.exit_code == 0 and result.stop is None
     assert result.path == folder / "basis" / result.run_id / "basis_block.json"
     block = json.loads(result.path.read_text(encoding="utf-8"))
-    assert set(block) == {"format", "package", "block", "required", "columns", "choices", "call_id", "inputs"}
+    assert set(block) == {"format", "package", "block", "required", "columns", "choices", "call_id", "inputs", "fold"}
+    # the stand-in seam holds no fold function: the record says so (R42)
+    assert block["fold"] == {"ran": False, "rule": None, "returned": [], "stops": [], "result": "not run"}
     assert block["format"] == "s2s-basis-block-1"
     assert block["package"] == block["block"]["property_package"]["to"] == "Package-X"
     inner = block["block"]
@@ -674,6 +676,48 @@ def test_a_fold_that_finds_no_return_changes_nothing(tmp_path):
     assert (a["block"], a["required"], a["columns"], a["inputs"]) == (b["block"], b["required"], b["columns"], b["inputs"])
 
 
+# -- every record of the stage says whether the fold ran (R42 (a); the advising session, 2 Dec, about 23:58)
+
+
+def test_every_record_of_the_stage_says_whether_the_fold_ran_and_what_it_did(tmp_path):
+    def nothing(unit_view, topology, build, answers=None):
+        return ba.Folded(unit_view=unit_view, topology=topology, build=build, rule={"id": "made_up", "version": 3})
+
+    def reports(unit_view, topology, build, answers=None):
+        stop = ba.FoldStop("drawn_boilup_return", "a made-up return the fold does not fold", ({"id": "q"},))
+        return ba.Folded(unit_view=unit_view, topology=topology, build=build, stops=(stop,))
+
+    no_return = dataclasses.replace(standin_seam()[0], fold=nothing)
+    _, _, found_none = run(tmp_path / "none", GOOD, seam=no_return)
+    _, _, folded = run(tmp_path / "folded", GOOD, units=RETURN_UNITS, streams=RETURN_STREAMS, seam=return_seam(fold_away("S55")))
+    _, _, stopped = run(tmp_path / "stopped", GOOD, units=RETURN_UNITS, streams=RETURN_STREAMS, seam=return_seam(reports))
+    entries = [json.loads(r.path.read_text(encoding="utf-8"))["fold"] for r in (found_none, folded, stopped)]
+    assert [r.exit_code for r in (found_none, folded, stopped)] == [0, 0, 6]
+    assert entries[0] == {
+        "ran": True, "rule": {"id": "made_up", "version": 3}, "returned": [], "stops": [], "result": "no return found"
+    }
+    assert entries[1] == {"ran": True, "rule": None, "returned": ["S55"], "stops": [], "result": "folded"}
+    assert entries[2] == {"ran": True, "rule": None, "returned": [], "stops": ["drawn_boilup_return"], "result": "stopped"}
+    # a stop before the call that is not the fold's carries the entry too
+    units = [*UNITS, ("CO2", "Second Still", "distillation")]
+    _, _, two_columns = run(tmp_path / "two", units=units, seam=standin_seam(units)[0])
+    assert json.loads(two_columns.path.read_text(encoding="utf-8"))["fold"]["result"] == "not run"
+
+
+def test_the_seam_passes_the_rule_of_b_s1s_fold_and_the_detection_names_its_own(monkeypatch):
+    view, topo, build = {"units_unit_view": []}, {"units": {}}, object()
+
+    def fold_returns(unit_view, topology, b, *, sheet=None):
+        return SimpleNamespace(unit_view=unit_view, topology=topology, build=b, folds=(), not_folded=())
+
+    module = SimpleNamespace(fold_returns=fold_returns, RULE={"id": "made_up_fold", "version": 7})
+    monkeypatch.setitem(sys.modules, ba.FOLD_MODULE, module)
+    assert ba.fold_from_spec_loop(SimpleNamespace())(view, topo, build).rule == {"id": "made_up_fold", "version": 7}
+    monkeypatch.setitem(sys.modules, ba.FOLD_MODULE, None)
+    detect = ba.fold_from_spec_loop(SimpleNamespace(reflux_returns=lambda b: []))
+    assert detect(view, topo, build).rule == ba.DETECTION_RULE
+
+
 # -- stage basis through load_seam() and B-S1's fold, on a neutral record (R36) ---------------
 #
 # The tests above give the stage a made-up fold. These two give it the chain's own seam,
@@ -714,6 +758,30 @@ NEUTRAL_GOOD = {
     "column": {"unit_id": "Q1", "stages": 20, "stages_basis": "theoretical", "feed_stage": 10, "reason": "about twice the minimum"},
     "add_species": [],
 }
+BOTTOMS_SCRIPT = '''"""A neutral record with a return from the column's bottoms (its helpers left out)."""
+TYPES = {"distillation": ["distillation"], "teeop": ["teeop"]}
+add_unit("Q1", "U1", TYPES["distillation"])
+add_unit("Q2", "U2", TYPES["teeop"])
+add_stream("W1", "N1")
+add_stream("W2", "N2")
+add_stream("W3", "N3")
+add_stream("W4", "N4")
+add_stream("W5", "N5")
+connect("Q2", "W3", "tee_in")
+connect("Q2", "W4", "tee_out")
+connect("Q2", "W5", "tee_out")
+connect_column_feed("Q1", "W1", stage=5)
+connect_column_feed("Q1", "W4", stage=10)
+connect_column_product("Q1", "W2", "distillate")
+connect_column_product("Q1", "W3", "bottoms")
+'''
+BOTTOMS_STREAMS = [  # the bottoms W3 runs into the tee Q2, which returns W4 to the column
+    ("W1", "N1", None, "Q1", "feed"),
+    ("W2", "N2", "Q1", None, "product"),
+    ("W3", "N3", "Q1", "Q2", "intermediate"),
+    ("W4", "N4", "Q2", "Q1", "intermediate"),
+    ("W5", "N5", "Q2", None, "product"),
+]
 ADDED_ON_THE_RETURN = {
     "id": "a1",
     "quantity": "temperature",
@@ -728,14 +796,14 @@ def real_seam() -> ba.Seam:
     return ba.load_seam()
 
 
-def neutral_run(tmp_path, added=()):
-    """The neutral record in a run folder (the fork's script, step 7 and step 9 that agree
+def neutral_run(tmp_path, added=(), *, script=NEUTRAL_SCRIPT, streams=NEUTRAL_STREAMS):
+    """A neutral record in a run folder (the fork's script, step 7 and step 9 that agree
     with it, fork_input.json) and its answer sheet, with ``added`` under
     ``answers_to_questions``."""
     folder = tmp_path / "run"
     (folder / "fork" / "logs").mkdir(parents=True)
     (folder / "fork" / "outputs").mkdir(parents=True)
-    (folder / ba.BUILD_SCRIPT).write_text(NEUTRAL_SCRIPT, encoding="utf-8")
+    (folder / ba.BUILD_SCRIPT).write_text(script, encoding="utf-8")
     view = {
         "units_unit_view": [
             {
@@ -744,12 +812,12 @@ def neutral_run(tmp_path, added=()):
                 "tags": [unit],
                 "streams_in": [
                     {"id": s, "name": n, "role": r, "from_unit": f, "connect_point": "unknown"}
-                    for s, n, f, t, r in NEUTRAL_STREAMS
+                    for s, n, f, t, r in streams
                     if t == unit
                 ],
                 "streams_out": [
                     {"id": s, "name": n, "role": r, "to_unit": t, "connect_point": "unknown"}
-                    for s, n, f, t, r in NEUTRAL_STREAMS
+                    for s, n, f, t, r in streams
                     if f == unit
                 ],
             }
@@ -760,8 +828,8 @@ def neutral_run(tmp_path, added=()):
         "units": {
             unit: {
                 "name": name,
-                "feeds": [n for s, n, f, t, r in NEUTRAL_STREAMS if t == unit],
-                "products": [n for s, n, f, t, r in NEUTRAL_STREAMS if f == unit],
+                "feeds": [n for s, n, f, t, r in streams if t == unit],
+                "products": [n for s, n, f, t, r in streams if f == unit],
             }
             for unit, name in NEUTRAL_UNITS
         },
@@ -805,8 +873,11 @@ def test_stage_basis_through_load_seam_folds_a_neutral_return_and_asks_no_tear(t
     assert "tears" not in sent["json_schema"]["properties"]  # no tear is asked
     assert "tears: not asked; the graph has no cycle" in sent["user_prompt"]
     assert "W4" not in sent["user_prompt"] and "N4" not in sent["user_prompt"]
-    block = json.loads(result.path.read_text(encoding="utf-8"))["block"]
+    written = json.loads(result.path.read_text(encoding="utf-8"))
+    block = written["block"]
     assert block["tears"] == [] and block["substitute_units"] == []
+    rule = pytest.importorskip(REAL_FOLD_MODULE).RULE
+    assert written["fold"] == {"ran": True, "rule": dict(rule), "returned": ["W4"], "stops": [], "result": "folded"}
 
 
 def test_stage_basis_through_load_seam_stops_on_an_added_answer_that_names_the_return(tmp_path):
@@ -820,6 +891,26 @@ def test_stage_basis_through_load_seam_stops_on_an_added_answer_that_names_the_r
     (question,) = record["questions"]
     assert "W4" in json.dumps(question)  # the fold's own question, passed on
     assert not (folder / "basis" / result.run_id / "basis_block.json").exists()
+
+
+def test_stage_basis_and_stage_d0_give_one_stop_name_for_a_neutral_bottoms_return(tmp_path):
+    # R42 (b): one fold function in both stages is the rule, so one record stops both by one name
+    seam = real_seam()
+    from sketch2sim.optim.spec_loop import d0_driver
+    from sketch2sim.optim.spec_loop.answers import AnswerSheet
+
+    folder, sheet = neutral_run(tmp_path, script=BOTTOMS_SCRIPT, streams=BOTTOMS_STREAMS)
+    fake = ScriptedModel(NEUTRAL_GOOD)
+    result = ba.run_basis(folder, sheet, ctx=AgentContext(log_dir=folder / "agents", call=fake), seam=seam)
+    assert result.exit_code == 6 and fake.calls == []
+    build = d0_driver.read_fork_build(folder / ba.BUILD_SCRIPT)
+    view = json.loads((folder / ba.UNIT_VIEW).read_text(encoding="utf-8"))
+    topo = json.loads((folder / ba.TOPOLOGY).read_text(encoding="utf-8"))
+    answers = AnswerSheet(path=sheet, sha256="", data=json.loads(sheet.read_text(encoding="utf-8")))
+    with pytest.raises(d0_driver.D0DriverStop) as stopped:
+        d0_driver.fork_fold(build, answers, view, topo)
+    assert result.stop == stopped.value.code
+    assert result.stop == pytest.importorskip(REAL_FOLD_MODULE).BOILUP_CODE  # the bottoms' own name
 
 
 # -- refused once for each check of STRUCTURE.md 4.3, then accepted --------------------------
