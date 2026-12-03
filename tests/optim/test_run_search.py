@@ -2608,6 +2608,34 @@ def test_an_engine_search_writes_its_backbone_runs_into_search_json(tmp_path, mo
     assert [use[f"backbone run {r['backbone_run']}: calls"] for r in runs] == [r["objective_calls"] for r in runs]
 
 
+def test_the_same_command_on_a_stopped_search_keeps_its_backbone_runs(tmp_path, monkeypatch):
+    """A-S1's review of R41 and backbone_runs (3 Dec, point 1): the same command run again on a
+    search that has stopped (the launcher asks for it after exit 6 before the cold
+    verification, after exit 9, and for A3) does not enter the search: the engine returns its
+    stored stop rule with no event, so search.json keeps the backbone runs that the search
+    wrote, and the use beside limits gives them (R41). Failing first: the rerun wrote [] over
+    them."""
+    real = rs.engine_search
+
+    @functools.wraps(real)  # the launcher reads the engine's keywords from its signature
+    def with_a_run(*args, **kwargs):
+        result = real(*args, **kwargs)
+        result.events.append({"backbone_run": 99, "name": "SYNTHETIC", "objective_calls": 4, "first_unit": [0.5, 0.5]})
+        return result
+
+    monkeypatch.setattr(rs, "engine_search", with_a_run)
+    case = Case(tmp_path, budget=12)
+    assert case.run(arm="engine") == 0, case.output
+    path = case.search_dir() / "search.json"
+    written = json.loads(path.read_text(encoding="utf-8"))[rs.BACKBONE_RUNS_KEY]
+    assert written and written[-1]["backbone_run"] == 99
+    monkeypatch.setattr(rs, "engine_search", real)  # the rerun's engine adds no event
+    assert case.run(arm="engine") == 0, case.output  # the same command on the stopped search
+    assert json.loads(path.read_text(encoding="utf-8"))[rs.BACKBONE_RUNS_KEY] == written
+    use = {e["what"]: e["use"] for e in case.summary()[paper_log.USE_KEY]}
+    assert use["backbone run 99: calls"] == 4
+
+
 def test_use_beside_limits_gives_each_use_beside_its_limit():
     """Amendment 23, 23.8, A-S1, item 5 (R41; Haochen's point 6): the rows of each phase and
     in all beside the solve budget, the minutes beside the deadline, the restarts in all and
