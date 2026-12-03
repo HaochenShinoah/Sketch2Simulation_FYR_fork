@@ -159,6 +159,19 @@ def test_b_no_cs4_token_on_the_code_path() -> None:
     assert hits == []
 
 
+def test_b_no_token_of_p_s1s_list_on_the_code_path_when_the_tree_has_it(monkeypatch) -> None:
+    """Test (b) with P-S1's token list and its own matcher (as in ``test_reaction_step.py``)."""
+    matcher = h.p_s1_matcher(monkeypatch)
+    hits = []
+    for rel in STRICT:
+        for n, line in enumerate((h.ROOT / rel).read_text(encoding="utf-8").splitlines(), 1):
+            hits += [(rel, n, token.line) for token, _, _ in matcher.find(line)]
+    for module in _imported_modules(h.ROOT / STRICT[0]):
+        code = _code_only(module.read_text(encoding="utf-8"))
+        hits += [(str(module.relative_to(h.ROOT)), "code", token.line) for token, _, _ in matcher.find(code)]
+    assert hits == []
+
+
 def test_check_params_names_every_problem() -> None:
     bad = {"estimates": {"LOOP-9": {"T_C": 1.0},
                          "LOOP-1": {"T_C": -300.0, "molar_flow_kgmole_h": -1.0, "composition": {"Comp-A": 0.6, "Comp-Z": 0.3}}},

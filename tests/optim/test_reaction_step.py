@@ -232,6 +232,22 @@ def test_b_no_cs4_token_on_the_code_path() -> None:
     assert hits == []
 
 
+def test_b_no_token_of_p_s1s_list_on_the_code_path_when_the_tree_has_it(monkeypatch) -> None:
+    """Test (b) with P-S1's token list and its own matcher: the three files line by line, comments and docstrings
+    included; every sketch2sim module they import, code only. A hit is named by the token's line in the list, never
+    by its text."""
+    matcher = h.p_s1_matcher(monkeypatch)
+    hits = []
+    for rel in STRICT:
+        for n, line in enumerate((h.ROOT / rel).read_text(encoding="utf-8").splitlines(), 1):
+            hits += [(rel, n, token.line) for token, _, _ in matcher.find(line)]
+    for rel in STRICT[:2]:
+        for module in _imported_modules(h.ROOT / rel):
+            code = _code_only(module.read_text(encoding="utf-8"))
+            hits += [(str(module.relative_to(h.ROOT)), "code", token.line) for token, _, _ in matcher.find(code)]
+    assert hits == []
+
+
 # -- the review of 2 Dec (before the first HYSYS use): the state after an error, the entry checks, the search --------------
 
 
