@@ -72,6 +72,7 @@ sys.path.insert(0, str(HERE))
 
 from turton_a1_openpytea import OPENPYTEA_COMMIT, TURTON_A1  # noqa: E402
 
+from sketch2sim.optim.settings.capex_inputs import GENERIC_SCOPE  # noqa: E402
 from sketch2sim.optim.settings.catalogue import (  # noqa: E402
     CAPEX_TABLES,
     CAPEX_U_UNIT,
@@ -342,7 +343,7 @@ TRAY_NOTE = (
 DRIVE_SOURCE = (
     "Turton et al., 4th ed. (2012), Figure 8.7 (the efficiency of an electric drive against "
     "its shaft power): one DEFAULT value for every drive of the class; the chart's value "
-    "depends on the shaft power"
+    "depends on the shaft power, and a rule by shaft power is proposed for a ruling"
 )
 SIZING = {
     "tray_spacing_m": (
@@ -725,9 +726,12 @@ def _steam(
 
 
 HP_STEAM_LATENT_SOURCE = (
-    "a DEFAULT; the NIST Chemistry WebBook steam table gives 1698.0 kJ/kg at 42.013 "
-    "bar absolute (enthalpies 2799.8 and 1101.8 kJ/kg, read on 2026-12-02)"
+    "NIST Chemistry WebBook, saturation enthalpy difference at 42.013 bar absolute "
+    "(enthalpies 2799.8 and 1101.8 kJ/kg, read on 2026-12-02)"
 )
+"""The HP steam latent heat's source: the steam table's value, 1698.0 kJ/kg, since
+Haochen's word of 3 Dec 2026, about 00:01 (point 9; review R48); the bench build keeps
+the bench's own value and text (tools/bench/cs4_settings_rows.py)."""
 
 CW_HEAT_CAPACITY_SOURCE = (
     "Cooling-water heat capacity in kJ/(kg K): 4.18, the heat capacity of liquid water "
@@ -768,7 +772,7 @@ UTILITIES = [
         "HP Steam",
         254,
         41,
-        1699.3,
+        1698.0,
         HP_STEAM_LATENT_SOURCE,
     ),
     {
@@ -1005,7 +1009,7 @@ CAPEX_PRESSURE = [
     )
 ]
 GENERIC_SIZING = (
-    "generic",
+    GENERIC_SCOPE,
     "gas_gas",
     "overall_heat_transfer_coefficient",
     CAPEX_U_UNIT,
@@ -1119,6 +1123,7 @@ def bench_tables() -> tuple[dict, dict]:
     utilities = [
         {
             **row,
+            "latent_heat_kJ_kg": bench.HP_STEAM_LATENT_HEAT_KJ_KG,
             "source": row["source"].replace(
                 HP_STEAM_LATENT_SOURCE, bench.HP_STEAM_LATENT_SOURCE
             ),

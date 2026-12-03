@@ -397,6 +397,10 @@ MORRIS_R_NOTE = (
     "first cs4 Morris run, which fixes morris_r."
 )
 HP_STEAM_LATENT_SOURCE = "Turton et al., 4th ed. (2012), Example 8.9(a), E-101"
+HP_STEAM_LATENT_HEAT_KJ_KG = 1699.3
+"""The bench's HP steam latent heat (kJ/kg; its source above). The general template takes
+the steam table's 1698.0 kJ/kg since Haochen's word of 3 Dec 2026, about 00:01 (point 9;
+review R48); the bench workbook keeps this value."""
 CW_HEAT_CAPACITY_SOURCE = (
     "Cooling-water heat capacity in kJ/(kg K) follows Turton et al., "
     "4th ed. (2012), Example 8.9(b)."

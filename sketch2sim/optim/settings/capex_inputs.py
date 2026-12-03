@@ -24,10 +24,13 @@ from sketch2sim.optim.settings.errors import Problem
 
 HEAT_TRANSFER = "overall_heat_transfer_coefficient"
 WORKING_FILL = "working_fill_fraction"
+GENERIC_SCOPE = "generic"
+"""The scope of a general row of the scoped CapEx tables: the value that the shipped
+template's rows carry (review R50: A-S1's ``record_check`` reads it from here)."""
 # A populated assignment must keep its supported kind of evidence and any
 # required F. An explicitly unresolved row may withhold a value in any study.
 SIZING_BASIS = {
-    ("generic", "gas_gas", HEAT_TRANSFER): ("generic_preliminary", None),
+    (GENERIC_SCOPE, "gas_gas", HEAT_TRANSFER): ("generic_preliminary", None),
 }
 SIZING_SERVICES = {key[:2] for key in SIZING_BASIS}
 
@@ -250,7 +253,7 @@ def _check_sizing(row, where):
             )
         )
     if basis == "generic_preliminary" and (
-        scope != "generic" or quantity != HEAT_TRANSFER
+        scope != GENERIC_SCOPE or quantity != HEAT_TRANSFER
     ):
         problems.append(
             Problem(

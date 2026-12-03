@@ -17,7 +17,10 @@ the general template lacks, copied whole, except the scoped CapEx rows of a stud
 ``generic``), which the screening estimate never reads, so that the evaluation shows
 they are not needed. A wide row that both workbooks hold must have equal values in
 every column but the texts of ``TEXT_COLUMNS`` (the general template words its texts
-without the case); else the tool stops. It prints what it copied and what it left out.
+without the case); else the tool stops, except where a ruling changed a value of the
+general template while the bench keeps its own (``RULED_DIFFERENCES``): then the case's
+row is copied whole and the log names the ruling. It prints what it copied and what it
+left out.
 Exit 0 written; 2 refused.
 """
 
@@ -48,6 +51,16 @@ LONG_CATALOGUE_COLUMNS = ("category", "required")
 """The columns of a long row that the catalogue fixes: a difference is refused."""
 LONG_COPIED_COLUMNS = (*LONG_VALUE_COLUMNS, "source", "source_year", "note")
 SCOPED = ("tbl_capex_items", "tbl_capex_sizing")
+RULED_DIFFERENCES = {
+    ("tbl_utilities", ("HP Steam",), "latent_heat_kJ_kg"): (
+        "the general template takes the steam table's value by Haochen's word of "
+        "3 Dec 2026, about 00:01 (point 9); the case keeps its own"
+    ),
+}
+"""A value of a shared wide row that a ruling changed in the general template while the
+bench workbook keeps its own: when a shared row differs only in such values, the case's
+row is copied whole over the general row, and the log names the ruling. Any other
+difference of a shared wide row is still refused."""
 
 
 class Refused(Exception):
@@ -134,12 +147,20 @@ def make(general: Path, case: Path, out: Path) -> list[str]:
                 continue
             for key, (_, values) in theirs.items():
                 if key in mine:
-                    _, have = mine[key]
+                    row, have = mine[key]
                     differ = sorted(
                         c
                         for c in values
                         if c not in TEXT_COLUMNS and values.get(c) != have.get(c)
                     )
+                    ruled = [c for c in differ if (spec.name, key, c) in RULED_DIFFERENCES]
+                    if differ and ruled == differ:
+                        ws, _, _, headers = _frame(wb, spec.name)
+                        for name, col in headers.items():
+                            ws.cell(row, col).value = values.get(name)
+                        why = "; ".join(RULED_DIFFERENCES[(spec.name, key, c)] for c in ruled)
+                        log.append(f"copied {spec.name} {key} over the general row ({why})")
+                        continue
                     if differ:
                         raise Refused(f"{spec.name} {key}: the values {differ} differ")
                     continue
