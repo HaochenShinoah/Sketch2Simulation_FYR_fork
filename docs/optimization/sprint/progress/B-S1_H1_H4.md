@@ -24,7 +24,7 @@ Answered earlier: B-S1 answered H5's four points yes (row H5 lists them). H4's t
 - From 6fb0890, the records name `<Member>.SetValue` and `ComponentMolarFraction.SetValues`, access `call`. The registry verifies these.
 - The test `test_the_real_seed_under_the_callers_hold_writes_through_verified_members` shows this on an integrated tree. It passes with 0172814 and fails with a411009.
 
-## State (10:26 UTC, Thu 3 Dec)
+## State (10:27 UTC, Thu 3 Dec)
 
 - H1: done (row H1, `77a371f`).
 - H4: done (row H4, `b66c31b`). Both of its questions are answered (B-S1's `aaba2ea`; section "Questions for B-S1").
@@ -37,6 +37,7 @@ Answered earlier: B-S1 answered H5's four points yes (row H5 lists them). H4's t
 - Amendments 21, 21A, 21B, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40 and 41: read at the head of `sprint/dec7` as each came (`cbbfdaa`, `987666a`, `ea83504`, `5a671df`, `10beff7` (the head that held 24, which `d28e8b4` wrote), `17245ba`, `aa07184` (the head that held 26, which `daa0637` wrote), `d066f1d`, `7e3878b`, `ab80398`, `4c786fb`, `4177a04`, `94b212d`, `166c0fa`, `1d13753`, `f172760`, `a668338`, which held 36 and 37, `7035057`, `3ecf4b7`, `d1715cc`, then `1cfab82`).
 - Timer (Haochen's message of about 02:35 UTC, item 2): at minutes 13 and 43 of each hour, for as long as this session runs, and at each step boundary: `git fetch`, then the end of `AMENDMENTS.md` on `origin/sprint/dec7`.
 - Tests: no pytest on machine B while any file `logs\notes_B\HYSYS_IN_USE_*.md` exists (B-S1's rule 9, since its message of 2 Dec, 23:25 UTC: amendment 22, 22.7, item 1, applied to machine B). A commit made while a marker stands stays local; its tests run once the marker is gone, and then it is pushed. None stood at any pytest run of row 24.2-8 (03:07 to 03:12 UTC). Beyond the markers: while a rehearsal of B-S1's runs on machine B (two commands, with a few seconds between them when no marker stands), from B-S1's message at its start until its line that it has ended, no pytest at all on machine B (B-S1's messages of 08:22 and 09:18 UTC). P5-2 ran from 09:12 to 09:18:10 UTC. P5-3 ran from `9c49c86` from 10:22 to 10:25:37 UTC (B-S1's messages of 10:22 and about 10:26). The next such hold is for B-S1's rerun from the gate build (about 18:10), on B-S1's message before it.
+- Pushes: the sessions of this folder share one local branch, so a push sends every local commit under this session's own. Before each push this session lists the commits between `origin/sprint/b-s1-spec-loop` and HEAD. It pushes only when each of them is its own or another session's note. A code commit of another session's that is still local (one made while a marker stood, or one held back until the build of Thu 20:00 is made, 34.2, item 7) is left for its owner to push, and this session's note waits with it. At 10:26:41 UTC this session's push of `3e012b5` also sent the third session's note commit `da540e9` (10:26:37, its own note only).
 - Next action: none. Task 26.8-7 is done (row 26.8-7). A new task starts only when B-S1 gives one. The timer goes on.
 - Waits on: nobody.
 
