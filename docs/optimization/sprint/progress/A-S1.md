@@ -24,7 +24,7 @@
 
 **HYSYS IN USE BY A-S1 SINCE 17:48:56 (2 Dec): row F1-2, the fresh bench search with the plateau rule switched off** (agents off, `--verify-front`, `--optimizer stopping.hv_window=1000`; marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`; wall deadline 21:48:58, then F1's re-solves; own HYSYS PID 57256; from `C:\work\wt_a_runs` at f72b66e, which nobody moves while it runs). While it holds HYSYS, no full suite runs on machine A (amendment 13, 13.3, point 4), and A-S1 runs no test file at all there. Row F1-1 ENDED at 17:46:26 with exit 5 (G1's restart limit at Morris row 24; "Tries", F1-1); the slot was free from 17:46:26 to 17:48:56. Earlier, kept: HYSYS in use by A-S1 from 17:15:41 (row F1-1, from `C:\work\wt_a_runs` at bc1d5d7). Earlier, kept: **HYSYS slot free since 16:47:57** (2 Dec: the rerun of the bench test of P10, row P10-2 under "HYSYS runs", PASSED and ended at 16:47:57; each of its four HYSYS sessions ended its own HYSYS and removed the marker; only 16716 and 24848 listed after). `C:\work\wt_a_runs` stays detached at bc1d5d7 (switched there by A-S1 at 16:43:45 from 0172814, with no run in it and no marker; `git status` clean). A-S1's next HYSYS is the fresh bench search (RESUME step 3b), which starts only once R-S1's note says that its d0 part test has ended or does not run now. Earlier, kept: the slot was free from 16:09 (P10-1 ended at 16:09:29); `C:\work\wt_a_runs` was switched by A-S1 at 16:05 from dec296a to 0172814.
 
-## Proposal 2, way (a): built locally, not pushed, ready for A-S3's review (Haochen's word in the advising session's message of about 15:52, with its corrections of about 16:30; built 3 Dec, 15:55 to 16:50:21 by the clock; tests on exports of the build 2ee713c, no HYSYS)
+## Proposal 2, way (a): built locally, not pushed; A-S3's review: no blocker, its two nits fixed (Haochen's word in the advising session's message of about 15:52, with its corrections of about 16:30; built 3 Dec, 15:55 to 16:50:21, the nits fixed 17:36:32 to 17:37:37 by the clock; tests on exports of the build 2ee713c, no HYSYS)
 
 **THE WORD (amendment 45 will carry it): proposal 2 goes, way (a) of 29.7, item 5.**
 - Proposal 2 takes no line out of `pareto_run.py` or `nominal_report.py` and changes none there. Guard (ii) of 38.2, an additive change of `pareto_run.py`, stands as its own commit.
@@ -148,10 +148,37 @@
 - `A-S1_p2_way_a.patch`: `git format-patch` of 4340473..81d3226, 13 commits (proposal 1's 2, the guards' 5, proposal 2's 6). It applies onto 4340473 and onto this note's head, checked in a scratch index.
 - `A-S1_p2_way_a_review.md`: what changes, the bench module's change, A-S1's review and its fixes, the points for A-S3, and both rounds.
 
+**IN THE REPOSITORY FOR A-S3 (c1147bc, pushed at 17:22:35 by the clock; the advising session's message of about 17:20).** A-S3 reads no file in the notes folder, so the review file is now `docs/optimization/sprint/progress/A-S1_p2_way_a_review.md` on this branch. Both round logs are beside it, `A-S1_p2_round1_log.json` and `A-S1_p2_round1b_log.json`, with the scratch folder of the exports written `<scratch>`. A-S3 reads the commits on the local branch, so the patch file is not needed. A-S3 was told the commit in one line.
+
+**A-S3'S REVIEW: NO BLOCKER, NO SHOULD-FIX, TWO OPTIONAL NITS; A-S1 TAKES BOTH.** The record is `docs/optimization/sprint/progress/A-S3_p2_way_a_review.md` at 39cb5fb, the head of `origin/sprint/a-s3-correction`, written 17:15 to about 17:30. Its line came in at about 17:30 and the record was read at 17:31 by the clock.
+- The advising session's five points hold:
+  - (1) No line of `pareto_run.py` or `nominal_report.py` is taken out or changed. `git diff 6f18e4e 81d3226` prints nothing for them, and over the 13 commits `pareto_run.py` gains only guard (ii)'s 8 lines, in their own commit.
+  - (2) The four names are copied, not moved. A-S3's own `ast` comparison finds 62 of the 63 names equal; the 63rd, F1, is cut where this note says. Its 10 mutations of copies and originals each give the expected result in A-S1's `ast` tests.
+  - (3) The bench module. Through A-S1's stand-in driver, a bench run before and after gives the same search and the same five report files once run ids, hashes and times are replaced. A-S3 takes the one changed line in `main()` as inside the condition and asks for no change; a reading to the letter is for the advising session to rule.
+  - (4) P-S1's audit on A-S3's own export of the tip gives 0 hits and 119 modules, A-S1's numbers. Its own reach check from the launcher reaches no bench module.
+  - (5) The hook's refusal at step 1 and the no-outcome failure at step 9 are right.
+- The test files on A-S3's tip tree, each alone, all passed (17:19:28 to 17:26:03): `test_chain_report.py` 4, `test_run_search_strict.py` 7, `test_a4_correction.py` 172, `test_pareto_run.py` 24, `test_run_search.py` 132.
+- Nit 1: a hook that can be called but does not take step 9's call, for example one without `bench_report`, passes step 1. It fails only at step 9, after the whole search, with a `TypeError`: exit 5, not F1's exit 9. A-S3 suggests binding the hook's signature to step 9's call at step 1.
+- Nit 2: the second test of `test_chain_report.py` subtracts every builtin name. So a binding at an original's top that shadows a builtin used by a copy, such as a later `from math import pow`, would be held by neither the second test nor the third. There is none today. A-S3 suggests subtracting a builtin only where the original module does not bind the name.
+
+**THE FIXES OF A-S3'S NITS: three more local commits on `sprint/a-s1-p2-local`, 17:36:32 to 17:37:37 by the clock.**
+- fe4dbef, the tests, failing first:
+  - nit 1 (`test_run_search.py`): three hooks that can be called but cannot take step 9's call are refused at step 1 like None (exit 2, no session, no run folder), at the engine arm, the random arm and in a dry run. They are one without `bench_report` (with and without `--verify-front`), one without the evaluator (with `--verify-front`), and `print`. A hook that lacks only the evaluator runs without `--verify-front` to exit 0;
+  - nit 2 (`test_chain_report.py`): the second test's check moves, unchanged, into `_unknown_uses`. A new test on two written files holds that a builtin's name bound at an original's top (an import, also inside a `try`) is not a builtin for its copy, while a name bound inside a function stays local.
+- e97f98d, the launcher (nit 1):
+  - `_takes_step_9s_call` binds the hook's signature to step 9's call, `(search_dir, run_id=..., evaluator=..., bench_report=True)`, with the evaluator only with `--verify-front`, as step 9 calls it;
+  - step 1 refuses, with `BENCH_HOOK_REFUSAL` (its text unchanged), a hook that cannot be called, whose signature cannot be read, or that does not take the call;
+  - `pareto_run.finish_nominal_search` takes both forms.
+- bf3cfee, the test helper (nit 2):
+  - `_top_bound` reads the names a module binds at its top, also inside an `if`, a `try`, a `with` or a loop there, but not inside a function, a class or a comprehension, plus the names of a `global` statement;
+  - a builtin's name is subtracted only where the copy's original leaves it unbound;
+  - neither original nor the chain module binds a builtin's name at its top today. Checked at 17:37 in this worktree by calling the second test and the new one directly, without pytest.
+- Checked before the round: no existing test hands over a hook that the new check refuses. The fakes in `test_run_search.py` take any arguments, and the two tests that hand `finish(...)` or `print` replace the launcher's `run` or `main`, so step 1 is never reached.
+
+**TEST ROUND 2: RUNNING from about 17:40 by the clock, before the seat goes to the advising session.** The 17:14 message allows it once A-S3's review and the fixes are done, and the advising session was told first. The trees are as in rounds 1 and 1b; the script is `A-S1_p2_round2.py` in the notes folder. No step starts at or after 18:04 or while a marker stands, and every step ends by 18:08. The results follow here.
+
 **NEXT.**
-- One line to the advising session, which passes it to A-S3 for its review in the night.
-- Round 2 follows A-S3's review, and needs the seat after the smoke.
-- After the line that the build of Thu 20:00 is made: cherry-pick onto this branch, after proposal 1 and the guards. Push by Fri 10:00 for the build of Fri 12:00 if complete, else by Fri 15:45.
+- After the line that the build of Thu 20:00 is made: cherry-pick onto this branch, after proposal 1 and the guards, proposal 2's nine commits. Push by Fri 10:00 for the build of Fri 12:00 if complete, else by Fri 15:45.
 
 ## Proposal 2: how long ways (a) and (b) take, and by when Haochen's word is needed for the build of Fri 18:00 (amendment 41, 41.3, item 4; 3 Dec, 10:23 to 10:32 by the clock; read only, nothing of proposal 2 built)
 
@@ -870,6 +897,21 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
+**RESUME (3 Dec, about 17:42 by the clock; read this first, then the block of 17:12 below, which still holds where this one says nothing).**
+
+- A-S3'S REVIEW OF PROPOSAL 2 came in at about 17:30: no blocker, no should-fix, two optional nits. Both are fixed on `sprint/a-s1-p2-local` (section "Proposal 2, way (a)" at the top):
+  - fe4dbef, the tests, failing first;
+  - e97f98d, nit 1;
+  - bf3cfee, nit 2.
+- The local branch holds 16 commits over 4340473: proposal 1's 2, the guards' 5 and proposal 2's 9, tip bf3cfee. Nothing of it is pushed.
+- TEST ROUND 2 runs from about 17:40, before 18:05, as the advising session's message of 17:14 allows; the advising session was told first. Its results follow in the section at the top.
+- NEXT, in this order:
+  - (1) After round 2: its results in this note, then one line to A-S3 with the three commits for its re-read, as for the guards' nits.
+  - (2) No pytest from 18:05. The advising session's suite run holds the seat from 18:11 to about 18:55; then the markers of the reruns and of the smoke stand.
+  - (3) Tonight: item (4) of the block of 17:12, unchanged.
+  - (4) After the line that the build of Thu 20:00 is made: cherry-pick proposal 1, the guards and proposal 2 onto this branch, and push them by FRI 10:00 for the build of Fri 12:00, else by Fri 15:45. A part of round 2 that does not run before 18:05 runs after the smoke.
+  - (5) Point 16: no code before Haochen's word on `ACCEPTANCE.md`.
+
 **RESUME (3 Dec, about 17:12 by the clock; read this first, then the block of 12:20 below, which still holds where this one says nothing).**
 
 - SINCE 15:52: Haochen's word on proposal 2, way (a), with the advising session's corrections of about 16:30. These, amendments 43 and 44, and the messages are under "Decisions received".
@@ -1241,6 +1283,11 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of about 17:20 (read before 17:21:25 by the clock).**
+- A-S3 reads no file in the group's notes folder (its reading of `RULES.md`, section 3, rule 15). It reads proposal 2 from the shared repository, `git diff 6f18e4e 81d3226` on A-S1's local branch `sprint/a-s1-p2-local`, and this note.
+- A-S1 commits its review file as `docs/optimization/sprint/progress/A-S1_p2_way_a_review.md` on this branch and pushes it, as a note file inside notes only. The two round logs go beside it if they are small and hold no path outside the repository. Then A-S1 tells A-S3 the commit in one line. The patch file is not needed there.
+- Done: c1147bc, pushed at 17:22:35 by the clock, with the logs' scratch paths written `<scratch>`; A-S3 told in one line.
 
 **The advising session's message of 17:14 (read at about 17:15).**
 - It found the review files of proposal 2 not in `logs\notes_A`. A-S1 answered with their full paths in the shared notes folder, outside the repository (section "Proposal 2, way (a)" at the top), and the advising session passes the line to A-S3, which is free until the word of about 19:00.
