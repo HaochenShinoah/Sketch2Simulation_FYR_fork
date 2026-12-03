@@ -365,7 +365,11 @@ def test_without_c_rs_wrapper_web_is_refused(setup, monkeypatch):
     tmp_path, hooks, world, folder, marker, argv = setup
     part = _case_part(tmp_path)
     hooks.web_wrapper = None
+    # the import fails on any tree: None in sys.modules, and no attribute of the
+    # package, which an earlier import of the wrapper (another test file's) sets and
+    # which ``from .. import web_wrapper`` takes first
     monkeypatch.setitem(sys.modules, WRAPPER, None)
+    monkeypatch.delattr(sys.modules["sketch2sim.optim"], "web_wrapper", raising=False)
     flags = ["--agents", "on", "--web", "--web-block-case", str(part)]
 
     code = command.main([*argv, "--stage", "loop", *flags], hooks=hooks)
