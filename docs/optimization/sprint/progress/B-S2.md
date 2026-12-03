@@ -1,5 +1,10 @@
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Thu 3 Dec, about 20:05 UTC: the advising session's line has come: the build of Thu 20:00 is made (d9b1d79; amendment 49 at 0afa794). For B-S2 one condition is left: 6c86dca is pushed after a green pytest run, which waits for the end of A-S1's smoke (it runs since 19:30:10, 49.4)** (49.2, item 5; 49.6, item 4).
+- **At the push, one line names the pushed commit**, for machine C's reviewer, who audits A3's user message at that commit (49.6, item 3). The line stands at the top of this note and at the top of section "A3's format 2 as built", where it now reads "not pushed yet".
+- **Friday's live check of A3 follows that audit.**
+- Amendment 49 is read. Beyond 49.2, item 5, and 49.6 it asks nothing of B-S2. 49.1 lists cc5203b among the build's nine merges, and 49.3, item 4, lists B-S2's three folders of NG1 (c).
+
 **Thu 3 Dec, about 19:50 UTC: A-S3's verdict on 6c86dca is NO BLOCKER, with no should-fix and two remarks that need no action** (A-S3's message of about 19:48; record `progress/A-S3_a3_format2_review.md` at e960cee, on `origin/sprint/a-s3-correction`).
 - **Its point (6) is B-S2's answer:** the text given to A3's model changed (the user message only), so the prompt audit on machine C is owed after the push. The check's code and `record_check.py` did not change, and `recheck` reads the stored record's format.
 - **Its blob hashes** of the three files equal 6c86dca's (checked at 19:49). The pushed commit counts as the reviewed one when its three files have them.
@@ -127,6 +132,8 @@ Section "Questions for Haochen".
 
 ## A3's format 2 as built (6c86dca, held locally; Thu 3 Dec, 19:10 to 19:29 UTC)
 
+**The pushed commit, for the prompt audit on machine C (amendment 49, 49.6, item 3): not pushed yet.** It is pushed after a green pytest run (49.2, item 5), and this line then names it.
+
 **For A-S3's review (the advising session's message of about 19:32, item 1): the text given to A3's model changed; the allowed-cells check and the judge did not.** Changed: for format-2 tables, the user-message template's flags line and two new lines (word for word as section 3 of "Both additions to A3's tables: the exact changes" gives them), so the prompt audit is owed for them; `SYSTEM_PROMPT` stays. Unchanged: `check_answer`, `text_problems` and `record_check.py`; the check admits the new cells' values only because it takes every cell, and `recheck`, which the judge calls, now builds the tables of the stored record's format.
 
 **Where it is.**
@@ -216,7 +223,7 @@ Section "Questions for Haochen".
    - `a3_tradeoff.py`: e05b0a8ddb4588e9bb6a613db5e1336c4030a271;
    - `test_agents_a3.py`: 9a7520dfb5be4e5e66a19ed6c376fc02a2939d6a;
    - `b_s2_helpers.py`: 5b81844874d661d3b86d1e6c93bfc5149f9e2ce6.
-4. **Friday's live check** of A3 on format 2, on the advising session's word: from the build that holds it, into `b-s2_a3_3`, with a dry run first. It is 1 of the 24 calls, so 10 are used.
+4. **Friday's live check** of A3 on format 2, on the advising session's word, after machine C's prompt audit of the pushed commit (49.6, item 3): from the build that holds it, into `b-s2_a3_3`, with a dry run first. It is 1 of the 24 calls, so 10 are used.
 
 ## Both additions to A3's tables: the exact changes, written before the build (Haochen's word "Both", about 18:17)
 
@@ -733,12 +740,13 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   - The steps: the pin of format 1 from today's code; the tests, failing first; the code; pytest when the advising session says that no marker stands; the D1-2 check and the recheck of tonight's and Wednesday's stored answers; one line to the advising session, which names the reviewer.
     - **Done:** the pin, the tests, the code, the D1-2 check and the recheck. The failing-first check and the tests were run by a plain script, not by pytest.
     - **Owed:** pytest and the push. The review is done: A-S3, NO BLOCKER (e960cee).
-  - The commits are held until the advising session's line that the build of Thu 20:00 is made, and pushed by Fri 4 Dec, 10:00 (15:45 at the latest).
+  - The commits are held until the advising session's line that the build of Thu 20:00 is made, and pushed by Fri 4 Dec, 10:00 (15:45 at the latest). **The line came at 20:01** (d9b1d79; amendment 49, 49.2, item 5).
     - **After that line, push only when A-S3's verdict (due Fri 09:00) has no blocker and pytest has run green** (the message of about 19:32, item 3). **The verdict came at about 19:48: NO BLOCKER.** What is left is green pytest.
     - At the push, `git rev-parse HEAD:<path>` must give the blob hashes of A-S3's review (section "A3's format 2 as built", Owed, item 3).
     - **How:** the three files lie uncommitted in this folder, equal to 6c86dca's. On `sprint/b-s2-agents`, add them by path and commit. `git diff --quiet 6c86dca HEAD -- sketch2sim/optim/agents/a3_tradeoff.py tests/optim/test_agents_a3.py tests/optim/b_s2_helpers.py` must hold. Then push.
     - Until then, a note commit adds only this note (by path), so the code stays out of every push.
-  - Then, on the advising session's word on Friday, the live check of A3 on the new tables, from the build that holds them: 1 of the 24 (10 used).
+    - **Right after the push,** name the pushed commit in one clear line: at the top of this note, and in the line "The pushed commit, for the prompt audit on machine C" at the top of section "A3's format 2 as built". Machine C's reviewer audits A3's user message at that commit (49.6, item 3).
+  - Then, on the advising session's word on Friday and after machine C's prompt audit (49.6, item 3), the live check of A3 on the new tables, from the build that holds them: 1 of the 24 (10 used).
 - **Items 1 to 4 below are DONE** (Thu 3 Dec, 08:23 to 08:28, in the test window; section "The test window of Thu 3 Dec, 08:22 to 08:55 UTC"). Item 5 stays optional. The list as planned:
 - **Owed, in this order, each when no marker stands, in the window of about 40 minutes that the advising session's word names (24.10, item 6; 27.1, item 2; 32.1, item 2: R-S1's HYSYS slot follows it, and a second window comes before 15:45, 32.6, item 5). What the window leaves undone waits for the next one:**
   1. **R36's three mutated copies, due Thu 3 Dec, 18:00** (23.4, item 3; 23.8, B-S2, item 2). The three wrong versions:
@@ -762,7 +770,7 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   - from A-S1: its one line after the agents-on smoke (32.3, item 6);
   - reading 3 of the prompt reading, on Haochen's word;
   - ~~Haochen's word on the two additions to A3's tables~~: it came at about 18:17, "Both" (the message of 18:20). The build is owed after the calls (item "Owed after the three calls are accepted" above);
-  - from the advising session: its line that no marker stands, for the pytest of A3's additions (item 7 of the message of 18:20; A-S1's smoke marker since 19:30:12, expected end Fri 01:00 to 02:45); ~~the name of the reviewer~~ (A-S3, the message of about 19:32); its line that the build of Thu 20:00 is made (about 20:05), before the push;
+  - from the advising session: its line that no marker stands, for the pytest of A3's additions (item 7 of the message of 18:20; A-S1's smoke marker since 19:30:12, expected end Fri 01:00 to 02:45); ~~the name of the reviewer~~ (A-S3, the message of about 19:32); ~~its line that the build of Thu 20:00 is made~~ (came at 20:01: d9b1d79, amendment 49);
   - ~~from A-S3: its verdict on 6c86dca, by Fri 09:00~~: it came at about 19:48, NO BLOCKER (e960cee). The push waits only for green pytest, after the line on the build of Thu 20:00.
 - **State of the folders.** `C:\work\wt_b-s2_runs` is detached at b8e6c0f, the gate build (moved at 19:03:34 from c75d50c), and clean. There are 19 live model calls, the last at 19:04:37 (NG1 (c)). This folder holds A3's format 2 uncommitted (three files, equal to 6c86dca on the local branch `sprint/b-s2-a3-format2-held`).
 - **At the next start:** `git fetch`; read every amendment after 48 and this block; read the clock with a command before writing a time. `git status` must show only the three files of A3's format 2 as modified (equal to 6c86dca), or a clean folder once they are pushed. Then the first owed item that the marker allows.
@@ -1529,6 +1537,14 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's line of about 20:01 on Thu 3 Dec, and amendment 49** (`sprint/dec7` at 0afa794, pushed at 20:01; read at about 20:03): received.
+  - **The line (49.1, 49.2):** the build of Thu 20:00 is made: d9b1d79, nine merges with `sprint/b-s2-agents` at cc5203b, freeze check 0. The freeze on code ends.
+  - **For B-S2 one condition is left:** 6c86dca is pushed after a green pytest run, which waits for the end of A-S1's smoke on machine A. The advising session says when no marker stands (49.2, item 5; 49.6, item 4). Pushed by Fri 10:00.
+    - The build of about 22:15 takes what is pushed by 22:05. B-S2's code is in it only if the smoke ends, pytest runs green and the push lands by 22:05. The estimate puts the smoke's end at about Fri 01:00 to 02:45, but the run may end much earlier (49.4, item 3).
+  - **49.6, item 3:** the user message given to A3's model changed, so machine C's prompt audit is owed after the push. It audits the user message at the commit that this note names as pushed, so B-S2 names that commit in one clear line (section "A3's format 2 as built", first line; and at the top of this note). Friday's live check of A3 follows the audit.
+  - **49.3, item 4:** part (c)'s three folders, `b-s2_a1_3`, `b-s2_a2_3` and `b-s2_a3_2`, are listed for the reading at 22:00. They are unchanged: equal to their SHA-256 lists at 19:33:21.
+  - **49.4:** while the smoke's marker stands, no pytest runs on machine A, and nobody moves, switches or cleans `C:\work\wt_a_runs` or the run's folders. B-S2 touches neither.
+  - Nothing else in 49 is for B-S2.
 - **A-S3's message of about 19:48 on Thu 3 Dec: its verdict on 6c86dca** (A3's format 2, 48.10; record `docs/optimization/sprint/progress/A-S3_a3_format2_review.md` at e960cee, on `origin/sprint/a-s3-correction`; read at 19:49): received.
   - **NO BLOCKER, no should-fix, two remarks with no action needed.** Points (1) to (5) hold.
   - **Point (6):** the text given to A3's model changed (the user message only), so the prompt audit on machine C is owed after the push. The check's code and `record_check.py` did not change. `recheck` reads the stored record's format.
