@@ -642,6 +642,39 @@ Beyond the tests: `nominal_report.py` is additive only for A-S1 (`RULES.md`, sec
 
 A part test on bench input, never a result. It takes machine A's HYSYS seat only on the advising session's word, after both NG1 reruns of 30.3 (R-S1's stage d0, then A-S3's crash smoke), not before about 19:30 on Thu 3 Dec (32.3, item 1). Build: the gate build of about 18:10, once named for part tests; B-S2 confirms in one line that its agents' commit is in it (32.3, item 2). Folder: `C:\work\wt_a_runs` (D1-2's worktree, free since 35.1, item 4; A-S3's crash-smoke rehearsal uses it first), detached at that build only after `git -C C:\work\wt_a_runs status --short` prints nothing and no process runs from it, and edited and committed in nothing. Run folder: `runs\cs4_min_smoke_1` (32.3, item 3). F = `C:\work\Sketch2Simulation_FYR_fork`.
 
+**THE DRY RUN (3 Dec, 19:16:34 to 19:18:01 by the clock, at b8e6c0f, on the advising session's line of about 19:16; no HYSYS): EXIT 0, AND A1 KEPT n = 10, NOT 9. THE START WAITS FOR THE ADVISING SESSION'S CHOICE (A) OR (B) BELOW.**
+- Before it, at 19:16:28: no pytest process and no marker on machine A, and no search folder in the run folder.
+- The four checks of 32.3, item 2, passed:
+  - `C:\work\wt_a_runs` clean;
+  - its head b8e6c0f;
+  - `sketch2sim` loaded from it;
+  - the wrapper's `--help` lists all 22 options of the line.
+- cs4's two F2 sources were copied into the run folder, their SHA-256 equal to the build's fixtures: `design_basis.json` 2b8d5a87..., `modelling_register.json` 67b4ea56....
+- The launcher's dry run: every check passed, no HYSYS started, exit 0. Its light gate wrote A-S1's marker and removed it at once. run_id 20261203T191800Z-2d20ac, search id 342d43eb....
+- A1: from the model, on try 1, with no fallback (call 20261203T191635Z-565692; `variables.json` SHA-256 562f2c31...).
+  - It keeps 10 of the 13 variables and holds three: the pumps' and the recycle compressor's outlet pressures, and the product cooler's outlet temperature.
+  - P13's answer on the same base kept 9.
+- THE PROFILE AT n = 10, by this section's two lines: `--solve-budget 156 --morris-r 2 --backbone-evals 22`. Counted with the build's own code (`A-S1_p14_rows.py`), every d from 1 to 10 fits: `densify` gets at least 1 row, and a model-based step is possible. At 142/2/20, d = 9 and d = 10 do not fit.
+- THE TIME at n = 10 (`A-S1_profiles_p14n10.py` in the advising session's notes folder; the row model, rates and ends of the 17:00 arithmetic copied unchanged, at (n, d) = (10, 10) and (10, 6)):
+  - It first reproduces the ruled numbers at n = 9: 302 to 392 min, so 1180.
+  - At n = 10: the whole run 330 to 432 min (5.5 to 7.2 h), F1 at every row 169.5 min (under `WATCH_F1_MIN`). The deadline by rule 24 is 3 x 431.6 = 1294.8, so `--deadline-min 1295`. The bounds are 1544 min for the search and 1664 min with F1.
+  - For a start at 19:45: the end Fri 01:15 to 02:56, the deadline Fri 17:20.
+  - The crash drill's row 25 stays a Sobol row: Morris holds rows 2 to 23.
+- THE CATCH: the search identity holds `optimizer.backbone_evals_per_run`, while `optimizer.solve_budget` is left out of it (`settings/loader.py`, lines 82 to 94, at b8e6c0f).
+  - So a start at 156/2/22 in `runs\cs4_min_smoke_1` makes a second search folder beside the dry run's. The dry run's folder holds only its pin and `variables.json`, no rows. The dry run's invocation stays recorded with 142, 20 and 1180.
+  - The launcher runs, and it reuses A1's stored answer (`run_search.py`, lines 1718 to 1744). P14's pass rule reads the ledger, the summary and A2's record, so it can read such a run.
+  - But the check command refuses a run folder that does not hold exactly one search folder (`record_check.py`, lines 257 to 262). Its item 1 also wants every invocation to be the same command (lines 384 to 391).
+- THE CHOICE, put to the advising session at about 19:22:
+  - (A) Start in `runs\cs4_min_smoke_1` at 156/2/22 with `--deadline-min 1295`, as this section planned. No second A1 call, but `--check` cannot read the folder.
+  - (B), A-S1's pick: a fresh folder `runs\cs4_min_smoke_2`, with a second dry run at 156/2/22 and `--deadline-min 1310`, then the smoke from the same line.
+    - The 1310 is 3 x 435.8: it covers A1 keeping 9 or 10.
+    - A1 is asked once more (about 90 s, no HYSYS).
+    - The folder then holds one search folder, and every invocation is the same command.
+    - If A1 keeps another n, A-S1 stops and tells the advising session.
+- A-S1's two scripts in the advising session's notes folder, changed at about 19:23 (nothing in the repository):
+  - The start script refused any search folder, and the launcher's dry run always makes one. It now refuses a search that holds a ledger, and it needs A1's answer from the dry run.
+  - Both scripts take the run folder as a parameter; the dry run also takes the profile.
+
 **THE PROFILE (34.5): THE SMALLEST THAT MEETS BOTH CONDITIONS OF P14'S PASS RULE IS `--solve-budget 14n + 16 --morris-r 2 --backbone-evals 2n + 2`, FOR n = 9 `--solve-budget 142 --morris-r 2 --backbone-evals 20`.** For the advising session's ruling under 13.3, item 5, and 32.3, item 5 (d); it covers this smoke only.
 - PARTS' profile (budget 50, Morris r 2, the bench workbook's 15 backbone calls a run) meets neither condition. `densify` gets no row at any n. At 9 kept variables no backbone run takes a model step, because 15 calls are fewer than 2 x 9 + 2.
 - What the engine of 11c0149 does, read from the code (`engine/loop.py`, `engine/backbone.py`):
@@ -955,9 +988,11 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 - SINCE ABOUT 19:13 (the advising session's change of order; "Decisions received"): the dry run starts only on the advising session's line, not on A-S3's note alone. A-S2's four test files run first, between A-S3's end line and that line, and the dry run does not overlap them: the launcher's dry run writes A-S1's marker for a moment.
 - R-S1's rerun of NG1 (b) from b8e6c0f passed at 19:10 (its note at 3e62d0c). A-S3's crash smoke is next.
 - NEXT, in this order:
-  - (1) On the advising session's line that the dry run may start (at most five minutes after A-S3's end line): the dry run, `A-S1_smoke_dry.ps1 -Build b8e6c0f` (notes folder). It checks the marker, the four checks of 32.3, item 2, and the F2 sources itself, then asks A1 live once, with no HYSYS. Then one line to the advising session.
-  - (2) Read A1's source and n (`A-S1_p14_rows.py`, with the worktree's code). Then write n, the profile 14n + 16 and 2n + 2, the deadline (1180 at n = 9, else three times the upper end), the expected end and the bound into section "P14 test (2)". Then one line to the advising session.
-  - (3) The smoke only on the advising session's word, after both reruns and not before 19:30: `A-S1_smoke_start.ps1 -Build b8e6c0f -StartNow` (with another n: its budget, backbone calls and deadline). Never stop it by hand.
+  - (1) DONE: the dry run, 19:16:34 to 19:18:01, exit 0 (section "P14 test (2)", the block "THE DRY RUN").
+  - (2) DONE: A1 kept n = 10 (from the model, try 1), so the profile is 156/2/22 with `--deadline-min 1295`. Written in section "P14 test (2)". The line went to the advising session at about 19:22, with the choice (A) or (B).
+  - (3) WAITING for the advising session's choice and its word, not before 19:30. Never stop the smoke by hand.
+    - (A): `A-S1_smoke_start.ps1 -Build b8e6c0f -StartNow -Budget 156 -BackboneEvals 22 -DeadlineMin 1295`.
+    - (B): first `A-S1_smoke_dry.ps1 -Build b8e6c0f -RunName cs4_min_smoke_2 -Budget 156 -BackboneEvals 22 -DeadlineMin 1310`; read A1's n; one line to the advising session. Then, on its word, `A-S1_smoke_start.ps1 -Build b8e6c0f -StartNow -RunName cs4_min_smoke_2 -Budget 156 -BackboneEvals 22 -DeadlineMin 1310`.
   - (4) After the line that the build of Thu 20:00 is made: cherry-pick the 16 commits and push by 22:05 (block of about 18:00, item (3)). A marker standing then does not stop the push: no pytest is needed for it.
   - (5) After the smoke is started: A-S2's `energy_bound` line in the run's summary, tests first, on top of A-S2's bound once it is pushed. Its tests run after the smoke has ended, on the advising session's word, or in a window on Friday morning that A-S1 asks for. Push by Fri 10:00. The report lines (47.3, item 7) are a proposal, not needed for Fri 12:00.
 
