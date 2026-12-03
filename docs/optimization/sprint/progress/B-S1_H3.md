@@ -118,6 +118,8 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 39** (`3ecf4b7` of `sprint/dec7`, committed at 09:14:36 UTC). This session read it at 09:15 UTC on its timer, after `git fetch`. The 3920 lines before it are the same as in this session's copy of the file at `7035057`, and `RULES.md` is unchanged.
+  - No item names this session. It covers R-S1's slot on machine A (the rehearsal of NG1 (b) and NG2 (a)'s two tries, all passed), the old M2 check (39.2: nothing changes before the tag), A-S1's proposals 1 and 2, and machine A's seat.
 - **B-S1's message of 09:12 UTC**: P5-2, the rehearsal of NG1 (a) on HYSYS, starts now on machine B, from `3fc8dc1` (38.1, item 8). It is two commands (stage d0, then stage loop with live model calls), each under its own marker `logs\notes_B\HYSYS_IN_USE_B-S1.md`, with a few seconds between them when no marker stands. This session starts no pytest on machine B until B-S1's line "P5-2 has ended", by message and in B-S1's note. At 09:12:09 UTC no pytest process ran on machine B, so this session sent no answer, as the message asks one only if a pytest of this session's were running.
 - **Amendments 37 and 38** (`a668338`, committed at 08:45:04 UTC, and `7035057`, committed at 09:07:08 UTC, of `sprint/dec7`). This session read both at 09:12 UTC, at B-S1's message of 09:12, after `git fetch`. The 3773 lines before them are the same as in this session's copy of the file at `9c214c1`, and `RULES.md` is unchanged.
   - No item names this session.
