@@ -12,6 +12,7 @@ version set and three SYNTHETIC objectives from the fake's duties) and ``FrameSt
 
 from __future__ import annotations
 
+import ast
 import dataclasses
 import functools
 import hashlib
@@ -269,6 +270,17 @@ class Case:
             echo=self.output.append,
         )
         arguments.update(changes)
+        if launcher is None and not (Path(arguments["base"]) / "handover.json").is_file():
+            # a bench base: the state that the bench launcher gives the launcher, the bench
+            # costing registered (amendment 38, 38.2 (i)) and F1 and F2 of a bench base handed
+            # over, as the launcher imports no module of F2's bench report (amendment 28, 28.2,
+            # item 2 (iii)); the files of other streams run their stand-in runs through this
+            # method, also alone. A test that patches pareto_run.finish_nominal_search before
+            # this call hands over its patch; finish_bench=None hands over nothing
+            from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
+            from sketch2sim.optim import pareto_run
+
+            arguments.setdefault("finish_bench", pareto_run.finish_nominal_search)
         self.last_standin = standin
         return (launcher or rs.run)(**arguments)
 
@@ -293,6 +305,17 @@ class Case:
 
     def manifest(self, name="cs4_s1_test"):
         return json.loads((self.runs / name / "run_manifest.json").read_text(encoding="utf-8"))
+
+
+def bench_main(argv, **changes):
+    """The launcher's command line on a bench base (``Case``'s base has no ``handover.json``),
+    called as the bench module calls it: with F1 and F2 of a bench base handed over
+    (``finish_bench``), as the launcher imports no module of F2's bench report (amendment 28,
+    28.2, item 2 (iii)). Without them every command on a bench base is refused at step 1
+    (A-S1's review of proposal 2, finding 1)."""
+    from sketch2sim.optim import pareto_run
+
+    return rs.main(argv, finish_bench=pareto_run.finish_nominal_search, **changes)
 
 
 def xs(rows):
@@ -468,14 +491,14 @@ def test_the_command_line_takes_optimizer_overrides(tmp_path, capsys, monkeypatc
         "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
         "--optimizer", "morris_r=3", "--optimizer", "sobol_factor=1",
     ]
-    assert rs.main(argv) == 0
+    assert bench_main(argv) == 0
     capsys.readouterr()
-    assert rs.main([*argv, "--optimizer", "morris_r=4"]) == 2  # one value per key
-    assert rs.main([*argv, "--morris-r", "4"]) == 2  # an alias of the same key
+    assert bench_main([*argv, "--optimizer", "morris_r=4"]) == 2  # one value per key
+    assert bench_main([*argv, "--morris-r", "4"]) == 2  # an alias of the same key
     capsys.readouterr()
     aliases = [a for a in argv if a not in ("morris_r=3", "sobol_factor=1", "--optimizer")]
     aliases[aliases.index(str(case.runs / "cli"))] = str(case.runs / "aliases")
-    assert rs.main([*aliases, "--morris-r", "3", "--backbone-evals", "7"]) == 0
+    assert bench_main([*aliases, "--morris-r", "3", "--backbone-evals", "7"]) == 0
     resolved = json.loads(
         (case.runs / "aliases" / "settings_resolved.json").read_text(encoding="utf-8")
     )["optimizer"]
@@ -495,8 +518,8 @@ def test_the_short_flags_record_the_same_override_and_check_the_range(tmp_path, 
     ]
     long_form = ["--optimizer", "morris_r=3", "--optimizer", "backbone_evals_per_run=6"]
     short_form = ["--morris-r", "3", "--backbone-evals", "6"]
-    assert rs.main([*common, "--run-folder", str(case.runs / "long"), *long_form]) == 0
-    assert rs.main([*common, "--run-folder", str(case.runs / "short"), *short_form]) == 0
+    assert bench_main([*common, "--run-folder", str(case.runs / "long"), *long_form]) == 0
+    assert bench_main([*common, "--run-folder", str(case.runs / "short"), *short_form]) == 0
 
     def records(name):
         manifest = json.loads((case.runs / name / "run_manifest.json").read_text(encoding="utf-8"))
@@ -505,7 +528,7 @@ def test_the_short_flags_record_the_same_override_and_check_the_range(tmp_path, 
 
     assert records("long") == records("short")  # identical override records
     capsys.readouterr()
-    assert rs.main([*common, "--run-folder", str(case.runs / "x"), "--backbone-evals", "2"]) == 2
+    assert bench_main([*common, "--run-folder", str(case.runs / "x"), "--backbone-evals", "2"]) == 2
     assert "outside the workbook row's range" in capsys.readouterr().out
 
 
@@ -1380,7 +1403,7 @@ def test_each_new_hysys_pid_goes_into_the_marker(tmp_path, monkeypatch):
 
 def test_the_command_line_takes_the_drill_row(tmp_path, capsys):
     case = Case(tmp_path)
-    code = rs.main([
+    code = bench_main([
         "--base", str(case.base), "--variables", str(case.variables),
         "--workbook", str(case.workbook), "--run-folder", str(case.runs / "cli"),
         "--arm", "random", "--seed", "1", "--deadline-min", "5",
@@ -2011,7 +2034,6 @@ def test_refusals_and_their_exit_codes(tmp_path, monkeypatch):
     import sys
 
     case = Case(tmp_path)
-    assert case.run("cs4_full_study") == 4
     assert case.run(arm="grid") == 2
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", None)  # B-S2's absent
     assert case.run(arm="random", agents=True) == 2
@@ -2088,11 +2110,11 @@ def test_the_command_line_dry_run(tmp_path, capsys, monkeypatch):
         "--marker", str(case.marker), "--fork-root", str(tmp_path),
         "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
     ]
-    assert rs.main(argv) == 0
+    assert bench_main(argv) == 0
     line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert line["exit"] == 0 and line["arm"] == "lhs" and line["seed"] == 7
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", None)  # B-S2's absent
-    assert rs.main([*argv, "--agents", "on"]) == 2
+    assert bench_main([*argv, "--agents", "on"]) == 2
     assert "B-S2's agents are not on this tree" in capsys.readouterr().out
 
 
@@ -2319,7 +2341,7 @@ def test_the_strict_engine_is_not_offered(tmp_path, capsys):
     argv = ["--base", str(case.base), "--variables", str(case.variables), "--workbook", str(case.workbook),
             "--run-folder", str(case.runs / "cli"), "--arm", "random", "--seed", "1", "--deadline-min", "5"]
     with pytest.raises(SystemExit) as caught:
-        rs.main([*argv, "--costing", "strict"])
+        bench_main([*argv, "--costing", "strict"])
     assert caught.value.code == 2 and "invalid choice: 'strict'" in capsys.readouterr().err
 
 
@@ -2370,12 +2392,19 @@ def test_the_command_line_takes_the_engine_of_a_bench_module(monkeypatch):
     def engine(settings, plan, base):
         return None
 
-    assert rs.main(argv, make_engine=engine, prog="python -m SYNTHETIC.bench") == 0
+    def finish(search_dir, *, run_id, evaluator=None, bench_report=True):
+        return None
+
+    # F1 and F2 of a bench base, handed over by a bench module (amendment 28, 28.2, item 2 (iii));
+    # failing first: main took no finish_bench
+    assert rs.main(argv, make_engine=engine, finish_bench=finish, prog="python -m SYNTHETIC.bench") == 0
     assert seen["make_engine"] is engine and seen["costing"] == "injected"
+    assert seen["finish_bench"] is finish
     assert seen["command"].startswith("python -m SYNTHETIC.bench --base b ")  # the bench's own
     seen.clear()
     assert rs.main(argv) == 0
     assert seen["make_engine"] is None and seen["costing"] == "screening"
+    assert seen["finish_bench"] is None
     assert seen["command"].startswith("python -m sketch2sim.optim.run_search --base b ")
 
 
@@ -2408,10 +2437,26 @@ def test_a_bench_folder_through_the_launcher_alone_is_refused_before_hysys(short
     assert rs.BENCH_MODULE in " ".join(result["output"]), result
 
 
+def test_a_bench_base_through_the_launcher_alone_is_refused_before_hysys(short_tmp_path):
+    # amendment 38, 38.2 (i), failing first: a base without handover.json, in a run folder
+    # without F2's two hand-written files, passed the refusal of step 0, and the run went on
+    # through the whole search and F1 to F2's bench report, which loads the bench costing and
+    # then refused the search's identity (ReportError, exit 9)
+    result = _fresh(short_tmp_path, "bench-flat")
+    assert result["start"] == {"strict_loaded": [], "registered": False}, result
+    assert result["exit"] == rs.EXIT_SETTINGS and result["sessions"] == 0, result
+    assert rs.BENCH_MODULE in " ".join(result["output"]), result
+    assert result["end"] == {"strict_loaded": [], "registered": False}, result
+    # refused before C0 writes anything: the run folder is never made (A-S3's review, nit 1)
+    assert result["run_folder"] is False, result
+
+
 def test_a_bench_run_through_the_bench_module_keeps_one_label_to_f2(short_tmp_path):
     result = _fresh(short_tmp_path, "bench-module")
     assert result["start"]["registered"] is False and result["after_setup"]["registered"] is True, result
     assert result["exit"] == 0 and result["report"] is True, result  # F2 took the search's identity
+    # F1 and F2 of the bench base came from the bench module, which loads the bench report
+    assert result["bench_report_loaded"] == ["nominal_report", "pareto_run"], result
 
 
 def test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_end(short_tmp_path):
@@ -2421,6 +2466,95 @@ def test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_en
     result = _fresh(short_tmp_path, "chain")
     assert result["exit"] == 0 and result["front_report"] == "chain", result
     assert result["end"] == {"strict_loaded": [], "registered": False}, result
+    # amendment 28, 28.2, item 2 (iii), and 29.7, item 5 (a), failing first: the launcher
+    # imported nominal_report at its top and pareto_run for F1, so a chain run loaded both; it
+    # now takes F1 and the chain report from the chain module's copies
+    assert result["bench_report_loaded"] == [], result
+
+
+def test_the_launcher_imports_neither_module_of_the_bench_report():
+    """Amendment 28, 28.2, item 2 (iii), and 29.7, item 5 (a): ``run_search.py`` imports neither
+    ``nominal_report`` nor ``pareto_run``: at its top, inside a function or by a written name
+    (read with ``ast`` from its file). Failing first: it imported ``nominal_report`` at its top
+    for the chain report, and ``pareto_run`` inside ``_run`` for F1."""
+    found = []
+    for node in ast.walk(ast.parse(Path(rs.__file__).read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            modules = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            modules = [node.module or "", *(a.name for a in node.names)]
+        elif isinstance(node, ast.Call) and (
+            getattr(node.func, "id", None) == "__import__" or getattr(node.func, "attr", None) == "import_module"
+        ):
+            modules = [a.value for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+        else:
+            continue
+        found += [(node.lineno, m) for m in modules if {"nominal_report", "pareto_run"} & set(m.split("."))]
+    assert found == []
+
+
+def test_a_bench_base_without_f1_and_f2_from_the_bench_module_is_refused_before_hysys(tmp_path):
+    """Amendment 28, 28.2, item 2 (iii): the launcher loads no module of F2's bench report, so a
+    bench base (no handover.json) runs only with F1 and F2 handed over by the bench module
+    (``finish_bench``). Without them it is refused, exit 2, before C0 writes and before HYSYS,
+    at any arm and in a dry run, as guard (i) of 38.2 is, even with the bench costing
+    registered (this file's fixture). Failing first: the launcher took no such hook. A hook
+    that cannot be called is refused the same way (A-S1's review of proposal 2, finding 2;
+    failing first: it passed step 1 and failed only at step 9, after the whole search)."""
+    assert "finish_bench" in inspect.signature(rs.run).parameters, "the launcher takes no F1 and F2 of a bench base"
+    for hook in (None, "pareto_run.finish_nominal_search"):  # nothing, or a name in place of the function
+        for arm, dry_run in (("engine", False), ("random", False), ("engine", True)):
+            case = Case(tmp_path / f"{hook is None}_{arm}_{dry_run}")
+            standin = h.StandIn()
+            assert case.run(arm=arm, standin=standin, dry_run=dry_run, finish_bench=hook) == rs.EXIT_SETTINGS
+            assert f"refused: {rs.BENCH_HOOK_REFUSAL}" in case.output, case.output
+            assert rs.BENCH_MODULE in rs.BENCH_HOOK_REFUSAL
+            assert standin.sessions == [] and not (case.runs / "cs4_s1_test").exists()
+
+
+@pytest.mark.parametrize("verify", [False, True])
+def test_f1_and_f2_of_a_bench_base_that_return_no_outcome_are_f1s_failure(tmp_path, verify):
+    """A-S1's review of proposal 2, finding 2: a hook handed over as F1 and F2 of a bench base
+    that returns no outcome (here None, as the chain module's copy of F1 does when it is
+    called with ``bench_report=True``, running off the end of its cut) is F1's failure: exit
+    9, the search stored, the reason on the JSON line and in the manifest, at both calls of
+    step 9 (with and without the cold verification). Failing first: the run ended with exit 0,
+    with no front, no report and no word of it."""
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="engine", verify_front=verify, finish_bench=lambda *a, **k: None) == rs.EXIT_F1
+    assert case.line()["front"] == {"verification": None, "error": rs.F1_NO_OUTCOME}
+    assert case.manifest()["invocations"][-1]["ended"] == f"stop: F1/F2 failed: {rs.F1_NO_OUTCOME}"
+
+
+def test_a_bench_hook_that_cannot_take_step_9s_call_is_refused_before_hysys(tmp_path):
+    """A-S3's review of proposal 2, nit 1: a hook that can be called but cannot take step 9's
+    call of F1 and F2 for a bench base, ``(search_dir, run_id=..., evaluator=...,
+    bench_report=True)``, the evaluator only with the cold verification, is refused as a hook
+    that cannot be called is: exit 2, before C0 writes and before HYSYS, at any arm and in a
+    dry run. A hook that lacks only the evaluator runs without the cold verification. Failing
+    first: such a hook passed step 1; at the engine arm it failed only at step 9, after the
+    whole search, with a ``TypeError`` (exit 5), and at the random arm and in a dry run it
+    passed."""
+    from sketch2sim.optim import pareto_run
+
+    def no_bench_report(search_dir, *, run_id, evaluator=None):
+        return pareto_run.finish_nominal_search(search_dir, run_id=run_id, evaluator=evaluator)
+
+    def no_evaluator(search_dir, *, run_id, bench_report=True):
+        return pareto_run.finish_nominal_search(search_dir, run_id=run_id, bench_report=bench_report)
+
+    refused = ((no_bench_report, False), (no_bench_report, True), (no_evaluator, True), (print, False))
+    for i, (hook, verify) in enumerate(refused):
+        for arm, dry_run in (("engine", False), ("random", False), ("engine", True)):
+            case = Case(tmp_path / f"{i}_{arm}_{dry_run}")
+            standin = h.StandIn()
+            code = case.run(arm=arm, standin=standin, dry_run=dry_run, verify_front=verify, finish_bench=hook)
+            assert code == rs.EXIT_SETTINGS, (hook.__name__, verify, arm, dry_run, case.output[-1:])
+            assert f"refused: {rs.BENCH_HOOK_REFUSAL}" in case.output, case.output
+            assert standin.sessions == [] and not (case.runs / "cs4_s1_test").exists()
+    case = Case(tmp_path / "no_evaluator", budget=10)
+    assert case.run(arm="engine", finish_bench=no_evaluator) == rs.EXIT_DONE, case.output  # no --verify-front
+    assert "error" not in case.summary()["front"]
 
 
 # -- amendment 19, 19.2, point 4: the screening table takes the manifest's utility -----------

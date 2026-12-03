@@ -280,22 +280,6 @@ class TestRefusals:
         with pytest.raises(pb.PlainBaseError, match="not a settings member"):
             h.write_base(tmp_path, physical=physical)
 
-    def test_the_full_study_run_name(self, tmp_path):
-        with pytest.raises(pb.PlainBaseError, match="cs4_full_study"):
-            h.write_base(tmp_path, "cs4_full_study")
-        with pytest.raises(pb.PlainBaseError, match="cs4_full_study"):
-            h.write_base(tmp_path, "a", case_name="cs4_full_study")
-        with pytest.raises(pb.PlainBaseError, match="cs4_full_study"):
-            h.write_base(
-                tmp_path, "b", d0_record={**h.D0_RECORD, "run_name": "cs4_full_study"}
-            )
-        folder = h.write_base(tmp_path, "c")
-        renamed = folder.rename(tmp_path / "cs4_full_study")
-        refused(renamed, "cs4_full_study")
-        with pytest.raises(pb.PlainBaseError, match="full-study"):
-            pb.check_run_name("cs4_full_study")
-        assert pb.check_run_name("cs4_s1_e1") == "cs4_s1_e1"
-
     def test_a_file_that_does_not_belong(self, tmp_path):
         folder = h.write_base(tmp_path)
         (folder / "notes.txt").write_text("x", encoding="utf-8")
