@@ -38,7 +38,37 @@
 - A-S1's count agrees with C-R's at every n from 6 to 9, every variable kept. Before the backbone come 43, 49, 55 and 61 rows. The backbone gets 37, 31, 25 and 19 of its 75 calls, in runs of 15 + 15 + 7, 15 + 15 + 1, 15 + 10 and 15 + 4. `densify` gets no row at any n and k: 1 + 4(n + 1) + 2(k + 1) + 75 is above 80 for every n and k from 1, unless a backbone run ends before its calls. A backbone run takes a model-based step only above 2k + 1 calls: two in each whole run at k = 6, none from k = 7.
 - It differs from C-R's count nowhere. One case beside C-R's: at n = 9 with k = 6 kept, 55 rows come before the backbone, and its whole first run takes two model-based steps. That fits C-R's rule, which counts by k.
 
-## Proposal 2, way (a): COMPLETE, built locally, not pushed; A-S3's review: no blocker, its two nits fixed; round 2 passed (Haochen's word in the advising session's message of about 15:52, with its corrections of about 16:30; built 3 Dec, 15:55 to 16:50:21, the nits fixed 17:36:32 to 17:37:37 by the clock; tests on exports of the build 2ee713c, no HYSYS)
+## The held code is PUSHED: proposal 1, the two guards and proposal 2, 16 commits (3 Dec, 20:03:07 by the clock; the advising session's line of about 20:02 that the build of Thu 20:00 is made, d9b1d79, amendment 49)
+
+- Cherry-picked in their order from the local branch `sprint/a-s1-p2-local` (4340473..bf3cfee) onto this branch at cc82b3c, from 20:02:39. Every pick applied cleanly: since 4340473 this branch had changed none of the 12 files, only notes.
+- Pushed: `cc82b3c..58f1232` at 20:03:07. The pushed head of the code is 58f1232.
+- The checks:
+  - the 12 files at 58f1232 equal bf3cfee's (`git diff bf3cfee 58f1232` over them is empty);
+  - `git range-diff` shows each new commit's patch equal to its local one;
+  - each message ends with its attribution line, as before.
+- No test ran on machine A: the smoke's marker stands. Machine C's suite entry for the build of about 22:15 counts as their test run. The rounds on exports of 2ee713c are in section "Proposal 2, way (a)" below, and the earlier ones in sections "Proposal 1, built locally" and "Pushed without a test run on machine A". P-S1's audit of the tip tree gave 0 hits, 119 modules.
+- The new ids, local id first:
+
+| Part | Local | Pushed |
+|---|---|---|
+| proposal 1, tests | aa0f5ac | f43913a |
+| proposal 1, code | 2ccf070 | 6ab382c |
+| guards, tests | a3a2bf1 | 5eaf40e |
+| guards, code | 017d545 | 8de262d |
+| guards, tests of `test_pareto_run.py` | 670df67 | 10c8079 |
+| guards, A-S3's nit 1 | 0d3f02f | b457a89 |
+| guards, A-S3's nit 2 | 6f18e4e | b656998 |
+| proposal 2, tests | b33ad49 | 083c014 |
+| proposal 2, the chain module | 5383116 | d6c7b5e |
+| proposal 2, the launcher | 8b68c4c | ce7bd1a |
+| proposal 2, A-S1's findings 1 and 2, tests | 362e957 | 59af277 |
+| proposal 2, A-S1's finding 2 | ea08b5d | e5c3dd1 |
+| proposal 2, the bench module's additive change | 81d3226 | fce8c83 |
+| proposal 2, A-S3's nits 1 and 2, tests | fe4dbef | b9b71ba |
+| proposal 2, A-S3's nit 1 | e97f98d | 5a7811b |
+| proposal 2, A-S3's nit 2 | bf3cfee | 58f1232 |
+
+## Proposal 2, way (a): COMPLETE, built locally, PUSHED at 20:03:07 as 083c014..58f1232 (section just above); A-S3's review: no blocker, its two nits fixed; round 2 passed (Haochen's word in the advising session's message of about 15:52, with its corrections of about 16:30; built 3 Dec, 15:55 to 16:50:21, the nits fixed 17:36:32 to 17:37:37 by the clock; tests on exports of the build 2ee713c, no HYSYS)
 
 **THE WORD (amendment 45 will carry it): proposal 2 goes, way (a) of 29.7, item 5.**
 - Proposal 2 takes no line out of `pareto_run.py` or `nominal_report.py` and changes none there. Guard (ii) of 38.2, an additive change of `pareto_run.py`, stands as its own commit.
@@ -1014,8 +1044,10 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
   - Look at the run only when woken (48.8, item 3).
   - After a restart of A-S1's session the waiter is gone: read the marker and `run.out.txt` to know whether the run goes on.
 - NEXT: items (4) and (5) of the block of about 19:05.
-  - (4) After the line that the build of Thu 20:00 is made: cherry-pick the 16 commits and push by 22:05.
-  - (5) A-S2's `energy_bound` line, tests first. Its tests run only after the smoke has ended or in a window on Friday morning. Push by Fri 10:00.
+  - (4) DONE at 20:03:07: the 16 commits are pushed, and the code's head is 58f1232 (section "The held code is PUSHED" at the top). The line went to the advising session.
+  - (5) A-S2's `energy_bound` line (49.5, item 5), tests first, on top of A-S2's pushed bound. Its tests run only after the smoke has ended or in a window on Friday morning. Push by Fri 10:00.
+    - The line calls a function of A-S2's `evaluator.py`. So it may enter a build only together with A-S2's bound, or every run of that build fails at its summary.
+- At 19:37 the smoke's ledger held 51 rows (the advising session's count), so it may end far earlier than estimated.
 
 **RESUME (3 Dec, about 19:05 by the clock; read this first, then the block of about 18:00 just below, which still holds where this one says nothing).**
 
@@ -1420,6 +1452,14 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's line that the build of Thu 20:00 is made (d9b1d79, its freeze check 0; amendment 49, pushed at 20:01 as 0afa794 on `origin/sprint/dec7`; read at about 20:02 by the clock).**
+- A-S1's held code is released: the two guards, proposal 1 and proposal 2, pushed by 22:05.
+  - The build of about 22:15 takes what is pushed by then, and machine C's suite entry covers it. No pytest runs on machine A while the smoke's marker stands.
+  - One line to the advising session with the pushed head.
+  - DONE: pushed at 20:03:07, head 58f1232 (section "The held code is PUSHED" at the top).
+- Then the bound's summary line (49.5, item 5), on top of A-S2's pushed bound, with its test first, by Fri 10:00. A-S3 reads it. Its test runs when no marker stands.
+- The smoke: at 19:37 its ledger held 51 rows, 50 of them converged: the base, 22 screening rows, 14 rows of the initial design and 14 epsilon pairs. So it may end far earlier than A-S1's estimate. A-S1's line comes when it ends, with the exit code and the folder; nothing else changes.
 
 **The advising session's ruling on the choice of 19:22, and its word for the smoke (read at about 19:24 by the clock).**
 - RULED: way (B).
