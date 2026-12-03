@@ -76,7 +76,8 @@ Flags:
   --marker             logs/notes_<machine>/HYSYS_IN_USE_<stream>.md, passed to the stages
                        that start HYSYS, which write and remove it; the chain itself holds
                        no marker
-  --deadline-min       the wall deadline of the whole chain, in minutes
+  --deadline-min       the wall deadline of the whole chain, in minutes; for a development
+                       command at least its least deadline (below, after "Deadlines")
   --agents, --live-llm passed to basis (--live-llm), loop, the reviewer (--live-llm) and
                        search. With --live-llm these four children, and no other, get
                        S2S_OPTIM_LIVE_LLM=1 (the chain removes it from every other child,
@@ -120,14 +121,31 @@ path under this checkout and under the main checkout. The run folder, every file
 names and --fork-from must lie outside it; a page that cannot be read refuses the command.
 The chain reads the page, never a bench file.
 
-Deadlines (minutes): checks 5, fork 45, basis 30, d0 20, loop 90, accept 30 (the reviewer
-then gets up to 15 more), export 10, dry_run 10, search 240. No stage gets more than what
+Deadlines (minutes): checks 5, fork 95, basis 30, d0 50, loop 90, accept 30 (the reviewer
+then gets up to 15 more), export 10, dry_run 10, search 240; fork 95 and d0 50 for every
+case, the tests too (amendment 22, 22.4, items 1 and 3). No stage gets more than what
 is left of --deadline-min after a reserve of 15 for the audit (the log says which rule set
 each deadline); a stage with no time left is not started, and a reviewer with no time left
 is skipped. The audit always gets its own 15. A child that keeps its own --deadline-min
 (fork, d0, loop, accept, search) gets a grace of 5 minutes more; then the chain ends the
 child and every process the child started after its own start (psutil), but never an
 AspenHysys.exe (only the census below ends one) and never an older process.
+
+The least --deadline-min of a development command (amendment 22, 22.4, item 13): the cap
+of checks, plus the caps of the stages it runs after checks, plus the reviewer's 15 when
+accept runs, plus the reserve of 15, plus the grace of 5 for each of those stages whose
+child keeps its own deadline; a fork copied with --fork-from counts nothing. A command
+below it is refused (exit 2): 370 from checks to dry_run, 270 with --fork-from, 120 with
+--stop-after fork, 615 through search. A test (its deadline is Haochen's word at the tag)
+and --search-only have no such least deadline.
+
+The model client's limit (amendment 22, 22.4, item 16): the basis child and the reviewer
+child get S2S_LLM_TIMEOUT set to their agent's deadline per try in the harness's pin,
+pin_entry_for(agent).deadline_s of sketch2sim/optim/agents/_harness.py (today 600 s and
+300 s), never a number of the chain's own. The chain reads it in a child process of its
+own (the chain itself loads nothing of the pipeline), within the stage's deadline, and logs
+it ("client_timeout"). When the pin cannot be read, basis is not started (exit 4) and the
+reviewer is skipped. Every other child keeps the session's S2S_LLM_TIMEOUT.
 
 HYSYS: around fork (when it runs), d0, loop, accept and search the chain takes a process
 census (sketch2sim.optim.hysys.processes.census). Before the stage it goes on only when no
@@ -210,12 +228,13 @@ Files written into the run folder:
 Exit codes:
   0 done: every stage up to the last one, and the audit, exited 0
   2 refused before any stage: flags, files, the bench list, --fork-from, a run folder that
-    is not new, or with --search-only one that holds no finished base-case attempt of the
-    same command (the reason is printed)
+    is not new, a development command's --deadline-min below its least deadline, or with
+    --search-only one that holds no finished base-case attempt of the same command (the
+    reason is printed)
   3 a check failed (freeze_check.txt or answer_check.txt); no stage started
   4 a stage stopped: its exit code, its deadline or no time left, a fork build without an
-    .hsc, accept's 13 or 14, a child that could not be started; see
-    stop_record_public.json
+    .hsc, accept's 13 or 14, a child that could not be started (basis too when the
+    harness's pin cannot be read); see stop_record_public.json
   5 a HYSYS stage could not start: an AspenHysys.exe runs, the census failed, or a HYSYS
     marker is present
   6 an AspenHysys.exe new after a stage was not ended (it could not be, or it may be
@@ -287,9 +306,9 @@ DEVELOPMENT_END = "dry_run"
 STOP_AFTER = STAGES[:-1]
 STAGE_CAP_MIN = {
     "checks": 5.0,
-    "fork": 45.0,
+    "fork": 95.0,  # amendment 22, 22.4, item 1 (Haochen's word of 2 December, point 6): every case
     "basis": 30.0,
-    "d0": 20.0,
+    "d0": 50.0,  # amendment 22, 22.4, item 3: above D0's own bounds of about 45 min; every case
     "loop": 90.0,
     "accept": 30.0,
     "export": 10.0,
@@ -301,6 +320,22 @@ REVIEWER_CAP_MIN = 15.0
 RESERVE_MIN = 15.0
 GRACE_S = 300.0
 """A child that keeps its own --deadline-min gets this much more before the chain ends it."""
+CLIENT_TIMEOUT_ENV = "S2S_LLM_TIMEOUT"
+CLIENT_TIMEOUT_AGENTS = {"basis": "basis", "reviewer": "reviewer"}
+"""The children whose model client's limit is their agent's deadline per try in the
+harness's pin (amendment 22, 22.4, item 16), and that agent's name in the pin."""
+PIN_SCRIPT = (
+    "import json, sys\n"
+    "try:\n"
+    "    from sketch2sim.optim.agents._harness import pin_entry_for\n"
+    "    answer = {agent: pin_entry_for(agent).deadline_s for agent in sys.argv[1:]}\n"
+    "except Exception as error:\n"
+    "    print(json.dumps({'error': type(error).__name__}))\n"
+    "    sys.exit(1)\n"
+    "print(json.dumps({'pin': answer}))\n"
+)
+"""Run in a child process of its own (read_agent_pin): importing the harness loads the
+pipeline's configuration, which the chain's own process never loads."""
 SEARCH_FIXED: tuple[str, ...] = ("--optimizer", "stopping.hv_window=1000")
 """The fixed pair of every search command (amendment 19, 19.4, point 3, RULED): the
 launcher's own override that keeps its plateau rule from firing, so that a search of
@@ -504,7 +539,8 @@ class Hooks:
     ``grace_s`` the grace of a child with its own deadline; ``after_child(child)`` runs
     after a child ended (also one that could not start) and before the second census;
     ``git`` replaces the git commands; ``structure_md`` replaces the page that holds the
-    bench list, and ``freeze_md`` the freeze page of a test's check (as if at the tag).
+    bench list, and ``freeze_md`` the freeze page of a test's check (as if at the tag);
+    ``pin_reader(agents, timeout_s)`` replaces the reading of the harness's pin.
     """
 
     child_command: Callable[[str, list[str]], list[str]]
@@ -515,6 +551,7 @@ class Hooks:
     git: Callable[[Sequence[str]], str] | None = None
     structure_md: Path | None = None
     freeze_md: Path | None = None
+    pin_reader: Callable[[Sequence[str], float], Mapping[str, Any]] | None = None
 
 
 # --------------------------------------------------------------------------- the machine
@@ -1678,6 +1715,14 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
     args.book = "open" if (args.web or args.drawing_to_builder) else "closed"
     if args.search_only and args.stop_after is not None:  # before the rule of a test's --stop-after
         raise Refused("--search-only takes no --stop-after: it runs the search of a finished base-case attempt")
+    least = least_deadline_min(args)
+    if least is not None and args.deadline_min < least:
+        raise Refused(
+            f"--deadline-min {args.deadline_min:g} is below {least:g}, the least deadline of this development command: "
+            f"the caps of the stages it runs, the reviewer's {REVIEWER_CAP_MIN:g} when accept runs, the audit's reserve "
+            f"of {RESERVE_MIN:g} and a grace of {GRACE_S / 60:g} for each stage whose child keeps its own deadline "
+            "(amendment 22, 22.4, item 13)"
+        )
     if args.kind == "test":
         if args.stop_after not in (None, *TEST_STOP_AFTER):
             raise Refused(f"with --kind test, --stop-after may only be one of {', '.join(TEST_STOP_AFTER)}")
@@ -1899,6 +1944,59 @@ def planned_stages(args: argparse.Namespace) -> list[str]:
     return run
 
 
+def least_deadline_min(args: argparse.Namespace) -> float | None:
+    """The least --deadline-min of a development command (amendment 22, 22.4, item 13, as
+    C-R's note of 2 December, about 23:25, reads it): the cap of checks, the caps of the
+    stages that the command runs after it, the reviewer's cap when accept runs, the audit's
+    reserve, and GRACE_S for each of those stages whose child keeps its own deadline (the
+    chain ends every other stage at its cap, so a grace there buys no time). A fork copied
+    with --fork-from runs no child and counts nothing. None for a test, whose deadline is
+    Haochen's word at the tag, and for --search-only, whose search gets all of
+    --deadline-min but the reserve."""
+    if args.kind != "development" or getattr(args, "search_only", False):
+        return None
+    stages = [stage for stage in planned_stages(args) if not (stage == "fork" and args.fork_from is not None)]
+    least = STAGE_CAP_MIN["checks"] + sum(STAGE_CAP_MIN[stage] for stage in stages) + RESERVE_MIN
+    if "accept" in stages:
+        least += REVIEWER_CAP_MIN
+    return least + GRACE_S / 60.0 * sum(1 for stage in stages if stage in OWN_DEADLINE)
+
+
+def pin_deadline_s(values: Any, agent: str) -> float:
+    """The agent's deadline per try as the harness's pin gives it: a number above 0."""
+    value = values.get(agent) if isinstance(values, Mapping) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        raise ChainError(f"the harness's pin gives no deadline per try for {agent}")
+    return float(value)
+
+
+def read_agent_pin(agents: Sequence[str], timeout_s: float, *, root: Path = REPO) -> dict[str, Any]:
+    """The deadline per try of each agent in the harness's pin of the checkout at ``root``
+    (pin_entry_for(agent).deadline_s; B-S2's line of 2 December, c0c4b15), read by
+    PIN_SCRIPT in a child process within ``timeout_s``. The child's error output is never
+    read into the chain's records: a failure names only the exit code and the class of the
+    error."""
+    env = {key: value for key, value in os.environ.items() if key.upper() != LIVE_ENV}
+    env.update({"PYTHONPATH": str(root), "PYTHONIOENCODING": "utf-8"})
+    try:
+        done = subprocess.run(
+            [sys.executable, "-c", PIN_SCRIPT, *agents], cwd=root, env=env, capture_output=True, timeout=timeout_s, check=False
+        )
+    except subprocess.TimeoutExpired:
+        raise ChainError(f"the harness's pin could not be read (not within {timeout_s:g} s)") from None
+    lines = [line for line in done.stdout.decode("utf-8", "replace").splitlines() if line.strip()]
+    try:
+        answer = json.loads(lines[-1]) if lines else None
+    except json.JSONDecodeError:
+        answer = None
+    if done.returncode == 0 and isinstance(answer, Mapping) and isinstance(answer.get("pin"), Mapping):
+        return dict(answer["pin"])
+    klass = answer.get("error") if isinstance(answer, Mapping) else None
+    if not (isinstance(klass, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,99}", klass)):
+        klass = "no answer"
+    raise ChainError(f"the harness's pin could not be read (exit {done.returncode}, {klass})")
+
+
 class Chain:
     def __init__(self, args: argparse.Namespace, hooks: Hooks | None):
         self.args, self.hooks = args, hooks
@@ -1999,10 +2097,26 @@ class Chain:
         if runs_live(self.args, child):
             env[LIVE_ENV] = "1"
         try:
+            if child in CLIENT_TIMEOUT_AGENTS:
+                env[CLIENT_TIMEOUT_ENV] = str(self.client_timeout_s(child, deadline_s))
             return run_child(child, self.command(child, deadline_s / 60.0, search_run), folder=self.folder, deadline_s=outer, env=env)
         finally:
             if self.hooks is not None:
                 self.hooks.after_child(child)
+
+    def client_timeout_s(self, child: str, timeout_s: float) -> float:
+        """The model client's limit of a child: its agent's deadline per try from the
+        harness's pin (amendment 22, 22.4, item 16), read within the stage's deadline;
+        never a number of the chain's own. A pin that cannot be read is a ChainError: the
+        child is not started."""
+        agent = CLIENT_TIMEOUT_AGENTS[child]
+        reader = self.hooks.pin_reader if self.hooks is not None and self.hooks.pin_reader is not None else read_agent_pin
+        value = pin_deadline_s(reader([agent], timeout_s), agent)
+        self.log(
+            "client_timeout",
+            {"child": child, "agent": agent, "env": CLIENT_TIMEOUT_ENV, "value_s": value, "source": "pin_entry_for(agent).deadline_s"},
+        )
+        return value
 
     def run_ids(self, stage: str) -> set[str]:
         """The run-id folders under <stage>/ (only the stages that make them)."""
