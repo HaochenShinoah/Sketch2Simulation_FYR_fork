@@ -27,8 +27,12 @@ drawing is refused (another answer sheet is recorded as such). Stages built so f
 
 The light gate around the stages: a marker named ``HYSYS_IN_USE_<stream>.md``, no other
 such marker in its folder, the two protected cases' SHA-256 before and after (hashed,
-never opened), the marker written and removed (it stays, with a note, while a HYSYS of
-the run may be left). ``--fake`` runs the stages on a stand-in and is accepted only when
+never opened; their folder is the one :func:`protected_folder` finds before the
+marker), the marker written and removed (it stays, with a note, while a HYSYS of
+the run may be left). With ``all``, the hashes are taken again after the fork and after
+D0 when they end ``ok``: a change ends the command there with exit 5, before the next
+stage takes what that stage wrote (RULES.md section 5: before and after every HYSYS
+stage; REVIEW_C's R17). ``--fake`` runs the stages on a stand-in and is accepted only when
 a test hands the command its stand-in (``main(argv, hooks=...)``).
 
 The wall deadline (``--deadline-min``; RULES.md: "A wall deadline is set in the command";
@@ -64,7 +68,7 @@ import sys
 import threading
 import time
 import traceback
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -196,7 +200,9 @@ class Hooks:
     fork_build: Callable[[RunFolder, Path, Callable[[str, dict], None]], None]
     session_factory: Callable[[Callable[[str, dict], None]], HysysSession]
     process_table: Any
-    protected_dir: Path
+    protected_dir: Path | None
+    """The protected cases' folder; None: the folder that :func:`protected_folder`
+    finds in the main checkout, as without ``--fake``."""
     protected: Mapping[str, str] = field(default_factory=lambda: dict(PROTECTED))
     timeouts: Mapping[str, float] | None = None
     timer: Callable[[float, Callable[[], None]], Any] = _InertTimer
@@ -327,6 +333,30 @@ def kill_process_tree(pid: int) -> dict[str, Any]:
 
 
 # -- the light gate -----------------------------------------------------------------------------
+
+
+def protected_folder(checkout: Path, names: Iterable[str]) -> Path:
+    """The protected cases' folder (``RULES.md`` section 5): the one ``results`` folder
+    one level under the checkout's ``tools`` folder that holds each name of ``names``
+    exactly once, as ``run_search``'s light gate finds them (A-S1's
+    ``default_protected``). The command names no bench folder (P-S1's count, amendment
+    28, 28.2). A name found other than once, or names in two folders, is
+    :class:`Refused`: the gate hashes one folder."""
+    tools = Path(checkout) / "tools"
+    folders: set[Path] = set()
+    for name in names:
+        found = sorted(tools.glob(f"*/results/{name}"))
+        if len(found) != 1:
+            raise Refused(
+                f"the protected case {name} is found {len(found)} times in a results"
+                f" folder one level under {tools}, not once"
+            )
+        folders.add(found[0].parent)
+    if len(folders) != 1:
+        raise Refused(
+            f"the protected cases lie in {len(folders)} folders under {tools}, not one"
+        )
+    return folders.pop()
 
 
 def protected_hashes(
@@ -1440,6 +1470,15 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
                 entry["wall_below_d0_floor"] = (
                     "the wall deadline may end a slow D0 before a step's own deadline does"
                 )
+        # the protected cases' folder, found before the marker: a stand-in's, or the
+        # one that protected_folder finds in the main checkout (the command names no
+        # bench folder: P-S1's count, amendment 28, 28.2)
+        protected = hooks.protected if hooks else PROTECTED
+        protected_dir = (
+            hooks.protected_dir
+            if hooks and hooks.protected_dir is not None
+            else protected_folder(main_checkout(root), protected)
+        )
     except (Refused, answer_sheet.AnswerFormatError, OSError, ValueError) as error:
         entry["refused"] = f"{type(error).__name__}: {error}"
         _append(folder.path / "command.jsonl", entry)
@@ -1448,12 +1487,6 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         return EXIT["refused"]
     _append(folder.path / "command.jsonl", entry)
     log("command", entry)
-    protected_dir = (
-        hooks.protected_dir
-        if hooks
-        else main_checkout(root) / "tools" / "hysys_probes" / "results"
-    )
-    protected = hooks.protected if hooks else PROTECTED
     text = marker_text(
         marker_stream(args.marker),
         account=args.account,
@@ -1477,6 +1510,17 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             gate.watchdog = watchdog
             watchdog.arm()
             log("wall_deadline_armed", {"seconds": deadline_s})
+
+            def changed_before_next(code: int, stage: str) -> int:
+                # RULES.md section 5: hashed after every HYSYS stage; with --stage all a
+                # change ends the command before the next stage starts (REVIEW_C's R17)
+                if code != EXIT["ok"] or args.stage != "all":
+                    return code
+                if not gate.hashes_after():
+                    return code
+                log("protected_changed", {"after": stage, "next_stage": "not started"})
+                return EXIT["hash_after"]
+
             try:
                 if args.stage in ("fork", "all"):
                     code = stage_fork(
@@ -1489,6 +1533,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
                         root=root,
                         fork_root=args.fork_root,
                     )
+                    code = changed_before_next(code, "fork")
                 if code == EXIT["ok"] and args.stage in ("d0", "all"):
                     code = stage_d0(
                         folder,
@@ -1500,6 +1545,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
                         gate=gate,
                         watchdog=watchdog,
                     )
+                    code = changed_before_next(code, "d0")
                 if code == EXIT["ok"] and args.stage in ("loop", "all"):
                     code = stage_loop(
                         folder,
