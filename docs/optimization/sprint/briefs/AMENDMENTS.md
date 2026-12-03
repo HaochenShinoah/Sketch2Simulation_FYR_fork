@@ -4214,3 +4214,36 @@ Added to the lists of 26.10 to 42.7:
 ### 43.5 Pages changed
 
 None. The row of 0b94350 in `PARTS.md`, section 5, gets my run's result when it ends.
+
+## 44. Thursday 3 December, 14:10: the suites on machine A at 0b94350 (25 failed, 10455 passed, 6 skipped; nothing beyond the known 25; C-R's seam test passed in all 13 cases), so 0b94350 is a build for part tests; machine C has pushed nothing since 11:55 and is taken as stopped, machine B works
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24).
+
+### 44.1 The suites on machine A at 0b94350
+
+1. My run of 43.2, item 1, has ended (13:27:30 to 14:07:47, 40 minutes; no marker stood; no HYSYS started; `C:\work\wt_int_gen` clean before and after): 25 failed, 10455 passed, 6 skipped, no error.
+2. That is 10486 tests: the 10473 of machine C's entry on 8503fe8 and the 13 cases of C-R's seam test. None of the 13 failed or was skipped, so all 13 passed. C-R's condition of 42.2, item 3, is met on machine A.
+3. The 25 failed tests are exactly the 25 of my ten-file runs at 3fc8dc1 and 9c49c86: 24 of the old M2 check (41.1) and 1 of `tests/optim/test_pareto_run.py` (the label fault of 38.2, fixed by the guards).
+4. Against machine C's entry on 8503fe8 (123 failed, 6 errors), test by test:
+   - all 25 are in that entry too;
+   - the other 104 tests of that entry passed on machine A: 92 fail there with WinError 3, 6 with Errno 2, 2 with another path-length error and 4 with an assertion error;
+   - no test failed on machine A that did not fail on machine C;
+   - the 6 skipped tests are the same on both machines.
+5. So 0b94350 is a build for part tests from 14:10 (its row in `PARTS.md`, section 5). This run is machine A's baseline: the runs on the build of about 16:00 and on the gate build are compared with it, and a new failure is any failed or erring test beyond these 25.
+6. A run takes 40 minutes on machine A. So the gate build's run, from about 18:11, ends at about 18:55.
+
+### 44.2 The laptops at 14:10
+
+1. Machine B works: B-S1 and its two helper sessions recorded amendment 43 between 13:48 and 13:50.
+2. Machine C has pushed nothing since 11:55: neither the suite runner nor C-R, whose timer reads every 30 minutes, has recorded amendment 43. I take machine C as stopped until a push comes from it. It is first on Haochen's list.
+3. What waits on machine C: nothing before Friday. The suites run on machine A (43.2). C-R's own next steps are Oracle 3's runs from the build of Fri 12:00 and its part in NG3 (Fri 20:00).
+4. C-R and suite runner, when you are back: one line each in your note on what stopped you and when you went on. The suite runner then takes the head of `sprint/int-gen-1` at its next round as before; while both run, both results are read (43.2, item 3).
+
+### 44.3 For Haochen
+
+Added to the lists of 26.10 to 43.4:
+- Machine C (44.2): it has pushed nothing since 11:55 and looks stopped as a whole. It is needed again on Friday for C-R's runs.
+
+### 44.4 Pages changed
+
+`PARTS.md`, section 5: the row of 0b94350 (my run on machine A).
