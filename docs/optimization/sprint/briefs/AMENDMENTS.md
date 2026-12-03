@@ -4356,3 +4356,70 @@ Added to the lists of 26.10 to 44.3:
 ### 45.10 Pages changed
 
 `TIMELINE.md`, section 2: sentences under the gates table (45.4, items 1 and 7). `RULES.md`, section 6: the exception of 45.4, item 5. `PARTS.md`, section 5: the row of 2ee713c. All three are pushed before the gate build of about 18:10, so that the build holds them (31.4).
+
+## 46. Thursday 3 December, 17:25: how a price row meets a feed in a chain run (the row carries the feed's id, by Haochen's word); B-S1 makes the id safe for any stream label (his word; pushed by Fri 10:00); the two price rows of the cs4 workbook; proposal 2 is ready early and A-S3 reviews it now; a paper session runs on machine A. This amendment is not the word for the reruns
+
+Written by the advising session on machine A. Two readers and one checker read the rule in the code of build 2ee713c; the checker confirmed all seven statements put to it. They ran no test and opened no run folder. This amendment is pushed before the gate build of about 18:10. It changes nothing for tonight: the reruns of NG1 read the code and the case inputs as the gate build holds them, and the order of 45.3 stands. THIS AMENDMENT IS NOT THE WORD OF 45.4, ITEM 4: it names no gate build. The word comes with the next amendment.
+
+### 46.1 Haochen's words
+
+1. At about 17:00, on my question "Price rows: (a) named by the feed's id, and none in the section's workbook, as I recommend?", he wrote: "Yes, way (a)". I read it as yes to both halves and told him so.
+2. At about 17:22, on my question "May B-S1 make the feed's id work for any stream label (one line and a test, due Friday 10:00 UTC)?", he wrote: "Yes you can let b-s1 make the fix".
+3. At about 16:46 he asked for a paper session, as on 1 December. It runs on machine A since about 16:56 (Opus 5.5; read-only for the repository; it writes only into its own folder outside the repository). It messages no build session, and no build session messages it.
+
+### 46.2 The rule, as the code of 2ee713c has it
+
+1. In a chain run a purchased feed is priced only by a row of the workbook's sheet `prices` whose `material` cell is the feed's id. The chain writes that id as `feed_` plus the feed's label (`sketch2sim/optim/spec_loop/stage.py`, line 3427). The label is the fork's stream key, with the leading S taken off where the key is S plus digits; any other key, or the HYSYS name where a stream has no key, is kept as written (`spec_loop/case.py`, lines 167 to 170 and 261). The id goes unchanged through `physical.json`, `plain_base.py` and `run_search.py` into the cost engine, which looks it up exactly as written (`cost_engine.py`, lines 941 to 951 and 1812 to 1830). No code renames it or maps it.
+2. So a row named after the substance (`toluene`) prices no feed of a chain run. The workbooks of cs4 and of its section, as the builds hold them, carry rows named `toluene` and `hydrogen`. No chain run has priced a feed so far: a chain run that reaches the cost engine flags every feed with `feed_cost_excluded_no_price`. A bench run is different: there the caller names the materials (`plain_base_bench.py`, `export-d1 --feed`), and the bench workbook prices both feeds.
+3. The loader keeps only the rows whose `region` equals `run.region` (case and spaces do not count; `settings/loader.py`, lines 740 to 743). It puts the `material` cell into lower case (line 744) and refuses a workbook whose cell does not fit `^[a-z][a-z0-9_]*$` (`settings/catalogue.py`, line 91; `settings/model.py`, lines 655 to 663).
+4. What a row needs. Always: `material`, `role`, `unit` and `region`; a row without one of them refuses the whole workbook. With a value also: `basis`, `source` and `source_year`. For a feed: `role` raw_material (a second row of role fuel refuses the workbook) and `unit` USD/t (another unit on a priced feed row stops the run when the engine is built: `opex.py`, lines 502 to 503).
+5. A feed with no such row, or with a row whose value is blank, is left out of OpEx at every point and flagged; the run does not stop (`STRUCTURE.md`, section 11, limit 24). A price whose year is not the cost year is flagged in `basis_flags` and is never refused; no escalation is applied.
+6. Labels that cannot be priced today. A label with a capital letter: the loader stores the cell in lower case, the engine looks the id up with its capital, so the feed is left out and flagged. A label with a hyphen, a dot or a space: the cell fails the pattern, so the workbook is refused. `ANSWERS_FORMAT.md` itself gives `F-1` as an example of a feed's label. 46.3 mends this.
+
+### 46.3 B-S1: the feed's id becomes safe for any label (Haochen's word, 46.1, item 2)
+
+1. The change, in `sketch2sim/optim/spec_loop/stage.py` where `feed_materials` is made (line 3427 at 2ee713c): the id is `feed_` plus the label in lower case, with every character that is not one of a to z, 0 to 9 or `_` replaced by `_`. Examples: the label `1` gives `feed_1` (as today), `F-1` gives `feed_f_1`, `Fresh toluene` gives `feed_fresh_toluene`.
+2. If two feeds of one case get the same id, the export stops with a named problem that names both labels. No two feeds share a price row silently.
+3. Tests first. At least: (a) every id that the code writes fits the catalogue's own pattern for a material cell (import the pattern from `settings/catalogue.py`; do not copy it); (b) the three examples of item 1; (c) the stop of item 2; (d) a label of digits gives the same id as today, so that no base folder of cs4, of its section or of another case with number labels changes.
+4. Nothing else changes: the keys of `feed_materials` stay the labels, and a base folder written before the change stays valid.
+5. When. Your rerun of NG1 (a) comes first and starts at my word. You may write the tests and the line while you wait for the word. The commit is held like your other patches until my line that the build of Thu 20:00 is made, and it is pushed by Fri 4 Dec, 10:00, for the build of Fri 12:00. Name it in your note with its tests.
+6. If you see a reason against the rule of item 1 (a place that reads the id and expects today's form), write it in your note before you build it.
+
+### 46.4 The workbooks of cs4 (the custodian; Haochen's word, 46.1, item 1)
+
+1. The cs4 workbook, version 2, sheet `prices`, gets two rows beyond the template's: `feed_1` for the toluene feed (the price of the book's Table 8.4, `basis` spot, year 2008, with the table's own words in the source cell) and `feed_3` for the hydrogen feed (value blank; the source cell names the material). Both rows: `role` raw_material, `unit` USD/t, `region` as `run.region`. R-S1 confirmed the two labels from its D0 records (S1 is "Fresh toluene", S3 is "Fresh hydrogen to the mixed-feed line").
+2. The section's workbook gets no price row beyond the template's. Its one outside feed is stream 9, a process stream that nobody buys.
+3. New, and a change of 45.5, item 2. A chain run of record of a development case needs the SHA-256 of its workbook as a row of `FREEZE.md` (`record_check.py`, lines 1486 to 1492). So version 3 of the sheets goes into a build only together with Haochen's rows of `FREEZE.md` for its files. My line to the custodian therefore does not follow tonight's reading at once: the custodian gives me the new hashes tonight, Haochen writes the rows on Friday morning, then my line comes and the custodian pushes, and the build of Fri 12:00 takes the sheets and their rows together. NG3's run on the section then finds both. Until then every build holds the sheets as they are now, and the custodian pushes its note only.
+
+### 46.5 What the cost means in a chain run
+
+1. The evaluator scales every extensive reading, the feeds' flows among them, to the production target at each point (`evaluator.py`, lines 917 to 944 and 3317 to 3323). A feed's cost is therefore counted for the same amount of product at every point: it differs from point to point with the yield.
+2. So the toluene cost of whole cs4 (about 80 MUSD/y) will shape the search on the chain's base; it is not a constant on top of the utilities. A constant would change nothing, because every rule of the search works on normalised values.
+3. A correction of amendment 3, point 2, and of `PLAN.md`: a feed that is left out does not cost the same at every point. The search does not see differences in the use of an unpriced feed (hydrogen on cs4). Limit 24 will say so.
+4. OpEx of a chain run and OpEx of a bench run are not the same quantity: the bench prices both feeds; the chain, from version 3 of the sheets on, prices toluene only. No table and no figure sets one beside the other without saying so. P-S1 takes note for its tables.
+
+### 46.6 Pages that change with version 3 of the sheets (not before the reading of NG1)
+
+`USER_SHEET.md`, section 4, after point 9: the rule of 46.2, items 1, 4 and 5, with the spelling of 46.3, item 1. `STRUCTURE.md`, section 11, limit 24: the id, and 46.5, item 3. `BASE_FOLDER.md`, the line on `feed_materials`: how the chain and the bench make the id. Between the gate build and the reading I change only this file and `PARTS.md` (31.4).
+
+### 46.7 Proposal 2 is ready about six hours early
+
+1. A-S1 reported at 17:09: way (a) is built on its local branch `sprint/a-s1-p2-local` (81d3226; 13 commits: 2 of proposal 1, 5 of the guards, 6 of proposal 2; proposal 2 alone is `git diff 6f18e4e 81d3226`, 7 files). Its own review found one fault in three tests and one low point, both mended with tests that failed first. Rounds 1 and 1b ran from 16:28 to 17:08 on exports of 2ee713c, with no HYSYS.
+2. A-S3 reviews it since 17:15, from the repository, and writes `progress/A-S3_p2_way_a_review.md` beside its note. A-S1 is asked to commit its own review file beside its note. A-S3's own test runs end by 18:05; at the word the crash smoke comes first.
+3. A-S1's round 2 (about 20 minutes of tests) runs after the smoke of P14 has ended, because no pytest runs on machine A while a marker stands. The push dates of 45.2 stand.
+4. A correction of 45.2, from R-S1: its held code is only the two files of the package field. Its test for R18 (79b214f) and R33 (0a1d30a) are in every build since this morning.
+
+### 46.8 Other streams
+
+1. C-R: say in your note whether Oracle 3's workbook has a price row for a feed and how it is named. Change nothing in it.
+2. A-S2: nothing to build. When you next work, read 46.2 and 46.5 and write in your note if a sentence is wrong for your engine.
+3. Usage stood at 48 percent of the week at 16:50. The lines of `TIMELINE.md`, section 3, point 6, hold.
+
+### 46.9 For Haochen
+
+1. The sentence for your two custodians of test inputs is in my chat answer of about 17:20. The spelling of 46.3, item 1, holds from the build of Fri 12:00 on.
+2. Friday morning: your rows of `FREEZE.md` for version 3 of the cs4 sheets. I bring the steps with the hashes.
+
+### 46.10 Pages changed
+
+None but this file.
