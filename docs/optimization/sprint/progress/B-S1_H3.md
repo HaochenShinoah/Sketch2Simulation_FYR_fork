@@ -118,6 +118,8 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 40** (`d1715cc` of `sprint/dec7`, committed at 09:43:53 UTC). This session read it at 09:46 UTC on its timer, after `git fetch`. The 3963 lines before it are the same as in this session's copy of the file at `3ecf4b7`, and `RULES.md` is unchanged.
+  - No item names this session. 40.2: P5-2 passed on machine B, and P5-3 runs from `9c49c86` once its suite entry is in (about 10:15). The other items cover the reading of NG1 (c), A-S2, A-S1, R-S1, C-R and machine A's seat.
 - **B-S1's message of 09:18 UTC**: P5-2 has ended (09:18:10 UTC; stage d0 09:12:18 to 09:13:18, exit 0; stage loop 09:13:44 to 09:18:10, exit 0). No marker stands and no HYSYS is left on machine B, so pytest there is free again under the light gate; this session saw no marker at 09:18:36 UTC. B-S1 sends the same kind of message before P5-3, which runs from `9c49c86` once its suite entry compares, expected after about 10:15. Nothing else is asked of this session.
 - **Amendment 39** (`3ecf4b7` of `sprint/dec7`, committed at 09:14:36 UTC). This session read it at 09:15 UTC on its timer, after `git fetch`. The 3920 lines before it are the same as in this session's copy of the file at `7035057`, and `RULES.md` is unchanged.
   - No item names this session. It covers R-S1's slot on machine A (the rehearsal of NG1 (b) and NG2 (a)'s two tries, all passed), the old M2 check (39.2: nothing changes before the tag), A-S1's proposals 1 and 2, and machine A's seat.
