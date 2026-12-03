@@ -12,7 +12,11 @@ import pytest
 from sketch2sim.optim.hysys.com_facts import load_registry
 from sketch2sim.optim.spec_loop import templates as tpl
 from sketch2sim.optim.spec_loop.proposals import Proposal, check_proposal
-from sketch2sim.optim.spec_loop.values_agent import UnitObjects, instances_for
+from sketch2sim.optim.spec_loop.values_agent import (
+    UnitObjects,
+    fallback_fill,
+    instances_for,
+)
 
 
 @pytest.fixture(scope="module")
@@ -63,17 +67,17 @@ def test_every_default_row_is_labelled_and_sourced(defaults):
         row.label == "DEFAULT" and row.source for row in defaults.values()
     )
     named = {
-        slot.default
+        row
         for slots in tpl.TEMPLATES.values()
         for slot in slots
-        if slot.default
+        for row in slot.default_rows
     }
     assert named <= set(defaults)
     assert (
         defaults["PUMP-EFF"].value is None
         and defaults["PUMP-EFF"].rule == "keep_hysys_default"
     )
-    assert defaults["HX-DP"].value == 20.0 and "Table 11.11" in defaults["HX-DP"].source
+    assert defaults["HX-DP"].value == 41.0 and "Table 11.11" in defaults["HX-DP"].source
 
 
 def _proposal(slot, value, *, source="answer", ref="a01", unit=None, kind=None):
@@ -96,7 +100,7 @@ def test_a_good_proposal_passes(registry, defaults):
     drop = tpl.slot("heaterop", "pressure_drop")
     assert (
         check_proposal(
-            _proposal(drop, 20.0, source="DEFAULT", ref="HX-DP"),
+            _proposal(drop, 41.0, source="DEFAULT", ref="HX-DP"),
             registry,
             drop,
             defaults,
@@ -149,7 +153,7 @@ def test_each_fault_is_reported(registry, defaults):
         )
     )
     assert any(
-        "is 20.0" in p
+        "is 41.0" in p
         for p in check_proposal(
             _proposal(drop, 30.0, source="DEFAULT", ref="HX-DP"),
             registry,
@@ -274,3 +278,89 @@ def test_the_operational_limits_and_the_new_rows_name_their_source():
     ):
         assert rows[key]["source"] == "operational limit", key
         assert not forbidden.search(rows[key]["source"] + " " + rows[key]["note"]), key
+
+
+# -- an exchanger's pressure drop by service (amendment 22, 22.9, item 5) -------------------
+
+RULE_5 = "Table 11.11 (Heuristics for Heat Exchangers), rule 5"
+
+
+def test_the_exchanger_drop_has_a_row_for_each_service(defaults):
+    assert defaults["HX-DP"].value == 41.0 and RULE_5 in defaults["HX-DP"].source
+    phase = defaults["HX-DP-PHASE"]
+    assert phase.value == 10.0 and RULE_5 in phase.source
+    assert (phase.label, phase.quantity, phase.unit) == (
+        "DEFAULT",
+        "pressure_drop",
+        "kPa",
+    )
+    for kind in ("heaterop", "coolerop"):
+        drop = tpl.slot(kind, "pressure_drop")
+        assert drop.default == "HX-DP"
+        assert drop.default_rows == ("HX-DP", "HX-DP-PHASE")
+    others = [
+        slot
+        for kind, slots in tpl.TEMPLATES.items()
+        if kind not in ("heaterop", "coolerop")
+        for slot in slots
+    ]
+    assert others and all(
+        s.default_rows == ((s.default,) if s.default else ()) for s in others
+    )
+
+
+def _drum_case():
+    """A heater and a cooler whose products go straight into flash drums (a side that
+    boils, a side that condenses), a cooler whose product goes to a valve, the valve."""
+    return [
+        UnitObjects("H-1", "heaterop", "H-1", ("A1",), ("A2",), "QH-1"),
+        UnitObjects("D-1", "flashtank", "D-1", ("A2",), ("A3", "A4")),
+        UnitObjects("C-1", "coolerop", "C-1", ("A3",), ("A5",), "QC-1"),
+        UnitObjects("V-1", "valveop", "V-1", ("A5",), ("A6",)),
+        UnitObjects("C-2", "coolerop", "C-2", ("A4",), ("A7",), "QC-2"),
+        UnitObjects("D-2", "flashtank", "D-2", ("A7",), ("A8", "A9")),
+    ]
+
+
+def test_an_exchanger_into_a_flash_drum_takes_the_row_for_a_change_of_phase(defaults):
+    found = instances_for(_drum_case(), {}, partial_condenser=False, spec_names={})
+    by_id = {i.id: i for i in found}
+    assert by_id["H-1:pressure_drop"].slot.default == "HX-DP-PHASE"  # boils
+    assert by_id["C-2:pressure_drop"].slot.default == "HX-DP-PHASE"  # condenses
+    assert by_id["C-1:pressure_drop"].slot.default == "HX-DP"  # into a valve
+    for unit in ("H-1", "C-1", "C-2"):
+        rows = by_id[f"{unit}:pressure_drop"].slot.default_rows
+        assert set(rows) == {"HX-DP", "HX-DP-PHASE"}
+    changed = {"H-1:pressure_drop", "C-2:pressure_drop"}
+    assert all(
+        i.slot == tpl.slot(i.hysys_type, i.slot.name)
+        for i in found
+        if i.id not in changed
+    )
+    fill = fallback_fill(found, {}, defaults)
+    got = {p.slot: (p.value, p.source, p.ref) for p in fill.proposals}
+    assert got["H-1:pressure_drop"] == (10.0, "DEFAULT", "HX-DP-PHASE")
+    assert got["C-2:pressure_drop"] == (10.0, "DEFAULT", "HX-DP-PHASE")
+    assert got["C-1:pressure_drop"] == (41.0, "DEFAULT", "HX-DP")
+    assert got["D-1:pressure_drop"] == (0.0, "DEFAULT", "VESSEL-DP")
+
+
+def test_the_check_takes_either_row_of_an_exchanger_drop_and_neither_elsewhere(
+    registry, defaults
+):
+    drop = tpl.slot("heaterop", "pressure_drop")
+    for value, ref in ((41.0, "HX-DP"), (10.0, "HX-DP-PHASE")):
+        proposal = _proposal(drop, value, source="DEFAULT", ref=ref)
+        assert check_proposal(proposal, registry, drop, defaults) == []
+    found = instances_for(_drum_case(), {}, partial_condenser=False, spec_names={})
+    boils = {i.id: i for i in found}["H-1:pressure_drop"].slot
+    proposal = _proposal(boils, 41.0, source="DEFAULT", ref="HX-DP")
+    assert check_proposal(proposal, registry, boils, defaults) == []
+    wrong = _proposal(drop, 41.0, source="DEFAULT", ref="HX-DP-PHASE")
+    assert any("is 10.0" in p for p in check_proposal(wrong, registry, drop, defaults))
+    vessel = tpl.slot("flashtank", "pressure_drop")
+    elsewhere = _proposal(vessel, 10.0, source="DEFAULT", ref="HX-DP-PHASE")
+    assert any(
+        "takes DEFAULT 'VESSEL-DP', not 'HX-DP-PHASE'" in p
+        for p in check_proposal(elsewhere, registry, vessel, defaults)
+    )

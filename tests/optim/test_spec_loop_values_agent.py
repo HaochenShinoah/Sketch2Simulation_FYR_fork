@@ -199,7 +199,7 @@ def _good_answer():
             },
             {
                 "slot_id": "H-1:pressure_drop",
-                "value": 20.0,
+                "value": 41.0,
                 "values": None,
                 "unit": "kPa",
                 "source": "DEFAULT",

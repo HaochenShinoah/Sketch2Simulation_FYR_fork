@@ -148,9 +148,12 @@ def check_proposal(
             problems.append(
                 f"DEFAULT {proposal.ref!r} is {row.value}, not {proposal.value!r}"
             )
-        elif slot.default != proposal.ref:
+        elif proposal.ref not in slot.default_rows:
+            others = slot.default_rows[1:]
+            also = f" (or by service {', '.join(map(repr, others))})" if others else ""
             problems.append(
-                f"slot {slot.name} takes DEFAULT {slot.default!r}, not {proposal.ref!r}"
+                f"slot {slot.name} takes DEFAULT {slot.default!r}{also}, not "
+                f"{proposal.ref!r}"
             )
     if not proposal.ref:
         problems.append(
