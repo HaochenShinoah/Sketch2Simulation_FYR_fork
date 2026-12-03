@@ -88,6 +88,42 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**00:39 UTC, Thu 3 Dec: PAUSED ON THE ADVISING SESSION'S WORD (00:39; machine A's account at 88 %, it switches at about 01:00). R-S1 STOPPED BETWEEN STEPS: NOTHING RUNS, NOTHING IS LOCAL. The waiters were stopped (a new session arms its own).** Machine A; this worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16`, local branch `claude/r-s1-steps-90ab16`, pushed to `sprint/r-s1-steps` (head: the commit of this block, after `2c0a7d5`). D1-2's marker `logs\notes_A\HYSYS_IN_USE_A-S1.md` still stood at 00:39:02: no pytest and no HYSYS of R-S1 on machine A while any marker stands (22.7, item 1).
+
+**Done and pushed since amendment 22 (all without a test run on machine A, as ruled at 23:37; the block "Pushed without a test run on machine A", above, lists the tests owed for each):**
+- `2d001f3` and `1865ab2`: amendment 22's rows (`BED-TRIALS` 30, `BED-TRIALS-MAX` 60, `BED-PASSES-MAX` 12) and the new row `RECYCLE-CAP-DEFAULT` 30, which `recycle_step.close` writes when a call gives no cap; 7 tests that fail on the old rows ("Next step", item 8 (a)).
+- `f3def06`: the brief's task 2, test (b), with P-S1's token list where the tree has it ("Next step", item 9).
+- `0a1d30a`: R33, `tools/bench/p1_fork_run.py` (SHA-256 `fc9ec964...`).
+- Notes: B-S1's two questions answered (sections "Answer to B-S1"); gate NG2 (a)'s two reaction tries prepared and reviewed, GO (section "Gate NG2 (a)", below RESUME; row NG2a-r); R18's open point left, since it needs B-S1's `writer.py` ("Next step", item 10 (d)).
+
+**Owed:** (1) machine C's suite run of a night build holding each commit. `0f76395` holds `23a624f`; the commits after it wait for the next night build (one about every 90 minutes while D1-2's marker stands). (2) On machine A when no marker stands, in this order, from this folder:
+- the failing-first check: `git checkout 2d001f3 -- sketch2sim/optim/step_defaults.csv sketch2sim/optim/recycle_step.py`, then `$env:PYTHONPATH = 'C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m pytest tests\optim\test_reaction_step.py tests\optim\test_recycle_step.py -q`. Exactly the 7 tests of "Next step", item 8 (a), must fail. Then `git checkout HEAD -- sketch2sim/optim/step_defaults.csv sketch2sim/optim/recycle_step.py`, and `git status` must be clean;
+- R-S1's stand-in set (the two step test files, `tests\optim\test_r_s1_probe*.py`, `test_r_s1_oracle_path.py`), any test machine C skipped, and ruff on the changed files;
+- the "Done" rows, then push.
+
+**Next, in order:**
+1. Read the suite runner's note: `git fetch`, then `git show origin/sprint/c-suites:docs/optimization/sprint/progress/SUITES_C.md`. R-S1's own failures on the night build come first: fix them locally and push again (the ruling of 23:37, point 3). Write in the block above which of R-S1's tests machine C skipped.
+2. The tests owed on machine A, when no marker stands (above).
+3. Gate NG2 (a) (read Fri 4 Dec, 12:00): the two reaction tries, section "Gate NG2 (a)", right below this block. They start the moment D1-2's marker is gone (R-S1's turn: the ruling of 23:58, point 7), once its conditions 1 to 7 hold. The main ones: `<BUILD>` is a night build whose suite entry shows no new failure and passes `test_r_s1_probe23c.py` and `test_reaction_step.py`; `C:\work\wt_r-s1_runs` is clean and moved there; the hashes are checked; every placeholder is replaced. The two command lines are written there in full. Try NG2a-1 (SRK) first; NG2a-2 (Peng-Robinson) only after it, with its marker removed.
+4. Then whatever the advising session sends. The outside reviewer's findings on `458b060` (REVIEW_C at `182f17f`) that fall to R-S1 have not come yet.
+
+**The advising session's rulings, as received (full text in "Decisions received"):**
+- **23:37** (into the next amendment; it adds to 22.7, item 1):
+  - (1) R-S1 pushes its complete commits without a test run on machine A, with the block "Pushed without a test run on machine A".
+  - (2) A night build is merged about every 90 minutes; the suite runner on machine C runs each.
+  - (3) Machine C's run counts as R-S1's test run for every test it runs; a skipped test stays owed on machine A.
+  - (4) A night build is not the build for any HYSYS run until the suite runner shows no new failure against the last tested build.
+  - (5) Meanwhile: the brief's next task without a test run or HYSYS.
+- **About 23:58** (into amendment 23):
+  - (1) R-S1's request lines 1 to 5 and 7 to B-S1 are confirmed as written at `7d00b67`; B-S1 builds them by Fri 4 Dec, 18:00, at the latest.
+  - (2) B-S1: line 3 is done at `aaba2ea`; lines 1, 2, 4, 5 and 7 are its task 11; line 6: nothing passed; line 8: F62-1, copied to machine B by Fri 20:00.
+  - (3) B-S1's two questions (answered).
+  - (4) R33 may be committed (done).
+  - (5) R-S1's R31 lists enter `PARTS.md`.
+  - (6) R-S1's stage-by-stage folders (the chain folder of 20:42 and F62-1) are part tests, not chain runs.
+  - (7) The NG2 (a) tries take machine A's HYSYS when D1-2's marker is gone; their commands are prepared.
+  - (8) R18's open point: a test through `LoggedBlock` only if it needs no file outside R-S1's row (it needs B-S1's, so it is left).
+
 **00:04 UTC, Thu 3 Dec: the advising session's message of about 23:58 is answered; nothing ran.** Done:
 - R33 committed (`0a1d30a`, `tools/bench/p1_fork_run.py`, SHA-256 `fc9ec964...` checked three ways).
 - B-S1's two questions answered (sections "Answer to B-S1", above).
