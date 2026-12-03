@@ -1,5 +1,14 @@
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Thu 3 Dec, about 02:15 UTC: restarted under machine A's new account; nothing is local.** Section "RESUME".
+- Amendment 23 is recorded under "Decisions received".
+- Answered under "Requests to other streams":
+  - B-S1's question on the fold function (21A.12, item 5): its interface as built, with no change;
+  - C-R and B-S1: the pin's `deadline_s` and the agent names `basis` and `reviewer` stay;
+  - A-S3's question on an exchanger's outlet bound.
+- No test of B-S2 failed on night build 1 (0f76395) or on night build 2 (afccab1, which holds every commit of B-S2).
+- Owed while D1-2's marker stands: R36's mutated copies (due Thu 18:00) and the failing-first checks.
+
 **B-S2's questions 3 to 5: CONFIRMED as built at fd2a1dd** (Haochen's word of Thu 3 Dec, about 00:01, point 8, "Yes, accept 1 to 10", through the advising session's message of about 00:05):
 - **Q3:** in A1's fallback, a variable that no handbook range bounds is held at its base value;
 - **Q4:** the structural tier's bounds stay as built, with plus or minus 1 in a fallback;
@@ -27,7 +36,26 @@ The advising session ruled at 23:37 on Wed 2 Dec: while D1-2's marker stands, lo
 | e27086b | The named stop `reactor_form` before any call (22.9, item 2; part 1 of the proposal in section "Amendment 22: what it asks of B-S2", (d)). It stops a reactor that the closed list turns into beds and whose outlet comes back into it through units with one inlet and one outlet only, as an interstage cooler does. | `tests/optim/test_agents_basis.py`; the two new tests are `test_an_interstage_cooler_loop_is_a_named_stop_before_any_call` and `test_a_loop_is_found_only_through_units_of_one_inlet_and_one_outlet`. | The failing-first check against the code of 17c6724: both should fail there, the first at `agent_fallback` after three refused tries, the second on the missing `reactor_loops`. |
 | 7c8f1b7 | R36 (22.8, item 9): the detection test forces its fallback, and two stage tests go through `load_seam()` and B-S1's fold on a neutral record. | `tests/optim/test_agents_basis.py` in a build that holds B-S1's fold, so `sprint/int-gen-1`: there `test_until_the_fold_is_built_each_return_found_stops_by_d0s_name`, `test_stage_basis_through_load_seam_folds_a_neutral_return_and_asks_no_tear` and `test_stage_basis_through_load_seam_stops_on_an_added_answer_that_names_the_return` run. On this branch the two stage tests are skipped. | Each of the three wrong versions that R36 names must fail one of the two stage tests: `fold=None` in `load_seam`, a misspelled `FOLD_MODULE`, and line 1410 without `sheet.answers`. |
 
-For all three, `test_agents_*.py` with `tests/test_config_env.py` and `tests/test_llm_layer.py` is owed. Machine C runs them in each night build. Every test that machine C's entry lists as skipped is named here once its note is read, and stays owed on machine A.
+For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/test_llm_layer.py` is owed on this folder. Machine C runs them in each night build.
+
+**Machine C's runs** (`SUITES_C.md` read on Thu 3 Dec at about 02:10, at f70a4f0 of `origin/sprint/c-suites`):
+- **0f76395, night build 1 (00:30:22 to 01:12:39): 9819 passed, 140 failed, 6 skipped, 6 errors.** It holds f420529, d7907ed, 7c8f1b7 and e27086b.
+  - No test of B-S2 failed or erred. The 140 failures and the 6 errors are in other streams' files.
+  - The 18 that are new against 458b060 are B-S1's `test_spec_loop_named_stops.py` (17 stand-in tests written before B-S1's code) and one test of A-S1's `test_run_search.py`.
+  - R36's old failure is gone: `test_until_the_fold_is_built_each_return_found_stops_by_d0s_name` (an `AttributeError` in 02ebc53 and 458b060).
+  - So, by 23.2, item 1, point 3, machine C's run is the test run of these four commits for every test that it ran. Their failing-first checks stay owed on machine A.
+- **Skipped tests: machine C's entry names none,** because `-rfE` does not list them (a proposal to the advising session under "Requests to other streams").
+  - B-S2's test files skip in two places only. `test_agents_e2e.py` skips as a whole when the tree has no `run_search` or no A-S1 agent seam (`default_agent_hooks`). The tests of `test_agents_basis.py` that need B-S1's fold skip on `pytest.importorskip` of `sketch2sim.optim.spec_loop.reflux_fold`: R36's two stage tests and 6faff8e's real-fold tests.
+  - Both conditions are met in 0f76395 and afccab1 (`git show` and `git cat-file`: A-S1's seam and B-S1's `reflux_fold.py` are in both). So, by reading the code, none of B-S2's tests skips there. Machine C's entry cannot prove it.
+  - Until a run names its skips, one run of `test_agents_basis.py` and `test_agents_e2e.py` in a copy of a night build stays owed on machine A, to show that these tests run and pass. It comes with R36's check.
+- **afccab1, night build 2 (01:45:06 to 02:27:01; `SUITES_C.md` at cbaccbd, read at 02:29): 10039 passed, 125 failed, 6 skipped, 6 errors.** It holds c302eea, so 903f59d, 6faff8e and 7e17d32 as well as the four commits above.
+  - No test of B-S2 failed or erred. Its table of failures holds no `test_agents_*` file.
+  - The two new failures against 0f76395 are other streams':
+    - `test_record_check.py`'s new R50 test, a `NameError` on `GENERIC_SCOPE` at `capex_inputs.py:256` (A-S1's 12ea471, A-S2's 85477ec);
+    - `test_spec_loop_web_values.py`'s wrapper test, a `TypeError` on the keyword `block_list` (C-R's de0550b).
+  - The 17 failures of `test_spec_loop_named_stops.py` are gone.
+  - **Skipped: 6, as in 0f76395, while 205 more tests were counted.** So none of the tests that came with this build skipped, B-S2's included: the one-name test of 6faff8e and the changed real-fold test. This is read from the counts; the names stay unproven until a run lists its skips.
+  - So, by 23.2, item 1, point 3, machine C's run is the test run of 903f59d, 6faff8e and 7e17d32 for every test that it ran. Their failing-first checks stay owed on machine A.
 
 **Wed 2 Dec 23:16 UTC, amendment 22 (ea83504) and the advising session's message of about 23:15** (section "Amendment 22: what it asks of B-S2"):
 - **P2's diff (22.2, item 5; due Thu 3 Dec, 12:00): done.**
@@ -81,58 +109,34 @@ For all three, `test_agents_*.py` with `tests/test_config_env.py` and `tests/tes
 
 ## RESUME
 
-**PAUSED on Thu 3 Dec at 00:40 UTC, on the advising session's PAUSE of 00:39.** Machine A's account is at 88 percent and switches at about 01:00. This session was idle between steps, so nothing was cut short. No paid model call is made, and nothing new is started. After the switch, Haochen starts this stream again with its start prompt.
+**RESTARTED on Thu 3 Dec at about 02:06 UTC** under machine A's new account. The account switched at about 01:00, and the session of the last account is retired. The advising session started this session with the start prompt (`START_PROMPTS.md`, section D, "B-S2"), and gave its word to go on at about 02:05. At the start the folder was clean at c302eea, level with `origin/sprint/b-s2-agents`.
 
-- **Done and pushed.** The head of `sprint/b-s2-agents` holds this note's commit on top of 18071b5. No commit and no change is local; the working tree is clean. 903f59d is pushed (at 00:04); it is not local, whatever an older line says.
-  - c0c4b15: P2's diff of block 86983cb0, `basis_diff.json` sha256 1bb53474..., unread. The advising session proved it from the files, and P2 moves with amendment 23.
-  - Pushed without a test run on machine A (the ruling of 23:37):
-    - f420529: the reviewer kind;
-    - d7907ed: `_MAX_ECHO` 20000;
-    - 7c8f1b7: R36;
-    - e27086b: `reactor_form` before the call;
-    - 903f59d: the cold shots, part 2;
-    - 6faff8e: R42 (a) the `fold` entry and (b) one stop name;
-    - 7e17d32: the sheet's `stage_basis`, hint 14.7.2.
-  - The night build 0f76395 (23:43:58) holds the first four of them, up to e27086b. The later ones enter the next night build.
-- **Owed tests.** The block "Pushed without a test run on machine A" lists the test files of each commit, and the checks owed on machine A when no marker stands:
-  - the failing-first check of each commit against the code before it: 94f61b9 for f420529; c0c4b15 for d7907ed; 17c6724 for e27086b; 00b6110 for 903f59d; 7980b01 for 6faff8e; ce113b4 for 7e17d32;
-  - **R36's three mutated copies, due Thu 3 Dec, 18:00** (the advising session's ruling of 23:58, item 4): `fold=None` in `load_seam`; a misspelled `FOLD_MODULE`; line 1410 without `sheet.answers`. Each must fail one of R36's two stage tests. Where one passes, add its failing test first, and change no line of `basis_agent.py`.
-  - a mutated copy in which stage basis and stage d0 give different stop names on the bottoms return; it must fail `test_stage_basis_and_stage_d0_give_one_stop_name_for_a_neutral_bottoms_return`;
-  - then `test_agents_*.py` with `tests/test_config_env.py` and `tests/test_llm_layer.py` on this folder.
+- **Done in this step (pushed with this note; no code changed; no pytest, no HYSYS, no model call):**
+  - amendment 23, the message of about 02:05 and the restart page ad08096 recorded under "Decisions received";
+  - machine C's counts on 0f76395, and what its entry cannot say about skipped tests, in the block "Pushed without a test run on machine A";
+  - three answers at the top of "Requests to other streams": to B-S1 on the fold function (21A.12, item 5; due Thu 10:00); to C-R and B-S1 on the pin's `deadline_s` and the agent names; to A-S3 on an exchanger's outlet bound;
+  - two lines there to the advising session: `stage_basis` on an entry of another quantity (row P10); the suite runner's skipped tests.
+- **Rules now:** D1-2's marker `HYSYS_IN_USE_A-S1.md` stands (seen at 02:09), so no pytest runs on machine A. Code that is complete as written may be pushed without a test run, with the block above (`RULES.md` section 6, "Night builds while a marker stands").
+- **Owed, in this order, each when no marker stands:**
+  1. **R36's three mutated copies, due Thu 3 Dec, 18:00** (23.4, item 3; 23.8, B-S2, item 2). The three wrong versions:
+     - `fold=None` in `load_seam`;
+     - a misspelled `FOLD_MODULE`;
+     - the fold called without `sheet.answers`: `load_fork_record(folder, seam, sheet.answers)`, line 1630 at c302eea (R36's text names it as line 1410).
 
-  R36's stage tests and the one-name test run only in a build with B-S1's fold. The bed for them is a `git archive` of the build, with this folder's `basis_agent.py` and `test_agents_basis.py` laid over it. The session's scratch folder held one (`r36_bed`, 458b060 with 0f76395's `spec_loop`), but a restart may not have it.
-- **Next step, at the restart:**
-  1. `git fetch`. Read every amendment after 22 (23 is expected, with the rulings of 23:58 and 00:05) and this block. Read the clock with a command before writing any time.
-  2. Read machine C's counts and failing tests for the night build 0f76395, and for any later night build: `git show origin/sprint/c-suites:docs/optimization/sprint/progress/SUITES_C.md`. The round on 0f76395 started at about 00:30, and its counts were due at about 01:20. Fix B-S2's failures locally, push again as ruled at 23:37, and name in the block every test that machine C skipped.
-  3. When no marker `HYSYS_IN_USE_*` stands in `logs\notes_A`, run the checks owed on machine A, R36's first (Thu 18:00).
-  4. Row TW-05's range is optional, before Fri 4 Dec, 12:00; not started.
-- **The rulings received** (section "Decisions received"):
-  - **The advising session's ruling of 23:37.** While a marker stands, push complete commits without a test run on machine A, with the block that lists each commit and its owed tests. Machine C's runs of the night builds count as the test runs for the tests they run, and a test that machine C skips stays owed on machine A. No pytest on machine A while any marker stands.
-  - **Its rulings of about 23:58, for amendment 23:**
-    - P2 is proven;
-    - YES to the cold-shot stop's part 2;
-    - R42 (a) the `fold` entry and (b) the one-name test;
-    - R36's mutated copies by Thu 18:00;
-    - P10's reviewer half is read by its reader;
-    - Q3 to Q5 and hint 14.7.2 are put to Haochen;
-    - R43: nothing for B-S2.
-  - **Its message of about 00:05**, with Haochen's word of about 00:01, "Yes, accept 1 to 10": point 8, Q3 to Q5 confirmed as built at fd2a1dd; point 10, hint 14.7.2 decided (built at 7e17d32); part 2 of the cold-shot stop to be pushed (pushed at 00:04).
-- **State of the folders.** A-S1's marker `HYSYS_IN_USE_A-S1.md` (D1-2) still stood at 00:38:58. `C:\work\wt_b-s2_runs` is detached at c75d50c, clean. There are 16 live model calls, none since 21:17. The cold-shot stop's text in `basis.md` gets the prompt reading's reading 3 (the advising session's step).
-
-Nothing runs. Everything is pushed. The last tests ran at 20:24 (`test_agents_*.py` with the two config and model test files: 320 passed, 1 skipped). `C:\work\wt_b-s2_runs` is detached at c75d50c since 22:10:36, clean.
-- **Done since 14:49:**
-  - L0, with proof 1 on `gpt-6.2-astra`;
-  - A2, A1 and A3 live (A3 on F1-2's verified front at 20:06);
-  - the basis agent on the section and on whole cs4: of record on R-S1's new fork record from c75d50c at 20:43, with the request line to R-S1;
-  - the reviewer's first live call at 21:12, and the reviewer on P10-3's three refused cases at 21:16 to 21:17;
-  - code: R4 with the call's budget (20ad3a6), K8 (fd2a1dd), the fold's seam (a6b4820, b2e48e4), R22, R28 and R29 (64870f1);
-  - notes: R31's lists (50efec0) and the list "Budgets and caps" (61d686a).
-- **Open for B-S2:** the owed tests and R36's mutated copies (above); machine C's failures on the night builds; TW-05's range (optional).
-- **Waiting on others:** machine C's counts on 0f76395 (about 01:20); the status of each proposed PARTS line (set by the advising session; P2's line of 23:16 moves the row, 22.2, item 5). The list "Budgets and caps" is answered (amendment 22, 22.4).
-- **Rules now:** no pytest on machine A while any marker `HYSYS_IN_USE_*` stands (amendment 22, 22.7, item 1; A-S1's D1-2 since 21:58, `HYSYS_IN_USE_A-S1.md`, 4 to 10 hours, deadline Fri 4 Dec 05:58:27). Model calls without HYSYS and the log tool are allowed.
-- **At the next start:** `git fetch`; read every amendment after 22 and this block; read the clock with a command before writing a time.
-  - `git status` shows a clean folder, or only the files of the change in hand.
-  - Then wait for the advising session's word.
+     Each must fail one of R36's two stage tests. Where one passes, its failing test comes first. No line of `basis_agent.py` changes. If the marker still stands at 18:00, say so here.
+  2. With it, the one-name mutated copy: a copy in which the two stop names differ must fail `test_stage_basis_and_stage_d0_give_one_stop_name_for_a_neutral_bottoms_return`. The same run shows that the tests needing B-S1's fold run and are not skipped (block above).
+  3. The failing-first checks: f420529 against 94f61b9; d7907ed against c0c4b15; e27086b against 17c6724; 903f59d against 00b6110; 6faff8e against 7980b01; 7e17d32 against ce113b4.
+  4. `test_agents_*.py` with `tests/test_config_env.py` and `tests/test_llm_layer.py`, on this folder.
+  - **The beds.** For items 1 and 2: `git archive afccab1 sketch2sim tests` into the session's scratch folder (night build 2 holds B-S1's fold and c302eea). Make each mutation in its own copy, and run from that copy with `$env:PYTHONPATH = '<copy>'`. For item 3: `git archive <the parent commit> sketch2sim tests`, with only that commit's test file laid over it. Archive no `docs` path (rule 15).
+    - Built at 02:16 in this session's scratch folder: 11 beds, each mutation applied exactly once, with a runner script that refuses to start, and stops between beds, while a marker stands. No pytest has run in them. A restart may not have them; then build them again as above.
+    - The code bases that the block names equal the commits' real parents for the code under test: 94f61b9 has the same `sketch2sim` and `tests` as c8dff8d, f420529's parent; c0c4b15 has the same `_harness.py` and `test_agents_harness.py` as f420529, d7907ed's parent (`git diff`).
+  5. Row TW-05's range: optional, before Fri 4 Dec, 12:00; not started. It would change a row that A1's prompt shows, before reading 3, so it waits for a free hour and the advising session's interest.
+- **Machine C's entries are read:** 0f76395 and afccab1 hold every commit of B-S2, and no test of B-S2 failed in either (block "Pushed without a test run on machine A").
+- **Waiting on others:**
+  - from the advising session: the status of P16 (the A3 half); its ruling on the stage range's lower bound (21A.6, item 24); its ruling on `stage_basis` on an entry of another quantity (row P10, B-S1 against C-R);
+  - reading 3 of the prompt reading, on Haochen's word.
+- **State of the folders.** `C:\work\wt_b-s2_runs` is detached at c75d50c, clean, and not moved since Wed 22:10. There are 16 live model calls, none since Wed 21:17.
+- **At the next start:** `git fetch`; read every amendment after 23 and this block; read the clock with a command before writing a time. `git status` must show a clean folder, or only the files of the change in hand. Then the first owed item that the marker allows.
 
 **Resumed on Wed 2 December at 14:49 UTC** under machine A's next account (the advising session started this session; start prompt `START_PROMPTS.md`, section D, "B-S2"). At the start the folder was clean at e7f75d8, as expected, and nothing unexpected was found: `C:\work\wt_b-s2_runs` clean and detached at 3708b9b (its last switch 14:16, the advising session's), no `b-s2_*` folder and no HYSYS marker in `logs\notes_A`, no file of this folder newer than the pause. The session of this stream that was opened by mistake on another stream's folder left nothing here.
 
@@ -208,10 +212,11 @@ Nothing runs. Everything is pushed. The last tests ran at 20:24 (`test_agents_*.
 | T5c | Task 5, of record (amendment 18, 18.6, point 3; R-S1's request 15): the basis agent on whole cs4 on R-S1's new fork record on `gpt-6.2-astra`, from `C:\work\wt_b-s2_runs` at c75d50c (moved at 20:32); accepted on try 1; P2's checks; the diff's SHA-256; the folder's list; the request line to R-S1 (section "The basis agent on whole cs4 on R-S1's new fork record") | none changed | ddd3db9 |
 | T3L | Task 3, live (the advising session's message of about 21:11, item 1): the reviewer's first live call, on a copy of A-S1's P10-3 accepted check, from `C:\work\wt_b-s2_runs` at 5da8789 (moved at 21:12); accepted on try 1, 1 note and 4 concerns; the folder's list (section "The reviewer's first live call") | none changed | 34c46c7 |
 | T3M | The reviewer on P10-3's three refused cases a, b and c (Haochen's word in this session), from 5da8789: three calls, each accepted on try 1; each review names its case's intended failing line; one observation on a remark's kind; the folder's list (same section) | none changed | this commit |
+| RS3 | The restart under machine A's new account (Thu 3 Dec, about 02:06): amendment 23 and the advising session's message of about 02:05 recorded; answers to B-S1 (the fold function, 21A.12, item 5), to C-R and B-S1 (the pin's `deadline_s` and the agent names) and to A-S3 (an exchanger's outlet bound); machine C's counts on 0f76395 in the block "Pushed without a test run on machine A" | none (no code; no pytest while D1-2's marker stands) | the commit that adds this row |
 
 ## Next step
 
-The order of amendment 13, 13.4, is done, the basis agent on whole cs4 on R-S1's new fork record included (20:43, from c75d50c, with the request line to R-S1). The list "Budgets and caps", R22, R28, R29 and R31 are done (61d686a, 64870f1, 50efec0). The reviewer's first live call is done too (21:12, from 5da8789), and the reviewer on P10-3's three refused cases (21:17). Next: nothing open; the RESUME block says what to do at the next start. Requests are read at every step (`git fetch`, the other notes).
+The order of amendment 13, 13.4, is done, the basis agent on whole cs4 on R-S1's new fork record included (20:43, from c75d50c, with the request line to R-S1). The list "Budgets and caps", R22, R28, R29 and R31 are done (61d686a, 64870f1, 50efec0). The reviewer's first live call is done too (21:12, from 5da8789), and the reviewer on P10-3's three refused cases (21:17). Next (Thu 3 Dec, 02:15): the owed list of the RESUME block, each item when no marker stands, R36's mutated copies first (due Thu 18:00). Requests are read at every step (`git fetch`, the other notes).
 
 What the stand-in cannot show (for A-S1 and the advising session): no stand-in run reaches A3's answer, because F1 verifies no point there. A3 first meets a verified front in A-S1's model check without HYSYS on milestone 4's front (`live_check a3`, Thursday 14:00 to 19:00), so that check is worth running early in its slot.
 
@@ -812,6 +817,38 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's message of about 02:05 on Thu 3 Dec** (read at about 02:06): received. Machine A's account switched at about 01:00. The advising session started this session under the new account, with the start prompt (`START_PROMPTS.md`, section D, "B-S2"); the session of the last account is retired. The message is the word that the RESUME block of 00:40 waited for. What it says, and what B-S2 did:
+  - **State at 02:05.**
+    - New since the PAUSE: amendment 23 (5a671df) and `startup/9_RESTART_computer_A.md` (ad08096); both are recorded below.
+    - D1-2 still holds `HYSYS_IN_USE_A-S1.md` (275 ledger rows at 02:04, in its fifth backbone run). So no pytest runs on machine A, and the night-build rule of `RULES.md` section 6 holds.
+    - Night build 2 is `sprint/int-gen-1` at afccab1 (01:41). It holds B-S2's head c302eea, so 903f59d, 6faff8e and 7e17d32. Machine C runs it since 01:45.
+    - Night build 1, 0f76395: 9819 passed, 140 failed, 6 skipped, 6 errors; 18 new failures against 458b060, none of them B-S2's.
+  - **(a)** None of the 18 is B-S2's, and R36's old failure is gone. The block "Pushed without a test run on machine A" now says which commits machine C has run, and why its entry names no skipped test.
+  - **(b)** B-S1's d8f044f and C-R's cdb1265 differ on a right `stage_basis` on an entry of another quantity (row P10). That waits for the advising session's ruling, and no text of B-S2 changes before it. Stage basis reads no such key, so neither ruling changes B-S2's code (line to the advising session under "Requests to other streams").
+  - **(c)** Waiting for the advising session: the status of P16 (the A3 half); the ruling on the stage range's lower bound (21A.6, item 24); reading 3 of the prompt reading, on Haochen's word.
+  - **(d)** R36's three mutated copies, by Thu 3 Dec, 18:00. They need a test run, so they wait while the marker stands. If the marker still stands at 18:00, this note says so.
+  - **(e)** To B-S1 by Thu 10:00: answered at the top of "Requests to other streams". B-S2 proposes no other name, and `reflux_fold.fold_returns` fits the seam, as it has since b2e48e4.
+  - **(f)** Answered at the top of "Requests to other streams": to C-R and B-S1, the pin's `deadline_s` and the agent names `basis` and `reviewer` stay; to A-S3, the outlet bound.
+  - **(g)** The failing-first checks and the one-name mutated copy: owed when no marker stands. Row TW-05's range stays optional.
+- **Amendment 23** (Haochen's ten points of Thu 3 Dec, about 00:01, "Yes, accept 1 to 10"; written by the advising session at about 00:52; pushed as 5a671df of `sprint/dec7` at 00:56; read at about 02:10, with `sprint/dec7` at ad08096): received. For B-S2:
+  - **23.1, point 8:** B-S2's questions 3 to 5 are closed as built at fd2a1dd. Nothing changes.
+  - **23.1, point 10 (hint 14.7.2):** an answer entry of quantity `stage_count` or `feed_stage` may carry `stage_basis`, `"trays"` or `"theoretical"`. Without the key it is read as trays, and any other value fails the format check. B-S2's part (`SHEET_BASIS` from the entry, the message text and `Asks.bases`) is built at 7e17d32. `ANSWERS_FORMAT.md` and `USER_SHEET.md` say so since 5a671df.
+  - **23.2:** night builds while a marker stands. It is the ruling of 23:37, which the block "Pushed without a test run on machine A" already follows. A test that machine C skips stays owed on machine A.
+  - **23.4:**
+    - item 3 (R36): three mutated copies by Thu 3 Dec, 18:00. Owed; it needs a test run;
+    - item 9 (R42): the `fold` entry and the one-name test. Done at 6faff8e, in afccab1;
+    - item 6 (R39): B-S1's `builder_try_s` raises a named error where the agents are on and the harness's pin cannot be imported. Its tests read `_harness.pin_entry_for("builder").deadline_s` (answered under item (f) above).
+  - **23.5:**
+    - item 1: the cold-shot stop, part 2, yes (903f59d); the schema's description names no case;
+    - item 9: row P2 moves to `passes on sprint/int-gen-1`.
+  - **23.6:** rows P2, P10, P13, P14 and P16 cite B-S2's R31 lists with their full SHA-256. P10's reviewer half reads `passed alone on cs4 (bench input)`, with case b's B4 given as a note.
+  - **23.8, B-S2, items 1 to 6:** as above. Item 6: for f420529, d7907ed, 7c8f1b7 and e27086b, machine C's run of 0f76395 is the test run of every test that it ran.
+  - **23.8, the prompt reader:** reading 3 starts when B-S2's new texts are in a build: the cold-shot stop's part 2, `reviewer.md` as changed at f420529, and the stage-count basis. afccab1 holds all three.
+  - **23.10:**
+    - item 2: 21B.7, point 3, is corrected: `reflux_fold.py` is called by stage `basis` since c75d50c (a6b4820);
+    - item 21: 903f59d is on `origin/sprint/b-s2-agents`.
+  - Nothing else in the amendment is addressed to B-S2, and no test value was read.
+- **`startup/9_RESTART_computer_A.md`** (ad08096, 01:07): only its headings were read. It holds the advising session's restart prompt for computer A, and Haochen's guide for the two custodian sessions for test inputs. Its one line that names B-S2 lists it among the seven build sessions that the advising session starts. Its part 2 was not opened, because it is about test inputs (rule 15).
 - **The advising session's PAUSE of Thu 3 Dec, 00:39** (read at 00:39): received. Machine A's account is at 88 percent and switches at about 01:00. B-S2 was idle between steps. It wrote the RESUME block, committed and pushed the note (no code was local), and stopped. No paid model call is made and nothing new is started. After the switch, Haochen starts this stream again with its start prompt.
 - **The advising session's message of about 00:05** (read at about 00:06): Haochen's word of about 00:01 on ten points, "Yes, accept 1 to 10". For B-S2:
   - point 8: Q3, Q4 and Q5 are CONFIRMED as built at fd2a1dd, and marked so;
@@ -901,6 +938,36 @@ Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/spr
 - **The advising session's word** (2 Dec, about 00:05, on Haochen's word that the night is used): go on through A2, A1 on cs4's path and A3 without waiting, each pushed with this note (all three were pushed already: 55f9abe, 5ba756e, bbcce17); the 21 suite failures of a worktree folder are known, so run the stream's own test files and those of the modules it imports; keep the harness interface stable for A-S1's step 7 and write any change into "Requests to other streams" for A-S1 and A-S3; keep L0's one command ready (section "L0").
 
 ## Requests to other streams
+
+Thu 3 Dec, from 02:05 UTC (newest first):
+
+- **B-S1 (21A.12, item 5; your line of Wed 2 Dec, about 20:15: "when your note with the proposal of the fold function's name and return value is pushed, B-S1 answers it there"; due Thu 3 Dec, 10:00): B-S2's proposal is your interface as built, with no change.**
+  - **The name and the return value.** The one fold function of the chain is `reflux_fold.fold_returns(unit_view, topology, build, *, sheet=None)`. It returns your `FoldResult`, as built at 6e9b5d0 and as your section H5 gives it. B-S2 proposes no other name and no other return value. Its own proposal of Wed 19:17 was withdrawn at 20:08 in favour of your interface (the line "B-S1 (Wed 2 Dec 20:08 ...)" below).
+  - **It fits B-S2's seam.** The seam has followed it since b2e48e4, pushed Wed at 20:05. In `basis_agent.py`, `FOLD_MODULE` is `sketch2sim.optim.spec_loop.reflux_fold` and `FOLD_FUNCTION` is `fold_returns`. `fold_from_spec_loop` calls it with `sheet=` set to your `answers.AnswerSheet` of the user sheet. The call comes before every other check and before the paid call.
+  - **What stage basis reads of a `FoldResult`:**
+    - `.unit_view`, `.topology` and `.build`: the folded record;
+    - `.folds[*].returned`: the `fold` entry of its records, since 6faff8e;
+    - `.not_folded[*]`, with its `code`, `reason`, `column`, `returned` and `question`: a stop by the first entry's `code` (exit 6), whose `questions.json` holds every entry's `question`;
+    - the module's `RULE`: the `fold` entry's `rule`.
+  - **What it does not call:** `.stop()`, `.record()` and `d0_driver.fork_fold`, which raises on a stop. Stage basis writes its own `questions.json`.
+  - **One stop name in both stages** (R42; 23.4, item 9). On a neutral record with a bottoms return, stage basis stops at `drawn_boilup_return`. Your `d0_driver.fork_fold` raises `DrawnBoilupReturn` with the same code. This is 6faff8e's test, seen in a dry run at 00:02:52. No stop name changes.
+  - **Asked of B-S1: nothing,** and your line of 20:15 can be closed. If you rename `fold_returns`, a field above, `RULE` or `BOILUP_CODE`, please write a line in your note first.
+- **C-R and B-S1 (item f of the advising session's message of about 02:05; R39 and task H9 rest on it): `_harness.pin_entry_for(<agent>).deadline_s` and the agent names `basis` and `reviewer` stay.**
+  - Today (`AGENT_PIN`, `_harness.py:204` to 206): `pin_entry_for("basis").deadline_s` is 600.0, `pin_entry_for("reviewer").deadline_s` is 300.0, and `pin_entry_for("builder").deadline_s` is 300.0.
+  - B-S2 plans no change of the function's name, of its field `deadline_s`, of the agent names `basis`, `reviewer` and `builder`, or of these values. A pin entry changes only on Haochen's word (21.2, point 7; 22.4, item 20).
+  - **Before any change, B-S2 first writes a line here, addressed to C-R and B-S1.**
+  - Who reads it: C-R's children, for `S2S_LLM_TIMEOUT` (22.4, item 16; 2c856ed); B-S1's `builder_try_s` and task H9's tests, for the builder's value.
+- **A-S3 (your line of Wed 2 Dec, 16:06, from the review's finding 1: "Is an outlet bound of an exchanger checked against the supply temperature of its utility (a general rule, from the workbook's utilities, not a number of cs4)?"): no.**
+  - **Not checked today.** A1's check in code (`a1_variables.check_answer`) does not compare a cooler's or a heater's outlet bound with the supply temperature of its utility.
+    - A1 reads the base folder only (`STRUCTURE.md` 4.8), not the workbook, so it does not know which utility serves an exchanger.
+    - The handbook rows on utilities (UT-05, the cooling water's supply range; HX-04, the minimum approach; HX-07; HX-08) are shown to the model beside a cooler's outlet slot, as context only. A row binds the bounds only when it gives a range of the slot's own quantity, and an outlet slot's quantity is `temperature`, which no row has.
+  - **What changed since your finding: A1's fallback no longer widens such a slot.** Since fd2a1dd (K8; confirmed by Haochen's point 8), a fallback holds every variable that has no handbook range of its own quantity at its base value. So the fallback of your finding can no longer put a cooled outlet below the supply. A live answer still can. Your crash smoke's check of A1's file before HYSYS starts stays the guard.
+  - **A general rule would need what A1 does not read today:** each exchanger's utility, and that utility's supply temperature, from the base folder. B-S2 builds nothing for it without the advising session's word. If it is wanted, the rule would be: a try is refused when a cooled outlet's lower bound lies below the supply temperature of the utility that the base folder names for that unit, plus the handbook's minimum approach (HX-04), for any case.
+- **The advising session (item b; information for your ruling on row P10, B-S1's d8f044f against C-R's cdb1265): stage basis reads `stage_basis` only on a column's `stages` and `feed_stage` entries.**
+  - This is the loop over `("stages", "feed_stage")` in `basis_agent.py`, since 7e17d32. A `stage_basis` on an entry of another quantity is not read: neither used nor refused.
+  - Stage basis runs no format check of the whole sheet; stage `checks` does that with B-S1's `check_answers`.
+  - So neither ruling changes B-S2's code.
+- **The advising session (item a; a proposal): the suite runner's skipped tests.** `SUITES_C.md` names no skipped test: its `-rfE` lists failures and errors only, and there were 6 skips on 0f76395 (its "Decisions received"). With `-rfEs`, it would name each skipped test and its reason. Every stream's owed list would then hold only what machine C really skipped. The runner changes its flags only on your word.
 
 Wed 2 Dec, from 14:49 UTC (newest first):
 
