@@ -950,12 +950,14 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 **RESUME (3 Dec, about 19:05 by the clock; read this first, then the block of about 18:00 just below, which still holds where this one says nothing).**
 
 - THE WORD OF 19:01 (amendment 48; "Decisions received"): the gate build is b8e6c0f, and the smoke of P14 runs at it.
-- NOW: wait. A-S3 moves machine A's run worktree to b8e6c0f (A-S1 does not). The seat goes first to R-S1's stage d0, then to A-S3's crash smoke.
+- NOW: wait. A-S3 moved machine A's run worktree to b8e6c0f at 19:06:47 to 19:07:03 (its note at 825d428; A-S1 does not move it). The seat goes first to R-S1's stage d0, then to A-S3's crash smoke.
+- SINCE ABOUT 19:07 (the advising session's message after the word; "Decisions received"): A-S2's line for the run's summary (`energy_bound`), ruled for the build of Fri 12:00. Item (5) below. During the dry run, A-S2 runs four test files.
 - NEXT, in this order:
   - (1) When A-S3's crash smoke has ended and its note says so (A-S3 also sends one line): the dry run, `A-S1_smoke_dry.ps1 -Build b8e6c0f` (notes folder). It checks the marker, the four checks of 32.3, item 2, and the F2 sources itself, then asks A1 live once, with no HYSYS.
   - (2) Read A1's source and n (`A-S1_p14_rows.py`, with the worktree's code). Then write n, the profile 14n + 16 and 2n + 2, the deadline (1180 at n = 9, else three times the upper end), the expected end and the bound into section "P14 test (2)". Then one line to the advising session.
   - (3) The smoke only on the advising session's word, after both reruns and not before 19:30: `A-S1_smoke_start.ps1 -Build b8e6c0f -StartNow` (with another n: its budget, backbone calls and deadline). Never stop it by hand.
   - (4) After the line that the build of Thu 20:00 is made: cherry-pick the 16 commits and push by 22:05 (block of about 18:00, item (3)). A marker standing then does not stop the push: no pytest is needed for it.
+  - (5) After the smoke is started: A-S2's `energy_bound` line in the run's summary, tests first, on top of A-S2's bound once it is pushed. Its tests run after the smoke has ended, on the advising session's word, or in a window on Friday morning that A-S1 asks for. Push by Fri 10:00. The report lines (47.3, item 7) are a proposal, not needed for Fri 12:00.
 
 **RESUME (3 Dec, about 18:00 by the clock; read this first, then the block of 17:12 below, which still holds where this one says nothing).**
 
@@ -1344,6 +1346,17 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message after the word of 19:01 (amendment 49, not yet pushed at 19:09; read at about 19:07 by the clock).**
+- Amendment 49 corrects 48.4, item 3: set (A)'s numbers stood in this note since 17:49 (c3122f7), as A-S1's line said. Nothing changes.
+- A-S2's request to A-S1 (A-S2's note at its branch tip, "Requests to other streams", the line of about 18:28; amendment 47, 47.2, items 4 and 5, and 47.3, items 1 and 7): one line in the run's summary in `run_search.py`, beside `sizing_failed`, `summary["energy_bound"] = e1.energy_bound_record(rows, base_case_id)`, so that the run's record holds the count of the `implausible_energy` rows and says when the bound was off.
+  - RULED: the build of Fri 12:00 needs this line.
+  - Tests first, additive, on top of A-S2's bound once A-S2 has pushed it. A-S2's local branch holds a89539b, 2bad324, 90b4bd2 and 72a19b0; A-S2 may push tonight after the line that the build of Thu 20:00 is made, else by Fri 10:00.
+  - A-S1 pushes by Fri 10:00. A-S3 reads it as an addendum to its review of the bound.
+  - The lines in the chain's report and in the bench report are A-S1's to propose (47.3, item 7). They are not needed for Fri 12:00.
+  - It is a small part for A-S1 after the smoke of P14 is started.
+- No pytest while a marker stands. A-S1's tests for the line run after the smoke has ended, on the advising session's word, or A-S1 asks for a window on Friday morning.
+- Tonight, after A-S3's crash smoke, A-S2 runs four test files (about 2 minutes) while A-S1's dry run runs; no marker stands then. The word for the smoke comes after A-S1's dry-run line and A-S2's line.
 
 **The advising session's word of 19:01 for the reruns of NG1 (amendment 48, f905eaf on `origin/sprint/dec7`; read at 19:02 by the clock).**
 - The gate build is b8e6c0f. From now on it is the build for the reruns of NG1 and for part tests. Both suite runs on it are read, with no new failure (machine A: the same 25 failed as at 2ee713c).
