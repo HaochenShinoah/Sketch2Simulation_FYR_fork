@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (05:09 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (05:16 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -105,6 +105,16 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **B-S1's message of 05:17 UTC on Thu 3 Dec** (received after this session's commit `f7b3e6c`).
+  - H11 is in, unchanged, at `e3eea9b`. B-S1 checked the patch's SHA-256. In B-S1's folder the 13 cases failed first at 04:59:29 UTC, each at its own assertion. The selection then gave 1141 passed and 0 failed.
+  - B-S1 added the docstring lines of 28.3, item 3 in the same file.
+  - Stage loop's call of `stop_on_fork_build` is B-S1's `1922d75`, with its own test file `tests/optim/test_spec_loop_fork_stops_in_loop.py`. Its 4 tests failed first and then passed, and the selection gave 1145 passed and 0 failed.
+  - Row A26-6 of `B-S1.md` (`87684a1`) records it. The request at the top of this note has lapsed, and both files are B-S1's. Nothing else is asked of this session now.
+- **Amendment 29** (`ab80398` of `sprint/dec7`, committed at 05:13:00 UTC). This session read it at 05:17 UTC, at a step boundary, after `git fetch`. The 3239 lines before it are the same as at `7e3878b`, and `RULES.md` is unchanged. For this session:
+  - 29.4, item 3: the third session's patch is in (`e3eea9b`). Stage loop's call is for the build of Fri 4 Dec, 18:00, not for night build 5.
+  - 29.4, item 4: no entry in `RULES.md`, section 4 is needed while B-S1 applies each patch as the files' owner.
+  - 29.4, item 5: the notes folder that the app gives the sessions of machine B is none of the advising session's folders that rule 15 names. This session's moves out of it, from 04:26 to 04:27 UTC, were a precaution, and nothing more is asked.
+  - 29.2: night build 5 (`325d136`) holds `e3eea9b`. 29.4, item 2 (`check_column_feeds` in `d0_driver.py`) is B-S1's.
 - **B-S1's commit `e3eea9b`** (05:04:55 UTC on Thu 3 Dec), read at 05:08 UTC after `git fetch`.
   - It applies this session's patch for 26.6, items 4 to 6, and 26.7, item 7, unchanged, as the files' owner. Its `d0_driver.py` differs from the patched file only in the module docstring's lines on the stage counts, B-S1's own text for amendment 28, 28.3, item 3. The new test file is byte for byte this session's.
   - So the request of 04:08 UTC to the advising session lapsed, and it is off the top of this note.
@@ -273,18 +283,20 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (05:09 UTC, Thu 3 Dec)
+## State (05:16 UTC, Thu 3 Dec)
 
 - H11 (26.6, items 4 to 6, and 26.7, item 7; B-S1's message of 03:59 UTC): **done** (row H11 below). B-S1 applied this session's patch unchanged, as the files' owner, in `e3eea9b` (05:04:55 UTC), with its own lines for 28.3, item 3 in the module docstring. The request of 04:08 UTC to the advising session lapsed (section "Decisions received").
-  - Stage loop's call of `stop_on_fork_build` is B-S1's next commit. `stage.fork_record` reads through `d0_driver.fork_fold`, so stage loop can pass the same folded build that stage d0 checks.
+  - Stage loop's call of `stop_on_fork_build` is B-S1's `1922d75`, with its own test file `tests/optim/test_spec_loop_fork_stops_in_loop.py` (B-S1's message of 05:17 UTC).
   - The patch (SHA-256 `88596b480412db1c646808d66c628ee5b2988fadf271afac56ca0707f4ea4108`), the junit files of both bases and the hand-over note stay in this session's scratchpad: `C:\Users\Administrator\AppData\Local\Temp\claude\7d5047c0f11f28ee\4e9c8d0a-1686-4d85-a6f8-b4d8b0f49796\scratchpad\H11_for_B-S1`.
   - Nothing is left of H11 for this session. Its files are B-S1's.
-- Rule 15 and the shared notes folder: this session takes B-S1's reading. From 04:26 UTC on Thu 3 Dec it reads nothing in the app's shared notes folders and writes nothing there.
+- Rule 15 and the shared notes folder: from 04:26 UTC on Thu 3 Dec this session took B-S1's reading, and it reads nothing in the app's shared notes folders and writes nothing there.
   - Its own files there were moved, unopened, to its scratchpad:
     - the copy of 04:20 (`H11_drawing_stops`), at 04:26:48 UTC;
     - its five hand-over notes of tasks H3 to H9, written there from 16:41 UTC on Wed 2 Dec to 00:32 UTC on Thu 3 Dec, at 04:27:10 UTC.
   - By its transcript, it never opened another session's file there. It listed the folder's file names four times and opened only its own notes.
   - The second session's file there was neither opened nor moved.
+  - Amendment 29, 29.4, item 5 rules that such a folder on machine B is none of the folders that rule 15 names, so the moves were a precaution, and nothing more is asked.
+  - The moved files stay in this session's scratchpad. Hand-overs to B-S1 go there too, since B-S1 takes them from there.
 - H9 (R35's stand-in tests and R39; amendment 22, 22.8, item 4): done (row H9 below) at `21649cc`, on B-S1's message of 00:01 UTC and the advising session's ruling on R39 (section "Decisions received"). Its 11 cases failed until B-S1's code for R35 and R39 came in, each at its own assertion after its controls, the order B-S1 asked for. **Closed** by B-S1's message of 00:59 UTC: B-S1's code is `4487001`, and the 11 cases pass on it (B-S1's word; this session ran no test after it). The file is B-S1's from that message on (16B.7).
   - The evidence comes from clean exports of `ee558be`, the head when the tests were written. Its code is that of `cbd074b`, where B-S1 wrote the interface: `ee558be` and the two commits before it changed only notes and the other helper's `test_spec_loop_r38_end_reserve.py`. B-S1's `85f285d` (`END_RESERVE_S` 480 s and the switch back) came in while the tests ran. On a clean export of `a127093`, the file fails at the same lines and passes with the same minimal implementation. The head at the commit is `2bdc7ae`, the other helper's part 2 of H10, which changed only `test_spec_loop_r38_end_reserve.py` and that session's note after `a127093`. The last runs were in this folder on `2bdc7ae` (row H9).
   - For B-S1's code: with that minimal implementation, 18 tests of the selection fail that pass today, all from R39 on a branch without the harness. 17 tests of `test_spec_loop_stage.py` run stage `loop` with the agents on (the chain's stand-in `run_agent`) and no try length in the deps. Each run ends at the error exit, and its log's `stage_error` names `HarnessMissing`. The 18th, `test_spec_loop_command.py::test_agents_on_takes_b_s2s_harness_with_a_context_in_the_run_folder`, puts a stand-in harness without `pin_entry_for` in `sys.modules`, and an `agent_seam` that reads the pin raises `AttributeError` there. These are B-S1's files to settle. The ruling's `importorskip` is for a test that needs the real pin; a test with stand-ins can give a try length in the deps instead. R35 alone changes no test of the selection: with only its part of that implementation, the selection's only failures are this file's six cases of R39. B-S1 settled the 18 in B-S1's own files (`4487001`; section "Decisions received").
