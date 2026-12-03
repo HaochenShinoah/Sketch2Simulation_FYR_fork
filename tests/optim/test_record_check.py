@@ -1078,6 +1078,28 @@ def test_the_bayesian_phase_after_an_incomplete_backbone_is_named(tmp_path):
     assert "search.json's densify_after_unresolved_backbone is not a record of runs" in details(result, 7)
 
 
+def test_item_7_prints_the_use_beside_limits_on_one_line(tmp_path):
+    """Amendment 23, 23.8, A-S1, item 5 (R41): item 7 prints paper_summary.json's key
+    ``use_beside_limits`` on one line, whether item 7 passes or fails; a summary without the
+    key is named, and changes no status. Failing first: record_check printed no such line."""
+    record = Record(tmp_path)
+    use = [
+        {"what": "search rows in all", "use": 228, "limit": 282, "unit": "rows"},
+        {"what": "HYSYS restarts of this invocation", "use": 9, "limit": None, "unit": "restarts"},
+        {"what": "A4 calls", "use": None, "limit": 30, "unit": "calls"},
+    ]
+    record.edit("search/" + "s" * 64 + "/" + paper_log.PAPER_SUMMARY, lambda d: d.update({paper_log.USE_KEY: use}))
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        "use beside limits: search rows in all 228 of 282 rows; HYSYS restarts of this invocation "
+        "9 restarts; A4 calls not known (limit 30 calls)"
+    ) in details(result, 7)
+    plain = Record(tmp_path / "plain").check()
+    assert "use beside limits: paper_summary.json has no key use_beside_limits" in details(plain, 7)
+    assert statuses(plain)[7] == "pass"
+
+
 # -- link 3 and the fold of a drawn reflux return (amendment 20, 20.2.2, point 10) ----------
 #
 # A chain run after stage d0 folded a return, laid out as B-S1's note gives it (section H5):

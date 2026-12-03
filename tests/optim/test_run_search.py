@@ -2555,6 +2555,81 @@ def test_f1s_own_limit_follows_the_restart_limit(tmp_path, monkeypatch):
     ], arms
 
 
+def test_use_beside_limits_gives_each_use_beside_its_limit():
+    """Amendment 23, 23.8, A-S1, item 5 (R41; Haochen's point 6): the rows of each phase and
+    in all beside the solve budget, the minutes beside the deadline, the restarts in all and
+    the most in a row beside the restart limit (the session log's restart events count
+    their place in a row), A4's calls and seconds beside its caps, each backbone run's calls
+    beside the calls per run. Failing first: the launcher had no such function."""
+    rows = [{"origin": o} for o in ["base"] + ["screening"] * 3 + ["init"] * 2 + ["backbone"] * 4 + ["eps_pair"] * 2]
+    events = [
+        {"event": "start", "pid": 1},
+        {"event": "restart", "count": 1},
+        {"event": "restart", "count": 2},
+        {"event": "open"},
+        {"event": "restart", "count": 1},
+    ]
+    use = rs.use_beside_limits(
+        rows=rows, budget=20, wall_s=600.0, deadline_min=30.0, session_events=events, restart_limit=12,
+        a4={"calls": 2, "a4_wall_s": 95.5}, a4_caps={"max_calls": 30, "a4_wall_cap_s": 1000.0},
+        backbone_runs=[{"backbone_run": 1, "objective_calls": 5}, {"backbone_run": 2, "objective_calls": 3}],
+        calls_per_run=5,
+    )
+
+    def entry(what, value, limit, unit):
+        return {"what": what, "use": value, "limit": limit, "unit": unit}
+
+    assert use == [
+        entry("search rows: base", 1, None, "rows"),
+        entry("search rows: screening", 3, None, "rows"),
+        entry("search rows: init", 2, None, "rows"),
+        entry("search rows: backbone", 4, None, "rows"),
+        entry("search rows: densify", 0, None, "rows"),
+        entry("search rows in all", 10, 20, "rows"),
+        entry("minutes of this invocation", 10.0, 30.0, "min"),
+        entry("HYSYS restarts of this invocation", 3, None, "restarts"),
+        entry("most HYSYS restarts in a row", 2, 12, "restarts"),
+        entry("A4 calls", 2, 30, "calls"),
+        entry("A4 seconds", 95.5, 1000.0, "s"),
+        entry("backbone run 1: calls", 5, 5, "calls"),
+        entry("backbone run 2: calls", 3, 5, "calls"),
+    ]
+    # no A4 observer and no search result (a baseline arm, or a stop before the search's
+    # end): no A4 rows and no backbone rows
+    plain = rs.use_beside_limits(
+        rows=[], budget=10, wall_s=0.0, deadline_min=5.0, session_events=[], restart_limit=3,
+        a4=None, a4_caps=None, backbone_runs=None, calls_per_run=5,
+    )
+    assert [e["what"] for e in plain][5:] == [
+        "search rows in all", "minutes of this invocation", "HYSYS restarts of this invocation",
+        "most HYSYS restarts in a row",
+    ]
+
+
+def test_the_summary_holds_each_use_beside_its_limit(tmp_path):
+    """R41: paper_summary.json's key ``use_beside_limits`` for the engine arm and a baseline
+    arm. Failing first: the summary had no such key."""
+    from sketch2sim.optim import evaluator as e1
+
+    case = Case(tmp_path / "engine", budget=12)
+    assert case.run(arm="engine") == 0, case.output
+    summary = case.summary()
+    use = summary[paper_log.USE_KEY]
+    assert all(list(e) == ["what", "use", "limit", "unit"] for e in use), use
+    by = {e["what"]: e for e in use}
+    assert sum(by[f"search rows: {o}"]["use"] for o in e1.SEARCH_ORIGINS) == summary["rows"]
+    assert by["search rows in all"] == {"what": "search rows in all", "use": summary["rows"], "limit": 12, "unit": "rows"}
+    assert by["minutes of this invocation"]["limit"] == 60.0 and by["minutes of this invocation"]["use"] >= 0
+    assert by["most HYSYS restarts in a row"]["limit"] == rs.session_restart_defaults()[1]
+    assert not [w for w in by if w.startswith("A4 ")]  # no A4 observer in this run
+    runs = [e for w, e in by.items() if w.startswith("backbone run ")]
+    assert all(e["unit"] == "calls" and e["use"] <= e["limit"] for e in runs), runs
+    other = Case(tmp_path / "random", budget=10)
+    assert other.run(arm="random") == 0, other.output
+    words = [e["what"] for e in other.summary()[paper_log.USE_KEY]]
+    assert "search rows in all" in words and not [w for w in words if w.startswith("backbone run ")]
+
+
 @pytest.mark.skipif(
     not hasattr(monitor, "A4Settings"), reason="A-S3's monitor.A4Settings is not on this tree (the build holds it)"
 )
