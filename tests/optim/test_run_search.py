@@ -614,12 +614,35 @@ def test_a_chain_base_gets_f2s_report_without_the_two_hand_written_files(tmp_pat
     assert not (case.runs / "cs4_s1_test" / "design_basis.json").exists()
 
 
+@pytest.fixture
+def short_tmp_path():
+    """A temp folder with a short path, for a run through F2's bench report. F2 publishes its
+    W9 receipt at ``runs/cs4_s1_test/search/<64 hex>/report_evidence/w9/reports/<64 hex>.json``,
+    186 characters below the case folder. Under pytest's own temp folder on machine C (a case
+    folder of 87 characters, where Windows' long paths are off) that path passes 259
+    characters, F2 stops with an OSError and the launcher ends 9, "F1/F2 did not finish"
+    (``SUITES_C.md``, entry 0f76395, Q9 and Q10); the flat test below passed there in both runs
+    with ``--basetemp=C:\\work\\t_c``, a case folder of 43 characters. A folder made in the
+    system temp folder (41 characters on machine C) keeps every path of the run inside the
+    limit. It is removed after the test."""
+    import shutil
+    import tempfile
+
+    folder = Path(tempfile.mkdtemp(prefix="a"))
+    try:
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 @pytest.mark.parametrize("with_report_sources", [False, True])
-def test_a_flat_plain_base_end_to_end_through_f1_and_f2(tmp_path, with_report_sources):
+def test_a_flat_plain_base_end_to_end_through_f1_and_f2(short_tmp_path, with_report_sources):
     """Amendment 3, item 4: a plain base with no reactor and no recycle, through the
-    search, the front (F1) and the report code (F2), at a small budget."""
+    search, the front (F1) and the report code (F2), at a small budget (in a short temp
+    folder: the fixture ``short_tmp_path``)."""
     import shutil
 
+    tmp_path = short_tmp_path
     case = Case(tmp_path, budget=10)
     case.base = h.write_flat_base(tmp_path)
     flat = pb.check_folder(case.base)
@@ -2340,40 +2363,43 @@ def test_the_command_line_takes_the_engine_of_a_bench_module(monkeypatch):
 # -- D3's ruling (a): one search label from the start to F2, in a fresh interpreter ------------
 
 
-def _fresh(tmp_path, way):
+def _fresh(folder, way):
     """One stand-in run of ``tests/optim/a_s1_fresh_run.py`` in a fresh interpreter (no strict
-    cost module loaded and no costing registered at its start, as a launcher process starts)."""
+    cost module loaded and no costing registered at its start, as a launcher process starts),
+    in ``folder``: the fixture ``short_tmp_path``, whose short path keeps F2's W9 receipt
+    inside Windows' 259 characters where long paths are off (Q10 of ``SUITES_C.md``, entry
+    0f76395)."""
     import os
     import subprocess
     import sys
 
     env = {**os.environ, "PYTHONPATH": str(rs.CODE_TREE)}
-    done = subprocess.run([sys.executable, "-m", "tests.optim.a_s1_fresh_run", str(tmp_path), way],
+    done = subprocess.run([sys.executable, "-m", "tests.optim.a_s1_fresh_run", str(folder), way],
                           capture_output=True, text=True, cwd=rs.CODE_TREE, env=env, timeout=900)
     assert done.returncode == 0, done.stdout[-2000:] + done.stderr[-4000:]
     return json.loads(done.stdout.strip().splitlines()[-1])
 
 
-def test_a_bench_folder_through_the_launcher_alone_is_refused_before_hysys(tmp_path):
+def test_a_bench_folder_through_the_launcher_alone_is_refused_before_hysys(short_tmp_path):
     # the fault, failing first: after D3 such a run went on, and F2's bench report, which loads
     # the bench costing, refused the search's identity (ReportError, exit 9)
-    result = _fresh(tmp_path, "bench-alone")
+    result = _fresh(short_tmp_path, "bench-alone")
     assert result["start"] == {"strict_loaded": [], "registered": False}, result
     assert result["exit"] == rs.EXIT_SETTINGS and result["sessions"] == 0, result
     assert rs.BENCH_MODULE in " ".join(result["output"]), result
 
 
-def test_a_bench_run_through_the_bench_module_keeps_one_label_to_f2(tmp_path):
-    result = _fresh(tmp_path, "bench-module")
+def test_a_bench_run_through_the_bench_module_keeps_one_label_to_f2(short_tmp_path):
+    result = _fresh(short_tmp_path, "bench-module")
     assert result["start"]["registered"] is False and result["after_setup"]["registered"] is True, result
     assert result["exit"] == 0 and result["report"] is True, result  # F2 took the search's identity
 
 
-def test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_end(tmp_path):
+def test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_end(short_tmp_path):
     # failing first: F1's finish_nominal_search tried F2's bench report for a chain base too,
     # whose source binding loads the bench costing (scenario_run), so the chain report that
     # followed refused the search's identity; a chain base now leaves the bench report out
-    result = _fresh(tmp_path, "chain")
+    result = _fresh(short_tmp_path, "chain")
     assert result["exit"] == 0 and result["front_report"] == "chain", result
     assert result["end"] == {"strict_loaded": [], "registered": False}, result
 
@@ -2447,3 +2473,65 @@ def test_the_chain_report_names_each_unit_built_adiabatic(tmp_path, recorded):
     else:  # a base exported before R40: never "none"
         assert "Not recorded: this base's hand-over note was exported before" in text
         assert "None: D0 removed no drawn energy stream." not in text
+
+
+# -- amendment 22, 22.3, items 9 to 11 and 13: the restart limit, its wait and A4's caps -----
+
+
+def _session_takes_the_restart_keywords() -> bool:
+    """Whether this tree's HysysSession takes A-S3's keywords (cdeb7c2; the build holds it)."""
+    from sketch2sim.optim.hysys import HysysSession
+
+    return "max_restarts_without_solve" in inspect.signature(HysysSession.__init__).parameters
+
+
+@pytest.mark.skipif(
+    not _session_takes_the_restart_keywords(),
+    reason="A-S3's session keywords of the restart limit (cdeb7c2) are not on this tree",
+)
+def test_the_restart_limit_and_its_wait_reach_the_session_and_the_stated_overrun(tmp_path, monkeypatch):
+    # failing first: the launcher took no such keyword, and its overrun had 3 restarts written in
+    case = Case(tmp_path, budget=10)
+    standin = h.StandIn()
+    seen = []
+
+    def copy_session(path, sha256, log_path=None, *, on_pid=None, watchdog=None, **options):
+        seen.append(options)
+        return standin.session(path)
+
+    monkeypatch.setattr(rs, "copy_session", copy_session)
+    code = case.run(arm="random", standin=standin, make_session=None, restart_limit=12, restart_wait_step_s=30.0)
+    assert code == 0, case.output
+    assert seen and all(o == {"max_restarts_without_solve": 12, "restart_wait_step_s": 30.0} for o in seen)
+    launcher = case.manifest()["invocations"][-1]["launcher"]
+    assert (launcher["restart_limit"], launcher["restart_wait_step_s"]) == (12, 30.0)
+    # 2 x 60 s, 12 restarts at 300 + 120 + 90 + 30 s, the waits 30, 60, 90 and 8 x 120 s: 129 min
+    overrun = (2.0 * 60 + 12 * (300 + 120 + 90 + 30) + (30 + 60 + 90 + 8 * 120)) / 60.0
+    (kind, seconds) = case.watchdog.events[0]
+    assert kind == "arm" and seconds == pytest.approx(60.0 * (60.0 + overrun + rs.WATCH_TAIL_MIN))
+    # a value out of range is refused before any HYSYS start
+    other = Case(tmp_path / "zero", budget=10)
+    assert other.run(arm="random", restart_limit=0) == rs.EXIT_SETTINGS
+    assert any(o.startswith("refused: --restart-limit") for o in other.output), other.output
+
+
+@pytest.mark.skipif(
+    not hasattr(monitor, "A4Settings"), reason="A-S3's monitor.A4Settings is not on this tree (the build holds it)"
+)
+def test_a4s_caps_reach_the_observer_and_need_one(tmp_path, observer_hook):
+    # failing first: the launcher took no such keyword; A4's caps stayed monitor's 6 calls and 600 s
+    case = Case(tmp_path, budget=12)
+    a4 = StubA4(marker=case.marker)
+    standin = h.StandIn(fake.FakeHysys(post_kill="unavailable"))
+    code = case.run(
+        arm="random", crash_drill_after=8, a4_hooks=a4.hooks(), standin=standin, a4_max_calls=30, a4_wall_cap_s=1000.0
+    )
+    assert code == 0, case.output
+    [made] = a4.made
+    assert made["settings"] == monitor.A4Settings(max_calls=30, a4_wall_cap_s=1000.0)
+    launcher = case.manifest()["invocations"][-1]["launcher"]
+    assert (launcher["a4_max_calls"], launcher["a4_wall_cap_s"]) == (30, 1000.0)
+    # without A4's observer (the agents off, no drill) the caps are refused before any HYSYS start
+    other = Case(tmp_path / "plain", budget=10)
+    assert other.run(arm="random", a4_max_calls=30) == rs.EXIT_SETTINGS
+    assert any(o.startswith("refused: ") and "A4's observer" in o for o in other.output), other.output
