@@ -1,5 +1,10 @@
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Thu 3 Dec, about 02:50 UTC: amendment 24 (`sprint/dec7` at d28e8b4) is recorded under "Decisions received". No code of B-S2 changes for it.**
+- **24.2, item 10 (a mixer with one inlet and one outlet on the way of a folded return):** stage `basis` knows the types on the way only through B-S1's `reflux_fold.fold_returns` (in a checkout without the fold, through B-S1's `d0_driver.reflux_returns`). No place or test of B-S2 names the way's types or the stop's text, so nothing changes.
+- **24.4** rules `stage_basis` on another quantity as stage `basis` already reads it: only on a stage count or a feed stage (7e17d32).
+- Still owed: R36's mutated copies (due Thu 18:00) and the failing-first checks. They run when D1-2's marker is gone, on the advising session's word for the owed tests (24.10, item 6).
+
 **Thu 3 Dec, about 02:15 UTC: restarted under machine A's new account; nothing is local.** Section "RESUME".
 - Amendment 23 is recorded under "Decisions received".
 - Answered under "Requests to other streams":
@@ -116,8 +121,9 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   - machine C's counts on 0f76395, and what its entry cannot say about skipped tests, in the block "Pushed without a test run on machine A";
   - three answers at the top of "Requests to other streams": to B-S1 on the fold function (21A.12, item 5; due Thu 10:00); to C-R and B-S1 on the pin's `deadline_s` and the agent names; to A-S3 on an exchanger's outlet bound;
   - two lines there to the advising session: `stage_basis` on an entry of another quantity (row P10); the suite runner's skipped tests.
-- **Rules now:** D1-2's marker `HYSYS_IN_USE_A-S1.md` stands (seen at 02:09), so no pytest runs on machine A. Code that is complete as written may be pushed without a test run, with the block above (`RULES.md` section 6, "Night builds while a marker stands").
-- **Owed, in this order, each when no marker stands:**
+  - at about 02:50, amendment 24 (d28e8b4) recorded under "Decisions received", with B-S2's line on 24.2, item 10: stage `basis` knows the way's types only through B-S1's fold, so nothing changes (no code, no test).
+- **Rules now:** D1-2's marker `HYSYS_IN_USE_A-S1.md` stands (seen at 02:49), so no pytest runs on machine A. Code that is complete as written may be pushed without a test run, with the block above (`RULES.md` section 6, "Night builds while a marker stands").
+- **Owed, in this order, each when no marker stands and the advising session has given its word for the owed tests (24.1, item 2; 24.10, item 6):**
   1. **R36's three mutated copies, due Thu 3 Dec, 18:00** (23.4, item 3; 23.8, B-S2, item 2). The three wrong versions:
      - `fold=None` in `load_seam`;
      - a misspelled `FOLD_MODULE`;
@@ -133,10 +139,10 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   5. Row TW-05's range: optional, before Fri 4 Dec, 12:00; not started. It would change a row that A1's prompt shows, before reading 3, so it waits for a free hour and the advising session's interest.
 - **Machine C's entries are read:** 0f76395 and afccab1 hold every commit of B-S2, and no test of B-S2 failed in either (block "Pushed without a test run on machine A").
 - **Waiting on others:**
-  - from the advising session: the status of P16 (the A3 half); its ruling on the stage range's lower bound (21A.6, item 24); its ruling on `stage_basis` on an entry of another quantity (row P10, B-S1 against C-R);
+  - from the advising session: the status of P16 (the A3 half); its ruling on the stage range's lower bound (21A.6, item 24); its word for the owed tests when D1-2 ends (24.10, item 6). Its ruling on `stage_basis` on another quantity came with 24.4 and changes nothing here;
   - reading 3 of the prompt reading, on Haochen's word.
 - **State of the folders.** `C:\work\wt_b-s2_runs` is detached at c75d50c, clean, and not moved since Wed 22:10. There are 16 live model calls, none since Wed 21:17.
-- **At the next start:** `git fetch`; read every amendment after 23 and this block; read the clock with a command before writing a time. `git status` must show a clean folder, or only the files of the change in hand. Then the first owed item that the marker allows.
+- **At the next start:** `git fetch`; read every amendment after 24 and this block; read the clock with a command before writing a time. `git status` must show a clean folder, or only the files of the change in hand. Then the first owed item that the marker allows.
 
 **Resumed on Wed 2 December at 14:49 UTC** under machine A's next account (the advising session started this session; start prompt `START_PROMPTS.md`, section D, "B-S2"). At the start the folder was clean at e7f75d8, as expected, and nothing unexpected was found: `C:\work\wt_b-s2_runs` clean and detached at 3708b9b (its last switch 14:16, the advising session's), no `b-s2_*` folder and no HYSYS marker in `logs\notes_A`, no file of this folder newer than the pause. The session of this stream that was opened by mistake on another stream's folder left nothing here.
 
@@ -212,11 +218,12 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 | T5c | Task 5, of record (amendment 18, 18.6, point 3; R-S1's request 15): the basis agent on whole cs4 on R-S1's new fork record on `gpt-6.2-astra`, from `C:\work\wt_b-s2_runs` at c75d50c (moved at 20:32); accepted on try 1; P2's checks; the diff's SHA-256; the folder's list; the request line to R-S1 (section "The basis agent on whole cs4 on R-S1's new fork record") | none changed | ddd3db9 |
 | T3L | Task 3, live (the advising session's message of about 21:11, item 1): the reviewer's first live call, on a copy of A-S1's P10-3 accepted check, from `C:\work\wt_b-s2_runs` at 5da8789 (moved at 21:12); accepted on try 1, 1 note and 4 concerns; the folder's list (section "The reviewer's first live call") | none changed | 34c46c7 |
 | T3M | The reviewer on P10-3's three refused cases a, b and c (Haochen's word in this session), from 5da8789: three calls, each accepted on try 1; each review names its case's intended failing line; one observation on a remark's kind; the folder's list (same section) | none changed | this commit |
-| RS3 | The restart under machine A's new account (Thu 3 Dec, about 02:06): amendment 23 and the advising session's message of about 02:05 recorded; answers to B-S1 (the fold function, 21A.12, item 5), to C-R and B-S1 (the pin's `deadline_s` and the agent names) and to A-S3 (an exchanger's outlet bound); machine C's counts on 0f76395 in the block "Pushed without a test run on machine A" | none (no code; no pytest while D1-2's marker stands) | the commit that adds this row |
+| RS3 | The restart under machine A's new account (Thu 3 Dec, about 02:06): amendment 23 and the advising session's message of about 02:05 recorded; answers to B-S1 (the fold function, 21A.12, item 5), to C-R and B-S1 (the pin's `deadline_s` and the agent names) and to A-S3 (an exchanger's outlet bound); machine C's counts on 0f76395 in the block "Pushed without a test run on machine A" | none (no code; no pytest while D1-2's marker stands) | a049600 |
+| RS4 | Amendment 24 recorded (the advising session's message of about 02:47 on Thu 3 Dec); B-S2's line on 24.2, item 10: stage `basis` knows the types on the way of a folded return only through B-S1's `reflux_fold.fold_returns`, and no place or test of B-S2 names them or the stop's text, so nothing changes | none (no code; no pytest while D1-2's marker stands) | the commit that adds this row |
 
 ## Next step
 
-The order of amendment 13, 13.4, is done, the basis agent on whole cs4 on R-S1's new fork record included (20:43, from c75d50c, with the request line to R-S1). The list "Budgets and caps", R22, R28, R29 and R31 are done (61d686a, 64870f1, 50efec0). The reviewer's first live call is done too (21:12, from 5da8789), and the reviewer on P10-3's three refused cases (21:17). Next (Thu 3 Dec, 02:15): the owed list of the RESUME block, each item when no marker stands, R36's mutated copies first (due Thu 18:00). Requests are read at every step (`git fetch`, the other notes).
+The order of amendment 13, 13.4, is done, the basis agent on whole cs4 on R-S1's new fork record included (20:43, from c75d50c, with the request line to R-S1). The list "Budgets and caps", R22, R28, R29 and R31 are done (61d686a, 64870f1, 50efec0). The reviewer's first live call is done too (21:12, from 5da8789), and the reviewer on P10-3's three refused cases (21:17). Next (Thu 3 Dec, 02:50): the owed list of the RESUME block, each item when no marker stands and on the advising session's word for the owed tests (24.10, item 6), R36's mutated copies first (due Thu 18:00). Requests are read at every step (`git fetch`, the other notes).
 
 What the stand-in cannot show (for A-S1 and the advising session): no stand-in run reaches A3's answer, because F1 verifies no point there. A3 first meets a verified front in A-S1's model check without HYSYS on milestone 4's front (`live_check a3`, Thursday 14:00 to 19:00), so that check is worth running early in its slot.
 
@@ -817,6 +824,20 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **Amendment 24** (`sprint/dec7` at d28e8b4; the advising session's message of about 02:47 on Thu 3 Dec, read at 02:48): received. The message asks one line on 24.2, item 10, and gives 24.5 and 24.1 for the record; no answer is needed.
+  - **24.1, Haochen's words for the night (about 02:29).** Until he writes, the advising session decides the working points and logs each one. When D1-2 ends, the streams of machine A run the tests they owe, on the advising session's word (24.10, item 6). No search of record starts; a merge, a tag and a row of `FREEZE.md` still need his word. For B-S2, the owed list of the RESUME block waits for the marker to go and for that word.
+  - **24.2, a mixer with one inlet and one outlet on the way of a folded return (RULED under the night word; he may take it back, 24.9).** Rule 20.2.2, point 2 (c), lets such a mixer pass on the way as a pump or a valve does, and the stop's text follows (item 4). A mixer with a second inlet stays the stop `unit_on_the_way`. B-S1 changes `WAY_TYPES` in `reflux_fold.py`, and A-S1 changes `FOLD_WAY` in `record_check.py`; the two belong in one build.
+    - **Item 10, B-S2's line:** stage `basis` knows the types on the way only through `reflux_fold.fold_returns` (the seam's `FOLD_MODULE` and `FOLD_FUNCTION`; in a checkout without the fold, B-S1's `d0_driver.reflux_returns`). Of a stop it reads only the `code`, `reason`, `column`, `returned` and `question`, and it writes its own message from them. No place or test of B-S2 names the way's types or the stop's text, so nothing changes: no code, no test, no pytest.
+    - **Searched at 02:48** in `basis_agent.py`, `instructions/basis.md` and `tests/optim/test_agents_*.py`. What the search found is not the way:
+      - `reason="unit_on_the_way"` in a made-up entry of `test_the_fold_functions_result_is_read_by_its_fields`: a reason passed through, which 24.2, item 8 (ii), keeps;
+      - the made-up fold `fold_away` removes one named stream and reads no type;
+      - the three tests on B-S1's own fold (R36's two stage tests and the one-name test) use a column and a tee only, with no unit on the way, so the new rule folds and stops there what the old one did;
+      - `reactor_loops` (22.9, item 2) follows units by their count of inlets and outlets, not by type, and is not the fold;
+      - the type names in `a1_variables.py` and in the basis tests' lists of units are A1's slot rules and made-up records.
+  - **24.3, the build for Oracle 3:** C-R's; nothing for B-S2.
+  - **24.4, `stage_basis` on an entry of another quantity (RULED under the night word).** B-S1's reading holds: the key stands only on an entry of quantity `stage_count` or `feed_stage`. C-R refuses it under check 6 by Fri 4 Dec, 10:00. This settles item (b) of the message of 02:05 and B-S2's line on row P10. Stage `basis` reads the key only on those two quantities (7e17d32), so nothing changes.
+  - **24.5, night build 2 (afccab1).** Its two new failures on machine C are not in B-S2's files (block "Pushed without a test run on machine A"). afccab1 is the build for no HYSYS run, and 458b060 stays the build for part tests. A build's standing is read against 458b060's entry as well as against the build before it. No live run of B-S2 is planned, so `C:\work\wt_b-s2_runs` stays at c75d50c.
+  - **24.6 to 24.10:** nothing asked of B-S2. 24.6 reads part (a) of gate NG1 early; part (b), B-S2's basis block on R-S1's new fork record (Wed 20:43), is read with part (c) on Thu 3 Dec, 22:00. 24.10, item 6: when D1-2 ends, the advising session gives the streams of machine A the word for the tests they owe.
 - **The advising session's message of about 02:05 on Thu 3 Dec** (read at about 02:06): received. Machine A's account switched at about 01:00. The advising session started this session under the new account, with the start prompt (`START_PROMPTS.md`, section D, "B-S2"); the session of the last account is retired. The message is the word that the RESUME block of 00:40 waited for. What it says, and what B-S2 did:
   - **State at 02:05.**
     - New since the PAUSE: amendment 23 (5a671df) and `startup/9_RESTART_computer_A.md` (ad08096); both are recorded below.
