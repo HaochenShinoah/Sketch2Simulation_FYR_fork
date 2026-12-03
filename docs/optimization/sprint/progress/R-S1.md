@@ -136,6 +136,28 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
   - The driver `de390ecd...`, the manifest `814c500f...` and `reactions.json` `a48658bd...` are equal.
   - No test of R-S1 is named anywhere in `SUITES_C.md` at `bde9f3c`: no failure and no error in any entry, `748bc54`'s included (10154 passed, 121 failed, 6 skipped, 6 errors; none beyond 458b060's list). `325d136` runs there since 05:32:17, with `-rfEs`.
 
+**The rehearsal's chain folder and its two exact commands (06:02 to 06:06; nothing run in it yet):**
+- The folder is `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_chain_20261203T060204Z`, made at 06:02:04 by `copy_fork.py` (exit 0). It holds only `fork\`: 39 files, each a byte copy of F62-1's, hashed again after the copy and equal to the committed list. The image `images\cs4.png` is `f57a595a...`, as in F62-1.
+- One review agent of `RULES.md`, section 9, reads the two commands at `325d136` and at `748bc54` (read only), since about 06:05. Its verdict goes into "Done", row NG1bR-r.
+- Command (1), the basis call (one call, no HYSYS). Before it, `plan_basis.py` runs with the same folder, `PYTHONPATH` and variables: every role must read `gpt-6.2-astra`, else no call.
+  `Push-Location 'C:\work\wt_r-s1_runs'; $env:PYTHONPATH = 'C:\work\wt_r-s1_runs'; $env:S2S_OPTIM_LIVE_LLM = '1'; $env:S2S_LLM_TIMEOUT = '600'; $env:S2S_DESCRIPTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_DESCRIPTION_VALIDATOR_MODEL = 'gpt-6.2-astra'; $env:S2S_EXTRACTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_BASIS_MODEL = 'gpt-6.2-astra'; $env:S2S_INSTANTIATION_MODEL = 'gpt-6.2-astra'; $env:S2S_CONFIGURATION_MODEL = 'gpt-6.2-astra'; & 'C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe' -m sketch2sim.optim.agents.basis_agent --run-folder 'C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_chain_20261203T060204Z' --answers 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\cs4\answers.json' --reactions 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\cs4\reactions.json' --live-llm; "exit $LASTEXITCODE"; Pop-Location`
+- Command (2), stage d0, run in the background once no marker stands and the review says GO:
+  `Push-Location 'C:\work\wt_r-s1_runs'; $env:PYTHONPATH = 'C:\work\wt_r-s1_runs'; & 'C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe' -m sketch2sim.optim.spec_loop --case cs4 --image 'C:\work\Sketch2Simulation_FYR_fork\images\cs4.png' --answers 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\cs4\answers.json' --settings 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\cs4\setting_cs4.xlsx' --reactions 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\cs4\reactions.json' --run-folder 'C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_chain_20261203T060204Z' --marker 'C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_R-S1.md' --deadline-min 50 --stage d0 --account 'machine A, next account'; "exit $LASTEXITCODE"; Pop-Location`
+- Before command (1):
+  - `git -C C:\work\wt_r-s1_runs status --porcelain` is empty; then `git -C C:\work\wt_r-s1_runs switch --detach <build>`, and the switch is written here.
+  - The end of `AMENDMENTS.md` is read again.
+- Before command (2):
+  - no marker stands;
+  - the census is taken;
+  - both oracle hashes are recorded here.
+- After command (2), with no HYSYS left:
+  - the census again, and the oracle hashes again;
+  - `compare_blocks.py` against `runs\cs4_r-s1_chain_20261202T204220Z\basis\20261202T204352Z-957a52\basis_block.json`, the `86983cb0...` block;
+  - `count_d0_reads.py` on the new `d0_record.json`;
+  - `make_sha_list.py`, writing the list `progress\R-S1_chain_20261203T060204Z_sha256.json`;
+  - rows in "Tries" and "HYSYS runs";
+  - one line to the advising session.
+
 **02:14 UTC, Thu 3 Dec: R-S1 RUNS AGAIN, STARTED BY THE ADVISING SESSION ON MACHINE A's NEXT ACCOUNT (its message of 02:05). THE SESSION OF THE PAUSE OF 00:39 IS RETIRED. D1-2's MARKER `HYSYS_IN_USE_A-S1.md` STILL STANDS (seen at 02:10:48): NO PYTEST AND NO HYSYS OF R-S1 ON MACHINE A. A waiter of this session watches `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A` every 60 s (up to 5 h) and fires when the set of markers changes.** Same folder, branch and push target as below. R-S1 reads nothing of the shared notes folder of the advising session's group of sessions (rule 15, as item 4 below says).
 
 **Done since the PAUSE, with no test run and no HYSYS:**
