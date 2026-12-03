@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (22:24 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (22:37 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -118,6 +118,10 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 55** (`11c43b51` of `sprint/dec7`, committed at 22:29:50 UTC). This session read it at 22:37 UTC on its timer of 22:36, after `git fetch`. The 4985 lines before it are the same as in this session's copy of the file at `8b34b75f`, and `RULES.md` is unchanged.
+  - Gate NG2 is met, read early (52.2, item 3). Part (a): both beds of the reactor read `solved` and `met` in R-S1's two tries of Thu 3 Dec, 09:00 and 09:02 (55.2). Part (b): B-S1's rerun of 19:06 ended stage `loop` with exit 0 after four free rounds, read from B-S1's five committed copies (55.3).
+  - 55.3, item 6: round 3's one refused try is stated as a fault of the column step's help and check, which the check caught; its fix is `35288a7`, in the build `1552ec5`.
+  - No item names this session.
 - **B-S1's message of about 22:23 UTC**: the pytest hold of 22:15 runs on until B-S1's line that the try of the whole case has ended. The rehearsal of the run for NG3 started at 22:22:32 UTC from `0e9d433`. Amendment 54, 54.3 releases B-S1's first try of the whole case through the long order on machine B, from `1552ec5`, once the rehearsal has ended and machine C's entry on `1552ec5` shows no new failure. 54.3, item 1 (d) asks for this message. The try could start as late as Fri 06:20 UTC and run up to 280 minutes. B-S1 sends one line when the rehearsal ends and another when the try ends, and only the second lifts the hold. The note's commits and pushes go on. At 22:23:59 UTC no pytest process ran on machine B, and the marker `logs\notes_B\HYSYS_IN_USE_B-S1.md` stood.
 - **Amendment 54** (`8b34b75f` of `sprint/dec7`, committed at 22:20:48 UTC). This session read it at 22:23 UTC, at B-S1's message, after `git fetch`. The 4928 lines before it are the same as in this session's copy of the file at `fa9db204`. `RULES.md` changed by one sentence, in section 6, "Integration branch" (54.2, item 6). Nothing else in it differs from this session's copy of its last read (blob `66dc4f8`).
   - Haochen's word of about 22:06 answers both questions of 53.7 with yes (54.1).
@@ -400,7 +404,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (22:24 UTC, Thu 3 Dec)
+## State (22:37 UTC, Thu 3 Dec)
 
 - H6's wiring (B-S1's answer to question 8): **the patch is written, handed over and landed.** B-S1 applied it unchanged as `fa4496b` on `sprint/b-s1-spec-loop`, pushed at 20:10:09 UTC, after the advising session's line that the build of Thu 20:00 is made (amendment 49, 49.2, item 4). It is in the early build `edd73ed` (amendment 50) and goes into the build of about 22:15.
   - This session's check, read only, at 20:11 UTC: `fa4496b` is on `origin/sprint/b-s1-spec-loop`, and its 577 added and removed lines equal the patch's 577, line for line.
