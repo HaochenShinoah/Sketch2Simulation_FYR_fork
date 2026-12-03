@@ -95,7 +95,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import importlib
 import json
 import math
 import re
@@ -1189,10 +1188,21 @@ def listed_recycles(record: Mapping[str, Any]) -> list[str]:
 
 
 def _import_step(name: str) -> Any:
+    """R-S1's step module ``name`` (``reaction_step`` or ``recycle_step``); None when this
+    tree lacks it, and for any other name. Each module is imported by its name written
+    out, never by a computed one, so that P-S1's audit of imports follows it
+    (P-S1's request, its note at 08bef00 of ``sprint/p-s1-paper-tools``; amendment 25,
+    25.3, item 4)."""
     try:
-        return importlib.import_module(f"..{name}", __package__)
+        if name == "reaction_step":
+            from .. import reaction_step as module
+        elif name == "recycle_step":
+            from .. import recycle_step as module
+        else:
+            return None
     except ImportError:
         return None
+    return module
 
 
 def r_s1_steps(deps: LoopDeps, record: Mapping[str, Any]) -> tuple[Any, Any]:

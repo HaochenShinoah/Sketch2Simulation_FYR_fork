@@ -2108,3 +2108,49 @@ def test_the_exported_claim_passes_the_checkers_rules_a_to_c_when_the_tree_has_i
     problems = acceptance.claim_problems(claim, places)
     rules_a_to_c = ("energy streams", "extra reads")
     assert [p for p in problems if p.startswith(rules_a_to_c)] == []
+
+
+# -- R-S1's step modules by their names written out (P-S1's request; amendment 25, 25.3) --
+
+
+def test_r_s1s_step_modules_are_imported_by_their_names_written_out():
+    """P-S1's request (its note at 08bef00 of ``sprint/p-s1-paper-tools``; amendment 25,
+    25.3, item 4): P-S1's audit of imports follows only a module name written in
+    the code, so ``_import_step`` names R-S1's two step modules in its imports and
+    computes no module name."""
+    import ast
+    import inspect
+
+    tree = ast.parse(inspect.getsource(stg._import_step))
+    named = {
+        (node.level, node.module, alias.name)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+    }
+    assert named == {(2, None, "reaction_step"), (2, None, "recycle_step")}
+    computed = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "attr", getattr(node.func, "id", None))
+        in ("import_module", "__import__")
+    ]
+    assert computed == []
+
+
+def test_a_step_module_on_the_tree_is_found_and_one_off_it_is_none(monkeypatch):
+    import sys
+    import types
+
+    import sketch2sim.optim as optim
+
+    stand_in = types.ModuleType("sketch2sim.optim.reaction_step")
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.reaction_step", stand_in)
+    monkeypatch.setattr(optim, "reaction_step", stand_in, raising=False)
+    assert stg._import_step("reaction_step") is stand_in
+    # a module that this tree lacks (None in sys.modules: its import fails) is None
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.recycle_step", None)
+    monkeypatch.delattr(optim, "recycle_step", raising=False)
+    assert stg._import_step("recycle_step") is None
+    assert stg._import_step("no_such_step") is None
