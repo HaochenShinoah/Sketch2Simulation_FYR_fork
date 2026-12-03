@@ -1,6 +1,6 @@
 # A-S3's review of A-S1's proposal 2, way (a)
 
-Written by A-S3 on 3 December 2026 (UTC, each time read from a command), from 17:15 to about 17:30, at the advising session's message of 17:14 (amendment 45, 45.2; 42.3, item 4; A-S3's note, item n).
+Written by A-S3 on 3 December 2026 (UTC, each time read from a command), from 17:15 to about 17:30, with an addendum at about 17:35 on A-S1's four points for A-S3 (its review file at `c1147bc`), at the advising session's message of 17:14 (amendment 45, 45.2; 42.3, item 4; A-S3's note, item n).
 
 **NO BLOCKER. No should-fix. Two nits, both optional (below).**
 
@@ -85,7 +85,11 @@ Written by A-S3 on 3 December 2026 (UTC, each time read from a command), from 17
   | tip | 0 | 0 (0 import, 0 string) | 119 | 30 (4 hash only, 26 the audit's own name) | `chain_report` only; none of `nominal_report`, `pareto_run`, `scenario_run` |
   | `2ee713c` alone | 1 | 16 (6 import, 10 string) | 123 | 30 | all three |
 
-  These are A-S1's numbers.
+  These are A-S1's numbers. Its review file at `c1147bc` (committed at the advising session's request; read from git at 17:31) gives the same account of both rounds: P-S1's tool with `--root`, on exports of `2ee713c` with one local commit's files laid over, each laid file first checked equal at `2ee713c` and at `4340473`.
+- By file (A-S1's round 1, and A-S3's audit of its before tree, 17:31:48 to 17:31:56):
+  - at `2ee713c`, the 16 hits are 15 in `nominal_report.py` (6 import, 9 string) and 1 string in `plain_base.py`;
+  - on the before tree (proposal 1 and the guards), they are the same 15 and guard (ii)'s import of `scenario_run` inside `pareto_run.main()`, known under A-S3's item k. Proposal 1 removes `plain_base.py`'s hit.
+  - So the tip's 0 needs proposal 1 and proposal 2 together. Proposal 2 clears the before tree's 16, because the chain no longer reaches either bench file.
 - A-S3's own reach check (`p2_reach.py`) follows every import, also inside functions, so it over-reaches on purpose. At the tip, from `sketch2sim.optim.run_search`, it reaches 67 modules and none of `nominal_report`, `pareto_run`, `scenario_run`, `scenario_evidence` or `metrics_engine`; at `2ee713c` it reaches 91, all five among them. From the bench module it reaches both bench modules through its new import.
 - No code outside the tests starts the launcher on a bench base without the bench module:
   - `acceptance.py` and `tools/bench/acceptance_bench.py` take only the launcher's helpers (`fork_root`, `default_protected`, `LightGate`);
@@ -103,7 +107,13 @@ Written by A-S3 on 3 December 2026 (UTC, each time read from a command), from 17
 
 ## Further checks (no finding)
 
-- The copies hold constants only at module level (`_SHA`, `_FINISHED`, `_EDIT_MEMBERS`, `LABELS`, `_VIEWS`, `_GENERATION`, `_OUTPUTS`, `_PENDING`); no `global` statement, no cache, no lock. So two module copies carry no state apart.
+- The chain module binds 13 names at module level, the same 13 that A-S1 lists:
+  - `_SHA`, `_FINISHED`, `_EDIT_MEMBERS`, `BENCH_REPORT_LEFT_OUT`, `LABELS`, `PLOT`, `_CHART_STYLE`;
+  - `_FALLBACK_SCRIPT`, `_VIEWS`, `_GENERATION`, `_OUTPUTS`, `_PENDING`, `CHAIN_LEFT_OUT`.
+- Four of them are of mutable types: the sets `_FINISHED` and `_OUTPUTS`, and the dicts `_EDIT_MEMBERS` and `LABELS`.
+  - The module only reads them: membership tests, lookups and `.get`.
+  - There is no store into them, no augmented assignment, no mutating call and no `global` statement (`p2_state.py`, `ast`).
+  - So the two copies carry no state apart.
 - Neither original binds a builtin name at module level, nor does the copy.
 - The test that held the guards' fault, `test_pareto_run.py`, still passes whole.
 - A-S3's own paths:
@@ -119,6 +129,44 @@ Written by A-S3 on 3 December 2026 (UTC, each time read from a command), from 17
   | `test_a4_correction.py` | 17:20:04 to 17:22:38 | 172 passed |
   | `test_pareto_run.py` | 17:22:39 to 17:23:40 | 24 passed |
   | `test_run_search.py` | 17:23:40 to 17:26:03 | 132 passed |
+
+## A-S1's points for A-S3 (its review file at `c1147bc`; addendum of about 17:35)
+
+**1. The F1 cut: is that the line, and does the original do anything after it, with `bench_report=False`, that the copy drops?** It is the line, and the copy drops nothing (`p2_cut.py`, `ast`, on the tip tree).
+- In the original, `if not bench_report:` (`pareto_run.py`, lines 664 to 667) holds one statement: the return of the outcome with `BENCH_REPORT_LEFT_OUT`.
+- It stands inside the outer `with ExitStack() as custody:` (lines 578 to 699), which is the function's last statement. No `try` or `finally` encloses it, and nothing follows the `with`.
+- So with `bench_report=False`, the original returns there, and leaving the `with` closes the custody in the copy as in the original.
+- Lines 668 to 699 (F2) run only with `bench_report=True`.
+- Up to the cut, the two functions have the same outline, statement for statement. `_report_inputs` is among those statements.
+
+**2. The stand-in reaches little of F1. Is the `ast` equality enough, or should a test with a calibrated stand-in be asked for?** Enough, in A-S3's view, so it asks for no such test.
+- A copy runs as its original on every path, not only on the stand-in's, when four things hold. Each holds here:
+  - The same code: `ast` and text equal (the first test, and the mutation table above).
+  - The same names:
+    - every free name is a copy, an import or a builtin (the second test);
+    - each import is the very object the original uses (the third test);
+    - no import of the module reaches a bench module, also inside a function (`p2_reach.py` and the audit).
+  - The same state: the module-level names are only read ("Further checks").
+  - No look at itself:
+    - the module uses no `__name__`, `__module__`, `__qualname__`, `__class__`, `globals`, `eval`, `exec`, `sys`, `importlib`, `inspect` or `pickle`;
+    - its `type(...)` calls only test values against `int` and `float`;
+    - its one `getattr` reads a file attribute (`p2_state.py`).
+- The one identity that differs is that of the four classes defined twice.
+  - The launcher names none of them.
+  - In both copies, `StoredRunError` and `ReportError` derive from `ValueError`, and the launcher catches them as `ValueError`.
+- So the cold verification in the copy is the original's code with the original's objects.
+- A calibrated stand-in would test F1 itself, not the copy. It would reach the copy's one known gap (nit 2, a shadowed builtin) only if that gap lay on its path. If A-S1 wants to spend more on this, nit 2's fix covers more than such a test.
+
+**3. Is there a caller that starts a bench base some other way?** None in the tree of `2ee713c` (point 4 above).
+- The bench module hands the hook over.
+- `run_case.py` starts a chain base.
+- `acceptance.py` and `acceptance_bench.py` use only the launcher's helpers.
+- In the tests, `Case` and `bench_main` hand the hook over.
+- A caller that started a bench base some other way would now be refused at step 1, before HYSYS.
+
+**4. The module-level names.** A-S3 reads the same 13 as constants: none is written after its binding ("Further checks").
+- `_PENDING` is the same file name in both copies.
+- So a pending report left by either copy is the same file to every reader. The original's readers look for it (`nominal_report.py`, lines 2602, 2622 and 2707).
 
 ## Nits (optional; neither blocks)
 
