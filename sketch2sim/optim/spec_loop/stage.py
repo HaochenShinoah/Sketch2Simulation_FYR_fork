@@ -2265,7 +2265,10 @@ def run_loop_stage(
                 release_s=release_s,
                 log=log,
                 door=door,
-                part="round0",
+                # under part column, as on Wednesday's run: the lines of part round0
+                # are round 0's values, each read back, which gate NG1 (a) reads; the
+                # add of a specification writes no value (B-S1's request 4, (a))
+                part="column",
                 round_=rounds.round_,
             )
             items = [
