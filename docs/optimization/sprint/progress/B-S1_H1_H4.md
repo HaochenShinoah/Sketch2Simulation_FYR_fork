@@ -8,7 +8,7 @@ Nothing for Haochen to decide from this session (his message of 3 Dec, about 02:
 - Item 8 of amendment 24, 24.2 (row 24.2-8, `77ddf80`) rests on a ruling made under his night word (24.9, item 1). If he takes 24.2 back, the code and the tests of row 24.2-8 go back before any run of record. 26.7 (way (a)) is also such a ruling, and it keeps row 24.2-8's test (ii) as written.
 - Item 7 of amendment 26, 26.8, this session's task now, rests on 26.8, also a ruling under his night word (26.10, item 1). If he takes 26.8 back, its command and its tests go back before any run of record.
 
-## Request to the advising session (04:15 UTC, Thu 3 Dec)
+## Request to the advising session (04:11 UTC, Thu 3 Dec)
 
 Written here by Haochen's message of about 02:35 UTC, item 1.
 
@@ -23,7 +23,7 @@ Written here by Haochen's message of about 02:35 UTC, item 1.
      - `answers.py`, for the command `check` and the functions that it alone calls, added after the loader. `load_answers`, `check_answers`, `raise_problems`, `ERRORS` and the problem pairs stay as their callers get them now;
      - the new test file `tests/optim/test_spec_loop_answers_check.py`.
    - Or say that B-S1 applies this session's patch as the file's owner. B-S1 has the same question (this session's message of about 04:00 UTC; section "Questions for B-S1").
-   - Meanwhile this session writes the command and its tests outside the repository: the next step, which does not depend on the answer (section "State").
+   - Meanwhile this session has written the command and its tests outside the repository, where they pass (section "State"). They go in as soon as the files are entered.
 
 The request of 3 Dec, 03:13 UTC (24.2, item 8 (ii): the stop of a mixer with a second inlet on the way) is answered: 26.7 rules way (a), and test (ii) of row 24.2-8 stays as written (section "Decisions received").
 
@@ -43,7 +43,7 @@ Answered earlier: B-S1 answered H5's four points yes (row H5 lists them). H4's t
 - From 6fb0890, the records name `<Member>.SetValue` and `ComponentMolarFraction.SetValues`, access `call`. The registry verifies these.
 - The test `test_the_real_seed_under_the_callers_hold_writes_through_verified_members` shows this on an integrated tree. It passes with 0172814 and fails with a411009.
 
-## State (04:15 UTC, Thu 3 Dec)
+## State (04:23 UTC, Thu 3 Dec)
 
 - H1: done (row H1, `77a371f`).
 - H4: done (row H4, `b66c31b`). Both of its questions are answered (B-S1's `aaba2ea`; section "Questions for B-S1").
@@ -52,11 +52,11 @@ Answered earlier: B-S1 answered H5's four points yes (row H5 lists them). H4's t
 - H7b: done (row H7b, `3e87af0`): the chain folder of the `record_check` tests is written by stage `d0`'s own functions at `dd9d194`.
 - H10 (amendment 22, 22.4, item 5, and 22.8, items 4 and 9; `B-S1.md`, section H10, at `cbd074b`): started at about 00:01 UTC on B-S1's message, after `RULES.md`, section 4, named its file at `4521c93` of `sprint/dec7`. Its file: `tests/optim/test_spec_loop_r38_end_reserve.py` (new). Part 1, the stand-in test of `END_RESERVE_S`: done (row H10, `39dc29d`). It passes since B-S1's `85f285d` (`END_RESERVE_S` 480 s, `EXPORT_MEASURED_S` 0.311 s; pushed 00:18:07 UTC). Part 2, R38 (wanted by Fri 4 Dec, 10:00): cases (a) and (b) in `2bdc7ae`; case (c) in `a9aed50`, after B-S1 chose option (A) and made it in `41fb06a` (row H10b). Case (c) failed on the code before `41fb06a` and passes on it. It fails with the ends check (`reflux_fold.py:413`) taken out of an in-memory copy of it. H10 is done (B-S1's message of 00:36 UTC).
 - Item 8 of amendment 24, 24.2 (B-S1's word of 3 Dec, about 03:00 UTC): done in this commit (row 24.2-8). A mixer with one inlet and one outlet passes on the way of a folded return: `reflux_fold.py`, with the rule's version 2, and four stand-in tests in `tests/optim/test_spec_loop_reflux_fold.py`. Fact 3 is answered in section "Fact 3". The stop of test (ii): 26.7 rules way (a), and the test stays as written (section "Decisions received").
-- Item 7 of amendment 26, 26.8 (B-S1's message of about 04:00 UTC): the command `python -m sketch2sim.optim.spec_loop.answers check PATH`, due Fri 4 Dec, 08:00. Held before its first edit: `RULES.md`, section 4, names no file of it for a helper (the request at the top). This session writes the command and its tests outside the repository meanwhile; no file of the repository is changed for it.
+- Item 7 of amendment 26, 26.8 (B-S1's message of about 04:00 UTC): the command `python -m sketch2sim.optim.spec_loop.answers check PATH`, due Fri 4 Dec, 08:00. Held before its first edit: `RULES.md`, section 4, names no file of it for a helper (the request at the top). The command and its 39 stand-in tests are written outside the repository, on a scratch copy of the package at `77702a8`. There, on the loader as it stands, every test failed except the two that check what does not change (04:17:38 UTC, with 37 of the 39 written). With the command all 39 pass, and each of 11 mutants of the command fails at least one of them. No file of the repository is changed for the task yet. Once the files are entered, the failing run is made again in this folder, with its time, before the change.
 - Amendments 21, 21A, 21B, 22, 23, 24, 25 and 26: read at the head of `sprint/dec7` as each came (`cbbfdaa`, `987666a`, `ea83504`, `5a671df`, `10beff7` (the head that held 24, which `d28e8b4` wrote), `17245ba`, then `aa07184` (the head that held 26, which `daa0637` wrote)).
 - Timer (Haochen's message of about 02:35 UTC, item 2): at minutes 13 and 43 of each hour, for as long as this session runs, and at each step boundary: `git fetch`, then the end of `AMENDMENTS.md` on `origin/sprint/dec7`.
 - Tests: no pytest on machine B while any file `logs\notes_B\HYSYS_IN_USE_*.md` exists (B-S1's rule 9, since its message of 2 Dec, 23:25 UTC: amendment 22, 22.7, item 1, applied to machine B). A commit made while a marker stands stays local; its tests run once the marker is gone, and then it is pushed. None stood at any pytest run of row 24.2-8 (03:07 to 03:12 UTC).
-- Next action: task 26.8-7. Write the command and its tests outside the repository. Once `RULES.md`, section 4, names the files (or B-S1 says it applies the patch), write the failing tests first and note the time, then the command, then the checks, a commit by path and a message to B-S1. The timer goes on.
+- Next action: task 26.8-7, once `RULES.md`, section 4, names the files (or B-S1 says it applies the patch): the failing tests first in this folder, with the time, then the command, the checks, a commit by path and a message to B-S1. The timer goes on.
 - Waits on: the entry of task 26.8-7's files in `RULES.md`, section 4 (the request at the top), or B-S1's answer to the question in section "Questions for B-S1".
 
 ## Fact 3: what the fold's trace asks of a unit on the way (amendment 24, 24.2)
