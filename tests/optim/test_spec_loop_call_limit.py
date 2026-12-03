@@ -15,6 +15,7 @@ from sketch2sim.optim.spec_loop import __main__ as command
 from sketch2sim.optim.spec_loop import free_rounds as fr
 from sketch2sim.optim.spec_loop import stage
 from sketch2sim.optim.spec_loop import templates as tpl
+from sketch2sim.optim.spec_loop import values_agent as va
 
 from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
 from .test_spec_loop_general_case import CONDENSER_GOAL_C, neutral_chain
@@ -201,3 +202,30 @@ def test_a_bad_calls_per_part_ends_the_stage_before_hysys(
     [error] = _events(chain.folder, "stage_error")
     assert ROW in json.dumps(error) and REFUSED in json.dumps(error)
     assert sessions == [] and harness.calls == []
+
+
+# -- the fill's prompt ------------------------------------------------------------------
+
+
+def test_the_fills_prompt_shows_every_row_but_the_one_that_sets_the_run():
+    """34.2, item 4: the fill's prompt lists the rows of ``defaults.csv``; the row
+    ``CALLS_PER_PART`` sets the run and is no value of a flowsheet, so it stays out.
+    Every other row is shown as before ff8e30c."""
+    defaults = tpl.load_defaults()
+    shown = json.loads(va.filler_prompt([], [], [], defaults))["defaults"]
+    assert ROW in defaults
+    assert [r["id"] for r in shown] == [k for k in defaults if k != ROW]
+    assert tpl.RUN_ROWS == {ROW}
+
+
+def test_the_builder_is_not_shown_the_row_in_a_run(chain, tmp_path):
+    """The prompt of the fill's values call, as the stage sends it to the builder."""
+    harness = _harness()
+
+    code, _, _ = _web_run(chain, tmp_path, harness, web=False)
+
+    assert code == command.EXIT["ok"], _events(chain.folder, "stage_error")
+    prompt = harness.call_of("slot_values")["prompt"]
+    shown = {r["id"] for r in json.loads(prompt)["defaults"]}
+    assert ROW not in prompt
+    assert shown and "CONDENSER-DP" in shown

@@ -43,6 +43,7 @@ from .templates import (
     FEED,
     PRODUCT,
     REBOILER,
+    RUN_ROWS,
     SEPARATOR_TYPES,
     SPEC,
     TEMPLATES,
@@ -544,9 +545,12 @@ def filler_prompt(
             for a in answers
         ],
         "drawing_values": [dict(k) for k in kept],
+        # the rows that set the run (CALLS_PER_PART) are no value of a flowsheet: they
+        # stay out of the prompt (amendment 34, 34.2, item 4)
         "defaults": [
             {"id": r.id, "value": r.value, "unit": r.unit, "rule": r.rule}
             for r in defaults.values()
+            if r.id not in RUN_ROWS
         ],
     }
     if report is not None:

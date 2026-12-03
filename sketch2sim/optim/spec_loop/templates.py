@@ -560,6 +560,10 @@ CALLS_PER_PART = "CALLS_PER_PART"
 """The row of ``defaults.csv`` that gives the calls each part of the run's order adds to
 the call limit (amendment 29, 29.3, item 2; ``free_rounds.call_limit``)."""
 
+RUN_ROWS = frozenset({CALLS_PER_PART})
+"""The rows of ``defaults.csv`` that set the run and are no value of a flowsheet: no
+model's prompt shows them (amendment 34, 34.2, item 4)."""
+
 
 def calls_per_part(defaults: Mapping[str, DefaultRow]) -> int:
     """The row ``CALLS_PER_PART``: a whole number of at least 1. Any other value, or no
