@@ -2561,6 +2561,10 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_
   - 31.1, item 8: B-S1's seam test of 26db189 ran for the first time in a build and passed; the three more skipped tests are B-S2's tests of 8283bea, which wait for `check_column_feeds` (in night build 6).
   - 31.3, items 1, 2 and 5: night build 6 is 11c0149 (06:34); it is the first build that holds `check_column_feeds` (5c817c5) and both halves of 26.8 (eb83f5d and f3c8c35). "The suite runner takes it in its round of about 06:50; its entry comes at about 07:35."
   - 31.6: `--no-fold-skipped` (31.1, item 7) is among the rulings on Haochen's list; long paths on machine C are under "His hands" (31.1, item 6).
+- Amendment 32 (on `origin/sprint/dec7` at 94b212d, committed 07:05:52 UTC; read at about 07:22 UTC, at the timer during 11c0149's run): it does not tell the suite runner to stop, and it gives the suite runner no task. Read: its headings; 32.1, 32.2 (items 5 and 8) and 32.7 in full; its lines that name the suite runner, `SUITES_C.md`, machine C, skipped tests, pytest or the suites.
+  - 32.2, item 5, to R-S1: "The suite runner's round on machine C counts as your test run for every test it runs. A test it skips stays owed until no marker stands." 32.2, item 8: R-S1's test through B-S1's `writer.LoggedBlock` skips where that module is not in the checkout and runs in each build's suite on machine C.
+  - 32.4, item 2: C-R's half of 26.8 (f3c8c35) counts as tested beyond `test_run_case.py` when this page's entry on night build 6 is read. 32.1, item 2: R-S1's second pass of its rehearsal follows the entry of night build 6 or of a later build.
+  - 32.1, item 1: D1-2 reached its budget at 06:15:23 and is in F1's cold verification; the marker on machine A goes at about 10:20 at the latest.
 
 ## Resume
 
