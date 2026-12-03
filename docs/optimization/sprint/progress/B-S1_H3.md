@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (20:29 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (22:06 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -118,6 +118,16 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 53** (`fa9db204` of `sprint/dec7`, committed at 21:57:36 UTC). This session read amendments 52 and 53 together at 22:02 UTC, on its timer of 22:01, after `git fetch`. The 4764 lines before amendment 52 are the same as in this session's copy of the file at `6e9292dc`, and `RULES.md` is unchanged.
+  - The build `1552ec5` (Thu 21:49) holds B-S1's fix `35288a7` of the column step's help. On top of `0e9d433` it differs in code only by that fix (53.1).
+  - 53.2: B-S1's rehearsal of 52.3 stays on `0e9d433` and does not wait for `1552ec5`. The held try of 52.4 would take `1552ec5`.
+  - 53.6 corrects amendment 52 in twelve points; neither checker found a sentence of 52 that starts a run against `RULES.md`. 53.7, item 1: Haochen has not yet answered on the green build, so no try of the whole case starts. Gate NG2 is being read early, and its reading comes in an amendment of its own (53.4).
+  - No item names this session. This session ran its seven test files on an export of `1552ec5` at once (section "State"): 260 passed.
+- **Amendment 52** (`6e5fbd18` of `sprint/dec7`, committed at 21:42:52 UTC), read with amendment 53.
+  - Haochen's words of about 21:20 and 21:23: the idle machines work tonight, and work is brought forward where it is ready (52.1). 52.2, item 5: `RULES.md` stays as it is, with one HYSYS run per machine at a time, the light gate and the markers.
+  - 52.3: B-S1 rehearses the run for NG3 on machine B tonight, under the marker `logs\notes_B\HYSYS_IN_USE_B-S1.md`. It starts once machine C's entry on the night's build `0e9d433` shows no new failure (52.6, item 5). This session holds every pytest from B-S1's start message until its end line, as B-S1 asked.
+  - 52.4: a first try of the whole case on machine B is prepared with no HYSYS. It starts only on the amendment that releases it (53.6, item 5).
+  - No item names this session.
 - **Amendment 51** (`6e9292dc` of `sprint/dec7`, committed at 21:26:36 UTC). This session read it at 21:30 UTC on its timer, after `git fetch`. The 4671 lines before it are the same as in this session's copy of the file at `529cdbc9`, and `RULES.md` is unchanged.
   - Gate NG1 is met, read on the build of Thu 20:00 (`d9b1d79`) from the files. Part (a), B-S1's rerun on machine B: the 18 lines of part `round0` all read `ok` and `read_back_ok` true (51.2). No status of `PARTS.md` changes (51.7).
   - No item names this session. 51.9, item 3: the night's next build follows once machine C's entry on `edd73ed` is read.
@@ -382,11 +392,12 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (20:29 UTC, Thu 3 Dec)
+## State (22:06 UTC, Thu 3 Dec)
 
 - H6's wiring (B-S1's answer to question 8): **the patch is written, handed over and landed.** B-S1 applied it unchanged as `fa4496b` on `sprint/b-s1-spec-loop`, pushed at 20:10:09 UTC, after the advising session's line that the build of Thu 20:00 is made (amendment 49, 49.2, item 4). It is in the early build `edd73ed` (amendment 50) and goes into the build of about 22:15.
   - This session's check, read only, at 20:11 UTC: `fa4496b` is on `origin/sprint/b-s1-spec-loop`, and its 577 added and removed lines equal the patch's 577, line for line.
   - On a clean export of `edd73ed` (its tree without `docs`, plus the one case folder under `docs` that the stage tests' fixture reads), this session's seven test files gave 260 passed (20:26:20 to 20:28:07 UTC, no marker before, during or after): `test_spec_loop_bottom_start.py`, `test_spec_loop_stage.py`, `test_spec_loop_start_rule.py`, `test_spec_loop_general_case.py`, `test_spec_loop_r35_r39.py`, `test_spec_loop_named_stops.py` and `test_spec_loop_web_values.py`. A first run on the export without that case folder gave 38 setup errors, all from the missing folder (the fixture's case run exited 2), and none from the build.
+  - On an export of the build `1552ec5` made the same way, the same seven files gave 260 passed (22:04:33 to 22:06:15 UTC, no marker before, during or after). In `sketch2sim`, `tools` and `tests`, `git diff --name-only edd73ed 1552ec5` names four files, all B-S1's: `stage.py` and its test file `test_spec_loop_pressure_record.py` (`df07552`, in `0e9d433`), and `column_step.py` and `test_spec_loop_column_step.py` (`35288a7`).
   - The patch was sent at 08:00 UTC (`date -u` read just after the send: 08:00:26), and B-S1 confirmed it received and checked at 08:22.
   - The folder, in this session's scratchpad: `C:\Users\Administrator\AppData\Local\Temp\claude\7d5047c0f11f28ee\4e9c8d0a-1686-4d85-a6f8-b4d8b0f49796\scratchpad\H6_for_B-S1`. It holds the patch `H6_bottom_start_wiring.patch` (SHA-256 `694ec6ca6a72917bbad53e354376113b329a67783a4a2cd8c2d45dea3a4d5a33`), the hand-over note `H6_handover.md`, which lists each file and function the patch touches, and three junit files.
   - The patch is made against `ff8e30c`; its base blobs are the same at `427be04`, the branch head at 07:56 UTC. It holds four files:
@@ -405,6 +416,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - P5-2 ran from 09:12 to 09:18:10 UTC (B-S1's messages of 09:12 and 09:18). At 09:12:09 UTC no pytest process ran on machine B, so B-S1 had nothing of this session's to wait for, and this session ran none until B-S1's line "P5-2 has ended". Before P5-3 (from `9c49c86`, expected after about 10:15) B-S1 sends the same kind of message, and this session again starts no pytest until B-S1's line that it has ended.
   - P5-3 ran from 10:22 to 10:25:37 UTC (B-S1's messages of 10:22 and 10:25). At 10:22:03 UTC no pytest process ran on machine B, and this session ran none until B-S1's line "P5-3 has ended". B-S1's next HYSYS run is the rerun from the gate build (about 18:10), and B-S1 sends the same kind of message before it.
   - B-S1's rerun of NG1 (a) ran from about 19:04 to 19:09:59 UTC from the gate build `b8e6c0f` (B-S1's messages; amendment 48, 48.2, item 2). At 19:04:51 UTC no pytest process ran on machine B, and this session ran none until B-S1's line that the rerun had ended. No marker stood at 19:10:25 UTC.
+  - Tonight B-S1 rehearses the run for NG3 on machine B (amendment 52, 52.3). From B-S1's start message until its end line this session starts no pytest, as before each run.
 
 - H11 (26.6, items 4 to 6, and 26.7, item 7; B-S1's message of 03:59 UTC): **done** (row H11 below). B-S1 applied this session's patch unchanged, as the files' owner, in `e3eea9b` (05:04:55 UTC), with its own lines for 28.3, item 3 in the module docstring. The request of 04:08 UTC to the advising session lapsed (section "Decisions received").
   - Stage loop's call of `stop_on_fork_build` is B-S1's `1922d75`, with its own test file `tests/optim/test_spec_loop_fork_stops_in_loop.py` (B-S1's message of 05:17 UTC).
