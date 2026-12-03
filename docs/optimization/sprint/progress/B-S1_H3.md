@@ -99,6 +99,32 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 23** (the advising session's message from computer A, 3 Dec, about 00:58 UTC, pasted by Haochen and received at 01:01:59 UTC by this session's transcript). The amendment is `5a671df` of `sprint/dec7` (committed at 00:56:55 UTC), the branch's head when this session read it, from 01:02 UTC. The message asks each stream to read 23.1, 23.4, 23.5, 23.8 (its own list) and 23.11, and to record the amendment here. What holds for this session:
+  - 23.1: Haochen accepted the ten points on 3 Dec at about 00:01 ("Yes, accept 1 to 10"). In short:
+    - the web block list also keeps out this repository, the one it was forked from, their raw-file hosts and their copies;
+    - a test's own block entries may be added after the tag;
+    - the acceptance checker compares the claimed energy streams and extra reads (R6);
+    - the bench table of `STRUCTURE.md`, section 10 (R37, R44);
+    - the third development case's workbook is rebuilt from the general template (R50);
+    - one budget rule for every case (R41);
+    - the run folders of record are kept as zip archives (R31);
+    - B-S2's questions 3 to 5 are closed as built;
+    - one cell of the general template changes (R48);
+    - an answer entry of `stage_count` or `feed_stage` may carry `stage_basis`, `"trays"` or `"theoretical"`.
+
+    The requests go to other streams and to B-S1: point 10 is `check_answers` in `spec_loop/answers.py`; point 4 asks B-S1 to name its two guard tests on the stored fork records as bench part tests. None is a request to this session.
+  - 23.4, the outside reviewer's second pass (R34 to R55), for this session's tasks:
+    - R35 (item 2) and R39 (item 6) stand as amendment 22 and the ruling of 2 Dec, about 23:59 UTC, say. H9 answered both (`21649cc`), and B-S1's `4487001` closed it.
+    - R34 (item 1): the start rule for a product at the bottom, H6's `start_rule.py`, stops every binary column. It stays a stated limit this week, with no code change. B-S1's item 10 in 23.8 keeps the stop `pure_distillate` and its two tests unchanged. The advising session's later choice is open (23.9, item 7, not read).
+    - R38 (item 5) is the other helper's H10.
+    - Item 23 gives the reviewer's standing of R1 to R33, read against `458b060`. In it, R14 (H8's finding) and R24 and R26 (H8b's) are open for B-S1; they are B-S1's.
+  - 23.5: no ruling for this session.
+  - 23.8: B-S1's items 1 to 11 are B-S1's. The helpers' list gives H9 the line that `21649cc` answers, with one difference of wording: "first a failing stage test that `builder_try_s()` equals `agents._harness.pin_entry_for("builder").deadline_s`".
+    - In the file, that is the control of test (4) and the first run of test (6), on a stand-in pin. They pass on the code before `4487001`, which already returned the pin's value whenever the harness could be imported, so they cannot fail first. B-S1's interface had them as controls (section "Known limits").
+    - No test needs the real pin, so none skips (B-S1's message of 00:05 UTC).
+    - H9 was pushed on Thu 3 Dec at 00:31, before its date (Fri 4 Dec, 10:00). 23.8 gives this session nothing more.
+  - 23.11: nothing for this session. The general template is final at `e6c3355` of `sprint/a-s2-screening-capex` (item 1). Machine A paused at 00:39 for an account switch; machines B and C are not paused (item 7).
+  - The message's part for C-R (rebuild the third development case's workbook from that template with `settings new`, and report its SHA-256) is not this session's, and this session does not act on it. The message also says that computer A's account switches now, and that the suite runner and the night build `0f76395` are not affected.
 - **H9 closed** (B-S1's message headed "3 Dec, 00:59 UTC", received at 00:59:06 UTC by this session's transcript). B-S1's points:
   - B-S1's code for R35 and R39 is `4487001` (pushed at 00:57 UTC; committed at 00:57:44 UTC). This session's 11 cases pass on it.
   - The 18 tests that R39 broke are settled in B-S1's own files. The stage test's chain gives `builder_try_s` 0.0, and the command test's stand-in harness gets `pin_entry_for`. B-S1's selection: 1045 passed, 15 skipped, 4 xfailed, 0 failed.
@@ -168,12 +194,12 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (01:00 UTC, Thu 3 Dec)
+## State (01:04 UTC, Thu 3 Dec)
 
 - H9 (R35's stand-in tests and R39; amendment 22, 22.8, item 4): done (row H9 below) at `21649cc`, on B-S1's message of 00:01 UTC and the advising session's ruling on R39 (section "Decisions received"). Its 11 cases failed until B-S1's code for R35 and R39 came in, each at its own assertion after its controls, the order B-S1 asked for. **Closed** by B-S1's message of 00:59 UTC: B-S1's code is `4487001`, and the 11 cases pass on it (B-S1's word; this session ran no test after it). The file is B-S1's from that message on (16B.7).
   - The evidence comes from clean exports of `ee558be`, the head when the tests were written. Its code is that of `cbd074b`, where B-S1 wrote the interface: `ee558be` and the two commits before it changed only notes and the other helper's `test_spec_loop_r38_end_reserve.py`. B-S1's `85f285d` (`END_RESERVE_S` 480 s and the switch back) came in while the tests ran. On a clean export of `a127093`, the file fails at the same lines and passes with the same minimal implementation. The head at the commit is `2bdc7ae`, the other helper's part 2 of H10, which changed only `test_spec_loop_r38_end_reserve.py` and that session's note after `a127093`. The last runs were in this folder on `2bdc7ae` (row H9).
   - For B-S1's code: with that minimal implementation, 18 tests of the selection fail that pass today, all from R39 on a branch without the harness. 17 tests of `test_spec_loop_stage.py` run stage `loop` with the agents on (the chain's stand-in `run_agent`) and no try length in the deps. Each run ends at the error exit, and its log's `stage_error` names `HarnessMissing`. The 18th, `test_spec_loop_command.py::test_agents_on_takes_b_s2s_harness_with_a_context_in_the_run_folder`, puts a stand-in harness without `pin_entry_for` in `sys.modules`, and an `agent_seam` that reads the pin raises `AttributeError` there. These are B-S1's files to settle. The ruling's `importorskip` is for a test that needs the real pin; a test with stand-ins can give a try length in the deps instead. R35 alone changes no test of the selection: with only its part of that implementation, the selection's only failures are this file's six cases of R39. B-S1 settled the 18 in B-S1's own files (`4487001`; section "Decisions received").
-  - Next action: none. This session has no task until `RULES.md`, section 4, names the file of a new one (B-S1's message of 00:59 UTC).
+  - Next action: none. This session has no task until `RULES.md`, section 4, names the file of a new one (B-S1's message of 00:59 UTC). Amendment 23 (`5a671df`) gives it none (section "Decisions received").
 - Question 7: answered by B-S1 (section "Decisions received").
 - Tests on machine B: no pytest while any `logs\notes_B\HYSYS_IN_USE_*.md` exists (question 7, (d); rule 9 in B-S1's message of 00:01 UTC). A commit made while a marker stands stays local until its tests have run with no marker. None stood before each of H9's test runs, from 00:12:25 to 00:27:33 UTC, nor at 00:30:02 UTC, before the commit.
 - H8b (the R24 and R26 tests, called H9 in B-S1's message of 22:58): done (row H8b below) at `c1a905d`. The task has ended, and its file is B-S1's from that commit on: this session does not edit it again (question 7, (b)). Its 17 cases fail until B-S1's code for R24 and R26 is in, each at its own assertion. That is the order B-S1 asked for.
@@ -391,6 +417,7 @@ H3:
     - amendment 22: its two opening paragraphs, 22.1, 22.3, 22.4, 22.7, 22.8, 22.12 and 22.13. Not read: 22.2, 22.5, 22.6, 22.9, 22.10 and 22.11.
     - `RULES.md`: the lines found by a search for "helper", "marker" and "HYSYS_IN_USE". These are, in section 4, the rows of A-S2, the helpers, C-R and R-S1, and the line on progress notes; in section 5, the marker's boxes; in section 6, the bullets on tests while HYSYS runs and on the working folder, and item 9; in section 8, the line on sessions per account.
   - at `4521c93` (committed at 23:56:05 UTC; read at 00:01 UTC on Thu 3 Dec), for H9: `RULES.md`, the lines that a search for "helper", `r35_r39`, `named_stops`, "H8b" and the section headings finds, and section 4's row of the helpers in full. Amendment 23 was not read.
+  - at `5a671df` (committed at 00:56:55 UTC on Thu 3 Dec; read from 01:02 UTC), on the advising session's message of about 00:58 UTC: amendment 23's opening paragraph, the headings of its sections, 23.1, 23.4, 23.5, 23.8 (its opening paragraph, B-S1's list and the list of B-S1's two helper sessions) and 23.11. Not read: 23.2, 23.3, 23.6, 23.7, 23.9 and 23.10. Of 23.8's lists of the other streams, only the first 110 characters of some of A-S3's and B-S2's lines, printed by the search for B-S1's list.
 - **Read on `sprint/int-gen-1` at `0f76395`** (its head at 00:28 UTC on Thu 3 Dec), for H9: P-S1's `tools/paper/audit_no_cs4.py` and `no_cs4_tokens.txt`, in a scratch export of those two files only, through the audit's own `Matcher`. The list's tokens were not printed.
 - **Read on `sprint/int-gen-1` at `5da8789`** (its head when read), by `git show` and a scratch export, for H6:
   - C-CB's `case_basis.py`: `default_reflux`, `alpha_from_boiling_points` and `REFLUX_FACTOR`. It is the same file as on `origin/sprint/c-cb-case-basis`.
