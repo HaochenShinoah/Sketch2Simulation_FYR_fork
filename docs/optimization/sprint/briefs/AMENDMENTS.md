@@ -3000,3 +3000,136 @@ RULED under the night word: that build must also hold B-S1's correction of 25.1,
 3. A-S1's correction of its R50 test is pushed (72d443d; 24.5, item 2), and so is its change of `FOLD_WAY` (a4b49bd; 24.2, item 9). Night build 4 takes them at about 04:10.
 4. B-S1: P-S1 has a request line for you in its note at 08bef00 of `sprint/p-s1-paper-tools`: `stage.py`, line 1193, loads R-S1's two step modules by a computed name that the no-cs4 audit cannot follow. The advising session has not ruled on it; answer P-S1 in your note.
 5. Night build 3 is efd0b15 (02:48; `PARTS.md`, section 5). It holds neither f7d54e2 nor the two corrections of 24.5.
+
+## 26. The night of 3 December, third part: rulings on B-S1's five open requests and on C-R's one; R6 (c) after B-S1's correction; the builds; D1-2 ends later
+
+Written by the advising session itself on 3 December 2026, at about 03:50. Six reader agents read the code and the pages for 26.4 to 26.9 before the rulings, one per request; no agent wrote or read this text. `RULES.md` wins over this amendment. Each stream records it in its progress note under "Decisions received". Every line marked RULED is made under Haochen's word for the night (24.1), is shown to him when he wakes and is his to take back. The facts are the readers', from the files named; none is shown by a run unless the line says so.
+
+### 26.1 Corrections
+
+1. Amendment 25's header says "at about 03:30". It was written from about 03:15 and pushed at 03:23:30. The message to A-S1 that is headed "about 03:27" was sent at about 03:21.
+2. 24.2, item 8 (ii), names the stop of a mixer with a second inlet `unit_on_the_way`. As the code stands that is not its stop (26.7).
+3. 25.2 says that rule (a) of R6 had not been checked on a real export. It has been now (26.2, item 2).
+4. The advising session's figure for D1-2's end, about 06:00 to 06:45, was too early (26.2, item 5).
+
+### 26.2 R6 (c) after amendment 25; the builds; D1-2
+
+1. B-S1's correction of the export is pushed: 2dda1f4 (03:39:58), sixteen minutes after amendment 25. The advising session read only its subject line; the suite on machine C is its test run.
+2. A-S1's three things are done (its note at e31e5a8, section "R6 (c): the seam, the guard test and the check of P5"). (a) The seam for B-S1's test "when the tree has it" is `acceptance.check_claim(path, places, bench=False)` with `places = acceptance.places_from(d0_record, unit_view, answers)`; A-S1's section names the four files and gives the test's three lines. (b) The guard test is 335b630, a part test on bench input. (c) The check of part P5's real chain output, on Haochen's copy on machine A: no problem line under rule (a), rule (b)'s count or rule (c). Rule (a) holds there: the claim's energy streams equal the D0 record's set. Rule (c) holds there because the separation section's D0 record has no read term. So part P5 could not show the fault; a case whose D0 record holds read terms shows it.
+3. Night build 4 follows this amendment at about 04:05. It holds 2dda1f4, both changes of 24.2 (77ddf80 and a4b49bd), the two test corrections of 24.5 (72d443d and 36ea6f4) and f7d54e2. So it is the first build whose content meets 24.3 and 25.2. C-R: the rule of 24.3, item 2, decides on its suite entry (expected at about 05:00); nothing more is asked.
+4. The suite's entry on night build 3 (efd0b15; `SUITES_C.md` at 5dfa5b0): 10101 passed, 123 failed, 6 skipped, 6 errors. Against afccab1: no new failure, 2 gone. Against 458b060: two failed tests more and no error more. They are the two test-side faults of 24.5, items 2 and 3, which 72d443d and 36ea6f4 correct and which efd0b15 does not hold; `PARTS.md`, section 5, names them in the build's row. By 24.5, item 6, efd0b15 is the build for part tests from this amendment on, until the entry on night build 4 is read.
+5. D1-2 (A-S1's reading of the run's records, its note at 3e1da86; the advising session's own read at 03:38). 237 of the 282 search rows were written at 03:38. A row of the phase `densify` takes about 300 s. More than half of that is the engine's own proposal step, Python time of the launcher with no HYSYS call; most of the rest is a reopen of the base case before each point. At that pace the budget is reached at about 07:25, and the cold verification follows. So the marker on machine A goes at about 07:45 or later, not at 06:45. Until it is gone `RULES.md`, section 6, holds as before: no pytest on machine A. The word to machine A's streams comes when the marker is gone. A-S2, A-S3, B-S2, P-S1 and R-S1: nothing changes for you but the hour. The build of Thu 3 Dec, 08:00, is then a night build like the others.
+
+### 26.3 A-S1: one more entry of R41's list; `ACCEPTANCE.md`
+
+1. RULED (your review's point 3): A4's restarts beside their cap join the list `use_beside_limits`: `what` "A4 restarts", the limit `max_restarts_by_a4`, the unit `restarts`, only where A4's observer ran. A failing test first; by Fri 4 Dec, 16:00, R41's date. Reason: Haochen's point 6 asks every use beside its limit.
+2. `ACCEPTANCE.md`, section 4, point 3, and section 8, entry 8, hold R6 as built with its stated limit (pushed with this amendment). This is the text that 23.11, item 3, promised.
+
+### 26.4 B-S1's request 1: R25's two open points (a column's pressures by part)
+
+Facts, at e73dd38:
+
+1. A pressure at part `condenser` is read only when no top pressure is found. Beside an answered top it is listed in `unmapped` (`case.py`, lines 434 to 459 and 484 to 497). The same holds for a reflux drum's pressure beside an answered top.
+2. `unmapped` is written to `loop/<run id>/slots.json` and to one log event (`stage.py`, lines 1691 to 1706). No code reads it, no stage stops on it, and nothing shows it to the user or to a reviewer. With the agents on, the values agent gets the whole sheet and may still cite such an answer. With the agents off it reaches nothing.
+3. The code's own relation is: top pressure = condenser pressure + condenser drop (`case.py`, lines 450 to 458). Probe 32 showed only that a drop written to a column reads back, on a column that was not run. The direction of a non-zero drop against the stage pressures is not verified on a solved column, for the condenser or for the reboiler.
+4. No page says what happens to an answer that fills no slot.
+
+RULED:
+
+5. Point (a). Where a column's top pressure is answered and a pressure of its condenser (part `condenser`) or of its reflux drum is answered too, the condenser's drop is their difference, the top minus the other. It is a derived entry that names both ids and fills the condenser's drop slot. A difference of zero is a value. A negative difference is a named stop whose question names both ids. Where the condenser's drop is answered as well, or both a condenser's and a drum's pressure, the answers must agree by the same relation within a tolerance; a disagreement is a named stop that names the ids. The tolerance is a row of `defaults.csv` with its source; the working value is 1 kPa.
+6. Point (b). A partial condenser's temperature at part `condenser` fills the column's condenser temperature slot, as the reflux drum's temperature does. If both are answered they must agree, with the same kind of stop. A pressure at part `reboiler` stays unmapped: a stated limit (`STRUCTURE.md`, section 11, limit 21) until a probe on a solved column shows the direction of the reboiler's drop.
+7. An answer that a run does not use is never silent. `loop_result.json` gains the key `answers_unused`: one entry `{"id", "reason"}` for each answer of the sheet that no slot holds, no derived entry names and no accepted proposal cites. It stops nothing. A-S1: `record_check` prints the line "answers of the sheet not used: <n>: <ids>" from it, and says so when a record has no such key; a failing test first; by Fri 4 Dec, 18:00.
+8. B-S1: stand-in tests first, each failing before the change: a positive, a zero and a negative difference; a disagreement; the drum's pressure beside a top; the partial condenser's temperature; `answers_unused` with the agents on and off. For the build of Fri 4 Dec, 12:00. The DEFAULT row `CONDENSER-DP` then acts only where no pressure after the condenser is answered.
+9. C-R: on Oracle 3's first run from a build that holds item 5, read back the condenser's pressure and the top stage's pressure after stage `loop` and hold them against the sheet's two answers. That is the proof on HYSYS of the relation of fact 3, for the condenser. Until then its direction is stated as not verified.
+
+### 26.5 B-S1's request 2: part P5's line and findings; the commit of `PROMPT_READING.md`
+
+Facts, read by a reader from Haochen's copy of the run folder on machine A (`C:\work\from_machine_B\new_p5_20261202T2313Z`) and from git:
+
+1. All 57 files equal B-S1's list of SHA-256 values. `fill.jsonl` gives one value to each of 20 of the 24 slots (llm 8, DEFAULT 7, answer 5), and two lines by rule for the start pair. The 4 left are the three duty slots (one slot of each outlet group is filled) and the compressor's efficiency (row `COMP-EFF` keeps HYSYS's value). Every builder line names one call id; that call's try 2 is accepted and live in `agents/llm_calls.jsonl`; both agent records read source llm with no fallback reason. Every count equals B-S1's row P5.
+2. The 8 llm values carry the model's own label as `ref`. `STRUCTURE.md`, section 7 (line 293), says that the ref of an llm value is the call id. `check_proposal` asks only that a ref is not empty.
+3. 18 values are written twice at round 0, with the same value.
+4. `PROMPT_READING.md` has one commit on `sprint/dec7`, 5a671df. Its two readings read the builds c75d50c and 02ebc53. The run's build, 5da8789, is older than both. Between 5da8789 and either of them the texts of the reader's and the filler's prompts do not change (git diff; this is not a reading of that build).
+
+RULED:
+
+5. P5 does not rise on this run: the clause "a `ref`" is not met as `STRUCTURE.md` defines the ref of an llm value. The row keeps `built on stand-ins` and gains the run as evidence, with what it proves and its two faults (`PARTS.md`, row P5, pushed with this amendment).
+6. B-S1, tests first: (a) the ref of an llm value is the harness's call id, set by code and not chosen by the model, and `check_proposal` refuses any other ref for the source llm; (b) one write for each slot at round 0. Then a second run of part P5 (P5-2) from the first build that holds both and 6677f55. The row rises when the advising session has read that run's record on machine A (Haochen's copy, as for this one).
+7. The row's evidence cell names `PROMPT_READING.md` at 5a671df, with the build that each reading read. A reading of the build of record is reading 3, on Haochen's word (23.9).
+8. P4 waits for the copy of its folder to machine A (Thu 3 Dec, 22:00). P8's record is in a run folder on machine B only: B-S1 adds its list of SHA-256 values to git, as for P4 and P5.
+
+### 26.6 B-S1's request 3: the review's open notes 1, 2 and 4 on R24 and R26
+
+Facts:
+
+1. Note 1. A Recycle block that the drawing itself holds is built by the fork as a unit of type `recycle`. D0 needs a tear on every cycle and places its own Recycle there, so such a loop holds two Recycles. No order closes or reads the drawn one, and A-S1's line B2 turns the case down at `accept`, after the whole loop has run. Neither fork record in the tree's fixtures holds a drawn Recycle block (the advising session's own search of the two files).
+2. Note 2. Inside the chain, stage `loop` runs on a D0 record of the same run. A direct `spec_loop --stage loop` on an older folder takes the newest D0 record with no check of the build that made it.
+3. Note 4. The fork leaves a second burner-side stream of a fired heater unconnected when its normaliser has not merged the burner streams; it merges them by their names. `fork_skipped` then stops stage d0. Its question asks "where does this stream connect, or may it leave the drawing?", but no code reads an answer to it: `answers_to_questions` is read by the reflux fold only. So every run on that fork record stops again. The whole-plant fork record in the fixtures holds no skip.
+
+RULED:
+
+4. Note 1. A unit of type `recycle` in the fork's build is a named stop of its own, `drawn_recycle`, raised in `d0_arguments` beside `fork_skipped`, before the HYSYS session. It asks one question for each such unit; the question names the block and its two streams and says what to change: draw the two streams as one, without the block. It does not use the code `long_order`, whose question asks for something else. B-S1, a failing test first: such a record stops and the session factory is never called; a record whose Recycles are all D0's own passes. `STRUCTURE.md`, section 11, limit 19. For the build of Fri 4 Dec, 18:00. A fold of a drawn Recycle block is not built in this sprint unless Haochen asks for it (26.10, item 2).
+5. Note 2. One helper holds the stops of item 4 and of `fork_skipped`, and stage `d0` and stage `loop` both call it; stage `loop` calls it after it has read the fork record and before its session. A failing test first; the same build.
+6. Note 4. The stop stays: a connection that the fork skipped is never silent (R24). Its question's text is corrected. It says that no answer is read for it, and that the way on is a drawing in which the stream has its place (for a fired heater: one burner feed, or none) and then a new fork run. `STRUCTURE.md`, section 11, limit 20, states it. Dropping such a stream by code is not built: nobody has shown what the frozen D0 does with a stream that has no ends.
+
+### 26.7 B-S1's request 5: a mixer with a second inlet on the way of a return (24.2, item 8 (ii))
+
+Facts:
+
+1. The fold's trace returns no way at any unit that has other than one inlet, before it looks at the unit's type (`reflux_fold.py`, lines 300 to 305 at e73dd38). So a mixer with a second inlet is neither folded nor stopped by the fold. Where the column has another feed, stage d0 then stops with `two_column_feeds`, before HYSYS.
+2. A-S1's own trace in `record_check.py` asks one inlet in the same way (lines 1112 to 1123 at 3e1da86). The two derivations agree.
+3. A trace that followed several inlets would, as the fold stands, fold such a case and lose the share of the joined stream, because the test of the way reads only each unit's type (`reflux_fold.py`, lines 86 and 463 to 465).
+4. `two_column_feeds` is the stop of every column whose feed count is not one, with one text for all (`d0_driver.py`, lines 1303 to 1312).
+
+RULED:
+
+5. Way (a). No code of B-S1 or of A-S1 changes, and the helper's test (ii) stays as written. 24.2, item 8 (ii), reads from now on: "the same with a second inlet on the mixer is not folded and, where the column has another feed, ends at the stop `two_column_feeds`".
+6. Way (b) is not built before the tag. If it is ever built, the test of the way must also ask one inlet and one outlet of each unit, `record_check.py` must change in the same build, and stand-in tests come first.
+7. B-S1, a text change only, with the texts of 26.6, item 6: the question of `two_column_feeds` gains one sentence. It says that a stream that comes back from the column's own overhead is a reflux return, and that the fold takes a return out only when its way holds pumps, valves and mixers with one inlet.
+8. `STRUCTURE.md`, section 11: limit 16 now says what the trace does not follow; limit 22 states one feed per column (amendment 4, item 6).
+
+### 26.8 C-R's open request: stage `checks` and B-S1's loader
+
+Facts:
+
+1. `load_answers` needs only the sheet's path (`spec_loop/answers.py`, lines 677 to 688 at e73dd38). It reads no fork record, no drawing and no workbook, so it can run at stage `checks` in both modes.
+2. The loader refuses about fifteen kinds of fault that the chain's own checks pass: an unknown key, a missing or repeated id, a wrong shape of a location, `basis` or `pressure_basis` on a wrong quantity, a value out of its range, and others. The chain's checks 1 to 5 and 7 refuse what the loader passes. Neither is the whole definition of a valid sheet.
+3. `spec_loop` has no command that only checks a sheet.
+4. With way (b), every refusal of fact 2 but two would still come only at stage d0, after stage `basis` has made its paid calls, in a run with `--fork-from`.
+5. Some of the loader's problem texts carry values of the sheet (`answers.py`, line 221).
+
+RULED:
+
+6. Stage `checks` also runs B-S1's loader on the answer sheet, as a second child after `settings check`, in both modes and inside the cap of `checks`. It adds no refusal that a run would not meet at stage d0; it moves the refusal before every stage that spends.
+7. B-S1 builds the command, for example `python -m sketch2sim.optim.spec_loop.answers check PATH`. It calls the loader with the path alone. It ends with exit 0 when the sheet loads and with one fixed other code when it does not. It prints one JSON line for each problem, with the problem's `code` and its `where` only, never a value of the sheet. A failing test first: a sheet with `basis` on a temperature fails, and the output holds no value. Pushed by Fri 4 Dec, 08:00.
+8. C-R calls that command in stage `checks` and lists its problems in `answer_check.txt` as "format (loader): <code>, <where>". A failing test first: with `--fork-from`, a sheet that only the loader refuses stops at `checks`, and `basis` never starts. Pushed by Fri 4 Dec, 10:00. If B-S1's command is late, C-R's own child imports the loader and prints the codes only.
+9. Way (b) is not built. `ANSWERS_FORMAT.md` says so in the paragraph on the chain's check (pushed with this amendment).
+10. Stated: no child gets the source sheet, so the source sheet's own format stays checked by its format id only.
+11. C-R, your line of about 01:24: a build takes your head, as every night build takes every stream's head.
+
+### 26.9 B-S1's request 4: the rest of the list "Budgets and caps" (21.3, point 4; due Thu 3 Dec, 16:00)
+
+RULED, one item for each row that 22.4 and 24.8 left open (B-S1's note at e73dd38):
+
+1. The count of free rounds, the stop on a try's length and a free round's call budget: as built. None has a number of its own.
+2. `READ_BACK_S` (60 s), the session's defaults (start 300 s, quit 90 s, the wait for the process id 10 s) and the gate's wait for the watchdog (600 s): kept. Each stands at more than three times its measured need. The wait for the process id has no measure yet: B-S1 writes one into the list when a run shows it.
+3. The earlier loop's limits (three rounds, its wall, its release, its column run): kept. The three rounds are the fallback's design (22.4, item 8).
+4. `END_RESERVE_S` (480 s). Its 29.7 s above the sum of the deadlines it covers are less than one command of the process table inside the quit (60 s each). B-S1 either counts each such command of the worst quit path and raises the value, or states in the list that a hung command of the process table leaves the end to the wall (exit 11). A stand-in test first; for the build of Fri 4 Dec, 12:00.
+5. `RUN_S` (120 s for a column's cold Run): kept until part P6 measures a cold Run. Then it is at least three times that time and grows with the column's stage count, as the release already does (rule 24: the need is scaled by a stated measure of size).
+6. `CALL_LIMIT` (40 calls for one run of the stage, the fill's calls first): kept for now; the section's run used 2. It is one number for every case and does not grow with the number of parts that make calls. B-S1 proposes, by Fri 4 Dec, 12:00, a form that grows with the case, with the calls of task 11's run on the whole bench plant if that run exists by then. The number for the tests is Haochen's at the tag, with the profile.
+7. The floor that stage d0 logs counts one column. A base case has exactly one (`STRUCTURE.md`, section 11, limit 2). No change.
+8. The list's words. Its line 91 says "a safety net on cs4 and its section"; rule 24 holds for every case (23.1, point 6): B-S1 corrects the line. The row on the Recycles is stale after 46fa59c: B-S1 brings it up to date.
+9. The arithmetic, as the reader checked it; stated, no change now. Stage d0's floor fits its cap of 50 min; with a fold it stands above the cap, as 24.8 allows. In stage `loop`, if the fill used its whole allowance, about 1790 s would be left for the rounds, enough for about two, and 24.8's rule would then end the stage with exit 12. The measured fill took about 90 s. The loop's cap for a larger case is looked at again when task 11's run is measured.
+
+### 26.10 For Haochen (added to 24.9)
+
+1. The rulings of this amendment under the night word, each his to keep or take back: 26.4, items 5 to 7; 26.6, items 4 to 6; 26.7; 26.8.
+2. A drawing that itself holds a Recycle block: the named stop of 26.6, item 4, or a fold of the block into its stream with the tear placed there? The fold is not built. It would take about a day across B-S1, B-S2 and A-S1, and a probe for its structure step on HYSYS.
+3. `FREEZE.md`: the row of Oracle 3's workbook with its new SHA-256 (C-R's c62f4c0). The app refused the advising session's command on that page at 03:36, and the advising session did not go round the refusal. The row waits for him. It holds no run back: a development run does not read it.
+4. Long paths on machine C (the suite runner's line): 103 of the 129 failing or erring tests of each night build name a path of more than 250 characters. Turning long paths on is his own action (22.10, item 3).
+5. The copies to machine A when they exist: P4's folder (owed since 2 December) and P5-2's.
+
+### 26.11 Owed by the advising session
+
+1. `STRUCTURE.md`, 6.5 (c): the six call ends that switch back to the fixed menu, from B-S1's list (22.4, item 8), with the next amendment.
+2. As 24.10: the points of `STRUCTURE.md`, section 12, by their dates; R-S1's seat from Fri 4 Dec, 20:00; the profile proposal when D1-2 has ended.
