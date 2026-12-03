@@ -2154,3 +2154,75 @@ def test_a_step_module_on_the_tree_is_found_and_one_off_it_is_none(monkeypatch):
     monkeypatch.delattr(optim, "recycle_step", raising=False)
     assert stg._import_step("recycle_step") is None
     assert stg._import_step("no_such_step") is None
+
+
+# -- a round's own HYSYS deadlines (amendment 24, 24.8, item 1) --------------------------
+
+
+def test_a_column_calls_hysys_deadlines_come_from_the_step_and_the_door():
+    from sketch2sim.optim.spec_loop import column_step
+
+    w = 7.0
+    run, reset = column_step.RUN_S, stg.COLUMN_S
+    assert stg.column_call_s("both", w) == 4 * w + reset + 2 * run
+    assert stg.column_call_s("start", w) == 3 * w + reset + run
+    assert stg.column_call_s("final", w) == 2 * w + run
+
+
+def test_a_rounds_hysys_deadlines_by_its_kind():
+    bound = stg.RoundDeadlines(
+        write_s=10.0,
+        io_s=100.0,
+        steps={"P": 500.0, "Q": 0.0},
+        actions={"P": 300.0, "Q": 0.0},
+    )
+    reset, save = 200.0, 100.0  # a reset's close and open; the checkpoint after a pass
+    # a free round: the longest of its actions (a write or a cap, a reset, the step)
+    assert bound("P", "free") == 500.0 + save
+    assert bound("Q", "free") == reset + save
+    # the fixed menu: a reset and the part's action; a cap's write, or the part's raise
+    assert bound("P", "reset_and_run") == reset + 300.0 + save
+    assert bound("Q", "reset_and_run") == reset + save
+    assert bound("P", "raise_cap_once") == reset + 300.0 + save
+    assert bound("unknown", "free") == reset + save
+
+
+def round_deadlines_seen(monkeypatch) -> list:
+    """The ``round_hysys_s`` that the stage gives each engine it makes."""
+    import inspect
+
+    seen = []
+    real = stg.FreeRounds
+    signature = inspect.signature(real)
+
+    class Seen(real):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            seen.append(signature.bind(*args, **kwargs).arguments["round_hysys_s"])
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(stg, "FreeRounds", Seen)
+    return seen
+
+
+def test_the_short_order_gives_the_engine_each_rounds_hysys_deadlines(
+    chain, monkeypatch
+):
+    from sketch2sim.optim.spec_loop import templates, writer
+
+    seen = round_deadlines_seen(monkeypatch)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    (deadlines,) = seen
+    (column,) = chain.record["columns"].values()  # the stand-in's one column
+    trays = column.get("trays")
+    release_s = templates.release_deadline_s(int(trays or 0), templates.load_defaults())
+    w = release_s + writer.READ_BACK_S
+    assert deadlines.write_s == w and deadlines.io_s == stg.OPEN_S
+    both = stg.column_call_s("both", w)
+    assert deadlines.actions == {
+        "round0": stg.ROUND0_WRITES * w,
+        "column": both,
+        "open_loop": 0.0,
+    }
+    # the short order offers the column step, both halves, in each of its parts
+    assert deadlines.steps == {"round0": both, "column": both, "open_loop": both}

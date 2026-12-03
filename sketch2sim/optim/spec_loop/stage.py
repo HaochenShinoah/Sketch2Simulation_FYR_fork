@@ -156,7 +156,7 @@ from .values_agent import (
     instances_for,
     write_dropped,
 )
-from .writer import Door, DoorItem, solver_free
+from .writer import READ_BACK_S, Door, DoorItem, solver_free
 
 START_PAIR = ("reflux_ratio", "distillate_rate")
 FINAL_PAIR = ("purity", "reflux_ratio")
@@ -193,6 +193,66 @@ kill and ``kill_wait_s``, 30 s); 450.311 s in all. The 29.7 s above that are for
 process table's commands inside the quit (up to 60 s each) and a larger flowsheet's
 export."""
 CONDENSER_TOTAL = 1
+
+
+# -- a round's own HYSYS deadlines (amendment 24, 24.8, item 1) ----------------------------
+
+ROUND0_WRITES = 5
+"""The door's writes and blocks of round 0's action, at most: the erase of the dropped
+specifications (a block), the column's preparation (two writes), the values (one write,
+with the Recycles' seeds under its hold in the long order) and the values written with the
+solver free (a tee's split)."""
+COLUMN_HALF_WRITES = {"both": 4, "start": 3, "final": 2}
+"""The door's writes of one call of the column step, by half (``column_step``): the start
+half prepares the column (two writes) and, after the column's reset, switches the start
+pair on (one write); the final half writes the cap and switches to the final pair (a write
+each); half ``both`` makes the start half's writes and the switch."""
+COLUMN_HALF_RUNS = {"both": 2, "start": 1, "final": 1}
+"""The column's ``Run`` calls of one call of the column step, by half."""
+
+
+def column_call_s(half: str, write_s: float) -> float:
+    """The HYSYS deadlines of one call of the column step on ``half``: each write
+    (``write_s``: its release and its read-backs), the column's reset (:data:`COLUMN_S`) in
+    a half that starts the column, and each ``Run`` (``column_step.RUN_S``)."""
+    reset = COLUMN_S if half in ("both", "start") else 0.0
+    return (
+        COLUMN_HALF_WRITES[half] * write_s
+        + reset
+        + COLUMN_HALF_RUNS[half] * column_step.RUN_S
+    )
+
+
+@dataclass(frozen=True)
+class RoundDeadlines:
+    """The HYSYS deadlines of one round of the free-round engine, by part and kind: the
+    engine's ``round_hysys_s`` (amendment 24, 24.8, item 1). Read from the constants that
+    the round's calls run under: ``write_s``, one write or block of the door (the release,
+    ``release_deadline_s``, then the read-backs, ``writer.READ_BACK_S``); ``io_s``, one save,
+    close or open (:data:`OPEN_S`); ``steps``, the longest step that a free round may call
+    in each part; ``actions``, each part's own action. A free round makes one action (a
+    write, a cap, a step or a reset); the fixed menu resets and runs the part's action, or
+    raises a cap (a write, or the part's own raise, which is no longer than a reset and the
+    action); a passed part then saves its checkpoint. A sum of the deadlines of single
+    calls, not a forecast; no cap and no deadline changes. Stated limits: the reads between
+    the calls have no deadline and are not counted; R-S1's steps count as one block of the
+    door each, since their own deadlines inside a step are R-S1's."""
+
+    write_s: float
+    io_s: float
+    steps: Mapping[str, float]
+    actions: Mapping[str, float]
+
+    def __call__(self, part: str, kind: str) -> float:
+        reset = 2 * self.io_s  # a reset's close and open
+        action = self.actions.get(part, 0.0)
+        if kind == "reset_and_run":
+            work = reset + action
+        elif kind == "raise_cap_once":
+            work = max(self.write_s, reset + action)
+        else:  # a free round
+            work = max(self.write_s, reset, self.steps.get(part, 0.0))
+        return work + self.io_s  # the checkpoint's save after a pass
 
 
 class LoopStop(d0_driver.D0DriverStop):
@@ -2411,6 +2471,28 @@ def run_loop_stage(
             part_steps["column_final"] = column_table("final", "column_final")
         both = column_table("both", "column")
         default = StepTable({}) if long else both
+        # each round's own HYSYS deadlines, by the same tables (24.8, item 1)
+        write_s = release_s + READ_BACK_S
+        halves = {"column_start": "start", "column_final": "final"}
+
+        def step_s(name: str) -> float:
+            if name in halves:
+                return column_call_s(halves[name], write_s)
+            if name in part_steps:  # R-S1's step: one block of the door
+                return write_s
+            return 0.0 if long else column_call_s("both", write_s)
+
+        def action_s(name: str) -> float:
+            if name == "round0":
+                return ROUND0_WRITES * write_s
+            if name == "column":
+                return column_call_s("both", write_s)
+            if name in halves:
+                return column_call_s(halves[name], write_s)
+            if name == "open_loop":
+                return 0.0
+            return write_s  # R-S1's parts: one block of the door
+
         rounds = FreeRounds(
             session=session,
             door=door,
@@ -2452,6 +2534,12 @@ def run_loop_stage(
             fixed_order=PlainChooser().order,
             io_s=OPEN_S,
             try_s=try_s,
+            round_hysys_s=RoundDeadlines(
+                write_s=write_s,
+                io_s=OPEN_S,
+                steps={name: step_s(name) for name in order},
+                actions={name: action_s(name) for name in order},
+            ),
         )
         parts = [part_of(name) for name in order]
         looping = True

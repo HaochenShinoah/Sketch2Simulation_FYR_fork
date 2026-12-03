@@ -1041,6 +1041,64 @@ def test_no_free_round_starts_that_one_builder_try_cannot_end_before_the_reserve
     )
 
 
+def test_no_free_round_starts_whose_hysys_deadlines_cannot_end_before_the_reserve(
+    tmp_path,
+):
+    """Amendment 24, 24.8, item 1: a round starts only when the time left also holds that
+    round's own HYSYS deadlines (``round_hysys_s``, by part and kind), so the build ends
+    by its own end, unsolved with the reason, and not by the wall."""
+    clock = [0.0]
+    asked = []
+    harness = Harness([[_answer("stop")]])
+    world = _make(tmp_path, agent=harness, deadline_at=100.0, clock=lambda: clock[0])
+    world.engine.try_s = 30.0
+
+    def round_hysys_s(part, kind):
+        asked.append((part, kind))
+        return 80.0
+
+    world.engine.round_hysys_s = round_hysys_s
+    result = world.engine.run([_hot_part(world)])
+    assert not result.solved and harness.made == []
+    assert asked == [("heater", "free")]
+    assert result.stop_reason == (
+        "wall deadline (less the end reserve): 100 s left, less than one round: one try"
+        " of the builder (30 s) and the round's HYSYS deadlines (80 s)"
+    )
+
+
+def test_no_fixed_round_starts_whose_hysys_deadlines_cannot_end_before_the_reserve(
+    tmp_path,
+):
+    clock = [0.0]
+    asked = []
+    world = _make(tmp_path, agent=None, deadline_at=100.0, clock=lambda: clock[0])
+
+    def round_hysys_s(part, kind):
+        asked.append((part, kind))
+        return 120.0
+
+    world.engine.round_hysys_s = round_hysys_s
+    result = world.engine.run([_hot_part(world)])
+    assert not result.solved
+    assert asked == [("heater", "reset_and_run")]
+    assert result.stop_reason == (
+        "wall deadline (less the end reserve): 100 s left, less than the HYSYS deadlines"
+        " of the fixed menu's reset_and_run (120 s)"
+    )
+    assert [r["action"] for r in _rounds(world)] == ["fixed"]  # no round began
+
+
+def test_a_round_whose_try_and_hysys_deadlines_fit_starts(tmp_path):
+    clock = [0.0]
+    harness = Harness([[_answer("stop")]])
+    world = _make(tmp_path, agent=harness, deadline_at=100.0, clock=lambda: clock[0])
+    world.engine.try_s = 30.0
+    world.engine.round_hysys_s = lambda part, kind: 70.0  # 30 + 70 = 100: it fits
+    result = world.engine.run([_hot_part(world)])
+    assert not result.solved and len(harness.made) == 1  # the builder said stop
+
+
 # -- task 11: the long order's parts on the engine (STRUCTURE.md 6.1; R-S1's lines 1 to 5) --
 
 
