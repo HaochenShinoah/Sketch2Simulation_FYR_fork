@@ -14,12 +14,16 @@ the folder), ``agents/llm_calls.jsonl`` and the ``book`` field of ``run_case_com
 
 (a) every file in ``web/pages/`` has a line in the web log; each line of the web log that
     names a page file names one that exists and hashes to that line's ``sha256``; a line
-    that fetched a page (``url``, ``blocked`` false) names its saved page file;
+    that fetched a page (``url``, ``blocked`` false, no ``error``) names its saved page file
+    (a fetch that failed, or that the wrapper's cap refused, saved none);
 (b) every write-log line with ``source`` ``web`` has a ``ref`` that is the SHA-256 of a
-    saved page logged with ``blocked`` false, and the page's text holds the value;
+    saved page that a fetch line (one with ``url``) logged with ``blocked`` false, and the
+    page's text holds the value; a ref that names a search's result list (a page whose log
+    line has ``query``) fails, whatever the list prints (C-R's question of 2 Dec, 15:51);
 (c) every number of a saved page (blocked or not) that equals a value written with another
     origin is listed as "web number with another origin" (printed with its count for a
-    reader; it does not fail the audit);
+    reader; it does not fail the audit); a result list is read by its hits' titles and
+    snippets only (its ``query`` is the model's words, its ``via`` the wrapper's record);
 (d) every line of the web log has a ``call_id``, and it is a line of
     ``agents/llm_calls.jsonl``;
 (e) ``book`` reads ``open`` in each of the three files that exists, wherever a value has
@@ -74,10 +78,14 @@ METHOD = (
     "written number's digits (half up or half even), equals it, sign included; so a page that "
     "prints 37 does not hold 37.25, and one that prints 37.25 holds 37.3 and 37; a text value "
     "when the page holds it, case ignored; a list value when each of its numbers is held; a "
-    "value converted to another unit is not recognised. (c): a page number and a number "
+    "value converted to another unit is not recognised; the page must be one that a fetch line "
+    "(url, blocked false) saved, never a search's result list (a page whose log line has "
+    "query), whatever the list prints. (c): a page number and a number "
     "written with another origin that are equal at the smaller of their two counts of "
-    "significant digits, when that count is 2 or more, on every saved page, blocked or not. "
-    "(a) line by line, by SHA-256 of the saved bytes; (d) by call_id, a missing one a "
+    "significant digits, when that count is 2 or more, on every saved page, blocked or not; "
+    "a result list is read by its hits' titles and snippets only. "
+    "(a) line by line, by SHA-256 of the saved bytes; a fetch line with an error saved no "
+    "page and needs none; (d) by call_id, a missing one a "
     "failure; (e) by the field book. (f): an address is normalized before it is compared: "
     "http and https alike; the host in lower case, a final dot and a leading www. dropped, "
     "ports 80 and 443 dropped; percent-encoding undone (repeatedly) in host, path and query; "
@@ -250,6 +258,33 @@ class Page:
     blocked: Any
     text: str
     numbers: list[tuple[Decimal, int]]
+    fetched: bool = False
+    """A fetch line (one with ``url``, not ``query``) that reads ``blocked`` false agrees with
+    the page by hash: the only kind of page that a value of origin web may name (check b)."""
+    result_list: bool = False
+    """A search line (one with ``query``) names the page: a search's saved result list."""
+
+
+def _is_fetch(line: Mapping[str, Any]) -> bool:
+    return "url" in line and "query" not in line
+
+
+def result_list_text(data: bytes) -> str:
+    """The text that a search's saved result list prints: its hits' titles and snippets. The
+    query is the model's own words and ``via`` the wrapper's record of how it searched; neither
+    is a page of the web. A list that cannot be read as ``{"hits": [...]}`` is read whole."""
+    try:
+        listing = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return page_text(data)
+    hits = listing.get("hits") if isinstance(listing, Mapping) else None
+    if not isinstance(hits, list):
+        return page_text(data)
+    shown = []
+    for hit in hits:
+        if isinstance(hit, Mapping):
+            shown += [str(hit.get("title") or ""), str(hit.get("snippet") or "")]
+    return page_text("\n".join(shown).encode("utf-8"))
 
 
 # -- (f) the web block list (amendment 22, 22.6) ------------------------------------------------
@@ -572,8 +607,17 @@ def audit(run: Path, block_parts: Sequence[BlockPart] | None = None) -> dict[str
                 checks["a"].problems.append(f"web log seq {seq}: its page {key} does not exist")
             elif line.get("sha256") != digests[key]:
                 checks["a"].problems.append(f"web log seq {seq}: page {key} hashes to {digests[key]}, the line says {line.get('sha256')}")
-        elif line.get("url") and line.get("blocked") is False:
+        elif line.get("url") and line.get("blocked") is False and not line.get("error"):
+            # a fetch that failed (its error: the transport, or the wrapper's cap) saved no page
             checks["a"].problems.append(f"web log seq {seq}: a page fetched (blocked false) with no page_file")
+    # the same bytes may be saved under two names: the lines of either name count for both
+    fetched_digests = {
+        digests[name]
+        for name in saved
+        for line in lines_of.get(name, [])
+        if line.get("sha256") == digests[name] and _is_fetch(line) and line.get("blocked") is False
+    }
+    listed_digests = {digests[name] for name in saved for line in lines_of.get(name, []) if "query" in line}
     pages: dict[str, Page] = {}
     for name, data in saved.items():
         digest = digests[name]
@@ -582,9 +626,11 @@ def audit(run: Path, block_parts: Sequence[BlockPart] | None = None) -> dict[str
             checks["a"].problems.append(f"page {name}: no line in the web log")
         # a page is open when a line that agrees with it by hash reads blocked false
         blocked = False if any(line.get("blocked") is False for line in agreeing) else (agreeing[0].get("blocked") if agreeing else None)
-        text = page_text(data)
         if digest not in pages or blocked is False:
-            pages[digest] = Page(name, digest, blocked, text, page_numbers(text))
+            fetched, result_list = digest in fetched_digests, digest in listed_digests
+            # a search's result list is read by its hits only; any other page whole
+            text = result_list_text(data) if result_list and not fetched else page_text(data)
+            pages[digest] = Page(name, digest, blocked, text, page_numbers(text), fetched, result_list)
 
     # the write logs of every build run
     writes: list[tuple[str, Mapping[str, Any]]] = []
@@ -599,8 +645,14 @@ def audit(run: Path, block_parts: Sequence[BlockPart] | None = None) -> dict[str
         page = pages.get(str(w.get("ref")))
         if page is None:
             checks["b"].problems.append(f"{where}: ref is not the SHA-256 of a saved page")
+        elif page.result_list and not page.fetched:
+            checks["b"].problems.append(
+                f"{where}: its ref names the result list {page.file} of a search (a web log line with query), not a fetched page"
+            )
         elif page.blocked is not False:
             checks["b"].problems.append(f"{where}: its page {page.file} is not logged with blocked false")
+        elif not page.fetched:
+            checks["b"].problems.append(f"{where}: its page {page.file} has no fetch line (a web log line with url)")
         elif not page_holds(page.text, page.numbers, w.get("value")):
             checks["b"].problems.append(f"{where}: its page {page.file} does not hold the value")
 

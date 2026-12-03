@@ -636,3 +636,15 @@ def test_fork_workbooks_utf16_texts_and_agent_texts_in_fork_folders(tree, tmp_pa
     # the agent's text is counted once, as a hit of the string audit
     assert any(h["file"] == "sketch2sim/RAG/defaults.csv" for h in result["string_hits"])
     assert not any(h["file"] == "sketch2sim/RAG/defaults.csv" for h in result["fork_text_mentions"])
+
+
+def test_the_extract_of_verified_calls_is_an_agents_text(tree, tmp_path, capsys):
+    """B-S1's extract ``sketch2sim/optim/spec_loop/verified_calls.csv`` is read by an agent, so a
+    token in it is a hit of the string audit, as in ``defaults.csv`` (the advising session's
+    word of 3 Dec, 02:05). The rows here are made up."""
+    root, tokens = tree
+    _write(root, "sketch2sim/optim/spec_loop/verified_calls.csv", "call,example\nSetValue,a made-up row\nGetValue,zork7 feed\n")
+    result = _result(capsys, root, tokens, tmp_path)
+    strings = {(h["file"], h["line"], h["token"], h["place"]) for h in result["string_hits"]}
+    assert ("sketch2sim/optim/spec_loop/verified_calls.csv", 3, LINE["zork7"], "agent text") in strings
+    assert not any(h["file"].endswith("verified_calls.csv") and h["line"] == 2 for h in result["string_hits"])

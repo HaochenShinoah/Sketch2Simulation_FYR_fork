@@ -35,8 +35,9 @@ What it does:
 2. The string audit. Every token of the token list is searched in each line of the code of
    every module reached and of every text an agent reads (``agents/instructions/*.md``,
    ``spec_loop/instructions/*.md``, ``defaults.csv``, ``step_defaults.csv``,
-   ``handbook_heuristics.csv``); in the value of every string of code (so an escaped
-   ``\\`` or two strings written side by side hide nothing); and in every path or text that
+   ``handbook_heuristics.csv``, ``verified_calls.csv``); in the value of every string of
+   code (so an escaped ``\\`` or two strings written side by side hide nothing); and in
+   every path or text that
    code joins from parts (``a / "b"``, ``Path("a", "b")``, ``os.path.join``, ``joinpath``,
    ``"/".join([...])``, ``"a" + "b"``; a part that is not a written string reads ``*``). A
    token in code (a string of code included: system prompts and schema texts stand there)
@@ -165,7 +166,12 @@ AGENT_TEXT_GLOBS: tuple[str, ...] = (
     "sketch2sim/optim/agents/instructions/*.md",
     "sketch2sim/optim/spec_loop/instructions/*.md",
 )
-AGENT_TEXT_NAMES: tuple[str, ...] = ("defaults.csv", "step_defaults.csv", "handbook_heuristics.csv")
+AGENT_TEXT_NAMES: tuple[str, ...] = (
+    "defaults.csv",
+    "step_defaults.csv",
+    "handbook_heuristics.csv",
+    "verified_calls.csv",  # B-S1's extract of verified calls (the advising session, 3 Dec)
+)
 RECORD_FILES: tuple[str, ...] = ("run_case_command.json", "run_manifest.json", "base/handover.json")
 """The run's records whose path-like strings are checked (``--run-folder``): the chain's
 command, a search run's manifest, and the ``chain`` block of the handover."""
