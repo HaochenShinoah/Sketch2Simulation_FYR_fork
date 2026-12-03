@@ -4762,3 +4762,104 @@ Written by the advising session on machine A. Sources: the files that `TIMELINE.
 ### 51.10 Pages changed
 
 `PARTS.md`, section 3: one line of this amendment in the status cell and one in the evidence cell of rows P2, P3, P5, P13, P14, P15 and P16.
+
+## 52. Thursday 3 December, 21:42: HAOCHEN'S WORDS of about 21:20 and 21:23: the idle machines work tonight, and work is brought forward where it is ready: (1) machine B rehearses the run for NG3 tonight; (2) a first try of whole cs4 through the long order is prepared, AND STARTS ONLY ON ONE MORE WORD OF HIS, on the rule of the green build; (3) machine C runs Oracle 3 again through the chain and one evaluation on its base, after its rehearsal; (4) C-R builds way (a) of its request 4; what his second word changes and what it does not; THE NIGHT'S BUILD is made (0e9d433, Thu 21:28) and is the build for these runs; usage
+
+Written by the advising session on machine A. Sources: Haochen's messages of about 21:10, 21:20 and 21:23 in the advising session's chat; `TIMELINE.md`, sections 1 to 5; `RULES.md`, sections 5, 6, 8 and 9; B-S1's note at c4d260c and C-R's note at 36a3120; `SUITES_C.md` at 2751ef5; the build's own output; two checker agents on the draft of this amendment, against the pages, the notes and the code of edd73ed. `RULES.md` wins over this amendment. Amendment 51 (21:26) is the reading of NG1.
+
+### 52.1 His question, my proposal and his words
+
+1. At about 21:10 Haochen asked what the advising session and machines B and C could do tonight. At that hour machine A ran the smoke of P14 (160 rows in its ledger at 21:14; its marker stands, so no pytest runs on machine A), machine C's suite runner tested the build edd73ed, with C-R's rehearsal to follow (48.3), and machine B had run nothing since its rerun ended at 19:10.
+2. I proposed four points. His word, at about 21:20: "To all four all sounds good."
+3. His second word, at about 21:23: "we don't need to go exactly timeline as planned; if you finish what for now, I strongly encourage you to bring things forward".
+4. He is awake until late tonight and may be asked. A stream on machine B or C that needs his word tonight writes it at the top of its note under "For Haochen". I read both notes at about 22:45, 23:40 and 00:40 and pass it on.
+5. The four points (52.3, 52.4, 52.5 and 52.7) are his word, each as I worded it to him. Where a point says more than my wording to him did, it applies a rule that already stands and names it, or it follows from his second word (52.2), or it is a detail of the order of work, which is mine.
+
+### 52.2 What his second word changes, and what it does not
+
+1. A date in `TIMELINE.md` at which a piece of work starts is no longer a limit. A stream whose present task is done takes the next task of its row in `TIMELINE.md`, section 4, or of its brief, as soon as everything that the task needs is there. It writes in its note what it took.
+2. The order on a machine stays: the work for the next gate comes first (NG2, then NG3). A run or a test that a stream owes for a gate or for the next build comes before work that is brought forward.
+3. A gate may be read before its time when its files are complete, as NG1 was (51.1, item 6). A stream that holds a gate's files early says so at the top of its note; I read the gate at my next look.
+4. Builds: I make a build when a stream asks for one at the top of its note, not only at the planned times. The planned builds stay. The suite runner's short wait (30.2, item 5), which 50.2, item 1, set for tonight, holds until Fri 08:00.
+5. What does not change:
+   - `RULES.md`, and the gates' sentences with the files that are read for them;
+   - one HYSYS run per machine at a time, the light gate and the markers; no pytest on machine A while a marker stands;
+   - the rules on the build that a run starts from (52.6), and on its review before its first HYSYS use;
+   - whatever needs Haochen's word still needs it: a merge into `sprint/dec7`, a tag, a row of `FREEZE.md`, a test attempt, a fork run on cs4 or on its crop beyond the two that are allowed, a change of a frozen file, a live call outside the standing permission of `RULES.md`, section 9;
+   - no stage of a run is skipped and no input is mended by hand to be earlier.
+6. Machine A: when the smoke has ended I send the no-marker line, and with it the order of the HYSYS users on machine A.
+
+### 52.3 Point 1, machine B: B-S1 rehearses the run for NG3 tonight
+
+1. B-S1 runs the three commands of its draft "NG3 on machine B on Friday" (its note, written at 19:28) tonight as a rehearsal: command 1, the section's chain run with `--fork-from`, `--free-rounds on`, the remark and `--stop-after dry_run`; then commands 2a and 2b, the one evaluation with its dry run first.
+2. The build: 52.6.
+3. Before the start: the build read for B-S1's molecular-weight members and for the section's sheet, a new review agent over the exact lines, and the light gate (`RULES.md`, section 9; 48.3, item 6); and, as B-S1's draft says, the fork copy checked against its list and the sheet's SHA-256 read. C-R's line of 19:34 is in the draft already. C-R's line from its own rehearsal comes later tonight; B-S1 does not wait for it.
+4. The folders: names of B-S1's choice that begin `new_` and hold `reh`, so that nobody takes them for the folders of the run for NG3. The marker is `logs\notes_B\HYSYS_IN_USE_B-S1.md`.
+5. It is a rehearsal. It is not offered for NG3: NG3 is read from the run that my answer to request 6 names. Nobody mends an input by hand; a stop is the rehearsal's finding (48.3, item 6).
+6. Model calls: under the standing permission of `RULES.md`, section 9, for cs4's separation section, with its caps.
+7. The result goes into B-S1's note, with the folders' lists of SHA-256 values beside it and one line on anything that would stop the run for NG3. For tonight's rehearsal the review is that of B-S1's own agent; the lines of the run for NG3 still get the review that 49.8 promises. Point (1) of request 6, the build and the start of the run for NG3, I answer on Friday by 09:30 at the latest, with what the two rehearsals show; the start may be earlier than Fri 15:10 (52.2, item 1).
+
+### 52.4 Point 2, machine B: a first try of whole cs4 through the long order; IT STARTS ONLY ON ONE MORE WORD OF HAOCHEN'S
+
+1. Two conditions stand in the pages. `TIMELINE.md`, section 1, row "Integration": whole cs4 runs on machine B only from a green build, and not before Fri 20:00. The same in section 2 (the check of Thu 20:00) and in section 5, point 6. `RULES.md`, section 6: "Whole cs4 runs only once it is green."
+2. Haochen's words lift the time. They do not name the green build, because my proposal to him did not. No build is green by the letter of `TIMELINE.md`, section 5, point 5: every row of `PARTS.md`, section 5, reads "Not green". The last full suite on machine A, at the gate build, failed 25 tests, the same 25 as at the two builds before it (48.1, item 4): 24 of the old M2 check (39.2; 41.1) and 1 of `tests/optim/test_pareto_run.py`, the label fault of 38.2 (`PARTS.md`, section 5, the row of 0b94350). A-S1's guards, in the builds since edd73ed, are that fault's fix. No full suite has run on machine A since they came in, because the smoke's marker stands. Machine C's entries show no new failure on each build since, and machine C fails more tests than machine A for the length of its paths.
+3. `RULES.md` wins over an amendment. So I ask Haochen, at the time of this amendment, whether for whole cs4 on machine B a build counts as green when machine C's entry on it shows no new failure (the rule of 32.2, item 4), without a full suite on machine A. NO TRY STARTS BEFORE HIS ANSWER. I publish his answer in an amendment of its own. If the smoke ends first, I run the full suite on machine A at the build and read point 5 on it; a build that is green by the letter meets the rule, and I say so in an amendment.
+4. Until then B-S1 prepares, with no HYSYS: the exact lines, its own review agent's read of them, and a checked copy of F62-1. The lines are the chain command of task 11 of B-S1's brief, from `C:\work\wt_b_runs` detached at the build: `run_case.py --kind development --case cs4` with the image `images\cs4.png`, the workbook, the answers, the source sheet and the reactions of `docs\optimization\sprint\dev_cases\cs4\` as the build holds them (version 3 is not in the build), `--fork-from` a checked copy of F62-1, `--agents on --live-llm`, `--stop-after dry_run`. The `spec_loop` package's own stages are not a form for this try: they have no `--fork-from`, and no basis block for whole cs4 is on machine B.
+5. The frame of the try, as I put it to him, for the case that he says yes:
+   - a development run, not of record; no part's status rises from it without a reading of its files;
+   - the cap of 40 calls of `reader` and `builder` stays (`RULES.md`, section 9; 31.5, item 2). A stop at the 40th call is the frame's planned end, not a fault. The calls that each part used are counted from `rounds.jsonl` (part, call id) and `loop_result.json` (the call ids, the call limit): the number that his open decision on the call limit needs (B-S1's note, "For Haochen", item 6);
+   - it runs only if B-S1's own review agent finds the exact lines ready; if not, B-S1 writes why;
+   - the order stays: NG2 and NG3 come first (52.2, item 2). A finding of the try is written down tonight; work on it must not delay the run for NG3.
+6. What stands already and holds for the try:
+   - it starts after the rehearsal of 52.3 has ended, whatever the rehearsal's outcome; only if the rehearsal stopped on a fault of the machine itself (the licence, the key, the disk) does B-S1 write that for Haochen first and start no try;
+   - before the start: the light gate; F62-1 checked again against R-S1's list (41 files); `C:\work\wt_b_runs` detached at the build, its `git status` in the record. The marker is `logs\notes_B\HYSYS_IN_USE_B-S1.md`. The folder's name begins `new_cs4_try_`;
+   - no new fork run on cs4 is made (`RULES.md`, section 9);
+   - model calls: under the standing permission of `RULES.md`, section 9, for cs4 runs, with its caps;
+   - R-S1's reaction and recycle steps run inside the try as the build holds them; R-S1 starts no HYSYS on machine B (amendment 32);
+   - the deadline: `--deadline-min` is B-S1's, by rule 24. In the chain each stage keeps its own cap (`run_case.py`, `STAGE_CAP_MIN`: stage `loop` 90 minutes). A stop at a stage's cap is a finding of the try, and its minutes are the first measure of the long order;
+   - a HYSYS left behind keeps the marker; B-S1 stops and writes for Haochen (`RULES.md`, section 5);
+   - a run that stopped on its own command line before HYSYS started may be started again; a change of code goes through a build (52.2, item 4);
+   - nobody mends an input or a case by hand;
+   - machine B's seat is free by Fri 11:00.
+7. The result goes into B-S1's note: the parts reached, the stop reason, the calls per part, the exit codes, and the folder's list of SHA-256 values; and one line for R-S1 on where its steps' records lie. If part `open_loop` passes, B-S1 says so at the top of its note; whether that run is offered for NG4 I say when I have read its files.
+8. If he says yes: after the first try B-S1 may go on with whole cs4 tonight and on Friday morning, in the order of `STRUCTURE.md`, 6.1, since his second word brings stage N3 forward (52.2, item 1). Each further run stands under items 5 to 7 and starts only when the former run's result is in B-S1's note.
+
+### 52.5 Point 3, machine C: Oracle 3 again through the chain, then one evaluation on its base
+
+1. 30.7, item 5 (c), and `TIMELINE.md`, section 5, item 7, hold Oracle 3's next run until the build of Fri 12:00. Haochen's word lifts that hold for the run of this section. The reason for the hold is met: tonight's build holds 415eb29 and B-S1's pressure record.
+2. After the rehearsal of 48.3 has ended, C-R runs Oracle 3 through the chain again, from the same build. The line is that of `runs\c_oracle3_3` (C-R's note, "HYSYS runs"), as C-R's prepared next line has it (its note, "Then", step 4), with only the build and the run folder changed: closed-book, `--free-rounds on`, `--stop-after dry_run`, and `--fork-from runs\c_oracle3_1\fork`, the fork folder that `runs\c_oracle3_3` copied. No new fork run is made tonight; if the fork folder is refused, that is the finding.
+3. C-R's own plan for that run holds: the count of the protected cases first (31.2, item 2) and the pressure read-back (26.4, item 9).
+4. Then one evaluation on the base folder that this run made, with A-S1's launcher as in 48.3, item 2 (`--solve-budget 1 --deadline-min 20`, the agents on, its dry run first), with the shell's settings and `--stream C-R` of C-R's evaluation lines for tonight (`S2S_OPTIM_LIVE_LLM=1`, `S2S_LLM_TIMEOUT=600`), Oracle 3's workbook as the build holds it (`docs\optimization\sprint\dev_cases\oracle3\setting_oracle3.xlsx`) and no `--variables`: A1 works from the base folder. It starts only if `status.jsonl` shows stage `dry_run` with exit 0 and `base\handover.json` exists. No evaluation has run yet on a base that is not cs4.
+5. The folders: names of C-R's choice under `runs\c_*` that hold `night`. Not `runs\c_oracle3_4`, which C-R's line for Friday uses.
+6. Both are development runs, not of record. They are neither Friday's closed-book run nor the check of Sat 20:00 (`TIMELINE.md`, section 2).
+7. As in 48.3: the suite runner comes first (item 5); a new review agent over the exact lines and the light gate before the start (item 6); nobody mends an input by hand; a stop is a finding, and no second try is made. If the rehearsal stopped on a fault of machine C itself, C-R writes that for Haochen and starts nothing. No search runs on machine C tonight beyond the two evaluations of solve budget 1 (48.3, item 5).
+8. Model calls: under the wider standing permission of 2 December (`RULES.md`, section 9: live calls on Oracle 3 on all three machines), with Oracle 3's caps, none raised by hand: at most 40 calls of `reader` and `builder` in the build stage; three tries for each call of A1, A2 and A3; A4 at most 6 calls and 600 s (22.5, item 12).
+9. No start after Fri 05:00. Both runs have ended by Fri 07:00, and the checkout is back on `sprint/c-r-rehearsal` then (48.3, item 4).
+10. The result goes into C-R's note. If the launcher or A1 stops on something that only cs4 has, C-R writes one line each for A-S1 and B-S2.
+11. C-R need not wait for 23:00 with its rehearsal (48.3, item 2): it starts when 52.6, item 5, allows.
+
+### 52.6 THE NIGHT'S BUILD is made: 0e9d433, Thu 21:28
+
+1. Committed at 21:28:14; `sprint/int-gen-1` stands at 0e9d433 since 21:28:21. It is the build that 48.3, 49.2 and 50.2 call "the build of about 22:15", brought forward: B-S1's df07552 was pushed at 21:25, and the suite runner's round on edd73ed was about to end.
+2. Five merges, no conflict: `sprint/dec7` 6e9292d (amendment 51), `sprint/a-s1-launcher` 84a6b2c (a note), `sprint/a-s2-screening-capex` e3a53ca (a note), `sprint/b-s1-spec-loop` 006584d (it holds df07552), `sprint/c-r-rehearsal` cd468b3 (a note). Already in: `sprint/a-s3-correction` e960cee, `sprint/b-s2-agents` 9893a89, `sprint/p-s1-paper-tools` 5f9d89f, `sprint/r-s1-steps` e2ca072, `sprint/custodian-cs4-sheet` a77cb76. Not in: `sprint/c-prompt-reading` ade88f0.
+3. Checks, with no import of the project: 478 Python files compile in memory; no conflict marker; 10 files differ from edd73ed, 2 of them under `sketch2sim`, `tools` or `tests`. Both are B-S1's df07552: `sketch2sim/optim/spec_loop/stage.py` and `tests/optim/test_spec_loop_pressure_record.py` (the pressure record never stops the export; found by C-R's review of edd73ed). No watched file differs.
+4. Like edd73ed it holds the bound without A-S1's summary line (49.5, item 5).
+5. Its suite entry is machine C's own entry on it; no pytest runs on machine A while the smoke's marker stands. B-S1 and C-R each read that entry themselves and start once it shows no new failure against the runner's entry on edd73ed (`RULES.md`, section 6; 32.2, item 4; 48.3, item 3). They need no further word from me for the rehearsals and for the run of 52.5.
+6. If that entry shows a new failure: the stream that owns the file mends it, pushes, and says so at the top of its note; I build again at once (52.2, item 4), and the runs wait for a build whose entry shows none. Only if no such entry stands by 00:30 does a rehearsal take the gate build b8e6c0f (48.3, item 3, whose time of 23:30 this changes). The runs of 52.4 and 52.5 never take b8e6c0f.
+7. Machine C's entry on edd73ed was pushed at 21:34:31: 10437 passed, 123 failed, 6 skipped, 6 errors; against its entry on d9b1d79 no new failure, no new error and none gone; 83 tests more, all passed (`SUITES_C.md` at 2751ef5). So 50.2, item 2, asks nothing of anybody. The runner tests 0e9d433 since 21:35:11 and expects its entry at about 22:20.
+8. P-S1 gets its one message with this build's name (50.2, item 5).
+
+### 52.7 Point 4: C-R's request 4, way (a)
+
+1. C-R found at 19:40 that the chain's stage `search` gets no client time limit when the agents are on: `run_case.py` sets `S2S_LLM_TIMEOUT` for `basis` and the reviewer only (22.4, item 16), and the launcher refuses with exit 2 when the limit is longer than the pins' longest deadline, 600 s. So a test's search line would stop at its start unless the shell or `.env` holds 600 or less.
+2. By Haochen's word C-R builds its way (a): the chain sets the limit for `search` from the pins, as it does for the other two. A stand-in test fails first. It is pushed as soon as it is ready, and by Fri 10:00 at the latest.
+3. Way (a) acts only on the chain's stage `search`. A line that starts the launcher directly (`python -m sketch2sim.optim.run_search`) sets `S2S_LLM_TIMEOUT` to 600 and `S2S_OPTIM_LIVE_LLM` to 1 in its shell, as tonight's lines do, before and after (a). The tests' search lines through the chain are Haochen's at the tag; with (a) in the tagged build they need no such line.
+
+### 52.8 Usage
+
+1. Haochen's word for machine A's account, at about 21:20: "i have one more weekly reset card and 2 fable rest card, so you dont need to worry about usage and switch recently". So no switch of machine A's account is needed for usage for now. The times of `RULES.md`, section 8, are his own actions and stay.
+2. The guard of `TIMELINE.md`, section 3, point 6, stays as written for machine A's account. At 85 percent I tell him, and he decides whether to use a reset. B-S1 and C-R pause for usage only on my word PAUSE, as their prompts say.
+
+### 52.9 Pages changed
+
+`PARTS.md`, section 5: the row of the build of Thu 21:28. `TIMELINE.md` keeps its text: section 1 (whole cs4 not before Fri 20:00) and section 5, item 7 (Oracle 3's next run from the build of Fri 12:00), are set aside by Haochen's words for the runs of 52.4 and 52.5, and 52.2, item 1, says how its other dates are read from now on.
