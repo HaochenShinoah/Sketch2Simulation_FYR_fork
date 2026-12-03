@@ -5,7 +5,11 @@ The fork's generated script is written here in the form the fork's template give
 ``connect_column_feed``, ``connect_column_product``), for a small separation train of
 the shape of Oracle 2 (the cs4 crop): a cooler, a flash drum and its overhead tee, a
 compressor, a second flash drum, a heater, one distillation column with a partial
-condenser, a product cooler. Names are the stand-in's own; the script carries no value.
+condenser, a product cooler. Its unit tags and component names are not the stand-in's
+own: they are those of that section, as the source and answer sheets of Oracle 2 give
+them, and :func:`crop_basis_block` reads that section's bench answer sheet (REVIEW_C's
+R14). The script carries no value. The general stage's tests on a made-up neutral case
+are in ``test_spec_loop_general_case.py``.
 :func:`crop_ir` gives the fork's ``step7_unit_view.json`` and ``step9_topology.json`` of
 that build, and :func:`crop_inventory` the inventory of ``standin_fork_build.StandinHysys``.
 

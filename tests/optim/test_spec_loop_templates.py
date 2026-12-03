@@ -171,6 +171,12 @@ def test_each_fault_is_reported(registry, defaults):
             defaults,
         )
     )
+    # an empty reference, for each source (REVIEW_C's R21: proposals.py refuses it)
+    for source in ("answer", "llm", "DEFAULT"):
+        problems = check_proposal(
+            _proposal(slot, 120.0, source=source, ref=""), registry, slot, defaults
+        )
+        assert any("names no reference" in p for p in problems), (source, problems)
 
 
 def test_a_pending_member_is_refused_until_its_probe(registry, defaults):
