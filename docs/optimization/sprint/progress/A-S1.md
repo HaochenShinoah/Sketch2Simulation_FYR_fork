@@ -38,7 +38,7 @@
 - A-S1's count agrees with C-R's at every n from 6 to 9, every variable kept. Before the backbone come 43, 49, 55 and 61 rows. The backbone gets 37, 31, 25 and 19 of its 75 calls, in runs of 15 + 15 + 7, 15 + 15 + 1, 15 + 10 and 15 + 4. `densify` gets no row at any n and k: 1 + 4(n + 1) + 2(k + 1) + 75 is above 80 for every n and k from 1, unless a backbone run ends before its calls. A backbone run takes a model-based step only above 2k + 1 calls: two in each whole run at k = 6, none from k = 7.
 - It differs from C-R's count nowhere. One case beside C-R's: at n = 9 with k = 6 kept, 55 rows come before the backbone, and its whole first run takes two model-based steps. That fits C-R's rule, which counts by k.
 
-## The bound's summary line (amendment 47, 47.2, items 4 and 5; 49.5, item 5): BUILT LOCALLY, NOT RUN, NOT PUSHED (3 Dec, 20:06 to 20:12 by the clock)
+## The bound's summary line (amendment 47, 47.2, items 4 and 5; 49.5, item 5): BUILT LOCALLY, NOT RUN, NOT PUSHED (3 Dec, 20:04 to 20:07:38 by the clock; both commits made by 20:07)
 
 - A-S2's request: one line in the run's summary beside `sizing_failed`. Ruled for the build of Fri 12:00, on top of A-S2's pushed bound, tests first, pushed by Fri 10:00; A-S3 reads it.
 - The local branch `sprint/a-s1-bound-local`, over 7325bca:
