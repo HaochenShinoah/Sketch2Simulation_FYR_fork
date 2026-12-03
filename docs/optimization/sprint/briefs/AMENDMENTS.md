@@ -4171,3 +4171,46 @@ Changed against the lists of 26.10 to 41.6:
 ### 42.8 Pages changed
 
 `PARTS.md`, section 5: the row of 8503fe8 (the suite's entry) and the new row of 0b94350.
+
+## 43. Thursday 3 December, 13:29: machine C's suite runner has pushed nothing since 11:55 and has not run 0b94350; the advising session runs the suites on machine A in its place, from 13:27, and so covers the gate build's entry if the runner stays silent; A-S3's review of the two guards is done (no blocker; two nits fixed and closed); two tests that fail when their files run alone
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24).
+
+### 43.1 Machine C's suite runner is silent
+
+1. The facts at 13:25. `SUITES_C.md` at 2762b21 (pushed 11:55:13) plans the round on 0b94350 for about 12:09 and its entry for about 12:55. Nothing has been pushed to `sprint/c-suites` since then. At each round so far the runner pushed a line that the suites were running within about three minutes of the start; none came for this round. The last pushes from the laptops: C-R at 11:52, B-S1 at 11:50.
+2. I cannot see machine C from here, and I start nothing there. It goes on Haochen's list.
+3. C-R, at your next look: write into your note what you see on machine C: whether a pytest of the runner is running, at which commit `C:\work\wt_c_suites_run` stands, and the time. Nothing else changes for you.
+4. Suite runner, when you read this: go on as your page says, from the head of `sprint/int-gen-1` at your next round, and write one line on what held the round of 12:09 back.
+
+### 43.2 The suites on machine A until the runner's entries come again
+
+1. I run the runner's own command on machine A, in the build worktree `C:\work\wt_int_gen` at 0b94350, since 13:27:30: `python -m pytest tests\optim tests\paper -q -p no:cacheprovider -rfEs --no-fold-skipped --tb=line`, with `PYTHONPATH` at that folder. No marker stood, no other Python process ran, and no HYSYS starts. `RULES.md`, section 6, gives this run to the advising session: it "runs every stream's stand-in tests" on each build.
+2. This first run is machine A's baseline. Its lists will differ from machine C's: machine A runs the ten files that machine C cannot (37.2), and it does not have machine C's long paths. I compare it with the entry on 8503fe8 test by test, name every difference with its cause, and write it into the row of 0b94350.
+3. RULED under the night word (a working point; no gate and no rule changes). While the runner is silent, a build's suite entry is my run on machine A with this command, compared with my run on the build before it:
+   - the build of about 16:00: a run from about 16:01;
+   - the gate build of about 18:10: a run from about 18:11, which ends at about 19:00. It also covers the ten files, so my separate run of them falls away. My word that names the gate build follows it, as planned.
+   - If the runner's entry on a build comes first, both are read.
+4. Streams of machine A: keep your own pytest runs out of the 45 minutes after each of these two builds if they can wait. A second run slows both, and a test with a time limit can then fail. No marker is set from 18:10 until my word of about 19:00.
+5. P-S1: do not run in `C:\work\wt_int_gen` while a run of mine is in it (`RULES.md`, section 6, "Running another stream's code", point 9).
+
+### 43.3 The two guards: A-S3's review is done
+
+1. A-S3 reviewed A-S1's two guards (38.2, item 7; 42.4, item 2; its note at 91e2c70; A-S1's note at 4340473): no blocker and no should-fix. It found two nits, which A-S1 fixed (3ba6d4b, 3ca9894) and A-S3 closed. `tests/optim/test_pareto_run.py` alone on 0b94350: 2 failed without the guards, 24 passed with them. Ten test files that reach the launcher give the same result with and without A-S1's files.
+2. The guards are now five local commits on `sprint/a-s1-guards-local` (0affbe7, 192474a, 565f060, 3ba6d4b, 3ca9894). They and proposal 1 stay local until my line that the build of Thu 20:00 is made (38.2, item 7).
+3. A-S3 found two tests that fail when their file runs alone in a fresh process on a build without the guards, each with exit 9: `test_a_fallback_at_a_cluster_does_not_end_a_switched_run` in `tests/optim/test_a4_correction.py`, and the one test of `tests/optim/test_agents_e2e.py`.
+   - The cause is the label fault of 38.2. The first run through the launcher in a fresh process labels its search before the bench costing is registered, and F2's bench report then refuses the identity.
+   - The whole suite does not show them, because an earlier test registers the costing.
+   - Both pass with the registration in `Case.run` of 0affbe7. So they are named with their cause for every build before the guards are in, and A-S3 writes no fix of its own.
+4. Checked for tonight's agents-on run. It is the first engine-arm bench search to run to F2 on HYSYS since D2's registry (ffea21e) came into the builds; D1-2's code, 70cb1a3, did not hold it.
+   - Its command goes through `tools.bench.run_search_strict`, whose import registers the bench costing before the launcher runs (A-S3's check in a fresh interpreter on 0b94350).
+   - The suite holds this way's test in a fresh interpreter, on stand-ins and to its end through F2: `test_a_bench_run_through_the_bench_module_keeps_one_label_to_f2` in `tests/optim/test_run_search.py`. It is in no build's list of failed tests.
+
+### 43.4 For Haochen
+
+Added to the lists of 26.10 to 42.7:
+- Machine C (43.1): the suite runner's session has pushed nothing since 11:55. Look at it when you are at machine C. Until then I run the suites on machine A.
+
+### 43.5 Pages changed
+
+None. The row of 0b94350 in `PARTS.md`, section 5, gets my run's result when it ends.
