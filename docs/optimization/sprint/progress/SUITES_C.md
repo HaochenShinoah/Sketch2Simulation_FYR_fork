@@ -2324,6 +2324,8 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_
   - 27.1, item 1: night build 4 is 748bc54 (pushed 03:52:32); it holds f7d54e2 together with 2dda1f4; "The suite runner started on it at 04:15. 26.2, item 3, stands for C-R."
   - 27.1, item 2: D1-2 reaches its budget between about 06:20 and 07:25; the word to machine A's streams comes when the marker there is gone.
   - 27.4, item 5, reads this page: the six tests of `tests/optim/test_screening_engine.py` that A-S2 reports as passing, and "the suite runner's page (`SUITES_C.md` at 5f664ff) does not name that file among its failures". A note to that reading, as under amendment 23 above: a test that this note does not name either passed or was skipped, because `-rfE` names no skipped test (6 skipped on efd0b15). This runner cannot tell the two apart from its log.
+- Amendment 28 (on `origin/sprint/dec7` at 7e3878b, committed 04:48:31 UTC; read at about 05:01 UTC, after 748bc54's entry was pushed): it does not tell the suite runner to stop, and it gives the suite runner no task. Read: its headings; its opening, 28.1 and 28.6 in full; its lines that name the suite runner, `SUITES_C.md`, machine C, a stop, the suites, a night build, 748bc54 or pytest.
+  - 28.6, item 1: night build 5 follows at about 05:30, after the suite's entry on night build 4 (pushed at dc73bbd, 05:00 UTC). It takes A-S1's four commits of 03:54 (3676c83, a95df63, 790966f, ee92f8c) and what B-S1 and C-R have pushed since 748bc54. The next round of this runner (about 05:32 UTC) takes it if it is the head by then.
 
 ## Resume
 
