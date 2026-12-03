@@ -34,7 +34,7 @@ None open. B-S1 answered H5's four points yes (row H5 lists them). H4's two ques
 - From 6fb0890, the records name `<Member>.SetValue` and `ComponentMolarFraction.SetValues`, access `call`. The registry verifies these.
 - The test `test_the_real_seed_under_the_callers_hold_writes_through_verified_members` shows this on an integrated tree. It passes with 0172814 and fails with a411009.
 
-## State (03:13 UTC, Thu 3 Dec)
+## State (03:52 UTC, Thu 3 Dec)
 
 - H1: done (row H1, `77a371f`).
 - H4: done (row H4, `b66c31b`). Both of its questions are answered (B-S1's `aaba2ea`; section "Questions for B-S1").
@@ -43,7 +43,7 @@ None open. B-S1 answered H5's four points yes (row H5 lists them). H4's two ques
 - H7b: done (row H7b, `3e87af0`): the chain folder of the `record_check` tests is written by stage `d0`'s own functions at `dd9d194`.
 - H10 (amendment 22, 22.4, item 5, and 22.8, items 4 and 9; `B-S1.md`, section H10, at `cbd074b`): started at about 00:01 UTC on B-S1's message, after `RULES.md`, section 4, named its file at `4521c93` of `sprint/dec7`. Its file: `tests/optim/test_spec_loop_r38_end_reserve.py` (new). Part 1, the stand-in test of `END_RESERVE_S`: done (row H10, `39dc29d`). It passes since B-S1's `85f285d` (`END_RESERVE_S` 480 s, `EXPORT_MEASURED_S` 0.311 s; pushed 00:18:07 UTC). Part 2, R38 (wanted by Fri 4 Dec, 10:00): cases (a) and (b) in `2bdc7ae`; case (c) in `a9aed50`, after B-S1 chose option (A) and made it in `41fb06a` (row H10b). Case (c) failed on the code before `41fb06a` and passes on it. It fails with the ends check (`reflux_fold.py:413`) taken out of an in-memory copy of it. H10 is done (B-S1's message of 00:36 UTC).
 - Item 8 of amendment 24, 24.2 (B-S1's word of 3 Dec, about 03:00 UTC): done in this commit (row 24.2-8). A mixer with one inlet and one outlet passes on the way of a folded return: `reflux_fold.py`, with the rule's version 2, and four stand-in tests in `tests/optim/test_spec_loop_reflux_fold.py`. Fact 3 is answered in section "Fact 3". The stop of test (ii) is asked of the advising session at the top; nothing waits for it.
-- Amendments 21, 21A, 21B, 22, 23 and 24: read at the head of `sprint/dec7` as each came (`cbbfdaa`, `987666a`, `ea83504`, `5a671df`, then `10beff7`, the head that holds 24, which `d28e8b4` wrote).
+- Amendments 21, 21A, 21B, 22, 23, 24 and 25: read at the head of `sprint/dec7` as each came (`cbbfdaa`, `987666a`, `ea83504`, `5a671df`, `10beff7` (the head that held 24, which `d28e8b4` wrote), then `17245ba`).
 - Timer (Haochen's message of about 02:35 UTC, item 2): at minutes 13 and 43 of each hour, for as long as this session runs, and at each step boundary: `git fetch`, then the end of `AMENDMENTS.md` on `origin/sprint/dec7`.
 - Tests: no pytest on machine B while any file `logs\notes_B\HYSYS_IN_USE_*.md` exists (B-S1's rule 9, since its message of 2 Dec, 23:25 UTC: amendment 22, 22.7, item 1, applied to machine B). A commit made while a marker stands stays local; its tests run once the marker is gone, and then it is pushed. None stood at any pytest run of row 24.2-8 (03:07 to 03:12 UTC).
 - Next action: none. Item 8 is done. A new task starts only when B-S1 gives one, and B-S1 has none for this session now (its message of about 03:14 UTC). The timer goes on.
@@ -149,6 +149,18 @@ A mixer with a second inlet on the way is therefore no way at all. On the stand-
   - B-S1 read the diff of `reflux_fold.py`: `WAY_TYPES`, `RULE` version 2, and the stop's and the question's texts match 24.2, item 4. Its own selection runs on a tree that holds the commit; it tells this session if anything of the fold fails.
   - The point on (ii) stands as written. B-S1 copies the question into the list of open requests at the top of `B-S1.md`, citing this note at `77ddf80`. Nothing waits on it.
   - No further task for this session now. 24.8's two points are in `free_rounds.py` and `__main__.py`, which `RULES.md`, section 4, does not name for this session, so B-S1 takes them.
+- **Amendment 25** (the night of 3 Dec, second part; read at `17245ba`, the head of `sprint/dec7`, at 03:50 UTC, on this session's timer, after `git fetch`): received. No item names this session.
+  - 25.1: R6 (c). The chain's export carries the D0 record's read terms, and rule (c) stays.
+    - Item 9 is B-S1's, in `export_parts` (done in `2dda1f4`).
+    - Items 10 and 11 are A-S1's.
+    - Item 12: a build that holds `f7d54e2` without B-S1's correction is the build for no chain run that reaches `accept`, and no search starts from a base that the chain exported before that correction.
+  - 25.2: the build for Oracle 3 must also hold B-S1's correction of 25.1, item 9. It holds it beside the two changes of 24.2: this session's item 8 (`77ddf80`) and A-S1's item 9 (`e2d87d7`, `a4b49bd`). Nothing here is for this session to do.
+  - 25.3 has five points, none of them this session's:
+    1. Haochen pasted the block of 24.1, item 4, on machines B and C (his words of about 02:57). This session received it as his message of about 02:35 UTC.
+    2. `backbone_runs` is A-S1's, RULED.
+    3. A-S1's R50 test and its `FOLD_WAY` change are pushed for night build 4, at about 04:10.
+    4. P-S1's request on `stage.py`, line 1193, is B-S1's (done in `434d5e0`).
+    5. Night build 3 is `efd0b15`.
 
 ## Budgets and caps (amendment 21, 21.3, point 1)
 
