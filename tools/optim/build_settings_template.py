@@ -342,7 +342,7 @@ TRAY_NOTE = (
 DRIVE_SOURCE = (
     "Turton et al., 4th ed. (2012), Figure 8.7 (the efficiency of an electric drive against "
     "its shaft power): one DEFAULT value for every drive of the class; the chart's value "
-    "depends on the shaft power"
+    "depends on the shaft power, and a rule by shaft power is proposed for a ruling"
 )
 SIZING = {
     "tray_spacing_m": (
@@ -725,8 +725,9 @@ def _steam(
 
 
 HP_STEAM_LATENT_SOURCE = (
-    "a DEFAULT; the NIST Chemistry WebBook steam table gives 1698.0 kJ/kg at 42.013 "
-    "bar absolute (enthalpies 2799.8 and 1101.8 kJ/kg, read on 2026-12-02)"
+    "a DEFAULT kept unchanged; the NIST Chemistry WebBook steam table gives 1698.0 kJ/kg "
+    "at 42.013 bar absolute (enthalpies 2799.8 and 1101.8 kJ/kg, read on 2026-12-02), "
+    "which is proposed for a ruling"
 )
 
 CW_HEAT_CAPACITY_SOURCE = (

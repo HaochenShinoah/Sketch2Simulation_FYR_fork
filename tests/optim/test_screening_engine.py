@@ -2051,3 +2051,34 @@ def test_no_chain_module_names_or_loads_the_bench_check():
         cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
     )  # fmt: skip
     assert done.stdout.split("\n")[:2] == ["[]", "[]"], done.stdout
+
+
+def test_the_rows_put_to_a_ruling_carry_their_mark_in_the_shipped_template():
+    """Review R48 (REVIEW_C at 182f17f) and the advising session's word of 2 Dec, about
+    23:58, item 1 (a): the source cells of the two drive efficiencies (``sizing!H17`` and
+    ``H18``) and of the HP steam latent heat (the HP Steam row of ``tbl_utilities``) carry
+    the marks for a ruling that c652aa7 had deleted (without the names of the sprint's
+    parts, which ``test_the_shipped_template_names_no_part_of_the_project`` keeps out);
+    their values stay as shipped until a ruling changes them."""
+    from sketch2sim.optim.settings import TEMPLATE_PATH
+
+    from .test_capex_settings import cell
+
+    keys = ("electric_drive_efficiency_compressor", "electric_drive_efficiency_pump")
+    with closing_book(TEMPLATE_PATH) as book:
+        drives = [cell(book, "tbl_sizing", {"key": key}, "source") for key in keys]
+        values = [cell(book, "tbl_sizing", {"key": key}, "value").value for key in keys]
+        steam = {
+            column: cell(book, "tbl_utilities", {"utility": "HP Steam"}, column).value
+            for column in ("source", "latent_heat_kJ_kg")
+        }
+    assert [(one.parent.title, one.coordinate) for one in drives] == [
+        ("sizing", "H17"),
+        ("sizing", "H18"),
+    ]
+    for one in drives:
+        assert "a rule by shaft power is proposed for a ruling" in one.value
+    assert "kept unchanged" in steam["source"]
+    assert "which is proposed for a ruling" in steam["source"]
+    assert values == [0.90, 0.86]
+    assert steam["latent_heat_kJ_kg"] == 1699.3
