@@ -81,17 +81,43 @@ For all three, `test_agents_*.py` with `tests/test_config_env.py` and `tests/tes
 
 ## RESUME
 
-**State at Thu 3 Dec, 00:10 UTC (for a restart under the next account).** Amendment 22 (ea83504), the advising session's ruling of 23:37, its messages of 23:45 and about 00:05, and its rulings of about 23:58 (for amendment 23) are read.
-- **Pushed at about 00:10 without a test run on machine A:** 7e17d32, the sheet's stage basis (hint 14.7.2; Haochen's point 10). Q3 to Q5 are confirmed (his point 8).
-- **Pushed at 00:04 without a test run on machine A:** 903f59d (part 2 of the cold-shot stop: the advising session's YES, and Haochen's "Build as proposed") and 6faff8e (R42 (a) and (b)), with this note. Their owed tests are in the block "Pushed without a test run on machine A". On the night build 0f76395, stage basis and stage d0 give one stop name, `drawn_boilup_return`, on a return from the bottoms (dry run, 00:02:52), so no line goes to the advising session.
-- **R36's mutated copies are owed by Thu 3 Dec, 18:00, when no marker stands.** One copy each for `fold=None` in `load_seam`, a misspelled `FOLD_MODULE`, and line 1410 without `sheet.answers`. Each must fail one of R36's stage tests. Where one passes, add its failing test first, and change no line of `basis_agent.py`.
-- **P2's request is done:** the diff of block 86983cb0 at 23:16, with its SHA-256 and the PARTS line in this note (c0c4b15). The advising session checks that line from the files; the row moves in the next amendment if they prove it.
-- **Pushed without a test run on machine A** (the ruling of 23:37): f420529 (the reviewer kind), d7907ed (`_MAX_ECHO` 20000) and 7c8f1b7 (R36) at 23:39; e27086b (the stop `reactor_form`, part 1 of the cold-shot proposal) at about 23:45. Their owed tests are listed in the block "Pushed without a test run on machine A". The local refs `b-s2-held-*` are deleted.
-- **Machine C's counts:** the night build is 0f76395 on `sprint/int-gen-1` (pushed 23:43:58; it holds B-S2's head 00b6110, so f420529, d7907ed, 7c8f1b7 and e27086b). The suite runner's round on it starts at about 00:30; its counts and failing tests are in its note at about 01:20. Read them with `git fetch` and `git show origin/sprint/c-suites:docs/optimization/sprint/progress/SUITES_C.md`. Fix B-S2's failures locally, push again (with 903f59d), and name in the block every test that machine C skipped. Another night build follows about every 90 minutes while the marker stands.
-- **Next, with no test run, no HYSYS and no paid call:**
-  - machine C's counts on 0f76395 first (about 01:20); fix B-S2's failures, then push.
-  - Then the outside reviewer's new findings for B-S2 (REVIEW_C at 182f17f) and the prompt reading's hints for B-S2's files, which the advising session sends within about 45 minutes of 23:37.
-- **When no marker stands:** run the checks the block lists as owed on machine A.
+**PAUSED on Thu 3 Dec at 00:40 UTC, on the advising session's PAUSE of 00:39.** Machine A's account is at 88 percent and switches at about 01:00. This session was idle between steps, so nothing was cut short. No paid model call is made, and nothing new is started. After the switch, Haochen starts this stream again with its start prompt.
+
+- **Done and pushed.** The head of `sprint/b-s2-agents` holds this note's commit on top of 18071b5. No commit and no change is local; the working tree is clean. 903f59d is pushed (at 00:04); it is not local, whatever an older line says.
+  - c0c4b15: P2's diff of block 86983cb0, `basis_diff.json` sha256 1bb53474..., unread. The advising session proved it from the files, and P2 moves with amendment 23.
+  - Pushed without a test run on machine A (the ruling of 23:37):
+    - f420529: the reviewer kind;
+    - d7907ed: `_MAX_ECHO` 20000;
+    - 7c8f1b7: R36;
+    - e27086b: `reactor_form` before the call;
+    - 903f59d: the cold shots, part 2;
+    - 6faff8e: R42 (a) the `fold` entry and (b) one stop name;
+    - 7e17d32: the sheet's `stage_basis`, hint 14.7.2.
+  - The night build 0f76395 (23:43:58) holds the first four of them, up to e27086b. The later ones enter the next night build.
+- **Owed tests.** The block "Pushed without a test run on machine A" lists the test files of each commit, and the checks owed on machine A when no marker stands:
+  - the failing-first check of each commit against the code before it: 94f61b9 for f420529; c0c4b15 for d7907ed; 17c6724 for e27086b; 00b6110 for 903f59d; 7980b01 for 6faff8e; ce113b4 for 7e17d32;
+  - **R36's three mutated copies, due Thu 3 Dec, 18:00** (the advising session's ruling of 23:58, item 4): `fold=None` in `load_seam`; a misspelled `FOLD_MODULE`; line 1410 without `sheet.answers`. Each must fail one of R36's two stage tests. Where one passes, add its failing test first, and change no line of `basis_agent.py`.
+  - a mutated copy in which stage basis and stage d0 give different stop names on the bottoms return; it must fail `test_stage_basis_and_stage_d0_give_one_stop_name_for_a_neutral_bottoms_return`;
+  - then `test_agents_*.py` with `tests/test_config_env.py` and `tests/test_llm_layer.py` on this folder.
+
+  R36's stage tests and the one-name test run only in a build with B-S1's fold. The bed for them is a `git archive` of the build, with this folder's `basis_agent.py` and `test_agents_basis.py` laid over it. The session's scratch folder held one (`r36_bed`, 458b060 with 0f76395's `spec_loop`), but a restart may not have it.
+- **Next step, at the restart:**
+  1. `git fetch`. Read every amendment after 22 (23 is expected, with the rulings of 23:58 and 00:05) and this block. Read the clock with a command before writing any time.
+  2. Read machine C's counts and failing tests for the night build 0f76395, and for any later night build: `git show origin/sprint/c-suites:docs/optimization/sprint/progress/SUITES_C.md`. The round on 0f76395 started at about 00:30, and its counts were due at about 01:20. Fix B-S2's failures locally, push again as ruled at 23:37, and name in the block every test that machine C skipped.
+  3. When no marker `HYSYS_IN_USE_*` stands in `logs\notes_A`, run the checks owed on machine A, R36's first (Thu 18:00).
+  4. Row TW-05's range is optional, before Fri 4 Dec, 12:00; not started.
+- **The rulings received** (section "Decisions received"):
+  - **The advising session's ruling of 23:37.** While a marker stands, push complete commits without a test run on machine A, with the block that lists each commit and its owed tests. Machine C's runs of the night builds count as the test runs for the tests they run, and a test that machine C skips stays owed on machine A. No pytest on machine A while any marker stands.
+  - **Its rulings of about 23:58, for amendment 23:**
+    - P2 is proven;
+    - YES to the cold-shot stop's part 2;
+    - R42 (a) the `fold` entry and (b) the one-name test;
+    - R36's mutated copies by Thu 18:00;
+    - P10's reviewer half is read by its reader;
+    - Q3 to Q5 and hint 14.7.2 are put to Haochen;
+    - R43: nothing for B-S2.
+  - **Its message of about 00:05**, with Haochen's word of about 00:01, "Yes, accept 1 to 10": point 8, Q3 to Q5 confirmed as built at fd2a1dd; point 10, hint 14.7.2 decided (built at 7e17d32); part 2 of the cold-shot stop to be pushed (pushed at 00:04).
+- **State of the folders.** A-S1's marker `HYSYS_IN_USE_A-S1.md` (D1-2) still stood at 00:38:58. `C:\work\wt_b-s2_runs` is detached at c75d50c, clean. There are 16 live model calls, none since 21:17. The cold-shot stop's text in `basis.md` gets the prompt reading's reading 3 (the advising session's step).
 
 Nothing runs. Everything is pushed. The last tests ran at 20:24 (`test_agents_*.py` with the two config and model test files: 320 passed, 1 skipped). `C:\work\wt_b-s2_runs` is detached at c75d50c since 22:10:36, clean.
 - **Done since 14:49:**
@@ -786,6 +812,7 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's PAUSE of Thu 3 Dec, 00:39** (read at 00:39): received. Machine A's account is at 88 percent and switches at about 01:00. B-S2 was idle between steps. It wrote the RESUME block, committed and pushed the note (no code was local), and stopped. No paid model call is made and nothing new is started. After the switch, Haochen starts this stream again with its start prompt.
 - **The advising session's message of about 00:05** (read at about 00:06): Haochen's word of about 00:01 on ten points, "Yes, accept 1 to 10". For B-S2:
   - point 8: Q3, Q4 and Q5 are CONFIRMED as built at fd2a1dd, and marked so;
   - point 10: hint 14.7.2 is decided: a sheet's stage entry may state its basis (built at 7e17d32);
