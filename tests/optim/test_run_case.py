@@ -2676,3 +2676,44 @@ def test_the_guard_lets_the_check_run_on_b_s1_s_real_module(tmp_path):
     assert run_case.check_command_shown(answer)
     text = setup.text("answer_check.txt")
     assert "B-S1's loader, the answer sheet loads: yes" in text and text.rstrip().endswith("result: pass")
+
+
+# ---------------------------------------------------------------- the real children's parsers
+
+SEAM_CHILDREN = tuple(child for child in run_case.CHILD_MODULE if child != "loader_ask")  # the ask: the test above
+
+
+@pytest.mark.parametrize("child", SEAM_CHILDREN)
+def test_each_real_child_takes_the_command_line_that_the_chain_gives_it(tmp_path, child):
+    """STRUCTURE.md 3.1, point 7, held against the real children of this tree, which the
+    stand-ins cannot show: the chain's command line of the child, in its fullest form (every
+    optional flag of the chain set) and in its leanest, is one that the child's own argparse
+    parser takes: its subcommand and positional arguments, every flag (with the chain's value
+    among the choices, where the parser names them), no flag twice that the parser keeps
+    once, and every option that the parser requires. The parser is read from the module's
+    text (``c_r_helpers.read_parser``); nothing of the child runs. Skipped where the module is
+    not in this tree (this branch) or no parser can be read from its text; each build's suite
+    runs it. A tree from before 41e88dd fails here (spec_loop without --web-block-case)."""
+    relative = run_case.CHILD_MODULE[child]
+    path = helpers.ROOT / relative
+    if not path.is_file():
+        pytest.skip(f"{relative} is not in this tree; each build's suite runs this seam")
+    parser = helpers.read_parser(path.read_text(encoding="utf-8"))
+    if not parser:
+        pytest.skip(f"no argparse parser can be read from the text of {relative}")
+    setup = Setup(tmp_path, reactions=True)
+    fullest = run_case.parse(setup.argv(
+        "--account", "made-up", "--free-rounds", "on", "--drawing-to-builder", "--web",
+        "--web-block-case", str(tmp_path / "web_block.txt"), "--solve-budget", "10", "--morris-r", "2",
+        "--backbone-evals", "3", "--variables", str(tmp_path / "variables.json"), agents=True,
+    ))
+    lean_argv = setup.argv(kind="test", agents=False)
+    at = lean_argv.index("--reactions")
+    leanest = run_case.parse(lean_argv[:at] + lean_argv[at + 2:])
+    assert leanest.reactions is None and leanest.account is None and not leanest.web and not leanest.live_llm
+    search_run = setup.run / "search" / "20261203T000000Z-madeup"
+    most = run_case.child_command(fullest, child, 10.0, search_run)
+    least = run_case.child_command(leanest, child, 10.0, search_run)
+    for command in (most, least):
+        problems = helpers.command_problems(parser, command, least)
+        assert not problems, f"{relative}: {'; '.join(problems)} (the chain's line: {' '.join(command[1:])})"
