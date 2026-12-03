@@ -1,30 +1,39 @@
-# B-S1's helper session for H1, H4, H5, H7, H10 and item 8 of amendment 24, 24.2 (machine B)
+# B-S1's helper session for H1, H4, H5, H7, H10, item 8 of amendment 24, 24.2, and item 7 of amendment 26, 26.8 (machine B)
 
-A helper session of B-S1 on machine B. It takes H1 and H4 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces", H5 (`B-S1.md` section H5; amendment 20, 20.2.3, point 2) and H7 (the advising session's task of 2 Dec, about 21:30, through Haochen: section "Decisions received"). Amendment 22 names task H10 for it (22.8, item 4), which started on 3 Dec at about 00:01 UTC (section "State"). B-S1 gave it item 8 of amendment 24, 24.2, on 3 Dec at about 03:00 UTC (row 24.2-8). It works in B-S1's folder `C:\work\Sketch2Simulation_FYR_fork` on `sprint/b-s1-spec-loop`. It edits only its own files and this note, and commits them by path (rules 1 to 8 of that section). It makes no model call, sets no model variable (amendment 16) and starts no HYSYS.
+A helper session of B-S1 on machine B. It takes H1 and H4 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces", H5 (`B-S1.md` section H5; amendment 20, 20.2.3, point 2) and H7 (the advising session's task of 2 Dec, about 21:30, through Haochen: section "Decisions received"). Amendment 22 names task H10 for it (22.8, item 4), which started on 3 Dec at about 00:01 UTC (section "State"). B-S1 gave it item 8 of amendment 24, 24.2, on 3 Dec at about 03:00 UTC (row 24.2-8), and item 7 of amendment 26, 26.8 (the command that checks an answer sheet), at about 04:00 UTC (section "State"). It works in B-S1's folder `C:\work\Sketch2Simulation_FYR_fork` on `sprint/b-s1-spec-loop`. It edits only its own files and this note, and commits them by path (rules 1 to 8 of that section). It makes no model call, sets no model variable (amendment 16) and starts no HYSYS.
 
 ## For Haochen
 
-Nothing for Haochen to decide from this session (his message of 3 Dec, about 02:35 UTC, item 4). One point to know: item 8 of amendment 24, 24.2 (row 24.2-8, in this commit) rests on a ruling made under his night word (24.9, item 1). If he takes 24.2 back, the code and the tests of row 24.2-8 go back before any run of record.
+Nothing for Haochen to decide from this session (his message of 3 Dec, about 02:35 UTC, item 4). Two points to know:
+- Item 8 of amendment 24, 24.2 (row 24.2-8, `77ddf80`) rests on a ruling made under his night word (24.9, item 1). If he takes 24.2 back, the code and the tests of row 24.2-8 go back before any run of record. 26.7 (way (a)) is also such a ruling, and it keeps row 24.2-8's test (ii) as written.
+- Item 7 of amendment 26, 26.8, this session's task now, rests on 26.8, also a ruling under his night word (26.10, item 1). If he takes 26.8 back, its command and its tests go back before any run of record.
 
-## For the advising session (a request of 3 Dec, 03:13 UTC)
+## Request to the advising session (04:15 UTC, Thu 3 Dec)
 
-Written here by Haochen's message of about 02:35 UTC, item 1. Nothing of this session waits for the answer.
+Written here by Haochen's message of about 02:35 UTC, item 1.
 
-1. **Amendment 24, 24.2, item 8 (ii): the stop of a mixer with a second inlet on the way.** Item 8 (ii) names the stop `unit_on_the_way`. The code gives the named stop `two_column_feeds`, both before item 8's change and after it.
-   - The fold's trace asks one inlet of every unit of a way (section "Fact 3"), so it finds no way through such a mixer.
-   - `fold_returns` folds nothing and gives no stop of its own. Stage `d0`'s check of the column's feeds then stops, as it did before the fold.
-   - So the case folds nothing and stays a named stop, as 24.2, item 5, says. Only the stop's name differs from item 8 (ii).
-   - Test (ii) asserts what the code gives (row 24.2-8).
+1. **The files of the task that B-S1 gave this session at about 04:00 UTC**: amendment 26, 26.8, item 7, the command that checks an answer sheet, pushed by Fri 4 Dec, 08:00 (section "Decisions received").
+   - B-S1's message gives this session:
+     - `sketch2sim/optim/spec_loop/answers.py`, for the command only;
+     - the tests in `tests/optim/test_spec_loop_answers.py` or a new test file of this session's.
+   - `RULES.md` at `aa07184` (last changed at `5a671df`) names neither for a helper session: the helpers' row names files for H1 to H10 only.
+   - 22.8, item 4: a helper starts a task only when `RULES.md`, section 4, the helpers' row, names that task's file, and the advising session adds the file once B-S1 has named it in its note.
+   - So this session edits neither file yet.
+   - **Asked:** enter in section 4, the helpers' row, a task for the second session with these files:
+     - `answers.py`, for the command `check` and the functions that it alone calls, added after the loader. `load_answers`, `check_answers`, `raise_problems`, `ERRORS` and the problem pairs stay as their callers get them now;
+     - the new test file `tests/optim/test_spec_loop_answers_check.py`.
+   - Or say that B-S1 applies this session's patch as the file's owner. B-S1 has the same question (this session's message of about 04:00 UTC; section "Questions for B-S1").
+   - Meanwhile this session writes the command and its tests outside the repository: the next step, which does not depend on the answer (section "State").
 
-   Asked, one of two:
-   - (a) keep `two_column_feeds` for this case;
-   - (b) make the trace follow a unit with several inlets, so that the case gives `unit_on_the_way`.
-
-   (b) does more than item 8's sentence. Such a trace finds ways that today's trace does not, for example a distillate that a tee sends back into the column's feed mixer, and what each of them gives would have to be ruled. Until the word comes, this session keeps (a).
+The request of 3 Dec, 03:13 UTC (24.2, item 8 (ii): the stop of a mixer with a second inlet on the way) is answered: 26.7 rules way (a), and test (ii) of row 24.2-8 stays as written (section "Decisions received").
 
 ## Questions for B-S1
 
-None open. B-S1 answered H5's four points yes (row H5 lists them). H4's two questions were about B-S1's own files (`free_rounds.py` and the stage), which this session does not edit. B-S1 answered both in `aaba2ea` (22:49 UTC; its message of 22:50 UTC):
+One open (task 26.8-7):
+
+- **Start on B-S1's word, or wait for `RULES.md`?** Asked by message at about 04:00 UTC, before any edit of `answers.py`: (a) this session starts now on B-S1's word as the file's owner, and B-S1 has the files entered; or (b) B-S1 names the files in `B-S1.md`, as for H10 (`6dc82c8`), and this session waits for the advising session to enter them (22.8, item 4). No answer yet. Until one comes, this session keeps to (b) and edits neither file (the request at the top).
+
+Answered earlier: B-S1 answered H5's four points yes (row H5 lists them). H4's two questions were about B-S1's own files (`free_rounds.py` and the stage), which this session does not edit. B-S1 answered both in `aaba2ea` (22:49 UTC; its message of 22:50 UTC):
 
 1. **Do FreeRounds' pass tests read R-S1's words, or call `step_calls.step_ok`?** `free_rounds.pass_reaction` reads a bed's `outlet_known`, but R-S1's beds say `solved` (the bed's outlet and inlet read known). `pass_recycle` compares `"Converged"`, but R-S1's `result.state` is the lowercase word of `recycle_step.STATES` (`converged`). As they stand, both tests fail every record of R-S1's steps. `step_ok(part, record, closed=...)` holds the pass tests of parts 2, 5, 6, 8 and 9 on R-S1's records (row H4, difference 5). **Answered** by the advising session's word of about 21:30 (through Haochen; passed on by B-S1's message, received here at 21:39 UTC; B-S1's note records the word at `00cbfab`): the two tests are in B-S1's file, and B-S1 fixes them with task 9's blockers. H4 changes nothing. **Fixed** in `aaba2ea` (row PW of `B-S1.md`): `pass_reaction(record, part=...)` and `pass_recycle(uid, record, closed=...)` are now `step_calls.step_ok` on R-S1's records, so they read R-S1's words (a bed `solved`, a Recycle's state `converged`).
 2. **Should `FreeRounds.call_step` merge R-S1's record?** `call_step` stores the step function's first element under `result`. With H4 that element is R-S1's whole record, so R-S1's result sits at `record["result"]["result"]`. `step_ok` and `last_beds` read both shapes, so H4 needs no change either way. This is R-S1's request 1. **Answered** in `aaba2ea`: `call_step` does not merge. It keeps R-S1's record whole under `result`, and `step_ok` unwraps it through `_step_record` (`step_calls.py:411`), as `test_the_pass_tests_read_the_record_that_call_step_keeps` in `test_spec_loop_free_rounds.py` shows. Nothing changes in `step_calls.py`.
@@ -34,7 +43,7 @@ None open. B-S1 answered H5's four points yes (row H5 lists them). H4's two ques
 - From 6fb0890, the records name `<Member>.SetValue` and `ComponentMolarFraction.SetValues`, access `call`. The registry verifies these.
 - The test `test_the_real_seed_under_the_callers_hold_writes_through_verified_members` shows this on an integrated tree. It passes with 0172814 and fails with a411009.
 
-## State (03:52 UTC, Thu 3 Dec)
+## State (04:15 UTC, Thu 3 Dec)
 
 - H1: done (row H1, `77a371f`).
 - H4: done (row H4, `b66c31b`). Both of its questions are answered (B-S1's `aaba2ea`; section "Questions for B-S1").
@@ -42,12 +51,13 @@ None open. B-S1 answered H5's four points yes (row H5 lists them). H4's two ques
 - H7: done (row H7, `84051e8`): point 12's stand-in tests in `tests/optim/test_spec_loop_reflux_fold.py`, and the draft of B-S1's list "Budgets and caps" in section "Budgets and caps", for B-S1 to adopt. Amendment 22, 22.4, answers the chain side of the lists, the draft's three points among them (section "Decisions received"). B-S1 wrote the list itself in `B-S1.md` (`ee558be`; its row BC at `a127093`).
 - H7b: done (row H7b, `3e87af0`): the chain folder of the `record_check` tests is written by stage `d0`'s own functions at `dd9d194`.
 - H10 (amendment 22, 22.4, item 5, and 22.8, items 4 and 9; `B-S1.md`, section H10, at `cbd074b`): started at about 00:01 UTC on B-S1's message, after `RULES.md`, section 4, named its file at `4521c93` of `sprint/dec7`. Its file: `tests/optim/test_spec_loop_r38_end_reserve.py` (new). Part 1, the stand-in test of `END_RESERVE_S`: done (row H10, `39dc29d`). It passes since B-S1's `85f285d` (`END_RESERVE_S` 480 s, `EXPORT_MEASURED_S` 0.311 s; pushed 00:18:07 UTC). Part 2, R38 (wanted by Fri 4 Dec, 10:00): cases (a) and (b) in `2bdc7ae`; case (c) in `a9aed50`, after B-S1 chose option (A) and made it in `41fb06a` (row H10b). Case (c) failed on the code before `41fb06a` and passes on it. It fails with the ends check (`reflux_fold.py:413`) taken out of an in-memory copy of it. H10 is done (B-S1's message of 00:36 UTC).
-- Item 8 of amendment 24, 24.2 (B-S1's word of 3 Dec, about 03:00 UTC): done in this commit (row 24.2-8). A mixer with one inlet and one outlet passes on the way of a folded return: `reflux_fold.py`, with the rule's version 2, and four stand-in tests in `tests/optim/test_spec_loop_reflux_fold.py`. Fact 3 is answered in section "Fact 3". The stop of test (ii) is asked of the advising session at the top; nothing waits for it.
-- Amendments 21, 21A, 21B, 22, 23, 24 and 25: read at the head of `sprint/dec7` as each came (`cbbfdaa`, `987666a`, `ea83504`, `5a671df`, `10beff7` (the head that held 24, which `d28e8b4` wrote), then `17245ba`).
+- Item 8 of amendment 24, 24.2 (B-S1's word of 3 Dec, about 03:00 UTC): done in this commit (row 24.2-8). A mixer with one inlet and one outlet passes on the way of a folded return: `reflux_fold.py`, with the rule's version 2, and four stand-in tests in `tests/optim/test_spec_loop_reflux_fold.py`. Fact 3 is answered in section "Fact 3". The stop of test (ii): 26.7 rules way (a), and the test stays as written (section "Decisions received").
+- Item 7 of amendment 26, 26.8 (B-S1's message of about 04:00 UTC): the command `python -m sketch2sim.optim.spec_loop.answers check PATH`, due Fri 4 Dec, 08:00. Held before its first edit: `RULES.md`, section 4, names no file of it for a helper (the request at the top). This session writes the command and its tests outside the repository meanwhile; no file of the repository is changed for it.
+- Amendments 21, 21A, 21B, 22, 23, 24, 25 and 26: read at the head of `sprint/dec7` as each came (`cbbfdaa`, `987666a`, `ea83504`, `5a671df`, `10beff7` (the head that held 24, which `d28e8b4` wrote), `17245ba`, then `aa07184` (the head that held 26, which `daa0637` wrote)).
 - Timer (Haochen's message of about 02:35 UTC, item 2): at minutes 13 and 43 of each hour, for as long as this session runs, and at each step boundary: `git fetch`, then the end of `AMENDMENTS.md` on `origin/sprint/dec7`.
 - Tests: no pytest on machine B while any file `logs\notes_B\HYSYS_IN_USE_*.md` exists (B-S1's rule 9, since its message of 2 Dec, 23:25 UTC: amendment 22, 22.7, item 1, applied to machine B). A commit made while a marker stands stays local; its tests run once the marker is gone, and then it is pushed. None stood at any pytest run of row 24.2-8 (03:07 to 03:12 UTC).
-- Next action: none. Item 8 is done. A new task starts only when B-S1 gives one, and B-S1 has none for this session now (its message of about 03:14 UTC). The timer goes on.
-- Waits on: nobody. The advising session's word on test (ii)'s stop changes this session's next action only if it rules (b).
+- Next action: task 26.8-7. Write the command and its tests outside the repository. Once `RULES.md`, section 4, names the files (or B-S1 says it applies the patch), write the failing tests first and note the time, then the command, then the checks, a commit by path and a message to B-S1. The timer goes on.
+- Waits on: the entry of task 26.8-7's files in `RULES.md`, section 4 (the request at the top), or B-S1's answer to the question in section "Questions for B-S1".
 
 ## Fact 3: what the fold's trace asks of a unit on the way (amendment 24, 24.2)
 
@@ -161,6 +171,30 @@ A mixer with a second inlet on the way is therefore no way at all. On the stand-
     3. A-S1's R50 test and its `FOLD_WAY` change are pushed for night build 4, at about 04:10.
     4. P-S1's request on `stage.py`, line 1193, is B-S1's (done in `434d5e0`).
     5. Night build 3 is `efd0b15`.
+- **B-S1's message of 3 Dec, about 04:00 UTC** (item 7 of amendment 26, 26.8): received. Item 7 is this session's task (26.8-7).
+  - The command, for example `python -m sketch2sim.optim.spec_loop.answers check PATH`:
+    - it calls `load_answers` with the path alone;
+    - it ends with exit 0 when the sheet loads and with one fixed other code when it does not;
+    - it prints one JSON line for each problem, with the problem's `code` and its `where` only, never a value of the sheet.
+  - A failing test first: a sheet with `basis` on a temperature fails, and the output holds no value. Pushed by Fri 4 Dec, 08:00.
+  - B-S1 added:
+    - The loader's problems are pairs of a code and a text, and some texts carry values of the sheet (`answers.py`, line 221). So the command never prints a text. What the loader's callers get now (`raise_problems`, `ERRORS`, the pairs) does not change.
+    - A missing file or a file that is not JSON also ends with the fixed code, with a code and a where that carry no value. The docstring states the choice.
+    - C-R calls the command at stage `checks` (26.8, item 8) and lists "format (loader): <code>, <where>". So the module's docstring states the line's exact keys and the exit code.
+    - The files: `answers.py`, and the tests in `test_spec_loop_answers.py` or a new test file of this session's. B-S1 edits `stage.py`, `case.py`, `proposals.py`, `values_agent.py`, `free_rounds.py`, `__main__.py`, `defaults.csv`, their tests and `B-S1.md`. The third session edits `d0_driver.py` and its tests.
+    - The tests: failing first, with the time written down. One test puts distinctive values in the sheet and asserts that none of them appears in stdout or stderr. One runs the command as a subprocess (`python -m ...`), as C-R calls it.
+    - The rules: the light gate before every pytest, the selection green before the commit, `ruff format` and `ruff check`, P-S1's token check on the added lines, a commit by path, no HYSYS and no model call.
+    - When pushed, a message to B-S1 with the commit, the command line, the exit code, the output's keys and the test names.
+  - `RULES.md`, section 4, names no file of this task for a helper. This session asked B-S1 by message at about 04:00 UTC and holds the task before its first edit (the request at the top; section "Questions for B-S1").
+- **Amendment 26** (the night of 3 Dec, third part; written by the advising session at about 03:50, `daa0637` of `sprint/dec7`; read at `aa07184`, the head of `sprint/dec7`, at about 04:00 UTC, after `git fetch`): received. For this session:
+  - 26.7 answers this session's request of 03:13 UTC (24.2, item 8 (ii)), which B-S1 carried as its request 5: way (a).
+    - No code of B-S1 or of A-S1 changes, and test (ii) of row 24.2-8 stays as written (item 5).
+    - 24.2, item 8 (ii), reads from now on: "the same with a second inlet on the mixer is not folded and, where the column has another feed, ends at the stop `two_column_feeds`".
+    - Way (b) is not built before the tag. If it ever is, the test of the way must also ask one inlet and one outlet of each unit, `record_check.py` changes in the same build, and stand-in tests come first (item 6).
+    - Item 7, one more sentence in the question of `two_column_feeds`, is B-S1's text change. B-S1 gave it to the third session with 26.6 (`d0_driver.py`).
+  - 26.8, item 7: the command that checks an answer sheet. B-S1 gave it to this session (the entry above). Item 8 is C-R's: it calls the command at stage `checks` and lists its problems as "format (loader): <code>, <where>", pushed by Fri 4 Dec, 10:00. If B-S1's command is late, C-R's own child imports the loader and prints the codes only.
+  - 26.10, item 1: 26.7 and 26.8 are rulings under Haochen's night word, each his to keep or take back (section "For Haochen").
+  - Not for this session: 26.1 (the advising session's corrections; its item 2 is 26.7's), 26.2 to 26.6, 26.9, 26.10, items 2 to 5, and 26.11.
 
 ## Budgets and caps (amendment 21, 21.3, point 1)
 
