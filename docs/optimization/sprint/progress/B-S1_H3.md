@@ -118,6 +118,9 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 46** (`2693a89` of `sprint/dec7`, committed at 17:25:20 UTC). This session read it at 17:52 UTC on its timer, after `git fetch`. The 4358 lines before it are the same as in this session's copy of the file at `efe7088`, and `RULES.md` is unchanged.
+  - No item names this session. It is not the word for the reruns; that comes with the next amendment.
+  - 46.3, by Haochen's word: B-S1 makes the feed's id in `feed_materials` safe for any stream label (lower case, every other character turned to `_`, a named stop when two feeds share an id), tests first, held until the line that the build of Thu 20:00 is made and pushed by Fri 4 Dec, 10:00. None of this session's test files (H3, H6's patch, H8, H8b, H9) asserts a feed's id or `feed_materials`; their `feed_` words are `feed_stage` and `feed_z`. So the change touches none of them.
 - **Amendment 45** (`efe7088` of `sprint/dec7`, committed at 16:29:29 UTC). This session read it at 16:50 UTC on its timer, after `git fetch`. The 4249 lines before it are the same as in this session's copy of the file at `f3e67bc`.
   - Haochen wrote again at about 15:46, so the night word of amendment 24 has ended: the advising session proposes and Haochen decides, as before the night. The rulings of amendments 24 to 44 stand until he takes one back.
   - `RULES.md` changed in one line (blob `66dc4f8`, compared with this session's copy of blob `d05ce44`): section 6 gains an exception, by Haochen's word of about 15:52, under which B-S1 commits byte copies of five files of its NG1 (a) rerun's folder beside its note (45.4, item 5). It gives this session nothing to do.
