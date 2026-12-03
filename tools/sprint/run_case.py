@@ -17,8 +17,9 @@ this order:
   checks   freeze_check.txt and answer_check.txt, with the workbook's own check
            (python -m sketch2sim.optim.settings check WORKBOOK), then B-S1's loader on
            the answer sheet (python -m sketch2sim.optim.spec_loop.answers check ANSWERS;
-           amendment 26, 26.8) with what is left of the stage's deadline; a failed
-           check starts no stage
+           amendment 26, 26.8) with what is left of the stage's deadline, once the
+           module, asked with check --help, has shown that command (amendment 31,
+           31.3, item 3); a failed check starts no stage
   fork     python -m sketch2sim.optim.spec_loop ... --stage fork [--account LABEL]; with
            --fork-from the folder is copied into <run folder>/fork/ instead (status line
            "copied")
@@ -478,6 +479,13 @@ check PATH`` loads the sheet with B-S1's loader and the path alone; exit 0 when 
 LOADER_REFUSED when it does not, with one JSON line {"code", "where"} per problem on its
 output and never a value of the sheet. Any other end is a failed check of its own."""
 LOADER_LABEL = "format (loader)"
+LOADER_ASK = ("check", "--help")
+"""Amendment 31, 31.3, item 3: before the check, stage checks asks the module for the
+command (``python -m LOADER_MODULE check --help``). The check runs, and its exit 0 counts
+as "the sheet loads", only when the ask ended with exit 0 and printed argparse's usage
+line naming ``check`` (:func:`check_command_shown`; B-S1's eb83f5d). A tree whose module
+holds B-S1's loader and not its command (a build before eb83f5d) ends both with exit 0 and
+prints nothing, so a check's exit 0 alone does not show that it ran."""
 SETTINGS_EXITS = {2: "workbook_refused", 3: "blank_rows", 4: "run_folder"}
 EXIT_NAMES = {
     "checks": SETTINGS_EXITS,
@@ -493,6 +501,7 @@ EXIT_NAMES = {
 CHILD_MODULE = {
     "checks": "sketch2sim/optim/settings/__main__.py",
     "loader": "sketch2sim/optim/spec_loop/answers.py",
+    "loader_ask": "sketch2sim/optim/spec_loop/answers.py",
     "fork": "sketch2sim/optim/spec_loop/__main__.py",
     "basis": "sketch2sim/optim/agents/basis_agent.py",
     "d0": "sketch2sim/optim/spec_loop/__main__.py",
@@ -1956,6 +1965,8 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
         return [python, "-m", "sketch2sim.optim.settings", "check", str(args.workbook)]
     if child == "loader":
         return [python, "-m", LOADER_MODULE, "check", str(args.answers)]
+    if child == "loader_ask":
+        return [python, "-m", LOADER_MODULE, *LOADER_ASK]
     if child in ("fork", "d0", "loop"):
         command = [
             python, "-m", "sketch2sim.optim.spec_loop",
@@ -2424,9 +2435,11 @@ class Chain:
 
     def loader(self, deadline_s: float) -> tuple[bool, int | None, list[str]]:
         """Stage checks' second child (amendment 26, 26.8): B-S1's loader on the answer
-        sheet, with what is left of the deadline of checks. Whether the sheet loads, the
-        child's exit code (None when it did not start) and the problems for
-        answer_check.txt."""
+        sheet, with what is left of the deadline of checks. The module is first asked for
+        the command (LOADER_ASK; amendment 31, 31.3, item 3): the check runs, and its exit 0
+        counts, only when that answer showed it. Whether the sheet loads, the check's exit
+        code (None when it did not start) and the problems for answer_check.txt. One entry
+        "loader" of USE_FILE runs from the ask's start to the check's end."""
         cap_s = self.limits.get("checks", (STAGE_CAP_MIN["checks"] * 60.0, 0.0))[0]
         given_s = max(deadline_s, 0.0)
         self.limits["loader"] = (cap_s, given_s)
@@ -2434,12 +2447,24 @@ class Chain:
         if given_s <= 0:
             self.log("child_not_started", {"stage": "loader", "reason": "no time left"})
             return False, None, [f"{LOADER_LABEL}: not run, no time was left of the deadline of checks"]
+        began = time.monotonic()
         try:
-            result = self.child("loader", given_s, False)
+            ask = self.child("loader_ask", given_s, False)
         except ChainError as error:
+            self.log("child_not_started", {"stage": "loader_ask", "reason": str(error)})
+            return False, None, [f"{LOADER_LABEL}: not run ({error})"]
+        shown = not ask.timed_out and ask.exit_code == 0 and check_command_shown(ask.stdout_tail)
+        self.log("loader_ask", {"exit_code": ask.exit_code, "timed_out": ask.timed_out, "command_shown": shown})
+        if not shown:
+            self.later_uses.append(use_entry("loader", ask.started, ask.ended, cap_s, given_s))
+            return False, None, [loader_ask_problem(ask)]
+        try:
+            result = self.child("loader", given_s - (time.monotonic() - began), False)
+        except ChainError as error:
+            self.later_uses.append(use_entry("loader", ask.started, ask.ended, cap_s, given_s))
             self.log("child_not_started", {"stage": "loader", "reason": str(error)})
             return False, None, [f"{LOADER_LABEL}: not run ({error})"]
-        self.later_use("loader", result)
+        self.later_uses.append(use_entry("loader", ask.started, result.ended, cap_s, given_s))
         loads, lines = loader_outcome(result, self.folder / "stage_loader.out.txt")
         return loads, result.exit_code, lines
 
@@ -2627,6 +2652,28 @@ def chain_error_location(error: BaseException) -> str:
     return f"{_relative(frames[-1].filename)}:{frames[-1].lineno}" if frames else RUN_CASE
 
 
+def check_command_shown(text: str) -> bool:
+    """Whether a module's answer to ``check --help`` shows the command check (amendment 31,
+    31.3, item 3): a line that begins with argparse's "usage:" and names ``check`` as a
+    word."""
+    return any(
+        line.strip().lower().startswith("usage:") and re.search(r"\bcheck\b", line) is not None
+        for line in text.splitlines()
+    )
+
+
+def loader_ask_problem(ask: ChildResult) -> str:
+    """The problem for answer_check.txt when the ask did not show the command check; the
+    child's error output is not copied."""
+    if ask.timed_out:
+        how = "no answer within the deadline of checks"
+    elif ask.exit_code != 0:
+        how = f"exit {ask.exit_code}"
+    else:
+        how = "exit 0, no usage line naming check"
+    return f"{LOADER_LABEL}: not run, the module shows no command check (asked with check --help: {how})"
+
+
 def loader_problems(path: Path) -> list[tuple[str, str]]:
     """The problems that B-S1's loader printed: each line of its output that is a JSON
     object with a text "code" and a text "where", those two only (never another key, so
@@ -2665,7 +2712,8 @@ def loader_outcome(result: ChildResult, out_path: Path) -> tuple[bool, list[str]
 def run_checks(args: argparse.Namespace, chain: Chain, hooks: Hooks | None) -> tuple[bool, Mapping[str, Any]]:
     """Stage checks: freeze_check.txt and answer_check.txt; returns whether both passed,
     and the source sheet. Its children: the workbook's check, then B-S1's loader on the
-    answer sheet with what is left of the stage's deadline (amendment 26, 26.8)."""
+    answer sheet with what is left of the stage's deadline (amendment 26, 26.8), after
+    the module has shown the command (amendment 31, 31.3, item 3)."""
     folder = args.run_folder
     frozen_ok, freeze_lines = freeze_check(args, hooks)
     write_text(folder / "freeze_check.txt", "\n".join(freeze_lines) + "\n")

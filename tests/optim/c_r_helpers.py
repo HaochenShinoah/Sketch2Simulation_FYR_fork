@@ -220,6 +220,17 @@ def standard(child: str, folder: Path, argv: list[str], plan: dict[str, Any]) ->
         _dump(folder / "audit" / "open_book_audit.json", {"format": "made-up", "hits": 0})
 
 
+LOADER_USAGE = (
+    "usage: python -m sketch2sim.optim.spec_loop.answers check [-h] PATH\n"
+    "\n"
+    "positional arguments:\n"
+    "  PATH        the answer sheet, a JSON file\n"
+)
+"""What B-S1's command (eb83f5d) prints to ``check --help``: argparse's usage of the
+command ``check``. The stand-in of the chain's ask (amendment 31, 31.3, item 3) prints it
+unless the plan gives the child its own ``stdout`` (an empty one prints nothing)."""
+
+
 def child(name: str, plan_path: Path, argv: list[str]) -> int:
     plan = json.loads(Path(plan_path).read_text(encoding="utf-8"))
     folder = Path(plan["run_folder"])
@@ -248,8 +259,9 @@ def child(name: str, plan_path: Path, argv: list[str]) -> int:
     if step.get("stderr"):
         sys.stderr.write(step["stderr"])
         sys.stderr.flush()
-    if step.get("stdout"):
-        sys.stdout.write(step["stdout"])
+    out = step.get("stdout", LOADER_USAGE if name == "loader_ask" else "")
+    if out:
+        sys.stdout.write(out)
         sys.stdout.flush()
     return code
 
