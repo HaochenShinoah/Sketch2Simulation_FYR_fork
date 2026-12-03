@@ -38,6 +38,25 @@
 - A-S1's count agrees with C-R's at every n from 6 to 9, every variable kept. Before the backbone come 43, 49, 55 and 61 rows. The backbone gets 37, 31, 25 and 19 of its 75 calls, in runs of 15 + 15 + 7, 15 + 15 + 1, 15 + 10 and 15 + 4. `densify` gets no row at any n and k: 1 + 4(n + 1) + 2(k + 1) + 75 is above 80 for every n and k from 1, unless a backbone run ends before its calls. A backbone run takes a model-based step only above 2k + 1 calls: two in each whole run at k = 6, none from k = 7.
 - It differs from C-R's count nowhere. One case beside C-R's: at n = 9 with k = 6 kept, 55 rows come before the backbone, and its whole first run takes two model-based steps. That fits C-R's rule, which counts by k.
 
+## The bound's summary line (amendment 47, 47.2, items 4 and 5; 49.5, item 5): BUILT LOCALLY, NOT RUN, NOT PUSHED (3 Dec, 20:06 to 20:12 by the clock)
+
+- A-S2's request: one line in the run's summary beside `sizing_failed`. Ruled for the build of Fri 12:00, on top of A-S2's pushed bound, tests first, pushed by Fri 10:00; A-S3 reads it.
+- The local branch `sprint/a-s1-bound-local`, over 7325bca:
+  - 91e6a93, the tests (written first), in `tests/optim/test_run_search.py`:
+    - `test_the_summary_holds_e1s_record_of_the_plausibility_bound`, engine and random arms. One point of twelve with 1000 times the energy fails as `implausible_energy`. The summary's `energy_bound` equals `e1.energy_bound_record` of the ledger's rows and the base case: the bound on, one failed search row with its eval id, the base row's eval id. `sizing_failed` stays 0.
+    - `test_the_summary_says_when_the_plausibility_bound_was_off`: a base row with no energy use. The record says the bound was off and why, and no row fails by it.
+    - The stand-in engine takes an additive `energy_scale` per call (default 1.0; no other test changes).
+    - Both tests skip on a tree without A-S2's `energy_bound_record`, as the tests of A-S2's E1 marking do.
+  - ab76395, the line: `"energy_bound": e1.energy_bound_record(rows, base_case_id),` in the summary's dict, beside `sizing_failed`.
+    - `rows` are the ledger's rows as the paper records read them. `engine_view` changes only an unsized row whose stage 1 passed, never a row that E1 failed with `implausible_energy`, and it keeps every row's metrics.
+    - `base_case_id` is the run's own, set before the search.
+- THE DEPENDENCY: the line calls A-S2's function in `evaluator.py`. On a tree without A-S2's bound the launcher's summary fails, so every run would fail at its end. So it enters a build only together with A-S2's bound: A-S1 pushes it only after A-S2's bound is on A-S2's remote branch. At 20:04 it was not: `origin/sprint/a-s2-screening-capex` ac31d29 holds version "3" and no `energy_bound_record`.
+- THE RUN, in the next window without a marker (after the smoke, on the advising session's word, or a window on Friday morning), on exports in the manner of rounds 1 to 2:
+  - (1) a build that holds A-S2's pushed bound (or d9b1d79 with A-S2's pushed files laid over), with 91e6a93's test file: the three new nodes fail on the missing key;
+  - (2) the same tree with ab76395's launcher: the three pass;
+  - (3) then each file that loads the launcher, alone, and A-S2's `test_screening_engine.py`, whose launcher tests run only on such a tree.
+- Then the push by Fri 10:00 and one line to the advising session. The report lines (47.3, item 7) are a proposal, not needed for Fri 12:00.
+
 ## The held code is PUSHED: proposal 1, the two guards and proposal 2, 16 commits (3 Dec, 20:03:07 by the clock; the advising session's line of about 20:02 that the build of Thu 20:00 is made, d9b1d79, amendment 49)
 
 - Cherry-picked in their order from the local branch `sprint/a-s1-p2-local` (4340473..bf3cfee) onto this branch at cc82b3c, from 20:02:39. Every pick applied cleanly: since 4340473 this branch had changed none of the 12 files, only notes.
