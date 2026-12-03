@@ -25,15 +25,28 @@ overhead vapour leaves by: ``integrated_via`` of its overhead outlet).
   condenser's pressure answered at part ``condenser``, each plus the condenser's drop:
   the one answered at part ``condenser``, else its DEFAULT row (``CONDENSER-DP``), kept
   as a derived entry with both ids;
+- where the top pressure is answered (as above) and the reflux drum's pressure or the
+  condenser's (part ``condenser``) is answered too, the condenser's drop: the top minus
+  the other, a derived entry that names both ids (amendment 26, 26.4, item 5). Zero is
+  a value; below zero is the named stop ``negative_condenser_drop``. An answered drop,
+  or both the drum's and the condenser's pressure, must agree by the same relation
+  within the row ``CONDENSER-P-TOL``, else the named stop ``answers_disagree``; the
+  answer held against another and found to agree is listed in ``unmapped`` with why.
+  So ``CONDENSER-DP`` acts beside an answered top only where no pressure after the
+  condenser is answered;
 - the column's bottom pressure: the one answered at part ``bottom``, else its top
   pressure plus an answered column pressure drop (a derived entry);
-- a partial condenser's temperature from the reflux drum's temperature;
+- a partial condenser's temperature from the reflux drum's temperature, or from one
+  answered on the column at part ``condenser`` (26.4, item 6); both answered must be
+  equal (the format gives both in C), else ``answers_disagree``. A pressure at part
+  ``reboiler`` stays unmapped (``STRUCTURE.md`` section 11, limit 21);
 - an exchanger's drop from the answered pressures before and after it, a flash drum's
   from its answered pressure and the known pressure of its feed (:func:`derive_drops`).
 
 What D0 takes (stage count, feed stage, condenser type, package, components) fills no
 slot. An answer that fills no slot of the case and enters no derivation is listed in
-:attr:`SlotAnswers.unmapped`, never dropped silently.
+:attr:`SlotAnswers.unmapped`, never dropped silently. A stop of the mapping is a
+:class:`SlotStop`, raised before HYSYS.
 """
 
 from __future__ import annotations
@@ -44,7 +57,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .answers import AnswerSheet
-from .d0_driver import ForkBuild, condenser_type, match_stream, match_unit
+from .d0_driver import (
+    D0DriverStop,
+    ForkBuild,
+    condenser_type,
+    match_stream,
+    match_unit,
+)
 from .status import CasePlan, UnitPlan
 from .values_agent import UnitObjects
 
@@ -67,6 +86,28 @@ D0_QUANTITIES = frozenset(
 )
 """What D0 takes from the sheet; it fills no slot of the loop."""
 PRESSURE_TO_KPA = {"kPa": 1.0, "bar": 100.0, "MPa": 1000.0}
+ZERO_KPA = 1e-9
+"""A difference of two pressures this small is zero: the noise of a unit's conversion."""
+
+
+class SlotStop(D0DriverStop):
+    """A named stop of the sheet's mapping to slots (amendment 26, 26.4): a condenser's
+    drop below zero (``negative_condenser_drop``), or answers that disagree by a relation
+    (``answers_disagree``). Raised before HYSYS; its questions name the answers' ids, and
+    the stage writes them to ``questions.json`` as it does every stop of ``d0_driver``'s
+    kind."""
+
+    def __init__(
+        self, code: str, message: str, questions: Sequence[Mapping[str, Any]] = ()
+    ):
+        super().__init__(message, questions)
+        self.code = code
+
+
+def ids_of(ident: str) -> set[str]:
+    """The answers' ids that an entry's id names: the id itself and, for a derived entry,
+    each id it joins by ``+`` or ``-`` (``a19+CONDENSER-DP``, ``a91-a19``)."""
+    return {ident, *re.split(r"[+-](?=[A-Za-z])", ident)}
 
 
 @dataclass
@@ -336,6 +377,7 @@ def answers_by_slot(
     *,
     slot_ids: set[str] | None = None,
     condenser_drop: tuple[str, float] = ("CONDENSER-DP", 0.0),
+    condenser_tolerance: tuple[str, float] = ("CONDENSER-P-TOL", 1.0),
     vessel_default: str = "VESSEL-DP",
     to_kpa_abs: ToKpaAbs | None = None,
 ) -> SlotAnswers:
@@ -343,7 +385,9 @@ def answers_by_slot(
     keeps only the slots the case has; ``condenser_drop`` is the DEFAULT row's id and
     value in kPa, used when the sheet answers no condenser drop. A gauge pressure is first made absolute by ``to_kpa_abs``
     (``case_basis.to_kpa_abs``); one left gauge is listed in ``unmapped`` with why, and
-    neither fills a slot nor enters a derivation."""
+    neither fills a slot nor enters a derivation. ``condenser_tolerance`` is the row
+    ``CONDENSER-P-TOL``'s id and value in kPa (:func:`relate_condenser`). A condenser's
+    drop below zero, or answers that disagree, raise :class:`SlotStop`."""
     out = SlotAnswers()
     converted, left = absolute_pressures(sheet, to_kpa_abs)
     out.converted = {k: dict(v) for k, v in converted.items()}
@@ -367,6 +411,11 @@ def answers_by_slot(
     # R25: the column's values by part (top, bottom, condenser; the condenser's drop)
     by_part: dict[str, dict] = {}
     condenser_dp: dict | None = None
+    # 26.4, item 6: a partial condenser's temperature, the drum's and the one at part
+    # condenser; and the answers held against another that agree, with why
+    drum_t: dict | None = None
+    condenser_t: dict | None = None
+    agreed: dict[str, str] = {}
     used: set[str] = set()
     for _, entry in sheet.entries():
         quantity, loc = entry.get("quantity"), entry.get("location") or {}
@@ -400,7 +449,7 @@ def answers_by_slot(
             if quantity == "pressure":
                 drum_pressure = dict(entry)
             elif quantity == "temperature" and case.partial and column:
-                by_slot[f"{column}:condenser_temperature"] = dict(entry)
+                drum_t = dict(entry)  # its slot below, beside one at part condenser
             continue
         unit = (
             match_unit(build, label) if loc.get("kind") in ("unit", "column") else None
@@ -410,6 +459,9 @@ def answers_by_slot(
         part = (
             loc.get("part") if loc.get("kind") == "column" and unit == column else None
         )
+        if quantity == "temperature" and part == "condenser" and case.partial:
+            condenser_t = dict(entry)  # 26.4, item 6: its slot below
+            continue
         if quantity == "pressure" and part in ("top", "bottom", "condenser"):
             by_part[part] = dict(entry)  # R25: used below, after the overhead stream
             continue
@@ -433,6 +485,54 @@ def answers_by_slot(
         by_slot[f"{column}:final_purity"] = dict(purity)
     if top is None and column and "top" in by_part:
         top = by_slot[f"{column}:top_pressure"] = by_part["top"]
+    if top is not None and column:
+        # 26.4, item 5: the pressures after the condenser beside an answered top
+        relate_condenser(
+            column,
+            top,
+            [
+                (vessel, what)
+                for vessel, what in (
+                    (drum_pressure, f"the reflux drum {case.drum}"),
+                    (by_part.get("condenser"), f"the condenser of {column}"),
+                )
+                if vessel is not None and _kpa(vessel) is not None
+            ],
+            condenser_dp,
+            condenser_tolerance,
+            by_slot,
+            derived,
+            agreed,
+        )
+    temperatures = [t for t in (drum_t, condenser_t) if t is not None]
+    if column and temperatures:  # 26.4, item 6: the drum's first
+        held = by_slot[f"{column}:condenser_temperature"] = temperatures[0]
+        for other in temperatures[1:]:
+            pair = [str(held["id"]), str(other["id"])]
+            if (other.get("unit"), float(other["value"])) != (
+                held.get("unit"),
+                float(held["value"]),
+            ):
+                raise SlotStop(
+                    "answers_disagree",
+                    f"the answers {pair[0]} and {pair[1]} give the partial condenser of"
+                    f" {column} two temperatures ({held['value']} {held.get('unit')} and"
+                    f" {other['value']} {other.get('unit')})",
+                    [
+                        {
+                            "id": f"q_condenser_temperature_{column}",
+                            "about": column,
+                            "asked": f"the answers {pair[0]} and {pair[1]} give the"
+                            f" partial condenser of {column} two temperatures: which"
+                            " holds?",
+                            "answers": pair,
+                        }
+                    ],
+                )
+            agreed[pair[1]] = (
+                f"the partial condenser's temperature, held against {pair[0]}, which"
+                " fills the slot: they agree"
+            )
     if top is None and column:
         # the reflux drum's pressure, else the condenser's given on the column, plus the
         # condenser's drop: the one answered at part condenser, else its DEFAULT row
@@ -478,9 +578,9 @@ def answers_by_slot(
             if entry.get("derived"):
                 derived.pop(entry["id"], None)
     for entry in by_slot.values():
-        used.update(re.split(r"[+-](?=[A-Za-z])", str(entry.get("id", ""))))
+        used.update(ids_of(str(entry.get("id", ""))))
     for ident in derived:
-        used.update(re.split(r"[+-](?=[A-Za-z])", ident))
+        used.update(ids_of(ident))
     for _, entry in sheet.entries():
         ident = entry.get("id")
         if ident and ident not in used:
@@ -491,11 +591,105 @@ def answers_by_slot(
                     "location": str(entry.get("location")),
                     "reason": gauge_left.get(
                         str(ident),
-                        "fills no slot of the case and enters no derivation",
+                        agreed.get(
+                            str(ident),
+                            "fills no slot of the case and enters no derivation",
+                        ),
                     ),
                 }
             )
     return out
+
+
+def relate_condenser(
+    column: str,
+    top: Mapping[str, Any],
+    vessels: Sequence[tuple[Mapping[str, Any], str]],
+    answered_dp: Mapping[str, Any] | None,
+    tolerance: tuple[str, float],
+    by_slot: dict[str, dict],
+    derived: dict[str, dict],
+    agreed: dict[str, str],
+) -> None:
+    """Amendment 26, 26.4, item 5: a column's answered top pressure beside the answered
+    pressures after its condenser (``vessels``: the reflux drum's, then the condenser's
+    at part ``condenser``, each with its words). Each gives the condenser's drop, the top
+    minus it: zero is a value, and below zero is the named stop
+    ``negative_condenser_drop``, whose question names both ids. The drop answered at part
+    ``condenser`` (``answered_dp``) keeps its slot; else the first difference fills it, a
+    derived entry ``<top id>-<other id>``. Every other difference must agree with the one
+    in the slot within ``tolerance`` (the row ``CONDENSER-P-TOL``: its id and its kPa),
+    else the named stop ``answers_disagree`` names the ids; an answer that agrees is noted
+    in ``agreed`` with why, for :attr:`SlotAnswers.unmapped`."""
+    top_kpa = _kpa(top)
+    if top_kpa is None or not vessels:
+        return
+    tol_id, tol_kpa = tolerance
+    top_id = str(top["id"])
+    drops: list[tuple[str, str, float]] = []
+    for vessel, what in vessels:
+        ident, vessel_kpa = str(vessel["id"]), float(_kpa(vessel) or 0.0)
+        drop = top_kpa - vessel_kpa
+        if abs(drop) <= ZERO_KPA:
+            drop = 0.0
+        if drop < 0.0:
+            raise SlotStop(
+                "negative_condenser_drop",
+                f"the top pressure of {column} ({top_id}, {top_kpa:g} kPa) is below the"
+                f" pressure of {what} ({ident}, {vessel_kpa:g} kPa): the condenser's"
+                " drop, the top minus the other, would be below zero",
+                [
+                    {
+                        "id": f"q_condenser_drop_{column}",
+                        "about": column,
+                        "asked": f"the answers {top_id} (the top of {column}) and"
+                        f" {ident} ({what}) give the condenser a drop below zero: which"
+                        " of the two holds?",
+                        "answers": [top_id, ident],
+                    }
+                ],
+            )
+        drops.append((ident, what, drop))
+    held_kpa = _kpa(answered_dp) if answered_dp is not None else None
+    if answered_dp is not None and held_kpa is not None:
+        held_id = str(answered_dp["id"])
+        held_ids, rest = [held_id], drops
+    else:
+        ident, what, held_kpa = drops[0]
+        held_id = f"{top_id}-{ident}"
+        derived[held_id] = _derived(
+            held_id,
+            "pressure_drop",
+            column,
+            held_kpa,
+            f"{top_id} (the top of {column}) minus {ident} ({what})",
+        )
+        by_slot[f"{column}:condenser_pressure_drop"] = derived[held_id]
+        held_ids, rest = [ident], drops[1:]
+    for ident, what, drop in rest:
+        if abs(drop - held_kpa) > tol_kpa:
+            named = list(dict.fromkeys([top_id, *held_ids, ident]))
+            raise SlotStop(
+                "answers_disagree",
+                f"the answers {', '.join(named)} of {column} do not agree by top"
+                " pressure = the pressure after the condenser + the condenser's drop"
+                f" within {tol_id} ({tol_kpa:g} kPa): {held_id} gives the drop"
+                f" {held_kpa:g} kPa, {top_id} and {ident} give {drop:g} kPa",
+                [
+                    {
+                        "id": f"q_condenser_pressures_{column}",
+                        "about": column,
+                        "asked": f"the answers {', '.join(named)} give the condenser of"
+                        f" {column} two pressure drops: which of them hold?",
+                        "answers": named,
+                    }
+                ],
+            )
+        agreed[ident] = (
+            f"the pressure of {what}, held against {held_id} by top pressure = the"
+            " pressure after the condenser + the condenser's drop: they agree within"
+            f" {tol_id} ({tol_kpa:g} kPa), and {held_id} fills the condenser's drop"
+        )
 
 
 def derive_drops(

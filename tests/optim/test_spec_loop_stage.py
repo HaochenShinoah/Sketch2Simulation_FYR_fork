@@ -307,6 +307,7 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
         "free_rounds",
         "book",
         "inputs",
+        "answers_unused",  # amendment 26, 26.4, item 7
     }
     # the reader's call and the builder's (review 4, item 7)
     assert result["call_ids"] == ["reader-1", "A1-2"] and result["calls_used"] == 2
@@ -1290,6 +1291,8 @@ def test_a_deadline_ends_the_stage_unsolved(
     assert _loop_end(chain)["last_part"] == part
     assert result["call_ids"] == calls and result["calls_used"] == len(calls)
     assert result["inputs"]["d0"]["sha256"]
+    # amendment 26, 26.4, item 7: the answers that the run does not use, here too
+    assert [u["id"] for u in result["answers_unused"]] == ["a17", "a20", "a22"]
 
 
 def test_without_case_basis_round_0_is_written_and_read_back_then_it_stops(
@@ -2235,3 +2238,60 @@ def test_the_short_order_gives_the_engine_each_rounds_hysys_deadlines(
     }
     # the short order offers the column step, both halves, in each of its parts
     assert deadlines.steps == {"round0": both, "column": both, "open_loop": both}
+
+
+# -- the answers a run does not use (amendment 26, 26.4, items 7 and 8) --------------------
+
+
+def test_with_the_agents_off_each_answer_that_fills_no_slot_is_listed_unused(chain):
+    """26.4, item 7: ``loop_result.json`` gains ``answers_unused``, one ``{"id",
+    "reason"}`` for each answer of the sheet that no slot holds, no derived entry names
+    and no accepted proposal cites. With the agents off the fallback cites only the
+    answers that fill slots, so it lists every answer of ``slots.json``'s ``unmapped``
+    (on the stand-in: three pressures of streams that fill no slot). It stops nothing."""
+    del chain.hooks.loop["run_agent"]
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"]  # the tee stays open, as before
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    slots = json.loads((out / "slots.json").read_text(encoding="utf-8"))
+    assert result["answers_unused"] == [
+        {"id": u["id"], "reason": u["reason"]} for u in slots["unmapped"]
+    ]
+    assert [u["id"] for u in result["answers_unused"]] == ["a17", "a20", "a22"]
+
+
+class Recite(Harness):
+    """The stand-in's A1 cites the answer a17 (a stream's pressure that fills no slot)
+    for the column's top pressure, which it equals (2.5 bar): a value may cite any answer
+    of the sheet that it equals."""
+
+    def __call__(self, **kwargs):
+        if kwargs["agent"] != "reader" and kwargs["schema_name"] != "free_round_action":
+            import dataclasses
+
+            given = kwargs["fallback"]
+
+            def fallback(reason):
+                return [
+                    dataclasses.replace(p, ref="a17")
+                    if p.slot.endswith(":top_pressure")
+                    else p
+                    for p in given(reason)
+                ]
+
+            kwargs = {**kwargs, "fallback": fallback}
+        return super().__call__(**kwargs)
+
+
+def test_with_the_agents_on_an_answer_that_an_accepted_value_cites_is_used(chain):
+    """26.4, item 7, with the agents on: the values agent gets the whole sheet and may
+    cite an answer that fills no slot; once its value is accepted the answer is used."""
+    chain.hooks.loop["run_agent"] = Recite()
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert [u["id"] for u in result["answers_unused"]] == ["a20", "a22"]
+    lines = _jsonl(out / "write_log.jsonl")
+    assert [x["ok"] for x in lines if x["ref"] == "a17"] == [True]

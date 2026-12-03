@@ -118,7 +118,13 @@ from .accept import (
     read_streams,
 )
 from .answers import AnswerSheet
-from .case import CONDENSER_TEMPERATURE, CaseObjects, answers_by_slot, case_from_d0
+from .case import (
+    CONDENSER_TEMPERATURE,
+    CaseObjects,
+    answers_by_slot,
+    case_from_d0,
+    ids_of,
+)
 from .free_rounds import (
     FreeRounds,
     Part,
@@ -263,6 +269,23 @@ class LoopStop(d0_driver.D0DriverStop):
     ):
         super().__init__(message, questions)
         self.code = code
+
+
+def answers_unused(
+    unmapped: Sequence[Mapping[str, Any]], proposals: Sequence[Proposal]
+) -> list[dict[str, str]]:
+    """``loop_result.json``'s ``answers_unused`` (amendment 26, 26.4, item 7): one
+    ``{"id", "reason"}`` for each answer of the sheet that no slot holds and no derived
+    entry names (:attr:`case.SlotAnswers.unmapped`, with its reason) and that no
+    accepted proposal cites (the fill's values and every value the door wrote, by the
+    ids their refs name). It stops nothing: an answer that a run does not use is never
+    silent."""
+    cited = {ident for p in proposals for ident in ids_of(str(p.ref))}
+    return [
+        {"id": str(u["id"]), "reason": str(u["reason"])}
+        for u in unmapped
+        if str(u["id"]) not in cited
+    ]
 
 
 @dataclass
@@ -1750,12 +1773,14 @@ def run_loop_stage(
             if i.slot.name not in LOOP_OWNED
         ]
         dp = defaults["CONDENSER-DP"]
+        tolerance = defaults["CONDENSER-P-TOL"]  # 26.4, item 5
         mapped = answers_by_slot(
             case,
             sheet,
             build,
             slot_ids={i.id for i in instances},
             condenser_drop=(dp.id, float(dp.value or 0.0)),
+            condenser_tolerance=(tolerance.id, float(tolerance.value or 0.0)),
             to_kpa_abs=getattr(case_basis, "to_kpa_abs", None),
         )
         _dump(
@@ -1844,6 +1869,9 @@ def run_loop_stage(
     session = deps.session_factory(log)
     watchdog.session = session
     calls_made: list[str] = []  # this run's harness calls so far
+    # the accepted values: the fill's, and every value the door writes (26.4, item 7)
+    accepted: list[Proposal] = []
+    written: list[Proposal] = []
     looping = False  # the loop handles its own deadlines (STRUCTURE.md 6.4)
     try:
         watchdog.starting = True
@@ -1907,6 +1935,7 @@ def run_loop_stage(
             book=deps.book,
             release_deadline_s=release_s,
         )
+        written = door.written
         image_b64 = base64.b64encode(Path(deps.image).read_bytes()).decode("ascii")
         if deps.run_agent is not None:
             first = fill(
@@ -1938,6 +1967,7 @@ def run_loop_stage(
                 {"source": "fallback", "agents": "off", "questions": first.questions},
             )
         calls_made = list(first.call_ids)
+        accepted.extend(first.proposals)
         label = case.column_label
         # round 0 writes every value but the column's specifications (STRUCTURE.md 6.1);
         # those are the column step's first call (6.2): its condenser temperature and
@@ -2558,6 +2588,7 @@ def run_loop_stage(
             "free_rounds": free.free_rounds,
             "book": deps.book,
             "inputs": stage_inputs(folder, record_path, record, sheet, deps),
+            "answers_unused": answers_unused(mapped.unmapped, [*accepted, *written]),
         }
         # the last part and the checkpoints go to the event log: loop_result.json holds
         # only the fields that STRUCTURE.md 4.6 names (review T9-r, finding 5)
@@ -2674,6 +2705,9 @@ def run_loop_stage(
                 else "off",
                 "book": deps.book,
                 "inputs": stage_inputs(folder, record_path, record, sheet, deps),
+                "answers_unused": answers_unused(
+                    mapped.unmapped, [*accepted, *written]
+                ),
             },
         )
         return "unsolved"

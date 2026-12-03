@@ -233,6 +233,10 @@ def test_without_the_forks_overhead_fields_there_is_no_drum(crop):
 
 
 def test_an_answered_overhead_stream_gives_the_top_pressure(crop):
+    """The overhead stream's answered pressure is the column's top pressure. Beside the
+    reflux drum's answered pressure (2.5 bar) the condenser's drop is then their
+    difference (amendment 26, 26.4, item 5), so the stream is answered above it here; one
+    below it is a named stop (the tests of 26.4 below)."""
     record, build, view, sheet = crop
     data = copy.deepcopy(sheet.data)
     data["values"].append(
@@ -240,7 +244,7 @@ def test_an_answered_overhead_stream_gives_the_top_pressure(crop):
             "id": "a90",
             "quantity": "pressure",
             "location": {"kind": "stream", "label": "S19", "role": "internal"},
-            "value": 2.4,
+            "value": 2.6,
             "unit": "bar",
             "pressure_basis": "absolute",
             "source": "answer",
@@ -249,11 +253,14 @@ def test_an_answered_overhead_stream_gives_the_top_pressure(crop):
     )
     changed = fmt.AnswerSheet(sheet.path, sheet.sha256, data)
     case, instances = _case(crop)
+    column = case.column_label
     mapped = cs.answers_by_slot(
         case, changed, build, slot_ids={i.id for i in instances}
     )
-    assert mapped.by_slot["T-101:top_pressure"]["id"] == "a90"
-    assert mapped.by_slot["T-101:bottom_pressure"]["value"] == pytest.approx(270.0)
+    assert mapped.by_slot[f"{column}:top_pressure"]["id"] == "a90"
+    assert mapped.by_slot[f"{column}:bottom_pressure"]["value"] == pytest.approx(290.0)
+    drop = mapped.by_slot[f"{column}:condenser_pressure_drop"]
+    assert drop["id"] == "a90-a19" and drop["value"] == pytest.approx(10.0)
 
 
 # -- R25: a column's pressure given by its part (REVIEW_C.md's R25; amendment 21A) --------
@@ -372,7 +379,9 @@ def test_r25_a_condenser_pressure_gives_the_top_pressure_through_the_condensers_
 def test_r25_a_top_pressure_answered_wins_over_a_derived_one(crop):
     """R25, the order: an answered top pressure (the overhead stream's, then the column's
     at part ``top``) wins over one derived from the reflux drum's or the condenser's
-    pressure; the answer that fills no slot then is listed in ``unmapped``."""
+    pressure. Since amendment 26 (26.4, item 5) such a pressure beside it gives the
+    condenser's drop, and two of them must agree; the one held against the other is
+    listed in ``unmapped`` with why."""
     record, build, view, sheet = crop
     case, instances = _case(crop)  # with the reflux drum V-104
     ids = {i.id for i in instances}
@@ -381,14 +390,19 @@ def test_r25_a_top_pressure_answered_wins_over_a_derived_one(crop):
         "T-101:top_pressure"
     ) == ("a19+CONDENSER-DP")
     changed = _on_parts(
-        sheet, ("a91", "pressure", "top", 2.6), ("a93", "pressure", "condenser", 2.4)
+        sheet, ("a91", "pressure", "top", 2.6), ("a93", "pressure", "condenser", 2.5)
     )
     mapped = cs.answers_by_slot(case, changed, build, slot_ids=ids)
     got = _ids(mapped)
-    assert got.get("T-101:top_pressure") == "a91"
-    assert got.get("T-101:bottom_pressure") == "a91+a18"
-    assert mapped.by_slot["T-101:bottom_pressure"]["value"] == pytest.approx(290.0)
-    assert {"a19", "a93"} <= {u["id"] for u in mapped.unmapped}
+    column = case.column_label
+    assert got.get(f"{column}:top_pressure") == "a91"
+    assert got.get(f"{column}:bottom_pressure") == "a91+a18"
+    assert mapped.by_slot[f"{column}:bottom_pressure"]["value"] == pytest.approx(290.0)
+    # 26.4, item 5: the drum's pressure a19 beside the answered top gives the condenser's
+    # drop; the condenser's pressure a93, held against it by the same relation, agrees
+    assert got.get(f"{column}:condenser_pressure_drop") == "a91-a19"
+    unmapped = {u["id"]: u["reason"] for u in mapped.unmapped}
+    assert "a19" not in unmapped and "agree" in unmapped["a93"]
 
 
 def test_r25_the_reflux_drums_pressure_goes_through_an_answered_condenser_drop(crop):
@@ -448,3 +462,165 @@ def test_a_gauge_pressure_is_made_absolute_or_listed_with_why(crop):
     assert [u["reason"] for u in left.unmapped if u["id"] == entry["id"]] == [
         "a gauge pressure and no to_kpa_abs"
     ]
+
+
+# -- amendment 26, 26.4: R25's two points (B-S1's request 1) -------------------------------
+
+
+def _with(sheet, column, *entries):
+    """The sheet with made-up answers on the column ``column`` at a part:
+    ``(id, quantity, part, value, unit)``."""
+    data = copy.deepcopy(sheet.data)
+    for ident, quantity, part, value, unit in entries:
+        entry = {
+            "id": ident,
+            "quantity": quantity,
+            "location": {"kind": "column", "label": column, "part": part},
+            "value": value,
+            "unit": unit,
+            "source": "answer",
+            "source_ref": "made_up",
+        }
+        if quantity == "pressure":
+            entry["pressure_basis"] = "absolute"
+        data["values"].append(entry)
+    return fmt.AnswerSheet(sheet.path, sheet.sha256, data)
+
+
+def _unmapped(mapped) -> dict[str, str]:
+    return {u["id"]: u["reason"] for u in mapped.unmapped}
+
+
+def test_a26_the_drop_is_the_answered_top_minus_the_drums_pressure(crop):
+    """26.4, item 5: where a column's top pressure is answered and its reflux drum's
+    pressure is answered too, the condenser's drop is their difference, the top minus the
+    other: a derived entry that names both ids and fills the condenser's drop slot. So
+    the DEFAULT row CONDENSER-DP does not act there (item 8)."""
+    record, build, view, sheet = crop
+    case, instances = _case(crop)  # with the reflux drum (a19, 2.5 bar)
+    column = case.column_label
+    changed = _with(sheet, column, ("a91", "pressure", "top", 2.6, "bar"))
+    mapped = cs.answers_by_slot(
+        case, changed, build, slot_ids={i.id for i in instances}
+    )
+    drop = mapped.by_slot.get(f"{column}:condenser_pressure_drop") or {}
+    assert drop.get("id") == "a91-a19" and drop.get("derived")
+    assert drop.get("value") == pytest.approx(10.0) and drop.get("unit") == "kPa"
+    assert mapped.derived["a91-a19"] == drop
+    assert not {"a91", "a19"} & set(_unmapped(mapped))
+    result = fallback_fill(
+        instances,
+        mapped.by_slot,
+        load_defaults(),
+        composition_order=case.component_order,
+    )
+    (given,) = [
+        p for p in result.proposals if p.slot == f"{column}:condenser_pressure_drop"
+    ]
+    assert given.value == pytest.approx(10.0)
+    assert (given.source, given.ref) == ("answer", "a91-a19")
+
+
+def test_a26_a_zero_difference_is_a_value(crop):
+    """26.4, item 5: a top equal to the condenser's pressure (part ``condenser``) gives
+    the drop 0 kPa, a value like any other."""
+    record, build, view, sheet = crop
+    case, instances = _case(crop, view=_without_drum(crop))
+    column = case.column_label
+    changed = _with(
+        sheet,
+        column,
+        ("a91", "pressure", "top", 2.4, "bar"),
+        ("a93", "pressure", "condenser", 2.4, "bar"),
+    )
+    mapped = cs.answers_by_slot(
+        case, changed, build, slot_ids={i.id for i in instances}
+    )
+    drop = mapped.by_slot.get(f"{column}:condenser_pressure_drop") or {}
+    assert drop.get("id") == "a91-a93" and drop.get("value") == 0.0
+    assert mapped.by_slot[f"{column}:top_pressure"]["id"] == "a91"
+    assert not {"a91", "a93"} & set(_unmapped(mapped))
+
+
+def test_a26_a_negative_difference_is_a_named_stop_that_names_both_ids(crop):
+    """26.4, item 5: a top pressure below the pressure after the condenser is a named
+    stop, before HYSYS, whose question names both answers."""
+    record, build, view, sheet = crop
+    case, instances = _case(crop)  # the drum's a19 at 2.5 bar
+    column = case.column_label
+    changed = _with(sheet, column, ("a91", "pressure", "top", 2.4, "bar"))
+    with pytest.raises(cs.SlotStop) as stop:
+        cs.answers_by_slot(case, changed, build, slot_ids={i.id for i in instances})
+    assert stop.value.code == "negative_condenser_drop"
+    (question,) = stop.value.questions
+    assert question["answers"] == ["a91", "a19"]
+    assert "a91" in question["asked"] and "a19" in question["asked"]
+    assert isinstance(stop.value, drv.D0DriverStop)  # the stage writes its questions
+
+
+def test_a26_answers_that_disagree_by_the_relation_are_a_named_stop(crop):
+    """26.4, item 5: where the condenser's drop is answered as well, or both a
+    condenser's and a drum's pressure, the answers must agree by top = the pressure after
+    the condenser + the condenser's drop, within the row CONDENSER-P-TOL (1 kPa); a
+    disagreement is a named stop that names the ids."""
+    record, build, view, sheet = crop
+    case, instances = _case(crop)  # the drum's a19 at 2.5 bar
+    column = case.column_label
+    ids = {i.id for i in instances}
+    for other, named in (
+        (("a94", "pressure_drop", "condenser", 0.05, "bar"), ["a91", "a19", "a94"]),
+        (("a93", "pressure", "condenser", 2.4, "bar"), ["a91", "a19", "a93"]),
+    ):
+        changed = _with(sheet, column, ("a91", "pressure", "top", 2.6, "bar"), other)
+        with pytest.raises(cs.SlotStop) as stop:
+            cs.answers_by_slot(case, changed, build, slot_ids=ids)
+        assert stop.value.code == "answers_disagree"
+        (question,) = stop.value.questions
+        assert sorted(question["answers"]) == sorted(named)
+    # within the tolerance they agree: the answered drop fills its slot, and the drum's
+    # pressure, held against it, is listed with why
+    changed = _with(
+        sheet,
+        column,
+        ("a91", "pressure", "top", 2.6, "bar"),
+        ("a94", "pressure_drop", "condenser", 0.105, "bar"),
+    )
+    mapped = cs.answers_by_slot(case, changed, build, slot_ids=ids)
+    assert mapped.by_slot[f"{column}:condenser_pressure_drop"]["id"] == "a94"
+    reason = _unmapped(mapped)["a19"]
+    assert "a94" in reason and "agree" in reason and "CONDENSER-P-TOL" in reason
+    row = load_defaults()["CONDENSER-P-TOL"]
+    assert (row.value, row.unit) == (1.0, "kPa") and "26.4" in row.source
+
+
+def test_a26_a_partial_condensers_temperature_at_part_condenser_fills_its_slot(crop):
+    """26.4, item 6: a partial condenser's temperature answered on the column at part
+    ``condenser`` fills the column's condenser temperature, as the reflux drum's does.
+    If both are answered they must agree, else a named stop names both ids; a total
+    condenser's stays unmapped."""
+    import dataclasses
+
+    record, build, view, sheet = crop
+    case, instances = _case(crop, view=_without_drum(crop))
+    column = case.column_label
+    alone = _with(sheet, column, ("a96", "temperature", "condenser", 110, "C"))
+    mapped = cs.answers_by_slot(case, alone, build, slot_ids={i.id for i in instances})
+    assert mapped.by_slot[f"{column}:condenser_temperature"]["id"] == "a96"
+    assert "a96" not in _unmapped(mapped)
+    # beside the drum's temperature a23 (112 C): the same value agrees, another stops
+    case, instances = _case(crop)
+    ids = {i.id for i in instances}
+    same = _with(sheet, column, ("a96", "temperature", "condenser", 112, "C"))
+    mapped = cs.answers_by_slot(case, same, build, slot_ids=ids)
+    assert mapped.by_slot[f"{column}:condenser_temperature"]["id"] == "a23"
+    reason = _unmapped(mapped)["a96"]
+    assert "a23" in reason and "agree" in reason
+    with pytest.raises(cs.SlotStop) as stop:
+        cs.answers_by_slot(case, alone, build, slot_ids=ids)
+    assert stop.value.code == "answers_disagree"
+    assert sorted(stop.value.questions[0]["answers"]) == ["a23", "a96"]
+    # a total condenser: the answer fills no slot, and is listed
+    total = dataclasses.replace(case, partial=False)
+    mapped = cs.answers_by_slot(total, alone, build)
+    assert f"{column}:condenser_temperature" not in mapped.by_slot
+    assert "a96" in _unmapped(mapped)
