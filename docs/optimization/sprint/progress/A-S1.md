@@ -1072,6 +1072,7 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
     - State at about 20:14: A-S2's bound is pushed (a8f367c, 20:04:38). The line is built locally on `sprint/a-s1-bound-local` (91e6a93 the tests, ab76395 the line). Its round `A-S1_bound_round.py` is ready and dry-checked (section "The bound's summary line" at the top).
     - At the smoke's end: ask the advising session for a window (about 20 min, pytest only, no HYSYS). Run the round. If it is green, cherry-pick the two commits onto this branch and push; then one line to the advising session.
 - At 19:37 the smoke's ledger held 51 rows (the advising session's count), so it may end far earlier than estimated.
+- The early build edd73ed (amendment 50) holds the 16 pushed commits. Machine C's entry on it, read from 21:34:53, shows no new failure; nothing is owed for it ("Decisions received").
 
 **RESUME (3 Dec, about 19:05 by the clock; read this first, then the block of about 18:00 just below, which still holds where this one says nothing).**
 
@@ -1484,6 +1485,8 @@ This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress note
   - A new failure in A-S1's files: a fix pushed by 22:05, its commit message saying that it could not run under pytest (the smoke's marker), and one line to the advising session.
   - No new failure: nothing to do and no reply.
 - The build holds A-S2's bound without A-S1's summary line. That line stays due by Fri 10:00 (49.5, item 5). The build of about 22:15 follows as planned.
+- A-S1's static check while the suite ran (after 20:22:33 by the clock, no pytest): A-S1's 12 files in edd73ed equal 58f1232's. The five functions that A-S2's tests take from them (`unsized`, `engine_view`, `unsized_share`, `_default_engine`, `plain_base.balance_only`) equal b8e6c0f's by `ast`, and A-S2's tests ran green on b8e6c0f with its bound laid over. A-S1's test files pin neither the evaluation code version nor a search id. A-S1's code imports neither `completion_exec` (R-S1's 7d0fbec) nor `spec_loop` (B-S1's patches).
+- READ from 21:34:53 by the clock (found by A-S1's waiter at 21:34:47, `origin/sprint/c-suites` at acde8f2): machine C's entry on edd73ed, 20:49:15 to 21:33:39, gives 10437 passed, 123 failed, 6 skipped, 6 errors. Against d9b1d79 there are no new failures, no new errors, none gone and none changed; the 83 more tests all passed. In A-S1's files the only failures are `test_pareto_run.py`'s 17, the same as on d9b1d79 (each a `FileNotFoundError` on a path of 496 characters on machine C). So nothing to do, and no reply, as asked.
 
 **The advising session's line that the build of Thu 20:00 is made (d9b1d79, its freeze check 0; amendment 49, pushed at 20:01 as 0afa794 on `origin/sprint/dec7`; read at about 20:02 by the clock).**
 - A-S1's held code is released: the two guards, proposal 1 and proposal 2, pushed by 22:05.
