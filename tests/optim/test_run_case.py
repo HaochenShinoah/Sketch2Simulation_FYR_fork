@@ -983,6 +983,32 @@ def test_the_drawing_to_the_builder_is_refused_without_the_agents_before_any_sta
     assert "--drawing-to-builder" in setup.argv_of("loop")
 
 
+@pytest.mark.parametrize("extra", [(), ("--stop-after", "fork"), ("--stop-after", "search")])
+def test_agents_on_without_the_live_switch_is_refused_before_any_stage(tmp_path, capsys, extra):
+    """Amendment 27, 27.2, item 5: with --agents on and without --live-llm, every agent call
+    ends in llm_disabled (the chain then gives no child the harness's switch
+    S2S_OPTIM_LIVE_LLM=1), the first part that fails switches back at once, and the run is
+    no run of record (STRUCTURE.md 3.3, step 4). The chain refuses such a command at its free
+    checks, before stage basis; with --fork-from, basis would be the first stage."""
+    setup = Setup(tmp_path)
+    assert setup.main("--agents", "on", *extra) == run_case.EXIT["refused"]
+    assert "refused: --agents on needs --live-llm: without it every agent call ends in llm_disabled" in capsys.readouterr().err
+    assert not setup.run.exists()
+    source = helpers.write_fork_folder(tmp_path / "earlier" / "fork", setup.case["image"])
+    assert setup.main("--agents", "on", "--fork-from", str(source), *extra) == run_case.EXIT["refused"]
+    assert not setup.run.exists()
+
+
+def test_agents_on_with_the_live_switch_reaches_basis_and_every_agent_child(tmp_path):
+    """27.2, item 5: with --agents on --live-llm the chain itself sets the harness's switch
+    for basis, loop and the reviewer, whatever the shell holds (runs_live; Chain.child)."""
+    setup = Setup(tmp_path)
+    assert setup.main("--agents", "on", "--live-llm") == 0
+    assert {c["child"] for c in setup.children() if c["live_env"] == "1"} == {"basis", "loop", "reviewer"}
+    assert all("--live-llm" in setup.argv_of(child) for child in ("basis", "loop", "reviewer"))
+    assert "--agents on needs --live-llm" in (run_case.__doc__ or "")
+
+
 def test_the_account_reaches_the_three_children_of_spec_loop_and_the_command_record(tmp_path):
     """B-S1's answer to request 2: the chain passes --account to the children of spec_loop,
     which write it into the marker and into command.jsonl (RULES.md section 5); the other
