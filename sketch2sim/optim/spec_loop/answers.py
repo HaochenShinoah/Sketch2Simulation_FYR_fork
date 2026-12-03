@@ -22,15 +22,45 @@ other value, or the key on an entry of another quantity, is a :class:`BadBasis`
 machine-readable source sheet. The chain command makes the same checks before
 a run (``answer_check.txt``); this copy lets a development case's sheet be
 checked on the stand-in. Pure functions of the two files: no HYSYS, no model.
+
+The command ``check`` (amendment 26, 26.8, item 7), which stage ``checks`` of the
+chain command runs as a child (26.8, item 8)::
+
+    python -m sketch2sim.optim.spec_loop.answers check PATH
+
+It calls :func:`load_answers` with the path alone and writes nothing to stderr.
+
+- Exit 0: the sheet loads. Nothing is printed.
+- Exit 3 (:data:`CHECK_REFUSED`): the sheet does not load. Each line of stdout is
+  one JSON object, one for each problem, with exactly the keys ``code`` and
+  ``where``, in that order: ``{"code": "basis", "where": "values[1]"}``.
+- Exit 2: a usage error, argparse's own, with its message on stderr.
+
+``code`` is the problem's code, a key of :data:`ERRORS` (``format``, ``unit``,
+``source``, ``comparison_only``, ``basis``, ``location``, ``value``, ``default``),
+or one of the command's own two: ``unreadable`` for a file that cannot be read
+(missing, a folder, no access), and ``internal`` for any other error of the loader.
+``where`` is a place in the loader's own names (:func:`problem_where`): a top-level
+key such as ``format`` or ``values``; ``product.purity``, ``product.stream`` or
+``product.component``; an entry by its list and index, such as ``values[1]``,
+``components[0]``, ``columns[0].stages`` or ``answers_to_questions[2]``; ``sheet``
+for the sheet as a whole; ``file`` for a file that cannot be read (code
+``unreadable``) or is not JSON in UTF-8 (code ``format``); ``loader`` with code
+``internal``. A line holds no value of the sheet, no entry's id, no key that the
+sheet names and no path. The loader's texts can hold them (an entry's value that
+does not fit, its id), so the command prints no text of the loader, no position of
+a JSON error and no traceback.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import math
 import re
-from collections.abc import Collection, Iterator, Mapping
+import sys
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -698,3 +728,79 @@ def load_source(path: Path) -> tuple[Mapping[str, Any], str]:
         raise AnswerFormatError(f"{path}: not a JSON file ({exc})") from exc
     raise_problems(check_source(data))
     return data, hashlib.sha256(raw).hexdigest()
+
+
+CHECK_REFUSED = 3
+"""The exit code of the command ``check`` when the sheet does not load (the module's
+docstring). It is neither 1, an uncaught error of Python, nor 2, argparse's usage error.
+"""
+
+_WHERE = re.compile(
+    r"(?:product\.(?:purity|stream|component)"
+    r"|(?:components|values|answers_to_questions)\[\d+\]"
+    r"|columns\[\d+\](?:\.(?:stages|feed_stage|condenser_type))?"
+    r"|format|case|version|status|source_sheet_sha256"
+    r"|property_package|components|product|values|columns)"
+    r"(?=[ :]|$)",
+    re.ASCII,
+)
+_WHERE_OF_TEXT = {"a component is named twice": "components"}
+
+
+def problem_where(text: str) -> str:
+    """The place of a problem of :func:`check_answers`, read from the head of its text.
+
+    It is one of the loader's own names of a place: a top-level key, a key of
+    ``product``, or a list's name with an index, as :func:`iter_entries` gives them;
+    ``sheet`` when the head names none. A value of the sheet, an entry's id or a key
+    that the sheet names is never part of it.
+    """
+    if text in _WHERE_OF_TEXT:
+        return _WHERE_OF_TEXT[text]
+    found = _WHERE.match(text)
+    return found.group(0) if found else "sheet"
+
+
+def check_lines(path: str | Path) -> list[dict[str, str]]:
+    """The lines of the command ``check`` for the sheet at ``path``; none if it loads.
+
+    Each line is ``{"code": ..., "where": ...}`` as the module's docstring states. It
+    raises nothing and prints nothing.
+    """
+    try:
+        load_answers(Path(path))
+    except OSError:
+        return [{"code": "unreadable", "where": "file"}]
+    except AnswerFormatError as error:
+        if isinstance(error.__cause__, (UnicodeDecodeError, json.JSONDecodeError)):
+            return [{"code": "format", "where": "file"}]
+        lines = [
+            {"code": code if code in ERRORS else "format", "where": problem_where(text)}
+            for code, text in error.problems
+        ]
+        return lines or [{"code": "format", "where": "sheet"}]
+    except Exception:
+        return [{"code": "internal", "where": "loader"}]
+    return []
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """``python -m sketch2sim.optim.spec_loop.answers check PATH`` (module docstring)."""
+    parser = argparse.ArgumentParser(
+        prog="python -m sketch2sim.optim.spec_loop.answers",
+        description="Load an answer sheet; print each problem's code and place only.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    check = commands.add_parser(
+        "check", help=f"exit 0 when the sheet loads, else {CHECK_REFUSED}"
+    )
+    check.add_argument("path", metavar="PATH", help="the answer sheet, a JSON file")
+    args = parser.parse_args(argv)
+    lines = check_lines(args.path)
+    for line in lines:
+        print(json.dumps(line))
+    return CHECK_REFUSED if lines else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
