@@ -773,6 +773,28 @@ Review 2 (33.2, item 4; RULES.md, section 9; started at about 07:42 UTC, reporte
 34.2, item 5: review 1's GO covered these two lines as written for 11c0149 and 325d136; it does not cover them for 3fc8dc1, and B-S1 does not rely on it there. Review 2 read the same two lines for 3fc8dc1 against 3fc8dc1's code, with the folder filled in (command 1 as above, with `<F>` for the folder; command 2 as command 1 with `S2S_OPTIM_LIVE_LLM` and `--deadline-min 90 --stage loop --agents on --live-llm --free-rounds on`): every option exists there. So the verdict on the lines written for 3fc8dc1 is review 2's GO.
 
 
+### P5-3's two lines in full (36.1, item 5 (4); written 3 Dec, at 08:56 UTC)
+
+P5-3 is the rehearsal that counts for 30.3, item 7 (due Thu 3 Dec, 15:00). The build: the one that the advising session makes as soon as this branch's head holds request 4's (a) (68f42f7; 36.1, item 5 (3)), or the one after it if P5-2 shows a fix to be needed (36.1, item 5 (5)), once its suite entry is read and compares as 31.1, item 4, says; before the start B-S1 reads the diff of `optim/spec_loop/` and of the run's other modules between 3fc8dc1 (review 2's build) and that build, and checks that the sheet's two blobs in it are those of the folder. `C:\work\wt_b_runs` is moved to the build with `git switch --detach <build>`, its status empty before and after. The run folder: `C:\work\Sketch2Simulation_FYR_fork\runs\new_p5-3_20261203T0855Z`, made at 08:55 UTC as P5-2's was: task 7's `fork` folder (30 files, each equal to `B-S1_task6_files_sha256.json`), task 7's basis block (`100e4faf...`), and the sheet's two files as 3fc8dc1 holds them, which are the blobs of the custodian's head 54c8b98 (blob ids equal, read at 08:56 UTC); its 33 files were equal to their SHA-256 at 08:55:21. The lines are P5-2's with this folder in `--answers`, `--settings` and `--run-folder`, each started as P5-2's are (a PowerShell call of its own, in the background, with every line below; command 2 only after command 1 ended with exit 0):
+
+```
+# command 1
+Push-Location C:\work\wt_b_runs
+$env:PYTHONPATH = 'C:\work\wt_b_runs'; $env:PYTHONIOENCODING = 'utf-8'
+$env:S2S_DESCRIPTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_DESCRIPTION_VALIDATOR_MODEL = 'gpt-6.2-astra'
+$env:S2S_EXTRACTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_BASIS_MODEL = 'gpt-6.2-astra'
+$env:S2S_INSTANTIATION_MODEL = 'gpt-6.2-astra'; $env:S2S_CONFIGURATION_MODEL = 'gpt-6.2-astra'
+& C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m sketch2sim.optim.spec_loop --case cs4_separation --account machine-B-account-of-B-S1 --image C:\work\wt_b_runs\docs\optimization\sprint\oracle2\cs4_separation.png --answers C:\work\Sketch2Simulation_FYR_fork\runs\new_p5-3_20261203T0855Z\sheet\answers.json --settings C:\work\Sketch2Simulation_FYR_fork\runs\new_p5-3_20261203T0855Z\sheet\setting_cs4_separation.xlsx --run-folder C:\work\Sketch2Simulation_FYR_fork\runs\new_p5-3_20261203T0855Z --marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_B\HYSYS_IN_USE_B-S1.md --deadline-min 50 --stage d0
+# command 2, in its own call, after command 1 ended with exit 0
+Push-Location C:\work\wt_b_runs
+$env:PYTHONPATH = 'C:\work\wt_b_runs'; $env:PYTHONIOENCODING = 'utf-8'
+$env:S2S_DESCRIPTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_DESCRIPTION_VALIDATOR_MODEL = 'gpt-6.2-astra'
+$env:S2S_EXTRACTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_BASIS_MODEL = 'gpt-6.2-astra'
+$env:S2S_INSTANTIATION_MODEL = 'gpt-6.2-astra'; $env:S2S_CONFIGURATION_MODEL = 'gpt-6.2-astra'
+$env:S2S_OPTIM_LIVE_LLM = '1'
+& C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m sketch2sim.optim.spec_loop --case cs4_separation --account machine-B-account-of-B-S1 --image C:\work\wt_b_runs\docs\optimization\sprint\oracle2\cs4_separation.png --answers C:\work\Sketch2Simulation_FYR_fork\runs\new_p5-3_20261203T0855Z\sheet\answers.json --settings C:\work\Sketch2Simulation_FYR_fork\runs\new_p5-3_20261203T0855Z\sheet\setting_cs4_separation.xlsx --run-folder C:\work\Sketch2Simulation_FYR_fork\runs\new_p5-3_20261203T0855Z --marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_B\HYSYS_IN_USE_B-S1.md --deadline-min 90 --stage loop --agents on --live-llm --free-rounds on
+```
+
 ## HYSYS runs
 
 | Run | When (UTC) | Machine, folder | Outcome | Gate |
