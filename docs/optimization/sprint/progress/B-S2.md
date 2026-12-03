@@ -1,5 +1,10 @@
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Thu 3 Dec, about 19:34 UTC: A-S3 reviews 6c86dca, with its verdict due by Fri 09:00. B-S2's answer to its question is the first line of section "A3's format 2 as built": the text given to A3's model changed, but the allowed-cells check and the judge did not** (the advising session's message of about 19:32).
+- **The push.** After the line that the build of Thu 20:00 is made (about 20:05), the code is pushed only when A-S3's verdict has no blocker and pytest has run green, by Fri 10:00.
+- **pytest** waits for A-S1's smoke marker, which has stood since 19:30:12; its expected end is Fri 01:00 to 02:45.
+- **The three folders of NG1 (c)** equal their SHA-256 lists at 19:33:21. They stay as they are for the reading at 22:00.
+
 **Thu 3 Dec, about 19:31 UTC: A3's two additions (48.10; Haochen's word "Both") are built, tests first, and held locally as 6c86dca on the local branch `sprint/b-s2-a3-format2-held` (made at 19:28:37). Nothing of it is pushed: code waits for the advising session's line that the build of Thu 20:00 is made.** Section "A3's format 2 as built".
 - **Built as written** in section "Both additions to A3's tables: the exact changes", with three changes that the build needed: a third file (the obedient stand-in reads the tables' JSON after the two new lines), one changed line in one existing test (the table 'counts' gains the two new counts), and the format-1 pin by two SHA-256 and the Spearman values instead of one SHA-256. `SYSTEM_PROMPT` does not change. The user-message template changes word for word as section 3 there gives it.
 - **Checked without pytest, because markers stand.** A plain script called each test function: 32 of 32 pass. Against 1803951's A3 file, the 11 new cases and the one changed line fail, and the other 19 pass. ruff is clean.
@@ -116,6 +121,8 @@ Section "Questions for Haochen".
 - **Pushed without a test run on machine A**, like 903f59d and 6faff8e. Section "The sheet's stage basis (hint 14.7.2)".
 
 ## A3's format 2 as built (6c86dca, held locally; Thu 3 Dec, 19:10 to 19:29 UTC)
+
+**For A-S3's review (the advising session's message of about 19:32, item 1): the text given to A3's model changed; the allowed-cells check and the judge did not.** Changed: for format-2 tables, the user-message template's flags line and two new lines (word for word as section 3 of "Both additions to A3's tables: the exact changes" gives them), so the prompt audit is owed for them; `SYSTEM_PROMPT` stays. Unchanged: `check_answer`, `text_problems` and `record_check.py`; the check admits the new cells' values only because it takes every cell, and `recheck`, which the judge calls, now builds the tables of the stored record's format.
 
 **Where it is.**
 - Commit 6c86dca (parent 1803951) on the local branch `sprint/b-s2-a3-format2-held`. It is not pushed.
@@ -719,6 +726,7 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
     - **Done:** the pin, the tests, the code, the D1-2 check and the recheck. The failing-first check and the tests were run by a plain script, not by pytest.
     - **Owed:** pytest, the review and the push.
   - The commits are held until the advising session's line that the build of Thu 20:00 is made, and pushed by Fri 4 Dec, 10:00 (15:45 at the latest).
+    - **After that line, push only when A-S3's verdict (due Fri 09:00) has no blocker and pytest has run green** (the message of about 19:32, item 3).
     - **How:** the three files lie uncommitted in this folder, equal to 6c86dca's. On `sprint/b-s2-agents`, add them by path and commit. `git diff --quiet 6c86dca HEAD -- sketch2sim/optim/agents/a3_tradeoff.py tests/optim/test_agents_a3.py tests/optim/b_s2_helpers.py` must hold. Then push.
     - Until then, a note commit adds only this note (by path), so the code stays out of every push.
   - Then, on the advising session's word on Friday, the live check of A3 on the new tables, from the build that holds them: 1 of the 24 (10 used).
@@ -745,7 +753,8 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   - from A-S1: its one line after the agents-on smoke (32.3, item 6);
   - reading 3 of the prompt reading, on Haochen's word;
   - ~~Haochen's word on the two additions to A3's tables~~: it came at about 18:17, "Both" (the message of 18:20). The build is owed after the calls (item "Owed after the three calls are accepted" above);
-  - from the advising session: its line that no marker stands, for the pytest of A3's additions (item 7 of the message of 18:20); the name of the reviewer, after B-S2's line that the build is ready (item 8); its line that the build of Thu 20:00 is made, before the push.
+  - from the advising session: its line that no marker stands, for the pytest of A3's additions (item 7 of the message of 18:20; A-S1's smoke marker since 19:30:12, expected end Fri 01:00 to 02:45); ~~the name of the reviewer~~ (A-S3, the message of about 19:32); its line that the build of Thu 20:00 is made (about 20:05), before the push;
+  - from A-S3: its verdict on 6c86dca, by Fri 09:00. The push waits for it to have no blocker, and for pytest to run green.
 - **State of the folders.** `C:\work\wt_b-s2_runs` is detached at b8e6c0f, the gate build (moved at 19:03:34 from c75d50c), and clean. There are 19 live model calls, the last at 19:04:37 (NG1 (c)). This folder holds A3's format 2 uncommitted (three files, equal to 6c86dca on the local branch `sprint/b-s2-a3-format2-held`).
 - **At the next start:** `git fetch`; read every amendment after 48 and this block; read the clock with a command before writing a time. `git status` must show only the three files of A3's format 2 as modified (equal to 6c86dca), or a clean folder once they are pushed. Then the first owed item that the marker allows.
 
@@ -1511,6 +1520,19 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's message of about 19:32 on Thu 3 Dec** (read at 19:33): received.
+  - (1) The reviewer of A3's two additions (6c86dca) is A-S3. It reads the local commit and this note's two sections, and its verdict is due by Fri 09:00.
+    - It also says whether the text given to A3's model, the allowed-cells check or the judge changed. A change goes through the prompt audit on machine C after the push, and the advising session arranges that.
+    - **Answered** in one line, at the top of section "A3's format 2 as built": the text changed (the template's lines); the check and the judge did not.
+  - (2) A-S1's smoke marker has stood on machine A since 19:30:12; its expected end is Fri 01:00 to 02:45.
+    - No pytest runs until it is gone. The advising session says when it first finds none.
+    - The plain-script run (32 of 32) stands until then.
+  - (3) Code stays local until the line that the build of Thu 20:00 is made (about 20:05).
+    - After that line, the code is pushed only when A-S3's verdict has no blocker and pytest has run green: by Fri 10:00 for the build of Fri 12:00, by 15:45 at the latest.
+    - The live check of A3 follows on Friday, on the build that holds the code.
+    - **The pushed commit will not have the hash 6c86dca.** The branch holds note commits after 1803951, and no merge, rebase or force-push is allowed. Its three files will equal 6c86dca's: `git diff --quiet 6c86dca HEAD -- <the three files>`.
+  - (4) The answers of NG1 (c) are read at 22:00 from `b-s2_a1_3`, `b-s2_a2_3` and `b-s2_a3_2`, and those folders stay as they are.
+    - **Checked at 19:33:21:** each equals its SHA-256 list beside this note (5, 3 and 7 files). The recheck of 19:26 only read them; it ran on copies.
 - **The word: amendment 48** (`sprint/dec7` at f905eaf, pushed at 19:01; read at about 19:03), **with the advising session's message of about 19:01**: received.
   - **48.1 and 48.2:** the gate build is b8e6c0f, the build for the reruns of NG1 and from now on for part tests. It holds the code and the case inputs of 2ee713c. Both suite runs on it show no new failure.
   - **48.2, item 5:** B-S2's three calls of part (c) run beside the reruns, with no HYSYS, and end by 21:30. **Done** at 19:04 to 19:06, each accepted on try 1 (section "NG1 (c) on the gate build b8e6c0f").
