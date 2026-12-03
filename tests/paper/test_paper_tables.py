@@ -320,12 +320,14 @@ def test_use_beside_limits_on_stand_in_records(tmp_path, capsys):
 
 def test_use_beside_limits_shows_c_rs_given_beside_the_limit(tmp_path, capsys):
     """The key and the file as A-S1 (a8d9fb5, f967e96) and C-R (09f6fb0) built them: C-R's list
-    carries one more key, ``given`` (the deadline a stage got; 0 for a stage not started for want
-    of time), shown beside the limit; A-S1's ``limit`` may be null. No word PLACEHOLDER is left."""
+    carries one more key, ``given`` (the minutes a stage was given to run; 0 for a stage not
+    started for want of time), shown beside the limit; a ``limit`` may be null (A-S1's entries,
+    C-R's copied fork). No word PLACEHOLDER is left in the module's source or the table."""
     chain = make_chain_run(tmp_path / "chains")
-    (chain / pt.CHAIN_USE_FILE).write_text(json.dumps([  # C-R's list form
-        {"what": "loop", "use": 30, "limit": 90, "given": 60, "unit": "min"},
-        {"what": "accept", "use": 0, "limit": 30, "given": 0, "unit": "min"},  # not started for want of time
+    (chain / pt.CHAIN_USE_FILE).write_text(json.dumps([  # C-R's list form, minutes as C-R writes them
+        {"what": "fork", "use": 0.5, "limit": None, "unit": "min", "given": None},  # a copied fork
+        {"what": "loop", "use": 30.0, "limit": 90.0, "unit": "min", "given": 60.0},
+        {"what": "accept", "use": 0.0, "limit": 30.0, "unit": "min", "given": 0.0},  # not started for want of time
     ]), encoding="utf-8")
     (chain / "search").mkdir()
     launcher = s.write_run(chain / "search", "20261204T010000Z-bbbbbb")
@@ -338,20 +340,27 @@ def test_use_beside_limits_shows_c_rs_given_beside_the_limit(tmp_path, capsys):
         {"what": "A4 restarts", "use": 2, "limit": None, "unit": "restarts"},
     ]
     summary.write_text(json.dumps(data), encoding="utf-8")
+    limits = tmp_path / "test_limits.json"
+    limits.write_text(json.dumps({"format": "s2s-test-limits-1", "limits": {"A4 restarts": {"limit": 4, "unit": "restarts"}}}), encoding="utf-8")
     out = tmp_path / "tables"
-    assert pt.main(["--out", str(out), "--chain-run", str(chain), "--parts-ref", "none"]) == 0
+    assert pt.main(["--out", str(out), "--chain-run", str(chain), "--parts-ref", "none", "--test-limits", str(limits)]) == 0
     header = (out / "use_beside_limits.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
     assert header[header.index("limit") + 1] == "given"
     rows = {(r["side"], r["what"]): r for r in _rows(out / "use_beside_limits.csv")}
-    assert rows[("chain", "loop")]["given"] == "60" and rows[("chain", "loop")]["share_of_limit"] == "33 %"
-    assert rows[("chain", "accept")]["given"] == "0" and rows[("chain", "accept")]["share_of_limit"] == "0 %"
+    assert rows[("chain", "loop")]["given"] == "60.0" and rows[("chain", "loop")]["share_of_limit"] == "33 %"
+    assert rows[("chain", "accept")]["given"] == "0.0" and rows[("chain", "accept")]["share_of_limit"] == "0 %"
+    fork = rows[("chain", "fork")]
+    assert (fork["use"], fork["limit"], fork["given"], fork["share_of_limit"]) == ("0.5", "", "", "")
     assert rows[("search", "rows of phase Sobol")]["given"] == ""
     restarts = rows[("search", "A4 restarts")]
     assert restarts["limit"] == "" and restarts["share_of_limit"] == "" and restarts["use"] == "2"
+    assert restarts["test_limit"] == "4" and restarts["share_of_test_limit"] == "50 %"  # a null limit still meets the tests' limit
     md = (out / "use_beside_limits.md").read_text(encoding="utf-8")
     assert "| limit | given | unit |" in md
+    assert "| accept | 0.0 | 30.0 | 0.0 | min | 0 % |" in md  # a given of 0 stays 0 in the Markdown too
     assert "PLACEHOLDER" not in md and "to be confirmed" not in md
     assert "(A-S1)" in md and "(C-R)" in md and "given:" in md
-    assert "PLACEHOLDER" not in (pt.__doc__ or "")
+    # the module's whole source, so the constants' docstrings (dropped at import) count too
+    assert "PLACEHOLDER" not in Path(pt.__file__).read_text(encoding="utf-8")
     assert (pt.USE_KEY, pt.CHAIN_USE_FILE) == ("use_beside_limits", "use_beside_limits.json")
     capsys.readouterr()

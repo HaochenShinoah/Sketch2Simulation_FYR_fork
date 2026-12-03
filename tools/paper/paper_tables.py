@@ -41,9 +41,12 @@ manifest of its inputs::
    a list of ``{"what", "use", "limit", "unit"}``, or a mapping from ``what`` to ``{"use",
    "limit", "unit"}`` (``used``/``value`` read as ``use``; ``cap``/``budget``/``deadline`` as
    ``limit``). The key and the file are named as A-S1 (a8d9fb5, f967e96) and C-R (09f6fb0)
-   built them, both in the list form; A-S1's ``limit`` may be null (a row with no share), and
-   C-R's entries carry one more key, ``given`` (the deadline a stage got; 0 for a stage not
-   started for want of time), shown in its own column beside the limit.
+   built them, both in the list form. A ``limit`` may be null (A-S1's entries; C-R's for a
+   copied fork): such a row has no ``share_of_limit``. C-R's entries carry one more key,
+   ``given``: the minutes a stage was given to run (below its cap where the command's own
+   time left less; 0 for a stage not started for want of time; null for a copied fork),
+   shown in its own column beside the limit and never read as one. Values are shown as the
+   records hold them (C-R writes minutes to 4 places, so 0 shows as ``0.0``).
    ``--test-limits`` is a file ``{"format": "s2s-test-limits-1", "limits": {what: {"limit",
    "unit"}}}`` taken from the tests' command lines once they are fixed at the tag: limits
    only, never a value of a test.
@@ -440,7 +443,8 @@ it (a8d9fb5, f967e96; Haochen's point 6 of 3 Dec): a list of ``{"what", "use", "
 "unit"}``, ``limit`` a number or null."""
 CHAIN_USE_FILE = "use_beside_limits.json"
 """The file of a chain run folder that holds each stage's minutes beside its cap, as C-R built
-it (09f6fb0): the same list, each entry with one more key, ``given``."""
+it (09f6fb0): the same list, each entry with one more key, ``given`` (the minutes the stage
+was given to run)."""
 USE_COLUMNS = ("run_folder", "side", "search_run", "what", "use", "limit", "given", "unit", "share_of_limit",
                "test_limit", "share_of_test_limit")
 _USE_ALIASES = ("use", "used", "value")
@@ -505,11 +509,11 @@ def use_rows(runs: Sequence[tuple[Path, str]], test_limits: Mapping[str, Any], p
                 continue
             data = data[key]
         entries = use_entries(data)
-        given = len(data) if isinstance(data, (list, Mapping)) else 0
+        listed = len(data) if isinstance(data, (list, Mapping)) else 0
         if not entries:
             problems.append(f"use beside limits of {run_name}: {path.name} holds no entry with 'what'")
-        elif given > len(entries):
-            problems.append(f"use beside limits of {run_name}: {given - len(entries)} entry(ies) of {path.name} without 'what' skipped")
+        elif listed > len(entries):
+            problems.append(f"use beside limits of {run_name}: {listed - len(entries)} entry(ies) of {path.name} without 'what' skipped")
         for e in entries:
             test = test_limits.get(e["what"])
             test_limit = test.get("limit") if isinstance(test, Mapping) else test
@@ -594,8 +598,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.out, "use_beside_limits", "Use beside limits (one budget rule for every case)", USE_COLUMNS,
         use_rows(runs, test_limits, problems),
         notes=[f"Search side: the key {USE_KEY} of paper_summary.json (A-S1); chain side: the file {CHAIN_USE_FILE} of the chain run folder (C-R).",
-               "given: the deadline a chain stage got (C-R; 0 for a stage not started for want of time); empty where the record has none.",
-               "A limit that is null gives a row with no share.",
+               "given: the minutes a chain stage was given to run (C-R; 0 for a stage not started for want of time); empty where the record has none.",
+               "A limit that is null (A-S1's entries; C-R's for a copied fork) gives no share_of_limit.",
                "test_limit: the limit of the tests' command lines for the same item, when --test-limits gives it."],
     )
     if args.test_limits is not None:
