@@ -714,3 +714,61 @@ def test_export_copies_the_checkers_gate_files_byte_for_byte(tmp_path):
     for name in ("gate_inputs.json", "gate_record.json"):
         assert (base / name).read_bytes() == (accept / name).read_bytes(), name
     assert pb.check_folder(base).gate_inputs == h.GATE_INPUTS
+
+
+# -- amendment 23, R40: the export names the energy streams that D0 removed -------------------
+
+
+def _substitution(unit, to, energy, *, attached):
+    """A SYNTHETIC entry of a D0 record's ``completion.substitute_units`` (made-up names)."""
+    return {
+        "unit_id": unit, "member": "SYNTHETIC member", "from": "SYNTHETIC type", "to": to,
+        "removed": {"units": [unit], "operations": [], "streams": [], "energy_streams": energy},
+        "invariant": [{"id": f"{unit}:x:energy_stream", "kind": "structure", "form": "energy_stream",
+                       "object": "operation", "name": f"{unit} new", "attached": attached}],
+    }
+
+
+def _with_substitutions(chain, entries):
+    d0 = json.loads(chain.d0.read_text(encoding="utf-8"))
+    d0["completion"] = {"substitute_units": entries}
+    _w(chain.d0, d0)
+    acceptance = json.loads(chain.acceptance.read_text(encoding="utf-8"))
+    acceptance["inputs"]["d0_record_sha256"] = pb.sha256_file(chain.d0)
+    _w(chain.acceptance, acceptance)
+
+
+def test_export_names_each_energy_stream_that_d0_removed(tmp_path):
+    # failing first: the note named no removal (a reactor built adiabatic lost its drawn energy
+    # stream without a word in F2's report)
+    chain = Chain(tmp_path)
+    _with_substitutions(chain, [
+        _substitution("R-SYNTH", ["pfreactorop"], ["E-SYNTH"], attached=False),
+        _substitution("H-SYNTH", ["heaterop"], [], attached=True),  # removed none: no entry
+        _substitution("F-SYNTH", ["heaterop"], ["Q-SYNTH"], attached=True),
+    ])
+    note = pb.check_folder(chain.export()).handover
+    assert note[pb.HANDOVER_REMOVED] == [
+        {"unit_id": "R-SYNTH", "member": "SYNTHETIC member", "to": ["pfreactorop"],
+         "energy_streams": ["E-SYNTH"], "adiabatic": True},
+        {"unit_id": "F-SYNTH", "member": "SYNTHETIC member", "to": ["heaterop"],
+         "energy_streams": ["Q-SYNTH"], "adiabatic": False},
+    ]
+    assert pb.check_folder(Chain(tmp_path / "plain").export()).handover[pb.HANDOVER_REMOVED] == []
+
+
+def test_export_refuses_a_d0_substitution_that_names_no_removed_energy_streams(tmp_path):
+    chain = Chain(tmp_path)
+    entry = _substitution("R-SYNTH", ["pfreactorop"], ["E-SYNTH"], attached=False)
+    del entry["removed"]["energy_streams"]
+    _with_substitutions(chain, [entry])
+    with pytest.raises(pb.PlainBaseError, match="'R-SYNTH' names no removed.energy_streams list"):
+        chain.export()
+
+
+def test_a_handover_without_the_removals_stays_valid_and_a_malformed_one_is_refused(tmp_path):
+    base = pb.check_folder(h.write_base(tmp_path / "older", "older", stage="spec_loop"))
+    assert pb.HANDOVER_REMOVED not in base.handover  # a base exported before R40
+    with pytest.raises(pb.PlainBaseError, match=pb.HANDOVER_REMOVED):
+        pb.check_folder(h.write_base(tmp_path / "bad", "bad", stage="spec_loop",
+                                     handover=h.handover_json(**{pb.HANDOVER_REMOVED: [{"unit_id": "R-SYNTH"}]})))

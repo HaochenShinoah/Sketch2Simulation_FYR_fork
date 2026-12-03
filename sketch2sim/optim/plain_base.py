@@ -111,6 +111,16 @@ HANDOVER_KEYS: tuple[str, ...] = (
     "origin_counts",
     "fallbacks",
 )
+HANDOVER_REMOVED = "d0_removed_energy_streams"
+"""The key of ``handover.json`` that names each energy stream D0 removed with a
+substitution of its closed list (amendment 23, R40): a list of ``{unit_id, member, to,
+energy_streams, adiabatic}``, one per substitution of the D0 record's
+``completion.substitute_units`` whose ``removed.energy_streams`` is not empty, in the
+record's order; ``adiabatic`` is true when every energy-stream term of the substitution's
+invariant says that no energy stream is attached (a reactor built as adiabatic beds).
+Optional to the check, so that a base exported before it stays valid; every export
+writes it."""
+
 HANDOVER_CHAIN_KEYS: tuple[str, ...] = (
     "chain_run_id",
     "code_commit",
@@ -591,12 +601,86 @@ def _hex64(value: Any) -> bool:
     return isinstance(value, str) and _HEX64.fullmatch(value) is not None
 
 
+def _removals(value: Any) -> bool:
+    """Whether ``value`` has the form of :data:`HANDOVER_REMOVED`."""
+    return isinstance(value, list) and all(
+        isinstance(e, Mapping)
+        and set(e) == {"unit_id", "member", "to", "energy_streams", "adiabatic"}
+        and _text(e["unit_id"])
+        and (e["member"] is None or _text(e["member"]))
+        and isinstance(e["to"], list)
+        and all(_text(t) for t in e["to"])
+        and isinstance(e["energy_streams"], list)
+        and bool(e["energy_streams"])
+        and all(_text(s) for s in e["energy_streams"])
+        and isinstance(e["adiabatic"], bool)
+        for e in value
+    )
+
+
+def removed_energy_streams(
+    d0_record: Any, problems: list[str] | None = None
+) -> list[dict[str, Any]]:
+    """Each substitution of the D0 record that removed an energy stream, in the form of
+    :data:`HANDOVER_REMOVED`. A record with no ``completion.substitute_units`` asked for no
+    substitution. A substitution whose record names no ``removed.energy_streams`` list is a
+    problem (appended to ``problems``, else refused): the note would otherwise say that D0
+    removed none."""
+    completion = d0_record.get("completion") if isinstance(d0_record, Mapping) else None
+    entries = completion.get("substitute_units") if isinstance(completion, Mapping) else None
+    out: list[dict[str, Any]] = []
+    missing: list[str] = []
+    for entry in entries if isinstance(entries, list) else ():
+        removed = entry.get("removed") if isinstance(entry, Mapping) else None
+        streams = removed.get("energy_streams") if isinstance(removed, Mapping) else None
+        if not isinstance(streams, list):
+            unit = entry.get("unit_id") if isinstance(entry, Mapping) else None
+            missing.append(
+                f"the D0 record's substitution of {unit!r} names no removed.energy_streams list"
+            )
+            continue
+        if not streams:
+            continue
+        terms = [
+            t
+            for t in entry.get("invariant") or ()
+            if isinstance(t, Mapping)
+            and t.get("kind") == "structure"
+            and t.get("form") == "energy_stream"
+        ]
+        out.append(
+            {
+                "unit_id": str(entry.get("unit_id")),
+                "member": entry.get("member"),
+                "to": [str(t) for t in entry.get("to") or ()],
+                "energy_streams": [str(s) for s in streams],
+                "adiabatic": bool(terms) and not any(t.get("attached") for t in terms),
+            }
+        )
+    if missing:
+        if problems is None:
+            raise PlainBaseError(missing)
+        problems.extend(missing)
+    return out
+
+
 def _check_handover(data: Any, kind: Any, problems: list[str]) -> None:
     """``handover.json`` against STRUCTURE.md, 4.8: every field, its type, and the label
     that code gives from ``book`` and the case's kind."""
     where = OPTIONAL_FILES["handover"]
-    if not _exact_keys(data, HANDOVER_KEYS, where, problems):
+    # the removals of D0 (amendment 23, R40) are optional: a base exported before them
+    core = (
+        {k: v for k, v in data.items() if k != HANDOVER_REMOVED}
+        if isinstance(data, Mapping)
+        else data
+    )
+    if not _exact_keys(core, HANDOVER_KEYS, where, problems):
         return
+    if HANDOVER_REMOVED in data and not _removals(data[HANDOVER_REMOVED]):
+        problems.append(
+            f"{where}: {HANDOVER_REMOVED} is not a list of "
+            "{unit_id, member, to, energy_streams, adiabatic}"
+        )
     if data["format"] != HANDOVER_FORMAT:
         problems.append(f"{where}: format is {HANDOVER_FORMAT!r}")
     if data["book"] not in BOOKS:
@@ -1465,6 +1549,8 @@ def export_chain(
     case_sha = (acceptance.get("case") or {}).get("sha256")
     if case_sha != sha256_file(accept / "accepted.hsc"):
         problems.append("link 7: accepted.hsc is not the case the checker saved")
+    # the energy streams that D0 removed (amendment 23, R40)
+    removals = removed_energy_streams(d0_record, problems)
     if problems:
         raise PlainBaseError(problems)
     # the hand-over note
@@ -1508,6 +1594,7 @@ def export_chain(
         "values": values,
         "origin_counts": counts,
         "fallbacks": _fallbacks_of(run / "agents"),
+        HANDOVER_REMOVED: removals,
     }
     reads = export / OPTIONAL_FILES["base_reads"]
     return write_plain_base(

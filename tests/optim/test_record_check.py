@@ -941,6 +941,28 @@ def test_an_input_on_the_bench_list_or_in_the_hand_sheet_folder_fails(tmp_path):
     assert "image:" not in text and "sprint/some-branch" not in text
 
 
+def test_a_search_input_on_the_bench_list_fails(tmp_path):
+    """Amendment 22, 22.8, item 9, R37: the search's own --workbook is held against the bench
+    list as the chain's inputs are, read from the table at the chain run's commit. Failing
+    first: only run_case_command.json's paths were held, so a search that read the bench
+    workbook passed link 2 (and link 13, the bytes being the chain's)."""
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    bench_book = _w(tmp_path / "tools" / "bench" / "cs4_settings" / "optim_settings.xlsx", chain.workbook.read_bytes())
+    record.edit("run_manifest.json", lambda d: d["invocations"][0]["launcher"].update(workbook=str(bench_book)))
+    # the table's row for the bench workbook (R37's new rows wait for Haochen's word)
+    row = "| `tools/bench/cs4_settings/` | the bench workbook |\n"
+    anchor = "| `docs/made_up/hand_sheet/answers.json`"
+    assert STRUCTURE_TEXT.count(anchor) == 1
+    structure = STRUCTURE_TEXT.replace(anchor, row + anchor)
+    text = link_text(record.check(git=ChainGit(chain, structure=structure)), "record")
+    assert text == f"search --workbook (invocation 1): {bench_book} lies under the bench path tools/bench/cs4_settings/"
+    # read from the table, never from a path of the code: today's stand-in table has no such row
+    assert "search --workbook" not in link_text(record.check(git=ChainGit(chain)), "record")
+
+
 def test_a_workbook_row_keyed_by_the_case_or_a_unit_tag_fails(tmp_path):
     """USER_SHEET.md, section 1, rule 3, on a workbook that holds rows written for one case:
     ``a_s1_helpers.workbook`` copies the cs4 bench workbook where the tree has it (A-S2's
@@ -970,6 +992,45 @@ def test_a_workbook_row_keyed_by_the_case_or_a_unit_tag_fails(tmp_path):
         text = link_text(result, "record")
         assert f"is keyed by {keyed!r} (the case or a unit tag of the drawing)" in text, (case, unit_name)
         assert links(result)[3]["status"] == "pass"  # the fork record is intact: only the workbook fails
+
+
+def test_a_workbook_row_of_a_case_scope_fails_whatever_the_case(tmp_path, monkeypatch):
+    """Amendment 23, R50: in every run of record, whatever its case, a workbook row whose scope
+    is not the general scope (the settings loader's own constant, A-S2's ``GENERIC_SCOPE``)
+    fails link 2; the tag check stays. Failing first: a row of a case's scope failed only when
+    the run's case had that name, so a case of another name passed on a copy of the bench
+    workbook (as Oracle 3's sheet is)."""
+    from collections import Counter
+
+    from sketch2sim.optim.settings import capex_inputs
+
+    from . import a_s1_helpers as h
+
+    general = getattr(capex_inputs, "GENERIC_SCOPE", "generic")
+    (tmp_path / "wb").mkdir()
+    workbook = h.workbook(tmp_path / "wb")
+    keys = rc._workbook_keys(workbook)
+    scoped = [(w, v) for w, v in keys if w.endswith(".scope") and v.strip().casefold() != general.casefold()]
+    assert scoped, "the workbook holds no row of a case's scope"
+    record = Record(tmp_path / "run")
+
+    def real_workbook(chain):
+        chain.workbook.write_bytes(workbook.read_bytes())
+        command = json.loads((chain.run / "run_case_command.json").read_text(encoding="utf-8"))
+        command["case"] = "standin"  # a name that is no scope of the workbook
+        command["inputs"]["workbook"]["sha256"] = _sha(chain.workbook)
+        (chain.run / "run_case_command.json").write_text(json.dumps(command), encoding="utf-8")
+
+    chain = chain_for(record, tmp_path / "run", before_export=real_workbook)
+    text = link_text(record.check(git=ChainGit(chain)), "record")
+    for value, n in Counter(v for _, v in scoped).items():
+        first = next(w for w, v in scoped if v == value)
+        noun = "row" if n == 1 else "rows"
+        assert f"workbook: {n} {noun} of scope {value!r}, not the general scope {general!r} (the first: {first})" in text
+    assert f"of scope {general!r}" not in text  # the general rows pass
+    # a loader that names no general scope: every scoped row fails, none passes
+    monkeypatch.delattr(capex_inputs, "GENERIC_SCOPE", raising=False)
+    assert "workbook: the settings loader names no general scope" in link_text(record.check(git=ChainGit(chain)), "record")
 
 
 def test_without_a_chain_run_the_check_fails(tmp_path):

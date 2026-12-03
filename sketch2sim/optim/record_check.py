@@ -34,7 +34,8 @@ amendment 20, 20.2.2, point 10), the basis block,
 D0's case, the write log, the chain run's call log and pin, the search's workbook), the run
 ids of the stage results against ``status.jsonl``, link 2 against the record (the table of
 the custodian's inputs in ``FREEZE.md`` at the run's commit, the only part of that file it
-reads), the input paths against the bench list and the workbook's rows, the chain run as a
+reads), the input paths (the chain's and the search's own) against the bench list and the
+workbook's rows, the chain run as a
 run of record (both commits on the first-parent history of ``origin/sprint/dec7``, else
 "not a commit of sprint/dec7"), and the two audits; then the lines of point 6. The bench
 list, the folder rule and the audit's file names are read from ``STRUCTURE.md`` as it
@@ -735,10 +736,19 @@ own commit, so this module names no case, no bench path and no audit file."""
 CHAIN_AGENTS = ("basis", "builder")
 """The chain's agents whose fallback fails a run of record (STRUCTURE.md 3.3, point 4); a
 fallback of the reviewer is printed and does not fail."""
+SEARCH_INPUTS = (("workbook", "--workbook"), ("variables", "--variables"), ("plain_base", "--base"))
+"""The search's own input paths, as each invocation's launcher record keeps them (its key and
+the flag that gave it): held against the bench list as the chain's inputs are (amendment 22,
+22.8, item 9, R37)."""
 SHEET_FILES = ("answers", "reactions", "workbook")
 SHEET_INPUTS = ("answers", "reactions", "source sheet", "workbook")
 WORKBOOK_KEYS = ("scope", "item", "item_or_service")
 """The key columns of the workbook's tables (USER_SHEET.md, section 1, rule 3)."""
+GENERAL_SCOPE_NAME = "GENERIC_SCOPE"
+"""The settings loader's constant that holds the general scope's value
+(``settings.capex_inputs``, A-S2's; amendment 23, R50). In every run of record, whatever
+its case, a workbook row of any other scope fails link 2; where the loader names no such
+constant, every scoped row fails."""
 STAGE_RESULTS = (
     ("basis", "basis_block.json"),
     ("d0", "d0_record.json"),
@@ -1364,7 +1374,7 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
     ] if audit.is_file() else []
     problems = [] if found else [f"{PROMPT_AUDIT}: " + ("no result line" if audit.is_file() else "missing")]
     out.append(_link("prompt audit", "the chain run's prompt audit", problems, found[-1:]))
-    out.append(_record_line(chain, git, structure))
+    out.append(_record_line(chain, git, structure, _search_inputs(f)))
     out.append(_chain_record_line(f, chain, git))
     out.append(_audit_line(f, chain, git, structure))
     return out
@@ -1382,9 +1392,25 @@ def _run_ids(inputs: Any, where: str = "") -> list[tuple[str, Any]]:
     return found
 
 
-def _record_line(chain: ChainRun, git: Any, structure: str) -> dict[str, Any]:
-    """Link 2 against the record, the input paths against the bench list, and the
-    workbook's rows (STRUCTURE.md 3.3, point 3, its last sentences)."""
+def _search_inputs(f: Folder) -> list[tuple[str, str]]:
+    """Each path that an invocation of the search took as input (:data:`SEARCH_INPUTS`), named
+    by its flag and invocation."""
+    found = []
+    for n, record in enumerate(f.launchers, 1):
+        for key, flag in SEARCH_INPUTS:
+            value = record.get(key)
+            if isinstance(value, str) and value.strip():
+                found.append((f"search {flag} (invocation {n})", value))
+    return found
+
+
+def _record_line(
+    chain: ChainRun, git: Any, structure: str, search_inputs: Sequence[tuple[str, str]] = ()
+) -> dict[str, Any]:
+    """Link 2 against the record, the input paths against the bench list (the chain's, and
+    the search's own: R37), and the workbook's rows (STRUCTURE.md 3.3, point 3, its last
+    sentences): a row of a scope other than the general one (R50), a key that is the case
+    or a unit tag of the drawing."""
     problems = []
     commit, kind = chain.commit, chain.command.get("kind")
     given = [(name, chain.input_path(name)) for name in SHEET_INPUTS]
@@ -1411,6 +1437,7 @@ def _record_line(chain: ChainRun, git: Any, structure: str) -> dict[str, Any]:
     paths = [(name, str((entry or {}).get("path") or "")) for name, entry in (chain.command.get("inputs") or {}).items()]
     if chain.command.get("fork_from"):
         paths.append(("fork_from", str(chain.command["fork_from"])))
+    paths.extend(search_inputs)
     for name, path in paths:
         hits = [b for b in bench if _under(path, b)]
         if hits:
@@ -1421,7 +1448,9 @@ def _record_line(chain: ChainRun, git: Any, structure: str) -> dict[str, Any]:
                 problems.append(f"{name}: {path} lies under {rule.group(1)}")
     case = str(chain.command.get("case") or "").strip().casefold()
     tags = _drawing_tags(chain)
-    for where, value in _workbook_keys(chain.input_path("workbook")):
+    keys = _workbook_keys(chain.input_path("workbook"))
+    problems.extend(_scope_problems(keys))
+    for where, value in keys:
         key = value.strip().casefold()
         same_case = bool(case) and (key == case or any(case.startswith(key + s) or key.startswith(case + s) for s in "_- "))
         if same_case or key in tags:
@@ -1441,6 +1470,39 @@ def _drawing_tags(chain: ChainRun) -> set[str]:
     for uid, unit in (topology.get("units") or {}).items():
         names |= {str(uid), str((unit or {}).get("name") or "") if isinstance(unit, Mapping) else ""}
     return {n.strip().casefold() for n in names if n.strip() and _tag_like(n)}
+
+
+def general_scope() -> str | None:
+    """The general scope's value, from the settings loader's own constant
+    (:data:`GENERAL_SCOPE_NAME`); None where the loader names none."""
+    from sketch2sim.optim.settings import capex_inputs
+
+    value = getattr(capex_inputs, GENERAL_SCOPE_NAME, None)
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def _scope_problems(keys: Sequence[tuple[str, str]]) -> list[str]:
+    """R50: each scope of the workbook's rows other than the general scope, with its
+    number of rows and the first of them; a loader that names no general scope fails every
+    scoped row."""
+    scoped = [(where, value) for where, value in keys if where.endswith(".scope")]
+    if not scoped:
+        return []
+    general = general_scope()
+    if general is None:
+        return [
+            "workbook: the settings loader names no general scope "
+            f"(settings.capex_inputs.{GENERAL_SCOPE_NAME}), so its {len(scoped)} scoped rows fail"
+        ]
+    others: dict[str, list[str]] = {}
+    for where, value in scoped:
+        if value.strip().casefold() != general.strip().casefold():
+            others.setdefault(value, []).append(where)
+    return [
+        f"workbook: {len(wheres)} {'row' if len(wheres) == 1 else 'rows'} of scope {value!r}, "
+        f"not the general scope {general!r} (the first: {wheres[0]})"
+        for value, wheres in others.items()
+    ]
 
 
 def _workbook_keys(path: Path | None) -> list[tuple[str, str]]:

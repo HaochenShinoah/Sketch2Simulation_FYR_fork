@@ -577,7 +577,8 @@ def test_the_default_engine_rebuilds_with_the_stored_material_classes(tmp_path, 
             calls["engine"] = kwargs
 
     fake_module = types.SimpleNamespace(
-        units_from_d0=lambda record: "units", build_cost_table=lambda units: "table"
+        units_from_d0=lambda record: "units", build_cost_table=lambda units, **kwargs: "table",
+        utilities_from_manifest=lambda manifest: ({}, {}),
     )
     monkeypatch.setattr(cost_engine, "MetricsEngine", Recorder)
     monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
@@ -1518,18 +1519,19 @@ def test_the_default_engine_passes_the_base_folders_bed_volumes(monkeypatch):
         return {b["hysys_name"]: b["volume_m3"] for b in physical["beds"] if "volume_m3" in b}
 
     fake_module = types.SimpleNamespace(
-        units_from_d0=lambda record: "units", build_cost_table=lambda units: "table",
+        units_from_d0=lambda record: "units", build_cost_table=lambda units, **kwargs: "table",
+        utilities_from_manifest=lambda manifest: ({}, {}),
         base_bed_volumes=base_bed_volumes,
     )
     monkeypatch.setattr(cost_engine, "MetricsEngine", Recorder)
     monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
     chain = types.SimpleNamespace(
-        d0_record={}, physical={"beds": [{"hysys_name": "Bed 1", "volume_m3": 31.0}, {"hysys_name": "Bed 2"}]}
+        d0_record={}, manifest={}, physical={"beds": [{"hysys_name": "Bed 1", "volume_m3": 31.0}, {"hysys_name": "Bed 2"}]}
     )
     rs._default_engine({"sha256": "s"}, "plan", chain)
     assert calls["engine"] == {"base_bed_volumes_m3": {"Bed 1": 31.0}, "costing_scope": "screening"}
-    bench = types.SimpleNamespace(d0_record={}, physical={"beds": [{"hysys_name": "Bed 1"}]})
+    bench = types.SimpleNamespace(d0_record={}, manifest={}, physical={"beds": [{"hysys_name": "Bed 1"}]})
     rs._default_engine({"sha256": "s"}, "plan", bench)  # no volume in the folder: no keyword
     assert calls["engine"]["base_bed_volumes_m3"] is None
 
@@ -1548,6 +1550,10 @@ def test_the_default_engine_passes_the_base_folders_bed_volumes(monkeypatch):
         rs._default_engine({"sha256": "s"}, "plan", chain)
 
 
+CHOSEN = ({"SYNTHETIC-H": "LP Steam"}, {"SYNTHETIC-H": "Fired Heat"})
+"""A stand-in of A-S2's utilities_from_manifest: the manifest's utilities and provisional tags."""
+
+
 def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
     import sys
     import types
@@ -1559,7 +1565,8 @@ def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
     calls = {}
     fake_module = types.SimpleNamespace(
         units_from_d0=lambda record: calls.setdefault("units", record) and "units",
-        build_cost_table=lambda units: calls.setdefault("table", units) and "table",
+        build_cost_table=lambda units, **kwargs: calls.setdefault("table", (units, kwargs)) and "table",
+        utilities_from_manifest=lambda manifest: calls.setdefault("manifest", manifest) and CHOSEN,
     )
 
     class Recorder:
@@ -1570,7 +1577,8 @@ def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
     monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
     rs._default_engine({"sha256": "s"}, "the plan", base)
-    assert calls["units"] == base.d0_record and calls["table"] == "units"
+    assert calls["units"] == base.d0_record and calls["manifest"] == base.manifest
+    assert calls["table"] == ("units", {"utilities": CHOSEN[0], "provisional": CHOSEN[1]})
     assert calls["engine"] == {
         "settings": {"sha256": "s"},
         "plan": "the plan",
@@ -2137,13 +2145,17 @@ def test_an_engine_without_the_opt_in_gets_no_keyword(tmp_path, monkeypatch):
     reason="the engine of this tree has no densify_after_unresolved (A-S3's opt-in)",
 )
 def test_the_profile_as_designed_reaches_the_bayesian_phase_and_its_budget(tmp_path, monkeypatch):
-    # A-S1's reproduction of the rehearsal's end at 190 of 282 search rows (note, row D1-1):
-    # 7 searched variables (purge held), the profile as designed (solve budget 282, Morris
-    # r 10, Sobol 2(d'+1), 30 calls per backbone run), the plateau rule off; the backbone's
-    # run 4 ends on numerical_identity_unresolved. With the launcher's opt-in the Bayesian
-    # phase starts and the search ends on its solve budget. Each Bayesian point is scripted
-    # from the engine's seed of its densify index (as A-S3's test of eb53977 does): the
-    # model's acquisition, about 2 minutes a row on machine A, would take hours here.
+    """A bench part test under RULES.md rule 21 (amendment 23, R52): it runs on the cs4 bench
+    workbook (``a_s1_helpers.workbook``) with the profile designed for cs4 (solve budget
+    282, Morris r 10, Sobol 2(d'+1), 30 calls per backbone run), so what it shows holds
+    alone on cs4 (bench input), never in the chain.
+
+    A-S1's reproduction of the rehearsal's end at 190 of 282 search rows (note, row D1-1):
+    7 searched variables (purge held), the plateau rule off; the backbone's run 4 ends on
+    numerical_identity_unresolved. With the launcher's opt-in the Bayesian phase starts and
+    the search ends on its solve budget. Each Bayesian point is scripted from the engine's
+    seed of its densify index (as A-S3's test of eb53977 does): the model's acquisition,
+    about 2 minutes a row on machine A, would take hours here."""
     from sketch2sim.optim.engine import loop
 
     def proposal(self, rows, centre, region, frame, required, seed):
@@ -2364,3 +2376,74 @@ def test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_en
     result = _fresh(tmp_path, "chain")
     assert result["exit"] == 0 and result["front_report"] == "chain", result
     assert result["end"] == {"strict_loaded": [], "registered": False}, result
+
+
+# -- amendment 19, 19.2, point 4: the screening table takes the manifest's utility -----------
+
+
+def test_the_screening_table_takes_the_manifests_utility_over_a_provisional_d0_tag(monkeypatch):
+    # a heater that D0 tagged Fired Heat provisionally while the manifest names LP Steam is
+    # priced as an exchanger (A-S2's small plant record and screening_sizing, real); failing
+    # first: the table was built from D0's tags alone, so the heater was a fired heater
+    import types
+
+    from sketch2sim.optim import cost_engine
+    from sketch2sim.optim import screening_sizing as ss
+
+    from . import a_s2_helpers as s2
+
+    record = s2.small_plant_record()
+    record["tags"]["HEATER"] = {"utility": "Fired Heat"}
+    provisional = {"utility": "Fired Heat", "rule": "utility_without_outlet", "provisional": True}
+    entry = {"hysys_name": "Q-H", "utility": "LP Steam", "d0_tag": provisional}
+    manifest = {"units": {"HEATER": {"energy_stream": entry}}, "streams": {}}
+    tables = []
+    monkeypatch.setattr(cost_engine, "MetricsEngine", lambda **kwargs: tables.append(kwargs["cost_table"]))
+    base = types.SimpleNamespace(d0_record=record, manifest=manifest, physical={})
+    rs._default_engine({"sha256": "s"}, "plan", base)
+    assert [(s.equipment_class, s.kind) for s in tables[-1]["HEATER"]] == [(ss.EXCHANGER, "heater")]
+    # a base in run 6's form (the manifest's utility is D0's tag, no d0_tag): today's table
+    manifest["units"]["HEATER"]["energy_stream"] = {"hysys_name": "Q-H", "utility": "Fired Heat"}
+    rs._default_engine({"sha256": "s"}, "plan", base)
+    assert tables[-1] == ss.build_cost_table(ss.units_from_d0(record))
+
+
+def test_a_screening_estimate_that_reads_no_manifest_utility_is_refused(monkeypatch):
+    import sys
+    import types
+
+    import sketch2sim.optim as optim_package
+
+    fake_module = types.SimpleNamespace(units_from_d0=lambda record: "units", build_cost_table=lambda units: "table")
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
+    base = types.SimpleNamespace(d0_record={}, manifest={}, physical={})
+    with pytest.raises(rs._Refused, match="utilities_from_manifest"):
+        rs._default_engine({"sha256": "s"}, "plan", base)
+
+
+# -- amendment 23, R40: the chain report names the energy streams that D0 removed ------------
+
+
+@pytest.mark.parametrize("recorded", [True, False])
+def test_the_chain_report_names_each_unit_built_adiabatic(tmp_path, recorded):
+    # failing first: F2's chain report said nothing of a drawn energy stream that D0 removed
+    removed = [
+        {"unit_id": "R-SYNTH", "member": "SYNTHETIC member", "to": ["pfreactorop"],
+         "energy_streams": ["E-SYNTH"], "adiabatic": True},
+        {"unit_id": "F-SYNTH", "member": "SYNTHETIC member", "to": ["heaterop"],
+         "energy_streams": ["Q-SYNTH"], "adiabatic": False},
+    ]
+    changes = {pb.HANDOVER_REMOVED: removed} if recorded else {}
+    case = Case(tmp_path, budget=12)
+    case.base = h.write_base(tmp_path, "chain_base", stage="spec_loop", handover=h.handover_json(**changes))
+    assert rs.chain_basis(pb.check_folder(case.base))[pb.HANDOVER_REMOVED] == (removed if recorded else None)
+    code = case.run(arm="engine")
+    assert code == 0, case.output
+    text = (case.search_dir() / "report.md").read_text(encoding="utf-8")
+    if recorded:
+        assert "- R-SYNTH (pfreactorop): built adiabatic; its drawn energy stream E-SYNTH removed by D0" in text
+        assert "- F-SYNTH (heaterop): its drawn energy stream Q-SYNTH removed by D0" in text
+    else:  # a base exported before R40: never "none"
+        assert "Not recorded: this base's hand-over note was exported before" in text
+        assert "None: D0 removed no drawn energy stream." not in text
