@@ -24,7 +24,7 @@
 
 **HYSYS IN USE BY A-S1 SINCE 17:48:56 (2 Dec): row F1-2, the fresh bench search with the plateau rule switched off** (agents off, `--verify-front`, `--optimizer stopping.hv_window=1000`; marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`; wall deadline 21:48:58, then F1's re-solves; own HYSYS PID 57256; from `C:\work\wt_a_runs` at f72b66e, which nobody moves while it runs). While it holds HYSYS, no full suite runs on machine A (amendment 13, 13.3, point 4), and A-S1 runs no test file at all there. Row F1-1 ENDED at 17:46:26 with exit 5 (G1's restart limit at Morris row 24; "Tries", F1-1); the slot was free from 17:46:26 to 17:48:56. Earlier, kept: HYSYS in use by A-S1 from 17:15:41 (row F1-1, from `C:\work\wt_a_runs` at bc1d5d7). Earlier, kept: **HYSYS slot free since 16:47:57** (2 Dec: the rerun of the bench test of P10, row P10-2 under "HYSYS runs", PASSED and ended at 16:47:57; each of its four HYSYS sessions ended its own HYSYS and removed the marker; only 16716 and 24848 listed after). `C:\work\wt_a_runs` stays detached at bc1d5d7 (switched there by A-S1 at 16:43:45 from 0172814, with no run in it and no marker; `git status` clean). A-S1's next HYSYS is the fresh bench search (RESUME step 3b), which starts only once R-S1's note says that its d0 part test has ended or does not run now. Earlier, kept: the slot was free from 16:09 (P10-1 ended at 16:09:29); `C:\work\wt_a_runs` was switched by A-S1 at 16:05 from dec296a to 0172814.
 
-## Proposal 2, way (a): built locally, not pushed (Haochen's word in the advising session's message of about 15:52, with its corrections of about 16:30; built 3 Dec, 15:55 to 16:20:27 by the clock; tests on exports of the build 2ee713c, no HYSYS)
+## Proposal 2, way (a): built locally, not pushed, ready for A-S3's review (Haochen's word in the advising session's message of about 15:52, with its corrections of about 16:30; built 3 Dec, 15:55 to 16:50:21 by the clock; tests on exports of the build 2ee713c, no HYSYS)
 
 **THE WORD (amendment 45 will carry it): proposal 2 goes, way (a) of 29.7, item 5.**
 - Proposal 2 takes no line out of `pareto_run.py` or `nominal_report.py` and changes none there. Guard (ii) of 38.2, an additive change of `pareto_run.py`, stands as its own commit.
@@ -125,13 +125,31 @@
   - the three monkeypatches of `pareto_run.finish_nominal_search` act through `Case.run` on bench bases only.
 - Minor, in the tests: `_free` in `test_chain_report.py` treats a name bound in an inner scope as local, so a global shadowed only there would go unchecked. The agent's symtable pass finds no such case.
 
+**THE FIXES: three more local commits on `sprint/a-s1-p2-local`, 16:48 to 16:50:21 by the clock.**
+- 362e957, tests:
+  - finding 1: every command-line test on `Case`'s bench base goes through `bench_main`, which hands over `pareto_run.finish_nominal_search` as the bench module does. That is the three tests, and also the drill-row and costing tests, so each command reaches its own refusal.
+  - finding 2, failing first: a hook that cannot be called is refused like None; a hook that returns None gives exit 9, with and without `--verify-front`.
+- ea08b5d, the launcher (finding 2):
+  - step 1 refuses a `finish_bench` that cannot be called, None included;
+  - step 9 takes an F1 that returns None as F1's failure (`F1_NO_OUTCOME`, exit 9, the search stored).
+- 81d3226: the bench module's change in its additive form, (a) to (d) above. Against 6f18e4e, one existing line changes (the call in `main()`), and none is removed.
+
+**TEST ROUND 1B** (16:51:14 to 17:08:23 by the clock; no HYSYS; `A-S1_p2_round1b.py` and its log `A-S1_p2_round1b_log.json` in the advising session's notes folder; trees as in round 1).
+- 362e957's tree (the new tests on 8b68c4c's code): 3 failed, 5 passed, as expected.
+  - Failed: finding 2's refusal test, and its None test with and without the cold verification.
+  - Passed: the five command-line tests (finding 1, fixed in tests).
+- ea08b5d's tree: the 8 passed.
+- 81d3226's tree (the tip):
+  - each file that loads the launcher, alone, all passed: `test_run_search.py` 132; `test_run_search_strict.py` 7; `test_chain_report.py` 4; C-R's `test_run_case.py` 291; `test_acceptance.py` 146; A-S3's `test_a4_correction.py` 172; B-S2's `test_agents_e2e.py` 1; `test_pareto_run.py` 24; `test_record_check.py` 103;
+  - the touched files together: 254 passed.
+- P-S1's audit of the tip: exit 0, 0 hits, 119 modules. It reaches `chain_report` and none of the three bench modules.
+
+**READY FOR A-S3'S REVIEW (17:09 by the clock).** In the advising session's notes folder:
+- `A-S1_p2_way_a.patch`: `git format-patch` of 4340473..81d3226, 13 commits (proposal 1's 2, the guards' 5, proposal 2's 6). It applies onto 4340473 and onto this note's head, checked in a scratch index.
+- `A-S1_p2_way_a_review.md`: what changes, the bench module's change, A-S1's review and its fixes, the points for A-S3, and both rounds.
+
 **NEXT.**
-- The fixes, on the local branch:
-  - finding 1, in tests;
-  - finding 2, in the launcher, with its tests failing first;
-  - the bench module's change reworked to (a) to (d).
-- Their test round, before 18:00.
-- Then the patch and its review points go into the advising session's notes folder, with one line to the advising session, which passes it to A-S3 for its review in the night.
+- One line to the advising session, which passes it to A-S3 for its review in the night.
 - Round 2 follows A-S3's review, and needs the seat after the smoke.
 - After the line that the build of Thu 20:00 is made: cherry-pick onto this branch, after proposal 1 and the guards. Push by Fri 10:00 for the build of Fri 12:00 if complete, else by Fri 15:45.
 
@@ -852,19 +870,18 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, about 16:50 by the clock; read this first, then the block of 12:20 below, which still holds where this one says nothing).**
+**RESUME (3 Dec, about 17:12 by the clock; read this first, then the block of 12:20 below, which still holds where this one says nothing).**
 
 - SINCE 15:52: Haochen's word on proposal 2, way (a), with the advising session's corrections of about 16:30. These, amendments 43 and 44, and the messages are under "Decisions received".
-- BUILT LOCALLY, NOT PUSHED: proposal 2's three commits, b33ad49, 5383116 and 8b68c4c, on `sprint/a-s1-p2-local`, with proposal 1 and the guards cherry-picked under them (section "Proposal 2, way (a)" at the top).
-  - Test round 1 is as expected except three tests of `test_run_search.py`, which A-S1's review agent also found by reading.
-  - The bench module's change is named there before it is built again, in its additive form.
+- BUILT LOCALLY, NOT PUSHED, READY FOR A-S3: proposal 2's six commits on `sprint/a-s1-p2-local`, with proposal 1 and the guards cherry-picked under them (section "Proposal 2, way (a)" at the top):
+  - b33ad49, 5383116 and 8b68c4c;
+  - for A-S1's own review: 362e957, ea08b5d, and 81d3226 (the bench module's change in its additive form, named in this note at d89f8a6 before it was built).
+  - Rounds 1 and 1b are as expected after the fixes, and P-S1's audit gives 0 hits on the tip.
+  - The patch and its review file are in the advising session's notes folder (17:09).
 - NEXT, in this order:
-  - (1) On the local branch:
-    - the fix of the three tests;
-    - the review's finding 2, with its tests failing first;
-    - the bench module's change reworked to its additive form.
-  - (2) Their test round, before 18:00. No pytest from 18:10 to the advising session's word of about 19:00.
-  - (3) The patch and its review points go into the advising session's notes folder, and one line goes to the advising session, which passes it to A-S3 for the night.
+  - (1) DONE in this turn: one line to the advising session, which passes it to A-S3 for the night. No pytest round is needed between the reruns and the smoke.
+  - (2) No pytest from 18:10 to the advising session's word of about 19:00; then the markers of the reruns and of the smoke stand.
+  - (3) A-S3's findings, fixed on the local branch; then round 2 once the seat is free after the smoke.
   - (4) Tonight, unchanged:
     - the dry run (A1's one call, no HYSYS), in machine A's run worktree at the gate build. It runs only after A-S3's crash smoke has ended and A-S3's note says so, only when no marker stands, and before the smoke's start. A-S1 moves that worktree only after A-S3's smoke.
     - the four checks of 32.3, item 2;
