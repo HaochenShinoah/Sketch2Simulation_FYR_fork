@@ -2597,6 +2597,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "feasible_share": (feasible / len(search_lines)) if search_lines else None,
         "sizing_failed": unsized_rows,
         "sizing_failed_share": (unsized_rows / len(search_lines)) if search_lines else None,
+        "energy_bound": e1.energy_bound_record(rows, base_case_id),  # amendment 47
         "final_hv": curve[-1][1] if curve else None,
         "front_size": paper_log.front_size(lines),
         "front": state.get("front"),
