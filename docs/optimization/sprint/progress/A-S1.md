@@ -38,7 +38,7 @@
 - A-S1's count agrees with C-R's at every n from 6 to 9, every variable kept. Before the backbone come 43, 49, 55 and 61 rows. The backbone gets 37, 31, 25 and 19 of its 75 calls, in runs of 15 + 15 + 7, 15 + 15 + 1, 15 + 10 and 15 + 4. `densify` gets no row at any n and k: 1 + 4(n + 1) + 2(k + 1) + 75 is above 80 for every n and k from 1, unless a backbone run ends before its calls. A backbone run takes a model-based step only above 2k + 1 calls: two in each whole run at k = 6, none from k = 7.
 - It differs from C-R's count nowhere. One case beside C-R's: at n = 9 with k = 6 kept, 55 rows come before the backbone, and its whole first run takes two model-based steps. That fits C-R's rule, which counts by k.
 
-## The bound's summary line (amendment 47, 47.2, items 4 and 5; 49.5, item 5): BUILT LOCALLY, NOT RUN, NOT PUSHED (3 Dec, 20:04 to 20:07:38 by the clock; both commits made by 20:07)
+## The bound's summary line (amendment 47, 47.2, items 4 and 5; 49.5, item 5): BUILT LOCALLY, NOT RUN, NOT PUSHED; A-S2's bound is pushed and the round is ready (3 Dec, 20:04 to 20:07:38 by the clock, both commits made by 20:07; updated from 20:12:56)
 
 - A-S2's request: one line in the run's summary beside `sizing_failed`. Ruled for the build of Fri 12:00, on top of A-S2's pushed bound, tests first, pushed by Fri 10:00; A-S3 reads it.
 - The local branch `sprint/a-s1-bound-local`, over 7325bca:
@@ -51,10 +51,13 @@
     - `rows` are the ledger's rows as the paper records read them. `engine_view` changes only an unsized row whose stage 1 passed, never a row that E1 failed with `implausible_energy`, and it keeps every row's metrics.
     - `base_case_id` is the run's own, set before the search.
 - THE DEPENDENCY: the line calls A-S2's function in `evaluator.py`. On a tree without A-S2's bound the launcher's summary fails, so every run would fail at its end. So it enters a build only together with A-S2's bound: A-S1 pushes it only after A-S2's bound is on A-S2's remote branch. At 20:04 it was not: `origin/sprint/a-s2-screening-capex` ac31d29 holds version "3" and no `energy_bound_record`.
-- THE RUN, in the next window without a marker (after the smoke, on the advising session's word, or a window on Friday morning), on exports in the manner of rounds 1 to 2:
-  - (1) a build that holds A-S2's pushed bound (or d9b1d79 with A-S2's pushed files laid over), with 91e6a93's test file: the three new nodes fail on the missing key;
-  - (2) the same tree with ab76395's launcher: the three pass;
-  - (3) then each file that loads the launcher, alone, and A-S2's `test_screening_engine.py`, whose launcher tests run only on such a tree.
+- MET since 20:04:38 (A-S2's message of about 20:08): A-S2's bound is PUSHED, `origin/sprint/a-s2-screening-capex` a8f367c (code commits 561f8d2, e70060c, 99cca39, 6945d79; 1dc9a06 after it changes only A-S2's note). A-S1's check at 20:12:56: `sketch2sim` and `tests` of a8f367c equal those of 72a19b0, the code the line was written against, and those of 6945d79.
+- THE RUN, in the next window without a marker (after the smoke, on the advising session's word, or a window on Friday morning): the round `A-S1_bound_round.py` in the advising session's notes folder, on exports in the manner of rounds 1 to 2, in this session's scratch folder (no checkout changes):
+  - The tree: an export of the build d9b1d79, then A-S1's held code at 58f1232 (12 files changed since 4340473), then A-S2's bound at 6945d79 (5 files changed since 561f8d2^). The script checks that the build holds each of A-S1's files as at 4340473 and each of A-S2's as at 561f8d2^ (so each layer lands on the base its commits were made on), that the two layers share no file, and that ab76395 changes only `run_search.py` and `test_run_search.py` against 58f1232.
+  - (b1) with 91e6a93's two files: the three new nodes; expected: all three fail on the missing key `energy_bound`.
+  - (b2) with ab76395's two files: the three nodes pass. Then each file that loads the launcher, alone: `test_run_search.py` whole, A-S2's `test_screening_engine.py` (its launcher tests run only on such a tree), `test_chain_report.py`, `test_run_search_strict.py`, `test_a4_correction.py`, `test_agents_e2e.py`, `test_pareto_run.py`, `test_plain_base.py`, `test_record_check.py`, `test_acceptance.py`. Then P-S1's audit of the tree, and `test_run_case.py` last (the longest). No step runs longer than 20 min.
+  - Every step checks for a marker first and starts nothing while one stands.
+  - DRY CHECK at 20:10:07 to 20:10:14, with the smoke's marker standing: the layering checks passed; b2 holds the line and the bound, b1 holds no line; every pytest step and the audit were skipped by that guard; no pytest started.
 - Then the push by Fri 10:00 and one line to the advising session. The report lines (47.3, item 7) are a proposal, not needed for Fri 12:00.
 
 ## The held code is PUSHED: proposal 1, the two guards and proposal 2, 16 commits (3 Dec, 20:03:07 by the clock; the advising session's line of about 20:02 that the build of Thu 20:00 is made, d9b1d79, amendment 49)
@@ -1066,6 +1069,8 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
   - (4) DONE at 20:03:07: the 16 commits are pushed, and the code's head is 58f1232 (section "The held code is PUSHED" at the top). The line went to the advising session.
   - (5) A-S2's `energy_bound` line (49.5, item 5), tests first, on top of A-S2's pushed bound. Its tests run only after the smoke has ended or in a window on Friday morning. Push by Fri 10:00.
     - The line calls a function of A-S2's `evaluator.py`. So it may enter a build only together with A-S2's bound, or every run of that build fails at its summary.
+    - State at about 20:14: A-S2's bound is pushed (a8f367c, 20:04:38). The line is built locally on `sprint/a-s1-bound-local` (91e6a93 the tests, ab76395 the line). Its round `A-S1_bound_round.py` is ready and dry-checked (section "The bound's summary line" at the top).
+    - At the smoke's end: ask the advising session for a window (about 20 min, pytest only, no HYSYS). Run the round. If it is green, cherry-pick the two commits onto this branch and push; then one line to the advising session.
 - At 19:37 the smoke's ledger held 51 rows (the advising session's count), so it may end far earlier than estimated.
 
 **RESUME (3 Dec, about 19:05 by the clock; read this first, then the block of about 18:00 just below, which still holds where this one says nothing).**
