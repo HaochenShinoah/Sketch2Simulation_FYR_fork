@@ -46,7 +46,7 @@ None open. B-S1 answered H5's four points yes (row H5 lists them). H4's two ques
 - Amendments 21, 21A, 21B, 22, 23 and 24: read at the head of `sprint/dec7` as each came (`cbbfdaa`, `987666a`, `ea83504`, `5a671df`, then `10beff7`, the head that holds 24, which `d28e8b4` wrote).
 - Timer (Haochen's message of about 02:35 UTC, item 2): at minutes 13 and 43 of each hour, for as long as this session runs, and at each step boundary: `git fetch`, then the end of `AMENDMENTS.md` on `origin/sprint/dec7`.
 - Tests: no pytest on machine B while any file `logs\notes_B\HYSYS_IN_USE_*.md` exists (B-S1's rule 9, since its message of 2 Dec, 23:25 UTC: amendment 22, 22.7, item 1, applied to machine B). A commit made while a marker stands stays local; its tests run once the marker is gone, and then it is pushed. None stood at any pytest run of row 24.2-8 (03:07 to 03:12 UTC).
-- Next action: none. Item 8 is done. A new task starts only when B-S1 gives one; the timer goes on.
+- Next action: none. Item 8 is done. A new task starts only when B-S1 gives one, and B-S1 has none for this session now (its message of about 03:14 UTC). The timer goes on.
 - Waits on: nobody. The advising session's word on test (ii)'s stop changes this session's next action only if it rules (b).
 
 ## Fact 3: what the fold's trace asks of a unit on the way (amendment 24, 24.2)
@@ -145,6 +145,10 @@ A mixer with a second inlet on the way is therefore no way at all. On the stand-
   - The change of `reflux_fold.py` is made in one write.
   - Not this session's: A-S1's `FOLD_WAY` and B-S2's line.
   - B-S1 is editing `test_spec_loop_web_values.py`, `defaults.csv`, `templates.py`, `values_agent.py`, `stage.py`, `proposals.py` and `B-S1.md`. This session leaves them alone.
+- **B-S1's message of 3 Dec, about 03:14 UTC** (after `77ddf80`): received.
+  - B-S1 read the diff of `reflux_fold.py`: `WAY_TYPES`, `RULE` version 2, and the stop's and the question's texts match 24.2, item 4. Its own selection runs on a tree that holds the commit; it tells this session if anything of the fold fails.
+  - The point on (ii) stands as written. B-S1 copies the question into the list of open requests at the top of `B-S1.md`, citing this note at `77ddf80`. Nothing waits on it.
+  - No further task for this session now. 24.8's two points are in `free_rounds.py` and `__main__.py`, which `RULES.md`, section 4, does not name for this session, so B-S1 takes them.
 
 ## Budgets and caps (amendment 21, 21.3, point 1)
 
