@@ -1,0 +1,563 @@
+{
+  "units_unit_view": [
+    {
+      "unit_id": "V-101",
+      "unit_name": "Toluene storage drum",
+      "tags": [
+        "V-101"
+      ],
+      "streams_in": [
+        {
+          "id": "S1",
+          "name": "Fresh toluene",
+          "role": "feed",
+          "from_unit": null,
+          "connect_point": "overhead"
+        },
+        {
+          "id": "P-101A/B return to V-101",
+          "name": "Valved toluene return to storage",
+          "role": "intermediate",
+          "from_unit": "TEE_FROM_P-101A/B",
+          "connect_point": "side"
+        },
+        {
+          "id": "S11",
+          "name": "Net column bottoms returned to toluene storage",
+          "role": "intermediate",
+          "from_unit": "T-101",
+          "connect_point": "bottom"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "V-101 to P-101A/B",
+          "name": "Stored toluene to feed-pump suction",
+          "role": "intermediate",
+          "to_unit": "P-101A/B",
+          "connect_point": "bottom"
+        }
+      ]
+    },
+    {
+      "unit_id": "P-101A/B",
+      "unit_name": "Toluene feed pumps",
+      "tags": [
+        "P-101A/B"
+      ],
+      "streams_in": [
+        {
+          "id": "V-101 to P-101A/B",
+          "name": "Stored toluene to feed-pump suction",
+          "role": "intermediate",
+          "from_unit": "V-101",
+          "connect_point": "bottom"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S_TEE_FROM_P-101A/B",
+          "name": "P-101A/B outlet to tee",
+          "role": "intermediate",
+          "to_unit": "TEE_FROM_P-101A/B",
+          "connect_point": "side"
+        }
+      ]
+    },
+    {
+      "unit_id": "TEE_FROM_P-101A/B",
+      "unit_name": "Tee from P-101A/B",
+      "tags": [
+        "tee"
+      ],
+      "streams_in": [
+        {
+          "id": "S_TEE_FROM_P-101A/B",
+          "name": "P-101A/B outlet to tee",
+          "role": "intermediate",
+          "from_unit": "P-101A/B",
+          "connect_point": "side"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "P-101A/B return to V-101",
+          "name": "Valved toluene return to storage",
+          "role": "intermediate",
+          "to_unit": "V-101",
+          "connect_point": "side"
+        },
+        {
+          "id": "S2",
+          "name": "Forward pumped toluene to the mixed-feed line",
+          "role": "intermediate",
+          "to_unit": "MIXER_TO_E-101",
+          "connect_point": "side"
+        }
+      ]
+    },
+    {
+      "unit_id": "MIXER_TO_E-101",
+      "unit_name": "Mixer to E-101",
+      "tags": [
+        "mixer"
+      ],
+      "streams_in": [
+        {
+          "id": "S3",
+          "name": "Fresh hydrogen to the mixed-feed line",
+          "role": "feed",
+          "from_unit": null,
+          "connect_point": "unknown"
+        },
+        {
+          "id": "S2",
+          "name": "Forward pumped toluene to the mixed-feed line",
+          "role": "intermediate",
+          "from_unit": "TEE_FROM_P-101A/B",
+          "connect_point": "side"
+        },
+        {
+          "id": "S5",
+          "name": "Compressed recycle gas joining fresh hydrogen upstream of the toluene junction",
+          "role": "intermediate",
+          "from_unit": "TEE_FROM_C-101A/B",
+          "connect_point": "side"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S_MIXER_TO_E-101",
+          "name": "Mixer outlet to E-101",
+          "role": "intermediate",
+          "to_unit": "E-101",
+          "connect_point": "side"
+        }
+      ]
+    },
+    {
+      "unit_id": "E-101",
+      "unit_name": "Feed preheater",
+      "tags": [
+        "E-101"
+      ],
+      "streams_in": [
+        {
+          "id": "S_MIXER_TO_E-101",
+          "name": "Mixer outlet to E-101",
+          "role": "intermediate",
+          "from_unit": "MIXER_TO_E-101",
+          "connect_point": "side"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S4",
+          "name": "Preheated mixed feed",
+          "role": "intermediate",
+          "to_unit": "H-101",
+          "connect_point": "side"
+        }
+      ]
+    },
+    {
+      "unit_id": "H-101",
+      "unit_name": "Fired feed heater",
+      "tags": [
+        "H-101"
+      ],
+      "streams_in": [
+        {
+          "id": "S4",
+          "name": "Preheated mixed feed",
+          "role": "intermediate",
+          "from_unit": "E-101",
+          "connect_point": "side"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S6",
+          "name": "Hot feed to the reactor top",
+          "role": "intermediate",
+          "to_unit": "R-101",
+          "connect_point": "overhead"
+        },
+        {
+          "id": "Combustion Products",
+          "name": "Combustion Products",
+          "role": "product",
+          "to_unit": null,
+          "connect_point": "overhead"
+        }
+      ]
+    },
+    {
+      "unit_id": "R-101",
+      "unit_name": "Reactor",
+      "tags": [
+        "R-101"
+      ],
+      "streams_in": [
+        {
+          "id": "S6",
+          "name": "Hot feed to the reactor top",
+          "role": "intermediate",
+          "from_unit": "H-101",
+          "connect_point": "overhead"
+        },
+        {
+          "id": "S7",
+          "name": "Compressed recycle gas to the reactor side inlet",
+          "role": "intermediate",
+          "from_unit": "TEE_FROM_C-101A/B",
+          "connect_point": "side"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S9",
+          "name": "Reactor effluent",
+          "role": "intermediate",
+          "to_unit": "E-102",
+          "connect_point": "bottom"
+        }
+      ]
+    },
+    {
+      "unit_id": "C-101A/B",
+      "unit_name": "Recycle gas compressors",
+      "tags": [
+        "C-101A/B"
+      ],
+      "streams_in": [
+        {
+          "id": "S8",
+          "name": "High-pressure separator overhead gas, recycle branch",
+          "role": "intermediate",
+          "from_unit": "TEE_FROM_V-102_OVERHEAD",
+          "connect_point": "side"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S_TEE_FROM_C-101A/B",
+          "name": "C-101A/B outlet to tee",
+          "role": "intermediate",
+          "to_unit": "TEE_FROM_C-101A/B",
+          "connect_point": "side"
+        }
+      ]
+    },
+    {
+      "unit_id": "TEE_FROM_C-101A/B",
+      "unit_name": "Tee from C-101A/B",
+      "tags": [
+        "tee"
+      ],
+      "streams_in": [
+        {
+          "id": "S_TEE_FROM_C-101A/B",
+          "name": "C-101A/B outlet to tee",
+          "role": "intermediate",
+          "from_unit": "C-101A/B",
+          "connect_point": "side"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S5",
+          "name": "Compressed recycle gas joining fresh hydrogen upstream of the toluene junction",
+          "role": "intermediate",
+          "to_unit": "MIXER_TO_E-101",
+          "connect_point": "side"
+        },
+        {
+          "id": "S7",
+          "name": "Compressed recycle gas to the reactor side inlet",
+          "role": "intermediate",
+          "to_unit": "R-101",
+          "connect_point": "side"
+        }
+      ]
+    },
+    {
+      "unit_id": "E-102",
+      "unit_name": "Reactor effluent cooler",
+      "tags": [
+        "E-102"
+      ],
+      "streams_in": [
+        {
+          "id": "S9",
+          "name": "Reactor effluent",
+          "role": "intermediate",
+          "from_unit": "R-101",
+          "connect_point": "bottom"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "E-102 to V-102",
+          "name": "Cooled reactor effluent",
+          "role": "intermediate",
+          "to_unit": "V-102",
+          "connect_point": "side"
+        }
+      ]
+    },
+    {
+      "unit_id": "V-102",
+      "unit_name": "High-pressure phase separator",
+      "tags": [
+        "V-102"
+      ],
+      "streams_in": [
+        {
+          "id": "E-102 to V-102",
+          "name": "Cooled reactor effluent",
+          "role": "intermediate",
+          "from_unit": "E-102",
+          "connect_point": "side"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "V-102 to V-103",
+          "name": "High-pressure separator bottoms through the letdown valve",
+          "role": "intermediate",
+          "to_unit": "V-103",
+          "connect_point": "bottom"
+        },
+        {
+          "id": "S_TEE_FROM_V-102_OVERHEAD",
+          "name": "V-102 outlet to tee (overhead)",
+          "role": "intermediate",
+          "to_unit": "TEE_FROM_V-102_OVERHEAD",
+          "connect_point": "overhead"
+        }
+      ]
+    },
+    {
+      "unit_id": "TEE_FROM_V-102_OVERHEAD",
+      "unit_name": "Tee from V-102 (overhead)",
+      "tags": [
+        "tee"
+      ],
+      "streams_in": [
+        {
+          "id": "S_TEE_FROM_V-102_OVERHEAD",
+          "name": "V-102 outlet to tee (overhead)",
+          "role": "intermediate",
+          "from_unit": "V-102",
+          "connect_point": "overhead"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S8",
+          "name": "High-pressure separator overhead gas, recycle branch",
+          "role": "intermediate",
+          "to_unit": "C-101A/B",
+          "connect_point": "side"
+        },
+        {
+          "id": "V-102 purge",
+          "name": "Valved purge branch of high-pressure separator overhead gas",
+          "role": "intermediate",
+          "to_unit": "fuel-gas header",
+          "connect_point": "side"
+        }
+      ]
+    },
+    {
+      "unit_id": "V-103",
+      "unit_name": "Low-pressure phase separator",
+      "tags": [
+        "V-103"
+      ],
+      "streams_in": [
+        {
+          "id": "V-102 to V-103",
+          "name": "High-pressure separator bottoms through the letdown valve",
+          "role": "intermediate",
+          "from_unit": "V-102",
+          "connect_point": "bottom"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S17",
+          "name": "Low-pressure separator overhead gas",
+          "role": "intermediate",
+          "to_unit": "fuel-gas header",
+          "connect_point": "overhead"
+        },
+        {
+          "id": "S18",
+          "name": "Low-pressure separator bottom liquid",
+          "role": "intermediate",
+          "to_unit": "E-103",
+          "connect_point": "bottom"
+        }
+      ]
+    },
+    {
+      "unit_id": "E-103",
+      "unit_name": "Tower feed heater",
+      "tags": [
+        "E-103"
+      ],
+      "streams_in": [
+        {
+          "id": "S18",
+          "name": "Low-pressure separator bottom liquid",
+          "role": "intermediate",
+          "from_unit": "V-103",
+          "connect_point": "bottom"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S10",
+          "name": "Heated benzene-column feed",
+          "role": "intermediate",
+          "to_unit": "T-101",
+          "connect_point": "side"
+        }
+      ]
+    },
+    {
+      "unit_id": "T-101",
+      "unit_name": "Benzene column",
+      "tags": [
+        "T-101"
+      ],
+      "streams_in": [
+        {
+          "id": "S10",
+          "name": "Heated benzene-column feed",
+          "role": "intermediate",
+          "from_unit": "E-103",
+          "connect_point": "side"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S11",
+          "name": "Net column bottoms returned to toluene storage",
+          "role": "intermediate",
+          "to_unit": "V-101",
+          "connect_point": "bottom"
+        },
+        {
+          "id": "S19",
+          "name": "Reflux-drum overhead gas",
+          "role": "intermediate",
+          "to_unit": "fuel-gas header",
+          "connect_point": "overhead",
+          "integrated_via": "V-104"
+        },
+        {
+          "id": "S14",
+          "name": "Pumped reflux-drum liquid, product branch after reflux takeoff",
+          "role": "intermediate",
+          "to_unit": "E-105",
+          "connect_point": "unknown",
+          "integrated_via": "P-102A/B"
+        }
+      ],
+      "hysys_overrides": {
+        "integrated_reboiler": {
+          "unit_id": "E-106",
+          "evidence_streams": [
+            "T-101 to E-106"
+          ]
+        },
+        "integrated_overhead_system": {
+          "unit_ids": [
+            "E-104",
+            "V-104",
+            "P-102A/B"
+          ],
+          "evidence_streams": [
+            "S13",
+            "E-104 to V-104",
+            "V-104 to P-102A/B",
+            "S12"
+          ]
+        },
+        "skip_unit_ids": [
+          "E-106",
+          "E-104",
+          "V-104",
+          "P-102A/B"
+        ]
+      }
+    },
+    {
+      "unit_id": "E-105",
+      "unit_name": "Product cooler",
+      "tags": [
+        "E-105"
+      ],
+      "streams_in": [
+        {
+          "id": "S14",
+          "name": "Pumped reflux-drum liquid, product branch after reflux takeoff",
+          "role": "intermediate",
+          "from_unit": "T-101",
+          "connect_point": "unknown",
+          "integrated_via": "P-102A/B"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S15",
+          "name": "Benzene",
+          "role": "product",
+          "to_unit": null,
+          "connect_point": "unknown"
+        }
+      ]
+    },
+    {
+      "unit_id": "fuel-gas header",
+      "unit_name": "Common fuel-gas header (piping junction)",
+      "tags": [],
+      "streams_in": [
+        {
+          "id": "V-102 purge",
+          "name": "Valved purge branch of high-pressure separator overhead gas",
+          "role": "intermediate",
+          "from_unit": "TEE_FROM_V-102_OVERHEAD",
+          "connect_point": "side"
+        },
+        {
+          "id": "S17",
+          "name": "Low-pressure separator overhead gas",
+          "role": "intermediate",
+          "from_unit": "V-103",
+          "connect_point": "overhead"
+        },
+        {
+          "id": "S19",
+          "name": "Reflux-drum overhead gas",
+          "role": "intermediate",
+          "from_unit": "T-101",
+          "connect_point": "overhead",
+          "integrated_via": "V-104"
+        }
+      ],
+      "streams_out": [
+        {
+          "id": "S16",
+          "name": "Fuel gas",
+          "role": "product",
+          "to_unit": null,
+          "connect_point": "unknown"
+        }
+      ]
+    }
+  ]
+}

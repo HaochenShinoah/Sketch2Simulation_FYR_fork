@@ -832,12 +832,13 @@ def test_the_block_and_the_build_agree_on_the_energy_units(
     assert [q["about"] for q in stop.value.questions] == [unit]
 
 
-@pytest.mark.parametrize("name", ["cs4_p1", "cs4_section"])
+@pytest.mark.parametrize("name", ["cs4_p1", "cs4_section", "cs4_f62"])
 def test_the_gates_fork_records_hold_no_drawn_reflux_return(name):
     """Amendment 20, 20.10, point 12 (a): the guard's inputs, copies of the fork records of
     cs4 (part P1) and of its separation section (task 6), each with the SHA-256 of its
-    source. Today's detection finds no return on either; the fold's guard (H5) runs on
-    the same files."""
+    source, and the third, R-S1's run F62-1 on whole cs4 (task 11's fork folder).
+    Today's detection finds no return on any; the fold's guard (H5) runs on the same
+    files."""
     import hashlib
 
     folder = ROOT / "tests" / "optim" / "fixtures" / "fork_records" / name
