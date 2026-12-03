@@ -147,7 +147,7 @@ VERIFIED_DIR = "verified"
 """The folder of the cases the ``verify`` rows save, ``verified/<eval_id>.hsc`` (point 4,
 point 12; A16d)."""
 
-EVALUATION_CODE_VERSION = "3"
+EVALUATION_CODE_VERSION = "4"
 """The version constant of the evaluation code in the search identity (point 13; A11b),
 bumped by hand when a code change can change a row."""
 

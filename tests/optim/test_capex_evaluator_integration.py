@@ -87,7 +87,7 @@ def test_bound_costing_changes_only_the_scoped_identity(plant_plan, profiles):
         for s in (old, new)
     ]
     assert (
-        identities[0].evaluation_code_version == "3"
+        identities[0].evaluation_code_version == "4"
         and identities[1].evaluation_code_version == current.version
     )
     assert identities[0].search_id != identities[1].search_id
