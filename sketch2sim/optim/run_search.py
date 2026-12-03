@@ -216,8 +216,10 @@ F1's cold verification gets its own limit from its start (:data:`WATCH_F1_MIN`),
 watchdog ends with the light gate, before F2's report and A3, which use no HYSYS."""
 WATCH_F1_MIN = 240.0
 """F1's cold verification, counted from its start: each of its re-solves is one
-evaluation under E1's own limits, and each HYSYS start under its tight bound; this limit
-only ends a hang that neither bounds (review of the launcher, S2)."""
+evaluation under E1's own limits, and each HYSYS start under its tight bound; F1's
+session takes the run's restart limit and wait, so F1 is armed at this limit plus one
+evaluation's overrun at those values (:func:`overrun_s`; A-S1's review of 3 Dec,
+point 2), and it only ends a hang that neither bounds (review of the launcher, S2)."""
 SESSION_LIMITS_S: tuple[int, ...] = (300, 120, 90, 30)
 """The session's start, open, quit and kill limits (s) that one HYSYS restart can spend:
 with eval_timeout_s and its one retry they bound one evaluation's overrun of the wall
@@ -2241,8 +2243,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         ended="stop: wall deadline reached before the cold verification; resumable"
                     )
                 elif a["verify_front"]:
-                    # F1's own limit, counted from its start (review of the launcher, S2)
-                    watch.arm(60.0 * WATCH_F1_MIN, "F1's cold verification")
+                    # F1's own limit, counted from its start (review of the launcher, S2),
+                    # with one evaluation's overrun at the run's restart limit and wait
+                    watch.arm(60.0 * (WATCH_F1_MIN + overrun_min), "F1's cold verification")
                     with monitor.error_exit(folder) as guard:
                         checker = build(start(guard))
                         guard.register(evaluator=checker)
