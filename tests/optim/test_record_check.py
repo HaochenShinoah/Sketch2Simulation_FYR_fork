@@ -941,6 +941,28 @@ def test_an_input_on_the_bench_list_or_in_the_hand_sheet_folder_fails(tmp_path):
     assert "image:" not in text and "sprint/some-branch" not in text
 
 
+def test_a_search_input_on_the_bench_list_fails(tmp_path):
+    """Amendment 22, 22.8, item 9, R37: the search's own --workbook is held against the bench
+    list as the chain's inputs are, read from the table at the chain run's commit. Failing
+    first: only run_case_command.json's paths were held, so a search that read the bench
+    workbook passed link 2 (and link 13, the bytes being the chain's)."""
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    bench_book = _w(tmp_path / "tools" / "bench" / "cs4_settings" / "optim_settings.xlsx", chain.workbook.read_bytes())
+    record.edit("run_manifest.json", lambda d: d["invocations"][0]["launcher"].update(workbook=str(bench_book)))
+    # the table's row for the bench workbook (R37's new rows wait for Haochen's word)
+    row = "| `tools/bench/cs4_settings/` | the bench workbook |\n"
+    anchor = "| `docs/made_up/hand_sheet/answers.json`"
+    assert STRUCTURE_TEXT.count(anchor) == 1
+    structure = STRUCTURE_TEXT.replace(anchor, row + anchor)
+    text = link_text(record.check(git=ChainGit(chain, structure=structure)), "record")
+    assert text == f"search --workbook (invocation 1): {bench_book} lies under the bench path tools/bench/cs4_settings/"
+    # read from the table, never from a path of the code: today's stand-in table has no such row
+    assert "search --workbook" not in link_text(record.check(git=ChainGit(chain)), "record")
+
+
 def test_a_workbook_row_keyed_by_the_case_or_a_unit_tag_fails(tmp_path):
     """USER_SHEET.md, section 1, rule 3, on a workbook that holds rows written for one case:
     ``a_s1_helpers.workbook`` copies the cs4 bench workbook where the tree has it (A-S2's
