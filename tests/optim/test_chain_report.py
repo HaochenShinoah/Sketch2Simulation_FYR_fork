@@ -7,7 +7,8 @@ so that the launcher imports neither of the two modules of F2's bench report.
 - Each copied name equals its original by ``ast`` and by its text. These tests read the three
   files by their paths and import none of them (29.7, item 3).
 - The module holds the copies and their imports only; every name that a copy uses is a copy,
-  an import or a builtin; it imports neither module of the bench report.
+  an import or a builtin that its original's module does not bind at its top; it imports
+  neither module of the bench report.
 - Every name that the copies import is the very object that the original's module uses.
 - Both copies of F1, then both copies of the chain report, run on one stand-in search (a base
   made by the chain, on the fake backend) and write the same files, byte for byte (28.2,
@@ -150,15 +151,39 @@ def _top_imports(path: Path) -> set[str]:
     return out
 
 
+def _top_bound(path: Path) -> set[str]:
+    """The names that a module binds at its top: imports, definitions and assignments, also
+    inside an ``if``, a ``try``, a ``with`` or a loop there, but not inside a function, a
+    class or a comprehension; and the names that a ``global`` statement declares."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    out = {name for node in ast.walk(tree) if isinstance(node, ast.Global) for name in node.names}
+    pending: list[ast.AST] = list(tree.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out.add(node.name)  # its body is a scope of its own
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            out.update((a.asname or a.name).split(".")[0] for a in node.names)
+        elif not isinstance(node, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+                out.add(node.id)
+            elif isinstance(node, ast.ExceptHandler) and node.name:
+                out.add(node.name)
+            pending.extend(ast.iter_child_nodes(node))
+    return out
+
+
 def _unknown_uses(chain: Path, sources: dict[Path, tuple[str, ...]]) -> dict[str, list[str]]:
     """Each copy in ``chain`` that uses a name that is not a copy, not a name the chain module
     imports and not a builtin, with those names. ``sources``: each original module's path,
-    with the names copied from it."""
+    with the names copied from it. A builtin's name counts as the builtin only where the
+    copy's original module does not bind it at its top (A-S3's review of proposal 2, nit 2):
+    there it is that module's object, which the copy must import."""
     _lines, copies = _definitions(chain)
     imported = _top_imports(chain)
     out: dict[str, list[str]] = {}
-    for _path, names in sources.items():
-        builtin = set(dir(builtins))
+    for path, names in sources.items():
+        builtin = set(dir(builtins)) - _top_bound(path)
         for name in names:
             unknown = _free(copies[name][0]) - set(copies) - imported - builtin
             if unknown:
@@ -192,8 +217,9 @@ def test_each_copy_equals_its_original_by_ast_and_by_its_text():
 def test_the_chain_module_holds_the_copies_and_their_imports_only():
     """The chain module's top level is its docstring, its imports and the copied names (a
     constant with its string); every name a copy uses is a copy, a name the module imports
-    or a builtin; and no import in the file, at its top, inside a function or by a written
-    name, reaches ``nominal_report`` or ``pareto_run``. Failing first: no module."""
+    or a builtin that its original's module does not bind at its top; and no import in the
+    file, at its top, inside a function or by a written name, reaches ``nominal_report`` or
+    ``pareto_run``. Failing first: no module."""
     tree = ast.parse(CHAIN.read_text(encoding="utf-8"))
     _lines, chain = _definitions(CHAIN)
     copied = set(F1_NAMES) | set(REPORT_NAMES)
