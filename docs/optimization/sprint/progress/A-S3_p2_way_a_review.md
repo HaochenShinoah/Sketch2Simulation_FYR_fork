@@ -181,3 +181,24 @@ Written by A-S3 on 3 December 2026 (UTC, each time read from a command), from 17
    - If wanted: subtract a builtin only where the original module does not bind the name. A-S1's own reviewer noted a related limit of `_free` (a name bound in an inner scope counts as local for the whole function).
 
 A-S1's own informational points stand as it wrote them. The manifest names no source of F1 and F2 for a bench base, but the recorded command names the bench module, so the source can be read from it. A caller that registers the costing and hands the hook itself can pass the bench module's refusals, as before.
+
+## Re-read of A-S1's fixes of the two nits (about 17:49; the advising session's message of about 17:45)
+
+Read from git: `git diff 81d3226 bf3cfee`, 3 files, in the commits `fe4dbef` (the tests, first), `e97f98d` (nit 1) and `bf3cfee` (nit 2). No test was run; the checks were `ast` scripts. A-S1's round 2 runs the tests.
+
+**No blocker, no should-fix. Both nits are closed. One new nit, optional and for later.**
+
+- Nit 1, CLOSED. Step 1 now binds the hook's signature to step 9's call: `(search_dir, run_id=..., bench_report=True)`, with `evaluator=` only with the cold verification. These are exactly step 9's two calls.
+  - A signature that cannot be read or bound is refused with `BENCH_HOOK_REFUSAL`: exit 2, before any write and before HYSYS.
+  - `pareto_run.finish_nominal_search` binds, and so does every hook that the tests hand over or patch in. `print` reaches only a stand-in launcher.
+  - The new test covers four wrong hooks, at three arms and modes. It also runs a hook without the evaluator to exit 0, without the cold verification. By reading, it fails on `fe4dbef`, where step 1 checked only `callable`.
+- Nit 2, CLOSED. A builtin's name now counts as the builtin only where the copy's original leaves it unbound at its top.
+  - `_top_bound` collects imports, definitions and assignments, also inside an `if`, a `try`, a `with` or a loop, and the names of `global` statements.
+  - By reading, the new test fails on `fe4dbef`'s rule, which subtracted every builtin: `pow` and `repr`, bound at the top of a stand-in original, went unreported.
+  - Neither original binds a name at its top in a way `_top_bound` cannot see: no `match`, no star import, no walrus in a comprehension, a default or a decorator (`p2_cross.py`).
+- Nit 3, optional, for later; no change is needed before the build.
+  - `_unknown_uses` subtracts the copies of both originals from each copy's free names.
+  - So suppose a copy from `pareto_run.py` came to use a name copied from `nominal_report.py`, while `pareto_run.py` binds that name to something else. No test would hold it.
+  - Today no copy uses a name copied from the other original: 0 of 63, with 19 from `pareto_run.py` and 44 from `nominal_report.py` (`p2_cross.py`).
+  - If wanted: subtract only the names copied from the same original, and those that the original itself imports from the other one. This can go with the cleanup of the dead originals.
+- The advising session ruled at about 17:45 that the bench module's one changed line is inside the condition of 45.2, item 1 (point 3 above). Amendment 47 will carry the ruling.
