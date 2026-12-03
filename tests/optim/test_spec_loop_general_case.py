@@ -614,12 +614,27 @@ def test_round_0_fills_the_slots_from_the_sheet_and_defaults_csv(chain):
     takes its answer (``case.answers_by_slot``), else its DEFAULT row of
     ``defaults.csv``; one slot of each group; a slot left with neither is a question.
     Round 0 writes every filled value but the column's specifications
-    (``STRUCTURE.md`` 6.1), with the column's preparation: its start cap, and every
-    specification off, so that the column runs none during the pre-round."""
+    (``STRUCTURE.md`` 6.1), after the column's preparation: its start cap, and every
+    specification off, so that the column runs none during the pre-round. Round 0's
+    action writes the preparation under part ``column``, round 0, by rule, as on
+    Wednesday's run (B-S1's request 4, option (a))."""
     code, out = _run_loop(chain)
     assert code == command.EXIT["ok"]
-    round0 = [w for w in _jsonl(out / "proposals.jsonl") if w["part"] == "round0"]
-    prepared = [w for w in round0 if w["source"] == "repair"]
+    proposals = _jsonl(out / "proposals.jsonl")
+    round0 = [w for w in proposals if w["part"] == "round0"]
+    assert round0 and all(w["source"] != "repair" for w in round0)
+    # the preparation comes before round 0's values; the column step's own comes after
+    first_value = min(w["written_seq"] for w in round0)
+    prepared = [
+        w
+        for w in proposals
+        if w["part"] == "column"
+        and w["source"] == "repair"
+        and w["written_seq"] < first_value
+    ]
+    assert {(w["round"], w["by"], w["call_id"]) for w in prepared} == {
+        (0, "rule", None)
+    }
     # the cap: the row COLUMN-CAP-START, 1000 iterations
     (cap,) = [w for w in prepared if w["slot"] == "cap"]
     assert (cap["object_name"], cap["member"], cap["value"]) == (

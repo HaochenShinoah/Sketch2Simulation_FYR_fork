@@ -1585,9 +1585,10 @@ def test_the_builders_call_of_the_column_step_passes_the_column_part(chain):
         if first <= x["seq"] <= last
     }
     assert labels == {("column", 1, "builder", "builder-3")}
-    # the column's preparation inside round 0 is labelled round 0
+    # the column's preparation inside round 0's action: part column, round 0, as on
+    # Wednesday's run, so that every line of part round0 reads back (request 4, (a))
     caps = [x for x in lines if x["member"] == "MaximumIterations"]
-    assert (caps[0]["part"], caps[0]["round"], caps[0]["by"]) == ("round0", 0, "rule")
+    assert (caps[0]["part"], caps[0]["round"], caps[0]["by"]) == ("column", 0, "rule")
     goals = [
         p
         for p in _jsonl(out / "proposals.jsonl")
