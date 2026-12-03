@@ -4,9 +4,12 @@ advising session's ruling (a) of 2 Dec 2026). The tests of ``test_run_search.py`
     python -m tests.optim.a_s1_fresh_run <folder> <way>
 
 ``way``: ``bench-alone`` (a flat bench base with F2's two hand-written files, the launcher
-alone), ``bench-module`` (the same, through ``tools/bench/run_search_strict.py``, which loads
-the bench's engine and so registers the bench costing first) or ``chain`` (a base made by the
-chain, the launcher alone). It prints one JSON line: the exit, the launcher's last lines, the
+alone), ``bench-flat`` (a flat bench base without them, the launcher alone; amendment 38,
+38.2 (i)), ``bench-module`` (a flat bench base with them, through
+``tools/bench/run_search_strict.py``, which loads the bench's engine and so registers the bench
+costing first) or ``chain`` (a base made by the chain, the launcher alone). The launcher alone
+is given to ``Case.run`` by name, as ``Case.run`` without a launcher registers the bench
+costing for a bench base. It prints one JSON line: the exit, the launcher's last lines, the
 strict cost modules loaded and whether a costing was registered at the start, after the set-up
 and at the end, the HYSYS sessions started, whether F2 wrote report.md, and the front's report.
 The fake backend only: no HYSYS, no model call. Not a test file.
@@ -38,6 +41,8 @@ def main(argv: list[str]) -> int:
     launcher = None
     if way == "bench-module":
         launcher = importlib.import_module("tools.bench.run_search_strict").run
+    elif way in ("bench-alone", "bench-flat"):  # the launcher alone, as its own command starts it
+        launcher = importlib.import_module("sketch2sim.optim.run_search").run
     from . import a_s1_helpers as h
     from .test_run_search import Case
 
@@ -48,10 +53,11 @@ def main(argv: list[str]) -> int:
         case.base = h.write_flat_base(folder)
         case.variables = folder / "flat_variables.json"
         case.variables.write_text(json.dumps(h.flat_variables_json(held=("T101_P",))), encoding="utf-8")
-        run = case.runs / "cs4_s1_test"
-        run.mkdir(parents=True)
-        for name in ("design_basis.json", "modelling_register.json"):
-            shutil.copyfile(FIXTURES / name, run / name)
+        if way != "bench-flat":
+            run = case.runs / "cs4_s1_test"
+            run.mkdir(parents=True)
+            for name in ("design_basis.json", "modelling_register.json"):
+                shutil.copyfile(FIXTURES / name, run / name)
     after_setup = _state()
     code = case.run(arm="engine", launcher=launcher)
     searches = case.runs / "cs4_s1_test" / "search"

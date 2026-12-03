@@ -269,6 +269,11 @@ class Case:
             echo=self.output.append,
         )
         arguments.update(changes)
+        if launcher is None and not (Path(arguments["base"]) / "handover.json").is_file():
+            # a bench base: the state that the bench launcher gives the launcher, the bench
+            # costing registered (amendment 38, 38.2 (i)); the files of other streams run
+            # their stand-in runs through this method, also alone
+            from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
         self.last_standin = standin
         return (launcher or rs.run)(**arguments)
 
@@ -2405,6 +2410,18 @@ def test_a_bench_folder_through_the_launcher_alone_is_refused_before_hysys(short
     assert result["start"] == {"strict_loaded": [], "registered": False}, result
     assert result["exit"] == rs.EXIT_SETTINGS and result["sessions"] == 0, result
     assert rs.BENCH_MODULE in " ".join(result["output"]), result
+
+
+def test_a_bench_base_through_the_launcher_alone_is_refused_before_hysys(short_tmp_path):
+    # amendment 38, 38.2 (i), failing first: a base without handover.json, in a run folder
+    # without F2's two hand-written files, passed the refusal of step 0, and the run went on
+    # through the whole search and F1 to F2's bench report, which loads the bench costing and
+    # then refused the search's identity (ReportError, exit 9)
+    result = _fresh(short_tmp_path, "bench-flat")
+    assert result["start"] == {"strict_loaded": [], "registered": False}, result
+    assert result["exit"] == rs.EXIT_SETTINGS and result["sessions"] == 0, result
+    assert rs.BENCH_MODULE in " ".join(result["output"]), result
+    assert result["end"] == {"strict_loaded": [], "registered": False}, result
 
 
 def test_a_bench_run_through_the_bench_module_keeps_one_label_to_f2(short_tmp_path):

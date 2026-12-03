@@ -282,6 +282,13 @@ def test_early_budget_and_reopened_search_are_distinct(stored):
 
 
 def test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record(stored, monkeypatch):
+    # amendment 38, 38.2 (ii): the bench costing is registered before the record is made, as a
+    # bench search registers it before its first row, so that the command, whose fresh process
+    # starts with no costing registered, must load the bench report's modules before its first
+    # identity, in any order of the tests (E1's search label comes from the costing registered
+    # in the process: amendment 19, 19.3, D2)
+    from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
+
     case = stored(count=2)
     old = SearchRecord(case.folder).data
     write_json_atomic(
