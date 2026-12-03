@@ -111,6 +111,21 @@ timeout (300 s), its wait for the new PID
 (10 s), and the worse end, a quit (Quit up to 90 s, the wait for the process to leave up
 to 90 s, then a kill and 30 s)."""
 
+
+def d0_floor(timeouts: D0Timeouts, *, fold: bool) -> dict[str, float]:
+    """Stage d0's floor: D0's step bounds (both reads counted, one column), the
+    session's start and end and, on a case with a fold, the fold's deadlines
+    (``d0_driver.fold_floor_s``; amendment 24, 24.8, item 2). It is a sum of the
+    deadlines of single calls, not a forecast: it may stand above the wall, and it
+    refuses nothing."""
+    parts = {
+        "d0_steps_s": timeouts.total(),
+        "session_s": SESSION_START_AND_END_S,
+        "fold_s": d0_driver.fold_floor_s(timeouts) if fold else 0.0,
+    }
+    return {"floor_s": sum(parts.values()), **parts}
+
+
 FORK_RESERVE_S = 180.0
 """Kept from the wall deadline for the fork stage's census after the pipeline and the end
 of its process tree (each process-table command takes up to 60 s)."""
@@ -1021,6 +1036,18 @@ def stage_d0(
     timeouts = D0Timeouts(
         **(hooks.timeouts if hooks and hooks.timeouts else D0_TIMEOUTS)
     )
+    # the floor with the fold's deadlines, once the fold is known (24.8, item 2):
+    # logged only; the command's line before the stages cannot know the fold
+    floor: dict[str, Any] = d0_floor(timeouts, fold=plan is not None)
+    left = watchdog.remaining()
+    floor["wall_left_s"] = round(left, 1)
+    if floor["floor_s"] > left:
+        floor["above_wall"] = (
+            "the floor is a sum of the deadlines of single calls, not a forecast: it"
+            " stands above the wall's time left, so the wall may end a slow D0 before"
+            " a step's own deadline does; it refuses nothing"
+        )
+    log("d0_floor", floor)
     session = (hooks.session_factory if hooks else (lambda lg: HysysSession(log=lg)))(
         log
     )
@@ -1400,12 +1427,14 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             else None
         )
         if args.stage in ("d0", "all"):
-            floor = (
+            # before the fork stage no fold is known: stage d0 logs the floor with a
+            # fold's deadlines (its line d0_floor)
+            floor = d0_floor(
                 D0Timeouts(
                     **(hooks.timeouts if hooks and hooks.timeouts else D0_TIMEOUTS)
-                ).total()
-                + SESSION_START_AND_END_S
-            )
+                ),
+                fold=False,
+            )["floor_s"]
             entry["d0_floor_s"] = floor
             if floor > deadline_s:
                 entry["wall_below_d0_floor"] = (

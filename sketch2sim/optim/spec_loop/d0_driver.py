@@ -1790,6 +1790,27 @@ def _wait_for_file(
     return round(clock() - begun, 3)
 
 
+FOLD_DEADLINES = (
+    "open_s",
+    "structure_s",
+    "structure_release_s",
+    "read_s",
+    "save_s",
+    "save_wait_s",
+    "close_s",
+)
+"""The entries of D0's deadline table that the fold's structure step runs under, one
+each (:func:`make_fold`): the open, the structure, its release, the read, the save,
+the wait for the saved file and the close."""
+
+
+def fold_floor_s(timeouts: Any) -> float:
+    """The sum of the fold's deadlines (:data:`FOLD_DEADLINES`) in ``timeouts``: what a
+    case with a fold adds to stage d0's floor (amendment 24, 24.8, item 2; 960 s with
+    D0's own table)."""
+    return float(sum(getattr(timeouts, name) for name in FOLD_DEADLINES))
+
+
 def make_fold(
     session: Any,
     plan: FoldPlan,
