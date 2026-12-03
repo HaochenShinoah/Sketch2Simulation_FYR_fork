@@ -119,6 +119,11 @@ True the Bayesian phase also starts when every incomplete backbone run ended on
 DENSIFY_RECORD_KEY = "densify_after_unresolved_backbone"
 """The key of ``search.json`` that records the opt-in's use, shown in ``paper_summary.json`` and
 in the last line."""
+BACKBONE_RUNS_KEY = "backbone_runs"
+"""The key of ``search.json`` that the launcher writes when an engine search returns (the
+advising session's ruling of 3 Dec 2026, 02:51): each backbone run's report as the engine gives
+it, with ``n`` and ``model_steps`` (``backbone_runs``). Additive: an empty list where no backbone
+run ran, and no reader requires it, as the records written before it lack it (F1-1, F1-2, D1-2)."""
 PIN_BEFORE_OPT_IN = (
     "holds no {key}: it was written before the launcher pinned the opt-in, so an engine search "
     "in it is resumed only by the build that started it (run_manifest.json names its commit); "
@@ -1168,6 +1173,54 @@ def a4_counts(search_dir: Path, summary_file: str) -> dict[str, Any] | None:
     counts["format"] = data.get("format")
     counts["file_sha256"] = paper_log.sha256_of(path)
     return counts
+
+
+def _json_value(value: Any) -> Any:
+    """``value`` as ``search.json`` takes it (``SearchRecord.update`` writes with
+    ``allow_nan=False``): a numpy scalar or array as its Python value, a tuple as a list, a
+    mapping's keys as text, a non-finite number as its text (``"inf"``, ``"-inf"``, ``"nan"``)
+    and any other object as its text."""
+    if isinstance(value, np.ndarray):
+        value = value.tolist()
+    elif isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, Mapping):
+        return {str(k): _json_value(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_value(v) for v in value]
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    return str(value)
+
+
+def backbone_runs(events: Any) -> list[dict[str, Any]]:
+    """Each backbone run's report among an engine search's ``events`` (``result.events``: the
+    entries with the key ``backbone_run``, as ``engine/loop.py``'s ``_report_backbone`` appends
+    them), as ``search.json`` takes it (``_json_value``), with two keys added (the advising
+    session's ruling of 3 Dec 2026, 02:51): ``n``, the variables E4 kept, as the length of the
+    run's first point in unit coordinates (``first_unit``, the engine's own count of the
+    interpolation set, ``2 * len(first_unit) + 1``), else of its selected start; and
+    ``model_steps`` = max(0, ``objective_calls`` - (2n + 1)): COBYQA's first 2n + 1 calls build
+    its interpolation set, each later call is a model-based step (A-S1's note, "The backbone's
+    model-based steps"). Both are null where the report gives no point or no whole number of
+    calls; the list is empty where no backbone run ran."""
+    runs: list[dict[str, Any]] = []
+    for event in events or ():
+        if not isinstance(event, Mapping) or "backbone_run" not in event:
+            continue
+        run = _json_value(event)
+        n = next(
+            (len(run[k]) for k in ("first_unit", "selected_start_unit") if isinstance(run.get(k), list)),
+            None,
+        )
+        calls = run.get("objective_calls")
+        known = n is not None and isinstance(calls, int) and not isinstance(calls, bool)
+        run["n"] = n
+        run["model_steps"] = max(0, calls - (2 * n + 1)) if known else None
+        runs.append(run)
+    return runs
 
 
 def session_log_events(path: Path) -> list[dict[str, Any]]:
@@ -2276,12 +2329,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         **chooser_kwargs,
                     )
                     state["stop_rule"] = result.stop_rule
-                    # each backbone run's report, for the use beside limits (R41)
-                    state["backbone_runs"] = [
-                        dict(event)
-                        for event in getattr(result, "events", None) or ()
-                        if isinstance(event, Mapping) and "backbone_run" in event
-                    ]
+                    # each backbone run's report with n and model_steps, into search.json (the
+                    # ruling of 3 Dec, 02:51) and for the use beside limits (R41); written
+                    # before F1 and F2, whose records read search.json after it
+                    state["backbone_runs"] = backbone_runs(getattr(result, "events", None))
+                    SearchRecord(search_dir).set(BACKBONE_RUNS_KEY, state["backbone_runs"])
                 else:
                     state["stop_rule"] = monitor.guarded_search(
                         guard,

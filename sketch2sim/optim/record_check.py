@@ -82,6 +82,10 @@ DENSIFY_RECORD_KEY = "densify_after_unresolved_backbone"
 """The key of ``search.json`` that A-S3's engine writes when its Bayesian phase follows a
 backbone whose only incomplete runs ended on ``numerical_identity_unresolved`` (eb53977's
 ``loop.DENSIFY_AFTER_UNRESOLVED``; named here, as an engine without it is not imported)."""
+BACKBONE_RUNS_KEY = "backbone_runs"
+"""The key of ``search.json`` that the launcher writes when an engine search returns (the
+advising session's ruling of 3 Dec 2026, 02:51; ``run_search.BACKBONE_RUNS_KEY``, named here as
+the densify record's key is): each backbone run's report with ``n`` and ``model_steps``."""
 OUTPUT = "record_check.json"
 FREEZE_TAG = "sprint-freeze"
 
@@ -647,8 +651,38 @@ def _item7(f: Folder, seams: Seams, git: Any) -> Result:
         (always if line else problems).append(
             line or f"search.json's {DENSIFY_RECORD_KEY} is not a record of runs"
         )
+    always.append(_backbone_line(record))  # the ruling of 3 Dec, 02:51: information only
     always.append(_use_line(f.summary))  # R41: information, never a problem
     return (FAIL, problems + always) if problems else (PASS, notes + always)
+
+
+def _backbone_line(record: Any) -> str:
+    """``search.json``'s key ``backbone_runs`` on one line (the advising session's ruling of
+    3 Dec 2026, 02:51): "run <backbone_run> (<name>) ended on <reason> after <objective_calls>
+    calls, n <n>, <model_steps> model steps" for each run, "none ran" for an empty list. A
+    record without the key (one written before it, as F1-1's, F1-2's and D1-2's) is named, as
+    is another value under it: no reader requires the key, so the line changes no status."""
+    if not isinstance(record, Mapping) or BACKBONE_RUNS_KEY not in record:
+        return f"backbone runs: search.json has no key {BACKBONE_RUNS_KEY} (a record written before the key)"
+    value = record[BACKBONE_RUNS_KEY]
+    head = f"backbone runs (search.json's {BACKBONE_RUNS_KEY}): "
+    if not isinstance(value, list):
+        return head + f"not a list: {value!r}"
+    if not value:
+        return head + "none ran"
+    parts = []
+    for run in value:
+        if not isinstance(run, Mapping):
+            parts.append(f"not a run: {run!r}")
+            continue
+        n, steps = run.get("n"), run.get("model_steps")
+        parts.append(
+            f"run {run.get('backbone_run')} ({run.get('name')}) ended on {run.get('reason')} "
+            f"after {run.get('objective_calls')} calls, "
+            + ("n not known" if n is None else f"n {n}")
+            + (", model steps not known" if steps is None else f", {steps} model steps")
+        )
+    return head + "; ".join(parts)
 
 
 def _use_line(summary: Any) -> str:
