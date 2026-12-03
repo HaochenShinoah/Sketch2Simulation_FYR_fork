@@ -102,7 +102,6 @@ __all__ = [
     "wide_row",
     "register_costing",
     "registered_costing",
-    "search_label_rule",
 ]
 
 
@@ -1242,8 +1241,7 @@ def register_costing(costing: Mapping[str, Any]) -> None:
     class (``engine_class``), the versions of its scoped engines (``scoped_versions``,
     ``full_study_version``), its cost point (``cost_point``) and its costing read members
     (``costing_read_members``: a function of no argument). The registry ships empty; a
-    later registration replaces an earlier one, except for the search label of a process
-    that has already taken one (:func:`search_label_rule`)."""
+    later registration replaces an earlier one."""
     global _REGISTERED_COSTING
     if not isinstance(costing, Mapping):
         raise MetricsError(f"a registered costing is a mapping, got {costing!r}")
@@ -1253,23 +1251,3 @@ def register_costing(costing: Mapping[str, Any]) -> None:
 def registered_costing() -> Mapping[str, Any] | None:
     """The registered costing, or None when no module has registered one."""
     return _REGISTERED_COSTING
-
-
-_UNBOUND: Any = object()
-_SEARCH_LABEL_RULE: Any = _UNBOUND
-
-
-def search_label_rule() -> Any:
-    """The rule by which this process labels its searches (E1's code label, amendment 19,
-    19.3, D2): the ``search_label`` of the costing registered when the process takes its
-    first label, or None when none is registered then. It is bound at that first label,
-    for the rest of the process. A costing module that the process loads later (F2's
-    bench report imports modules that load the bench engine, which registers at import)
-    therefore does not change the label, and with it the search id, of a search that the
-    process has begun, finishes or checks (A-S3's finding of 3 Dec 2026). The later
-    registration still serves every other reader of :func:`registered_costing`."""
-    global _SEARCH_LABEL_RULE
-    if _SEARCH_LABEL_RULE is _UNBOUND:
-        costing = _REGISTERED_COSTING
-        _SEARCH_LABEL_RULE = None if costing is None else costing["search_label"]
-    return _SEARCH_LABEL_RULE
