@@ -7,7 +7,10 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    owns: :data:`LOOP_OWNED`) and the answers by slot, kept in ``slots.json`` (a gauge
    pressure made absolute by ``case_basis.to_kpa_abs``, else listed with why). Checked
    before HYSYS, each a named stop: ``case_basis``, the component read, the workbook's
-   utilities (review 3, should-fix 6).
+   utilities (review 3, should-fix 6). Before them, the fork's build, read through the
+   fold as stage ``d0`` read it (:func:`fork_record`), passes the stops of the fork's
+   build itself, as in stage ``d0`` (``d0_driver.stop_on_fork_build``: ``fork_skipped``,
+   then ``drawn_recycle``; amendment 26, 26.6, item 5).
 2. The build's own writes (amendment 4, item 7), classed by code: one of a dropped class
    goes to ``dropped_drawing_values.json`` with origin ``fork_build`` (its place, class
    and unit, never its value). A column specification among them is switched off with
@@ -1732,6 +1735,9 @@ def run_loop_stage(
         record_path, record = find_d0_record(folder)
         # the fork's record through the fold, as stage d0 gave it to D0 (20.2.2, point 9)
         build, view = fork_record(folder, record, sheet)
+        # the stops of the fork's build itself, as stage d0 takes them: before every
+        # other check and before the session (amendment 26, 26.6, item 5)
+        d0_driver.stop_on_fork_build(build)
         case = case_from_d0(record, build, sheet, unit_view=view)
         if case.column is None:
             raise LoopStop("no_column", "D0's record holds no column for the spec loop")
