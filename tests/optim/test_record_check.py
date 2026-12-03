@@ -1095,6 +1095,7 @@ FOLD_HEAD = """TYPES = {
     "pumpop": ["pumpop"],
     "valveop": ["valveop"],
     "coolerop": ["coolerop"],
+    "mixerop": ["mixerop"],
 }
 
 
@@ -1103,10 +1104,11 @@ def connect(unit_key, stream_key, role):
 """
 
 
-def fold_shape(way=(), stage=1):
+def fold_shape(way=(), stage=1, second_inlet=False):
     """A column Q1 (its feed W1 on stage 5, its products W2, the distillate, and W3, the
     bottoms) and a tee Q2 whose inlet comes from W2 through units of the types ``way``; the
-    tee's first outlet goes back to Q1 on ``stage``, its second goes on."""
+    tee's first outlet goes back to Q1 on ``stage``, its second goes on. With
+    ``second_inlet``, the first unit of the way takes one more inlet, a stream from outside."""
     units = [("Q1", "distillation"), ("Q2", "teeop")]
     streams = ["W1", "W2", "W3"]
     connections = []
@@ -1121,6 +1123,10 @@ def fold_shape(way=(), stage=1):
     returned, onward = f"W{len(streams) + 1}", f"W{len(streams) + 2}"
     streams += [returned, onward]
     connections += [("Q2", returned, "tee_out"), ("Q2", onward, "tee_out")]
+    if second_inlet and way:
+        mixed_in = f"W{len(streams) + 1}"
+        streams.append(mixed_in)
+        connections.append(("Q3", mixed_in, "single_in"))
     feeds = [("Q1", "W1", 5), ("Q1", returned, stage)]
     products = [("Q1", "W2", "distillate"), ("Q1", "W3", "bottoms")]
     return {"units": units, "streams": streams, "connections": connections, "feeds": feeds,
@@ -1172,8 +1178,8 @@ def without_stream(view, topology, key):
     return view, topology
 
 
-def fold_chain(tmp_path, *, way=(), stage=1, edit=None, extra=()):
-    shape = fold_shape(way, stage)
+def fold_chain(tmp_path, *, way=(), stage=1, edit=None, extra=(), second_inlet=False):
+    shape = fold_shape(way, stage, second_inlet)
     run = tmp_path / "chain"
     outputs, logs = run / "fork" / "outputs", run / "fork" / "logs"
     outputs.mkdir(parents=True)
@@ -1241,6 +1247,26 @@ def test_link_3_reproduces_a_fold_of_the_rule(tmp_path, way):
     line = fold_link(fold_chain(tmp_path, way=way))
     assert line["status"] == rc.PASS, line["details"]
     assert line["details"] == ["fold: 1 return(s) folded"]
+
+
+@pytest.mark.parametrize("way", [("mixerop",), ("pumpop", "mixerop", "valveop")])
+def test_link_3_reproduces_a_fold_through_a_mixer_with_one_inlet_and_one_outlet(tmp_path, way):
+    """Amendment 24, 24.2, items 4 and 9: a mixer with one inlet and one outlet passes on the
+    way of a folded return, as a pump or a valve does (the fork renders a drawn junction that
+    splits as such a mixer followed by its normaliser's tee). Failing first: FOLD_WAY held
+    pumps and valves only, so link 3 did not reproduce the record's fold."""
+    line = fold_link(fold_chain(tmp_path, way=way))
+    assert line["status"] == rc.PASS, line["details"]
+    assert line["details"] == ["fold: 1 return(s) folded"]
+
+
+def test_link_3_refuses_a_fold_through_a_mixer_with_a_second_inlet(tmp_path):
+    """Amendment 24, 24.2, item 5: a mixer with a second inlet on the way stays a stop
+    (something is mixed in), so a record that folds through it is not reproduced. A guard:
+    it passes before and after the change of FOLD_WAY."""
+    line = fold_link(fold_chain(tmp_path, way=("mixerop",), second_inlet=True))
+    assert line["status"] == rc.FAIL
+    assert any(d.startswith("fold not reproduced") for d in line["details"]), line
 
 
 def test_link_3_refuses_a_fold_that_removes_anything_else(tmp_path):
