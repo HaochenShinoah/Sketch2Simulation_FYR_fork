@@ -24,6 +24,117 @@
 
 **HYSYS IN USE BY A-S1 SINCE 17:48:56 (2 Dec): row F1-2, the fresh bench search with the plateau rule switched off** (agents off, `--verify-front`, `--optimizer stopping.hv_window=1000`; marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`; wall deadline 21:48:58, then F1's re-solves; own HYSYS PID 57256; from `C:\work\wt_a_runs` at f72b66e, which nobody moves while it runs). While it holds HYSYS, no full suite runs on machine A (amendment 13, 13.3, point 4), and A-S1 runs no test file at all there. Row F1-1 ENDED at 17:46:26 with exit 5 (G1's restart limit at Morris row 24; "Tries", F1-1); the slot was free from 17:46:26 to 17:48:56. Earlier, kept: HYSYS in use by A-S1 from 17:15:41 (row F1-1, from `C:\work\wt_a_runs` at bc1d5d7). Earlier, kept: **HYSYS slot free since 16:47:57** (2 Dec: the rerun of the bench test of P10, row P10-2 under "HYSYS runs", PASSED and ended at 16:47:57; each of its four HYSYS sessions ended its own HYSYS and removed the marker; only 16716 and 24848 listed after). `C:\work\wt_a_runs` stays detached at bc1d5d7 (switched there by A-S1 at 16:43:45 from 0172814, with no run in it and no marker; `git status` clean). A-S1's next HYSYS is the fresh bench search (RESUME step 3b), which starts only once R-S1's note says that its d0 part test has ended or does not run now. Earlier, kept: the slot was free from 16:09 (P10-1 ended at 16:09:29); `C:\work\wt_a_runs` was switched by A-S1 at 16:05 from dec296a to 0172814.
 
+## Proposal 2, way (a): built locally, not pushed (Haochen's word in the advising session's message of about 15:52, with its corrections of about 16:30; built 3 Dec, 15:55 to 16:20:27 by the clock; tests on exports of the build 2ee713c, no HYSYS)
+
+**THE WORD (amendment 45 will carry it): proposal 2 goes, way (a) of 29.7, item 5.**
+- Proposal 2 takes no line out of `pareto_run.py` or `nominal_report.py` and changes none there. Guard (ii) of 38.2, an additive change of `pareto_run.py`, stands as its own commit.
+- F1's part is copied into a chain module and held equal by the `ast` test.
+- The hook keeps `run_search.py` from importing either `pareto_run` or `nominal_report`.
+- The chain report's four names are in `sketch2sim/optim/chain_report.py`. The 40 names they reach are copied and held equal by tests.
+- The target is 0 hits on a chain run, without a list of allowed lines.
+- A change of A-S1's bench module `tools/bench/run_search_strict.py` for the hook is additive only (`RULES.md`, section 4). It is named in this note before it is built (below).
+- Dates:
+  - if it is complete with its tests and A-S3's review and pushed by FRI 4 DEC, 10:00, it goes into the build of Fri 12:00 (22.7, item 9: code is due two hours before a build);
+  - otherwise it is pushed by Fri 15:45 for the build of about Fri 16:00 (42.3), with small patches until Fri 17:45.
+- Until the line that the build of Thu 20:00 is made, A-S1 commits on a local branch of its own and pushes notes only. The freeze of 31.4 starts with the gate build at 18:10.
+
+**RULED (the advising session's message of about 16:30): the chain report's four names are COPIED, NOT MOVED.**
+- Taking their 172 lines out of `nominal_report.py` would be a change of a bench file (`RULES.md`, section 4), which Haochen's word does not cover. That was the one point where the word differed from 28.2 (i) and from section "Proposal 2's list" (told to the advising session before 16:22).
+- So the chain module holds two sets of copies, each held equal to its original by the `ast` test:
+  - 44 names of `nominal_report.py` (1493 lines): `CHAIN_LEFT_OUT`, `chain_basis_section`, `_removals_section`, `write_chain_report` and the 40 they reach;
+  - 19 names of `pareto_run.py` (534 lines): F1's part of `finish_nominal_search` and the names it reaches.
+- DEAD SINCE PROPOSAL 2: the four originals in `nominal_report.py` (`CHAIN_LEFT_OUT`, `chain_basis_section`, `_removals_section`, `write_chain_report`; its lines 3621 to 3798, the file's end). No module calls them any more; only `tests/optim/test_chain_report.py` reads them, to hold the copies equal. Their removal can be put to Haochen later as a cleanup of its own.
+
+**THE CHANGE OF THE BENCH MODULE `tools/bench/run_search_strict.py` FOR THE HOOK (part (iii)): named before it is built, as the advising session's correction of about 16:30 asks. It is additive only.**
+- (a) One paragraph is added to the module's docstring: the launcher imports neither module of F2's bench report, and this module hands it F1 and F2 of a bench base.
+- (b) One import line is added: `from sketch2sim.optim import pareto_run`.
+- (c) In `run()`, a comment and one line are added before the launcher is called: `launcher.setdefault("finish_bench", pareto_run.finish_nominal_search)`. A caller's own hook is kept.
+- (d) In `main()`, the one call of `run_search.main` gets one keyword more, `finish_bench=pareto_run.finish_nominal_search`. This is the only existing line that changes. No line is removed, and nothing else of the module changes.
+- A first version was built locally at 16:20:27 (in 8b68c4c), before the correction reached A-S1. It also changed two existing lines: the import line and two lines of `run()`'s docstring. It is reworked to (a) to (d), in a commit of its own on the local branch, after this note is pushed.
+
+**THE THREE LOCAL COMMITS on `sprint/a-s1-p2-local`.** The branch is 4340473 with proposal 1 (aa0f5ac, 2ccf070) and the five commits of the guards (a3a2bf1, 017d545, 670df67, 0d3f02f, 6f18e4e) cherry-picked.
+- b33ad49: the tests, failing first.
+  - `tests/optim/test_chain_report.py`, new:
+    - each copy equals its original by `ast` and by its text;
+    - the module holds the copies and their imports only;
+    - each name the copies import is the object their originals use;
+    - on a stand-in chain run, both copies of F1 and of the chain report write the same files.
+  - `tests/optim/test_run_search.py`:
+    - the launcher imports neither module of the bench report (an `ast` walk of its file);
+    - a bench base without F1 and F2 from the bench module is refused before HYSYS, at the engine arm, the random arm and in a dry run;
+    - `main` hands `finish_bench` on;
+    - the fresh-process runs: a chain run loads neither module of the bench report, and a run through the bench module loads both;
+    - `Case.run` hands `pareto_run.finish_nominal_search` over for a bench base, as the bench module does.
+  - `tests/optim/test_run_search_strict.py`: the bench module hands the launcher F1 and F2 through `run` and `main`, and a caller's own hook is kept.
+  - `tests/optim/a_s1_fresh_run.py`: it reports which modules of the bench report are loaded at the run's end.
+- 5383116: the chain module, `sketch2sim/optim/chain_report.py`, 2231 lines.
+  - A script wrote it from the originals' `ast` line ranges: F1's part of `finish_nominal_search` (its lines 550 to 667, cut at `if not bench_report:`) with the names it reaches, then the chain report's 44 names.
+  - Its imports are the originals' own.
+- 8b68c4c: the launcher's switch and the hook.
+  - `run_search.py` takes `finish_nominal_search` and `write_chain_report` from `chain_report`. It imports no module of the bench report.
+  - At the engine arm, a chain base takes the chain module's F1 (with `bench_report` False) and then its report. A bench base takes `finish_bench`, which the bench module hands over.
+  - A bench base without `finish_bench` is refused with exit 2 (`BENCH_HOOK_REFUSAL`) right after guard (i): before any write and any HYSYS, at every arm and in a dry run.
+
+**CHECKED WHILE BUILDING** (scratch trees: exports of 2ee713c with A-S1's files laid over; no HYSYS):
+- the names the copies reach are the names the originals reach;
+- every name the copies use is a copy, an import or a builtin, and no import is unused;
+- each copied block's `ast` equals its original's;
+- the two copied error classes, `StoredRunError` and `ReportError`, are `ValueError`s as before. So the launcher's `except (ValueError, OSError, RunFolderError)` around F1 and its `except Exception` around the chain report catch them as before;
+- at 2ee713c, outside the two bench modules, only `run_search.py` and three monkeypatches in `test_run_search.py` name `finish_nominal_search` or `write_chain_report`;
+- on a stand-in chain run, both copies wrote the same six files byte for byte. F1 verifies no point on the stand-in (`insufficient_calibration`), so F1's verification path is held by the `ast` equality and by the identity of the imported objects, not by a run.
+
+**TEST ROUND 1** (16:28:12 to 16:44:37 by the clock, after the advising session's suite run had ended; no HYSYS). The script is `A-S1_p2_round1.py` and its log `A-S1_p2_round1_log.json`, both in the advising session's notes folder. The trees are exports of 2ee713c with the files of one local commit laid over; each laid file was first checked equal at 2ee713c and at 4340473.
+- Failing first:
+  - b33ad49's tree (the tests without the chain module): the 10 new or changed tests, 10 failed;
+  - 5383116's tree (the chain module without the launcher's switch): `test_chain_report.py` 3 passed and 1 failed, the run of both copies, because the launcher has no `finish_chain_search` yet.
+- 8b68c4c's tree:
+  - the 10 passed;
+  - each file alone: `test_chain_report.py` 4 passed; `test_run_search_strict.py` 7 passed; `test_pareto_run.py` 24 passed; `test_plain_base.py` 87 passed;
+  - A-S3's `test_a4_correction.py`: 172 passed;
+  - B-S2's `test_agents_e2e.py`: 1 passed;
+  - the bench report's frozen files and the other readers of its modules: `test_nominal_report.py` 65 passed, 2 skipped; `test_nominal_report_cost_engine.py` 3 passed; `test_capex_gap_reporting.py` 28 passed; `test_scenario_run.py` 30 passed; `test_agents_a3.py` 19 passed; `test_agents_a1_note.py` 30 passed; `test_stored_files.py` 5 passed; `test_record_check.py` 103 passed.
+- NOT AS EXPECTED: `test_run_search.py` alone gave 3 failed and 127 passed; with the touched files together, the same 3 failed and 249 passed. The three are:
+  - `test_the_command_line_takes_optimizer_overrides`;
+  - `test_the_short_flags_record_the_same_override_and_check_the_range`;
+  - `test_the_command_line_dry_run`.
+
+  Each calls the launcher's `main` on `Case`'s bench base without the hook and expects exit 0; the hook's refusal gives exit 2. A-S1's review agent found the same three by reading (finding 1 below). They are fixed in tests (NEXT).
+- P-S1's audit (`tools/paper/audit_no_cs4.py --root <tree>`, from its entry points):
+  - on 8b68c4c's tree, with proposal 1 and the guards under it: exit 0, 0 hits (0 import, 0 string), 119 modules. It reaches `chain_report` and none of `nominal_report`, `pareto_run` and `scenario_run`.
+  - on the build 2ee713c itself: exit 1, 16 hits (6 import, 10 string; 15 in `nominal_report.py` and 1 in `plain_base.py`, which proposal 1 takes away), 123 modules. It reaches all three bench modules.
+  - The audit's own allowances are the same on both trees: 30 (4 hash only, 26 its own name). No list of allowed lines is used, so the target of the word is met on this tree.
+
+**A-S1'S REVIEW** (one agent over 6f18e4e..8b68c4c; read only, no test run; its report came in at about 16:41).
+- (1) BUG: the three tests above. Fix, in tests only: they hand the launcher F1 and F2 of a bench base, as the bench module does.
+- (2) LOW: the launcher checks the hook only for None.
+  - A hook that cannot be called passes step 1 and fails only at step 9, after the whole search.
+  - A hook that returns None ends with exit 0, with no front and no report.
+  - Fix: step 1 refuses a hook that cannot be called, with the same refusal. At step 9, an F1 that returns no outcome is F1's failure (exit 9, the search stored).
+  - `pareto_run.finish_nominal_search` returns an outcome at each of its four returns, so a bench run is not touched.
+- (3) INFORMATIONAL, NOT CHANGED; both are stated limits for A-S3's review.
+  - The run manifest records no source of F1 and F2 for a bench base, whereas an injected engine is recorded as costing `injected`.
+  - A caller that registers the bench costing and hands the hook itself bypasses the bench module's full-study refusal, as it could before through the registration alone.
+- No finding, verified by the agent:
+  - all 63 copied blocks equal their originals in text, and F1's copy is the original's first 118 lines, up to the return for `bench_report=False`;
+  - a symtable pass resolves every global of each copy as in its original;
+  - the copies use no `__file__` or `__name__`, and hold no cache or lock of their own;
+  - the four classes now defined twice are caught only as `ValueError` or `Exception`, and nothing checks them by `isinstance`;
+  - neither bench file has changed on any sprint branch since its merge base;
+  - the launcher's import closure reaches neither bench module nor `scenario_run`, also over the package of `sprint/a-s2-screening-capex`;
+  - the refusal sits at step 1 for every arm;
+  - the three monkeypatches of `pareto_run.finish_nominal_search` act through `Case.run` on bench bases only.
+- Minor, in the tests: `_free` in `test_chain_report.py` treats a name bound in an inner scope as local, so a global shadowed only there would go unchecked. The agent's symtable pass finds no such case.
+
+**NEXT.**
+- The fixes, on the local branch:
+  - finding 1, in tests;
+  - finding 2, in the launcher, with its tests failing first;
+  - the bench module's change reworked to (a) to (d).
+- Their test round, before 18:00.
+- Then the patch and its review points go into the advising session's notes folder, with one line to the advising session, which passes it to A-S3 for its review in the night.
+- Round 2 follows A-S3's review, and needs the seat after the smoke.
+- After the line that the build of Thu 20:00 is made: cherry-pick onto this branch, after proposal 1 and the guards. Push by Fri 10:00 for the build of Fri 12:00 if complete, else by Fri 15:45.
+
 ## Proposal 2: how long ways (a) and (b) take, and by when Haochen's word is needed for the build of Fri 18:00 (amendment 41, 41.3, item 4; 3 Dec, 10:23 to 10:32 by the clock; read only, nothing of proposal 2 built)
 
 **RULED (amendment 42, 42.3; read at about 11:48):** proposal 2 is pushed by Fri 4 Dec, 15:45, whichever way, for a build at about Fri 16:00, so that the build of Fri 18:00 can still take a fix. So Haochen's word is needed BY FRI 07:30. A word up to 09:30 still reaches the build of Fri 18:00, with no build behind it, and a word today is better. Its reviewer is A-S3. It stays stopped until his word; nothing of it is built. The 09:30 below was counted back from a push at 17:45.
@@ -741,6 +852,31 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
+**RESUME (3 Dec, about 16:50 by the clock; read this first, then the block of 12:20 below, which still holds where this one says nothing).**
+
+- SINCE 15:52: Haochen's word on proposal 2, way (a), with the advising session's corrections of about 16:30. These, amendments 43 and 44, and the messages are under "Decisions received".
+- BUILT LOCALLY, NOT PUSHED: proposal 2's three commits, b33ad49, 5383116 and 8b68c4c, on `sprint/a-s1-p2-local`, with proposal 1 and the guards cherry-picked under them (section "Proposal 2, way (a)" at the top).
+  - Test round 1 is as expected except three tests of `test_run_search.py`, which A-S1's review agent also found by reading.
+  - The bench module's change is named there before it is built again, in its additive form.
+- NEXT, in this order:
+  - (1) On the local branch:
+    - the fix of the three tests;
+    - the review's finding 2, with its tests failing first;
+    - the bench module's change reworked to its additive form.
+  - (2) Their test round, before 18:00. No pytest from 18:10 to the advising session's word of about 19:00.
+  - (3) The patch and its review points go into the advising session's notes folder, and one line goes to the advising session, which passes it to A-S3 for the night.
+  - (4) Tonight, unchanged:
+    - the dry run (A1's one call, no HYSYS), in machine A's run worktree at the gate build. It runs only after A-S3's crash smoke has ended and A-S3's note says so, only when no marker stands, and before the smoke's start. A-S1 moves that worktree only after A-S3's smoke.
+    - the four checks of 32.3, item 2;
+    - section "P14 test (2)" states n, the two numbers, the deadline (1180 at n = 9, else three times the upper end), the expected end and the bound;
+    - the smoke starts on the advising session's word only, after both NG1 reruns, not before 19:30, with `--a4-max-calls 30`.
+    - If A-S1 needs a pytest round between the reruns' end and the smoke's start, it writes one line to the advising session by 19:15.
+  - (5) After the line that the build of Thu 20:00 is made: cherry-pick proposal 1 and the guards onto this branch and push them.
+    - Proposal 2's commits follow after A-S3's review and round 2.
+    - All of it is pushed by FRI 10:00 for the build of Fri 12:00, else by Fri 15:45.
+    - Round 2 needs the seat after the smoke.
+  - (6) Point 16: no code before Haochen's word on `ACCEPTANCE.md`.
+
 **RESUME (3 Dec, 12:20 by the clock; A-S1 under machine A's account of about 01:00; read this first, then the block of 00:40 below, which still holds where this one says nothing).**
 
 - SINCE 09:06. Amendments 37 to 42 and the advising session's messages of 08:42 and 08:48 are under "Decisions received". Where they differ from the bullet NEXT below, they come first.
@@ -1088,6 +1224,70 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's two messages of about 16:30 (read at about 16:32; amendment 45 will carry them).**
+- Copy the chain report's four names too, and do not move them. Haochen's word allows no change of a bench file, and taking 172 lines out of `nominal_report.py` is one (`RULES.md`, section 4).
+  - So the 44 names and F1's 19 stand twice, held equal by the `ast` test.
+  - One line in this note says that the four originals are dead in `nominal_report.py` since proposal 2. Their removal can then be put to Haochen later as a cleanup of its own (section "Proposal 2, way (a)" at the top).
+- Times, as read:
+  - ready for A-S3 at about 23:00 to midnight;
+  - A-S1 sends the advising session one line when it is ready, and the advising session passes it to A-S3, whom amendment 45 asks to read it in the night;
+  - round 2 follows A-S3's review.
+- Three corrections of the message of about 15:52:
+  - (1) The build of Fri 12:00 takes code pushed by Fri 4 Dec, 10:00 (22.7, item 9), not 11:45. Proposal 2 reaches that build only if it is complete with its tests and A-S3's review and pushed by Fri 10:00. Otherwise the push of Fri 15:45 for the build of about 16:00 stands (42.3).
+  - (2) The rule for the two bench files is narrower than byte for byte: proposal 2 takes no line out of `pareto_run.py` or `nominal_report.py` and changes none there. Guard (ii) of 38.2 stands as its own commit. If the hook needs a change of A-S1's bench module `tools/bench/run_search_strict.py`, that change is additive only (`RULES.md`, section 4), and A-S1 names it in this note before it builds it.
+  - (3) Tonight's dry run of the smoke runs in machine A's run worktree only after A-S3's crash smoke has ended and A-S3's note says so (`RULES.md`, section 6: one run at a time in that folder), and before the smoke's start. Since the launcher's dry run checks for a marker, it runs when no marker stands.
+- The test window for machine A's streams is from now until 18:10, as no marker stands. A pytest round between the end of the reruns and the smoke's start needs one line to the advising session by 19:15. Without it, the smoke starts as soon as both reruns have ended and it is 19:30 or later.
+
+**The advising session's message of about 15:52: Haochen's word on proposal 2 (amendment 45 will carry it; read at about 15:53).**
+- (1) Proposal 2 goes, way (a) of 29.7, item 5:
+  - no bench file changes;
+  - F1's part is copied into a chain module and held equal by the `ast` test;
+  - the hook, so that the launcher imports neither `pareto_run` nor `nominal_report`;
+  - the chain report's four names are in `sketch2sim/optim/chain_report.py`, and the 40 names they reach are copied and held equal by tests;
+  - 0 hits on a chain run, without a list of allowed lines.
+- (2) Dates:
+  - pushed by Fri 15:45 for the build of about Fri 16:00, with small patches until 17:45;
+  - complete with its tests and A-S3's review by Fri 11:45, it goes into the build of Fri 12:00 (corrected to 10:00 by the message of about 16:30);
+  - reviewer: A-S3, or one reader of the advising session's if A-S3 is paused.
+- (3) Until the line that the build of Thu 20:00 is made: local commits on A-S1's own branch, and notes only pushed. The freeze of 31.4 starts with the gate build at 18:10.
+- (4) Tests on machine A:
+  - no pytest while a marker stands;
+  - free until 18:10, after the advising session's suite run on 2ee713c, which ends at about 16:30;
+  - none from 18:10 to its word of about 19:00;
+  - then the reruns' markers and the smoke's marker stand, and the seat is free again when the smoke has ended.
+- (5) Tonight's one start is the smoke of P14:
+  - the profile `--solve-budget 14n + 16 --morris-r 2 --backbone-evals 2n + 2` (142/2/20 at n = 9);
+  - `--deadline-min` three times the upper end (1180 at n = 9);
+  - the command line of section "P14 test (2)", (a), with `--a4-max-calls 30`.
+  - The full agents-on search moves to Friday.
+- (6) The order tonight is unchanged:
+  - the dry run (A1's one call, no HYSYS), once the gate build is named (about 19:00) and machine A's run worktree stands at it. A-S3 moves that worktree for its crash smoke, and A-S1 does not move it before A-S3's smoke has ended.
+  - the four checks of 32.3, item 2;
+  - the note states n, the two numbers, the deadline, the expected end and the bound before the start;
+  - the start only on the advising session's word, after both NG1 reruns, not before 19:30.
+- A-S1's answer, before 16:22:
+  - ready for A-S3's read at about 23:00 to midnight;
+  - items 2 to 6 fit;
+  - one point differs from the note: byte for byte against the move of 28.2 (i). A-S1 follows item 1. That point is RULED by the message of about 16:30, above.
+
+**Amendment 44 (committed 14:10, f3e67bc; read at about 15:58).**
+- (44.1) The advising session's suite run on machine A at 0b94350: 25 failed, 10455 passed, 6 skipped.
+  - The 25 are the known ones: 24 of the old M2 check and 1 of `test_pareto_run.py`, the label fault that the guards fix.
+  - C-R's seam test passed.
+  - So 0b94350 is a build for part tests from 14:10, and it is machine A's baseline.
+  - A run takes 40 minutes on machine A, so the gate build's run ends at about 18:55.
+- (44.2) Machine C has pushed nothing since 11:55 and is taken as stopped; machine B works. Nothing for A-S1.
+
+**Amendment 43 (committed 13:29, d70d2e6; read at about 15:58).**
+- (43.1) Machine C's suite runner is silent. Nothing for A-S1.
+- (43.2) The advising session runs the suites on machine A in the runner's place: on the build of about 16:00 from about 16:01, and on the gate build from about 18:11 to about 19:00.
+  - Streams of machine A keep their own pytest out of the 45 minutes after each of these builds, if it can wait.
+  - No marker is set from 18:10 until its word of about 19:00.
+- (43.3) A-S3's review of the guards is done: no blocker, and two nits, fixed and closed.
+  - The guards and proposal 1 stay local until the line that the build of Thu 20:00 is made.
+  - Two tests fail when their file runs alone on a build without the guards: one in `test_a4_correction.py` and the one of `test_agents_e2e.py`. Each gives exit 9, from the label fault, and both pass with the registration in `Case.run`.
+  - Tonight's run goes through the bench module, whose import registers the bench costing.
 
 **Amendment 42 (committed 11:46:25, c0d8b68; read from it at about 11:48).**
 - (42.1) Every part of NG1 has passed its rehearsal. Each part's rerun takes the gate build of about 18:10, on the advising session's word of about 19:00 that names it.
