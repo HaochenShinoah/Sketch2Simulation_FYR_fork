@@ -47,9 +47,10 @@ the checkout, ``d0_driver.reflux_returns``, which folds nothing), and C-CB's
 ``case_basis.default_stages``. On ``sprint/int-gen-1`` :func:`load_seam` imports them;
 the stand-in tests pass made-up functions. Nothing of that code is copied here.
 
-Three choices of this module are proposals that ``STRUCTURE.md`` does not fix yet, each
-in one named place: the Recycles' names are made by code (:data:`RECYCLE_NAME`); a stage
-count copied from the sheet is taken as the tray section's count (:data:`SHEET_BASIS`);
+Two choices of this module are proposals that ``STRUCTURE.md`` does not fix yet, each in
+one named place, and one is decided: the Recycles' names are made by code
+(:data:`RECYCLE_NAME`); a stage count copied from the sheet is taken in the basis that its
+entry states, else as the tray section's count (:data:`SHEET_BASIS`; decided, amendment 23);
 D0's own refusals of a tear (a unit that a substitution replaces, a port that takes no
 Recycle) are checked here too (:func:`tear_problems`).
 
@@ -122,9 +123,13 @@ NOT_GIVEN = "not given"
 
 STAGE_BASES = ("theoretical", "trays")
 SHEET_BASIS = "trays"
-"""Proposed: a stage count or feed stage that the sheet gives is taken as the tray
-section's count (as stage ``d0`` takes an answered count today), so it is not converted.
-A sheet that gives one of the two fixes the basis of the other to it as well."""
+"""The basis of a stage count or feed stage that the sheet gives when its entry states none:
+the tray section's count (as stage ``d0`` takes an answered count), so it is not converted.
+An entry may state its own, ``"stage_basis": "trays"`` or ``"theoretical"`` (hint 14.7.2;
+Haochen's word of 3 Dec, about 00:01, point 10; amendment 23, ``ANSWERS_FORMAT.md``). A
+sheet that gives one of the two counts fixes the basis of the other to its own as well."""
+COUNTED = {"trays": "the tray section's count", "theoretical": "theoretical stages"}
+"""How the user prompt names a count that the sheet gives, by its basis."""
 
 RECYCLE_NAME = "RCY-{n}"
 """Proposed: code names each tear's Recycle, the first free ``RCY-<n>`` (compared
@@ -735,6 +740,7 @@ class Copied:
     package: dict[str, Any] | None
     stages: dict[str, Any] | None
     feed_stage: dict[str, Any] | None
+    basis: str = SHEET_BASIS  # the basis that the sheet's counts state (trays when none)
 
 
 def _outside(value: Any, low: int, high: int) -> bool:
@@ -755,22 +761,28 @@ def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -
     asked = _answered_questions(answers)
     low, high = seam.stage_range
 
-    def given(entry: Any, question: str) -> tuple[Any, str, str] | None:
+    def given(entry: Any, question: str) -> tuple[Any, str, str, Mapping[str, Any]] | None:
         if isinstance(entry, Mapping) and entry.get("value") is not None:
-            return entry["value"], "answer", f"given by the sheet (answers.json, entry {entry.get('id', '?')})"
+            return (
+                entry["value"],
+                "answer",
+                f"given by the sheet (answers.json, entry {entry.get('id', '?')})",
+                entry,
+            )
         if question in asked:
             entry = asked[question]
             return (
                 entry["value"],
                 "user_added",
                 f"added by the user after a stop (answers_to_questions, {question})",
+                entry,
             )
         return None
 
     package = None
     found = given(answers.get("property_package"), QUESTION_PACKAGE)
     if found is not None:
-        value, source, reason = found
+        value, source, reason, _ = found
         try:
             name = seam.resolve_package(str(value))
         except Exception as error:
@@ -782,23 +794,38 @@ def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -
 
     entry = sheet_column(answers, record, column) or {}
     counts: dict[str, dict[str, Any] | None] = {}
+    bases: dict[str, str] = {}
     for key, template in (("stages", QUESTION_STAGES), ("feed_stage", QUESTION_FEED_STAGE)):
         question = template.format(unit=column)
         found = given(entry.get(key), question)
         if found is None:
             counts[key] = None
             continue
-        value, source, reason = found
+        value, source, reason, stated = found
         if key == "stages" and source == "answer" and question in asked and _outside(value, low, high):
             # the user's answer to the stop's question replaces the sheet's count (R28)
-            value, source = asked[question]["value"], "user_added"
+            stated = asked[question]
+            value, source = stated["value"], "user_added"
             reason = (
                 f"added by the user after the stop {STOP_STAGE_RANGE} (answers_to_questions,"
                 f" {question}), in place of the sheet's count outside the range {low} to {high}"
             )
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise BasisInputError(f"the sheet's {key} of the column {column!r} is not a whole number from 1: {value!r}")
+        basis = stated.get("stage_basis", SHEET_BASIS) if isinstance(stated, Mapping) else SHEET_BASIS
+        if basis not in STAGE_BASES:  # hint 14.7.2: the entry's basis is trays or theoretical
+            raise BasisInputError(
+                f"the sheet's {key} of the column {column!r} states the stage_basis {basis!r};"
+                f" it must be one of {list(STAGE_BASES)}"
+            )
+        bases[key] = basis
         counts[key] = _choice(f"column.{column}.{key}", value, reason, source)
+    if len(set(bases.values())) > 1:
+        raise BasisInputError(
+            f"the sheet gives the column {column!r} its stages in {bases['stages']} and its feed"
+            f" stage in {bases['feed_stage']}: one basis for both"
+        )
+    basis = next(iter(bases.values()), SHEET_BASIS)
     stages, feed = counts["stages"], counts["feed_stage"]
     if stages is not None and _outside(stages["value"], low, high):
         who = "the sheet's" if stages["source"] == "answer" else "the added answer's"
@@ -812,7 +839,7 @@ def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -
                     "about": column,
                     "quantity": "stage_count",
                     "asked": (
-                        f"the column's stage count, as the tray section counts it, from {low} to"
+                        f"the column's stage count ({COUNTED[basis]}), from {low} to"
                         f" {high}: {who} {stages['value']} lies outside this range"
                     ),
                     "candidates": [],
@@ -825,7 +852,7 @@ def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -
             f"the sheet's feed stage {feed['value']} of the column {column!r} lies above its"
             f" {stages['value'] if stages is not None else high} stages"
         )
-    return Copied(package, stages, feed)
+    return Copied(package, stages, feed, basis)
 
 
 @dataclass(frozen=True)
@@ -840,6 +867,7 @@ class Asks:
     column: str
     stages: bool
     feed_stage: bool
+    sheet_basis: str = SHEET_BASIS  # the basis of the counts that the sheet gives
 
     @property
     def column_asked(self) -> bool:
@@ -848,7 +876,7 @@ class Asks:
     @property
     def bases(self) -> tuple[str, ...]:
         """The bases the agent may give: the sheet's basis once it gives one count."""
-        return STAGE_BASES if self.stages and self.feed_stage else (SHEET_BASIS,)
+        return STAGE_BASES if self.stages and self.feed_stage else (self.sheet_basis,)
 
 
 def asks_for(record: ForkRecord, copied: Copied, column: str) -> Asks:
@@ -859,6 +887,7 @@ def asks_for(record: ForkRecord, copied: Copied, column: str) -> Asks:
         column=column,
         stages=copied.stages is None,
         feed_stage=copied.feed_stage is None,
+        sheet_basis=copied.basis,
     )
 
 
@@ -973,7 +1002,7 @@ def user_prompt(plan: Plan) -> str:
     if asks.column_asked:
         parts = [p for p, on in (("stages", asks.stages), ("feed_stage", asks.feed_stage)) if on]
         given = [
-            f"{c['what'].rsplit('.', 1)[-1]} = {c['value']} (the tray section's count)"
+            f"{c['what'].rsplit('.', 1)[-1]} = {c['value']} ({COUNTED[plan.copied.basis]})"
             for c in (plan.copied.stages, plan.copied.feed_stage)
             if c is not None
         ]
@@ -982,7 +1011,7 @@ def user_prompt(plan: Plan) -> str:
             text += ", stages_basis"
         text += ", with a reason."
         if given:
-            text += f" The sheet gives {', '.join(given)}; your stages_basis is then {SHEET_BASIS!r}."
+            text += f" The sheet gives {', '.join(given)}; your stages_basis is then {plan.copied.basis!r}."
         lines.append(text)
     else:
         lines.append(f"- column {column}: not asked; the sheet gives its stages and feed stage.")
@@ -1344,7 +1373,7 @@ def check_answer(
     reason = _reason(item, f"column {column}", problems) if asks.column_asked else ""
     stages = plan.copied.stages["value"] if plan.copied.stages else item.get("stages")
     feed = plan.copied.feed_stage["value"] if plan.copied.feed_stage else item.get("feed_stage")
-    basis = item.get("stages_basis") if asks.stages else SHEET_BASIS
+    basis = item.get("stages_basis") if asks.stages else plan.copied.basis
     if asks.stages and basis not in asks.bases:
         problems.append(f"column {column}: stages_basis must be one of {list(asks.bases)}, not {basis!r}")
     low, high = seam.stage_range

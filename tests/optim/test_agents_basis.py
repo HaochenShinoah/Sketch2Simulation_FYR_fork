@@ -1130,6 +1130,87 @@ def test_a_sheet_count_outside_the_rules_is_a_refused_input_before_any_call(tmp_
     assert fake.calls == []
 
 
+# -- the basis of a count that the sheet gives (hint 14.7.2; Haochen's word of 3 Dec, about 00:01,
+# point 10; amendment 23): an entry may state "stage_basis"; without it the count is trays
+
+
+def basis_sheet(stage_basis=None, *, feed=None, feed_basis=None):
+    """A sheet whose column gives 24 stages, with ``stage_basis`` on that entry when given,
+    and the feed stage ``feed`` (with ``feed_basis`` on its entry when given)."""
+    more = {} if stage_basis is None else {"stage_basis": stage_basis}
+    stages = entry("a31", "stage_count", 24, {"kind": "column", "label": "Still"}, **more)
+    feed_entry: object = "not given"
+    if feed is not None:
+        extra = {} if feed_basis is None else {"stage_basis": feed_basis}
+        feed_entry = entry("a32", "feed_stage", feed, {"kind": "column", "label": "Still"}, **extra)
+    column = {"label": "Still", "stages": stages, "feed_stage": feed_entry, "condenser_type": "not given"}
+    return answers(columns=[column])
+
+
+FEED_ONLY = {"unit_id": "CO1", "feed_stage": 11, "reason": "near the middle"}
+
+
+def test_a_sheet_count_with_the_theoretical_basis_gives_the_agent_that_basis(tmp_path):
+    folder, fake, result = run(tmp_path, with_(GOOD, column=FEED_ONLY), sheet=basis_sheet("theoretical"))
+    assert result.exit_code == 0, result
+    prompt = fake.calls[0]["user_prompt"]
+    assert "The sheet gives stages = 24 (theoretical stages); your stages_basis is then 'theoretical'." in prompt
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    column = block["columns"]["CO1"]
+    assert column["stages_basis"] == "theoretical"
+    assert (column["hysys_stages"], column["hysys_feed_stage"]) == (22, 10)  # converted by the seam
+    choice = {c["what"]: c for c in block["choices"]}["column.CO1.stages_basis"]
+    assert (choice["value"], choice["source"]) == ("theoretical", "answer")
+
+
+def test_a_sheet_count_without_stage_basis_is_read_as_trays_as_before(tmp_path):
+    for i, sheet in enumerate((basis_sheet(), basis_sheet("trays"))):
+        folder, fake, result = run(tmp_path / str(i), with_(GOOD, column=FEED_ONLY), sheet=sheet)
+        assert result.exit_code == 0, result
+        prompt = fake.calls[0]["user_prompt"]
+        assert "The sheet gives stages = 24 (the tray section's count); your stages_basis is then 'trays'." in prompt
+        column = json.loads(result.path.read_text(encoding="utf-8"))["columns"]["CO1"]
+        assert (column["stages_basis"], column["hysys_stages"], column["hysys_feed_stage"]) == ("trays", 24, 11)
+
+
+def test_an_added_answer_states_its_own_basis(tmp_path):
+    added = entry("a40", "stage_count", 24, {"kind": "column", "label": "Still"}, stage_basis="theoretical")
+    sheet = answers(answers_to_questions=[{"id": "basis.column.CO1.stages", "answer": added}])
+    folder, fake, result = run(tmp_path, with_(GOOD, column=FEED_ONLY), sheet=sheet)
+    assert result.exit_code == 0, result
+    column = json.loads(result.path.read_text(encoding="utf-8"))["columns"]["CO1"]
+    assert (column["stages_basis"], column["hysys_stages"]) == ("theoretical", 22)
+
+
+def test_a_feed_stage_of_the_sheet_fixes_the_basis_of_the_agents_count(tmp_path):
+    feed = entry("a32", "feed_stage", 11, {"kind": "column", "label": "Still"}, stage_basis="theoretical")
+    column = {"label": "Still", "stages": "not given", "feed_stage": feed, "condenser_type": "not given"}
+    answer = with_(GOOD, column={"unit_id": "CO1", "stages": 24, "stages_basis": "theoretical", "reason": "twice the minimum"})
+    folder, fake, result = run(tmp_path, answer, sheet=answers(columns=[column]))
+    assert result.exit_code == 0, result
+    column_schema = fake.calls[0]["json_schema"]["properties"]["column"]
+    assert column_schema["properties"]["stages_basis"]["enum"] == ["theoretical"]
+    written = json.loads(result.path.read_text(encoding="utf-8"))["columns"]["CO1"]
+    assert (written["stages_basis"], written["hysys_stages"], written["hysys_feed_stage"]) == ("theoretical", 22, 10)
+
+
+@pytest.mark.parametrize(
+    "sheet, match",
+    [
+        (basis_sheet("equilibrium"), "states the stage_basis 'equilibrium'"),
+        (basis_sheet("theoretical", feed=11, feed_basis="trays"), "one basis for both"),
+    ],
+    ids=["another value", "two bases"],
+)
+def test_a_stage_basis_that_cannot_stand_is_refused_before_the_call(tmp_path, sheet, match):
+    folder = make_folder(tmp_path)
+    a, r = write_sheet(tmp_path, sheet)
+    fake = ScriptedModel()
+    with pytest.raises(ba.BasisInputError, match=match):
+        ba.run_basis(folder, a, r, ctx=AgentContext(log_dir=folder / "agents", call=fake), seam=standin_seam()[0])
+    assert fake.calls == []
+
+
 # -- R28 (the outside review; amendment 21A, 21A.6, items 18 and 24): a stage count outside
 # the range of stage counts is a named stop with a question, not a refused input
 
