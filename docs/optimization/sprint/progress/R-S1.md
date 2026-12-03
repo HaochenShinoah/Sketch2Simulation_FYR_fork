@@ -99,6 +99,24 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**09:47 UTC, Thu 3 Dec: NOTHING IS OWED BY R-S1 BEFORE THE ADVISING SESSION'S WORD OF ABOUT 19:00 THAT NAMES THE GATE BUILD (its message of about 09:46; amendment 40, `d1715cc`). THE PACKAGE FIELD'S ONE CHOICE IS CONFIRMED (the RESUME block of 09:34).**
+- R-S1 waits for two lines of the advising session, in this order:
+  1. **The word of about 19:00 that names the gate build** (made at about 18:10). Then comes the rerun of NG1 (b) from that build, as the RESUME block of 06:00 has it (items 3 and 4, and the rehearsal's two exact commands):
+     - read the diff of part (b)'s modules from `11c0149` to the gate build;
+     - switch `C:\work\wt_r-s1_runs` to the gate build, only with no run in it, and write it here;
+     - make a new chain folder with `copy_fork.py` and run the same two commands;
+     - R-S1's stage d0 goes first on the seat, then A-S3's crash smoke;
+     - commit the folder's SHA-256 list beside this note. P2's block of record stays `86983cb0`.
+     - From 18:30, no run of R-S1 holds the seat past 18:55 until both reruns have ended.
+  2. **The line that the build of Thu 20:00 is made.** Then commit `sketch2sim/optim/completion_exec.py` (`d0aa5514...`) and `tests/optim/test_r_s1_package_write.py` (`90d82703...`) by path, and push.
+     - Add a Done row, and name the test file in "Files R-S1 owns" and "Working folder and branch".
+     - It is due for the build of Fri 4 Dec, 18:00.
+- **Until then:**
+  - No HYSYS before 18:30 without asking the advising session first and waiting for its line.
+  - Pushes for the build of about 16:00 are due by 15:45; R-S1 has none for it.
+  - From the gate build (about 18:10) until the line that the build of Thu 20:00 is made: notes only (34.2, item 7).
+- `git status`: ` M sketch2sim/optim/completion_exec.py` and `?? tests/optim/test_r_s1_package_write.py`. Nothing else is uncommitted.
+
 **09:42 UTC, Thu 3 Dec: THE PACKAGE WRITE'S FIELD PASSED ITS TESTS ON MACHINE A. THE SEAT IS FREE (the advising session's line of 09:39). The code stays local and uncommitted until the advising session's line that the build of Thu 20:00 is made (its ruling of 09:25, confirmed at 09:39); it is due for the build of Fri 4 Dec, 18:00.**
 - **The failing-first check** (09:40:13 to 09:40:16, in R-S1's worktree):
   - The scratch copy and the working file both read `d0aa5514...` first. Then HEAD's `completion_exec.py` was put back (on disk `35a20c9f...`).
@@ -147,7 +165,7 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
   - Copies and the commands of the test window are in the scratchpad (`package_write\`, `package_write_commands.txt`).
 - **What it does:** when `writes["package"]` holds an error text, `BasisChange.record()` adds `package_write_outcome` right after `writes`. On machine A's case the words are: "The package was already Peng-Robinson. HYSYS refused the write of the same name; its error is kept in writes.package. The read-back equals the choice (Peng-Robinson), and the read-back decides."
   - `writes` keeps its raw text, and no other key changes. The package is written every time (decision 15 (5)), and the read-back at line 1275 still decides.
-- **One choice to confirm: the field stands only beside an error text.** A record whose package write returned `ok`, as every switch and the stand-in's D0 runs, is byte-for-byte the old one.
+- **One choice, CONFIRMED by the advising session at about 09:46 ("Decisions received"): the field stands only beside an error text.** A record whose package write returned `ok`, as every switch and the stand-in's D0 runs, is byte-for-byte the old one.
   - Reason: `test_completion_run.py` line 1327 compares a whole stand-in D0 record with the shared fixture `tests/optim/fixtures/cs4/d0_record_sample.json`. A field in every record would have needed a change of that fixture, which `standin_completed_case.py` and `test_acceptance.py` also read.
 - **The readers checked**, at the latest build `9c49c86` (`completion_exec.py` there equals R-S1's head):
   - `acceptance.d0_reads` reads only the invariant terms of `completion.substitute_units` and `completion.add_outlets`.
@@ -830,6 +848,20 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message of about 09:46 UTC, Thu 3 Dec, and amendment 40** (`d1715cc` on `sprint/dec7`, pushed 09:43; read at 09:45 from `origin/sprint/dec7`). No answer was asked.
+  - (1) CONFIRMED: `package_write_outcome` stands only beside an error text in `writes.package`, so a record whose write returned `ok` stays byte-identical to the old one.
+    - The reason holds: the shared fixture `d0_record_sample.json` stays as it is, and no reader walks `basis_change`'s keys.
+    - It goes into the next amendment with the ruling of 09:25 (40.5, item 4).
+    - Done: the RESUME block of 09:34 says CONFIRMED.
+  - (2) As ruled: the two files stay local until the advising session's line that the build of Thu 20:00 is made. They are due for the build of Fri 4 Dec, 18:00.
+  - (3) 40.5, items 1 and 2: try P31-2 was checked from the files at about 09:41.
+    - The list equals the folder's 14 files.
+    - In the seven step records, one leaf differs from P31-1's outside the times: `max_passes`, 4 then and 12 now (the default at `11c0149`).
+    - Its lines are in `PARTS.md`, rows P7 and P9. No status changes.
+  - (4) 40.5, item 3: NG2 needs no more HYSYS and no Friday seat. Tonight's rerun of NG1 (b) takes about 3 minutes of HYSYS. The usage pause remains.
+  - (5) 40.5, item 5, a correction of 39.2, item 4: the four old M2 test files were added by `5162cde` on 1 Dec. The advising session runs them at `5162cde` and at `0a39ad4` (R-S1's base); their outcome goes into the next amendment.
+  - (6) 40.7, item 3: one more build is made at about 10:20, after the suite's entry on `9c49c86`. The builds of about 16:00 and of 18:10 (the gate build) stay as planned.
+  - (7) Nothing more is owed by R-S1 before the word of about 19:00 that names the gate build. Done: the RESUME block of 09:47.
 - **The advising session's message of 09:39 UTC, Thu 3 Dec ("THE SEAT IS FREE"):**
   - (1) The repeat of P31-1 is read as ended. The advising session read the record and writes row P9 from R-S1's end line, its proposed PARTS lines and the list. Any difference from Wednesday's record that it did not name goes into a line: sent at 09:39:45 (none beyond the expected ones; the RESUME block of 09:42).
   - (2) pytest may run again in R-S1's own folders. Done: the package field's tests, 09:40 to 09:42.
