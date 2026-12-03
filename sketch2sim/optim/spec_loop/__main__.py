@@ -1253,7 +1253,9 @@ def agent_seam(
     ``<run folder>/agents``, with ``book`` ``"open"`` in an open-book run (then, and only
     then, the harness lets the builder send the drawing). ``--live-llm`` asks for live
     calls; the harness makes them only when its own environment switch is on as well.
-    Refused when the harness is not on the branch."""
+    ``builder_try_s``: the harness pin's ``deadline_s`` for ``builder``, the free rounds'
+    try length (R39; ``stage.builder_try_s``). Refused when the harness, or its pin read,
+    is not on the branch."""
     try:
         from ..agents import _harness
     except ImportError as error:
@@ -1261,12 +1263,19 @@ def agent_seam(
             "--agents on needs B-S2's harness (sketch2sim.optim.agents._harness), which"
             f" is not on this branch: {error}"
         ) from error
+    from . import stage  # noqa: PLC0415 - as stage_loop imports it
+
+    try:
+        try_s = stage.builder_try_s()
+    except stage.HarnessMissing as error:
+        raise Refused(f"--agents on: {error}") from error
     extra = {"book": "open"} if book == "open" else {}
     return {
         "run_agent": _harness.run_agent,
         "agent_ctx": _harness.AgentContext(
             log_dir=Path(folder.path) / "agents", live=bool(live), **extra
         ),
+        "builder_try_s": try_s,
     }
 
 

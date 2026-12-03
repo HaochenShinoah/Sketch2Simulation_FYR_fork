@@ -16,11 +16,17 @@ overhead vapour leaves by: ``integrated_via`` of its overhead outlet).
 - a temperature or pressure at a unit's outlet, or at the stream a unit produces, to
   that unit's outlet slot; a pressure drop at a unit to its pressure-drop slot;
 - the product's purity to the column's final purity specification;
-- the column's top pressure from its overhead stream when that is answered, else from
-  the reflux drum's pressure plus the condenser's drop at its DEFAULT row
-  (``CONDENSER-DP``), kept as a derived entry with both ids;
-- the column's bottom pressure: its top pressure plus an answered column pressure drop
-  (a derived entry);
+- a value on the column at a ``part`` (R25): a pressure drop at part ``condenser`` or
+  ``reboiler`` to that part's drop; a pressure at part ``top``, ``bottom`` or
+  ``condenser`` to the column's pressures below; a pressure drop on the column at no
+  part (or at ``top`` or ``bottom``) is the column's drop;
+- the column's top pressure from its overhead stream when that is answered, else the
+  one answered at part ``top``, else from the reflux drum's pressure, else from the
+  condenser's pressure answered at part ``condenser``, each plus the condenser's drop:
+  the one answered at part ``condenser``, else its DEFAULT row (``CONDENSER-DP``), kept
+  as a derived entry with both ids;
+- the column's bottom pressure: the one answered at part ``bottom``, else its top
+  pressure plus an answered column pressure drop (a derived entry);
 - a partial condenser's temperature from the reflux drum's temperature;
 - an exchanger's drop from the answered pressures before and after it, a flash drum's
   from its answered pressure and the known pressure of its feed (:func:`derive_drops`).
@@ -335,7 +341,7 @@ def answers_by_slot(
 ) -> SlotAnswers:
     """The sheet's answers by slot (see the module's text). ``slot_ids``, when given,
     keeps only the slots the case has; ``condenser_drop`` is the DEFAULT row's id and
-    value in kPa. A gauge pressure is first made absolute by ``to_kpa_abs``
+    value in kPa, used when the sheet answers no condenser drop. A gauge pressure is first made absolute by ``to_kpa_abs``
     (``case_basis.to_kpa_abs``); one left gauge is listed in ``unmapped`` with why, and
     neither fills a slot nor enters a derivation."""
     out = SlotAnswers()
@@ -358,6 +364,9 @@ def answers_by_slot(
     top: dict | None = None
     column_drop: dict | None = None
     drum_pressure: dict | None = None
+    # R25: the column's values by part (top, bottom, condenser; the condenser's drop)
+    by_part: dict[str, dict] = {}
+    condenser_dp: dict | None = None
     used: set[str] = set()
     for _, entry in sheet.entries():
         quantity, loc = entry.get("quantity"), entry.get("location") or {}
@@ -398,8 +407,18 @@ def answers_by_slot(
         )
         if unit is None:
             continue
+        part = (
+            loc.get("part") if loc.get("kind") == "column" and unit == column else None
+        )
+        if quantity == "pressure" and part in ("top", "bottom", "condenser"):
+            by_part[part] = dict(entry)  # R25: used below, after the overhead stream
+            continue
         if quantity == "pressure_drop":
-            if unit == column:
+            if part in ("condenser", "reboiler"):
+                by_slot[f"{column}:{part}_pressure_drop"] = dict(entry)
+                if part == "condenser":
+                    condenser_dp = dict(entry)
+            elif unit == column:
                 column_drop = dict(entry)
             else:
                 by_slot[f"{unit}:pressure_drop"] = dict(entry)
@@ -412,20 +431,36 @@ def answers_by_slot(
     purity = (sheet.product or {}).get("purity")
     if column and isinstance(purity, Mapping) and purity.get("id"):
         by_slot[f"{column}:final_purity"] = dict(purity)
-    if top is None and drum_pressure is not None and column:
-        value = _kpa(drum_pressure)
-        if value is not None:
-            ident = f"{drum_pressure['id']}+{condenser_drop[0]}"
+    if top is None and column and "top" in by_part:
+        top = by_slot[f"{column}:top_pressure"] = by_part["top"]
+    if top is None and column:
+        # the reflux drum's pressure, else the condenser's given on the column, plus the
+        # condenser's drop: the one answered at part condenser, else its DEFAULT row
+        drop_id, drop_kpa = condenser_drop[0], float(condenser_drop[1])
+        answered_dp = _kpa(condenser_dp) if condenser_dp is not None else None
+        if condenser_dp is not None and answered_dp is not None:
+            drop_id, drop_kpa = str(condenser_dp["id"]), answered_dp
+        for vessel, what in (
+            (drum_pressure, f"the reflux drum {case.drum}"),
+            (by_part.get("condenser"), f"the condenser of {column}"),
+        ):
+            value = _kpa(vessel) if vessel is not None else None
+            if value is None:
+                continue
+            ident = f"{vessel['id']}+{drop_id}"
             derived[ident] = _derived(
                 ident,
                 "pressure",
                 column,
-                value + float(condenser_drop[1]),
-                f"{drum_pressure['id']} (the reflux drum {case.drum}) + {condenser_drop[0]}",
+                value + drop_kpa,
+                f"{vessel['id']} ({what}) + {drop_id}",
             )
             top = by_slot[f"{column}:top_pressure"] = derived[ident]
+            break
     derive_drops(case, sheet, build, by_slot, derived, vessel_default=vessel_default)
-    if top is not None and column_drop is not None:
+    if column and "bottom" in by_part:
+        by_slot[f"{column}:bottom_pressure"] = by_part["bottom"]
+    elif top is not None and column_drop is not None:
         top_kpa, drop_kpa = _kpa(top), _kpa(column_drop)
         if top_kpa is not None and drop_kpa is not None:
             ident = f"{top['id']}+{column_drop['id']}"

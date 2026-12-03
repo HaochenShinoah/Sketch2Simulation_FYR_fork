@@ -256,6 +256,166 @@ def test_an_answered_overhead_stream_gives_the_top_pressure(crop):
     assert mapped.by_slot["T-101:bottom_pressure"]["value"] == pytest.approx(270.0)
 
 
+# -- R25: a column's pressure given by its part (REVIEW_C.md's R25; amendment 21A) --------
+
+
+def _without_drum(crop):
+    """The crop's step 7 without the fork's overhead fields: no reflux drum, so no top
+    pressure comes from a drum (a column whose condenser the drawing shows as no unit)."""
+    record, build, view, sheet = crop
+    plain = copy.deepcopy(view)
+    for unit in plain["units_unit_view"]:
+        unit.pop("hysys_overrides", None)
+        for stream in unit.get("streams_out") or []:
+            stream.pop("integrated_via", None)
+    return plain
+
+
+def _on_parts(sheet, *entries):
+    """The sheet with made-up answers on the column T-101, each at its ``part`` (none:
+    on the column as a whole), in bar."""
+    data = copy.deepcopy(sheet.data)
+    for ident, quantity, part, value in entries:
+        location = {"kind": "column", "label": "T-101"}
+        if part:
+            location["part"] = part
+        entry = {
+            "id": ident,
+            "quantity": quantity,
+            "location": location,
+            "value": value,
+            "unit": "bar",
+            "source": "answer",
+            "source_ref": "made_up",
+        }
+        if quantity == "pressure":
+            entry["pressure_basis"] = "absolute"
+        data["values"].append(entry)
+    return fmt.AnswerSheet(sheet.path, sheet.sha256, data)
+
+
+def _ids(mapped) -> dict[str, str]:
+    return {slot: str(entry.get("id")) for slot, entry in mapped.by_slot.items()}
+
+
+def test_r25_the_top_and_bottom_pressures_by_part_fill_the_columns_pressures(crop):
+    """R25: a pressure on the column at part ``top`` or ``bottom`` fills the column's top
+    or bottom pressure, so that with the agents off the fallback fills the top pressure
+    and the stage does not stop at ``no_top_pressure``. The bottom pressure answered by
+    part is taken as given, not the top plus the column's drop."""
+    record, build, view, sheet = crop
+    case, instances = _case(crop, view=_without_drum(crop))
+    ids = {i.id for i in instances}
+    # control: without a drum and without a value by part, no top pressure is mapped
+    assert "T-101:top_pressure" not in cs.answers_by_slot(case, sheet, build).by_slot
+    changed = _on_parts(
+        sheet, ("a91", "pressure", "top", 2.6), ("a92", "pressure", "bottom", 2.95)
+    )
+    mapped = cs.answers_by_slot(case, changed, build, slot_ids=ids)
+    got = _ids(mapped)
+    assert (got.get("T-101:top_pressure"), got.get("T-101:bottom_pressure")) == (
+        "a91",
+        "a92",
+    )
+    # the column's drop a18 then enters no derivation: listed, never dropped silently
+    assert "a18" in {u["id"] for u in mapped.unmapped}
+    result = fallback_fill(
+        instances,
+        mapped.by_slot,
+        load_defaults(),
+        composition_order=case.component_order,
+    )
+    by_slot = {p.slot: p for p in result.proposals}
+    assert by_slot["T-101:top_pressure"].value == pytest.approx(260.0)
+    assert by_slot["T-101:top_pressure"].ref == "a91"
+    assert by_slot["T-101:bottom_pressure"].value == pytest.approx(295.0)
+    assert "T-101:top_pressure" not in {q["slot"] for q in result.questions}
+
+
+def test_r25_a_condenser_pressure_gives_the_top_pressure_through_the_condensers_drop(
+    crop,
+):
+    """R25: a pressure on the column at part ``condenser`` gives the top pressure as the
+    condenser's pressure plus the condenser's drop: the drop answered on the column at
+    part ``condenser``, else its DEFAULT row (``CONDENSER-DP``), each a derived entry
+    with both ids. A drop at part ``condenser`` or ``reboiler`` fills that part's drop,
+    never the column's; a drop on the column without a part stays the column's."""
+    record, build, view, sheet = crop
+    case, instances = _case(crop, view=_without_drum(crop))
+    ids = {i.id for i in instances}
+    alone = _on_parts(sheet, ("a93", "pressure", "condenser", 2.4))
+    mapped = cs.answers_by_slot(case, alone, build, slot_ids=ids)
+    top = mapped.by_slot.get("T-101:top_pressure") or {}
+    assert top.get("id") == "a93+CONDENSER-DP"
+    assert top.get("derived") and top.get("value") == pytest.approx(240.0)
+    # the bottom: that top plus the column's drop a18 (0.3 bar)
+    bottom = mapped.by_slot.get("T-101:bottom_pressure") or {}
+    assert bottom.get("id") == "a93+CONDENSER-DP+a18"
+    assert bottom.get("value") == pytest.approx(270.0)
+    drops = _on_parts(
+        sheet,
+        ("a93", "pressure", "condenser", 2.4),
+        ("a94", "pressure_drop", "condenser", 0.15),
+        ("a95", "pressure_drop", "reboiler", 0.1),
+    )
+    mapped = cs.answers_by_slot(case, drops, build, slot_ids=ids)
+    got = _ids(mapped)
+    assert got.get("T-101:top_pressure") == "a93+a94"
+    assert mapped.by_slot["T-101:top_pressure"]["value"] == pytest.approx(255.0)
+    assert got.get("T-101:condenser_pressure_drop") == "a94"
+    assert got.get("T-101:reboiler_pressure_drop") == "a95"
+    assert got.get("T-101:bottom_pressure") == "a93+a94+a18"
+    assert mapped.by_slot["T-101:bottom_pressure"]["value"] == pytest.approx(285.0)
+    assert not {"a93", "a94", "a95", "a18"} & {u["id"] for u in mapped.unmapped}
+
+
+def test_r25_a_top_pressure_answered_wins_over_a_derived_one(crop):
+    """R25, the order: an answered top pressure (the overhead stream's, then the column's
+    at part ``top``) wins over one derived from the reflux drum's or the condenser's
+    pressure; the answer that fills no slot then is listed in ``unmapped``."""
+    record, build, view, sheet = crop
+    case, instances = _case(crop)  # with the reflux drum V-104
+    ids = {i.id for i in instances}
+    # control: the drum's pressure a19 gives the top pressure
+    assert _ids(cs.answers_by_slot(case, sheet, build, slot_ids=ids)).get(
+        "T-101:top_pressure"
+    ) == ("a19+CONDENSER-DP")
+    changed = _on_parts(
+        sheet, ("a91", "pressure", "top", 2.6), ("a93", "pressure", "condenser", 2.4)
+    )
+    mapped = cs.answers_by_slot(case, changed, build, slot_ids=ids)
+    got = _ids(mapped)
+    assert got.get("T-101:top_pressure") == "a91"
+    assert got.get("T-101:bottom_pressure") == "a91+a18"
+    assert mapped.by_slot["T-101:bottom_pressure"]["value"] == pytest.approx(290.0)
+    assert {"a19", "a93"} <= {u["id"] for u in mapped.unmapped}
+
+
+def test_r25_the_reflux_drums_pressure_goes_through_an_answered_condenser_drop(crop):
+    """R25: the condenser's drop answered on the column at part ``condenser`` replaces its
+    DEFAULT row in the top pressure derived from the reflux drum's pressure too, so the
+    condenser's drop slot and the top pressure agree. The drum's pressure comes before a
+    condenser pressure given on the column (today's rule for a sheet with a drum), and
+    that one is then listed in ``unmapped``."""
+    record, build, view, sheet = crop
+    case, instances = _case(crop)  # with the reflux drum V-104 (a19, 2.5 bar)
+    ids = {i.id for i in instances}
+    changed = _on_parts(
+        sheet,
+        ("a93", "pressure", "condenser", 2.4),
+        ("a94", "pressure_drop", "condenser", 0.15),
+    )
+    mapped = cs.answers_by_slot(case, changed, build, slot_ids=ids)
+    got = _ids(mapped)
+    assert got.get("T-101:top_pressure") == "a19+a94"
+    assert mapped.by_slot["T-101:top_pressure"]["value"] == pytest.approx(265.0)
+    assert got.get("T-101:condenser_pressure_drop") == "a94"
+    assert got.get("T-101:bottom_pressure") == "a19+a94+a18"
+    assert mapped.by_slot["T-101:bottom_pressure"]["value"] == pytest.approx(295.0)
+    assert "a93" in {u["id"] for u in mapped.unmapped}
+    assert not {"a19", "a94", "a18"} & {u["id"] for u in mapped.unmapped}
+
+
 def test_a_gauge_pressure_is_made_absolute_or_listed_with_why(crop):
     """Review 3, should-fix 9: by case_basis.to_kpa_abs, or not at all, with why."""
     case, instances = _case(crop)

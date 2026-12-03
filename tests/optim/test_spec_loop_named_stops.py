@@ -7,7 +7,8 @@ unconnected with its call ``skip(unit_key, stream_key, reason)``, which
 without that connection. ``d0_driver.d0_arguments`` raises ``ForkSkipped`` (a
 ``D0DriverStop`` with the code ``fork_skipped``) when the folded build's ``skips`` is not
 empty: after the fold and the check of a drawn reflux return, before every other check.
-It asks one question per skip, in the order of ``skips``.
+It asks one question per distinct skip, in the order of ``skips``; a pair skipped again
+for another reason takes a count in its id (B-S1's change after the review of its code).
 
 R26, the stop ``no_template`` of stage loop. ``stage.stop_on_other_order`` raises the
 ``LoopStop`` ``no_template``, after its stops ``long_order`` and ``reaction_part``, when a
@@ -174,6 +175,31 @@ def test_without_skips_d0_arguments_go_on_as_before(tmp_path):
     (fold,) = arguments.fold.folds
     assert (fold.column, fold.tee, fold.returned) == ("Q1", "Q2", "W4")
     assert _code(_stop_of(lambda: _arguments(build, view, topology))) == "fork_skipped"
+
+
+def test_a_repeated_skip_is_asked_once_and_no_two_questions_share_an_id(tmp_path):
+    """Rule (R24; the review of B-S1's code, note 3): the fork's ``skip()`` keeps every
+    call, so a script may skip one pair (unit, stream) twice. The same skip repeated is
+    asked once, and the pair skipped again for another reason takes a count in its id;
+    ``skips`` itself keeps every call. (B-S1's test, added with the code.)"""
+    again = (
+        "skip('Q7', 'W9', 'single-port unit, no free port')",
+        "skip('Q7', 'W9', 'no free vessel port')",
+    )
+    spec, build, view, topology = record(tmp_path, (*SKIP_LINES, *again))
+    assert build.skips == [
+        *SKIPS,
+        ("Q7", "W9", "single-port unit, no free port"),
+        ("Q7", "W9", "no free vessel port"),
+    ]
+    stop = _stop_of(lambda: _arguments(build, view, topology))
+    assert _code(stop) == "fork_skipped"
+    questions = _without_asked(stop.questions)
+    assert questions == [
+        *SKIP_QUESTIONS,
+        {**SKIP_QUESTIONS[2], "id": "q_skip_Q7_W9_2", "reason": "no free vessel port"},
+    ]
+    assert len({q["id"] for q in questions}) == len(questions)
 
 
 LATER_CHECKS = [

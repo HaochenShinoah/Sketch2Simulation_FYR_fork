@@ -481,7 +481,7 @@ def test_each_named_stop_folds_nothing(tmp_path, reason, options):
         (rf.REFLUX_CODE, reason)
     ] * count
     assert_unchanged(result, view, topology, build)
-    assert result.cycles["before"] == result.cycles["after"]
+    assert result.cycles == {}  # no fold record on a stop (R38)
     with pytest.raises(drv.DrawnRefluxReturn) as stop:
         result.stop()
     assert stop.value.code == "drawn_reflux_return"

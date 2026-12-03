@@ -198,7 +198,10 @@ class FoldResult:
     """The folded step 7 (``unit_view``), step 9 (``topology``) and build, each equal to
     its input when nothing is folded; the folds; the returns not folded (the boil-up
     returns first); the fork's writes dropped with their object; the sheet's entries that
-    named a removed object; the cycles of the unit view before and after."""
+    named a removed object; the cycles of the unit view before and after, which only the
+    fold record reads. When a return is not folded, ``cycles`` is empty: :meth:`stop`
+    raises, stage ``d0`` writes no record, and ``completion.ir_graph`` does not run on a
+    step 7 that a stop may have refused (R38: step 7's ends check, ``not_in_ir``)."""
 
     unit_view: dict[str, Any]
     topology: dict[str, Any]
@@ -705,6 +708,11 @@ def fold_returns(
             )
         )
     stops.sort(key=lambda item: item.code != BOILUP_CODE)
+    # The cycles only without a stop: with one, no record is written, and ir_graph raises
+    # on step 7's ends that disagree before the stop not_in_ir is given (R38, case (c)).
+    cycles = (
+        {} if stops else {"before": unit_cycles(unit_view), "after": unit_cycles(view)}
+    )
     return FoldResult(
         unit_view=view,
         topology=topo,
@@ -713,7 +721,7 @@ def fold_returns(
         not_folded=tuple(stops),
         dropped_writes=tuple(dropped),
         sheet_entries=tuple(entries),
-        cycles={"before": unit_cycles(unit_view), "after": unit_cycles(view)},
+        cycles=cycles,
     )
 
 

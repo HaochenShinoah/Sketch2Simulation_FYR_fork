@@ -15,10 +15,14 @@ The limits (6.4): the wall deadline of the stage, less the end reserve; at most
 run's own call ids. A limit reached ends the stage unsolved, with its reason.
 
 The switch back to the fixed menu (6.5): with the agents off, with free rounds off, or
-when all three tries of one round were refused (then ``free_rounds`` reads
-``"switched_back"``, a fallback). The fixed menu without a model is the plain chooser's
-order: reset to the part's last checkpoint and run its fixed action again, raise the cap
-once, stop; at most three fixed rounds per part.
+when a free round's call ends without an accepted answer, whatever the harness's reason
+for its fallback: the last try refused (``rejected_3``), the last try past its deadline or
+a later try stopped by the call's budget (``deadline``), a model error (``llm_error``), a
+pinned parameter not kept (``pin_not_kept``), or the model disabled (``llm_disabled``).
+``free_rounds`` then reads ``"switched_back"``, a fallback, for the rest of the run (B-S1's
+list "Budgets and caps"; amendment 22, 22.4, item 8). The fixed menu without a model is
+the plain chooser's order: reset to the part's last checkpoint and run its fixed action
+again, raise the cap once, stop; at most three fixed rounds per part.
 
 What is not decided here: open point 6 of ``STRUCTURE.md`` (a ``write`` on a member that
 has no template slot). Until it is decided such a write is refused: a ``write`` names
@@ -749,9 +753,7 @@ class FreeRounds:
                             part.name, detail, self.read_status()
                         )
                         if answer is None:
-                            self.mode = (
-                                "switched_back"  # all three tries refused (6.5, case c)
-                            )
+                            self.mode = "switched_back"  # the call ended in its fallback (6.5, c)
                             self.log(
                                 "switched_back", {"part": part.name, "refused": refused}
                             )
