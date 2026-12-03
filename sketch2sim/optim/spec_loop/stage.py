@@ -2669,6 +2669,70 @@ def recycles_of(record: Mapping[str, Any]) -> list[dict[str, str]]:
     return out
 
 
+READ_TERM_SLOTS = ("object", "name", "member", "unit")
+"""The slots by which two read terms are one read, beside their ``components``."""
+
+
+def _key_part(value: Any) -> Any:
+    """A slot's value as a part of a read's key (a list as a tuple)."""
+    if isinstance(value, list | tuple):
+        return tuple(_key_part(v) for v in value)
+    if isinstance(value, Mapping):
+        return tuple(sorted((str(k), _key_part(v)) for k, v in value.items()))
+    return value
+
+
+def d0_read_terms(record: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The D0 record's read terms: the claim's ``extra_reads`` (amendment 25, 25.1, item
+    9). Each ``read``, ``total``, item of ``parts`` and ``of`` of a relative ``tolerance``
+    of the invariant terms of ``completion.substitute_units`` and
+    ``completion.add_outlets``, each once by object, name, member, unit and components, in
+    the record's order, each a copy of the read as the record gives it. These are the
+    terms that the bench path's ``specification.invariant_reads`` collects and that the
+    checker's ``acceptance.d0_reads`` compares the claim with (rule (c) of R6), found by a
+    walk of the raw record of this module's own: the chain imports neither the bench
+    module nor its strict reader. What is not a block, an item, a term or a read is
+    passed over, as the checker passes it over; a record with none gives an empty list.
+    D0 writes a read with the read slots, ``components`` and ``note`` only
+    (``completion.check_invariant``); a read with another slot makes the claim the named
+    stop ``gate_inputs_invalid``."""
+    completion = record.get("completion")
+    reads: list[dict[str, Any]] = []
+    seen: set[tuple[Any, ...]] = set()
+
+    def take(read: Any) -> None:
+        if not isinstance(read, Mapping):
+            return
+        components = read.get("components")
+        key = (
+            *(_key_part(read.get(slot)) for slot in READ_TERM_SLOTS),
+            _key_part(components) if components else None,
+        )
+        if key not in seen:
+            seen.add(key)
+            reads.append(json.loads(json.dumps(read)))
+
+    for block in ("substitute_units", "add_outlets"):
+        items = completion.get(block) if isinstance(completion, Mapping) else None
+        for item in items if isinstance(items, list) else ():
+            terms = item.get("invariant") if isinstance(item, Mapping) else None
+            for term in terms if isinstance(terms, list) else ():
+                if not isinstance(term, Mapping):
+                    continue
+                take(term.get("read"))
+                take(term.get("total"))
+                parts = term.get("parts")
+                for part in parts if isinstance(parts, list) else ():
+                    take(part)
+                tolerance = term.get("tolerance")
+                if (
+                    isinstance(tolerance, Mapping)
+                    and tolerance.get("rule") == "relative"
+                ):
+                    take(tolerance.get("of"))
+    return reads
+
+
 def beds_from_steps(out: Path, record: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The beds of the last reaction step that holds a result (``steps/<n>_reaction.json``
     by number, R-S1's whole record under its ``result``: ``step_calls.last_beds``; a
@@ -2915,7 +2979,9 @@ def export_parts(
 ) -> dict[str, Path]:
     """The five export parts of ``STRUCTURE.md`` 4.6, read from the open case, in the
     forms of ``BASE_FOLDER.md``. ``gate_inputs.json`` is a claim: the acceptance checker
-    compares it with the D0 record and the user sheet before it uses it."""
+    compares it with the D0 record and the user sheet before it uses it. Its
+    ``extra_reads`` are the D0 record's read terms (:func:`d0_read_terms`; amendment
+    25, 25.1, item 9): the gate tests their sentinels at every point."""
     from ..gate import Column, GateInputs, Pin, Product, Recycle
 
     dest = Path(dest)
@@ -2940,6 +3006,7 @@ def export_parts(
         pin=Pin(stream=product_stream, component=component, value=purity),
         component_order=list(case.component_order),
         molecular_weights=weights,
+        extra_reads=d0_read_terms(record),
     )
     lookup_json = lookup_for(
         case.plan,
@@ -3050,6 +3117,7 @@ def export_parts(
         {
             "folder": str(dest),
             "base_reads": len(base_reads),
+            "extra_reads": len(gate_inputs.extra_reads),
             "left_out": left,
             "beds_without_volume": [
                 b["hysys_name"] for b in physical["beds"] if "volume_m3" not in b
