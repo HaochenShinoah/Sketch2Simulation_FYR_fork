@@ -498,3 +498,67 @@ def test_the_prompt_shows_the_columns_own_pairs_goals_and_ranges():
     assert "purity+recovery" not in shown["start_pair"]
     assert "start_goal_recovery" not in shown
     assert "condenser_temperature_C" not in shown
+
+
+# -- task 11: the step in two halves (STRUCTURE.md 6.1, parts 3 and 7; section 8) ----------
+
+
+def _lines(out):
+    return [
+        json.loads(x)
+        for x in (out / "write_log.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+
+
+def test_the_start_half_runs_the_start_pair_and_does_not_switch():
+    """Part ``column_start`` of the long order: the step on its start pair only, one run,
+    no switch to the final pair (the purity is not written)."""
+    column, lookup, case, door, events, out = _setup()
+    record = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99, half="start")
+    assert record["error"] is None and record["ok"] is True
+    result = record["result"]
+    assert result["runs"] == 1 and column.runs == 1
+    assert result["active_pair"] == ["reflux_ratio", "distillate_rate"]
+    assert result["final_pair_active"] is False
+    assert set(result["active"]) == {
+        "Reflux Ratio",
+        "Distillate Rate",
+        "Condenser Temperature",
+    }
+    assert column.specs["A Purity"].GoalValue is None
+
+
+def test_the_final_half_switches_to_the_final_pair_and_runs_once():
+    """Part ``column_final``: on the column that part ``column_start`` left, the call's
+    cap (solver free), the switch to the final pair with the sheet's purity, one run. No
+    reset, no start goal written again."""
+    column, lookup, case, door, events, out = _setup()
+    cs.run(door, door.session, lookup, case, PARAMS, purity=0.99, half="start")
+    first = len(_lines(out))
+    final = {**PARAMS, "iteration_cap": 1500}
+    record = cs.run(door, door.session, lookup, case, final, purity=0.99, half="final")
+    assert record["error"] is None and record["ok"] is True
+    result = record["result"]
+    assert result["runs"] == 1 and column.runs == 2
+    assert result["final_pair_active"] is True
+    assert set(result["active"]) == {
+        "A Purity",
+        "Reflux Ratio",
+        "Condenser Temperature",
+    }
+    assert column.specs["A Purity"].GoalValue == 0.99
+    assert column.MaximumIterations == 1500
+    lines = _lines(out)[first:]
+    assert record["write_seq"] == [lines[0]["seq"], lines[-1]["seq"]]
+    assert lines[0]["member"] == "MaximumIterations" and lines[0]["hold"] == 0
+    assert [x["member"] for x in lines if x["member"] == "Run"] == ["Run"]
+    assert not [x for x in lines if x["member"] == "Reset"]
+    goals = [(x["member"], x["object_name"]) for x in lines if "Goal" in x["member"]]
+    assert goals == [("GoalValue", f"{case.column}/A Purity")]  # no start goal again
+
+
+def test_an_unknown_half_is_refused_before_any_call():
+    column, lookup, case, door, events, out = _setup()
+    with pytest.raises(ValueError, match="half"):
+        cs.run(door, door.session, lookup, case, PARAMS, purity=0.99, half="middle")
+    assert column.runs == 0 and not (out / "write_log.jsonl").exists()
