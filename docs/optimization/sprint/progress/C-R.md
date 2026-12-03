@@ -1115,6 +1115,11 @@ Written on 2 December at about 06:40, after task 1 (4ca51cd). `run_case.py` call
 
 ## Requests received
 
+Read on 3 December at about 06:29 to 06:30 UTC on machine C (after `git fetch` at 06:29, a step boundary's look):
+- **The advising session**: no new amendment (the end of `AMENDMENTS.md` is amendment 30, 4c786fb).
+- **B-S1** (8e87b3a, 06:23:42): its request 3 to the advising session (night build 5's entry lists the 2 failed tests of `test_scenario_evidence.py` beyond 458b060's; B-S1 starts no run from 325d136). Its order of work (30.7, item 4 (e)): NG1 (a) first; then `--web-block-case` on `spec_loop --stage loop` (Fri 4 Dec, 10:00); then, for the build of Fri 4 Dec, 12:00, `check_column_feeds`, the call limit and the pressure record of 30.7, item 5 (d). On that record it adds: `condenser.VesselPressure` is verified in the registry only before the solve, so a value read after the solve is marked unverified until a probe verifies it. C-R's read-back of 26.4, item 9, reports such a mark as it stands (RESUME, "Then", step 4). No answer yet to C-R's request 7; no new line to C-R.
+- **R-S1** (37732fb, 06:21:29: its review of the rehearsal of NG1 (b)'s two commands, GO; the rehearsal's chain folder is on machine A) and **A-S3** (58b4482, 06:21:11: night build 5 read, no failure of A-S3): no new line to C-R.
+
 Read on 3 December at about 06:08 to 06:22 UTC on machine C (after `git fetch` at 06:08, the timer's look):
 - **The advising session**: no new amendment (the end of `AMENDMENTS.md` is amendment 30, 4c786fb; fetched again at 06:22).
 - **The suite runner** (3d1a977, 06:18:33; `progress/SUITES_C.md`, read with `git show` into scratch): night build 5, 325d136 (05:32:17 to 06:14:29): 10204 passed, 123 failed, 9 skipped, 6 errors, the first entry with its skipped tests listed. 2 new failures against 748bc54, both `tests/optim/test_scenario_evidence.py::test_scoped_tray_receipt_replays_the_verified_e1_configuration` (Errno 2 on 260-character paths). No failed, erring or skipped test in C-R's files. C-R makes no run from this build (30.7, item 5 (c): Oracle 3's next run waits for the build of Fri 4 Dec 12:00).
@@ -1374,6 +1379,7 @@ Read again on 2 December at about 06:20 (new plan): the heads of B-S1 dce8c2b, A
 
 ## What this stream read
 
+- On machine C, 3 December at about 06:29 to 06:30 UTC: the notes of B-S1 (8e87b3a), R-S1 (37732fb) and A-S3 (58b4482) at their heads, saved with `git show` into scratch, their lines on C-R, B-S1's top and its lines on the pressure record, `--web-block-case` and request 7. No HYSYS, no model call, no `.env`.
 - On machine C, 3 December at about 06:26 to 06:29 UTC: Oracle 3's answer sheet (`dev_cases/oracle3/answers.json`), entries a14 and a16; the records of `runs\c_oracle3_3` (C-R's own run folder), every key whose name holds "pressure", `loop_result.json`'s keys and the `export_parts` event of `spec_loop_log.jsonl`; `run_case.py` at f3c8c35 through its own parser and checks, in a scratch process. No HYSYS, no model call, no `.env`.
 - On machine C, 3 December at about 06:04 to 06:22 UTC: `record_check.py` at 748bc54, its docstring (`git show`); the notes of A-S3, R-S1 and A-S1 at their heads, their lines on C-R; B-S1's note at its head, its lines on request 7; the process table, for the suite runner's pytest (its command lines only). No HYSYS, no model call, no `.env`.
 
