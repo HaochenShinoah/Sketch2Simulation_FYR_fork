@@ -824,14 +824,16 @@ BENCH_F2_REFUSAL = (
 module: the search label depends on the costing registered when E1 reads it."""
 BENCH_BASE_REFUSAL = (
     "this plain base holds no hand-over note (handover.json), so it is a bench base, and no "
-    "bench costing is registered in this process: E1 would label the search with the chain's "
-    "label, and F2's bench report, which loads the bench costing, would refuse the search's "
-    "identity after the whole search; start a bench run with " + BENCH_MODULE + ", which "
-    "registers the bench costing first (amendment 38, 38.2 (i))"
+    "bench costing is registered in this process: E1 would label a search with the chain's "
+    "label, and at the engine arm F2's bench report, which loads the bench costing, would "
+    "refuse the search's identity after the whole search; start every run on a bench base, "
+    "at any arm and a dry run too, with " + BENCH_MODULE + ", which registers the bench "
+    "costing first (amendment 38, 38.2 (i))"
 )
 """The refusal (exit 2, right after the base is loaded, before any HYSYS start) of a run on a
-bench base without a registered costing, whatever the run folder holds: F1 writes F2's bench
-report for every base without ``handover.json``."""
+bench base without a registered costing, whatever the run folder holds: at the engine arm F1
+writes F2's bench report for every base without ``handover.json`` (step 9). 38.2 (i) names no
+arm, so a run at another arm and a dry run are refused the same way."""
 
 COSTINGS: tuple[str, ...] = ("screening",)
 """``--costing``: A-S2's screening estimate by equipment class, priced by the chain's
