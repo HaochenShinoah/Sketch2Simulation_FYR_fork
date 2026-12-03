@@ -1028,8 +1028,11 @@ def test_a_workbook_row_of_a_case_scope_fails_whatever_the_case(tmp_path, monkey
         noun = "row" if n == 1 else "rows"
         assert f"workbook: {n} {noun} of scope {value!r}, not the general scope {general!r} (the first: {first})" in text
     assert f"of scope {general!r}" not in text  # the general rows pass
-    # a loader that names no general scope: every scoped row fails, none passes
-    monkeypatch.delattr(capex_inputs, "GENERIC_SCOPE", raising=False)
+    # a loader that names no general scope: every scoped row fails, none passes. The check is
+    # pointed at a constant the loader does not have; the loader's own constant stays, since
+    # the loader reads it too (its sizing check; deleting it would break the load itself,
+    # A-S1's review of 3 Dec, point 1)
+    monkeypatch.setattr(rc, "GENERAL_SCOPE_NAME", "NO_SUCH_GENERAL_SCOPE")
     assert "workbook: the settings loader names no general scope" in link_text(record.check(git=ChainGit(chain)), "record")
 
 
@@ -1075,6 +1078,52 @@ def test_the_bayesian_phase_after_an_incomplete_backbone_is_named(tmp_path):
     assert "search.json's densify_after_unresolved_backbone is not a record of runs" in details(result, 7)
 
 
+def test_item_7_prints_each_backbone_run_from_search_json_or_says_the_key_is_missing(tmp_path):
+    """The advising session's ruling of 3 Dec, 02:51: item 7 prints search.json's key
+    ``backbone_runs`` when it is there and says so when it is not (the records before the
+    key lack it); no status changes by it. Failing first: record_check printed no such line."""
+    assert rc.BACKBONE_RUNS_KEY == "backbone_runs"
+    record = Record(tmp_path)
+    runs = [
+        {"backbone_run": 1, "name": "SYNTHETIC A", "reason": "allowance_spent", "objective_calls": 30, "n": 7, "model_steps": 15},
+        {"backbone_run": 2, "name": "SYNTHETIC B", "reason": "solver_finished", "objective_calls": 12, "n": 7, "model_steps": 0},
+    ]
+    record.edit("search/" + "s" * 64 + "/search.json", lambda d: d.update({rc.BACKBONE_RUNS_KEY: runs}))
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        "backbone runs (search.json's backbone_runs): run 1 (SYNTHETIC A) ended on allowance_spent after 30 calls, "
+        "n 7, 15 model steps; run 2 (SYNTHETIC B) ended on solver_finished after 12 calls, n 7, 0 model steps"
+    ) in details(result, 7)
+    record.edit("search/" + "s" * 64 + "/search.json", lambda d: d.update({rc.BACKBONE_RUNS_KEY: []}))
+    assert "backbone runs (search.json's backbone_runs): none ran" in details(record.check(), 7)
+    plain = Record(tmp_path / "plain").check()
+    assert "backbone runs: search.json has no key backbone_runs (a record written before the key)" in details(plain, 7)
+    assert statuses(plain)[7] == "pass"
+
+
+def test_item_7_prints_the_use_beside_limits_on_one_line(tmp_path):
+    """Amendment 23, 23.8, A-S1, item 5 (R41): item 7 prints paper_summary.json's key
+    ``use_beside_limits`` on one line, whether item 7 passes or fails; a summary without the
+    key is named, and changes no status. Failing first: record_check printed no such line."""
+    record = Record(tmp_path)
+    use = [
+        {"what": "search rows in all", "use": 228, "limit": 282, "unit": "rows"},
+        {"what": "HYSYS restarts of this invocation", "use": 9, "limit": None, "unit": "restarts"},
+        {"what": "A4 calls", "use": None, "limit": 30, "unit": "calls"},
+    ]
+    record.edit("search/" + "s" * 64 + "/" + paper_log.PAPER_SUMMARY, lambda d: d.update({paper_log.USE_KEY: use}))
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        "use beside limits: search rows in all 228 of 282 rows; HYSYS restarts of this invocation "
+        "9 restarts; A4 calls not known (limit 30 calls)"
+    ) in details(result, 7)
+    plain = Record(tmp_path / "plain").check()
+    assert "use beside limits: paper_summary.json has no key use_beside_limits" in details(plain, 7)
+    assert statuses(plain)[7] == "pass"
+
+
 # -- link 3 and the fold of a drawn reflux return (amendment 20, 20.2.2, point 10) ----------
 #
 # A chain run after stage d0 folded a return, laid out as B-S1's note gives it (section H5):
@@ -1092,6 +1141,7 @@ FOLD_HEAD = """TYPES = {
     "pumpop": ["pumpop"],
     "valveop": ["valveop"],
     "coolerop": ["coolerop"],
+    "mixerop": ["mixerop"],
 }
 
 
@@ -1100,10 +1150,11 @@ def connect(unit_key, stream_key, role):
 """
 
 
-def fold_shape(way=(), stage=1):
+def fold_shape(way=(), stage=1, second_inlet=False):
     """A column Q1 (its feed W1 on stage 5, its products W2, the distillate, and W3, the
     bottoms) and a tee Q2 whose inlet comes from W2 through units of the types ``way``; the
-    tee's first outlet goes back to Q1 on ``stage``, its second goes on."""
+    tee's first outlet goes back to Q1 on ``stage``, its second goes on. With
+    ``second_inlet``, the first unit of the way takes one more inlet, a stream from outside."""
     units = [("Q1", "distillation"), ("Q2", "teeop")]
     streams = ["W1", "W2", "W3"]
     connections = []
@@ -1118,6 +1169,10 @@ def fold_shape(way=(), stage=1):
     returned, onward = f"W{len(streams) + 1}", f"W{len(streams) + 2}"
     streams += [returned, onward]
     connections += [("Q2", returned, "tee_out"), ("Q2", onward, "tee_out")]
+    if second_inlet and way:
+        mixed_in = f"W{len(streams) + 1}"
+        streams.append(mixed_in)
+        connections.append(("Q3", mixed_in, "single_in"))
     feeds = [("Q1", "W1", 5), ("Q1", returned, stage)]
     products = [("Q1", "W2", "distillate"), ("Q1", "W3", "bottoms")]
     return {"units": units, "streams": streams, "connections": connections, "feeds": feeds,
@@ -1169,8 +1224,8 @@ def without_stream(view, topology, key):
     return view, topology
 
 
-def fold_chain(tmp_path, *, way=(), stage=1, edit=None, extra=()):
-    shape = fold_shape(way, stage)
+def fold_chain(tmp_path, *, way=(), stage=1, edit=None, extra=(), second_inlet=False):
+    shape = fold_shape(way, stage, second_inlet)
     run = tmp_path / "chain"
     outputs, logs = run / "fork" / "outputs", run / "fork" / "logs"
     outputs.mkdir(parents=True)
@@ -1238,6 +1293,26 @@ def test_link_3_reproduces_a_fold_of_the_rule(tmp_path, way):
     line = fold_link(fold_chain(tmp_path, way=way))
     assert line["status"] == rc.PASS, line["details"]
     assert line["details"] == ["fold: 1 return(s) folded"]
+
+
+@pytest.mark.parametrize("way", [("mixerop",), ("pumpop", "mixerop", "valveop")])
+def test_link_3_reproduces_a_fold_through_a_mixer_with_one_inlet_and_one_outlet(tmp_path, way):
+    """Amendment 24, 24.2, items 4 and 9: a mixer with one inlet and one outlet passes on the
+    way of a folded return, as a pump or a valve does (the fork renders a drawn junction that
+    splits as such a mixer followed by its normaliser's tee). Failing first: FOLD_WAY held
+    pumps and valves only, so link 3 did not reproduce the record's fold."""
+    line = fold_link(fold_chain(tmp_path, way=way))
+    assert line["status"] == rc.PASS, line["details"]
+    assert line["details"] == ["fold: 1 return(s) folded"]
+
+
+def test_link_3_refuses_a_fold_through_a_mixer_with_a_second_inlet(tmp_path):
+    """Amendment 24, 24.2, item 5: a mixer with a second inlet on the way stays a stop
+    (something is mixed in), so a record that folds through it is not reproduced. A guard:
+    it passes before and after the change of FOLD_WAY."""
+    line = fold_link(fold_chain(tmp_path, way=("mixerop",), second_inlet=True))
+    assert line["status"] == rc.FAIL
+    assert any(d.startswith("fold not reproduced") for d in line["details"]), line
 
 
 def test_link_3_refuses_a_fold_that_removes_anything_else(tmp_path):

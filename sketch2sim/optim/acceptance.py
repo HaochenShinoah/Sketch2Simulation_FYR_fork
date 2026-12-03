@@ -17,9 +17,12 @@ changed, 8 error, 9 a HYSYS left behind, 11 wall deadline (STRUCTURE.md, 3.1, po
 
 It trusts no file that the builder wrote. Its places come from the D0 record, the fork
 record and the user sheet (:func:`places_from`). ``export/gate_inputs.json`` is a claim:
-its columns, Recycles, feed and product streams and component order are compared with the
-D0 record, and its product and pin with the user sheet, before it is used
-(:func:`claim_problems`); a mismatch is "not accepted" with the reason
+its columns, Recycles, feed and product streams, component order, energy streams and extra
+reads are compared with the D0 record, and its product and pin with the user sheet, before
+it is used (:func:`claim_problems`); a column's condenser and reboiler energy streams, which
+the D0 record cannot name, are checked by their count and by the checker's own read of the
+column's flowsheet (:func:`column_energy_problems`, :meth:`LiveReader.column_energy`;
+amendment 23, R6); a mismatch is "not accepted" with the reason
 ``gate_inputs_mismatch``. Molecular weights come only from HYSYS, through the member that a
 probe has verified (:data:`MOLECULAR_WEIGHT_MEMBER`, reached by :data:`MOLECULAR_WEIGHT_PATH`);
 while the registry of the tree does not hold every member of that path as verified, the
@@ -67,14 +70,19 @@ __all__ = [
     "Reading",
     "check_claim",
     "claim_problems",
+    "column_energy_problems",
+    "d0_reads",
     "find_inputs",
     "judge",
     "places_from",
+    "read_key",
     "render",
 ]
 
 FORMAT = "s2s-acceptance-1"
-CHECKER_VERSION = "a-s1-acceptance-1"
+CHECKER_VERSION = "a-s1-acceptance-2"
+"""2 since amendment 23, R6: the claim's energy streams and extra reads are compared with the
+D0 record (``ACCEPTANCE.md``, section 8, entry 7); 1 judged P10-1 to P10-3 without them."""
 
 EXIT_ACCEPTED = 0
 EXIT_REFUSED = 2
@@ -155,7 +163,7 @@ EXPECTED_DUTY_SIGN = {"heaterop": 1, "coolerop": 1}
 unit type, read in kW through its energy stream's ``HeatFlow.GetValue`` (a heater that
 heats and a cooler that cools both read a duty above zero; :data:`DUTY_SIGN_SOURCE`)."""
 DUTY_SIGN_SOURCE = (
-    "probe P1 (tools/hysys_probes/results/probe_20261029_041746.jsonl; registry entry "
+    "probe P1 of 29 Oct 2026 (its results file probe_20261029_041746.jsonl; registry entry "
     "energy_stream.HeatFlow.GetValue.call, verified): step read.A, a heater heating its feed "
     "to 600 C reads +2226.06 kW and a cooler cooling that stream from 600 to 40 C reads "
     "+2188.56 kW through their energy streams; step fail.heater_negative_duty, a heater whose "
@@ -362,6 +370,9 @@ class Places:
     has_reaction: bool = False
     """whether an operation of the D0 record is a reactor (:func:`is_reactor_type`): M1
     then judges no component's balance (ACCEPTANCE.md, section 2)"""
+    reads: tuple[tuple[Any, ...], ...] = ()
+    """the D0 record's read terms (:func:`d0_reads`): the claim's ``extra_reads``
+    (amendment 23, R6 (c))"""
 
 
 def is_reactor_type(kind: Any) -> bool:
@@ -399,6 +410,58 @@ def sheet_stream_key(streams: Mapping[str, Any], label: Any) -> str | None:
         if isinstance(entry, Mapping) and _normalized(entry.get("hysys_name", "")) == want:
             return key
     return None
+
+
+def read_key(read: Any) -> tuple[Any, ...] | None:
+    """A read as the claim's ``extra_reads`` and the D0 record's read terms are compared:
+    (object, name, member, unit, components); None for a value that is no read (amendment
+    23, 23.11, item 3, R6 (c))."""
+    if isinstance(read, Mapping):
+        get = read.get
+    elif hasattr(read, "member"):
+
+        def get(key: str) -> Any:
+            return getattr(read, key, None)
+
+    else:
+        return None
+    components = get("components")
+    return (
+        get("object"),
+        get("name"),
+        get("member"),
+        get("unit"),
+        tuple(components) if components else None,
+    )
+
+
+def d0_reads(d0_record: Mapping[str, Any]) -> tuple[tuple[Any, ...], ...]:
+    """Every ``read``, ``total``, ``parts`` item and relative ``tolerance.of`` of the
+    invariant terms of the D0 record's ``completion.substitute_units`` and
+    ``completion.add_outlets``, each once, in the record's order (:func:`read_key`): the
+    reads that the builder's claim names as ``extra_reads`` (amendment 23, R6 (c))."""
+    completion = d0_record.get("completion") if isinstance(d0_record, Mapping) else None
+    found: list[tuple[Any, ...]] = []
+    for block in ("substitute_units", "add_outlets"):
+        items = completion.get(block) if isinstance(completion, Mapping) else None
+        for item in items if isinstance(items, list) else ():
+            terms = item.get("invariant") if isinstance(item, Mapping) else None
+            for term in terms if isinstance(terms, list) else ():
+                if not isinstance(term, Mapping):
+                    continue
+                tolerance = term.get("tolerance")
+                relative = isinstance(tolerance, Mapping) and tolerance.get("rule") == "relative"
+                parts = term.get("parts")
+                for read in (
+                    term.get("read"),
+                    term.get("total"),
+                    *(parts if isinstance(parts, list) else ()),
+                    tolerance.get("of") if relative else None,
+                ):
+                    key = read_key(read) if isinstance(read, Mapping) else None
+                    if key is not None and key not in found:
+                        found.append(key)
+    return tuple(found)
 
 
 def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answers: Mapping[str, Any]) -> Places:
@@ -521,6 +584,7 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
         removed_units=tuple(removed),
         heater_energy=heater_energy,
         has_reaction=any(is_reactor_type(op.get("type")) for op in operations.values()),
+        reads=d0_reads(d0_record),
     )
 
 
@@ -598,6 +662,70 @@ def claim_problems(claim: gate.GateInputs, places: Places, *, bench: bool = Fals
             f"pin: the claim gives {pin.stream!r} / {pin.component!r} / {pin.value!r}, the "
             f"sheet {places.product_stream!r} / {places.product_component!r} / {places.purity!r}"
         )
+    # R6 (amendment 23, 23.1, point 3, and the ruling of about 00:30, 23.11, item 3): (a)
+    # the main flowsheet's energy streams are the D0 record's set; (b) beyond it, at most
+    # two names for each column of the D0 record (a column's condenser and reboiler, which
+    # stage D0 cannot name: it runs before the column is built), none with no column, and
+    # each shown by the read of one column's own flowsheet (column_energy_problems, after
+    # LiveReader.column_energy): a stated limit, checked by count and by that read, not by
+    # name against the D0 record; (c) the extra reads are the D0 record's read terms
+    main = set(places.energy_streams)
+    claimed = set(claim.energy_streams)
+    left_out = sorted(main - claimed)
+    if left_out:
+        problems.append(f"energy streams: the claim leaves out {left_out} of the D0 record")
+    beyond = sorted(claimed - main)
+    if beyond and not places.columns:
+        problems.append(
+            f"energy streams: the claim names {beyond}, which no operation of the D0 record "
+            "holds, and the D0 record has no column"
+        )
+    elif len(beyond) > 2 * len(places.columns):
+        problems.append(
+            f"energy streams: the claim names {beyond} beyond the D0 record's set, more than "
+            f"two for each of its {len(places.columns)} column(s)"
+        )
+    want = set(places.reads)
+    got = {read_key(r) for r in claim.extra_reads}
+    if got != want:
+        problems.append(
+            f"extra reads: the claim gives {sorted(got - want, key=repr)} beyond the D0 "
+            f"record's read terms and leaves out {sorted(want - got, key=repr)}"
+        )
+    return problems
+
+
+def beyond_main(claim: gate.GateInputs, places: Places) -> list[str]:
+    """The claim's energy streams that no operation of the D0 record's main flowsheet
+    holds, sorted: each must be shown by the read of one column's own flowsheet (R6 (b))."""
+    return sorted(set(claim.energy_streams) - set(places.energy_streams))
+
+
+def column_energy_problems(found: Mapping[str, Sequence[str]]) -> list[str]:
+    """R6 (b) after the read (amendment 23, 23.11, item 3): ``found`` gives, for each
+    claimed energy stream beyond the D0 record's set, the columns whose own flowsheet the
+    read found it in (:meth:`LiveReader.column_energy`). Each must be in exactly one
+    column's flowsheet, and no column may hold more than two such names (its condenser
+    and its reboiler); each difference is a mismatch."""
+    problems = []
+    nowhere = sorted(name for name, columns in found.items() if not columns)
+    if nowhere:
+        problems.append(f"energy streams: the read finds {nowhere} in no column's flowsheet")
+    several = {name: sorted(columns) for name, columns in sorted(found.items()) if len(columns) > 1}
+    if several:
+        problems.append(
+            f"energy streams: the read finds {several} in more than one column's flowsheet"
+        )
+    held: dict[str, list[str]] = {}
+    for name, columns in sorted(found.items()):
+        if len(columns) == 1:
+            held.setdefault(columns[0], []).append(name)
+    for column, names in sorted(held.items()):
+        if len(names) > 2:
+            problems.append(
+                f"energy streams: the read finds {names} in the flowsheet of column "
+                f"{column!r}, more than two"
+            )
     return problems
 
 
@@ -756,6 +884,8 @@ class CaseReader(Protocol):
     def gate(self, inputs: gate.GateInputs) -> dict[str, Any]: ...
 
     def molecular_weights(self, components: Sequence[str]) -> tuple[dict[str, float], str]: ...
+
+    def column_energy(self, places: Places, names: Sequence[str]) -> dict[str, list[str]]: ...
 
     def save_reopen(self, path: Path) -> None: ...
 
@@ -1258,20 +1388,30 @@ def acceptance_record(
 # -- the HYSYS side: the lookup and the live reader -------------------------------------------
 
 
-def lookup_plan_for(places: Places, claimed_energy: Sequence[str] = ()) -> Any:
+def lookup_plan_for(
+    places: Places,
+    claimed_energy: Sequence[str] = (),
+    found: Mapping[str, str] | None = None,
+) -> Any:
     """The names the checker's lookup serves (``base_lookup``), from the D0 record's
     operations. A claimed energy stream that no operation of the main flowsheet holds is
-    reached through the one column's own flowsheet (the column's condenser and reboiler
-    duties): the gate reads every energy stream that its inputs name."""
+    reached through a column's own flowsheet (a column's condenser and reboiler duties):
+    through the D0 record's one column, or, with ``found`` (each such name and the one
+    column whose flowsheet the checker's read found it in, :meth:`LiveReader.column_energy`;
+    amendment 23, R6 (b)), through its own column. The gate reads every energy stream that
+    its inputs name."""
     from sketch2sim.optim.plain_base import LookupPlan
 
     main_energy = set(places.energy_streams)
     columns = [c.name for c in places.columns]
-    column_energy = (
-        frozenset(e for e in claimed_energy if e not in main_energy)
-        if len(columns) == 1
-        else frozenset()
-    )
+    beyond = [e for e in claimed_energy if e not in main_energy]
+    if found is not None:
+        own = {e: found[e] for e in beyond if e in found}
+    elif len(columns) == 1:
+        own = {e: columns[0] for e in beyond}
+    else:
+        own = {}
+    column_energy = frozenset(own)
     recycles = {r.name for r in places.recycles}
     return LookupPlan(
         lookup_names={
@@ -1285,6 +1425,7 @@ def lookup_plan_for(places: Places, claimed_energy: Sequence[str] = ()) -> Any:
             | frozenset(columns),
         },
         column=columns[0] if len(columns) == 1 else None,
+        energy_columns=own if found is not None else {},
     )
 
 
@@ -1293,6 +1434,7 @@ READ_MEMBERS: tuple[tuple[str, str, str], ...] = (
     ("column_flowsheet", "CfsConverged", "get"),
     ("column_flowsheet", "DegreesOfFreedom", "get"),
     ("column_flowsheet", "ActiveSpecifications.Names", "get"),
+    ("column_flowsheet", "EnergyStreams.Item", "get"),
     ("material_stream", "Temperature", "get"),
     ("material_stream", "Pressure", "get"),
     ("material_stream", "MolarFlow", "get"),
@@ -1528,6 +1670,41 @@ class LiveReader:
                     weights[name] = number
         return weights, source
 
+    def column_energy(self, places: Places, names: Sequence[str]) -> dict[str, list[str]]:
+        """R6 (b) (amendment 23, 23.11, item 3): for each claimed energy stream that no
+        operation of the D0 record's main flowsheet holds, the columns of the D0 record
+        whose own flowsheet holds it, read through ``column_flowsheet.EnergyStreams.Item``
+        (a verified member) under the session's deadline. A plain COM refusal is "not
+        there": of the column's flowsheet (the case lacks the column; B1 fails on it) or of
+        ``Item`` (the flowsheet has no such stream). Any other error (a lost or busy
+        server, a missing member, the deadline) ends the check with no verdict. Afterwards
+        the lookup serves each name found in exactly one column through that column, as
+        the gate then reads it."""
+        from sketch2sim.optim import base_lookup
+
+        found: dict[str, list[str]] = {name: [] for name in names}
+        with self.session.deadline(seconds_left(self.deadline_at, self.read_s)):
+            for column in places.columns:
+                try:
+                    energy = self.lookup("column_flowsheet", column.name).EnergyStreams
+                except Exception as error:  # noqa: BLE001 - only a plain COM refusal is "absent"
+                    if not self._refused(error):
+                        raise
+                    continue
+                for name in names:
+                    try:
+                        energy.Item(name)
+                    except Exception as error:  # noqa: BLE001 - only a plain COM refusal is "not there"
+                        if not self._refused(error):
+                            raise
+                        continue
+                    found[name].append(column.name)
+        own = {name: held[0] for name, held in found.items() if len(held) == 1}
+        if own:
+            plan = lookup_plan_for(places, list(own), own)
+            self.lookup = base_lookup.case_lookup(self.session, plan)
+        return found
+
     def save_reopen(self, path: Path) -> None:
         with self.session.deadline(seconds_left(self.deadline_at, self.read_s)):
             self.session.save_as(path)
@@ -1576,6 +1753,11 @@ def run_check(
     compared = pin_record = None
     if claim is not None:
         problems += weight_problems(claim, weights, bench=bench)
+        # R6 (b): the claim's energy streams beyond the D0 record's set, each shown by the
+        # read of one column's own flowsheet, before any gate (amendment 23, 23.11, item 3)
+        beyond = beyond_main(claim, places)
+        if beyond and places.columns:
+            problems += column_energy_problems(reader.column_energy(places, beyond))
         compared = weight_comparison(claim, weights)
         pin_record = pin_purity_record(claim, places, bench=bench)
         # the gates take the weights read, never the claim's, and the sheet's purity for

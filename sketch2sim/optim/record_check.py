@@ -82,6 +82,10 @@ DENSIFY_RECORD_KEY = "densify_after_unresolved_backbone"
 """The key of ``search.json`` that A-S3's engine writes when its Bayesian phase follows a
 backbone whose only incomplete runs ended on ``numerical_identity_unresolved`` (eb53977's
 ``loop.DENSIFY_AFTER_UNRESOLVED``; named here, as an engine without it is not imported)."""
+BACKBONE_RUNS_KEY = "backbone_runs"
+"""The key of ``search.json`` that the launcher writes when an engine search returns (the
+advising session's ruling of 3 Dec 2026, 02:51; ``run_search.BACKBONE_RUNS_KEY``, named here as
+the densify record's key is): each backbone run's report with ``n`` and ``model_steps``."""
 OUTPUT = "record_check.json"
 FREEZE_TAG = "sprint-freeze"
 
@@ -647,7 +651,63 @@ def _item7(f: Folder, seams: Seams, git: Any) -> Result:
         (always if line else problems).append(
             line or f"search.json's {DENSIFY_RECORD_KEY} is not a record of runs"
         )
+    always.append(_backbone_line(record))  # the ruling of 3 Dec, 02:51: information only
+    always.append(_use_line(f.summary))  # R41: information, never a problem
     return (FAIL, problems + always) if problems else (PASS, notes + always)
+
+
+def _backbone_line(record: Any) -> str:
+    """``search.json``'s key ``backbone_runs`` on one line (the advising session's ruling of
+    3 Dec 2026, 02:51): "run <backbone_run> (<name>) ended on <reason> after <objective_calls>
+    calls, n <n>, <model_steps> model steps" for each run, "none ran" for an empty list. A
+    record without the key (one written before it, as F1-1's, F1-2's and D1-2's) is named, as
+    is another value under it: no reader requires the key, so the line changes no status."""
+    if not isinstance(record, Mapping) or BACKBONE_RUNS_KEY not in record:
+        return f"backbone runs: search.json has no key {BACKBONE_RUNS_KEY} (a record written before the key)"
+    value = record[BACKBONE_RUNS_KEY]
+    head = f"backbone runs (search.json's {BACKBONE_RUNS_KEY}): "
+    if not isinstance(value, list):
+        return head + f"not a list: {value!r}"
+    if not value:
+        return head + "none ran"
+    parts = []
+    for run in value:
+        if not isinstance(run, Mapping):
+            parts.append(f"not a run: {run!r}")
+            continue
+        n, steps = run.get("n"), run.get("model_steps")
+        parts.append(
+            f"run {run.get('backbone_run')} ({run.get('name')}) ended on {run.get('reason')} "
+            f"after {run.get('objective_calls')} calls, "
+            + ("n not known" if n is None else f"n {n}")
+            + (", model steps not known" if steps is None else f", {steps} model steps")
+        )
+    return head + "; ".join(parts)
+
+
+def _use_line(summary: Any) -> str:
+    """``paper_summary.json``'s use beside limits on one line (amendment 23, 23.8, A-S1,
+    item 5; R41): "<what> <use> of <limit> <unit>" for each entry, "<what> <use> <unit>"
+    where no limit applies, "<what> not known" where the use is null; a summary without the
+    key, or with another value under it, is named."""
+    if not isinstance(summary, Mapping) or paper_log.USE_KEY not in summary:
+        return f"use beside limits: {paper_log.PAPER_SUMMARY} has no key {paper_log.USE_KEY}"
+    value = summary[paper_log.USE_KEY]
+    if not isinstance(value, list):
+        return f"use beside limits: {paper_log.USE_KEY} is not a list: {value!r}"
+    parts = []
+    for entry in value:
+        if not isinstance(entry, Mapping):
+            parts.append(f"not an entry: {entry!r}")
+            continue
+        what, use, limit, unit = (entry.get(k) for k in ("what", "use", "limit", "unit"))
+        if use is None:
+            parts.append(f"{what} not known" + (f" (limit {limit} {unit})" if limit is not None else ""))
+        elif limit is None:
+            parts.append(f"{what} {use} {unit}")
+        else:
+            parts.append(f"{what} {use} of {limit} {unit}")
+    return "use beside limits: " + "; ".join(parts)
 
 
 def _after_unresolved(value: Any, rows: Sequence[Mapping[str, Any]]) -> str | None:
@@ -934,9 +994,11 @@ D0_DRIVER = "d0_driver_{run_id}.json"
 FOLD_COLUMNS = frozenset({"distillation"})
 """The fork template's column type (``TYPES[...][0]`` of the build script)."""
 FOLD_TEES = frozenset({"teeop"})
-FOLD_WAY = frozenset({"pumpop", "valveop"})
-"""The only units that may lie between a column's distillate and the tee of a folded return
-(20.2.2, point 2 (c))."""
+FOLD_WAY = frozenset({"pumpop", "valveop", "mixerop"})
+"""The only units that may lie between a column's distillate and the tee of a folded return,
+each with one inlet and one outlet (:func:`_return_of` traces no other): a pump, a valve or
+a mixer (20.2.2, point 2 (c), as amendment 24, 24.2, item 4, reads it; the fork renders a
+drawn junction that splits as such a mixer followed by its normaliser's tee)."""
 FOLD_STAGE = 1
 TOP_ROLES = ("distillate", "overhead_vapour")
 FOLDED_ROLE = "distillate"
@@ -1078,7 +1140,8 @@ def refold(build: FoldBuild, unit_view: Any, topology: Any) -> tuple[Any, Any, l
     folds (column, returned stream) and every return found that the rule does not fold, with
     its reason. A folded return enters its column on tray stage 1 (no position); a tee with
     one inlet makes it directly; the tee's inlet comes from the same column's distillate,
-    directly or through pumps and valves with one inlet and one outlet; the tee has another
+    directly or through pumps, valves and mixers, each with one inlet and one outlet
+    (amendment 24, 24.2, item 4); the tee has another
     outlet and makes no other return. Not worked out again: the stop on an answer with origin
     ``user_added`` (a stage d0 that met it wrote no fold)."""
     ways = [
@@ -1100,7 +1163,7 @@ def refold(build: FoldBuild, unit_view: Any, topology: Any) -> tuple[Any, Any, l
         elif way["after"]:
             reason = "a unit between the tee and the column"
         elif any(build.types[u] not in FOLD_WAY for u in way["via"]):
-            reason = "a unit that is not a pump or a valve on the way"
+            reason = "a unit on the way that is not a pump or a valve, or a mixer with one inlet and one outlet"
         elif way["place"].get("position") is not None:
             reason = "it enters by a position"
         elif way["place"].get("stage") != FOLD_STAGE:

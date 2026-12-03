@@ -119,6 +119,13 @@ True the Bayesian phase also starts when every incomplete backbone run ended on
 DENSIFY_RECORD_KEY = "densify_after_unresolved_backbone"
 """The key of ``search.json`` that records the opt-in's use, shown in ``paper_summary.json`` and
 in the last line."""
+BACKBONE_RUNS_KEY = "backbone_runs"
+"""The key of ``search.json`` that the launcher writes when an engine search returns (the
+advising session's ruling of 3 Dec 2026, 02:51): each backbone run's report as the engine gives
+it, with ``n`` and ``model_steps`` (``backbone_runs``). Additive: an empty list where no backbone
+run ran, and no reader requires it, as the records written before it lack it (F1-1, F1-2, D1-2).
+Written only where the engine entered the search; the same command on a stopped search keeps
+the stored list."""
 PIN_BEFORE_OPT_IN = (
     "holds no {key}: it was written before the launcher pinned the opt-in, so an engine search "
     "in it is resumed only by the build that started it (run_manifest.json names its commit); "
@@ -216,8 +223,10 @@ F1's cold verification gets its own limit from its start (:data:`WATCH_F1_MIN`),
 watchdog ends with the light gate, before F2's report and A3, which use no HYSYS."""
 WATCH_F1_MIN = 240.0
 """F1's cold verification, counted from its start: each of its re-solves is one
-evaluation under E1's own limits, and each HYSYS start under its tight bound; this limit
-only ends a hang that neither bounds (review of the launcher, S2)."""
+evaluation under E1's own limits, and each HYSYS start under its tight bound; F1's
+session takes the run's restart limit and wait, so F1 is armed at this limit plus one
+evaluation's overrun at those values (:func:`overrun_s`; A-S1's review of 3 Dec,
+point 2), and it only ends a hang that neither bounds (review of the launcher, S2)."""
 SESSION_LIMITS_S: tuple[int, ...] = (300, 120, 90, 30)
 """The session's start, open, quit and kill limits (s) that one HYSYS restart can spend:
 with eval_timeout_s and its one retry they bound one evaluation's overrun of the wall
@@ -799,12 +808,16 @@ def left_behind(table: Any, before: frozenset[int] | None, sessions: Sequence[An
 F2_HAND_FILES: tuple[str, ...] = ("design_basis.json", "modelling_register.json")
 """The two hand-written files from which F2 writes its bench report (a bench run places
 them in its run folder; a chain run has neither)."""
-BENCH_MODULE = "python -m tools.bench.run_search_strict"
+BENCH_MODULE = "the bench launcher, the module run_search_strict of the repository's bench tools folder"
+"""The bench module named in words, never as a command line or a path: the chain's code
+holds no command that starts a bench module (P-S1's no-cs4 audit follows a command line
+written in a string of the chain; its request of 3 Dec, about 00:10)."""
 BENCH_F2_REFUSAL = (
     "this run folder holds F2's two hand-written files ({files}), and no bench costing is "
     "registered in this process: E1 would label the search with the chain's label, and F2's "
     "bench report, which loads the bench costing, would refuse the search's identity; start "
-    "a bench run through " + BENCH_MODULE + " (amendment 19, 19.3, D3; ruling (a) of 2 Dec)"
+    "a bench run with " + BENCH_MODULE + ", which registers the bench costing first "
+    "(amendment 19, 19.3, D3; ruling (a) of 2 Dec)"
 )
 """The refusal (exit 2, before any HYSYS start) of a bench run started without the bench
 module: the search label depends on the costing registered when E1 reads it."""
@@ -813,8 +826,8 @@ COSTINGS: tuple[str, ...] = ("screening",)
 """``--costing``: A-S2's screening estimate by equipment class, priced by the chain's
 cost engine (``cost_engine``). The strict engine of before the sprint is a bench engine:
 the launcher imports no strict cost module, and a bench run that needs it runs through
-``tools/bench/run_search_strict.py``, which gives the launcher its engine (amendment 19,
-19.3, D3)."""
+the bench launcher (:data:`BENCH_MODULE`), which gives the launcher its engine (amendment
+19, 19.3, D3)."""
 
 
 def _default_engine(
@@ -1162,6 +1175,127 @@ def a4_counts(search_dir: Path, summary_file: str) -> dict[str, Any] | None:
     counts["format"] = data.get("format")
     counts["file_sha256"] = paper_log.sha256_of(path)
     return counts
+
+
+def _json_value(value: Any) -> Any:
+    """``value`` as ``search.json`` takes it (``SearchRecord.update`` writes with
+    ``allow_nan=False``): a numpy scalar or array as its Python value, a tuple as a list, a
+    mapping's keys as text, a non-finite number as its text (``"inf"``, ``"-inf"``, ``"nan"``)
+    and any other object as its text."""
+    if isinstance(value, np.ndarray):
+        value = value.tolist()
+    elif isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, Mapping):
+        return {str(k): _json_value(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_value(v) for v in value]
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    return str(value)
+
+
+def backbone_runs(events: Any) -> list[dict[str, Any]]:
+    """Each backbone run's report among an engine search's ``events`` (``result.events``: the
+    entries with the key ``backbone_run``, as ``engine/loop.py``'s ``_report_backbone`` appends
+    them), as ``search.json`` takes it (``_json_value``), with two keys added (the advising
+    session's ruling of 3 Dec 2026, 02:51): ``n``, the variables E4 kept, as the length of the
+    run's first point in unit coordinates (``first_unit``, the engine's own count of the
+    interpolation set, ``2 * len(first_unit) + 1``), else of its selected start; and
+    ``model_steps`` = max(0, ``objective_calls`` - (2n + 1)): COBYQA's first 2n + 1 calls build
+    its interpolation set, each later call is a model-based step (A-S1's note, "The backbone's
+    model-based steps"). Both are null where the report gives no point or no whole number of
+    calls; the list is empty where no backbone run ran."""
+    runs: list[dict[str, Any]] = []
+    for event in events or ():
+        if not isinstance(event, Mapping) or "backbone_run" not in event:
+            continue
+        run = _json_value(event)
+        n = next(
+            (len(run[k]) for k in ("first_unit", "selected_start_unit") if isinstance(run.get(k), list)),
+            None,
+        )
+        calls = run.get("objective_calls")
+        known = n is not None and isinstance(calls, int) and not isinstance(calls, bool)
+        run["n"] = n
+        run["model_steps"] = max(0, calls - (2 * n + 1)) if known else None
+        runs.append(run)
+    return runs
+
+
+def session_log_events(path: Path) -> list[dict[str, Any]]:
+    """The events of one session log (``work/<run id>/session_log.jsonl``), in order; a
+    line that is not a JSON object is left out; no file: none."""
+    path = Path(path)
+    if not path.is_file():
+        return []
+    events = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            value = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(value, dict):
+            events.append(value)
+    return events
+
+
+def use_beside_limits(
+    *,
+    rows: Sequence[Mapping[str, Any]],
+    budget: Any,
+    wall_s: float,
+    deadline_min: float,
+    session_events: Sequence[Mapping[str, Any]],
+    restart_limit: Any,
+    a4: Mapping[str, Any] | None,
+    a4_caps: Mapping[str, Any] | None,
+    backbone_runs: Sequence[Mapping[str, Any]] | None,
+    calls_per_run: Any,
+) -> list[dict[str, Any]]:
+    """Each use of the run beside its limit, for ``paper_summary.json``'s key
+    :data:`paper_log.USE_KEY` (amendment 23, 23.8, A-S1, item 5; R41; Haochen's point 6), in
+    this order: the search rows of each phase (E1's search origins; no limit) and in all
+    beside the solve budget; this invocation's wall minutes beside its deadline; this
+    invocation's HYSYS restarts in all (no limit) and the most in a row beside the restart
+    limit (the session log's ``restart`` events, whose ``count`` is the restart's place in a
+    row with no completed solve; F1's session logs into the same file); A4's calls and
+    seconds beside its caps, only where A4's observer ran (``a4``: the counts of
+    ``a4_summary.json``); each backbone run's calls beside the calls per run, only where
+    this invocation's search returned its events (a resumed search replays its earlier
+    runs, so the last invocation's events hold every run). A use that is not known is
+    null."""
+
+    def entry(what: str, use: Any, limit: Any, unit: str) -> dict[str, Any]:
+        return {"what": what, "use": use, "limit": limit, "unit": unit}
+
+    origins: dict[str, int] = {}
+    for row in rows:
+        origin = row.get("origin")
+        if origin in e1.SEARCH_ORIGINS:
+            origins[origin] = origins.get(origin, 0) + 1
+    out = [entry(f"search rows: {o}", origins.get(o, 0), None, "rows") for o in e1.SEARCH_ORIGINS]
+    out.append(entry("search rows in all", sum(origins.values()), budget, "rows"))
+    out.append(entry("minutes of this invocation", round(wall_s / 60.0, 1), deadline_min, "min"))
+    restarts = [e for e in session_events if e.get("event") == "restart"]
+    places = [
+        e["count"]
+        for e in restarts
+        if isinstance(e.get("count"), int) and not isinstance(e.get("count"), bool)
+    ]
+    out.append(entry("HYSYS restarts of this invocation", len(restarts), None, "restarts"))
+    out.append(entry("most HYSYS restarts in a row", max(places, default=0), restart_limit, "restarts"))
+    if a4 is not None:
+        caps = a4_caps or {}
+        out.append(entry("A4 calls", a4.get("calls"), caps.get("max_calls"), "calls"))
+        out.append(entry("A4 seconds", a4.get("a4_wall_s"), caps.get("a4_wall_cap_s"), "s"))
+    for run in backbone_runs or ():
+        out.append(
+            entry(f"backbone run {run.get('backbone_run')}: calls", run.get("objective_calls"), calls_per_run, "calls")
+        )
+    return out
 
 
 def g1_restart_pids(row: Mapping[str, Any]) -> list[int]:
@@ -2197,6 +2331,18 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         **chooser_kwargs,
                     )
                     state["stop_rule"] = result.stop_rule
+                    # each backbone run's report with n and model_steps, into search.json (the
+                    # ruling of 3 Dec, 02:51) and for the use beside limits (R41); written
+                    # before F1 and F2, whose records read search.json after it. A search that
+                    # has stopped is not entered again (the same command for F1, F2 or A3):
+                    # the engine returns no event, so the stored runs stay as written (A-S1's
+                    # review of 3 Dec, point 1)
+                    if getattr(result, "entered", True):
+                        state["backbone_runs"] = backbone_runs(getattr(result, "events", None))
+                        SearchRecord(search_dir).set(BACKBONE_RUNS_KEY, state["backbone_runs"])
+                    else:
+                        stored = _search_record(search_dir).get(BACKBONE_RUNS_KEY)
+                        state["backbone_runs"] = list(stored) if isinstance(stored, list) else []
                 else:
                     state["stop_rule"] = monitor.guarded_search(
                         guard,
@@ -2241,8 +2387,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         ended="stop: wall deadline reached before the cold verification; resumable"
                     )
                 elif a["verify_front"]:
-                    # F1's own limit, counted from its start (review of the launcher, S2)
-                    watch.arm(60.0 * WATCH_F1_MIN, "F1's cold verification")
+                    # F1's own limit, counted from its start (review of the launcher, S2),
+                    # with one evaluation's overrun at the run's restart limit and wait
+                    watch.arm(60.0 * (WATCH_F1_MIN + overrun_min), "F1's cold verification")
                     with monitor.error_exit(folder) as guard:
                         checker = build(start(guard))
                         guard.register(evaluator=checker)
@@ -2410,6 +2557,24 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     }
     if a4 is not None:  # the counts of a4_summary.json (A-S3's request 5)
         summary["a4"] = a4_counts(search_dir, a4.summary_file)
+    # R41: each use beside its limit; A4's caps are the run's flags or monitor's defaults
+    caps_from = a4_settings
+    if caps_from is None and a4 is not None and getattr(monitor, "A4Settings", None) is not None:
+        caps_from = monitor.A4Settings()
+    summary[paper_log.USE_KEY] = use_beside_limits(
+        rows=rows,
+        budget=opts.solve_budget,
+        wall_s=summary["wall_s"],
+        deadline_min=deadline_min,
+        session_events=session_log_events(work / "session_log.jsonl"),
+        restart_limit=restart_n,
+        a4=summary.get("a4"),
+        a4_caps=None
+        if caps_from is None
+        else {"max_calls": caps_from.max_calls, "a4_wall_cap_s": caps_from.a4_wall_cap_s},
+        backbone_runs=state.get("backbone_runs"),
+        calls_per_run=getattr(opts, "backbone_evals_per_run", None),
+    )
     paper_log.write_summary(search_dir, summary)
     if code == EXIT_DONE:
         folder.update_invocation(ended=f"done: {arm} search, stop {state['stop_rule']}")
@@ -2426,7 +2591,7 @@ def main(
     prog: str = "python -m sketch2sim.optim.run_search",
 ) -> int:
     """The command line. ``make_engine``: the engine of a bench module that runs the
-    launcher with an engine of its own (``tools/bench/run_search_strict.py``; the run's
+    launcher with an engine of its own (the bench launcher, :data:`BENCH_MODULE`; the run's
     costing is then recorded as ``injected``); None: the chain's screening engine.
     ``prog``: the command as it was started, recorded in the run manifest (a bench
     module names itself, so that its command runs again as it ran)."""
@@ -2446,7 +2611,7 @@ def main(
         choices=COSTINGS,
         default="screening",
         help="CapEx: A-S2's screening estimate (the only one; a bench run with the strict "
-        "engine goes through tools/bench/run_search_strict.py)",
+        "engine goes through " + BENCH_MODULE + ")",
     )
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--deadline-min", type=float, required=True)

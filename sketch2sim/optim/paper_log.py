@@ -35,6 +35,7 @@ __all__ = [
     "OBJECTIVES",
     "PAPER_LEDGER",
     "PAPER_SUMMARY",
+    "USE_KEY",
     "PaperLedger",
     "RunFacts",
     "CAPEX_LABEL",
@@ -49,6 +50,11 @@ __all__ = [
 PAPER_LEDGER = "paper_ledger.jsonl"
 HV_CURVE = "hv_curve.csv"
 PAPER_SUMMARY = "paper_summary.json"
+USE_KEY = "use_beside_limits"
+"""The key of ``paper_summary.json`` that gives each use of the run beside its limit
+(amendment 23, 23.8, A-S1, item 5; R41; Haochen's point 6): a list of objects
+``{"what", "use", "limit", "unit"}``, ``limit`` null where none applies, written by
+``run_search.use_beside_limits`` and printed on one line by ``record_check`` (item 7)."""
 OBJECTIVES: tuple[str, ...] = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 REPORTED: tuple[str, ...] = ("energy_GJ_t", "purity", "recovery", "co2e_annual_t_y")
 

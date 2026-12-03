@@ -34,7 +34,7 @@ import shutil
 import subprocess
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from types import MappingProxyType
 from typing import Any
@@ -361,6 +361,11 @@ class LookupPlan:
 
     lookup_names: Mapping[str, frozenset[str]]
     column: str | None
+    energy_columns: Mapping[str, str] = field(default_factory=dict)
+    """each column energy stream's own column, where it is not ``column``: only the
+    acceptance checker's plan names it, after its read of each column's flowsheet
+    (amendment 23, 23.11, item 3, R6 (b)); a base folder's ``lookup.json`` holds one
+    column and no such map"""
 
 
 def _check_lookup(lookup: Any, problems: list[str]) -> LookupPlan | None:

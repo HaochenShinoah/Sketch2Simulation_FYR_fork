@@ -13,6 +13,7 @@ version set and three SYNTHETIC objectives from the fake's duties) and ``FrameSt
 from __future__ import annotations
 
 import dataclasses
+import functools
 import hashlib
 import inspect
 import itertools
@@ -1011,7 +1012,11 @@ def test_f1_gets_its_own_limit_and_the_gate_closes_before_a3(
     )
     assert code == 0 and seen["marker"] is False
     [(_, run_limit), (_, f1_limit), cancelled] = seen["events"]
-    assert f1_limit == 60.0 * rs.WATCH_F1_MIN and run_limit > 60.0 * 60
+    # F1's own minutes plus one evaluation's overrun at the run's restart limit (here the
+    # session's defaults: 2 x 60 s and 3 restarts, 29 min; A-S1's review of 3 Dec, point 2)
+    _, limit, step, most = rs.session_restart_defaults()
+    overrun = rs.overrun_s(60.0, limit, step, most) / 60.0
+    assert f1_limit == pytest.approx(60.0 * (rs.WATCH_F1_MIN + overrun)) and run_limit > 60.0 * 60
     assert cancelled == ("cancel", False)
 
 
@@ -2513,6 +2518,197 @@ def test_the_restart_limit_and_its_wait_reach_the_session_and_the_stated_overrun
     other = Case(tmp_path / "zero", budget=10)
     assert other.run(arm="random", restart_limit=0) == rs.EXIT_SETTINGS
     assert any(o.startswith("refused: --restart-limit") for o in other.output), other.output
+
+
+@pytest.mark.skipif(
+    not _session_takes_the_restart_keywords(),
+    reason="A-S3's session keywords of the restart limit (cdeb7c2) are not on this tree",
+)
+def test_f1s_own_limit_follows_the_restart_limit(tmp_path, monkeypatch):
+    """A-S1's review of 3 Dec, point 2: F1's cold verification starts its session with the
+    run's restart limit and wait, so its own limit is WATCH_F1_MIN plus one evaluation's
+    overrun at those values (129 min at 12 restarts and a 30 s step), as the search's limit
+    holds the same overrun. Failing first: F1 was armed at WATCH_F1_MIN alone."""
+    from sketch2sim.optim import pareto_run
+
+    case = Case(tmp_path, budget=10)
+    standin = h.StandIn()
+    seen = []
+
+    def copy_session(path, sha256, log_path=None, *, on_pid=None, watchdog=None, **options):
+        seen.append(options)
+        return standin.session(path)
+
+    monkeypatch.setattr(rs, "copy_session", copy_session)
+    monkeypatch.setattr(pareto_run, "finish_nominal_search", lambda *a, **k: stub_outcome())
+    code = case.run(
+        arm="engine", standin=standin, make_session=None, verify_front=True,
+        restart_limit=12, restart_wait_step_s=30.0,
+    )
+    assert code == 0, case.output
+    # the search's session and F1's, each with the run's restart limit and wait
+    assert len(seen) >= 2 and all(o == {"max_restarts_without_solve": 12, "restart_wait_step_s": 30.0} for o in seen)
+    overrun = (2.0 * 60 + 12 * (300 + 120 + 90 + 30) + (30 + 60 + 90 + 8 * 120)) / 60.0
+    arms = [seconds for kind, seconds in case.watchdog.events if kind == "arm"]
+    assert arms == [
+        pytest.approx(60.0 * (60.0 + overrun + rs.WATCH_TAIL_MIN)),
+        pytest.approx(60.0 * (rs.WATCH_F1_MIN + overrun)),
+    ], arms
+
+
+def test_backbone_runs_gives_each_runs_report_with_n_and_its_model_steps():
+    """The advising session's ruling of 3 Dec, 02:51 (A-S1's proposal under R45): the key
+    ``backbone_runs`` of search.json holds each backbone run's report as the engine gives it,
+    with ``n`` (the variables the run searched: its first point in unit coordinates, else
+    its selected start) and ``model_steps`` = max(0, objective_calls - (2n + 1)), in a form
+    that search.json takes (no numpy scalar, no non-finite number). Failing first: the
+    launcher had no such function."""
+    import numpy as np
+
+    events = [
+        {"densify": "no converged centre"},
+        {"backbone_run": 1, "name": "A", "objective_calls": 30, "first_unit": [0.1] * 7, "selected_start_unit": [0.2] * 7},
+        {"backbone_run": 2, "name": "B", "objective_calls": 9, "first_unit": None, "selected_start_unit": [0.5] * 3},
+        {"subproblem": 1, "drift_check": 40},
+        {"backbone_run": 3, "name": "C", "objective_calls": 0, "first_unit": None, "selected_start_unit": None},
+        {"backbone_run": 4, "name": "D", "objective_calls": np.int64(16), "first_unit": [np.float64(0.25)] * 7,
+         "caps": {"capex": float("inf")}},
+    ]
+    runs = rs.backbone_runs(events)
+    assert [(r["backbone_run"], r["n"], r["model_steps"]) for r in runs] == [(1, 7, 15), (2, 3, 2), (3, None, None), (4, 7, 1)]
+    assert runs[0]["name"] == "A" and runs[0]["selected_start_unit"] == [0.2] * 7  # the report as given
+    assert runs[3]["objective_calls"] == 16 and runs[3]["caps"] == {"capex": "inf"}
+    assert json.loads(json.dumps(runs, allow_nan=False)) == runs  # as search.json takes it
+    assert rs.backbone_runs(None) == [] and rs.backbone_runs([{"densify": "x"}]) == []
+    assert rs.BACKBONE_RUNS_KEY == "backbone_runs"
+
+
+def test_an_engine_search_writes_its_backbone_runs_into_search_json(tmp_path, monkeypatch):
+    """The ruling of 3 Dec, 02:51: after an engine search returns, search.json holds the key
+    ``backbone_runs``, the same runs whose calls paper_summary.json's use beside limits gives
+    (R41); a list also when no backbone run ran. Failing first: search.json had no such key."""
+    real = rs.engine_search
+
+    @functools.wraps(real)  # the launcher reads the engine's keywords from its signature
+    def with_a_run(*args, **kwargs):
+        result = real(*args, **kwargs)
+        result.events.append({"backbone_run": 99, "name": "SYNTHETIC", "objective_calls": 4, "first_unit": [0.5, 0.5]})
+        return result
+
+    monkeypatch.setattr(rs, "engine_search", with_a_run)
+    case = Case(tmp_path, budget=12)
+    assert case.run(arm="engine") == 0, case.output
+    record = json.loads((case.search_dir() / "search.json").read_text(encoding="utf-8"))
+    runs = record[rs.BACKBONE_RUNS_KEY]
+    assert runs and runs[-1]["backbone_run"] == 99 and (runs[-1]["n"], runs[-1]["model_steps"]) == (2, 0)
+    for run in runs:
+        steps = None if run["n"] is None else max(0, run["objective_calls"] - (2 * run["n"] + 1))
+        assert run["model_steps"] == steps, run
+    use = {e["what"]: e["use"] for e in case.summary()[paper_log.USE_KEY]}
+    assert [use[f"backbone run {r['backbone_run']}: calls"] for r in runs] == [r["objective_calls"] for r in runs]
+
+
+def test_the_same_command_on_a_stopped_search_keeps_its_backbone_runs(tmp_path, monkeypatch):
+    """A-S1's review of R41 and backbone_runs (3 Dec, point 1): the same command run again on a
+    search that has stopped (the launcher asks for it after exit 6 before the cold
+    verification, after exit 9, and for A3) does not enter the search: the engine returns its
+    stored stop rule with no event, so search.json keeps the backbone runs that the search
+    wrote, and the use beside limits gives them (R41). Failing first: the rerun wrote [] over
+    them."""
+    real = rs.engine_search
+
+    @functools.wraps(real)  # the launcher reads the engine's keywords from its signature
+    def with_a_run(*args, **kwargs):
+        result = real(*args, **kwargs)
+        result.events.append({"backbone_run": 99, "name": "SYNTHETIC", "objective_calls": 4, "first_unit": [0.5, 0.5]})
+        return result
+
+    monkeypatch.setattr(rs, "engine_search", with_a_run)
+    case = Case(tmp_path, budget=12)
+    assert case.run(arm="engine") == 0, case.output
+    path = case.search_dir() / "search.json"
+    written = json.loads(path.read_text(encoding="utf-8"))[rs.BACKBONE_RUNS_KEY]
+    assert written and written[-1]["backbone_run"] == 99
+    monkeypatch.setattr(rs, "engine_search", real)  # the rerun's engine adds no event
+    assert case.run(arm="engine") == 0, case.output  # the same command on the stopped search
+    assert json.loads(path.read_text(encoding="utf-8"))[rs.BACKBONE_RUNS_KEY] == written
+    use = {e["what"]: e["use"] for e in case.summary()[paper_log.USE_KEY]}
+    assert use["backbone run 99: calls"] == 4
+
+
+def test_use_beside_limits_gives_each_use_beside_its_limit():
+    """Amendment 23, 23.8, A-S1, item 5 (R41; Haochen's point 6): the rows of each phase and
+    in all beside the solve budget, the minutes beside the deadline, the restarts in all and
+    the most in a row beside the restart limit (the session log's restart events count
+    their place in a row), A4's calls and seconds beside its caps, each backbone run's calls
+    beside the calls per run. Failing first: the launcher had no such function."""
+    rows = [{"origin": o} for o in ["base"] + ["screening"] * 3 + ["init"] * 2 + ["backbone"] * 4 + ["eps_pair"] * 2]
+    events = [
+        {"event": "start", "pid": 1},
+        {"event": "restart", "count": 1},
+        {"event": "restart", "count": 2},
+        {"event": "open"},
+        {"event": "restart", "count": 1},
+    ]
+    use = rs.use_beside_limits(
+        rows=rows, budget=20, wall_s=600.0, deadline_min=30.0, session_events=events, restart_limit=12,
+        a4={"calls": 2, "a4_wall_s": 95.5}, a4_caps={"max_calls": 30, "a4_wall_cap_s": 1000.0},
+        backbone_runs=[{"backbone_run": 1, "objective_calls": 5}, {"backbone_run": 2, "objective_calls": 3}],
+        calls_per_run=5,
+    )
+
+    def entry(what, value, limit, unit):
+        return {"what": what, "use": value, "limit": limit, "unit": unit}
+
+    assert use == [
+        entry("search rows: base", 1, None, "rows"),
+        entry("search rows: screening", 3, None, "rows"),
+        entry("search rows: init", 2, None, "rows"),
+        entry("search rows: backbone", 4, None, "rows"),
+        entry("search rows: densify", 0, None, "rows"),
+        entry("search rows in all", 10, 20, "rows"),
+        entry("minutes of this invocation", 10.0, 30.0, "min"),
+        entry("HYSYS restarts of this invocation", 3, None, "restarts"),
+        entry("most HYSYS restarts in a row", 2, 12, "restarts"),
+        entry("A4 calls", 2, 30, "calls"),
+        entry("A4 seconds", 95.5, 1000.0, "s"),
+        entry("backbone run 1: calls", 5, 5, "calls"),
+        entry("backbone run 2: calls", 3, 5, "calls"),
+    ]
+    # no A4 observer and no search result (a baseline arm, or a stop before the search's
+    # end): no A4 rows and no backbone rows
+    plain = rs.use_beside_limits(
+        rows=[], budget=10, wall_s=0.0, deadline_min=5.0, session_events=[], restart_limit=3,
+        a4=None, a4_caps=None, backbone_runs=None, calls_per_run=5,
+    )
+    assert [e["what"] for e in plain][5:] == [
+        "search rows in all", "minutes of this invocation", "HYSYS restarts of this invocation",
+        "most HYSYS restarts in a row",
+    ]
+
+
+def test_the_summary_holds_each_use_beside_its_limit(tmp_path):
+    """R41: paper_summary.json's key ``use_beside_limits`` for the engine arm and a baseline
+    arm. Failing first: the summary had no such key."""
+    from sketch2sim.optim import evaluator as e1
+
+    case = Case(tmp_path / "engine", budget=12)
+    assert case.run(arm="engine") == 0, case.output
+    summary = case.summary()
+    use = summary[paper_log.USE_KEY]
+    assert all(list(e) == ["what", "use", "limit", "unit"] for e in use), use
+    by = {e["what"]: e for e in use}
+    assert sum(by[f"search rows: {o}"]["use"] for o in e1.SEARCH_ORIGINS) == summary["rows"]
+    assert by["search rows in all"] == {"what": "search rows in all", "use": summary["rows"], "limit": 12, "unit": "rows"}
+    assert by["minutes of this invocation"]["limit"] == 60.0 and by["minutes of this invocation"]["use"] >= 0
+    assert by["most HYSYS restarts in a row"]["limit"] == rs.session_restart_defaults()[1]
+    assert not [w for w in by if w.startswith("A4 ")]  # no A4 observer in this run
+    runs = [e for w, e in by.items() if w.startswith("backbone run ")]
+    assert all(e["unit"] == "calls" and e["use"] <= e["limit"] for e in runs), runs
+    other = Case(tmp_path / "random", budget=10)
+    assert other.run(arm="random") == 0, other.output
+    words = [e["what"] for e in other.summary()[paper_log.USE_KEY]]
+    assert "search rows in all" in words and not [w for w in words if w.startswith("backbone run ")]
 
 
 @pytest.mark.skipif(
