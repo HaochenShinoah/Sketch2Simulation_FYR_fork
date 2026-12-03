@@ -258,7 +258,9 @@ Files written into the run folder:
                            audit/attempt_no_cs4_audit.json, attempt_prompt_audit.txt,
                            attempt_level.json and attempt_use_beside_limits.json, then
                            written again (use_beside_limits.json with the attempt's entries
-                           first); status.jsonl and run_case_log.jsonl go on
+                           first, each "what" marked "attempt ", as "attempt audit", so
+                           that no "what" stands twice); status.jsonl and
+                           run_case_log.jsonl go on
 
 Exit codes:
   0 done: every stage up to the last one, and the audit, exited 0
@@ -407,6 +409,11 @@ KEPT_AS = {
 }
 """--search-only: the attempt's records that the search's own command writes again, and the
 names they are kept under first."""
+ATTEMPT_MARK = "attempt "
+"""--search-only: the mark before "what" of each of the attempt's entries in USE_FILE, so that
+no "what" stands twice in one run folder's record (P-S1's request of 3 December, about 08:28
+UTC: its table "use beside limits" shows "what" as written). attempt_use_beside_limits.json
+keeps the attempt's entries as the attempt wrote them."""
 RUN_CASE = "tools/sprint/run_case.py"
 
 FREEZE_MD = Path("docs") / "optimization" / "sprint" / "FREEZE.md"
@@ -583,6 +590,14 @@ UTC_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
 
 def utc() -> str:
     return dt.datetime.now(dt.timezone.utc).strftime(UTC_FORMAT)
+
+
+def attempt_use(use: Any) -> Any:
+    """One of the attempt's entries in the search's USE_FILE: its "what" with ATTEMPT_MARK
+    before it, the rest as it stands."""
+    if isinstance(use, Mapping) and isinstance(use.get("what"), str):
+        return {**use, "what": ATTEMPT_MARK + use["what"]}
+    return use
 
 
 def use_entry(what: str, start: str, end: str, cap_s: float | None, given_s: float | None) -> dict[str, Any]:
@@ -2283,8 +2298,8 @@ class Chain:
         self.later_uses.append(use_entry(what, result.started, result.ended, cap_s, given_s))
 
     def use_record(self) -> list[Any]:
-        """USE_FILE: the attempt's entries (with --search-only), this command's, then the
-        command's own minutes beside --deadline-min."""
+        """USE_FILE: the attempt's entries (with --search-only, each "what" marked
+        ATTEMPT_MARK), this command's, then the command's own minutes beside --deadline-min."""
         what = "chain_search_only" if self.args.search_only else "chain"
         total = {
             "what": what,
@@ -2447,7 +2462,7 @@ class Chain:
                 (self.folder / name).replace(self.folder / other)
                 kept[name] = other
         attempt_uses = _json(self.folder / KEPT_AS[USE_FILE])
-        self.attempt_uses = list(attempt_uses) if isinstance(attempt_uses, list) else []
+        self.attempt_uses = [attempt_use(use) for use in attempt_uses] if isinstance(attempt_uses, list) else []
         self.log("search_only", {"attempt_exit_codes": dict(self.codes), "kept": kept})
 
     def loader(self, deadline_s: float) -> tuple[bool, int | None, list[str]]:
