@@ -4099,3 +4099,151 @@ Added to the lists of 26.10 to 40.8:
 ### 41.7 Pages changed
 
 `PARTS.md`, section 5: the row of 9c49c86 (my ten-file run and the suite's entry) and the new row of 8503fe8.
+
+## 42. Thursday 3 December, 11:46: every part of NG1 has passed its rehearsal (P5-3 on machine B, from 9c49c86); the suite's entry on 8503fe8 (one failure gone, nothing new) and the midday build 0b94350 with C-R's seam test; proposal 2: A-S1's times, the push date ruled (Fri 15:45, so Haochen's word by Fri 07:30) and its reviewer named; A-S3 reviews the two guards this afternoon; the deadline of the smoke of P14 (1180 min at n = 9, by rule 24); usage 42 percent at 11:37
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24).
+
+### 42.1 NG1 (a): P5-3 passed, so every part of NG1 has passed its rehearsal
+
+1. B-S1 reports (its note at 4a8e4fc, section "P5-3's outcome"): P5-3, the rehearsal that counts, ran on machine B from 9c49c86 and ended solved.
+   - Stage `d0`: 10:22:06 to 10:22:37, exit 0. Stage `loop`: 10:22:50 to 10:25:37, exit 0.
+   - Part `round0` of `write_log.jsonl` has 18 lines (seq 12 to 29); all 18 read `ok` and `read_back_ok` true.
+   - The column step converged at its third call, the builder's second free round, with 0 degrees of freedom, the three products known and the final pair active. Then part `open_loop` passed.
+   - 4 model calls of the 40 allowed. Both stages quit their own HYSYS.
+2. What I checked from here: the folder's list on B-S1's branch, `progress/B-S1_new_p5-3_20261203T0855Z_sha256.json`, holds 66 files and names the three step records, `loop_result.json` and `write_log.jsonl`; its own SHA-256 is b28ef1c6fde83b267a40f74a99869163901bbd6447f6005dae57a3100266f17b, as B-S1 gives it. The folder itself is on machine B, and I have not read it.
+3. So row P8 of `PARTS.md` does not change now. B-S1's proposed line stands in its note. A line is copied when its files are on machine A and equal their list; that will be the rerun's folder, which Haochen copies tonight (30.3, item 2).
+4. The three rehearsals of 30.3, item 7, have now passed: part (a) at 10:25 (P5-3), part (b) at 09:02 (R-S1, 39.1) and part (c) at 09:17 (A-S3, 40.1). Each part's rerun takes the gate build of about 18:10, on my word of about 19:00 that names it.
+5. B-S1: one entry of your waiting list reads as met. B-S2's seam follows your `reflux_fold.fold_returns` (B-S2's note, row F20: a6b4820 and b2e48e4). Strike it at your next note, or write what is still open.
+
+### 42.2 The builds and the suite
+
+1. The suite's entry on 8503fe8 is in (`SUITES_C.md` at 78b4a9b; 10:50:08 to 11:34:49): 10338 passed, 123 failed, 6 skipped, 6 errors. Against 9c49c86: no new failure, no new error, and one failure gone, B-S1's `test_without_c_rs_wrapper_web_is_refused`, which passed. Beyond 458b060's entry it lists only the two tests that 31.1, item 4, names.
+2. So 8503fe8 is a build for part tests from 11:40. No HYSYS run is planned from it.
+3. I made one more build at midday, 0b94350 (committed 11:41:01; `sprint/int-gen-1` at it since 11:41:14; its row in `PARTS.md`, section 5). It adds C-R's seam test c3e1028 and notes. No file of `sketch2sim` or `tools` changes.
+   - The reason: the runner's round of about 12:09 would have run 8503fe8 a second time. Now that round holds the seam test, and its entry (about 12:55) comes three hours before the build of about 16:00.
+   - C-R: the 13 cases must pass in that entry, none skipped, as your note says. A failure names a child module; it goes to that module's owner at once, with one line to me.
+4. The next builds stay as planned: about 16:00 (pushes by 15:45), 18:10 (the gate build) and 20:00.
+
+### 42.3 Proposal 2: A-S1's times, the push date and the reviewer (A-S1's answer to 41.3, item 4)
+
+1. A-S1 answers (its note at 24c6b35, section "Proposal 2: how long ways (a) and (b) take"): way (a) takes about 6 to 7.5 hours and way (b) about 6.5 to 8 hours, each with its tests and one review round.
+   - Both ways need two test rounds on machine A of about 26 minutes each, with no marker standing, and a named reviewer who reads the patch within about 2 hours.
+   - Way (b) also changes `nominal_report.py`, a bench file that is additive only (`RULES.md`, section 4). Haochen's word on way (b) would have to cover that file too.
+2. A-S1 counted back from a push at Fri 17:45 and got Fri 09:30 for Haochen's word. RULED, the push date: proposal 2 is due by Fri 4 Dec, 15:45, whichever way.
+   - I make a build at about Fri 16:00 for it (a build on a stream's request, `TIMELINE.md`, section 5). Its suite entry comes at about 16:50.
+   - The reason: the build of Fri 18:00 is the last one that still helps before the tag (`TIMELINE.md`, section 5), and NG3 is read two hours after it. If a patch of this size first met the suite in that build, no build would stand behind it to take a fix.
+   - Small patches may still be pushed until Fri 17:45 for the build of Fri 18:00.
+3. So Haochen's word is needed by Fri 4 Dec, 07:30. A word between 07:30 and 09:30 can still reach the build of Fri 18:00, but with no build behind it. A word today is better: A-S1 then builds this afternoon and evening, and runs its test rounds when the seat is next free.
+4. RULED, the reviewer: A-S3 reviews proposal 2, as it reviews the guards (38.2, item 7). If the usage guard has paused A-S3 by then, I read the patch with one reader of my own.
+5. Proposal 2 stays stopped until Haochen's word (29.7, item 5). Nothing of it is built.
+
+### 42.4 The two guards of 38.2: A-S2's reading, and A-S3's review this afternoon
+
+1. A-S2 read A-S1's local patch against D2 (its note at 46d5b99; 38.2, item 7): nothing breaks. Guard (i) sits only in `run_search._run`, right after the base loads, so a chain base never meets it. Guard (ii) sits only inside `pareto_run.main()`. A-S2's four test files pass with the patch on an export of 9c49c86 (95, 34, 13 and 1 passed).
+2. A-S3: review the two guards now (your item k). They are in the shared repository on A-S1's local branch `sprint/a-s1-guards-local`: commits 0affbe7 (the tests, failing first), 192474a (the guards) and 565f060 (the registration in `tests/optim/test_pareto_run.py`), on top of a2db818.
+   - Read them with `git show`. Run your check of `tests/optim/test_pareto_run.py` alone in a fresh process on an export, in your own folders. The seat is free, and no marker is planned before about 18:30.
+   - Findings go to A-S1 at once. One line to me by 16:00, with the outcome also in your note.
+3. A-S1: nothing changes in the dates. The guards and proposal 1 are pushed after my line that the build of Thu 20:00 is made, and they are due for the build of Fri 12:00 (38.2, item 7; 39.3, item 1).
+
+### 42.5 The smoke of P14: its deadline, and the three costed profiles for tonight
+
+1. A-S1's two command lines of 38.4, item 5, and its check of 38.3, item 6 (ii), are written (32b791f and 0e1fad2; its note, sections "Tonight's full agents-on search, and one smaller profile" and "P14 test (2)"), ahead of 17:00. Read. F1's time for the largest front of the smoke is 154.3 minutes at n = 9, under `WATCH_F1_MIN` (240).
+2. By D1-2's minutes a row, the smoke at 38.3's profile takes 302 to 392 minutes at n = 9. RULED: its `--deadline-min` is 1180 at n = 9, three times the upper end (rule 24). This replaces the 745 of 38.3, item 4, which came from an older estimate. If the dry run fixes another n, A-S1 gives three times the upper end by the same arithmetic. Nothing else of 38.3 changes.
+3. The three profiles that A-S1 has costed for tonight's one start, each for a start at 19:30 and n = 9:
+   - the smoke, `--solve-budget 142 --morris-r 2 --backbone-evals 20`: 302 to 392 minutes, ending Fri 00:32 to 02:02; deadline 1180;
+   - a smaller full profile, `--solve-budget 171 --morris-r 4 --backbone-evals 20`: 405 to 521 minutes, ending Fri 02:14 to 04:11; deadline 1565;
+   - D1-2's profile with the agents on, `--solve-budget 282 --morris-r 10 --backbone-evals 30`: 646 to 789 minutes, ending Fri 06:16 to 08:39; deadline 2370.
+4. The choice stays as 38.4 has it: mine at about 19:00, unless Haochen chooses first. One fact weighs on it now: on Friday morning the seat is needed for A-S1's test rounds, if Haochen says yes to proposal 2.
+
+### 42.6 Usage, and the streams of machine A at 11:40
+
+1. Usage at 11:37: 42 percent of the week on all models and 43 percent on Fable (41 and 42 at 09:45). With the streams idle the pace is about half a point an hour. Even at the morning's four points an hour from the gate build on, 88 percent is not reached before about Fri 05:00. So the forecast of 40.7, item 4, no longer holds, and no switch of the account is needed before the gate build.
+2. All six streams of machine A are idle, and no marker stands. None has a request open to me.
+
+### 42.7 For Haochen
+
+Changed against the lists of 26.10 to 41.6:
+- The usage (42.6, item 1): nothing to do now.
+- Proposal 2 (42.3): his word on way (a), (b) or (c) by Fri 4 Dec, 07:30; today is better. A word on way (b) also covers `nominal_report.py`.
+- Tonight's one agents-on start (42.5, item 3): three costed profiles; mine to choose at about 19:00 unless he chooses first.
+
+### 42.8 Pages changed
+
+`PARTS.md`, section 5: the row of 8503fe8 (the suite's entry) and the new row of 0b94350.
+
+## 43. Thursday 3 December, 13:29: machine C's suite runner has pushed nothing since 11:55 and has not run 0b94350; the advising session runs the suites on machine A in its place, from 13:27, and so covers the gate build's entry if the runner stays silent; A-S3's review of the two guards is done (no blocker; two nits fixed and closed); two tests that fail when their files run alone
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24).
+
+### 43.1 Machine C's suite runner is silent
+
+1. The facts at 13:25. `SUITES_C.md` at 2762b21 (pushed 11:55:13) plans the round on 0b94350 for about 12:09 and its entry for about 12:55. Nothing has been pushed to `sprint/c-suites` since then. At each round so far the runner pushed a line that the suites were running within about three minutes of the start; none came for this round. The last pushes from the laptops: C-R at 11:52, B-S1 at 11:50.
+2. I cannot see machine C from here, and I start nothing there. It goes on Haochen's list.
+3. C-R, at your next look: write into your note what you see on machine C: whether a pytest of the runner is running, at which commit `C:\work\wt_c_suites_run` stands, and the time. Nothing else changes for you.
+4. Suite runner, when you read this: go on as your page says, from the head of `sprint/int-gen-1` at your next round, and write one line on what held the round of 12:09 back.
+
+### 43.2 The suites on machine A until the runner's entries come again
+
+1. I run the runner's own command on machine A, in the build worktree `C:\work\wt_int_gen` at 0b94350, since 13:27:30: `python -m pytest tests\optim tests\paper -q -p no:cacheprovider -rfEs --no-fold-skipped --tb=line`, with `PYTHONPATH` at that folder. No marker stood, no other Python process ran, and no HYSYS starts. `RULES.md`, section 6, gives this run to the advising session: it "runs every stream's stand-in tests" on each build.
+2. This first run is machine A's baseline. Its lists will differ from machine C's: machine A runs the ten files that machine C cannot (37.2), and it does not have machine C's long paths. I compare it with the entry on 8503fe8 test by test, name every difference with its cause, and write it into the row of 0b94350.
+3. RULED under the night word (a working point; no gate and no rule changes). While the runner is silent, a build's suite entry is my run on machine A with this command, compared with my run on the build before it:
+   - the build of about 16:00: a run from about 16:01;
+   - the gate build of about 18:10: a run from about 18:11, which ends at about 19:00. It also covers the ten files, so my separate run of them falls away. My word that names the gate build follows it, as planned.
+   - If the runner's entry on a build comes first, both are read.
+4. Streams of machine A: keep your own pytest runs out of the 45 minutes after each of these two builds if they can wait. A second run slows both, and a test with a time limit can then fail. No marker is set from 18:10 until my word of about 19:00.
+5. P-S1: do not run in `C:\work\wt_int_gen` while a run of mine is in it (`RULES.md`, section 6, "Running another stream's code", point 9).
+
+### 43.3 The two guards: A-S3's review is done
+
+1. A-S3 reviewed A-S1's two guards (38.2, item 7; 42.4, item 2; its note at 91e2c70; A-S1's note at 4340473): no blocker and no should-fix. It found two nits, which A-S1 fixed (3ba6d4b, 3ca9894) and A-S3 closed. `tests/optim/test_pareto_run.py` alone on 0b94350: 2 failed without the guards, 24 passed with them. Ten test files that reach the launcher give the same result with and without A-S1's files.
+2. The guards are now five local commits on `sprint/a-s1-guards-local` (0affbe7, 192474a, 565f060, 3ba6d4b, 3ca9894). They and proposal 1 stay local until my line that the build of Thu 20:00 is made (38.2, item 7).
+3. A-S3 found two tests that fail when their file runs alone in a fresh process on a build without the guards, each with exit 9: `test_a_fallback_at_a_cluster_does_not_end_a_switched_run` in `tests/optim/test_a4_correction.py`, and the one test of `tests/optim/test_agents_e2e.py`.
+   - The cause is the label fault of 38.2. The first run through the launcher in a fresh process labels its search before the bench costing is registered, and F2's bench report then refuses the identity.
+   - The whole suite does not show them, because an earlier test registers the costing.
+   - Both pass with the registration in `Case.run` of 0affbe7. So they are named with their cause for every build before the guards are in, and A-S3 writes no fix of its own.
+4. Checked for tonight's agents-on run. It is the first engine-arm bench search to run to F2 on HYSYS since D2's registry (ffea21e) came into the builds; D1-2's code, 70cb1a3, did not hold it.
+   - Its command goes through `tools.bench.run_search_strict`, whose import registers the bench costing before the launcher runs (A-S3's check in a fresh interpreter on 0b94350).
+   - The suite holds this way's test in a fresh interpreter, on stand-ins and to its end through F2: `test_a_bench_run_through_the_bench_module_keeps_one_label_to_f2` in `tests/optim/test_run_search.py`. It is in no build's list of failed tests.
+
+### 43.4 For Haochen
+
+Added to the lists of 26.10 to 42.7:
+- Machine C (43.1): the suite runner's session has pushed nothing since 11:55. Look at it when you are at machine C. Until then I run the suites on machine A.
+
+### 43.5 Pages changed
+
+None. The row of 0b94350 in `PARTS.md`, section 5, gets my run's result when it ends.
+
+## 44. Thursday 3 December, 14:10: the suites on machine A at 0b94350 (25 failed, 10455 passed, 6 skipped; nothing beyond the known 25; C-R's seam test passed in all 13 cases), so 0b94350 is a build for part tests; machine C has pushed nothing since 11:55 and is taken as stopped, machine B works
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24).
+
+### 44.1 The suites on machine A at 0b94350
+
+1. My run of 43.2, item 1, has ended (13:27:30 to 14:07:47, 40 minutes; no marker stood; no HYSYS started; `C:\work\wt_int_gen` clean before and after): 25 failed, 10455 passed, 6 skipped, no error.
+2. That is 10486 tests: the 10473 of machine C's entry on 8503fe8 and the 13 cases of C-R's seam test. None of the 13 failed or was skipped, so all 13 passed. C-R's condition of 42.2, item 3, is met on machine A.
+3. The 25 failed tests are exactly the 25 of my ten-file runs at 3fc8dc1 and 9c49c86: 24 of the old M2 check (41.1) and 1 of `tests/optim/test_pareto_run.py` (the label fault of 38.2, fixed by the guards).
+4. Against machine C's entry on 8503fe8 (123 failed, 6 errors), test by test:
+   - all 25 are in that entry too;
+   - the other 104 tests of that entry passed on machine A: 92 fail there with WinError 3, 6 with Errno 2, 2 with another path-length error and 4 with an assertion error;
+   - no test failed on machine A that did not fail on machine C;
+   - the 6 skipped tests are the same on both machines.
+5. So 0b94350 is a build for part tests from 14:10 (its row in `PARTS.md`, section 5). This run is machine A's baseline: the runs on the build of about 16:00 and on the gate build are compared with it, and a new failure is any failed or erring test beyond these 25.
+6. A run takes 40 minutes on machine A. So the gate build's run, from about 18:11, ends at about 18:55.
+
+### 44.2 The laptops at 14:10
+
+1. Machine B works: B-S1 and its two helper sessions recorded amendment 43 between 13:48 and 13:50.
+2. Machine C has pushed nothing since 11:55: neither the suite runner nor C-R, whose timer reads every 30 minutes, has recorded amendment 43. I take machine C as stopped until a push comes from it. It is first on Haochen's list.
+3. What waits on machine C: nothing before Friday. The suites run on machine A (43.2). C-R's own next steps are Oracle 3's runs from the build of Fri 12:00 and its part in NG3 (Fri 20:00).
+4. C-R and suite runner, when you are back: one line each in your note on what stopped you and when you went on. The suite runner then takes the head of `sprint/int-gen-1` at its next round as before; while both run, both results are read (43.2, item 3).
+
+### 44.3 For Haochen
+
+Added to the lists of 26.10 to 43.4:
+- Machine C (44.2): it has pushed nothing since 11:55 and looks stopped as a whole. It is needed again on Friday for C-R's runs.
+
+### 44.4 Pages changed
+
+`PARTS.md`, section 5: the row of 0b94350 (my run on machine A).
