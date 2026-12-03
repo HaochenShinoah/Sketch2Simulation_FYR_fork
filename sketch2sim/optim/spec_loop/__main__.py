@@ -210,6 +210,9 @@ class Hooks:
     kill_tree: Callable[[int], Mapping[str, Any]] | None = None
     loop: Any = None
     """The loop stage's ``stage.LoopDeps`` fields a test gives (a dict)."""
+    web_wrapper: Callable[..., Any] | None = None
+    """A stand-in of C-R's ``WebWrapper`` class for ``--web``, called with the run
+    folder and ``block_case`` (:func:`web_seam`); None: C-R's own."""
 
 
 def sha256_file(path: Path) -> str:
@@ -1169,10 +1172,13 @@ def stage_loop(
     gate: Gate,
     watchdog: Watchdog,
     seam: Mapping[str, Any] | None = None,
+    web: Any = None,
 ) -> int:
     from . import stage
 
     fields = dict(hooks.loop or {}) if hooks is not None else {}
+    if web is not None:  # --web: the wrapper that the command built (web_seam)
+        fields["web"] = web
     if hooks is None:
         # a real run: B-S2's harness with --agents on; the component read through the
         # members probe 20 verified (registry section 31); no gate (the stage no longer
@@ -1290,8 +1296,17 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--web",
         action="store_true",
-        help="an open-book run: the builder may search the web through the web wrapper"
-        " (STRUCTURE.md section 9); refused until the stage calls it",
+        help="an open-book run: stage loop's web step, the builder's searches through"
+        " C-R's web wrapper after the fill (STRUCTURE.md section 9); needs"
+        " --web-block-case and --agents on",
+    )
+    parser.add_argument(
+        "--web-block-case",
+        type=Path,
+        default=None,
+        help="with --web, and only with it: the case part of the web block list (format"
+        " s2s-web-block-1; amendment 22, 22.6), such as a development case's"
+        " web_block.txt; the general part is the wrapper's own",
     )
     parser.add_argument("--fake", action="store_true", help="the stand-in tests only")
     return parser.parse_args(argv)
@@ -1334,6 +1349,38 @@ def agent_seam(
         ),
         "builder_try_s": try_s,
     }
+
+
+def web_seam(folder: RunFolder, block_case: Path, hooks: Hooks | None = None) -> Any:
+    """The web wrapper of an open-book run (``--web``; amendment 22, 22.6): C-R's
+    ``WebWrapper`` over the run folder with both parts of the web block list, the
+    general part (``web_block_general.txt``, the wrapper's own default) and the case
+    part ``block_case`` (``--web-block-case``); its transport the endpoint's web search
+    (C-R's ``EndpointTransport``, live only with the live switch and never under
+    pytest). The wrapper writes ``web/block_list.json`` when it starts. A part that it
+    refuses (``BlockListRefused``: missing, unreadable or not well formed; its text
+    names the part and the line, never an entry) is :class:`Refused`, as is a tree
+    without the wrapper. A stand-in test gives ``hooks.web_wrapper``, called as the
+    class is, without a transport."""
+    if hooks is not None and hooks.web_wrapper is not None:
+        make: Callable[..., Any] = hooks.web_wrapper
+        extra: dict[str, Any] = {}
+    else:
+        try:
+            from .. import web_wrapper
+        except ImportError as error:
+            raise Refused(
+                "--web needs C-R's web wrapper (sketch2sim.optim.web_wrapper), which is"
+                f" not on this tree: {error}"
+            ) from error
+        make = web_wrapper.WebWrapper
+        extra = {"transport": web_wrapper.EndpointTransport()}
+    try:
+        return make(folder.path, block_case=block_case, **extra)
+    except Exception as error:
+        if "BlockListRefused" not in {k.__name__ for k in type(error).__mro__}:
+            raise
+        raise Refused(f"--web-block-case: {type(error).__name__}: {error}") from error
 
 
 def check_folder_ties(folder: RunFolder, entry: dict[str, Any]) -> None:
@@ -1395,9 +1442,29 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
     if args.drawing_to_builder and args.agents != "on":
         print("--drawing-to-builder needs --agents on (the builder)", file=sys.stderr)
         return EXIT["refused"]
-    if args.web:
+    if args.web and args.web_block_case is None:
         print(
-            "--web: the builder's web path (web_values) is not called by the stage yet",
+            "--web needs --web-block-case PATH, the case part of the web block list"
+            " (amendment 22, 22.6)",
+            file=sys.stderr,
+        )
+        return EXIT["refused"]
+    if args.web_block_case is not None and not args.web:
+        print(
+            "--web-block-case is the case part of the web block list: it goes with"
+            " --web only",
+            file=sys.stderr,
+        )
+        return EXIT["refused"]
+    if args.web and args.agents != "on":
+        print(
+            "--web needs --agents on (the builder's plan and values calls)",
+            file=sys.stderr,
+        )
+        return EXIT["refused"]
+    if args.web and args.stage not in ("loop", "all"):
+        print(
+            "--web acts in stage loop only (its web step): give --stage loop or all",
             file=sys.stderr,
         )
         return EXIT["refused"]
@@ -1405,6 +1472,8 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         setattr(args, name, getattr(args, name).resolve())
     if args.reactions is not None:
         args.reactions = args.reactions.resolve()
+    if args.web_block_case is not None:
+        args.web_block_case = args.web_block_case.resolve()
     run_id = new_run_id()
     folder_path = (
         args.run_folder.resolve()
@@ -1451,6 +1520,11 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         entry["free_rounds"] = args.free_rounds
         entry["book"] = book_of(args)
         entry["drawing_to_builder"] = bool(args.drawing_to_builder)
+        if args.web:
+            if not args.web_block_case.is_file():
+                raise Refused(f"--web-block-case {args.web_block_case} is not a file")
+            entry["web"] = True
+            entry["web_block_case_sha256"] = sha256_file(args.web_block_case)
         seam = (
             agent_seam(folder, live=args.live_llm, book=book_of(args))
             if args.agents == "on" and args.stage in ("loop", "all") and hooks is None
@@ -1479,6 +1553,9 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             if hooks and hooks.protected_dir is not None
             else protected_folder(main_checkout(root), protected)
         )
+        # the web wrapper with both parts of the block list, the last check before the
+        # marker: a part that it refuses refuses the command (amendment 22, 22.6)
+        web = web_seam(folder, args.web_block_case, hooks) if args.web else None
     except (Refused, answer_sheet.AnswerFormatError, OSError, ValueError) as error:
         entry["refused"] = f"{type(error).__name__}: {error}"
         _append(folder.path / "command.jsonl", entry)
@@ -1557,6 +1634,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
                         gate=gate,
                         watchdog=watchdog,
                         seam=seam,
+                        web=web,
                     )
             except Refused:
                 raise

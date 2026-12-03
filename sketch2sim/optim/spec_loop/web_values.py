@@ -17,7 +17,10 @@ functions, in this order, before the door:
    page back from its saved file only when the file lies in ``web_folder``, is named by its
    SHA-256 and its bytes hash to it, when the page is HTML or plain text (the audit reads a
    saved page's bytes as text, which a PDF's compressed bytes are not), when no earlier page
-   had the same bytes, and when its text holds a number.
+   had the same bytes, and when its text holds a number. A page that the block list
+   refuses (``PageBlocked``) is no page fetched: the next hit is asked, and it uses none
+   of ``max_pages``. Only the hits of the searches are fetched, never the address that
+   a redirect led to or one that a page names (amendment 22, 22.6).
 3. :func:`values`: one harness call under ``builder`` that sees the open slots and each
    saved page's text with its SHA-256 (read again from the saved file, cut at a space after
    at most ``page_chars`` characters). Per slot it may answer a number (or a list), the
@@ -480,10 +483,13 @@ def quote_spans(text: str, quote: str) -> list[tuple[int, int]]:
 
 
 def _web_error(error: BaseException) -> str | None:
-    """Which error of the wrapper: "cap" for its cap, "web" for another, else None."""
+    """Which error of the wrapper: "cap" for its cap, "blocked" for a page on the block
+    list (``PageBlocked``), "web" for another, else None."""
     names = {klass.__name__ for klass in type(error).__mro__}
     if "WebCapReached" in names:
         return "cap"
+    if "PageBlocked" in names:
+        return "blocked"
     return "web" if "WebError" in names else None
 
 
@@ -559,8 +565,10 @@ def gather(
     :func:`saved_page` reads back. ``call_id`` is the call that asked, the plan's
     (default: ``searches.call_id``); the wrapper logs it with each request. A request the
     wrapper refuses or fails is logged and the next one made; after its cap, or after
-    ``deadline_at`` by ``clock``, no request of that kind is made. Any other error is
-    raised."""
+    ``deadline_at`` by ``clock``, no request of that kind is made. A page that the
+    block list refuses (``PageBlocked``) uses none of ``max_pages``: the next hit is
+    asked (the wrapper's own cap counts what reached its transport; amendment 22, 22.6).
+    Only the hits are fetched. Any other error is raised."""
     queries: list[str] = []
     for search in searches:
         query = search.get("query") if isinstance(search, Mapping) else None
@@ -613,8 +621,9 @@ def gather(
         hit_lists.append(urls)
     pages: list[Page] = []
     tried: set[str] = set()
+    made = 0  # the fetches that count: each but a page the block list refused
     for url in _in_turn(hit_lists):
-        if len(tried) >= max_pages:
+        if made >= max_pages:
             break
         if url in tried:
             continue
@@ -632,7 +641,10 @@ def gather(
             log("web_fetch", {**record, "error": _error_text(error), "skipped": None})
             if kind == "cap":
                 break
+            if kind != "blocked":
+                made += 1
             continue
+        made += 1
         page, why = saved_page(fetched, web, (p.sha256 for p in pages))
         log(
             "web_fetch",
