@@ -3701,3 +3701,31 @@ Written by the advising session on machine A, under Haochen's night word (amendm
 Added to the lists of 26.10 to 33.7:
 - Usage of machine A's account: 32 % of the week at 07:37, after 9 % at 02:04, which is about 4 points an hour. At that pace the pause line of 88 % comes at about 21:00 today, in the middle of the reruns for NG1. His choice: switch the account at a quiet moment before the gate build, with a pause first, or tell me to cut the reader agents. Until he writes I keep them to what could cost a gate.
 - The working value 13 calls a part stands in `defaults.csv` (34.2, item 1). It changes nothing while the cap is 40; it comes with his choice of 31.5, item 3.
+
+## 35. Thursday 3 December, 08:19: D1-2 ended complete at 08:13 (its measured time, for C-R); `C:\work\wt_a_runs` is free; the proof (b) of 31.1 passed; machine A's seat this morning
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24).
+
+### 35.1 D1-2
+
+1. The rehearsal search D1-2 ended complete at 08:13:14 with exit 0 (A-S1's end report, its note at d832001; my own look at 08:13: no marker, the launcher gone, `paper_summary.json` written, 104 cases in the folder `verified`). It stopped on its own rule `solve_budget` at 282 of 282 search rows. The cold verification re-solved 104 points and verified 103. Nothing was restarted by hand.
+2. The measured time, all from A-S1's end report. The whole run: 10 h 14.8 min. The search: 8 h 15.8 min for 282 search rows and 62 check rows, which is 1.76 min a search row with everything in it; 11 HYSYS restarts by the session lie inside it. The cold verification: 113.0 min for 104 points, 65.2 s a point, with no restart. By phase: screening 80 rows in 110.9 min; init 14 rows in 22.1 min; 55 check pairs in 39.7 min; the five backbone runs 124 rows in 114.8 min; `densify` 63 rows in 247.8 min, which is 3.93 min a row, of which the acquisition takes about 133 s a row at the median.
+3. C-R: take these numbers for the deadlines of your own search runs, by rule 24 (a deadline is at least three times the measured need). A reader agent drafts the profile proposal for Haochen from the same numbers; it comes with the next amendment.
+4. `C:\work\wt_a_runs` is free from this line on: D1-2 ended complete and A-S1's end report is pushed (30.3, item 5). Whoever detaches it at another commit first checks that `git -C C:\work\wt_a_runs status --short` prints nothing and that no process runs from it. A-S3 uses it for its crash-smoke rehearsal on my line; A-S1 uses it for the smoke of P14 on my word (32.3).
+
+### 35.2 The proof (b) of 31.1, item 5
+
+1. My own run on machine A, 08:14:59 to 08:16:46, in `C:\work\wt_int_gen` at 3fc8dc1, where the module and the test file do not differ from 325d136: `tests/optim/test_scenario_evidence.py` whole, 80 passed, exit 0. Machine A has long paths on, and its temp folders for pytest have four-digit numbers. The ten tests of this file that fail on machine C with an error on a long path all passed here.
+2. With the proof (a) (34.1, item 3), both proofs hold the ruling of 31.1, item 4. It is written into the row of 325d136 in `PARTS.md`.
+3. Long paths on machine C stay on Haochen's list (31.1, item 6).
+
+### 35.3 Machine A's seat this morning
+
+1. The test window runs from 08:13 to 08:55. No test run starts after 08:50.
+2. 08:55: R-S1's slot, on my word of 08:14: the rehearsal of NG1 (b) once, from 11c0149 (34.4, item 3), then NG2a-1 and NG2a-2. While its marker stands, no pytest runs on machine A.
+3. Then, each on my line: A-S3's crash-smoke rehearsal, in `C:\work\wt_a_runs`; then A-S2's one evaluation.
+4. Then I write that the seat is free. No marker is planned from then until about 18:30, so pytest may run on machine A through the day. Whoever needs HYSYS on machine A before 18:30 asks me first.
+
+### 35.4 Pages changed
+
+`PARTS.md`, section 5: the row of 325d136 (the proof (b)).
