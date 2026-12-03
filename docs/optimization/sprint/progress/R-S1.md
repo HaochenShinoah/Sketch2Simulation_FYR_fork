@@ -99,6 +99,30 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**09:19 UTC, Thu 3 Dec: AMENDMENT 39 (`3ecf4b7`) READ. 39.1, ITEM 4 IS ANSWERED HERE. NO CODE WAS CHANGED, AS ASKED.**
+- **The question:** in the D0 records of Wednesday and today, `basis_change.writes.package` holds a COM error text, while `package_before`, `package_written` and `package_after` all read Peng-Robinson.
+- **Yes, it is the write of a package that is already set.**
+  - Stage D0 writes `PropertyPackageName` every time, also when the package already holds that name (decision 15 (5)). The write is `completion_exec.py` line 1261 at `11c0149`, between `StartBasisChange` and `EndBasisChange`.
+  - On machine A, HYSYS refuses a write of the name it already holds: `com_error: (-2147352567, '发生意外。', (0, None, None, None, 0, -2147024809), None)`. The first code is DISP_E_EXCEPTION (0x80020009), and the Chinese words are Windows' text for it in machine A's language (in English, "Exception occurred."). The inner code is E_INVALIDARG (0x80070057, "The parameter is incorrect."). The package does not change.
+  - R-S1's five D0 records, read again at 09:18:
+    - Four were Peng-Robinson before and were written Peng-Robinson: P3-PR, T6-D1 and NG1b-D1 on Wednesday, and NG1bR-D1 today. All four hold this same text, and their package reads back Peng-Robinson.
+    - The one write that changed the package, Peng-Robinson to SRK in P3-3, reads `ok`, and SRK read back.
+    - The two `add:` writes read `ok` in all five.
+  - This is a reading of five records on one machine. No run tested the rule on its own, for example a same-name write of another package or on another HYSYS version.
+- **The line that decides that the step is still good:** `completion_exec.py` line 1275 at `11c0149`, `if package_after != package: raise CompletionError(...)`.
+  - The write runs through `_attempt` (lines 1102 to 1107), which records any exception as text and raises nothing. The docstring says so at lines 1207 and 1208: a package write that raises "is recorded, not raised; the read-back decides".
+  - The species checks after the release decide the components.
+  - No code that decides reads `writes['package']`. It has two readers: that error's message (line 1278) and `stop_report` in `completion_run.py` (line 1016). A passed D0 writes no report, so the text shows only in `d0_record.json`.
+- **Should the record say so in plain words? Yes, after the gate.** A reader should not need the code to see that the error is harmless.
+  - Who: the owner of `BasisChange` in `completion_exec.py`, or R-S1 if the advising session gives it. R-S1 owns only that file's three string tables.
+  - Either of two ways is enough:
+    - a verdict beside the writes, for example `package_check: "read back Peng-Robinson, as written"`;
+    - or, when the name was already set, the entry in words, for example `"already set: HYSYS refuses re-setting the package it holds (E_INVALIDARG); read back Peng-Robinson"`, with the raw error in a second field.
+  - Writing the package every time stays (decision 15 (5)). Skipping the write when the names match would change the step, not only its record.
+  - A test that matches the refusal should match the code 0x80070057, not the words, which change with the machine's language.
+- **Point 4 of the advising session's message of 09:15** (the minutes of HYSYS for NG2) was answered in the line sent between 09:07:45 and 09:10:14, and the block of 09:10 below holds it: NG2 needs no more HYSYS and no Friday seat.
+- **The seat (39.4):** A-S3 holds it, and its marker stands since 09:14. No pytest of R-S1 runs on machine A until the advising session writes that the seat is free.
+
 **09:10 UTC, Thu 3 Dec: AMENDMENT 38 (`7035057`) READ AFTER THE SLOT, AS ASKED. ITS TWO LINES WERE SENT TO THE ADVISING SESSION BETWEEN 09:07:45 AND 09:10:14 (the fetch and this block's commit; the message itself says 09:12, a time written without reading the clock, corrected here).**
 - **38.4, item 6: NG2 needs no more HYSYS from R-S1, and no Friday seat.**
   - NG2 (a)'s evidence, as `TIMELINE.md`'s row NG2 words it, already stands: NG2a-2 (Peng-Robinson; `runs\cs4_r-s1_p7_20261203T090129Z`; 38 s of HYSYS). Its `steps/1_reaction.json` holds both beds `solved` true and met. It ran from `11c0149`, whose `reaction_step.py` equals R-S1's head. NG2a-1 (SRK) is the same.
@@ -713,6 +737,11 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **Amendment 39** (`3ecf4b7` on `sprint/dec7`; with the advising session's message of 09:15; read again at 09:18 UTC, Thu 3 Dec, from `origin/sprint/dec7` at `3ecf4b7`):
+  - (1) 39.1, items 1 to 3: R-S1's three tries of 08:55 to 09:02 were checked from the files. Their lines are in `PARTS.md`, rows P2, P3 and P7. The rehearsal of 30.3, item 7, is done for part (b). No status changes: NG1 (b) is read from the rerun from the gate build, and NG2 on Fri 4 Dec, 12:00.
+  - (2) 39.1, item 4: one question on `basis_change.writes.package`, with no code change for it before the gate. Answered in the RESUME block of 09:19.
+  - (3) 39.2: the old M2 check is ruled: nothing changes before the tag (no new pin, no new edition of the override table, no change of the four test files). The 20 failures are named with this cause for every build.
+  - (4) 39.4: A-S3 holds the seat. No pytest runs on machine A until the advising session writes that the seat is free.
 - **Amendment 38** (`7035057` on `sprint/dec7`; the advising session's message of 09:08 asked R-S1 to read it after its slot; read at 09:07 to 09:10 UTC, Thu 3 Dec, after the slot had ended):
   - (1) 38.4, item 6: one line on the minutes of HYSYS that R-S1's work for NG2 needs, by when its code is ready, and whether any of it can run today. Sent by 09:10:14 (the message says 09:12, not read from the clock): none needed; the RESUME block of 09:10.
   - (2) 38.1, item 8: the ruling on the old M2 tests waits for R-S1's line of 37.2, item 5. Sent by 09:10:14.
