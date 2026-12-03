@@ -1261,12 +1261,12 @@ def use_beside_limits(
     beside the solve budget; this invocation's wall minutes beside its deadline; this
     invocation's HYSYS restarts in all (no limit) and the most in a row beside the restart
     limit (the session log's ``restart`` events, whose ``count`` is the restart's place in a
-    row with no completed solve; F1's session logs into the same file); A4's calls and
-    seconds beside its caps, only where A4's observer ran (``a4``: the counts of
-    ``a4_summary.json``); each backbone run's calls beside the calls per run, only where
-    this invocation's search returned its events (a resumed search replays its earlier
-    runs, so the last invocation's events hold every run). A use that is not known is
-    null."""
+    row with no completed solve; F1's session logs into the same file); A4's calls,
+    seconds and restarts beside its caps (``max_calls``, ``a4_wall_cap_s`` and, by amendment
+    26, 26.3, item 1, ``max_restarts_by_a4``), only where A4's observer ran (``a4``: the
+    counts of ``a4_summary.json``); each backbone run's calls beside the calls per run, one
+    per entry of ``backbone_runs`` (the engine's events where the search was entered, else
+    the list stored in ``search.json``). A use or a limit that is not known is null."""
 
     def entry(what: str, use: Any, limit: Any, unit: str) -> dict[str, Any]:
         return {"what": what, "use": use, "limit": limit, "unit": unit}
@@ -1291,6 +1291,8 @@ def use_beside_limits(
         caps = a4_caps or {}
         out.append(entry("A4 calls", a4.get("calls"), caps.get("max_calls"), "calls"))
         out.append(entry("A4 seconds", a4.get("a4_wall_s"), caps.get("a4_wall_cap_s"), "s"))
+        # amendment 26, 26.3, item 1: A4's restarts beside their cap
+        out.append(entry("A4 restarts", a4.get("restarts_by_a4"), caps.get("max_restarts_by_a4"), "restarts"))
     for run in backbone_runs or ():
         out.append(
             entry(f"backbone run {run.get('backbone_run')}: calls", run.get("objective_calls"), calls_per_run, "calls")
@@ -2571,7 +2573,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         a4=summary.get("a4"),
         a4_caps=None
         if caps_from is None
-        else {"max_calls": caps_from.max_calls, "a4_wall_cap_s": caps_from.a4_wall_cap_s},
+        else {
+            "max_calls": caps_from.max_calls,
+            "a4_wall_cap_s": caps_from.a4_wall_cap_s,
+            "max_restarts_by_a4": getattr(caps_from, "max_restarts_by_a4", None),
+        },
         backbone_runs=state.get("backbone_runs"),
         calls_per_run=getattr(opts, "backbone_evals_per_run", None),
     )
