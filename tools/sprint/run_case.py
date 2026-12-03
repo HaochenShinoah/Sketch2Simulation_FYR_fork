@@ -232,12 +232,24 @@ Files written into the run folder:
                            the run id that status.jsonl gives for it; key
                            "prompt_audit_result": the result line of prompt_audit.txt (null
                            when the file is missing)
+  use_beside_limits.json   each child's minutes beside its cap (amendment 23, 23.1, point 6;
+                           rule 24), written on every end, a stop included: a list of
+                           {"what", "use", "limit", "unit": "min", "given"}, one entry per
+                           line of status.jsonl ("what" its stage), the reviewer and the
+                           open-book audit after their stage's entry where they ran, and
+                           last "chain" (with --search-only "chain_search_only"): the
+                           command's minutes beside --deadline-min. "use" is the child's
+                           minutes from its start to its end (to 0.01 min); "limit" the cap
+                           it had (null for a copied fork); "given" the deadline it got,
+                           less than the cap where --deadline-min left less
   run_case_command_search.json   with --search-only: the record of the search's own command
                            (the keys of run_case_command.json, and "search_only" true). The
-                           attempt's audit/no_cs4_audit.json, prompt_audit.txt and level.json
-                           are first kept as audit/attempt_no_cs4_audit.json,
-                           attempt_prompt_audit.txt and attempt_level.json, then written
-                           again; status.jsonl and run_case_log.jsonl go on
+                           attempt's audit/no_cs4_audit.json, prompt_audit.txt, level.json and
+                           use_beside_limits.json are first kept as
+                           audit/attempt_no_cs4_audit.json, attempt_prompt_audit.txt,
+                           attempt_level.json and attempt_use_beside_limits.json, then
+                           written again (use_beside_limits.json with the attempt's entries
+                           first); status.jsonl and run_case_log.jsonl go on
 
 Exit codes:
   0 done: every stage up to the last one, and the audit, exited 0
@@ -374,10 +386,15 @@ launcher's own override that keeps its plateau rule from firing, so that a searc
 record ends only on its budget (amendment 16B, 16B.7, point 2). The numbers of the
 profile stay open for the tag (amendment 18, 18.3, N1, point 4)."""
 SEARCH_RECORD = "run_case_command_search.json"
+USE_FILE = "use_beside_limits.json"
+"""Each child's minutes beside its cap (amendment 23, 23.1, point 6, and 23.8, item 8;
+Haochen's point 6; rule 24): a list of {"what", "use", "limit", "unit", "given"}, the form
+of A-S1's key in paper_summary.json, read by P-S1's table "use beside limits"."""
 KEPT_AS = {
     "audit/no_cs4_audit.json": "audit/attempt_no_cs4_audit.json",
     "prompt_audit.txt": "attempt_prompt_audit.txt",
     "level.json": "attempt_level.json",
+    USE_FILE: "attempt_" + USE_FILE,
 }
 """--search-only: the attempt's records that the search's own command writes again, and the
 names they are kept under first."""
@@ -529,8 +546,25 @@ class ChainError(RuntimeError):
     """An error of the chain itself."""
 
 
+UTC_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
+
+
 def utc() -> str:
-    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    return dt.datetime.now(dt.timezone.utc).strftime(UTC_FORMAT)
+
+
+def use_entry(what: str, start: str, end: str, cap_s: float | None, given_s: float | None) -> dict[str, Any]:
+    """One entry of USE_FILE: the minutes from a child's start to its end (two time stamps
+    of utc(), to 0.01 min) beside its cap, and the deadline it was given, in minutes; null
+    where none applies (a copied fork)."""
+    seconds = (dt.datetime.strptime(end, UTC_FORMAT) - dt.datetime.strptime(start, UTC_FORMAT)).total_seconds()
+    return {
+        "what": what,
+        "use": round(max(seconds, 0.0) / 60.0, 2),
+        "limit": None if cap_s is None else round(cap_s / 60.0, 4),
+        "unit": "min",
+        "given": None if given_s is None else round(max(given_s, 0.0) / 60.0, 4),
+    }
 
 
 def new_run_id() -> str:
@@ -2104,6 +2138,12 @@ class Chain:
         self.start = time.monotonic()
         self.total_s = args.deadline_min * 60.0
         self.codes: dict[str, int | None] = {}
+        self.limits: dict[str, tuple[float, float]] = {}
+        """Per stage or child: its cap and the deadline it was given, in seconds."""
+        self.uses: list[dict[str, Any]] = []
+        self.later_uses: list[dict[str, Any]] = []
+        """The reviewer's or the open-book audit's entry, written after its stage's own."""
+        self.attempt_uses: list[Any] = []
         self.table = hooks.table if hooks is not None else processes.WindowsProcessTable()
         self.env = {
             **{key: value for key, value in os.environ.items() if key.upper() != LIVE_ENV},
@@ -2118,20 +2158,25 @@ class Chain:
     def left_s(self) -> float:
         return self.total_s - (time.monotonic() - self.start)
 
-    def stage_deadline_s(self, stage: str, cap_min: float | None = None) -> tuple[float, str]:
-        """A stage's deadline in seconds and the rule that set it."""
+    def stage_deadline_s(self, stage: str, cap_min: float | None = None, *, what: str | None = None) -> tuple[float, str]:
+        """A stage's deadline in seconds and the rule that set it. The cap and the deadline
+        are kept for USE_FILE, under ``what`` (the stage, unless another child is meant)."""
         cap_s = (STAGE_CAP_MIN[stage] if cap_min is None else cap_min) * 60.0
         stand_in = self.hooks is not None and stage in self.hooks.stage_caps_s
         if stand_in:
             cap_s = float(self.hooks.stage_caps_s[stage])
         if stage == "audit":
-            return cap_s, f"the audit's own deadline ({cap_s / 60:g} min), always"
-        room = self.left_s() - RESERVE_MIN * 60.0
-        if stand_in:
-            room = max(room, cap_s)
-        if cap_s <= room:
-            return cap_s, f"the stage's own deadline ({cap_s / 60:g} min)"
-        return room, f"what is left of --deadline-min after the audit's reserve ({room / 60:.2f} min)"
+            deadline_s, rule = cap_s, f"the audit's own deadline ({cap_s / 60:g} min), always"
+        else:
+            room = self.left_s() - RESERVE_MIN * 60.0
+            if stand_in:
+                room = max(room, cap_s)
+            if cap_s <= room:
+                deadline_s, rule = cap_s, f"the stage's own deadline ({cap_s / 60:g} min)"
+            else:
+                deadline_s, rule = room, f"what is left of --deadline-min after the audit's reserve ({room / 60:.2f} min)"
+        self.limits[what or stage] = (cap_s, deadline_s)
+        return deadline_s, rule
 
     def census(self, when: str, stage: str) -> processes.Census:
         found = processes.census(self.table)
@@ -2181,6 +2226,28 @@ class Chain:
         }
         self.codes[stage] = line["exit_code"]
         append_jsonl(self.folder / "status.jsonl", line)
+        cap_s, given_s = (None, None) if mode == "copied" else self.limits.get(stage, (None, None))
+        self.uses.append(use_entry(stage, line["start"], line["end"], cap_s, given_s))
+        self.uses.extend(self.later_uses)
+        self.later_uses.clear()
+
+    def later_use(self, what: str, result: ChildResult) -> None:
+        """The entry of a second child of a stage (the reviewer, the open-book audit)."""
+        cap_s, given_s = self.limits.get(what, (None, None))
+        self.later_uses.append(use_entry(what, result.started, result.ended, cap_s, given_s))
+
+    def use_record(self) -> list[Any]:
+        """USE_FILE: the attempt's entries (with --search-only), this command's, then the
+        command's own minutes beside --deadline-min."""
+        what = "chain_search_only" if self.args.search_only else "chain"
+        total = {
+            "what": what,
+            "use": round((time.monotonic() - self.start) / 60.0, 2),
+            "limit": self.args.deadline_min,
+            "unit": "min",
+            "given": self.args.deadline_min,
+        }
+        return [*self.attempt_uses, *self.uses, *self.later_uses, total]
 
     def command(self, child: str, deadline_min: float, search_run: Path | None = None) -> list[str]:
         command = child_command(self.args, child, deadline_min, search_run)
@@ -2330,21 +2397,25 @@ class Chain:
             if (self.folder / name).is_file():
                 (self.folder / name).replace(self.folder / other)
                 kept[name] = other
+        attempt_uses = _json(self.folder / KEPT_AS[USE_FILE])
+        self.attempt_uses = list(attempt_uses) if isinstance(attempt_uses, list) else []
         self.log("search_only", {"attempt_exit_codes": dict(self.codes), "kept": kept})
 
     def reviewer(self) -> int | None:
         """The reviewer after the checker, with what is left (up to 15 minutes); skipped
         when no time is left."""
-        deadline_s, rule = self.stage_deadline_s("accept", REVIEWER_CAP_MIN)
+        deadline_s, rule = self.stage_deadline_s("accept", REVIEWER_CAP_MIN, what="reviewer")
         self.log("stage_deadline", {"stage": "reviewer", "deadline_s": deadline_s, "rule": rule})
         if deadline_s <= 0:
             self.log("reviewer_not_started", {"reason": "no time left"})
             return None
         try:
-            return self.child("reviewer", deadline_s, False).exit_code
+            result = self.child("reviewer", deadline_s, False)
         except ChainError as error:
             self.log("reviewer_not_started", {"reason": str(error)})
             return None
+        self.later_use("reviewer", result)
+        return result.exit_code
 
     def copy_fork(self) -> tuple[int, dict[str, Any] | None]:
         started = utc()
@@ -2456,6 +2527,8 @@ class Chain:
         if self.args.book == "open":
             second = self.child("audit_open_book", deadline_s, False)
             extra["open_book_audit_exit"] = second.exit_code
+            self.limits["audit_open_book"] = self.limits["audit"]
+            self.later_use("audit_open_book", second)
             if second.exit_code != 0 and code == 0:
                 code = second.exit_code
         self.status("audit", result, **extra)
@@ -2607,6 +2680,10 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             write_json(folder / "level.json", level_record(folder, chain.codes, checks_ok))
         except Exception as error:  # noqa: BLE001 - recorded in the log
             chain.log("level_failed", {"error": type(error).__name__})
+        try:
+            write_json(folder / USE_FILE, chain.use_record())
+        except Exception as error:  # noqa: BLE001 - recorded in the log
+            chain.log("use_record_failed", {"error": type(error).__name__})
         chain.log("end", {"exit": code})
     print(json.dumps({"exit": code, "run_folder": str(folder)}))
     return code
