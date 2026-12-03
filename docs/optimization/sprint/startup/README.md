@@ -12,6 +12,7 @@ This folder holds everything you need to start the afternoon: one checklist, and
 | `6_PROMPTS_extra_laptop_C.md` | Two extra prompts for laptop C from Wednesday evening: a suite runner and an outside reviewer (amendment 16C) |
 | `7_PROMPT_more_tests_custodian.md` | One more prompt for the custodian of test inputs from Wednesday evening: the six candidate tests (amendment 20) |
 | `8_PROMPT_prompt_reading.md` | One prompt for laptop C: the prompt reading of `KNOWLEDGE_FLOW.md`, section 2, row 7 (b), before the tag and again before the first run of record (amendment 21A) |
+| `9_RESTART_computer_A.md` | For every account switch on computer A: the one prompt that restarts the advising session and tells it to start the streams of computer A, and the guide for the two custodian sessions for test inputs, which only you start (amendment 23) |
 
 On laptops B and C you can read these files in a browser before the clone exists:
 https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork/tree/sprint/dec7/docs/optimization/sprint/startup
