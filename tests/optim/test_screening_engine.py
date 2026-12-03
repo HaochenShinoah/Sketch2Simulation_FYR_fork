@@ -267,6 +267,9 @@ DEV_T = {
     "LP Liquid": 43.0, "Column In": 100.0, "Top Product": 80.0, "Top Gas": 80.0,
     "Product": 45.0, "Bottoms": 143.0, "Flash Vapour": 45.0, "LP Gas": 43.0,
     "Drum Vent": 30.0,
+    "Bed 1 Out": 27.0, "Bed 2 In": 27.0, "Bottoms Return": 27.0, "Compressed": 27.0,
+    "Drum Out": 27.0, "Flash Liquid": 27.0, "Fresh Liquid": 27.0, "Gas Loop In": 27.0,
+    "Hot": 27.0, "Pumped": 27.0,
 }  # fmt: skip
 DEV_FLOWS = {
     "Drum Out": {"Toluene": 100.0, "Hydrogen": 0.01, "Methane": 0.07, "Benzene": 1.3},
@@ -277,6 +280,8 @@ DEV_FLOWS = {
     "LP Gas": {"Toluene": 0.1, "Hydrogen": 1.3, "Methane": 4.0, "Benzene": 2.0},
     "Top Product": {"Toluene": 0.2, "Hydrogen": 0.01, "Methane": 0.1, "Benzene": 87.0},
     "Top Gas": {"Toluene": 0.01, "Hydrogen": 0.01, "Methane": 0.5, "Benzene": 0.5},
+    "Toluene": {"Toluene": 0.01},
+    "Hydrogen": {"Hydrogen": 0.01, "Methane": 0.01},
 }  # fmt: skip
 DEV_DUTIES = {"E-101": 3000.0, "H-101": 5000.0, "E-102": -8000.0, "E-103": 600.0,
               "E-105": -150.0, "T-101/cond": -2000.0, "T-101/reb": 2200.0}  # fmt: skip
@@ -523,8 +528,9 @@ def test_given_material_classes_are_used_and_written_once(frozen, tmp_path):
 # -- amendment 3 (Haochen, 1 Dec 2026) ------------------------------------------------
 
 # The development-shaped screening outputs at commit 8d1be05 (before amendment 3),
-# on the invented reads of development_raw: version, hash, read plan, gaps, two rows.
-DEVELOPMENT_GOLDEN = "51d893af70133b280f7ce17dce67dd04f0470f6f4800386e9ae0aa70ac2695a9"
+# on the invented reads of development_raw: version, hash, read plan, gaps, two rows;
+# re-pinned for R55 on new invented readings (the digest run on an extract of 8d1be05).
+DEVELOPMENT_GOLDEN = "00a0795ecea4ec3641fd5f84f1eb01e579ed0f3b9a4355817f77d4ccd18348c0"
 
 
 def development_digest(settings) -> str:
