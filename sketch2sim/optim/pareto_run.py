@@ -712,6 +712,14 @@ def main(argv: list[str] | None = None) -> int:
         help="C0 invocation whose presentation settings to use",
     )
     args = parser.parse_args(argv)
+    # This command writes F2's bench report: a bench tool (amendment 38, 38.2 (ii)). E1's
+    # search label comes from the costing registered in the process when an identity is
+    # computed (amendment 19, 19.3, D2), and the bench report's modules register the bench
+    # costing on their first import. So they are loaded before the first identity, as a
+    # bench search registers the costing before its first row; else the report would load
+    # them after F1's identity and refuse its own.
+    from . import scenario_run  # noqa: F401  (with scenario_evidence and the bench costing)
+
     try:
         outcome = finish_nominal_search(args.search_folder, run_id=args.run_id)
     except (ValueError, OSError, RunFolderError) as error:

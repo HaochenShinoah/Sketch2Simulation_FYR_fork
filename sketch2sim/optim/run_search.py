@@ -822,6 +822,16 @@ BENCH_F2_REFUSAL = (
 )
 """The refusal (exit 2, before any HYSYS start) of a bench run started without the bench
 module: the search label depends on the costing registered when E1 reads it."""
+BENCH_BASE_REFUSAL = (
+    "this plain base holds no hand-over note (handover.json), so it is a bench base, and no "
+    "bench costing is registered in this process: E1 would label the search with the chain's "
+    "label, and F2's bench report, which loads the bench costing, would refuse the search's "
+    "identity after the whole search; start a bench run with " + BENCH_MODULE + ", which "
+    "registers the bench costing first (amendment 38, 38.2 (i))"
+)
+"""The refusal (exit 2, right after the base is loaded, before any HYSYS start) of a run on a
+bench base without a registered costing, whatever the run folder holds: F1 writes F2's bench
+report for every base without ``handover.json``."""
 
 COSTINGS: tuple[str, ...] = ("screening",)
 """``--costing``: A-S2's screening estimate by equipment class, priced by the chain's
@@ -1667,6 +1677,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         image = base.check_image(fork)
     except pb.PlainBaseError as error:
         raise _Refused(EXIT_BASE, f"plain base: {error}") from None
+    if base.handover is None and not _bench_costing_registered():
+        raise _Refused(EXIT_SETTINGS, BENCH_BASE_REFUSAL)
     if drill_after is not None and base.kind == "test":
         raise _Refused(
             EXIT_SETTINGS,
