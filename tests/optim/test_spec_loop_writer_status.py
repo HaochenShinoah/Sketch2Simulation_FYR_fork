@@ -1741,3 +1741,152 @@ def test_the_door_keeps_every_proposal_it_wrote_in_order(tmp_path):
     )
     assert first.written == [good.proposal]
     assert door.written == [good.proposal, later]
+
+
+# -- task 11: a step's calls under a write's own hold (STRUCTURE.md 6.1, part 1) -----------
+
+
+def _seed_hook(stream, seen, *, value=31.0, raise_after=False):
+    """A stand-in of a step that runs inside the write's hold (the long order's seed of
+    every Recycle): one value written through the block, what it saw, its record."""
+
+    def hook(block):
+        seen.append(("hold_no", block.hold_no, "held_now", block.door.session.held_now))
+        block.call(
+            "material_stream.Temperature.SetValue.call.3",
+            lambda: stream.Temperature.SetValue(value, "C"),
+            {"name": "S9", "value": value, "unit": "C", "ref": "a made-up seed"},
+        )
+        if raise_after:
+            raise RuntimeError("a made-up failure of the step")
+        return {"step": "recycle", "ok": True}
+
+    return hook
+
+
+def _held_door(tmp_path, events):
+    session = _ReleasingSession()
+    feed, seeded = SimpleNamespace(Temperature=_Var(50.0)), _Stream()
+    objects = {"S1": feed, "S9": seeded}
+    door = _door(tmp_path, session, lambda word, name: objects.get(name), events=events)
+    return session, door, seeded
+
+
+def test_a_step_under_a_writes_hold_runs_before_its_one_release(tmp_path):
+    """Task 11 (R-S1's request line 1; STRUCTURE.md 6.1, part 1): round 0's held values,
+    then the step's calls under the same hold, then one release. The step's lines take
+    the seqs after the held writes, carry the write's hold and the step's ``by``, and are
+    read back after the release, after the held lines; the step's return value is the
+    result's ``under_hold``."""
+    events, seen = [], []
+    session, door, seeded = _held_door(tmp_path, events)
+    result = door.write(
+        [_feed_items()[0]],
+        part="round0",
+        round_=0,
+        by="fallback",
+        under_hold=_seed_hook(seeded, seen),
+        under_hold_label="seed",
+        under_hold_by="step:recycle",
+    )
+    assert seen == [("hold_no", 1, "held_now", True)]
+    assert (session.holds, session.releases) == (1, 1) and not session.held_now
+    assert result.under_hold == {"step": "recycle", "ok": True}
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert [x["seq"] for x in lines] == [1, 2] and [x["hold"] for x in lines] == [1, 1]
+    assert [x["by"] for x in lines] == ["fallback", "step:recycle"]
+    assert lines[1]["block"] == "seed" and lines[1]["part"] == "round0"
+    assert all(x["ok"] and x["read_back_ok"] is True for x in lines)
+    assert [x["seq"] for x in result.lines] == [1] and not result.failed
+    names = [e for e, _ in events]
+    assert (
+        names.index("hold")
+        < names.index("block_begin")
+        < names.index("release")
+        < names.index("block_read_back")
+        < names.index("block_end")
+    )
+    assert door.open_block is None
+
+
+def test_the_step_under_a_writes_hold_takes_no_hold_or_release_of_its_own(tmp_path):
+    events, seen = [], []
+    session, door, seeded = _held_door(tmp_path, events)
+    seed = _seed_hook(seeded, seen)
+
+    def hook(block):
+        with pytest.raises(SessionError, match="hold"):
+            block.release()
+        with pytest.raises(SessionError, match="hold"):
+            block.hold()
+        return seed(block)
+
+    door.write(
+        [_feed_items()[0]], part="round0", round_=0, by="fallback", under_hold=hook
+    )
+    assert (session.holds, session.releases) == (1, 1)
+
+
+def test_a_step_that_fails_under_a_writes_hold_still_gets_the_one_release(tmp_path):
+    """The release is made whatever the step does; every line goes in without a
+    read-back, and the step's error goes on to the caller."""
+    events, seen = [], []
+    session, door, seeded = _held_door(tmp_path, events)
+    with pytest.raises(RuntimeError, match="made-up failure"):
+        door.write(
+            [_feed_items()[0]],
+            part="round0",
+            round_=0,
+            by="fallback",
+            under_hold=_seed_hook(seeded, seen, raise_after=True),
+        )
+    assert (session.holds, session.releases) == (1, 1) and not session.held_now
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert [x["seq"] for x in lines] == [1, 2]
+    assert all(x["ok"] and x["read_back_ok"] is None for x in lines)
+    assert door.open_block is None and "block_end" in [e for e, _ in events]
+
+
+def test_a_step_under_a_writes_hold_runs_with_no_held_value_too(tmp_path):
+    events, seen = [], []
+    session, door, seeded = _held_door(tmp_path, events)
+    result = door.write(
+        [],
+        part="round0",
+        round_=0,
+        by="fallback",
+        under_hold=_seed_hook(seeded, seen),
+    )
+    assert seen == [("hold_no", 1, "held_now", True)]
+    assert (session.holds, session.releases) == (1, 1)
+    assert result.under_hold["ok"] is True
+    (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert line["seq"] == 1 and line["read_back_ok"] is True
+
+
+def test_a_write_with_a_step_under_its_hold_takes_no_free_value(tmp_path):
+    """A tee's split goes with the solver free after the release: the caller writes it
+    in a write of its own after this one (6.1, part 1), so a write with a step under its
+    hold refuses it before any write; so does a write that holds nothing."""
+    events, seen = [], []
+    session, door, seeded = _held_door(tmp_path, events)
+    hook = _seed_hook(seeded, seen)
+    with pytest.raises(ValueError, match="solver free"):
+        door.write(
+            _split_items(seeded),
+            part="round0",
+            round_=0,
+            by="fallback",
+            under_hold=hook,
+        )
+    with pytest.raises(ValueError, match="hold"):
+        door.write(
+            [_feed_items()[0]],
+            part="round0",
+            round_=0,
+            by="fallback",
+            held=False,
+            under_hold=hook,
+        )
+    assert seen == [] and (session.holds, session.releases) == (0, 0)
+    assert not (tmp_path / "loop" / "r1" / "write_log.jsonl").exists()

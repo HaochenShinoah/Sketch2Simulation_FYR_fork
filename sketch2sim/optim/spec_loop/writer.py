@@ -158,8 +158,12 @@ def write_held(
     log: Callable[[str, dict], None],
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
+    before_release: Callable[[], Any] | None = None,
 ) -> WriteResult:
-    """Write ``proposals`` under one hold and release once (see the module's text)."""
+    """Write ``proposals`` under one hold and release once (see the module's text).
+    ``before_release`` runs after the writes, under the same hold, before the release
+    (:meth:`Door.write`'s ``under_hold``); the release is made whatever it does, and an
+    error of it carries the writes made (``write_result``) to the caller."""
     result = WriteResult()
     log("hold", {"proposals": len(proposals)})
     session.hold()
@@ -188,6 +192,12 @@ def write_held(
                 outcome = WriteOutcome(proposal, True, None, began)
             result.outcomes.append(outcome)
             log("write", outcome.record())
+        if before_release is not None:
+            try:
+                before_release()
+            except Exception as error:
+                error.write_result = result  # type: ignore[attr-defined]
+                raise
     finally:
         started = clock()
         try:
@@ -303,6 +313,9 @@ class DoorResult:
     refused: list[tuple[DoorItem, list[str]]] = field(default_factory=list)
     write: WriteResult | None = None
     passed: list[DoorItem] = field(default_factory=list)
+    under_hold: Any = None
+    """What the step run under the write's hold returned (:meth:`Door.write`'s
+    ``under_hold``); None without one."""
 
     @property
     def written(self) -> list[Proposal]:
@@ -587,9 +600,24 @@ class Door:
         by: str,
         call_id: str | None = None,
         held: bool = True,
+        under_hold: Callable[[LoggedBlock], Any] | None = None,
+        under_hold_label: str = "under the hold",
+        under_hold_by: str | None = None,
     ) -> DoorResult:
         """Check, log, write (under one hold, or with the solver free), read back, log.
-        :class:`SessionError` while a block of the door is open."""
+        :class:`SessionError` while a block of the door is open.
+
+        ``under_hold``: a step whose calls go under the same hold, after the held writes
+        and before the one release (the long order's round 0: step ``recycle``, mode
+        ``seed``, ``STRUCTURE.md`` 6.1, part 1). It gets a block of the door
+        (``under_hold_label``; its lines carry ``under_hold_by``, default ``by``) whose
+        ``hold_no`` is the write's hold, and that takes no hold and makes no release of
+        its own. Its lines take the seqs after the held writes and go into the write log
+        after them, read back after the release; what it returns is the result's
+        ``under_hold``. The release is made whatever the step does; when the step
+        raises, every line goes in without a read-back and the error goes on. Such a
+        write holds: it takes no value written with the solver free (a tee's split goes
+        in a write of its own after it), and runs its step with no held value too."""
         self._no_open_block("a write")
         result = DoorResult()
         passed: list[tuple[DoorItem, int]] = []
@@ -597,6 +625,21 @@ class Door:
         # a member written with the solver free (SOLVER_FREE) goes after the held ones;
         # the write-log lines and their seq keep the order of the writes
         clean = [n for n, (_, problems) in enumerate(checked) if not problems]
+        if under_hold is not None:
+            if not held:
+                raise ValueError(
+                    "a write with a step under its hold holds the solver (held=False)"
+                )
+            free = [
+                checked[n][0].proposal.slot
+                for n in clean
+                if _solver_free(checked[n][0].proposal)
+            ]
+            if free:
+                raise ValueError(
+                    f"{free}: written with the solver free after the release, in a write"
+                    " of its own after the one with a step under its hold"
+                )
         seqs: dict[int, int] = {}
         for n in [n for n in clean if not _solver_free(checked[n][0].proposal)] + [
             n for n in clean if _solver_free(checked[n][0].proposal)
@@ -622,6 +665,18 @@ class Door:
                 },
             )
         result.passed = [item for item, _ in passed]
+        if under_hold is not None:
+            return self._write_under_hold(
+                result,
+                passed,
+                under_hold,
+                label=under_hold_label,
+                step_by=under_hold_by or by,
+                part=part,
+                round_=round_,
+                by=by,
+                call_id=call_id,
+            )
         if not passed:
             return result
         held_items = [
@@ -728,6 +783,112 @@ class Door:
         )
         self.written.extend(result.written)
         return result
+
+    def _write_under_hold(
+        self,
+        result: DoorResult,
+        passed: Sequence[tuple[DoorItem, int]],
+        under_hold: Callable[[LoggedBlock], Any],
+        *,
+        label: str,
+        step_by: str,
+        part: str,
+        round_: int,
+        by: str,
+        call_id: str | None,
+    ) -> DoorResult:
+        """:meth:`write` with a step under its hold (see there): the held values, the
+        step in a :class:`_HeldBlock` of the same hold, the one release; then the held
+        lines, read back, and the step's lines, read back, in seq order."""
+        self.holds += 1
+        hold = self.holds
+        holds = {q: hold for _, q in passed}
+        block = _HeldBlock(
+            self,
+            label,
+            part=part,
+            round_=round_,
+            by=step_by,
+            call_id=call_id,
+            hold=hold,
+        )
+
+        def step() -> None:
+            self.open_block = block
+            self.log(
+                "block_begin",
+                {
+                    "label": label,
+                    "part": part,
+                    "round": round_,
+                    "by": step_by,
+                    "hold": hold,
+                },
+            )
+            result.under_hold = under_hold(block)
+
+        try:
+            batch = write_held(
+                self.session,
+                self.lookup,
+                [i.proposal for i, _ in passed],
+                release_deadline_s=self.release_deadline_s,
+                log=self.log,
+                sleep=self.sleep,
+                clock=self.clock,
+                before_release=step,
+            )
+        except Exception as error:  # the step or the release: lines first, unread
+            try:
+                self._log_lines(
+                    result,
+                    passed,
+                    getattr(error, "write_result", None),
+                    hold,
+                    part,
+                    round_,
+                    by,
+                    call_id,
+                    read=False,
+                    holds=holds,
+                )
+            finally:
+                self._end_held_block(block, read=False)
+            raise
+        written = WriteResult()
+        written.outcomes.extend(batch.outcomes)
+        written.release_s, written.settle_reads = batch.release_s, batch.settle_reads
+        result.write = written
+        try:
+            self._log_lines(
+                result,
+                passed,
+                written,
+                hold,
+                part,
+                round_,
+                by,
+                call_id,
+                read=True,
+                holds=holds,
+            )
+        except BaseException:
+            self._end_held_block(block, read=False)
+            raise
+        self._end_held_block(block, read=True)
+        self.written.extend(result.written)
+        return result
+
+    def _end_held_block(self, block: LoggedBlock, *, read: bool) -> None:
+        """The end of a step run under a write's hold, after that write's release: its
+        lines into the write log (read back when ``read``), and the door open again."""
+        block.hold_no = 0  # the write's release ended the hold
+        try:
+            block.close(read=read)
+        finally:
+            block.closed = True
+            self.open_block = None
+            self.log("block_end", {"label": block.label, "calls": block.calls})
 
     def _log_lines(
         self,
@@ -1282,3 +1443,20 @@ class LoggedBlock:
             raise
         door.log("block_read", {"label": label, "ok": True, **names})
         return value
+
+
+class _HeldBlock(LoggedBlock):
+    """The block of a step run under a write's own hold (:meth:`Door.write`'s
+    ``under_hold``): its ``hold_no`` is the write's hold, which the door releases once,
+    after the step. The step neither holds nor releases (R-S1's ``held_by_caller``)."""
+
+    def hold(self) -> int:
+        raise SessionError(
+            f"block {self.label!r} runs under the write's hold: it takes no hold of its own"
+        )
+
+    def release(self, *, read: bool = True) -> dict[str, Any]:
+        raise SessionError(
+            f"block {self.label!r} runs under the write's hold: the door releases that"
+            " hold once, after the step"
+        )
