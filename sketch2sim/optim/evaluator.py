@@ -804,9 +804,11 @@ def _costing_read_members() -> dict[str, tuple[str, str, str, str]]:
 def _evaluation_code_version(settings: Mapping[str, Any]) -> str:
     """The search's code label (amendment 19, 19.3, D2): the label that a registered
     costing gives the workbook (the bench engine registers the labels that E1 gave its
-    workbooks before), else E1's own :data:`EVALUATION_CODE_VERSION`."""
-    registered = metrics_module.registered_costing()
-    label = None if registered is None else registered["search_label"](settings)
+    workbooks before), else E1's own :data:`EVALUATION_CODE_VERSION`. The rule is the one
+    that this process bound at its first label (:func:`metrics.search_label_rule`), so a
+    costing module that the process loads later does not change the label of a search."""
+    rule = metrics_module.search_label_rule()
+    label = None if rule is None else rule(settings)
     return EVALUATION_CODE_VERSION if label is None else label
 
 

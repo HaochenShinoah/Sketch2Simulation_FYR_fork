@@ -1797,6 +1797,45 @@ def test_with_the_bench_engine_loaded_e1s_labels_are_the_present_ones():
     assert ev._evaluation_code_version({"run": {}}) == ev.EVALUATION_CODE_VERSION
 
 
+def test_a_process_keeps_its_search_labels_when_it_loads_the_bench_engine_later():
+    """A-S3's finding of 3 Dec 2026 (the advising session's item 3 (b), 08:35): a search's
+    code label must not depend on when the process imports ``metrics_engine``. In a fresh
+    interpreter E1 labels three workbooks, then the process imports ``metrics_engine`` (as
+    F2's bench report does, through ``scenario_run``), which registers: the labels stay as
+    they were, so the search id that a plain ``run_search`` took at its start is the one
+    its F2 recomputes; the registration is there for the registry's other readers. A
+    process that loads the bench engine before its first label labels as the bench, now
+    and after (the frozen labels hold)."""
+    import os
+    import subprocess
+    import sys
+
+    from sketch2sim.optim import evaluator as ev
+
+    labels = (
+        "from sketch2sim.optim import evaluator, metrics\n"
+        f"books = ({{'capex_inputs': {{}}}}, {STUDY_WORKBOOK!r}, {{'run': {{}}}})\n"
+        "def labels():\n"
+        "    return [evaluator._evaluation_code_version(book) for book in books]\n"
+    )
+    load = "from sketch2sim.optim import metrics_engine\n"
+    report = "print(before == labels(), metrics.registered_costing() is not None, *labels())\n"
+    seen = {}
+    for name, code in (
+        ("later", labels + "before = labels()\n" + load + report),
+        ("first", load + labels + "before = labels()\n" + report),
+    ):
+        done = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True, check=True,
+            cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
+        )  # fmt: skip
+        seen[name] = done.stdout.split()
+    own = ev.EVALUATION_CODE_VERSION
+    bench = [metrics_engine.SCOPED_VERSION, metrics_engine.FULL_STUDY_VERSION, own]
+    assert seen["later"] == ["True", "True", own, own, own], seen
+    assert seen["first"] == ["True", "True", *bench], seen
+
+
 def test_e1_admits_a_screening_engine_by_its_declared_scope_and_version(tmp_path, frozen):
     """D2: E1 admits a screening engine by its declared scope and version, not by its
     class; here an engine that is no instance of the bench engine's class (a stand-in that
