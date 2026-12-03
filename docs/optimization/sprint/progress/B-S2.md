@@ -1,5 +1,9 @@
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Thu 3 Dec, about 21:33 UTC: gate NG1 is met (amendment 51 at 6e9292d), and part (c) is read from B-S2's three folders (51.5). The one answer that 51.5, item 6, asks of B-S2 is in section "Amendment 51, 51.5, item 6: what it would cost to store the answered model and the response id".**
+- In short: about two hours, in B-S2's own two files, with no change to a file of the fork. Nothing is built before the advising session's word.
+- 6c86dca still waits for the no-marker line. The smoke's marker stands.
+
 **Thu 3 Dec, about 20:05 UTC: the advising session's line has come: the build of Thu 20:00 is made (d9b1d79; amendment 49 at 0afa794). For B-S2 one condition is left: 6c86dca is pushed after a green pytest run, which waits for the end of A-S1's smoke (it runs since 19:30:10, 49.4)** (49.2, item 5; 49.6, item 4).
 - **At the push, one line names the pushed commit**, for machine C's reviewer, who audits A3's user message at that commit (49.6, item 3). The line stands at the top of this note and at the top of section "A3's format 2 as built", where it now reads "not pushed yet".
 - **Friday's live check of A3 follows that audit.**
@@ -129,6 +133,68 @@ Section "Questions for Haochen".
 - **Without the key** it is read as trays, as before.
 - **Any other value, or two bases for one column,** is refused before the call.
 - **Pushed without a test run on machine A**, like 903f59d and 6faff8e. Section "The sheet's stage basis (hint 14.7.2)".
+
+## Amendment 51, 51.5, item 6: what it would cost to store the answered model and the response id (Thu 3 Dec, 21:33 UTC; nothing built)
+
+**The answer in short: about two hours of B-S2's time, in B-S2's own two files (`_harness.py` and `test_agents_harness.py`).** No file of the fork changes. No live call is needed. No new prompt audit is owed, and no answer or check changes. The first live record with the two fields comes from the first live call on a build that holds the change.
+
+**What the records hold now.**
+- Each line of `agents/llm_calls.jsonl` names `requested_model`: the model that the harness asked for and pinned (`TRY_FIELDS`, `_harness.py:117`).
+- It cannot hold more. The harness gets only `llm.complete`'s `LLMResult`, whose `model` is the requested one (`llm.py:319-321`). `complete` reads the text, the finish and the usage from the response object, then drops it. B-S2's brief says so (line 66).
+- The response object holds both values, `model` and `id`, on both APIs that the layer uses (Responses and chat completions). In background mode, the create call returns the id, and the polled final response carries the id and the model.
+
+**Two ways to get them; I propose the first.**
+1. **In the harness, with no change to a file of the fork (proposed).**
+   - The technique is the one that amendment 16, 16.3, accepted for L0. `live_check.AnsweredModel` wraps two functions of `sketch2sim.llm` (`_invoke_with_param_fallback` and `_wait_for_background_response`) for the process, and reads `model` from the response object that they return. The request does not change. Its test is `test_answered_model_reads_the_response_and_restores_the_layer`.
+   - For `llm_calls.jsonl` this is done per try, and safely when tries run in parallel threads:
+     - the wrappers are put in place once per process, and each writes only into a slot of its own thread;
+     - each try already runs in a thread of its own (`_invoke`), so `call_once` opens the slot before the call and reads it after;
+     - the harness checks its wrappers at each try, so it also works alongside L0's `AnsweredModel`, which puts back what it found.
+   - Two fields are added to `TRY_FIELDS`:
+     - `answered_model`, the name already used by L0's `answered_model.json`;
+     - `response_id`.
+   - Each is null when no response object came back: a deadline, an error before the response, or a test's fake model. A try that ends as `llm_error` after a response came back (a refusal, a truncation, a failed status) keeps both, which helps to read it.
+   - Code: about 35 lines in `_harness.py`.
+   - Tests first, about four in `test_agents_harness.py`:
+     - the two values reach the log line;
+     - background mode gives the id of the create call and the model of the final response;
+     - both are null without a response object;
+     - two calls in two threads keep their own values.
+   - The existing test `set(h.TRY_FIELDS) == set(line)` follows `TRY_FIELDS` itself.
+2. **In `llm.py` (not proposed).**
+   - The change: two fields with defaults on `LLMResult`, read from the response in both branches of `complete`. That is about 8 lines and 2 tests there, then 4 lines in the harness: about one hour.
+   - But `llm.py` is a file of the fork's pipeline. `RULES.md` rule 10 keeps those files unchanged, with one exception decided by Haochen (the default model names in `config.py`), and B-S2's brief lists `llm.py` under "Must NOT touch".
+   - So this way needs Haochen's word for a second exception, and every agent of the pipeline goes through that file.
+
+**What does not change (either way).**
+- The text given to the model, the schema, the pin and the call. So no prompt audit is owed for this.
+- The checks and the answers.
+- `RECORD_FORMAT`: the agent record keeps only the count and the outcomes of its tries.
+- `HARNESS_VERSION` stays `b-s2-1`. It is a pin key, so a new value would refuse every later call in a folder pinned before, such as the folder of a resumed run. A reader tells the new lines by their two keys.
+- The folders written before keep their lines as they are, NG1's three among them. Nothing is filled in afterwards.
+
+**The readers in other streams' code** (grep of `origin/sprint/int-gen-1` at 0e9d433, fetched at 21:27). Each reads named keys with `.get`, or only checks and hashes the file, so an added key breaks none:
+- A-S1's `record_check.py` reads the agent, the call id, the try, `live`, `outcome`, `stripped_params` and the pinned fields (`requested_model` among them), and hashes the file (`llm_calls_sha256`);
+- A-S3's `a4_correction.py` reads the call id, the agent, the try, `outcome`, `live`, `requested_model` and `error_class`;
+- A-S1's `plain_base.py` checks that the file exists and hashes it;
+- the test helpers of A-S1, A-S3 and C-R make their own stand-ins (lines, or a made-up hash).
+
+The file's SHA-256 changes only for folders written after the change.
+
+**Limits to state in the paper.**
+- `answered_model` is the name that the server returned, as it returned it. A gateway may return a name of its own.
+- In background mode, with `OPENAI_STORE` off, the layer deletes the stored response after reading it (`llm.py`, `_delete_response`). So `response_id` names the response but cannot fetch it later.
+
+**When and where.**
+- It would be a commit of its own on `sprint/b-s2-agents`, after A3's push. Its two files are not among 6c86dca's three, so A-S3's review and machine C's audit of the pushed commit are not touched.
+- It takes about two hours from your word: tests first, then the code, the self-check, one review agent and the note. Pytest runs when no marker stands.
+- If Friday's live check of A3 should be the first record with the two fields, that check waits for a build that holds the change. Otherwise the first record is the next live call after that build.
+
+**Not asked, from the same remark: a field that says whether the tree was clean.**
+- It would be `code_tree_clean` next to `code_commit` in each line: one `git status --porcelain --untracked-files=no` per process, kept like `code_commit()`, giving true, false or null.
+- The scope is your choice: every tracked file, or `sketch2sim` and `tools` (your check of tonight read `sketch2sim`).
+- It takes about 45 minutes more, in the same two files, with no live call.
+- It shows that the tracked files equalled the commit when the process first asked. It does not show that the imported code did.
 
 ## A3's format 2 as built (6c86dca, held locally; Thu 3 Dec, 19:10 to 19:29 UTC)
 
@@ -770,7 +836,7 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   - from A-S1: its one line after the agents-on smoke (32.3, item 6);
   - reading 3 of the prompt reading, on Haochen's word;
   - ~~Haochen's word on the two additions to A3's tables~~: it came at about 18:17, "Both" (the message of 18:20). The build is owed after the calls (item "Owed after the three calls are accepted" above);
-  - from the advising session: its line that no marker stands, for the pytest of A3's additions (item 7 of the message of 18:20; A-S1's smoke marker since 19:30:12, expected end Fri 01:00 to 02:45); ~~the name of the reviewer~~ (A-S3, the message of about 19:32); ~~its line that the build of Thu 20:00 is made~~ (came at 20:01: d9b1d79, amendment 49);
+  - from the advising session: its line that no marker stands, for the pytest of A3's additions (item 7 of the message of 18:20; A-S1's smoke marker since 19:30:12, expected end Fri 01:00 to 02:45); ~~the name of the reviewer~~ (A-S3, the message of about 19:32); ~~its line that the build of Thu 20:00 is made~~ (came at 20:01: d9b1d79, amendment 49); its word on 51.5, item 6 (the answered model and the response id in `llm_calls.jsonl`; the cost is in its own section), before which nothing is built for it;
   - ~~from A-S3: its verdict on 6c86dca, by Fri 09:00~~: it came at about 19:48, NO BLOCKER (e960cee). The push waits only for green pytest, after the line on the build of Thu 20:00.
 - **State of the folders.** `C:\work\wt_b-s2_runs` is detached at b8e6c0f, the gate build (moved at 19:03:34 from c75d50c), and clean. There are 19 live model calls, the last at 19:04:37 (NG1 (c)). This folder holds A3's format 2 uncommitted (three files, equal to 6c86dca on the local branch `sprint/b-s2-a3-format2-held`).
 - **At the next start:** `git fetch`; read every amendment after 48 and this block; read the clock with a command before writing a time. `git status` must show only the three files of A3's format 2 as modified (equal to 6c86dca), or a clean folder once they are pushed. Then the first owed item that the marker allows.
@@ -1537,6 +1603,18 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's message of about 21:27 on Thu 3 Dec, and amendments 50 and 51** (`sprint/dec7` at 6e9292d, pushed at 21:26; read at about 21:28): received.
+  - **Amendment 51: gate NG1 is met** on the build of Thu 20:00, d9b1d79.
+    - Part (c) for the live calls is read from `b-s2_a1_3`, `b-s2_a2_3` and `b-s2_a3_2` (51.5, items 1 to 5): every file equals its committed list.
+    - Each `llm_calls.jsonl` holds one accepted live try with code commit b8e6c0f and the pinned model.
+    - For each agent, the SHA-256 of the schema, the system prompt and the user prompt equal Wednesday's, so the standing prompt reading covers the three calls.
+  - **51.5, item 6, asks one answer of B-S2:** what it would cost to store the model name that the server returns and the response id in `llm_calls.jsonl` as added fields. Nothing is built before the advising session's word. The answer is in section "Amendment 51, 51.5, item 6: what it would cost to store the answered model and the response id".
+  - **51.5, item 6, last point; 51.7, item 1:** two sentences of B-S2's lines are marked in the `PARTS.md` rows as B-S2's own, because the folders do not store them: that A1's file passes the four file checks, and that A3's recheck found 0 problems. What the folders store is the acceptance at call time with no error, which at b8e6c0f runs the same checks (`check_answer`). No action is asked.
+  - **51.5, item 6, remarks:**
+    - A1's choice varies from call to call: 9 of 13 kept on Wednesday, 11 tonight, 10 in A-S1's dry runs.
+    - A3 answered on Wednesday's front, not on one made by the gate build.
+  - **Amendment 50:** the early build edd73ed (Thu 20:16) holds `sprint/b-s2-agents` at 9893a89, a note commit only. 6c86dca is in no build.
+  - **The message:** 6c86dca still waits for the no-marker line; the smoke's marker stands.
 - **The advising session's line of about 20:01 on Thu 3 Dec, and amendment 49** (`sprint/dec7` at 0afa794, pushed at 20:01; read at about 20:03): received.
   - **The line (49.1, 49.2):** the build of Thu 20:00 is made: d9b1d79, nine merges with `sprint/b-s2-agents` at cc5203b, freeze check 0. The freeze on code ends.
   - **For B-S2 one condition is left:** 6c86dca is pushed after a green pytest run, which waits for the end of A-S1's smoke on machine A. The advising session says when no marker stands (49.2, item 5; 49.6, item 4). Pushed by Fri 10:00.
