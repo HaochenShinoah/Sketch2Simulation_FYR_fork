@@ -218,6 +218,18 @@ WATCH_F1_MIN = 240.0
 """F1's cold verification, counted from its start: each of its re-solves is one
 evaluation under E1's own limits, and each HYSYS start under its tight bound; this limit
 only ends a hang that neither bounds (review of the launcher, S2)."""
+SESSION_LIMITS_S: tuple[int, ...] = (300, 120, 90, 30)
+"""The session's start, open, quit and kill limits (s) that one HYSYS restart can spend:
+with eval_timeout_s and its one retry they bound one evaluation's overrun of the wall
+deadline (:func:`overrun_s`)."""
+RESTART_KEYWORDS: tuple[str, ...] = (
+    "max_restarts_without_solve",
+    "restart_wait_step_s",
+    "restart_wait_max_s",
+)
+"""``HysysSession``'s keywords of the restart limit in a row and its growing wait (A-S3's
+cdeb7c2; amendment 22, 22.3, item 9): --restart-limit and --restart-wait-step-s reach the
+first two; the third keeps the session's own default."""
 WATCH_START_MARGIN_S = 120.0
 """A HYSYS start is bounded by the session's own start limit and its wait for the process
 id, plus this margin; past it the watchdog ends the launcher (a ``DispatchEx`` that never
@@ -895,6 +907,31 @@ def _held_bed_volumes(screening_sizing: Any, base: pb.PlainBase) -> dict[str, fl
         raise _Refused(EXIT_SETTINGS, f"the base folder's bed volumes: {error}") from None
 
 
+def session_restart_defaults() -> tuple[bool, int, float, float]:
+    """Whether this tree's ``HysysSession`` takes :data:`RESTART_KEYWORDS`, with its own
+    defaults of the restart limit in a row, the wait step and the longest wait (a tree
+    without them: 3 restarts and no wait)."""
+    try:
+        from sketch2sim.optim.hysys import HysysSession
+    except ImportError:
+        return False, 3, 0.0, 0.0
+    parameters = inspect.signature(HysysSession.__init__).parameters
+    if not all(k in parameters for k in RESTART_KEYWORDS):
+        return False, 3, 0.0, 0.0
+    limit, step, most = (parameters[k].default for k in RESTART_KEYWORDS)
+    return True, int(limit), float(step), float(most)
+
+
+def overrun_s(timeout_s: float, restart_limit: int, wait_step_s: float, wait_max_s: float) -> float:
+    """One evaluation's overrun of the wall deadline by E1's own limits (E1 checks no wall
+    deadline inside one evaluation): eval_timeout_s with one retry, then up to
+    ``restart_limit`` HYSYS restarts in a row at the session's limits
+    (:data:`SESSION_LIMITS_S`), each after the first waiting ``wait_step_s`` times
+    (n - 1), at most ``wait_max_s`` (amendment 22, 22.3, items 9 and 13)."""
+    waits = sum(min(wait_step_s * (n - 1), wait_max_s) for n in range(2, restart_limit + 1))
+    return 2.0 * timeout_s + restart_limit * sum(SESSION_LIMITS_S) + waits
+
+
 def copy_session(
     copy_path: Path,
     sha256: str,
@@ -1244,6 +1281,10 @@ def run(
     try_of_record: bool = False,
     agent_hooks: AgentHooks | None = None,
     crash_drill_after: int | None = None,
+    restart_limit: int | None = None,
+    restart_wait_step_s: float | None = None,
+    a4_max_calls: int | None = None,
+    a4_wall_cap_s: float | None = None,
     a4_hooks: A4Hooks | None = None,
     processes: Any = None,
     audit: Callable[[Path], Mapping[str, Any]] | None = None,
@@ -1318,6 +1359,10 @@ def run(
             try_of_record=try_of_record,
             agent_hooks=agent_hooks,
             crash_drill_after=crash_drill_after,
+            restart_limit=restart_limit,
+            restart_wait_step_s=restart_wait_step_s,
+            a4_max_calls=a4_max_calls,
+            a4_wall_cap_s=a4_wall_cap_s,
             a4_hooks=a4_hooks,
             processes=processes,
             audit=audit,
@@ -1427,6 +1472,52 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 "monitor.guarded_search on this tree takes no observer (A-S3's A4 "
                 "observer is not on this tree)",
             )
+    # amendment 22, 22.3, items 9 to 11: the restart limit, its wait and A4's caps reach the
+    # code only from these flags (how a run of record gets them: 22.11, item 1, with Haochen)
+    takes_restarts, restart_n, restart_step_s, restart_most_s = session_restart_defaults()
+    session_options: dict[str, Any] = {}
+    for flag, keyword, value, rule in (
+        ("--restart-limit", RESTART_KEYWORDS[0], a["restart_limit"], "a whole number of at least 1"),
+        ("--restart-wait-step-s", RESTART_KEYWORDS[1], a["restart_wait_step_s"], "a number of seconds of at least 0"),
+    ):
+        if value is None:
+            continue
+        whole = isinstance(value, int) and not isinstance(value, bool)
+        good = (
+            whole and value >= 1
+            if keyword == RESTART_KEYWORDS[0]
+            else (whole or isinstance(value, float)) and math.isfinite(value) and value >= 0
+        )
+        if not good:
+            raise _Refused(EXIT_SETTINGS, f"{flag} is {rule}, not {value!r}")
+        if not takes_restarts:
+            raise _Refused(
+                EXIT_SETTINGS,
+                f"{flag}: the HYSYS session on this tree takes no {keyword} (A-S3's cdeb7c2)",
+            )
+        session_options[keyword] = value
+    restart_n = session_options.get(RESTART_KEYWORDS[0], restart_n)
+    restart_step_s = float(session_options.get(RESTART_KEYWORDS[1], restart_step_s))
+    a4_caps = {
+        key: value
+        for key, value in (("max_calls", a["a4_max_calls"]), ("a4_wall_cap_s", a["a4_wall_cap_s"]))
+        if value is not None
+    }
+    a4_settings = None
+    if a4_caps:
+        if a4 is None:
+            raise _Refused(
+                EXIT_SETTINGS,
+                "--a4-max-calls and --a4-wall-cap-s are A4's caps: they need A4's observer "
+                "(--agents on or --crash-drill-after)",
+            )
+        settings_type = getattr(monitor, "A4Settings", None)
+        if settings_type is None:
+            raise _Refused(EXIT_SETTINGS, "A4's caps: monitor on this tree has no A4Settings (A-S3's)")
+        try:
+            a4_settings = settings_type(**a4_caps)
+        except (TypeError, ValueError) as error:
+            raise _Refused(EXIT_SETTINGS, f"A4's caps: {error}") from None
     fork = a["fork"] or fork_root()
     marker = a["marker"] or default_marker(fork)
     held = LightGate(marker, (), stream="", command="", deadline="").foreign_markers()
@@ -1651,6 +1742,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "agent_outcomes": state.get("agents"),
             "a4_observer": a4 is not None,
             "crash_drill": drill_plan,
+            # amendment 22, 22.3, items 9 to 11: as given (None: the code's own default)
+            "restart_limit": a["restart_limit"],
+            "restart_wait_step_s": a["restart_wait_step_s"],
+            "a4_max_calls": a["a4_max_calls"],
+            "a4_wall_cap_s": a["a4_wall_cap_s"],
             "command": a["command"],
             "marker": str(marker),
         }
@@ -1762,10 +1858,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=deadline_min)
     ).isoformat(timespec="seconds")
     timeout_s = float(settings["optimizer"]["eval_timeout_s"]["value"])
-    # E1 checks no wall deadline inside one evaluation: its own limits bound the overrun
-    # (eval_timeout_s with one retry, then up to three restarts at the session's start,
-    # open, quit and kill limits of 300, 120, 90 and 30 s)
-    overrun_min = (2.0 * timeout_s + 3 * (300 + 120 + 90 + 30)) / 60.0
+    # E1 checks no wall deadline inside one evaluation: its own limits bound the overrun,
+    # with the restart limit and the wait that this run's session takes (amendment 22)
+    overrun_min = overrun_s(timeout_s, restart_n, restart_step_s, restart_most_s) / 60.0
 
     # the engine's named gaps refuse before any HYSYS start (the engine's own check)
     missing = engine.missing_by_objective
@@ -1830,7 +1925,12 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
 
     make_session = a["make_session"] or (
         lambda path: copy_session(
-            path, base.base_sha256, work / "session_log.jsonl", on_pid=note_pid, watchdog=watch
+            path,
+            base.base_sha256,
+            work / "session_log.jsonl",
+            on_pid=note_pid,
+            watchdog=watch,
+            **session_options,
         )
     )
     views: dict[int, Mapping[str, Any]] = {}
@@ -1992,6 +2092,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             stop_on_fallback=bool(a["try_of_record"]),
             variables=parsed,
             solve_budget=opts.solve_budget,
+            **({"settings": a4_settings} if a4_settings is not None else {}),
         )
         return {"observer": observer}
 
@@ -2393,6 +2494,26 @@ def main(
         "never a test; "
         "also with --agents off: the crash-only smoke)",
     )
+    parser.add_argument(
+        "--restart-limit",
+        type=int,
+        metavar="N",
+        help="HYSYS restarts in a row before the session stops (the session's own default "
+        "when absent; amendment 22, 22.3, item 9)",
+    )
+    parser.add_argument(
+        "--restart-wait-step-s",
+        type=float,
+        metavar="S",
+        help="the wait before each restart after the first in a row: S times (n - 1) s, "
+        "at most the session's longest wait",
+    )
+    parser.add_argument(
+        "--a4-max-calls", type=int, metavar="N", help="A4's calls per run (with A4's observer)"
+    )
+    parser.add_argument(
+        "--a4-wall-cap-s", type=float, metavar="S", help="A4's time per run, s (with A4's observer)"
+    )
     args = parser.parse_args(argv)
     optimizer: dict[str, str] = {}
     for item in args.optimizer or ():
@@ -2434,6 +2555,10 @@ def main(
         live_llm=args.live_llm,
         try_of_record=args.try_of_record,
         crash_drill_after=args.crash_drill_after,
+        restart_limit=args.restart_limit,
+        restart_wait_step_s=args.restart_wait_step_s,
+        a4_max_calls=args.a4_max_calls,
+        a4_wall_cap_s=args.a4_wall_cap_s,
         command=" ".join([prog, *(argv or sys.argv[1:])]),
     )
 
