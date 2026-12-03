@@ -3,12 +3,24 @@
 from __future__ import annotations
 
 import copy
+import inspect
 import json
 import re
+from pathlib import Path
 
 import pytest
 
 from sketch2sim.optim.hysys import com_facts as cf
+
+FACTS = (
+    Path(__file__).resolve().parents[2]
+    / "docs"
+    / "optimization"
+    / "HYSYS_COM_OPTIMIZATION_FACTS.md"
+)
+"""The facts file, named by the test: the module that the chain imports for its registry
+names no path of it (P-S1's count, amendment 28, 28.2), and its command takes it as
+``--facts``."""
 
 
 def entry(**overrides):
@@ -717,8 +729,27 @@ def test_the_registry_holds_the_facts_the_plan_rests_on(shipped):
     assert "hold" in held.condition
 
 
+# The module that the chain imports for its registry names no path of the facts file, a
+# bench file (STRUCTURE.md section 10; P-S1's count of night build 4: B-S1's hit at
+# com_facts.py:33; amendment 28, 28.2): who renders into the file or checks it names it.
+def test_the_registry_module_names_no_path_of_the_facts_file():
+    assert not hasattr(cf, "FACTS_PATH")
+    path = inspect.signature(cf.write_into_facts_file).parameters["path"]
+    assert path.default is inspect.Parameter.empty
+
+
+# render and render --check need --facts PATH; without it, argparse's usage error
+# (exit 2)
+@pytest.mark.parametrize("argv", [["render"], ["render", "--check"]])
+def test_render_without_facts_is_a_usage_error(argv, capsys):
+    with pytest.raises(SystemExit) as stop:
+        cf.main(argv)
+    assert stop.value.code == 2
+    assert "--facts" in capsys.readouterr().err
+
+
 def test_the_facts_file_holds_the_rendered_registry(shipped):
-    text = cf.FACTS_PATH.read_text(encoding="utf-8")
+    text = FACTS.read_text(encoding="utf-8")
     assert cf.rendered_block(text) == cf.render_markdown(shipped)
 
 
@@ -727,8 +758,8 @@ def test_the_facts_file_holds_the_rendered_registry(shipped):
 # writes nothing; render restores the copy byte for byte; both then agree it is current.
 @pytest.mark.parametrize("eol", [b"\n", b"\r\n"])
 def test_render_and_render_check_on_a_copy_of_the_facts_file(tmp_path, capsys, eol):
-    original = cf.FACTS_PATH.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", eol)
-    facts = tmp_path / cf.FACTS_PATH.name
+    original = FACTS.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", eol)
+    facts = tmp_path / FACTS.name
     facts.write_bytes(original)
     render = ["render", "--facts", str(facts)]
 

@@ -11,8 +11,10 @@ no probe has verified is found before HYSYS runs; the validator is not built yet
 no module of the layer imports this one so far. The facts file holds a section
 rendered from it (:func:`render_markdown`) between the markers :data:`BEGIN` and
 :data:`END`, which must already be there: ``python -m sketch2sim.optim.hysys.com_facts
-render`` rewrites the section, ``render --check`` reports whether it is current, and a
-test checks that the two agree.
+render --facts PATH`` rewrites the section of the facts file ``PATH``, ``render --facts
+PATH --check`` reports whether it is current, and a test checks that the two agree. The
+module names no path of the facts file, a bench file (``STRUCTURE.md`` section 10;
+P-S1's count, amendment 28, 28.2): the command's caller names it.
 
 The registry records what the probes did on HYSYS V11 (build 110395) on this laptop; a
 member verified there is not thereby verified on another version.
@@ -29,12 +31,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REGISTRY_PATH = Path(__file__).with_name("hysys_com_facts.json")
-FACTS_PATH = (
-    Path(__file__).resolve().parents[3]
-    / "docs"
-    / "optimization"
-    / "HYSYS_COM_OPTIMIZATION_FACTS.md"
-)
 STATUSES = ("verified", "negative", "tlb")
 ACCESSES = ("get", "put", "call")
 BEGIN = "<!-- BEGIN generated from sketch2sim/optim/hysys/hysys_com_facts.json; do not edit by hand -->"
@@ -261,7 +257,7 @@ def rendered_block(text: str) -> str | None:
     return text[start : end + len(END)]
 
 
-def write_into_facts_file(registry: Registry, path: str | Path = FACTS_PATH) -> bool:
+def write_into_facts_file(registry: Registry, path: str | Path) -> bool:
     """Replace the generated block of the facts file by a fresh rendering, keeping the
     file's line ends; returns whether the file changed. The block must exist."""
     raw = Path(path).read_bytes().decode("utf-8")
@@ -282,7 +278,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m sketch2sim.optim.hysys.com_facts")
     sub = parser.add_subparsers(dest="command", required=True)
     render = sub.add_parser("render", help="write the registry into the facts file")
-    render.add_argument("--facts", default=str(FACTS_PATH))
+    render.add_argument(
+        "--facts",
+        required=True,
+        help="the facts file whose generated block is written or checked",
+    )
     render.add_argument(
         "--check", action="store_true", help="only report whether it is current"
     )
