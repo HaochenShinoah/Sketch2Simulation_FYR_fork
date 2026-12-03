@@ -102,6 +102,7 @@ __all__ = [
     "LightGate",
     "TooManyUnsized",
     "baseline_search",
+    "command_parser",
     "design_points",
     "engine_view",
     "main",
@@ -1660,7 +1661,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     if held:  # before C0 writes anything into the run folder
         raise _Refused(EXIT_ERROR, f"light gate: {', '.join(held)}: another run holds HYSYS")
 
-    # 1. the plain base and the run folder's name
+    # 1. the plain base
     try:
         base = pb.check_folder(a["base"])
         image = base.check_image(fork)
@@ -1673,10 +1674,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "plain base is of kind test)",
         )
     run_folder: Path = a["run_folder"]
-    try:
-        pb.check_run_name(run_folder.name, "the run folder's name")
-    except pb.PlainBaseError as error:
-        raise _Refused(EXIT_RUN_FOLDER, str(error)) from None
 
     # the settings workbook and the launcher's overrides, read and checked before A1 (so
     # that a refused workbook or drill row costs no model call) and before C0 writes
@@ -2590,17 +2587,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
 # -- the command line ----------------------------------------------------------------------
 
 
-def main(
-    argv: Sequence[str] | None = None,
-    *,
-    make_engine: Callable[[Mapping[str, Any], Any, pb.PlainBase], Any] | None = None,
-    prog: str = "python -m sketch2sim.optim.run_search",
-) -> int:
-    """The command line. ``make_engine``: the engine of a bench module that runs the
-    launcher with an engine of its own (the bench launcher, :data:`BENCH_MODULE`; the run's
-    costing is then recorded as ``injected``); None: the chain's screening engine.
-    ``prog``: the command as it was started, recorded in the run manifest (a bench
-    module names itself, so that its command runs again as it ran)."""
+def command_parser(prog: str = "python -m sketch2sim.optim.run_search") -> argparse.ArgumentParser:
+    """The launcher's command line as :func:`main` reads it (``prog`` as in :func:`main`). A
+    bench module reads its command with it before it calls :func:`main` (the bench
+    launcher, :data:`BENCH_MODULE`, for the names it refuses)."""
     parser = argparse.ArgumentParser(
         prog=prog,
         description="Run one search from a plain base folder (sprint brief A-S1).",
@@ -2685,7 +2675,21 @@ def main(
     parser.add_argument(
         "--a4-wall-cap-s", type=float, metavar="S", help="A4's time per run, s (with A4's observer)"
     )
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    make_engine: Callable[[Mapping[str, Any], Any, pb.PlainBase], Any] | None = None,
+    prog: str = "python -m sketch2sim.optim.run_search",
+) -> int:
+    """The command line. ``make_engine``: the engine of a bench module that runs the
+    launcher with an engine of its own (the bench launcher, :data:`BENCH_MODULE`; the run's
+    costing is then recorded as ``injected``); None: the chain's screening engine.
+    ``prog``: the command as it was started, recorded in the run manifest (a bench
+    module names itself, so that its command runs again as it ran)."""
+    args = command_parser(prog).parse_args(argv)
     optimizer: dict[str, str] = {}
     for item in args.optimizer or ():
         key, sep, value = item.partition("=")

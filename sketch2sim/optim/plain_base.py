@@ -12,9 +12,9 @@ every stream once pushed). One folder, never edited after writing:
 :func:`write_plain_base` writes one (the spec loop of stream B-S1 calls it; the bench
 exporter of D1 folders calls it); :func:`check_folder` reads one back and refuses it on any
 problem (a changed hash, a missing or unknown key, a gate status other than ``ok``, a
-search and a reporting settings set that name different members, the full-study run
-name ...). :meth:`PlainBase.lookup_plan` gives the two fields that
-``base_lookup.case_lookup`` reads (``lookup_names`` and ``column``).
+search and a reporting settings set that name different members ...).
+:meth:`PlainBase.lookup_plan` gives the two fields that ``base_lookup.case_lookup`` reads
+(``lookup_names`` and ``column``).
 
 The exporter of accepted D1 folders (bench) is ``plain_base_bench.export_from_d1``.
 
@@ -50,7 +50,6 @@ __all__ = [
     "BASE_FILE",
     "FILES",
     "FORMAT",
-    "FULL_STUDY_NAME",
     "INDEX",
     "Bed",
     "LookupPlan",
@@ -58,7 +57,6 @@ __all__ = [
     "PlainBaseError",
     "check_folder",
     "export_chain",
-    "check_run_name",
     "code_identity",
     "repo_root",
     "sha256_file",
@@ -200,10 +198,6 @@ BED_OPTIONAL_KEYS: tuple[str, ...] = ("volume_m3",)
 """``volume_m3``: the bed volume as the chain's reaction step wrote and read it back
 (STRUCTURE.md, 4.6 and 4.8, change 4); the cost estimate reads it."""
 
-FULL_STUDY_NAME = "cs4_full_study"
-"""The run name that switches the metrics engine to the full-study engine
-(``metrics_engine.full_study_selected``): no plain base and no launcher run uses it."""
-
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _HEX40 = re.compile(r"[0-9a-f]{40}")
 _CHUNK = 1 << 20
@@ -271,16 +265,6 @@ def code_identity(root: str | os.PathLike[str] | None = None) -> tuple[str, bool
     if not _HEX40.fullmatch(commit):
         return "unknown", True
     return commit, bool(status.strip())
-
-
-def check_run_name(name: str, what: str = "the run name") -> str:
-    """Refuse :data:`FULL_STUDY_NAME`: that name switches E2 to the full-study engine."""
-    if name == FULL_STUDY_NAME:
-        raise PlainBaseError(
-            f"{what} is {FULL_STUDY_NAME!r}, which switches the metrics engine to the "
-            "full-study engine (metrics_engine.full_study_selected): choose another name"
-        )
-    return name
 
 
 def _dump(data: Any) -> bytes:
@@ -998,8 +982,6 @@ def check_folder(path: str | os.PathLike[str]) -> PlainBase:
     if not folder.is_dir():
         raise PlainBaseError(f"{folder} is not a folder")
     problems: list[str] = []
-    if folder.name == FULL_STUDY_NAME:
-        problems.append(f"the folder is named {FULL_STUDY_NAME!r}")
     index_path = folder / INDEX
     if not index_path.is_file():
         raise PlainBaseError(f"{folder} holds no {INDEX}")
@@ -1013,8 +995,6 @@ def check_folder(path: str | os.PathLike[str]) -> PlainBase:
         problems.append(f"{INDEX}: format is {index['format']!r}, not {FORMAT!r}")
     if not _text(index["case_name"]):
         problems.append(f"{INDEX}: case_name is not blank")
-    elif index["case_name"] == FULL_STUDY_NAME:
-        problems.append(f"{INDEX}: case_name is {FULL_STUDY_NAME!r}")
     if index["kind"] not in KINDS:
         problems.append(f"{INDEX}: kind is one of {', '.join(KINDS)}")
     producer = index["producer"]
@@ -1129,8 +1109,6 @@ def check_folder(path: str | os.PathLike[str]) -> PlainBase:
             f"{INDEX}: gate_status is {index['gate_status']!r}, but gate_record.json's "
             f"status is {record.get('status')!r}"
         )
-    if files["d0_record"].get("run_name") == FULL_STUDY_NAME:
-        problems.append(f"d0_record.json: run_name is {FULL_STUDY_NAME!r}")
     manifest = files["manifest"]
     own = manifest.get("manifest_sha256")
     if own != index["manifest_sha256"]:
@@ -1233,7 +1211,6 @@ def write_plain_base(
     dest = Path(dest)
     if dest.exists():
         raise PlainBaseError(f"{dest} exists: a plain base folder is never rewritten")
-    check_run_name(dest.name, "the folder name")
     if not isinstance(producer, Mapping):
         raise PlainBaseError("producer is a mapping {stage, run_id, code_commit}")
     stage = producer.get("stage")
