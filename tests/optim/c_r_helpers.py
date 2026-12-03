@@ -248,6 +248,9 @@ def child(name: str, plan_path: Path, argv: list[str]) -> int:
     if step.get("stderr"):
         sys.stderr.write(step["stderr"])
         sys.stderr.flush()
+    if step.get("stdout"):
+        sys.stdout.write(step["stdout"])
+        sys.stdout.flush()
     return code
 
 
