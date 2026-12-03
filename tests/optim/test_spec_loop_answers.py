@@ -297,6 +297,65 @@ def test_a_count_or_a_condenser_type_given_as_an_entry():
     assert _codes(sheet).count("value") == 2
 
 
+# -- amendment 23, point 10: the basis of a given stage count or feed stage ---------------
+
+
+def _count(id_, quantity, value, **extra):
+    entry = {
+        "id": id_,
+        "quantity": quantity,
+        "location": {"kind": "column", "label": "COL-1"},
+        "value": value,
+        "unit": "",
+        "source": "answer",
+        "source_ref": "x",
+    }
+    entry.update(extra)
+    return entry
+
+
+@pytest.mark.parametrize("basis", ["trays", "theoretical"])
+def test_a_stage_count_or_a_feed_stage_may_carry_its_stage_basis(basis):
+    """Amendment 23, point 10 (``ANSWERS_FORMAT.md``, the answer entry and check 6): an
+    entry of quantity ``stage_count`` or ``feed_stage`` may carry ``stage_basis``,
+    ``"trays"`` or ``"theoretical"``; an entry without the key passes as before (read as
+    trays), wherever the sheet holds it."""
+    sheet = _sheet(_source())
+    col = sheet["columns"][0]
+    col["stages"] = _count("a10", "stage_count", 20)
+    col["feed_stage"] = _count("a11", "feed_stage", 10)
+    assert fmt.check_answers(sheet) == []  # control: without the key, as before
+    col["stages"]["stage_basis"] = basis
+    col["feed_stage"]["stage_basis"] = basis
+    sheet["values"].append(_count("a12", "stage_count", 20, stage_basis=basis))
+    sheet["answers_to_questions"] = [
+        {"id": "q1", "answer": _count("a13", "feed_stage", 9, stage_basis=basis)}
+    ]
+    assert fmt.check_answers(sheet) == []
+
+
+@pytest.mark.parametrize("value", ["stages", "Trays", "", None, 1])
+def test_any_other_stage_basis_fails_check_6_with_a_named_error(tmp_path, value):
+    sheet = _sheet(_source())
+    sheet["columns"][0]["feed_stage"] = _count("a11", "feed_stage", 10)
+    sheet["columns"][0]["stages"] = _count("a10", "stage_count", 20, stage_basis=value)
+    assert _codes(sheet) == ["basis"]
+    path = tmp_path / "answers.json"
+    path.write_text(json.dumps(sheet), encoding="utf-8")
+    with pytest.raises(fmt.BadBasis, match="stage_basis"):
+        fmt.load_answers(path)
+
+
+def test_a_stage_basis_on_an_entry_of_another_quantity_is_refused_as_a_basis():
+    """B-S1's reading, as for ``basis`` and ``pressure_basis``: the page's table gives the
+    key to an entry of quantity ``stage_count`` or ``feed_stage`` only, and its checks
+    add none for another quantity (amendment 23, 23.7, item 5), so such an entry is
+    refused as before, now with the basis's named error."""
+    sheet = _sheet(_source())
+    sheet["values"][0]["stage_basis"] = "trays"
+    assert _codes(sheet) == ["basis"]
+
+
 def test_repeated_ids_and_unknown_keys_are_refused():
     sheet = _sheet(_source())
     sheet["values"][1]["id"] = "a05"

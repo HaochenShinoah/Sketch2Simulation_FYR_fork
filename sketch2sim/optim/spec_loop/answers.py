@@ -13,6 +13,11 @@ refuses a sheet that breaks the format with a named error:
 - :class:`BadBasis`, :class:`BadLocation`, :class:`BadValue`,
   :class:`BadDefaultRow`, and :class:`AnswerFormatError` for the rest.
 
+An entry of quantity ``stage_count`` or ``feed_stage`` may carry ``stage_basis``,
+``"trays"`` or ``"theoretical"``; without it the count is read as trays, as before; any
+other value, or the key on an entry of another quantity, is a :class:`BadBasis`
+(amendment 23, point 10; the page's check 6).
+
 :func:`check_against_source` makes checks 1 to 6 of the page against the
 machine-readable source sheet. The chain command makes the same checks before
 a run (``answer_check.txt``); this copy lets a development case's sheet be
@@ -65,6 +70,8 @@ UNITS: Mapping[str, tuple[str, ...]] = {
 }
 BASES = ("mole", "mass")
 PRESSURE_BASES = ("absolute", "gauge")
+STAGE_BASES = ("trays", "theoretical")  # amendment 23, point 10; none: trays
+STAGE_QUANTITIES = ("stage_count", "feed_stage")
 SOURCES = ("drawing", "answer", "DEFAULT")
 PLACE_KINDS = ("stream", "unit", "column", "case")
 ROLES = ("feed", "product", "internal")
@@ -82,6 +89,7 @@ _ENTRY_KEYS = {
     "unit",
     "basis",
     "pressure_basis",
+    "stage_basis",
     "source",
     "source_ref",
     "rule",
@@ -305,6 +313,20 @@ def check_entry(entry: Any, what: str) -> list[tuple[str, str]]:
             )
     elif "pressure_basis" in entry:
         problems.append(("basis", f"{what}: pressure_basis is only for a pressure"))
+    # amendment 23, point 10: the basis of a given count (none: trays, as before)
+    if quantity in STAGE_QUANTITIES:
+        if "stage_basis" in entry and entry["stage_basis"] not in STAGE_BASES:
+            problems.append(
+                (
+                    "basis",
+                    f"{what}: stage_basis is one of {STAGE_BASES},"
+                    f" not {entry['stage_basis']!r}",
+                )
+            )
+    elif "stage_basis" in entry:
+        problems.append(
+            ("basis", f"{what}: stage_basis is only for a stage_count or a feed_stage")
+        )
     source = entry.get("source")
     if source is None:
         problems.append(("source", f"{what}: the entry has no source"))
