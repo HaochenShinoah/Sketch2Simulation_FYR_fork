@@ -85,6 +85,8 @@ No file that a stage reads holds these classes. The one exception is an assisted
 | F10 | any other solved result: a stream-table line that is not a feed's; an equipment table; an input or a result of the book's own simulation; a temperature or pressure of an internal stream or a unit taken from a table; a per-pass conversion of a kinetic reaction | solved result |
 | F11 | free text: the workbook's `notes` row stays blank | free text cannot be checked by class |
 
+Where a file that a stage reads does give a column's stage count or feed stage (for example an assisted answer of section 6), its answer entry may state its basis with the key `stage_basis`, `"trays"` or `"theoretical"`; without the key the count is read as trays, as before, so the cs4 sheets do not change (`ANSWERS_FORMAT.md`, the answer entry; Haochen's word of 3 December, about 00:01, point 10; amendment 23).
+
 In `source.json`, a printed value of F1 to F10 may appear only with class `"comparison only"`. Then `prompt_audit.txt` can find it in a logged prompt. It is never classed `"specification"`.
 
 A format change is needed for F1. Today `ANSWERS_FORMAT.md` asks for a package entry, and both checkers refuse `"not given"` there: `check_answers` in `sketch2sim/optim/spec_loop/answers.py` (branch `sprint/b-s1-spec-loop`) and `answer_problems` in `tools/sprint/run_case.py` (branch `sprint/c-r-rehearsal`). The change: `property_package` may be the literal `"not given"`, as a column's `stages` already may. Owners: `ANSWERS_FORMAT.md`, the advising session; `answers.py`, B-S1; `run_case.py`, C-R. It lands before the tag `test-freeze`. Until it lands, the format check of a general sheet reports this one problem, and the audit lists it as "expected: format change pending".
