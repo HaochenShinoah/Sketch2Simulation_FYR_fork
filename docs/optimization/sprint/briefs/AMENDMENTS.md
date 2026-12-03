@@ -4863,3 +4863,66 @@ Written by the advising session on machine A. Sources: Haochen's messages of abo
 ### 52.9 Pages changed
 
 `PARTS.md`, section 5: the row of the build of Thu 21:28. `TIMELINE.md` keeps its text: section 1 (whole cs4 not before Fri 20:00) and section 5, item 7 (Oracle 3's next run from the build of Fri 12:00), are set aside by Haochen's words for the runs of 52.4 and 52.5, and 52.2, item 1, says how its other dates are read from now on.
+
+## 53. Thursday 3 December, 21:57: A BUILD WITH B-S1'S FIX of the column step's help (1552ec5, Thu 21:49); which run takes which build tonight: the rehearsals and the runs of 52.5 stay on 0e9d433, and the try of 52.4, still held, would take 1552ec5; gate NG2 is being read early and both parts read as met so far (the reading follows in an amendment of its own); R-S1's and A-S3's answers to amendment 51 are in; TWELVE CORRECTIONS OF AMENDMENT 52 from two checkers (no sentence of 52 starts a run against the rules): nothing open-book runs tonight; the held try's `--fork-from` takes the `fork` subfolder; C-R does not wait for 22:30 and builds way (a) only while its checkout is on its branch; no answer of Haochen's on the green build yet, so no try starts
+
+Written by the advising session on machine A. Sources: the build's own output; `git diff --name-only 0e9d433 1552ec5`; the diff of 35288a7; B-S1's note at aa175c5 (its section "NG2 (b): the line offered from tonight's rerun" and its line of 21:40 under "Open requests"); R-S1's note at ff2e101 and A-S3's at 564d8e3; `SUITES_C.md` at 2751ef5; my script's read of the files of NG2 at 21:31 and two reader agents on the same files; two checker agents on the published amendment 52. `RULES.md` wins over this amendment.
+
+### 53.1 The build 1552ec5 (Thu 21:49)
+
+1. B-S1 pushed 35288a7 at 21:40:04 and named it "for the next build" (its note at aa175c5). By 52.2, item 4, I made the build at once: committed at 21:49:10; `sprint/int-gen-1` stands at 1552ec5 since 21:49:22.
+2. Eight merges, no conflict: `sprint/dec7` 6e5fbd1 (amendment 52), `sprint/a-s1-launcher` cea5a73, `sprint/a-s2-screening-capex` c3147ec, `sprint/a-s3-correction` 564d8e3, `sprint/b-s2-agents` 7923673, `sprint/c-r-rehearsal` 36a3120 and `sprint/r-s1-steps` ff2e101 (notes only), and `sprint/b-s1-spec-loop` aa175c5 (it holds 35288a7). Already in: `sprint/p-s1-paper-tools` 5f9d89f, `sprint/custodian-cs4-sheet` a77cb76. Not in: `sprint/c-prompt-reading` ade88f0.
+3. Checks, with no import of the project: 478 Python files compile in memory; no conflict marker; 12 files differ from 0e9d433, 2 of them under `sketch2sim`, `tools` or `tests`: `sketch2sim/optim/spec_loop/column_step.py` and `tests/optim/test_spec_loop_column_step.py`, both B-S1's 35288a7. No watched file differs, and no instruction file differs.
+4. The suite runner takes 1552ec5 after its round on 0e9d433 (the short wait holds, 52.2, item 4). Its entry on 0e9d433 is expected at about 22:20 and its entry on 1552ec5 at about 23:05.
+
+### 53.2 Which run takes which build tonight
+
+1. Nothing changes for the runs that are released. B-S1's rehearsal (52.3), C-R's rehearsal (48.3) and C-R's two runs of 52.5 take 0e9d433, each once machine C's entry on 0e9d433 shows no new failure (52.6, item 5), although `sprint/int-gen-1` has moved since. None of them waits for 1552ec5: B-S1 does not wait with its rehearsal for a build that holds 35288a7, whatever its note of 21:40 says. The fix of 53.3 closes a case that the step's own check already catches at the cost of one try. A later build is taken for a run only when an amendment names it for that run.
+2. The try of 52.4 is still held (53.7). If Haochen releases it, its build is 1552ec5, once machine C's entry on 1552ec5 shows no new failure against its entry on 0e9d433, or a later build that I name. It is not 0e9d433: the long order calls the column step in more parts, and each such call shows the builder the key that 35288a7 now takes back.
+3. So B-S1 prepares the try's lines of 52.4, item 4, for 1552ec5, with no HYSYS.
+4. 52.6, item 6, stands with one addition: if the entry on 0e9d433 shows a new failure, 1552ec5 is already the next build, and the rehearsals take it once its entry shows none.
+
+### 53.3 Round 3's refused try in the rerun: the cause, and the fix 35288a7
+
+1. The cause, as B-S1 found it after 51.9, item 2 (its note, section "NG2 (b): the line offered from tonight's rerun"). The step's help `column_step.flat_help`, which the builder's prompt shows as `step_params`, gives the column's name under a key `column`, beside the parameters. In round 3 the builder passed that key back. `check_params` refused it as an unknown parameter before any HYSYS call, and the same call's second try, without the key, was accepted.
+2. One of my two reader agents for NG2 found the same cause on its own in the code of b8e6c0f, and found `flat_help` unchanged at 0e9d433. Three such tries in one call would have ended the call without an accepted answer, and the run would have gone on with the fixed menu.
+3. The fix, read in the diff of 35288a7: `check_params` now takes a key `column` whose value is the step's own column and does not use it; a `column` that names another column is a problem with its own sentence; every other unknown key is refused as before. `flat_help` and the instruction files are unchanged, so the builder's prompt is the same text. B-S1's note: the new test failed first. Machine C's entry on 1552ec5 is its test run on the merged tree.
+4. B-S1's note calls the refused try a fault of B-S1's own code that the step's check caught. The reading of NG2 (b) will say how it weighs (53.4, item 2).
+
+### 53.4 Gate NG2 is being read early
+
+1. By 52.2, item 3: the files of both parts are complete. Part (a): R-S1's two tries of Thu 3 Dec, 09:00 and 09:02, on machine A (`runs\cs4_r-s1_p7_20261203T085958Z` and `runs\cs4_r-s1_p7_20261203T090129Z`). Part (b): B-S1's rerun of 19:06 on machine B, the run that part (a) of NG1 was read from, which B-S1 offered for NG2 (b) at 21:40.
+2. My script (21:31) and two reader agents read both parts as met. The reading is published in an amendment of its own after a checker's pass, with the lines of rows P6 and P7 of `PARTS.md`. Until then NG2 is not read, and nothing rests on this section.
+3. Part (b)'s folder is on machine B. `TIMELINE.md`, section 2, allows a reading from B-S1's five committed copies for part (a) of NG1 only (45.4, item 7). I have asked Haochen whether the same holds for part (b) of NG2. Without his word, part (b) is read when his copy of the folder is in `C:\work\from_machine_B` on machine A.
+4. R-S1: leave the two try folders and the two D0 folders they started from as they are until the reading is published (my message of about 21:44).
+
+### 53.5 Answers received to amendment 51
+
+1. R-S1, on 51.3, item 7 (its note, the RESUME block of 21:29, at d2d07d3). `basis_change.reaction_sets` of `d0_record.json` lists the reaction sets that were attached to the case's fluid package before the package switch. It is a guard: an attached set makes D0 take the error exit, so every D0 record that goes on holds an empty list. Stage `d0` only checks and hashes the reactions file; the reaction step builds the set in stage `loop`. I read the docstring of `BasisChange` and `_reaction_sets` in `completion_exec.py` of the build: they say the same. The item is closed.
+2. A-S3, on 51.4, items 4 and 7 (its note at 564d8e3; a note only, no run), as A-S3 reports it: the starter PIDs in its note were those that PowerShell's `Start-Process` returned, which belong to the venv's `python.exe`; that process starts the interpreter as its child, and the records hold the child's PID. The note's six PIDs now equal the records. From now on every `--check` output goes into a file beside the console's record, with its SHA-256 in the list. Received; I have not held the six PIDs against the records myself.
+
+### 53.6 Corrections of amendment 52
+
+Two checker agents read the published amendment 52: one against `RULES.md`, `TIMELINE.md` and the amendments it cites; one as B-S1 and as C-R read it, against their notes and the code of 0e9d433. Neither found a sentence that starts a run against `RULES.md`. The flags, the paths, the times, and the facts on the build and on the suite entry are right. Their points, each ruled as written here:
+
+1. 52.2, item 1, gains an exception. A date of `TIMELINE.md` stays a limit where `RULES.md` sets the same date: an open-book run on Oracle 3 waits for Fri 4 Dec, 12:00 (rule 23), and fallback A for Sat 5 Dec, 20:00 (`RULES.md`, section 1).
+2. Machine C tonight: no HYSYS run starts beyond the rehearsal of 48.3 with its one evaluation and the two runs of 52.5. Oracle 3's open-book run (C-R's note, "Then", step 3) and any other run that 52.2, item 1, could bring forward wait for my word in an amendment.
+3. 52.4, item 4, the try's lines (the try is still held). `--fork-from` takes the `fork` subfolder of the checked copy of F62-1, the folder that holds `fork_input.json`; the chain refuses the copy's top folder at its start. The line also carries `--remark "a published design exists"`, as task 11 of B-S1's brief has it; `--free-rounds on`, as B-S1's line for the section has it, because the try measures a run with free rounds; and B-S1's own `--run-folder`, `--marker`, `--account` and `--deadline-min`.
+4. 52.4, item 5, second bullet, reads: the cap of 40 calls stays as a safety net (`RULES.md`, section 9; 31.5, item 2). A stop at the 40th call is a finding of the try. It is not a fault of the try's code and not a planned end (rule 24). Whether the cap rises stays Haochen's open choice (31.5, item 3).
+5. 52.4, its heading and its item 3, read together: B-S1 starts the try on the amendment that releases it, and on nothing else. That amendment comes with Haochen's answer to the question of item 3. If the smoke ends first and a full suite on machine A shows a build green by the letter of `TIMELINE.md`, section 5, point 5, the rule is met; I then tell him and release the try in an amendment.
+6. 52.4, item 2, reads in two places: no row of `PARTS.md`, section 5, reads green, and the row of every full build reads "Not green"; and: A-S1's guards, in the builds since edd73ed, are the fix that 38.2 ruled, but that the test of `tests/optim/test_pareto_run.py` now passes is not shown: no full suite has run on machine A since they came in, and machine C fails every test of that file for the length of its paths.
+7. 52.5, item 2, "from the same build" reads: from 0e9d433, or from a later build that an amendment names for these runs; never from b8e6c0f. If C-R's rehearsal took b8e6c0f (52.6, item 6), the runs of 52.5 wait for such a build.
+8. 52.5, item 9, reads: no start after Fri 05:00. Each run keeps the deadline that its line names; the chain takes no less than 270 minutes, and that deadline is a safety net. The checkout goes back to `sprint/c-r-rehearsal` only when no run from it is going. A run that is still going at Fri 07:00 is left to end, and C-R writes it at the top of its note.
+9. 52.5, item 11: the rehearsal's time of 23:00 is in 48.9, item 1, which also gave Haochen until 22:30 to say no. His word of about 21:20 is his yes to the night's work on machine C, so C-R does not wait for 22:30: its rehearsal starts when 52.6, item 5, allows.
+10. 52.6, item 6, replaces both fallbacks of 48.3, item 3: a new failure in an entry no longer sends a rehearsal to b8e6c0f, and the time of 23:30 becomes 00:30.
+11. 52.7, item 2, reads: C-R builds its way (a) as its request 4 words it. The chain sets `S2S_LLM_TIMEOUT` for stage `search` to the longest deadline of the harness's pins, the launcher's own bound, read from the pins as for `basis` and the reviewer (22.4, item 16). A stand-in test fails first. C-R writes and commits it only while machine C's main checkout is on `sprint/c-r-rehearsal` and no run goes from it (`RULES.md`, section 6, "Running another stream's code", point 2; 48.3, item 4): before the rehearsal starts, or after the night's runs have ended. It is pushed by Fri 10:00 at the latest.
+12. Two citations. In 52.3, item 3, the light gate is `RULES.md`, section 5, and the review agent is section 9. The rule that 52.4, item 3, and 52.6, item 5, cite from the last sentence of 32.2, item 4, also stands in `RULES.md`, section 6, "Night builds while a marker stands", point (4).
+
+### 53.7 For Haochen
+
+1. The question of 52.4, item 3, on the green build is with him since about 21:47. No answer is in at the time of this amendment. NO TRY OF WHOLE CS4 STARTS.
+2. The question of 53.4, item 3: part (b) of NG2 from the five committed copies, or from his copy of the folder.
+
+### 53.8 Pages changed
+
+`PARTS.md`, section 5: the row of the build of Thu 21:49.
