@@ -1,0 +1,180 @@
+# s2s-web-block-1 general
+#
+# The general part of the web block list (amendment 22, 22.6, sentences 1 and 2; STRUCTURE.md,
+# section 9). Owned by stream C-R. It names no case, no source and no value, and it holds for
+# every case. The case part (the flag --web-block-case) adds the addresses, the identifiers and
+# the title of a case's own published source.
+#
+# Each line is one entry. A host blocks that host and every host under it. "label: NAME" blocks
+# every host that has NAME as one of its labels. An address that starts with http:// or https://
+# blocks every address that starts with it. A comment is a whole line that starts with "#".
+# The web wrapper reads this file and records its SHA-256 in each run's web/block_list.json;
+# P-S1's open-book audit checks every run's log against it.
+#
+# Kind (d), this repository, the repository it was forked from, their raw-file hosts and their
+# copies, was decided by Haochen on 3 December, about 00:01 (amendment 23, point 1).
+#
+# (a) Caches, archives, translators, readers and other proxies that serve another site's page
+#     under their own address.
+archive.org
+archive.today
+archive.ph
+archive.is
+archive.li
+archive.vn
+archive.fo
+archive.md
+ghostarchive.org
+webcitation.org
+perma.cc
+archive-it.org
+arquivo.pt
+megalodon.jp
+mementoweb.org
+webarchive.org.uk
+webarchive.nla.gov.au
+cachedview.nl
+cachedview.com
+googleusercontent.com
+bingj.com
+yandexwebcache.net
+label: webcache
+translate.goog
+translatetheweb.com
+papago.naver.com
+papago.naver.net
+r.jina.ai
+12ft.io
+outline.com
+smry.ai
+removepaywall.com
+printfriendly.com
+getpocket.com
+instapaper.com
+croxyproxy.com
+proxysite.com
+kproxy.com
+hide.me
+label: ezproxy
+label: proxy
+#
+# (b) Document-sharing and shadow-library sites that host copies of books and papers.
+scribd.com
+slideshare.net
+issuu.com
+yumpu.com
+calameo.com
+academia.edu
+researchgate.net
+studocu.com
+coursehero.com
+pdfcoffee.com
+dokumen.pub
+dokumen.tips
+documents.pub
+idoc.pub
+epdf.pub
+epdf.tips
+ebin.pub
+vdoc.pub
+silo.pub
+doku.pub
+kupdf.net
+qdoc.tips
+pdfcookie.com
+cupdf.com
+docslib.org
+pdfdrive.com
+pdfroom.com
+doc88.com
+docin.com
+book118.com
+sciarium.com
+label: docplayer
+label: vdocuments
+label: fdocuments
+label: pdfslide
+label: twirpx
+dropbox.com
+dropboxusercontent.com
+mediafire.com
+mega.nz
+core.ac.uk
+citeseerx.ist.psu.edu
+openlibrary.org
+hathitrust.org
+gutenberg.org
+library.lol
+label: libgen
+label: sci-hub
+label: scihub
+label: z-lib
+label: zlibrary
+label: booksc
+label: b-ok
+label: 1lib
+label: annas-archive
+#
+# (c) Search-result and book-search pages: the wrapper's own search is the only search.
+label: google
+label: bing
+label: yandex
+label: baidu
+duckduckgo.com
+search.yahoo.com
+search.yahoo.co.jp
+ecosia.org
+startpage.com
+search.brave.com
+qwant.com
+ask.com
+sogou.com
+search.naver.com
+search.seznam.cz
+mojeek.com
+metager.org
+metager.de
+swisscows.com
+presearch.com
+yep.com
+you.com
+perplexity.ai
+phind.com
+kagi.com
+semanticscholar.org
+base-search.net
+search.crossref.org
+lens.org
+dimensions.ai
+connectedpapers.com
+scite.ai
+elicit.com
+elicit.org
+consensus.app
+worldcat.org
+#
+# (d) This repository, the repository it was forked from (README.md names it), their raw-file
+#     hosts and their copies, so that no agent reads this project's own files through the web.
+#     The two repositories, with every address under them, and their project pages:
+https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork
+https://github.com/OptiMaL-PSE-Lab/Sketch2Simulation
+https://haochenshinoah.github.io/Sketch2Simulation_FYR_fork
+https://optimal-pse-lab.github.io/Sketch2Simulation
+#     Their raw-file hosts, whole: they serve the raw files, large files, archives and API of
+#     any GitHub repository, a fork of either under another name among them.
+githubusercontent.com
+codeload.github.com
+api.github.com
+#     Their copies: CDNs, mirrors, proxies, code browsers and archives that serve the files of a
+#     GitHub repository under their own address.
+https://cdn.jsdelivr.net/gh/
+https://cdn.statically.io/gh/
+githack.com
+github1s.com
+sourcegraph.com
+deepwiki.com
+softwareheritage.org
+ghproxy.com
+gitclone.com
+#     Not named: a fork of either repository on github.com under another owner's name, whose
+#     address is not known; its raw files, archives and API are kept out by the hosts above.

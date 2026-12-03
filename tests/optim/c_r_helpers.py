@@ -495,16 +495,19 @@ def make_plant(folder: Path, run: str) -> dict[str, Any]:
     from :class:`PlantWeb`, and one line of ``loop/<run_id>/write_log.jsonl`` that writes
     that number. Run ``"a"``: origin ``web``, ``ref`` the page's SHA-256 (the audit must
     trace it to the page). Run ``"b"``: origin ``llm``, ``ref`` a call id (the audit must
-    flag it: a number of a saved page written as the agent's own estimate)."""
+    flag it: a number of a saved page written as the agent's own estimate). The wrapper's
+    block list is made up, in its two parts (amendment 22, 22.6), beside the folder in
+    ``<folder name>_block_list/``; their paths are returned (``block_general``,
+    ``block_case``) for the open-book audit's ``--block-list``."""
     if run not in ("a", "b"):
         raise ValueError("run is 'a' or 'b'")
     from sketch2sim.optim import web_wrapper as ww
 
     folder = Path(folder)
-    block = folder.parent / f"{folder.name}_block_list.txt"
-    block.parent.mkdir(parents=True, exist_ok=True)
-    block.write_text("# made-up block list\nblocked.example\n", encoding="utf-8")
-    wrapper = ww.WebWrapper(folder, block_list=block, transport=PlantWeb())
+    parts = folder.parent / f"{folder.name}_block_list"
+    general = _text(parts / "general.txt", "# s2s-web-block-1 general\n# made up\nblocked.example\n")
+    case = _text(parts / "case.txt", "# s2s-web-block-1 case\n# made up: no published source\nnone\n")
+    wrapper = ww.WebWrapper(folder, block_general=general, block_case=case, transport=PlantWeb())
     page = wrapper.fetch(PLANT_URL, call_id="call-plant")
     _text(
         folder / "agents" / "llm_calls.jsonl",
@@ -536,7 +539,8 @@ def make_plant(folder: Path, run: str) -> dict[str, Any]:
     }
     _text(folder / "loop" / run_id / "write_log.jsonl", json.dumps(line) + "\n")
     _dump(folder / "loop" / run_id / "loop_result.json", {"solved": True, "book": "open", "free_rounds": "on", "inputs": {}})
-    return {"run_folder": folder, "run_id": run_id, "page_sha256": page.sha256, "page_file": page.page_file, "number": PLANT_NUMBER, "source": line["source"]}
+    return {"run_folder": folder, "run_id": run_id, "page_sha256": page.sha256, "page_file": page.page_file, "number": PLANT_NUMBER,
+            "source": line["source"], "block_general": general, "block_case": case}
 
 
 # made-up deadlines per try for the stand-in pin (the chain must pass on whatever the pin says)

@@ -5,8 +5,8 @@ accepted base folder (and, for a test, searches on from it).
         --workbook XLSX --answers JSON --source-sheet JSON [--reactions JSON]
         --run-folder DIR --marker MD --deadline-min N [--agents {off,on}] [--live-llm]
         [--fork-from DIR] [--remark TEXT] [--account LABEL] [--free-rounds {on,off}]
-        [--drawing-to-builder] [--web] [--stop-after STAGE | --search-only]
-        [--solve-budget N] [--morris-r N] [--backbone-evals N] [--seed N]
+        [--drawing-to-builder] [--web --web-block-case PATH]
+        [--stop-after STAGE | --search-only] [--solve-budget N] [--morris-r N] [--backbone-evals N] [--seed N]
         [--variables JSON]
 
 Stream C-R (BRIEF_C-R_chain.md, task 1; STRUCTURE.md, sections 2 and 3). Run it from the
@@ -25,7 +25,7 @@ this order:
   d0       python -m sketch2sim.optim.spec_loop ... --stage d0 [--account LABEL]
   loop     python -m sketch2sim.optim.spec_loop ... --stage loop [--account LABEL]
            [--reactions JSON] --agents {off,on} [--live-llm] [--free-rounds {on,off}]
-           [--drawing-to-builder] [--web]  (the build stage)
+           [--drawing-to-builder] [--web --web-block-case PATH]  (the build stage)
   accept   python -m sketch2sim.optim.acceptance --run-folder DIR --answers JSON --marker
            MD --deadline-min N; then, whenever accept/<run_id>/acceptance.json exists,
            python -m sketch2sim.optim.agents.reviewer --run-folder DIR [--live-llm]. The
@@ -44,7 +44,9 @@ this order:
            its budget; amendment 19, 19.4, point 3)
   audit    always and last, also after a stop: python tools/paper/audit_no_cs4.py
            --run-folder DIR, and python tools/paper/audit_open_book.py --run-folder DIR
-           when the book is open; then the chain's own prompt_audit.txt and level.json
+           when the book is open, with --block-list GENERAL --block-list CASE (the two
+           parts of the web block list that the run used) when it ran with --web; then
+           the chain's own prompt_audit.txt and level.json
 
 A development run ends after dry_run (then audit). A test runs on to search, unless
 --stop-after dry_run makes it a base-case attempt (TEST_STOP_AFTER), which ends with an
@@ -101,6 +103,16 @@ Flags:
                        development only: the open-book switches, passed to loop; either
                        one makes the book "open" (run_case_command.json, key "book");
                        --drawing-to-builder needs --agents on (the builder), as loop does
+  --web-block-case     with --web, and only with it: the case part of the web block list
+                       (amendment 22, 22.6; format s2s-web-block-1), such as the file
+                       web_block.txt of a development case's folder. Before any stage the
+                       web wrapper's own reader reads both parts in a child process of
+                       their own: the general part sketch2sim/optim/web_block_general.txt
+                       of this checkout and this case part; a part that is missing, cannot
+                       be read or is not well formed refuses the command (the reason names
+                       the part and the line, never an entry). The case part goes to loop;
+                       both parts go to the open-book audit as --block-list; both SHA-256
+                       values go into run_case_command.json (key "web_block")
   --stop-after         the last stage before audit: for a development case any stage from
                        checks to search (default dry_run); for a test only dry_run (a
                        base-case attempt; TEST_STOP_AFTER)
@@ -178,7 +190,9 @@ ANSWERS_FORMAT.md; the rule of a DEFAULT row is "defaults.csv row <id>" or
 Files written into the run folder:
   run_case_command.json    the command line, the commit, git status, the machine, the path of
                            the sketch2sim package, "book", "remark", "account", "fork_from",
-                           the page of the bench list, and under "inputs" the path and
+                           "web_block" (with --web the SHA-256 of the general and of the
+                           case part of the web block list, else null), the page of the
+                           bench list, and under "inputs" the path and
                            SHA-256 of every file a flag names (links 1, 2 and 9 of the hash
                            chain, STRUCTURE.md 3.3)
   freeze_check.txt         one line per file, "<name>: sha256 <hex>: <where found>"; the
@@ -228,7 +242,8 @@ Files written into the run folder:
 Exit codes:
   0 done: every stage up to the last one, and the audit, exited 0
   2 refused before any stage: flags, files, the bench list, --fork-from, a run folder that
-    is not new, a development command's --deadline-min below its least deadline, or with
+    is not new, a part of the web block list that is missing or not well formed, a
+    development command's --deadline-min below its least deadline, or with
     --search-only one that holds no finished base-case attempt of the same command (the
     reason is printed)
   3 a check failed (freeze_check.txt or answer_check.txt); no stage started
@@ -336,6 +351,23 @@ PIN_SCRIPT = (
 )
 """Run in a child process of its own (read_agent_pin): importing the harness loads the
 pipeline's configuration, which the chain's own process never loads."""
+WEB_BLOCK_GENERAL = Path("sketch2sim") / "optim" / "web_block_general.txt"
+"""The general part of the web block list (amendment 22, 22.6, sentence 1), in this checkout."""
+WEB_BLOCK_KINDS = ("general", "case")
+BLOCK_SCRIPT = (
+    "import json, sys\n"
+    "try:\n"
+    "    from sketch2sim.optim.web_wrapper import read_block_part\n"
+    "    parts = [read_block_part(path, kind) for kind, path in zip(('general', 'case'), sys.argv[1:3])]\n"
+    "except Exception as error:\n"
+    "    print(json.dumps({'error': type(error).__name__, 'part': getattr(error, 'part', None),\n"
+    "                      'line': getattr(error, 'line', None)}))\n"
+    "    sys.exit(1)\n"
+    "print(json.dumps({'parts': {part.kind: part.sha256 for part in parts}}))\n"
+)
+"""Run in a child process of its own (read_block_parts): the web wrapper's own reader of the
+two parts of the web block list, which the chain does not import."""
+SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 SEARCH_FIXED: tuple[str, ...] = ("--optimizer", "stopping.hv_window=1000")
 """The fixed pair of every search command (amendment 19, 19.4, point 3, RULED): the
 launcher's own override that keeps its plateau rule from firing, so that a search of
@@ -781,6 +813,8 @@ def input_files(args: argparse.Namespace) -> dict[str, Path]:
         files["reactions"] = args.reactions
     if args.variables is not None:
         files["variables"] = args.variables
+    if getattr(args, "web_block_case", None) is not None:
+        files["web block case"] = args.web_block_case
     return files
 
 
@@ -1689,6 +1723,7 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--free-rounds", choices=("on", "off"), default=None)
     parser.add_argument("--drawing-to-builder", action="store_true")
     parser.add_argument("--web", action="store_true")
+    parser.add_argument("--web-block-case", type=Path, default=None)
     parser.add_argument("--stop-after", choices=STOP_AFTER, default=None)
     parser.add_argument("--search-only", action="store_true")
     parser.add_argument("--solve-budget", type=int, default=None)
@@ -1731,6 +1766,7 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
             ("--fork-from", args.fork_from),
             ("--fake", args.fake or None),
             ("--web", args.web or None),
+            ("--web-block-case", args.web_block_case),
             ("--drawing-to-builder", args.drawing_to_builder or None),
         ):
             if value is not None:
@@ -1740,7 +1776,11 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
     if args.drawing_to_builder and args.agents != "on":
         # stage loop refuses it too (B-S1's 2eafb5f), but only after the fork, basis and d0
         raise Refused("--drawing-to-builder needs --agents on (the builder)")
-    for name in ("image", "workbook", "answers", "source_sheet", "reactions", "variables"):
+    if args.web and args.web_block_case is None:
+        raise Refused("--web needs --web-block-case PATH, the case part of the web block list (amendment 22, 22.6)")
+    if args.web_block_case is not None and not args.web:
+        raise Refused("--web-block-case is the case part of the web block list: it goes with --web only")
+    for name in ("image", "workbook", "answers", "source_sheet", "reactions", "variables", "web_block_case"):
         path = getattr(args, name)
         if path is None:
             continue
@@ -1777,6 +1817,9 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
             raise Refused(f"{flag} lies under a path of the bench list (STRUCTURE.md, section 10)")
     if args.fork_from is not None:
         check_fork_from(args, bench)
+    args.web_block = None
+    if args.web:  # the last check: it starts a child process
+        args.web_block = read_block_parts(REPO / WEB_BLOCK_GENERAL, args.web_block_case, STAGE_CAP_MIN["checks"] * 60.0)
 
 
 def check_search_only(args: argparse.Namespace, hooks: Hooks | None) -> None:
@@ -1866,7 +1909,7 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
             if args.drawing_to_builder:
                 command.append("--drawing-to-builder")
             if args.web:
-                command.append("--web")
+                command += ["--web", "--web-block-case", str(args.web_block_case)]
         return command
     if child == "basis":
         return [python, "-m", "sketch2sim.optim.agents.basis_agent", "--run-folder", folder, "--answers", str(args.answers), *reactions, *live]
@@ -1922,7 +1965,10 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
     if child == "audit":
         return [python, str(REPO / AUDIT_TOOL), "--run-folder", folder]
     if child == "audit_open_book":
-        return [python, str(REPO / AUDIT_OPEN_BOOK), "--run-folder", folder]
+        command = [python, str(REPO / AUDIT_OPEN_BOOK), "--run-folder", folder]
+        if args.web:  # check (f): the two parts that the run used (amendment 22, 22.6, sentence 9)
+            command += ["--block-list", str(REPO / WEB_BLOCK_GENERAL), "--block-list", str(args.web_block_case)]
+        return command
     raise ChainError(f"no command for the child {child}")
 
 
@@ -1970,31 +2016,71 @@ def pin_deadline_s(values: Any, agent: str) -> float:
     return float(value)
 
 
+def child_answer(script: str, argv: Sequence[str], timeout_s: float, *, root: Path = REPO) -> tuple[int, Any]:
+    """Runs ``script`` with ``python -c`` in a child process of the checkout at ``root``
+    (PYTHONPATH set to it, no live switch) within ``timeout_s``: its exit code and the JSON
+    value of its last line of output (None when there is none). The child's error output is
+    never read. Raises subprocess.TimeoutExpired."""
+    env = {key: value for key, value in os.environ.items() if key.upper() != LIVE_ENV}
+    env.update({"PYTHONPATH": str(root), "PYTHONIOENCODING": "utf-8"})
+    done = subprocess.run([sys.executable, "-c", script, *argv], cwd=root, env=env, capture_output=True, timeout=timeout_s, check=False)
+    lines = [line for line in done.stdout.decode("utf-8", "replace").splitlines() if line.strip()]
+    try:
+        answer = json.loads(lines[-1]) if lines else None
+    except json.JSONDecodeError:
+        answer = None
+    return done.returncode, answer
+
+
+def answer_error(answer: Any) -> str:
+    """The class of the error that a child's answer names, when it reads as a class name;
+    else "no answer"."""
+    klass = answer.get("error") if isinstance(answer, Mapping) else None
+    return klass if isinstance(klass, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,99}", klass) else "no answer"
+
+
 def read_agent_pin(agents: Sequence[str], timeout_s: float, *, root: Path = REPO) -> dict[str, Any]:
     """The deadline per try of each agent in the harness's pin of the checkout at ``root``
     (pin_entry_for(agent).deadline_s; B-S2's line of 2 December, c0c4b15), read by
     PIN_SCRIPT in a child process within ``timeout_s``. The child's error output is never
     read into the chain's records: a failure names only the exit code and the class of the
     error."""
-    env = {key: value for key, value in os.environ.items() if key.upper() != LIVE_ENV}
-    env.update({"PYTHONPATH": str(root), "PYTHONIOENCODING": "utf-8"})
     try:
-        done = subprocess.run(
-            [sys.executable, "-c", PIN_SCRIPT, *agents], cwd=root, env=env, capture_output=True, timeout=timeout_s, check=False
-        )
+        code, answer = child_answer(PIN_SCRIPT, agents, timeout_s, root=root)
     except subprocess.TimeoutExpired:
         raise ChainError(f"the harness's pin could not be read (not within {timeout_s:g} s)") from None
-    lines = [line for line in done.stdout.decode("utf-8", "replace").splitlines() if line.strip()]
-    try:
-        answer = json.loads(lines[-1]) if lines else None
-    except json.JSONDecodeError:
-        answer = None
-    if done.returncode == 0 and isinstance(answer, Mapping) and isinstance(answer.get("pin"), Mapping):
+    if code == 0 and isinstance(answer, Mapping) and isinstance(answer.get("pin"), Mapping):
         return dict(answer["pin"])
-    klass = answer.get("error") if isinstance(answer, Mapping) else None
-    if not (isinstance(klass, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,99}", klass)):
-        klass = "no answer"
-    raise ChainError(f"the harness's pin could not be read (exit {done.returncode}, {klass})")
+    raise ChainError(f"the harness's pin could not be read (exit {code}, {answer_error(answer)})")
+
+
+def read_block_parts(general: Path, case: Path, timeout_s: float, *, root: Path = REPO) -> dict[str, str]:
+    """The SHA-256 of each part of the web block list (amendment 22, 22.6): the general part
+    of the checkout and the case part of --web-block-case, read by the web wrapper's own
+    reader (read_block_part) in a child process (BLOCK_SCRIPT) within ``timeout_s``, before
+    any stage. A part that is not a file, cannot be read, holds no entry or is not well
+    formed refuses the command; the reason names the part and the line number, never an
+    entry, and nothing of the child's output but its exit code and the class of its error."""
+    try:
+        code, answer = child_answer(BLOCK_SCRIPT, [str(general), str(case)], timeout_s, root=root)
+    except subprocess.TimeoutExpired:
+        raise Refused(f"the web block list could not be read (not within {timeout_s:g} s)") from None
+    parts = answer.get("parts") if isinstance(answer, Mapping) else None
+    if (
+        code == 0
+        and isinstance(parts, Mapping)
+        and set(parts) == set(WEB_BLOCK_KINDS)
+        and all(isinstance(value, str) and SHA256_HEX.fullmatch(value) for value in parts.values())
+    ):
+        return {kind: parts[kind] for kind in WEB_BLOCK_KINDS}
+    part = answer.get("part") if isinstance(answer, Mapping) else None
+    line = answer.get("line") if isinstance(answer, Mapping) else None
+    where = f"the {part} part" if part in WEB_BLOCK_KINDS else "a part"
+    at = f", line {line}" if isinstance(line, int) and not isinstance(line, bool) and line > 0 else ""
+    raise Refused(
+        f"{where} of the web block list (amendment 22, 22.6) is missing, cannot be read or is not well formed{at} "
+        f"(exit {code}, {answer_error(answer)})"
+    )
 
 
 class Chain:
@@ -2381,6 +2467,7 @@ def command_record(args: argparse.Namespace, argv: Sequence[str] | None, hooks: 
         "free_rounds": args.free_rounds,
         "drawing_to_builder": bool(args.drawing_to_builder),
         "web": bool(args.web),
+        "web_block": getattr(args, "web_block", None),
         "inputs": inputs,
         "bench_page": args.bench_page,
         "commit": git(["rev-parse", "HEAD"], hooks),

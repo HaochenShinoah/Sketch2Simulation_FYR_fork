@@ -93,6 +93,13 @@ class Setup:
         the sheet files in another section above "Development cases"."""
         self.hooks.freeze_md = helpers.write_freeze_md(self.tmp / "FREEZE_made_up.md", helpers.freeze_sections_of(self.case))
 
+    def case_part(self, *lines: str) -> Path:
+        """A made-up case part of the web block list (amendment 22, 22.6), beside the case's
+        files; ``none`` unless other lines are given."""
+        path = self.case["answers"].parent / "web_block.txt"
+        path.write_text("\n".join(["# s2s-web-block-1 case", *(lines or ("none",))]) + "\n", encoding="utf-8")
+        return path
+
 
 def edit_json(path: Path, change) -> None:
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -507,13 +514,16 @@ def test_the_search_and_only_it_carries_the_fixed_pair_that_keeps_the_plateau_ru
 
 def test_each_flag_reaches_only_the_children_structure_names(tmp_path):
     setup = Setup(tmp_path, reactions=True)
-    assert setup.main("--agents", "on", "--live-llm", "--free-rounds", "on", "--web", "--drawing-to-builder") == 0
+    assert setup.main("--agents", "on", "--live-llm", "--free-rounds", "on", "--web", "--web-block-case", str(setup.case_part()),
+                      "--drawing-to-builder") == 0
     names = {c["child"]: c["argv"] for c in setup.children()}
     reach = {
         "--reactions": {"basis", "loop", "export"},
         "--live-llm": {"basis", "loop", "reviewer"},
         "--free-rounds": {"loop"},
         "--web": {"loop"},
+        "--web-block-case": {"loop"},
+        "--block-list": {"audit_open_book"},
         "--drawing-to-builder": {"loop"},
         "--agents": {"loop"},
         "--marker": {"fork", "d0", "loop", "accept"},
@@ -923,18 +933,19 @@ def test_book_and_remark_go_into_the_command_record(tmp_path):
     assert "audit_open_book" not in [c["child"] for c in setup.children()]
     for flag in ("--web", "--drawing-to-builder"):
         other = Setup(tmp_path / flag.strip("-"))
-        assert other.main(flag, agents=True) == 0  # the builder needs the agents on
+        extra = ["--web-block-case", str(other.case_part())] if flag == "--web" else []
+        assert other.main(flag, *extra, agents=True) == 0  # the builder needs the agents on
         assert other.json("run_case_command.json")["book"] == "open"
         assert other.json("base/handover.json")["book"] == "open"
         audit = next(line for line in other.status() if line["stage"] == "audit")
         assert audit["open_book_audit_exit"] == 0
 
 
-@pytest.mark.parametrize("flag", ["--web", "--drawing-to-builder", "--variables"])
+@pytest.mark.parametrize("flag", ["--web", "--web-block-case", "--drawing-to-builder", "--variables"])
 def test_a_test_takes_no_open_book_switch(tmp_path, flag):
     setup = Setup(tmp_path)
     setup.test_kind()
-    extra = [flag] if flag != "--variables" else [flag, str(setup.case["answers"])]
+    extra = {"--variables": [flag, str(setup.case["answers"])], "--web-block-case": [flag, str(setup.case_part())]}.get(flag, [flag])
     assert setup.main(*extra, kind="test") == run_case.EXIT["refused"]
 
 
@@ -1861,7 +1872,7 @@ def test_help_lists_every_stage_flag_file_and_exit_code():
         assert re.search(rf"^  {stage}\b", text, re.MULTILINE), stage
     for flag in ("--kind", "--case", "--image", "--workbook", "--answers", "--source-sheet", "--reactions", "--run-folder",
                  "--marker", "--deadline-min", "--agents", "--live-llm", "--fork-from", "--remark", "--account", "--free-rounds",
-                 "--drawing-to-builder", "--web", "--stop-after", "--search-only", "--solve-budget", "--morris-r",
+                 "--drawing-to-builder", "--web", "--web-block-case", "--stop-after", "--search-only", "--solve-budget", "--morris-r",
                  "--backbone-evals", "--seed", "--variables", "--fake"):
         assert flag in text, flag
     for name in ("run_case_command.json", "freeze_check.txt", "answer_check.txt", "status.jsonl", "run_case_log.jsonl",
@@ -1871,6 +1882,7 @@ def test_help_lists_every_stage_flag_file_and_exit_code():
     assert "printed on the drawing" in text and "prompt_audit_result" in text  # R12 (a)
     assert "The least --deadline-min of a development command" in text  # amendment 22, 22.4, item 13
     assert "S2S_LLM_TIMEOUT" in text and "pin_entry_for" in text  # amendment 22, 22.4, item 16
+    assert "--block-list" in text and "web_block_general.txt" in text and '"web_block"' in text  # amendment 22, 22.6
     for code in ("0 done", "2 refused", "3 a check failed", "4 a stage stopped", "5 a HYSYS stage", "6 an AspenHysys.exe", "7 every stage ran", "8 an error"):
         assert code in text, code
 
@@ -1979,3 +1991,83 @@ def test_search_only_refuses_another_commit(tmp_path, capsys):
     capsys.readouterr()
     assert _search_only(setup) == run_case.EXIT["refused"]
     assert "refused: --search-only: the attempt ran at another commit" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- amendment 22, 22.6: the web block list
+
+GENERAL_PART = helpers.ROOT / "sketch2sim" / "optim" / "web_block_general.txt"
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def test_web_needs_its_case_part_and_the_case_part_needs_web(tmp_path, capsys):
+    setup = Setup(tmp_path)
+    assert setup.main("--web", agents=True) == run_case.EXIT["refused"]
+    assert "refused: --web needs --web-block-case PATH, the case part of the web block list" in capsys.readouterr().err
+    assert setup.main("--web-block-case", str(setup.case_part()), agents=True) == run_case.EXIT["refused"]
+    assert "refused: --web-block-case is the case part of the web block list: it goes with --web only" in capsys.readouterr().err
+    assert setup.main("--web", "--web-block-case", str(tmp_path / "no_such_part.txt"), agents=True) == run_case.EXIT["refused"]
+    assert "refused: --web-block-case is not a file" in capsys.readouterr().err
+    assert not setup.run.exists()
+
+
+@pytest.mark.parametrize(("lines", "line"), [
+    (["press.example.net", "made-up words of a title"], 3),
+    (["none", "press.example.net"], 2),
+    (["*.press.example.net"], 2),
+])
+def test_a_case_part_that_is_not_well_formed_is_refused_before_any_stage(tmp_path, capsys, lines, line):
+    setup = Setup(tmp_path)
+    part = setup.case_part(*lines)
+    assert setup.main("--web", "--web-block-case", str(part), agents=True) == run_case.EXIT["refused"]
+    err = capsys.readouterr().err
+    assert f"the case part of the web block list (amendment 22, 22.6) is missing, cannot be read or is not well formed, line {line}" in err
+    for text in lines:
+        assert text not in err, text
+    assert not setup.run.exists()
+
+
+def test_the_two_parts_are_hashed_into_the_command_record_and_the_case_part_goes_to_loop(tmp_path):
+    setup = Setup(tmp_path)
+    part = setup.case_part("press.example.net", "text: A Made Up Title")
+    assert setup.main("--web", "--web-block-case", str(part), agents=True) == 0
+    command = setup.json("run_case_command.json")
+    assert command["web_block"] == {"general": _sha(GENERAL_PART), "case": _sha(part)}
+    assert command["inputs"]["web block case"] == {"path": str(part.resolve()), "sha256": _sha(part)}
+    loop = setup.argv_of("loop")
+    at = loop.index("--web")
+    assert loop[at:at + 3] == ["--web", "--web-block-case", str(part.resolve())]
+    closed = Setup(tmp_path / "closed")
+    assert closed.main() == 0
+    assert closed.json("run_case_command.json")["web_block"] is None
+    assert "--web-block-case" not in closed.argv_of("loop")
+
+
+def test_stage_audit_gives_the_open_book_audit_both_parts_that_the_run_used(tmp_path):
+    setup = Setup(tmp_path)
+    part = setup.case_part()
+    assert setup.main("--web", "--web-block-case", str(part), agents=True) == 0
+    audit = setup.argv_of("audit_open_book")
+    assert audit[audit.index("--run-folder"):] == [
+        "--run-folder", str(setup.run), "--block-list", str(GENERAL_PART), "--block-list", str(part.resolve())]
+    drawing = Setup(tmp_path / "drawing")
+    assert drawing.main("--drawing-to-builder", agents=True) == 0
+    assert "--block-list" not in drawing.argv_of("audit_open_book")  # no web, no block list: P-S1's check (f) reads "not run"
+
+
+def test_the_parts_are_read_by_the_wrappers_own_reader_in_a_child_process(tmp_path):
+    case = tmp_path / "case_part.txt"
+    case.write_text("# s2s-web-block-1 case\n# a made-up case with no published source\nnone\n", encoding="utf-8")
+    assert run_case.read_block_parts(GENERAL_PART, case, 120.0) == {"general": _sha(GENERAL_PART), "case": _sha(case)}
+    bad = tmp_path / "bad_part.txt"
+    bad.write_text("# s2s-web-block-1 case\nnone\npress.example.net\n", encoding="utf-8")
+    with pytest.raises(run_case.Refused) as caught:
+        run_case.read_block_parts(GENERAL_PART, bad, 120.0)
+    assert "the case part" in str(caught.value) and "line 2" in str(caught.value) and "BlockListMalformed" in str(caught.value)
+    assert "press.example.net" not in str(caught.value)
+    with pytest.raises(run_case.Refused) as caught:
+        run_case.read_block_parts(tmp_path / "no_general.txt", case, 120.0)
+    assert "the general part" in str(caught.value) and "BlockListMissing" in str(caught.value)
+    assert "PIN_SCRIPT" not in run_case.BLOCK_SCRIPT and "read_block_part" in run_case.BLOCK_SCRIPT

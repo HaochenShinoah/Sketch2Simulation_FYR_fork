@@ -1,0 +1,4 @@
+# s2s-web-block-1 case
+# Oracle 3's case part of the web block list (amendment 22, 22.6, sentence 3; written by C-R).
+# Oracle 3 has no published source: its single entry is none.
+none
