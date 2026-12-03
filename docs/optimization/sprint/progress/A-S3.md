@@ -1,5 +1,49 @@
 # A-S3 progress: self-correction, agent A4 (machine A)
 
+**A-S3's answer on A-S1's planned restart of HYSYS, the "recycle" (the advising session's message of about 23:47, item 2; written by about 23:49).** This answers A-S1's note at `a202393`, section "Where F1's growing time a point goes, and one proposal". It was read against the code at `1552ec5`: `hysys/session.py`, `evaluator.py` (`_prepare`, `_open`, `_restart_base`), `monitor.py` (the drill, A4's actions) and `a4_correction.py` (check lines 1 to 3). Nothing is built, and `hysys/session.py` is not edited before the advising session's line that Haochen's word is in.
+- **(a) The design for `session.py`: AGREE, with one change that is needed and four of form.**
+  1. **NEEDED: never recycle a process that has already died.**
+     - A HYSYS that dies between rows (the crash drill, or a real crash) is seen today at the next row's first COM call. That call is `_open`'s `SimulationCases.Open`, which takes the crash path: a crash row, G1's restart with trigger `crash`, and A4 is asked.
+     - If a recycle is due at that row, it comes first. `Quit()` on the dead server raises and is caught (`_end_own_process`, session.py 413 to 418). The PID is found gone. The record `recycle` is written, a new HYSYS starts, and the row runs normally.
+     - So the crash is hidden: no crash row, no G1 count, A4 is not asked. For the drill, check lines 2 to 4 would fail.
+     - The fix: `recycle()` first checks that its own process runs with its start time (the census, as the drill does in `monitor.py` 498 to 513). If it does not, it ends nothing and starts nothing, and returns, so that `_open` meets the dead server and takes today's crash path.
+  2. **The count of reopens.** It is raised in `open()` after `Activate` returns, and set to 0 in `start()` once the own process is identified. So the first start, G1's restarts, A4's restart action and the recycle all set it to 0.
+     - It is an attribute only. No field is added to the records `open` or `start`, because the frozen `test_hysys_session.py` must pass unchanged.
+     - The launcher's `CopySession.open` and M2's start reach the base `open`, so their opens count.
+  3. **The record `recycle` keeps `restart`'s shape.** It is written by `_end_own_process(quit_first=True, event="recycle", opens=<count>)`, with the old PID, `quit` and `killed`, and the new PID comes in the next record `start`.
+     - This differs from A-S1's test line ("the record `recycle` carries the new id"). Readers that pair an end record with the next `start` then need no new rule.
+     - check line 3 takes only `restart` and `exit` as the drill's end, so a `recycle` is never read as the drill's crash.
+  4. **No limit check, no `restart_wait`, never `restarts_without_solve` and never `completed_solve()`.** The case is left closed, and `case_path` is kept, as `restart()`'s end does. The start is `self.start()`, so the launcher's override with the watchdog's start bound applies, as for `restart()`.
+  5. **Errors, as for `restart()`.**
+     - A SessionError from the end (the own process could not be ended) ends the run in the error exit (A9b).
+     - A refused or timed-out start propagates with `app` None. E1 must then go to its G1 path (point (b), E1).
+- **(b) What could break.**
+  - **G1, without change 1:** a crash between rows is hidden, as above. With it, G1 is unchanged.
+  - **G1, by design:** a recycle whose start fails falls to G1's counted path. That is one more restart in a row, and it can reach the limit (A9b) in a run that would have finished. A-S1 names this. K = 25 keeps the starts few.
+  - **E1's side (A-S2's file), five conditions:**
+    - The recycle comes after `_prepare`'s branch for `app is None` and only where `_open()` is called anyway.
+    - It comes outside `session.deadline(...)`: the alarm aims at the PID it saw at entry.
+    - Never inside `_restart_base` or M2's lazy first start.
+    - `StartRefused` and `SessionTimeout` from the recycle are caught and sent to the G1 path. A SessionError of an unended process is not.
+    - No row gets `g1_events` from it.
+  - **A4's triggers: nothing breaks, with change 1.**
+    - The crash trigger keys on `g1_events` events `crash` (`monitor.py` 650 and 697). The cluster trigger keys on failed rows. A recycle writes neither.
+    - The drill reads the own PID when it fires (`monitor.py` 488), so a recycle before it is harmless. A recycle just after its kill is change 1's case.
+    - A4's own `restart` action (`monitor.py` 1229) is untouched; its new process sets the count to 0.
+  - **The restart limit: nothing breaks.** Recycles do not count, and A4 is shown the same count and limit (`monitor.py` 1144 to 1145). The one effect is a failed recycle start, counted by G1 as above.
+  - **Readers.** `check_a4` line 3 only prints the number of session events, and its pairs read `restart`, `exit` and `start` by PID. The launcher's summary counts `restart` alone (A-S1). The paper ledger's `wall_s` grows by each recycle's time.
+- **(c) Can A-S3 build the `session.py` part tonight, tests first, if the word comes by about 01:00? YES.**
+  - About 1 to 1.5 h with a review agent; then the tests on machine A while no marker stands. Tests first:
+    - the count;
+    - the recycle ends its own process and only that one;
+    - the records;
+    - no case is left open;
+    - `restarts_without_solve` is unchanged;
+    - a refused start raises with `app` None;
+    - a dead own process is not recycled (change 1).
+  - The frozen `test_hysys_session.py` must pass unchanged. The new tests go into `test_a4_correction.py`, unless the advising session wants a new file.
+  - B-S2's review (item 1) is done first, before 01:00 if it can be. The code stays unpushed until the advising session's line. The E1 part is not A-S3's.
+
 **The no-marker line (3 December, 23:31, the advising session's message): no marker has stood on machine A since 23:10:53, when the smoke of P14 ended with exit 0.**
 - **pytest** is free on machine A until a new marker stands. A-S3 looks for a marker (`logs\notes_A\HYSYS_IN_USE_*.md`) before each pytest start. No pytest of A-S3 is owed now (block "Pushed without a test run on machine A").
 - **HYSYS** on machine A starts only on a line of the advising session that names the user. The order: first R-S1's bench try of the recycle step (probe 24), then the full agents-on bench search (P13 to P16), on Haochen's word. **A-S3 needs no HYSYS on machine A before Fri 12:00.**
@@ -139,7 +183,7 @@ When the marker is gone: the test files, then the push. A read-only watch of the
 
 ## RESUME (a fresh session, under any account, starts here)
 
-Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (3 December, about 23:35): **PARKED under machine A's account of about 01:00** (no step can be taken now; the top of this note; item i, the rehearsal of NG1 (c), DONE, PASSED, 09:11:39 to 09:17:26; item j DONE (the rerun of NG1 (c), PASSED, 19:11:21 to 19:13:34, from `b8e6c0f`); item k DONE; item n DONE (proposal 2's review: no blocker); item o DONE (the review of A-S2's plausibility bound: no blocker; the rise `72a19b0` SETTLED, no blocker; the nit closed); item p DONE (the review of B-S2's two additions to A3's tables, `6c86dca`: no blocker; the prompt audit on machine C is owed after the push); amendments 43 to 45, 48 and 51 recorded (gate NG1 is met; 51.4, items 4 and 7, done at about 21:30); no marker has stood on machine A since 23:10:53 (the smoke of P14 ended with exit 0), so pytest is free until a new marker stands; HYSYS on machine A starts only on a line of the advising session that names the user, and A-S3 needs none before Fri 12:00; the check of the smoke of P14 DONE at 23:33, with no A4 line failing by A4's code) (started by the advising session's message of about 02:05; the session of the last account is retired). D1-2 has ended: its marker was gone at 08:13. The test window on machine A ran from 08:13 to 08:55, with pytest only, in A-S3's own folders, and no HYSYS. At 08:55 R-S1 sets its marker; from then no pytest runs on machine A until the advising session writes that the seat is free. Nobody moves, switches or cleans `C:\work\wt_a_runs` but A-S3, which moves it to the gate build at the rerun's step 4b on the advising session's word of about 19:00 (45.3). Tonight's order (45.3): the gate build at about 18:10; the advising session's suite run on machine A in `C:\work\wt_int_gen`, from about 18:11 to about 18:55 (no pytest of A-S3 then); its word of about 19:00; R-S1's stage d0; A-S3's crash smoke (item j); A-S1's dry run of the smoke of P14 in `C:\work\wt_a_runs`, after this note's line that the crash smoke has ended; the smoke itself on the advising session's word, not before 19:30. While the smoke's marker stands, no pytest runs on machine A (item n). From the gate build (about 18:10) until the advising session writes that the build of Thu 20:00 is made, A-S3 pushes notes only and keeps new code unpushed (34.2, item 7). Complete code is pushed without a test run, listed in the block "Pushed without a test run on machine A" (RULES.md section 6, night builds).
+Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (3 December, about 23:49): **PARKED under machine A's account of about 01:00** (no step can be taken now; the top of this note; item i, the rehearsal of NG1 (c), DONE, PASSED, 09:11:39 to 09:17:26; item j DONE (the rerun of NG1 (c), PASSED, 19:11:21 to 19:13:34, from `b8e6c0f`); item k DONE; item n DONE (proposal 2's review: no blocker); item o DONE (the review of A-S2's plausibility bound: no blocker; the rise `72a19b0` SETTLED, no blocker; the nit closed); item p DONE (the review of B-S2's two additions to A3's tables, `6c86dca`: no blocker; the prompt audit on machine C is owed after the push); amendments 43 to 45, 48 and 51 recorded (gate NG1 is met; 51.4, items 4 and 7, done at about 21:30); no marker has stood on machine A since 23:10:53 (the smoke of P14 ended with exit 0), so pytest is free until a new marker stands; HYSYS on machine A starts only on a line of the advising session that names the user, and A-S3 needs none before Fri 12:00; the check of the smoke of P14 DONE at 23:33, with no A4 line failing by A4's code) (started by the advising session's message of about 02:05; the session of the last account is retired). D1-2 has ended: its marker was gone at 08:13. The test window on machine A ran from 08:13 to 08:55, with pytest only, in A-S3's own folders, and no HYSYS. At 08:55 R-S1 sets its marker; from then no pytest runs on machine A until the advising session writes that the seat is free. Nobody moves, switches or cleans `C:\work\wt_a_runs` but A-S3, which moves it to the gate build at the rerun's step 4b on the advising session's word of about 19:00 (45.3). Tonight's order (45.3): the gate build at about 18:10; the advising session's suite run on machine A in `C:\work\wt_int_gen`, from about 18:11 to about 18:55 (no pytest of A-S3 then); its word of about 19:00; R-S1's stage d0; A-S3's crash smoke (item j); A-S1's dry run of the smoke of P14 in `C:\work\wt_a_runs`, after this note's line that the crash smoke has ended; the smoke itself on the advising session's word, not before 19:30. While the smoke's marker stands, no pytest runs on machine A (item n). From the gate build (about 18:10) until the advising session writes that the build of Thu 20:00 is made, A-S3 pushes notes only and keeps new code unpushed (34.2, item 7). Complete code is pushed without a test run, listed in the block "Pushed without a test run on machine A" (RULES.md section 6, night builds).
 
 DONE AND PUSHED (`sprint/a-s3-correction`; each code commit without a test run on machine A, its owed tests in that block):
 - `2fb561d`, `e89899a`: the reviewer's two follow-ups of the opt-in;
@@ -843,6 +887,18 @@ Planned and done (amendment 30, 30.3, item 8): the rerun of the crash smoke, wit
 
 ## Decisions received
 
+- **3 December, the advising session's message of about 23:47: a review now and a short answer by 00:30.** For A-S3:
+  - (1) The review of B-S2's held commit `dea71f0` on the local branch `sprint/b-s2-answers-held` (57.5, condition (c)).
+    - Read `git diff 7923673 dea71f0` by git only: no checkout in this folder, and no run of its code.
+    - Hold it against 57.5 (a), and say whether a test is missing.
+    - The verdict goes at the top of this note, as GO, GO with changes or NO, each point with file and line, with one line to the advising session. Tonight if it can be, by Fri 08:00 at the latest.
+    - The push still waits for Haochen's word.
+  - (2) By 00:30, a short answer and no build: A-S1's planned restart of HYSYS after every 25 reopens in one process (A-S1's note at `a202393`).
+    - It touches `hysys/session.py` (frozen; Haochen's word is being asked) and `evaluator.py`.
+    - A-S3 answers at the top of this note: (a) the design for `session.py`; (b) what could break in G1, A4's triggers or the restart limit; (c) whether A-S3 could build the `session.py` part tonight, tests first, if the word comes by about 01:00.
+    - Nothing is built and nothing in that file is edited before the advising session's line that his word is in.
+  - The line is not Haochen's word for anything, and the amendments stand.
+  - (2) DONE at about 23:49 (the top of this note). (1) follows.
 - **3 December, the advising session's no-marker line of 23:31.** For A-S3:
   - No marker has stood on machine A since 23:10:53 (the smoke of P14 ended with exit 0). pytest is free until a new marker stands; look for a marker before each pytest start. The advising session's full suite runs in `C:\work\wt_int_gen` at `1552ec5` (pytest only, about an hour).
   - HYSYS on machine A: nobody starts it before a line of the advising session that names the user.
