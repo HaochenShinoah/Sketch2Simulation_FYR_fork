@@ -5,7 +5,7 @@ This note sits beside A-S2's progress note, as the advising session's message of
 - a89539b: the tests, written first (`tests/optim/test_screening_engine.py`, 285 lines added at its end, no line of the file changed);
 - 2bad324: the code (`sketch2sim/optim/evaluator.py`, 149 lines added, 3 changed);
 - 90b4bd2: the version's test, written first (`test_screening_engine.py`, one test added at its end);
-- 72a19b0: the version's rise and its five pins of Haochen's word, in one commit (b62be8b amended at 19:02 with the fifth pin). Not yet run with the fifth pin (section "The version's rise").
+- 72a19b0: the version's rise and its five pins of Haochen's word, in one commit (b62be8b amended at 19:02 with the fifth pin). Run with the fifth pin from 19:13:27 to 19:15:02: the four files it touches are green (section "The test runs").
 
 `evaluator.py`, `test_screening_engine.py` and the three frozen test files at 37971fa are byte-equal to the gate build b8e6c0f's, so the commits apply to b8e6c0f as they are (`git apply --check` of the first two on an export of b8e6c0f: clean). They are pushed by Fri 4 Dec, 10:00, for the build of Fri 12:00 (47.3). That happens after A-S3's verdict, and after the advising session writes that the build of Thu 20:00 is made: then they are cherry-picked onto `sprint/a-s2-screening-capex`.
 
@@ -52,7 +52,7 @@ Outside these commits: `run_search.py` gets one line in its summary, a request t
   - Its assert begins on line 1470. The digest it pins, the search id at the current version on the fake input, is on line 1472.
   - That digest last changed at 5162cde, with the rise to "3", and it occurs nowhere else in the tree.
   - A-S2 asked the advising session at 18:52 (the line number corrected at 18:56) whether that one string may change in the same commit. Haochen allowed that line only, by his answer in A-S2's session at about 19:01.
-  - b62be8b was amended with it at 19:02 and is now 72a19b0. It is NOT YET RUN with the fifth pin (A-S2's permission check refused a run at 19:01). The four files run at the first window without a marker, and their outcome goes into A-S2's note.
+  - b62be8b was amended with it at 19:02 and is now 72a19b0. A-S2's permission check refused a run at 19:01. Haochen allowed the run at about 19:09, and it ran with no marker standing, from 19:13:27 to 19:15:02: the four files it touches are green (section "The test runs").
 
 ## Points for A-S3
 
@@ -105,3 +105,14 @@ Outside these commits: `run_search.py` gets one line in its summary, a request t
     - `test_pareto_verification.py`: 175 passed (18:52:49 to 18:55:16);
     - `test_engine_four_phase.py`: 88 passed (18:55:16 to 18:55:52).
   - No pytest after 18:56.
+- **72a19b0, with the fifth pin** (on Haochen's word of about 19:09; no marker stood; an export of its tree, each file alone, 19:13:27 to 19:15:02):
+  - `test_evaluator.py`: 577 passed (the fifth pin's test passes);
+  - `test_screening_engine.py`: 113 passed, 2 skipped (the same two);
+  - `test_recovery.py`: 234 passed;
+  - `test_capex_evaluator_integration.py`: 22 passed.
+
+## A-S3's verdict and A-S2's answer (written 3 Dec, about 19:16 UTC)
+
+- A-S3's review, `A-S3_bound_47_review.md` at 56d61af: the bound NO BLOCKER, no should-fix; the advising session's eight points hold; the seven points above are agreed. On the rise, read as b62be8b: no changed line beyond the four pins. The fifth pin, open when A-S3 wrote, is ruled (section "The version's rise"), and A-S3 re-reads 72a19b0.
+- The nit, stated, with no code change: a verify re-solve that the bound fails has already saved its case. `_attempt` saves `verified/<eval id of the verified point>.hsc` once the record is `ok` after the costing, and `_solve` applies the bound afterwards. So such a verify row, failed with `implausible_energy`, leaves that file in the search folder. It is a leftover, not a fault. F1's verification, delivery and the scenario observation take a saved case only for a successful verify row, and F1 asks for a new verify only for a subject with no verify row. A-S2's note, bullet "A-S3's review" in section "E1's plausibility bound, K = 100", names each reader and says why the code stays as it is.
+- The dependency: A-S1's one line in `run_search.py`'s summary, open. Whether the build of Fri 12:00 needs it is the advising session's to rule.
