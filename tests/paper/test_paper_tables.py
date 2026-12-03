@@ -124,7 +124,7 @@ def test_every_table_from_made_up_runs_and_pages(tmp_path, capsys):
     assert manifest["format"] == "s2s-paper-tables-1" and manifest["problems"] == []
     assert {o["file"] for o in manifest["outputs"]} == {
         "values_by_origin.md", "values_by_origin.csv", "audit_counts.md", "audit_counts.csv",
-        "agent_calls.md", "agent_calls.csv", "campaign.md", "campaign.csv",
+        "agent_calls.md", "agent_calls.csv", "campaign.md", "campaign.csv", "use_beside_limits.md", "use_beside_limits.csv",
     }
 
 
@@ -272,3 +272,47 @@ def test_tests_and_the_main_checkout_are_refused(tmp_path, capsys):
     assert not (tmp_path / "t1").exists() and not (tmp_path / "t2").exists()
     err = capsys.readouterr().err
     assert "--kind test" in err and "a folder named 'test sets'" in err and "inside the repository" in err
+
+
+# -- use beside limits (Haochen's word of 3 Dec, about 00:01, point 6; R41) -------------------------
+
+
+def test_use_beside_limits_on_stand_in_records(tmp_path, capsys):
+    chain = make_chain_run(tmp_path / "chains")
+    (chain / pt.CHAIN_USE_FILE).write_text(json.dumps({
+        "loop": {"use": 30, "cap": 90, "unit": "min"},  # the mapping form, "cap" read as the limit
+        "accept": {"used": 12, "limit": 30, "unit": "min"},
+    }), encoding="utf-8")
+    (chain / "search").mkdir()
+    launcher = s.write_run(chain / "search", "20261204T010000Z-aaaaaa")
+    summaries = sorted((launcher / "search").glob("*/paper_summary.json"))
+    summary = summaries[0] if summaries else launcher / "search" / "made_up" / "paper_summary.json"
+    summary.parent.mkdir(parents=True, exist_ok=True)
+    data = json.loads(summary.read_text(encoding="utf-8")) if summary.is_file() else {}
+    data[pt.USE_KEY] = [  # the list form, "deadline" read as the limit
+        {"what": "rows of phase Sobol", "use": 40, "limit": 40, "unit": "rows"},
+        {"what": "minutes", "used": 150, "deadline": 600, "unit": "min"},
+        {"use": 1},  # no "what": skipped, reported
+    ]
+    summary.write_text(json.dumps(data), encoding="utf-8")
+    limits = tmp_path / "test_limits.json"
+    limits.write_text(json.dumps({"format": "s2s-test-limits-1", "limits": {"minutes": {"limit": 300, "unit": "min"}, "loop": 90}}), encoding="utf-8")
+    out = tmp_path / "tables"
+    assert pt.main(["--out", str(out), "--chain-run", str(chain), "--parts-ref", "none", "--test-limits", str(limits)]) == 1
+    rows = {(r["side"], r["what"]): r for r in _rows(out / "use_beside_limits.csv")}
+    assert rows[("chain", "loop")]["share_of_limit"] == "33 %" and rows[("chain", "loop")]["test_limit"] == "90"
+    assert rows[("chain", "accept")]["use"] == "12" and rows[("chain", "accept")]["test_limit"] == ""
+    sobol = rows[("search", "rows of phase Sobol")]
+    assert sobol["share_of_limit"] == "100 %" and sobol["search_run"].startswith("20261204T010000Z-aaaaaa/")
+    assert rows[("search", "minutes")]["limit"] == "600" and rows[("search", "minutes")]["share_of_test_limit"] == "50 %"
+    manifest = json.loads((out / "paper_tables_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["problems"] == ["use beside limits of c_case_1: 1 entry(ies) of paper_summary.json without 'what' skipped"]
+    assert any(i.get("test_limits") for i in manifest["inputs"])
+    # no record at all: a row says so, and it is no problem
+    bare = make_chain_run(tmp_path / "bare")
+    assert pt.main(["--out", str(tmp_path / "t2"), "--chain-run", str(bare), "--parts-ref", "none"]) == 0
+    assert _rows(tmp_path / "t2" / "use_beside_limits.csv")[0]["what"] == f"no use record ({pt.CHAIN_USE_FILE})"
+    # a test limits file of another form is refused
+    limits.write_text(json.dumps({"limits": {}}), encoding="utf-8")
+    assert pt.main(["--out", str(tmp_path / "t3"), "--parts-ref", "none", "--test-limits", str(limits)]) == 2
+    capsys.readouterr()

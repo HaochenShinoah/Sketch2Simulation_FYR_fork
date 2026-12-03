@@ -33,6 +33,18 @@ manifest of its inputs::
    ``builder``, ``reviewer``) beside those of the search (A1 to A4), from the harness's files
    (``load_run.chain_and_search_agents``): calls, tries, accepted tries, fallbacks, tokens. A
    search folder that lies inside a chain folder given too is read once.
+6. ``use_beside_limits``: one budget rule for every case (Haochen's word of 3 Dec, about
+   00:01, point 6; R41): each run's use beside its limits, and beside the limits of the
+   tests' command lines (``--test-limits FILE``). The search side is the key ``USE_KEY`` of
+   ``paper_summary.json`` in each ``search/<id>/`` of a launcher's run folder (A-S1); the chain
+   side is the file ``CHAIN_USE_FILE`` of a chain run folder (C-R). Both are read in one form:
+   a list of ``{"what", "use", "limit", "unit"}``, or a mapping from ``what`` to ``{"use",
+   "limit", "unit"}`` (``used``/``value`` read as ``use``; ``cap``/``budget``/``deadline`` as
+   ``limit``). PLACEHOLDERS: ``USE_KEY`` and ``CHAIN_USE_FILE`` are this tool's guesses until
+   A-S1's and C-R's notes name their key and file; then only these two constants change.
+   ``--test-limits`` is a file ``{"format": "s2s-test-limits-1", "limits": {what: {"limit",
+   "unit"}}}`` taken from the tests' command lines once they are fixed at the tag: limits
+   only, never a value of a test.
 
 It reads run folders and committed pages only, writes nothing but ``--out`` and never reads
 a test's run folder or test inputs. Refused (exit 2): a run folder or campaign file under a
@@ -420,6 +432,100 @@ def _read_campaign(files: Sequence[Path], refs: Sequence[str], problems: list[st
 # -- the command ------------------------------------------------------------------------------------
 
 
+USE_KEY = "use_beside_limits"
+"""PLACEHOLDER: the key of ``paper_summary.json`` that holds a search's use beside its limits
+(A-S1 names it; amendment of 3 Dec, Haochen's point 6)."""
+CHAIN_USE_FILE = "use_beside_limits.json"
+"""PLACEHOLDER: the file of a chain run folder that holds each stage's minutes beside its cap
+(C-R names it)."""
+USE_COLUMNS = ("run_folder", "side", "search_run", "what", "use", "limit", "unit", "share_of_limit",
+               "test_limit", "share_of_test_limit")
+_USE_ALIASES = ("use", "used", "value")
+_LIMIT_ALIASES = ("limit", "cap", "budget", "deadline")
+
+
+def _first(entry: Mapping[str, Any], names: Sequence[str]) -> Any:
+    return next((entry[n] for n in names if n in entry), None)
+
+
+def use_entries(data: Any) -> list[dict[str, Any]]:
+    """The entries of a use record, in either form; an entry without ``what`` is skipped."""
+    if isinstance(data, Mapping):
+        data = [{"what": k, **(v if isinstance(v, Mapping) else {"use": v})} for k, v in data.items()]
+    out = []
+    for entry in data if isinstance(data, list) else []:
+        if isinstance(entry, Mapping) and entry.get("what") not in (None, ""):
+            out.append({"what": str(entry["what"]), "use": _first(entry, _USE_ALIASES),
+                        "limit": _first(entry, _LIMIT_ALIASES), "unit": entry.get("unit")})
+    return out
+
+
+def _share(use: Any, limit: Any) -> str | None:
+    try:
+        u, lim = float(use), float(limit)
+    except (TypeError, ValueError):
+        return None
+    return f"{100 * u / lim:.0f} %" if lim else None
+
+
+def use_rows(runs: Sequence[tuple[Path, str]], test_limits: Mapping[str, Any], problems: list[str]) -> list[dict[str, Any]]:
+    """Each run's use beside its limits and beside the tests' limits (one budget rule)."""
+    records: list[tuple[str, str, str | None, Path, str | None]] = []  # (run, side, search run, file, key)
+    for run, kind in runs:
+        if kind == "chain":
+            records.append((run.name, "chain", None, run / CHAIN_USE_FILE, None))
+            holder = run / load_run.SEARCH_DIR
+            launchers = sorted(d for d in holder.iterdir() if d.is_dir()) if holder.is_dir() else []
+        else:
+            launchers = [run]
+        for launcher in launchers:
+            searches = sorted((launcher / load_run.SEARCH_DIR).glob(f"*/{load_run.PAPER_SUMMARY}"))
+            if not searches:
+                records.append((run.name, "search", launcher.name, launcher / load_run.PAPER_SUMMARY, USE_KEY))
+            for summary in searches:
+                records.append((run.name, "search", f"{launcher.name}/{summary.parent.name}" if kind == "chain" else summary.parent.name, summary, USE_KEY))
+    rows = []
+    for run_name, side, search_run, path, key in records:
+        base = {"run_folder": run_name, "side": side, "search_run": search_run}
+        if not path.is_file():
+            rows.append({**base, "what": f"no use record ({path.name})"})
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            problems.append(f"use beside limits of {run_name}: {path.name} unreadable ({type(error).__name__})")
+            continue
+        if key is not None:
+            if not isinstance(data, Mapping) or key not in data:
+                rows.append({**base, "what": f"no key {key} in {path.name}"})
+                continue
+            data = data[key]
+        entries = use_entries(data)
+        given = len(data) if isinstance(data, (list, Mapping)) else 0
+        if not entries:
+            problems.append(f"use beside limits of {run_name}: {path.name} holds no entry with 'what'")
+        elif given > len(entries):
+            problems.append(f"use beside limits of {run_name}: {given - len(entries)} entry(ies) of {path.name} without 'what' skipped")
+        for e in entries:
+            test = test_limits.get(e["what"])
+            test_limit = test.get("limit") if isinstance(test, Mapping) else test
+            rows.append({**base, **e, "share_of_limit": _share(e["use"], e["limit"]),
+                         "test_limit": test_limit, "share_of_test_limit": _share(e["use"], test_limit)})
+    return rows
+
+
+def read_test_limits(path: Path | None) -> dict[str, Any]:
+    if path is None:
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise Refused(f"the test limits {path} cannot be read ({type(error).__name__})") from None
+    if not isinstance(data, Mapping) or data.get("format") != "s2s-test-limits-1" or not isinstance(data.get("limits"), Mapping):
+        raise Refused(f"the test limits {path} are not of the format s2s-test-limits-1")
+    return dict(data["limits"])
+
+
 AGENT_COLUMNS = ("run_folder", "side", "search_run", "agent", "calls", "tries", "accepted_on_try_1", "accepted_on_try_2",
                  "accepted_on_try_3", "source_llm", "fallbacks", "fallback_reasons", "tokens_total", "latency_median_s", "note")
 
@@ -450,6 +556,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--parts-ref", default="origin/sprint/dec7", help="the ref of PARTS.md ('none': skip)")
     parser.add_argument("--campaign", type=Path, action="append", default=[], help="REHEARSALS.md, a progress note or ATTEMPTS_*.md")
     parser.add_argument("--campaign-ref", action="append", default=[], help="the same, read as REF:PATH with git show")
+    parser.add_argument("--test-limits", type=Path, help="the limits of the tests' command lines (format s2s-test-limits-1)")
     args = parser.parse_args(argv)
     problems: list[str] = []
     inputs: list[dict[str, Any]] = []
@@ -464,6 +571,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             where = _forbidden_place(path)
             if where:
                 raise Refused(f"the campaign source {path} lies in {where}")
+        test_limits = read_test_limits(args.test_limits)
         for repo in {REPO.resolve(), render_parts.main_checkout(REPO).resolve()}:
             if _inside(args.out, repo):
                 raise Refused(f"the output {args.out} lies inside the repository {repo}")
@@ -478,6 +586,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                             origin_rows(args.chain_run, problems))
     written += _write_table(args.out, "audit_counts", "The audits, per run", AUDIT_COLUMNS, audit_rows(runs, problems))
     written += _write_table(args.out, "agent_calls", "Agent calls: the chain beside the search", AGENT_COLUMNS, agent_rows(runs, problems))
+    written += _write_table(
+        args.out, "use_beside_limits", "Use beside limits (one budget rule for every case)", USE_COLUMNS,
+        use_rows(runs, test_limits, problems),
+        notes=[f"Search side: the key {USE_KEY} of paper_summary.json; chain side: {CHAIN_USE_FILE} (names to be confirmed by A-S1 and C-R).",
+               "test_limit: the limit of the tests' command lines for the same item, when --test-limits gives it."],
+    )
+    if args.test_limits is not None:
+        inputs.append({"test_limits": str(args.test_limits), "sha256": hashlib.sha256(args.test_limits.read_bytes()).hexdigest()})
     campaign = campaign_rows(_read_campaign(args.campaign, args.campaign_ref, problems, inputs), problems)
     written += _write_table(args.out, "campaign", "The campaign: every started run",
                             ["source", "case", "started", *(c for c, _ in LEVEL_COLUMNS), "no level"], campaign, notes=[CAMPAIGN_NOTE])
