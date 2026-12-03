@@ -1,8 +1,10 @@
 # A-S3 progress: self-correction, agent A4 (machine A)
 
-**AT WORK since 3 December, about 02:07, under machine A's account of about 01:00** (the advising session's message of about 02:05; START_PROMPTS.md, section D, "A-S3, self-correction"; the session of the last account is retired). The PAUSE of 00:40 is over.
+**PARKED on 3 December at about 02:35** (no step can be taken now). Item h is done and pushed (`1074b4c`, `15adb11`, the review's fix `0bde930` and `86d27fb`, the note `48442d0` and this commit). Machine C's run of night build 2 (`afccab1`) has no failure of A-S3. A-S3 waits for: the advising session's word that D1-2 has ended (item g); no marker standing (item f, the owed tests); the entry in `SUITES_C.md` of the next night build that holds A-S3's new commits; Thu 3 Dec, 18:00 (item e). Nothing of A-S3 runs, nothing is local, and A-S3 holds no HYSYS. A-S3 is restarted by a message to this session.
+
+**At work on 3 December from about 02:07, under machine A's account of about 01:00** (the advising session's message of about 02:05; START_PROMPTS.md, section D, "A-S3, self-correction"; the session of the last account is retired). The PAUSE of 00:40 is over.
 - D1-2 still holds A-S1's marker (seen at 02:28), so no pytest runs on machine A, A-S3 starts no HYSYS and nobody moves `C:\work\wt_a_runs`. Code is pushed without a test run, with the block "Pushed without a test run on machine A".
-- Done since the restart: item h of the message of 02:05 (`1074b4c`, `15adb11`, and a request line to A-S1). A read-only review of those two commits found one real bug (the model check's real model path showed A4 the client's time limit as the restart limit), fixed test first in `0bde930` and `86d27fb`. Nothing of A-S3 runs.
+- Done since the restart: item h of the message of 02:05 (`1074b4c`, `15adb11`, and a request line to A-S1). A read-only review of those two commits found one real bug (the model check's real model path showed A4 the client's time limit as the restart limit), fixed test first in `0bde930` and `86d27fb`. Machine C's run of night build 2 (`afccab1`) has no failure of A-S3. Nothing of A-S3 runs.
 - The next step is in the RESUME block.
 
 **PAUSED on 3 December at 00:40** (the advising session's PAUSE of 00:39 for the account switch at about 01:00). Everything was pushed; the branch `a-s3/restart-proposal` stayed local as a record. Before the PAUSE:
@@ -30,7 +32,7 @@ When the marker is gone: the test files, then the push. A read-only watch of the
 
 ## RESUME (a fresh session, under any account, starts here)
 
-Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (3 December, about 02:30): **AT WORK under machine A's account of about 01:00** (started by the advising session's message of about 02:05; the session of the last account is retired). D1-2 holds the marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`: no pytest on machine A, no HYSYS start, nobody moves `C:\work\wt_a_runs`. Complete code is pushed without a test run, listed in the block "Pushed without a test run on machine A" (RULES.md section 6, night builds).
+Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (3 December, about 02:35): **PARKED under machine A's account of about 01:00** (no step can be taken now; the top of this note) (started by the advising session's message of about 02:05; the session of the last account is retired). D1-2 holds the marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`: no pytest on machine A, no HYSYS start, nobody moves `C:\work\wt_a_runs`. Complete code is pushed without a test run, listed in the block "Pushed without a test run on machine A" (RULES.md section 6, night builds).
 
 DONE AND PUSHED (`sprint/a-s3-correction`; each code commit without a test run on machine A, its owed tests in that block):
 - `2fb561d`, `e89899a`: the reviewer's two follow-ups of the opt-in;
@@ -45,7 +47,7 @@ LOCAL ONLY: the branch `a-s3/restart-proposal` (`30ac447`, `0ed0736`), a record,
 
 TESTS (23.2: machine C's run of a night build counts for each test it runs):
 - Night build 1, `0f76395` (`SUITES_C.md` at `0c1ea9c`; it holds `2fb561d`, `e89899a`, `cdeb7c2` and `d43c612`): no failure in a test file of A-S3, and every owed file ran there. Still owed on machine A: the 17 failures of `test_pareto_run.py` and `test_run_search.py::test_a_flat_plain_base_end_to_end_through_f1_and_f2[True]` (machine C's long-path family, the same tests as on 458b060, so no verdict), and the skipped tests, which `-rfE` does not name (6 in all; the skip conditions of the owed files are listed in the block).
-- Night build 2, `afccab1` (it holds `984c4e4`, so `8121b42` and `6211fce`): on machine C since 01:45:06; read its entry in `SUITES_C.md` when it is written.
+- Night build 2, `afccab1` (`SUITES_C.md` at `cbaccbd`, 01:45:06 to 02:27:01; it holds `984c4e4`, so `8121b42` and `6211fce`; read on 3 December at about 02:31): 10039 passed, 125 failed, 6 skipped, 6 errors. No test file of A-S3 has a failure, and no failure of the owed files is A-S3's. Its two new failures against `0f76395` are other streams': `test_record_check.py`'s new R50 test (`NameError` for `GENERIC_SCOPE` in `capex_inputs.py`; the build's commits on those files are A-S1's `a37a259` and `12ea471` and A-S2's `85477ec`) and one test of `test_spec_loop_web_values.py` (`WebWrapper` has no `block_list`; C-R's `de0550b`). `test_run_search.py`'s two failures and the 17 of `test_pareto_run.py` are the same tests as on `0f76395`, and the skipped count is unchanged (6; `-rfE` names none). What stays owed on machine A is as for night build 1.
 - `1074b4c`, `15adb11`, `0bde930` and `86d27fb`: in no build yet.
 - On machine A once no marker stands: the owed list of the block; then the failing-first checks. On an export of `1074b4c`, the L4 test and the summary test fail and the refusal test passes. On an export of `0bde930`, the harness-path test fails (its prompt names the time limit) and the other three pass. With `0bde930`'s test file over an export of `1074b4c` (whose code is `984c4e4`'s), the four refusal cases fail on their words (the parser does not know the option). At `86d27fb` all of them pass.
 
@@ -61,7 +63,7 @@ OWED TO A-S3:
 - The advising session: how a run of record gets the restart limit and A4's caps is put to Haochen at the tag, after D1-2 (23.9, item 5).
 
 NEXT STEP, in this order:
-1. `git fetch`; read `SUITES_C.md` (`origin/sprint/c-suites`) for `afccab1` and later night builds; a failure of A-S3 there is fixed locally first, then pushed.
+1. `git fetch`; read `SUITES_C.md` (`origin/sprint/c-suites`) for the night builds after `afccab1` (the next round starts at about 03:01 with the head of `sprint/int-gen-1` then); a failure of A-S3 there is fixed locally first, then pushed.
 2. When no marker stands: the owed tests (item f), the clock time of each run written beside it; then item g once the advising session says that D1-2 has ended.
 3. At Thu 3 Dec, 18:00: item e's line, if a marker still stands then.
 4. When A-S1 runs the agents-on smoke or a full agents-on search: `--check` on its search folder; each failed A4 line traced and fixed on this branch with a stand-in test first (section "Next step", item 4).
@@ -107,7 +109,7 @@ The advising session's ruling of 2 December, 23:37: while D1-2's marker stands, 
 - the 17 failures of `test_pareto_run.py` (all `FileNotFoundError`, WinError 3, paths of 494 characters: machine C's long paths are off) and `test_run_search.py::test_a_flat_plain_base_end_to_end_through_f1_and_f2[True]` (Q9, the same family), the same tests as on 458b060; `test_pareto_run.py` and `test_run_search.py` are readers of `2fb561d`;
 - the skipped tests: `-rfE` names none (6 in all, one more than on 458b060). The skip conditions in the owed files are environment checks: `test_engine_loop.py` (SALib, scipy), `test_engine_four_phase.py` (torch, botorch), `test_gate.py` (pywintypes), `test_completion.py` and `test_completion_exec.py`, `test_specification_exec.py` (a module not in place), `test_record_check.py` (a template with no case row); `test_a4_correction.py`'s are imports of A-S1's and B-S2's modules, all present in `0f76395`, so by reading none of A-S3's own tests was skipped there.
 
-Night build 2, `afccab1` (it holds `984c4e4`, so `8121b42` and `6211fce`): on machine C since 01:45:06, compared with `0f76395`; its entry is read when it is written. `1074b4c`, `15adb11`, `0bde930` and `86d27fb` are in no build yet. A-S3 reads its failures in `SUITES_C.md` (`git show origin/sprint/c-suites:docs/optimization/sprint/progress/SUITES_C.md`), fixes them locally and pushes again.
+Night build 2, `afccab1` (`SUITES_C.md` at `cbaccbd`, 01:45:06 to 02:27:01; it holds `984c4e4`, so `8121b42` and `6211fce`; read on 3 December at about 02:31): 10039 passed, 125 failed, 6 skipped, 6 errors. No test file of A-S3 has a failure, and no failure of the owed files is A-S3's. Its two new failures against `0f76395` are other streams': `test_record_check.py`'s new R50 test (`NameError` for `GENERIC_SCOPE` in `capex_inputs.py`; the build's commits on those files are A-S1's `a37a259` and `12ea471` and A-S2's `85477ec`) and one test of `test_spec_loop_web_values.py` (`WebWrapper` has no `block_list`; C-R's `de0550b`). `test_run_search.py`'s two failures and the 17 of `test_pareto_run.py` are the same tests as on `0f76395`, and the skipped count is unchanged (6; `-rfE` names none). What stays owed on machine A is as for night build 1. `1074b4c`, `15adb11`, `0bde930` and `86d27fb` are in no build yet. A-S3 reads its failures in `SUITES_C.md` (`git show origin/sprint/c-suites:docs/optimization/sprint/progress/SUITES_C.md`), fixes them locally and pushes again.
 
 ## Done
 
