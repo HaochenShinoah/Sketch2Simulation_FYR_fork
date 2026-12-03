@@ -99,6 +99,31 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**09:34 UTC, Thu 3 Dec: THE PACKAGE WRITE'S FIELD IS WRITTEN, LOCAL AND UNCOMMITTED (the advising session's ruling of 09:25). Its tests run when the seat is free. It is committed and pushed only after the line that the build of Thu 20:00 is made, so the note's pushes carry no code.**
+- **The two files**, in R-S1's worktree, not committed:
+  - `sketch2sim/optim/completion_exec.py` (SHA-256 `d0aa5514...`; the diff is 49 lines added and 4 removed in `BasisChange` and one new function `_package_write_outcome`);
+  - the new test file of R-S1's row `tests/optim/test_r_s1_package_write.py` (`90d82703...`, 4 stand-in tests);
+  - both pass `ruff check` and `ruff format --check`.
+  - Copies and the commands of the test window are in the scratchpad (`package_write\`, `package_write_commands.txt`).
+- **What it does:** when `writes["package"]` holds an error text, `BasisChange.record()` adds `package_write_outcome` right after `writes`. On machine A's case the words are: "The package was already Peng-Robinson. HYSYS refused the write of the same name; its error is kept in writes.package. The read-back equals the choice (Peng-Robinson), and the read-back decides."
+  - `writes` keeps its raw text, and no other key changes. The package is written every time (decision 15 (5)), and the read-back at line 1275 still decides.
+- **One choice to confirm: the field stands only beside an error text.** A record whose package write returned `ok`, as every switch and the stand-in's D0 runs, is byte-for-byte the old one.
+  - Reason: `test_completion_run.py` line 1327 compares a whole stand-in D0 record with the shared fixture `tests/optim/fixtures/cs4/d0_record_sample.json`. A field in every record would have needed a change of that fixture, which `standin_completed_case.py` and `test_acceptance.py` also read.
+- **The readers checked**, at the latest build `9c49c86` (`completion_exec.py` there equals R-S1's head):
+  - `acceptance.d0_reads` reads only the invariant terms of `completion.substitute_units` and `completion.add_outlets`.
+  - The checker (`acceptance.py`) reads `columns`, `completion`, `component_order`, `handle_table`, `recycles` and `structure_operations`, never `basis_change`.
+  - Stage loop (`spec_loop/case.py`, `stage.py`, `accept.py`, `step_calls.py`) reads `columns`, `component_order`, `handle_table`, `structure_operations`, `tags`, `completed_case`, `completion`, `inputs`, `recycles` and `run_id`, never `basis_change`.
+  - The only readers of `basis_change` read named keys and never walk its keys:
+    - `completion_run.py` lines 820 to 824 (`package_before`, `package_after`, for the manifest's `property_package`);
+    - `completion_run.py` lines 1007 to 1016 (the stop report);
+    - `scenario_observation.py` lines 1024 and 1025, and 2816 and 2817 (`package_after`, `reaction_sets`).
+  - Only `change_basis` builds a `BasisChange`.
+  - The tests that pin the record still hold by reading: `test_completion_exec.py` lines 768 to 789 (`writes` compared exactly; it gains no key), `test_completion_run.py` lines 1294 to 1313 (the record's top-level keys; unchanged) and line 1327 (unchanged: an `ok` write).
+  - P-S1's no-cs4 token list (`tools/paper/no_cs4_tokens.txt`) holds none of the new words.
+- **Owed, when the seat is free:**
+  - (1) The failing-first check: with HEAD's `completion_exec.py`, the new file fails 3 tests and passes 1 (an `ok` record is unchanged); with the change, all 4 pass.
+  - (2) `test_completion_exec.py`, `test_completion_run.py` and `test_scenario_observation.py` with the change.
+
 **09:26 UTC, Thu 3 Dec: THE REPEAT OF P31-1 FROM `11c0149` IS REVIEWED AND READY (the advising session's message of 09:18, point 2). NOTHING STOPS IT. It runs only on the advising session's line, after A-S2's evaluation and before the seat is written free. The package write's record gets a plain-words field (its message of 09:25, RULED); that work is local until the line that the build of Thu 20:00 is made.**
 - **The driver** `tools/hysys_probes/hysys_r_s1_probe31_long_order.py` is byte-identical at `71ad002` (P31-1), at `11c0149` and at R-S1's head (SHA-256 `016b798e...`).
 - **What changed on its path since P31-1** (`6fb0890` to `11c0149`, read in the diffs):
