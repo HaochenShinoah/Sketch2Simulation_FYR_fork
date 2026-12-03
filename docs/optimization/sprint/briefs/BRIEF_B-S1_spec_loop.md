@@ -60,7 +60,7 @@ Existing files this stream alone may edit during the sprint:
 - `sketch2sim\optim\hysys\hysys_com_facts.json` (add `P20` entries only; never change an existing entry)
 - `sketch2sim\optim\hysys\com_facts.py`: only `_PROBE` (line 43, today `P(?:[1-9]|1[0-9])`, so `P20` is refused) and the section range check `1 <= s <= 30` (line 175). Widen to `P(?:[1-9]|[1-9][0-9])` and `1 <= s <= 60`, and update the error text at line 166.
 - `tests\optim\test_hysys_com_facts.py`: line 224 uses `P20` as the example of a refused probe and line 444 matches the old text. Change the example to `P100` and the matched text.
-- `docs\optimization\HYSYS_COM_OPTIMIZATION_FACTS.md`: new section 31 for probe 20, then regenerate the appendix with `python -m sketch2sim.optim.hysys.com_facts render` (a test checks that it is current).
+- `docs\optimization\HYSYS_COM_OPTIMIZATION_FACTS.md`: new section 31 for probe 20, then regenerate the appendix with `python -m sketch2sim.optim.hysys.com_facts render --facts docs\optimization\HYSYS_COM_OPTIMIZATION_FACTS.md` (a test checks that it is current; since 958b597 the command takes the page's path, amendment 32).
 - Other streams that qualify a COM member send their entries to B-S1 through their progress note; B-S1 adds them. Nobody else edits these four files.
 
 Must NOT touch:

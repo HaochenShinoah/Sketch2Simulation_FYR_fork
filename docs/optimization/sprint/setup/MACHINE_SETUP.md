@@ -9,7 +9,7 @@ Haochen does these steps himself. A build session never installs anything and ne
 ## When, and which streams
 
 - Laptops B and C come on Wed 2 Dec at 13:00, not in the morning. Haochen sets them up from 13:00 (`TIMELINE.md`, section 7).
-- Machine B runs B-S1 (the builder) from Wed 13:00. From Fri 20:00 whole cs4 runs on machine B with R-S1's steps inside; B-S1 starts every one of these runs, and R-S1 starts no HYSYS there. Where R-S1's session sits from Fri 20:00 is not decided (the advising session decides by message).
+- Machine B runs B-S1 (the builder) from Wed 13:00. From Fri 20:00 whole cs4 runs on machine B with R-S1's steps inside; B-S1 starts every one of these runs, and R-S1 starts no HYSYS there. R-S1's session stays on machine A from Fri 20:00 (amendment 32).
 - Machine C runs only C-R (the chain command and Oracle 3) from Wed 14:30. Machine C's HYSYS is C-R's alone. R-S1 (the general steps) stays on machine A and does not move to machine C (`briefs/AMENDMENTS.md`, amendment 13).
 - No stream starts HYSYS on machine A from Wed 13:00 to 15:00, so that the licence check can run.
 

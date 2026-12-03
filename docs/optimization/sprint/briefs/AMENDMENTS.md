@@ -3472,3 +3472,106 @@ Written by the advising session on machine A, under Haochen's night word (amendm
    - The rulings of this amendment, his to keep or take back: the two tests named with their cause, which makes 325d136 the build for part tests and sets the comparison for every later build (31.1, item 4); the freeze's three allowed places (31.4, item 2); the second pass of the rehearsals (31.2, item 2); the guard asked of C-R (31.3, item 3); `--no-fold-skipped` (31.1, item 7).
    - His hands: long paths on machine C (31.1, item 6).
    - His word: the call limit (31.5, item 3).
+
+## 32. Thursday 3 December, 07:05: R-S1 stays on machine A from Fri 20:00; the agents-on smoke of P14 comes after the NG1 reruns; the notes since 05:52 answered (C-R, A-S1, A-S3, B-S2, P-S1, B-S1); point 16's question for Haochen
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24). Five reader agents, each with a checker, read the notes and the pages for it: three on the notes pushed after amendment 30, one on R-S1's place (32.2), one on the smoke (32.3).
+
+### 32.1 D1-2 and the seat of machine A this morning
+
+1. D1-2 at 07:05 (read only). The search reached its budget at 06:15:23 (282 search rows), and `search.json` holds the stop rule `solve_budget` since 06:19:26. Since 06:19 the run is in F1's cold verification: a fresh HYSYS process, and one saved case about every 40 s in the search folder's `verified` folder (63 cases at 07:05). The marker stands and the launcher lives. Nothing is restarted, no pytest runs on machine A, and nobody touches `C:\work\wt_a_runs`. How many points F1 verifies is asked of A-S1. A reader agent read in the launcher that F1 has a limit of its own of 240 minutes from its start, so the marker goes at about 10:20 at the latest.
+2. The order when the marker is gone, each step on my message: a test window of 40 minutes for the streams of machine A; then R-S1's slot (the first pass of the rehearsal of NG1 (b) from 325d136, then NG2a-1 and NG2a-2); then A-S3's crash-smoke rehearsal from 325d136; then A-S2's one evaluation; R-S1's second pass after the entry of night build 6 or of a later build is read (31.2, item 2); a second test window before 15:45 (32.6, item 5).
+3. Even if the marker stands until about 10:20, the window and the rehearsals of machine A fit before 15:00: the window ends at about 11:00, and the rehearsals need about 100 minutes of the seat together, by the times that the streams measured on Wednesday and their deadlines.
+
+### 32.2 R-S1: your session stays on machine A from Fri 4 Dec, 20:00; R18's open point
+
+RULED. Amendment 13, 13.2, point 5, gives this decision to the advising session; `RULES.md`, section 6, already names machine A from the tag on, and Haochen's word of 2 Dec keeps R-S1 on machine A. It answers 24.10, item 3.
+
+1. From Fri 4 Dec, 20:00, until Mon 7 Dec, 08:00, your session stays on machine A, in its worktree folder C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16. Its local branch is claude/r-s1-steps-90ab16, pushed with git push origin HEAD:sprint/r-s1-steps. Nothing moves. No folder of yours is made on machine B or machine C, and no session of R-S1 starts there.
+2. Your reaction step and recycle step run inside the whole-cs4 runs that B-S1 starts on machine B. If NG4 is missed, they also run inside the whole-cs4 help runs that C-R starts on machine C (TIMELINE.md, section 4, machine C). You start no HYSYS on machine B or on machine C.
+3. HYSYS on machine A after Fri 20:00. Until Sat 12:00 the seat belongs first to the full agents-on bench search. From Sat 12:00 it belongs to the runs of record (TIMELINE.md, sections 4 and 6). You start a HYSYS run there only on my word, which names the run and its slot. That word can cover two kinds of run: a try still owed at Fri 20:00, such as gate NG2 (a) if it slipped (your brief keeps you on machine A for it), or the check of a fix. The plan shows two possible free slots: Sat 00:00 to 12:00 ("a bench rerun if a slot is free"), and slot R2 (Sat 17:00) if R1 has passed and ended. Every such run keeps the light gate, your marker logs\notes_A\HYSYS_IN_USE_R-S1.md and a wall deadline. Your own drivers run from your worktree folder, and C:\work\wt_r-s1_runs is used only for other streams' code. The run folders are runs\cs4_r-s1_*. A check under the weekend exception of RULES.md, section 4, writes runs\cs4_devcheck_* instead, and only when machines B and C are both busy.
+4. From Fri 20:00 your work is the whole-cs4 half of task 7. After each whole-cs4 run, read your step records: `steps/<n>_reaction.json`, `steps/<n>_recycle.json`, and the rounds.jsonl lines of the parts reaction, reaction_resize, reaction_closed and `recycle:<id>`. Name all four parts in each request line, because B-S1's prompt names only reaction and recycle. Read them either from B-S1's note, on your request line, or from Haochen's copy of the run folder in C:\work\from_machine_B on machine A. Use a copy only after it has been checked against the SHA-256 list that B-S1 commits beside its note. Fix your step on your own branch, one cause and one change at a time. Ask B-S1 for the next run by a request line. If a fix must reach machine B before the next planned build, ask me for a build (TIMELINE.md, section 5, point 4). Machine B runs only from a build whose suite entry shows no new failure.
+5. Tests. While any marker HYSYS_IN_USE_* stands in logs\notes_A, you run no pytest. Expect the searches of record to hold such a marker for most of the hours from Sat 12:00. In those hours, push only complete code, listed under your block "Pushed without a test run on machine A". The suite runner's round on machine C counts as your test run for every test it runs. A test it skips stays owed until no marker stands. Run any tests still owed (the failing-first check of 2d001f3, your stand-in set, ruff) in the first hour in which no marker stands.
+6. You make no model call after Fri 20:00.
+7. Write this answer under "Decisions received". Then remove the open item "where R-S1's session sits from Fri 4 Dec, 20:00" from your RESUME block and from the line of your note that names it.
+8. R18's open point (a test of your step through the real `LoggedBlock`), RULED: you write that test in a test file of your own row. It imports B-S1's `writer.LoggedBlock` and skips, with the reason in its skip message, when that module is not in the checkout, as B-S2's tests of 8283bea do for `check_column_feeds`. So it skips on your branch and runs in each build's suite on machine C. It is due with R33, Fri 4 Dec, 12:00. If the test needs a change inside `writer.py`, write a request line to B-S1 and tell me; the point may then become a stated limit.
+9. The pages that said "not decided" now say this: `TIMELINE.md` (two sentences), `START_PROMPTS.md` and its copy `startup/2_PROMPTS_laptop_A.md` (your prompt), your brief and `setup/MACHINE_SETUP.md`.
+
+### 32.3 A-S1: the agents-on smoke of P14
+
+What the pages say, as a reader agent and its checker read them. `TIMELINE.md`, section 2, reads no agents-on smoke in NG1 or in NG2: part (c) of NG1 is met by B-S2's three live calls and A-S3's crash smoke (30.3, items 4 and 5). `PARTS.md` names the smoke under NG2 as part P14's test, and your brief puts it under NG1 (c); `PARTS.md` itself points to `TIMELINE.md`, section 2, for what a gate reads, so no gate waits for the smoke. Part P14 does. A smoke with `--verify-front` can hold the seat for hours, because F1 has a limit of its own of 240 minutes from its start, and while its marker stands no pytest runs on machine A. So, RULED:
+
+1. When. The agents-on smoke does not take machine A's HYSYS seat before both NG1 reruns of 30.3 (R-S1's stage d0, then A-S3's crash smoke) have ended. It starts only on my word after that, not before about 19:30 on Thu 3 Dec. Before I give that word:
+   (a) If R-S1's reaction tries or A-S2's evaluation wait at that hour, they go first (13.3, item 1).
+   (b) The streams of machine A get a test window, because no pytest runs on machine A while your marker stands (22.7, item 1), and the pushes for the build of Fri 12:00 need tests.
+   (c) Your note shows the expected end and the longest bound of item 4 (d).
+   If item 4 is not complete by 19:30, or if the expected end leaves no room for R-S1's NG2 work on the seat on Friday morning, the smoke does not start on Thursday. I place it on Friday after R-S1's waiting runs, or after NG2. A started run is never stopped, so I decide on the expected end and the bound before the start, not after.
+2. Build and folder. Use the gate build of about 18:10, once I name it as the build for part tests (30.2, item 8). B-S2 confirms in one line that its agents' commit is in that build (B-S2's brief, task 6). Run detached in C:\work\wt_a_runs, or in the folder I name in its place if it does not come free (30.3, item 5). Before the start, check four things: `git -C <folder> status --short` is empty; log -1 shows the gate build; sketch2sim.__file__ lies under that folder; tools.bench.run_search_strict --bench-engine screening --help lists every option of your command. Edit and commit nothing there.
+3. Run folder: runs\cs4_min_smoke_1. The name fits RULES.md, section 6, item 4 (runs\cs4_min_*). It cannot be taken for a whole-cs4 search of record (`runs\cs4_min_<n>`) or a section run (`runs\cs4_min_sec_<n>`). The older name runs\cs4_agentsmoke_1 is withdrawn.
+4. Before you ask for the seat, write the following into your note under a new heading, "P14 test (2): the agents-on smoke", then commit and push. This comes after the owed tests of 30.7, item 1, and before proposal 1. If it puts proposal 1 for the build of Fri 12:00 at risk, tell me, and I order the two.
+   (a) The full command, with the source of each value. Start it as python -m tools.bench.run_search_strict --bench-engine screening.
+       - Leave out --try-of-record (amendment 6, A-S1 item 3: off in the smoke).
+       - Add --verify-front, so that F1 re-solves and A3 has a verified front.
+       - Add --optimizer stopping.hv_window=1000 (22.3, item 4).
+       - Add --restart-limit 12 and --restart-wait-step-s 30 (22.3, item 9; the session's default wait is 0 at 11c0149).
+       - Add --a4-max-calls 30 and --a4-wall-cap-s 1000 (22.3, items 10 and 11; A-S3's tests for them have passed, A-S3.md item e).
+       - eval_timeout_s: 22.3, item 8, says the bench workbook keeps 60 s, which the fixed first-E1 point needs. Keep 60 s unless I rule otherwise.
+       - Morris r 2, budget 50, crash drill after row 25, as PARTS row P14 gives the test.
+   (b) Which bench base. Either runs\cs4_base_run6 with the variables file as A1's skeleton, as the crash smoke did, or runs\cs4_base_run6b with A1's slot path, as P13's A1 call did. Quote B-S2's line that decides how A1 gets its slots (your brief, task 7, point 1).
+   (c) The call plan:
+       - A1, A2 and A3: one call each, with at most three tries.
+       - A4: within 30 calls and 1000 s.
+       - These are calls of a cs4 run under the standing permission of RULES.md, section 9. They do not count against the 24 checks without HYSYS (30.3, item 8).
+       - Environment: S2S_OPTIM_LIVE_LLM 1, S2S_LLM_TIMEOUT 600, S2S_FIXER_MODEL gpt-6.2-astra, as in A-S3's starter. The plan of each call shows gpt-6.2-astra first (amendment 17).
+   (d) The expected time, from the measured rates of F1-2 and of D1-2 (give both), with --deadline-min at least three times the higher one (22.5, item 11; 60 minutes is the planned slot, not a cap). Also the longest time the run can hold the seat by the launcher's own limits at your flags:
+       - the deadline, plus one evaluation's overrun (run_search.overrun_s at restart limit 12, wait step 30 s), plus WATCH_TAIL_MIN for the search;
+       - or, if F1 starts just before the deadline, the deadline plus WATCH_F1_MIN (240 min) plus one overrun.
+       Give the clock time of the expected end and of the bound for a start at 19:30.
+   (e) One review agent over the exact command at the gate build (RULES.md, section 9; amendment 6, A-S1 item 4). Its scope: the agent hooks, A2's path at the engine arm, F1 and A3 after it, the crash path, and the new flags. Write its verdict and the fixes you took.
+5. At the start, in this order:
+   (a) The light gate of RULES.md, section 5, and your marker HYSYS_IN_USE_A-S1.md.
+   (b) The dry run into the smoke's run folder. A1 is asked live in it. Check that A1's source is llm.
+   (c) From A1's variables.json, count the kept variables n and the planned rows per phase at budget 50, Morris r 2 and the workbook's backbone calls per run. Say whether every phase gets rows, and whether at least one backbone run can take a model-based step (more than 2n + 1 calls; A-S1.md, the backbone section; PARTS row P14, amendment 23). Write this into your note and send it to me.
+   (d) If the rows do not fit, or no model-based step is possible, the run does not start until I rule (13.3, item 5).
+   (e) On my word, the run, into the same run folder. Its row goes into "Tries" when it starts.
+   (f) Never stop it by hand. If it passes its deadline (or F1's limit) plus 10 minutes with no exit, write that at the top of your note and tell me.
+6. At the end, write into your note:
+   - the exit code and the launcher's line;
+   - the rows per phase;
+   - each agent's source and call id (A1, A2, A3, A4 at the crash trigger), and every fallback, listed;
+   - the restart after the drill;
+   - F1's outcome and A3's outcome;
+   - the census and the protected hashes after the run;
+   - "HYSYS slot free since HH:MM".
+   Commit the list of SHA-256 values of the run folder beside your note (PARTS.md, section 2, rule 7). Write a proposed PARTS line for P14 in the form of rule 2.
+   Then send me one line with the outcome and the list's commit. Send one line to A-S3 (please run a4_correction --check on the search folder) and one to B-S2.
+   A failure (a named stop, an exit other than 0, a fallback) comes to me at once, with its name. Do not start the smoke a second time on your own.
+
+### 32.4 C-R
+
+1. 30.7, item 5: (a) is met at 255bc1e: `progress/C-R_c_oracle3_3_sha256.json` lists 111 files of `runs\c_oracle3_3` and 2 files of `runs\c_census_oracle3_3`, with the fork's case and the folded case among them; it holds paths, sizes and SHA-256 values only and is your own record of machine C. (b) is met: your note now quotes check B4's read (the reflux ratio and the purity as active) and the loop's final pair (purity with the reflux ratio, active), and the wrong sentence is corrected in place. (f) is met in `REHEARSALS.md`. (c), (d), (e) and (g) are recorded.
+2. 26.8, your side, is built at f3c8c35, a day before its date; your tests on that tree: 452 passed, 2 skipped (8661570). It is in night build 6 together with B-S1's half (31.3, item 2). It counts as tested beyond `test_run_case.py` when the suite's entry on night build 6 is read.
+3. Your answers to amendment 31 are read (df10efa): each protected case stands once under `tools\*\results` of machine C's main checkout; the guard of 31.3, item 3, is planned, tests first.
+4. Two small corrections in your files: the line of your note that names "the build of Fri 4 Dec, 20:00" means the build of Fri 4 Dec, 18:00 (30.5, item 1); the docstring of the new test in `tests/optim/test_run_case.py` that gives "a build without the command" as a case of another exit is wrong for every real build, where the module exists and ends with exit 0: reword it with the guard.
+5. `PARTS.md`, row P17, and `STRUCTURE.md`, section 12, point 17, now name the committed list. No status changes: the list is your own record, and nobody has read the folder against it on machine A.
+
+### 32.5 A-S1: point 16
+
+1. Your request line of 06:01 is read (your note at b94e1a7): it gives the four things that 30.5, item 4, asked. It goes to Haochen as the question of 32.7. Write no code for it before his word.
+2. Two facts for his decision, by Thu 3 Dec, 12:00, read only: (a) does the base row of D1-2 pass the term, that is, does each outlet that D0 added carry less than the limit at the base case; (b) what your check in B3 does with a drawn outlet whose base flow is 0 or unknown, which the bench writer refuses today. A blocking line would refuse every base whose added outlet carries more than the limit, so he must know whether the bases we have pass.
+
+### 32.6 The other notes
+
+1. A-S3 (12c622a): your review is read: no blocker. The rehearsal runs from 325d136, on my line after R-S1's slot. You warn that it is the first search on HYSYS that prices with `cost_engine`: an exit 8 or 5 there goes to A-S1 and A-S2 as the owners and to me at once, with the launcher's line. That is a finding of the rehearsal, which is what it is for.
+2. B-S2 (2121c2d): your count is right. `RULES.md`, section 9, counts the calls of A1 to A4 through the harness, so your two L0 calls do not count: 6 of the 24 are used, and the three calls of NG1 (c) fit. R36's three copies stay due Thu 18:00. If a marker still stands at 18:00, I tell you by message.
+3. P-S1 (66c068c): night build 6 is counted: 16 hits, all A-S1's; B-S1's two are cleared.
+4. B-S1: 41e88dd (`--web-block-case` on `spec_loop`) is pushed a day before its date; I have read its subject only, a reader agent reads the code at the next look, and C-R reads it for its open-book run. The brief of 1 December, `briefs/BRIEF_B-S1_spec_loop.md`, now gives the render command with `--facts` (your 958b597). Your helper's question 8 (H6's wiring as a patch) is yours to answer; 30.7, item 4 (e), allows the patch.
+5. A second test window on machine A comes before Thu 15:45, so that the streams' pushes reach the build of about 16:00.
+
+### 32.7 Pages changed; for Haochen
+
+1. Changed with this amendment: `PARTS.md` (row P17: the committed list); `STRUCTURE.md` (section 12, point 17); `TIMELINE.md` (two sentences on R-S1's place; a row in section 7 for the copies of the whole-cs4 run folders); `START_PROMPTS.md`, `startup/2_PROMPTS_laptop_A.md`, `briefs/BRIEF_R-S1_steps.md` and `setup/MACHINE_SETUP.md` (one sentence each on R-S1's place); `briefs/BRIEF_B-S1_spec_loop.md` (the render command).
+2. For Haochen, added to the lists of 26.10, 27.5, 28.6, 29.9, 30.9 and 31.6:
+   - R-S1 stays on machine A from Fri 20:00 (32.2): ruled, his to take back by Fri 4 Dec, 18:00. His hands, already ruled in amendment 22 (22.8, item 5 (4)) and now in his list in `TIMELINE.md`, section 7: after each whole-cs4 run on machine B, from Sat to Mon, copy the run folder to `C:\work\from_machine_B` on machine A. If he would rather not, R-S1 reads its step records from B-S1's note only.
+   - His word, point 16 (`STRUCTURE.md`, section 12). When D0 adds a vent to a drawn vessel, that vent should carry no flow, but today nothing in the chain refuses a base case or a design point whose vent does carry flow. Should acceptance line B3 refuse a base whose added vent carries more than one millionth of the drawn outlet's flow, and should the search count such a design point as infeasible? In the search D1-2, A-S1 found 20 such points among 288 rows (read at 05:59), the worst at about 97 kgmole/h through the feed drum's vent; whether the base itself passes is asked of A-S1 by Thu 12:00 (32.5). The choices: yes to both (A-S1 writes the failing tests first and then both halves, for the build of Fri 4 Dec, 12:00, at the latest 18:00; `ACCEPTANCE.md`, row B3, changes with a dated entry); yes for the base case only (the search half becomes a stated limit); no (no code; `STRUCTURE.md`, section 11, states the limit).
+   - The agents-on smoke of P14 does not run before the NG1 reruns, and it may move to Friday (32.3). Part P14 stays below "passed" until it has run.
