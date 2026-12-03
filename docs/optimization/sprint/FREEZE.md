@@ -52,14 +52,15 @@ Test 3 (optional reactor case): if Haochen freezes one, it gets a table with the
 
 ## Source sheets (written and hashed before any answer sheet exists; rule 17)
 
-Test 2's source sheet is `T2_sources.md`, the file already in test 2's table above. Its size and hash are not repeated here. The other rows are to come.
+Test 2's source sheet is `T2_sources.md`, the file already in test 2's table above. Its size and hash are not repeated here.
 
 | Case | File (outside the repository) | Size (bytes) | SHA-256 | Hashed on |
 |---|---|---|---|---|
-| ES22 | source sheet | to come | to come | to come |
-| ES22 | machine-readable copy | to come | to come | to come |
+| ES22 | source sheet: `ES22/ES22_sources.md` | 8391 | `0378089c3a385871f4c301df0c12b7befc3e8e212b95e10feba93673f4f4f6d8` | 3 December 2026, with the commit that adds this row |
+| ES22 | machine-readable copy: `ES22/source.json` | 6836 | `25a3d9e680353b1383dcd98eeb7cdf1ad703724bbcc07c9dc3f30b49b7aa6a9c` | 3 December 2026, with the commit that adds this row |
 | Test 2 | source sheet: `T2_sources.md` | in test 2's table | in test 2's table | 1 December 2026, with the commit of 20:53 |
-| Test 2 | machine-readable copy | to come | to come | to come |
+| Test 2 | machine-readable copy: `T2/source.json` | 10961 | `101b431c2d54b9112e1b88b7414596f40cb2ca08fa4b03dd4ab09395fcbbb49d` | 3 December 2026, with the commit that adds this row |
+| Test 2 | with the copy, its note of readings and additions: `T2/T2_readings.md` | 5077 | `c7dd39eee1d92137edd5dd28f79879c6807185c151223c737bf4ac6e67b4e9c7` | 3 December 2026, with the commit that adds this row |
 
 ## Development cases (entered before each case's first run; rule 12)
 
@@ -91,8 +92,10 @@ The overlap of each development case with each test (shared components, package,
 
 | File (outside the repository) | Size (bytes) | SHA-256 | Hashed on |
 |---|---|---|---|
-| overlap note | | | |
-| list of forbidden values for the audit script | | | |
+| overlap note: `overlap_note.md` | 4387 | `2c12be3d519dee5aa6f8ebb135ee8adf92d07c6e728fc6fcce4917faf8bfbab1` | 3 December 2026, with the commit that adds this row |
+| list of forbidden values for the audit script: `forbidden_values.txt` | 1108 | `d988abe0d36acf6354ca33ab916e2bfe01f11b92f3dd12aba268e924be038510` | 3 December 2026, with the commit that adds this row |
+| with the list, the record of entries it does not search: `forbidden_values_not_searched.txt` | 292 | `e30d28d409ad6cd0fab7202f8a25402abdc83f35a2295fb5315d3986789ed75e` | 3 December 2026, with the commit that adds this row |
+| with the list, its notes and marks: `forbidden_values_notes.md` | 6280 | `54dd24c8c54ae0da8f6a57616ad1c50d5ba7a270642db11827dc8aa16ad9289a` | 3 December 2026, with the commit that adds this row |
 
 ## Search profile, order and commands (written before the tag; rules 15, 20 and 22)
 
@@ -200,7 +203,7 @@ Decided by Haochen on 2 December 2026, between about 03:00 and 03:37, before any
 - Claude's auto-memory for this repository on machine A, which the advising session writes, held notes that name content of both tests (found by the integrity review of 1 December). Whether a build session on machine A opened those files is not known; `RULES.md`, section 3, rule 15 forbids it from the commit that adds this bullet. Machines B and C have their own memory. The readers of test attempts and the custodian work in folders outside the repository's checkouts for the same reason.
 - The advising session picks the cases and writes this freeze, so it has seen both test drawings. Build sessions have not: `RULES.md`, section 3, rule 15.
 - Test 2 was picked by the advising session, against the criteria no reaction, no recycle, one column, a published source outside the project's test set. The session knew the limits of the system when it picked. Its second choice is recorded with the test inputs.
-- Test 2's settings workbook and source sheet were drafted by the advising session, which also writes the rules and the briefs, from Figure 1 and Table 1 of the source. Two independent agents checked them against both; Haochen confirmed the workbook's values. From 2 December a custodian session handles every test input (rule 16). One cell of the source's table is read as a transcription error; the source sheet gives the reason. One component is printed without its isomer. This is open: Haochen settles its library name in the answer sheet.
+- Test 2's settings workbook and source sheet were drafted by the advising session, which also writes the rules and the briefs, from Figure 1 and Table 1 of the source. Two independent agents checked them against both; Haochen confirmed the workbook's values. From 2 December a custodian session handles every test input (rule 16). One cell of the source's table is read as a transcription error; the source sheet gives the reason. One component is printed without its isomer. This is open: Haochen settles its library name in the answer sheet. (Settled on 3 December 2026: Haochen chose the name. It is recorded with test 2's machine-readable copy, `T2/source.json`, and will go into the answer sheet.)
 - The version of this file committed at 2a11158 (20:53) named two components of test 2 by name, a third by its formula, and one printed value, in its disclosure on test 2's drafting. The heading of test 2's section had named one of these components since the commit of 19:53. Both were corrected the same evening, before any work stream for new flowsheets had started. The earlier text stays visible in the git history.
 - Test 1's workbook exists in two versions (see its section), because the settings loader refuses the older layout of version 1. Version 2 was built by the advising session from the current template and version 1's case values; Haochen approved this. Its production target is the value the test set gave.
 - A reactor case as a third test was looked for on 1 December. No published case with a simple flowsheet figure and fully printed kinetics was found that is free of earlier work in this repository. Unless such a case is frozen here later, test 3 is reported as "not attempted".
@@ -219,3 +222,4 @@ Decided by Haochen on 2 December 2026, between about 03:00 and 03:37, before any
 - From commit 075121c (1 December, 19:33) until commit 93ef1f6 (21:35), the case table of `RULES.md` named the mixture class of test 1 beside its id. Streams A-S1 and A-S2 had started in that time and could read it. The earlier text stays visible in the git history.
 - The feed in the sheet of cs4's separation section comes from a solved stream of the published design: a line of the published stream table (decided by Haochen on 2 December, about 12:20; `USER_SHEET.md`, section 7, point 6, option (a); `briefs/AMENDMENTS.md`, amendment 11, decision 1). That feed is an internal stream of cs4. Every result on the section says so, by the remark "a published design exists; its feed is a solved stream of that design", and the table "values by origin" prints those values in their own row (`KNOWLEDGE_FLOW.md`, section 5, item 12).
 - 2 December 2026. Two sessions saw the headings of this file's two test sections while they looked for another section. The advising session saw them at 15:32, in a list of all headings, when it looked for the section "Development cases". The stream C-R saw them at about 16:50 to 16:58, as its progress note says (at 9e3e90d on its branch). The heading of test 2's section names the publication that the test is taken from. Neither session read anything under those headings. Neither session opened the publication on that occasion (for C-R: self-reported in its note at 9e3e90d). From 2 December on, a session reads this file by exact section heading only and lists no headings. This rule is about what a session reads. It does not change the freeze check of `tools/sprint/run_case.py`, which prints no heading of a test section (checked in its code at 82ce4b1 on `sprint/c-r-rehearsal`). Recorded on Haochen's word of 2 December, about 17:34 (`briefs/AMENDMENTS.md`, amendment 19, 19.6, point 6, and amendment 19A, C6). Test 2 stays a test.
+- The source sheet of ES22, the machine-readable copies of both tests (with test 2's note of readings and additions), the overlap note, and the list of forbidden values with its record and notes were drafted by the custodian of test inputs, session 1 (Claude Opus 5.5, Claude desktop app, Code tab, computer A), 3 December 2026; continued after an account switch the same day. Haochen confirmed every value and entry. For test 2's copy the custodian read the cited paper. Its reading tool could not select pages, so the whole paper reached the session; only Figure 1 and Table 1 were used (recorded in `T2/T2_readings.md`).

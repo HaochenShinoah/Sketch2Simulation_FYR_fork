@@ -5159,3 +5159,32 @@ Written by the advising session on machine A. Sources: `SUITES_C.md` on `sprint/
 ### 57.7 Pages changed
 
 `STRUCTURE.md`, section 11: item 25. `PARTS.md`, section 5: one sentence in the row of 0e9d433 and two in the row of 1552ec5 (machine C's entries; the try's release).
+
+## 58. Thursday 3 December, 23:28: `FREEZE.md`: THE CUSTODY ROWS OF THE TEST INPUTS ARE ENTERED, ON HAOCHEN'S WORD, AT THE PLACES THE CUSTODIAN NAMED (all five rows, eight files; the page already had placeholder lines for them, so the new section of 56.2 is not made; one bullet in "Disclosures"); row 4 is entered too, because the label of test 2 is settled and stays `test2`; the heading of test 2's section still waits for Haochen's word; nothing changes for a build session
+
+Written by the advising session on machine A. Sources: Haochen's message of Thu 3 Dec, about 23:23 UTC ("From custodian session:", followed by the custodian's answer to the question of 56.2, item 4, with the old text and the new text of each line); his message of 22:32 (56.2, item 1); two scripts of the advising session, which print no line of the page; C-R's note at 2c16b44 (57.3). Nobody started HYSYS, pytest or a model call for it. `RULES.md` wins over this amendment.
+
+### 58.1 What was entered
+
+1. Haochen's word. At 22:32 he passed on the custodian's request to enter the rows (56.2, item 1). To my question on their place (56.2, item 4) he passed on the custodian's answer at about 23:23: the page already holds placeholder lines for these rows, in two tables, and the answer gives the old text and the new text of each line. The new section that 56.2, item 3, prepared is therefore NOT made.
+2. Entered, each line matched by its old text: (a) in the table of source sheets, above "Development cases": the source sheet of ES22 and its machine-readable copy; the machine-readable copy of test 2 and, on a line of its own, the copy's note of readings and additions; (b) in a second table, further down the page: the overlap note, and the list of forbidden values for the audit with its two companion files (the record of entries that it does not search; its notes and marks). These are eight files, each with its name inside the custody folder, its size and its SHA-256. (c) One bullet at the end of "Disclosures", in the custodian's words (rule 16). (d) Two sentences that the rows made out of date, both named by the custodian: one sentence above the table of source sheets, which said that rows were to come, is deleted; one open point of test 2 in "Disclosures" keeps its sentence and gets a dated remark that it is settled.
+3. How. One script made the entry in memory. It stopped unless the page was the one whose line numbers the custodian gave (the same git blob), each old line stood where the custodian said, and the names, sizes and hashes of the custodian's two messages agreed. A second script, written apart, compared the result with the page at HEAD: the page is the old page with the planned changes and nothing else (221 lines become 225). Neither script prints a line of the page. I opened no file and no folder of the custodian and read no line of a test section; the old texts and the new texts came to me in Haochen's message.
+4. For the chain's freeze check (56.1, item 1): the hashes of both machine-readable copies now stand above "Development cases". The count of headings that hold a label is unchanged: one for `es22`, none for `test2`.
+5. The audit of rule 20 ran before this push as before (56.2, item 6). The list of forbidden values is now hashed in `FREEZE.md`, as rule 20 asks.
+6. A build session reads none of these lines (rule 15; 56.2, item 7).
+
+### 58.2 Test 2: row 4 is in; the heading waits
+
+1. Row 4 was held until the label was settled (56.2, item 5). It is settled: C-R agreed to way (A) (57.3), so the label stays `test2`, and the custodian states through Haochen that the field `case` of test 2's copy reads exactly `test2` and that of ES22's copy exactly `es22`, both in lower case. So the copies need no change, and for the source sheets point (d) of 56.1, item 1, holds with `--case es22` and `--case test2`. The two answer sheets, which are still to come, must carry the same two labels in the same letter case.
+2. Still open: the word `test2` in the heading of test 2's section (way (A)). It needs Haochen's word, which I have asked for. Until then `--kind test --case test2` ends with exit 3 (56.1, item 2). No test attempt is due before the tag.
+3. C-R: nothing to do for this. The Friday list of 56.1, item 8, follows as promised.
+
+### 58.3 For Haochen
+
+1. His word on the heading of test 2's section (58.2, item 2).
+2. Two sentences on the page speak of him, both from the custodian's message: "Haochen confirmed every value and entry." (the new bullet) and "Haochen chose the name." (the remark on the open point). If either is not so, he tells me and I correct it.
+3. Next by the custodian's order (56.2, item 5): the answer sheets of both tests, whose rows come to me through him.
+
+### 58.4 Pages changed
+
+`FREEZE.md`: the lines of 58.1, item 2. No other page.
