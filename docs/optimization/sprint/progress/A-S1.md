@@ -24,6 +24,52 @@
 
 **HYSYS IN USE BY A-S1 SINCE 17:48:56 (2 Dec): row F1-2, the fresh bench search with the plateau rule switched off** (agents off, `--verify-front`, `--optimizer stopping.hv_window=1000`; marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`; wall deadline 21:48:58, then F1's re-solves; own HYSYS PID 57256; from `C:\work\wt_a_runs` at f72b66e, which nobody moves while it runs). While it holds HYSYS, no full suite runs on machine A (amendment 13, 13.3, point 4), and A-S1 runs no test file at all there. Row F1-1 ENDED at 17:46:26 with exit 5 (G1's restart limit at Morris row 24; "Tries", F1-1); the slot was free from 17:46:26 to 17:48:56. Earlier, kept: HYSYS in use by A-S1 from 17:15:41 (row F1-1, from `C:\work\wt_a_runs` at bc1d5d7). Earlier, kept: **HYSYS slot free since 16:47:57** (2 Dec: the rerun of the bench test of P10, row P10-2 under "HYSYS runs", PASSED and ended at 16:47:57; each of its four HYSYS sessions ended its own HYSYS and removed the marker; only 16716 and 24848 listed after). `C:\work\wt_a_runs` stays detached at bc1d5d7 (switched there by A-S1 at 16:43:45 from 0172814, with no run in it and no marker; `git status` clean). A-S1's next HYSYS is the fresh bench search (RESUME step 3b), which starts only once R-S1's note says that its d0 part test has ended or does not run now. Earlier, kept: the slot was free from 16:09 (P10-1 ended at 16:09:29); `C:\work\wt_a_runs` was switched by A-S1 at 16:05 from dec296a to 0172814.
 
+## Proposal 2: how long ways (a) and (b) take, and by when Haochen's word is needed for the build of Fri 18:00 (amendment 41, 41.3, item 4; 3 Dec, 10:23 to 10:32 by the clock; read only, nothing of proposal 2 built)
+
+**THE LINE.** Way (a) takes about 6 to 7.5 hours of A-S1's time, with its tests and one review round; way (b) about 6.5 to 8 hours. To be in the build of Fri 4 Dec, 18:00, Haochen's word on the way is needed BY FRI 09:30 AT THE LATEST.
+- That holds only if machine A's seat is free for the two test rounds after the word (about 52 min in all), and the named reviewer reads the patch within about 2 hours.
+- It assumes the build takes pushes until 17:45; below says why. If code is due two hours before the build, as for the build of Fri 12:00, the word is needed by Fri 07:30.
+- A word by about Thu 12:30 lets the build and its first test round end before the marker of about 18:30. The second round then waits for the seat on Friday morning, after tonight's run. In every case the push follows the line that the build of Thu 20:00 is made.
+
+WHAT BOTH WAYS HOLD (parts (i) to (iii) as ruled in 28.2, item 2, with 29.7, items 3 and 5). They sit on proposal 1 and the guards, which touch the same files (`run_search.py`, `run_search_strict.py`, `pareto_run.py` and their tests), so their commits follow those on this branch.
+1. Part (ii), F1's copy: 19 names, 534 lines of `pareto_run.py`, copied line for line by a script from the `ast` line ranges of section "Proposal 2's list". It comes with the `ast` test of 29.7, item 3, and the test of 28.2 that runs both copies on one stand-in search and compares every file that F1 writes. The note names each field that may differ. About 1.5 h.
+2. Part (iii), the hook: the bench module hands F2's bench report to the launcher, so that `run_search.py` imports neither `pareto_run` nor `nominal_report`.
+   - `Case.run` and the harness's bench ways pass the hook; guard (i) and the fresh-interpreter tests follow it (a chain run loads neither module to its end).
+   - Guard (ii)'s hit at `pareto_run.py:721` then leaves the chain's reach.
+   - About 1.5 to 2 h.
+3. Part (i): the chain report's 4 names (172 lines) move into the new chain module `sketch2sim/optim/chain_report.py`. About 0.5 h.
+
+WHERE THE WAYS DIFFER:
+- (a) The 40 names that the chain report reaches (1321 lines) are copied into the chain module by the same script and held equal by the same `ast` test. About 0.5 h.
+- (b) The 40 names move once into a new module that both reports import. `nominal_report.py` imports them back under the same names, and `write_report` keeps calling `_publish` by its own module's name: the two conditions of section "Proposal 2's list", point 5. About 0.5 h.
+  - The bench report's six frozen test files then show whether the static reading holds; their runs are counted below.
+  - (b) also needs Haochen's word on `nominal_report.py`, a bench file that is additive only (`RULES.md`, section 4). One word covers both the way and the file.
+  - About 0.5 h more than (a): a second look at whatever those files show.
+
+THE TESTS, on machine A with the seat free; no HYSYS. A round runs:
+- the new tests first on the old code;
+- each touched file alone, then all together;
+- the files of A-S3 and B-S2 that run the launcher;
+- the bench report's frozen files;
+- P-S1's audit on the tree, whose chain part must read 0.
+
+By the measured times that is about 26 min a round, and there are two rounds, before and after the review.
+- Today's owed run, each file alone (s): `test_run_search.py` 142, `test_pareto_run.py` 63, `test_run_search_strict.py` 3, `test_a4_correction.py` 128, `test_agents_e2e.py` 7.
+- Measured 10:26:13 to 10:32:28 on the export of 9c49c86, each file alone: `test_nominal_report.py` 65 passed, 2 skipped, 51 warnings in 122.99s (0:02:02) (126 s); `test_nominal_report_cost_engine.py` 3 passed in 0.63s (3 s); `test_capex_gap_reporting.py` 28 passed, 14 warnings in 44.02s (47 s); `test_scenario_run.py` 30 passed, 51 warnings in 156.05s (0:02:36) (159 s); `test_agents_a3.py` 19 passed in 2.15s (4 s); `test_agents_a1_note.py` 30 passed in 1.77s (4 s); `test_plain_base.py` 88 passed in 6.33s (8 s); `test_record_check.py` 103 passed in 23.05s (25 s). The script is `A-S1_time_files.py` in the advising session's notes folder.
+
+THE REVIEW: about 1 to 1.5 h with a fix round.
+- First one review agent of A-S1's: two of them on 2 Dec took 19 and 13 min, on smaller diffs (rows LR and T2mwr under "Done"). The copies need little reading, since the `ast` test holds them.
+- Then the reviewer that the advising session names, as A-S3 is for the guards. That reviewer's time is not A-S1's to give.
+
+THE NOTE: about 0.25 h.
+
+HOW THE LATEST WORD FOLLOWS:
+- The build of Fri 18:00 is assumed to take pushes until 17:45, as 41.2, item 5, has 15:45 for the build of about 16:00. The advising session corrects this if its cutoff differs.
+- Counting back way (b)'s upper 8 h from 17:45, to the half hour below, gives 09:30.
+- Tonight's one agents-on start holds the seat from about 19:30. For a start at 19:30 it ends Fri 06:16 to 08:39 for (a) of 37.4, item 2, or Fri 00:32 to 02:02 for the smoke at 38.3's profile (302 to 392 min).
+- While it holds the seat, A-S1 can build but runs no pytest. So a word in the evening gets its tests on Friday morning, after that run.
+- Any HYSYS slot on machine A on Friday between the word and 17:45 shortens the time left for the two rounds.
+
 ## The two numbers of 37.4, item 3: where each is set and what a change touches (amendment 37, 37.4, item 3; 3 Dec, 10:02 to 10:15 by the clock; neither changed)
 
 Source: `git grep` of both names at the build 9c49c86, where `record_check.py`, `run_search.py` and their tests equal this branch's. The pages were read at the newest `sprint/dec7`, d1715cc. The measurements ran on copies of the build's export, with probe values that are not proposals, and no HYSYS: `A-S1_probe_numbers.py` in the advising session's notes folder, 10:11:02 to 10:12:26, with its log `A-S1_probe_numbers_log.json`; then the whole `tests/optim/test_run_search.py` of the build at `WATCH_F1_MIN` = 360.0, 10:12:47 to 10:15:12, the same pytest command as the owed test run.
@@ -661,9 +707,9 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, 10:15 by the clock; A-S1 under machine A's account of about 01:00; read this first, then the block of 00:40 below, which still holds where this one says nothing).**
+**RESUME (3 Dec, 10:32 by the clock; A-S1 under machine A's account of about 01:00; read this first, then the block of 00:40 below, which still holds where this one says nothing).**
 
-- SINCE 09:06. Amendments 37 to 40 and the advising session's messages of 08:42 and 08:48 are under "Decisions received". Where they differ from the bullet NEXT below, they come first.
+- SINCE 09:06. Amendments 37 to 41 and the advising session's messages of 08:42 and 08:48 are under "Decisions received". Where they differ from the bullet NEXT below, they come first.
   - DONE:
     - the safe-or-not line for each command that starts a search, sent after 09:18:29, with its correction after amendment 38, before 09:29:42 (section "The label" at the top);
     - 38.3, item 6 (both questions) and item 3 of the 08:48 message, in part (e) of section "P14 test (2)": `densify` takes rows without an outcome constraint; F1's largest front is every converged search row, 154.3 min at n = 9; by rule 24 on the whole run the deadline would be 940, and the advising session rules;
@@ -684,7 +730,7 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
     - (9) WRITTEN (37.4, item 3; section "The two numbers of 37.4, item 3" at the top); neither changed. `RECORD_DEADLINE_MIN` is a change of `record_check.py:95`, its docstring and the fixture's literal at `test_record_check.py:128`; measured, the number alone fails 5 of 103. The run of record's own line must carry it exactly, and the chain's `--search-only` line does not set it. `WATCH_F1_MIN` is a change of `run_search.py:224` only, and its tests read the name. Rule 24 gives 920 at 282 rows where every row is feasible.
     - (10) Part (e)'s review agent at the gate build; then the dry run, once the gate build is named and D1-2's worktree stands at it; then the smoke on the advising session's word (38.3, items 6 to 8).
     - (11) Proposal 1 as planned (39.3, item 1).
-    - (12) Proposal 2 stays stopped (39.3, item 2).
+    - (12) Proposal 2 stays stopped until Haochen's word (39.3, item 2; 41.3: at the top of his list). 41.3, item 4, WRITTEN (section "Proposal 2: how long ways (a) and (b) take" at the top): (a) about 6 to 7.5 h, (b) about 6.5 to 8 h, each with its tests and one review round. His word is needed by Fri 09:30 at the latest for the build of Fri 18:00, and by about Thu 12:30 for the build and its first test round before the marker of about 18:30.
   - The seat is free since 09:39 (40.7, item 1): pytest may run; no marker is planned until about 18:30; HYSYS before then only on the advising session's line.
 - DONE AND PUSHED since 02:25: R6 (7d25949, f7d54e2); the review's two points of the second batch (72d443d; 34fcf45 and 361074b); two of P-S1's 18 no-cs4 hits (23648a8); amendment 24, 24.2, item 9 (e2d87d7, a4b49bd); R41 (a8d9fb5, f967e96); the key `backbone_runs` of `search.json` (2f48b3e, c74fce7); the ruling on R6 (c), item 3 (the seam named, the guard test 335b630, the check of part P5's real chain output); the review of R41 and `backbone_runs`, point 1 (6cf9b0b, f96c35b); amendment 26: 26.3, item 1, A4's restarts in R41 (3676c83, a95df63), and 26.4, item 7, `record_check`'s line on the sheet's unused answers (790966f, ee92f8c), pushed at 03:54:36; 26.3, item 2, entry 8 of `ACCEPTANCE.md` read against the code (its section below: two sentences do not fit as worded); amendments 25 and 26 under "Decisions received"; the note fa1ca78 (pushed at 04:06:55); amendments 27 and 28 under "Decisions received" (28.2 rules proposals 1 and 2, 28.5 corrects entry 8 on A-S1's reading); the end report's part 1 (a2c4652); amendment 29 under "Decisions received" (29.7: the stop on proposal 2); the window script named (47e70b8); amendment 30 under "Decisions received" (30.5, item 4: point 16's request line, due Thu 20:00); point 16's request line (b94e1a7); the answer on F1's points and the marker (8b24778, and again by message at about 07:11); amendments 31 and 32 under "Decisions received"; point 16's two facts of 32.5 (this note); this note. Night build 4 (748bc54) holds A-S1's e31e5a8; night build 5 (325d136, 05:08:17) holds the four commits of amendment 26 (29.2); its entry is expected at about 06:20. The blocks at the top list the commits with the tests owed. LOCAL, NOT PUSHED: proposal 1's two commits on the side branch `sprint/a-s1-p1-local`, 174f1b8 (tests) and 7da1d16 (code); `sprint/a-s1-launcher` holds notes only after ac2c4cd.
 - THE REVIEWS: of 5a83f8b..9d1756d, its one confirmed finding (R6 (c) turns down every chain claim of cs4 while the export writes no `extra_reads`) is RULED (way (i), amendment 25) and corrected at its source by B-S1's 2dda1f4 (26.2, item 1); of R41 and `backbone_runs`, point 1 fixed, point 2 a stated limit, point 3 RULED and built (26.3, item 1).
@@ -1007,6 +1053,15 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**Amendment 41 (committed 10:22:31, 1cfab82; read from it at about 10:23).**
+- (41.1) The old M2 check: 18 of its failing tests have failed on every fresh checkout since before the sprint, because three of its pins are hashes of files with CRLF line endings. The sprint's changes add three. The ruling of 39.2 stands: nothing changes before the tag.
+- (41.2) The suite's entry on 9c49c86 adds no failure beyond 3fc8dc1's, so 9c49c86 is a build for part tests from 10:20. The build 8503fe8 holds B-S1's test fix and C-R's 6c05efb, and no change of `sketch2sim`. The next builds stay at about 16:00 (pushes by 15:45), 18:10 (the gate build) and 20:00.
+- (41.3) A-S1's answer on the audit's exit 1 is taken in. On a chain run of record the audit must read exit 0, and without way (a) or (b) of proposal 2 it cannot. So proposal 2 goes to the top of Haochen's list, and it stays stopped until his word (29.7, item 5).
+  - Item 4: one line by 17:00, how long each of ways (a) and (b) takes with its tests and review, and by when his word is needed for the build of Fri 18:00. Read only (section "Proposal 2: how long ways (a) and (b) take" at the top).
+- (41.4) R-S1's package field is confirmed.
+- (41.5, 41.6) The streams of machine A were idle at 10:20. Nobody needs HYSYS before the word of about 19:00 that names the gate build. Proposal 2 is first on Haochen's list after the usage.
+- Unchanged for A-S1: the two command lines (38.4, item 5), written at 32b791f; 38.3, item 6 (ii), written at 0e1fad2; the guards and proposal 1 stay local until the line that the build of Thu 20:00 is made.
 
 **Amendment 40 (committed 09:43:53, d1715cc; read from it at about 09:48).**
 - (40.1, 40.2, 40.5, 40.6) The rehearsals of NG1 (b) and (c) are done. The reading of NG1 (c) is RULED: lines 1 to 5 of the check of A4's correction; its line 6 belongs to the run of record. P5-2 passed on machine B, and P5-3 waits for the suite's entry on 9c49c86. P12b and P31-1 were repeated from 11c0149. R-S1's field for the package write is RULED, for the build of Fri 18:00. C-R's request 2 stays for the tag.
