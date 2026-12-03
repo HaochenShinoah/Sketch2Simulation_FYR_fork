@@ -1,12 +1,12 @@
 # SUITES_C: the suite runner on machine C
 
-STATE (2026-12-03 06:51 UTC): last commit tested: 325d136, night build 5 (with `-rfEs --tb=line`: 10204 passed, 123 failed, 9 skipped, 6 errors; ended 06:14:29 UTC; against 748bc54: 2 new failures, both `FileNotFoundError` [Errno 2] on a path of 260 characters in `test_scenario_evidence.py`, no new error, none gone; against 458b060's entry: the same 2 failed tests beyond it, which 31.1, item 4, names with their cause); suite running: yes, on 11c0149 (night build 6, the head of `sprint/int-gen-1` since 06:34 UTC), since 06:50:10 UTC, with `-rfEs --no-fold-skipped --tb=line` (31.1, item 7) and without `--basetemp`; its entry is expected at about 07:35 UTC (31.3, item 5); then the proof of 31.1, item 5 (a): `tests/optim/test_scenario_evidence.py` alone at 748bc54 (about two minutes), and the run folder back to the build; next round: then a wait of 30 minutes, about 08:10 UTC.
+STATE (2026-12-03 07:39 UTC): last commit tested: 11c0149, night build 6 (with `-rfEs --no-fold-skipped --tb=line`: 10282 passed, 123 failed, 6 skipped, 6 errors; ended 07:33:47 UTC; against 325d136: no new failure, no new error, none gone; against 458b060's entry: 2 failed tests beyond it, the two that 31.1, item 4, names, each ending in `FileNotFoundError` [Errno 2] on a path of 260 characters under pytest's temp folder `pytest-113`, and no other); suite running: no; next: the proof of 31.1, item 5 (a): `tests/optim/test_scenario_evidence.py` alone at 748bc54 (about two minutes), then the run folder back to 11c0149; next round: then a wait of 30 minutes, about 08:14 UTC, on the head of `sprint/int-gen-1`, now 3fc8dc1 (the build of Thu 08:00, 33.1; its entry is expected at about 09:00).
 
 ## For Haochen
 
-Requests that wait for a word of the advising session or of Haochen: none (3 Dec, 06:51 UTC). The request of 06:18 (`--no-fold-skipped`) is answered: yes (amendment 31, 31.1, item 7).
+Requests that wait for a word of the advising session or of Haochen: none (3 Dec, 07:39 UTC). The request of 06:18 (`--no-fold-skipped`) is answered: yes (amendment 31, 31.1, item 7).
 
-1. Long paths on machine C are still off: `LongPathsEnabled` under `HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem` read 0 at 02:58, 03:43, 04:59 and 06:17 UTC on 3 Dec (read only; this runner changes nothing on machine C, 22.10, item 2). Amendment 22, 22.10, item 3: "long paths on laptop C may be turned on. It is an admin setting and his own action; no session changes it." On 748bc54, efd0b15 and afccab1, the same 103 failed or erring tests (of 127, 129 and 131) end in an error that names a path of 251 to 568 characters (`FileNotFoundError`, or an `AssertionError` that quotes WinError 3): 37 in `test_nominal_report.py`, 29 in `test_scenario_run.py`, 17 in `test_pareto_run.py`, 11 in `test_capex_gap_reporting.py`, 8 in `test_scenario_evidence.py`, 1 in `test_m2_run6_evidence.py`. On 325d136 (night build 5) the same 103 do, on paths 1 or 2 characters longer (pytest's temp folder is `pytest-107` there, `pytest-99` on 748bc54), and 2 tests more: the two new failures of `test_scenario_evidence.py`, each on a path of 260 characters. No run has shown whether they pass with long paths on. The 103 stand in the entry of 458b060, against which 24.3, item 2, and 24.5, item 6, read a build; the 2 new ones do not. No step of this runner waits on it. If the setting changes, the next entry says so and compares as before. Amendment 26, 26.10, item 4, carries this line into the advising session's list for him, and amendment 31, 31.1, item 6, and 31.6 put it there again under "His hands".
+1. Long paths on machine C are still off: `LongPathsEnabled` under `HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem` read 0 at 02:58, 03:43, 04:59, 06:17 and 07:37 UTC on 3 Dec (read only; this runner changes nothing on machine C, 22.10, item 2). Amendment 22, 22.10, item 3: "long paths on laptop C may be turned on. It is an admin setting and his own action; no session changes it." On 748bc54, efd0b15 and afccab1, the same 103 failed or erring tests (of 127, 129 and 131) end in a `FileNotFoundError`, or in an `AssertionError` that quotes WinError 3: 37 in `test_nominal_report.py`, 29 in `test_scenario_run.py`, 17 in `test_pareto_run.py`, 11 in `test_capex_gap_reporting.py`, 8 in `test_scenario_evidence.py`, 1 in `test_m2_run6_evidence.py`. 102 of them name a path of 251 to 568 characters; the one in `test_m2_run6_evidence.py` is a WinError 3 whose message names no path (corrected on 3 Dec at 07:39 UTC: this line said before that all 103 name a path; see the entry of 11c0149). On 325d136 (night build 5) the same 103 do, on paths 1 or 2 characters longer (pytest's temp folder is `pytest-107` there, `pytest-99` on 748bc54), and 2 tests more: the two new failures of `test_scenario_evidence.py`, each on a path of 260 characters. On 11c0149 (night build 6) the same 105 do, on paths of the same lengths as on 325d136 (temp folder `pytest-113`). No run has shown whether they pass with long paths on. The 103 stand in the entry of 458b060, against which 24.3, item 2, and 24.5, item 6, read a build; the 2 others do not, and 31.1, item 4, names them with their cause. No step of this runner waits on it. If the setting changes, the next entry says so and compares as before. Amendment 26, 26.10, item 4, carries this line into the advising session's list for him, and amendment 31, 31.1, item 6, and 31.6 put it there again under "His hands".
 
 The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on each new head of `sprint/int-gen-1` and writes only this note. It starts no HYSYS, makes no model call, installs nothing and judges nothing: a failed test is a line here.
 
@@ -67,14 +67,217 @@ Nothing of `FREEZE.md` and no older version of a page was read.
 
 ## Results (newest first)
 
-### 11c0149 (with `-rfEs --no-fold-skipped --tb=line`): running
+### 11c0149 (with `-rfEs --no-fold-skipped --tb=line`): 10282 passed, 123 failed, 6 skipped, 6 errors
 
-- Commit: 11c0149eef91ad84bdcb2a7a06f6838d4360102f, the head of `sprint/int-gen-1` at 06:48 UTC on 3 Dec: night build 6 of 31.3 (the night build of Thu 3 Dec, about 06:34). It is eight merges, committed 06:34:02 to 06:34:07 UTC, of `sprint/dec7` at 4c786fb and of `sprint/a-s1-launcher` at b94e1a7, `sprint/a-s3-correction` at 12c622a, `sprint/b-s1-spec-loop` at 8e87b3a, `sprint/b-s2-agents` at 2121c2d, `sprint/p-s1-paper-tools` at 2fedeb8, `sprint/c-r-rehearsal` at e85b245 and `sprint/r-s1-steps` at 37732fb; their messages say the suites of this build run on machine C. It holds 325d136 (`git merge-base --is-ancestor`), with 44 commits since then that are not merges. It holds each of the eight commits that 31.3, item 1, names as new code (`git merge-base --is-ancestor`, one by one): B-S1's 1922d75, eb83f5d, e676834, 8c996b9, 5c817c5, 958b597 and dde14ce, and C-R's f3c8c35. `git status` of the run folder before the run: detached at that commit and clean.
+- Commit: 11c0149eef91ad84bdcb2a7a06f6838d4360102f, the head of `sprint/int-gen-1` at 06:48 UTC on 3 Dec: night build 6 of 31.3 (the night build of Thu 3 Dec, about 06:34). It is eight merges, committed 06:34:02 to 06:34:07 UTC, of `sprint/dec7` at 4c786fb and of `sprint/a-s1-launcher` at b94e1a7, `sprint/a-s3-correction` at 12c622a, `sprint/b-s1-spec-loop` at 8e87b3a, `sprint/b-s2-agents` at 2121c2d, `sprint/p-s1-paper-tools` at 2fedeb8, `sprint/c-r-rehearsal` at e85b245 and `sprint/r-s1-steps` at 37732fb; their messages say the suites of this build run on machine C. It holds 325d136 (`git merge-base --is-ancestor`), with 44 commits since then that are not merges. It holds each of the eight commits that 31.3, item 1, names as new code (`git merge-base --is-ancestor`, one by one): B-S1's 1922d75, eb83f5d, e676834, 8c996b9, 5c817c5, 958b597 and dde14ce, and C-R's f3c8c35. pytest used its default temp folder, `C:\Users\JSP\AppData\Local\Temp\pytest-of-JSP\pytest-113` as the messages show. `git status` of the run folder: detached at that commit and clean, before and after the run.
 - Flags: `-rfEs --no-fold-skipped --tb=line`, without `--basetemp`. This is the first run with `--no-fold-skipped` (31.1, item 7: "From your next round on").
-- Read before the run (fetch at 06:48 UTC): `sprint/dec7` at 4177a04, with amendment 31. It does not tell the suite runner to stop (see "Decisions received").
+- Read before the run (fetch at 06:48 UTC): `sprint/dec7` at 4177a04, with amendment 31. Read during the run, at the timer (fetch at 07:21 UTC): `sprint/dec7` at 94b212d, with amendment 32. Read after the run (fetch at 07:36 UTC): `sprint/dec7` at 166c0fa, with amendment 33. None tells the suite runner to stop (see "Decisions received").
 - C-R's marker `logs\notes_C\HYSYS_IN_USE_C-R.md`: absent at 06:49 UTC. Other Python processes were running on machine C when the run started, none of this runner's: from 06:46:43 UTC, `python.exe -m pytest tests/optim/test_run_case.py -q --no-header -p no:cacheprovider -rf --tb=line` in `C:\work\Sketch2Simulation_FYR_fork` (C-R's checkout), with two child processes of `tests\optim\c_r_helpers.py` under pytest's temp folder `pytest-112` (process list with command lines, read at 06:49 UTC). It is no search, and no rule stops this runner for it (only the marker does, step 2; 30.2, item 6). This runner touched none of them.
 - `tools\bench\cs4_settings\optim_settings.xlsx`: it exists in the run folder, and git tracks it at this commit (checked at 06:50 UTC).
-- Start: 2026-12-03 06:50:10 UTC, read from the clock by the command line. End: running.
+- Start: 2026-12-03 06:50:10 UTC. End: 2026-12-03 07:33:47 UTC. Both read from the clock by the command line.
+- pytest's last line: `123 failed, 10282 passed, 6 skipped, 257 warnings, 6 errors in 2611.82s (0:43:31)`. Exit code 1. Tests counted: 10417, against 10342 in 325d136: 75 more, with 78 more passed and 3 fewer skipped; failed and errors are unchanged. The run shows no xfailed, xpassed or deselected test.
+- Against the last result, 325d136 (the build before; since 31.1, item 2, also the build for part tests):
+  - New failures: none.
+  - New errors: none.
+  - Gone: none.
+  - Changed: none. The 129 are the same tests as in 325d136, with the same status and exception class. Two `AssertionError` texts differ from 325d136 only in parts that change from run to run: the temp folder's number (`pytest-107` there, `pytest-113` here) and the address of an object. These are Q7 and Q9.
+- Against 458b060's entry and the two tests of 31.1, item 4 (24.5, item 6; 31.1, item 4). This is this runner's comparison of the lists; it judges nothing and reads no `PARTS.md`.
+  - Failed or erring here and not in 458b060's entry: 2 failed tests, the two that 31.1, item 4, names; no other test and no error. How each ends:
+    - `tests/optim/test_scenario_evidence.py::test_scoped_tray_receipt_replays_the_verified_e1_configuration[C0-0.2]`: `FileNotFoundError: [Errno 2] No such file or directory`, raised at `tempfile.py:255` of Python 3.13 (`C:\Users\JSP\AppData\Local\Programs\Python\Python313\Lib\tempfile.py`). The path it names is 260 characters long and lies under pytest's temp folder, `C:\Users\JSP\AppData\Local\Temp\pytest-of-JSP\pytest-113\`.
+    - `tests/optim/test_scenario_evidence.py::test_scoped_tray_receipt_replays_the_verified_e1_configuration[C0-0.3]`: the same error, raised at the same place. The path it names is 260 characters long and lies under the same temp folder.
+    - Each path ends, as on 325d136, in a folder named by a SHA-256 and a temporary name `.preparing-` with eight more characters.
+  - In 458b060's entry and neither failed nor erring here: 2, the same two as on efd0b15, 748bc54 and 325d136: `tests/optim/test_agents_basis.py::test_until_the_fold_is_built_each_return_found_stops_by_d0s_name` and `tests/optim/test_run_search.py::test_a_flat_plain_base_end_to_end_through_f1_and_f2[True]`.
+- Skipped: 6, against 9 on 325d136. Their list follows the list of failed and erring tests, at the end of this entry, each test by its full name (`--no-fold-skipped`).
+  - The three tests that 325d136 skipped at `tests\optim\test_agents_basis.py:1020` are not skipped here, and none of them failed or erred: B-S2's tests of 8283bea, which waited for B-S1's `check_column_feeds` (31.1, item 8; 5c817c5 is in this build).
+  - The other 6 are skipped at the same places and with the same reasons as on 325d136.
+- The new code that 31.3, item 1, names (with 32.4, item 2: C-R's half of 26.8). Each commit adds or changes the test file named after it. No test of these files failed, erred or was skipped here. A test that is not failed, not erring and not skipped has passed; this run has no xfailed and no xpassed test. This runner ran none of these files alone and does not count their tests.
+  - B-S1's 1922d75: `tests/optim/test_spec_loop_fork_stops_in_loop.py`.
+  - B-S1's eb83f5d (26.8, B-S1's half): `tests/optim/test_spec_loop_answers_check.py`.
+  - B-S1's e676834: `tests/optim/test_spec_loop_protected_during_stage.py`.
+  - B-S1's 8c996b9: `tests/optim/test_spec_loop_templates.py`, and its helper `tests/optim/b_s1_helpers.py`.
+  - B-S1's 5c817c5: `tests/optim/test_spec_loop_column_feeds_check.py`.
+  - B-S1's 958b597: `tests/optim/test_hysys_com_facts.py`.
+  - B-S1's dde14ce: `tests/optim/test_spec_loop_protected_folder.py`.
+  - C-R's f3c8c35 (26.8, C-R's half): `tests/optim/test_run_case.py`, and its helper `tests/optim/c_r_helpers.py`.
+- Where they are. All 129 failed and erring tests (123 failed, 6 errors) are in `tests\optim`; none is in `tests\paper`. Of the 6 skipped, 5 are in `tests\optim` and 1 in `tests\paper`.
+
+| File | 325d136: failed | 325d136: errors | 11c0149: failed | 11c0149: errors |
+|---|---|---|---|---|
+| tests/optim/test_capex_gap_reporting.py | 5 | 6 | 5 | 6 |
+| tests/optim/test_m2_deferred_run3.py | 3 |  | 3 |  |
+| tests/optim/test_m2_first_e1_attempt3.py | 1 |  | 1 |  |
+| tests/optim/test_m2_first_e1_attestation.py | 5 |  | 5 |  |
+| tests/optim/test_m2_first_e1_driver.py | 7 |  | 7 |  |
+| tests/optim/test_m2_run6_evidence.py | 8 |  | 8 |  |
+| tests/optim/test_nominal_report.py | 37 |  | 37 |  |
+| tests/optim/test_pareto_run.py | 17 |  | 17 |  |
+| tests/optim/test_scenario_evidence.py | 10 |  | 10 |  |
+| tests/optim/test_scenario_run.py | 30 |  | 30 |  |
+| Total | 123 | 6 | 123 | 6 |
+
+- The exception at the end: `FileNotFoundError` 102 (96 failed, 6 errors); `AssertionError` 15; `sketch2sim.optim.m2_invocation.MissingSource` 12. The `FileNotFoundError` codes:
+  - WinError 3: 94 (the paths named are 266 to 570 characters long; one message names no path);
+  - Errno 2: 6 (four paths of 260 characters, two of 262);
+  - WinError 206: 2 (252 characters).
+- 105 of the 129 end in a `FileNotFoundError` or in an `AssertionError` that quotes WinError 3: the same 105 tests as on 325d136, that is the same 103 tests as on 748bc54, efd0b15 and afccab1, and the two tests of 31.1, item 4. 104 of them name a path of 252 to 570 characters. One names no path: `tests/optim/test_m2_run6_evidence.py::test_verified_host_declarations_do_not_import_historical_science_into_m2`, whose message, raised at `sketch2sim\optim\m2_invocation.py:76`, is WinError 3 without a path. A correction: the entries of efd0b15, 748bc54 and 325d136 and "For Haochen", item 1, count this test among those whose error "names a path". Its message names no path in those runs and on afccab1, as each of those entries says in its line on WinError 3 ("one message names no path"). So of the 103 tests, 102 name a path, and of 325d136's 105, 104 (counted again from this runner's lists, `logs\suites_*.fails.tsv`).
+- The `AssertionError` texts. They are numbered within this entry, cut at the first 200 characters and taken from the E lines of the final exception; `\n` stands for a line break.
+
+```text
+Q1 (4: 1 failed at tests\optim\test_m2_first_e1_attestation.py:451, 1 failed at tests\optim\test_m2_first_e1_attestation.py:610, 1 failed at tests\optim\test_m2_first_e1_attestation.py:633, 1 failed at tests\optim\test_m2_first_e1_attestation.py:696): AssertionError: first-e1: Run 6 historical acceptance is retained; unqualified M2 planning source: sketch2sim/optim/completion_exec.py
+Q2 (3: 3 failed at tests\optim\test_m2_deferred_run3.py:231): AssertionError: Traceback (most recent call last):\n  File "C:\work\wt_c_suites_run\tests\optim\test_m2_deferred_run3.py", line 15, in <module>\n    import pytest\nModuleNotFoundError: No module named
+Q3 (2: 1 failed at tests\optim\test_m2_run6_evidence.py:678, 1 failed at tests\optim\test_m2_run6_evidence.py:694): AssertionError: Regex pattern did not match.\nExpected regex: 'unqualified M2 planning source: sketch2sim/optim/spec_manifest.py'\nActual message: 'Run 6 historical acceptance is retained; unqualified
+Q4 (1: 1 failed at tests\optim\test_m2_first_e1_attestation.py:549): AssertionError: assert 'fresh paid evaluation on an empty ledger' in 'first-e1: Run 6 historical acceptance is retained; unqualified M2 planning source: sketch2sim/optim/completion_exec.py\n'\n+  wher
+Q5 (1: 1 failed at tests\optim\test_m2_run4_evidence.py:1061): AssertionError: assert 'D15 accepted-base identity' in 'first-e1: Run 6 historical acceptance is retained; unqualified M2 planning source: sketch2sim/optim/completion_exec.py\n'\n+  where 'first-e1: R
+Q6 (1: 1 failed at tests\optim\test_scenario_run.py:402): AssertionError: Regex pattern did not match.\nExpected regex: 'fixture interruption'\nActual message: "[WinError 3] 系统找不到指定的路径。: 'C:\\\\Users\\\\JSP\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-JSP\\\\pyt
+Q7 (1: 1 failed at tests\optim\test_scenario_run.py:724): AssertionError: Regex pattern did not match.\nExpected regex: 'did not return'\nActual message: "[WinError 3] 系统找不到指定的路径。: 'C:\\\\Users\\\\JSP\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-JSP\\\\pytest-11
+Q8 (1: 1 failed at tests\optim\test_scenario_run.py:829): AssertionError: Regex pattern did not match.\nExpected regex: 'completion time'\nActual message: "[WinError 3] 系统找不到指定的路径。: 'C:\\\\Users\\\\JSP\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-JSP\\\\pytest-1
+Q9 (1: 1 failed at tests\optim\test_scenario_run.py:867): assert False\n+  where False = wait(timeout=15)\n+    where wait = <threading.Event at 0x1a229378530: unset>.wait
+```
+
+- Every failed test and every error, by its full name, with its exception and the quote of an `AssertionError`. "new" marks a test that did not fail or err in 325d136; no line here has it. "not in 458b060's entry" marks a test that 458b060's entry does not hold.
+
+```text
+FAILED tests/optim/test_capex_gap_reporting.py::test_f2_and_w9_identify_the_same_search_register_and_replay_it | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_capex_gap_reporting.py::test_later_gap_in_an_unpinned_run_root_cannot_establish_search_evidence | FileNotFoundError (WinError 3; path length 518)
+FAILED tests/optim/test_capex_gap_reporting.py::test_legacy_no_gap_still_reports_and_refuses_a_later_addition | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_capex_gap_reporting.py::test_legacy_w9_replays_a_sealed_assessment_after_a_later_gap | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_capex_gap_reporting.py::test_a_gap_present_at_the_original_search_survives_w9_only_recovery | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_m2_deferred_run3.py::test_fresh_process_import_boundary[first-e1] | AssertionError [Q2]
+FAILED tests/optim/test_m2_deferred_run3.py::test_fresh_process_import_boundary[verify-first] | AssertionError [Q2]
+FAILED tests/optim/test_m2_deferred_run3.py::test_fresh_process_import_boundary[producer-first] | AssertionError [Q2]
+FAILED tests/optim/test_m2_first_e1_attempt3.py::test_third_science_and_m2_spend_the_same_c0_point_only_once | sketch2sim.optim.m2_invocation.MissingSource
+FAILED tests/optim/test_m2_first_e1_attestation.py::test_public_one_paid_first_only_and_cross_study_import_and_repeat_refused | AssertionError [Q1]
+FAILED tests/optim/test_m2_first_e1_attestation.py::test_ledger_inserted_after_preflight_is_rejected_under_its_lease | AssertionError [Q4]
+FAILED tests/optim/test_m2_first_e1_attestation.py::test_unrelated_input_name_preserves_ordinary_run6_public_evaluation | AssertionError [Q1]
+FAILED tests/optim/test_m2_first_e1_attestation.py::test_paid_comparison_uses_freshly_audited_readings | AssertionError [Q1]
+FAILED tests/optim/test_m2_first_e1_attestation.py::test_ordinary_c0_writer_cannot_enter_during_paid_evaluation_or_terminal_accounting | AssertionError [Q1]
+FAILED tests/optim/test_m2_first_e1_driver.py::test_first_e1_public_owner_pays_once_and_separate_terminal_can_only_read | sketch2sim.optim.m2_invocation.MissingSource
+FAILED tests/optim/test_m2_first_e1_driver.py::test_stale_or_foreign_context_and_tampered_producer_do_not_reach_a_session | sketch2sim.optim.m2_invocation.MissingSource
+FAILED tests/optim/test_m2_first_e1_driver.py::test_fixed_structure_refusal_keeps_no_paid_call | sketch2sim.optim.m2_invocation.MissingSource
+FAILED tests/optim/test_m2_first_e1_driver.py::test_recovery_cap_evidence_identifies_the_observed_reset_event | sketch2sim.optim.m2_invocation.MissingSource
+FAILED tests/optim/test_m2_first_e1_driver.py::test_session_must_be_the_registered_object_before_open_or_spend | sketch2sim.optim.m2_invocation.MissingSource
+FAILED tests/optim/test_m2_first_e1_driver.py::test_similar_material_objects_cannot_replace_the_single_authorized_grant | sketch2sim.optim.m2_invocation.MissingSource
+FAILED tests/optim/test_m2_first_e1_driver.py::test_measured_heater_duty_difference_preserves_the_negative_paid_row | sketch2sim.optim.m2_invocation.MissingSource
+FAILED tests/optim/test_m2_run6_evidence.py::test_only_producer_base_and_registered_inputs_can_supply_the_study | sketch2sim.optim.m2_invocation.MissingSource
+FAILED tests/optim/test_m2_run6_evidence.py::test_two_public_standin_purposes_preserve_d15_and_paid_accounting | AssertionError [Q5]
+FAILED tests/optim/test_m2_run6_evidence.py::test_verified_host_declarations_do_not_import_historical_science_into_m2 | FileNotFoundError (WinError 3)
+FAILED tests/optim/test_m2_run6_evidence.py::test_historical_verdict_is_independent_of_downstream_plan_compatibility | sketch2sim.optim.m2_invocation.MissingSource
+FAILED tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[old-catalogue-old-capex-first_e1] | sketch2sim.optim.m2_invocation.MissingSource
+FAILED tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[study-catalogue-study-capex-first_e1] | sketch2sim.optim.m2_invocation.MissingSource
+FAILED tests/optim/test_m2_run6_evidence.py::test_changed_run6_planner_source_prevents_reconstruction[e1_wrong_source] | AssertionError [Q3]
+FAILED tests/optim/test_m2_run6_evidence.py::test_a_later_unqualified_source_keeps_its_historical_verdict | AssertionError [Q3]
+FAILED tests/optim/test_nominal_report.py::test_f1_to_f2_finished_report_with_measured_pairs[0] | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_f1_to_f2_finished_report_with_measured_pairs[1] | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_f1_to_f2_finished_report_with_measured_pairs[2] | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_pre_phase_one_no_reference | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_stale_f1_delivery_or_changed_ledger_cannot_replace_report | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_report_only_finance_rerender_costs_no_solve_or_change_to_f1 | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_foreign_cold_metrics_cannot_be_rendered_with_true_index | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_w9_matrix_is_content_addressed_and_weight_rerender_preserves_it | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_aggregate_only_historical_report_uses_f1_producing_identity | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_reopened_terminal_with_no_new_rows_cannot_publish_a_finished_report | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_external_candidate_attempt_and_selection_retrievable_from_published_receipt | FileNotFoundError (WinError 206; path length 252)
+FAILED tests/optim/test_nominal_report.py::test_unknown_verified_emission_breakdown_remains_unknown_in_published_report | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_unresolved_fronts_retain_the_actual_e3_pair_evidence[insufficient_calibration] | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_unresolved_fronts_retain_the_actual_e3_pair_evidence[estimator_sensitive] | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_unresolved_fronts_retain_the_actual_e3_pair_evidence[incomplete_evidence] | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_report_status_distinguishes_an_old_intact_bundle_from_new_front_and_retry | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_bound_prior_sources_survive_a_later_base_and_reject_unrelated_current_inputs | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_direct_historical_source_bytes_require_independent_producing_pins | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_rendered_native_conventions_from_a_real_f1_front_and_stored_w9_attempts[-2.5-True] | FileNotFoundError (Errno 2; path length 260)
+FAILED tests/optim/test_nominal_report.py::test_rendered_native_conventions_from_a_real_f1_front_and_stored_w9_attempts[200.0-False] | FileNotFoundError (Errno 2; path length 260)
+FAILED tests/optim/test_nominal_report.py::test_recheck_only_relevant_c0_claims_at_the_report_commit[producer_base_key] | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_recheck_only_relevant_c0_claims_at_the_report_commit[selected_snapshot] | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_recheck_only_relevant_c0_claims_at_the_report_commit[unrelated_invocation] | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_c0_can_replace_its_manifest_while_f2_reads_the_open_generation | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_archived_legacy_sources_remain_available_on_a_frozen_weight_only_presentation | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_report_status_rechecks_original_case_with_intact_delivered_copies[replaced] | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_report_status_rechecks_original_case_with_intact_delivered_copies[missing] | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_report_status_rechecks_original_case_with_intact_delivered_copies[earlier_receipt] | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_actual_report_names_weight_convention_and_arithmetic_coverage | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_regular_report_lists_every_linear_only_subject_and_affected_objective | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_cold_negative_slack_keeps_its_sign_and_units_at_zero_official_width | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_report_and_basis_show_the_estimate_bound_to_the_stored_study | FileNotFoundError (WinError 3; path length 486)
+FAILED tests/optim/test_nominal_report.py::test_reactor_shell_pair_survives_missing_plant_capex_and_no_front[representative] | FileNotFoundError (WinError 3; path length 500)
+FAILED tests/optim/test_nominal_report.py::test_reactor_shell_pair_survives_missing_plant_capex_and_no_front[historical] | FileNotFoundError (WinError 3; path length 500)
+FAILED tests/optim/test_nominal_report.py::test_reactor_shell_pair_survives_missing_plant_capex_and_no_front[gap_source] | FileNotFoundError (WinError 3; path length 500)
+FAILED tests/optim/test_nominal_report.py::test_reactor_shell_pair_survives_missing_plant_capex_and_no_front[wrong_ratio] | FileNotFoundError (WinError 3; path length 500)
+FAILED tests/optim/test_nominal_report.py::test_reactor_shell_pair_survives_missing_plant_capex_and_no_front[hydraulic_source] | FileNotFoundError (WinError 3; path length 500)
+FAILED tests/optim/test_pareto_run.py::test_finish_and_repeat_stopped_e3[0] | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_finish_and_repeat_stopped_e3[1] | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_finish_and_repeat_stopped_e3[2] | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_cli_reports_the_estimate_used_by_f2[None] | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_cli_reports_the_estimate_used_by_f2[verified] | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_cli_reports_the_estimate_used_by_f2[research] | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_early_budget_and_reopened_search_are_distinct | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_missing_f2_source_retains_verified_f1_and_retries | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_reads_d12_edits_from_the_producing_base_only | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_interrupted_f2_report_can_be_retried_from_the_same_costed_ledger | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_concurrent_c0_registration_and_paid_completion_survive | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_newer_root_basis_cannot_replace_historical_case[True-True] | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_interrupted_weight_rerender_identifies_old_report_and_realigns | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_first_historical_report_uses_checked_m2_source_paths | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_old_report_keeps_its_front_identity_when_source_archive_is_unavailable | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_pareto_run.py::test_d12_stage_count_uses_the_declared_typed_column_member | FileNotFoundError (WinError 3; path length 496)
+FAILED tests/optim/test_scenario_evidence.py::test_receipt_pins_matrix_and_reloads_without_new_assessment | FileNotFoundError (WinError 3; path length 546)
+FAILED tests/optim/test_scenario_evidence.py::test_distinct_source_and_target_receipt_survives_replacement | FileNotFoundError (WinError 3; path length 566)
+FAILED tests/optim/test_scenario_evidence.py::test_all_three_tolerances_change_observed_feasibility_and_report_choices | FileNotFoundError (WinError 3; path length 564)
+FAILED tests/optim/test_scenario_evidence.py::test_previous_native_receipt_is_retrievable_without_inheriting_old_acceptance | FileNotFoundError (WinError 3; path length 566)
+FAILED tests/optim/test_scenario_evidence.py::test_qualified_study_keeps_its_original_bytes_through_portable_w9_receipt | FileNotFoundError (WinError 3; path length 570)
+FAILED tests/optim/test_scenario_evidence.py::test_scoped_tray_receipt_replays_the_verified_e1_configuration[C0-0.2] | FileNotFoundError (Errno 2; path length 260) | not in 458b060's entry; named in 31.1, item 4
+FAILED tests/optim/test_scenario_evidence.py::test_scoped_tray_receipt_replays_the_verified_e1_configuration[C0-0.3] | FileNotFoundError (Errno 2; path length 260) | not in 458b060's entry; named in 31.1, item 4
+FAILED tests/optim/test_scenario_evidence.py::test_genuine_lost_cold_save_reports_only_its_ledger_subtotal_through_f2 | FileNotFoundError (WinError 3; path length 518)
+FAILED tests/optim/test_scenario_evidence.py::test_received_legacy_time_binds_original_pre_run_code_and_ledger[567b0d5feb8dc8adca0cbb40ed920888e5f6ad1a663f281afb2d5a375b7ae637-0.4-e1_candidate-True] | FileNotFoundError (Errno 2; path length 262)
+FAILED tests/optim/test_scenario_evidence.py::test_received_legacy_time_binds_original_pre_run_code_and_ledger[d9b81af864a84f755e9ea381429b651daef2faf0b21241f0310b3c1b2eb75cf9-0.4-e1_candidate-True] | FileNotFoundError (Errno 2; path length 262)
+FAILED tests/optim/test_scenario_run.py::test_recost_from_reported_case_then_reuse_without_another_calculation | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_unfunded_e2_is_deferred_without_new_attempt_or_solve[absent] | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_unfunded_e2_is_deferred_without_new_attempt_or_solve[reserved] | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_unfunded_e2_is_deferred_without_new_attempt_or_solve[wrong_readiness] | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_unfunded_e2_is_deferred_without_new_attempt_or_solve[stop] | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_altered_or_wrong_case_packet_cannot_supply_a_stage_result | FileNotFoundError (WinError 3; path length 498)
+FAILED tests/optim/test_scenario_run.py::test_normal_native_import_and_persistent_consumer_without_a_native_allowance | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_conflicting_attempt_and_foreign_or_unknown_request_preserve_history | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_all_missing_stage_data_are_visible_and_changed_generation_refuses | FileNotFoundError (WinError 3; path length 498)
+FAILED tests/optim/test_scenario_run.py::test_old_front_refuses_a_newly_installed_presentation | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_recover_interrupted_import_and_keep_first_observation | AssertionError [Q6]
+FAILED tests/optim/test_scenario_run.py::test_elapsed_work_can_spend_the_reserved_interval_before_recost | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_subject_from_other_case_and_substituted_economics_are_not_reused | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_time_release_covers_all_unassessed_tied_candidates | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_busy_source_and_replaced_relevant_register_cannot_publish | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_empty_verified_cohort_costs_nothing | FileNotFoundError (WinError 3; path length 498)
+FAILED tests/optim/test_scenario_run.py::test_an_authenticated_read_of_the_wrong_stage_count_cannot_be_admitted | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_matching_numerics_cannot_admit_a_substituted_first_economic_plan | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_scoped_e2_reuse_needs_no_design_basis_or_second_assessment | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_unproved_historical_register_keeps_a_missing_source_record | FileNotFoundError (WinError 3; path length 498)
+FAILED tests/optim/test_scenario_run.py::test_native_packet_cannot_become_two_measurements_and_distinct_run_is_retained | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_interrupted_e2_has_item_time_and_only_unfinished_cost_on_retry | AssertionError [Q7]
+FAILED tests/optim/test_scenario_run.py::test_pinned_packet_restoration_and_private_snapshot_survive_external_disappearance | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_last_physical_recheck_preserves_sealed_attempt_after_replacement | FileNotFoundError (WinError 3; path length 266)
+FAILED tests/optim/test_scenario_run.py::test_sealed_e2_with_interrupted_timing_keeps_its_charge_and_unknown_duration | AssertionError [Q8]
+FAILED tests/optim/test_scenario_run.py::test_overlapping_native_import_retries_one_measured_source | AssertionError [Q9]
+FAILED tests/optim/test_scenario_run.py::test_f2_and_offline_reuse_keep_an_unproven_old_e2_attempt_unassessed | FileNotFoundError (WinError 206; path length 252)
+FAILED tests/optim/test_scenario_run.py::test_real_observer_through_phase_one_f1_native_inventory_w9_and_f2 | FileNotFoundError (WinError 3; path length 518)
+FAILED tests/optim/test_scenario_run.py::test_dispatcher_reconstructs_full_study_binding_from_signed_tray_control | FileNotFoundError (WinError 3; path length 276)
+FAILED tests/optim/test_scenario_run.py::test_full_study_register_dispatches_only_the_free_condenser_comparison | FileNotFoundError (WinError 3; path length 498)
+ERROR tests/optim/test_capex_gap_reporting.py::test_w9_and_first_f2_refuse_c0_reassignment_after_a_proven_scope[same-bytes-another-path] | FileNotFoundError (WinError 3; path length 266)
+ERROR tests/optim/test_capex_gap_reporting.py::test_w9_and_first_f2_refuse_c0_reassignment_after_a_proven_scope[different-bytes-and-path] | FileNotFoundError (WinError 3; path length 266)
+ERROR tests/optim/test_capex_gap_reporting.py::test_first_f2_and_w9_read_relocated_w9_register_under_its_original_identity[all] | FileNotFoundError (WinError 3; path length 266)
+ERROR tests/optim/test_capex_gap_reporting.py::test_first_f2_and_w9_read_relocated_w9_register_under_its_original_identity[digest] | FileNotFoundError (WinError 3; path length 266)
+ERROR tests/optim/test_capex_gap_reporting.py::test_first_f2_and_w9_read_relocated_w9_register_under_its_original_identity[neither] | FileNotFoundError (WinError 3; path length 266)
+ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_supply_register_evidence | FileNotFoundError (WinError 3; path length 266)
+```
+
+- The skipped tests (29.1, item 4; 31.1, item 7), as pytest 9.2.0 prints them with `-rs --no-fold-skipped`: one line per test, its full name, then ` - ` and its reason, which pytest begins with `Skipped: `.
+
+```text
+SKIPPED tests/optim/test_full_study_store_regression_receipt.py::test_historical_science_is_preserved_and_the_one_use_account_stays_ineligible - Skipped: archived first-E1 receipt is absent from this checkout
+SKIPPED tests/optim/test_nominal_report.py::test_local_renderer_brushes_linked_subjects_and_resets - Skipped: the optional Node CLI is needed to exercise the client-side brushes
+SKIPPED tests/optim/test_nominal_report.py::test_reactor_shell_pair_survives_missing_plant_capex_and_no_front[qualified_staging] - Skipped: additional integration case requires the locally staged qualification register
+SKIPPED tests/optim/test_screening_engine.py::test_the_chain_engine_equals_the_bench_engine_on_the_stored_bench_point - Skipped: the stored bench point (row S1 and run 6's base folder) is not on this machine
+SKIPPED tests/optim/test_spec_loop_command.py::test_agents_on_without_the_harness_is_refused_before_any_stage - Skipped: B-S2's harness is on this tree (an integrated tree): the refusal it tests cannot happen here (amendment 12, 12.3, B-S1, item 7)
+SKIPPED tests/paper/test_pack_run.py::test_a_link_inside_the_folder_is_refused - Skipped: this machine does not let the test make a symbolic link
+```
 
 ### 325d136 (with `-rfEs --tb=line`): 10204 passed, 123 failed, 9 skipped, 6 errors
 
@@ -2565,7 +2768,12 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_
   - 32.2, item 5, to R-S1: "The suite runner's round on machine C counts as your test run for every test it runs. A test it skips stays owed until no marker stands." 32.2, item 8: R-S1's test through B-S1's `writer.LoggedBlock` skips where that module is not in the checkout and runs in each build's suite on machine C.
   - 32.4, item 2: C-R's half of 26.8 (f3c8c35) counts as tested beyond `test_run_case.py` when this page's entry on night build 6 is read. 32.1, item 2: R-S1's second pass of its rehearsal follows the entry of night build 6 or of a later build.
   - 32.1, item 1: D1-2 reached its budget at 06:15:23 and is in F1's cold verification; the marker on machine A goes at about 10:20 at the latest.
+- Amendment 33 (on `origin/sprint/dec7` at 166c0fa, committed 07:32:34 UTC; read in full at about 07:37 UTC, after 11c0149's run had ended): it does not tell the suite runner to stop, and it gives the suite runner no new task.
+  - 33.1, items 1 to 3: the build of Thu 08:00 is 3fc8dc1 (07:27:49; `sprint/int-gen-1` stands at it since 07:28), a night build of six merges: `sprint/dec7` 94b212d, A-S1 3cd43eb, B-S1 ff8e30c, P-S1 66c068c, C-R a9a6ad7, R-S1 f2c3ae0. New code against night build 6: B-S1's 41e88dd, 2a8c9a0 and ff8e30c; C-R's 1a196cb and f17fa8f. "The suite runner takes it in its next round; its entry is expected at about 09:00."
+  - 33.3, item 4 (a): three tests of B-S1 that run against C-R's wrapper skip on B-S1's branch; "their first run is the suite's round on 3fc8dc1". The entry on 3fc8dc1 says how they end.
+  - 33.2, items 1 and 2: B-S1's rehearsal P5-2 runs from 3fc8dc1 or a later build once that build's entry is read and compares as 31.1, item 4, says; a first pass may run from night build 6 once its entry is read and compares clean. B-S1 compares the lists itself.
+  - 33.6, item 4: night build 6 and 3fc8dc1 are the two candidates for the build for part tests with an entry before 15:00. 33.6, item 5: at Thu 20:00 the advising session reads on the entry of the build of 20:00 whether `sprint/int-gen-1` is green.
 
 ## Resume
 
-Continue with the prompt of `docs/optimization/sprint/startup/6_PROMPTS_extra_laptop_C.md`, section 1, with the changes of "Decisions received": end the pytest command with `-rfEs --no-fold-skipped --tb=line` (amendment 31, 31.1, item 7; `-rfEs --tb=line` on 325d136, `-rfE --tb=line` before), and give it no `--basetemp`. After the list of failed and erring tests, give the skipped tests with their reasons in a list of their own (29.1, item 4). In the comparison with 458b060's entry, say also how each of the two tests of 31.1, item 4 (`test_scenario_evidence.py::test_scoped_tray_receipt_replays_the_verified_e1_configuration[C0-0.2]` and `[C0-0.3]`) ends: they count with 458b060's list only while each ends in an error that names a path of 260 characters or more under pytest's temp folder. The proof of 31.1, item 5 (a) runs after the round of 11c0149 (see "Decisions received"); if `[C0-0.2]` and `[C0-0.3]` pass there under a temp folder with a three-digit number, write that at the top of this note. The run of 02ebc53 without it (22:01 to 22:41 UTC) had 6 errors, against 135 with it, and so did not show that `--basetemp` is not the cause; the condition of the advising session's word of about 21:30 for using it is not met (see that run's entry). Use `--basetemp` again only on a new word of the advising session. Before such a run, check that `C:\work\t_c` holds only the test folders of this runner's last run. Write each head's new failures and the ones gone against the last result, and list the failed and erring tests that 458b060's entry does not hold (24.5, item 6; 24.3, item 2). Keep "For Haochen" and any open request at the top, under the state line, and at each timer and each step boundary fetch and read the end of `AMENDMENTS.md` on `origin/sprint/dec7` (Haochen's word of about 02:35 UTC on 3 Dec). On Thu 3 Dec, from 17:30 UTC until the entry on the build of Thu 20:00 is pushed, wait 5 minutes in place of 30 whenever this note already holds the head, and start the next round at once when a new head stands; after that entry, wait 30 minutes again (amendment 30, 30.2, item 5). For 458b060 that is 02ebc53 run 2 (amendment 22, 22.10, item 2); say whether 458b060 shows a new failure (22.7, item 8). Run nothing but the suites on the heads of `sprint/int-gen-1`, and change nothing on machine C (22.10, item 2). Quote the first 200 characters of each `AssertionError`, and say whether `tools\bench\cs4_settings\optim_settings.xlsx` exists in the run folder. If the state line says a suite is running, look first at its clock file in `C:\work\wt_c_suites_run\logs\`: an END line means it has ended and its log holds the counts. Without an END line it may still be running: start no second run beside it, and end no process that this account did not start.
+Continue with the prompt of `docs/optimization/sprint/startup/6_PROMPTS_extra_laptop_C.md`, section 1, with the changes of "Decisions received": end the pytest command with `-rfEs --no-fold-skipped --tb=line` (amendment 31, 31.1, item 7; `-rfEs --tb=line` on 325d136, `-rfE --tb=line` before), and give it no `--basetemp`. After the list of failed and erring tests, give the skipped tests with their reasons in a list of their own (29.1, item 4). In the comparison with 458b060's entry, say also how each of the two tests of 31.1, item 4 (`test_scenario_evidence.py::test_scoped_tray_receipt_replays_the_verified_e1_configuration[C0-0.2]` and `[C0-0.3]`) ends: they count with 458b060's list only while each ends in an error that names a path of 260 characters or more under pytest's temp folder. The proof of 31.1, item 5 (a) runs after the round of 11c0149, once its entry is pushed (see "Decisions received"); if `[C0-0.2]` and `[C0-0.3]` pass there under a temp folder with a three-digit number, write that at the top of this note. In the entry on 3fc8dc1, say how the three tests of B-S1 that run against C-R's wrapper end (33.3, item 4 (a)). The run of 02ebc53 without it (22:01 to 22:41 UTC) had 6 errors, against 135 with it, and so did not show that `--basetemp` is not the cause; the condition of the advising session's word of about 21:30 for using it is not met (see that run's entry). Use `--basetemp` again only on a new word of the advising session. Before such a run, check that `C:\work\t_c` holds only the test folders of this runner's last run. Write each head's new failures and the ones gone against the last result, and list the failed and erring tests that 458b060's entry does not hold (24.5, item 6; 24.3, item 2). Keep "For Haochen" and any open request at the top, under the state line, and at each timer and each step boundary fetch and read the end of `AMENDMENTS.md` on `origin/sprint/dec7` (Haochen's word of about 02:35 UTC on 3 Dec). On Thu 3 Dec, from 17:30 UTC until the entry on the build of Thu 20:00 is pushed, wait 5 minutes in place of 30 whenever this note already holds the head, and start the next round at once when a new head stands; after that entry, wait 30 minutes again (amendment 30, 30.2, item 5). For 458b060 that is 02ebc53 run 2 (amendment 22, 22.10, item 2); say whether 458b060 shows a new failure (22.7, item 8). Run nothing but the suites on the heads of `sprint/int-gen-1`, and change nothing on machine C (22.10, item 2). Quote the first 200 characters of each `AssertionError`, and say whether `tools\bench\cs4_settings\optim_settings.xlsx` exists in the run folder. If the state line says a suite is running, look first at its clock file in `C:\work\wt_c_suites_run\logs\`: an END line means it has ended and its log holds the counts. Without an END line it may still be running: start no second run beside it, and end no process that this account did not start.
