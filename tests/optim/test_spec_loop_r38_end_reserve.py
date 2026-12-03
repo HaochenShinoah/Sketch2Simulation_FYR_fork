@@ -67,7 +67,8 @@ def test_the_end_reserve_covers_the_save_the_close_a_worst_quit_and_the_export()
     # A worst quit: Quit under its watchdog for up to quit_wait_s, then up to quit_wait_s
     # for the process to leave after a Quit that returned, then a kill and up to
     # kill_wait_s (HysysSession._end_own_process). The process table's own commands are
-    # not counted (amendment 22, 22.4, item 5; B-S1.md, section H10).
+    # not counted here (amendment 22, 22.4, item 5; B-S1.md, section H10); since
+    # amendment 26, 26.9, item 4, test_spec_loop_end_reserve_quit.py counts them.
     worst_quit = 2 * _session_default("quit_wait_s") + _session_default("kill_wait_s")
     export = getattr(stage, "EXPORT_MEASURED_S", None)
     needed = save_and_close + worst_quit + (EXPORT_SPAN_S if export is None else export)

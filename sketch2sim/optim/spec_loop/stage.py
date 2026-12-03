@@ -192,14 +192,18 @@ B-S1's task 7 (``B-S1.md``, section "Budgets and caps"): 0.311 s from the event
 20261202T234216Z-9b8344 in ``runs/new_p5_20261202T2313Z/spec_loop_log.jsonl`` (machine
 B). The span holds the lookup, the export parts, the done read, the close and the hash of
 ``built.hsc``; the close is counted again under its own deadline, on the safe side."""
-END_RESERVE_S = 480.0
+END_RESERVE_S = 900.0
 """Kept from the wall deadline after the loop (amendment 22, 22.4, item 5): at least the
 deadlines it covers plus :data:`EXPORT_MEASURED_S`. They are the save of ``built.hsc``
-and the close, each under :data:`OPEN_S` (120 s), and a worst quit of the session (210 s:
-``Quit`` up to ``quit_wait_s``, 90 s, then up to 90 s more for the process to leave, then a
-kill and ``kill_wait_s``, 30 s); 450.311 s in all. The 29.7 s above that are for the
-process table's commands inside the quit (up to 60 s each) and a larger flowsheet's
-export."""
+and the close, each under :data:`OPEN_S` (120 s), and the worst quit of the session with
+each command of the process table at its timeout (60 s; amendment 26, 26.9, item 4):
+634 s. That quit runs ``Quit`` for up to ``quit_wait_s`` (90 s); its watchdog's kill
+(``Get-Process``, ``taskkill``); a wait of up to ``kill_wait_s`` (30 s) for the process to
+leave, whose last look (``tasklist``, ``Get-Process``) starts up to ``poll_s`` (2 s) after
+the wait; then a second kill and a second such wait. That is 874.311 s in all. The 25.7 s
+above it are for a larger flowsheet's export. A stated limit: when the watchdog's kill
+fails while ``Quit`` does not return, nothing bounds the quit, and the wall ends the run
+(exit 11)."""
 CONDENSER_TOTAL = 1
 
 
