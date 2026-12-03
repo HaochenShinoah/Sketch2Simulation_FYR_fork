@@ -24,6 +24,337 @@
 
 **HYSYS IN USE BY A-S1 SINCE 17:48:56 (2 Dec): row F1-2, the fresh bench search with the plateau rule switched off** (agents off, `--verify-front`, `--optimizer stopping.hv_window=1000`; marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`; wall deadline 21:48:58, then F1's re-solves; own HYSYS PID 57256; from `C:\work\wt_a_runs` at f72b66e, which nobody moves while it runs). While it holds HYSYS, no full suite runs on machine A (amendment 13, 13.3, point 4), and A-S1 runs no test file at all there. Row F1-1 ENDED at 17:46:26 with exit 5 (G1's restart limit at Morris row 24; "Tries", F1-1); the slot was free from 17:46:26 to 17:48:56. Earlier, kept: HYSYS in use by A-S1 from 17:15:41 (row F1-1, from `C:\work\wt_a_runs` at bc1d5d7). Earlier, kept: **HYSYS slot free since 16:47:57** (2 Dec: the rerun of the bench test of P10, row P10-2 under "HYSYS runs", PASSED and ended at 16:47:57; each of its four HYSYS sessions ended its own HYSYS and removed the marker; only 16716 and 24848 listed after). `C:\work\wt_a_runs` stays detached at bc1d5d7 (switched there by A-S1 at 16:43:45 from 0172814, with no run in it and no marker; `git status` clean). A-S1's next HYSYS is the fresh bench search (RESUME step 3b), which starts only once R-S1's note says that its d0 part test has ended or does not run now. Earlier, kept: the slot was free from 16:09 (P10-1 ended at 16:09:29); `C:\work\wt_a_runs` was switched by A-S1 at 16:05 from dec296a to 0172814.
 
+## The two numbers of 37.4, item 3: where each is set and what a change touches (amendment 37, 37.4, item 3; 3 Dec, 10:02 to 10:15 by the clock; neither changed)
+
+Source: `git grep` of both names at the build 9c49c86, where `record_check.py`, `run_search.py` and their tests equal this branch's. The pages were read at the newest `sprint/dec7`, d1715cc. The measurements ran on copies of the build's export, with probe values that are not proposals, and no HYSYS: `A-S1_probe_numbers.py` in the advising session's notes folder, 10:11:02 to 10:12:26, with its log `A-S1_probe_numbers_log.json`; then the whole `tests/optim/test_run_search.py` of the build at `WATCH_F1_MIN` = 360.0, 10:12:47 to 10:15:12, the same pytest command as the owed test run.
+
+**`record_check.RECORD_DEADLINE_MIN` = 240.0**
+- SET: `sketch2sim/optim/record_check.py:95`, beside `RECORD_ARM` and `RECORD_SEED`, under the line for the run of record (amendment 6, the definition of done, item 1).
+- READ ONCE, at `record_check.py:366`, in item 1's `want`. Item 1 compares each invocation's launcher record with it by `!=`, a float equality. That record is the key `deadline_min` that `run_search.py:1871` writes from `--deadline-min`. A different number fails item 1 with "invocation n: deadline_min is X, not 240.0".
+  - This is the deadline pin of 12.7, item 3, and of P17's row in `PARTS.md`.
+  - `:384` holds `deadline_min` in `same` as well, so a resume must carry the first invocation's number.
+- A CHANGE TOUCHES:
+  1. `record_check.py:95`, and the module's docstring at `:22` to `:26`, which says "a wall deadline of 4 hours".
+  2. Its tests, `tests/optim/test_record_check.py` (A-S1's), measured:
+     - as built: "103 passed";
+     - with 300.0 at `:95` alone: "5 failed, 98 passed". Each fails because item 1 fails ("invocation 1: deadline_min is 240.0, not 300.0"), directly or through the record's overall verdict. The five tests: `test_a_run_of_record_passes_every_item_with_the_tag_pending`, `test_the_tag_holds_the_commit_or_fails_item_1`, `test_the_command_line_writes_record_check_json`, `test_the_chain_info_names_the_answers_of_the_sheet_that_the_build_did_not_use` and `test_a_run_of_record_passes_along_the_hash_chain`;
+     - with the fixture's literal at `:128` (`"deadline_min": 240.0`) changed with it: "103 passed".
+     - So the change is two lines and the docstring. Two more lines hold numbers that need no change: `:359`'s case "a short deadline" (60.0) stays right for any number but 60, and `:537`'s stop text "(240.0 min)" is not read by the check.
+  3. The line that must carry it: the run of record's search command, `STRUCTURE.md`, 3.2 (`--deadline-min M`). M must be the number exactly, in every invocation and in a resume.
+     - Only the launcher's own line sets it. `tools/sprint/run_case.py --search-only` is C-R's mode for a test's search (amendment 18, K6). It gives its search `--deadline-min` = the chain's `--deadline-min` less the audit's 15 min and less the seconds before the stage, written with six significant digits (`run_case.py:2378`, `stage_deadline_s`; `child_command`, `:2041`; `test_a_search_only_run_gets_all_of_its_deadline_but_the_audit`, `test_run_case.py:2107`, reads "> 584" for 600). Whether that equals the pin depends on those seconds.
+     - The chain's search command also carries no `--crash-drill-after`, which item 1 requires (`record_check.py:374`).
+     - This is a fact for whoever starts the run of record. No change is asked.
+  4. Not touched:
+     - C-R's cap of the chain's search stage, `run_case.py:352` (`"search": 240.0`), is its own number. A change of either leaves the other. `--search-only` is not cut by it (`:2378`), and `least_deadline_min` (`:2086`) counts it (615 through search).
+     - No other module or test reads the name.
+  5. The pages that state the value in words (the advising session's):
+     - amendment 6's definition of done, item 1 ("a wall deadline of 4 hours"; 10.4 changes the item);
+     - `STRUCTURE.md`, section 12, point 15 ("today: budget 150, deadline 4 h");
+     - `PARTS.md`, P17's row ("its deadline pin of 240 minutes stays until open point 15 ... is decided").
+     - `RULES.md`, rule 24, names the number among those set at the tag, with no value.
+- ITS VALUE is one number compared for equality, so every run that `record_check` is to pass carries the same deadline (37.3, item 6: the section's run of record and a smaller run in slot R8). By rule 24 it is at least three times the larger of their needs.
+  - From section "Tonight's full agents-on search" below: 2370 at D1-2's profile with the agents on, and 1565 at 171/4/20.
+  - Both are for A1's answer on run 6b, which holds no outcome constraint, so F1 re-solves up to every row. A chain base's n and constraints change F1's share.
+
+**`run_search.WATCH_F1_MIN` = 240.0**
+- SET: `sketch2sim/optim/run_search.py:224`, with its docstring at `:225` to `:229`. `WATCH_TAIL_MIN`'s docstring (`:221` to `:223`) names it.
+- READ ONCE, at `run_search.py:2394`. With `--verify-front`, and with the wall deadline not reached, the watchdog is armed again at F1's start for 60 x (`WATCH_F1_MIN` + one evaluation's overrun) s. The overrun is taken at the run's restart limit and wait: 129 min at 12 and 30 s, so 369 min today.
+  - When it fires, the traceback goes to `watchdog.txt` and the process ends with exit 1, leaving the marker (the `Watchdog` docstring). Then there is no F2 and no A3.
+- WHAT RECORDS IT: only the line "armed for N s: F1's cold verification" in the run folder's `watchdog.txt`. Neither `paper_summary.json`'s use-beside-limits key (`use_beside_limits`) nor the launcher record holds it. `record_check` reads neither the name nor F1's limit, so it is not the pin of `record_check`.
+  - `LAUNCHER_VERSION`'s rule is "bumped by hand when a change can change a ledger row or a paper line". By that rule A-S1 reads no bump: a run that F1 finishes writes the same rows.
+- A CHANGE TOUCHES `run_search.py:224` only. Its tests read the name, not the value:
+  - `test_f1_gets_its_own_limit_and_the_gate_closes_before_a3` (`:1033`) and `test_f1s_own_limit_follows_the_restart_limit` (`:2569`);
+  - measured at 360.0: the two give "2 passed", and `tests/optim/test_run_search.py` whole gives "127 passed in 143.03s (the build's 127 tests)".
+- ITS VALUE: by rule 24, at least three times F1's need. F1 takes 1.087 min a re-solved point (D1-2: 113.0 min for 104 points).
+  - 37.3, item 6's 360 is three times D1-2's 113.0 min (339), for a front of 104 points.
+  - Where every converged row is feasible (A1's answer on run 6b), F1 re-solves up to every search row:
+    - at 282 rows, 306.4 min, and three times that is 919.2;
+    - at 171 rows, 185.8 min, and three times that is 557.4.
+  - Rounded up to 5 min as the deadlines are, rule 24 gives 920 at 282 rows, or 795 if the overrun of 129 counts toward the three times. At 171 rows it gives 560, or 430. The advising session rules which.
+  - A change also moves the run's outer bound when F1 starts just before the deadline: deadline + `WATCH_F1_MIN` + overrun. That is 2739 min today for (a) below; with 920 it is 3419.
+
+**READ IN PASSING (item 1 of `record_check`, not 37.4).** The run of record takes its profile from its own workbook.
+- `--solve-budget`, `--morris-r`, `--backbone-evals` and `--optimizer` on its line are each an override that item 1 refuses (`record_check.py:376` to `:382`; `OWN_OVERRIDES` at `:96` allows only the run folder and the seed). That includes the fixed pair `--optimizer stopping.hv_window=1000`.
+- Where the profile and the pair stand in the run of record's workbook is the open part of `STRUCTURE.md`, section 12, point 15, and of 22.3, item 4.
+
+## Tonight's full agents-on search, and one smaller profile (amendment 37, 37.4, item 2; 38.4, item 5; 3 Dec, 09:58 to 10:00 by the clock; read only, nothing started)
+
+For Haochen's choice of 37.3, item 4, and the advising session's choice at about 19:00 (38.4, item 4). The rows follow the engine of 9c49c86 (the same as 11c0149's in `engine/`). The times are D1-2's minutes a row, with 37.1's backbone of 75.1 min; F1 is 1.087 min a point. The arithmetic is `A-S1_profiles_1700.py` in the advising session's notes folder, and its output is `A-S1_profiles_1700.txt`.
+
+**(a) D1-2'S PROFILE WITH THE AGENTS ON, AS A-S1 WOULD START IT TONIGHT**, from `C:\work\wt_a_runs` at the gate build, one line (F is the fork's root, written out in full):
+
+`$env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; $env:S2S_OPTIM_LIVE_LLM = '1'; $env:S2S_LLM_TIMEOUT = '600'; $env:S2S_FIXER_MODEL = 'gpt-6.2-astra'; F\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base F\runs\cs4_base_run6b --workbook F\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 282 --morris-r 10 --backbone-evals 30 --optimizer stopping.hv_window=1000 --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 30 --a4-wall-cap-s 1000 --crash-drill-after 25 --agents on --live-llm --verify-front --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder F\runs\cs4_agents_full_1 --deadline-min 2370`
+
+- Every flag and its source are as in the smoke's line (section "P14 test (2)", (a)), except these three:
+  - `--solve-budget 282 --morris-r 10 --backbone-evals 30`: D1-2's profile (row D1-2 under "Tries");
+  - `--run-folder F\runs\cs4_agents_full_1`: a name proposed here; the advising session may give another;
+  - `--deadline-min 2370`: below.
+- THE BENCH BASE: `runs\cs4_base_run6b`, with A1's slot path and no `--variables` (36.3, item 3). D1-2 ran on `runs\cs4_base_run6` with the skeleton's 7 variables and 7 outcome constraints; A1's answer on run 6b holds none.
+- THE WORKBOOK: `runs\cs4_inputs\cs4_search.xlsx`, D1-2's (`workbook_sha256` b9a957c7...). It gives `eval_timeout_s` 60 s and `sobol_factor` 2; its `backbone_evals_per_run` 15 is overridden by `--backbone-evals 30`.
+- Before the run: the dry run, the same line with `--dry-run`, holds A1's one call (80 s in P13), and the run reuses that answer. F2's two hand-written files go into the run folder first, as for D1-2.
+- The crash drill's row 25 is a Morris row at r = 10: Morris holds rows 2 to 101 at n = 9, and 2 to 111 at n = 10.
+
+ITS ROWS (check pairs and drift checks lie outside the budget):
+
+| n, d | base | Morris | Sobol | backbone, every run at 30 calls | `densify` | `densify` if the backbone takes D1-2's share (124 of 150) |
+|---|---|---|---|---|---|---|
+| 9, 9 | 1 | 100 | 20 | 150 | 11 | 37 |
+| 9, 6 | 1 | 100 | 14 | 150 | 17 | 43 |
+| 10, 10 | 1 | 110 | 22 | 149 (the fifth run stops on the budget) | 0 | 25 |
+| 10, 6 | 1 | 110 | 14 | 150 | 7 | 33 |
+
+- 38.4, ITEM 5, CHECKED: `densify` gets 11 rows at n = 9 and none at n = 10, when d = n and every backbone run takes its 30 calls. That is the worst case for `densify`. D1-2's backbone took 124 of its 150 calls.
+- WHICH r: at budget 282 and 30 calls a run, r of at most 6 leaves at least 10 `densify` rows at every n from 8 to 13. At r = 6 the rows are 59, 51, 43, 35, 27 and 19 for n = 8 to 13. r = 7 leaves 5 at n = 13, r = 8 none at n = 13, r = 9 none from n = 11, and r = 10 none from n = 10.
+- P14'S PASS RULE, if this run is also the smoke (38.4, item 4 (b)):
+  - condition 1, a model step in a backbone run, holds up to n = 14 (30 >= 2n + 2);
+  - condition 2, rows in all four phases, holds at n <= 9 whatever the backbone uses. At n = 10 it holds only if the backbone leaves calls.
+  - A1 kept 9 of 13 in P13; the dry run fixes n.
+
+ITS EXPECTED TIME:
+- The search: 337 to 458 min. The low end has every backbone run full; the high end has D1-2's backbone share, with the calls left over going to `densify`.
+- F1: up to 306 min.
+  - A1's answer on run 6b holds no outcome constraint, so every converged row is feasible, and F1 re-solves in effect every converged row. D1-2's F1 held 104 candidates against 100 feasible rows (section "P14 test (2)", (e)).
+  - 282 rows at 1.087 min a point give 306 min; a failed row is not re-solved.
+- The agents and the drill: 2.6 min measured, 25 min allowed (37.3, item 1).
+- THE WHOLE RUN: 646 to 789 min, 10.8 to 13.2 h. For a start at 19:30 it ends Fri 06:16 to 08:39.
+- Against 37.3's 10.7 h:
+  - the search is shorter than D1-2's at n = 9, because `densify` gets 11 to 43 rows against D1-2's 63;
+  - F1 is up to 193 min longer, 306 min against 113.
+- F1'S WATCH: F1's 306 min is ABOVE `WATCH_F1_MIN` (240). The watch is armed at 240 plus one evaluation's overrun (129) = 369 min, 63 min above that. `WATCH_F1_MIN` stays 240 tonight (37.4, item 3).
+
+ITS DEADLINE BY RULE 24: three times the upper end, 3 x 789.4 = 2368.2, so `--deadline-min 2370` (Sat 11:00 for a start at 19:30).
+- The bounds: 2619 min for the search (deadline + overrun + `WATCH_TAIL_MIN`), and 2739 min for an F1 that starts just before the deadline.
+- 37.3, item 4 (1), had at least 1920 from D1-2's whole run. The difference is F1's front and n = 9.
+
+**(b) ONE SMALLER PROFILE: `--solve-budget 171 --morris-r 4 --backbone-evals 20`**, in the same line with `--run-folder F\runs\cs4_agents_small_1` and `--deadline-min 1565`. The bench base and the workbook are the same as in (a).
+
+| n = d | base | Morris | Sobol | backbone, every run at 20 calls | `densify` | `densify` with D1-2's backbone share (83 of 100) | model steps a full run |
+|---|---|---|---|---|---|---|---|
+| 6 | 1 | 28 | 14 | 100 | 28 | 45 | 7 |
+| 7 | 1 | 32 | 16 | 100 | 22 | 39 | 5 |
+| 8 | 1 | 36 | 18 | 100 | 16 | 33 | 3 |
+| 9 | 1 | 40 | 20 | 100 | 10 | 27 | 1 |
+
+At n = 9 and d = 6: Sobol 14, `densify` at least 16.
+- Every phase has rows at 6 to 9 kept variables, whatever the backbone runs use of their calls. The worst case is d = n with every run at 20 calls, and it still leaves `densify` at least 10 rows.
+- 20 calls a run is 2n + 2 at n = 9, so every backbone run takes at least one model step (RULES.md's line for the last slot: calls above 2n + 1).
+- Morris r 4 is F1-2's. The crash drill's row 25 is a Morris row (Morris holds rows 2 to 41 at n = 9).
+- Expected: the search 216 to 311 min; F1 up to 186 min, under `WATCH_F1_MIN`; THE WHOLE RUN 405 to 521 min, 6.7 to 8.7 h. For a start at 19:30 it ends Fri 02:14 to 04:11.
+- Its deadline by rule 24: 3 x 521.3 = 1564.0, so 1565 min.
+
+**WHAT FITS THE 5 H OF `TIMELINE.md` (38.4, item 4 (a)):** no profile with all four phases at n = d = 9 and 2n + 2 calls a run. F1 alone re-solves up to every row.
+- The smallest such profile, the smoke's 142/2/20 (`densify` at least 1), takes 302 to 392 min.
+- With `densify` at least 10 at r 2 (151/2/20) it takes 347 to 437 min.
+- The smoke of P14 by the same arithmetic: three times 392.2 min is 1180 min. That compares with the ruled 745 and the 940 of (e), which took every backbone run full. The advising session rules on it; A-S1 changes nothing.
+
+Start nothing.
+
+## The audit's exit 1 on a bench run (amendment 40, 40.4, item 3; 3 Dec, 09:52 to 09:54 by the clock; read only)
+
+**WHAT EXIT 1 MEANS.** `tools/paper/audit_no_cs4.py` exits 1 when it finds one hit or more (0: no hit; 2: refused or an error). The launcher records the code and does not stop on it (the tool's docstring).
+
+**WHAT IT COUNTED THIS MORNING.** Read from `audit/no_cs4_audit.json` of both bench runs (the tool of 11c0149, run by the launcher at its end over the run folder):
+- The tree's own hits, the same for every run from 11c0149:
+  - 6 import hits, all in F2's bench report in `nominal_report.py`: lines 1211, 1782, 1868, 2935, 3354 and 3358, its imports of `scenario_evidence`, `scenario_materiality` and `scenario_run`;
+  - 10 string hits: 9 in `nominal_report.py`, and 1 in `plain_base.py` (line 203, the full-study name).
+- The run's own input paths, once for the dry run and once for the run. A bench run has these by design: its cs4 base, its cs4 workbook or variables file, A1's skeleton and the bench command. That is 8 on the crash smoke and 6 on P12b's repeat.
+- So the smoke has 24 hits and P12b 22, and both exit 1. On a cs4 bench run that is expected, and it says nothing against the run.
+
+**ON A CHAIN RUN OF RECORD IT MUST READ EXIT 0, with no hit at all** (the outside-review standard):
+- None of the run's own. Its records name the chain's run folder, the base made by the chain and the launcher's own command; none of them is at or under a bench path.
+- None of the tree's:
+  - proposal 1 takes out `plain_base.py`'s string hit;
+  - `nominal_report.py`'s 15 wait for Haochen's choice in proposal 2. Ways (a) and (b) take them out of the chain's reach. Under way (c) they are listed, and the run of record would read exit 1 with exactly the listed hits and no others;
+  - guard (ii) of 38.2 adds one import hit at `pareto_run.py:721` (section "The label" below). Ways (a) and (b) take it out too.
+
+## The label: SAFE OR NOT for each command that starts a search (the advising session's messages of 08:42 and 08:48; 3 Dec, 09:08 to 09:33 by the clock; read only at 3fc8dc1, no pytest)
+
+**THE ANSWER.** It went to the advising session as one line after 09:18:29 (the clock at the command before it), as both messages ask. A correction followed before 09:29:42, once amendment 38 was read. Amendment 38, 38.2, items 2 and 3 (09:06, from the advising session's own reader agent) gives the same reading; A-S1 read it after sending its line.
+1. The chain's search child (`tools/sprint/run_case.py:2028`): SAFE. Its `--base` is the run folder's `base`, made by `plain_base export-chain`, which holds `handover.json`.
+2. The run of record's search command: SAFE, by the same path. This is `STRUCTURE.md`, 3.2: `python -m sketch2sim.optim.run_search --base <chain run folder>/base ... --try-of-record`.
+3. The launcher's main, `python -m sketch2sim.optim.run_search`:
+   - SAFE on a chain base;
+   - on a base without `handover.json`, SAFE through `tools/bench/run_search_strict.py`;
+   - on such a base, SAFE when both hand-written files of F2 are in the run folder: it is refused at step 0 with exit 2, before HYSYS (`run_search.py:1566-1568`);
+   - NOT SAFE alone on such a base, with a workbook that holds `capex_inputs`, in a run folder without both files: the run ends with exit 9 after the whole search and F1.
+4. D1-2 passed F2 through the bench module: `python -m tools.bench.run_search_strict --bench-engine screening --base F\runs\cs4_base_run6 ...` (row D1-2 under "Tries", with cs4's two F2 sources placed in the run folder first). The smoke of P14 and tonight's full search start through the same module.
+
+**THE METHOD.** A static reading with `ast` of every import of `run_search` at 3fc8dc1, imports inside functions counted (the script `A-S1_reach_all.py` in the advising session's notes folder).
+- It reaches 91 modules, with no dynamic import (`import_module`, `__import__`).
+- The import-time closure (51 modules) holds no `metrics_engine`.
+- 19 imports inside functions reach `metrics_engine`:
+  - Six are in `nominal_report.py`, all in F2's bench report: `write_report` (lines 3354 and 3358), `bind_report_sources` (2935), `_reactor_shell_comparison` (1211), `_qualify_scenarios` (1782) and `_scenario_section` (1868).
+  - Twelve lie in `scenario_evidence`, `scenario_materiality`, `scenario_observation`, `m2_first_e1_attestation` and `m2_invocation`. Each of these modules is outside the launcher's import-time closure and outside that of `pareto_run` (42 modules). So only those six imports load them.
+  - The last is the launcher's own import of `pareto_run` at step 9 (`run_search.py:2377`). Its import-time closure holds no `metrics_engine`.
+
+**WHY.**
+- A chain base:
+  - F1 runs with `bench_report=base.handover is None`, which is False (`run_search.py:2401, 2409`). `finish_nominal_search` returns at `pareto_run.py:664-667`, before F2's `write_report`.
+  - The chain report (`run_search.py:2443`, `nominal_report.write_chain_report`) reaches none of the six lines: by proposal 2's list, its 44 names hold none of P-S1's 15 hits, and the six are among those hits.
+  - So `metrics_engine` is never loaded, and the label that step 5 takes (`run_search.py:1920-1921`) holds to the end.
+- The bench module: its line 26 imports `metrics_engine`. That import registers the bench costing (`metrics_engine.py:2545`) before `run_search.main` reaches step 5.
+- Not safe:
+  - E1's identity holds `evaluation_code_version` (`evaluator.py:691`). That is the label a registered costing gives the workbook, else E1's own (`evaluator.py:804-810`).
+  - The bench costing gives a label only to a workbook with `capex_inputs` or to the full-study run name (`metrics_engine._search_label`). The bench workbook holds `capex_inputs`.
+  - On a base without `handover.json`, F1 calls F2. `write_report` imports `scenario_run` at its top (3358), which registers the costing. Its first check, `_source_records` (called at 3372), computes the identity again and raises `ReportError` at 3270-3272: the variables and settings no longer match the producing search.
+  - `pareto_run.py` catches only `ReportSourcesUnavailable`, so the launcher ends with exit 9 (`run_search.py:2467-2470`).
+  - The refusal at step 0 catches such a run only when both hand-written files are in the run folder.
+
+**THE FIX, RULED (38.2, items 6 to 9).** Two guards in A-S1's files, built locally. Nothing is pushed before the advising session's line that the build of Thu 20:00 is made; they are for the build of Fri 4 Dec, 12:00.
+- (i) `run_search.py`: right after the base is loaded, a base without `handover.json` is refused with exit 2, before HYSYS, when no costing is registered. Its test runs the launcher alone in a fresh interpreter on a flat bench base: exit 2, and no session started.
+- (ii) `pareto_run.py`, additive: when its command writes the bench report, it loads the bench report's modules before its first identity. `test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record` registers the costing in the test process before it makes the record, so that it fails before the fix in any test order.
+
+How A-S1 builds them:
+- on a local side branch from this branch, so on top of a2db818, tests first;
+- their test run waits for the advising session's line that the seat is free;
+- A-S3 reviews both, from a patch in the advising session's notes folder; A-S2 reads them against D2;
+- the list of 38.2, item 9 (the in-process tests on a chain base that now run with the bench label) comes with them.
+
+**BUILT LOCALLY, NOT PUSHED (3 Dec, 09:36 to 09:50 by the clock).** Three commits on the side branch `sprint/a-s1-guards-local`, from this branch at 0e1fad2:
+- 0affbe7, the tests, first:
+  - the harness `a_s1_fresh_run.py` gets the way `bench-flat`: a flat bench base, a run folder without the two hand-written files, the launcher alone. The ways `bench-alone` and `bench-flat` now pass the launcher by name;
+  - the new test `test_a_bench_base_through_the_launcher_alone_is_refused_before_hysys` expects exit 2, no session, the bench module named in the refusal, and no strict module loaded at the end;
+  - `test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record` imports `metrics_engine` before it makes the record (38.2 (ii));
+  - `Case.run` without a launcher imports `metrics_engine` for a base without `handover.json`. That is the state the bench launcher gives. A-S3's and B-S2's stand-in runs go through it (`test_a4_correction.py`: `_through_launcher`, `_h1_shape` and the run at 2948; `test_agents_e2e.py:46`), so they keep the bench state when their files run alone.
+- 192474a, the code:
+  - (i) `run_search.py`: right after step 1 loads the base, a base with `base.handover is None` and no registered costing gets exit 2 with `BENCH_BASE_REFUSAL`, which names the bench launcher in words.
+    - The check comes before the crash drill's check, the workbook, A1 and any HYSYS start.
+    - Step 0's refusal stays.
+  - (ii) `pareto_run.py`: `main()` imports `scenario_run` after it reads its arguments and before `finish_nominal_search`. That import loads `scenario_evidence` and `metrics_engine`. It is inside `main()`, never at the module's import, as 40.3, item 4, rules.
+- 565f060, tests only (40.3, item 4, A-S2's second point): `test_pareto_run.py` gets the autouse fixture `bench_costing_registered`, like a2db818's, because `test_finish_and_repeat_stopped_e3` makes its search in the test's own process. The test of 38.2 (ii) keeps its own registration line.
+- FOR REVIEW: `A-S1_guards_38_2.patch` in the advising session's notes folder (0e1fad2..565f060, the three commits; regenerated at 10:12 with the test run's outcome), with `A-S1_guards_38_2_review.md` (what changes, and the points for A-S3 and for A-S2's reading against D2).
+- THE TEST RUN, 09:52 TO 10:08:07 BY THE CLOCK (the seat free since 09:39, 40.7, item 1), with proposal 1's: ALL AS EXPECTED. No HYSYS (the fake backend).
+  - Each pytest ran as `$env:PYTHONPATH = '<tree>'; python -m pytest -q -rfEs -p no:cacheprovider --basetemp=<TEMP>\a1o_<step> <nodes>` from its tree, with the fork's `.venv` Python. Each tree is an export (`git archive`) of the build 9c49c86:
+    - `base`: the build as it is;
+    - the guards: `g_tests` has 565f060's three test files laid over it; `g_code` has them and the two code files;
+    - proposal 1: `p1_tests` has 174f1b8's three test files; `p1_code` has them and 7da1d16's four files;
+    - `both`: the build with `git diff ac2c4cd 7da1d16` and `git diff 0e1fad2 565f060` applied, each with exit 0.
+    - Before each overlay the script checked that the export's file equals the file at the change's base commit (0e1fad2 for the guards, ac2c4cd for proposal 1). Before each pytest it checked that the tree's `sketch2sim` is the one imported.
+    - Script: `A-S1_owed_run.py`. Its log: `A-S1_owed_run_log.json`. Both are in the advising session's notes folder.
+  - FAILING FIRST (`g_tests`, from 09:52:29): the two new nodes give "2 failed, 3 warnings in 15.42s":
+    - `test_a_bench_base_through_the_launcher_alone_is_refused_before_hysys`: `assert (9 == 2)`. The launcher alone on a flat bench base ran the whole stand-in search and ended with exit 9, not 2;
+    - `test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record`: the command `python -B -m sketch2sim.optim.pareto_run <folder> --run-id presentation` ended with exit 2: "Stored nominal delivery failed: the calculated A11b search identity does not match search.json".
+  - PASSING (`g_code`):
+    - the two new nodes: "2 passed" (09:53:44);
+    - each file alone: `test_run_search.py` "128 passed" (10:01:05), `test_pareto_run.py` "24 passed" (10:03:28), `test_run_search_strict.py` "3 passed" (10:04:30);
+    - with proposal 1's diff (`both`): `test_run_search.py`, `test_run_search_strict.py`, `test_plain_base.py` and `test_pareto_run.py` together, "245 passed" (10:04:37 to 10:08:07);
+    - in a fresh interpreter, `import sketch2sim.optim.run_search` leaves `sketch2sim.optim.metrics_engine` unloaded, in `g_code` and in `both`.
+  - 40.3, ITEM 4, ON THE BUILD ITSELF (`base`, 09:52:48): `test_finish_and_repeat_stopped_e3` alone gives "1 failed, 2 passed". Its node `[0]` ends with `ReportError: answered variables and settings do not match the authenticated producing search`. So A-S2's point holds on 9c49c86. With 565f060's fixture (`g_tests`) it gives "3 passed". The CLI test alone on the build gives "1 failed", with the same `ReportError`.
+  - THE FILES OF A-S3 AND B-S2, ALONE:
+    - `tests/optim/test_a4_correction.py` on the build: "1 failed, 171 passed". The failure is `test_a_fallback_at_a_cluster_does_not_end_a_switched_run`: `assert 9 == 0`, with the same `ReportError` line in its run's summary. With the guards: "172 passed";
+    - `tests/optim/test_agents_e2e.py` on the build: "1 failed". The failure is `test_the_real_agents_drive_a_stand_in_run_on_the_skeleton_path`: `assert 9 == 0`, with the same line. With the guards: "1 passed";
+    - so 0affbe7's claim holds: before, each of these files, run alone, ended its run at F2 with exit 9, and `Case.run`'s registration ends that. On 9c49c86 these three files fail when they run alone; the whole suite registers the costing at collection.
+- AUDIT: guard (ii)'s import is one new import hit of P-S1's no-cs4 audit. This is a static reading of `tools/paper/audit_no_cs4.py` at 9c49c86.
+  - The hit: `pareto_run.py:721` imports `scenario_run`, a bench path of the token list.
+  - Why it counts: the audit follows every import of a module it reaches, inside functions too, one hit per import line. The launcher, an entry module, imports `pareto_run` for F1.
+  - When it goes: if proposal 2's part (iii) lands (ways (a) and (b)), the launcher no longer imports `pareto_run`. Under way (c) it joins the listed hits.
+  - Guard (i) adds none.
+
+**38.2, ITEM 9: THE IN-PROCESS TESTS ON A CHAIN BASE THAT RUN WITH THE BENCH LABEL.** There are three runs, all in `test_run_search.py`. At 9c49c86 it is the only test file that runs the launcher in-process on a chain base (by a `git grep` of the tests for a chain-stage base and for the launcher's runs):
+- `test_a_chain_base_gets_f2s_report_without_the_two_hand_written_files`;
+- `test_the_chain_report_names_each_unit_built_adiabatic[True]` and `[False]`.
+
+Why they run with it: a2db818's fixture registers the bench costing before each test of the file. The whole suite registers it at collection too, as it did before a2db818. Their asserts read F2's chain report and its notes, not the label.
+
+`Case.run`'s new registration leaves them as they are, since a chain base holds `handover.json`. The run of record's path keeps its guard in a fresh interpreter, unchanged: `test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_end`. That path is a chain base with no costing registered to its end.
+
+## Proposal 2's list (amendment 29, 29.7, item 4; 33.6, item 6; 3 Dec, 09:02 to 09:06 by the clock; read only, no pytest): THEN STOP
+
+**SOURCE.** Read at 11c0149, the build for part tests. `nominal_report.py` and `pareto_run.py` are the same files at the newest build (9c49c86) and, for `nominal_report.py`, at afccab1, where P-S1 counted the 15 hits. The reading is static, with `ast`: the script `A-S1_ast_reach.py` in the advising session's notes folder follows every module-level name that a definition uses and does not bind. Annotations are not followed, as both modules have `from __future__ import annotations`.
+
+**1. A-S1'S CHAIN REPORT, WHICH MOVES (part (i)): 4 names, 172 lines of `nominal_report.py`.** `CHAIN_LEFT_OUT` 3621 to 3639 (19); `chain_basis_section` 3642 to 3676 (35); `_removals_section` 3679 to 3700 (22); `write_chain_report` 3703 to 3798 (96).
+
+**2. WHAT IT REACHES IN `nominal_report.py`: 40 names, 1321 lines.** This is the copy of way (a), or the new module of way (b). With the four names above it makes 44 names and 1493 lines, as P-S1 counted. `LABELS` 48 to 60 (13); `PLOT` 61 to 61 (1); `ReportError` 64 to 65 (2); `ReportFiles` 68 to 74 (7); `_mapping` 125 to 132 (8); `_plain` 135 to 136 (2); `_num` 139 to 140 (2); `_number` 143 to 144 (2); `_show` 147 to 158 (12); `_cell` 173 to 177 (5); `_table` 180 to 189 (10); `_section` 192 to 193 (2); `_kv` 196 to 201 (6); `_relation` 204 to 211 (8); `design_diagnostics` 214 to 257 (44); `_hv_history` 260 to 296 (37); `_design_section` 655 to 675 (21); `_front_state` 678 to 688 (11); `_front_section` 691 to 873 (183); `_constraint_diagnostic` 876 to 928 (53); `_estimator_section` 931 to 1019 (89); `_calibration_section` 1022 to 1162 (141); `_engineering_section` 1327 to 1442 (116); `_verification_section` 1445 to 1561 (117); `_flags_section` 1564 to 1585 (22); `_safe_script_data` 2242 to 2248 (7); `_CHART_STYLE` 2251 to 2258 (8); `_FALLBACK_SCRIPT` 2260 to 2318 (59); `_plots` 2321 to 2454 (134); `_ordinary` 2457 to 2475 (19); `_VIEWS` 2478 to 2478 (1); `_GENERATION` 2479 to 2479 (1); `_OUTPUTS` 2485 to 2485 (1); `_PENDING` 2486 to 2486 (1); `_digest_file` 2489 to 2491 (3); `_hash_or_none` 2494 to 2495 (2); `_retire` 3142 to 3148 (7); `_rollback` 3151 to 3183 (33); `_publish` 3186 to 3231 (46); `_source_records` 3234 to 3318 (85).
+- None of these 44 ranges holds one of the 15 hits (P-S1's lines 452, 464, 1165, 1166, 1178, 1211, 1236, 1245, 1251, 1299, 1782, 1868, 2935, 3354 and 3358).
+- Their imports inside functions are numpy and scipy.stats (`design_diagnostics`), plotly (`_plots`), `engine.feasibility`, `evaluator`, `settings`, `pareto_delivery` and `pareto_verification`. None of them is a bench module.
+
+**3. F1'S COPY (part (ii)), from `pareto_run.py`: 19 names, 534 lines.** F1's part of `finish_nominal_search` is lines 550 to 667, up to the return for `bench_report=False`; the copy is that part and the 18 names it reaches. `_SHA` 49 to 49 (1); `_FINISHED` 50 to 50 (1); `StoredRunError` 53 to 54 (2); `NominalOutcome` 57 to 69 (13); `_pin` 72 to 79 (8); `_digest` 82 to 85 (4); `_selected_snapshot` 88 to 95 (8); `_unique_fields` 98 to 102 (5); `_EDIT_MEMBERS` 107 to 121 (15); `_edit_fields` 124 to 169 (46); `_json_equal` 172 to 175 (4); `_check_repair_guards` 178 to 247 (70); `_audit_edit` 250 to 335 (86); `_edit_records` 338 to 376 (39); `_edit_bindings` 379 to 431 (53); `_edits` 434 to 461 (28); `_report_inputs` 464 to 491 (28); `BENCH_REPORT_LEFT_OUT` 543 to 547 (5); `finish_nominal_search` 550 to 667 (118).
+- It reaches no name of `nominal_report.py`. The two names imported from there (`write_report` and `ReportSourcesUnavailable`, used at lines 680 and 693) and `_estimate_note` with its `_show` lie in F2's part, lines 668 to 699.
+- The modules it imports (`pareto_verification`, `pareto_delivery` and the rest) import neither `nominal_report` nor `pareto_run`.
+- CORRECTION: F1's copy is 534 lines, not "about 250". Proposal 2's text and 29.7, item 5, used that figure. Proposal 2 counted F1's part with `_digest`, `_pin`, `_selected_snapshot`, `_report_inputs`, `_edit_bindings` and `_edits`, but not what these reach: `_audit_edit` (86), `_check_repair_guards` (70), `_edit_fields` (46), `_edit_records` (39) and four smaller names.
+
+**4. THE SUMS.**
+- Way (a), the copies: 1321 + 534 = 1855 lines stand twice in the tree, and the 172 lines of point 1 move.
+- Way (b), the split for the chain report: the 1321 lines move once, into a new module that both reports import; only F1's 534 lines stand twice.
+- Way (c): no code change.
+- Part (iii) (the bench module hands F2 to the launcher as a hook, so that `run_search.py` imports neither `pareto_run` nor `nominal_report`) is the same in (a) and (b).
+
+**5. DO THE BENCH REPORT'S FROZEN TESTS ALLOW THE SPLIT (29.7, item 5 (b))? By a static reading, YES, on two conditions, which the split itself would keep:**
+1. `nominal_report.py` keeps each of the 40 names in its own namespace, imported from the new module. The tests call or read them there:
+   - `test_nominal_report.py`: `_cell`, `design_diagnostics`, `_hv_history`, `_safe_script_data`, `_plots`, `_publish`, `_rollback`, `_engineering_section`, `_calibration_section`, `_front_state`, `_GENERATION`, `_PENDING`, `LABELS`, `ReportError`;
+   - `test_capex_gap_reporting.py`: `ReportError`, `_cell`;
+   - `test_agents_a3.py`: `design_diagnostics`;
+   - `test_pareto_run.py`: `ReportError`.
+2. `write_report` stays in `nominal_report.py` and calls `_publish` by that module's name. `test_nominal_report.py:1368` sets `nominal_report._publish` to a wrapper, and expects `write_report`'s publication to go through it. The chain report would call the new module's `_publish`, which no test patches.
+
+The other patches in these files act on shared objects, so they reach the helpers wherever they live:
+- `os.replace` through `nominal_report.os` (`test_nominal_report.py:358`; `test_pareto_run.py:488, 592, 798`);
+- `builtins.__import__` (`test_nominal_report.py:410`, `_plots` without plotly).
+
+No test patches a name that one moved helper calls from another. None of the seven test files reads the module's source, its `__all__` or a class's `__module__`, and `c_r_helpers.py` names the module in its text only.
+
+Files read: the eight test files that name `nominal_report` at 11c0149 (`test_nominal_report.py`, `test_nominal_report_cost_engine.py`, `test_pareto_run.py`, `test_capex_gap_reporting.py`, `test_scenario_run.py`, `test_agents_a3.py`, `test_agents_a1_note.py`, `c_r_helpers.py`).
+
+NOT RUN: the frozen tests would run on the split before it is pushed.
+
+Beyond the tests: `nominal_report.py` is additive only for A-S1 (`RULES.md`, section 4), so the split needs Haochen's word (29.7, item 5 (b)), and the new module joins the audit's lists.
+
+**6. STOP.** Proposal 2 starts only on a line from the advising session, after Haochen's choice among (a), (b) and (c) (29.7, items 4 and 5). Nothing of it is built.
+
+## Proposal 1, built locally and not pushed (amendment 28, 28.2, item 1; 3 Dec, 08:47 to 08:57 by the clock; no pytest, as R-S1's marker stands from 08:55)
+
+**WHERE IT IS.** Two commits on the local branch `sprint/a-s1-p1-local`, on top of ac2c4cd: 174f1b8, the tests (failing first), then 7da1d16, the code. They are on neither `sprint/a-s1-launcher` nor the remote. They go onto `sprint/a-s1-launcher` by cherry-pick, in that order, after the advising session writes that the build of Thu 20:00 is made (34.2, item 7; A-S1's line of about 08:45), or earlier on its word; they then get new ids, which this note will give. Why a side branch: the notes are pushed meanwhile, and on one branch a note committed after a code commit would push the code with it. How it was made: the local branch `sprint/a-s1-launcher` (then at 7da1d16, never pushed past ac2c4cd) was renamed `sprint/a-s1-p1-local`, and `sprint/a-s1-launcher` was made again from the remote's ac2c4cd. No commit was dropped or rewritten, and nothing was force-pushed.
+
+**WHAT MOVES (7da1d16).**
+- `tools/bench/run_search_strict.py` holds `FULL_STUDY_NAME` and `full_study_refusal(base, run_folder)`; `run()` and `main()` apply it before they call the launcher. The four places are, in the plain base, the folder's name, the index's `case_name` and the D0 record's `run_name` (exit 7, the launcher's code for a refused base, with the reason `plain base: ...` in `check_folder`'s words), then the run folder's name, which the launcher takes as the run name (exit 4, its code for a refused run folder, with its old text). The bench module prints one line, `refused: <the reason>`. The launcher is not called, so no summary line follows. A base file that does not read as a JSON object is left to the launcher's own check of the base.
+- `main()` reads the command with the launcher's own parser, `run_search.command_parser(prog)`, which is new in `run_search.py`, and `run_search.main` uses it too. So the bench module reads `--base` and `--run-folder` exactly as the launcher does. A command that the parser refuses exits there, with the launcher's usage text, as before.
+- `plain_base.py` loses `FULL_STUDY_NAME`, `check_run_name`, the three refusals in `check_folder` and the check of the folder's name in `write_plain_base`. `run_search.py` loses its check of the run folder's name. `docs/optimization/sprint/BASE_FOLDER.md` (A-S1's page) says where the refusal is now. `LAUNCHER_VERSION` stays as it is: no ledger row and no paper line changes.
+
+**THE TESTS (174f1b8), moved, failing first in their new place.**
+- `tests/optim/test_run_search_strict.py` gets three new tests:
+  - the name is in the bench module, `metrics_engine.full_study_selected` switches on it, and `plain_base` holds neither `FULL_STUDY_NAME` nor `check_run_name`;
+  - `run()` refuses the four places with exit 4 and 7 without calling the launcher, and calls the launcher for neutral names, for a base whose two files do not read as JSON objects, and for a missing base;
+  - `main()` refuses the four places, with either engine, before the launcher's `main` is called.
+- The file's existing test of `main` now passes a whole command, because the bench module parses it.
+- Removed: `test_plain_base.py::TestRefusals::test_the_full_study_run_name`, and the line `assert case.run("cs4_full_study") == 4` of `test_run_search.py::test_refusals_and_their_exit_codes`.
+
+**TESTED (3 Dec, 09:52 to 10:08:07 by the clock; the seat free since 09:39, 40.7, item 1): ALL AS EXPECTED.** This was the test run of section "The label", "THE TEST RUN", run together with the guards' run. No HYSYS.
+- Each pytest ran as `$env:PYTHONPATH = '<tree>'; python -m pytest -q -rfEs -p no:cacheprovider --basetemp=<TEMP>\a1o_<step> <nodes>` from its tree, with the fork's `.venv` Python. Each tree is an export (`git archive`) of the build 9c49c86:
+  - `base`: the build as it is;
+  - the guards: `g_tests` has 565f060's three test files laid over it; `g_code` has them and the two code files;
+  - proposal 1: `p1_tests` has 174f1b8's three test files; `p1_code` has them and 7da1d16's four files;
+  - `both`: the build with `git diff ac2c4cd 7da1d16` and `git diff 0e1fad2 565f060` applied, each with exit 0.
+  - Before each overlay the script checked that the export's file equals the file at the change's base commit (0e1fad2 for the guards, ac2c4cd for proposal 1). Before each pytest it checked that the tree's `sketch2sim` is the one imported.
+  - Script: `A-S1_owed_run.py`. Its log: `A-S1_owed_run_log.json`. Both are in the advising session's notes folder.
+1. FAILING FIRST (`p1_tests`, 09:52:21): the four nodes give "3 failed, 1 passed in 2.36s":
+   - `test_the_full_study_name_lives_here_and_switches_the_engine`: `AttributeError: module 'tools.bench.run_search_strict' has no attribute 'FULL_STUDY_NAME'`;
+   - `test_a_bench_run_refuses_the_full_study_name_in_its_four_places`: `assert 0 == 4`. The old bench module called the launcher, so `rs.EXIT_RUN_FOLDER` was not returned;
+   - `test_the_bench_command_refuses_the_full_study_name_before_the_launcher`: `assert 0 == 4`, for the same reason;
+   - the passed node is the file's existing test of `main`, now with a whole command (`test_the_bench_module_gives_the_launcher_its_engine_and_names_itself`). It passes on the old code as well, as it should.
+2. PASSING (`p1_code`): the four nodes, "4 passed" (09:53:37). `test_run_search_strict.py`, `test_plain_base.py` and `test_run_search.py` whole: "220 passed" (09:58:33 to 10:01:05). With the guards' diff, and `test_pareto_run.py` added: "245 passed" (`both`, 10:04:37 to 10:08:07).
+3. In a fresh interpreter, `import sketch2sim.optim.run_search` leaves `sketch2sim.optim.metrics_engine` unloaded, in `p1_code` and in `both`.
+
+**EVERY OTHER READER OF THE NAME IN THE TREE, AND WHAT EACH DOES AFTER THE MOVE.** Source: `git grep` of `cs4_full_study`, `FULL_STUDY_NAME` and `check_run_name` at 11c0149, the build for part tests, with Markdown files and `runs` left out; then the pages.
+1. `sketch2sim/optim/metrics_engine.py:108`, `full_study_selected`, the switch itself, and `:963`, the full-study engine's scope label: unchanged.
+   - It is A-S2's bench costing module. It switches on the settings' run name, which the launcher takes from the run folder's name (`run_search.py:1689`, recorded as `launcher:--run-folder`).
+   - Only the bench module loads it into a launcher process (D3, ruling (a)). The chain's launcher process does not load it: the order failure of the test window showed that `import run_search` leaves it unloaded until F2's bench path. There E1 finds no study rule in the registry (A-S2's answer under proposal 1 below).
+2. `sketch2sim/optim/sizing.py:760, 1001, 1131, 1176`, the strict cost code's scope of that name: unchanged; reached through the bench costing only.
+3. `sketch2sim/optim/settings/model.py:251, 311` (`_check_run_name`): it checks the form of a workbook's run name, never this name: unchanged.
+4. `tools/optim/build_settings_template.py:1155 to 1656`: it builds the full-study workbook (`--cs4-full-study`), whose run sheet holds this run name: unchanged. In a launcher run the run folder's name replaces the workbook's run name, so that workbook's name reaches E2 only through a run folder of that name, which the bench module refuses.
+5. `tools/hysys_probes/hysys_cs4_run2a_qualification.py:49` and `tools/hysys_probes/hysys_owner_run2a_host.py:1032`: the path `runs/cs4_full_study` of the full study's probes: unchanged. Neither launcher loads them.
+6. `tools/paper/no_cs4_tokens.txt:90`: the path in the paper audit's token list: unchanged (P-S1's).
+7. Tests that keep the name for the bench costing's full-study path, all unchanged:
+   - `test_capex_costing.py:334, 1020` and `test_sizing.py:430`: the scope;
+   - `test_capex_settings.py:177, 282, 309` and `test_screening_engine.py:1217, 1733, 1751, 1772, 1924`: the full-study workbook and its rule;
+   - `test_nominal_report.py:2167, 2168`: F2's report of a full-study workbook;
+   - `test_scenario_evidence.py:3200` and `test_scenario_observation.py:357, 365`.
+8. `tests/optim/c_r_helpers.py:398` and `tests/optim/test_run_case.py:828`: the path in lists of cs4 run folders: unchanged.
+9. `tests/optim/c_r_helpers.py:428`: its text lists `plain_base.py` (`FULL_STUDY_NAME`, in `check_run_name` and `check_folder`) among the chain modules that hold cs4 names. After the move that item is out of date. It is C-R's file; the string audit counts by search, so the hit leaves the count when the move is merged.
+10. Pages:
+    - `docs/optimization/sprint/briefs/BRIEF_A-S1_launcher.md:81` ("refuse a run folder named `cs4_full_study`", the launcher's step 1) describes the launcher before the move; the bench module refuses that name now.
+    - `docs/optimization/sprint/FACTS.md:210` (`metrics_engine.py:84` switches on that run name) still holds of the bench costing.
+    - `docs/optimization/sprint/BASE_FOLDER.md:49` is changed by 7da1d16.
+
 ## P14 test (2): the agents-on smoke (amendment 32, 32.3, item 4, and 34.5; written 3 Dec from 08:42 by the clock, read only: nothing started, no HYSYS, no model call, no pytest)
 
 A part test on bench input, never a result. It takes machine A's HYSYS seat only on the advising session's word, after both NG1 reruns of 30.3 (R-S1's stage d0, then A-S3's crash smoke), not before about 19:30 on Thu 3 Dec (32.3, item 1). Build: the gate build of about 18:10, once named for part tests; B-S2 confirms in one line that its agents' commit is in it (32.3, item 2). Folder: `C:\work\wt_a_runs` (D1-2's worktree, free since 35.1, item 4; A-S3's crash-smoke rehearsal uses it first), detached at that build only after `git -C C:\work\wt_a_runs status --short` prints nothing and no process runs from it, and edited and committed in nothing. Run folder: `runs\cs4_min_smoke_1` (32.3, item 3). F = `C:\work\Sketch2Simulation_FYR_fork`.
@@ -130,6 +461,41 @@ The dry run is the same line with `--dry-run`. In the real line F is written out
 
 (e) THE REVIEW AGENT: one agent over the exact command at the gate build, read only, once the build is named (RULES.md, section 9; amendment 6, A-S1 item 4). Its scope: the agent hooks, A2's path at the engine arm, F1 and A3 after it, the crash path, and the new flags. Its verdict and the fixes taken are written here.
 
+(e), FIRST PART: THE ADVISING SESSION'S TWO QUESTIONS (38.3, item 6) AND ITEM 3 OF ITS MESSAGE OF 08:48. Answered read only on 3 Dec, from 09:20 to 09:33 by the clock, from the code of 3fc8dc1. That code equals 11c0149's and 9c49c86's in `engine/`, `gate.py`, `variables.py`, `evaluator.py`, `pareto_verification.py` and `run_search.py`. A1's answer on `runs\cs4_base_run6b` holds no outcome constraint; D1-2's `variables.json` held seven.
+
+(i) `densify` TAKES ROWS WITHOUT AN OUTCOME CONSTRAINT.
+- Its two own stops:
+  - "no measured boundary for phase 3" when the reference point or the frame is missing (`engine/loop.py:1289-1291`). The reference is set when phase 1 ends (`loop.py:1226-1235`). The frame is `backbone.archive_frame` of the backbone's archive (`loop.py:1586-1591`), and it is None only when the archive holds no converged row (`engine/backbone.py:383-394`).
+  - "no converged centre" when `DensifyGeometry.centre` returns None (`loop.py:1342-1346`). That happens only when the contribution rows hold no converged row of origin base, init, backbone or densify (`engine/trust_region.py:106, 470-500`).
+- Without an outcome constraint, every converged row is feasible in both views:
+  - the spec's required slacks are the file's outcome entries, and there are none (`engine/space.py:235`);
+  - E1 hands the gate their catalogue, an empty mapping (`variables.py:574-577`; `evaluator.py:1820, 3348`);
+  - the gate runs stage 2 whenever the catalogue is not None (`gate.py:1478, 1496-1500`), so it records empty slack maps;
+  - so `is_feasible` is true (`evaluator.py:957-968`), the total violation is 0 (`engine/feasibility.py`, `total_violation`), and the trust region measures each converged row as feasible (`trust_region.py:415-458`).
+- The frame is then drawn from the feasible pool, and the centre is the feasible row with the largest exclusive hypervolume contribution.
+- So phase 3 is left out only in three cases: the backbone neither completed nor left the allowance for an unresolved run (`loop.py:1584-1592`); its archive holds no converged row; or the budget is spent.
+- The plateau rule is off in the smoke (`--optimizer stopping.hv_window=1000`).
+- Both conditions of P14's pass rule stand as (a) gives them. Condition 1 does not depend on the constraints: COBYQA takes its 2d + 1 calls, then model steps up to b.
+
+(ii) F1'S TIME WHEN EVERY CONVERGED ROW IS FEASIBLE.
+- F1's pool is every converged search row that has its objectives. A row's status checks only the slacks of the outcome entries (`pareto_verification.py:327-352`), and the calibration needs no slack width when there is no entry (577-581).
+- Its candidates are the rows that no other row beats in all three objectives by more than its epsilon (`_candidate_ids`, 355-375). D1-2's first pass held 104 points, the union of the nearest_rank and linear epsilon fronts, against 100 feasible rows.
+- So the largest front is every converged search row, at most the budget: 142 at n = 9. At D1-2's 1.087 min a point that is 154.3 min, under `WATCH_F1_MIN` (240 min, `run_search.py:224`).
+- F1's watch is armed at `WATCH_F1_MIN` plus one evaluation's overrun (`run_search.py:1999, 2394`): 240 + 129.0 = 369.0 min.
+- At the smoke's profile, F1 stays under 240 min up to n = 14 (212 rows, 230.3 min). A1 keeps at most 13 of the base's variables.
+
+WHAT THAT DOES TO THE TIME (08:48, item 3).
+- D1-2's 100 feasible rows of 282 do not carry over. Here every converged row is feasible, and F1 re-solves up to all of them, where (d) took a front of 28 to 53 points.
+- With 37.1's correction of the backbone (0.61 min a row, not 0.93) and F1 at every row, the whole run at n = 9 is 301 to 312 min at D1-2's rates (d = 9 and d = 6), where (d) gave 209 to 248. With (d)'s front of 37 % it is 204 to 216 (`A-S1_profiles.py` in the advising session's notes folder).
+- Three times 312.4 is 937.1, so rule 24 applied to the whole run would give `--deadline-min 940`, where 38.3, item 4, ruled 745 on (d)'s numbers.
+- The 745 min covers the search itself (146 to 158 min) many times over. F1 runs under its own watch (369 min), and it starts only before the deadline.
+- A-S1 changes nothing in the command: the advising session rules whether the deadline stays 745 or becomes 940.
+
+Tonight's full agents-on search at D1-2's profile has the same difference, because it takes A1's answer on the same base.
+- F1 at every one of 282 rows is 306.4 min. That is ABOVE `WATCH_F1_MIN` (240) and 62.6 min under the armed watch (369.0 min).
+- An F1 that meets HYSYS restarts could reach the watch.
+- The command lines of 37.4, item 2 (due 17:00) say what follows for them.
+
 ## The owed tests, run in the test window of 3 Dec (night build 6, 11c0149; 08:17:37 to 08:37:24 by the clock; no HYSYS)
 
 The advising session's message after 08:13 opened the window to 08:55, with no test run to start after 08:50 (amendment 35, 35.3). Every run used an export of 11c0149 made with `git archive` into a scratch folder outside the repository; no checkout was touched. Each Python was the venv's, with `PYTHONPATH` = the export and `PYTHONDONTWRITEBYTECODE` 1, run from the export. A check before the first run printed the export's `sketch2sim\__init__.py`. Each pytest ran as `python -m pytest -q -rfEs -p no:cacheprovider --basetemp=<a temp folder of its own> <tests>`. The window script is `A-S1_window.py` in the advising session's notes folder, run as `A-S1_window.py <this worktree> 11c0149 <out> ff,d3,r20` from 08:17:37 to 08:20:18. Every failure below is named with its first line.
@@ -184,6 +550,7 @@ The advising session's message after 08:13 opened the window to 08:55, with no t
    - With the workbook present, the same file gives 126 passed and 1 failed (item 2, run (a)). So the template's missing rows are the cause.
    - Run again with the fixture (08:36:07 to 08:37:24): the same counts, 67 failed and 60 passed, and the same one of the six failed. So the order failure did not change R20's reading.
    - So by rule 21 the launcher tests are bench input as a whole, not six of them: they use cs4's price rows. Nothing is changed for it. The advising session decides whether the template gains a general price row or the tests stay bench input.
+   - RULED (amendment 37, 37.4, item 5): the launcher tests stay bench input as a whole (rule 21), and the template gains no price row of a case. Nothing else changes for R20; this line meets its date of Fri 4 Dec, 18:00.
 5. R37 ON THE REAL `STRUCTURE.md` (no pytest; 08:33:21). `record_check.bench_paths` reads 27 paths from the first table of the page at 11c0149, among them `runs/cs4_inputs/`, `runs/cs4_base_run6b/` and `tools/bench/`. By `record_check._under`, the bench search's inputs fall under them: `runs/cs4_inputs/cs4_search.xlsx`, `tools/bench/cs4_settings/optim_settings.xlsx` and `runs/cs4_base_run6b/base.hsc`. A chain run's base and the shipped template do not.
 6. What stays owed: nothing of the window's list. The blocks below keep their rows as the record of what was pushed without a test run.
 7. Seen in the D3 run's output: the venv's botorch warns that its fused qLogEHVI C++ kernel cannot be compiled without Ninja, and falls back to its pure-Python form. Whether D1-2's acquisition ran on that fallback, and what a compiled kernel would save, is not measured. Installing anything is not A-S1's to do; this is a fact for lever (b) of the end report, item 8.
@@ -294,12 +661,35 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, 08:38 by the clock; A-S1 under machine A's account of about 01:00; read this first, then the block of 00:40 below, which still holds where this one says nothing).**
+**RESUME (3 Dec, 10:15 by the clock; A-S1 under machine A's account of about 01:00; read this first, then the block of 00:40 below, which still holds where this one says nothing).**
 
-- DONE AND PUSHED since 02:25: R6 (7d25949, f7d54e2); the review's two points of the second batch (72d443d; 34fcf45 and 361074b); two of P-S1's 18 no-cs4 hits (23648a8); amendment 24, 24.2, item 9 (e2d87d7, a4b49bd); R41 (a8d9fb5, f967e96); the key `backbone_runs` of `search.json` (2f48b3e, c74fce7); the ruling on R6 (c), item 3 (the seam named, the guard test 335b630, the check of part P5's real chain output); the review of R41 and `backbone_runs`, point 1 (6cf9b0b, f96c35b); amendment 26: 26.3, item 1, A4's restarts in R41 (3676c83, a95df63), and 26.4, item 7, `record_check`'s line on the sheet's unused answers (790966f, ee92f8c), pushed at 03:54:36; 26.3, item 2, entry 8 of `ACCEPTANCE.md` read against the code (its section below: two sentences do not fit as worded); amendments 25 and 26 under "Decisions received"; the note fa1ca78 (pushed at 04:06:55); amendments 27 and 28 under "Decisions received" (28.2 rules proposals 1 and 2, 28.5 corrects entry 8 on A-S1's reading); the end report's part 1 (a2c4652); amendment 29 under "Decisions received" (29.7: the stop on proposal 2); the window script named (47e70b8); amendment 30 under "Decisions received" (30.5, item 4: point 16's request line, due Thu 20:00); point 16's request line (b94e1a7); the answer on F1's points and the marker (8b24778, and again by message at about 07:11); amendments 31 and 32 under "Decisions received"; point 16's two facts of 32.5 (this note); this note. Night build 4 (748bc54) holds A-S1's e31e5a8; night build 5 (325d136, 05:08:17) holds the four commits of amendment 26 (29.2); its entry is expected at about 06:20. The blocks at the top list the commits with the tests owed. LOCAL: nothing.
+- SINCE 09:06. Amendments 37 to 40 and the advising session's messages of 08:42 and 08:48 are under "Decisions received". Where they differ from the bullet NEXT below, they come first.
+  - DONE:
+    - the safe-or-not line for each command that starts a search, sent after 09:18:29, with its correction after amendment 38, before 09:29:42 (section "The label" at the top);
+    - 38.3, item 6 (both questions) and item 3 of the 08:48 message, in part (e) of section "P14 test (2)": `densify` takes rows without an outcome constraint; F1's largest front is every converged search row, 154.3 min at n = 9; by rule 24 on the whole run the deadline would be 940, and the advising session rules;
+    - the line of 37.1, item 1, under D1-2's table;
+    - R20's ruling (37.4, item 5) under the owed tests, item 4;
+    - 40.4, item 3: the audit's exit 1 on a bench run, and exit 0 with no hit on a chain run of record (section "The audit's exit 1 on a bench run" at the top).
+  - NEXT, in this order:
+    - (7) THE TWO GUARDS of 38.2, item 6: guard (i) in `run_search.py` and guard (ii) in `pareto_run.py`, with the list of 38.2, item 9.
+      - BUILT LOCALLY, NOT PUSHED (09:36 to 09:50): 0affbe7 (tests), 192474a (code) and 565f060 (the fixture of 40.3, item 4) on the side branch `sprint/a-s1-guards-local`, from 0e1fad2. The list of 38.2, item 9, and the audit's one new hit (`pareto_run.py:721`) are in section "The label" at the top.
+      - The patch for A-S3's review, with the points for A-S2's reading against D2, is in the advising session's notes folder (`A-S1_guards_38_2.patch`, `A-S1_guards_38_2_review.md`), with 565f060 since 10:12.
+      - THE TEST RUN, with proposal 1's, 09:52 to 10:08:07: ALL AS EXPECTED. The tests failed first and passed with the code. Each file passed alone, and all passed with both diffs. `test_a4_correction.py`, `test_agents_e2e.py` and `test_pareto_run.py` fail alone on the build 9c49c86 (exit 9 or F2's `ReportError`) and pass with the guards. The outcomes are in section "The label" and in proposal 1's section.
+      - They are pushed only after the line that the build of Thu 20:00 is made, for the build of Fri 4 Dec, 12:00 (cherry-picked onto this branch; the new ids go into this note).
+    - (8) WRITTEN (37.4, item 2; 38.4, item 5; section "Tonight's full agents-on search" at the top); nothing started:
+      - (a) D1-2's profile with the agents on and `--crash-drill-after 25` on `runs\cs4_base_run6b` with `runs\cs4_inputs\cs4_search.xlsx`. The whole run takes 10.8 to 13.2 h, with F1 up to 306 min, above `WATCH_F1_MIN`. `--deadline-min 2370`;
+      - 38.4, item 5, checked: `densify` gets 11 rows at n = 9 and none at n = 10 in the worst case. r of at most 6 leaves at least 10 at every n from 8 to 13;
+      - (b) 171/4/20: every phase has rows at 6 to 9 kept variables. The whole run takes 6.7 to 8.7 h; `--deadline-min 1565`;
+      - nothing with all four phases at n = 9 fits 5 h. The smoke's own profile by the same arithmetic gives 1180 min by rule 24.
+    - (9) WRITTEN (37.4, item 3; section "The two numbers of 37.4, item 3" at the top); neither changed. `RECORD_DEADLINE_MIN` is a change of `record_check.py:95`, its docstring and the fixture's literal at `test_record_check.py:128`; measured, the number alone fails 5 of 103. The run of record's own line must carry it exactly, and the chain's `--search-only` line does not set it. `WATCH_F1_MIN` is a change of `run_search.py:224` only, and its tests read the name. Rule 24 gives 920 at 282 rows where every row is feasible.
+    - (10) Part (e)'s review agent at the gate build; then the dry run, once the gate build is named and D1-2's worktree stands at it; then the smoke on the advising session's word (38.3, items 6 to 8).
+    - (11) Proposal 1 as planned (39.3, item 1).
+    - (12) Proposal 2 stays stopped (39.3, item 2).
+  - The seat is free since 09:39 (40.7, item 1): pytest may run; no marker is planned until about 18:30; HYSYS before then only on the advising session's line.
+- DONE AND PUSHED since 02:25: R6 (7d25949, f7d54e2); the review's two points of the second batch (72d443d; 34fcf45 and 361074b); two of P-S1's 18 no-cs4 hits (23648a8); amendment 24, 24.2, item 9 (e2d87d7, a4b49bd); R41 (a8d9fb5, f967e96); the key `backbone_runs` of `search.json` (2f48b3e, c74fce7); the ruling on R6 (c), item 3 (the seam named, the guard test 335b630, the check of part P5's real chain output); the review of R41 and `backbone_runs`, point 1 (6cf9b0b, f96c35b); amendment 26: 26.3, item 1, A4's restarts in R41 (3676c83, a95df63), and 26.4, item 7, `record_check`'s line on the sheet's unused answers (790966f, ee92f8c), pushed at 03:54:36; 26.3, item 2, entry 8 of `ACCEPTANCE.md` read against the code (its section below: two sentences do not fit as worded); amendments 25 and 26 under "Decisions received"; the note fa1ca78 (pushed at 04:06:55); amendments 27 and 28 under "Decisions received" (28.2 rules proposals 1 and 2, 28.5 corrects entry 8 on A-S1's reading); the end report's part 1 (a2c4652); amendment 29 under "Decisions received" (29.7: the stop on proposal 2); the window script named (47e70b8); amendment 30 under "Decisions received" (30.5, item 4: point 16's request line, due Thu 20:00); point 16's request line (b94e1a7); the answer on F1's points and the marker (8b24778, and again by message at about 07:11); amendments 31 and 32 under "Decisions received"; point 16's two facts of 32.5 (this note); this note. Night build 4 (748bc54) holds A-S1's e31e5a8; night build 5 (325d136, 05:08:17) holds the four commits of amendment 26 (29.2); its entry is expected at about 06:20. The blocks at the top list the commits with the tests owed. LOCAL, NOT PUSHED: proposal 1's two commits on the side branch `sprint/a-s1-p1-local`, 174f1b8 (tests) and 7da1d16 (code); `sprint/a-s1-launcher` holds notes only after ac2c4cd.
 - THE REVIEWS: of 5a83f8b..9d1756d, its one confirmed finding (R6 (c) turns down every chain claim of cs4 while the export writes no `extra_reads`) is RULED (way (i), amendment 25) and corrected at its source by B-S1's 2dda1f4 (26.2, item 1); of R41 and `backbone_runs`, point 1 fixed, point 2 a stated limit, point 3 RULED and built (26.3, item 1).
 - D1-2 ENDED COMPLETE at 08:13:14 with exit 0 (section "D1-2's end report"; row D1-2 under "Tries"). The watcher exited at 08:13:15 (marker gone, launcher gone) and is not re-armed. HYSYS is free; A-S1 starts nothing on it. PREPARED in the same folder (read only, outside the repository): `A-S1_d12_end.py` (the end report from the run's records: rows and time of each phase, the five backbone runs as the ledger shows them, the `densify` rows before and after the restart, the session log's events; run it with the search folder, the session log and the ledger's time origin, 2026-12-02T21:59:44+00:00, the base row's start) and `A-S1_owed_tests.txt` (the tests owed, parsed from the blocks at the top), `A-S1_f1_count.py` (F1's first pending set and its state, with the code of an export of 70cb1a3; run it as its docstring says), `A-S1_ast_reach.py` and `A-S1_p2_list_draft.txt` (the list for proposal 2, drafted read only at 06:07: to go into this note after the end report and the owed tests), and `A-S1_window.py` for the test window (it exports the build that the window names with git archive, takes back each code commit's change in the export by a three-way merge (four pairs need the whole file at the code commit's parent, as later commits changed the same lines), runs the test commit's new or changed tests there, which must fail, restores the export, runs all 27 on the build, which must pass, then D3's frozen test and R20 with the bench workbook hidden in the export; a dry run without pytest at 05:18 on night build 5 prepared all eleven pairs). FIXED at 07:30:44 in `A-S1_window.py`: its R20 step took the bench workbook's path by importing the export's helper in its own process, which would have loaded the main checkout's code (the venv's editable install wins there, because the export did not exist when the process started); it now reads the path from the helper's text, and before any step it checks that pytest imports the export's `sketch2sim` (run from the export, as each pytest is). A dry run without pytest from 07:30:50 to 07:30:58 on night build 6 (11c0149) prepared all eleven pairs with no conflict and passed that check. Also PREPARED there since 07:13, read only: `A-S1_d12_end_draft.md` (the end report's frame with the search's final numbers; F1's figures, the exit and the census are filled in at the end), `A-S1_p14_draft.md` with `A-S1_p14_times.py` (the P14 write-up of 32.3, item 4, items (a) to (d); (e) waits for the gate build; it goes into this note after the owed tests), `A-S1_p14_rows.py` (the count of 32.3, item 5 (c), from A1's `variables.json` with the build's code, for the slot), and `A-S1_p1_readers.txt` (every reader of `FULL_STUDY_NAME` and of `check_run_name` at 11c0149, for proposal 1's note). The end report's part 1, the backbone runs, is written below; it is final.
-- NEXT, in the order of amendments 30 (30.7, item 1) and 32 (32.3, item 4; 32.5): (1) DONE from 08:13 (section "D1-2's end report"; the one line to the advising session after its push): AT D1-2'S END: THE END REPORT FIRST, then one line to the advising session (32): whether it ended complete; the measured time, for C-R; the rows per phase; then the rest (`A-S1_d12_end.py` splits phase 3 at each restart inside it): for each backbone run what D1-2's record shows and what it cannot show (part 1, below, is final); the phase-3 time in final numbers, with the restarts of 03:36:49 and 05:21:23 and the acquisition's time after them; F1's cold verification (its points, verified and failed, its time); the census after the run, naming AspenHysys 16716 and 24848 (listed with no thread, again at 06:19:25) and the processes since (the session killed 16392 at 03:36:48 and 14368 at 05:18:36; the search's 25068 quit at 06:19:24; F1's 47040 since 06:19:45). (2) DONE in the test window, 08:17:37 to 08:37:24 (section "The owed tests, run in the test window of 3 Dec"; one line to the advising session after the push of this note): all eleven test commits fail first; the new tests pass with their code; one order failure of the launcher tests was found and fixed in tests only (a2db818, pushed 08:36:42); D3's frozen test passes on machine A (6 passed, 1 skipped); R20's line does not hold (the launcher tests need cs4's price rows; the advising session decides); R37's reader takes the real page. R-S1's slot follows the window (35.3); no pytest on machine A while its marker stands; after A-S3's rehearsal and A-S2's evaluation pytest may run again until about 18:30, on the advising session's line that the seat is free. (3) POINT 16: the request line (b94e1a7) and its two facts of 32.5 (this note) are WRITTEN; it goes to Haochen (32.7); NO CODE before his word (with it, the build of Fri 4 Dec, 12:00, at the latest 18:00). (4) P14 TEST (2), THE AGENTS-ON SMOKE: THE WRITE-UP IS WRITTEN, items (a) to (d) (section "P14 test (2): the agents-on smoke", pushed with this RESUME; due Thu 19:30 by 33.5, item 3): the smallest profile is `--solve-budget 14n + 16 --morris-r 2 --backbone-evals 2n + 2`, for n = 9 142 and 20, with `--deadline-min 745`; the advising session rules on it; item (e), one review agent over the exact command, follows at the gate build. It gives the smallest profile that meets both conditions of P14's pass rule, rows in all four phases and a model-based step in at least one backbone run (more than 2n + 1 calls in the run, 19 at n = 9): the budget and the backbone calls a run as functions of n and for n = 9, with the expected time and the bound for a start at 19:30 (34.5); the advising session rules on it when it is pushed (13.3, item 5; 32.3, item 5 (d)). A1 takes its slot path on `runs\cs4_base_run6b`, with `--agents on` and without `--variables` (36.3, item 3). (32.3, item 4; drafted:AT P14'S PROFILE, BUDGET 50, MORRIS R 2 AND THE BENCH WORKBOOK'S 15 BACKBONE CALLS, THE `densify` PHASE GETS NO ROW AT ANY NUMBER OF VARIABLES, as the engine of 11c0149 runs the five backbone runs first and reserves nothing for it; the write-up asks for a ruling under 13.3, item 5, with the smallest profile that fits at A1's 9 kept variables): the write-up under that heading (the full command with the source of each value; the bench base with B-S2's line on A1's slots; the call plan; the expected time from the rates of F1-2 and D1-2, the deadline and the longest bound, with clock times for a start at 19:30; one review agent over the exact command at the gate build), after the owed tests and before proposal 1; say so if it puts proposal 1 at risk; the smoke itself only on the advising session's word, after both NG1 reruns, not before about 19:30, into `runs\cs4_min_smoke_1`. (5) PROPOSAL 1 (28.2, item 1), for the build of Fri 4 Dec, 12:00 (30.5, item 1). (6) BEFORE PROPOSAL 2 (29.7): in this note, the list of the names that it would copy, with their line counts (drafted read only in `A-S1_p2_list_draft.txt`), and whether the bench report's frozen tests allow a split for the chain report; THEN STOP: proposal 2 starts only on a line from the advising session (Haochen chooses among the copies, the split and the 15 hits listed as allowed). The advising session orders these again if Haochen's word on the search profile gives A-S1 other work. THE FREEZE (31.4, in place of 30.2, items 2 and 3; 34.2, item 7): from the gate build of Thu 18:10 until NG1 is read, only commits whose files all lie under `docs/optimization/sprint/progress/` or `docs/optimization/sprint/briefs/`, or are `PARTS.md`, are merged. From the gate build until the advising session writes that the build of Thu 20:00 is made, A-S1 pushes notes only and keeps new code unpushed. What is complete for the build of about 16:00 is pushed by 15:45.
+- NEXT, in the order of amendments 30 (30.7, item 1) and 32 (32.3, item 4; 32.5): (1) DONE from 08:13 (section "D1-2's end report"; the one line to the advising session after its push): AT D1-2'S END: THE END REPORT FIRST, then one line to the advising session (32): whether it ended complete; the measured time, for C-R; the rows per phase; then the rest (`A-S1_d12_end.py` splits phase 3 at each restart inside it): for each backbone run what D1-2's record shows and what it cannot show (part 1, below, is final); the phase-3 time in final numbers, with the restarts of 03:36:49 and 05:21:23 and the acquisition's time after them; F1's cold verification (its points, verified and failed, its time); the census after the run, naming AspenHysys 16716 and 24848 (listed with no thread, again at 06:19:25) and the processes since (the session killed 16392 at 03:36:48 and 14368 at 05:18:36; the search's 25068 quit at 06:19:24; F1's 47040 since 06:19:45). (2) DONE in the test window, 08:17:37 to 08:37:24 (section "The owed tests, run in the test window of 3 Dec"; one line to the advising session after the push of this note): all eleven test commits fail first; the new tests pass with their code; one order failure of the launcher tests was found and fixed in tests only (a2db818, pushed 08:36:42); D3's frozen test passes on machine A (6 passed, 1 skipped); R20's line does not hold (the launcher tests need cs4's price rows; the advising session decides); R37's reader takes the real page. R-S1's slot follows the window (35.3); no pytest on machine A while its marker stands; after A-S3's rehearsal and A-S2's evaluation pytest may run again until about 18:30, on the advising session's line that the seat is free. (3) POINT 16: the request line (b94e1a7) and its two facts of 32.5 (this note) are WRITTEN; it goes to Haochen (32.7); NO CODE before his word (with it, the build of Fri 4 Dec, 12:00, at the latest 18:00). (4) P14 TEST (2), THE AGENTS-ON SMOKE: THE WRITE-UP IS WRITTEN, items (a) to (d) (section "P14 test (2): the agents-on smoke", pushed with this RESUME; due Thu 19:30 by 33.5, item 3): the smallest profile is `--solve-budget 14n + 16 --morris-r 2 --backbone-evals 2n + 2`, for n = 9 142 and 20, with `--deadline-min 745`; the advising session rules on it; item (e), one review agent over the exact command, follows at the gate build. It gives the smallest profile that meets both conditions of P14's pass rule, rows in all four phases and a model-based step in at least one backbone run (more than 2n + 1 calls in the run, 19 at n = 9): the budget and the backbone calls a run as functions of n and for n = 9, with the expected time and the bound for a start at 19:30 (34.5); the advising session rules on it when it is pushed (13.3, item 5; 32.3, item 5 (d)). A1 takes its slot path on `runs\cs4_base_run6b`, with `--agents on` and without `--variables` (36.3, item 3). (32.3, item 4; drafted:AT P14'S PROFILE, BUDGET 50, MORRIS R 2 AND THE BENCH WORKBOOK'S 15 BACKBONE CALLS, THE `densify` PHASE GETS NO ROW AT ANY NUMBER OF VARIABLES, as the engine of 11c0149 runs the five backbone runs first and reserves nothing for it; the write-up asks for a ruling under 13.3, item 5, with the smallest profile that fits at A1's 9 kept variables): the write-up under that heading (the full command with the source of each value; the bench base with B-S2's line on A1's slots; the call plan; the expected time from the rates of F1-2 and D1-2, the deadline and the longest bound, with clock times for a start at 19:30; one review agent over the exact command at the gate build), after the owed tests and before proposal 1; say so if it puts proposal 1 at risk; the smoke itself only on the advising session's word, after both NG1 reruns, not before about 19:30, into `runs\cs4_min_smoke_1`. (5) PROPOSAL 1 (28.2, item 1), for the build of Fri 4 Dec, 12:00 (30.5, item 1): BUILT LOCALLY, 08:47 to 08:57, NOT PUSHED (section "Proposal 1, built locally and not pushed" at the top: the two commits on `sprint/a-s1-p1-local`, what moves, the tests, every other reader of the name). OWED: its test run when the advising session writes that machine A's seat is free (failing first with 174f1b8's files, passing with 7da1d16's, the three files whole, and the import check); then cherry-pick both onto this branch and push them after its line that the build of Thu 20:00 is made. (6) PROPOSAL 2'S LIST IS WRITTEN (29.7, item 4; section "Proposal 2's list" at the top): the chain report moves 4 names (172 lines) and reaches 40 more (1321 lines); F1's copy is 19 names (534 lines, not about 250); way (a) doubles 1855 lines, way (b) 534; the bench report's frozen tests allow the split by a static reading, on two conditions (the 40 names stay in `nominal_report`'s namespace; `write_report` stays there and calls `_publish` by that name). NOW STOPPED: proposal 2 starts only on a line from the advising session (Haochen chooses among the copies, the split and the 15 hits listed as allowed). The advising session orders these again if Haochen's word on the search profile gives A-S1 other work. THE FREEZE (31.4, in place of 30.2, items 2 and 3; 34.2, item 7): from the gate build of Thu 18:10 until NG1 is read, only commits whose files all lie under `docs/optimization/sprint/progress/` or `docs/optimization/sprint/briefs/`, or are `PARTS.md`, are merged. From the gate build until the advising session writes that the build of Thu 20:00 is made, A-S1 pushes notes only and keeps new code unpushed. What is complete for the build of about 16:00 is pushed by 15:45.
 - OWED TO A-S1, not yet received: the run of record's profile, budget and deadline, and how it takes the restart limit and A4's caps (Haochen, at the tag). R6's stated limit is in `ACCEPTANCE.md` since daa0637.
 
 **RESUME AFTER MACHINE A'S ACCOUNT SWITCH (written 00:40 on 3 Dec, at the advising session's PAUSE of 00:39; read this first).**
@@ -429,6 +819,7 @@ A fresh session under another account (the laptop's account changes at about Wed
    | drift checks (outside the budget) | 7 | 00:58:06 | 05:22:18 | 4.2 min of `wall_s` | |
    | F1's re-solves (`verify`; no `t_since_start_s`, times from the session log) | 104 | 06:20:04 | 08:12:47 | 113.0 min | 1.09 min |
 
+   - CORRECTION (amendment 37, 37.1, item 1): the backbone's span of 114.8 min in the table starts at the end of `init` (00:13:00), so it holds the 39.7 min of the check pairs. The five backbone runs took 75.1 min on their own, from the last check pair at 00:52:41 to 02:07:47: 0.61 min a row, not 0.93. The P14 write-up's table of rates uses 0.93; its part (e) recomputes with 0.61.
    - E4 kept 6 of the 7 searched variables: `H101_Tout`, `purge`, `H2_to_tol_fresh`, `E102_Tout`, `R101_V1`, `R101_V2`.
    - 100 of the 282 search rows are feasible (0.355). No row failed its sizing (`sizing_failed` 0).
    - `paper_summary.json`: `final_hv` 0.1097. `front_size` 5 counts the feasible converged search rows that no other such row dominates (`paper_log.front_size`); it is not F1's front.
@@ -565,12 +956,12 @@ CONFIRMED: R6 (c) TURNS DOWN EVERY CHAIN CLAIM OF CS4. `acceptance.claim_problem
 3. THE COMMIT THAT CLEARS EACH OF THE 18 HITS ON afccab1:
    - `tools/bench/run_search_strict.py:26`, reached only through the command line at `run_search.py:790`: 23648a8 (point 2).
    - `acceptance.py:158` (token line 94): 23648a8 (`DUTY_SIGN_SOURCE` cites probe P1 by its name, date, results file name and registry entry, without the folder's path).
-   - `plain_base.py:203` (`FULL_STUDY_NAME`, token line 40): NOT CLEARED; PROPOSAL 1 below, RULED in amendment 28, 28.2, item 1.
+   - `plain_base.py:203` (`FULL_STUDY_NAME`, token line 40): NOT CLEARED; PROPOSAL 1 below, RULED in amendment 28, 28.2, item 1, and BUILT LOCALLY on 3 Dec (174f1b8, 7da1d16, not pushed; section "Proposal 1, built locally and not pushed" at the top): the hit leaves when it is merged.
    - `nominal_report.py`: the 6 import hits (lines 1211, 1782, 1868, 2935, 3354, 3358) and the 9 string hits of one unit tag (lines 452, 464, 1165, 1166, 1178, 1236, 1245, 1251, 1299): NOT CLEARED; PROPOSAL 2 below, RULED in amendment 28, 28.2, item 2.
 
-**PROPOSAL 1 (`plain_base.FULL_STUDY_NAME`): RULED as written (amendment 28, 28.2, item 1; the note names every other reader of the name in the tree and what each does after the move; built after D1-2's end report and the owed tests, for the build of Fri 4 Dec, 12:00).** A-S2's answer (its note, 3 Dec, about 02:25, read in its code, not run): `metrics_engine.py` keeps switching on that run name (a bench module that stays unchanged); `cost_engine.py` reads no run name; E1 takes the study rule only from the registry, which is empty in a process that never loads `metrics_engine`; in a process that loads it, the chain's engine with a workbook named as the study is refused when E1 is built. Since D3 and ruling (a), the only way a bench engine enters a launcher process is the bench module `tools/bench/run_search_strict.py`. PROPOSED: move `FULL_STUDY_NAME` and its four refusals (`check_run_name`; in `check_folder`, the folder's name, the index's `case_name` and the D0 record's `run_name`) out of `plain_base.py` into the bench module, which refuses that name before it calls the launcher; the chain's process then holds no such name and loads nothing that reads it. The tests move with them (`test_plain_base.py` to `test_run_search_strict.py`), failing first in their new place.
+**PROPOSAL 1 (`plain_base.FULL_STUDY_NAME`): RULED as written (amendment 28, 28.2, item 1; the note names every other reader of the name in the tree and what each does after the move; built after D1-2's end report and the owed tests, for the build of Fri 4 Dec, 12:00). BUILT LOCALLY on 3 Dec, 08:47 to 08:57, not pushed: section "Proposal 1, built locally and not pushed" at the top.** A-S2's answer (its note, 3 Dec, about 02:25, read in its code, not run): `metrics_engine.py` keeps switching on that run name (a bench module that stays unchanged); `cost_engine.py` reads no run name; E1 takes the study rule only from the registry, which is empty in a process that never loads `metrics_engine`; in a process that loads it, the chain's engine with a workbook named as the study is refused when E1 is built. Since D3 and ruling (a), the only way a bench engine enters a launcher process is the bench module `tools/bench/run_search_strict.py`. PROPOSED: move `FULL_STUDY_NAME` and its four refusals (`check_run_name`; in `check_folder`, the folder's name, the index's `case_name` and the D0 record's `run_name`) out of `plain_base.py` into the bench module, which refuses that name before it calls the launcher; the chain's process then holds no such name and loads nothing that reads it. The tests move with them (`test_plain_base.py` to `test_run_search_strict.py`), failing first in their new place.
 
-**PROPOSAL 2 (`nominal_report.py`'s 15 hits): RULED, parts (i) to (iii) as written (amendment 28, 28.2, item 2), with two conditions on F1's copy: line for line with no reworking; a test that runs both copies on one stand-in search and compares every file that F1 writes, the note naming each field that may differ and why. Built after proposal 1, for the build of Fri 4 Dec, 12:00.** **STOPPED by amendment 29, 29.7:** by P-S1's static read the copies are up to about 2100 lines, not about 250. A-S1's weighing counted F1's part only: part (i) moves A-S1's chain report, which reaches 44 module-level names of `nominal_report.py` (about 1491 lines), and A-S1 did not count them. Before proposal 2, after the end report and the owed tests, the note gives the list of the names it would copy with their line counts, and says whether the bench report's frozen tests allow a split for the chain report. Proposal 2 starts only on a line from the advising session, after Haochen's choice among the copies, the split and the 15 hits listed as allowed. If the copies are made, a test parses both files with `ast` and holds each copied function equal to its original, importing neither module. The chain reaches `nominal_report.py` twice: `run_search.py` imports it at its top for A-S1's chain report (`write_chain_report`, the sections of D0's basis and removals), and `run_search.py` imports `pareto_run.finish_nominal_search` for F1, and `pareto_run.py` imports `nominal_report` at its top for F2's bench report. Both files are additive only for A-S1 (`RULES.md`, section 4), their frozen tests stay green, and the audit follows imports inside functions too. PROPOSED, in A-S1's files only: (i) A-S1's chain report moves from `nominal_report.py` into a new chain module of A-S1, `sketch2sim/optim/chain_report.py`, which imports neither `nominal_report` nor `pareto_run`; the functions are A-S1's own additions of the sprint, so taking them out of `nominal_report.py` touches nothing of the bench report; (ii) F1 of a chain run (the cold verification, the delivery and the front's files, as `finish_nominal_search(bench_report=False)` does them now) runs from that module, which calls `pareto_verification` and `pareto_delivery` directly: a second copy of F1's steps of `pareto_run.py` (measured at about 03:05: the F1 part of `finish_nominal_search`, about 100 lines, with its private helpers `_digest`, `_pin`, `_selected_snapshot`, `_report_inputs`, `_edit_bindings` and `_edits`, about 150 lines, and the outcome type; about 250 lines in all), kept equal by a test that runs both on one stand-in search; moving F1 out of `pareto_run.py` instead is no way: its frozen test patches `verify_front` and `write_front` in that module's own namespace; (iii) the bench F2 (`pareto_run.finish_nominal_search` with F2's report) is handed to the launcher by the bench module as a hook, as the bench engine is, so that `run_search.py` imports neither `pareto_run` nor `nominal_report` anywhere. Then neither file is reached from the chain, whatever it holds, and no bench file changes. The cost: one commit of tests first and one of code, most of a day's work before the build of Fri 4 Dec, 12:00; the risk: F1's two copies, held equal by the test. A smaller way that A-S1 does not recommend: keep the imports and ask for the 15 hits to be listed as allowed; it would leave the bench report's unit tag in the chain's reach.
+**PROPOSAL 2 (`nominal_report.py`'s 15 hits): RULED, parts (i) to (iii) as written (amendment 28, 28.2, item 2), with two conditions on F1's copy: line for line with no reworking; a test that runs both copies on one stand-in search and compares every file that F1 writes, the note naming each field that may differ and why. Built after proposal 1, for the build of Fri 4 Dec, 12:00.** **STOPPED by amendment 29, 29.7:** by P-S1's static read the copies are up to about 2100 lines, not about 250. A-S1's weighing counted F1's part only: part (i) moves A-S1's chain report, which reaches 44 module-level names of `nominal_report.py` (about 1491 lines), and A-S1 did not count them. Before proposal 2, after the end report and the owed tests, the note gives the list of the names it would copy with their line counts, and says whether the bench report's frozen tests allow a split for the chain report (WRITTEN on 3 Dec: section "Proposal 2's list" at the top; F1's copy is 534 lines, not about 250; the frozen tests allow the split on two conditions). Proposal 2 starts only on a line from the advising session, after Haochen's choice among the copies, the split and the 15 hits listed as allowed. If the copies are made, a test parses both files with `ast` and holds each copied function equal to its original, importing neither module. The chain reaches `nominal_report.py` twice: `run_search.py` imports it at its top for A-S1's chain report (`write_chain_report`, the sections of D0's basis and removals), and `run_search.py` imports `pareto_run.finish_nominal_search` for F1, and `pareto_run.py` imports `nominal_report` at its top for F2's bench report. Both files are additive only for A-S1 (`RULES.md`, section 4), their frozen tests stay green, and the audit follows imports inside functions too. PROPOSED, in A-S1's files only: (i) A-S1's chain report moves from `nominal_report.py` into a new chain module of A-S1, `sketch2sim/optim/chain_report.py`, which imports neither `nominal_report` nor `pareto_run`; the functions are A-S1's own additions of the sprint, so taking them out of `nominal_report.py` touches nothing of the bench report; (ii) F1 of a chain run (the cold verification, the delivery and the front's files, as `finish_nominal_search(bench_report=False)` does them now) runs from that module, which calls `pareto_verification` and `pareto_delivery` directly: a second copy of F1's steps of `pareto_run.py` (measured at about 03:05: the F1 part of `finish_nominal_search`, about 100 lines, with its private helpers `_digest`, `_pin`, `_selected_snapshot`, `_report_inputs`, `_edit_bindings` and `_edits`, about 150 lines, and the outcome type; about 250 lines in all), kept equal by a test that runs both on one stand-in search; moving F1 out of `pareto_run.py` instead is no way: its frozen test patches `verify_front` and `write_front` in that module's own namespace; (iii) the bench F2 (`pareto_run.finish_nominal_search` with F2's report) is handed to the launcher by the bench module as a hook, as the bench engine is, so that `run_search.py` imports neither `pareto_run` nor `nominal_report` anywhere. Then neither file is reached from the chain, whatever it holds, and no bench file changes. The cost: one commit of tests first and one of code, most of a day's work before the build of Fri 4 Dec, 12:00; the risk: F1's two copies, held equal by the test. A smaller way that A-S1 does not recommend: keep the imports and ask for the 15 hits to be listed as allowed; it would leave the bench report's unit tag in the chain's reach.
 
 **To C-R (its note: what waits on A-S1).** (1) R12 (b) (21A.6): done in 89d8e60 (`record_check` prints the result line of `prompt_audit.txt` and fails when the file is missing; local 06b5ddd, pushed with the night's first batch; in the night builds 0f76395, afccab1 and efd0b15). (2) The measured time of a search, from D1-2: D1-2 has not ended (at 02:51 in its `densify` phase, 9 rows); its time and its rows per phase are written here when it ends, and the advising session gives them to C-R (24.10, item 6).
 
@@ -616,6 +1007,82 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**Amendment 40 (committed 09:43:53, d1715cc; read from it at about 09:48).**
+- (40.1, 40.2, 40.5, 40.6) The rehearsals of NG1 (b) and (c) are done. The reading of NG1 (c) is RULED: lines 1 to 5 of the check of A4's correction; its line 6 belongs to the run of record. P5-2 passed on machine B, and P5-3 waits for the suite's entry on 9c49c86. P12b and P31-1 were repeated from 11c0149. R-S1's field for the package write is RULED, for the build of Fri 18:00. C-R's request 2 stays for the tag.
+- (40.3, item 4) A-S2's two points on the guards of 38.2 are RULED for A-S1 and A-S3:
+  - guard (ii) loads the bench report's modules in `main()`, never at the module's import, because the launcher imports `pareto_run` in a chain run;
+  - `test_pareto_run.py` gets a registration like a2db818's fixture, because one of its tests makes its search in the test's own process.
+- (40.4) A-S1:
+  - item 1: both guards are built locally on top of a2db818, and nothing of them is pushed before the line that the build of Thu 20:00 is made; "by 15:45" no longer holds for them;
+  - item 2: 38.3, item 6 (ii), F1's time for the largest front against `WATCH_F1_MIN`, is owed before the dry run. It was written at 0e1fad2: 154.3 min at n = 9, under 240;
+  - item 3: one line on the audit's exit 1 on a cs4 bench run and what it must read on a chain run of record (section "The audit's exit 1 on a bench run" at the top).
+- (40.7) The seat of machine A is free since 09:39. No marker is planned until about 18:30, and HYSYS before then only on the advising session's line. The runs' worktree stays at 11c0149. One more build follows the suite's entry on 9c49c86, at about 10:20.
+
+**Amendment 39 (committed 09:14:36, 3ecf4b7; read from it after 09:18:29, the clock at the command before the fetch).**
+- (39.1) R-S1's slot of 08:55 to 09:02 has ended. Its three tries passed from 11c0149 (the rehearsal of NG1 (b), NG2a-1 and NG2a-2), and their lines are in `PARTS.md`.
+- (39.2) The old M2 check RULED: nothing changes before the tag. Its 20 failing tests are named with this cause for every build.
+- (39.3) A-S1:
+  - proposal 1 goes as planned: its test run after the line that the seat is free, its push after the line that the build of Thu 20:00 is made;
+  - proposal 2's numbers are read and go to Haochen's list; proposal 2 stays stopped.
+- (39.4) The seat: A-S3 holds it since 09:10 for its crash-smoke rehearsal from 11c0149, then A-S2's one evaluation. No pytest runs on machine A until the advising session writes that the seat is free.
+
+**Amendment 38 (committed 09:07:08, 7035057; read from it after 09:18:29).**
+- (38.1) The build 9c49c86 (08:51) holds B-S1's request 4 as option (a), C-R's 5dcbc66, P-S1's T14, and tests of A-S1, A-S2 and R-S1. It holds no fix of the label fault.
+  - 3fc8dc1 is a build for part tests from 09:02, beside 11c0149.
+  - The suite's entry on 3fc8dc1 has one new failure, a fault of B-S1's new test.
+- (38.2) The label fault, traced by the advising session's reader agent at 3fc8dc1:
+  - SAFE: the chain's search stage, the run of record, every bench search through the bench module, the crash drill, and `record_check`;
+  - NOT SAFE: the launcher alone on a base without `handover.json` in a run folder without both hand-written files, and the `pareto_run` command in a fresh process;
+  - no planned command is of those kinds, so the fault costs no gate.
+  - RULED until the fix is in a build: every bench search starts through the bench module and is finished by it. Nobody runs the `pareto_run` command on the folder of a run that counts.
+  - RULED, the fix: the label rule, the registry and the registration at import stay as D2 ruled them. Two guards go in A-S1's files:
+    - (i) `run_search.py` refuses a base without `handover.json` with exit 2, right after the base is loaded and before HYSYS, when no costing is registered. Its test: the launcher alone, in a fresh interpreter, on a flat bench base.
+    - (ii) `pareto_run.py`, additive: its command loads the bench report's modules before its first identity when it writes the bench report. Its test registers the costing before it makes the record. The `pareto_run` command is a bench tool.
+  - Dates and reviews: nothing of the fix is pushed before the line that the build of Thu 20:00 is made; it is due for the build of Fri 4 Dec, 12:00; guard (i) lands on top of a2db818. A-S3 reviews both guards; A-S2 reads them against D2 and writes no fix of its own.
+  - A-S1 keeps the chain-label test as the guard of the run of record's path, and says in its note which in-process tests on a chain base now run with the bench label.
+- (38.3) The smoke of P14, RULED:
+  - the profile is `--solve-budget 14n + 16 --morris-r 2 --backbone-evals 2n + 2`, with n from A1's answer of the dry run (142 and 20 at n = 9);
+  - the deadline is three times the expected time of the write-up's part (d): 745 min at n = 9;
+  - the command is the one of part (a), with `--a4-max-calls 30`;
+  - two questions for part (e)'s review agent, answered in this note before the dry run;
+  - the dry run may run as soon as the gate build is named and D1-2's worktree stands at it, and it writes nothing there;
+  - the start is on the advising session's word, after both NG1 reruns, not before 19:30.
+- (38.4) The seat:
+  - Today: R-S1, A-S3's rehearsal and A-S2's one evaluation, each on the advising session's line; then its line that the seat is free.
+  - Tonight: the gate build at about 18:10, the NG1 reruns, then ONE agents-on bench search, not two. The advising session decides at about 19:00 between (a) the smoke and (b) the full agents-on search at D1-2's profile with `--crash-drill-after 25`, which would also count as the smoke.
+  - A-S1's line (a) of 37.4, item 2, carries `--crash-drill-after 25`. It gives the rows and the time at n = 9 and n = 10, checks that `densify` gets 11 rows at n = 9 and none at n = 10, and says which Morris r leaves at least 10 `densify` rows at each n from 8 to 13.
+
+**Amendment 37 (committed 08:45:04, a668338; read from it after 09:18:29).**
+- (37.1) Correction: D1-2's five backbone runs took 75.1 min on their own (0.61 min a row). A-S1's 114.8 min is a span from the end of `init` that holds the 39.7 min of the check pairs, and A-S1 adds a line under its table (done, section "D1-2's end report"). The item also gives D1-2's numbers by phase for C-R.
+- (37.2) Two tests of `test_pareto_run.py` that machine C cannot show (A-S3's finding). Items 1 to 3 are replaced by 38.2.
+- (37.3) The profile at the tag: a proposal for Haochen.
+- (37.4) A-S1:
+  - (1) the line of 37.1, item 1;
+  - (2) by Thu 17:00, for Haochen's choice, start nothing:
+    - (a) the command line of tonight's full agents-on bench search at D1-2's profile, with its expected time and its deadline by rule 24;
+    - (b) one smaller profile that still gives each of the four phases rows at 6 to 9 kept variables, whatever the backbone runs use: its budget, backbone calls, rows per phase, expected time by D1-2's minutes a row, and deadline;
+    - for each, the bench base and the workbook;
+  - (3) `record_check.RECORD_DEADLINE_MIN` and `WATCH_F1_MIN`: change neither; by Fri 10:00 say where each is set and what a change of each touches;
+  - (4) the smoke of P14 keeps its profile and its date, with `--a4-max-calls 30`;
+  - (5) R20 RULED: the launcher tests stay bench input as a whole (rule 21), and this note says so; the template gains no price row of a case;
+  - (6) A-S1's order failure and its fix in tests are read; a reader agent traces every command that starts a search.
+- (37.5) A-S3: A4's cap for the smoke of P14 RULED at 30. The 36 goes to Haochen.
+- (37.6) A-S2's commits are scanned; A-S2's push is due 15:45.
+
+**The advising session's message of 08:48 (3 Dec).**
+- (1) RULED for the smoke only: the profile 14n + 16, r 2, 2n + 2, with n from the dry run's `variables.json`; the deadline 745 min at n = 9, scaled the same way for another n and written before the start; `--a4-max-calls 30`.
+- (2) The line of part (a) stands, with its four checks. The smoke starts only on its word, after both NG1 reruns, not before about 19:30, from the gate build.
+- (3) Part (e) says what the lack of an outcome constraint does to P14's pass rule and to the time, and whether tonight's full search has the same difference. Answered in section "P14 test (2)", part (e).
+- (4) Amendment 37 holds A-S1's items (37.4) and R20's ruling.
+- (5) Proposal 1 stays unpushed until the line that the build of Thu 20:00 is made; it is not wanted before 16:00.
+- (6) The safe-or-not line asked at 08:42 is still owed. Sent after 09:18:29: section "The label" at the top.
+
+**The advising session's message of 08:42 (3 Dec).**
+- (1) The question: whether each real command that starts a search registers the bench costing before step 5 takes the identity, or would end with exit 9 at F2 after the whole search; and by which command D1-2 passed F2.
+- (2) The answer in one line, read only, with no pytest (R-S1's slot from 08:55). A reader agent of the advising session reads the same at 3fc8dc1.
+- (3) If not safe: the fix in code, not in tests, with a failing test first that starts the real command in a fresh interpreter, and a push by 15:45. Replaced by 38.2, items 6 and 7.
+- (4) R20 is ruled in the next amendment; A-S1's profile items are in amendment 37.
 
 **Amendment 36 (pushed 08:29:33, 9c214c1; read from it from 08:33:44, the clock at the fetch).** (36.1) B-S1's request 4 RULED as its option (a): the column's preparation is written under part `column` again; gate NG1 (a) is not changed; a rehearsal pass P5-3 from the build that holds it counts. (36.2) C-R's request 1 RULED: a page refused after its request counts against the wrapper's 10 pages; `STRUCTURE.md`, section 9, item 7, changed. (36.3, item 2) A-S1's item 8 of the end report, the two levers, is read; neither is built now ((a) is code in the frozen session or in E1, (b) is the number of `densify` rows, which the budget and the backbone calls a run set together); both go to Haochen with the profile proposal. (36.3, item 3) B-S2's line for the agents-on smoke is read: A1 takes its slot path on `runs\cs4_base_run6b`, with `--agents on` and without `--variables`; A-S1 takes it into its write-up (32.3, item 5); nothing switches to the skeleton path without the advising session's word. (36.3, item 4) The profile proposal of 35.1, item 3, comes with the next amendment. (36.4, 36.5) Pages; for Haochen.
 
