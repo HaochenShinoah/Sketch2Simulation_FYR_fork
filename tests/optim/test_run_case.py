@@ -52,7 +52,7 @@ class Setup:
             "--source-sheet", str(self.case["source"]),
             "--run-folder", str(self.run),
             "--marker", str(self.marker),
-            "--deadline-min", "120",
+            "--deadline-min", "700",  # above 615, the least deadline through search (22.4, item 13)
         ]
         if "reactions" in self.case:
             argv += ["--reactions", str(self.case["reactions"])]
@@ -92,6 +92,13 @@ class Setup:
         """A stand-in freeze page: the drawing and the workbook in the section of the case,
         the sheet files in another section above "Development cases"."""
         self.hooks.freeze_md = helpers.write_freeze_md(self.tmp / "FREEZE_made_up.md", helpers.freeze_sections_of(self.case))
+
+    def case_part(self, *lines: str) -> Path:
+        """A made-up case part of the web block list (amendment 22, 22.6), beside the case's
+        files; ``none`` unless other lines are given."""
+        path = self.case["answers"].parent / "web_block.txt"
+        path.write_text("\n".join(["# s2s-web-block-1 case", *(lines or ("none",))]) + "\n", encoding="utf-8")
+        return path
 
 
 def edit_json(path: Path, change) -> None:
@@ -266,8 +273,11 @@ def test_the_tree_kill_ends_the_grandchild_too(tmp_path):
 
 
 def test_the_log_names_the_rule_of_each_deadline(tmp_path):
+    """A test, since a development command below its least deadline is refused (amendment
+    22, 22.4, item 13); a test has no such floor, so 21 minutes still run."""
     setup = Setup(tmp_path)
-    argv = setup.argv()
+    setup.test_kind()
+    argv = setup.argv("--stop-after", "dry_run", kind="test")
     argv[argv.index("--deadline-min") + 1] = "21"
     assert run_case.main(argv, hooks=setup.hooks) == 0
     rules = {e["stage"]: e["rule"] for e in setup.log() if e["event"] == "stage_deadline"}
@@ -301,6 +311,159 @@ def test_the_reviewer_is_skipped_when_no_time_is_left(tmp_path, monkeypatch):
     assert any(e["event"] == "reviewer_not_started" for e in setup.log())
     assert setup.json("stop_record_public.json")["stage"] == "export"
     assert [line["stage"] for line in setup.status()][-1] == "audit"
+
+
+# ---------------------------------------------------------------- amendment 22, 22.4: caps, least deadline, client limit
+
+
+def test_the_fork_has_95_minutes_and_d0_50_for_every_case(tmp_path):
+    """Items 1 and 3 (Haochen's word of 2 December, point 6): the held-out tests too."""
+    assert run_case.STAGE_CAP_MIN["fork"] == 95.0 and run_case.STAGE_CAP_MIN["d0"] == 50.0
+    development = Setup(tmp_path / "development")
+    assert development.main("--stop-after", "d0") == 0
+    test = Setup(tmp_path / "test")
+    test.test_kind()
+    assert test.main("--stop-after", "dry_run", kind="test") == 0
+    for setup in (development, test):
+        for stage, cap in (("fork", "95"), ("d0", "50")):
+            argv = setup.argv_of(stage)
+            assert argv[argv.index("--deadline-min") + 1] == cap, stage
+
+
+@pytest.mark.parametrize(
+    ("extra", "least"),
+    [
+        ((), 370.0),  # checks to dry_run: caps 320, the reviewer 15, the reserve 15, 4 graces of 5
+        (("--fork-from", "an_earlier_fork"), 270.0),  # a copied fork has no cap and no grace
+        (("--stop-after", "checks"), 20.0),
+        (("--stop-after", "fork"), 120.0),
+        (("--stop-after", "basis"), 150.0),
+        (("--stop-after", "d0"), 205.0),
+        (("--stop-after", "accept"), 350.0),  # the reviewer's 15 from here on
+        (("--stop-after", "search"), 615.0),
+    ],
+)
+def test_the_least_deadline_of_a_development_command_is_the_sum_of_item_13(tmp_path, extra, least):
+    args = run_case.parse(Setup(tmp_path).argv(*extra))
+    assert run_case.least_deadline_min(args) == least
+
+
+def test_a_test_and_a_search_only_command_have_no_least_deadline(tmp_path):
+    setup = Setup(tmp_path)
+    assert run_case.least_deadline_min(run_case.parse(setup.argv(kind="test"))) is None
+    assert run_case.least_deadline_min(run_case.parse(setup.argv("--search-only", kind="test"))) is None
+    assert run_case.least_deadline_min(run_case.parse(setup.argv("--search-only"))) is None
+
+
+def test_a_development_command_below_its_least_deadline_is_refused_before_any_stage(tmp_path, capsys):
+    setup = Setup(tmp_path)
+    argv = setup.argv()
+    argv[argv.index("--deadline-min") + 1] = "369.5"
+    assert run_case.main(argv, hooks=setup.hooks) == run_case.EXIT["refused"]
+    err = capsys.readouterr().err
+    assert "refused: --deadline-min 369.5 is below 370," in err and "(amendment 22, 22.4, item 13)" in err
+    assert not setup.run.exists()
+    argv[argv.index("--deadline-min") + 1] = "370"
+    assert run_case.main(argv, hooks=setup.hooks) == 0
+
+
+def test_basis_and_the_reviewer_get_the_client_limit_from_the_harness_pin(tmp_path, monkeypatch):
+    """Item 16: S2S_LLM_TIMEOUT of the basis child and of the reviewer child is that agent's
+    deadline per try from the harness's pin, never a number of the chain's own; every other
+    child keeps the session's value."""
+    monkeypatch.setenv("S2S_LLM_TIMEOUT", "3600")
+    asked = []
+
+    def pin(agents, timeout_s):
+        asked.append((list(agents), timeout_s))
+        return {"basis": 432.0, "reviewer": 123.0}
+
+    setup = Setup(tmp_path, pin_reader=pin)
+    assert setup.main("--agents", "on", "--live-llm", "--stop-after", "search") == 0
+    limits = {c["child"]: c["client_timeout_env"] for c in setup.children()}
+    assert limits.pop("basis") == "432.0" and limits.pop("reviewer") == "123.0"
+    assert set(limits) == {"checks", "fork", "d0", "loop", "accept", "export", "dry_run", "search", "audit"}
+    assert set(limits.values()) == {"3600"}
+    assert asked == [(["basis"], 1800.0), (["reviewer"], 900.0)]  # each read within its stage's deadline
+    logged = [(e["child"], e["agent"], e["value_s"]) for e in setup.log() if e["event"] == "client_timeout"]
+    assert logged == [("basis", "basis", 432.0), ("reviewer", "reviewer", 123.0)]
+
+
+def test_basis_is_not_started_when_its_pin_cannot_be_read(tmp_path):
+    def pin(agents, timeout_s):
+        raise run_case.ChainError("the harness's pin could not be read (exit 1, ModuleNotFoundError)")
+
+    setup = Setup(tmp_path, pin_reader=pin)
+    assert setup.main() == run_case.EXIT["stopped"]
+    assert [c["child"] for c in setup.children()] == ["checks", "fork", "audit"]
+    assert setup.json("stop_record_public.json") == {"stage": "basis", "error_class": "child_not_started", "code_file": "tools/sprint/run_case.py", "line": None}
+    assert "ModuleNotFoundError" in setup.json("stop_record.json")["note"]
+
+
+def test_the_reviewer_is_not_started_when_its_pin_cannot_be_read(tmp_path):
+    def pin(agents, timeout_s):
+        if list(agents) == ["reviewer"]:
+            raise run_case.ChainError("the harness's pin could not be read (exit 1, AttributeError)")
+        return {"basis": 600.0}
+
+    setup = Setup(tmp_path, pin_reader=pin)
+    setup.main()
+    assert "reviewer" not in [c["child"] for c in setup.children()]
+    assert any(e["event"] == "reviewer_not_started" and "AttributeError" in e["reason"] for e in setup.log())
+    accept = next(line for line in setup.status() if line["stage"] == "accept")
+    assert accept["exit_code"] == 0 and accept["reviewer_exit"] is None
+    assert "export" in [line["stage"] for line in setup.status()]
+
+
+@pytest.mark.parametrize("values", [{}, {"basis": 0.0}, {"basis": -1.0}, {"basis": float("nan")}, {"basis": float("inf")},
+                                    {"basis": True}, {"basis": "600"}, {"basis": None}, None, [600.0]])
+def test_a_pin_without_a_deadline_per_try_is_a_chain_error(values):
+    with pytest.raises(run_case.ChainError, match="no deadline per try for basis"):
+        run_case.pin_deadline_s(values, "basis")
+
+
+def test_a_pin_deadline_is_taken_as_it_stands():
+    assert run_case.pin_deadline_s({"basis": 600, "reviewer": 300.0}, "basis") == 600.0
+    assert run_case.pin_deadline_s({"basis": 600, "reviewer": 300.0}, "reviewer") == 300.0
+
+
+def _stand_in_harness(root: Path, body: str) -> Path:
+    """A made-up tree that holds only sketch2sim/optim/agents/_harness.py."""
+    agents = root / "sketch2sim" / "optim" / "agents"
+    agents.mkdir(parents=True)
+    for folder in (root / "sketch2sim", root / "sketch2sim" / "optim", agents):
+        (folder / "__init__.py").write_text("", encoding="utf-8")
+    (agents / "_harness.py").write_text(body, encoding="utf-8")
+    return root
+
+
+def test_the_pin_is_read_from_pin_entry_for_in_a_child_process(tmp_path):
+    root = _stand_in_harness(
+        tmp_path / "tree",
+        "import collections\n"
+        "Entry = collections.namedtuple('Entry', 'deadline_s')\n"
+        "def pin_entry_for(agent):\n"
+        "    return Entry({'basis': 432.0, 'reviewer': 123.0}.get(agent, 900.0))\n"
+        "print('a line the reader skips')\n",
+    )
+    assert run_case.read_agent_pin(["basis", "reviewer"], 120.0, root=root) == {"basis": 432.0, "reviewer": 123.0}
+
+
+@pytest.mark.parametrize(
+    ("body", "klass"),
+    [
+        ("raise RuntimeError('a text the chain never quotes')\n", "RuntimeError"),
+        ("def pin_entry_for(agent):\n    return object()\n", "AttributeError"),
+        ("", "ImportError"),  # no pin_entry_for
+    ],
+)
+def test_a_pin_that_cannot_be_read_is_a_chain_error_that_quotes_no_output(tmp_path, body, klass):
+    root = _stand_in_harness(tmp_path / "tree", body)
+    with pytest.raises(run_case.ChainError) as caught:
+        run_case.read_agent_pin(["basis"], 120.0, root=root)
+    message = str(caught.value)
+    assert message.startswith("the harness's pin could not be read") and klass in message
+    assert "a text the chain never quotes" not in message
 
 
 # ---------------------------------------------------------------- task 1, point 3: the child commands
@@ -351,13 +514,16 @@ def test_the_search_and_only_it_carries_the_fixed_pair_that_keeps_the_plateau_ru
 
 def test_each_flag_reaches_only_the_children_structure_names(tmp_path):
     setup = Setup(tmp_path, reactions=True)
-    assert setup.main("--agents", "on", "--live-llm", "--free-rounds", "on", "--web", "--drawing-to-builder") == 0
+    assert setup.main("--agents", "on", "--live-llm", "--free-rounds", "on", "--web", "--web-block-case", str(setup.case_part()),
+                      "--drawing-to-builder") == 0
     names = {c["child"]: c["argv"] for c in setup.children()}
     reach = {
         "--reactions": {"basis", "loop", "export"},
         "--live-llm": {"basis", "loop", "reviewer"},
         "--free-rounds": {"loop"},
         "--web": {"loop"},
+        "--web-block-case": {"loop"},
+        "--block-list": {"audit_open_book"},
         "--drawing-to-builder": {"loop"},
         "--agents": {"loop"},
         "--marker": {"fork", "d0", "loop", "accept"},
@@ -767,18 +933,19 @@ def test_book_and_remark_go_into_the_command_record(tmp_path):
     assert "audit_open_book" not in [c["child"] for c in setup.children()]
     for flag in ("--web", "--drawing-to-builder"):
         other = Setup(tmp_path / flag.strip("-"))
-        assert other.main(flag, agents=True) == 0  # the builder needs the agents on
+        extra = ["--web-block-case", str(other.case_part())] if flag == "--web" else []
+        assert other.main(flag, *extra, agents=True) == 0  # the builder needs the agents on
         assert other.json("run_case_command.json")["book"] == "open"
         assert other.json("base/handover.json")["book"] == "open"
         audit = next(line for line in other.status() if line["stage"] == "audit")
         assert audit["open_book_audit_exit"] == 0
 
 
-@pytest.mark.parametrize("flag", ["--web", "--drawing-to-builder", "--variables"])
+@pytest.mark.parametrize("flag", ["--web", "--web-block-case", "--drawing-to-builder", "--variables"])
 def test_a_test_takes_no_open_book_switch(tmp_path, flag):
     setup = Setup(tmp_path)
     setup.test_kind()
-    extra = [flag] if flag != "--variables" else [flag, str(setup.case["answers"])]
+    extra = {"--variables": [flag, str(setup.case["answers"])], "--web-block-case": [flag, str(setup.case_part())]}.get(flag, [flag])
     assert setup.main(*extra, kind="test") == run_case.EXIT["refused"]
 
 
@@ -1705,7 +1872,7 @@ def test_help_lists_every_stage_flag_file_and_exit_code():
         assert re.search(rf"^  {stage}\b", text, re.MULTILINE), stage
     for flag in ("--kind", "--case", "--image", "--workbook", "--answers", "--source-sheet", "--reactions", "--run-folder",
                  "--marker", "--deadline-min", "--agents", "--live-llm", "--fork-from", "--remark", "--account", "--free-rounds",
-                 "--drawing-to-builder", "--web", "--stop-after", "--search-only", "--solve-budget", "--morris-r",
+                 "--drawing-to-builder", "--web", "--web-block-case", "--stop-after", "--search-only", "--solve-budget", "--morris-r",
                  "--backbone-evals", "--seed", "--variables", "--fake"):
         assert flag in text, flag
     for name in ("run_case_command.json", "freeze_check.txt", "answer_check.txt", "status.jsonl", "run_case_log.jsonl",
@@ -1713,6 +1880,9 @@ def test_help_lists_every_stage_flag_file_and_exit_code():
         assert name in text, name
     assert "named_stop:<code>" in text  # R27
     assert "printed on the drawing" in text and "prompt_audit_result" in text  # R12 (a)
+    assert "The least --deadline-min of a development command" in text  # amendment 22, 22.4, item 13
+    assert "S2S_LLM_TIMEOUT" in text and "pin_entry_for" in text  # amendment 22, 22.4, item 16
+    assert "--block-list" in text and "web_block_general.txt" in text and '"web_block"' in text  # amendment 22, 22.6
     for code in ("0 done", "2 refused", "3 a check failed", "4 a stage stopped", "5 a HYSYS stage", "6 an AspenHysys.exe", "7 every stage ran", "8 an error"):
         assert code in text, code
 
@@ -1821,3 +1991,83 @@ def test_search_only_refuses_another_commit(tmp_path, capsys):
     capsys.readouterr()
     assert _search_only(setup) == run_case.EXIT["refused"]
     assert "refused: --search-only: the attempt ran at another commit" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- amendment 22, 22.6: the web block list
+
+GENERAL_PART = helpers.ROOT / "sketch2sim" / "optim" / "web_block_general.txt"
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def test_web_needs_its_case_part_and_the_case_part_needs_web(tmp_path, capsys):
+    setup = Setup(tmp_path)
+    assert setup.main("--web", agents=True) == run_case.EXIT["refused"]
+    assert "refused: --web needs --web-block-case PATH, the case part of the web block list" in capsys.readouterr().err
+    assert setup.main("--web-block-case", str(setup.case_part()), agents=True) == run_case.EXIT["refused"]
+    assert "refused: --web-block-case is the case part of the web block list: it goes with --web only" in capsys.readouterr().err
+    assert setup.main("--web", "--web-block-case", str(tmp_path / "no_such_part.txt"), agents=True) == run_case.EXIT["refused"]
+    assert "refused: --web-block-case is not a file" in capsys.readouterr().err
+    assert not setup.run.exists()
+
+
+@pytest.mark.parametrize(("lines", "line"), [
+    (["press.example.net", "made-up words of a title"], 3),
+    (["none", "press.example.net"], 2),
+    (["*.press.example.net"], 2),
+])
+def test_a_case_part_that_is_not_well_formed_is_refused_before_any_stage(tmp_path, capsys, lines, line):
+    setup = Setup(tmp_path)
+    part = setup.case_part(*lines)
+    assert setup.main("--web", "--web-block-case", str(part), agents=True) == run_case.EXIT["refused"]
+    err = capsys.readouterr().err
+    assert f"the case part of the web block list (amendment 22, 22.6) is missing, cannot be read or is not well formed, line {line}" in err
+    for text in lines:
+        assert text not in err, text
+    assert not setup.run.exists()
+
+
+def test_the_two_parts_are_hashed_into_the_command_record_and_the_case_part_goes_to_loop(tmp_path):
+    setup = Setup(tmp_path)
+    part = setup.case_part("press.example.net", "text: A Made Up Title")
+    assert setup.main("--web", "--web-block-case", str(part), agents=True) == 0
+    command = setup.json("run_case_command.json")
+    assert command["web_block"] == {"general": _sha(GENERAL_PART), "case": _sha(part)}
+    assert command["inputs"]["web block case"] == {"path": str(part.resolve()), "sha256": _sha(part)}
+    loop = setup.argv_of("loop")
+    at = loop.index("--web")
+    assert loop[at:at + 3] == ["--web", "--web-block-case", str(part.resolve())]
+    closed = Setup(tmp_path / "closed")
+    assert closed.main() == 0
+    assert closed.json("run_case_command.json")["web_block"] is None
+    assert "--web-block-case" not in closed.argv_of("loop")
+
+
+def test_stage_audit_gives_the_open_book_audit_both_parts_that_the_run_used(tmp_path):
+    setup = Setup(tmp_path)
+    part = setup.case_part()
+    assert setup.main("--web", "--web-block-case", str(part), agents=True) == 0
+    audit = setup.argv_of("audit_open_book")
+    assert audit[audit.index("--run-folder"):] == [
+        "--run-folder", str(setup.run), "--block-list", str(GENERAL_PART), "--block-list", str(part.resolve())]
+    drawing = Setup(tmp_path / "drawing")
+    assert drawing.main("--drawing-to-builder", agents=True) == 0
+    assert "--block-list" not in drawing.argv_of("audit_open_book")  # no web, no block list: P-S1's check (f) reads "not run"
+
+
+def test_the_parts_are_read_by_the_wrappers_own_reader_in_a_child_process(tmp_path):
+    case = tmp_path / "case_part.txt"
+    case.write_text("# s2s-web-block-1 case\n# a made-up case with no published source\nnone\n", encoding="utf-8")
+    assert run_case.read_block_parts(GENERAL_PART, case, 120.0) == {"general": _sha(GENERAL_PART), "case": _sha(case)}
+    bad = tmp_path / "bad_part.txt"
+    bad.write_text("# s2s-web-block-1 case\nnone\npress.example.net\n", encoding="utf-8")
+    with pytest.raises(run_case.Refused) as caught:
+        run_case.read_block_parts(GENERAL_PART, bad, 120.0)
+    assert "the case part" in str(caught.value) and "line 2" in str(caught.value) and "BlockListMalformed" in str(caught.value)
+    assert "press.example.net" not in str(caught.value)
+    with pytest.raises(run_case.Refused) as caught:
+        run_case.read_block_parts(tmp_path / "no_general.txt", case, 120.0)
+    assert "the general part" in str(caught.value) and "BlockListMissing" in str(caught.value)
+    assert "PIN_SCRIPT" not in run_case.BLOCK_SCRIPT and "read_block_part" in run_case.BLOCK_SCRIPT

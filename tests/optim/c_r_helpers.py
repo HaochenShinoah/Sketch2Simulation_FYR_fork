@@ -15,7 +15,7 @@ by the test) holds ``run_folder`` and, per child, ``exit`` (the exit code), ``sl
 ``spawn_s`` (a grandchild that sleeps this long; its process id goes into
 ``grandchild_<child>.pid``), ``write`` (more files relative to the run folder, with their
 text), ``stderr`` (text written to the error output) and ``standard``. Every child appends
-its name, the real argv it got and its ``S2S_OPTIM_LIVE_LLM`` to
+its name, the real argv it got, its ``S2S_OPTIM_LIVE_LLM`` and its ``S2S_LLM_TIMEOUT`` to
 ``<run folder>/children.jsonl``.
 
 Nothing here starts HYSYS, reads a test file or calls a model; the case of :func:`make_case`
@@ -225,7 +225,12 @@ def child(name: str, plan_path: Path, argv: list[str]) -> int:
     folder = Path(plan["run_folder"])
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / "children.jsonl", "a", encoding="utf-8", newline="\n") as handle:
-        handle.write(json.dumps({"child": name, "argv": argv, "live_env": os.environ.get("S2S_OPTIM_LIVE_LLM")}) + "\n")
+        handle.write(json.dumps({
+            "child": name,
+            "argv": argv,
+            "live_env": os.environ.get("S2S_OPTIM_LIVE_LLM"),
+            "client_timeout_env": os.environ.get("S2S_LLM_TIMEOUT"),
+        }) + "\n")
     step = plan.get("stages", {}).get(name, {})
     code = int(step.get("exit", 0))
     if name == "dry_run" and "exit" not in step:
@@ -490,16 +495,19 @@ def make_plant(folder: Path, run: str) -> dict[str, Any]:
     from :class:`PlantWeb`, and one line of ``loop/<run_id>/write_log.jsonl`` that writes
     that number. Run ``"a"``: origin ``web``, ``ref`` the page's SHA-256 (the audit must
     trace it to the page). Run ``"b"``: origin ``llm``, ``ref`` a call id (the audit must
-    flag it: a number of a saved page written as the agent's own estimate)."""
+    flag it: a number of a saved page written as the agent's own estimate). The wrapper's
+    block list is made up, in its two parts (amendment 22, 22.6), beside the folder in
+    ``<folder name>_block_list/``; their paths are returned (``block_general``,
+    ``block_case``) for the open-book audit's ``--block-list``."""
     if run not in ("a", "b"):
         raise ValueError("run is 'a' or 'b'")
     from sketch2sim.optim import web_wrapper as ww
 
     folder = Path(folder)
-    block = folder.parent / f"{folder.name}_block_list.txt"
-    block.parent.mkdir(parents=True, exist_ok=True)
-    block.write_text("# made-up block list\nblocked.example\n", encoding="utf-8")
-    wrapper = ww.WebWrapper(folder, block_list=block, transport=PlantWeb())
+    parts = folder.parent / f"{folder.name}_block_list"
+    general = _text(parts / "general.txt", "# s2s-web-block-1 general\n# made up\nblocked.example\n")
+    case = _text(parts / "case.txt", "# s2s-web-block-1 case\n# made up: no published source\nnone\n")
+    wrapper = ww.WebWrapper(folder, block_general=general, block_case=case, transport=PlantWeb())
     page = wrapper.fetch(PLANT_URL, call_id="call-plant")
     _text(
         folder / "agents" / "llm_calls.jsonl",
@@ -531,15 +539,27 @@ def make_plant(folder: Path, run: str) -> dict[str, Any]:
     }
     _text(folder / "loop" / run_id / "write_log.jsonl", json.dumps(line) + "\n")
     _dump(folder / "loop" / run_id / "loop_result.json", {"solved": True, "book": "open", "free_rounds": "on", "inputs": {}})
-    return {"run_folder": folder, "run_id": run_id, "page_sha256": page.sha256, "page_file": page.page_file, "number": PLANT_NUMBER, "source": line["source"]}
+    return {"run_folder": folder, "run_id": run_id, "page_sha256": page.sha256, "page_file": page.page_file, "number": PLANT_NUMBER,
+            "source": line["source"], "block_general": general, "block_case": case}
+
+
+# made-up deadlines per try for the stand-in pin (the chain must pass on whatever the pin says)
+STAND_IN_PIN = {"basis": 600.0, "reviewer": 300.0}
+
+
+def stand_in_pin(agents, timeout_s: float) -> dict[str, float]:
+    """The harness's pin as the chain reads it (``Hooks.pin_reader``), without the harness."""
+    return {agent: STAND_IN_PIN[agent] for agent in agents}
 
 
 def hooks_for(run_case, plan_path: Path, table, **kwargs):
-    """The chain's hooks: every child becomes this file run as a stand-in child."""
+    """The chain's hooks: every child becomes this file run as a stand-in child, and the
+    harness's pin is :func:`stand_in_pin` unless the test hands its own ``pin_reader``."""
 
     def child_command(name: str, argv: list[str]) -> list[str]:
         return [sys.executable, str(HERE), "child", name, str(plan_path), "--", *argv]
 
+    kwargs.setdefault("pin_reader", stand_in_pin)
     return run_case.Hooks(child_command=child_command, table=table, **kwargs)
 
 

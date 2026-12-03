@@ -332,6 +332,22 @@ def test_the_workbook_loads_with_its_run_rows():
     assert not any("pentan" in name.lower() for name in loaded.data["prices"])
 
 
+def test_the_workbook_is_made_from_the_general_template_and_names_no_case():
+    """Amendment 23, point 5 (the outside reviewer's R50): Oracle 3's workbook is made with
+    ``settings new`` from the general template, so no row of it is marked for a case; the copy
+    of the cs4 bench workbook that it replaced held 22 rows of scope ``cs4``."""
+    from openpyxl import load_workbook
+
+    book = load_workbook(ORACLE3 / "setting_oracle3.xlsx", read_only=True)
+    named = [
+        (sheet.title, number)
+        for sheet in book.worksheets
+        for number, row in enumerate(sheet.iter_rows(values_only=True), 1)
+        if any(isinstance(value, str) and "cs4" in value.lower() for value in row)
+    ]
+    assert named == []
+
+
 # ---------------------------------------------------------------- step 2: the drawing
 
 

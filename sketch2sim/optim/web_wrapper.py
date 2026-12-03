@@ -1,39 +1,75 @@
 """The one path to the web for the open-book builder (STRUCTURE.md, section 9).
 
-Stream C-R (BRIEF_C-R_chain.md, task 5, point 1). B-S1's builder calls it in an open-book
-run (``--web``); nothing else of the system reaches the web. It does four things, and only
-these:
+Stream C-R (BRIEF_C-R_chain.md, task 5, point 1; amendment 22, 22.6). B-S1's builder calls it
+in an open-book run (``--web``); nothing else of the system reaches the web. It does four
+things, and only these:
 
 1. It logs. Every search and every fetch writes one line of ``<run folder>/web/web_log.jsonl``
    with the fields of STRUCTURE.md section 9: ``seq`` (1, 2, 3 and so on, going on from the
    lines already in the file), ``time_utc``, ``call_id`` (the harness call that asked, or
    null), ``query`` (a search) or ``url`` (a fetch), ``page_file`` (the saved page, relative
    to ``<run folder>/web/``, or null), ``sha256`` (of the saved page, or null), ``blocked``
-   and ``error`` (amendment 12: the text of a failed request, or null). A failed request has
-   its line too, with ``page_file`` and ``sha256`` null and ``error`` the failure's class and
-   text, with every key-like text removed (only the class for an error of authentication or
-   permission). A refusal by the block list is no failed request: ``blocked`` true, ``error``
-   null.
+   and ``error`` (amendment 12: the text of a failed request, or null). A fetch line also
+   carries ``final_url`` (the address after redirects, null when no answer came) and
+   ``block_reason``; a search line carries ``dropped`` (amendment 22, 22.6, sentences 7 and
+   8; ``FETCH_FIELDS``, ``SEARCH_FIELDS``). A failed request has its line too, with
+   ``page_file`` and ``sha256`` null and ``error`` the failure's class and text, with every
+   key-like text removed (only the class for an error of authentication or permission). A
+   refusal by the block list is no failed request: ``blocked`` true, ``error`` null.
 2. It saves. Every fetched page is saved in ``web/pages/`` under its SHA-256, byte for byte,
    and so is the result list of every search (as JSON). A value that the builder takes from
    the web has origin ``web`` and names that SHA-256 as its ``ref``; P-S1's audit checks that
    the page holds the value. The saved pages stay in the run folder and are never committed.
-3. It blocks. It refuses to start without a block list (a missing file, or a file with no
-   entry). A fetch of a page on the list is refused before any request is made (``blocked``
-   true, nothing saved, ``PageBlocked`` raised); so is a fetch whose final address after a
-   redirect is on the list (the content is dropped unsaved). A search drops every hit on the
-   list before the result list is saved or returned; its line then reads ``blocked`` true.
+3. It blocks, by the web block list of amendment 22, 22.6 (below). It refuses to start unless
+   both parts are given, readable and well formed, and then writes ``web/block_list.json``:
+   each part's kind, SHA-256 and entry count, never a case part's path or entries (a run
+   folder whose ``block_list.json`` records other parts is refused). A fetch of an address on
+   the list is refused before any request (``blocked`` true, ``block_reason``, nothing saved,
+   ``PageBlocked`` raised); so is a fetch whose final address after a redirect is on the list,
+   or whose page's text holds a ``text:`` entry, and its content is dropped unsaved. A search
+   drops every hit on the list (its address, or a title or snippet that holds a ``text:``
+   entry) before the result list is saved or returned; its line then reads ``blocked`` true
+   and names each dropped hit in ``dropped`` as ``{"url", "block_reason"}``. A query is never
+   refused (22.6 blocks addresses, hits and pages).
 4. It caps. At most ``MAX_SEARCHES`` (5) searches and ``MAX_FETCHES`` (10) fetched pages per
    build run, counted from the run folder's log: each search is one model call. A request
    over a cap is refused before the transport is asked (``WebCapReached``); it has its line,
-   with ``error`` naming the cap. A refusal by the block list is no request and is not
-   counted.
+   with ``error`` naming the cap. A refusal by the block list before the request is no request
+   and is not counted; a refusal after it (a redirect, the page's text) is.
 
-The block list is a text file of the custodian's (its name and place are given by the
-advising session). One entry per line; ``#`` starts a comment. An entry is a host name
-(``example.org`` blocks that host and every host under it) or an address prefix
-(``https://example.org/some/path`` blocks every address that starts with it). Matching
-ignores the case of the scheme and the host, and a leading ``www.``.
+The web block list (amendment 22, 22.6; STRUCTURE.md, section 9). Two parts, each a UTF-8 file
+in the format ``s2s-web-block-1``: the general part ``GENERAL_PART``
+(``sketch2sim/optim/web_block_general.txt``, C-R's: caches, archives, translators, readers and
+other proxies; document-sharing and shadow-library sites; search-result and book-search pages)
+and the case part that ``--web-block-case`` of ``run_case.py`` and of ``spec_loop`` names. The
+first line is ``# s2s-web-block-1 general`` or ``# s2s-web-block-1 case``, as the part is
+given; then one entry per line, and a comment is a whole line that starts with ``#`` (an
+entry followed by a comment is malformed). An entry is a host (it blocks that host and every
+host under it), ``label: NAME`` (every host with NAME as one of its labels), an address
+prefix that starts with ``http://`` or ``https://`` (every address that starts with it),
+``text: WORDS`` (the case part only: any address, hit title or snippet, or fetched page's
+text that holds the words) or ``none`` (the case part only, and then its only entry). Any
+other line refuses the part (``BlockListMalformed``), named by its line number, never by its
+text. Matching (sentence 5): both sides normalized, http and https alike, ``www.``, a final
+dot, a user and the ports 80 and 443 dropped, percent-encoding undone until nothing changes,
+an IDN encoded and full-width and ideographic dots read as dots, host, path and query compared
+without case, repeated slashes, ``.`` and ``..`` resolved, ``+`` read as a space in a query, a
+fragment dropped; an address that cannot be read so (no http or https scheme, no host, a bad
+port, a backslash or white space) is refused as ``not_checkable``. An address that carries
+another in its path or query (anything there that reads as a host name whose last label is
+letters and no file ending, with or without a scheme, after a slash, an ``=`` or a word and a
+colon) is checked for that address too, and so on until nothing new is carried. A ``text:``
+entry matches text in NFKC, the minus sign read as ``-``, case and runs of white space
+ignored; in a page, both its text without tags and its raw text (an attribute counts), HTML
+entities undone. The rule is the one that P-S1's check (f) of ``audit_open_book.py`` applies,
+and its shared stand-in cases (``tests/paper/web_block_cases.json``) are run against this code
+where the tree holds them; a text in NFKC and a hit's snippet are read here beyond the audit's
+own reading (stricter, on the safe side). A logged ``block_reason`` is ``general:N`` or
+``case:N`` (the entry's line), or ``not_checkable``: when several entries match, the case
+part's lowest line, else the general part's. The SHA-256 of a part is over its bytes as they
+stand. Not built: sentence 7's addresses as SHA-256 only for the case part of a held-out test,
+since the chain refuses ``--web`` with ``--kind test`` (RULES.md, rule 23) until Haochen
+allows an open-book run on a test.
 
 The ``transport`` object does the requests. A transport has ``search(query) -> list of
 {"url", "title", "snippet"}`` (a :class:`SearchHits` also carries ``meta``, which the saved
@@ -55,9 +91,11 @@ stand-ins. :class:`NoTransport` refuses every request (``WebUnavailable``).
 
 Functions and names for the builder (published for B-S1):
 
-- ``WebWrapper(run_folder, *, block_list, transport, clock=None, max_searches=MAX_SEARCHES,
-  max_fetches=MAX_FETCHES)``; raises ``BlockListMissing`` when the block list is missing or
-  empty.
+- ``WebWrapper(run_folder, *, block_case, transport, block_general=GENERAL_PART, clock=None,
+  max_searches=MAX_SEARCHES, max_fetches=MAX_FETCHES)``; ``block_case`` is the case part of
+  ``--web-block-case``; raises ``BlockListMissing`` (a part not given, not a file, not
+  readable as UTF-8, or with no entry) or ``BlockListMalformed`` (a part not well formed;
+  ``.part`` and ``.line``), both a ``BlockListRefused``.
 - ``WebWrapper.search(query, *, call_id=None) -> SearchResult`` (``hits``: a tuple of ``Hit``
   with ``url``, ``title``, ``snippet``; ``sha256`` and ``page_file`` of the saved result
   list; ``dropped``, the number of hits the block list removed); raises ``WebCapReached`` or
@@ -66,6 +104,10 @@ Functions and names for the builder (published for B-S1):
   ``page_file``, ``content_type``, ``text``, ``content``); raises ``PageBlocked``,
   ``WebCapReached`` or ``WebUnavailable``.
 - ``WebWrapper.page_path(sha256) -> Path``; ``read_log(run_folder) -> list[dict]``.
+- ``read_block_part(path, kind) -> BlockPart``; ``BlockList(general, case)`` or
+  ``BlockList.from_files(general, case)`` with ``reasons(url)``, ``reason(url)``,
+  ``blocks(url)``, ``text_reasons(text)``, ``page_reasons(content)``; ``normalize_address(url)``
+  and ``carried_addresses(url)``.
 - ``EndpointTransport(*, client=None, model=None, opener=None, search_timeout_s=...,
   fetch_timeout_s=..., max_page_bytes=..., max_hits=...)``: ``client`` is the fork's client
   (``sketch2sim.llm.get_client()`` when None, taken on the live path only), ``model`` the
@@ -78,22 +120,33 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import html
+import ipaddress
 import json
 import os
 import re
 import sys
 import threading
+import unicodedata
 import urllib.request
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
-from urllib.parse import urlsplit
+from urllib.parse import unquote, unquote_plus, urlsplit
 
 __all__ = [
+    "BLOCK_FORMAT",
+    "BLOCK_KINDS",
+    "BlockEntry",
     "BlockList",
+    "BlockListMalformed",
     "BlockListMissing",
+    "BlockListRefused",
+    "BlockPart",
     "EndpointTransport",
+    "FETCH_FIELDS",
+    "GENERAL_PART",
     "Hit",
     "LOG_FIELDS",
     "MAX_FETCHES",
@@ -101,6 +154,7 @@ __all__ = [
     "NoTransport",
     "Page",
     "PageBlocked",
+    "SEARCH_FIELDS",
     "SearchHits",
     "SearchResult",
     "Transport",
@@ -108,18 +162,27 @@ __all__ = [
     "WebError",
     "WebUnavailable",
     "WebWrapper",
+    "carried_addresses",
     "default_model",
     "http_opener",
     "live_refusal",
+    "normalize_address",
+    "read_block_part",
     "read_log",
 ]
 
 WEB_DIR = "web"
 LOG_FILE = "web_log.jsonl"
 PAGES_DIR = "pages"
-LOG_FIELDS = ("seq", "time_utc", "call_id", "query", "url", "page_file", "sha256", "blocked", "error")
-"""The fields of a line of web_log.jsonl (STRUCTURE.md section 9); a line has ``query`` for a
-search and ``url`` for a fetch, never both."""
+FETCH_FIELDS = ("seq", "time_utc", "call_id", "url", "final_url", "page_file", "sha256", "blocked", "block_reason", "error")
+"""The fields of a fetch line of web_log.jsonl, in order (STRUCTURE.md section 9; amendment 22,
+22.6, sentences 7 and 8)."""
+SEARCH_FIELDS = ("seq", "time_utc", "call_id", "query", "page_file", "sha256", "blocked", "dropped", "error")
+"""The fields of a search line of web_log.jsonl, in order."""
+LOG_FIELDS = ("seq", "time_utc", "call_id", "query", "url", "final_url", "page_file", "sha256", "blocked",
+              "block_reason", "dropped", "error")
+"""Every field of a line of web_log.jsonl: a line has ``query`` for a search and ``url`` for a
+fetch, never both, and the fields of its kind (``SEARCH_FIELDS``, ``FETCH_FIELDS``)."""
 MAX_SEARCHES = 5
 """Searches per build run (one run folder); each is one model call."""
 MAX_FETCHES = 10
@@ -142,6 +205,17 @@ SEARCH_PROMPT = (
     "Search the web for the query below. Then list the pages that you found, one per line, "
     "each with its address and its title.\n\nQuery: {query}"
 )
+GENERAL_PART = Path(__file__).resolve().with_name("web_block_general.txt")
+"""The general part of the web block list (amendment 22, 22.6, sentences 1 and 2): C-R's, in
+the repository; it names no case, no source and no value."""
+BLOCK_FORMAT = "s2s-web-block-1"
+BLOCK_KINDS = ("general", "case")
+BLOCK_RECORD = "block_list.json"
+BLOCK_RECORD_FORMAT = "s2s-web-block-record-1"
+NOT_CHECKABLE = "not_checkable"
+FILE_ENDINGS = frozenset("html htm shtml php asp aspx jsp cgi pdf json xml txt csv png jpg jpeg gif svg css js zip".split())
+"""Last labels that read as a file's ending, not a host's: a name in a path or a query that ends
+so is no carried address (the list of P-S1's check (f))."""
 _REFUSAL_STATUS = (400, 422)
 _CAP_ERROR = "WebCapReached"
 _SUFFIX = {"text/html": ".html", "application/json": ".json", "text/plain": ".txt", "application/pdf": ".pdf"}
@@ -153,6 +227,20 @@ _KEY_LIKE = re.compile(
     r"(?=[A-Za-z0-9*._\-]*[0-9*])[A-Za-z0-9*._\-]{6,}"
     r"|\bsk-[A-Za-z0-9*._\-]{4,}"
 )
+_HEADER = re.compile(rf"#\s*{BLOCK_FORMAT}\s+(general|case)")
+_HOST = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+")
+_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?")
+_CARRIED = re.compile(
+    r"(?<![a-z0-9.-])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z-]*[a-z])?)(/[^\s?#&\"'<>]*)?", re.IGNORECASE
+)
+_ONE_SLASH = re.compile(r"(?i)https?:/(?!/)")
+_TAGS = re.compile(r"<(script|style)\b.*?</\1\s*>|<[^>]+>", re.IGNORECASE | re.DOTALL)
+_BACKSLASH = chr(92)
+_BOM = chr(0xFEFF)
+_MINUS = chr(0x2212)
+_DOTS = (chr(0x3002), chr(0xFF0E), chr(0xFF61))  # ideographic, full-width and half-width ideographic full stops
+_NOT_IN_A_HOST = frozenset(" /:#" + _BACKSLASH)
+_SKIP = object()
 
 
 def _error_text(error: BaseException) -> str:
@@ -169,12 +257,28 @@ class WebError(RuntimeError):
     """A refusal or a failure of the web wrapper."""
 
 
-class BlockListMissing(WebError):
-    """No block list was given, its file is missing, or it holds no entry."""
+class BlockListRefused(WebError):
+    """The wrapper refuses to start for its block list. ``part`` is the part's kind ("general"
+    or "case") and ``line`` the line number of a malformed entry (None when no line is
+    named); the message names no entry."""
+
+    def __init__(self, message: str, *, part: str | None = None, line: int | None = None):
+        super().__init__(message)
+        self.part, self.line = part, line
+
+
+class BlockListMissing(BlockListRefused):
+    """A part of the block list was not given, is not a file, cannot be read as UTF-8, or
+    holds no entry."""
+
+
+class BlockListMalformed(BlockListRefused):
+    """A part of the block list is not well formed: its first line, or the entry on ``line``."""
 
 
 class PageBlocked(WebError):
-    """The page (or the address a redirect led to) is on the block list."""
+    """The page is on the block list: its address, the address a redirect led to, or a
+    ``text:`` entry in its text."""
 
 
 class WebUnavailable(WebError):
@@ -234,58 +338,287 @@ class Page:
         return self.content.decode("utf-8", "replace")
 
 
-def _norm_host(host: str) -> str:
-    host = (host or "").strip().lower().rstrip(".")
-    return host[4:] if host.startswith("www.") else host
+# ---------------------------------------------------------------- the web block list (amendment 22, 22.6)
 
 
-def _norm_url(url: str) -> str:
-    parts = urlsplit(url.strip())
-    host = _norm_host(parts.hostname or "")
-    port = f":{parts.port}" if parts.port else ""
-    path = parts.path or "/"
-    query = f"?{parts.query}" if parts.query else ""
-    return f"{parts.scheme.lower()}://{host}{port}{path}{query}"
+@dataclass(frozen=True)
+class BlockEntry:
+    line: int
+    kind: str
+    """host, label, prefix, text or none"""
+    value: str
+    """normalized: a host, a label, an address's key, squashed words, or empty"""
+
+
+@dataclass(frozen=True)
+class BlockPart:
+    kind: str
+    """general or case"""
+    sha256: str
+    """of the part's bytes as they stand"""
+    entries: tuple[BlockEntry, ...]
+
+
+def _decoded(text: str, *, plus: bool = False) -> str:
+    """Percent-encoding undone until nothing changes; with ``plus``, "+" reads as a space (a
+    query). It ends: each round that changes the text makes it shorter or leaves fewer "+"."""
+    while True:
+        done = unquote_plus(text) if plus else unquote(text)
+        if done == text:
+            return text
+        text = done
+
+
+def _squash(text: str) -> str:
+    """Text for a ``text:`` entry: NFKC, the minus sign read as "-", lower case, every run of
+    white space one space."""
+    text = unicodedata.normalize("NFKC", str(text)).replace(_MINUS, "-")
+    return " ".join(text.split()).lower()
+
+
+def _clean_host(raw: str) -> str | None:
+    """A host in ASCII and lower case, without a final dot or a leading ``www.``; None when it
+    is no host name and no IP address (percent-encoding undone, NFKC, the full-width and
+    ideographic dots read as dots, an IDN encoded)."""
+    host = unicodedata.normalize("NFKC", _decoded(raw))
+    for dot in _DOTS:
+        host = host.replace(dot, ".")
+    host = host.strip().rstrip(".").lower()
+    try:
+        host = host.encode("idna").decode("ascii").lower()
+    except UnicodeError:
+        return None
+    if host.startswith("www."):
+        host = host[4:]
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return host
+    except ValueError:
+        pass
+    return host if _HOST.fullmatch(host) else None
+
+
+def _clean_path(path: str) -> str:
+    """A path decoded and in lower case, repeated slashes, "." and ".." resolved; "/" at least;
+    a final slash kept."""
+    segments: list[str] = []
+    for segment in _decoded(path).lower().split("/"):
+        if segment in ("", "."):
+            continue
+        if segment == "..":
+            if segments:
+                segments.pop()
+            continue
+        segments.append(segment)
+    tail = "/" if path.endswith("/") and segments else ""
+    return "/" + "/".join(segments) + tail
+
+
+def normalize_address(url: str) -> tuple[str, str] | None:
+    """``(host, key)`` of an address, or None when it cannot be checked (sentence 5). The key
+    is the host (with a port other than 80 and 443), the resolved path and the decoded query,
+    in lower case; http and https alike; a user and a fragment dropped. One slash after the
+    scheme, as a path joined to another gives it, reads as two."""
+    text = str(url).strip()
+    if _ONE_SLASH.match(text):
+        text = text.replace(":/", "://", 1)
+    if _BACKSLASH in text or any(c.isspace() for c in text):
+        return None
+    try:
+        parts = urlsplit(text)
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme.lower() not in ("http", "https"):
+        return None
+    host = _clean_host(parts.hostname or "")
+    if host is None:
+        return None
+    netloc = host if port in (None, 80, 443) else f"{host}:{port}"
+    query = _decoded(parts.query, plus=True).lower()
+    return host, netloc + _clean_path(parts.path) + (f"?{query}" if query else "")
+
+
+def carried_addresses(url: str) -> list[str]:
+    """The addresses that an address carries in its path or query: anything in the decoded
+    path and query that reads as a host name (its last label letters, and no file ending),
+    with or without a scheme, after a slash, an "=" or a word and a colon (such as
+    "cache:"), with the path that follows it; each as ``http://<host><path>``."""
+    try:
+        parts = urlsplit(str(url).strip())
+    except ValueError:
+        return []
+    inner = f"{_decoded(parts.path)} {_decoded(parts.query, plus=True)}"
+    found = []
+    for match in _CARRIED.finditer(inner):
+        host, rest = match.group(1), match.group(2) or ""
+        if host.rsplit(".", 1)[-1].lower() in FILE_ENDINGS:
+            continue
+        found.append(f"http://{host}{rest}")
+    return found
+
+
+def _read_entry(line: str, kind: str) -> Any:
+    """One stripped line of a part: ``_SKIP`` (blank or a comment), ``(entry kind, value)``,
+    or None when it is not a well-formed entry of a part of this kind."""
+    if not line or line.startswith("#"):
+        return _SKIP
+    if "*" in line:
+        return None
+    low = line.lower()
+    if low.startswith("label:"):
+        name = low[len("label:"):].strip()
+        return ("label", name) if _LABEL.fullmatch(name) else None
+    if low.startswith("text:"):
+        words = _squash(line[len("text:"):])
+        return ("text", words) if kind == "case" and words else None
+    if low == "none":
+        return ("none", "") if kind == "case" else None
+    if low.startswith(("http://", "https://")):
+        normal = normalize_address(line)
+        return ("prefix", normal[1]) if normal is not None else None
+    if any(c in _NOT_IN_A_HOST for c in line):
+        return None
+    host = _clean_host(line)
+    return ("host", host) if host is not None else None
+
+
+def read_block_part(path: Path | str | None, kind: str) -> BlockPart:
+    """One part of the web block list, format ``s2s-web-block-1``, given as the ``kind`` part
+    ("general" or "case"): its first line must name that kind. A part that is not given, not a
+    file, not UTF-8 or without an entry raises ``BlockListMissing``; a line that is not a
+    well-formed entry raises ``BlockListMalformed`` naming its number, never its text."""
+    if kind not in BLOCK_KINDS:
+        raise ValueError(f"a part of the block list is general or case, not {kind!r}")
+    name = f"the {kind} part of the block list"
+    if path is None:
+        raise BlockListMissing(f"the web wrapper needs {name}: none was given", part=kind)
+    path = Path(path)
+    if not path.is_file():
+        raise BlockListMissing(f"{name} is not a file", part=kind)
+    try:
+        data = path.read_bytes()
+        text = data.decode("utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise BlockListMissing(f"{name} cannot be read ({type(error).__name__})", part=kind) from None
+    lines = text.split("\n")
+    head = _HEADER.fullmatch(lines[0].strip().lstrip(_BOM))
+    if head is None or head.group(1) != kind:
+        raise BlockListMalformed(f"{name}, line 1: not the first line '# {BLOCK_FORMAT} {kind}'", part=kind, line=1)
+    entries: list[BlockEntry] = []
+    for number, raw in enumerate(lines[1:], start=2):
+        entry = _read_entry(raw.strip(), kind)
+        if entry is _SKIP:
+            continue
+        if entry is None:
+            raise BlockListMalformed(f"{name}, line {number}: not a well-formed entry", part=kind, line=number)
+        entries.append(BlockEntry(number, *entry))
+    if not entries:
+        raise BlockListMissing(f"{name} holds no entry", part=kind)
+    alone = [entry for entry in entries if entry.kind == "none"]
+    if alone and len(entries) > 1:
+        raise BlockListMalformed(f"{name}, line {alone[0].line}: this entry may only stand alone", part=kind, line=alone[0].line)
+    return BlockPart(kind, hashlib.sha256(data).hexdigest(), tuple(entries))
+
+
+def _pick(reasons: Iterable[str]) -> str | None:
+    """The one ``block_reason`` that a line names: ``not_checkable`` alone; else the case
+    part's lowest line, else the general part's."""
+    reasons = list(reasons)
+    if not reasons:
+        return None
+    if NOT_CHECKABLE in reasons:
+        return NOT_CHECKABLE
+    return min(reasons, key=lambda reason: (reason.split(":", 1)[0] != "case", int(reason.split(":", 1)[1])))
 
 
 class BlockList:
-    """The custodian's block list: host names and address prefixes."""
+    """The two parts of the web block list and its matching (module docstring)."""
 
-    def __init__(self, path: Path | str | None):
-        if path is None:
-            raise BlockListMissing("the web wrapper needs a block list: none was given")
-        path = Path(path)
-        if not path.is_file():
-            raise BlockListMissing(f"the block list {path} does not exist")
-        self.path = path
-        self.sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
-        self.hosts: set[str] = set()
-        self.prefixes: list[str] = []
-        for raw in path.read_text(encoding="utf-8").splitlines():
-            entry = raw.split("#", 1)[0].strip()
-            if not entry:
+    def __init__(self, general: BlockPart, case: BlockPart):
+        if (general.kind, case.kind) != BLOCK_KINDS:
+            raise ValueError("a block list is a general part and a case part")
+        self.general, self.case = general, case
+        self.parts = (general, case)
+
+    @classmethod
+    def from_files(cls, general: Path | str | None, case: Path | str | None) -> BlockList:
+        return cls(read_block_part(general, "general"), read_block_part(case, "case"))
+
+    def record(self) -> dict[str, Any]:
+        """``web/block_list.json``: each part's kind, SHA-256 and entry count (sentence 8)."""
+        return {
+            "format": BLOCK_RECORD_FORMAT,
+            "parts": [{"kind": part.kind, "sha256": part.sha256, "entries": len(part.entries)} for part in self.parts],
+        }
+
+    def _direct(self, url: str) -> set[str] | None:
+        """The entries that the address itself matches, or None when it cannot be checked."""
+        normal = normalize_address(url)
+        if normal is None:
+            return None
+        host, key = normal
+        labels = host.split(".")
+        text = _squash(_decoded(url, plus=True))
+        found = set()
+        for part in self.parts:
+            for entry in part.entries:
+                if (
+                    (entry.kind == "host" and (host == entry.value or host.endswith("." + entry.value)))
+                    or (entry.kind == "label" and entry.value in labels)
+                    or (entry.kind == "prefix" and key.startswith(entry.value))
+                    or (entry.kind == "text" and entry.value in text)
+                ):
+                    found.add(f"{part.kind}:{entry.line}")
+        return found
+
+    def reasons(self, url: str) -> list[str]:
+        """Why an address is on the list (``general:N``, ``case:N``, or ``not_checkable``
+        alone), sorted; empty when it is not. Each carried address is checked too, and the
+        addresses it carries (each is shorter than the one that carries it)."""
+        url = str(url)
+        found = self._direct(url)
+        if found is None:
+            return [NOT_CHECKABLE]
+        seen: set[str] = set()
+        queue = carried_addresses(url)
+        while queue:
+            inner = queue.pop()
+            if inner in seen:
                 continue
-            if "://" in entry:
-                self.prefixes.append(_norm_url(entry))
-            else:
-                self.hosts.add(_norm_host(entry.split("/", 1)[0]))
-        if not self.hosts and not self.prefixes:
-            raise BlockListMissing(f"the block list {path} holds no entry")
+            seen.add(inner)
+            direct = self._direct(inner)
+            if direct is None:
+                continue
+            found |= direct
+            queue.extend(carried_addresses(inner))
+        return sorted(found)
+
+    def reason(self, url: str) -> str | None:
+        """The ``block_reason`` of an address, or None when it is not on the list."""
+        return _pick(self.reasons(url))
 
     def blocks(self, url: str) -> bool:
-        """True for an address on the list, and for anything that is not an http or https
-        address with a host (it cannot be checked, so it is refused)."""
-        try:
-            parts = urlsplit(url.strip())
-            host = _norm_host(parts.hostname or "")
-            norm = _norm_url(url)
-        except ValueError:
-            return True
-        if parts.scheme.lower() not in ("http", "https") or not host:
-            return True
-        if any(host == h or host.endswith("." + h) for h in self.hosts):
-            return True
-        return any(norm.startswith(prefix) for prefix in self.prefixes)
+        return bool(self.reasons(url))
+
+    def text_reasons(self, text: str) -> list[str]:
+        """The ``text:`` entries that a text holds."""
+        low = _squash(text)
+        return sorted({f"{part.kind}:{e.line}" for part in self.parts for e in part.entries if e.kind == "text" and e.value in low})
+
+    def page_reasons(self, content: bytes) -> list[str]:
+        """The ``text:`` entries that a page holds, in its text without tags or in its raw text
+        (an attribute such as a meta tag's content counts), HTML entities undone."""
+        raw = bytes(content).decode("utf-8", "replace")
+        return sorted(set(self.text_reasons(html.unescape(_TAGS.sub(" ", raw))) + self.text_reasons(html.unescape(raw))))
+
+    def hit_reason(self, url: str, title: str = "", snippet: str = "") -> str | None:
+        """The ``block_reason`` of a search hit: its address, else a ``text:`` entry in its
+        title or snippet; None when the hit is kept."""
+        return self.reason(url) or _pick(self.text_reasons(title) + self.text_reasons(snippet))
+
+
+# ---------------------------------------------------------------- the log and the wrapper
 
 
 def read_log(run_folder: Path | str) -> list[dict[str, Any]]:
@@ -299,10 +632,15 @@ def read_log(run_folder: Path | str) -> list[dict[str, Any]]:
 def _was_request(line: Mapping[str, Any], kind: str, block_list: BlockList) -> bool:
     """Whether a line of the log is a request that reached the transport (``kind`` "query"
     or "url"): not a refusal by a cap, and for a fetch not a refusal by the block list before
-    the request (its own address is on the list; a redirect to a listed page was a request)."""
+    the request (it has no ``final_url``; a line written before amendment 22 is read by its
+    address)."""
     if kind not in line or str(line.get("error") or "").startswith(_CAP_ERROR):
         return False
-    return kind == "query" or not (line.get("blocked") and block_list.blocks(str(line.get("url") or "")))
+    if kind == "query" or not line.get("blocked"):
+        return True
+    if "final_url" in line:
+        return line.get("final_url") is not None
+    return not block_list.blocks(str(line.get("url") or ""))
 
 
 class WebWrapper:
@@ -312,17 +650,34 @@ class WebWrapper:
         self,
         run_folder: Path | str,
         *,
-        block_list: Path | str | None,
+        block_case: Path | str | None,
         transport: Transport | None,
+        block_general: Path | str | None = GENERAL_PART,
         clock: Callable[[], dt.datetime] | None = None,
         max_searches: int = MAX_SEARCHES,
         max_fetches: int = MAX_FETCHES,
     ):
-        self.block_list = BlockList(block_list)
+        self.block_list = BlockList.from_files(block_general, block_case)
         self.transport = transport if transport is not None else NoTransport()
         self.web = Path(run_folder) / WEB_DIR
         self.pages = self.web / PAGES_DIR
+        record = self.block_list.record()
+        record_path = self.web / BLOCK_RECORD
+        if record_path.is_file():
+            try:
+                recorded = json.loads(record_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                recorded = None
+            if recorded != record:
+                raise BlockListRefused(
+                    "the run folder's web/block_list.json records other parts of the block list: "
+                    "one run folder is checked against one block list"
+                )
         self.pages.mkdir(parents=True, exist_ok=True)
+        if not record_path.is_file():
+            temporary = record_path.with_name(record_path.name + ".tmp")
+            temporary.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
+            os.replace(temporary, record_path)
         self.log_path = self.web / LOG_FILE
         self.clock = clock or (lambda: dt.datetime.now(dt.timezone.utc))
         self._lock = threading.Lock()
@@ -348,18 +703,20 @@ class WebWrapper:
     # -- the record ---------------------------------------------------------------
 
     def _line(self, *, call_id: str | None, query: str | None = None, url: str | None = None,
-              page_file: str | None = None, sha256: str | None = None, blocked: bool = False,
+              final_url: str | None = None, page_file: str | None = None, sha256: str | None = None,
+              blocked: bool = False, block_reason: str | None = None, dropped: list[dict[str, str]] | None = None,
               error: str | None = None) -> dict[str, Any]:
         with self._lock:
             self._seq += 1
-            line = {
+            line: dict[str, Any] = {
                 "seq": self._seq,
                 "time_utc": self.clock().strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
                 "call_id": call_id,
-                **({"query": query} if query is not None else {"url": url}),
+                **({"query": query} if query is not None else {"url": url, "final_url": final_url}),
                 "page_file": page_file,
                 "sha256": sha256,
                 "blocked": blocked,
+                **({"dropped": dropped} if query is not None else {"block_reason": block_reason}),
                 "error": error,
             }
             with open(self.log_path, "a", encoding="utf-8", newline="\n") as handle:
@@ -397,26 +754,29 @@ class WebWrapper:
             raise WebUnavailable(f"the search failed: {type(error).__name__}") from error
         meta = getattr(answer, "meta", None)
         kept: list[Hit] = []
-        dropped = 0
+        dropped: list[dict[str, str]] = []
         for item in raw:
-            url = str(item.get("url", ""))
-            if not url or self.block_list.blocks(url):
-                dropped += 1
+            url, title, snippet = (str(item.get(key) or "") for key in ("url", "title", "snippet"))
+            reason = self.block_list.hit_reason(url, title, snippet)
+            if reason is not None:
+                dropped.append({"url": url, "block_reason": reason})
                 continue
-            kept.append(Hit(url=url, title=str(item.get("title", "")), snippet=str(item.get("snippet", ""))))
+            kept.append(Hit(url=url, title=title, snippet=snippet))
         listing: dict[str, Any] = {"query": query, "hits": [h.__dict__ for h in kept]}
         if isinstance(meta, Mapping) and meta:
             listing["via"] = dict(meta)
         content = json.dumps(listing, ensure_ascii=False, indent=1).encode("utf-8")
         digest, page_file = self._save(content, "application/json")
-        self._line(call_id=call_id, query=query, page_file=page_file, sha256=digest, blocked=dropped > 0)
-        return SearchResult(query=query, hits=tuple(kept), sha256=digest, page_file=page_file, dropped=dropped)
+        self._line(call_id=call_id, query=query, page_file=page_file, sha256=digest, blocked=bool(dropped), dropped=dropped)
+        return SearchResult(query=query, hits=tuple(kept), sha256=digest, page_file=page_file, dropped=len(dropped))
 
     def fetch(self, url: str, *, call_id: str | None = None) -> Page:
-        """One page: refused before any request when it is on the block list; saved and
-        returned otherwise, unless a redirect led to a page on the list."""
-        if self.block_list.blocks(url):
-            self._line(call_id=call_id, url=url, blocked=True)
+        """One page: refused before any request when its address is on the block list;
+        saved and returned otherwise, unless a redirect led to an address on the list or the
+        page's text holds a ``text:`` entry (then it is dropped unsaved)."""
+        reason = self.block_list.reason(url)
+        if reason is not None:
+            self._line(call_id=call_id, url=url, blocked=True, block_reason=reason)
             raise PageBlocked("the page is on the block list")
         if not self._take("fetch"):
             refusal = WebCapReached(f"at most {self.max_fetches} pages per build run")
@@ -427,18 +787,22 @@ class WebWrapper:
         except Exception as error:  # noqa: BLE001 - every failure is logged, then raised
             self._line(call_id=call_id, url=url, error=_error_text(error))
             raise WebUnavailable(f"the fetch failed: {type(error).__name__}") from error
-        if self.block_list.blocks(final_url or url):
-            self._line(call_id=call_id, url=url, blocked=True)
-            raise PageBlocked("a redirect led to a page on the block list")
-        digest, page_file = self._save(bytes(content), content_type or "")
-        self._line(call_id=call_id, url=url, page_file=page_file, sha256=digest)
+        final, content = str(final_url or url), bytes(content)
+        reason, why = self.block_list.reason(final), "a redirect led to a page on the block list"
+        if reason is None:
+            reason, why = _pick(self.block_list.page_reasons(content)), "the page's text holds a text entry of the block list"
+        if reason is not None:
+            self._line(call_id=call_id, url=url, final_url=final, blocked=True, block_reason=reason)
+            raise PageBlocked(why)
+        digest, page_file = self._save(content, content_type or "")
+        self._line(call_id=call_id, url=url, final_url=final, page_file=page_file, sha256=digest)
         return Page(
             url=url,
-            final_url=final_url or url,
+            final_url=final,
             sha256=digest,
             page_file=page_file,
             content_type=content_type or "",
-            content=bytes(content),
+            content=content,
         )
 
 
