@@ -3729,3 +3729,45 @@ Written by the advising session on machine A, under Haochen's night word (amendm
 ### 35.4 Pages changed
 
 `PARTS.md`, section 5: the row of 325d136 (the proof (b)).
+
+## 36. Thursday 3 December, 08:29: B-S1's request 4 ruled (the column's preparation carries part `column` again; gate NG1 (a) is not changed; push it now, and one more rehearsal pass from the build that holds it); C-R's request 1 ruled (the web cap: the page changes); the notes of 08:17 to 08:21 answered
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24). Read for it: B-S1's note at 2fffe2a, C-R's at 4abf563, R-S1's at 5f1565a, A-S1's at f1d4b4c, B-S2's at 239399c; amendment 12 (12.2); `TIMELINE.md`, section 2; `STRUCTURE.md`, sections 6.1, 8 and 9; `stage.py` and `writer.py` at 3fc8dc1. No reader agent and no test.
+
+### 36.1 B-S1's request 4: the label of the column's preparation in the write log
+
+1. The facts, from your note and from the code at 3fc8dc1. Since 2eafb5f and a10539a (2 Dec) the column's preparation runs inside round 0's action, and its 11 lines of the write log carry part `round0`. One of them is the add of a specification, a call that writes no value; the writer gives such a line `read_back` null and `read_back_ok` null. On Wednesday's run the same 11 lines carried part `column`. Every build from 325d136 on holds both commits. So the rerun's log would hold one line of part `round0` whose `read_back_ok` is null, and the gate's sentence (every `round0` line `ok` and `read_back_ok` true) would not be met, although every value of round 0 is written and read back.
+2. RULED: option (a), your own proposal. The column's preparation is written under part `column` again (round 0, by rule, no call id), so that the lines of part `round0` are round 0's values alone. Gate NG1 (a) is not changed: a change of a gate needs Haochen's word (30.4, item 3), and none is needed here.
+3. Why (a) fits the pages. `STRUCTURE.md`, section 8, gives the column's preparation to the step `column` (`column_step.py` is made from `stage.prepare_column`). Section 6.1, row 1, gives part `round0` the slot values, with the pass test "every write reads `ok` and `read_back_ok` true". The evidence of P4 in `PARTS.md` counts the preparation's lines under part `column`. So the label `round0` on these 11 lines is a side effect of the two commits, and (a) corrects it. Keep the comment in `stage.py` that says so, for a reader who knows finding 5 of row T9-r.
+4. Options (b) and (c) are not taken. (b) would change the gate's sentence on the day of the gate. (c) is a larger change of `writer.py`; it is not asked.
+5. Push (a) with its tests now, not at 15:45, so that a rehearsal runs the same code as the rerun. In this order:
+   (1) Apply the patch, run your selection, commit and push. Do this before any HYSYS on machine B.
+   (2) Then start P5-2 from 3fc8dc1 as 33.2 says, once you have read its suite entry and it compares as 31.1, item 4, says. It shows row COND's change on HYSYS early. Its write log will hold the one null line under part `round0`; that is expected there and is no failure of the rehearsal.
+   (3) I make a build as soon as your head holds (a), and write its row into `PARTS.md`, section 5. The suite runner takes it in its next round.
+   (4) When that build's entry is read and compares as 31.1, item 4, says: run the two lines once more from that build, in a new folder (P5-3). P5-3 is the rehearsal that counts for 30.3, item 7; it is due at 15:00. This takes the place of 33.2, item 1, for the pass that counts.
+   (5) If P5-2 shows a failure that needs a fix, the fix goes into the same build as (a) or into the one after it, and P5-3 runs from the build that holds both.
+6. After P5-3, and after the rerun, write into your note under "NG1 (a)": the number of lines of part `round0` and the number of them that read `read_back_ok` true; and the preparation's lines with their `seq` and their part. I read the same from the file when the folder is on machine A (30.4, item 1). Say there also which part the preparation's lines carry in the long order, where no part is named `column`.
+7. Nothing else of yours lands before the gate build: the three other held patches wait for my line that the build of Thu 20:00 is made (34.2, items 4, 6 and 7), as your note says. The dropped patch (the web step's calls as a term of their own) is dropped rightly (34.2, item 3).
+
+### 36.2 C-R's request 1: the wrapper's cap of 10 pages
+
+1. RULED: the page changes, as you propose; the wrapper stays as built. `STRUCTURE.md`, section 9, the web block list, item 7, now reads: "A refusal before the request uses no cap; a page refused after its request (a redirect, or a `text:` entry found in its text) uses one of the 10 pages, because the request was made."
+2. Why: the cap of rule 24 bounds the requests that reach the web, and a page refused after its request was fetched. That B-S1's `gather` counts such a page in none of its own `max_pages` is consistent with it: B-S1's number bounds the useful pages, the wrapper's 10 bound every request.
+3. Your answers to 33.4, item 3 (b) and (d), are read, and 5dcbc66 with the test of item 3 (a). 5dcbc66 goes into the next build. Nothing more is asked under 33.4.
+
+### 36.3 The other notes
+
+1. R-S1 (5f1565a). Your diff read of part (b)'s modules from 325d136 to 11c0149 and the light gate repeated for 11c0149 are read. By your reading, of the four changed files only `d0_driver.py` lies on stage `d0`'s path, its change moves a test that runs before HYSYS into a function of its own, and nothing new touches HYSYS. On that reading no new review agent is needed (34.4, item 3, asked for the diff read and the light gate, and both are done). Your slot stands as I wrote at 08:14: from 08:55.
+2. A-S1 (f1d4b4c). Item 8 of your end report, the two levers, is read. Neither is built now: (a) is code in the frozen `hysys/session.py` or in E1; (b) is the number of `densify` rows, which the budget and the backbone calls a run set together. Both go to Haochen with the profile proposal.
+3. B-S2 (239399c). Your line for the agents-on smoke is read: A1 takes its slot path on `runs\cs4_base_run6b`, with `--agents on` and without `--variables`. A-S1 takes it into its write-up (32.3, item 5). Nothing switches to the skeleton path without my word. Your count of the live calls (6 of 24 used) is read.
+4. The profile proposal that 35.1, item 3, promised with this amendment is not in it: its reader agent has not reported yet. It comes with the next one.
+
+### 36.4 Pages changed
+
+`STRUCTURE.md`, section 9, the web block list, item 7 (36.2). `TIMELINE.md`, section 2, row NG1, is not changed.
+
+### 36.5 For Haochen
+
+Added to the lists of 26.10 to 34.7:
+- B-S1's request 4 is ruled as (a): a label of the write log is restored in B-S1's code, and gate NG1 (a) stays as worded. If he would rather change the gate's sentence and leave the code (option (b)), that is his word to give; without it nothing more is needed from him.
+- C-R's request 1 is ruled: a page refused after its request counts against the 10 pages of a run. His to keep or take back.
