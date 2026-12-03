@@ -96,6 +96,11 @@ __all__ = [
     "REFERENCE_ORIGINS",
     "RAW_GROUPS",
     "SIZING_FAILED",
+    "IMPLAUSIBLE_ENERGY",
+    "ENERGY_PLAUSIBILITY_K",
+    "ENERGY_BOUND_QUANTITY",
+    "ENERGY_BOUND_OFF_NO_BASE",
+    "ENERGY_BOUND_OFF_NO_ENERGY",
     "RPC_GONE",
     "SEARCH_ORIGINS",
     "SETTINGS_READ",
@@ -117,6 +122,7 @@ __all__ = [
     "SearchIdentity",
     "converged",
     "drifted",
+    "energy_bound_record",
     "evaluator_inputs_sha256",
     "is_feasible",
     "metric_ranges",
@@ -216,6 +222,28 @@ SIZING_FAILED = "sizing_failed"
 but whose screening CapEx cannot be sized or priced is a failed evaluation with this
 failure class, its reasons kept in the gate record and its raw reads kept in the row
 (the G2 ladder never runs on it). Only a screening engine produces it."""
+
+IMPLAUSIBLE_ENERGY = "implausible_energy"
+"""Amendment 47 (Haochen's word of 3 Dec 2026, about 18:10; sprint A-S2): E1's plausibility
+bound. A point whose energy per tonne of product is more than
+:data:`ENERGY_PLAUSIBILITY_K` times the base row's is not a design: a failed evaluation
+with this failure class, the ratio in the gate record's ``energy_bound`` block, and no
+objective values; its raw reads and its scale factor are kept as for a sizing failure.
+The base row is exempt; the launcher's one-in-ten stop does not count this class (it
+counts ``sizing_failed`` only); :func:`energy_bound_record` counts it."""
+
+ENERGY_PLAUSIBILITY_K = 100.0
+"""K of E1's plausibility bound (amendment 47, 47.2, item 2): one named constant, not a key
+of the workbook."""
+
+ENERGY_BOUND_QUANTITY = "energy_GJ_t"
+"""The bound's quantity: the metric of E2's engine output that the bound compares, the
+primary energy per tonne of product (amendment 47, 47.3, item 2)."""
+
+ENERGY_BOUND_OFF_NO_BASE = "no base row of this base case is stored"
+ENERGY_BOUND_OFF_NO_ENERGY = "the base row has no energy use to compare with"
+"""Why :func:`energy_bound_record` finds the bound off (amendment 47, 47.2, item 5): no
+stored base row, or a base row whose energy per tonne is missing, zero or below."""
 
 RAW_GROUPS: tuple[str, ...] = (
     "duties_kW",
@@ -1072,6 +1100,79 @@ def drifted(
     return any(
         abs(mine[key] - theirs[key]) > DRIFT_FRACTION * ranges[key] for key in tested
     )
+
+
+# -- E1's plausibility bound (amendment 47; sprint A-S2) ------------------------------------
+
+
+def _energy_value(holder: Any) -> float | None:
+    """The bound's quantity of a row or of an engine output, ``metrics.energy_GJ_t``: a
+    finite real number, else None."""
+    found = holder.get("metrics") if isinstance(holder, Mapping) else None
+    value = found.get(ENERGY_BOUND_QUANTITY) if isinstance(found, Mapping) else None
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        return None
+    value = float(value)
+    return value if math.isfinite(value) else None
+
+
+def _energy_bound_base(
+    rows: Sequence[Mapping[str, Any]], base_case_id: str
+) -> tuple[Mapping[str, Any] | None, float | None]:
+    """The stored base row of ``base_case_id`` (A13a: one per base case, its first row) and
+    its energy per tonne when that is a number above 0; None in its place turns the bound
+    off (amendment 47, 47.2, item 5)."""
+    base = next(
+        (
+            row
+            for row in rows
+            if isinstance(row, Mapping)
+            and row.get("origin") == "base"
+            and row.get("base_case_id") == base_case_id
+        ),
+        None,
+    )
+    value = None if base is None else _energy_value(base)
+    return base, (value if value is not None and value > 0 else None)
+
+
+def energy_bound_record(
+    rows: Sequence[Mapping[str, Any]], base_case_id: str
+) -> dict[str, Any]:
+    """The run's record of E1's plausibility bound (amendment 47, 47.2, items 4 and 5), from
+    a ledger's rows only: K, the label, the quantity, the stored base row's eval id and
+    value, whether the bound is on and why it is off, and the rows it failed (all of them,
+    and the search rows among them) with their eval ids."""
+    base, value = _energy_bound_base(rows, base_case_id)
+    failed = [
+        row
+        for row in rows
+        if isinstance(row, Mapping)
+        and row.get("base_case_id") == base_case_id
+        and isinstance(row.get("gate"), Mapping)
+        and row["gate"].get("status") == "failed"
+        and row["gate"].get("failure_label") == IMPLAUSIBLE_ENERGY
+    ]
+    if base is None:
+        off = ENERGY_BOUND_OFF_NO_BASE
+    elif value is None:
+        off = ENERGY_BOUND_OFF_NO_ENERGY
+    else:
+        off = None
+    return {
+        "K": ENERGY_PLAUSIBILITY_K,
+        "label": IMPLAUSIBLE_ENERGY,
+        "quantity": ENERGY_BOUND_QUANTITY,
+        "on": off is None,
+        "off_reason": off,
+        "base_eval_id": None if base is None else base.get("eval_id"),
+        "base_energy_GJ_t": value,
+        "failed": len(failed),
+        "failed_search_rows": sum(
+            1 for row in failed if row.get("origin") in SEARCH_ORIGINS
+        ),
+        "failed_eval_ids": [row.get("eval_id") for row in failed],
+    }
 
 
 # -- the ledger (point 4) ---------------------------------------------------------------------
@@ -2485,6 +2586,7 @@ class Evaluator:
         except EvaluatorError:
             self._state = "dirty"  # an error exit in the middle of a point (R6.7)
             raise
+        self._energy_bound(request, attempt)  # amendment 47: E1's plausibility bound
         ok = attempt.record["status"] == "ok" and attempt.s is not None
         if self.session.app is None:
             self._state = "dead"
@@ -3487,6 +3589,49 @@ class Evaluator:
             }
         return e2
 
+    def _energy_bound(self, request: Request, attempt: _Attempt) -> None:
+        """Amendment 47 (Haochen's word of 3 Dec 2026, about 18:10; sprint A-S2): E1's
+        plausibility bound. A costed point of any origin but ``base`` (the checks too),
+        of any engine, whose ``energy_GJ_t`` is more than :data:`ENERGY_PLAUSIBILITY_K`
+        times the stored base row's is not a design: its record fails with
+        :data:`IMPLAUSIBLE_ENERGY` and the ratio, and it carries no objective values
+        (``metrics`` and ``derived`` null). The base row's value is read from this
+        search's ledger, so a resumed E1 and a check use it too. A sizing failure above
+        the bound takes the bound's class and keeps its reasons; a stage-1 failure is
+        left as it is; a point without the quantity is not compared; the bound is off
+        when the base row has no energy use. :meth:`_solve` calls it after the ladder and
+        before E1's next state, so the ladder never runs on such a point and the next
+        point reopens the base case (point 10)."""
+        if request.origin == "base" or attempt.timed_out:
+            return
+        record = attempt.record
+        if not (
+            record.get("status") == "ok" or record.get("failure_label") == SIZING_FAILED
+        ):
+            return
+        e2 = attempt.e2 if isinstance(attempt.e2, Mapping) else {}
+        value = _energy_value(e2)
+        if value is None:
+            return
+        base, base_value = _energy_bound_base(self.ledger.rows, self.base_case_id)
+        if base_value is None or not value > ENERGY_PLAUSIBILITY_K * base_value:
+            return
+        ratio = value / base_value
+        attempt.record = {
+            **record,
+            "status": "failed",
+            "failure_label": IMPLAUSIBLE_ENERGY,
+            "energy_bound": {
+                "K": ENERGY_PLAUSIBILITY_K,
+                "quantity": ENERGY_BOUND_QUANTITY,
+                "energy_GJ_t": value,
+                "base_energy_GJ_t": base_value,
+                "base_eval_id": base.get("eval_id"),
+                "ratio": ratio if math.isfinite(ratio) else None,
+            },
+        }
+        attempt.e2 = {**e2, "metrics": None, "derived": None}
+
     def _run_engine(
         self, raw: dict[str, Any], *, scale_factor=None, cost_point=None
     ) -> dict[str, Any]:
@@ -3590,11 +3735,12 @@ class Evaluator:
     ) -> dict[str, Any]:
         record = attempt.record
         ok = record["status"] == "ok" and attempt.s is not None
-        # A sizing failure keeps its solved reads (rule 4, sprint A-S2), and so does a row
-        # read again after a gate failure on balance alone (K7).
+        # A sizing failure keeps its solved reads (rule 4, sprint A-S2), and so do a row
+        # read again after a gate failure on balance alone (K7) and a row that E1's
+        # plausibility bound failed (amendment 47).
         kept = attempt.s is not None and (
             ok
-            or record.get("failure_label") == SIZING_FAILED
+            or record.get("failure_label") in (SIZING_FAILED, IMPLAUSIBLE_ENERGY)
             or attempt.balance_alone_read
         )
         row: dict[str, Any] = {
