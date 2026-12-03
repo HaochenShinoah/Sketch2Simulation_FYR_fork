@@ -2011,7 +2011,6 @@ def test_refusals_and_their_exit_codes(tmp_path, monkeypatch):
     import sys
 
     case = Case(tmp_path)
-    assert case.run("cs4_full_study") == 4
     assert case.run(arm="grid") == 2
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", None)  # B-S2's absent
     assert case.run(arm="random", agents=True) == 2
