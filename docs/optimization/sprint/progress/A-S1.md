@@ -24,6 +24,78 @@
 
 **HYSYS IN USE BY A-S1 SINCE 17:48:56 (2 Dec): row F1-2, the fresh bench search with the plateau rule switched off** (agents off, `--verify-front`, `--optimizer stopping.hv_window=1000`; marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`; wall deadline 21:48:58, then F1's re-solves; own HYSYS PID 57256; from `C:\work\wt_a_runs` at f72b66e, which nobody moves while it runs). While it holds HYSYS, no full suite runs on machine A (amendment 13, 13.3, point 4), and A-S1 runs no test file at all there. Row F1-1 ENDED at 17:46:26 with exit 5 (G1's restart limit at Morris row 24; "Tries", F1-1); the slot was free from 17:46:26 to 17:48:56. Earlier, kept: HYSYS in use by A-S1 from 17:15:41 (row F1-1, from `C:\work\wt_a_runs` at bc1d5d7). Earlier, kept: **HYSYS slot free since 16:47:57** (2 Dec: the rerun of the bench test of P10, row P10-2 under "HYSYS runs", PASSED and ended at 16:47:57; each of its four HYSYS sessions ended its own HYSYS and removed the marker; only 16716 and 24848 listed after). `C:\work\wt_a_runs` stays detached at bc1d5d7 (switched there by A-S1 at 16:43:45 from 0172814, with no run in it and no marker; `git status` clean). A-S1's next HYSYS is the fresh bench search (RESUME step 3b), which starts only once R-S1's note says that its d0 part test has ended or does not run now. Earlier, kept: the slot was free from 16:09 (P10-1 ended at 16:09:29); `C:\work\wt_a_runs` was switched by A-S1 at 16:05 from dec296a to 0172814.
 
+## Tonight's full agents-on search, and one smaller profile (amendment 37, 37.4, item 2; 38.4, item 5; 3 Dec, 09:58 to 10:00 by the clock; read only, nothing started)
+
+For Haochen's choice of 37.3, item 4, and the advising session's choice at about 19:00 (38.4, item 4). The rows follow the engine of 9c49c86 (the same as 11c0149's in `engine/`). The times are D1-2's minutes a row, with 37.1's backbone of 75.1 min; F1 is 1.087 min a point. The arithmetic is `A-S1_profiles_1700.py` in the advising session's notes folder, and its output is `A-S1_profiles_1700.txt`.
+
+**(a) D1-2'S PROFILE WITH THE AGENTS ON, AS A-S1 WOULD START IT TONIGHT**, from `C:\work\wt_a_runs` at the gate build, one line (F is the fork's root, written out in full):
+
+`$env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; $env:S2S_OPTIM_LIVE_LLM = '1'; $env:S2S_LLM_TIMEOUT = '600'; $env:S2S_FIXER_MODEL = 'gpt-6.2-astra'; F\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base F\runs\cs4_base_run6b --workbook F\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 282 --morris-r 10 --backbone-evals 30 --optimizer stopping.hv_window=1000 --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 30 --a4-wall-cap-s 1000 --crash-drill-after 25 --agents on --live-llm --verify-front --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder F\runs\cs4_agents_full_1 --deadline-min 2370`
+
+- Every flag and its source are as in the smoke's line (section "P14 test (2)", (a)), except these three:
+  - `--solve-budget 282 --morris-r 10 --backbone-evals 30`: D1-2's profile (row D1-2 under "Tries");
+  - `--run-folder F\runs\cs4_agents_full_1`: a name proposed here; the advising session may give another;
+  - `--deadline-min 2370`: below.
+- THE BENCH BASE: `runs\cs4_base_run6b`, with A1's slot path and no `--variables` (36.3, item 3). D1-2 ran on `runs\cs4_base_run6` with the skeleton's 7 variables and 7 outcome constraints; A1's answer on run 6b holds none.
+- THE WORKBOOK: `runs\cs4_inputs\cs4_search.xlsx`, D1-2's (`workbook_sha256` b9a957c7...). It gives `eval_timeout_s` 60 s and `sobol_factor` 2; its `backbone_evals_per_run` 15 is overridden by `--backbone-evals 30`.
+- Before the run: the dry run, the same line with `--dry-run`, holds A1's one call (80 s in P13), and the run reuses that answer. F2's two hand-written files go into the run folder first, as for D1-2.
+- The crash drill's row 25 is a Morris row at r = 10: Morris holds rows 2 to 101 at n = 9, and 2 to 111 at n = 10.
+
+ITS ROWS (check pairs and drift checks lie outside the budget):
+
+| n, d | base | Morris | Sobol | backbone, every run at 30 calls | `densify` | `densify` if the backbone takes D1-2's share (124 of 150) |
+|---|---|---|---|---|---|---|
+| 9, 9 | 1 | 100 | 20 | 150 | 11 | 37 |
+| 9, 6 | 1 | 100 | 14 | 150 | 17 | 43 |
+| 10, 10 | 1 | 110 | 22 | 149 (the fifth run stops on the budget) | 0 | 25 |
+| 10, 6 | 1 | 110 | 14 | 150 | 7 | 33 |
+
+- 38.4, ITEM 5, CHECKED: `densify` gets 11 rows at n = 9 and none at n = 10, when d = n and every backbone run takes its 30 calls. That is the worst case for `densify`. D1-2's backbone took 124 of its 150 calls.
+- WHICH r: at budget 282 and 30 calls a run, r of at most 6 leaves at least 10 `densify` rows at every n from 8 to 13. At r = 6 the rows are 59, 51, 43, 35, 27 and 19 for n = 8 to 13. r = 7 leaves 5 at n = 13, r = 8 none at n = 13, r = 9 none from n = 11, and r = 10 none from n = 10.
+- P14'S PASS RULE, if this run is also the smoke (38.4, item 4 (b)):
+  - condition 1, a model step in a backbone run, holds up to n = 14 (30 >= 2n + 2);
+  - condition 2, rows in all four phases, holds at n <= 9 whatever the backbone uses. At n = 10 it holds only if the backbone leaves calls.
+  - A1 kept 9 of 13 in P13; the dry run fixes n.
+
+ITS EXPECTED TIME:
+- The search: 337 to 458 min. The low end has every backbone run full; the high end has D1-2's backbone share, with the calls left over going to `densify`.
+- F1: up to 306 min.
+  - A1's answer on run 6b holds no outcome constraint, so every converged row is feasible, and F1 re-solves in effect every converged row. D1-2's F1 held 104 candidates against 100 feasible rows (section "P14 test (2)", (e)).
+  - 282 rows at 1.087 min a point give 306 min; a failed row is not re-solved.
+- The agents and the drill: 2.6 min measured, 25 min allowed (37.3, item 1).
+- THE WHOLE RUN: 646 to 789 min, 10.8 to 13.2 h. For a start at 19:30 it ends Fri 06:16 to 08:39.
+- Against 37.3's 10.7 h:
+  - the search is shorter than D1-2's at n = 9, because `densify` gets 11 to 43 rows against D1-2's 63;
+  - F1 is up to 193 min longer, 306 min against 113.
+- F1'S WATCH: F1's 306 min is ABOVE `WATCH_F1_MIN` (240). The watch is armed at 240 plus one evaluation's overrun (129) = 369 min, 63 min above that. `WATCH_F1_MIN` stays 240 tonight (37.4, item 3).
+
+ITS DEADLINE BY RULE 24: three times the upper end, 3 x 789.4 = 2368.2, so `--deadline-min 2370` (Sat 11:00 for a start at 19:30).
+- The bounds: 2619 min for the search (deadline + overrun + `WATCH_TAIL_MIN`), and 2739 min for an F1 that starts just before the deadline.
+- 37.3, item 4 (1), had at least 1920 from D1-2's whole run. The difference is F1's front and n = 9.
+
+**(b) ONE SMALLER PROFILE: `--solve-budget 171 --morris-r 4 --backbone-evals 20`**, in the same line with `--run-folder F\runs\cs4_agents_small_1` and `--deadline-min 1565`. The bench base and the workbook are the same as in (a).
+
+| n = d | base | Morris | Sobol | backbone, every run at 20 calls | `densify` | `densify` with D1-2's backbone share (83 of 100) | model steps a full run |
+|---|---|---|---|---|---|---|---|
+| 6 | 1 | 28 | 14 | 100 | 28 | 45 | 7 |
+| 7 | 1 | 32 | 16 | 100 | 22 | 39 | 5 |
+| 8 | 1 | 36 | 18 | 100 | 16 | 33 | 3 |
+| 9 | 1 | 40 | 20 | 100 | 10 | 27 | 1 |
+
+At n = 9 and d = 6: Sobol 14, `densify` at least 16.
+- Every phase has rows at 6 to 9 kept variables, whatever the backbone runs use of their calls. The worst case is d = n with every run at 20 calls, and it still leaves `densify` at least 10 rows.
+- 20 calls a run is 2n + 2 at n = 9, so every backbone run takes at least one model step (RULES.md's line for the last slot: calls above 2n + 1).
+- Morris r 4 is F1-2's. The crash drill's row 25 is a Morris row (Morris holds rows 2 to 41 at n = 9).
+- Expected: the search 216 to 311 min; F1 up to 186 min, under `WATCH_F1_MIN`; THE WHOLE RUN 405 to 521 min, 6.7 to 8.7 h. For a start at 19:30 it ends Fri 02:14 to 04:11.
+- Its deadline by rule 24: 3 x 521.3 = 1564.0, so 1565 min.
+
+**WHAT FITS THE 5 H OF `TIMELINE.md` (38.4, item 4 (a)):** no profile with all four phases at n = d = 9 and 2n + 2 calls a run. F1 alone re-solves up to every row.
+- The smallest such profile, the smoke's 142/2/20 (`densify` at least 1), takes 302 to 392 min.
+- With `densify` at least 10 at r 2 (151/2/20) it takes 347 to 437 min.
+- The smoke of P14 by the same arithmetic: three times 392.2 min is 1180 min. That compares with the ruled 745 and the 940 of (e), which took every backbone run full. The advising session rules on it; A-S1 changes nothing.
+
+Start nothing.
+
 ## The audit's exit 1 on a bench run (amendment 40, 40.4, item 3; 3 Dec, 09:52 to 09:54 by the clock; read only)
 
 **WHAT EXIT 1 MEANS.** `tools/paper/audit_no_cs4.py` exits 1 when it finds one hit or more (0: no hit; 2: refused or an error). The launcher records the code and does not stop on it (the tool's docstring).
@@ -511,7 +583,7 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, 09:54 by the clock; A-S1 under machine A's account of about 01:00; read this first, then the block of 00:40 below, which still holds where this one says nothing).**
+**RESUME (3 Dec, 10:00 by the clock; A-S1 under machine A's account of about 01:00; read this first, then the block of 00:40 below, which still holds where this one says nothing).**
 
 - SINCE 09:06. Amendments 37 to 40 and the advising session's messages of 08:42 and 08:48 are under "Decisions received". Where they differ from the bullet NEXT below, they come first.
   - DONE:
@@ -526,12 +598,11 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
       - The patch for A-S3's review, with the points for A-S2's reading against D2, is in the advising session's notes folder (`A-S1_guards_38_2.patch`, `A-S1_guards_38_2_review.md`); 565f060 follows with the test run's outcome.
       - THE TEST RUN, with proposal 1's, RUNNING since 09:52:21 (`A-S1_owed_run.py`); its outcomes go into section "The label" and into proposal 1's section.
       - They are pushed only after the line that the build of Thu 20:00 is made, for the build of Fri 4 Dec, 12:00 (cherry-picked onto this branch; the new ids go into this note).
-    - (8) BY THU 17:00 (37.4, item 2; 38.4, item 5); start nothing:
-      - the command line of tonight's full agents-on bench search at D1-2's profile, with `--crash-drill-after 25`;
-      - its rows and expected time at n = 9 and n = 10, and its deadline by rule 24;
-      - which Morris r leaves at least 10 `densify` rows at each n from 8 to 13 (drafted: r at most 6, in `A-S1_profiles.py`);
-      - one smaller profile;
-      - for each, its bench base and workbook.
+    - (8) WRITTEN (37.4, item 2; 38.4, item 5; section "Tonight's full agents-on search" at the top); nothing started:
+      - (a) D1-2's profile with the agents on and `--crash-drill-after 25` on `runs\cs4_base_run6b` with `runs\cs4_inputs\cs4_search.xlsx`. The whole run takes 10.8 to 13.2 h, with F1 up to 306 min, above `WATCH_F1_MIN`. `--deadline-min 2370`;
+      - 38.4, item 5, checked: `densify` gets 11 rows at n = 9 and none at n = 10 in the worst case. r of at most 6 leaves at least 10 at every n from 8 to 13;
+      - (b) 171/4/20: every phase has rows at 6 to 9 kept variables. The whole run takes 6.7 to 8.7 h; `--deadline-min 1565`;
+      - nothing with all four phases at n = 9 fits 5 h. The smoke's own profile by the same arithmetic gives 1180 min by rule 24.
     - (9) BY FRI 10:00 (37.4, item 3): where `record_check.RECORD_DEADLINE_MIN` and `WATCH_F1_MIN` are set, and what a change of each touches. Change neither.
     - (10) Part (e)'s review agent at the gate build; then the dry run, once the gate build is named and D1-2's worktree stands at it; then the smoke on the advising session's word (38.3, items 6 to 8).
     - (11) Proposal 1 as planned (39.3, item 1).
