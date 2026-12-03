@@ -1011,7 +1011,11 @@ def test_f1_gets_its_own_limit_and_the_gate_closes_before_a3(
     )
     assert code == 0 and seen["marker"] is False
     [(_, run_limit), (_, f1_limit), cancelled] = seen["events"]
-    assert f1_limit == 60.0 * rs.WATCH_F1_MIN and run_limit > 60.0 * 60
+    # F1's own minutes plus one evaluation's overrun at the run's restart limit (here the
+    # session's defaults: 2 x 60 s and 3 restarts, 29 min; A-S1's review of 3 Dec, point 2)
+    _, limit, step, most = rs.session_restart_defaults()
+    overrun = rs.overrun_s(60.0, limit, step, most) / 60.0
+    assert f1_limit == pytest.approx(60.0 * (rs.WATCH_F1_MIN + overrun)) and run_limit > 60.0 * 60
     assert cancelled == ("cancel", False)
 
 
@@ -2513,6 +2517,42 @@ def test_the_restart_limit_and_its_wait_reach_the_session_and_the_stated_overrun
     other = Case(tmp_path / "zero", budget=10)
     assert other.run(arm="random", restart_limit=0) == rs.EXIT_SETTINGS
     assert any(o.startswith("refused: --restart-limit") for o in other.output), other.output
+
+
+@pytest.mark.skipif(
+    not _session_takes_the_restart_keywords(),
+    reason="A-S3's session keywords of the restart limit (cdeb7c2) are not on this tree",
+)
+def test_f1s_own_limit_follows_the_restart_limit(tmp_path, monkeypatch):
+    """A-S1's review of 3 Dec, point 2: F1's cold verification starts its session with the
+    run's restart limit and wait, so its own limit is WATCH_F1_MIN plus one evaluation's
+    overrun at those values (129 min at 12 restarts and a 30 s step), as the search's limit
+    holds the same overrun. Failing first: F1 was armed at WATCH_F1_MIN alone."""
+    from sketch2sim.optim import pareto_run
+
+    case = Case(tmp_path, budget=10)
+    standin = h.StandIn()
+    seen = []
+
+    def copy_session(path, sha256, log_path=None, *, on_pid=None, watchdog=None, **options):
+        seen.append(options)
+        return standin.session(path)
+
+    monkeypatch.setattr(rs, "copy_session", copy_session)
+    monkeypatch.setattr(pareto_run, "finish_nominal_search", lambda *a, **k: stub_outcome())
+    code = case.run(
+        arm="engine", standin=standin, make_session=None, verify_front=True,
+        restart_limit=12, restart_wait_step_s=30.0,
+    )
+    assert code == 0, case.output
+    # the search's session and F1's, each with the run's restart limit and wait
+    assert len(seen) >= 2 and all(o == {"max_restarts_without_solve": 12, "restart_wait_step_s": 30.0} for o in seen)
+    overrun = (2.0 * 60 + 12 * (300 + 120 + 90 + 30) + (30 + 60 + 90 + 8 * 120)) / 60.0
+    arms = [seconds for kind, seconds in case.watchdog.events if kind == "arm"]
+    assert arms == [
+        pytest.approx(60.0 * (60.0 + overrun + rs.WATCH_TAIL_MIN)),
+        pytest.approx(60.0 * (rs.WATCH_F1_MIN + overrun)),
+    ], arms
 
 
 @pytest.mark.skipif(
