@@ -40,8 +40,10 @@ manifest of its inputs::
    side is the file ``CHAIN_USE_FILE`` of a chain run folder (C-R). Both are read in one form:
    a list of ``{"what", "use", "limit", "unit"}``, or a mapping from ``what`` to ``{"use",
    "limit", "unit"}`` (``used``/``value`` read as ``use``; ``cap``/``budget``/``deadline`` as
-   ``limit``). PLACEHOLDERS: ``USE_KEY`` and ``CHAIN_USE_FILE`` are this tool's guesses until
-   A-S1's and C-R's notes name their key and file; then only these two constants change.
+   ``limit``). The key and the file are named as A-S1 (a8d9fb5, f967e96) and C-R (09f6fb0)
+   built them, both in the list form; A-S1's ``limit`` may be null (a row with no share), and
+   C-R's entries carry one more key, ``given`` (the deadline a stage got; 0 for a stage not
+   started for want of time), shown in its own column beside the limit.
    ``--test-limits`` is a file ``{"format": "s2s-test-limits-1", "limits": {what: {"limit",
    "unit"}}}`` taken from the tests' command lines once they are fixed at the tag: limits
    only, never a value of a test.
@@ -433,12 +435,13 @@ def _read_campaign(files: Sequence[Path], refs: Sequence[str], problems: list[st
 
 
 USE_KEY = "use_beside_limits"
-"""PLACEHOLDER: the key of ``paper_summary.json`` that holds a search's use beside its limits
-(A-S1 names it; amendment of 3 Dec, Haochen's point 6)."""
+"""The key of ``paper_summary.json`` that holds a search's use beside its limits, as A-S1 built
+it (a8d9fb5, f967e96; Haochen's point 6 of 3 Dec): a list of ``{"what", "use", "limit",
+"unit"}``, ``limit`` a number or null."""
 CHAIN_USE_FILE = "use_beside_limits.json"
-"""PLACEHOLDER: the file of a chain run folder that holds each stage's minutes beside its cap
-(C-R names it)."""
-USE_COLUMNS = ("run_folder", "side", "search_run", "what", "use", "limit", "unit", "share_of_limit",
+"""The file of a chain run folder that holds each stage's minutes beside its cap, as C-R built
+it (09f6fb0): the same list, each entry with one more key, ``given``."""
+USE_COLUMNS = ("run_folder", "side", "search_run", "what", "use", "limit", "given", "unit", "share_of_limit",
                "test_limit", "share_of_test_limit")
 _USE_ALIASES = ("use", "used", "value")
 _LIMIT_ALIASES = ("limit", "cap", "budget", "deadline")
@@ -456,7 +459,8 @@ def use_entries(data: Any) -> list[dict[str, Any]]:
     for entry in data if isinstance(data, list) else []:
         if isinstance(entry, Mapping) and entry.get("what") not in (None, ""):
             out.append({"what": str(entry["what"]), "use": _first(entry, _USE_ALIASES),
-                        "limit": _first(entry, _LIMIT_ALIASES), "unit": entry.get("unit")})
+                        "limit": _first(entry, _LIMIT_ALIASES), "given": entry.get("given"),
+                        "unit": entry.get("unit")})
     return out
 
 
@@ -589,7 +593,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     written += _write_table(
         args.out, "use_beside_limits", "Use beside limits (one budget rule for every case)", USE_COLUMNS,
         use_rows(runs, test_limits, problems),
-        notes=[f"Search side: the key {USE_KEY} of paper_summary.json; chain side: {CHAIN_USE_FILE} (names to be confirmed by A-S1 and C-R).",
+        notes=[f"Search side: the key {USE_KEY} of paper_summary.json (A-S1); chain side: the file {CHAIN_USE_FILE} of the chain run folder (C-R).",
+               "given: the deadline a chain stage got (C-R; 0 for a stage not started for want of time); empty where the record has none.",
+               "A limit that is null gives a row with no share.",
                "test_limit: the limit of the tests' command lines for the same item, when --test-limits gives it."],
     )
     if args.test_limits is not None:

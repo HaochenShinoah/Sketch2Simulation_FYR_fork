@@ -316,3 +316,42 @@ def test_use_beside_limits_on_stand_in_records(tmp_path, capsys):
     limits.write_text(json.dumps({"limits": {}}), encoding="utf-8")
     assert pt.main(["--out", str(tmp_path / "t3"), "--parts-ref", "none", "--test-limits", str(limits)]) == 2
     capsys.readouterr()
+
+
+def test_use_beside_limits_shows_c_rs_given_beside_the_limit(tmp_path, capsys):
+    """The key and the file as A-S1 (a8d9fb5, f967e96) and C-R (09f6fb0) built them: C-R's list
+    carries one more key, ``given`` (the deadline a stage got; 0 for a stage not started for want
+    of time), shown beside the limit; A-S1's ``limit`` may be null. No word PLACEHOLDER is left."""
+    chain = make_chain_run(tmp_path / "chains")
+    (chain / pt.CHAIN_USE_FILE).write_text(json.dumps([  # C-R's list form
+        {"what": "loop", "use": 30, "limit": 90, "given": 60, "unit": "min"},
+        {"what": "accept", "use": 0, "limit": 30, "given": 0, "unit": "min"},  # not started for want of time
+    ]), encoding="utf-8")
+    (chain / "search").mkdir()
+    launcher = s.write_run(chain / "search", "20261204T010000Z-bbbbbb")
+    summaries = sorted((launcher / "search").glob("*/paper_summary.json"))
+    summary = summaries[0] if summaries else launcher / "search" / "made_up" / "paper_summary.json"
+    summary.parent.mkdir(parents=True, exist_ok=True)
+    data = json.loads(summary.read_text(encoding="utf-8")) if summary.is_file() else {}
+    data[pt.USE_KEY] = [  # A-S1's list form, a limit may be null
+        {"what": "rows of phase Sobol", "use": 40, "limit": 40, "unit": "rows"},
+        {"what": "A4 restarts", "use": 2, "limit": None, "unit": "restarts"},
+    ]
+    summary.write_text(json.dumps(data), encoding="utf-8")
+    out = tmp_path / "tables"
+    assert pt.main(["--out", str(out), "--chain-run", str(chain), "--parts-ref", "none"]) == 0
+    header = (out / "use_beside_limits.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
+    assert header[header.index("limit") + 1] == "given"
+    rows = {(r["side"], r["what"]): r for r in _rows(out / "use_beside_limits.csv")}
+    assert rows[("chain", "loop")]["given"] == "60" and rows[("chain", "loop")]["share_of_limit"] == "33 %"
+    assert rows[("chain", "accept")]["given"] == "0" and rows[("chain", "accept")]["share_of_limit"] == "0 %"
+    assert rows[("search", "rows of phase Sobol")]["given"] == ""
+    restarts = rows[("search", "A4 restarts")]
+    assert restarts["limit"] == "" and restarts["share_of_limit"] == "" and restarts["use"] == "2"
+    md = (out / "use_beside_limits.md").read_text(encoding="utf-8")
+    assert "| limit | given | unit |" in md
+    assert "PLACEHOLDER" not in md and "to be confirmed" not in md
+    assert "(A-S1)" in md and "(C-R)" in md and "given:" in md
+    assert "PLACEHOLDER" not in (pt.__doc__ or "")
+    assert (pt.USE_KEY, pt.CHAIN_USE_FILE) == ("use_beside_limits", "use_beside_limits.json")
+    capsys.readouterr()
