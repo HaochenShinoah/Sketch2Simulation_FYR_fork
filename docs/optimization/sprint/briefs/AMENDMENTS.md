@@ -2838,3 +2838,127 @@ Written by the advising session itself; no agent read this section. Times are fr
 6. The search D1-2 at 00:14: 99 ledger lines (base 1, screening 80, the initial design 14, check pairs 4 so far); 40 rows had not converged and 6 were feasible; the backbone had not begun, so the check of the key `densify_after_unresolved_backbone` is still owed. The engine's labels for the phases in the ledger are `base`, `screening`, `init`, `eps_pair`, `backbone` and `densify`.
 7. PAUSE. At 00:38 the account of machine A stood at 88 percent of its weekly limit. At 00:39 the advising session sent every stream of machine A the word PAUSE (finish the step, write the RESUME block, commit, push, stop); the custodian of the cs4 sheet had stopped at 00:26. Haochen switches the account at about 01:00 and starts the sessions again; the next advising session continues from the state file. D1-2 runs on in Haochen's own window. Machines B and C are not paused by this.
 8. Owed by the next advising session, beyond 23.9: night build 2, once the streams of machine A have pushed again after the switch; the suite runner's counts on 0f76395 into `PARTS.md`, section 5; the reminder to Haochen of the two custodian sessions for test inputs.
+
+## 24. The night of 3 December: Haochen's word for the night; a mixer on the way of a folded return (C-R's request 8); the build for Oracle 3; `stage_basis` on another quantity; night build 2 on machine C; R54 and R55; gate NG1 (a) read early
+
+Written by the advising session itself on 3 December 2026, between about 02:35 and 02:47. No writer agent and no reader agent worked on this amendment; only the ruling of 24.7 was read by three reader agents before it was sent (the facts in A-S2's files, the reviewer's finding, the rules). `RULES.md` wins over this amendment. Each stream records it in its progress note under "Decisions received". A point marked "RULED" is decided by the advising session inside the plan. A point marked "RULED under the night word" is one that the advising session would otherwise have put to Haochen first: it rests on his words of 24.1, he sees it when he wakes (24.9), and he may take it back; if he does, the page and the code go back before any run of record. A fact marked "not checked" was not read from a file by the advising session.
+
+### 24.1 Haochen's words for the night
+
+On 3 December, at about 02:29, in the advising session's chat, word for word:
+
+> "Yes sure. Before I going to sleep, for this computer I know you can keep things running for me, I think usage will be sufficient before I wake up. You can make decision by your own, start new HYSYS experiment if the current end, etc. Anything/prompt you want me to deliver to B and C before I go? I want them to keep working of course"
+
+"Yes sure" answers the advising session's line that it gives him, when he writes after waking, the list for his own check of the cs4 sheet and the custodian's three questions.
+
+How the advising session reads these words (told to him at about 02:35; its reading, not his words):
+
+1. Until he writes again, the advising session decides the working points of the plan by itself and logs each one.
+2. On machine A, when the search D1-2 ends, the streams run the tests they owe, and R-S1 takes its HYSYS slot (NG2a-1, then NG2a-2) on the advising session's word. The advising session starts no HYSYS itself. No search of record starts: that needs the tag and his word on the profile, the budget and the deadline (23.9, item 5).
+3. Unchanged: a merge into `sprint/dec7`, a tag and a row of `FREEZE.md` happen only on his word, and `RULES.md` stands as it is.
+4. For machines B and C he was given one block of text to paste into each working session (B-S1 and its two helpers; C-R; the suite runner). It says: keep working through the night; where a step needs the advising session's word or his, write the request at the top of the note, push it, and take the next step that does not depend on it; set a timer of about 30 minutes, and at each timer and each step boundary fetch and read the end of this file on `origin/sprint/dec7`; every rule of the prompt and of `RULES.md` stays; what only he can decide goes under "For Haochen". Whether he pasted it: not checked.
+
+His words earlier in the same night, for the record. At about 02:17, to three points of the advising session's report, word for word: "1. Confirm; 2. I will look into the two session when I wake up tomorrow no worry; 3. where do you want me to put it?". Point 1 was the ruling that "converged" in P-S1's campaign table is level L2: CONFIRMED by Haochen, and P-S1 has it (its note at b3451bd). Point 3 was the copy of machine B's run folder (24.6). At about 02:23, word for word: "okay I put the file in folder. For 2 sorry I misunderstand and think you are talking about the other two folder, is it urgent (affect the speed of building process) or I can do it after I wake up?". Answered: his own check of the cs4 sheet (23.9, item 4) is not urgent and holds no stream back tonight.
+
+### 24.2 The fold: a mixer with one inlet and one outlet on the way (C-R's request 8 (a))
+
+Source: C-R's request 8 (`REHEARSALS.md`, line 27, at 21aa84e of `sprint/c-r-rehearsal`); its note at 21aa84e, RESUME, the item "Oracle 3 held".
+
+Facts. The advising session read facts 2 and 3 from the files named. Fact 1 is C-R's and was not repeated on machine A.
+
+1. Oracle 3's fork record holds, between the column's distillate and the tee, a unit of type mixer with one inlet and one outlet. The tee after it carries the normaliser's name `TEE_FROM_<unit>`; its outlets are the return to the column at `stage=1` and the onward stream. The build's own `fold_returns` at 0f76395 does not fold the return: `drawn_reflux_return`, reason `unit_on_the_way`. With the type `mixerop` let through in that process only (C-R's check in scratch; no HYSYS, no model call), the return folds and nothing else stops.
+2. This form is the fork's own, for every case: `sketch2sim/splitting_points_normalizer.py` puts a tee `TEE_FROM_<UNIT>` after a unit that has several outgoing streams and moves those streams to the tee (its lines 14 to 18 and 162 to 164). So a drawn pipe junction that splits, typed as a mixer by the fork's model, becomes a mixer with one inlet and one outlet followed by a tee.
+3. The rule stands in code at two places: `reflux_fold.py`, `WAY_TYPES = frozenset({"pumpop", "valveop"})` (line 85 at fff86b5 of `sprint/b-s1-spec-loop`; used at line 459), and `record_check.py`, `FOLD_WAY = frozenset({"pumpop", "valveop"})` (line 937 at 5a83f8b of `sprint/a-s1-launcher`). Whether the fold's trace asks one inlet and one outlet of every unit on the way, as rule 20.2.2, point 2 (c), says: not checked in `reflux_fold.py` (20.2.1, fact 1, says it of the older `d0_driver._trace_to`).
+
+RULED under the night word:
+
+4. Rule 20.2.2, point 2 (c), reads from now on: the tee's inlet comes from the same column's product of role `distillate`, directly or through units that are each a pump, a valve or a mixer, with one inlet and one outlet. The stop of point 3 reads: a unit that is not a pump, a valve or a mixer with one inlet and one outlet lies between the column and the tee.
+5. Everything else of 20.2.2 stands. The rule reads types, roles, stages and connections, never a name. A mixer with a second inlet on the way stays the named stop: something is mixed in. A unit between the tee and the column stays a stop. A tee with one outlet on the way, a cooler, a heater, a vessel, a compressor and any other type stay stops. The form in HYSYS does not change: only the returned stream goes, and the mixer keeps its handle as every fork unit does.
+6. Why this is inside the scope that Haochen confirmed (20.1, point 1: "through a splitter, with at most pumps or valves on the way"): the one-inlet mixer and the normaliser's tee are together the drawn splitter as the fork renders it, and a mixer with one inlet and one outlet changes nothing in the stream. The rule holds for every case and names none. It was found on a development case, not on a test. This is the advising session's reading; Haochen sees it when he wakes (24.9, item 1).
+7. Not allowed, as C-R's request already says: letting a type through for one process or one case only, and changing a fork record.
+
+The tasks:
+
+8. B-S1 (`reflux_fold.py`; B-S1 takes it itself or gives it to the helper session of H5): a unit of type `mixerop` passes on the way under the same condition as a pump or a valve; the stop's text follows item 4; the fold record's rule version goes up by one. Stand-in tests first: (i) Oracle 3's pattern (the distillate, a mixer with one inlet and one outlet, a tee, the return to stage 1 and an onward stream) folds, and the fold record names the mixer among the units on the way with its type; (ii) the same with a second inlet on the mixer stays the stop `unit_on_the_way`; (iii) no assertion of an existing test changes, and the test of `test_spec_loop_d0_driver.py` that writes the split as the tee itself stays. The guard test on the gates' records stays green: if the new rule folds or stops anything on the fork record of cs4, of its section or of a stored gate record, stop and write one line to the advising session. Say in your note whether the trace asks one inlet and one outlet of every unit on the way (fact 3). Pushed as soon as it is ready: the target is the planned build of Thu 3 Dec, 08:00, the latest the build of Thu 3 Dec, 20:00.
+9. A-S1 (`record_check.py`, which works the fold out again with code of its own; 20.2.2, point 10): the same rule in `FOLD_WAY`, with a stand-in test first on a chain folder whose fold passed such a mixer. The advising session sends this line to A-S1 directly. The two changes belong in one build: a build that holds only one of them answers such a case with "fold not reproduced".
+10. B-S2: if stage `basis` knows the types on the way only through `reflux_fold.fold_returns`, nothing changes; one line in its note says so, or names the place. The advising session sends this line directly.
+11. C-R: Oracle 3 by 24.3. The checks of 20.2.2, point 12, stand. Added: the fold record names the mixer on the way with its type, and after the structure step the mixer and the tee are read back with their handles. If HYSYS stops on the mixer or on the tee with one outlet, that is a finding and is reported as it is; nobody answers it with a change for this case only.
+12. The page changed with this push: `STRUCTURE.md`, section 11, limit 16 (the rule's sentence and the list of stops).
+
+### 24.3 The build for Oracle 3 (C-R's request 8, the second half; 23.8, item 3)
+
+1. C-R reads 23.8, item 3, rightly: 0f76395 shows 18 new failures against 458b060, so it is the build for no HYSYS run, and Oracle 3 did not start from it.
+2. RULED under the night word: Oracle 3 starts into `runs\c_oracle3_3` from the first build of `sprint/int-gen-1` that holds both changes of 24.2 (items 8 and 9), when the suite runner's entry on that build lists no failed and no erring test other than (a) the tests of its entry on 458b060 (`SUITES_C.md` at 7891b59: 123 failed, 6 errors) and (b) a test that `PARTS.md`, section 5, names in that build's row as failing for a cause in the test itself or in machine C's environment. C-R compares the lists itself (each entry names every failed test), writes the result into its note and starts; it waits for no further word. Any other failure: no run, and one line to the advising session.
+3. Until that build exists, C-R goes on with the next step of its note (each chain stage's minutes beside its cap; 23.8, item 8).
+
+### 24.4 `stage_basis` on an entry of another quantity
+
+Source: C-R's line of about 01:53 (its note at 21aa84e, "Requests to other streams"); B-S1's row P10 (its note at fff86b5, line 605).
+
+Facts, as the two notes give them; not checked in the code by the advising session. B-S1's `check_answers` at d8f044f refuses the key on an entry of another quantity as a basis problem, as it refuses `basis` and `pressure_basis` on a quantity that does not take them; before d8f044f it refused the key everywhere, as an unknown key. C-R's `answer_problems` at cdb1265 checks the key's value only, so "trays" or "theoretical" on a flow passes; C-R's note adds that its check 6 lets `basis` and `pressure_basis` on another quantity pass too. 23.7, item 5, added no check for the case, because the rulings file did not say so.
+
+RULED under the night word:
+
+1. B-S1's reading holds. The key `stage_basis` stands only on an entry of quantity `stage_count` or `feed_stage`; on an entry of another quantity it fails check 6. Haochen's point 10 allows the key on those two quantities, and before it the key was refused everywhere; nothing in his words opens it elsewhere. B-S1 changes nothing.
+2. C-R: `answer_problems` refuses it under check 6, a test first, pushed by Fri 4 Dec, 10:00 (the date of point 10).
+3. `basis` and `pressure_basis` on a quantity that does not take them: no change is ordered now. C-R writes one line into its note: does the chain's stage `checks` run B-S1's loader on the answer sheet before the fork stage? If it does, B-S1's refusal comes before any paid call, and nothing more is needed. If it does not, C-R proposes the same refusal in check 6, with a date.
+4. `ANSWERS_FORMAT.md` says so with this push: the row `stage_basis` and check 6.
+
+### 24.5 Night build 2 (afccab1) on machine C; how a build's standing is read
+
+Source: `SUITES_C.md` at cbaccbd of `sprint/c-suites` (02:28).
+
+1. With `-rfE --tb=line` and no `--basetemp`, 01:45:06 to 02:27:01 UTC: 10039 passed, 125 failed, 6 skipped, 6 errors (10176 tests counted); every failure and error is in `tests\optim`. Against 0f76395: 2 new failures, no new error, 17 gone (the 17 of `test_spec_loop_named_stops.py`, which pass since B-S1's a36e179).
+2. New failure 1: `tests/optim/test_record_check.py::test_a_workbook_row_of_a_case_scope_fails_whatever_the_case` (A-S1's test of R50, 12ea471) ends in `NameError: name 'GENERIC_SCOPE' is not defined` at `sketch2sim\optim\settings\capex_inputs.py:256`. The cause as the advising session and A-S2 read it from the files (not shown by a run): the test's last two lines take the constant `capex_inputs.GENERIC_SCOPE` away and call the check again, and since A-S2's 85477ec the loader's own code reads that constant when it is called. It is a fault of the test's last branch, not of the check and not of the loader. Owner: A-S1, in its test file; told at 02:37. `capex_inputs.py` does not change for it.
+3. New failure 2: `tests/optim/test_spec_loop_web_values.py::test_gather_and_values_with_c_rs_wrapper_when_the_tree_has_it` ends in `TypeError: WebWrapper.__init__() got an unexpected keyword argument 'block_list'` at line 905. C-R's de0550b (22.6) names the argument `block_case` and asks for both parts of the block list, well formed. Owner: B-S1. B-S1: change that one call to the wrapper's present signature (C-R's note, section "The web wrapper's functions") and push it before the next build that you can reach; no assertion changes.
+4. Against 458b060, afccab1 has three failing tests more: the two above and A-S1's `test_a_bench_run_through_the_bench_module_keeps_one_label_to_f2` of `test_run_search.py`, new with 0f76395. A-S1's a03f106 (02:15, after this build) gives four tests a short temp folder for it, because machine C has long paths off.
+5. Standing: afccab1 is the build for no HYSYS run (`RULES.md`, section 6, night builds, point (4)); 458b060 stays the build for part tests. `PARTS.md`, section 5, says so with this push.
+6. RULED, how a night build's standing is read. The suite runner compares each build with the build before it. The advising session also compares each entry with the entry of 458b060, the last build for part tests, because a failure that came with one night build and stays in the next is not new against the build before. A build becomes the build for part tests when its entry lists nothing beyond 458b060's list and the tests that `PARTS.md`, section 5, names in that build's row with their cause. 24.3, item 2, uses the same rule.
+7. Night build 3 follows this push.
+
+### 24.6 Gate NG1, part (a): read early from the copy of machine B's run folder
+
+1. Haochen copied B-S1's run folder of task 7 (part P5), `new_p5_20261202T2313Z`, to machine A at about 02:21, into `C:\work\from_machine_B\`, outside every checkout. Checked at 02:24 against B-S1's list `progress/B-S1_new_p5_20261202T2313Z_sha256.json` (on `sprint/b-s1-spec-loop`, written at c807b3e): 57 of 57 files with the same bytes and SHA-256, none missing, none extra. This answers B-S1's question 5 and 23.8, B-S1, item 8.
+2. Read from it (`loop/20261202T234216Z-9b8344/write_log.jsonl`; `TIMELINE.md`, section 2, row NG1: "every round0 line ok and read_back_ok true"): 70 lines, all of round 0 and all with `ok` true. 40 lines are of part `round0`: all 40 have `read_back_ok` true. 30 lines are of part `column`: 28 have `read_back_ok` true and 2 have `read_back_ok` null. The two are calls that return nothing to read back (the member `Specifications.Add` with the label `add`, and the member `Reset` with the label `reset`); both have `ok` true and no error.
+3. The advising session's reading: part (a) is met. It is written into the gate's reading on Thu 3 Dec, 22:00, with parts (b) and (c), and the two null lines are stated beside it.
+4. B-S1: one line in your note, please: is `read_back_ok` null the designed value for a call that has nothing to read back?
+5. The same place on machine A takes `runs\new_p4b_20261202T1814Z` when the P4 reading asks for it (21A.3, point 2). Nothing is asked of Haochen for it now.
+
+### 24.7 A-S2: R54 and R55 (23.8, A-S2, items 3 and 4)
+
+Source: A-S2's message of 02:12 with the two differences between its drafts and 23.8; the advising session's ruling of about 02:35, read by three reader agents before it was sent; A-S2's note at b01d720 records it.
+
+RULED:
+
+1. R54 runs on the one E1 stand-in world of the test tree, not on the small plant of `a_s2_helpers.py`, which has no such world. 23.8, item 3, is read so: E1's admission reads no plant, and the finding (23.4, item 21) asks for E1 on an empty registry with the chain's own engine in a fresh interpreter. That stand-in is cs4-shaped, so the test is a part test on bench input; A-S2's note says so, and the limit goes to the reviewer's third pass in these words. The child process holds the guard against a real HYSYS itself, never imports the bench engine, and asserts at its end that no module of that name is loaded and that the costing registry is empty. `fake_hysys.py` is not edited, and no code of `evaluator.py` changes.
+2. R55 (a) is one test over the two invented plants of `a_s2_helpers.py` (held beds need the plant with a bed). It stays "the one comparison". The invented run inputs go only into a temporary copy of the shipped template. Four checks by mutation, one per input (given utilities, the credited stream, the held bed with its scale factor, given material classes); each must make the test fail.
+3. R55 (b): the readings of the development plant that equal a comparison-only line of cs4 change to other invented values, and the constant `DEVELOPMENT_GOLDEN` of `tests/optim/test_screening_engine.py` is pinned again. This is one changed expected value, allowed by this ruling; no assertion line changes, and `STRICT_GOLDEN` does not change. For these readings only, the ruling replaces the sentence of `BRIEF_A-S2_cost_general.md`, task 2, point 4, that the development golden stays unchanged. The purpose of amendment 3, item 5, is kept in this way: on an export of 8d1be05 (only `sketch2sim` and `tests`), A-S2 first reproduces the present golden from the present readings and only then computes the new one, and shows that the old and the new readings give the same outputs that are not numbers; at the head, with only the readings, the constant and its comment changed, the tests that hold the development case to that golden and the chain engine to the bench engine pass unchanged. If the present golden is not reproduced, or one of those tests fails: stop and report. Nobody pins what the head gives.
+4. How "equal to a line of cs4" is checked: by a script outside the repository that compares after unit conversion, prints only a reading's name and "match" or "no match", and writes no file. A-S2's note names the changed readings by name only: no cs4 value, and no sentence that says which line a reading equalled. Readings of the two invented helper plants that match are listed by name, with the count of expected values that rest on each; the advising session rules on them after that list.
+5. Timing by `RULES.md`, section 6: written and committed now; every pytest run and the digest wait until no marker stands on machine A; the date stays Thu 3 Dec, 18:00, and moves to the next build only if a marker still stands then. Before the push A-S2 sends its local commit's id, and the advising session runs its own scan on the diff, for values that no build session may know.
+
+### 24.8 B-S1's two open points of the list "Budgets and caps"
+
+Source: B-S1's note at fff86b5, lines 232 to 249.
+
+RULED, both as B-S1 proposes, for the build of Fri 4 Dec, 12:00, each with a stand-in test that fails first:
+
+1. A round starts only when the time left also holds that round's own HYSYS deadlines, read from the same constants. So the stage ends by its own end (exit 12, with its reason) and not by the wall (exit 11). No cap and no deadline changes its value.
+2. On a case with a fold, the floor that stage `d0` logs counts the fold's seven deadlines (960 s). The floor is a sum of the deadlines of single calls, not a forecast; it may stand above the wall, and the log line says so; it still refuses nothing. The wall stays 50 min (22.4, item 3).
+3. The answer to the rest of the list (21.3, point 4) stays due Thu 3 Dec, 16:00.
+
+### 24.9 For Haochen when he wakes
+
+1. The rulings under the night word, each for him to keep or take back: 24.2 (a mixer with one inlet and one outlet passes on the way of a folded return), 24.3 (the build for Oracle 3), 24.4 (`stage_basis` only on a stage count or a feed stage).
+2. His own check of the cs4 sheet, by Thu 3 Dec, 20:00 (23.9, item 4): the advising session gives him the list with its files when he writes.
+3. The custodian's three questions (23.9, item 3): their final texts are in `progress/CUSTODIAN.md` on `sprint/custodian-cs4-sheet` at 9b5a7da, lines 3 to 14, with the custodian's recommendations. Version 2 of the cs4 workbook starts with his answer to question 1.
+4. The other items of 23.9 stand as they are.
+
+### 24.10 Owed by the advising session, with dates
+
+1. Night build 3 after this push; then a build about every 90 minutes while a marker stands on machine A; the planned builds of Thu 3 Dec, 08:00 and 20:00.
+2. By Thu 3 Dec, 16:00: the answer to the rest of B-S1's list "Budgets and caps" (24.8, item 3).
+3. By Thu 3 Dec, 20:00: where R-S1's session sits from Fri 20:00; the open points of `STRUCTURE.md`, section 12, that carry that date.
+4. `PARTS.md`: B-S1's proposed lines P5, P4 and P8 (P5's run folder is on machine A now and is read for it); the template half of row P12b, with the wording of the general template's catalogue for an unpriced feed (the custodian's point: the catalogue speaks of a blank "for C1.1 to fill", and A-S2's fact is that the cost engine leaves an unpriced feed out of OpEx with a flag).
+5. `FREEZE.md`: the SHA-256 of Oracle 3's workbook from the general template (C-R's c62f4c0: 4240997ab1d30eb0afd8b74b0d62a22a1850ebb20c8670fdd0a96a3d1b575871; Haochen's point 5, 23.1) is not entered yet. A development run does not read that row (`run_case.py`, `freeze_check`: a development input is held against `drawing.json` only), so Oracle 3 does not wait for it.
+6. When D1-2 ends: its measured time and its rows per phase, to C-R and into the proposal for the profile (22.11; `STRUCTURE.md`, section 12, point 15); the word to R-S1 for its HYSYS slot; the word to the streams of machine A for the tests they owe.
+7. To A-S1: a word on the key `backbone_runs` of `search.json` (its request).
