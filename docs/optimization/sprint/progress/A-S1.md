@@ -144,7 +144,7 @@
   - the touched files together: 254 passed.
 - P-S1's audit of the tip: exit 0, 0 hits, 119 modules. It reaches `chain_report` and none of the three bench modules.
 
-**READY FOR A-S3'S REVIEW (17:09 by the clock).** In the advising session's notes folder:
+**READY FOR A-S3'S REVIEW (17:09 by the clock).** The files are in the advising session's notes folder. That is the shared notes folder of this session group, outside the repository: `C:\Users\haoch\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_dd5e4dd2-7a4a-4966-b5c4-793bd105b2ca\`. It is not `logs\notes_A`; the full paths were sent to the advising session after its message of 17:14. The files:
 - `A-S1_p2_way_a.patch`: `git format-patch` of 4340473..81d3226, 13 commits (proposal 1's 2, the guards' 5, proposal 2's 6). It applies onto 4340473 and onto this note's head, checked in a scratch index.
 - `A-S1_p2_way_a_review.md`: what changes, the bench module's change, A-S1's review and its fixes, the points for A-S3, and both rounds.
 
@@ -1241,6 +1241,16 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 17:14 (read at about 17:15).**
+- It found the review files of proposal 2 not in `logs\notes_A`. A-S1 answered with their full paths in the shared notes folder, outside the repository (section "Proposal 2, way (a)" at the top), and the advising session passes the line to A-S3, which is free until the word of about 19:00.
+- A-S1's pushed head fafbca9 changes only its note against 4340473. Notes only until the line that the build of Thu 20:00 is made.
+- Round 2:
+  - No pytest runs on machine A while a marker stands: R-S1's stage d0 from about 19:00, then A-S3's crash smoke, then the smoke of P14.
+  - The seat is free until 18:05. The advising session's suite run on the gate build holds it from 18:11 to about 18:55.
+  - So round 2 runs after the smoke has ended, at about Fri 00:30 to 02:00. The advising session says so at its first look that finds no marker (01:37 or 03:37), or A-S1 sets a timer of its own on the marker.
+  - If A-S3's review and A-S1's fixes are done before 18:05 tonight, round 2 may run then instead. A-S1 says so first.
+- The push dates stand: Fri 10:00 for the build of Fri 12:00, otherwise Fri 15:45.
 
 **The advising session's two messages of about 16:30 (read at about 16:32; amendment 45 will carry them).**
 - Copy the chain report's four names too, and do not move them. Haochen's word allows no change of a bench file, and taking 172 lines out of `nominal_report.py` is one (`RULES.md`, section 4).
