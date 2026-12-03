@@ -72,6 +72,7 @@ sys.path.insert(0, str(HERE))
 
 from turton_a1_openpytea import OPENPYTEA_COMMIT, TURTON_A1  # noqa: E402
 
+from sketch2sim.optim.settings.capex_inputs import GENERIC_SCOPE  # noqa: E402
 from sketch2sim.optim.settings.catalogue import (  # noqa: E402
     CAPEX_TABLES,
     CAPEX_U_UNIT,
@@ -1006,7 +1007,7 @@ CAPEX_PRESSURE = [
     )
 ]
 GENERIC_SIZING = (
-    "generic",
+    GENERIC_SCOPE,
     "gas_gas",
     "overall_heat_transfer_coefficient",
     CAPEX_U_UNIT,

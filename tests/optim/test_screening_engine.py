@@ -2082,3 +2082,19 @@ def test_the_rows_put_to_a_ruling_carry_their_mark_in_the_shipped_template():
     assert "which is proposed for a ruling" in steam["source"]
     assert values == [0.90, 0.86]
     assert steam["latent_heat_kJ_kg"] == 1699.3
+
+
+def test_the_general_scope_is_the_loaders_constant_and_the_templates_value():
+    """Review R50 (A-S1's request of 3 Dec, about 00:17): the settings loader names the
+    general scope in one constant, ``capex_inputs.GENERIC_SCOPE``, its general sizing
+    basis uses it, and the shipped template's general rows carry it."""
+    from sketch2sim.optim.settings import TEMPLATE_PATH, capex_inputs
+
+    from .test_capex_settings import table, values
+
+    assert capex_inputs.GENERIC_SCOPE == "generic"
+    assert {key[0] for key in capex_inputs.SIZING_BASIS} == {capex_inputs.GENERIC_SCOPE}
+    with closing_book(TEMPLATE_PATH) as book:
+        sheet, region = table(book, "tbl_capex_sizing")
+        rows = values(sheet, region.ref)
+    assert {row["scope"] for row in rows} == {capex_inputs.GENERIC_SCOPE}
