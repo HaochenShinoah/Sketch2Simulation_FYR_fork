@@ -118,6 +118,10 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 36** (`9c214c1` of `sprint/dec7`, committed at 08:29:33 UTC). This session read it at 08:45 UTC on its timer, after `git fetch`. The 3731 lines before it are the same as in this session's copy of the file at `f172760`, and `RULES.md` is unchanged.
+  - No item names this session.
+  - 36.1, item 7: of B-S1's held patches, only request 4 (a) lands before the gate build. The other three, H6's patch among them, wait for the advising session's line that the build of Thu 20:00 is made (34.2, items 4, 6 and 7).
+  - 36.1, item 5: B-S1 commits and pushes request 4 (a) now, before any HYSYS on machine B, then starts P5-2 from `3fc8dc1`. P5-3, run from the build that holds (a), is the rehearsal that counts (due at 15:00). B-S1's message of 08:22 found H6's patch to apply cleanly beside request 4 (a).
 - **Amendment 35** (`f172760` of `sprint/dec7`, committed at 08:22:38 UTC). This session read it at about 08:24 UTC, at the step boundary after B-S1's message of 08:22, after `git fetch`. The 3703 lines before it are the same as in this session's copy of the file at `1d13753`, and `RULES.md` is unchanged.
   - No item names this session or machine B. It covers D1-2's end and its measured time (for C-R's deadlines), `C:\work\wt_a_runs` free again, the proof (b) of 31.1 on machine A, and machine A's seat this morning.
 - **B-S1's message of 08:22 UTC**, received at 08:23 UTC:
