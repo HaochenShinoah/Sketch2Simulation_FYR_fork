@@ -789,7 +789,7 @@ def test_the_stop_of_a_unit_on_the_way_reads_as_24_2_item_4_says(tmp_path):
 
 def test_the_gates_have_fork_records(tmp_path):
     live(tmp_path)
-    assert len(RECORDS) >= 2
+    assert len(RECORDS) >= 3
 
 
 @pytest.mark.parametrize("name", RECORDS)
