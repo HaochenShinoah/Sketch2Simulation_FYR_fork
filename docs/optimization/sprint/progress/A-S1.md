@@ -951,9 +951,11 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 - THE WORD OF 19:01 (amendment 48; "Decisions received"): the gate build is b8e6c0f, and the smoke of P14 runs at it.
 - NOW: wait. A-S3 moved machine A's run worktree to b8e6c0f at 19:06:47 to 19:07:03 (its note at 825d428; A-S1 does not move it). The seat goes first to R-S1's stage d0, then to A-S3's crash smoke.
-- SINCE ABOUT 19:07 (the advising session's message after the word; "Decisions received"): A-S2's line for the run's summary (`energy_bound`), ruled for the build of Fri 12:00. Item (5) below. During the dry run, A-S2 runs four test files.
+- SINCE ABOUT 19:07 (the advising session's message after the word; "Decisions received"): A-S2's line for the run's summary (`energy_bound`), ruled for the build of Fri 12:00. Item (5) below.
+- SINCE ABOUT 19:13 (the advising session's change of order; "Decisions received"): the dry run starts only on the advising session's line, not on A-S3's note alone. A-S2's four test files run first, between A-S3's end line and that line, and the dry run does not overlap them: the launcher's dry run writes A-S1's marker for a moment.
+- R-S1's rerun of NG1 (b) from b8e6c0f passed at 19:10 (its note at 3e62d0c). A-S3's crash smoke is next.
 - NEXT, in this order:
-  - (1) When A-S3's crash smoke has ended and its note says so (A-S3 also sends one line): the dry run, `A-S1_smoke_dry.ps1 -Build b8e6c0f` (notes folder). It checks the marker, the four checks of 32.3, item 2, and the F2 sources itself, then asks A1 live once, with no HYSYS.
+  - (1) On the advising session's line that the dry run may start (at most five minutes after A-S3's end line): the dry run, `A-S1_smoke_dry.ps1 -Build b8e6c0f` (notes folder). It checks the marker, the four checks of 32.3, item 2, and the F2 sources itself, then asks A1 live once, with no HYSYS. Then one line to the advising session.
   - (2) Read A1's source and n (`A-S1_p14_rows.py`, with the worktree's code). Then write n, the profile 14n + 16 and 2n + 2, the deadline (1180 at n = 9, else three times the upper end), the expected end and the bound into section "P14 test (2)". Then one line to the advising session.
   - (3) The smoke only on the advising session's word, after both reruns and not before 19:30: `A-S1_smoke_start.ps1 -Build b8e6c0f -StartNow` (with another n: its budget, backbone calls and deadline). Never stop it by hand.
   - (4) After the line that the build of Thu 20:00 is made: cherry-pick the 16 commits and push by 22:05 (block of about 18:00, item (3)). A marker standing then does not stop the push: no pytest is needed for it.
@@ -1346,6 +1348,19 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's change of tonight's order (read at about 19:13 by the clock; it replaces item 4 of its message of about 19:07, the entry below).**
+- A-S1's dry run starts only on the advising session's line, not on A-S3's note alone.
+- Why: A-S2 runs four test files (about two minutes, by Haochen's permission) as soon as A-S3's crash-smoke marker goes. A-S2's guard ends its pytest the moment any marker appears in the notes folder, and a dry run may write a marker for a moment. So the two do not overlap.
+- The order now:
+  - A-S3's crash smoke ends (by 19:41 at the latest); A-S3's note and its line to A-S1 and to the advising session say so.
+  - Then A-S2's four test files.
+  - Then the advising session's line to A-S1 that the dry run may start, at most five minutes after A-S3's end line, with or without A-S2's result.
+  - Then A-S1's dry run, and A-S1's line to the advising session.
+  - Then the advising session's word for the smoke.
+- A dry run that writes no marker and checks for none could run beside A-S2's files. A-S1's does both, so it waits for the line.
+  - The launcher's dry run writes A-S1's marker and removes it at once (`run_search.py` at b8e6c0f, lines 2031 to 2035).
+  - A-S1's script also stops when a marker stands.
 
 **The advising session's message after the word of 19:01 (amendment 49, not yet pushed at 19:09; read at about 19:07 by the clock).**
 - Amendment 49 corrects 48.4, item 3: set (A)'s numbers stood in this note since 17:49 (c3122f7), as A-S1's line said. Nothing changes.
