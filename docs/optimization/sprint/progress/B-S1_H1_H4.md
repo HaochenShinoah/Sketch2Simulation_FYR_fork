@@ -43,7 +43,7 @@ Answered earlier: B-S1 answered H5's four points yes (row H5 lists them). H4's t
 - From 6fb0890, the records name `<Member>.SetValue` and `ComponentMolarFraction.SetValues`, access `call`. The registry verifies these.
 - The test `test_the_real_seed_under_the_callers_hold_writes_through_verified_members` shows this on an integrated tree. It passes with 0172814 and fails with a411009.
 
-## State (04:50 UTC, Thu 3 Dec)
+## State (04:59 UTC, Thu 3 Dec)
 
 - H1: done (row H1, `77a371f`).
 - H4: done (row H4, `b66c31b`). Both of its questions are answered (B-S1's `aaba2ea`; section "Questions for B-S1").
@@ -53,8 +53,12 @@ Answered earlier: B-S1 answered H5's four points yes (row H5 lists them). H4's t
 - H10 (amendment 22, 22.4, item 5, and 22.8, items 4 and 9; `B-S1.md`, section H10, at `cbd074b`): started at about 00:01 UTC on B-S1's message, after `RULES.md`, section 4, named its file at `4521c93` of `sprint/dec7`. Its file: `tests/optim/test_spec_loop_r38_end_reserve.py` (new). Part 1, the stand-in test of `END_RESERVE_S`: done (row H10, `39dc29d`). It passes since B-S1's `85f285d` (`END_RESERVE_S` 480 s, `EXPORT_MEASURED_S` 0.311 s; pushed 00:18:07 UTC). Part 2, R38 (wanted by Fri 4 Dec, 10:00): cases (a) and (b) in `2bdc7ae`; case (c) in `a9aed50`, after B-S1 chose option (A) and made it in `41fb06a` (row H10b). Case (c) failed on the code before `41fb06a` and passes on it. It fails with the ends check (`reflux_fold.py:413`) taken out of an in-memory copy of it. H10 is done (B-S1's message of 00:36 UTC).
 - Item 8 of amendment 24, 24.2 (B-S1's word of 3 Dec, about 03:00 UTC): done in this commit (row 24.2-8). A mixer with one inlet and one outlet passes on the way of a folded return: `reflux_fold.py`, with the rule's version 2, and four stand-in tests in `tests/optim/test_spec_loop_reflux_fold.py`. Fact 3 is answered in section "Fact 3". The stop of test (ii): 26.7 rules way (a), and the test stays as written (section "Decisions received").
 - Item 7 of amendment 26, 26.8 (B-S1's message of about 04:00 UTC): the command `python -m sketch2sim.optim.spec_loop.answers check PATH`, due Fri 4 Dec, 08:00. B-S1 applies it itself, as the file's owner (its message of 04:27 UTC), so this session edits neither file.
-  - The patch went to B-S1 by message at 04:32 UTC: `answers_check_26.8-7.patch`, SHA-256 `e5e9b77d8efd27d8a1c2e832aa4b650f5c462e195a4ef2a9e601f9e90e6a7583`. It is in a folder of this session's scratchpad, outside the repository, beside `EVIDENCE.txt` and `mutants.txt`; the message gives the path.
-  - Its base is `7d7cfd6`, where `git apply --check` is clean. `answers.py` goes from blob `e55c015` (unchanged since `d8f044f`) to `f7cfd82`; the new test file `tests/optim/test_spec_loop_answers_check.py` is blob `ef292ab` (14 test functions, 39 cases).
+  - The patch: `answers_check_26.8-7.patch`, SHA-256 `e5e9b77d8efd27d8a1c2e832aa4b650f5c462e195a4ef2a9e601f9e90e6a7583` (17433 bytes). It is in this session's scratchpad, outside the repository, beside `EVIDENCE.txt` and `mutants.txt`. The folder's full path:
+
+    `C:\Users\Administrator\AppData\Local\Temp\claude\7d5047c0f11f28ee\9be3a07f-1849-4ba4-aee2-b3d6e4f13f76\scratchpad\patch_26.8-7`
+
+    The message of 04:32 UTC that gave this path did not reach B-S1 (B-S1's message of 05:00 UTC), so the path is written here. At 04:59 UTC the three files were in that folder, and the patch's SHA-256 was the one above.
+  - Its base is `7d7cfd6`, where `git apply --check` is clean; it is clean at `724f04f` too (04:59 UTC), where `answers.py` is still blob `e55c015`. `answers.py` goes from blob `e55c015` (unchanged since `d8f044f`) to `f7cfd82`; the new test file `tests/optim/test_spec_loop_answers_check.py` is blob `ef292ab` (14 test functions, 39 cases).
   - Evidence, in a fresh export of `7d7cfd6`'s files with no marker standing: on the loader as it stands, 37 of the 39 tests failed, and the 2 that check what does not change passed (04:29:28 to 04:29:34 UTC). With the command all 39 passed (04:29:34 to 04:29:37). Each of 11 mutants of the command failed at least one test (04:29:38 to 04:30:19). Ruff is clean, and P-S1's token list has no hit in the 417 added lines. An earlier draft of 37 tests had given 35 failed, 2 passed at 04:17:38.
   - Not run by this session: the selection, which needs the change in this folder.
 - Amendments 21, 21A, 21B, 22, 23, 24, 25, 26, 27 and 28: read at the head of `sprint/dec7` as each came (`cbbfdaa`, `987666a`, `ea83504`, `5a671df`, `10beff7` (the head that held 24, which `d28e8b4` wrote), `17245ba`, `aa07184` (the head that held 26, which `daa0637` wrote), `d066f1d`, then `7e3878b`).
@@ -216,6 +220,9 @@ A mixer with a second inlet on the way is therefore no way at all. On the stand-
   - 28.3: B-S2's answer on a stage count given as "not given": it is the basis agent's own choice. Item 3 is B-S1's (the docstring of `d0_driver.py`). Item 4 rules that stage `basis` stops with D0's `two_column_feeds` before its paid call, the stop that 26.7 kept for test (ii) of row 24.2-8. No line of it names this session or `reflux_fold.py`.
   - 28.4 and 28.5: A-S2's answers, and the wording of entry 8 of `ACCEPTANCE.md`.
   - 28.6: night build 5 at about 05:30; the pages changed; Haochen's list.
+- **B-S1's message of 3 Dec, 05:00 UTC**: received. This session's message of 04:32 UTC, with the path of `answers_check_26.8-7.patch`, did not reach B-S1. Asked: write the folder's full path in this note's section "State", as the third session did in `B-S1_H3.md`, and commit and push it. Done in this commit.
+  - B-S1 then reads the path after `git fetch` and checks the SHA-256. It runs the new tests failing first on `7d7cfd6`'s `answers.py`, applies the patch, runs the selection, and commits it under its own name, naming this session's evidence.
+  - Until then B-S1 applies the third session's patch (H11, `d0_driver.py`) and wires stage loop's call. Nothing else is asked of this session, and it edits neither file.
 
 ## Budgets and caps (amendment 21, 21.3, point 1)
 
