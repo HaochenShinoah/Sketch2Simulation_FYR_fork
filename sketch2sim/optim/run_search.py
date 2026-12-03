@@ -123,7 +123,9 @@ BACKBONE_RUNS_KEY = "backbone_runs"
 """The key of ``search.json`` that the launcher writes when an engine search returns (the
 advising session's ruling of 3 Dec 2026, 02:51): each backbone run's report as the engine gives
 it, with ``n`` and ``model_steps`` (``backbone_runs``). Additive: an empty list where no backbone
-run ran, and no reader requires it, as the records written before it lack it (F1-1, F1-2, D1-2)."""
+run ran, and no reader requires it, as the records written before it lack it (F1-1, F1-2, D1-2).
+Written only where the engine entered the search; the same command on a stopped search keeps
+the stored list."""
 PIN_BEFORE_OPT_IN = (
     "holds no {key}: it was written before the launcher pinned the opt-in, so an engine search "
     "in it is resumed only by the build that started it (run_manifest.json names its commit); "
@@ -2331,9 +2333,16 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     state["stop_rule"] = result.stop_rule
                     # each backbone run's report with n and model_steps, into search.json (the
                     # ruling of 3 Dec, 02:51) and for the use beside limits (R41); written
-                    # before F1 and F2, whose records read search.json after it
-                    state["backbone_runs"] = backbone_runs(getattr(result, "events", None))
-                    SearchRecord(search_dir).set(BACKBONE_RUNS_KEY, state["backbone_runs"])
+                    # before F1 and F2, whose records read search.json after it. A search that
+                    # has stopped is not entered again (the same command for F1, F2 or A3):
+                    # the engine returns no event, so the stored runs stay as written (A-S1's
+                    # review of 3 Dec, point 1)
+                    if getattr(result, "entered", True):
+                        state["backbone_runs"] = backbone_runs(getattr(result, "events", None))
+                        SearchRecord(search_dir).set(BACKBONE_RUNS_KEY, state["backbone_runs"])
+                    else:
+                        stored = _search_record(search_dir).get(BACKBONE_RUNS_KEY)
+                        state["backbone_runs"] = list(stored) if isinstance(stored, list) else []
                 else:
                     state["stop_rule"] = monitor.guarded_search(
                         guard,
