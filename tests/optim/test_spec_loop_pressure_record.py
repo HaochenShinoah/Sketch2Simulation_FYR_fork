@@ -123,6 +123,22 @@ def test_a_top_product_outside_the_exports_reads_is_read_here():
     assert out["distillate"] == _entry("D", 141.0)
 
 
+def test_a_top_product_the_case_does_not_hold_is_null_with_why():
+    """Its lookup fails: the record says so, reads the other top product, and does not
+    stop the export (C-R's review of edd73ed: the record is new code that reads HYSYS)."""
+    out = _record(
+        _lookup(150.0, {"V": 139.0}),
+        top_products={"distillate": "D", "overhead_vapour": "V"},
+        reads={"F": {"Pressure": 300.0}},
+    )
+    assert out["distillate"] == {
+        **_entry("D", None),
+        "why": "KeyError: ('stream', 'D')",
+    }
+    assert out["overhead_vapour"] == _entry("V", 139.0)
+    assert out["top_stage"]["value"] == 150.0
+
+
 def test_the_registrys_word_goes_with_each_read():
     out = _record(
         _lookup(150.0),
