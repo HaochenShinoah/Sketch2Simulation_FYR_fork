@@ -1,5 +1,23 @@
 # R-S1 progress: the general steps (reaction step, recycle step)
 
+## THE RECYCLE STEP'S BENCH TRY (the advising session's no-marker line of 23:31 UTC, Thu 3 Dec): ALREADY DONE, SO R-S1 NEEDS NO HYSYS TONIGHT (written 23:34 UTC)
+
+The advising session put R-S1 first in machine A's HYSYS order for "the bench try of the recycle step" (`TIMELINE.md`, Friday before 12:00: probe 24, mode `seed`, then mode `close`, on a passed P7 case). That try has run, and row P9 of `PARTS.md` already stands at the ceiling of a bench try, `passed alone on cs4 (bench input)`.
+- **What ran:**
+  - Wed 2 Dec: P9-1 (probe 24 itself, 09:39:05 to 09:39:40, converged), then probes 25 to 30c.
+  - Wed 2 Dec, 16:16 to 16:18: P31-1, the whole long order of `STRUCTURE.md` 6.1 through the steps' public functions, from P3-3's D0 case. The reaction step runs first, then both modes of the recycle step on the case it left.
+  - Thu 3 Dec, 09:35:13 to 09:36:57: its repeat from the build `11c0149`, P31-2. Exit 0, and every leaf equal to P31-1's outside the times. The advising session read it from the files at about 09:41 (amendment 40), and row P9 cites it.
+- **A run from tonight's build would repeat P31-2 byte for byte:**
+  - `recycle_step.py` (SHA-256 `a767dc53...`, the hash that P31-2's record names), `reaction_step.py`, `step_defaults.csv` and the drivers of probes 24 and 31 are the same blobs at `11c0149`, `0e9d433` and `1552ec5`. `11c0149` is an ancestor of `1552ec5`.
+  - The reactions file (`a48658bd...`) and the bench manifest (`90383d70...`) are the same at `1552ec5`.
+  - So it would add nothing to row P9. **R-S1 gives up its place in the order:** the seat can go to the next user, the full agents-on bench search (on Haochen's word).
+- **If the advising session still wants a repeat, it is ready about 15 minutes after its answer.** It starts only on that answer:
+  - **Commit:** `1552ec5`. `C:\work\wt_r-s1_runs` is switched from `b8e6c0f` only when no run is in it, clean before and after.
+  - **Folder:** `runs\cs4_r-s1_p31_<stamp>` (P31-3), with probe 31 (frozen) run from `C:\work\wt_r-s1_runs`.
+  - **Case:** P3-3's D0 case, `runs\cs4_r-s1_d0_20261202T081552Z` (SRK). It is read and copied only, as P31-1 and P31-2 did, and the hold of 53.4, item 4, ended with 55, item 4. P31-2's other inputs stay: the manifest, the reactions file and the two reference records.
+  - **Expected time:** about 2 minutes of HYSYS (P31-2 took 1 min 44 s, P31-1 2 min 35 s), with a deadline of 15 minutes. About 10 minutes of the seat with the checks before and after.
+  - **Marker:** `logs\notes_A\HYSYS_IN_USE_R-S1.md`, which the driver writes exclusively (`--marker`). It refuses while any other marker stands, and it removes its marker at the end.
+
 ## GATE NG2 (a), READ EARLY (amendment 52, 52.2, item 3): NOTHING KNOWN TO R-S1 SPEAKS AGAINST IT (written 21:47 UTC, Thu 3 Dec)
 
 The advising session reads NG2 (a) early from R-S1's two try folders, against their lists of `f152ad4`. R-S1 was asked to write here anything that speaks against part (a) on these two tries. It knows of nothing. What its records hold:
@@ -12,6 +30,7 @@ The advising session reads NG2 (a) early from R-S1's two try folders, against th
   - `reaction_step.py` (`91e950dd`), `step_defaults.csv` (`e4cd3dc5`) and probe 23c's driver (`08b17dc8`) are the same blobs at both, and no commit in `11c0149..0e9d433` touches them. So the tries ran the step that tonight's build holds.
 - **The input is bench input**, as the gate's files name it: task 5's driver on the D0 cases of P3's bench half (probe 22b). It is not the chain's D0 from the basis agent's block.
 - **The four folders:** R-S1 has not touched or moved the two try folders or the two D0 folders since the tries, and will not until the reading is published (52.2). For this section R-S1 read only this note and git, not the folders.
+- **Gate NG2 is met** (amendment 55, 22:29, read early from the files). The hold of the four folders ended with 55, item 4. They stay where they are, as the record of row P7.
 
 ## REQUEST LINES TO B-S1: R-S1's steps inside a chain run on whole cs4
 
@@ -940,6 +959,11 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's no-marker line of 23:31 UTC, Thu 3 Dec, and amendments 53 to 58** (`4c10ce3` on `sprint/dec7`; the parts that name R-S1 read before 23:34):
+  - (1) No marker has stood on machine A since 23:10:53 (the smoke of P14 ended with exit 0). pytest is free on machine A until a new marker stands; look for a marker before each pytest start. The advising session's full suite runs in `C:\work\wt_int_gen` at `1552ec5` (about an hour). R-S1 owes no pytest.
+  - (2) HYSYS on machine A: nobody starts it before the advising session's line that names the user. R-S1 is first, for the bench try of the recycle step. When ready, write at the top of this note the commit, the folder, the case, the expected time and the marker, send one line, and start only on the answer; if not ready tonight, say by when. Done: the section at the top (23:34). The try is done already (rows P31-1 and P31-2, row P9), so R-S1 gives up its place. A repeat from `1552ec5` is offered, ready about 15 minutes after the answer.
+  - (3) 53.4, item 4: R-S1 leaves the two try folders and their two D0 folders as they are until NG2's reading is published. 55, item 4: the reading is published (gate NG2 met, 22:29), so the hold ends; the folders stay where they are as row P7's record.
+  - (4) 53: the build `1552ec5` (Thu 21:49) merged `sprint/r-s1-steps` at `ff2e101` (notes only). Amendments 56 to 58 name no task of R-S1.
 - **The advising session's message after amendment 52** (`6e5fbd1` on `sprint/dec7`, pushed 21:42; read at 21:45):
   - (1) 52.2: work may be brought forward where it is ready, and a gate may be read before its time when its files are complete. The advising session reads NG2 early.
     - For part (a) it reads R-S1's two try folders against their lists of `f152ad4`, and two reader agents have read them too.
