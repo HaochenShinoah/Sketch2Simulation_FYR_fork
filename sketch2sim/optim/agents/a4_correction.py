@@ -1211,9 +1211,9 @@ def stored_state(
     """The state A4 is shown for a trigger of a stored ledger: as the observer builds it,
     with no restart and no earlier decision (nothing was decided in that run), on the
     menu of a run's default tier 1 (``A4State.tier``). ``max_restarts_without_solve`` is
-    the run's limit of restarts in a row (the launcher's ``--restart-limit`` of that run;
-    the session's default 3 when it is not given), so that the prompt names the limit of
-    the run it stands for (review of the restart proposal, a point left for its owners;
+    the run's limit of restarts in a row (the limit the run's session was made with; the
+    session's default 3 when it is not given), so that the prompt names the limit of the
+    run it stands for (review of the restart proposal, a point left for its owners;
     Haochen's yes, amendment 22)."""
     from sketch2sim.optim import monitor
     from sketch2sim.optim.hysys import MAX_RESTARTS_WITHOUT_SOLVE
@@ -1258,10 +1258,11 @@ def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
     from sketch2sim.optim.hysys import MAX_RESTARTS_WITHOUT_SOLVE
 
     folder, run = Path(args.live_check), Path(args.run_folder)
-    # the run's limit of restarts in a row that A4 is shown (main checks the option)
-    limit = getattr(args, "restart_limit", None)
-    if limit is None:
-        limit = MAX_RESTARTS_WITHOUT_SOLVE
+    # the run's limit of restarts in a row that A4 is shown (main checks the option); its
+    # own name, since the harness path below reads the client's time limit into ``limit``
+    restart_limit = getattr(args, "restart_limit", None)
+    if restart_limit is None:
+        restart_limit = MAX_RESTARTS_WITHOUT_SOLVE
     try:
         from sketch2sim.optim.variables import load_variables
 
@@ -1297,7 +1298,7 @@ def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
         "search_folder": str(folder),
         "run_folder": str(run),
         "windows": [{"kind": t.kind, "rows": len(t.eval_ids)} for t in windows],
-        "restart_limit": limit,
+        "restart_limit": restart_limit,
         "calls_at_most": len(windows),
         "working_folder": str(Path.cwd()),
         "key_file_in_working_folder": (Path.cwd() / ".env").is_file(),
@@ -1354,7 +1355,11 @@ def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
         made = decide(
             trigger,
             stored_state(
-                trigger, rows, variables, budget, max_restarts_without_solve=limit
+                trigger,
+                rows,
+                variables,
+                budget,
+                max_restarts_without_solve=restart_limit,
             ),
         )
         reports.append(
@@ -1373,6 +1378,7 @@ def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
         {
             "check": AGENT,
             "run_folder": str(run),
+            "restart_limit": restart_limit,
             "calls": len(reports),
             "windows": reports,
         }
@@ -1437,9 +1443,8 @@ def main(
         "--restart-limit",
         type=int,
         metavar="N",
-        help="with --live-check: the run's limit of restarts in a row that A4 is shown "
-        "(the launcher's --restart-limit of that run; the session's default 3 when not "
-        "given)",
+        help="with --live-check: the limit of restarts in a row that A4 is shown, the "
+        "one the run's session was made with (the session's default 3 when not given)",
     )
     args = parser.parse_args(argv)
     if args.restart_limit is not None:

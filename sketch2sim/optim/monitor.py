@@ -596,9 +596,9 @@ RESTART_LIMIT_DEFAULT = "default: the session names no limit"
 
 def session_restart_limit(session: Any) -> tuple[int, str]:
     """The limit of restarts in a row that A4 is shown, and where it came from: the
-    session's own ``max_restarts_without_solve`` (``hysys/session.py``; the launcher sets
-    it from its flag ``--restart-limit``), or the session's default (3) when the session
-    names none (an older session, a stand-in). The default keeps A4's menu stricter, never
+    session's own ``max_restarts_without_solve`` (a keyword of ``hysys/session.py``, set by
+    whoever makes the session), or the session's default (3) when the session names none
+    (an older session, a stand-in). The default keeps A4's menu stricter, never
     looser, and ``a4_summary.json`` names the source (review of the restart proposal, a
     point left for its owners; Haochen's yes, amendment 22, point 1)."""
     limit = getattr(session, "max_restarts_without_solve", None)
