@@ -2092,22 +2092,31 @@ def test_on_a_record_with_no_read_terms_the_claim_has_none(chain):
 def test_the_exported_claim_passes_the_checkers_rules_a_to_c_when_the_tree_has_it(
     chain,
 ):
-    """25.1, item 9 (ii): the seam with A-S1's checker. The claim that the real export
-    writes passes rules (a) to (c) of R6 (the main flowsheet's energy streams, the names
-    beyond them, the extra reads) on the same D0 record, when the tree has the checker
-    with rule (c) (A-S1's f7d54e2; not on this branch: the test runs in the builds)."""
-    acceptance = pytest.importorskip("sketch2sim.optim.acceptance")
-    if not hasattr(acceptance, "d0_reads"):
-        pytest.skip("the tree's checker has no rule (c) of R6 (A-S1's f7d54e2)")
+    """25.1, item 9 (ii), on A-S1's seam (amendment 26, 26.2, item 2; A-S1's note at
+    e31e5a8): the claim that the real export writes, parsed by ``acceptance.check_claim``
+    against the places of the same run folder (its D0 record, the fork record's unit view,
+    the answers file), gives no problem line: rules (a) to (c) of R6 (the main
+    flowsheet's energy streams, the names beyond them, the extra reads) with the columns,
+    Recycles, feeds, products, component order and pin. Runs where the tree has the
+    checker with its seam (A-S1's f7d54e2 and after; not on this branch: the test runs in
+    the builds)."""
+    ac = pytest.importorskip("sketch2sim.optim.acceptance")
+    if not hasattr(ac, "check_claim") or not hasattr(ac, "d0_reads"):
+        pytest.skip("the tree's checker has no seam check_claim with rule (c) of R6")
     record = _record_with(chain, READ_TERMS)
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
     assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
-    claim = GateInputs.model_validate(_exported_claim(chain))
-    places = acceptance.places_from(record, {}, {})
-    assert len(places.reads) == len(EXPECTED_READS)
-    problems = acceptance.claim_problems(claim, places)
-    rules_a_to_c = ("energy streams", "extra reads")
-    assert [p for p in problems if p.startswith(rules_a_to_c)] == []
+    export = next((chain.folder / "loop").glob("*/loop_result.json")).parent / "export"
+    unit_view = json.loads(
+        (chain.folder / "fork" / "logs" / "step7_unit_view.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    answers = json.loads((ORACLE2 / "answers.json").read_text(encoding="utf-8"))
+    places = ac.places_from(record, unit_view, answers)
+    assert len(places.reads) == len(EXPECTED_READS)  # rule (c) has terms to hold
+    _, problems = ac.check_claim(export / "gate_inputs.json", places)
+    assert problems == []
 
 
 # -- R-S1's step modules by their names written out (P-S1's request; amendment 25, 25.3) --
