@@ -2793,3 +2793,24 @@ def test_a_resumed_e1_and_its_checks_take_the_base_value_from_the_stored_base_ro
         assert row["gate"]["energy_bound"]["base_eval_id"] == base["eval_id"]
         assert row["gate"]["energy_bound"]["base_energy_GJ_t"] == 2.0
     assert eps["gate"]["status"] == "ok" and eps["metrics"]["energy_GJ_t"] == 190.0
+
+
+def test_the_bound_raises_e1s_own_version_so_a_chain_search_gets_a_new_id(monkeypatch):
+    """47.2, item 7, with Haochen's word on the pins (3 Dec 2026, about 18:29): the bound
+    can change a row, so E1's own ``EVALUATION_CODE_VERSION`` rises from "3" to "4". A
+    workbook that no registered costing labels, as a chain search's, takes it, and its
+    search id moves: a search begun on a build without the bound is not resumed on a build
+    with it."""
+    from sketch2sim.optim import evaluator as ev
+
+    from . import test_evaluator as plant
+
+    data, workbook = plant.cs4_json(), plant.settings()
+    assert ev.EVALUATION_CODE_VERSION == "4"
+    assert ev._evaluation_code_version(workbook) == "4"
+    now = ev.search_identity(plant.SHA, data, workbook)
+    assert now.evaluation_code_version == "4"
+    monkeypatch.setattr(ev, "EVALUATION_CODE_VERSION", "3")
+    before = ev.search_identity(plant.SHA, data, workbook)
+    assert before.evaluation_code_version == "3"
+    assert before.search_id != now.search_id
