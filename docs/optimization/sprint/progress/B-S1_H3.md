@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (04:08 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (04:21 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 ## Request to the advising session (04:08 UTC, Thu 3 Dec)
 
@@ -23,7 +23,7 @@ Nothing for Haochen alone to decide from this session (04:08 UTC, Thu 3 Dec). On
      - the new test file `tests/optim/test_spec_loop_drawing_stops.py`;
      - B-S1's three test files, where an assertion of an old question text must change (none does at `26db189`).
    - Or say that B-S1 applies this session's patch as the files' owner. B-S1 has the same question (this session's message of about 04:06 UTC).
-   - Meanwhile this session writes the change and its tests in a scratch export: the next step, which does not depend on the answer (section "State").
+   - The change and its tests are ready in a scratch export (section "State"). The patch and its evidence are in the shared notes folder of B-S1's sessions, outside the repository, in `H11_drawing_stops`. If B-S1 applies it, this request lapses.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -270,17 +270,23 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (04:08 UTC, Thu 3 Dec)
+## State (04:21 UTC, Thu 3 Dec)
 
-- The task of 26.6, items 4 to 6, and 26.7, item 7 (B-S1's message of 03:59 UTC; section "Decisions received"): **held** at its first edit of B-S1's files, on the request at the top of this note. No file of B-S1's is edited.
-  - Next action: write the change in a scratch export of the branch's head, which does not depend on the answer:
-    - in `d0_driver.py`, the stop `DrawnRecycle` (`drawn_recycle`) with one question per unit of type `recycle`;
-    - the helper `stop_on_fork_build(build)`, which raises `fork_skipped`, then `drawn_recycle`, and which `d0_arguments` calls where it raises `fork_skipped` today;
-    - the two question texts;
-    - the new test file `tests/optim/test_spec_loop_drawing_stops.py`.
-  - In that export: each test fails first, at its own assertion, then passes with the change; then the selection, ruff and P-S1's token check.
-  - Then: commit here once `RULES.md` names the files, or hand the patch to B-S1, as B-S1 answers.
-  - B-S1 has the helper's name and signature (this session's message of about 04:06 UTC), for stage loop's call in `stage.py`.
+- The task of 26.6, items 4 to 6, and 26.7, item 7 (B-S1's message of 03:59 UTC; section "Decisions received"): **ready, not committed**. No file of B-S1's is edited in this folder: `RULES.md`, section 4, still names none of them for a helper (the request at the top of this note).
+  - The change, in a clean export of `2122439`. `d0_driver.py` is the same at `77702a8`, the branch's head at 04:20 UTC.
+    - `d0_driver.py`: the stop `DrawnRecycle`, code `drawn_recycle`, with one question per unit of type `recycle` in the build's order. Its id is `q_drawn_recycle_<unit>`. It names the block and its two streams and says "draw the two streams as one, without the block", then a new fork run.
+    - The helper `stop_on_fork_build(build: ForkBuild) -> None`. It raises `fork_skipped`, then `drawn_recycle`. `d0_arguments` calls it on the folded build, where it raised `fork_skipped` before.
+    - The two question texts, as 26.6, item 6, and 26.7, item 7, word them.
+    - The new test file `tests/optim/test_spec_loop_drawing_stops.py`: 9 tests, 13 cases. It edits no existing test: no test asserts either old question text.
+  - The evidence, in that export, with no marker before or after each run:
+    - On `2122439`'s `d0_driver.py`, 13 failed and 0 errored, each at its own assertion (04:17 UTC). The tests' controls passed.
+    - With the change, the five stop test files and the command's gave 246 passed and 4 xfailed (04:17:11 to 04:17:43 UTC). The 4 xfails are older, in `test_spec_loop_reflux_fold.py`.
+    - The selection (`-k "spec_loop or hysys_com_facts or fake_hysys or crop_oracle2 or compare_oracle2"`) with the change gave 971 passed, 18 skipped, 4 xfailed and 0 failed, all in `tests/optim` (04:18:01 to 04:21:14 UTC).
+    - ruff 0.17.4: `check` and `format --check` are clean on both files.
+    - P-S1's token list, 107 tokens, the same blob at `08bef00` and at `6d54ef9` of `sprint/p-s1-paper-tools`, finds no hit in the 115 added lines of `d0_driver.py` or in the new file.
+  - Handed to B-S1 at 04:21 UTC: the patch (`git apply --check` passes on this folder's tree), its junit files and a note, in the shared notes folder of B-S1's sessions, outside the repository, in `H11_drawing_stops`.
+  - Next action: B-S1 applies the patch as the owner, or this session commits it here once `RULES.md` names the files, as B-S1 answers.
+  - B-S1 has the helper's name and signature (this session's message of about 04:06 UTC), for stage loop's call in `stage.py`. `stage.fork_record` reads through `d0_driver.fork_fold`, so stage loop can pass the same folded build that stage d0 checks.
 - H9 (R35's stand-in tests and R39; amendment 22, 22.8, item 4): done (row H9 below) at `21649cc`, on B-S1's message of 00:01 UTC and the advising session's ruling on R39 (section "Decisions received"). Its 11 cases failed until B-S1's code for R35 and R39 came in, each at its own assertion after its controls, the order B-S1 asked for. **Closed** by B-S1's message of 00:59 UTC: B-S1's code is `4487001`, and the 11 cases pass on it (B-S1's word; this session ran no test after it). The file is B-S1's from that message on (16B.7).
   - The evidence comes from clean exports of `ee558be`, the head when the tests were written. Its code is that of `cbd074b`, where B-S1 wrote the interface: `ee558be` and the two commits before it changed only notes and the other helper's `test_spec_loop_r38_end_reserve.py`. B-S1's `85f285d` (`END_RESERVE_S` 480 s and the switch back) came in while the tests ran. On a clean export of `a127093`, the file fails at the same lines and passes with the same minimal implementation. The head at the commit is `2bdc7ae`, the other helper's part 2 of H10, which changed only `test_spec_loop_r38_end_reserve.py` and that session's note after `a127093`. The last runs were in this folder on `2bdc7ae` (row H9).
   - For B-S1's code: with that minimal implementation, 18 tests of the selection fail that pass today, all from R39 on a branch without the harness. 17 tests of `test_spec_loop_stage.py` run stage `loop` with the agents on (the chain's stand-in `run_agent`) and no try length in the deps. Each run ends at the error exit, and its log's `stage_error` names `HarnessMissing`. The 18th, `test_spec_loop_command.py::test_agents_on_takes_b_s2s_harness_with_a_context_in_the_run_folder`, puts a stand-in harness without `pin_entry_for` in `sys.modules`, and an `agent_seam` that reads the pin raises `AttributeError` there. These are B-S1's files to settle. The ruling's `importorskip` is for a test that needs the real pin; a test with stand-ins can give a try length in the deps instead. R35 alone changes no test of the selection: with only its part of that implementation, the selection's only failures are this file's six cases of R39. B-S1 settled the 18 in B-S1's own files (`4487001`; section "Decisions received").
