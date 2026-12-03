@@ -33,7 +33,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-__all__ = ["Table", "main", "parse_tables", "render"]
+__all__ = ["Table", "main", "main_checkout", "parse_tables", "render", "split_cells"]
 
 PARTS = "docs/optimization/sprint/PARTS.md"
 EVIDENCE_COLUMNS = ("evidence", "commit", "run folder")
@@ -269,6 +269,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(title + "\n" + text, encoding="utf-8")
     return 0 if ok else 1
+
+
+split_cells = _cells
+"""One table line's cells (an escaped pipe kept); public for the paper tables."""
+main_checkout = _main_checkout
+"""The main checkout of a worktree; public for the paper tables."""
 
 
 if __name__ == "__main__":

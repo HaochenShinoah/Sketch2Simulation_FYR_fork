@@ -677,6 +677,35 @@ def _agent_rows(
     return rows, records, tries
 
 
+CHAIN_AGENTS = ("basis", "reader", "builder", "reviewer")
+"""The chain's agents (STRUCTURE.md section 5); A1 to A4 are the search's."""
+
+
+def chain_and_search_agents(folder: str | Path) -> list[dict[str, Any]]:
+    """The agent table of a chain run folder beside its search (task 6): the rows of the chain
+    folder's own ``agents/`` with ``side`` "chain", then those of each search run folder under
+    ``search/<run_id>/`` (or of ``folder`` itself when it is a search run folder) with ``side``
+    "search" and its ``search_run``. A folder with neither gives no row."""
+    root = Path(folder)
+    notes: list[str] = []
+
+    def tagged(side: str, search_run: str | None, found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        out = []
+        for row in found:
+            chain_agent = str(row.get("agent")).lower() in CHAIN_AGENTS
+            note = None if chain_agent == (side == "chain") else f"agent {row.get('agent')} found on the {side} side"
+            out.append({"side": side, "search_run": search_run, **row, "note": note})
+        return out
+
+    if (root / RUN_MANIFEST).is_file():  # a launcher's run folder: its agents are the search's
+        return tagged("search", root.name, _agent_rows(root, notes)[0])
+    rows = tagged("chain", None, _agent_rows(root, notes)[0])
+    holder = root / SEARCH_DIR
+    for search in sorted(d for d in holder.iterdir() if d.is_dir()) if holder.is_dir() else []:
+        rows += tagged("search", search.name, _agent_rows(search, notes)[0])
+    return rows
+
+
 def _usage_total(usage: Any) -> int:
     usage = _mapping(usage)
     total = usage.get("total_tokens")
