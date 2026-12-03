@@ -726,10 +726,12 @@ def _steam(
 
 
 HP_STEAM_LATENT_SOURCE = (
-    "a DEFAULT kept unchanged; the NIST Chemistry WebBook steam table gives 1698.0 kJ/kg "
-    "at 42.013 bar absolute (enthalpies 2799.8 and 1101.8 kJ/kg, read on 2026-12-02), "
-    "which is proposed for a ruling"
+    "NIST Chemistry WebBook, saturation enthalpy difference at 42.013 bar absolute "
+    "(enthalpies 2799.8 and 1101.8 kJ/kg, read on 2026-12-02)"
 )
+"""The HP steam latent heat's source: the steam table's value, 1698.0 kJ/kg, since
+Haochen's word of 3 Dec 2026, about 00:01 (point 9; review R48); the bench build keeps
+the bench's own value and text (tools/bench/cs4_settings_rows.py)."""
 
 CW_HEAT_CAPACITY_SOURCE = (
     "Cooling-water heat capacity in kJ/(kg K): 4.18, the heat capacity of liquid water "
@@ -770,7 +772,7 @@ UTILITIES = [
         "HP Steam",
         254,
         41,
-        1699.3,
+        1698.0,
         HP_STEAM_LATENT_SOURCE,
     ),
     {
@@ -1121,6 +1123,7 @@ def bench_tables() -> tuple[dict, dict]:
     utilities = [
         {
             **row,
+            "latent_heat_kJ_kg": bench.HP_STEAM_LATENT_HEAT_KJ_KG,
             "source": row["source"].replace(
                 HP_STEAM_LATENT_SOURCE, bench.HP_STEAM_LATENT_SOURCE
             ),

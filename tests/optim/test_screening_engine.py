@@ -1022,6 +1022,10 @@ def test_the_development_outputs_are_the_same_with_the_general_template_and_the_
     out = tmp_path / "general_plus_case.xlsx"
     log = sheet.make(general_template, case, out)
     assert sum(line.startswith("left out tbl_capex_items") for line in log) == 16
+    # The one ruled difference (Haochen, 3 Dec, about 00:01, point 9): the case keeps
+    # its HP steam latent heat, and the log names the ruling.
+    (steam,) = [line for line in log if line.startswith("copied tbl_utilities ('HP Steam',)")]
+    assert "over the general row" in steam and "point 9" in steam
     data = load_settings(out, now=FIXED_NOW).data
     data["sha256"] = settings_sha256(data)
     assert data["capex_inputs"]["items"] == []
@@ -2056,10 +2060,12 @@ def test_no_chain_module_names_or_loads_the_bench_check():
 def test_the_rows_put_to_a_ruling_carry_their_mark_in_the_shipped_template():
     """Review R48 (REVIEW_C at 182f17f) and the advising session's word of 2 Dec, about
     23:58, item 1 (a): the source cells of the two drive efficiencies (``sizing!H17`` and
-    ``H18``) and of the HP steam latent heat (the HP Steam row of ``tbl_utilities``) carry
-    the marks for a ruling that c652aa7 had deleted (without the names of the sprint's
-    parts, which ``test_the_shipped_template_names_no_part_of_the_project`` keeps out);
-    their values stay as shipped until a ruling changes them."""
+    ``H18``) carry the mark for a ruling that c652aa7 had deleted (without the names of the
+    sprint's parts, which ``test_the_shipped_template_names_no_part_of_the_project`` keeps
+    out), and their values stay as shipped (ruled, item 1 (b)). The HP steam latent heat
+    (the HP Steam row of ``tbl_utilities``) is ruled by Haochen's word of 3 Dec, about
+    00:01 (point 9): the value of the steam table that its source cell cites, with no
+    mark left; the bench workbook keeps its own value."""
     from sketch2sim.optim.settings import TEMPLATE_PATH
 
     from .test_capex_settings import cell
@@ -2078,10 +2084,13 @@ def test_the_rows_put_to_a_ruling_carry_their_mark_in_the_shipped_template():
     ]
     for one in drives:
         assert "a rule by shaft power is proposed for a ruling" in one.value
-    assert "kept unchanged" in steam["source"]
-    assert "which is proposed for a ruling" in steam["source"]
     assert values == [0.90, 0.86]
-    assert steam["latent_heat_kJ_kg"] == 1699.3
+    assert "saturation enthalpy difference at 42.013 bar absolute" in steam["source"]
+    assert "for a ruling" not in steam["source"]
+    assert steam["latent_heat_kJ_kg"] == 1698.0
+    with closing_book(h.BENCH_WORKBOOK) as book:
+        bench = cell(book, "tbl_utilities", {"utility": "HP Steam"}, "latent_heat_kJ_kg")
+        assert bench.value == 1699.3
 
 
 def test_the_general_scope_is_the_loaders_constant_and_the_templates_value():
