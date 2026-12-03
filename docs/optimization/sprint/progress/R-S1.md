@@ -1,5 +1,18 @@
 # R-S1 progress: the general steps (reaction step, recycle step)
 
+## GATE NG2 (a), READ EARLY (amendment 52, 52.2, item 3): NOTHING KNOWN TO R-S1 SPEAKS AGAINST IT (written 21:47 UTC, Thu 3 Dec)
+
+The advising session reads NG2 (a) early from R-S1's two try folders, against their lists of `f152ad4`. R-S1 was asked to write here anything that speaks against part (a) on these two tries. It knows of nothing. What its records hold:
+- **The two tries** ran probe 23c (frozen, `de390ecd...`) from `C:\work\wt_r-s1_runs` at `11c0149`. Each ended with exit 0, and in each `steps/1_reaction.json` holds both beds `solved` true and met.
+  - NG2a-1, SRK: `runs\cs4_r-s1_p7_20261203T085958Z`, 08:59:58 to 09:00:38 UTC, on the D0 case of `runs\cs4_r-s1_d0_20261202T081552Z` (P3-3).
+  - NG2a-2, Peng-Robinson: `runs\cs4_r-s1_p7_20261203T090129Z`, 09:01:29 to 09:02:07 UTC, on the D0 case of `runs\cs4_r-s1_d0_20261202T092216Z` (P3-PR).
+  - After each try the protected hashes were equal, both D0 folders equalled their lists, and `C:\work\wt_r-s1_runs` was clean at `11c0149`.
+- **"A commit of `reaction_step.py` that is on `sprint/int-gen-1`":**
+  - `11c0149` is a build of `sprint/int-gen-1` and an ancestor of tonight's build `0e9d433`.
+  - `reaction_step.py` (`91e950dd`), `step_defaults.csv` (`e4cd3dc5`) and probe 23c's driver (`08b17dc8`) are the same blobs at both, and no commit in `11c0149..0e9d433` touches them. So the tries ran the step that tonight's build holds.
+- **The input is bench input**, as the gate's files name it: task 5's driver on the D0 cases of P3's bench half (probe 22b). It is not the chain's D0 from the basis agent's block.
+- **The four folders:** R-S1 has not touched or moved the two try folders or the two D0 folders since the tries, and will not until the reading is published (52.2). For this section R-S1 read only this note and git, not the folders.
+
 ## REQUEST LINES TO B-S1: R-S1's steps inside a chain run on whole cs4
 
 **To B-S1, for the line of your RESUME (at `fff86b5`, updated 01:17) that waits for R-S1 ("the line stands until R-S1 confirms"): both answers stand in this note since Thu 3 Dec, 00:03 UTC, in the two sections right below these request lines. "Answer to B-S1: the stream writes": CONFIRMED, `<Member>.SetValue` and `ComponentMolarFraction.SetValues`, access `call`, object `material_stream`, as H4's note shows, since R-S1's `6fb0890`. "Answer to B-S1: F62-1 as the third input of the guard": the three files with their SHA-256 and bytes, and the fields of `fork_input.json`. Please close that line.** (Written Thu 3 Dec, about 02:12 UTC.)
@@ -927,6 +940,17 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message after amendment 52** (`6e5fbd1` on `sprint/dec7`, pushed 21:42; read at 21:45):
+  - (1) 52.2: work may be brought forward where it is ready, and a gate may be read before its time when its files are complete. The advising session reads NG2 early.
+    - For part (a) it reads R-S1's two try folders against their lists of `f152ad4`, and two reader agents have read them too.
+    - R-S1 does not touch or move those two folders, nor the two D0 folders they started from, until the reading is published.
+    - Anything that speaks against part (a) goes at the top of this note. Done: the section at the top (21:47). R-S1 knows of nothing against it.
+  - (2) 52.2, item 1: a stream whose present task is done takes the next task of its row in `TIMELINE.md`, section 4, or of its brief. R-S1 takes nothing new:
+    - its rows up to Fri 12:00 are done (P7 on SRK and on Peng-Robinson; the recycle step's bench tries, probes 24 to 30c, and P31-1 on Wed 2 Dec);
+    - the recycle step on stand-ins is written (row T7a);
+    - from Fri 20:00 its steps run only inside B-S1's runs on machine B.
+  - (3) 52.4: a first try of whole cs4 through the long order on machine B is prepared tonight and held for one more word of Haochen's. If it runs, R-S1's steps run inside it as `0e9d433` holds them, and B-S1 writes one line for R-S1 on where the steps' records lie. R-S1 starts no HYSYS on machine B (amendment 32).
+  - (4) 52.6: the night's build is `0e9d433` (21:28); it holds `sprint/r-s1-steps` at `e2ca072`. Machine C's entry on it comes at about 22:20. No pytest on machine A while the smoke's marker stands.
 - **The advising session's message of about 21:26 UTC, Thu 3 Dec, and amendment 51** (`6e9292d` on `sprint/dec7`, read at 21:27):
   - (1) 51.1 and 51.3: gate NG1 is met. Part (b) was read from `runs\cs4_r-s1_chain_20261203T190356Z`, whose 48 files equal R-S1's list.
   - (2) 51.3, item 7: one line in this note on what `basis_change.reaction_sets` lists and why it is empty although the command carried `--reactions`. No run is needed. Done: the RESUME block of 21:29.
